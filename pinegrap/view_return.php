@@ -410,12 +410,17 @@ foreach (pg_return_tickets_lines(pg_return_pieces_lines($return['items'], $retur
 
     $output_lines .= '
                             <tr>
-                                <td class="text-break" style="min-width:6.5rem">' . h((string) $item['name']) . (($line && ($line['code'] !== '')) ? '<div class="small fg-secondary">' . h($line['code']) . '</div>' : '') . $output_pieces . '</td>
+                                <td class="text-break" style="min-width:6.5rem">' . h((string) $item['name']) . (($line && ($line['code'] !== '')) ? '<div class="small fg-secondary">' . h($line['code']) . '</div>' : '') . ($line ? pg_return_sent_html($line, 'small fg-secondary') : '') . $output_pieces . '</td>
                                 <td class="text-end">' . ($line ? (int) $line['quantity'] : '') . '</td>
                                 <td class="text-end fw-semibold">' . (int) $item['quantity'] . '</td>
                                 <td class="text-end">' . ($line ? h(pg_return_money_text($line['price'], $order ? $order : null)) : '') . '</td>
                             </tr>';
 }
+
+// While the return is open: more is asked back than ever left the shop.
+$sent_beyond = in_array($status, pg_return_open_statuses(), true)
+    ? pg_return_sent_beyond_text(array_intersect_key($lines, array_flip(array_map('intval', array_column($return['items'], 'order_item_id')))))
+    : '';
 
 // The carrier choices: the known carriers, plus the stored or suggested one
 // when it is a name typed by hand.
@@ -1187,6 +1192,7 @@ echo
                             </tbody>
                         </table>
                     </div>
+                    ' . (($sent_beyond !== '') ? '<div class="form-text">' . h($sent_beyond) . '</div>' : '') . '
                     <div class="mt-5"><span class="fg-secondary">' . h(lang('Reason')) . ':</span> ' . h(isset($reasons[(string) $return['reason']]) ? $reasons[(string) $return['reason']] : (string) $return['reason']) . '</div>
                     ' . $output_customer_note . '
                     ' . $output_decision . '

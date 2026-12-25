@@ -421,6 +421,29 @@ function pg_sw_order_return_pieces_wire(&$node)
     return false;
 }
 
+// Beside the words saying the rest is already in a return, the row's own
+// reason (__return_item_none: not sent yet, refunded) in the same look, one
+// of the two shown. The system's, so a design saved before says it too.
+function pg_sw_order_return_none_wire(&$node)
+{
+    if (!isset($node['children']) || !is_array($node['children'])) return;
+    foreach ($node['children'] as $at => &$child) {
+        if (!is_array($child)) continue;
+        $b = (isset($child['props']['_bindings']) && is_array($child['props']['_bindings'])) ? $child['props']['_bindings'] : array();
+        if (!isset($b['show_if'], $b['show_if_2']) || $b['show_if'] !== '__return_item_left' || $b['show_if_2'] !== '__return_item_gift_card') {
+            pg_sw_order_return_none_wire($child);
+            continue;
+        }
+        if (isset($b['show_if_3'])) continue;
+        $child['props']['_bindings']['show_if_3'] = '__return_item_none';
+        $child['props']['_bindParams']['show_if_3'] = array('op' => 'empty');
+        array_splice($node['children'], $at + 1, 0, array(pg_sw_part_el('span', isset($child['props']['cssClass']) ? (string)$child['props']['cssClass'] : '', 'Reason',
+            pg_sw_part_value('__return_item_none', '', 'not_empty'))));
+        return;
+    }
+    unset($child);
+}
+
 // Wires the return request forms under $node: a form bound to
 // order_return_form posts a request to order_return.php with the CSRF
 // token, the order, its delivery (the order.return_deliveries row) and the
@@ -485,6 +508,7 @@ function pg_sw_order_return_form_wire(&$node, $ctx)
                 $node['children'][0]['children'][] = pg_sw_part_order_return_qty_cell();
             }
         }
+        if (!pg_sw_form_has_binding($node, 'text', '__return_item_none')) pg_sw_order_return_none_wire($node);
     } elseif ($sem && $tag === 'input' && $value === 'return_qty') {
         $add = array('type' => 'text', 'name' => 'qty[^^__return_item_id^^]', 'value' => '^^__return_item_qty^^',
                      'inputmode' => 'numeric', 'autocomplete' => 'off');

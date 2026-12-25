@@ -1,6 +1,7 @@
 ---
 name: order-returns-only-what-was-sent
 description: How many of a line a customer may ask back while the order goes in parts: at most what was sent, less returns and refunds by lines; what staff are told instead; where nothing is recorded
+module: return_sent
 ---
 
 ## How many pieces can a customer ask back?
