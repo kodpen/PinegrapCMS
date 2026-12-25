@@ -4704,13 +4704,34 @@ function _eo_prefill_billing_fields($lf, $order_id, $ghost)
         if (!empty($contact[$f])) $lf->assign_field_value($f, (string)$contact[$f]);
     }
     // "Billing address is the same as the shipping address" starts ticked on
-    // an order that has no billing address yet: most people have one
-    // address. Only before the visitor's first submit — after it the box
+    // an order that has no billing address yet and goes to the shopper: most
+    // people have one address. Only before the visitor's first submit — after it the box
     // says what they left it at (an unticked box posts nothing, so
     // field_in_session() cannot tell "unticked" from "never shown").
     if ($lf->prefill()) {
-        $lf->assign_field_value('billing_same_as_shipping', empty($order['billing_address_1']) ? '1' : '');
+        $lf->assign_field_value('billing_same_as_shipping', _eo_same_as_shipping_start($order, array_column((array)db_items(
+            "SELECT ship_to_name FROM ship_tos WHERE order_id = '" . (int)$order_id . "'" . pg_ship_to_active_sql()), 'ship_to_name')));
     }
+}
+
+/**
+ * Whether "My billing address is the same as my shipping address" starts
+ * ticked. Not for a present: the one who receives it does not pay, and a
+ * ticked box writes their name and address on the buyer's order, contact and
+ * invoice. A shop with one recipient names none ('').
+ *
+ * @param array    $order      the orders row
+ * @param string[] $recipients ship_tos.ship_to_name of its recipients
+ * @return string '1' or ''
+ */
+function _eo_same_as_shipping_start(array $order, array $recipients)
+{
+    if (!empty($order['billing_address_1'])) return '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_own_recipient.php');
+    foreach ($recipients as $name) {
+        if (trim((string)$name) !== '' && !pg_own_recipient_is($name)) return '';
+    }
+    return '1';
 }
 
 // The offer code box always shows the code the order holds, whatever an

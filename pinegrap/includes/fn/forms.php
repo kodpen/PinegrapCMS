@@ -2163,7 +2163,16 @@ function get_product_options($include_blank_option = true, $keep_id = 0)
     }
     return $product_options;
 }
-function get_recipient_options()
+/**
+ * The recipients a shopper picks from, label => value.
+ *
+ * @param bool $escaped true for a liveform select, which prints both raw;
+ *                      false for a drawer that escapes them itself: a name
+ *                      escaped twice is posted as another name and opens a
+ *                      second recipient
+ * @return array
+ */
+function get_recipient_options($escaped = true)
 {
     $recipient_options = array();
     $recipient_options[''] = '';
@@ -2178,7 +2187,7 @@ function get_recipient_options()
     if (isset($_SESSION['ecommerce']['recipients']) == true) {
         // loop through all recipients to build recipient options
         foreach ($_SESSION['ecommerce']['recipients'] as $recipient) {
-            $value = h($recipient);
+            $value = $escaped ? h($recipient) : (string) $recipient;
             $recipient_options[$value] = $value;
         }
     }
