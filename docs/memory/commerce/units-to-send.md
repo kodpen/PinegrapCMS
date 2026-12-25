@@ -27,7 +27,7 @@ module: units_to_send
 - The customer's timeline, the cancel gate and `pg_return_goods_left()` keep their own test: any number.
 
 ## When is it not known?
-- Nothing typed and no number that left on an order older than `PG_PICK_WAITING_DAYS` (90) days: `known` is false and `to_send` 0. A newer one waits: its units are still here.
+- Nothing typed and no number that left on an order older than `PG_PICK_WAITING_DAYS` (90) days: `known` is false and `to_send` 0. A newer one waits: its units are still here. A line sold on pre-order counts from its own day (`order_items.preorder_date`) on an order up to 365 days old (#20527).
 
 ## What of refunds?
 - The order screen's refunds by lines and refunded returns, as `pg_credit_points_lines_counted()` reads them. A returned unit had been sent; the others were given back before sending as long as an unsent one is there. An invoiced order's refund written before the `points-lines` marker names no lines and counts none.

@@ -2459,6 +2459,7 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
         }
 
         $ship_date = '';
+        $complete_date = '';
         $knows_no_time = pg_order_method_knows_no_time($ship_to, $transit_days);
 
         // Arrival at once: the ship date follows from the longest
@@ -2470,8 +2471,12 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
                 LEFT JOIN products ON order_items.product_id = products.id
                 WHERE order_items.ship_to_id = '" . e($ship_to['id']) . "'");
 
+            // The address ships from the day its first goods are there, and
+            // the delivery is over when its last pre-order has come.
+            $preorder_days = pg_preorder_address_days($ship_to['id']);
+
             // Nobody said how long anything takes: neither date is stored.
-            if ($knows_no_time && ((int) $preparation_time === 0)) {
+            if ($knows_no_time && ((int) $preparation_time === 0) && ($preorder_days['first'] === '')) {
                 continue;
             }
 
@@ -2479,13 +2484,22 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
 
             $response = get_ship_date(array(
                 'preparation_time' => $preparation_time,
-                'shipping_method' => array('id' => $ship_to['shipping_method_id'])));
+                'shipping_method' => array('id' => $ship_to['shipping_method_id']),
+                'from' => $preorder_days['first']));
 
             if ($response['status'] == 'error') {
                 continue;
             }
 
             $ship_date = $response['ship_date'];
+            $complete_date = $ship_date;
+
+            if ($preorder_days['last'] !== $preorder_days['first']) {
+                $complete_date = get_ship_date(array(
+                    'preparation_time' => $preparation_time,
+                    'shipping_method' => array('id' => $ship_to['shipping_method_id']),
+                    'from' => $preorder_days['last']))['ship_date'] ?? $ship_date;
+            }
 
         // A requested arrival date: work back from it by the transit time,
         // to a day the method ships on.
@@ -2519,11 +2533,11 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
             }
         }
 
-        // Arrival at once with a known method: the delivery date is the ship
-        // date plus the transit time, none when no time on the way is known.
+        // Arrival at once with a known method: the delivery date is the day the
+        // last goods ship plus the transit time, none when no time on the way is known.
         // Otherwise it is the requested date.
         if ($ship_to['arrival_date'] == '0000-00-00' and $ship_to['shipping_method_id'] and !$knows_no_time) {
-            $delivery_date = pg_order_transit_date($ship_date, $transit_days, 1, ($ship_to['transit_on_sunday'] == 1), ($ship_to['transit_on_saturday'] == 1), $method_excluded);
+            $delivery_date = pg_order_transit_date($complete_date, $transit_days, 1, ($ship_to['transit_on_sunday'] == 1), ($ship_to['transit_on_saturday'] == 1), $method_excluded);
         } else {
             $delivery_date = $ship_to['arrival_date'];
         }
