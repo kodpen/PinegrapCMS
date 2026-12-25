@@ -40,9 +40,9 @@ class db
 	public static $tables = array();
 }
 
-db::$pdo = new PDO('sqlite::memory:');
-db::$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-db::$pdo->sqliteCreateFunction('UNIX_TIMESTAMP', 'time', 0);
+require_once(__DIR__ . '/sqlite.php');
+db::$pdo = pg_test_sqlite();
+pg_test_sqlite_function(db::$pdo, 'UNIX_TIMESTAMP', 'time', 0);
 
 foreach ($ask['tables'] as $table => $rows) {
 	$columns = array_keys($rows[0]);

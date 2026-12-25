@@ -22,12 +22,12 @@ define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
 define('PG_INIT_LOADED', true);
 define('DB_CONNECTED', true);
 
-$pdo = new PDO('sqlite::memory:');
-$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+require_once(__DIR__ . '/sqlite.php');
+$pdo = pg_test_sqlite();
 
 // The queue's clock: a scenario moves it on between two passes.
 $clock = 1800000000;
-$pdo->sqliteCreateFunction('UNIX_TIMESTAMP', function () {
+pg_test_sqlite_function($pdo, 'UNIX_TIMESTAMP', function () {
 	global $clock;
 	return $clock;
 }, 0);

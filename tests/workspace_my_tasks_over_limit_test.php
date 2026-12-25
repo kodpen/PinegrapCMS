@@ -61,9 +61,9 @@ function pg_schema_has($table, $column = '')
 	return (($table === 'ws_tasks') && ($column === 'deleted_at')) || (($table === 'ws_task_assignees') && ($column === 'position'));
 }
 
-$pdo = new PDO('sqlite::memory:');
-$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pdo->sqliteCreateFunction('FIELD', function ($value) {
+require PG_FUNCTIONS_DIR . '/../tests/helpers/sqlite.php';
+$pdo = pg_test_sqlite();
+pg_test_sqlite_function($pdo, 'FIELD', function ($value) {
 	$at = array_search($value, array_slice(func_get_args(), 1), true);
 
 	return ($at === false) ? 0 : $at + 1;
