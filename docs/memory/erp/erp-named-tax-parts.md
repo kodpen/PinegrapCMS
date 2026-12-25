@@ -18,7 +18,7 @@ description: How an ERP invoice made from an order names its taxes (GST + QST, C
 - `erp_document_tax_rows()` gives the rows for the invoice screen, the drawer, print and PDF: one a name and rate, the whole tax under them when there are two or more. A part without a name reads as `erp_tax_label('tax')` with its rate. Parts that do not come to the document's tax are not shown.
 - The template: `totals.taxes` (`tax_label`, `tax_amount`) and `totals.has_one_tax`. A template the shop saved keeps its one line, `totals.tax_total`.
 - Invoices CSV: a last column "Taxes by name", only once a document of the site has names. API: `tax_lines` on the invoice and on each line, an empty list without names.
-- Xero, QuickBooks, Paraşüt and an e-document never read the names; `tests/erp_document_taxes_test.php` refuses a file of theirs that asks for them. What they are sent was the same before and after on seven kinds of order.
+- Xero, QuickBooks, Paraşüt and an e-document never read the names; `tests/erp_document_taxes_test.php` refuses a file of theirs that asks for them. What they are sent was the same before and after on seven kinds of order. `tests/erp_document_taxes_edoc_test.php` holds what Paraşüt (invoice, e-Fatura and e-Arşiv request) and İşbaşı are given for a Turkish order, byte for byte; Pinegrap builds no UBL itself.
 
 ## What happens to the rows?
 - Cancelled document: kept with its lines, so its paper still names them. Deleted draft, or a draft saved again: removed with the lines. Deleted order: the invoice keeps its own.
