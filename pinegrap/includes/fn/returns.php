@@ -2532,10 +2532,10 @@ function pg_return_label_url($order_id, $return_id)
  * @param string   $today       Y-m-d, or '' for today
  * @return array enabled, deliveries (ship_to_id, label, deadline, shipping
  *               (who pays for sending the goods back, a sentence), lines of
- *               id, name, quantity, returnable, its pieces and what it can
- *               be exchanged for), returns
+ *               id, name, quantity, returnable and its pieces), returns
  *               (pg_return_present()), can_request, has_returns; a line's
- *               gift_card says it is never returnable
+ *               gift_card says it is never returnable, its exchanges what it
+ *               can be exchanged for (pg_return_exchange_lines())
  */
 function pg_return_customer_view($order_id, $format_date = null, $today = '')
 {
@@ -2640,10 +2640,14 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
         }
 
         foreach ($lines as $at => $line) {
-            $shown[$at] += array_intersect_key($line, array('forms' => 0, 'texts' => 0, 'pieces_held' => 0, 'exchanges' => 0));
+            $shown[$at] += array_intersect_key($line, array('forms' => 0, 'texts' => 0, 'pieces_held' => 0));
         }
 
         if ($left > 0) {
+            foreach ($lines as $at => $line) {
+                $shown[$at] += array_intersect_key($line, array('exchanges' => 0));
+            }
+
             $view['deliveries'][] = array(
                 'ship_to_id' => (int) $ship_to_id,
                 'label'      => $state['ship_to']['name'],
@@ -2743,14 +2747,15 @@ function pg_return_form_html($deliveries, $form)
             $id = (int) $line['id'];
             $left = max(0, (int) $line['returnable']);
 
+            $wish = pg_return_exchange_form_html($line, $mine ? ($sent['exchange'][$id] ?? 0) : 0, false, $rule);
+            $rule = $rule && ($wish === '');
+
             if ($left > 0) {
                 $any = true;
                 $box = pg_return_quantity_box(($mine && isset($sent['qty'][$id])) ? (string) $sent['qty'][$id] : null, $left);
                 $cell = '<input type="text" inputmode="numeric" autocomplete="off" class="form-control form-control-sm text-end' . ($box['invalid'] ? ' is-invalid' : '') . '" id="pg-ov-return-qty-' . $id . '"'
                     . ' name="qty[' . $id . ']" value="' . h($box['value']) . '"' . ($box['invalid'] ? ' aria-invalid="true"' . (!empty($form['classic']) ? ' style="border: red 1px solid"' : '') : '')
-                    . ' aria-label="' . h(lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string) $line['name'])))) . '">'
-                    . pg_return_exchange_form_html($line, $mine ? ($sent['exchange'][$id] ?? 0) : 0, false, $rule);
-                $rule = $rule && empty($line['exchanges']);
+                    . ' aria-label="' . h(lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string) $line['name'])))) . '">';
             } elseif (!empty($line['gift_card'])) {
                 // Never returnable (pg_return_returnable()), not in a return.
                 $cell = '<span class="small text-muted">' . h(lang('Gift cards cannot be returned')) . '</span>';
@@ -2760,7 +2765,7 @@ function pg_return_form_html($deliveries, $form)
 
             $rows .= '<tr><td>' . h((string) $line['name']) . pg_return_pieces_form_html($line, $mine ? ($sent['pieces'][$id] ?? array()) : array()) . '</td>'
                 . '<td class="text-end">' . (int) $line['quantity'] . '</td>'
-                . '<td class="text-end">' . $cell . '</td></tr>';
+                . '<td class="text-end">' . $cell . $wish . '</td></tr>';
         }
 
         if (!$any) {

@@ -326,9 +326,9 @@ function api_storefront_returns_present($view, $rows, $titles, $reasons, $site) 
 					'order_item_id' => (int)$line['id'],
 					'name'          => isset($titles[$line['id']]) ? $titles[$line['id']] : (string)$line['name'],
 					'quantity'      => (int)$line['quantity'],
+					'exchanges'     => $exchanges,
 					'returnable'    => (int)$line['returnable'],
-					'pieces'        => $pieces,
-					'exchanges'     => $exchanges
+					'pieces'        => $pieces
 				);
 
 			}
@@ -617,9 +617,9 @@ function api_storefront_return_options_schema() {
 				'order_item_id' => 'integer',
 				'name'          => 'string',
 				'quantity'      => 'integer',
+				'exchanges'     => array(array('product_id' => 'integer', 'label' => 'string', 'price_difference' => 'integer?')),
 				'returnable'    => 'integer',
-				'pieces'        => array(array('number' => 'integer', 'label' => 'string')),
-				'exchanges'     => array(array('product_id' => 'integer', 'label' => 'string', 'price_difference' => 'integer?'))
+				'pieces'        => array(array('number' => 'integer', 'label' => 'string'))
 			))
 		))
 	);

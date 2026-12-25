@@ -1421,10 +1421,11 @@ function pg_sw_list_order_return_form_rows($deliveries, $sent = array())
                 '__return_item_qty_label' => lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string)$line['name']))),
                 '__return_item_qty'       => $box['value'],
                 '__return_item_qty_invalid' => $box['invalid'] ? 'is-invalid' : '',
-                // The system's own fields (pg_sw_order_return_pieces_wire()):
-                // the pieces to tick, and money back or another variant.
-                '__return_item_pieces_html' => pg_return_pieces_form_html($line, $mine ? ($sent['pieces'][(int)$line['id']] ?? array()) : array()) . $wish,
+                // The system's own ticks (pg_sw_order_return_pieces_wire()).
+                '__return_item_pieces_html' => pg_return_pieces_form_html($line, $mine ? ($sent['pieces'][(int)$line['id']] ?? array()) : array()),
             );
+            // Money back or another variant stands under the ticks.
+            $lines[count($lines) - 1]['__return_item_pieces_html'] .= $wish;
         }
         if (!$any) continue;
         $label = isset($delivery['label']) ? (string)$delivery['label'] : '';
