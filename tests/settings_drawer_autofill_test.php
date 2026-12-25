@@ -141,6 +141,8 @@ function el(tag, type, extra) {
 	o.removeAttribute = function (k) { delete this.attrs[k]; };
 	o.getAttribute = function (k) { return (k in this.attrs) ? this.attrs[k] : null; };
 	o.closest = function (sel) { return (sel === '[data-pgro]') ? (('data-pgro' in this.attrs) ? this : null) : this; };
+	// :disabled also holds inside a disabled fieldset, where the property is false.
+	o.matches = function (sel) { return (sel === ':disabled') && (this.disabled || !!this.inDisabledFieldset); };
 	for (var k in (extra || {})) { o[k] = extra[k]; }
 	return o;
 }
@@ -192,6 +194,9 @@ out.writers = [F.writes(box), F.writes(security), F.writes(null), F.writes(port)
 var shut = el('INPUT', 'text', { readOnly: true });
 F.latch(host); F.latch(box); F.latch(security); F.latch(shut);
 out.latched = [host.readOnly, 'data-pgro' in host.attrs, box.readOnly, security.readOnly, 'data-pgro' in shut.attrs];
+var locked = el('INPUT', 'text', { inDisabledFieldset: true });
+F.latch(locked);
+out.locked = [locked.readOnly, 'data-pgro' in locked.attrs];
 F.unlatch(host);
 out.unlatched = [host.readOnly, 'data-pgro' in host.attrs];
 // The notice names the fields by their labels.
@@ -216,6 +221,7 @@ JS
 	pg_assert_true($result['select'], 'a browsed select is kept');
 	pg_assert_same(array(true, true, true, false, false, false), $result['writers'], 'what writes other fields');
 	pg_assert_same(array(true, true, false, false, false), $result['latched'], 'only text fields are shut, and not one the screen shut');
+	pg_assert_same(array(false, false), $result['locked'], 'a field of a disabled fieldset is left as it is');
 	pg_assert_same(array(false, false), $result['unlatched'], 'a person opens it');
 	pg_assert_same(array('Hostname', 'Username'), $result['names'], 'the fields by their labels');
 	pg_assert_same(array('Put back: Hostname, Username.', ''), $result['named']);

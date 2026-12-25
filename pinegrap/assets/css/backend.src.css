@@ -7562,6 +7562,33 @@ body.pg-code-field-open {
   .erp-list-table.erp-audit-table > tbody > tr > td { display: block; height: auto; min-width: 0; padding: 2px 0; border-bottom: 0; }
 }
 
+/* The sentence of an empty table (pg_table_empty_row()): as wide as the part
+   of the table that is seen, which its scrolling parent measures, and kept
+   there while the headings are scrolled sideways. */
+div:has(> table > tbody > tr > .pg-table-empty) {
+  container-type: inline-size;
+}
+/* The class twice: a list's own cell rule (.erp-list-table > tbody > tr > td)
+   pads the cell. */
+table > tbody > tr > td.pg-table-empty.pg-table-empty {
+  min-width: 0;
+  padding: 0;
+}
+/* The audit trail's phone rows are blocks with a padding of their own. */
+.erp-list-table.erp-audit-table > tbody > tr:has(> .pg-table-empty) {
+  padding: 0;
+}
+.pg-table-empty > div {
+  position: sticky;
+  inset-inline-start: 0;
+  box-sizing: border-box;
+  width: 100cqi;
+  padding: 1.75rem 1rem;
+  text-align: center;
+  white-space: normal;
+  color: var(--pg-fg-2);
+}
+
 /* An ERP statement on paper: Edit Account and Edit Till print their
    movements alone, under a head the screen does not show
    (includes/erp/statement_print.php). Colours are written out, not read
@@ -8105,6 +8132,17 @@ table.monthly_calendar td.today {
     opacity: 1;
   }
 }
+.pg-calmonth .pg-cal-day-more > button {
+  height: 1.7rem;
+}
+@media (hover: hover) and (min-width: 768px) {
+  .pg-calmonth .pg-cal-day-more > button:not([aria-expanded="true"]) {
+    opacity: 0;
+  }
+  .pg-calmonth .ws-cal-day:is(:hover, :focus-within) .pg-cal-day-more > button {
+    opacity: 1;
+  }
+}
 .pg-calmonth-rest > summary {
   width: fit-content;
   margin-bottom: .18rem;
@@ -8180,6 +8218,27 @@ table.monthly_calendar td.today {
     margin: 0;
     padding: 12px 10px;
   }
+}
+
+/* The window "Close this day" (calendar_day_close_html.php). */
+#pg_day_close { --bs-dialog-width: 36rem; }
+.pg-dc-rows { max-height: 19rem; margin: 0 0 12px; padding: 4px 0; overflow-y: auto; list-style: none; }
+.pg-dc-row { display: flex; align-items: center; gap: 12px; }
+.pg-dc-rows > .pg-dc-row { padding-block: 4px; }
+.pg-dc-row > .pg-checkbox, .pg-dc-none { flex: none; }
+.pg-dc-none { width: 18px; }
+.pg-dc-row > label { flex: 1; min-width: 0; margin: 0; padding-block: 4px; cursor: pointer; }
+.pg-dc-row .pg-list-row-title, .pg-dc-row .pg-list-row-text { display: block; overflow-wrap: anywhere; white-space: normal; }
+.pg-dc-all { padding: 0 12px 4px; }
+.pg-dc-language { width: auto; max-width: 60%; }
+.pg-dc-mail { padding: 12px 14px; overflow-wrap: anywhere; }
+.pg-dc-mail > p:last-child { margin-bottom: 0; }
+.pg-dc-orders { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 6px 12px; }
+.pg-dc-orders > a { overflow-wrap: anywhere; }
+@media (max-width: 767.98px) {
+  .pg-calmonth .pg-cal-day-more { margin-inline-start: auto; }
+  .pg-calmonth .pg-cal-day-more > button { width: var(--pg-icon-button-touch); height: var(--pg-icon-button-touch); }
+  .pg-dc-row > label { padding-block: 8px; }
 }
 
 /* Weekly list: one card per day. */
@@ -13574,6 +13633,14 @@ html.pg-is-leaving * { cursor: progress !important; }
 .pg-set-card textarea[data-pgro] {
   background-color: var(--pg-field-bg);
   opacity: 1;
+}
+
+/* A disabled number box with its unit: the border and the ground are the
+   wrapper's, which takes no :disabled of its own. */
+.pg-set-card .form-adorn:has(> .form-ghost:disabled) {
+  color: var(--bs-control-disabled-color);
+  background-color: var(--bs-control-disabled-bg);
+  border-color: var(--bs-control-disabled-border-color);
 }
 
 /* The cell owns the row, the control owns the cell. Direct children only:

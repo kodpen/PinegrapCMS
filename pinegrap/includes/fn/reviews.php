@@ -101,7 +101,7 @@ function pg_review_gate_applies($item_type, $item_id)
     $display_type = '';
 
     if ($item_type === 'product_group') {
-        $display_type = (string) db_value("SELECT display_type FROM product_groups WHERE id = '" . $item_id . "'");
+        $display_type = (string) db_page_value("SELECT display_type FROM product_groups WHERE id = '" . $item_id . "'");
     }
 
     return pg_review_item_is_product($item_type, $display_type);

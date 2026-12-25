@@ -22,5 +22,9 @@ description: The back-in-stock form of the catalog item view: stock_notify_email
 - `applyVariant()` in `pg_civ_variants.js` hides or shows them from the variant's `out_of_stock` and moves the request form's `product_id` to the variant picked.
 - The script's Add to Cart switch (`addBtns`: disabled while no full variant is chosen, on no match, on `out_of_stock=1`) takes only the submit buttons whose `b.form` is the add-to-cart form. The "Notify me" button sits inside that form in the page but submits the request form; taking every submit inside left it disabled exactly on an out-of-stock variant (#4796).
 
+## Which variant does the page come back on?
+- The one asked for: the form carries `drawn_address` (the set's or variant's part of the address drawn) and `stock_notify.php` puts the posted product's address in its place (`pg_stock_notify_return_to()`), after a refusal too. Symptom: it came back on the first variant, in stock (#20984).
+- Empty, so the page stays as drawn: a `?pid=` address, a product in no set, a widget whose group filter leaves out a variant (its own address would be a 404).
+
 ## How is it tested?
-- `tests/stock_notify_item_view_test.php`: the binding pass on fake trees (attributes, the account's address, flags, drops), the stock switch, the renderer's pins (flag, form, token, placement), the variant script and the designer's offer and starter.
+- `tests/stock_notify_item_view_test.php`: the binding pass on fake trees, the stock switch, the renderer's pins, the variant script.

@@ -1810,8 +1810,8 @@ function pg_submitted_form_check_field($liveform, $field, $page_id, $pretty_urls
         }
     }
 
-    // A number, an image or a reference of a collection's field.
-    pg_coll_check_field($liveform, $field, $kinds);
+    // A number, an image, a reference or the rows of a collection's field.
+    pg_coll_check_field($liveform, $field, $kinds, null, $form_id);
 }
 
 /**
