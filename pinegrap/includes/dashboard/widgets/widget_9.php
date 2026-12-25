@@ -460,6 +460,7 @@ function pg_dashboard_ops_refund_list($limit)
             orders.order_number,
             orders.billing_first_name,
             orders.billing_last_name,
+            orders.billing_country,
             orders.total,
             orders.payment_method,
             orders.transaction_id,

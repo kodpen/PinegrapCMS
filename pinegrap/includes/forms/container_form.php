@@ -330,7 +330,7 @@ function pg_container_form_validate($liveform, $container_id = 0, $metric = null
     }
 
     // A new cost with a fraction its currency does not keep.
-    if (!$liveform->check_field_error('cost') && (pg_currency_written_decimals(pg_shop_currency_code()) !== 2)) {
+    if (!$liveform->check_field_error('cost')) {
         $refusal = pg_money_fraction_refusal(
             lang('Cost'),
             (int) round(pg_parse_amount($liveform->get_field_value('cost')) * 100),

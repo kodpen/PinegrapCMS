@@ -291,6 +291,10 @@ function pg_order_unmark_paid($order_id, $user_id = 0)
         return false;
     }
 
+    // The row keeps no trace of the payment it lost.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_group_left.php');
+    pg_order_payment_taken_back_keep($order_id);
+
     $order_number = (string) db_value("SELECT order_number FROM orders WHERE id = '" . $order_id . "'");
 
     log_activity(pg_order_unpaid_log_text($order_number, $user_id));

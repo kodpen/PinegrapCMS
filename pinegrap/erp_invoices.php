@@ -202,6 +202,8 @@ if ($_POST && ((string) ($_POST['erp_action'] ?? '') === 'counter_not_taken')) {
         $liveform->mark_error('_error', lang('Access denied.'));
     } elseif (erp_counter_payment_not_taken((int) ($_POST['counter_invoice_id'] ?? 0))) {
         $liveform->add_notice(lang('The invoice is owed again: the money was not taken at the counter.'));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_group_left.php');
+        pg_order_group_left_tell($liveform, (int) db_value("SELECT order_id FROM erp_invoices WHERE id = '" . (int) $_POST['counter_invoice_id'] . "'"));
     } else {
         $liveform->mark_error('_error', lang('Nothing was changed: the invoice is no longer waiting for a counter payment to be recorded.'));
     }

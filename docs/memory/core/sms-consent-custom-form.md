@@ -17,7 +17,7 @@ module: custom_form
 - With the visitor's contact: `pg_cf_sms_start_value()`, '1' unless the person's last `sms:marketing` row is a refusal, then '0'. Without one: the field's default, as `opt_in` (the boxes stay ticked, #2431).
 
 ## When is a row written?
-- `pg_cf_sms_answers()`: a visible choice field (`pg_cf_type_has_options()`), not office use only, not hidden through the address, and the contact's `mobile_phone` after the save is a mobile number; ticked = a posted 1 (a check box group: one box posting 1), as the `opt_in` column stores it.
+- `pg_cf_sms_answers()`: a visible choice field (`pg_cf_type_has_options()`), not office use only, not hidden through the address, and the contact's `mobile_phone` after the save is a mobile number; ticked = a posted 1, as the `opt_in` column stores it; a check box alone is a yes whatever its value but 0 (`custom-form-lone-box.md`).
 - Passed to the same `pg_consent_log_answers()` call as the `opt_in` answer, source `form`, so a repeated answer writes nothing; never for a contact filled in for someone else or with `connect_to_contact=false`.
 - A form without the field writes nothing: its silence is no refusal. The answer rides on the contact update, so a form whose only bound field is `opt_in_sms` writes none.
 

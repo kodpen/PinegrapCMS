@@ -129,6 +129,10 @@ $output_status = function ($status) use ($badges) {
 $output_not_ready = $ready ? '' : '
             <div class="alert theme-warning" role="status">' . h(lang('Subscriptions are not installed yet: the database has to be updated first.')) . '</div>';
 
+$shop_off_line = pg_shop_off_subscriptions_line();
+$output_shop_off = ($shop_off_line !== '') ? '
+            <div class="alert theme-warning" role="status">' . h($shop_off_line) . '</div>' : '';
+
 $breadcrumb = array(array('label' => lang('All Orders'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_orders.php'));
 $cancel_url = 'view_orders.php';
 $cancel_title = lang('All Orders');
@@ -495,7 +499,7 @@ echo
             ' . $liveform->output_errors() . '
             ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
-            ' . $output_not_ready . '
+            ' . $output_not_ready . $output_shop_off . '
             ' . $output_content . '
         </div>
     </div>

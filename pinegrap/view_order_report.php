@@ -866,6 +866,7 @@ if (!$_POST) {
             orders.installment_charges,
             orders.total,
             " . (pg_order_charged_ready() ? 'orders.charged_currency, orders.charged_rate,' : '') . "
+            " . (pg_schema_has('orders', 'prices_include_tax') ? 'orders.prices_include_tax,' : '') . "
             orders.status
         FROM orders
         $join_order_items

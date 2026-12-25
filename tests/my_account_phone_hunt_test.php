@@ -158,10 +158,12 @@ function test_my_account_phone_classic_lines_right_to_left()
 
 // The built-in My Account screen cut its wide tables at the page's edge, with
 // the buttons of an address and of an order behind it: each table scrolls in
-// a box of its own.
+// a box of its own. The cancelled orders' table comes from
+// pg_my_account_cancelled_block().
 function test_my_account_phone_built_in_tables_scroll()
 {
-	$source = _test_maph_source('includes/templates/my_account_system.php');
+	$source = _test_maph_source('includes/templates/my_account_system.php')
+		. _test_maph_source('includes/fn/my_account_orders.php');
 	$wide = 0;
 	preg_match_all('/<div[^>]*>\s*<table[^>]*style="width: 100%"[^>]*>/', $source, $boxes);
 
