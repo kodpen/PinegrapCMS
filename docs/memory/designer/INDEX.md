@@ -331,6 +331,7 @@
 - design-template-account-bookings.md: My Account of every shipped template with the booking widget lists the visitor's online bookings (section `bookings`), apart from the template's own requests; the test that asks it of a new template
 - design-template-account-words.md: Shipped design templates name signing in and signing up with the account widgets' own words (Log In, Sign Up) in the account bar and the page titles; the test over all templates
 - design-template-ads-and-queue.md: A design template's sample ad region with its ads (ad_regions) and closed walk-in queue place (queue_places): keys, placeholders, who gets them, a queue link left out
+- design-template-all-templates-rules.md: What one test holds in every shipped design template: the confirm link in the welcome e-mail, My Tickets, a comment's photo, real gift cards
 - design-template-answer-mail.md: Why a design template has two comment e-mail pages: email_reply says "We have answered your message" to the customer of a request or conversation, email_comment tells the followers of an open page
 - design-template-answers-in-mail.md: Where the answers of a design template's form are read: the staff e-mail and the signed-in detail screen both; which kinds of answer an e-mail never carries, and what it says instead [decision: decisions-made-product-363.md]
 - design-template-appstudio-support-email.md: Mobile App Developer template 1.2.0 (TR20): Support by E-mail page, My Account's e-mail requests, features forms and workspace
