@@ -18,9 +18,8 @@ module: drawing_3d_layer
 
 ## How does a later step draw?
 - `editor.drawing3dDraw(layerId, { scene, change, key })`, texts: a draft in that layer, one undo step; what stood there is faded under a spinner until then. A later call for the layer makes an earlier one count for nothing, but does not stop it at the address.
-- A person's changes in the panel go another way: `image-editor-drawing-3d-hand.md`.
+- A person's changes: `image-editor-drawing-3d-hand.md`.
 - The layer's box stays as it was, also when the recipe's `size` changed.
-- Words on its things follow in the same undo step.
 - Actions: `drawing3d_order` (30 a minute a person), `drawing3d_read`, `drawing3d_picture`; answers from `pg_drawing_3d_told()` with the sentence for a person.
 
 ## What keeps the recipe, what drops it?
