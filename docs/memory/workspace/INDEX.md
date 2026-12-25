@@ -680,6 +680,7 @@
 - record-name-inside-line.md: A long record name in a talk (tag, tag card, link button, proposal card) is cut at the line's end and never scrolls the talk sideways; whole in the title and on keyboard focus (#17620)
 - reply-box-channel.md: A channel reply's answered message drawn as a small box hooked to the reply (quoteBox() in workspace.js, .ws-msg-replyto), on the Decisions tab, the discussion panel and the guest page too [decision: here]
 - reply-quote-of-forward.md: What a reply quotes of a message forwarded without words: the first card that says something, one text written by the server (quote on a forward's card, forward.php) and read by quoteText()
+- request-place-by-access.md: What a request to an assistant shows of its place (channel, note, task, page, tagged item) is read by access at that moment; the one function, the readers, how a request ends, a new place column [decision: here]
 - result-disabled-asker.md: A poll's or an approval's result when the asker's account is disabled: a system line in place of a decision in their name, and no note on the approval's task
 - saved-replies-hunt.md: Second bug hunt of Workspace saved replies (2026-12-19): the e-mail/WhatsApp/SMS answer filled {customer}/{order} from the box's channel; fixed; what read clean and what was left
 - scheduled-actions-hunt.md: The bug hunt in scheduled actions (2026-12-01, PR #12707): scheduled.php and scheduled_draft.php, when one runs, its rules, one started by another; the two faults fixed, what read clean
@@ -707,7 +708,7 @@
 - support-form-request.md: A custom form's "Support Request" switch (HC3): box and e-mail field in connect_apps, the record taken in as a mail by ws_mail_ingest() with its automatic answer; the reply threads back
 - support-forms-hunt.md: Bug hunt of a custom form that opens a support request (2026-12-18): files, an empty address field, office use only fields fixed; what read clean and what was left
 - support-request-page.md: A customer's own support requests (HC4): My Account section requests, support_request.php by a signed link in the automatic answer, the mails shown, the Reply box [decision: here]
-- support-requests-address-not-proven.md: My Account's support requests while the account's address is not proven: the row without its link, the subject shown, one sentence on where the answers go, pages opened into elements
+- support-requests-address-not-proven.md: My Account's support requests while the account's address is not proven: the row without its link, the subject shown, one sentence on where the answers go, pages opened into elements [decision: decisions-made-product-382.md]
 - support-requests-hunt.md: Bug hunt of a customer's own support requests (2026-12-19): a blank Unicode answer, a double click sending twice, plain boxes crowding My Account fixed; what read clean and what was left
 - support-requests.md: Support requests (help centre) as a whole: a support-box mail conversation, its doors, what the customer sees, privacy, what was left out, which file holds each part [decision: here]
 - table-window-sheet-paste-quotes.md: The table window and the writing box read a sheet's quoted cells on paste (#16401); a shut item of a letter's or number's menu is dimmed (#16402)

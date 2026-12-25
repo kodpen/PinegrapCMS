@@ -9,7 +9,7 @@ module: event_check_in
 - No menu entry; Edit Event links to it. `?pick=` keeps the choice.
 
 ## Who may use it?
-- No new right (architect, message 6554). An event's ticket: role < 3, or `manage_calendars` and `validate_calendar_event_access()` on its event. A product's ticket: role < 3 or `manage_ecommerce` (`pg_check_in_allowed()`).
+- No new right (architect, message 6554). An event's ticket: role < 3, or `manage_calendars` and `validate_calendar_event_access()` on its event. A product's ticket: role < 3 or `manage_ecommerce` (`pg_check_in_allowed()`). (confirmed 1, 2026-12-25)
 - Undo: role 2 (Manager) or above (`pg_check_in_may_undo()`).
 
 ## What is picked?
@@ -28,7 +28,7 @@ module: event_check_in
 
 ## What else does the screen do?
 - Counts "N of M checked in" for the pick: used against valid + used, read again every 15 s while the screen is on. A date that is over is listed last as "Ended" and says so (`pg_check_in_date_ended()`).
-- The date's guests with their search, filters and file: `event-check-in-list.md`.
+- The date's guests with their search, filters and file: `event-check-in-list.md`. A member by their number: `event-check-in-member.md`.
 - A code typed while a scan is answered stays in the field, unsent. Answers after a pick change are dropped.
 - The camera: the shared scanner, on iPhone and Firefox too (`core/qr-code-scanner.md`). A ticket in view is read again 1 s after no answer or "failed"; of several codes in view none is read. Without a camera the reason is said and the code is typed.
 - A request ends after 10 s without an answer; until then the card says "Checking…".

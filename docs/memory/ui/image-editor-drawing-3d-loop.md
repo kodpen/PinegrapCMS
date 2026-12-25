@@ -29,7 +29,7 @@ module: drawing_3d_loop
 - A Workspace canvas has no Files: the button says so.
 
 ## What does a page do?
-- `includes/fn/picture_loop.php` holds the name's rule. `pg_picture_loop_page()`, over the finished page: an `<img>` of a `-loop.webp` whose still exists gets `data-pg-still`, and one script shows the still under `prefers-reduced-motion`, live. No `<picture>`: it would break ratio boxes, rows and `> img` rules. Not in an e-mail.
+- The names' rule stands in `includes/fn/turning_object.php`. `pg_picture_loop_page()` (`picture_loop.php`), over the finished page: an `<img>` of a `-loop.webp` whose still exists gets `data-pg-still`, and one script shows the still under `prefers-reduced-motion`, live. No `<picture>`: it would break ratio boxes, rows and `> img` rules. Not in an e-mail.
 - Rename both files alike, or the still is not found and the picture moves for everybody.
 
 Tests: `tests/drawing_3d_loop_test.php`.

@@ -614,7 +614,8 @@ function pg_subscription_operator_event_detail($kind, $detail, $date = null)
 
     if ((preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $notice['date'], $match) === 1)
         && checkdate((int) $match[2], (int) $match[3], (int) $match[1])) {
-        $reasons = array('vat_ended' => lang('the VAT id is no longer confirmed'), 'vat_confirmed' => lang('the VAT id is confirmed again'));
+        $reasons = array('vat_ended' => lang('the VAT id is no longer confirmed'), 'vat_confirmed' => lang('the VAT id is confirmed again'),
+            'exemption_ended' => lang('no tax exemption certificate is valid on that day'), 'exemption_valid' => lang('the tax exemption is valid'));
 
         return (string) call_user_func($date, mktime(0, 0, 0, (int) $match[2], (int) $match[3], (int) $match[1]))
             . (($notice['reason'] !== '') ? ' (' . $reasons[$notice['reason']] . ')' : '');
