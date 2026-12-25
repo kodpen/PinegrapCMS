@@ -99200,6 +99200,19 @@ const StyleDesigner = (function () {
         if (id) id.value = data.style_id;
     }
 
+    // Asks for the site search lines of the pages a save brought to the site
+    // (update_search_index.php). Nothing waits for it: the run goes on when
+    // the editor moves to the new design's address, and one that does not
+    // come is made up for by the next scheduled run.
+    function _sdSearchNewPages(form) {
+        var token = form.querySelector('input[name="token"]');
+        if (!token) return;
+        var fd = new FormData();
+        fd.append('token', token.value);
+        fd.append('new_pages', '1');
+        fetch('update_search_index.php', { method: 'POST', body: fd, credentials: 'same-origin', keepalive: true }).catch(function () {});
+    }
+
     // The options of a save asked for before its new pages got their ids
     // (`pages`, the answer's): the pages held back go by their new keys, and
     // the caller is told of every page by the key it knows.
@@ -99364,6 +99377,7 @@ const StyleDesigner = (function () {
         // What the save did, told on screen and to the caller. `take` is left
         // out when the answer was taken in before.
         var _tell = function (data, opts, take) {
+            if (data.search_new) _sdSearchNewPages(form);
             // successMessage may be worked out from what the server did.
             var _okMsg = (typeof opts.successMessage === 'function') ? opts.successMessage(data) : opts.successMessage;
             var _okDur = _okMsg ? 4500 : 2500;

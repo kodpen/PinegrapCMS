@@ -1419,16 +1419,31 @@ function pg_search_index_delta_new_targets()
     $codes = array();
 
     foreach (pg_search_open_lists() as $open) {
-        foreach (array_chunk(pg_search_open_list_records($open, isset($open['ids']) ? max(1, count($open['ids'])) : 500), 500) as $records) {
-            $urls = array();
+        $codes += pg_search_index_delta_new_of_list($open);
+    }
 
-            foreach ($records as $record) {
-                $urls[] = "'" . e($record['url']) . "'";
-            }
+    return $codes;
+}
 
-            $rows = (array) db_values("SELECT url FROM search_items WHERE url IN (" . implode(', ', $urls) . ")");
-            $codes += pg_search_index_delta_new($records, $rows);
+/**
+ * The records one of those lists shows that have no row in the index yet.
+ *
+ * @param array $open an entry of pg_search_open_lists()
+ * @return array reference code => true
+ */
+function pg_search_index_delta_new_of_list(array $open)
+{
+    $codes = array();
+
+    foreach (array_chunk(pg_search_open_list_records($open, isset($open['ids']) ? max(1, count($open['ids'])) : 500), 500) as $records) {
+        $urls = array();
+
+        foreach ($records as $record) {
+            $urls[] = "'" . e($record['url']) . "'";
         }
+
+        $rows = (array) db_values("SELECT url FROM search_items WHERE url IN (" . implode(', ', $urls) . ")");
+        $codes += pg_search_index_delta_new($records, $rows);
     }
 
     return $codes;
