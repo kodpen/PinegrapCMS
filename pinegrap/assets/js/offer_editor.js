@@ -1281,7 +1281,7 @@
             S.actions = [newAction('discount product', { value: 100, target: 'cheapest' })];
         } else if (key === 'groupcheapest') {
             S.conditions = [{ type: 'product group', group_ids: firstGroup ? [firstGroup] : [], quantity: 3 }];
-            S.actions = [newAction('discount product', { value: 100, target: 'cheapest' })];
+            S.actions = [newAction('discount product', { value: 100, target: 'cheapest', group: true })];
         } else if (key === 'bigcart') {
             S.conditions = [{ type: 'cart quantity', quantity: 3 }];
             S.actions = [newAction('discount shipping', { value: 100, shipping_method_ids: allMethods() })];
