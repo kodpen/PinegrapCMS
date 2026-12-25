@@ -15,7 +15,8 @@ description: Decisions made, product part 386 (2026-12-25, architect): the updat
 - The open version's own updater writes the download to disk: peak 2 MB while downloading, 14 MB at its highest step (confirmed 1, 2026-12-25). Its 120 s limit needs 4.3 Mbit/s for 64 MB.
 - 2026.4.10 downloads a file by a fixed name (`pg_update_package_file()`); the open version asks `/releases/latest` (`platform/vendor-api-update.md`). 2026.4.10 has no upload by hand.
 - Two ways by hand, both walked: the new `download_assistant.php` copied over the old one and opened (with a sandbox's keys; the real keys not tried); the package unpacked over the site, then `pinegrap/install/` opened.
-- Rule: nothing a site reads leaves the package on a session's word; what goes out and the size limit are the owner's, asked on 2026-12-26 with these figures. The release workflow reports the package's size and growth.
+- Taking the sources out as well gives 62.2 MB, built and measured: the designer's own sources are read on every site and stay.
+- What the package holds is the owner's: `decisions-made-product-385.md` (nothing changes). The release workflow reports the package's size and growth and refuses nothing.
 
 ## What does a restore do when the disk fills? (holds the release)
 - Everything that can fail happens before the swap; the swap is renames; the old tables and files are dropped last. A stop before the swap names the megabytes missing.

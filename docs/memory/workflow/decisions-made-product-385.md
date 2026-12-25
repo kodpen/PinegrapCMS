@@ -1,6 +1,6 @@
 ---
 name: decisions-made-product-385
-description: Decisions made, product part 385 (2026-12-26, owner, to the architect): an agent's hourly wake limit typed in its own form; no bridge release for the released version's updater
+description: Decisions made, product part 385 (2026-12-26, owner; poll 544): an agent's hourly wake limit typed in its own form; no bridge release, and the update package stays as it is
 ---
 
 ## Where are the rules and the earlier parts?
@@ -19,7 +19,12 @@ description: Decisions made, product part 385 (2026-12-26, owner, to the archite
 - Found by the release trial: the updater of 2026.4.10 holds the whole package in memory. With the package of 2026-12-25 (68.4 MB) 20 of 150 downloads broke at `memory_limit` 128M; the screen said nothing (the bar at 40 %, "Downloading…"); the site stayed whole and a second press went through (confirmed 1, 2026-12-25; nginx, PHP-FPM 8.3).
 - The architect named one more way: a small release on the old line whose only change is an updater that streams the download, served first to sites on 2026.4.10.
 - Owner (2026-12-26): "ara sürüm gerek yok", then "sorun 2026.11.0 da çözülüyorsa yeterli".
-- Rule: no bridge release. The release notes say what to do when the bar stays. The measurements and what is the owner's to choose: `decisions-made-product-386.md`.
-- No language and no design template leaves the update package without the owner's word.
+- Rule: no bridge release. The release notes say what to do when the bar stays, and the two ways by hand.
+
+## What does the update package of 2026.11.0 hold, and what are old sites served? (owner, 2026-12-26, agent channel poll 544, message 8825)
+- Asked with the measurements of `decisions-made-product-386.md` and four choices. Owner: "Hiçbir şey değişmesin".
+- Not chosen: the old sites' file standing still at 2026.11.0 (the architect's recommendation); the vendor's tool changed to reach 64 MB; the sources taken out as well.
+- Rule: the package is as the vendor's tool builds it; no file leaves it, the tool is not changed and no step of ours follows it. A site on the released version always receives the newest package.
+- Known with it: at 128M some downloads of the old updater break and more will as the package grows; the site stays whole.
 
 Related: docs/memory/workspace/agent-wake-waits.md, docs/memory/platform/update-package-extraction.md, docs/memory/workflow/decisions-made-schema-121.md
