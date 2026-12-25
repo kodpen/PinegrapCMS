@@ -21,7 +21,7 @@ module: csv_rows_in_cells
 - LibreOffice with the wrong separator (`"name"",""price"`, tried with LibreOffice 24) takes other quotes off and is always refused.
 
 ## What cannot be seen?
-- One unpaired quote right after a `;` or at the start of a line (`&nbsp;"x`) leaves no trace and stays lost. In 24,000 made-up files read back against their originals this was the only silent change.
+- A quote lost where a text has an unpaired one: right after a `;`, at the start of a line (`&nbsp;"x`), or beside a stray `="`. In 24,000 made-up files, full of such texts on purpose, 37 came back so, 6,854 whole, and the rest were refused.
 
 ## Who reads through it?
 - Every caller of `pg_csv_open()`: products, contacts, users, submitted forms, campaign profiles, key codes, tracking numbers, order payments, supplier feeds.
