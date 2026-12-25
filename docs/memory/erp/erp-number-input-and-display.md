@@ -9,7 +9,7 @@ description: How the ERP reads typed quantities, amounts and rates and writes fi
 - Never `str_replace(',', '.')` and never `erp_fx_rate_in()` for a quantity: the rate reader always takes the last separator as the decimal one.
 - The return screen (`add_erp_return.php`) reads each line's quantity with it; a figure with a minus sign is 0, so the line is not returned (before, `str_replace` read `1.250,5` as 1.25; #3643).
 - The scripts follow the same rule through `data-decimal-comma` on the form: `erp_invoice_editor.js` for the invoice and waybill editors (`invoice_form.php`, `waybill_form.php`), the expense form's own script (`add_erp_expense.php`).
-- Amounts are read by `erp_kurus()` (the last separator with at most two digits behind it is the decimal one), rates by `erp_fx_rate_in()`.
+- Amounts are read by `erp_kurus()` (three or more digits behind the last mark: `erp-price-more-than-two-decimals.md`), rates by `erp_fx_rate_in()`.
 
 ## How are figures written on screens and documents?
 - Separators follow the panel language, not the store's country: `erp_number_separators()` → `pg_number_separators()`, read from the language file (tr 1.234,56 · en 1,234.56 · fr 1 234,56 with a no-break space).

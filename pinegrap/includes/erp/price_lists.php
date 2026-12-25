@@ -490,9 +490,11 @@ function erp_account_price_terms_read($value, $stored_price = null)
         return array('price' => 0, 'discount_rate' => 0.0, 'error' => lang(array('string' => '{var:1} is too large.', 'vars' => array(lang('Account price')))));
     }
 
-    $refusal = ($stored_price !== null)
-        ? pg_money_fraction_refusal(lang('Account price'), $price, erp_base_currency(), $stored_price, $value['price'] ?? '')
-        : pg_money_thousandth_refusal(lang('Account price'), $value['price'] ?? '', erp_base_currency());
+    $refusal = erp_price_decimals_refusal(lang('Account price'), $value['price'] ?? '', erp_base_currency());
+
+    if (($refusal === '') && ($stored_price !== null)) {
+        $refusal = pg_money_fraction_refusal(lang('Account price'), $price, erp_base_currency(), $stored_price, $value['price'] ?? '');
+    }
 
     if ($refusal !== '') {
         return array('price' => 0, 'discount_rate' => 0.0, 'error' => $refusal);
