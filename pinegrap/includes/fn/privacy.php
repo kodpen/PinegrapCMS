@@ -1398,6 +1398,8 @@ function pg_privacy_erase_tables()
             // later reads it as the two required documents accepted.
             'legal_acceptance'         => null,
             'notes'                    => null,
+            // The person's own key code, whose notes may name them.
+            'key_code'                 => '',
             'user_id'                  => 0,
             'contact_id'               => 0,
         )),

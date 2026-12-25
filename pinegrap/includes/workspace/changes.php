@@ -6820,6 +6820,9 @@ function ws_change_write_order($viewer, $action, $record, $values)
 
                 return array('ok' => false, 'error' => $restore_answers[$restore_refusal] ?? lang('Only cancelled orders can be restored.'), 'id' => 0);
             }
+
+            // Its one-use key code stays with the order that used it since.
+            $notice = trim($notice . ' ' . pg_order_key_code_elsewhere_text((int) $record['id']));
         } else {
             // Only while the order still has the status it was read with: a
             // cancellation that came in between is not written over by hand.

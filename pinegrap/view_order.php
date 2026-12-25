@@ -375,6 +375,11 @@ if (!$_POST) {
     $transaction_id = $row['transaction_id'];
     $authorization_code = $row['authorization_code'];
     $special_offer_code = $row['special_offer_code'];
+    // The key code behind the offer code, when it is another word.
+    $order_key_code = (string) ($row['key_code'] ?? '');
+    if (pg_offer_codes_same($order_key_code, $special_offer_code)) {
+        $order_key_code = '';
+    }
     $referral_source_code = $row['referral_source_code'];
     $reference_code = $row['reference_code'];
     $tracking_code = $row['tracking_code'];
@@ -3123,6 +3128,7 @@ if (!$_POST) {
                     ' . ($order_is_local ? pg_order_view_kv(lang('Sold by'), $output_order_user) : '') . '
                     ' . $output_cancellation_rows . '
                     ' . pg_order_view_kv(lang('Special Offer Code'), h($special_offer_code) . ($order_offers['typed'] ? '<span class="pg-kv-note">' . h(lang('Applied')) . '</span>' : '')) . '
+                    ' . pg_order_view_kv(lang('Key Code'), h($order_key_code)) . '
                     ' . pg_order_view_offers_row($order_offers['names']) . '
                     ' . pg_order_view_kv(lang('Reference Code'), ((string) $reference_code !== '') ? '<span id="pg_order_reference_code" class="pg-tabular">' . h($reference_code) . '</span> <span class="pg-copy">' . pg_copy_button($reference_code, lang('Copy the reference code'), 'pg_order_reference_code') . '</span>' : '') . '
                     ' . $output_currency_code_row . '
@@ -3738,6 +3744,11 @@ if (!$_POST) {
         $restored_subscriptions = pg_order_subscriptions_not_restarted_text(pg_order_subscriptions_stopped_count($order_id));
         if ($restored_subscriptions !== '') {
             $liveform->add_notice(h($restored_subscriptions));
+        }
+
+        $restored_key_code = pg_order_key_code_elsewhere_text($order_id);
+        if ($restored_key_code !== '') {
+            $liveform->add_warning(h($restored_key_code));
         }
 
         // The restore stands without the e-mail to the customer; staff tell

@@ -37,7 +37,7 @@ function pg_order_complete_columns()
         'payment_installment', 'installment_charges', 'commission', 'order_date', 'user_id', 'special_offer_code',
         'last_modified_timestamp', 'transaction_id', 'paid_at', 'authorization_code', 'tracking_code',
         'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'affiliate_code', 'ip_address',
-        'checkout_page_id', 'charged_currency', 'charged_rate', 'payment_driver',
+        'checkout_page_id', 'charged_currency', 'charged_rate', 'payment_driver', 'key_code',
     );
 }
 
@@ -1229,6 +1229,12 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
         $values = pg_base_move_completion_values($order_id, (int) ($values['order_date'] ?? time())) + $values;
     }
 
+    // The key code itself, whatever its Report setting writes as the order's
+    // offer code: a cancellation frees it by this name.
+    if (((string) ($context['key_code']['code'] ?? '') !== '') && pg_schema_has('orders', 'key_code')) {
+        $values += array('key_code' => (string) $context['key_code']['code']);
+    }
+
     $query = pg_order_complete_query($order_id, $values);
 
     if ($query === null) {
@@ -1369,7 +1375,7 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
     // Only the request that completed the order uses the key code, redeems
     // the gift cards (a shortfall is e-mailed to the store) and writes the
     // affiliate's commission.
-    pg_order_complete_key_code($order_id, $context['key_code'], $context['created_user_id']);
+    pg_order_complete_key_code($order_id, $context['key_code'], $context['created_user_id'], $values['order_date']);
 
     // A single-use key from a WhatsApp message that touched this cart.
     if (!empty($context['key_code']['single_use'])) {
@@ -5602,7 +5608,8 @@ function pg_order_complete_announce($order_id, $order_number, $total, array $bil
  * The key code a checkout's special offer code names, when it is one.
  *
  * @param string $code the order's special offer code
- * @return array|null id, offer_code, single_use, report; null for none
+ * @return array|null id, code (as the key code spells it), offer_code,
+ *                    single_use, report; null for none
  */
 function pg_order_key_code($code)
 {
@@ -5613,6 +5620,7 @@ function pg_order_key_code($code)
     $result = db_q(
         "SELECT
             id,
+            code,
             offer_code,
             single_use,
             report
@@ -5626,14 +5634,18 @@ function pg_order_key_code($code)
 /**
  * Uses up a single-use key code the completed order was placed with. The
  * offer code it stands for is a value of the completing UPDATE, settled by
- * the caller before the lock. A code that gave the order nothing stays good.
+ * the caller before the lock. A code that gave the order nothing stays good,
+ * and one that is off already is not written. The code takes the order's date
+ * as its time: a cancellation knows by it that the order, not a person,
+ * switched the code off (includes/fn/order_key_code.php).
  *
  * @param int        $order_id
  * @param array|null $key_code pg_order_key_code()
  * @param int        $actor    the signed-in user (0 for a guest or a service)
+ * @param int        $order_date the order_date the completion wrote
  * @return void
  */
-function pg_order_complete_key_code($order_id, $key_code, $actor)
+function pg_order_complete_key_code($order_id, $key_code, $actor, $order_date)
 {
     if (!$key_code || !$key_code['single_use']) {
         return;
@@ -5650,9 +5662,9 @@ function pg_order_complete_key_code($order_id, $key_code, $actor)
         SET
             enabled = '0',
             user = ?,
-            timestamp = UNIX_TIMESTAMP()
-        WHERE id = ?",
-        array((string) $actor, (string) $key_code['id'])) or output_error('Query failed.');
+            timestamp = ?
+        WHERE id = ? AND enabled = '1'",
+        array((string) $actor, (string) (int) $order_date, (string) $key_code['id'])) or output_error('Query failed.');
 }
 
 /**

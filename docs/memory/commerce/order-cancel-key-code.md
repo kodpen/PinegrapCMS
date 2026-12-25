@@ -1,6 +1,7 @@
 ---
 name: order-cancel-key-code
 description: A cancelled order frees its one-use key code, a restore uses it again (#20753): orders.key_code, a code staff switched off stays off, the notice when another order has it
+module: order_key_code
 ---
 
 ## What happens to a one-use key code when its order is cancelled?
@@ -15,7 +16,8 @@ description: A cancelled order frees its one-use key code, a restore uses it aga
 
 ## How is a code spent by an order told from one staff switched off?
 - By its time. The completion switches the code off with `key_codes.timestamp` = the order's `order_date`; every edit by staff, an import or the API writes its own time. A code is freed only when it is off and its time is the `order_date` of an order that names it.
-- So a code that staff saved after the order, or switched off before it, stays off. A code already off is not written by a completion.
+- So a code that staff saved after the order, or switched off before it, stays off. A code already off is not written by a completion. The files may land before the column: the time is written, the name is not, and nothing is freed.
+- A restore writes the order's date on the code again, so a second cancel frees it.
 - A write to `key_codes` that a person makes must set `timestamp`, and nothing may change `orders.order_date` of a placed order, or this stops holding.
 
 ## What when two orders have the same code?

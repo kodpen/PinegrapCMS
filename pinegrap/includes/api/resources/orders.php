@@ -114,6 +114,9 @@ function api_order_present($row, $items = null, $shipments = null) {
 			'to_record'        => isset($row['payment_to_record']) ? ((int)$row['payment_to_record'] === 1) : null
 		),
 		'offer_code' => $row['special_offer_code'],
+		// The key code the order was placed with, also when offer_code holds
+		// the offer's own code ('' for none; 2026.11.0).
+		'key_code'   => array_key_exists('key_code', $row) ? (string)$row['key_code'] : null,
 		// The number of instalments the card was charged in: 1 (or 0 on an
 		// order saved before a payment was taken) for a single payment.
 		'payment_installment' => isset($row['payment_installment']) ? (int)$row['payment_installment'] : 0,
@@ -368,7 +371,7 @@ function api_order_shipment_answers_present($rows, $base_url = '/') {
 // awaiting_payment, payment_driver payment.provider).
 function api_order_state_columns() {
 
-	return array('type', 'prices_include_tax', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at', 'gift_card_short', 'payment_driver', 'notes');
+	return array('type', 'prices_include_tax', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at', 'gift_card_short', 'payment_driver', 'notes', 'key_code');
 
 }
 
@@ -1282,7 +1285,10 @@ function api_orders_update($params) {
 
 	}
 
-	api_ok(api_order_present($row) + api_order_stock_put_back_notes($id) + ($cancelling ? api_orders_cancel_booking_answer(isset($outcome['booking']) ? $outcome['booking'] : null) : array()));
+	// A restored order whose one-use key code another order used meanwhile.
+	$key_code_note = $restoring ? pg_order_key_code_elsewhere_text($id) : '';
+
+	api_ok(api_order_present($row) + api_order_stock_put_back_notes($id) + (($key_code_note !== '') ? array('key_code_note' => $key_code_note) : array()) + ($cancelling ? api_orders_cancel_booking_answer(isset($outcome['booking']) ? $outcome['booking'] : null) : array()));
 
 }
 
@@ -2715,6 +2721,7 @@ function api_order_schema() {
 			'to_record'        => 'boolean?'
 		),
 		'offer_code' => 'string',
+		'key_code'   => 'string?',
 		'payment_installment' => 'integer',
 		'type'                => 'string?',
 		'cancelled_at'        => 'datetime?',
@@ -2806,6 +2813,8 @@ function api_order_schema() {
 		'booking' => 'OrderBooking?',
 		// The answer of a cancel of a booking's deposit order only, with booking.
 		'booking_note' => 'string',
+		// The answer of a restore only, when another order has its key code.
+		'key_code_note' => 'string',
 		// GET /orders/{id} of a marketplace order only.
 		'marketplace_notes' => array(array(
 			'note'   => 'string',

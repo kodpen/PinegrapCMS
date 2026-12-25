@@ -15054,6 +15054,16 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     // Only with tickets on; those waiting for a freed date are mailed.
     pg_order_event_places_cancelled($order_id);
 
+    // ── Free the order's one-use key code ──────────────────────────────
+    // A restore uses it again.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_key_code.php');
+    $freed_key_code = pg_order_key_code_move($order_id, 'free', $user_id);
+    if ($freed_key_code !== '') {
+        log_activity(pg_log_lang(array(
+            'string' => 'Order #{var:1}: the one-use key code {var:2} can be used again.',
+            'vars'   => array($order_log_number, $freed_key_code))));
+    }
+
     // ── The booking whose deposit the order holds ───────────────────────
     // Cancelled with it when the person said so; with nobody asked it stays
     // and its staff member is told. A restore does not book it again.
@@ -15848,6 +15858,16 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
 
     // The event places the cancellation gave back are taken again.
     pg_order_event_places_restored($order_id, $tickets_back);
+
+    // The one-use key code the cancellation freed, unless another order used
+    // it meanwhile (pg_order_key_code_elsewhere_text()).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_key_code.php');
+    $taken_key_code = pg_order_key_code_move($order_id, 'take', defined('USER_ID') ? (int) USER_ID : 0);
+    if ($taken_key_code !== '') {
+        log_activity(pg_log_lang(array(
+            'string' => 'Order #{var:1}: the one-use key code {var:2} is used up again.',
+            'vars'   => array(pg_order_log_number($cancelled_order), $taken_key_code))));
+    }
 
     // The stock the cancellation put back is taken again, as far as the
     // stock holds (pg_order_stock_take_again(): never more than went back).
