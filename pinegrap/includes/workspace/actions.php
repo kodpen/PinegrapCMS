@@ -231,54 +231,6 @@ function ws_action_flow_refused($result)
 }
 
 /**
- * "Describe it to AI" in New flow: a new draft flow of the person from one
- * sentence (ws_flow_ai_sketch()), never published here; publishing stays
- * theirs, on the canvas.
- *
- * @param array         $viewer
- * @param array         $request  sentence, channel_id (the new flow's home, optional)
- * @param callable|null $ask      messages => answer; pg_ai_chat() when null
- * @return array
- */
-function ws_action_flow_ai_sketch($viewer, $request, $ask = null)
-{
-    $sentence = $request['sentence'] ?? '';
-
-    if (!is_string($sentence)) {
-        return ws_action_error(lang('Write in a sentence what the flow should do.'), 'sentence');
-    }
-
-    // Add › Flow in a channel's composer makes it with that channel as its
-    // home; ws_flow_save() refuses one the person does not read.
-    $result = ws_flow_ai_sketch($viewer, $sentence, max(0, (int) ($request['channel_id'] ?? 0)), $ask);
-    $flow = $result['ok'] ? ws_flow_for($viewer, (int) $result['flow_id'], 'edit') : null;
-
-    return ws_action_flow_ai_sketch_answer($result, $flow ? ws_flow_detail($viewer, $flow) : null);
-}
-
-/**
- * What the New flow card reads of a drafted flow (pure): the flow to open
- * on the canvas, what is left to fix and the model's notes; a refusal in
- * words on the sentence field.
- *
- * @param array      $result ws_flow_ai_sketch()
- * @param array|null $flow   ws_flow_detail() of the new flow
- * @return array
- */
-function ws_action_flow_ai_sketch_answer($result, $flow)
-{
-    if (!$result['ok']) {
-        return ws_action_error((string) $result['error'], 'sentence');
-    }
-
-    if (!$flow) {
-        return ws_action_error(lang('That flow could not be found.'), 'sentence');
-    }
-
-    return ws_action_ok(array('flow' => $flow, 'problems' => array_values($result['problems']), 'notes' => array_values($result['notes'])));
-}
-
-/**
  * Only what a start of a run may carry: the client's token, which makes a
  * start sent twice (a double click, a request sent again after its answer
  * was lost) one run. It comes as start_token: `token` of a panel request is
@@ -408,7 +360,7 @@ function ws_flow_actions_without_workspace()
         'ws_bootstrap', 'ws_tick', 'ws_ref_search',
         'ws_flow_list', 'ws_flow_get', 'ws_flow_create', 'ws_flow_save',
         'ws_flow_publish', 'ws_flow_pause', 'ws_flow_resume', 'ws_flow_bin',
-        'ws_flow_template_setup', 'ws_flow_quick_setup', 'ws_flow_quick_check', 'ws_flow_ai_sketch',
+        'ws_flow_template_setup', 'ws_flow_quick_setup', 'ws_flow_quick_check',
         'ws_flow_template_save', 'ws_flow_template_update', 'ws_flow_template_bin',
         'ws_flow_run_start', 'ws_flow_run_now', 'ws_flow_runs_list', 'ws_flow_run_get',
         'ws_flow_run_cancel', 'ws_flow_step_mend', 'ws_flow_runs_again', 'ws_flow_box_try', 'ws_flow_trial', 'ws_flow_assist_preview', 'ws_flow_counts', 'ws_flow_tidy', 'ws_flow_web_address', 'ws_flow_variable_set',
@@ -1245,10 +1197,6 @@ function ws_handle_action($action, $request)
             }
 
             return ws_action_ok(array('problems' => $result['problems']));
-
-        // "Describe it to AI" in New flow: a draft flow from one sentence.
-        case 'ws_flow_ai_sketch':
-            return ws_action_flow_ai_sketch($viewer, $request);
 
         // A flow's draft saved as a template of the site, and a saved
         // template's title, help and group changed or binned by its saver or
@@ -2513,11 +2461,14 @@ function ws_handle_action($action, $request)
 
             // Written back in the encoding it was read in, byte order mark
             // and all, so the program it came from opens it as before.
-            $bytes = ws_file_text_encode($text, ws_file_text_source_encoding((int) $message['file_id']));
+            $made = ws_file_text_save_bytes($text, (string) $message['file_name'], ws_file_text_source_encoding((int) $message['file_id']), ($request['encoding'] ?? '') === 'utf-8',
+                (($request['as'] ?? '') === 'replace') ? ws_file_can_replace($viewer, $message, $channel) : ws_can_post_channel($viewer, $channel));
 
-            if ($bytes === null) {
-                return ws_action_error(lang('Some of the characters you wrote cannot be saved in this file\'s encoding. Remove them and save again.'));
+            if (!$made['ok']) {
+                return ws_action_error($made['error']) + array('code' => $made['code']);
             }
+
+            $bytes = $made['bytes'];
 
             // UTF-16 takes two bytes a letter: the file must still open.
             if (strlen($bytes) > WS_FILE_TEXT_MAX) {

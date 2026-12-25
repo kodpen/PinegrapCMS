@@ -16467,8 +16467,9 @@
         // read through the same api.php actions; its lines carry the place
         // "Workspace". Not the screen's composer, commands or mention list.
         // ref ({token, label, icon}): a record's tag put in the field once
-        // the talk is drawn ("Ask the assistant" of a row's menu).
-        showAssistant: function (key, ref) {
+        // the talk is drawn ("Ask the assistant" of a row's menu). guide
+        // ({text, examples}): what the talk opens with (New flow's card).
+        showAssistant: function (key, ref, guide) {
             var self = this;
             var rows = (BOOT.assistants && BOOT.assistants.rows) || [];
             var row = null;
@@ -16606,6 +16607,10 @@
                 });
 
                 if (self.assistantTalk) {
+                    if (guide) {
+                        self.assistantTalk.guide(guide);
+                    }
+
                     self.assistantTalk.focus();
                 }
 
@@ -22471,9 +22476,16 @@
                             return;
                         }
 
+                        store('');
+                    });
+
+                    // encoding: '' for the one the file was read in, or
+                    // 'utf-8' once the person took it for letters the other
+                    // has no place for.
+                    var store = function (encoding) {
                         save.disabled = true;
 
-                        api('ws_file_text_save', { message_id: message.id, file_id: data.file_id, text: area.value, as: data.can_replace ? 'replace' : 'send' }).then(function (result) {
+                        api('ws_file_text_save', { message_id: message.id, file_id: data.file_id, text: area.value, as: data.can_replace ? 'replace' : 'send', encoding: encoding }).then(function (result) {
                             instance.hide();
                             toast(data.can_replace ? t('file_replaced') : t('file_copy_sent'), 'success');
 
@@ -22484,9 +22496,21 @@
                             }
                         }).catch(function (error) {
                             save.disabled = false;
-                            fail(error);
+
+                            if (error.code !== 'encoding') {
+                                fail(error);
+                                return;
+                            }
+
+                            ask(error.message, t('file_text_utf8')).then(function (yes) {
+                                if (yes) {
+                                    store('utf-8');
+                                } else {
+                                    area.focus();
+                                }
+                            });
                         });
-                    });
+                    };
 
                     footer.appendChild(save);
 
@@ -44988,6 +45012,15 @@
                     if (!flowId) {
                         open.link.href = flowScreenAddress(flow.id);
                     }
+                },
+                // New flow's card asks for the assistant: the talk stands on
+                // the screen beneath, so the layer closes first.
+                onAssistant: function (guide) {
+                    flowLayerClose().then(function (gone) {
+                        if (gone) {
+                            app.showAssistant(app.assistantKey || '', null, guide);
+                        }
+                    });
                 },
                 onClose: function () {
                     flowLayerEnd(open);

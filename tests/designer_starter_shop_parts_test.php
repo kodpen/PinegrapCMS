@@ -69,7 +69,7 @@ function test_default_layouts_draw_reference_price_line()
 			. "createNode\\('content', \\{ contentType: 'paragraph',\\s*text: _sdMoney\\(0\\), cssClass: '[^']* mb-0',\\s*_bindings: \\{ text: '__price_formatted' \\} \\}\\),\\s*"
 			. "createNode\\('semantic', \\{ tag: 'div', cssClass: 'pg-hide-if-empty small text-body-secondary',\\s*customName: _sdT\\('Reference Price'\\) \\}, \\[\\s*"
 			. "createNode\\('semantic', \\{ tag: 'span', cssClass: 'me-1', customName: _sdT\\('Label'\\),\\s*text: _sdT\\('Lowest price of the last 30 days'\\),\\s*_bindings: \\{ text: '__reference_label' \\} \\}\\),\\s*"
-			. "createNode\\('semantic', \\{ tag: 'span', cssClass: '', customName: _sdT\\('Price'\\),\\s*text: _sdMoney\\(0\\),\\s*_bindings: \\{ text: '__reference_price' \\} \\}\\)\\s*\\]\\)\\s*\\]\\)/";
+			. "createNode\\('semantic', \\{ tag: 'span', cssClass: '', customName: _sdT\\('Price'\\),\\s*text: _sdMoney\\(0\\),\\s*_bindings: \\{ text: '__reference_price' \\} \\}\\)\\s*\\]\\)" . (($kind === 'catalog_listing') ? ',\s*\/\/ A sold-out' : '\s*\]\)') . '/';
 		pg_assert_same(1, preg_match($line, $case), $kind . ': the line under the price, in one box with it');
 		pg_assert_same(1, substr_count($case, "'__reference_price'"), $kind . ': one line');
 	}

@@ -352,7 +352,9 @@
 - decisions-made-product-336.md: Decisions made, product part 336 (2026-12-24): the owner on 3D drawings for the Artifact Canvas: a recipe out, a picture back, no drawing code inside, no words in a drawing, turning by a switch
 - decisions-made-product-337.md: Decisions made, product part 337 (2026-12-24): Import Submitted Forms may correct existing records with a preview and a file that puts them back (poll 482); the field kind Duration
 - decisions-made-product-338.md: Decisions made, product part 338 (2026-12-24): the owner on the 3D drawings plan: names of things by language, a Pinegrap Premium licence for both assistants, long drawings not waited for
+- decisions-made-product-339.md: Decisions made, product part 339 (2026-12-24, polls 483, 485, 487), owner: full card numbers warned about, never masked by a job; the currency sign by language; a new product earns commission
 - decisions-made-product-34.md: Decisions list, product part 34 (2026-11-05 night on): a review hides while its order is cancelled or its item refunded; folder access taken back on cancel; no private access in a bundle
+- decisions-made-product-340.md: Decisions made, product part 340 (2026-12-25, architect): a canvas key's ease, currencies with three decimals, a form finished after Save for Later, an account a form opened, a card's press
 - decisions-made-product-35.md: Decisions list, product part 35 (2026-11-05 on): live pictures of templates and designs, the installer's design step and 1440 px width, the ACP Bearer credential, a shopper's MCP consent
 - decisions-made-product-36.md: Decisions list, product part 36 (2026-11-06 on): one card per submitter in a form list (the Social template's People list)
 - decisions-made-product-37.md: Decisions list, product part 37 (2026-11-07 on): design templates get their own look, sector sections as palette block families first, and every shipped template one polishing round
@@ -433,6 +435,7 @@
 - decisions-made-schema-104.md: Decisions made, schema part 104 (2026-12-24, poll 480), owner: an ERP allocation in a closed period is never rewritten, a change is a row of the first open day; erp_settlements.changed_on
 - decisions-made-schema-105.md: Decisions made, schema part 105 (2026-12-24, polls 478 and 479), owner: bookings get rooms and devices, a course of visits and a longer visit as three plans; the three tables of rooms and devices
 - decisions-made-schema-106.md: Decisions made, schema part 106 (2026-12-24, poll 481), owner: the File Manager gets an Artifacts view of what was made in the Artifact Canvas; file_versions.artifact marks it
+- decisions-made-schema-107.md: Decisions made, schema part 107 (2026-12-24, polls 484 and 486), owner: an order keeps its own tax number and tax office; a set's part keeps its product form answers
 - decisions-made-schema-11.md: Decisions list, schema part 11 (2026-11-05 on): the access_scopes column of api_devices for a narrower scope asked on an OAuth refresh
 - decisions-made-schema-12.md: Decisions list, schema part 12 (2026-11-07 on): note groups, places, shares and PIN locks for Workspace notes (step N0); the agent registry and channel-agent tables (agent channel A3)
 - decisions-made-schema-13.md: Decisions list, schema part 13 (2026-11-08 on): agent channel switch (AC); channel memory and agent mark (A5); A7 undo; GitHub channel links (G2); carrier service on a shipping method (R2)

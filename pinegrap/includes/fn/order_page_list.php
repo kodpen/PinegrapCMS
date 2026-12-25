@@ -24,6 +24,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/advanced_filters.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_tab.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cart.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_card_data.php');
 
 /**
  * Who may read the list: the same right the screen asks for
@@ -42,7 +43,7 @@ function pg_order_page_list_allowed($user)
 function pg_order_page_list_state($state)
 {
     $state = is_array($state) ? $state : array();
-    $names = array('start_month', 'start_day', 'start_year', 'stop_month', 'stop_day', 'stop_year', 'status', 'type', 'profit', 'quick', 'product_id', 'product_bundles');
+    $names = array('start_month', 'start_day', 'start_year', 'stop_month', 'stop_day', 'stop_year', 'status', 'type', 'profit', 'quick', 'product_id', 'product_bundles', 'card_data');
 
     if (!empty($state['advanced_filters'])) {
         $names = array_merge($names, array('advanced_filters', 'billing_country_code'), array_keys(pg_order_advanced_filters_empty(true, true, true)));
@@ -436,6 +437,14 @@ function pg_order_page_list_filter(array $state, $user)
     $filter['product_id'] = pg_order_list_product_id($state['product_id'] ?? '');
     $filter['product_bundles'] = (($state['product_bundles'] ?? '') === '1') && pg_schema_has('order_item_components');
     $filter['where'] = $filter['where_period'] . pg_order_list_product_sql($filter['product_id'], pg_order_item_active_sql('order_items'), $filter['product_bundles']);
+
+    // The orders that need only their card's last four digits, as System
+    // Status links to them; read for whoever may see card data.
+    $filter['card_data'] = pg_order_card_data_filter_on($state, $user);
+
+    if ($filter['card_data']) {
+        $filter['where'] .= ' AND ' . pg_order_card_data_kept_where();
+    }
 
     // An open order nobody put a line in is no cart: on no status, and in no
     // count of what the filters hide.

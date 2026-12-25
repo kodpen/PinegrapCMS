@@ -2454,6 +2454,7 @@ function get_system_status_checks()
         'Marketplace Prices'       => 'Marketplace prices',
         'Unpaid Transfers'         => 'Transfers',
         'Card Orders'              => 'Card orders',
+        'Card Data'                => 'Card Data',
         'Automatic E-mails'        => 'Auto E-mails',
         'Taxed Gift Cards'         => 'Gift cards',
     );
@@ -2504,6 +2505,7 @@ function get_system_status_checks()
         'Marketplace Prices',
         'Unpaid Transfers',
         'Card Orders',
+        'Card Data',
         'Automatic E-mails',
         'Taxed Gift Cards',
     );
@@ -5329,6 +5331,26 @@ function get_system_status_checks()
                 OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $card_orders_bare['orders'][0]['id']
             );
         }
+    }
+
+    // Card data (includes/fn/order_card_data.php)
+    //
+    // A tile only while a gateway is chosen and an order needs no more than
+    // its card's last four digits. Reported, not scored; the list opens with
+    // these orders for staff to remove their card data.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_card_data.php');
+
+    $order_card_data = pg_order_card_data_status();
+
+    if ($order_card_data !== null) {
+        $output .= $makeIcon(
+            'bi-credit-card-2-front',
+            'fg-warning',
+            'Card Data',
+            pg_order_card_data_text($order_card_data['count']),
+            pg_format_number($order_card_data['count'], 0),
+            OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_order_card_data_orders_url($order_card_data['oldest'], time())
+        );
     }
 
     // Automatic e-mails nobody sends (includes/fn/automatic_mail_wait.php)
