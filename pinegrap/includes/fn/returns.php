@@ -6186,7 +6186,10 @@ function pg_return_commission_line($order_number, $voided, $stopped)
  *                       money of this refund already pays another invoice:
  *                       true, or the amount the screen asked about,
  *                       pg_refund_elsewhere_asks()), notify (false: the
- *                       customer is not mailed; left out, they are)
+ *                       customer is not mailed; left out, they are),
+ *                       money_to_buyer (of a manual refund, false: the mail
+ *                       names no amount; left out, as
+ *                       pg_return_refund_to_buyer() has it)
  * @param int   $user_id
  * @return array ok, error, code (why it was refused: not_installed,
  *               not_found, busy, not_received, order_cancelled (the
@@ -6641,7 +6644,9 @@ function pg_return_refund($return_id, $options, $user_id = 0)
 
     if ($notify && ($amount > 0)) {
         pg_mail_last_error('');
-        $mailed = pg_return_send_refund_mail($return['id'], $amount, $method, $credit);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_mail_tick.php');
+        $mailed = pg_return_send_refund_mail($return['id'], $amount, $method, $credit,
+            pg_return_refund_to_buyer($method, $options['money_to_buyer'] ?? null, $return), $reference);
         $mail_error = $mailed ? '' : trim(pg_mail_last_error());
     }
 
@@ -6859,16 +6864,17 @@ function pg_return_refund_backfill_values($audit_after, $refund_rows, $return_id
 }
 
 /**
- * The body of the mail that tells a customer their money was given back. The
- * amount is named only when it went to the buyer, through their payment or as
- * their store credit: one recorded by hand may have gone to somebody else, so
- * the mail says that the return was settled.
+ * The body of the mail that tells a customer their money was given back. Of
+ * money that did not go to the buyer it names neither the amount nor the
+ * reference, only that the return was settled.
  *
  * @param array $data customer, order_number, lines (name, quantity), amount
  *                    (plain text), by_payment (the money went back the way it
  *                    was paid), credit (what the store credit card holds,
- *                    plain text), without_goods (nothing was sent back),
- *                    from_name
+ *                    plain text), by_hand (the shop gave it back another way),
+ *                    reference (of a refund by hand, plain text), settled (the
+ *                    money did not go to the buyer), without_goods (nothing
+ *                    was sent back), from_name
  * @return string HTML
  */
 function pg_return_refund_mail_body($data)
@@ -6885,7 +6891,9 @@ function pg_return_refund_mail_body($data)
     };
 
     $vars = array(isset($data['order_number']) ? (string) $data['order_number'] : '', isset($data['amount']) ? (string) $data['amount'] : '');
-    $to_buyer = !empty($data['by_payment']) || ((string) ($data['credit'] ?? '') !== '');
+    $to_buyer = empty($data['settled']);
+    $by_hand = $to_buyer && !empty($data['by_hand']);
+    $reference = $by_hand ? trim((string) ($data['reference'] ?? '')) : '';
 
     if (!$to_buyer) {
         $intro = !empty($data['without_goods'])
@@ -6907,6 +6915,8 @@ function pg_return_refund_mail_body($data)
         . ((isset($data['credit']) && ((string) $data['credit'] !== '')) ? $paragraph(h(lang(array(
             'string' => 'The refund was added to your account as store credit of {var:1}. It is used at checkout when you are signed in.',
             'vars'   => array((string) $data['credit']))))) : '')
+        . ($by_hand ? $paragraph(h(lang('We gave the money back ourselves, for example by bank transfer.'))) : '')
+        . (($reference !== '') ? $paragraph('<strong>' . h(lang('Refund reference')) . ':</strong> ' . h($reference)) : '')
         . (!$to_buyer ? $paragraph(h(lang('Please contact us if you have any questions.'))) : '')
         . '<p style="margin:16px 0 0;color:#666;font-size:12px;">' . h(isset($data['from_name']) ? (string) $data['from_name'] : '') . '</p>'
         . '</div></body></html>';
@@ -6920,9 +6930,11 @@ function pg_return_refund_mail_body($data)
  * @param int    $amount minor units
  * @param string $method driver, manual or credit
  * @param int    $credit what the store credit card holds (method credit)
+ * @param bool   $to_buyer pg_return_refund_to_buyer()
+ * @param string $reference typed with a refund by hand (method manual)
  * @return bool sent or queued
  */
-function pg_return_send_refund_mail($return_id, $amount, $method, $credit = 0)
+function pg_return_send_refund_mail($return_id, $amount, $method, $credit = 0, $to_buyer = true, $reference = '')
 {
     $context = pg_return_mail_context($return_id);
 
@@ -6932,9 +6944,9 @@ function pg_return_send_refund_mail($return_id, $amount, $method, $credit = 0)
 
     // Staff or an application may be sending: the mail speaks the customer's
     // language, not theirs.
-    $mail = pg_order_mail_lang($context['language'], function () use ($context, $amount, $method, $credit) {
+    $mail = pg_order_mail_lang($context['language'], function () use ($context, $amount, $method, $credit, $to_buyer, $reference) {
         return array(
-            'subject' => in_array($method, array('driver', 'credit'), true)
+            'subject' => $to_buyer
                 ? lang(array('string' => 'Your refund for order #{var:1}', 'vars' => array($context['order_number'])))
                 : lang(array('string' => 'Your return for order #{var:1} is settled', 'vars' => array($context['order_number']))),
             'body'    => pg_return_refund_mail_body(array(
@@ -6944,6 +6956,9 @@ function pg_return_send_refund_mail($return_id, $amount, $method, $credit = 0)
                 // In the order's currency; the store credit stays in base.
                 'amount'       => pg_return_money_text($amount, $context['currency']),
                 'by_payment'   => ($method === 'driver'),
+                'by_hand'      => ($method === 'manual'),
+                'reference'    => $reference,
+                'settled'      => !$to_buyer,
                 'without_goods' => pg_return_without_goods($context['return']),
                 'credit'       => ($method === 'credit') ? pg_return_money_text($credit) : '',
                 'from_name'    => $context['from_name'],
