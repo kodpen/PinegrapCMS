@@ -755,7 +755,9 @@ function api_returns_update($params) {
 
 		$context['codes'] = pg_return_approval_codes(pg_return_previous_approvals((int)$row['id']));
 
-		$context['send_address'] = pg_return_send_address();
+		// A parcel nobody collected is on its way back: its customer is told
+		// that, and needs no address.
+		$context['send_address'] = pg_return_came_back($row) ? pg_return_came_back_text() : pg_return_send_address();
 
 	}
 

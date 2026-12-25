@@ -543,9 +543,23 @@ function pg_shipment_label_collect($order, $event_on, $other_labels, $return)
 }
 
 /**
+ * The first active outbound label of an address, which has one before
+ * another is made only when its parcel came back. Pure.
+ *
+ * @param int $ship_to_id
+ * @return string a scalar subquery's SQL, NULL without a label
+ */
+function pg_shipment_label_own_first_sql($ship_to_id)
+{
+    return "SELECT MIN(own.id) FROM shipment_labels AS own
+        WHERE (own.ship_to_id = '" . (int) $ship_to_id . "') AND (own.state = 'active') AND (own.is_return = '0')";
+}
+
+/**
  * pg_shipment_label_collect() for an order's address, read from the
  * database: the order's payment columns (each only where the schema has it)
- * and its other active outbound labels.
+ * and its other active outbound labels. The order's first label collects, so
+ * a parcel sent again collects when the one that came back was to.
  *
  * @param int  $order_id
  * @param int  $ship_to_id
@@ -578,7 +592,8 @@ function pg_shipment_label_collect_for($order_id, $ship_to_id, $return)
     $others = (int) db_value(
         "SELECT COUNT(*) FROM shipment_labels
         WHERE (order_id = '" . (int) $order_id . "') AND (ship_to_id <> '" . (int) $ship_to_id . "')
-            AND (state = 'active') AND (is_return = '0')");
+            AND (state = 'active') AND (is_return = '0')
+            AND (id < COALESCE((" . pg_shipment_label_own_first_sql($ship_to_id) . "), id + 1))");
 
     return pg_shipment_label_collect($order ?: array(), $event_on, $others, false);
 }
@@ -825,7 +840,8 @@ function pg_shipment_label_store($name, $document)
 }
 
 /**
- * The label rows of an address, newest first.
+ * The label rows of an address, newest first; came_back is 1 on one whose
+ * parcel the carrier brought back.
  *
  * @param int $ship_to_id
  * @return array
@@ -836,8 +852,10 @@ function pg_shipment_label_rows($ship_to_id)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_returned.php');
+
     return db_items(
-        "SELECT * FROM shipment_labels
+        "SELECT shipment_labels.*, " . pg_shipment_label_returned_sql() . " AS came_back FROM shipment_labels
         WHERE ship_to_id = '" . (int) $ship_to_id . "'
         ORDER BY created_at DESC, id DESC");
 }
@@ -856,7 +874,8 @@ function pg_shipment_label_rows($ship_to_id)
  *
  * @param bool       $ready   pg_shipment_labels_ready()
  * @param array|null $order   status of the address's order, null when none
- * @param int        $active  active labels of the kind on the address
+ * @param int        $active  active labels of the kind on the address, those
+ *                            whose parcel came back left out
  * @param string     $driver  pg_shipment_label_driver_pick()
  * @param bool       $return
  * @param string     $marketplace the name of the marketplace that makes the
@@ -966,9 +985,10 @@ function pg_shipment_label_create_check($ship_to_id, $return = false, $chosen = 
     }
 
     if ($order) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_returned.php');
         $active = (int) db_value(
             "SELECT COUNT(*) FROM shipment_labels
-            WHERE (ship_to_id = '" . (int) $ship_to['id'] . "') AND (state = 'active') AND (is_return = '" . ($return ? 1 : 0) . "')"
+            WHERE (ship_to_id = '" . (int) $ship_to['id'] . "') AND (state = 'active') AND (is_return = '" . ($return ? 1 : 0) . "') AND NOT " . pg_shipment_label_returned_sql()
             . (pg_shipment_labels_link_returns() ? " AND (order_return_id = '0')" : ""));
 
         $carrier = pg_shipment_label_carrier(isset($ship_to['method_carrier']) ? $ship_to['method_carrier'] : '', $ship_to['shipping_method_code']);
@@ -2359,6 +2379,7 @@ function pg_shipment_label_bulk_refusals($run)
 
 /**
  * The labels of the selected orders as one PDF, merged now and never kept.
+ * One whose parcel came back is not printed again.
  * An SVG label is drawn into a page of its own. A readable ZPL label (for a
  * thermal printer) is counted on a last page as part of the .zpl download
  * (pg_shipment_label_bulk_zpl()); a label that cannot be read or drawn is
@@ -2372,12 +2393,13 @@ function pg_shipment_label_bulk_pdf($order_ids)
     $out = array('ok' => false, 'error' => '', 'document' => '', 'count' => 0);
     $order_ids = array_values(array_filter(array_map('intval', (array) $order_ids)));
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_returned.php');
     $rows = ($order_ids && pg_shipment_labels_ready())
         ? db_items(
             "SELECT shipment_labels.*, orders.order_number
             FROM shipment_labels
             LEFT JOIN orders ON orders.id = shipment_labels.order_id
-            WHERE shipment_labels.order_id IN ('" . implode("','", $order_ids) . "')")
+            WHERE shipment_labels.order_id IN ('" . implode("','", $order_ids) . "') AND NOT " . pg_shipment_label_returned_sql())
         : array();
 
     $documents = array();
@@ -2508,12 +2530,13 @@ function pg_shipment_label_bulk_zpl($order_ids)
     $out = array('ok' => false, 'error' => '', 'document' => '', 'count' => 0, 'unreadable' => array());
     $order_ids = array_values(array_filter(array_map('intval', (array) $order_ids)));
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_returned.php');
     $rows = ($order_ids && pg_shipment_labels_ready())
         ? db_items(
             "SELECT shipment_labels.*, orders.order_number
             FROM shipment_labels
             LEFT JOIN orders ON orders.id = shipment_labels.order_id
-            WHERE shipment_labels.order_id IN ('" . implode("','", $order_ids) . "')")
+            WHERE shipment_labels.order_id IN ('" . implode("','", $order_ids) . "') AND NOT " . pg_shipment_label_returned_sql())
         : array();
 
     $documents = array();

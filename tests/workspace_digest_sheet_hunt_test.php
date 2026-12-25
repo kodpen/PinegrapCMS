@@ -85,7 +85,7 @@ function workspace_digest_sheet_hunt_test_shop($orders)
 	$db->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, type TEXT DEFAULT 'online', payment_method TEXT, transaction_id TEXT, paid_at INT, total INT, gift_card_short INT, erp_on_account INT DEFAULT 0, order_date INT)");
 	$db->exec('CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, order_id INT, complete INT)');
 	$db->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, quantity INT, shipped_quantity INT, show_shipped_quantity INT DEFAULT 1)');
-	$db->exec('CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, status TEXT, source TEXT, delivered_at INT)');
+	$db->exec('CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, status TEXT, source TEXT, delivered_at INT, status_at INT DEFAULT 0, shipped_at INT DEFAULT 0)');
 
 	foreach ($orders as $order) {
 		$db->prepare('INSERT INTO orders (id, status, payment_method, transaction_id, paid_at, total, gift_card_short, order_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')->execute($order);

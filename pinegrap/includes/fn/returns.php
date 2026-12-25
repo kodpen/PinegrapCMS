@@ -2517,14 +2517,22 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
 
         $shown = pg_return_present($return, $enabled, $format);
 
+        // Nothing to send: the buyer never had the goods.
+        $came_back = in_array($shown['status'], array('requested', 'approved'), true) && pg_return_came_back($return);
+
+        if ($came_back) {
+            $shown['came_back'] = true;
+            $shown['can_mark_sent'] = false;
+        }
+
         // Read once, and only for a return without a code.
-        if (($shown['status'] === 'approved') && !$shown['without_goods'] && pg_return_needs_address($shown['carrier_code'])) {
+        if (!$came_back && ($shown['status'] === 'approved') && !$shown['without_goods'] && pg_return_needs_address($shown['carrier_code'])) {
             $send_address = ($send_address === null) ? pg_return_send_address() : $send_address;
             $shown['send_to'] = $send_address;
         }
 
         // Who pays for sending the goods back, until they are on their way.
-        if (in_array($shown['status'], array('requested', 'approved'), true) && !$shown['without_goods']) {
+        if (!$came_back && in_array($shown['status'], array('requested', 'approved'), true) && !$shown['without_goods']) {
             $state = pg_return_delivery_state($order_id, $return['ship_to_id']);
             $shipping = pg_return_shipping_of($return, $state ? $state['window'] : null);
             $shown['shipping'] = pg_return_shipping_text($shipping['payer'], $shipping['carrier']);
@@ -2838,6 +2846,31 @@ function pg_return_address_text($code, $send_address)
 }
 
 /**
+ * Whether the goods of a return are with the carrier or the shop already,
+ * because no parcel of their delivery was collected.
+ *
+ * @param array $return order_returns row
+ * @return bool
+ */
+function pg_return_came_back($return)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_returned.php');
+
+    return pg_shipment_address_returned((int) ($return['ship_to_id'] ?? 0));
+}
+
+/**
+ * What the customer of such a return (pg_return_came_back()) reads instead of
+ * how to send the goods.
+ *
+ * @return string
+ */
+function pg_return_came_back_text()
+{
+    return lang('The carrier is bringing the parcel back to us, so there is nothing for you to send.');
+}
+
+/**
  * Whether an approval would tell the customer nothing about how the goods go
  * back: no carrier, no return code, no note and no address to name. Pure.
  *
@@ -2870,13 +2903,18 @@ function pg_return_approval_note_text()
  * sentence names the address to send them to (send_to), when there is one.
  * Who pays for it (shipping) stands before the words a code follows.
  *
- * @param array $return pg_return_present() row, with send_to, shipping
+ * @param array $return pg_return_present() row, with send_to, shipping,
+ *                      came_back (pg_return_came_back(): nothing to send)
  * @return array text, code
  */
 function pg_return_how($return)
 {
     if (!empty($return['without_goods'])) {
         return array('text' => pg_return_nothing_to_send_text(), 'code' => '');
+    }
+
+    if (!empty($return['came_back'])) {
+        return array('text' => pg_return_came_back_text(), 'code' => '');
     }
 
     $carrier = (string) $return['carrier'];
@@ -3838,11 +3876,12 @@ function pg_return_staff_move($return_id, $to, $options = array(), $user_id = 0)
         return array('ok' => false, 'error' => lang('Tell the customer why the return is rejected.'), 'code' => 'note_required', 'return' => null, 'mailed' => false);
     }
 
-    if (($to === 'approved') && pg_return_approval_needs_note($options, pg_return_send_address())) {
+    $before = pg_returns_ready() ? db_item("SELECT * FROM order_returns WHERE id = '" . (int) $return_id . "'") : null;
+
+    if (($to === 'approved') && pg_return_approval_needs_note($options, pg_return_send_address()) && !($before && pg_return_came_back($before))) {
         return array('ok' => false, 'error' => pg_return_approval_note_text(), 'code' => 'note_required', 'return' => null, 'mailed' => false);
     }
 
-    $before = pg_returns_ready() ? db_item("SELECT * FROM order_returns WHERE id = '" . (int) $return_id . "'") : null;
     $lock = $before ? pg_return_lock_name($before['order_id']) : '';
 
     if (($lock !== '') && ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 5)") !== 1)) {
@@ -4229,7 +4268,8 @@ function pg_returns_bulk_approve($return_ids, $user_id = 0)
  *                    send_to (pg_return_send_address(), told when there is
  *                    no code), shipping (the sentence on who pays
  *                    for sending them: pg_return_shipping_text()),
- *                    decision_note,
+ *                    decision_note, came_back (pg_return_came_back(): there
+ *                    is nothing to send),
  *                    can_mark_sent (the customer may say on the order page
  *                    that the parcel left), without_goods (nothing is to be
  *                    sent back), changed (said after the approval went out),
@@ -4274,6 +4314,10 @@ function pg_return_decision_mail_body($data)
         $how .= empty($data['without_goods']) ? h(pg_return_address_text($code, $data['send_to'] ?? '')) : '';
         $shipping = empty($data['without_goods']) ? (string) ($data['shipping'] ?? '') : '';
         $how .= ($shipping !== '') ? '<br>' . h($shipping) : '';
+
+        if (!empty($data['came_back'])) {
+            $how = h(pg_return_came_back_text());
+        }
     } else {
         $title = lang('About your return request');
         $intro = lang(array('string' => 'We could not accept your request to return items from order #{var:1}.', 'vars' => array($order_number)));
@@ -4288,7 +4332,7 @@ function pg_return_decision_mail_body($data)
         . (($items !== '') ? '<ul style="margin:0 0 12px;padding-left:20px;">' . $items . '</ul>' : '')
         . (($note !== '') ? $paragraph('<strong>' . h(lang('Note from the shop')) . ':</strong> ' . nl2br(h($note))) : '')
         . (($how !== '') ? '<p style="margin:0 0 12px;padding:12px;background:#eef6fb;border-radius:4px;">' . $how . '</p>' : '')
-        . (($approved && !empty($data['can_mark_sent']) && empty($data['without_goods'])) ? $paragraph(h(lang('Once the parcel is on its way, you can tell us so on your order page.'))) : '')
+        . (($approved && !empty($data['can_mark_sent']) && empty($data['without_goods']) && empty($data['came_back'])) ? $paragraph(h(lang('Once the parcel is on its way, you can tell us so on your order page.'))) : '')
         . (!$approved ? $paragraph(h(lang('Please contact us if you have any questions.'))) : '')
         . '<p style="margin:16px 0 0;color:#666;font-size:12px;">' . h(isset($data['from_name']) ? (string) $data['from_name'] : '') . '</p>'
         . '</div></body></html>';
@@ -4360,6 +4404,7 @@ function pg_return_send_decision_mail($return_id, $changed = false)
                 'decision_note' => (string) $return['decision_note'],
                 'without_goods' => $without_goods,
                 'changed'       => $changed,
+                'came_back'     => pg_return_came_back($return),
                 'can_mark_sent' => pg_return_mail_can_mark_sent(pg_returns_customer_enabled(), $context['user_id']),
                 'from_name'     => $context['from_name'],
             )),

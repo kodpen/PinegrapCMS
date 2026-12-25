@@ -100,6 +100,7 @@ function pg_return_shipping_text($payer, $carrier) { return 'You pay for sending
 function pg_shipping_carriers() { return array('aras' => array('name' => 'Aras Kargo')); }
 function pg_return_pieces_lines($lines) { return $lines; }
 function pg_return_order_lines($order_id, $ship_to_id = 0) { return array(); }
+function pg_return_came_back($return) { return false; }
 function pg_return_delivery_state($order_id, $ship_to_id, $today = '') { return null; }
 function pg_shipment_label_labelled_returns($order_id) { return array(1); }
 function pg_shipment_label_customer_offered($status, $has) { return $has && in_array($status, array('approved', 'shipped'), true); }
@@ -185,7 +186,7 @@ eval('function pg_announce() {}');
 foreach (array('returns', 'return_pieces') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
 	// The parts that read the whole shop have a stand-in above.
-	$source = preg_replace('/^function (pg_return_(pieces_lines|order_lines|delivery_state|refund_plan|money_text|refund_lock_names|customer_id|order_fully_refunded))\(/m', 'function shop_$1(', $source);
+	$source = preg_replace('/^function (pg_return_(pieces_lines|order_lines|delivery_state|refund_plan|money_text|refund_lock_names|customer_id|order_fully_refunded|came_back))\(/m', 'function shop_$1(', $source);
 	eval('namespace PgReturnsWithoutGoods; ' . preg_replace('/^<\?php/', '', $source));
 }
 
@@ -200,7 +201,7 @@ function shop(array $return = array(), array $items = array(11 => 2), $status = 
 	db::$keeps = true;
 	db::$meanwhile = null;
 
-	db::$con->exec("CREATE TABLE orders (id INT, order_number TEXT, status TEXT, user_id INT, billing_first_name TEXT, billing_last_name TEXT, total INT, gift_card_discount INT, refunded_amount INT, legal_acceptance TEXT)");
+	db::$con->exec("CREATE TABLE orders (id INT, order_number TEXT, status TEXT, user_id INT, billing_first_name TEXT, billing_last_name TEXT, billing_country TEXT, total INT, gift_card_discount INT, refunded_amount INT, legal_acceptance TEXT)");
 	db::$con->exec("CREATE TABLE order_items (id INT, order_id INT, product_id INT, product_name TEXT, quantity INT, saved_for_later INT DEFAULT 0)");
 	db::$con->exec("CREATE TABLE products (id INT, short_description TEXT)");
 	db::$con->exec("CREATE TABLE order_refunds (order_id INT, amount_cents INT, refund_type TEXT, transaction_id TEXT, notes TEXT, created_at TEXT)");
@@ -211,7 +212,7 @@ function shop(array $return = array(), array $items = array(11 => 2), $status = 
 		requested_by INT DEFAULT 7, decided_by INT DEFAULT 0, requested_at INT DEFAULT 0, decided_at INT DEFAULT 0, shipped_at INT DEFAULT 0, received_at INT DEFAULT 0,
 		refunded_at INT DEFAULT 0, closed_at INT DEFAULT 0, updated_at INT DEFAULT 0, refund_amount INT DEFAULT 0, refund_method TEXT DEFAULT '',
 		refund_reference TEXT DEFAULT '', refund_unclear INT DEFAULT 0, refund_due_notified_at INT DEFAULT 0, refund_overdue_notified_at INT DEFAULT 0)");
-	db::$con->exec("INSERT INTO orders VALUES (5, '1042', '" . $status . "', 7, 'Ann', 'Fox', 5000, 0, 0, '')");
+	db::$con->exec("INSERT INTO orders VALUES (5, '1042', '" . $status . "', 7, 'Ann', 'Fox', '', 5000, 0, 0, '')");
 	db::$con->exec("INSERT INTO products VALUES (1, 'Tulip bulbs'), (2, 'Mug'), (3, 'Gift set')");
 	db::$con->exec("INSERT INTO order_items (id, order_id, product_id, product_name, quantity) VALUES (11, 5, 1, 'bulbs', 3), (12, 5, 2, 'mug', 2), (13, 5, 3, 'set', 1)");
 
