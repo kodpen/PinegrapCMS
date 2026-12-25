@@ -9,7 +9,7 @@ description: Order view timeline events/sources, readonly form/gift-card blocks,
 |---|---|---|---|
 | Sipariş Oluşturuldu | bi-receipt | primary | `orders.order_date` |
 | Ödeme Alındı | bi-credit-card | success | `orders.paid_at`; `order_date` only when `paid_at` is 0 and `transaction_id` is set |
-| Kargoya Verildi / Tahmini kargo | bi-truck | info | `pg_shipment_timeline_steps()`: an address with a numbered parcel or `shipped_quantity > 0` is shipped on its earliest parcel `shipped_at`, else its `ship_date`; without one, the earliest `ship_date` as an estimate |
+| Kargoya Verildi / Tahmini kargo | bi-truck | info | `pg_shipment_timeline_steps()`: an address with a parcel that left (`units-to-send.md`) or `shipped_quantity > 0` is shipped on their earliest `shipped_at`, else its `ship_date`; else the earliest `ship_date` as an estimate |
 | Teslim Edildi / Tahmini teslim | bi-box-seam | success | the last parcel's `delivered_at` once all of the order arrived (below); until then the earliest `delivery_date` as an estimate |
 | İptal Edildi | bi-x-circle | danger | `orders.cancelled_at` (probe, 2026.1.26+) |
 
