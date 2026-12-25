@@ -450,3 +450,79 @@ JS
 	pg_assert_same(array(array('t1', 't7'), array('t7'), ''), $r['anew']);
 	pg_assert_same(array(2, 'used up'), $r['refused']);
 }
+
+// One drawing with both: its loop and its views come beside each other, a
+// movement asks for no new views, the views and a draft's full size keep the
+// loop, and a new colour ends the loop and lets the views go.
+function test_drawing_3d_turning_beside_a_loop()
+{
+	$r = drawing_3d_turning_test_node('require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_drawing3dloop.js') . ');
+Editor.inits[Editor.inits.length - 1].call(e);
+' . <<<'JS'
+var out = {}, films = [], known = answers, ID = 'abcdef0123456789abcdef0123456789', of;
+e.importApi = function () { return true; };
+e.showMessage = function () {};
+e.render = e.renderView = function () { for (var i = 0; i < 3; i++) { Editor.views[i].call(this); } };
+answers = function (body) {
+	if (body.action !== 'drawing3d_loop') { return known(body); }
+	films.push(JSON.parse(body.scene).items[0].move);
+	return { id: ID, state: 'done', wait: 0, message: '', details: '', loop: { seconds: 4, width: 640, height: 336, clear: true } };
+};
+function both() { var d = field1(), l = d.loop || {}; return [turned(), l.made ? l.made.id : '', l.of === d.id, (l.move || {}).bag || '']; }
+on();
+leave();
+wait(80).then(function () {
+	e.sel = ['l1'];
+	e.render();
+	of = field1().turn.of;
+	e.drawing3dMove('l1', 'bag', 'spin');
+	e.drawing3dLoopMake('l1');
+	e.render();
+	return wait(80);
+}).then(function () {
+	e.render();
+	leave();
+	return wait(80);
+}).then(function () {
+	out.both = [both(), films, turns.length, field1().turn.of === of];
+	out.moving = M.drawing3dTurnOf('{"items":[{"id":"bag","object":"bag","move":"spin"}]}', 'bag') === M.drawing3dTurnOf('{"items":[{"id":"bag","object":"bag"}]}', 'bag');
+	e.sel = ['l1'];
+	e.render();
+	touch('#111111');
+	return wait(80);
+}).then(function () {
+	out.changed = [both(), films.length, turns.length];
+	leave();
+	return wait(80);
+}).then(function () {
+	e.render();
+	out.anew = [both(), films.length, turns.length];
+	tell(out);
+});
+JS
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	drawing_3d_layer_test_ran($r);
+	$loop = 'abcdef0123456789abcdef0123456789';
+	pg_assert_same(array(array(array('bag', 't1', 36, ''), $loop, true, 'spin'), array('spin'), 1, true), $r['both']);
+	pg_assert_true($r['moving'], 'a movement is not a look');
+	pg_assert_same(array(array(array('bag', '', 0, ''), $loop, false, 'spin'), 1, 1), $r['changed'], 'of the older drawing by now');
+	pg_assert_same(array(array(array('bag', 't2', 36, ''), $loop, false, 'spin'), 1, 2), $r['anew'], 'the views come by themselves, a loop when asked for');
+}
+
+// The server's own full size keeps both.
+function test_drawing_3d_turning_settle_beside_a_loop()
+{
+	$doc = drawing_3d_layer_test_doc(array(drawing_3d_layer_test_layer('l1', true)));
+	$doc->layers[0]->drawing3d->turn = (object) array('item' => 'one', 'of' => 'x');
+	$doc->layers[0]->drawing3d->loop = (object) array('move' => (object) array('one' => 'spin'));
+	pg_drawing_3d_settle($doc, function () {
+		return array('id' => 1, 'url' => '/x.png');
+	}, 20, drawing_3d_layer_test_context());
+	$field = $doc->layers[0]->drawing3d;
+	pg_assert_same(array('final', 'one', 'spin'), array($field->kind, $field->turn->item, $field->loop->move->one));
+}

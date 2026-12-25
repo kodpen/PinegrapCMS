@@ -94,7 +94,7 @@
     var last = { scene: null, item: null, of: '' };
 
     // What a thing of a recipe looks like: its shape and colours, without
-    // its name, place and turn. '' when the recipe has no such thing.
+    // its name, place, turn and movement. '' when the recipe has no such thing.
     function drawing3dTurnOf(scene, item) {
         var thing;
 
@@ -106,7 +106,7 @@
 
         if (thing) {
             thing = Object.assign({}, thing);
-            ['id', 'at', 'turn'].forEach(function (k) { delete thing[k]; });
+            ['id', 'at', 'turn', 'move'].forEach(function (k) { delete thing[k]; });
         }
 
         last = { scene: scene, item: item, of: thing ? short(plain(thing)) : '' };

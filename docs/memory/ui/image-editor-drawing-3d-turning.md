@@ -33,4 +33,7 @@ module: drawing_3d_turning
 - `php tools/drawing_3d_stand_in.php --slow=12` shows the state line for long enough. A headless browser without a UTF-8 locale calls a download with a Turkish letter "download"; the name is right.
 - Tests: `tests/drawing_3d_turning_test.php`.
 
+## Can one drawing have a turning object and a loop?
+- Yes: "Movement" stands under "Turning object", one save writes both files. A movement is not part of what the thing looks like (`M.drawing3dTurnOf()`), so it orders no new views. A new colour orders new views when the drawing is left; the loop is made again only by its button.
+
 Related: docs/memory/ui/image-editor-drawing-3d.md, docs/memory/ui/image-editor-drawing-3d-hand.md, docs/memory/platform/drawing-3d-client.md
