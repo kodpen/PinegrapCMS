@@ -4762,6 +4762,7 @@
     "no full check has finished yet": "henüz tamamlanmış bir tam denetim yok",
     "no header": "başlık yok",
     "no job with it": "onunla çalışan görev yok",
+    "no key code was created for the custom form submission ({var:1}), because the offer ({var:2}) of the form is switched off or over": "özel form gönderimi ({var:1}) için anahtar kod oluşturulmadı, çünkü formun teklifi ({var:2}) kapalı ya da süresi dolmuş",
     "no limit": "limit yok",
     "no longer an offer": "artık bir teklif değil",
     "no longer on the count": "artık sayımda değil",
