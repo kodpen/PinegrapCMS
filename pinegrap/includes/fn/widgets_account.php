@@ -2238,7 +2238,8 @@ function _pg_acct_staff_url($staff_page_id)
 // pg_booking_customer_section_html()), store_credit (shop sites: the
 // balance, the cards with the orders that spent them and the reward points
 // conversion form, pg_credit_account_section_html()). Flags: has_orders,
-// no_orders, is_staff, has_bookings, has_upcoming_bookings,
+// no_orders, has_complete_orders and has_cancelled_orders (which of the two
+// kinds the history holds), is_staff, has_bookings, has_upcoming_bookings,
 // has_past_bookings, has_store_credit, has_store_credit_cards,
 // has_subscriptions, has_tickets; section store_credit_convert: the points
 // conversion form alone; section tickets (shop sites: the orders holding
@@ -2290,7 +2291,8 @@ function _pg_my_account_extras($logged_in, $cfg = array())
     // page, for a list of the member's orders (pg_sw_list_account_rows()).
     $out = array('links' => $links, 'sections' => array('order_history' => '', 'subscriptions' => '', 'bookings' => '', 'store_credit' => '',
                                                         'store_credit_convert' => '', 'tickets' => '', 'referral' => '', 'referral_link' => '', 'volunteering' => '', 'requests' => ''),
-                 'flags' => array('has_orders' => false, 'no_orders' => true, 'is_staff' => false, 'has_bookings' => false,
+                 'flags' => array('has_orders' => false, 'no_orders' => true, 'has_complete_orders' => false, 'has_cancelled_orders' => false,
+                                  'is_staff' => false, 'has_bookings' => false,
                                   'has_upcoming_bookings' => false, 'has_past_bookings' => false, 'has_store_credit' => false,
                                   'has_store_credit_cards' => false, 'has_subscriptions' => false, 'has_tickets' => false,
                                   'has_referral' => false, 'can_refer' => false, 'referral_no_order' => false, 'referral_affiliate' => false,
@@ -2369,6 +2371,9 @@ function _pg_my_account_extras($logged_in, $cfg = array())
             $out['order_view_url'] = $view;
             $out['flags']['has_orders'] = true;
             $out['flags']['no_orders']  = false;
+            $cancelled = count(array_filter($orders, function ($o) { return $o['status'] === 'cancelled'; }));
+            $out['flags']['has_complete_orders']  = ($cancelled < count($orders));
+            $out['flags']['has_cancelled_orders'] = ($cancelled > 0);
         }
         // Balance, cards with the orders that spent them, and the points
         // conversion form, which comes back here with its notice.

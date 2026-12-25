@@ -503,6 +503,14 @@ function get_my_account($properties) {
         'update_address_book_url' => get_page_type_url('update address book'),
         'recipients' => $recipients));
 
+    // A layout file of the site's own from before the cancelled orders were
+    // given to it does not list them: they stand under it.
+    if ($canceled_orders) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_orders.php');
+        $render_context = pg_sw_render_context();
+        $output .= pg_my_account_cancelled_under($canceled_orders, pg_my_account_own_layout_source($page_id), !empty($render_context['email']));
+    }
+
     // The page asks before an address is removed, a site's own layout too.
     // It names the subscriptions delivered there.
     $recipients = pg_subscription_address_book_uses($recipients, USER_ID);
