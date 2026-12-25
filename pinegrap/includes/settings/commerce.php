@@ -38,6 +38,8 @@ $commerce_parts = array();
 // ── Enable Commerce ──
 // The module's switch stands above the rows, with its line while the store
 // is off: the rows' settings are kept but nothing on the site uses them.
+// What goes on without the shop is said under it.
+$commerce_goes_on = pg_shop_switch_goes_on_sentence(pg_shop_switch_goes_on(), $commerce_on);
 $commerce_head = '
     <div class="d-flex flex-column gap-3 mb-5">
         <div class="d-flex align-items-center gap-5">
@@ -45,7 +47,8 @@ $commerce_head = '
             <label class="pg-text-2" for="ecommerce">' . lang('Enable Commerce') . '</label>
         </div>' . ($commerce_on ? '
         <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="ecommerce_help">' . lang('Switched off, nothing can be bought: the cart and checkout pages stay empty, and product addresses answer "not found" to visitors and search engines until it is on again. Products and orders are kept.') . '</p>' : '
-        <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="ecommerce_help">' . lang('The store is off. These settings are kept but nothing on the site uses them until Commerce is enabled.') . '</p>') . '
+        <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="ecommerce_help">' . lang('The store is off. These settings are kept but nothing on the site uses them until Commerce is enabled.') . '</p>') . (($commerce_goes_on !== '') ? '
+        <p class="pg-field-help pg-text-meta ' . ($commerce_on ? 'fg-secondary' : 'fg-warning') . ' mb-0" id="ecommerce_goes_on">' . $commerce_goes_on . '</p>' : '') . '
     </div>';
 
 // What the checkout needs from other screens: an address takes its tax from a
