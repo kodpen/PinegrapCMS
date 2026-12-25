@@ -1215,8 +1215,8 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
 
             LEFT JOIN contacts ON user.user_contact = contacts.id
 
-            WHERE user.user_username = ?";
-        $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error(lang('Query failed.'));
+            WHERE " . pg_email_address_sql('user.user_username', $_SESSION['sessionusername']);
+        $result = db_q($query, array()) or output_error(lang('Query failed.'));
         $contact = mysqli_fetch_assoc($result);
     }
     $office_use_only_target_options = array();

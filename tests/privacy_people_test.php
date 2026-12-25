@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/email_sql.php');
+
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 if (is_file(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php')) {
@@ -142,7 +144,7 @@ function test_privacy_erase_where_with_a_shared_address()
 	pg_assert_same('(`contact_id` IN (8))', pg_privacy_erase_where(array('contact_id' => 'contact_ids'), $scope, 'orders'), 'a contact finds its own');
 	pg_assert_same('', pg_privacy_erase_where(array('contact_id' => 'contact_ids'), $scope, 'privacy_requests'), 'a request is tied by the address');
 	pg_assert_same('', pg_privacy_erase_where(array('contact_id' => 'contact_ids'), $scope, 'customer_rhythm'), 'a rhythm is the whole address\'s');
-	pg_assert_same("(`email` IN ('home@example.com'))", pg_privacy_erase_where(array('email' => 'emails'), array('emails' => array('home@example.com'))), 'not shared: as before');
+	pg_assert_same("(`email` = 'home@example.com')", pg_test_email_sql_plain(pg_privacy_erase_where(array('email' => 'emails'), array('emails' => array('home@example.com')))), 'not shared: as before');
 }
 
 // Every door gives the ticks on and stops when nobody is ticked, before

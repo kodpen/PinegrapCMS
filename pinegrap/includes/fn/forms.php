@@ -3371,8 +3371,8 @@ function get_login_region_content($login_region_id)
         $login_region_footer = $row['logged_in_footer'];
         $output_badge = '';
         // Get badge info for user.
-        $query = "SELECT user_badge AS badge, user_badge_label AS badge_label FROM user WHERE user_username = ?";
-        $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error(lang('Query failed.'));
+        $query = "SELECT user_badge AS badge, user_badge_label AS badge_label FROM user WHERE " . pg_email_address_sql('user_username', $_SESSION['sessionusername']);
+        $result = db_q($query, array()) or output_error(lang('Query failed.'));
         $row = mysqli_fetch_assoc($result);
         $badge = $row['badge'];
         $badge_label = $row['badge_label'];
@@ -4722,7 +4722,7 @@ function pg_filter_viewer_account()
 {
     $account = array('id' => 0, 'email_address' => '');
     if (isset($_SESSION['sessionusername']) == true) {
-        $result = db_q("SELECT user_id, user_email FROM user WHERE user_username = ?", array((string) $_SESSION['sessionusername'])) or output_error(lang('Query failed.'));
+        $result = db_q("SELECT user_id, user_email FROM user WHERE " . pg_email_address_sql('user_username', $_SESSION['sessionusername'])) or output_error(lang('Query failed.'));
         $row = mysqli_fetch_assoc($result);
         if (is_array($row)) {
             $account = array('id' => (int) $row['user_id'], 'email_address' => (string) $row['user_email']);

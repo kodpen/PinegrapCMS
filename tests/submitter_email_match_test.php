@@ -45,7 +45,7 @@ function test_submitter_email_match_endpoints_use_helper()
 		pg_assert_same(0, preg_match_all('/mb_strtolower\(\s*USER_EMAIL_ADDRESS\s*\)/', $source), $file . ': no lowercased comparison');
 		pg_assert_same($count, preg_match_all('/pg_email_address_matches\(\s*pg_proven_email_address\(\s*USER_ID\s*,\s*USER_EMAIL_ADDRESS\s*\)\s*,\s*\$submitter_email_address\s*\)/', $source), $file . ': submitter checks use the helper');
 		pg_assert_same(0, preg_match_all('/OR \(email_address = /', $source), $file . ': no watcher lookup on a bare address');
-		pg_assert_same($count, preg_match_all("/OR \\(\\(email_address = [^\\n]*\\) AND \\(email_address != ''\\)\\)/", $source), $file . ': watcher lookups by address skip a blank address');
+		pg_assert_same($count, preg_match_all("/OR \\(\\(\" \\. pg_email_address_sql\\('email_address', [^\\n]*\\) AND \\(email_address != ''\\)\\)/", $source), $file . ': watcher lookups by address skip a blank address');
 	}
 }
 
@@ -95,5 +95,5 @@ function test_submitter_email_match_designed_readers()
 
 	pg_assert_contains('$proven_email = pg_proven_email_address($user_id, $email);', $comments, 'the comments widget asks the proven address');
 	pg_assert_contains('pg_email_address_matches($proven_email, $submitter_email)', $comments, 'who manages the watchers');
-	pg_assert_contains("(email_address = '\" . e(\$proven_email) . \"')", $comments, 'who is a watcher');
+	pg_assert_contains("pg_email_address_sql('email_address', \$proven_email)", $comments, 'who is a watcher');
 }

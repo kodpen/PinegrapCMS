@@ -43,7 +43,7 @@ function pg_contact_bookings_read($contact_id, $contact, $scope)
     $whose = array();
 
     if ($email !== '') {
-        $whose[] = "bookings.email = '" . e($email) . "'";
+        $whose[] = pg_email_address_sql('bookings.email', $email);
     }
 
     $user_ids = array_map('intval', (array) db_values("SELECT user_id FROM user WHERE user_contact = '" . (int) $contact_id . "'"));

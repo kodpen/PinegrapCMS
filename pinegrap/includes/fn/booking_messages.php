@@ -408,7 +408,7 @@ function pg_booking_message_person($row)
 
     $email = trim((string) ($row['email'] ?? ''));
     $digits = pg_phone_search_national($row['phone'] ?? '');
-    $shared = ($email !== '') ? array("email = '" . e($email) . "'") : array();
+    $shared = ($email !== '') ? array(pg_email_address_sql('email', $email)) : array();
 
     // The digits in their order, whatever stands between them; the whole
     // number is compared by pg_booking_message_person_among().

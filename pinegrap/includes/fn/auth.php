@@ -8024,8 +8024,8 @@ function initialize_developer_security()
         // The user's stored unlock is read only for a page the list locks,
         // not on every request of a signed-in user.
         if (pg_developer_page_listed($file_name, $locked_pages, $pin)) {
-            $query = "SELECT user_devpasspin FROM user WHERE user_username = ?";
-            $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error(lang('Query failed.'));
+            $query = "SELECT user_devpasspin FROM user WHERE " . pg_email_address_sql('user_username', $_SESSION['sessionusername']);
+            $result = db_q($query, array()) or output_error(lang('Query failed.'));
             $row = mysqli_fetch_assoc($result);
             $devpasspin = is_array($row) ? $row['user_devpasspin'] : '';
 

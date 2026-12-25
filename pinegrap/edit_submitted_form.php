@@ -836,8 +836,8 @@ if (!$_POST) {
             // if a username was entered, then validate username
             } elseif ($liveform->get_field_value('form_editor_username') != '') {
                 // try to find a user with the username that was entered for the form editor
-                $query = "SELECT user_id FROM user WHERE user_username = ?";
-                $result = db_q($query, array((string) $liveform->get_field_value('form_editor_username'))) or output_error('Query failed.');
+                $query = "SELECT user_id FROM user WHERE " . pg_email_address_sql('user_username', $liveform->get_field_value('form_editor_username'));
+                $result = db_q($query, array()) or output_error('Query failed.');
                 
                 // if a user was found, then prepare SQL for updating form editor
                 if (mysqli_num_rows($result) > 0) {

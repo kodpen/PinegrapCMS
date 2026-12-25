@@ -272,7 +272,7 @@ function pg_submitted_form_complete(array $form, $user_id, $source = 'edit')
  */
 function pg_submitted_form_quick_editor($username)
 {
-    $result = db_q("SELECT user_id, user_username FROM user WHERE user_username = ?", array((string) $username));
+    $result = db_q("SELECT user_id, user_username FROM user WHERE " . pg_email_address_sql('user_username', $username));
     $editor = $result ? mysqli_fetch_assoc($result) : null;
 
     return ($editor && ((int) $editor['user_id'] > 0)) ? $editor : null;

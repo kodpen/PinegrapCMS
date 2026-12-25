@@ -5385,10 +5385,10 @@ function pg_order_complete_abandoned_campaigns($order_id, $contact_id, $billing_
                 OR
                 (
                     (email_recipients.contact_id = ?)
-                    OR (email_recipients.email_address = ?)
+                    OR (" . pg_email_address_sql('email_recipients.email_address', $billing_email_address) . ")
                 )
             )",
-        array((string) $order_id, (string) $contact_id, (string) $billing_email_address)) or output_error('Query failed.');
+        array((string) $order_id, (string) $contact_id)) or output_error('Query failed.');
 }
 
 /**

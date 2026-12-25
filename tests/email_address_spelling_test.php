@@ -31,11 +31,7 @@ function test_email_spelling_latin_is_untouched()
 		pg_assert_same($text, pg_email_one_spelling($text, false), $text);
 	}
 
-	pg_assert_same("user_email = 'ann@example.com'", pg_email_address_sql('user_email', 'ann@example.com'));
 	pg_assert_same("user_username = 'admin'", pg_email_address_sql('user_username', 'admin'));
-	pg_assert_same("c = 'o\\'neil@example.com'", pg_email_address_sql('c', "o'neil@example.com"));
-	// db_q() reads a ? in its query as a placeholder.
-	pg_assert_same("c = _utf8mb4 X'" . bin2hex('a?b@example.com') . "'", pg_email_address_sql('c', 'a?b@example.com'));
 	pg_assert_same('Ann@Example.com', pg_email_address_pasted('Ann@Example.com'));
 	pg_assert_same('', pg_email_one_spelling(null));
 	pg_assert_same('', pg_email_one_spelling(array('a@例え.jp')));
@@ -143,19 +139,31 @@ function test_email_spelling_comparisons()
 	}
 }
 
-// A lookup reads the stored spelling, and an old row in letters exactly: the
-// collation would take münchen.de for munchen.de.
+// A lookup compares the stored address exactly, a row written in letters
+// before there was one spelling included.
 function test_email_spelling_lookup_sql()
 {
+	$exact = 'CAST(LOWER(RTRIM(c)) AS BINARY)';
+
+	pg_assert_same("(c = 'ann@example.com' AND " . $exact . " = CAST('ann@example.com' AS BINARY))", pg_email_address_sql('c', 'Ann@Example.com '));
+	pg_assert_same("(c = 'o\\'neil@example.com' AND " . $exact . " = CAST('o\\'neil@example.com' AS BINARY))", pg_email_address_sql('c', "o'neil@example.com"));
+	// db_q() reads a ? in its query as a placeholder.
+	$mark = "_utf8mb4 X'" . bin2hex('a?b@example.com') . "'";
+	pg_assert_same('(c = ' . $mark . ' AND ' . $exact . ' = CAST(' . $mark . ' AS BINARY))', pg_email_address_sql('c', 'a?b@example.com'));
+
+	pg_assert_same("(c IN ('a@example.com', 'b@example.com') AND " . $exact . " IN (CAST('a@example.com' AS BINARY), CAST('b@example.com' AS BINARY)))",
+		pg_email_addresses_sql('c', array('A@example.com', 'b@example.com', 'a@example.com')));
+	pg_assert_same('(1 = 0)', pg_email_addresses_sql('c', array()));
+
 	if (!pg_email_idn_ready()) {
 		return;
 	}
 
-	$sql = "(c = 'a@xn--mnchen-3ya.de' OR (c = 'a@münchen.de' AND CAST(LOWER(c) AS BINARY) = CAST('a@münchen.de' AS BINARY)))";
+	$sql = "(c IN ('a@xn--mnchen-3ya.de', 'a@münchen.de') AND " . $exact . " IN (CAST('a@xn--mnchen-3ya.de' AS BINARY), CAST('a@münchen.de' AS BINARY)))";
 
 	pg_assert_same($sql, pg_email_address_sql('c', 'a@münchen.de'));
 	pg_assert_same($sql, pg_email_address_sql('c', 'a@xn--mnchen-3ya.de'));
-	pg_assert_same("c = 'a@xn--abc-.de'", pg_email_address_sql('c', 'a@xn--abc-.de'));
+	pg_assert_same("(c = 'a@xn--abc-.de' AND " . $exact . " = CAST('a@xn--abc-.de' AS BINARY))", pg_email_address_sql('c', 'a@xn--abc-.de'));
 }
 
 function test_email_spelling_search_finds_either()
