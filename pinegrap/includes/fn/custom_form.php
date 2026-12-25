@@ -4617,28 +4617,36 @@ function pg_cf_rule_value($liveform, $row)
 /**
  * Checks a field's visitor rules on a site submission (custom_form.php),
  * after its type checks, and marks the error on the liveform: the field's own
- * message when it has one, otherwise the standard refusal. Staff paths (the
- * panel edit, the API, MCP) never call this: the rules are about what a
- * visitor may send, and staff may record a past booking.
+ * message when it has one, otherwise the standard refusal. A visitor's edit
+ * on a record page is held to them too
+ * (pg_submitted_form_check_visitor_rules()). Staff paths (the panel edit, the
+ * API, MCP) never call this: the rules are about what a visitor may send, and
+ * staff may record a past booking.
  *
  * @param object $liveform
  * @param array  $field    the field's row, with `rules`
  * @param array  $fields   every field row of the form
  * @param bool   $submit   false when the visitor saves for later
+ * @param callable|null $value_of a field row => its answer; null reads the
+ *                         post (pg_cf_rule_value())
  */
-function pg_cf_check_rules($liveform, $field, $fields, $submit)
+function pg_cf_check_rules($liveform, $field, $fields, $submit, $value_of = null)
 {
     $rules = pg_cf_rules_clean(isset($field['rules']) ? $field['rules'] : '', (string)$field['type']);
     if (empty($rules) || $liveform->check_field_error($field['id'])) return;
 
-    $value = pg_cf_rule_value($liveform, $field);
+    if ($value_of === null) {
+        $value_of = function ($row) use ($liveform) {
+            return pg_cf_rule_value($liveform, $row);
+        };
+    }
+
+    $value = call_user_func($value_of, $field);
     if ((string)$field['type'] === 'date' && is_string($value) && trim($value) !== '') {
         $value = prepare_form_data_for_input($value, 'date');
     }
     $other = isset($rules['required_when'])
-        ? pg_cf_rule_answers($rules['required_when'], $fields, function ($row) use ($liveform) {
-            return pg_cf_rule_value($liveform, $row);
-        })
+        ? pg_cf_rule_answers($rules['required_when'], $fields, $value_of)
         : null;
 
     $verdict = pg_cf_rule_verdict($rules, $value, $other, pg_cf_rules_today(), $submit);

@@ -20,6 +20,7 @@ description: Who may edit or delete a submitted form from a site's form item vie
 - `pg_submitted_form_check_site_rules()` (`includes/forms/submitted_form_form.php`, pure) runs after `pg_submitted_form_check_field()` only when `$submitted_forms_manager` is false; it calls `pg_cf_max_length_error()`, `pg_cf_pattern_error()` and `pg_cf_option_value_error()`, which `custom_form.php` calls too.
 - A value equal to the stored one (`pg_submitted_form_stored_values()`) skips the length and pattern checks, and stored values count as options, so a record saved before a limit, pattern or option change still saves.
 - Reference, product and page fields are held by `pg_coll_check_field()` instead. A forms manager's edit is not held, as with the visitor rules (`designer/custom-form-field-rules.md`).
+- "Not before today" and "Require this field if" hold it too (`pg_submitted_form_check_visitor_rules()`, PR #20383), not for the record's form editor. A day left as stored passes, unless the save sends a draft; a field the page does not draw answers with its stored value. Before, a member moved a sent record to yesterday, or answered Yes and left out what Yes asks for.
 - Symptom fixed (#12708): a member posting the edit stored a value the site form would have refused.
 
 Tests: `tests/submitted_form_item_view_edit_test.php`, `tests/submitted_form_site_rules_test.php`.

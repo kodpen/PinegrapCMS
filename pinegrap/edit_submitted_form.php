@@ -900,7 +900,8 @@ if (!$_POST) {
                 maxlength"
             . ((function_exists('pg_cf_form_fields_has_column') && pg_cf_form_fields_has_column('validation_regex'))
                 ? ",\n                validation_regex,\n                validation_message"
-                : ",\n                '' AS validation_regex,\n                '' AS validation_message") . "
+                : ",\n                '' AS validation_regex,\n                '' AS validation_message")
+            . (pg_schema_has('form_fields', 'rules') ? ",\n                rules" : ",\n                '' AS rules") . "
              FROM form_fields
              WHERE
                 (page_id = '$page_id')
@@ -961,7 +962,11 @@ if (!$_POST) {
 
         // The questions the form's own rules hide for these answers: their
         // sender never saw them, so none of them is a missing answer.
-        $rule_hidden = pg_submitted_form_rule_hidden($page_id, $id, pg_submitted_form_posted_answers($liveform, $fields, $submitted_forms_manager));
+        $posted_answers = pg_submitted_form_posted_answers($liveform, $fields, $submitted_forms_manager);
+        $rule_hidden = pg_submitted_form_rule_hidden($page_id, $id, $posted_answers);
+
+        // What the form's visitor rules compare an edit from a record page with.
+        $rule_stored = $office_use_only_access ? array() : pg_submitted_form_rule_stored($id, $fields);
 
         // Loop through fields in order to validate them.
         foreach ($fields as $field) {
@@ -1050,6 +1055,14 @@ if (!$_POST) {
                 pg_submitted_form_check_site_rules($liveform, $field, $site_rule_kinds,
                     pg_submitted_form_option_values($field['id']),
                     pg_submitted_form_stored_values($id, $field['id']));
+            }
+
+            // Nor are the record's form editor and the staff held to "Not
+            // before today" and "Require this field if".
+            if (!$office_use_only_access) {
+                pg_submitted_form_check_visitor_rules($liveform, $field, $fields, $posted_answers + $rule_stored, $rule_stored, $rule_hidden,
+                    isset($_POST[$field['id']]) || isset($_FILES[$field['id']]),
+                    ($new_complete == 1) || ($pressed_button === 'save_button'), ($new_complete == 1) && !$complete);
             }
         }
 

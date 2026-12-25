@@ -695,7 +695,8 @@ function pg_submitted_form_list_field_filters($boxes, $state)
 
         foreach ($box['fields'] as $page_id => $field_id) {
             $condition = pg_submitted_form_list_field_condition($field_id, $value, !empty($box['reference']),
-                pg_submitted_form_list_named_option($box['choices'][$page_id] ?? array(), $value));
+                pg_submitted_form_list_named_option($box['choices'][$page_id] ?? array(), $value),
+                pg_submitted_form_list_stored_moment((string) ($box['choices'][$page_id]['type'] ?? ''), $value));
 
             if (!isset($filters[(string) $page_id])) {
                 $filters[(string) $page_id] = array('sql' => array(), 'params' => array());
@@ -1428,9 +1429,10 @@ function pg_submitted_form_list_named_option($choice, $value)
  * @param bool   $reference the field points at a collection's records: the
  *                          text may be in the title of the chosen one
  * @param array|null $named pg_submitted_form_list_named_option()'s answer
+ * @param string $moment    pg_submitted_form_list_stored_moment()'s answer
  * @return array array('sql' => condition, 'params' => its values)
  */
-function pg_submitted_form_list_field_condition($field_id, $value, $reference = false, $named = null)
+function pg_submitted_form_list_field_condition($field_id, $value, $reference = false, $named = null, $moment = '')
 {
     $field_id = (string) (int) $field_id;
 
@@ -1451,8 +1453,13 @@ function pg_submitted_form_list_field_condition($field_id, $value, $reference = 
     }
 
     $pattern = pg_list_like_pattern((string) $value);
-    $sql = 'EXISTS (SELECT 1 FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = ?) AND (' . pg_submitted_form_answer_text_sql() . ' LIKE ?))';
+    $sql = 'EXISTS (SELECT 1 FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = ?) AND (' . pg_submitted_form_answer_text_sql() . ' LIKE ?'
+        . (($moment !== '') ? ' OR form_data.data LIKE ?' : '') . '))';
     $params = array($field_id, $pattern);
+
+    if ($moment !== '') {
+        $params[] = pg_list_like_pattern($moment);
+    }
 
     if ($reference) {
         $sql .= ' OR (' . pg_submitted_form_list_reference_titles_sql('reference_field.id = ?') . ' LIKE ?)';
@@ -1461,6 +1468,33 @@ function pg_submitted_form_list_field_condition($field_id, $value, $reference = 
     }
 
     return array('sql' => '(' . $sql . ')', 'params' => $params);
+}
+
+/**
+ * A date or a time typed into a question's box the way the list shows it, as
+ * the answers store it: 26/12/2026 is 2026-12-26, 2:30 PM is 14:30. A date
+ * alone finds the whole day of a date and time field. Pure.
+ *
+ * @param string $type  the question's form_fields.type
+ * @param string $value the text in the box
+ * @return string '' for another type, for a text that is no whole date or
+ *                time, and for one typed as it is stored
+ */
+function pg_submitted_form_list_stored_moment($type, $value)
+{
+    $value = trim((string) $value);
+
+    if (($type === 'time') && validate_time($value)) {
+        $moment = prepare_form_data_for_input($value, 'time');
+    } elseif (($type === 'date and time') && validate_date_and_time($value)) {
+        $moment = prepare_form_data_for_input($value, 'date and time');
+    } elseif ((($type === 'date') || ($type === 'date and time')) && validate_date($value)) {
+        $moment = prepare_form_data_for_input($value, 'date');
+    } else {
+        return '';
+    }
+
+    return ($moment === $value) ? '' : (string) $moment;
 }
 
 /**
@@ -2044,7 +2078,7 @@ function pg_submitted_form_export_fields($page_id)
 
     $rows = array();
     $result = db_q(
-        "SELECT id, page_id, name, label, type, " . (pg_schema_has('form_fields', 'rules') ? 'rules' : "'' AS rules") . "
+        "SELECT id, page_id, name, label, type, " . (pg_schema_has('form_fields', 'rules') ? 'rules' : "'' AS rules") . (pg_coll_ready() ? ', collection_kind' : '') . "
         FROM form_fields
         WHERE (page_id IN (" . implode(', ', array_fill(0, count($page_ids), '?')) . ")) AND (type != 'information') AND (type != 'file upload')
         ORDER BY sort_order, id",
@@ -2065,7 +2099,7 @@ function pg_submitted_form_export_fields($page_id)
  *
  * @param string[] $page_ids the pages, in the list's order
  * @param array    $rows     form_fields rows (id, page_id, name, label,
- *                           type, rules) in each form's order
+ *                           type, rules, collection_kind) in each form's order
  * @return array list of array('id' => the first field's id, 'name', 'ids',
  *               'label' and 'type' of the first field, 'excel' => what the
  *               column holds: pg_submitted_form_export_type(), 'text' where
@@ -2099,17 +2133,21 @@ function pg_submitted_form_export_merge($page_ids, $rows)
 }
 
 /**
- * What a field's answers are in the Excel files: the number of a rating or
- * a scale, a date, else text. A text box stays text whatever was typed, so a
- * phone number keeps its first 0. Pure.
+ * What a field's answers are in the Excel files: the number of a rating, a
+ * scale or a Number field, a date, else text. A text box stays text whatever
+ * was typed, so a phone number keeps its first 0. Pure.
  *
- * @param array $field a form_fields row (type, rules)
+ * @param array $field a form_fields row (type, rules, collection_kind)
  * @return string 'number', 'date' or 'text', as pg_list_excel_capture() takes
  */
 function pg_submitted_form_export_type($field)
 {
     if (in_array($field['type'] ?? '', array('date', 'date and time'), true)) {
         return 'date';
+    }
+
+    if (pg_coll_field_kind($field['collection_kind'] ?? '', (string) ($field['type'] ?? '')) === 'number') {
+        return 'number';
     }
 
     return in_array(pg_cf_field_kind($field)['is'], array('rating', 'scale'), true) ? 'number' : 'text';
@@ -2372,7 +2410,8 @@ function pg_submitted_form_reference_text($kind, $data, $label_of = 'pg_sw_feed_
  * them (pg_submitted_form_export_row()), a date and a time in the site's
  * format, a rich text answer as its words. The cell holds the first 500
  * characters; "Export this view to Excel" writes the whole answer, a single
- * date as a date, a rating's or a scale's number as a number.
+ * date as a date, the number of a rating, a scale or a Number field as a
+ * number.
  *
  * @param array $field  a field of pg_submitted_form_export_fields(), with
  *                      'reference' (pg_submitted_form_reference_kinds()) the
@@ -2412,8 +2451,9 @@ function pg_submitted_form_answer_cell($field, $values)
         pg_list_cell(h((mb_strlen($text, 'UTF-8') > 500) ? rtrim(mb_substr($text, 0, 499, 'UTF-8')) . '…' : $text)),
         'text', $text);
 
-    if ((($field['excel'] ?? '') === 'number') && preg_match('/^[0-9]{1,2}$/', $text)) {
-        $cell = pg_list_cell_export($cell, 'number', (int) $text);
+    // A number of more digits than Excel holds (15) stays text.
+    if ((($field['excel'] ?? '') === 'number') && preg_match('/^-?[0-9]{1,15}(\.[0-9]+)?$/', $text, $decimals)) {
+        $cell = pg_list_cell_export($cell, 'number', isset($decimals[1]) ? (float) $text : (int) $text);
     }
 
     if (in_array($field['type'], array('date', 'date and time'), true)) {
