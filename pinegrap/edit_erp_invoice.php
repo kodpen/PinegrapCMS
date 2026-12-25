@@ -67,7 +67,7 @@ if ($_POST) {
     // the buyer's card and the e-mail.
     pg_request_single_values(array('erp_action', 'notes', 'snooze_until', 'settlement_id', 'remainder', 'over_allocated', 'fix_title', 'fix_tax_number', 'fix_tax_office', 'fix_address', 'fix_postcode',
         'fix_city', 'fix_district', 'fix_carrier_title', 'fix_carrier_vkn', 'recur_every', 'recur_first', 'recur_end', 'recur_mode', 'recurrence_id',
-        'mail_to', 'mail_subject', 'mail_message'));
+        'mail_to', 'mail_subject', 'mail_message', 'contact_address'));
 
     // Taking the invoice's public PDF address back (erp_invoice.php): the
     // address answers 404 from now on, and the next send makes a new one.
@@ -419,6 +419,27 @@ if ($_POST) {
         }
 
         go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query . '#erp-recurring');
+    }
+
+    // "Use this address" in the e-mail form: what is typed there stays, and
+    // the recipient follows the account's address.
+    if ((($_POST['erp_action'] ?? '') === 'mail') && isset($_POST['contact_address'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_account_address.php');
+
+        $used = pg_erp_account_address_use((int) $invoice['account_id'], $user, $_POST['contact_address']);
+        $mail_to = (string) ($_POST['mail_to'] ?? '');
+
+        $_SESSION['software']['erp_invoice_mail_result'][$invoice_id] = array('type' => $used['success'] ? 'notice' : 'error', 'text' => $used['text']);
+        // An empty recipient is left out, so the box starts with the invoice's
+        // recipient as on a first visit.
+        $_SESSION['software']['erp_mail_draft'][$invoice_id] = array_filter(array(
+            'to' => $used['success'] ? pg_erp_address_followed($mail_to, $used['before'], $used['after']) : trim($mail_to),
+        ), 'strlen') + array(
+            'subject' => (string) ($_POST['mail_subject'] ?? ''),
+            'message' => (string) ($_POST['mail_message'] ?? ''),
+        );
+
+        go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query . '#erp-mail');
     }
 
     // The page lands on the e-mail card, so the answer is drawn in that card
@@ -944,6 +965,9 @@ if (($reminder['phase'] !== 'off') || ($reminder['notified_at'] > 0) || ($remind
         case 'on_road':
             $reminder_lines[] = lang('The order is paid on delivery and is not delivered yet, so this invoice is not overdue and no reminder goes out.');
             break;
+        case 'counter_paid':
+            $reminder_lines[] = lang('The buyer paid at the counter, but the payment is not recorded yet. No reminder and no late payment fee goes out for this invoice.');
+            break;
         case 'below':
             $reminder_lines[] = lang(array('string' => '{var:1} day(s) overdue; the reminder threshold for this account is {var:2} days. It will be announced once it passes.', 'vars' => array($reminder['days'], $reminder['threshold'])));
             break;
@@ -988,7 +1012,7 @@ if (($reminder['phase'] !== 'off') || ($reminder['notified_at'] > 0) || ($remind
 
     if ($reminder['customer_notified_at'] > 0) {
         $reminder_lines[] = lang(array('string' => 'The customer was e-mailed on {var:1}.', 'vars' => $date_stamp($reminder['customer_notified_at'])));
-    } elseif (defined('ERP_OVERDUE_NOTIFY_CUSTOMER') && ERP_OVERDUE_NOTIFY_CUSTOMER && ($reminder['phase'] !== 'off')) {
+    } elseif (defined('ERP_OVERDUE_NOTIFY_CUSTOMER') && ERP_OVERDUE_NOTIFY_CUSTOMER && !in_array($reminder['phase'], array('off', 'counter_paid'), true)) {
         if (!$reminder['customer_wanted']) {
             $reminder_lines[] = lang('This account does not receive reminder e-mails.');
         } elseif ($reminder['customer_address'] === '') {
@@ -1009,7 +1033,7 @@ if (($reminder['phase'] !== 'off') || ($reminder['notified_at'] > 0) || ($remind
 
     // A snooze is offered while the reminders have anything left to say: up
     // to and including the second announcement.
-    $can_snooze = !$erp_readonly && ($reminder['phase'] !== 'off') && (($reminder['second_notified_at'] === 0) || ($reminder['phase'] === 'snoozed'));
+    $can_snooze = !$erp_readonly && !in_array($reminder['phase'], array('off', 'counter_paid'), true) && (($reminder['second_notified_at'] === 0) || ($reminder['phase'] === 'snoozed'));
 
     $output_snooze = '';
 
@@ -1538,11 +1562,19 @@ if (($mail_invoice !== null) && ((string) $invoice['direction'] === 'sales') && 
     $output_mail_form = '';
 
     if (($mail_refusal === '') && !$mail_readonly) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_account_address.php');
+
+        // The button of the notice stands before Send the e-mail, and Enter in
+        // a field presses a form's first button: an unseen one keeps that Send.
+        $mail_address = pg_erp_account_address_html(pg_erp_account_address((int) $invoice['account_id']), pg_erp_account_address_may_use($user), true);
+        $mail_address = ($mail_address === '') ? '' : '<div class="col-12"><button type="submit" class="d-none" tabindex="-1" aria-hidden="true"></button>' . $mail_address . '</div>';
+
         $output_mail_form = '
             <form name="mail_form" action="' . $self_action . '" method="post" class="row g-3" data-erp-send-once>
                 ' . get_token_field() . '
                 <input type="hidden" name="id" value="' . $invoice_id . '" />
                 <input type="hidden" name="erp_action" value="mail" />
+                ' . $mail_address . '
                 <div class="col-12 md:col-6">
                     <label class="form-label" for="mail_to">' . lang('Recipient e-mail') . '</label>
                     <input type="text" class="form-control' . ($mail_to_invalid ? ' is-invalid' : '') . '" id="mail_to" name="mail_to" value="' . h((string) $mail_defaults['to']) . '" maxlength="500" inputmode="email" spellcheck="false" autocapitalize="off" autocomplete="off" required' . ($mail_to_invalid ? ' aria-invalid="true" aria-describedby="erp-mail-result"' : '') . ' />

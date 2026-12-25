@@ -497,7 +497,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 break;
             }
 
-            @set_time_limit(300);
+            pg_time_limit(300);
 
             if ($table) {
                 // Rows added: each file column into the table column chosen.
@@ -1676,7 +1676,7 @@ if (!$table) {
                             : null;
                         $input = str_replace(' id="' . $field_id . '"', ' id="' . $field_id . '" data-ws-wt-pick="' . (int) $column_id . '" data-ws-wt-pick-label="'
                             . h(($pick_ref && !empty($pick_ref['known']) && empty($pick_ref['gone'])) ? (string) $pick_ref['label'] : '') . '"', $input);
-                        $hint = lang('kind:id, such as contact:12');
+                        $hint = ws_wtable_link_hint($options);
                     }
             }
 

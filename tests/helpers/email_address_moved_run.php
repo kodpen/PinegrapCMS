@@ -25,8 +25,11 @@ define('SOFTWARE_DIRECTORY', 'pinegrap');
 $pg_moved_input = json_decode((string) $argv[1], true);
 $pg_moved_seen = array('writes' => array(), 'audit' => array());
 
-function _pg_moved_sql($sql) { return trim((string) preg_replace('/\s+/', ' ', (string) $sql)); }
+require_once(__DIR__ . '/email_sql.php');
+
+function _pg_moved_sql($sql) { return pg_test_email_sql_plain(trim((string) preg_replace('/\s+/', ' ', (string) $sql))); }
 function e($value) { return addslashes((string) $value); }
+function escape($value) { return e($value); }
 function escape_like($value) { return str_replace(array('\\', '%', '_'), array('\\\\', '\\%', '\\_'), (string) $value); }
 
 function db_value($sql)

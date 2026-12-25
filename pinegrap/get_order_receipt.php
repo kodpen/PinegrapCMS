@@ -16,6 +16,7 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 
@@ -117,7 +118,7 @@ function get_order_receipt_content($properties) {
     $preorder_labels = pg_preorder_order_labels($order_id);
 
     // What the receipt adds: the member number under a membership's line and
-    // what an order that charged nothing says of its renewals.
+    // what an order that sold a subscription says of its renewals.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
     $receipt_notes = pg_order_receipt_notes($order_id);
     $renewal_text = pg_order_receipt_renewal_text($receipt_notes);
@@ -396,7 +397,7 @@ function get_order_receipt_content($properties) {
 
                     // if calendars is enabled and this order item is for a calendar event reservation, then add calendar event name and date and time range to the description
                     if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
-                        $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
+                        $calendar_event = pg_calendar_event_order_line($calendar_event_id, $recurrence_number);
                         
                         $output_description .=
                             '<p>
@@ -1670,7 +1671,7 @@ function get_order_receipt_content($properties) {
                     products.short_description,
                     products.full_description,
                     products.inventory,
-                    products.inventory_quantity,
+                    " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity,
                     products.out_of_stock_message,
                     products.price / 100 AS product_price,
                     products.recurring,
@@ -1786,7 +1787,7 @@ function get_order_receipt_content($properties) {
                 $item['calendar_event'] = false;
 
                 if (CALENDARS and $item['calendar_event_id']) {
-                    $item['calendar_event'] = get_calendar_event($item['calendar_event_id'], $item['recurrence_number']);
+                    $item['calendar_event'] = pg_calendar_event_order_line($item['calendar_event_id'], $item['recurrence_number']);
                 }
 
                 // If this item is a gift card, then prepare info.

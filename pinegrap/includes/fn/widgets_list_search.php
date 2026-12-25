@@ -160,3 +160,77 @@ function pg_sw_list_search_record_sql($columns, $query)
 
     return $sql;
 }
+
+/**
+ * A day typed the way the page prints its dates, as the answers store it:
+ * 4/3/2027 is 2027-03-04 where the day comes first and 2027-04-03 where the
+ * month does. A year typed first is always year, month, day. '' for text
+ * that is no whole day. Pure.
+ *
+ * @param string $text   the typed text
+ * @param string $format the page's date format (pg_sw_default_date_format())
+ * @return string
+ */
+function pg_sw_list_search_day($text, $format)
+{
+    $plain = _pg_sw_list_search_plain($text);
+    if (preg_match('/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})\.?$/D', $plain, $m)) {
+        list(, $year, $month, $day) = $m;
+    } elseif (preg_match('/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})\.?$/D', $plain, $m)) {
+        $year = $m[3];
+        list($day, $month) = (strcspn($format, 'nm') < strcspn($format, 'jd')) ? array($m[2], $m[1]) : array($m[1], $m[2]);
+    } else {
+        return '';
+    }
+
+    return checkdate((int)$month, (int)$day, (int)$year) ? sprintf('%04d-%02d-%02d', $year, $month, $day) : '';
+}
+
+/**
+ * The condition that finds an answer by the typed text, with the one that
+ * finds a date, or a date and time, by its day when the text is a day.
+ *
+ * @param string $found  the condition of the text as typed
+ * @param string $column the column that holds the answers
+ * @param string $query  the typed text
+ * @param string $format the page's date format
+ * @return string
+ */
+function pg_sw_list_search_found($found, $column, $query, $format)
+{
+    $day = pg_sw_list_search_day($query, $format);
+
+    return ($day === '') ? $found : "($found OR $column LIKE '$day%')";
+}
+
+/**
+ * The condition of a list's search box: the whole typed text in one of the
+ * columns or, where several words are typed, every word in any of them, as
+ * the shop's search reads them (pg_product_search_words()): "Orwell George"
+ * finds the title whose author is "Orwell, George". A text in quotes, one
+ * word and more than eight are looked for whole alone. Pure but for $match.
+ *
+ * @param string   $query the typed text
+ * @param callable $match a text => the conditions that find it, joined with
+ *                        OR; none when no column can hold it
+ * @return array 'where' => the condition, 'whole' => the one of the whole
+ *               text, to list those records first; '' when it is the same
+ */
+function pg_sw_list_search_conditions($query, $match)
+{
+    // A text that can be in none of the columns finds nothing, not every record.
+    $any = function ($text) use ($match) {
+        $sql = call_user_func($match, $text);
+
+        return '(' . ($sql ? implode(' OR ', $sql) : '0 = 1') . ')';
+    };
+
+    $whole = $any((string) $query);
+    $words = pg_product_search_words($query);
+
+    if (!$words) {
+        return array('where' => $whole, 'whole' => '');
+    }
+
+    return array('where' => '(' . $whole . ' OR (' . implode(' AND ', array_map($any, $words)) . '))', 'whole' => $whole);
+}

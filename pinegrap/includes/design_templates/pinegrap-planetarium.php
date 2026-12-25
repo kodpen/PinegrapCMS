@@ -232,7 +232,7 @@ $planetarium_css = implode("\n", array(
 
 return array(
     'name'        => lang('Planetarium'),
-    'version'     => '1.2.9',
+    'version'     => '1.2.10',
     'framework'   => 'bootstrap5',
     'order'       => 145,
     'icon'        => 'bi-stars',

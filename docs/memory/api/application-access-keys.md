@@ -6,7 +6,7 @@ description: Application Access (api_settings.php): rows made and secrets issued
 ## Where is an api_apps row made?
 - Only in `api_app_create()` (`includes/api/keys.php`): Application Access's "New application" and the Workspace assistants' cards (`workspace/workspace-assistant-keys.md`). No screen writes its own INSERT (tests/api_app_keys_test.php).
 - The posted kind goes through `api_app_kind()`: `device`, `oauth`, else `server`. `api_app_issues_secret()`: only a `server` row asked for one gets a secret; device and OAuth rows never do.
-- The plain secret lives only in the answer; Application Access hands it, with the one token (`api-app-token.md`), to the next request in `$_SESSION['software']['api_new_credentials']` and shows it once in step 3 of New application (`application-access-drawer-guides.md`). A failed INSERT shows "The application could not be created." instead of a sheet for a row that does not exist.
+- The plain secret lives only in the answer; Application Access hands it, with the one token (`api-app-token.md`), to the next request in `$_SESSION['software']['api_new_credentials']` and shows it once in step 3 of New application (`application-access-connect-step.md`). A failed INSERT shows "The application could not be created." instead of Connect for a row that does not exist.
 
 ## How is a new secret issued?
 - Only by `api_app_rotate_secret($id, $grace, $username)`. Application Access passes 86400 (the old secret answers a day), Claude's Reset 0.

@@ -509,7 +509,7 @@ function test_encryption_key_first_links_are_made_with_the_new_key()
 	$new = str_repeat('n', 32);
 	$opens = array(
 		'booking'   => function ($token, $hash) {
-			return pg_booking_manage_token_valid($token, $hash, 2000, 1500);
+			return pg_booking_manage_token_valid($token, array('id' => 7, 'manage_token' => $hash, 'end_at' => 2000), str_repeat('n', 32), 1500);
 		},
 		'waiting'   => 'pg_waiting_ticket_token_valid',
 		'volunteer' => 'pg_volunteer_link_token_valid',

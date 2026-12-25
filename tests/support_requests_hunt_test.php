@@ -74,7 +74,7 @@ function test_support_requests_hunt_wiring()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/support_requests.php');
 
-	pg_assert_true(strpos($source, 'pg_support_request_account_where($user_id, ws_mail_plain_box_ids())') !== false, 'the account read passes the plain boxes');
+	pg_assert_true(strpos($source, 'pg_support_request_account_where($user_id, ws_mail_plain_box_ids(), $proven)') !== false, 'the account read passes the plain boxes');
 	pg_assert_true(strpos($source, 'pg_support_request_reply_message_id((int) $conversation[\'id\'], (string) $text, time(), $host)') !== false, 'the reply uses the stable Message-ID');
 	pg_assert_true(strpos($source, 'pg_support_request_reply_taken($result)') !== false, 'a duplicate is no failure');
 }

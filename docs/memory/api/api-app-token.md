@@ -22,4 +22,4 @@ description: An application key and its secret as one token (Authorization: Bear
 
 ## Where is it described?
 - OpenAPI: the `applicationKey` scheme's text names the token; the `deviceToken` text says a `pgkt_` Bearer is an application key. No new scheme.
-- Step 3 of New application and a new secret show it masked with Copy, beside the key and the secret (`application-access-drawer-guides.md`).
+- Step 3 of New application and a new secret show it first, masked with Copy; the key and the secret apart are in a fold under it (`application-access-connect-step.md`).

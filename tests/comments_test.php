@@ -362,5 +362,5 @@ function test_comments_watcher_queries_escape_the_address()
 	pg_assert_same(array(), $raw, 'USER_EMAIL_ADDRESS quoted into SQL without escape()');
 	// The scan above passes as well when the handler stops matching by
 	// address at all, so the escaped match must still be there.
-	pg_assert_true((bool) preg_match('/email_address\s*=\s*\'"\s*\.\s*(?:e|escape)\(\s*pg_proven_email_address\(\s*USER_ID\s*,\s*USER_EMAIL_ADDRESS\s*\)\s*\)\s*\.\s*"\'/', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_or_remove_watcher.php')), 'the handler still matches the member by address');
+	pg_assert_true((bool) preg_match('/pg_email_address_sql\(\'email_address\',\s*pg_proven_email_address\(\s*USER_ID\s*,\s*USER_EMAIL_ADDRESS\s*\)\s*\)/', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_or_remove_watcher.php')), 'the handler still matches the member by address');
 }

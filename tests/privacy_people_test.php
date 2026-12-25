@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/email_sql.php');
+
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 if (is_file(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php')) {
@@ -116,9 +118,9 @@ function test_privacy_people_own()
 
 function test_privacy_people_input()
 {
-	pg_assert_same(array('people' => null, 'address_only' => false), pg_privacy_people_input(array()), 'not sent');
-	pg_assert_same(array('people' => null, 'address_only' => false), pg_privacy_people_input(array('people' => 'n1', 'address_only' => 'x')), 'no list, no tick');
-	pg_assert_same(array('people' => array('n1'), 'address_only' => true), pg_privacy_people_input(array('people' => array('n1', array('n2')), 'address_only' => '1')), 'the ticks');
+	pg_assert_same(array('people' => null, 'address_only' => false, 'number_only' => false), pg_privacy_people_input(array()), 'not sent');
+	pg_assert_same(array('people' => null, 'address_only' => false, 'number_only' => false), pg_privacy_people_input(array('people' => 'n1', 'address_only' => 'x')), 'no list, no tick');
+	pg_assert_same(array('people' => array('n1'), 'address_only' => true, 'number_only' => false), pg_privacy_people_input(array('people' => array('n1', array('n2')), 'address_only' => '1')), 'the ticks');
 }
 
 function test_privacy_address_left_counts_a_record_once()
@@ -142,7 +144,7 @@ function test_privacy_erase_where_with_a_shared_address()
 	pg_assert_same('(`contact_id` IN (8))', pg_privacy_erase_where(array('contact_id' => 'contact_ids'), $scope, 'orders'), 'a contact finds its own');
 	pg_assert_same('', pg_privacy_erase_where(array('contact_id' => 'contact_ids'), $scope, 'privacy_requests'), 'a request is tied by the address');
 	pg_assert_same('', pg_privacy_erase_where(array('contact_id' => 'contact_ids'), $scope, 'customer_rhythm'), 'a rhythm is the whole address\'s');
-	pg_assert_same("(`email` IN ('home@example.com'))", pg_privacy_erase_where(array('email' => 'emails'), array('emails' => array('home@example.com'))), 'not shared: as before');
+	pg_assert_same("(`email` = 'home@example.com')", pg_test_email_sql_plain(pg_privacy_erase_where(array('email' => 'emails'), array('emails' => array('home@example.com')))), 'not shared: as before');
 }
 
 // Every door gives the ticks on and stops when nobody is ticked, before
@@ -185,6 +187,7 @@ function test_privacy_request_people_same()
 	pg_assert_true(pg_privacy_request_people_keep(7, array('people' => array('n2', 'n1'), 'address_only' => false)), 'ticked');
 	pg_assert_true(pg_privacy_request_people_same(7, array('people' => array('n1', 'n2'), 'address_only' => false)), 'the same');
 	pg_assert_false(pg_privacy_request_people_same(7, array('people' => array('n1'), 'address_only' => false)), 'one less');
+	pg_assert_false(pg_privacy_request_people_same(7, array('people' => array('n1', 'n2'), 'address_only' => false, 'number_only' => true)), 'the tick of a number');
 	pg_assert_false(pg_privacy_request_people_same(8, array('people' => array('n1', 'n2'), 'address_only' => false)), 'another request');
 
 	$_SESSION['pg_privacy_request_people'] = $kept;

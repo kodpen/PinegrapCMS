@@ -107,7 +107,7 @@ $booking_price = function (array $prices) use ($base_currency) {
 
 return array(
     'name'        => lang('Bike Shop'),
-    'version'     => '1.0.9',
+    'version'     => '1.0.10',
     'framework'   => 'bootstrap5',
     'order'       => 147,
     'icon'        => 'bi-bicycle',

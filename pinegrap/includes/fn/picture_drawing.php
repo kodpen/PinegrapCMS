@@ -374,7 +374,7 @@ function pg_picture_drawing_bake($doc, $overlay, $name, $type, $source)
         return $refused;
     }
 
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     $edit = $check['edit'];
     $edit['first_frame'] = true;

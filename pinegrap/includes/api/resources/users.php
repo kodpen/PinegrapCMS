@@ -1273,7 +1273,15 @@ function api_users_delete($params) {
 
 	}
 
-	api_dry_run_stop('deleted', 'user', array('id' => $id, 'running_subscriptions' => $running));
+	// The records of the person the site still shows stay there. A key that
+	// may not read submissions is told null, as for a count that failed.
+	$shown = api_has_scope(api_current_scopes(), 'forms:read')
+		? pg_user_shown_records(array($id), array('id' => (int)$owner['id'], 'role' => (int)$owner['role']), false)
+		: null;
+
+	$shown = ($shown === null) ? null : $shown['count'];
+
+	api_dry_run_stop('deleted', 'user', array('id' => $id, 'running_subscriptions' => $running, 'shown_records' => $shown));
 
 	if (!empty($params['cancel_subscriptions'])) {
 
@@ -1304,6 +1312,6 @@ function api_users_delete($params) {
 		'role'     => $row['user_role']
 	)));
 
-	api_ok(array('id' => $id, 'deleted' => true, 'running_subscriptions' => $running));
+	api_ok(array('id' => $id, 'deleted' => true, 'running_subscriptions' => $running, 'shown_records' => $shown));
 
 }

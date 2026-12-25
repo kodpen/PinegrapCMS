@@ -2151,7 +2151,7 @@ CREATE TABLE `email_campaign_profiles` (
   `schedule_length` int(10) unsigned NOT NULL DEFAULT 0,
   `schedule_unit` enum('days','hours') NOT NULL DEFAULT 'days',
   `schedule_period` enum('before','after') NOT NULL DEFAULT 'before',
-  `schedule_base` enum('action','calendar_event_start_time') NOT NULL DEFAULT 'action',
+  `schedule_base` varchar(40) NOT NULL DEFAULT 'action',
   `created_user_id` int(10) unsigned NOT NULL DEFAULT 0,
   `created_timestamp` int(10) unsigned NOT NULL DEFAULT 0,
   `last_modified_user_id` int(10) unsigned NOT NULL DEFAULT 0,
@@ -4512,6 +4512,7 @@ CREATE TABLE `order_return_items` (
   `quantity` int(10) unsigned NOT NULL DEFAULT 0,
   `fit_quantity` int(10) unsigned DEFAULT NULL,
   `fit_location_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `pieces` text DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_return_item` (`return_id`,`order_item_id`),
   KEY `idx_order_item` (`order_item_id`)

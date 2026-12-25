@@ -11,6 +11,7 @@ description: A Workspace write whose answer was lost is sent again as the same w
 - `assets/js/workspace_send_key.js` (`PGWsSendKey.keeper()`), used by `apiKeyed()` and `apiUpload()` in `workspace.js`. A key lives only while its answer is missing (10 minutes at most): the same words sent on purpose after an answer are a new message.
 - A write is the same one when its action and its data are the same; a file, when its name, size, time, place and words are (its place in a group of files may differ).
 - `error.lost` marks a request without an answer: a failed line, a body cut off, a gateway's 502 or 504. Its words are `error_no_answer`; the browser's own "Failed to fetch" is never shown.
+- The guest page sends its message through the same script (#20440): action `ws_guest_send`, the slot's person is the guest (`ws_guest_handle()`), and the page reads the conversation anew instead of a kept answer.
 - The quick note in the header keeps a key of its own (`pg_quick_note_init()`).
 
 ## What does the server do?

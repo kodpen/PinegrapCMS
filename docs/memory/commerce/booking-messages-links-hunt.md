@@ -17,7 +17,7 @@ description: The bug hunt of booking messages, meeting links and bookings on the
 ## What read clean?
 - Times: mails, SMS, the manage page and the link page give the site zone's wall clock (`pg_booking_message_times()`, DateTime in the zone) and name the zone; reminders count absolute hours, so a clock change moves no reminder; the link page's day and month windows step with `modify()`.
 - Reminders: the claimed pass time, the nearest passed moment only, no reminder for a booking made or changed after its moment, the query's lower bound matching the pure rule; the SMS references per event, hours and move.
-- The manage link: every mail draws it from the booking's id and end, the same token the confirm and the customer's move store; staff change only the status, so no other path leaves a stale token. A cancelled booking's mail carries none.
+- The manage link: every mail draws the same one from the row ([[booking-link-lasts]]). A cancelled booking's mail carries none.
 - The .ics: UTC times, one UID, SEQUENCE from the row, CANCELLED and TENTATIVE states, escaping and folding at 75 octets inside UTF-8, a meeting address with a space left out.
 - The meeting link: the HMAC code and the one 404, deposit services left out, free times only from the engine, the hold and confirm with source `link`, the resent form sent to the done card, the meeting address cleaned when shown and only for source `link` and not cancelled.
 - The Workspace calendar: confirmed bookings only, the reader's own calendar only, the refused move found only when the event is as the site wrote it, the bell row wired to its icon and link.

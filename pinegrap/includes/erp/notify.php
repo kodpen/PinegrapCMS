@@ -36,6 +36,9 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+// pg_order_is_counter_sale().
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale.php');
+
 // true in config.php: an overdue sales invoice announced for the first time
 // also opens a Workspace collection follow-up (erp_overdue_followups()).
 if (!defined('ERP_OVERDUE_FOLLOWUP')) {
@@ -342,6 +345,8 @@ function erp_overdue_notify_candidates($now = 0, $account_id = 0)
             $rows[] = $row;
         }
     }
+
+    $rows = erp_overdue_without_counter_paid($rows, erp_overdue_orders($rows));
 
     if (!$rows) {
         return erp_overdue_notify_sort(array(), array());
@@ -673,9 +678,10 @@ function erp_overdue_notify_table_html($rows, $with_account, $with_link)
  * @param int   $customers  How many customers were written to by this digest
  * @param int   $texted     How many customers' text messages were queued
  * @param array $covered    Rows the money on their account covers
+ * @param string $addresses pg_erp_account_addresses_digest_html()
  * @return string
  */
-function erp_overdue_notify_digest_html($new, $second, $known, $customers = 0, $texted = 0, $covered = array())
+function erp_overdue_notify_digest_html($new, $second, $known, $customers = 0, $texted = 0, $covered = array(), $addresses = '')
 {
     $paragraph = 'font-size: 14px;';
     $heading = 'font-size: 15px; margin: 22px 0 8px 0;';
@@ -748,7 +754,7 @@ function erp_overdue_notify_digest_html($new, $second, $known, $customers = 0, $
     <div style="max-width: 760px; margin: 0 auto;">
         <h2 style="font-size: 18px; margin: 0 0 12px 0;">' . h(ORGANIZATION_NAME) . ' &middot; ' . h(lang('Overdue receivables')) . '</h2>
         <p style="' . $paragraph . '">' . h(erp_overdue_notify_headline(count($new), count($second), $total)) . '</p>'
-        . $output_new . $output_second . $output_known . $output_money . $output_customers . '
+        . $output_new . $output_second . $output_known . $output_money . $output_customers . $addresses . '
         <p style="' . $paragraph . ' margin-top: 18px;"><a href="' . h(erp_overdue_notify_url()) . '">' . h(lang('Open the overdue list')) . '</a></p>
         <p style="font-size: 12px; color: #888888;">' . h(lang('This reminder is sent by the ERP module. The threshold and the recipients are set in Site Settings › Accounting › Reminders and notices.')) . '</p>
     </div>
@@ -945,7 +951,8 @@ function erp_overdue_notify_customers($rows, $now)
  * them. None on a site without orders.paid_at.
  *
  * @param array $rows  documents with order_id
- * @return array  orders rows: id, paid_at, gift_card_short when it exists
+ * @return array  orders rows: id, paid_at, type and gift_card_short when they
+ *                exist
  */
 function erp_overdue_orders($rows)
 {
@@ -955,7 +962,7 @@ function erp_overdue_orders($rows)
         return array();
     }
 
-    return (array) db_items("SELECT id, paid_at" . (pg_schema_has('orders', 'gift_card_short') ? ", gift_card_short" : "") . "
+    return (array) db_items("SELECT id, paid_at" . (pg_schema_has('orders', 'type') ? ", type" : "") . (pg_schema_has('orders', 'gift_card_short') ? ", gift_card_short" : "") . "
         FROM orders WHERE id IN (" . implode(',', $ids) . ")");
 }
 
@@ -983,6 +990,39 @@ function erp_overdue_unpaid_documents($rows, $orders)
 
     return array_values(array_filter((array) $rows, function ($row) use ($paid) {
         return !isset($paid[(int) ($row['order_id'] ?? 0)]);
+    }));
+}
+
+/**
+ * The documents without those of counter sales paid at the till
+ * (erp_overdue_unpaid_documents() asked of the counter sales alone): nobody
+ * has anything to collect there, only to record. The invoice of a web order
+ * that is paid stays, as its receipt is announced to the store like any
+ * other. Pure.
+ *
+ * @param array $rows    documents with order_id
+ * @param array $orders  erp_overdue_orders()
+ * @return array  the rows, in their order
+ */
+function erp_overdue_without_counter_paid($rows, $orders)
+{
+    return erp_overdue_unpaid_documents($rows, array_filter((array) $orders, 'pg_order_is_counter_sale'));
+}
+
+/**
+ * The open sales invoices of counter sales paid at the till whose money is
+ * not recorded yet: "Counter payments to record". Pure.
+ *
+ * @param array $rows    erp_aging_invoices() rows
+ * @param array $orders  erp_overdue_orders()
+ * @return array  the rows, in their order
+ */
+function erp_counter_payments_to_record($rows, $orders)
+{
+    $rest = array_column(erp_overdue_without_counter_paid($rows, $orders), 'id', 'id');
+
+    return array_values(array_filter((array) $rows, function ($row) use ($rest) {
+        return ((string) ($row['direction'] ?? '') === 'sales') && !isset($rest[$row['id']]);
     }));
 }
 
@@ -1272,6 +1312,7 @@ function erp_overdue_phase_with_money($phase, $invoice_id, $candidates)
  *                'pending' (in the next digest), 'pending_second', 'covered'
  *                (would be, but the money on the account covers it), 'on_road'
  *                (its order is paid at the door and still on its way),
+ *                'counter_paid' (paid at the till, its money to be recorded),
  *                'announced' (nothing more will be said); plus threshold, days, the four
  *                stamps and the account's customer-mail choice
  */
@@ -1295,6 +1336,13 @@ function erp_overdue_invoice_state($invoice, $now = 0)
     // invoice issued but owing nothing; a cheque dated after today leaves it
     // paid but still owing today.
     if (!erp_overdue_is_claim($invoice, erp_overdue_open_today((int) ($invoice['id'] ?? 0), date('Y-m-d', $now)))) {
+        return $state;
+    }
+
+    // Said with the reminders off too: the payment is to be recorded.
+    if (!erp_overdue_without_counter_paid(array($invoice), erp_overdue_orders(array($invoice)))) {
+        $state['phase'] = 'counter_paid';
+
         return $state;
     }
 
@@ -1641,13 +1689,15 @@ function erp_overdue_send($result, $now)
         $result['recipients'] = $recipients;
 
         if ($recipients) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_account_address.php');
+            $addresses = pg_erp_account_addresses_untold(array_merge($candidates['new'], $candidates['second']));
             $result['email'] = (bool) email(array(
                 'to'                 => $recipients,
                 'from_name'          => ORGANIZATION_NAME,
                 'from_email_address' => EMAIL_ADDRESS,
                 'subject'            => lang(array('string' => '{var:1}: {var:2} overdue receivable(s)', 'vars' => array(ORGANIZATION_NAME, $count + $count_second))),
                 'format'             => 'html',
-                'body'               => erp_overdue_notify_digest_html($candidates['new'], $candidates['second'], $candidates['known'], $result['customers']['sent'], $result['customers']['texted'], $candidates['covered']),
+                'body'               => erp_overdue_notify_digest_html($candidates['new'], $candidates['second'], $candidates['known'], $result['customers']['sent'], $result['customers']['texted'], $candidates['covered'], pg_erp_account_addresses_digest_html($addresses)),
                 'type'               => 'system',
                 'queue'              => true,
                 // The next attempt lists the documents again when the mail
@@ -1659,6 +1709,10 @@ function erp_overdue_send($result, $now)
             // database, or the next run sends the digest again.
             if (function_exists('pg_db_guard_wait_back')) {
                 pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+            }
+
+            if ($result['email']) {
+                pg_erp_account_addresses_told($addresses);
             }
         } else {
             $result['email'] = false;

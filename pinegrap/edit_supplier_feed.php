@@ -52,6 +52,7 @@ $feed_rules = pg_supplier_feed_rules_decode(($feed !== null) ? $feed['rules'] : 
 $feed_input = null;
 $feed_fields_posted = null;
 $feed_test = null;
+$home_currency = defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     validate_token_field();
@@ -131,7 +132,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         // The price rule sits in the prices card, drawn once the feed was read.
-        $rules_posted = $has_keys ? pg_supplier_feed_rules_input($_POST) : null;
+        // A saved fixed amount is of the currency the feed had.
+        $rules_posted = null;
+
+        if ($has_keys) {
+            $rules_currency = ($feed_input['feed']['currency'] !== '') ? $feed_input['feed']['currency'] : $home_currency;
+            $kept_currency = ((string) $feed['currency'] !== '') ? strtoupper((string) $feed['currency']) : $home_currency;
+            $rules_posted = pg_supplier_feed_rules_input($_POST, $rules_currency, ($rules_currency === $kept_currency) ? $feed_rules : null);
+        }
 
         if ($rules_posted !== null) {
             $errors = array_merge($errors, $rules_posted['errors']);
@@ -308,7 +316,6 @@ $output_sign_in_card = '
 
 // Card 3: prices and the price rule, once the feed was read.
 $output_prices_card = '';
-$home_currency = defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '';
 
 if ($has_keys) {
     $currency_options = $option('', lang('The store\'s currency'), $values['currency']);
@@ -349,7 +356,7 @@ if ($has_keys) {
                                         <input type="checkbox" class="pg-switch" id="sf_vat_included" name="vat_included" value="1"' . ($values['vat_included'] ? ' checked' : '') . ' />
                                         <label class="pg-text-2" for="sf_vat_included">' . h(lang('The feed\'s prices include VAT')) . '</label>
                                     </div>
-                                </div>' . pg_supplier_feed_rule_fields_html($feed_rules, ($values['currency'] !== '') ? $values['currency'] : $home_currency) . '
+                                </div>' . pg_supplier_feed_rule_fields_html($feed_rules, ($values['currency'] !== '') ? $values['currency'] : $home_currency, $home_currency) . '
                             </div>
                         </div>';
 }

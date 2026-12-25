@@ -116,6 +116,7 @@ $presenters = array(
 	'api_offer_schema'         => 'api_offer_present',
 	'api_webhook_schema'       => 'api_webhook_present',
 	'api_calendar_event_schema' => 'api_calendar_event_present',
+	'api_calendar_reserved_told_schema' => 'api_calendar_reserved_told_present',
 	'api_form_schema'            => 'api_form_present',
 	'api_form_field_schema'      => 'api_form_field_present',
 	'api_form_html_allowed_schema' => 'api_form_html_allowed',

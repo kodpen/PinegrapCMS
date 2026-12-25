@@ -96,9 +96,9 @@ $course_groups['membership'] = array(
 // setting may hold (&#8378;).
 $gift_symbol = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8');
 $gift_email = array(
-    'subject' => sprintf(lang('Your %s gift card for our courses'), $gift_symbol . '^^amount^^'),
+    'subject' => sprintf(lang('Your %s gift card for our courses'), pg_money_placed('^^amount^^', $gift_symbol)),
     'body'    => implode("\n\n", array(
-        sprintf(lang('Someone gave you something to learn: a %s gift card for our online courses.'), $gift_symbol . '^^amount^^'),
+        sprintf(lang('Someone gave you something to learn: a %s gift card for our online courses.'), pg_money_placed('^^amount^^', $gift_symbol)),
         lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
         lang('Your code') . ': ^^code^^',
         lang('Choose a course and enter this code at the checkout.'),
@@ -507,6 +507,7 @@ $shop_widgets += array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The receipt: the order's number and date, its courses, the totals,
@@ -532,6 +533,7 @@ $shop_widgets += array(
                                 $span($first_course['title'], 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary', lang('Text')),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #ccfbf1')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span(lang('$79.00'), '', lang('Amount'), $bind('__item_total')),

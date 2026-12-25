@@ -661,7 +661,7 @@ $tour_widgets = array(
     ),
 
     'my_bookings_list' => $tour_booking_list('my_bookings', false,
-        lang('No tour bookings yet. Choose a tour and ask for a day.')),
+        lang('No tour requests yet. Choose a tour and ask for a day.')),
 
     'staff_bookings_list' => $tour_booking_list('staff_bookings', true, lang('No tour bookings yet.')),
 

@@ -254,6 +254,38 @@ function pg_coll_rows_spec_for($field)
 }
 
 /**
+ * A rows field's spec whose reference, product and page fields offer, beside
+ * their newest choices, the older ones the stored and the posted rows name:
+ * one question a field for all rows. As the staff's screens draw and check
+ * it; a visitor's is pg_reference_visitor_rows_spec().
+ *
+ * @param array         $spec       pg_coll_rows_spec()
+ * @param array         $kept       pg_coll_rows_kept_values()
+ * @param array|null    $posted     pg_coll_rows_posted()
+ * @param callable      $choices_of kind, the values named, those of them
+ *                                  stored => code => label
+ * @return array
+ */
+function pg_coll_rows_spec_asked($spec, $kept, $posted, $choices_of = 'pg_coll_choices_asked')
+{
+    foreach (empty($spec['ok']) ? array() : $spec['fields'] as $i => $field) {
+        if (!isset($field['choices'])) continue;
+        $id = (int)$field['id'];
+        $stored = $asked = array();
+        foreach ((array)$kept as $values) {
+            $stored = array_merge($stored, array_values((array)(isset($values[$id]) ? $values[$id] : array())));
+        }
+        foreach ((array)$posted as $row) {
+            $value = (is_array($row) && isset($row['values']) && is_array($row['values']) && isset($row['values'][$id])) ? $row['values'][$id] : array();
+            $asked = array_merge($asked, array_values((array)$value));
+        }
+        $spec['fields'][$i]['choices'] = call_user_func($choices_of,
+            array('kind' => $field['collection_kind'], 'reference_page_id' => (int)$field['reference_page_id']), array_merge($stored, $asked), $stored);
+    }
+    return $spec;
+}
+
+/**
  * A record's rows in order: the child records whose codes the record's rows
  * field holds, each array('id', 'reference_code', 'values' => field id =>
  * value, a list for a field stored as several rows). A code that names no
@@ -1036,17 +1068,19 @@ function pg_coll_rows_field_markup($liveform, $field, $page_id, $form_id, $offic
     $posted_json = $liveform->field_in_session($name) ? (string)$liveform->get_field_value($name) : '';
     $posted = pg_coll_rows_posted($posted_json);
     $errors = array();
+    $current = pg_coll_rows_of((int)$form_id, (int)$field['id'], $spec['page_id']);
+    $kept = pg_coll_rows_kept_values($current);
+    $spec = pg_coll_rows_spec_asked($spec, $kept, $posted);
 
     if ($posted !== null) {
         $stored = pg_coll_rows_codes(pg_coll_rows_stored($form_id, $field['id']));
         $ids = array();
-        $current = pg_coll_rows_of((int)$form_id, (int)$field['id'], $spec['page_id']);
         foreach ($current as $r) $ids[$r['reference_code']] = $r['id'];
-        $back = pg_coll_rows_posted_back($spec, $posted, $stored, $ids, $liveform->check_field_error($name), pg_coll_rows_kept_values($current));
+        $back = pg_coll_rows_posted_back($spec, $posted, $stored, $ids, $liveform->check_field_error($name), $kept);
         $rows = $back['rows'];
         $errors = $back['errors'];
     } else {
-        $rows = pg_coll_rows_shown_rows($spec, pg_coll_rows_of((int)$form_id, (int)$field['id'], $spec['page_id']));
+        $rows = pg_coll_rows_shown_rows($spec, $current);
         $posted_json = '';
     }
 
@@ -1242,7 +1276,9 @@ function pg_coll_rows_screen_check($liveform, $page_id, $form_id, $complete, $of
         }
         if ($posted === null) continue;
         $kept = pg_coll_rows_kept_values(pg_coll_rows_of((int)$form_id, (int)$field_id, $item['spec']['page_id']));
-        if ($visitor) $item['spec'] = pg_reference_visitor_rows_spec($item['spec'], $kept);
+        $item['spec'] = $visitor
+            ? pg_reference_visitor_rows_spec($item['spec'], $kept, $posted)
+            : pg_coll_rows_spec_asked($item['spec'], $kept, $posted);
         $check = pg_coll_rows_check($item['spec'], pg_coll_rows_stored($form_id, $field_id), $posted, $complete, $kept);
         if (!$check['ok']) {
             $message = (count($check['errors']) === 1 && $check['errors'][0]['row'] === null)
@@ -1282,9 +1318,11 @@ function pg_coll_rows_screen_refusal($posted, $stored, $required, $complete, $la
  * @param bool   $complete
  * @param int    $user_id
  * @param bool   $office_use_only_access
+ * @param bool   $visitor as pg_coll_rows_screen_check() was asked, so the
+ *                        write takes the choices the check took
  * @return array
  */
-function pg_coll_rows_screen_write($liveform, $page_id, $form_id, $complete, $user_id, $office_use_only_access)
+function pg_coll_rows_screen_write($liveform, $page_id, $form_id, $complete, $user_id, $office_use_only_access, $visitor = false)
 {
     $failed = array();
     foreach (pg_coll_rows_fields($page_id) as $field_id => $item) {
@@ -1292,9 +1330,12 @@ function pg_coll_rows_screen_write($liveform, $page_id, $form_id, $complete, $us
         $item['spec'] = pg_coll_rows_spec_shown($item['spec'], $office_use_only_access);
         $posted = pg_coll_rows_posted($liveform->get_field_value('rows_' . $field_id));
         if ($posted === null || !$item['spec']['ok']) continue;
+        $kept = pg_coll_rows_kept_values(pg_coll_rows_of((int)$form_id, (int)$field_id, $item['spec']['page_id']));
+        $item['spec'] = $visitor
+            ? pg_reference_visitor_rows_spec($item['spec'], $kept, $posted)
+            : pg_coll_rows_spec_asked($item['spec'], $kept, $posted);
         $result = pg_coll_rows_write($item['spec'], pg_coll_rows_stored($form_id, $field_id), $posted, $complete,
-            pg_coll_rows_db_ops($item['spec'], $form_id, $item['field'], $user_id),
-            pg_coll_rows_kept_values(pg_coll_rows_of((int)$form_id, (int)$field_id, $item['spec']['page_id'])));
+            pg_coll_rows_db_ops($item['spec'], $form_id, $item['field'], $user_id), $kept);
         if (!$result['ok']) {
             $failed[] = $result['errors'][0]['message'];
         }
@@ -1353,10 +1394,11 @@ function pg_coll_rows_site_config($spec, $rows, $errors)
  * @param array  $field  id, label (already in the visitor's language)
  * @param array  $config pg_coll_rows_site_config()
  * @param string $posted the list as posted before a refusal, else ''
+ * @param string $hint   the sign-in line of a row's reference field, HTML
  * @return string HTML
  */
 /* @pg-site-output */
-function pg_coll_rows_site_markup($field, $config, $posted)
+function pg_coll_rows_site_markup($field, $config, $posted, $hint = '')
 {
     $id = (int)$field['id'];
 
@@ -1376,6 +1418,7 @@ function pg_coll_rows_site_markup($field, $config, $posted)
         . ' data-pg-rows="' . h((string)json_encode($config, $flags)) . '"'
         . ' data-pg-rows-words="' . h((string)json_encode(pg_coll_rows_editor_words(), $flags)) . '"></div>'
         . '<input type="hidden" name="rows_' . $id . '" value="' . h((string)$posted) . '" data-pg-rows-value>'
+        . $hint
         . $tags
         . '</div>';
 }
@@ -1403,13 +1446,14 @@ function pg_coll_rows_site_editor($row, $lf, $staff = false)
             'kind' => 'rows',
             'reference_page_id' => isset($row['reference_page_id']) ? (int)$row['reference_page_id'] : 0,
         ));
-    $spec = pg_reference_visitor_rows_spec(pg_coll_rows_spec_shown($spec, $staff));
+    $spec = pg_coll_rows_spec_shown($spec, $staff);
     if (empty($spec['ok'])) return '';
 
     $name = 'rows_' . (int)$row['id'];
     $json = ($lf && $lf->field_in_session($name)) ? $lf->get_field_value($name) : '';
     $json = (is_string($json) && strlen($json) <= pg_coll_rows_posted_max_bytes()) ? $json : '';
     $posted = pg_coll_rows_posted($json);
+    $spec = pg_reference_visitor_rows_spec($spec, array(), $posted);
 
     $rows = array();
     $errors = array();
@@ -1429,8 +1473,15 @@ function pg_coll_rows_site_editor($row, $lf, $staff = false)
         }
     }
 
+    $hint = '';
+    foreach ($spec['fields'] as $field) {
+        if ($hint === '' && isset($field['choices']) && (string)$field['collection_kind'] === 'reference') {
+            $hint = pg_reference_sign_in_hint($field['reference_page_id'], $field['choices']);
+        }
+    }
+
     $label = function_exists('pg_tr_label') ? pg_tr_label((string)$row['label']) : (string)$row['label'];
-    return pg_coll_rows_site_markup(array('id' => (int)$row['id'], 'label' => $label), pg_coll_rows_site_config($spec, $rows, $errors), $json);
+    return pg_coll_rows_site_markup(array('id' => (int)$row['id'], 'label' => $label), pg_coll_rows_site_config($spec, $rows, $errors), $json, $hint);
 }
 
 /**
@@ -1457,7 +1508,7 @@ function pg_coll_rows_site_check($liveform, $page_id, $complete, $office_use_onl
         $ids[] = (int)$field_id;
         $liveform->assign_field_value($field_id, '');
         if (!empty($item['field']['office_use_only']) && !$office_use_only_access) continue;
-        $item['spec'] = pg_reference_visitor_rows_spec(pg_coll_rows_spec_shown($item['spec'], $office_use_only_access));
+        $item['spec'] = pg_coll_rows_spec_shown($item['spec'], $office_use_only_access);
         if (!$item['spec']['ok']) continue;
 
         $name = 'rows_' . $field_id;
@@ -1475,6 +1526,7 @@ function pg_coll_rows_site_check($liveform, $page_id, $complete, $office_use_onl
         }
         if ($posted === null) continue;
 
+        $item['spec'] = pg_reference_visitor_rows_spec($item['spec'], array(), $posted);
         $check = pg_coll_rows_check($item['spec'], '', $posted, $complete);
         if (!$check['ok']) {
             $message = (count($check['errors']) === 1 && $check['errors'][0]['row'] === null)

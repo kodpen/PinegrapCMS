@@ -34,4 +34,4 @@ module: email_campaign_pick
 
 Tests: `tests/email_campaign_pick_test.php`.
 
-Related: docs/memory/core/email-campaign-send-claims.md, docs/memory/core/audiences-overview.md
+Related: docs/memory/core/email-campaign-scheduler-right.md (asked before the pick), docs/memory/core/email-campaign-send-claims.md, docs/memory/core/audiences-overview.md

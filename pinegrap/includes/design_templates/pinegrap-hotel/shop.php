@@ -41,9 +41,9 @@ $shop_pages = array();
 // plain text.
 $card_symbol = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8');
 $card_email = array(
-    'subject' => sprintf(lang('Your %s gift card for our hotel'), $card_symbol . '^^amount^^'),
+    'subject' => sprintf(lang('Your %s gift card for our hotel'), pg_money_placed('^^amount^^', $card_symbol)),
     'body'    => implode("\n\n", array(
-        sprintf(lang('Someone would like to see you by the sea: a %s gift card for our hotel.'), $card_symbol . '^^amount^^'),
+        sprintf(lang('Someone would like to see you by the sea: a %s gift card for our hotel.'), pg_money_placed('^^amount^^', $card_symbol)),
         lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
         lang('Your code') . ': ^^code^^',
         lang('Name the code in the wishes of your booking request or tell it at the reception; it may be spent on the room, the restaurant and the spa.'),
@@ -334,6 +334,7 @@ $shop_widgets = array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The receipt: the order's number and date, its vouchers, the totals,
@@ -360,6 +361,7 @@ $shop_widgets = array(
                                 $span($vouchers['gift250']['title'], 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary', lang('Text')),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #ede0d4')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span('$250.00', '', lang('Amount'), $bind('__item_total')),

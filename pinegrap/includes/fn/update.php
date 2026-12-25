@@ -1395,7 +1395,7 @@ function pg_ca_bundle_update()
     }
 
     $mode = ($current['exists'] && (@fileperms($target) !== false)) ? (fileperms($target) & 0777) : 0644;
-    @chmod($temp_file, $mode);
+    function_exists('chmod') && @chmod($temp_file, $mode);
 
     if (!@rename($temp_file, $target)) {
         // Some Windows builds refuse to rename over an existing file; a copy
@@ -1904,10 +1904,10 @@ function pg_extract_archive($archive_path, $destination, array $options = array(
 
     // Renames, the proof and what the caller records after them are one
     // piece: they go on when the browser or a proxy hangs up.
-    @ignore_user_abort(true);
+    pg_ignore_user_abort(true);
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(0);
+        pg_time_limit(0);
     }
 
     $changed = array();
@@ -2392,7 +2392,7 @@ function pg_extract_archive_replaceable($target, array &$answers)
         }
 
         // The mode first, then the folder.
-        @chmod($target, 0644);
+        function_exists('chmod') && @chmod($target, 0644);
         clearstatcache(true, $target);
 
         if (is_writable($target)) {
@@ -2599,7 +2599,7 @@ function pg_extract_archive_finished($run, $key, $parent = null)
  */
 function pg_extract_archive_note(array $claim, $log = null)
 {
-    $started = array(date('Y-m-d H:i', (int) $claim['started']));
+    $started = array(date('Y-m-d ' . pg_time_format_code(), (int) $claim['started']));
 
     if ($claim['phase'] === 'place') {
         $text = lang(array('string' => 'The replacement of the software files started at {var:1} never finished: it stopped while the files were being put in place, so old and new files may be mixed. Run Software Update or Repair Software to the end.', 'vars' => $started));
@@ -2802,7 +2802,7 @@ function pg_extract_archive_bring($source, $target, array $file)
     $mode = is_file($target) ? @fileperms($target) : false;
 
     if ($mode !== false) {
-        @chmod($beside, ($mode & 0777) | 0600);
+        function_exists('chmod') && @chmod($beside, ($mode & 0777) | 0600);
     }
 
     return true;
@@ -2866,7 +2866,7 @@ function pg_extract_archive_take_over($destination, array $entries)
 
         if (is_file($target) && is_readable($target)) {
             if (@copy($target, $beside) && (@filesize($beside) === @filesize($target))) {
-                @chmod($beside, ($mode & 0777) | 0600);
+                function_exists('chmod') && @chmod($beside, ($mode & 0777) | 0600);
                 $taken = @rename($beside, $target);
             }
 

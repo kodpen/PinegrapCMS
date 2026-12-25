@@ -4,15 +4,15 @@
  *
  * The region of a new site in the United Arab Emirates: the dirham, Dubai
  * time, the standard VAT rate of 5 % and one shipping zone with one sample
- * method. No state is listed.
+ * method. Its states are
+ * those of includes/geo/country_states_more.php.
  *
  * The rate: Ministry of Finance, mof.gov.ae, page "Value Added Tax (VAT)"
  * ("introduced across the UAE on 1st January 2018 at a standard rate of 5%"),
  * read on 2026-12-24.
  *
  * Read by pg_install_region_data() (includes/fn/install_region.php); what its
- * parts mean is said in regions/tr.php. The United States' states are those of
- * regions/default.php, as on every site.
+ * parts mean is said in regions/tr.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -26,7 +26,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 return array(
     'country' => 'AE',
-    'states' => pg_install_region_data('default')['states'],
+    'states' => array(),
     'currencies' => array(
         array('code' => 'AED', 'name' => array('string' => 'United Arab Emirates Dirham'), 'symbol' => "AED\u{00A0}", 'exchange_rate' => '1.00000', 'base' => 1),
     ),

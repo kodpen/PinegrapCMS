@@ -7,6 +7,17 @@ window.pgLang = function (key) {
     return (v !== undefined && v !== null) ? String(v) : key;
 };
 
+// A figure with its currency sign where the panel's language writes it, the
+// twin of pg_money_placed(). pattern: pg_money_sign_pattern(), "-¤1", "-1 ¤".
+window.pgMoneyPlaced = function (pattern, figure, symbol, suffix, negative) {
+    pattern = (symbol && pattern) || '-¤1';
+    // A symbol's own blank ("CHF ") only where it stands right before the figure.
+    symbol = (pattern === '-¤1') ? symbol : symbol.trim();
+    return pattern.replace(/[-¤1]/g, function (part) {
+        return (part === '1') ? figure : ((part === '-') ? (negative ? '-' : '') : (symbol || ''));
+    }) + (suffix || '');
+};
+
 // The page's form token. Every request sent through it that is refused for a
 // stale token shares one renewal (api.php's session_token) and is sent once
 // more (assets/js/pg_token_retry.js). The renewed token goes into the
@@ -1667,10 +1678,14 @@ $(document).ready(function () {
             var answer = (ask && el.data('pgAsked').answer) || {};
             var check = answer.check || null;
             var checkName = el.attr('data-confirm-check-name') || '';
+            // Further switches the server's answer brings, each with a name
+            // of its own.
+            var checks = answer.checks || [];
             window.pgConfirm({
                 title: $.trim(el.text()) || lang('Confirm'),
                 message: answer.message || confirm_content,
                 check: check,
+                checks: checks,
                 link: el.attr('data-confirm-link-href') ? { href: el.attr('data-confirm-link-href'), text: el.attr('data-confirm-link-text') || '' } : null,
                 confirmText: $.trim(el.text()) || lang('OK'),
                 variant: value == 'Delete Selected' ? 'danger' : 'primary'
@@ -1680,6 +1695,9 @@ $(document).ready(function () {
                         pgConfirmCheckField(document.form, checkName + '_shown', check !== null);
                         pgConfirmCheckField(document.form, checkName, check !== null && check.checked === true);
                     }
+                    checks.forEach(function (extra) {
+                        pgConfirmCheckField(document.form, extra.name, extra.checked === true);
+                    });
                     document.form.submit();
                 } else {
                     document.form.action.value = '';
@@ -7435,6 +7453,7 @@ function change_email_campaign_profile_action() {
     $('#contact_group_id_row').removeClass('show');
     $('#schedule_period').removeClass('show');
     $('#schedule_base').removeClass('show');
+    $('#schedule_base_help').removeClass('show');
     $('#standard_schedule_period_and_base').removeClass('show');
     $('#subscription_fields_row').removeClass('show');
     $('#shipment_fields_row').removeClass('show');
@@ -7465,6 +7484,7 @@ function change_email_campaign_profile_action() {
             $('#calendar_event_id_row').addClass('show');
             $('#schedule_period').addClass('show');
             $('#schedule_base').addClass('show');
+            $('#schedule_base_help').addClass('show');
             break;
 
         case 'custom_form_submitted':
@@ -7569,7 +7589,7 @@ var pg_campaign_profile_starts = {
 
         var asked = function () {
             var from_event = (fields.action.value === 'calendar_event_reserved')
-                && ((fields.schedule_period.value === 'before') || (fields.schedule_base.value === 'calendar_event_start_time'));
+                && ((fields.schedule_period.value === 'before') || (fields.schedule_base.value.indexOf('calendar_event_') === 0));
 
             return self.of(starts, fields.action.value, from_event);
         };
@@ -9462,14 +9482,14 @@ function editBarcodeTemplate(opts) {
     // ── Field source chips (draggable onto canvas) ─────────────────────
     var $sources = $('#pg-bc-field-sources').empty();
     var fieldDefs = [
-        { key: 'sku', label: _L('SKU'), icon: 'bi-upc' },
-        { key: 'short_description', label: _L('Product Name'), icon: 'bi-tag' },
-        { key: 'attributes', label: _L('Attributes'), icon: 'bi-list-ul' },
-        { key: 'product_image', label: _L('Product Image'), icon: 'bi-image' }
+        { key: 'sku', icon: 'bi-upc' },
+        { key: 'short_description', icon: 'bi-tag' },
+        { key: 'attributes', icon: 'bi-list-ul' },
+        { key: 'product_image', icon: 'bi-image' }
     ];
     fieldDefs.forEach(function (f) {
         var $chip = $('<span class="badge border border-subtle-secondary fg-emphasis-secondary fw-normal px-3 py-1 d-inline-flex align-items-center gap-1" draggable="true" style="cursor:grab;user-select:none;">' +
-            '<i class="bi ' + f.icon + '"></i>' + f.label + '</span>');
+            '<i class="bi ' + f.icon + '"></i>' + window.PgBarcode.fieldName(f.key) + '</span>');
         $chip[0].addEventListener('dragstart', function (e) {
             e.dataTransfer.setData('pg-field', f.key);
             e.dataTransfer.effectAllowed = 'copy';
@@ -9488,7 +9508,7 @@ function editBarcodeTemplate(opts) {
             barcodeValue: opts.barcodeValue || '1234567890123',
             productImageSrc: opts.productImageSrc || '',
             fieldValues: {
-                short_description: opts.shortDescription || 'Product Name',
+                short_description: opts.shortDescription || '',
                 sku: opts.sku || 'SKU-001',
                 price: opts.price || '0.00',
                 attributes: opts.attributes || ''
@@ -9544,7 +9564,7 @@ function editBarcodeTemplate(opts) {
    Fetches the first barcode for a product and opens a print window.
    Page must set window._pgViewBarcodeOpts = { labelTemplate };
    the button carries what the label prints in data-pg-barcode-product (JSON:
-   sku, short_description, price, productImageSrc).
+   pg_product_label_data()).
 ════════════════════════════════════════════════════════════════════════ */
 function pgPrintProductBarcode(productId, button) {
     var opts = window._pgViewBarcodeOpts || {};
@@ -9598,7 +9618,7 @@ function pgPrintProductBarcode(productId, button) {
                 sku: p.sku || '',
                 short_description: p.short_description || '',
                 price: p.price || '',
-                attributes: '',
+                attributes: p.attributes || '',
                 productImageSrc: p.productImageSrc || ''
             });
             document.body.removeChild(tmpWrap);
@@ -10461,7 +10481,7 @@ function bindPageRenameRedirect(ids) {
 /* ─────────────────────────────────────────────────────────────────────────
    Barcode management and label editor for PineGrap CMS.
    Requires: JsBarcode (loaded from CDN on pages that use barcode features).
-   Exports: window.PgBarcode = { LabelEditor, initProductBarcode, initLabelDesigner, api }
+   Exports: window.PgBarcode = { LabelEditor, fieldName, initProductBarcode, initLabelDesigner, api }
 ───────────────────────────────────────────────────────────────────────── */
 (function (window) {
     'use strict';
@@ -10471,6 +10491,33 @@ function bindPageRenameRedirect(ids) {
     ═══════════════════════════════════════════════════════════════════ */
     function api(action, data) {
         return window.pgTokenFetch(Object.assign({ action }, data));
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════
+       NAMES OF THE STORED KEYS
+       The template stores keys; the chips, the selected element's head and
+       the sample text on the canvas show these names. A key without a name
+       gives '', so a stored key never reaches the screen.
+    ═══════════════════════════════════════════════════════════════════ */
+    function fieldName(key) {
+        switch (key) {
+            case 'sku': return pgLang('SKU');
+            case 'short_description': return pgLang('Product Name');
+            case 'attributes': return pgLang('Attributes');
+            case 'product_image': return pgLang('Product Image');
+            case 'price': return pgLang('Price');
+        }
+        return '';
+    }
+
+    function typeName(type) {
+        switch (type) {
+            case 'barcode': return pgLang('Barcode');
+            case 'text': return pgLang('Text');
+            case 'image': return pgLang('Image');
+            case 'rect': return pgLang('Rectangle');
+        }
+        return '';
     }
 
     /* ═══════════════════════════════════════════════════════════════════
@@ -10486,14 +10533,14 @@ function bindPageRenameRedirect(ids) {
             },
             {
                 id: 'text_name', type: 'text',
-                field: 'short_description', label: 'Product Name',
+                field: 'short_description',
                 x: 5, y: 22, width: 50, height: 7,
                 fontSize: 9, fontWeight: 'bold', align: 'center', color: '#000000',
                 scrollX: 0
             },
             {
                 id: 'text_sku', type: 'text',
-                field: 'sku', label: 'SKU',
+                field: 'sku',
                 x: 5, y: 31, width: 25, height: 5,
                 fontSize: 7, fontWeight: 'normal', align: 'left', color: '#555555',
                 scrollX: 0
@@ -10640,13 +10687,13 @@ function bindPageRenameRedirect(ids) {
             if (el.field === 'custom') {
                 text = el.text || '';
             } else if (el.field === 'short_description') {
-                text = fieldValues.short_description || el.label || 'Product Name';
+                text = fieldValues.short_description || fieldName(el.field);
             } else if (el.field === 'sku') {
-                text = fieldValues.sku || el.label || 'SKU';
+                text = fieldValues.sku || fieldName(el.field);
             } else if (el.field === 'price') {
                 text = fieldValues.price || '0.00';
             } else if (el.field === 'attributes') {
-                text = fieldValues.attributes || el.label || 'Attributes';
+                text = fieldValues.attributes || fieldName(el.field);
             } else {
                 text = el.text || el.label || '';
             }
@@ -10671,9 +10718,10 @@ function bindPageRenameRedirect(ids) {
         },
 
         _renderImageEl(div, el) {
-            // 'product_image' field: use the current product's image from editor options
+            // 'product_image' field: the current product's picture alone. A
+            // template may hold the picture of the product it was made on.
             const src = (el.field === 'product_image')
-                ? (this.options.productImageSrc || el.src || '')
+                ? (this.options.productImageSrc || '')
                 : (el.src || '');
             if (src) {
                 const img = document.createElement('img');
@@ -10682,7 +10730,7 @@ function bindPageRenameRedirect(ids) {
                 div.appendChild(img);
             } else {
                 div.style.cssText += 'border:1px dashed #aaa;display:flex;align-items:center;justify-content:center;';
-                div.innerHTML = `<span style="font-size:9px;color:#aaa;">${el.field === 'product_image' ? pgLang('Product Image') : pgLang('Image')}</span>`;
+                div.innerHTML = `<span style="font-size:9px;color:#aaa;">${fieldName(el.field) || typeName(el.type)}</span>`;
             }
         },
 
@@ -10889,21 +10937,21 @@ function bindPageRenameRedirect(ids) {
             props.style.cssText = 'background:var(--pg-bg-1);border:1px solid var(--pg-border-color);border-radius:6px;padding:10px;font-size:13px;';
 
             const title = document.createElement('div');
-            title.style.cssText = 'font-weight:600;margin-bottom:8px;text-transform:capitalize;';
-            title.textContent = el.type + (el.field ? ' \u2014 ' + el.field : '');
+            title.style.cssText = 'font-weight:600;margin-bottom:8px;';
+            title.textContent = [typeName(el.type), fieldName(el.field)].filter(Boolean).join(' \u2014 ');
             props.appendChild(title);
 
             // Position + size
-            props.appendChild(this._fieldRow(pgLang('X (mm)'), 'number', el.x, v => { el.x = +v; this.render(); this._fireChange(); }, 0.1));
-            props.appendChild(this._fieldRow(pgLang('Y (mm)'), 'number', el.y, v => { el.y = +v; this.render(); this._fireChange(); }, 0.1));
-            props.appendChild(this._fieldRow(pgLang('W (mm)'), 'number', el.width, v => { el.width = +v; this.render(); this._fireChange(); }, 0.1));
-            props.appendChild(this._fieldRow(pgLang('H (mm)'), 'number', el.height, v => { el.height = +v; this.render(); this._fireChange(); }, 0.1));
+            props.appendChild(this._fieldRow(pgLang('Left (mm)'), 'number', el.x, v => { el.x = +v; this.render(); this._fireChange(); }, 0.1));
+            props.appendChild(this._fieldRow(pgLang('Top (mm)'), 'number', el.y, v => { el.y = +v; this.render(); this._fireChange(); }, 0.1));
+            props.appendChild(this._fieldRow(pgLang('Width (mm)'), 'number', el.width, v => { el.width = +v; this.render(); this._fireChange(); }, 0.1));
+            props.appendChild(this._fieldRow(pgLang('Height (mm)'), 'number', el.height, v => { el.height = +v; this.render(); this._fireChange(); }, 0.1));
 
             if (el.type === 'text') {
                 props.appendChild(this._fieldRow(pgLang('Font size'), 'number', el.fontSize, v => { el.fontSize = +v; this.render(); this._fireChange(); }, 1));
                 props.appendChild(this._fieldRow(pgLang('Color'), 'color', el.color, v => { el.color = v; this.render(); this._fireChange(); }));
-                props.appendChild(this._selectRow(pgLang('Align'), ['left', 'center', 'right'], el.align, v => { el.align = v; this.render(); this._fireChange(); }));
-                props.appendChild(this._selectRow(pgLang('Weight'), ['normal', 'bold'], el.fontWeight, v => { el.fontWeight = v; this.render(); this._fireChange(); }));
+                props.appendChild(this._selectRow(pgLang('Align'), ['left', 'center', 'right'], el.align, v => { el.align = v; this.render(); this._fireChange(); }, { left: pgLang('Left'), center: pgLang('Center'), right: pgLang('Right') }));
+                props.appendChild(this._selectRow(pgLang('Weight'), ['normal', 'bold'], el.fontWeight, v => { el.fontWeight = v; this.render(); this._fireChange(); }, { normal: pgLang('Normal'), bold: pgLang('Bold') }));
 
                 // Horizontal scroll slider for text
                 const scrollWrap = document.createElement('div');
@@ -10943,7 +10991,7 @@ function bindPageRenameRedirect(ids) {
                 if (el.field === 'product_image') {
                     const note = document.createElement('div');
                     note.style.cssText = 'margin-top:6px;font-size:12px;color:var(--pg-fg-2);padding:4px 0;';
-                    note.innerHTML = `<i class="bi bi-image me-1"></i>${pgLang('Product Image')} <span class="fg-secondary fst-italic">(${pgLang('Dynamic (changes per product)')})</span>`;
+                    note.innerHTML = `<i class="bi bi-image me-1"></i>${fieldName(el.field)} <span class="fg-secondary fst-italic">(${pgLang('Dynamic (changes per product)')})</span>`;
                     props.appendChild(note);
                     this.panel.appendChild(props);
                     return;
@@ -11036,7 +11084,8 @@ function bindPageRenameRedirect(ids) {
             return row;
         },
 
-        _selectRow(label, options, current, onChange) {
+        /** `names` gives the text shown for a stored value; without it the value is its own name. */
+        _selectRow(label, options, current, onChange, names) {
             const row = document.createElement('div');
             row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;gap:6px;';
             const lbl = document.createElement('label');
@@ -11046,7 +11095,7 @@ function bindPageRenameRedirect(ids) {
             sel.style.cssText = 'flex:1;min-width:0;height:24px;border:1px solid var(--pg-border-color);border-radius:4px;padding:0 4px;font-size:12px;background:var(--pg-bg-body);color:var(--pg-fg-body);';
             options.forEach(o => {
                 const opt = document.createElement('option');
-                opt.value = o; opt.textContent = o;
+                opt.value = o; opt.textContent = (names && names[o]) || o;
                 if (o === current) opt.selected = true;
                 sel.appendChild(opt);
             });
@@ -11074,7 +11123,7 @@ function bindPageRenameRedirect(ids) {
         _addText() {
             const id = 'text_' + Date.now();
             this.template.elements.push({
-                id, type: 'text', field: 'custom', text: 'Text',
+                id, type: 'text', field: 'custom', text: pgLang('Text'),
                 x: 5, y: 5, width: 30, height: 6,
                 fontSize: 8, fontWeight: 'normal', align: 'left', color: '#000000', scrollX: 0
             });
@@ -11148,19 +11197,11 @@ function bindPageRenameRedirect(ids) {
             if (fieldType === 'product_image') {
                 el = {
                     id, type: 'image', field: 'product_image',
-                    src: this.options.productImageSrc || '',
                     x, y, width: 15, height: 12
                 };
             } else {
-                const fieldLabels = {
-                    sku: 'SKU',
-                    short_description: 'Product Name',
-                    attributes: 'Attributes',
-                    price: 'Price'
-                };
                 el = {
                     id, type: 'text', field: fieldType,
-                    label: fieldLabels[fieldType] || fieldType,
                     x, y, width: 30, height: 6,
                     fontSize: 8, fontWeight: 'normal', align: 'left', color: '#000000', scrollX: 0
                 };
@@ -11253,12 +11294,17 @@ function bindPageRenameRedirect(ids) {
                     const scrollX = num(el.scrollX, 0);
                     const transform = scrollX ? `transform:translateX(${scrollX}px);` : '';
                     elementsHTML += `<div style="${base}display:flex;align-items:center;justify-content:${el.align === 'center' ? 'center' : (el.align === 'right' ? 'flex-end' : 'flex-start')};padding:0 2px;">
-                        <span style="font-size:${num(el.fontSize, 8) || 8}px;font-weight:${css(el.fontWeight, 'normal')};color:${css(el.color, '#000')};white-space:nowrap;${transform}">${this._esc(txt)}</span></div>`;
+                        <span dir="auto" style="font-size:${num(el.fontSize, 8) || 8}px;font-weight:${css(el.fontWeight, 'normal')};color:${css(el.color, '#000')};white-space:nowrap;${transform}">${this._esc(txt)}</span></div>`;
                 } else if (el.type === 'image') {
                     const src = (el.field === 'product_image')
-                        ? (data.productImageSrc || el.src || '')
+                        ? (data.productImageSrc || '')
                         : (el.src || '');
-                    elementsHTML += `<img src="${this._esc(src)}" style="${base}object-fit:contain;"/>`;
+                    // Without a picture nothing is printed. The empty alt
+                    // keeps the browser from drawing its broken picture mark
+                    // for one that does not load.
+                    if (src) {
+                        elementsHTML += `<img src="${this._esc(src)}" alt="" style="${base}object-fit:contain;"/>`;
+                    }
                 } else if (el.type === 'rect') {
                     const fill = el.fill && el.fill !== 'none' ? css(el.fill, 'transparent') : 'transparent';
                     elementsHTML += `<div style="${base}border:${num(el.borderWidth, 1) || 1}px solid ${css(el.borderColor, '#000')};background:${fill};border-radius:${num(el.borderRadius, 0)}px;"></div>`;
@@ -11560,7 +11606,7 @@ window.onload = function() {
         const editor = new LabelEditor(container, {
             barcodeValue: opts.previewBarcode || '1234567890',
             fieldValues: {
-                short_description: opts.previewName || 'Product Name',
+                short_description: opts.previewName || '',
                 sku: opts.previewSku || 'SKU-001',
                 price: opts.previewPrice || '99.90',
                 attributes: opts.previewAttrs || 'Size: M, Color: Red'
@@ -11583,6 +11629,7 @@ window.onload = function() {
     ═══════════════════════════════════════════════════════════════════ */
     window.PgBarcode = {
         LabelEditor,
+        fieldName,
         initProductBarcode,
         initLabelDesigner,
         api
@@ -12010,6 +12057,9 @@ function pgConfirmFocusAction(variant) {
      * at the start unless on; message is what the line reads while it is
      * on, and
      * check.checked holds the answer once the dialog has closed
+     * checks: optional list of {label, on, off}, further switches under it,
+     * on at the start, each with its line while it is on and off; checked
+     * holds each answer
      * afterClose: true answers only once the dialog has closed; until then
      * the page is inert and a click() sent to it does nothing
      */
@@ -12034,6 +12084,13 @@ function pgConfirmFocusAction(variant) {
         var checkHtml = check
             ? '<label class="d-flex align-items-center gap-2 mt-3"><input class="pg-switch" type="checkbox" data-pg-confirm-check autocomplete="off"' + (check.on ? ' checked' : '') + '><span>' + escapeHtml(String(check.label)) + '</span></label>'
             : '';
+
+        var checks = ((message !== '') && Array.isArray(opts.checks)) ? opts.checks : [];
+        checks.forEach(function (extra) {
+            extra.checked = true;
+            checkHtml += '<label class="d-flex align-items-center gap-2 mt-3"><input class="pg-switch" type="checkbox" data-pg-confirm-extra autocomplete="off" checked><span>' + escapeHtml(String(extra.label)) + '</span></label>' +
+                '<div class="pg-text-meta" aria-live="polite">' + escapeHtml(String(extra.on || '')) + '</div>';
+        });
 
         return new Promise(function (resolve) {
             var modalEl = document.createElement('dialog');
@@ -12065,13 +12122,21 @@ function pgConfirmFocusAction(variant) {
                 modalEl.querySelector('[data-pg-confirm-check]').addEventListener('change', function () {
                     check.checked = this.checked;
                     // The message is the body's first text, before the link
-                    // and the switch.
+                    // and the switch, with the space that parts it from the
+                    // link.
                     var text = modalEl.querySelector('.pg-confirm-body').firstChild;
                     if (text && (text.nodeType === 3)) {
-                        text.nodeValue = (this.checked && check.message) ? String(check.message) : message;
+                        text.nodeValue = ((this.checked && check.message) ? String(check.message) : message) + (linkHtml !== '' ? ' ' : '');
                     }
                 });
             }
+
+            Array.prototype.forEach.call(modalEl.querySelectorAll('[data-pg-confirm-extra]'), function (box, index) {
+                box.addEventListener('change', function () {
+                    checks[index].checked = box.checked;
+                    box.closest('label').nextElementSibling.textContent = String((box.checked ? checks[index].on : checks[index].off) || '');
+                });
+            });
 
             var resolved = false;
             var chosen = false;

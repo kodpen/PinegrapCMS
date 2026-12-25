@@ -212,7 +212,8 @@ function test_site_datetime_checkout_renderers_hook_their_fields()
 	) as $path => $count) {
 		pg_assert_same($count, substr_count($source($path), "'data-pg-date' => ''"), $path . ' hooks its own date boxes');
 	}
-	pg_assert_contains('maxlength="10" value="\' . h($start) . \'" data-pg-date>', $source('includes/fn/widgets_order_form.php'), 'the order form widget\'s start date');
+	pg_assert_contains('maxlength="10" value="\' . h($values[\'start\']) . \'" data-pg-date>', $source('includes/fn/widgets_order_form.php'), 'the order form widget\'s start date');
+	pg_assert_contains("_pg_member_set_attr(\$node, 'data-pg-date', '');", $source('includes/fn/widgets_order_form.php'), 'the start date opened into an element');
 
 	// A custom layout's boxes come from the site's files: bound by id, a time
 	// box on the time row alone, a custom arrival date among the dates.

@@ -219,13 +219,13 @@ require PG_FUNCTIONS_DIR . "/includes/local_sale.php";
 $out = array();
 foreach (array("own" => array(50, 3), "completed" => array(51, 3), "other operator" => array(52, 3), "web order" => array(53, 3), "empty cart" => array(0, 3)) as $name => $shown) {
 	$_SESSION = array();
-	local_sale_resume(array("id" => 7), $shown[0], $shown[1], 0);
+	local_sale_resume(array("id" => 7, "role" => 2), $shown[0], $shown[1], 0);
 	$customer = local_sale_customer();
 	$out[$name] = array(local_sale_order_id(), $customer ? $customer["label"] : "");
 }
 $orders[60] = array("local", "incomplete", 7);
 $_SESSION = array("ecommerce" => array("local_sale_order_id" => 60));
-local_sale_resume(array("id" => 7), 50, 3, 0);
+local_sale_resume(array("id" => 7, "role" => 2), 50, 3, 0);
 $out["a cart of its own"] = array(local_sale_order_id(), local_sale_customer() ? "x" : "");
 echo json_encode($out);
 ');

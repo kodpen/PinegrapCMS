@@ -77,7 +77,11 @@ function db_item($sql) {
 	$row = ($m[1] === 'contacts') ? ($GLOBALS['contacts'][$m[2]] ?? null) : ($GLOBALS['accounts'][$m[2]] ?? null);
 	return $row ? $row + array('id' => (int) $m[2], 'email_address' => '', 'business_city' => '') : array();
 }
+function pg_contact_owner_sql($user_id, $column) { return $column . ' IN (group of ' . (int) $user_id . ')'; }
 function db_value($sql) {
+	// Every contact is in the operator's groups here (counter_sale_contact_rule_test.php).
+	if (strpos($sql, 'SELECT COUNT(*) FROM contacts') === 0) { return 1; }
+	if (preg_match("/^SELECT contact_id FROM erp_accounts WHERE id = '(\d+)'/", $sql, $m)) { return $GLOBALS['accounts'][$m[1]]['contact_id'] ?? ''; }
 	if (strpos($sql, 'erp_credit_counter_mode') !== false) { return $GLOBALS['mode']; }
 	if (strpos($sql, 'erp_on_account = 1') !== false) { return $GLOBALS['pending'] ?? 0; }
 	if (strpos($sql, 'SELECT type FROM orders') === 0) { return $GLOBALS['order_type']; }
@@ -109,7 +113,7 @@ PHP;
 
 function test_erp_firm_second_person_is_sold_to_the_firms_account()
 {
-	$out = erp_firm_second_person_run('foreach (array(1, 2, 3, 4, 5, 6) as $id) { $c = pg_local_order_customer($id, 0); $out[] = array($c["contact_id"], $c["account_id"], $c["match_id"]); }');
+	$out = erp_firm_second_person_run('foreach (array(1, 2, 3, 4, 5, 6) as $id) { $c = pg_local_order_customer($manager, $id, 0); $out[] = array($c["contact_id"], $c["account_id"], $c["match_id"]); }');
 
 	pg_assert_same(array(1, 10, 0), $out[0] ?? null, 'the first person has the account');
 	pg_assert_same(array(2, 10, 10), $out[1] ?? null, 'the second is sold to it and stays the contact; the walk-in and the passive account do not count');
@@ -123,7 +127,7 @@ function test_erp_firm_second_person_separate_account_at_the_till()
 {
 	$out = erp_firm_second_person_run('
 $state = function () { $c = local_sale_customer(); return array($c["account_id"], $c["separate"], local_sale_billing_account(), local_sale_price_account()); };
-local_sale_set_customer(2, 0); $out["picked"] = $state();
+local_sale_set_customer($manager, 2, 0); $out["picked"] = $state();
 $out["cashier"] = array(local_sale_set_separate($cashier, true)["ok"], $state());
 $out["chosen"] = array(local_sale_set_separate($manager, true)["ok"], $state());
 $out["stands"] = local_sale_account_stands();
@@ -148,7 +152,7 @@ $GLOBALS["accounts"][10]["status"] = "passive"; $out["closed"] = array(local_sal
 function test_erp_firm_second_person_who_reads_the_account()
 {
 	$out = erp_firm_second_person_run('
-local_sale_set_customer(2, 0);
+local_sale_set_customer($manager, 2, 0);
 $line = array(array("agreed" => true));
 $out = array(local_sale_render_match($manager), local_sale_render_match($cashier), local_sale_agreed_text($line, $cashier));');
 
@@ -169,7 +173,7 @@ function test_erp_firm_second_person_credit_limit_before_the_sale()
 	$body = '
 $GLOBALS["mode"] = "%s";
 function firm_check($user, $contact, $method, $total, $with = array()) {
-	$c = pg_local_order_customer($contact, 0);
+	$c = pg_local_order_customer($user, $contact, 0);
 	$credit = pg_local_order_credit($c["account_id"], pg_local_order_owed($method, $total, $with["split"] ?? null), local_sale_can_erp($user), erp_credit_counter_mode());
 	return array($credit["text"] !== "", $credit["block"], $credit["key"], (bool) preg_match("/\d/", $credit["text"]));
 }
@@ -227,10 +231,10 @@ function test_erp_firm_second_person_through_the_api()
 
 	$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/orders_create.php');
 
-	pg_assert_contains('pg_local_order_customer($contact_id, $account_id, $separate)', $code, 'the till\'s own rule and choice');
+	pg_assert_contains('pg_local_order_customer($user, $contact_id, $account_id, $separate)', $code, 'the till\'s own rule and choice');
 	pg_assert_true(strpos($code, "api_require_scope('erp:write')") < strpos($code, 'pg_local_order_open('), 'who may open accounts');
 	pg_assert_contains("'credit_figures'   => \$reads_accounts", $code, 'figures only to a key that reads accounts');
-	pg_assert_same(null, api_local_sale_account(10, false), 'no name without erp:read');
+	pg_assert_same(null, api_local_sale_account(array('id' => 7, 'role' => 3), 10, false), 'no name without erp:read');
 
 	$refused = api_local_sale_refusal(array('code' => 'credit_limit', 'message' => 'Past the limit'), array(), 'later');
 	pg_assert_same(array(422, 'credit_limit', 'payment_method'), array($refused['status'], $refused['code'], $refused['field']));

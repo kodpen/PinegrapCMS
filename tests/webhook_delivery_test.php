@@ -74,7 +74,10 @@ function test_webhook_queue_and_delivery_ask_whether_the_app_is_usable()
 
 		$body = webhook_delivery_test_function_body($name);
 
-		pg_assert_true(strpos($body, 'api_webhook_app_usable(') !== false, $name . ' asks api_webhook_app_usable()');
+		// The queue asks it through api_webhook_hook_refusal().
+		$asks = (strpos($body, 'api_webhook_hook_refusal(') !== false) ? webhook_delivery_test_function_body('api_webhook_hook_refusal') : $body;
+
+		pg_assert_true(strpos($asks, 'api_webhook_app_usable(') !== false, $name . ' asks api_webhook_app_usable()');
 		pg_assert_true(strpos($body, "api_app_state_columns('app_')") !== false, $name . ' reads what the state is told from');
 		pg_assert_true(strpos($body, 'api_app_state_join()') !== false, $name . ' reads the owner');
 	}

@@ -19,7 +19,7 @@ module: product_insights
 
 ## Who draws the body?
 - The action adds `html` to its `data`, kept or fresh: `pg_product_insights_card_html()`, pure, tests in `tests/product_insights_test.php`.
-- Cells in order: Units sold, Revenue, Orders (change line each), Views (change line), Conversion, Returns, Margin, Last sale. Views and Conversion go together when views are unknown; Conversion shows "—" and "Shown from 20 views" under 20 views. Returns or Margin left out when null; Margin's note says Estimate or Some costs are missing.
+- Cells: Units sold, Revenue, Orders (change line each), Views (change line), Conversion, Returns, what came back (`returns-goods-report.md`), Margin, Last sale. Views and Conversion go together when views are unknown; Conversion shows "—" and "Shown from 20 views" under 20 views. Returns or Margin left out when null; Margin's note says Estimate or Some costs are missing.
 - Change line: "↑ 12%" teal, "↓ 3%" rose, none without an earlier period.
 - Chart: one bar a bucket, height from the highest, a zero bucket faint, the first and last named (`pg_product_insights_bucket_name()`: "5 Kas", "Kas 2026", "2026"). Dates: `pg_product_insights_date()`, the site's order, short month names.
 - Last sale: how long ago, the date as note; none past a month (the value is the date).

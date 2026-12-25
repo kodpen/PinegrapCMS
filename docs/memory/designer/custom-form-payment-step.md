@@ -16,6 +16,9 @@ module: form_payment_step
 - Refused: the visitor goes back to the form page, which shows only the payment (`pg_form_payment_retry_html()`: amount from the order, the reason once, Pay, "Start a new submission"); `pg_form_payment_retry()` charges the same order. An order with a payment id shows "If you have just paid…". Paid elsewhere → the confirmation message.
 - Paid: the visitor goes to the form's confirmation (`pg_form_payment_confirmation_url()`; the alternative page for a contact group is not applied there).
 
+## What of a form saved for later?
+- Architect (2026-12-25): its sender's finish asks the fee as Submit does; staff's finish leaves an unpaid offline order. How: `custom-form-finished-later.md`.
+
 ## Tested?
 - `tests/form_payment_step_test.php`: choices, the step's markup per choice, where it goes, the settle query, the answer outcome, `pg_payment_box()`, the wiring. No browser or Stripe test-key run.
 

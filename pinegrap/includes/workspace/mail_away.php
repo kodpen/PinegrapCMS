@@ -447,7 +447,7 @@ function ws_mail_away_reply($box, $item_id, $conversation)
     // Once per sender: this text sent to them since the first day began.
     $answered = (int) db_value("SELECT COUNT(*) FROM ws_mail_items
         WHERE box_id = '" . (int) $box['id'] . "' AND direction = 'out' AND user_id = 0
-            AND to_list = '" . e($sender) . "' AND body_text = '" . e($away['text']) . "'
+            AND " . pg_email_address_sql('to_list', $sender) . " AND body_text = '" . e($away['text']) . "'
             AND created_at >= '" . ws_mail_away_day_start($away['start'], $zone) . "'");
 
     if (!ws_mail_away_reply_due($away, $today, (string) $item['auth'], $answered)) {

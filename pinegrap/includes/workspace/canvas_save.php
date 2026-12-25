@@ -384,7 +384,7 @@ function ws_canvas_save_pptx($message, $source, $name, $folder_id, $user_id)
     $slides = array();
     $error = '';
 
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     foreach (ws_canvas_save_slides($doc) as $index => $slide) {
         $png = $slide['open'] ? (string) @file_get_contents($source) : '';

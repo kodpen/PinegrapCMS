@@ -16,6 +16,7 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 
@@ -223,7 +224,7 @@ function get_order_receipt_in_plain_text_content($order_id)
                     products.form_label_column_width,
                     products.form_quantity_type,
                     products.inventory,
-                    products.inventory_quantity" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . pg_preorder_line_select_sql('order_items', pg_order_item_preorder_ready()) . "
+                    " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . pg_preorder_line_select_sql('order_items', pg_order_item_preorder_ready()) . "
                 FROM order_items
                 LEFT JOIN products ON order_items.product_id = products.id
                 WHERE
@@ -272,9 +273,9 @@ function get_order_receipt_in_plain_text_content($order_id)
                 
                 // if calendars is enabled and this order item is for a calendar event reservation, then add calendar event name and date and time range to full description
                 if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
-                    $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
+                    $calendar_event = pg_calendar_event_order_line($calendar_event_id, $recurrence_number);
                     
-                    $short_description = pg_product_pair_name($short_description, pg_tr_data_text((string) $calendar_event['name']) . ' - ' . $calendar_event['date_and_time_range']);
+                    $short_description = pg_product_pair_name($short_description, pg_product_pair_name(pg_tr_data_text((string) $calendar_event['name']), html_entity_decode($calendar_event['date_and_time_range'], ENT_QUOTES, 'UTF-8')));
                 }
 
                 // "Pre-order, ships from <date>" when the line was sold on

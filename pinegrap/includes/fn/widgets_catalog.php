@@ -101,6 +101,58 @@ function pg_catalog_child_groups_sql($parent_id, $columns, $and = '')
         ORDER BY product_groups.sort_order ASC, product_groups.name ASC";
 }
 
+/**
+ * The query of the products in the trees under the listing's group cards, one
+ * row per group a product sits in. With the listing's filter conditions it
+ * reads the products that meet them, which is what the product list shows in
+ * those groups; without a filter it feeds the cards' price ranges alone and
+ * leaves out the donations, so the type is read only with a filter. The table
+ * is named `products`, as the conditions expect. Pure.
+ *
+ * @param array  $subtree    card's group id => ids of its tree (_pg_catalog_group_subtree_ids())
+ * @param string $filter_sql the product list's filters, ' AND …', or ''
+ * @return string SQL
+ */
+function pg_catalog_card_products_sql($subtree, $filter_sql = '')
+{
+    $group_ids = array();
+    foreach ((array)$subtree as $ids) {
+        foreach ((array)$ids as $id) $group_ids[(int)$id] = true;
+    }
+
+    return "SELECT xref.product_group AS gid, products.id AS pid, products.price AS price"
+        . (($filter_sql !== '') ? ', products.selection_type AS selection_type' : '') . "
+        FROM products_groups_xref xref
+        INNER JOIN products ON products.id = xref.product
+        WHERE xref.product_group IN (" . ($group_ids ? implode(',', array_keys($group_ids)) : '0') . ")
+          AND products.enabled = 1
+          " . (($filter_sql !== '') ? $filter_sql : "AND products.selection_type != 'donation'");
+}
+
+/**
+ * The cards whose tree holds at least one of the products read. Pure.
+ *
+ * @param array $subtree card's group id => ids of its tree
+ * @param array $rows    rows of pg_catalog_card_products_sql()
+ * @return int[]
+ */
+function pg_catalog_groups_with_match($subtree, $rows)
+{
+    $matched = array();
+    foreach ((array)$rows as $row) $matched[(int)$row['gid']] = true;
+
+    $kept = array();
+    foreach ((array)$subtree as $root => $ids) {
+        foreach ((array)$ids as $id) {
+            if (isset($matched[(int)$id])) {
+                $kept[] = (int)$root;
+                break;
+            }
+        }
+    }
+    return $kept;
+}
+
 // ============================================================================
 // Recursive helper: build a nested <ul>/<li> tree of product_groups starting
 // at $parent_id. Used by both the new `group_tree` binding section and the
@@ -2278,7 +2330,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // The Preview's cases "Long" (the most text first) and "Sold out" (the
     // products that cannot be bought first).
     $order_by_sql  = pg_preview_as_order('long', "CHAR_LENGTH(COALESCE(products.name, '')) + CHAR_LENGTH(COALESCE(products.full_description, ''))")
-                   . pg_preview_as_order('sold_out', "products.inventory = 1 AND products.inventory_quantity <= 0 AND products.backorder = 0")
+                   . pg_preview_as_order('sold_out', "products.inventory = 1 AND " . pg_stock_web_sql() . " <= 0 AND products.backorder = 0")
                    . $order_by_sql;
 
     // ── Build the unified WHERE conditions array ─────────────────────────
@@ -2308,6 +2360,10 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         ), pg_product_search_columns('site'), pg_product_search_columns('options'));
         $extra_conditions .= ' AND ' . pg_list_search_filled(pg_product_search_where($search_query, $_pg_search_columns, $_pg_search_charset)) . ' ';
     }
+    // The text searched is kept apart: from here on $extra_conditions holds
+    // the filters alone, which the group cards ask too.
+    $_pg_search_where = $extra_conditions;
+    $extra_conditions = '';
     // While a text is typed the products that carry it in their name stand
     // first (pg_shop_search_ids()), unless the visitor chose a sort;
     // going back to "Default order" in the sort box is choosing none.
@@ -2327,7 +2383,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     if ($stock_filter_active) {
         // "Only items in stock" — invert the out-of-stock derivation.
         $extra_conditions .= " AND NOT (products.inventory = 1
-                                    AND products.inventory_quantity <= 0
+                                    AND " . pg_stock_web_sql() . " <= 0
                                     AND products.backorder = 0) ";
     }
 
@@ -2345,8 +2401,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         }
     }
 
-    // Backwards-compat alias so the rest of the function keeps using $search_where
-    $search_where = $extra_conditions;
+    $search_where = $_pg_search_where . $extra_conditions;
     // The Preview's case "Empty": the listing as it is with no product.
     $search_where .= pg_preview_as_empty_where();
 
@@ -2547,7 +2602,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                  products.details,
                  products.price, products.image_name, products.timestamp,
                  products.selection_type,
-                 products.inventory, products.inventory_quantity, products.backorder,
+                 products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder,
                  products.out_of_stock_message,
                  products.mpn, products.gtin, products.brand, products.weight,
                  products.shippable, products.taxable, products.reward_points,
@@ -3322,15 +3377,24 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         } else {
             $children = db_items(pg_catalog_child_groups_sql($_pg_parent_filter, $_pg_group_columns));
         }
+        // The products under every card, read once for all of them: which
+        // cards a filter keeps, and their price ranges. Subtree expansion is
+        // shared with the RSS/JSON-LD feed — see _pg_catalog_group_subtree_ids()
+        // for why it walks the table in PHP instead of a recursive SQL CTE.
+        $_pg_subtree = $children ? _pg_catalog_group_subtree_ids(array_column($children, 'id')) : array();
+        $_pg_pp_rows = $_pg_subtree ? db_items(pg_catalog_card_products_sql($_pg_subtree, $extra_conditions)) : array();
+        $_pg_pp_rows = is_array($_pg_pp_rows) ? $_pg_pp_rows : array();
+        if ($children && $extra_conditions !== '') {
+            // A filter is on (price, stock, attributes): a card stays when a
+            // product somewhere under it meets all of them, so it never leads
+            // to a list that is empty under the same filter.
+            $_pg_kept = array_flip(pg_catalog_groups_with_match($_pg_subtree, $_pg_pp_rows));
+            $children = array_values(array_filter($children, function ($cg) use ($_pg_kept) {
+                return isset($_pg_kept[(int)$cg['id']]);
+            }));
+        }
         if ($children && count($children) > 0) {
             $has_children = 1;
-            // Batch min/max price per child group from products_groups_xref
-            // → products. One query covers every child so we don't issue a
-            // sub-query per row. Result is a map keyed by group_id.
-            $_pg_grp_ids = array();
-            foreach ($children as $_cg) { $_pg_grp_ids[] = (int)$_cg['id']; }
-            $_pg_grp_ids = array_values(array_filter($_pg_grp_ids, function ($i) { return $i > 0; }));
-
             // Price range per child group.
             //
             // Three things a naive `MIN(price)/MAX(price) over direct xrefs`
@@ -3343,35 +3407,13 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             //      "₺269.96 - ₺299.95" where a raw-price query reads "₺299.95".
             //   3. Donations— excluded from ranges; a "pay what you want" row
             //      would otherwise drag every range down to its floor.
-            //
-            // Subtree expansion is shared with the RSS/JSON-LD feed — see
-            // _pg_catalog_group_subtree_ids() for why it walks the table in
-            // PHP instead of using a recursive SQL CTE.
+            // While a filter is on, the range is that of the matching products.
             $_pg_grp_price = array();   // gid => [min, max, count, discounted, original]
-            if ($_pg_grp_ids) {
-                $_pg_subtree = _pg_catalog_group_subtree_ids($_pg_grp_ids);
-                $_pg_all_ids = array();
-                foreach ($_pg_subtree as $_ids) {
-                    foreach ($_ids as $_i) $_pg_all_ids[$_i] = true;
-                }
-
-                // One query for every group in every subtree.
+            if ($_pg_subtree) {
                 $_pg_prod_by_group = array();   // gid => [pid => original price cents]
-                $_pg_all_id_list = implode(',', array_keys($_pg_all_ids));
-                if ($_pg_all_id_list !== '') {
-                    $_pg_pp_rows = db_items(
-                        "SELECT pgx.product_group AS gid, p.id AS pid, p.price AS price
-                         FROM products_groups_xref pgx
-                         INNER JOIN products p ON p.id = pgx.product
-                         WHERE pgx.product_group IN ($_pg_all_id_list)
-                           AND p.enabled = 1
-                           AND p.selection_type != 'donation'"
-                    );
-                    if (is_array($_pg_pp_rows)) {
-                        foreach ($_pg_pp_rows as $_pg_pp) {
-                            $_pg_prod_by_group[(int)$_pg_pp['gid']][(int)$_pg_pp['pid']] = (int)$_pg_pp['price'];
-                        }
-                    }
+                foreach ($_pg_pp_rows as $_pg_pp) {
+                    if (isset($_pg_pp['selection_type']) && $_pg_pp['selection_type'] === 'donation') continue;
+                    $_pg_prod_by_group[(int)$_pg_pp['gid']][(int)$_pg_pp['pid']] = (int)$_pg_pp['price'];
                 }
 
                 // Fold each subtree into one range, applying offer discounts.
@@ -4314,6 +4356,7 @@ function _pg_cart_item_form_blocks($order_item_id, $fields, $existing, $options_
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
     $order_item_id = (int)$order_item_id;
     $by_q = array();
     $given = array();   // every stored value: a field with several choices has a row for each
@@ -4351,6 +4394,7 @@ function _pg_cart_item_form_blocks($order_item_id, $fields, $existing, $options_
             $id   = 'pgCif_' . $order_item_id . '_q' . $q . '_f' . $fid;
             $kept = ($kind === 'file' && $row) ? pg_pfu_kept_file($row, defined('PATH') ? PATH : '/') : array();
             $required = !empty($f['required']) && $kind !== 'info';
+            $takes = ($kind === 'file') ? pg_file_box_for_rule($f['rules'] ?? null) : array();
             $field = array(
                 'kind'      => $kind,
                 'label'     => (string)$f['label'],
@@ -4375,6 +4419,9 @@ function _pg_cart_item_form_blocks($order_item_id, $fields, $existing, $options_
                 // The types the field takes: an iPhone turns a HEIC photo into
                 // a JPEG for a box that asks for one.
                 'accept'    => ($kind === 'file') ? pg_pfu_accept_attribute(pg_pfu_rule_clean($f['rules'] ?? null)) : '',
+                // The line beside the box and what the browser checks a chosen file by.
+                'file_takes' => $takes ? pg_file_box_line($takes) : '',
+                'file_box'   => $takes ? pg_file_box_data($takes) : '',
                 'file'      => $kept ? $kept['name'] : '',
                 'file_size' => $kept ? $kept['size'] : '',
                 'file_url'  => $kept ? $kept['url'] : '',
@@ -4470,7 +4517,10 @@ function _pg_render_cart_item_form_html($order_item_id, $blocks, $cart_form_id =
             } elseif ($kind === 'file') {
                 $out .= '<input type="file" name="' . h($f['name']) . '" id="' . h($f['id']) . '"'
                       . ' class="form-control"' . ((($f['accept'] ?? '') !== '') ? ' accept="' . h($f['accept']) . '"' : '')
-                      . $form_attr . $req_attr . '>';
+                      . ((($f['file_box'] ?? '') !== '') ? ' data-pg-file-box="' . h($f['file_box']) . '"' : '')
+                      . ((($f['file_takes'] ?? '') !== '') ? ' aria-describedby="' . h($f['id']) . '-takes"' : '')
+                      . $form_attr . $req_attr . '>'
+                      . ((($f['file_takes'] ?? '') !== '') ? '<div id="' . h($f['id']) . '-takes" class="form-text pg-file-box-line">' . h($f['file_takes']) . '</div>' : '');
             } else {
                 $out .= '<input type="' . $f['type'] . '" name="' . h($f['name']) . '" id="' . h($f['id']) . '"'
                       . ' class="form-control" value="' . h($f['value']) . '"'
@@ -5397,6 +5447,71 @@ function pg_civ_product_lines_html(array $lines)
     return '<ul>' . $html . '</ul>';
 }
 
+// A list the server fills: the design's own <select> with its classes,
+// attributes and conditions, holding the options of value $token alone
+// (pg_cart_fill_section_box()). $set are the attributes the form is read by;
+// the design's own of these names, and one that would stop the list from
+// posting its one value, are left out.
+function _civ_fill_list(&$node, $token, array $set)
+{
+    $attrs = array();
+    foreach (isset($node['props']['_attrs']) && is_array($node['props']['_attrs']) ? $node['props']['_attrs'] : array() as $a) {
+        $name = (is_array($a) && isset($a['name'])) ? strtolower((string)$a['name']) : '';
+        if ($name === '' || isset($set[$name]) || in_array($name, array('name', 'required', 'disabled', 'multiple', 'form', 'value'), true)) continue;
+        $attrs[] = $a;
+    }
+    foreach ($set as $name => $value) $attrs[] = array('name' => $name, 'value' => $value);
+    $node['props']['_attrs'] = $attrs;
+    // The binding names the list; it is no value to write on the element.
+    unset($node['props']['_bindings']['value']);
+    pg_cart_fill_section_box($node, $token);
+}
+
+/**
+ * The options of the recipient list. The prompt at the top is disabled, so it
+ * is read in the open list and cannot be chosen; the first recipient is the
+ * one chosen. The entry for a new name says "+ Add new recipient" and keeps
+ * the value catalog_detail.php knows it by. Pure.
+ *
+ * @param array $options get_recipient_options()
+ * @return string '' without a recipient
+ */
+function pg_civ_recipient_options_html(array $options)
+{
+    $html = '';
+    $chosen = false;
+    foreach ($options as $value => $label) {
+        $value = (string)$value;
+        if ($value === '' && (string)$label === '') continue;
+        if ($value === lang('- add name below -')) {
+            $html .= '<option value="' . h($value) . '" data-pg-recipient-add="1">' . h(lang('+ Add new recipient')) . '</option>';
+            continue;
+        }
+        $html .= '<option value="' . h($value) . '"' . ($chosen ? '' : ' selected') . '>' . h((string)$label) . '</option>';
+        $chosen = true;
+    }
+    return ($html === '') ? '' : '<option value="" disabled>' . h(lang('Select recipient...')) . '</option>' . $html;
+}
+
+// The script that shows the box for a new recipient's name while the list's
+// "+ Add new recipient" is chosen, and empties it for any other. Once a page.
+function _civ_recipient_script()
+{
+    return '<script>(function(){'
+        . 'if(window.__pgRecipBind)return;window.__pgRecipBind=1;'
+        . 'document.addEventListener("change",function(e){'
+        .   'var t=e.target;'
+        .   'if(!t||t.getAttribute("data-pg-recipient-select")!=="1")return;'
+        .   'var f=t.form||t.closest("form");if(!f)return;'
+        .   'var inp=f.querySelector("[data-pg-recipient-input]");if(!inp)return;'
+        .   'var opt=t.options[t.selectedIndex];'
+        .   'var addPicked=opt&&opt.getAttribute("data-pg-recipient-add")==="1";'
+        .   'inp.style.display=addPicked?"":"none";'
+        .   'if(addPicked){try{inp.focus();}catch(_){}}else{inp.value="";}'
+        . '});'
+        . '})();</script>';
+}
+
 // The options of a group's product pick list: product id => its line as
 // plain text, $selected the product shown.
 function pg_civ_product_choice_options(array $choices, $selected)
@@ -5579,18 +5694,13 @@ function _apply_catalog_item_view_bindings(&$node, $context)
         $attrs[] = array('name' => 'form', 'value' => (string)$context['search_form_id']);
         $node['props']['_attrs'] = $attrs;
     }
-    // The pick list of a group's products keeps its "Show only when".
+    // The pick list of a group's products. Not `required`: one of its options
+    // is always chosen, and a node that holds a required control is drawn
+    // whatever its conditions say (pg_sw_cond_holds_required()).
     if (isset($node['type']) && $node['type'] === 'semantic'
         && isset($node['props']['tag']) && $node['props']['tag'] === 'select'
         && isset($bindings['value']) && $bindings['value'] === 'product_choice') {
-        $cls = isset($node['props']['cssClass']) ? (string)$node['props']['cssClass'] : '';
-        $id  = isset($node['props']['id']) ? (string)$node['props']['id'] : '';
-        $shown_if = isset($bindings['eo_visible_if']) ? array('_bindings' => array('eo_visible_if' => $bindings['eo_visible_if'])) : array();
-        $node['type']     = 'content';
-        $node['props']    = array('contentType' => 'custom_html', 'html' => '<select name="product_id" required'
-            . ($id !== '' ? ' id="' . h($id) . '"' : '') . ($cls !== '' ? ' class="' . h($cls) . '"' : '')
-            . '>^^__product_choice_options^^</select>') + $shown_if;
-        $node['children'] = array();
+        _civ_fill_list($node, '__product_choice_options', array('name' => 'product_id'));
         return;
     }
 
@@ -5638,7 +5748,7 @@ function _apply_catalog_item_view_bindings(&$node, $context)
     // ── Input: recipient_name (free-form new recipient) ─────────────────────
     // The new-recipient input is HIDDEN by default — only revealed when the
     // user picks "+ Yeni alıcı ekle" from the recipient_select dropdown. The
-    // companion JS (emitted with the select) toggles `display` based on the
+    // companion JS (_civ_recipient_script()) toggles `display` based on the
     // sibling select's value. Marker `data-pg-recipient-input` is the hookup
     // anchor; `style="display:none"` is the initial state so SSR matches the
     // first JS pass without flicker.
@@ -5682,92 +5792,20 @@ function _apply_catalog_item_view_bindings(&$node, $context)
     }
 
     // ── Semantic <select>: recipient_select (existing recipients dropdown) ──
-    // Replace the node IN PLACE with a custom_html content node carrying the
-    // full select markup. UX:
-    //   • Placeholder option ("Alıcı seçin...") sits at the top of the
-    //     dropdown but is `disabled` so the visitor can't fall back to it
-    //     after picking. It is NOT selected — the first real option
-    //     (typically "kendim") is the default. So the closed select shows
-    //     "kendim", and the dropdown opens with the prompt visible at top.
-    //   • Sentinel "- add name below -" relabeled to "+ Yeni alıcı ekle"
-    //     for clarity. The VALUE stays "- add name below -" so
-    //     catalog_detail.php's existing branch keeps recognizing it.
-    //   • Companion JS toggles the linked recipient_name input visibility
-    //     based on the chosen option (hidden by default; appears when "+ Yeni
-    //     alıcı ekle" is picked, and auto-focused for fast typing).
-    // Avoids having to teach _render_tree_node about <option> children with
-    // dynamic values.
+    // Filled with pg_civ_recipient_options_html(). Not `required`: the prompt
+    // is disabled, so the list always has a value. The caption above it is an
+    // element of the design's own, so the list carries its name: the one the
+    // design gives it, else "Recipient".
     if (isset($node['type']) && $node['type'] === 'semantic'
         && isset($node['props']['tag']) && $node['props']['tag'] === 'select'
         && isset($bindings['value']) && $bindings['value'] === 'recipient_select') {
-        $cls      = isset($node['props']['cssClass']) ? (string)$node['props']['cssClass'] : '';
-        $opts     = (isset($context['recipient_options']) && is_array($context['recipient_options']))
-                        ? $context['recipient_options'] : array();
-        // Sentinel value the catalog_detail.php redirect logic checks against.
-        $add_sentinel = lang('- add name below -');
-        // Disabled placeholder at top — visible only when the dropdown is
-        // open. Not `selected`, so the FIRST REAL option below it is the
-        // active default value when the page first paints.
-        $optsHtml = '<option value="" disabled>'
-                  . h(lang('Select recipient...')) . '</option>';
-        $is_first_real = true;
-        foreach ($opts as $val => $label) {
-            $val_s   = (string)$val;
-            $label_s = (string)$label;
-            if ($val_s === '' && $label_s === '') continue; // skip legacy blank
-            if ($val_s === $add_sentinel) {
-                $optsHtml .= '<option value="' . h($val_s) . '" data-pg-recipient-add="1">'
-                           . h(lang('+ Add new recipient')) . '</option>';
-            } else {
-                // `selected` on the first real entry so the dropdown opens
-                // with a sane default rather than the placeholder text.
-                $sel = $is_first_real ? ' selected' : '';
-                $optsHtml .= '<option value="' . h($val_s) . '"' . $sel . '>' . h($label_s) . '</option>';
-                $is_first_real = false;
-            }
-        }
-        // `required` left off — the placeholder is disabled, so the field
-        // always has a non-empty value (the first real option). `required`
-        // would only ever block the visitor needlessly.
-        // The caption above the list is an element of the design's own, so the
-        // list carries its name: the one the design gives it, else
-        // "Recipient".
-        $sel_name = ' aria-label="' . h(lang('Recipient')) . '"';
+        $named = false;
         foreach (isset($node['props']['_attrs']) && is_array($node['props']['_attrs']) ? $node['props']['_attrs'] : array() as $a) {
             if (is_array($a) && isset($a['name'], $a['value']) && in_array($a['name'], array('aria-label', 'aria-labelledby'), true)
-                && trim((string)$a['value']) !== '') {
-                $sel_name = ' ' . $a['name'] . '="' . h((string)$a['value']) . '"';
-            }
+                && trim((string)$a['value']) !== '') $named = true;
         }
-        $selectHtml = '<select name="ship_to" data-pg-recipient-select="1"' . $sel_name
-                    . ($cls !== '' ? ' class="' . h($cls) . '"' : '')
-                    . '>' . $optsHtml . '</select>';
-        // Companion JS (idempotent — safe to emit per render). Wires every
-        // [data-pg-recipient-select] in the page to the nearest
-        // [data-pg-recipient-input] inside the same form. Toggles `display`
-        // on change. Auto-focuses the input when "+ Yeni alıcı ekle" picked.
-        // The script uses a global init flag so multiple recipient widgets on
-        // one page only register the listener once.
-        $selectHtml .= '<script>(function(){'
-                     . 'if(window.__pgRecipBind)return;window.__pgRecipBind=1;'
-                     . 'document.addEventListener("change",function(e){'
-                     .   'var t=e.target;'
-                     .   'if(!t||t.getAttribute("data-pg-recipient-select")!=="1")return;'
-                     .   'var f=t.form||t.closest("form");if(!f)return;'
-                     .   'var inp=f.querySelector("[data-pg-recipient-input]");if(!inp)return;'
-                     .   'var opt=t.options[t.selectedIndex];'
-                     .   'var addPicked=opt&&opt.getAttribute("data-pg-recipient-add")==="1";'
-                     .   'inp.style.display=addPicked?"":"none";'
-                     .   'if(addPicked){try{inp.focus();}catch(_){}}else{inp.value="";}'
-                     . '});'
-                     . '})();</script>';
-        // Mutate the node into a custom_html content. _render_tree_node emits
-        // the html prop verbatim for this contentType, so the original CSS
-        // class etc. still apply.
-        $node['type']     = 'content';
-        $node['props']    = array('contentType' => 'custom_html', 'html' => $selectHtml);
-        $node['children'] = array();
-        // No recursion below — node is now a leaf.
+        _civ_fill_list($node, '__recipient_options_inner_html', array('name' => 'ship_to', 'data-pg-recipient-select' => '1')
+            + ($named ? array() : array('aria-label' => lang('Recipient'))));
         return;
     }
 
@@ -6395,7 +6433,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     $_civ_pre_p = null;
     if ($_civ_pre_addr !== '') {
         $_civ_pre_p = db_item(
-            "SELECT id, inventory, inventory_quantity, backorder, default_quantity, shippable
+            "SELECT id, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder, default_quantity, shippable
              FROM products WHERE enabled = 1 AND address_name = '" . e($_civ_pre_addr) . "' LIMIT 1"
         );
         // Select-group fallback — same logic as the main fetch below, but
@@ -6410,7 +6448,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             );
             if ($_civ_grp_id > 0) {
                 $_civ_pre_p = db_item(
-                    "SELECT products.id, products.inventory, products.inventory_quantity,
+                    "SELECT products.id, products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity,
                             products.backorder, products.default_quantity, products.shippable
                      FROM products
                      INNER JOIN products_groups_xref pgx ON pgx.product = products.id
@@ -6423,7 +6461,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         }
     } elseif ($_civ_pre_pid > 0) {
         $_civ_pre_p = db_item(
-            "SELECT id, inventory, inventory_quantity, backorder, default_quantity, shippable
+            "SELECT id, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder, default_quantity, shippable
              FROM products WHERE enabled = 1 AND id = '" . (int)$_civ_pre_pid . "' LIMIT 1"
         );
     }
@@ -6489,7 +6527,6 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             'default_quantity'       => $_civ_default,
             'max_quantity'           => $_civ_max,
             'multi_recipient_active' => $_civ_multi_recip,
-            'recipient_options'      => $_civ_recip_opts,
             'gallery'                => $_civ_gallery,
             // The favourite heart, as in the listing.
             'wishlist_ready'         => pg_wishlist_ready(),
@@ -6636,7 +6673,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                  products.short_description, products.full_description,
                  products.details, products.code,
                  products.price, products.image_name, products.timestamp,
-                 products.inventory, products.inventory_quantity, products.backorder,
+                 products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder,
                  products.out_of_stock_message,
                  products.mpn, products.gtin, products.brand, products.weight,
                  products.shippable, products.taxable, products.reward_points,
@@ -6706,7 +6743,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                          products.short_description, products.full_description,
                          products.details, products.code,
                          products.price, products.image_name, products.timestamp,
-                         products.inventory, products.inventory_quantity, products.backorder,
+                         products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder,
                          products.out_of_stock_message,
                          products.mpn, products.gtin, products.brand, products.weight,
                          products.shippable, products.taxable, products.reward_points,
@@ -6731,7 +6768,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                  products.short_description, products.full_description,
                  products.details, products.code,
                  products.price, products.image_name, products.timestamp,
-                 products.inventory, products.inventory_quantity, products.backorder,
+                 products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder,
                  products.out_of_stock_message,
                  products.mpn, products.gtin, products.brand, products.weight,
                  products.shippable, products.taxable, products.reward_points,
@@ -6824,7 +6861,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                  products.price         AS product_price_cents,
                  products.image_name    AS product_image,
                  products.inventory     AS product_inv,
-                 products.inventory_quantity AS product_inv_qty,
+                 " . pg_stock_web_sql() . " AS product_inv_qty,
                  products.backorder     AS product_backorder,
                  products.out_of_stock_message AS product_oos_msg,
                  products.mpn           AS product_mpn,
@@ -7303,6 +7340,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             '__product_line'           => '',
             '__product_lines_html'     => '',
             '__product_choice_options' => '',
+            '__recipient_options_inner_html' => '',
             '__add_button_label'       => '',
             '__back_url'               => '',
             '__back_label'             => '',
@@ -7654,6 +7692,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             // product.related list): set below from the rows read.
             '__has_related'          => '',
         ) + _civ_layout_values($p, $_civ_products, $cfg, $_civ_back_url, $currency_symbol) + array(
+            '__recipient_options_inner_html' => pg_civ_recipient_options_html(isset($_civ_recip_opts) ? $_civ_recip_opts : array()),
             // A classic layout's sidebar: the keywords as searches, the
             // catalog's group tree with the product's group marked.
             '__keywords_html'         => pg_civ_keywords_html(isset($p['keywords']) ? $p['keywords'] : '',
@@ -7864,7 +7903,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
 
     // A sold-out product with nothing else to pick: Add to Cart is drawn
     // disabled. While a variant can be bought the variant script switches it.
-    if (pg_civ_sold_out($p, $_civ_products, $_civ_variants_scripted || strpos($_civ_html, '<select name="product_id"') !== false)) {
+    if (pg_civ_sold_out($p, $_civ_products, $_civ_variants_scripted || preg_match('/<select\b[^>]*\sname="product_id"/', $_civ_html) === 1)) {
         $_civ_html = pg_civ_submits_disabled($_civ_html);
     }
 
@@ -7976,6 +8015,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
          . $_civ_hidden
          . $_civ_html
          . $_civ_variant_script
+         . ((strpos($_civ_html, ' data-pg-recipient-select="1"') !== false) ? _civ_recipient_script() : '')
          . _pg_qty_stepper_inline_js()
          . '</form>'
          . $_civ_notify_html
@@ -8278,7 +8318,7 @@ function _pg_catalog_rss_product_columns()
     return "products.id, products.name, products.title, products.address_name,
             products.short_description, products.full_description,
             products.meta_description, products.price, products.image_name,
-            products.timestamp, products.inventory, products.inventory_quantity,
+            products.timestamp, products.inventory, " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity,
             products.backorder, products.mpn, products.gtin, products.brand,
             products.google_product_category, products.selection_type"
             . pg_preorder_select_sql('products', pg_product_preorder_ready());

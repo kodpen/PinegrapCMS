@@ -594,11 +594,11 @@ function pg_reseal_row(array $entry, array $row, $old_key, $new_key, $write, $re
 function pg_reseal_keep_running()
 {
     if (function_exists('ignore_user_abort')) {
-        @ignore_user_abort(true);
+        pg_ignore_user_abort(true);
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(0);
+        pg_time_limit(0);
     }
 }
 

@@ -394,7 +394,7 @@ function pg_site_icon_draw($source, $directory, $stamp)
         return array('ok' => false, 'reason' => 'not_png');
     }
 
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     foreach (pg_site_icon_sizes() as $size) {
         $temporary = pg_site_icon_draw_temp($directory, $size);
@@ -444,7 +444,7 @@ function pg_site_icon_draw_temp($directory, $size)
     static $count = 0;
     $count++;
 
-    return $directory . '/icon-' . (int) $size . '.' . getmypid() . '-' . $count . '-'
+    return $directory . '/icon-' . (int) $size . '.' . (function_exists('getmypid') ? getmypid() : uniqid()) . '-' . $count . '-'
         . bin2hex(random_bytes(4)) . '.draw.png';
 }
 

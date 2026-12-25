@@ -722,22 +722,87 @@ function pg_check_in_search_phone($text)
     return substr(pg_phone_search_national($text), -10);
 }
 
+// The dates the pick list holds at most.
+define('PG_CHECK_IN_PICKS_CAP', 500);
+
 /**
- * The query of the event dates that hold tickets, 500 at most. The dates
- * whose tickets were sold last come first: the ended ones are dropped only
- * after the cap, so without an order the oldest dates filled it and a new
- * event never reached the pick list. Pure.
+ * The query of the event dates that hold tickets, each with what its day and
+ * hour are counted from. No cap here: which dates are over is known only once
+ * they are counted (pg_check_in_picks_nearest()). Pure.
  *
  * @return string
  */
 function pg_check_in_picks_groups_sql()
 {
-    return "SELECT calendar_event_id, recurrence_number
-        FROM event_tickets
-        WHERE (calendar_event_id > 0) AND (state <> 'void')
-        GROUP BY calendar_event_id, recurrence_number
-        ORDER BY MAX(id) DESC
-        LIMIT 500";
+    return "SELECT sold.calendar_event_id, sold.recurrence_number, calendar_events.start_time, calendar_events.end_time,
+            calendar_events.recurrence, calendar_events.separate_reservations, calendar_events.recurrence_type,
+            calendar_events.recurrence_month_type, calendar_events.recurrence_day_sun, calendar_events.recurrence_day_mon,
+            calendar_events.recurrence_day_tue, calendar_events.recurrence_day_wed, calendar_events.recurrence_day_thu,
+            calendar_events.recurrence_day_fri, calendar_events.recurrence_day_sat
+        FROM (
+            SELECT DISTINCT calendar_event_id, recurrence_number
+            FROM event_tickets
+            WHERE (calendar_event_id > 0) AND (state <> 'void')
+        ) AS sold
+        INNER JOIN calendar_events ON calendar_events.id = sold.calendar_event_id
+        ORDER BY sold.calendar_event_id, sold.recurrence_number";
+}
+
+/**
+ * The dates that hold tickets and are not over since more than a day, the
+ * nearest first and 500 at most. A museum with an entry every half hour sells
+ * more dates than that at once, and today's must be among those kept. A
+ * series whose dates share their places is one row and always kept: its dates
+ * are read later. Pure.
+ *
+ * @param array $rows  pg_check_in_picks_groups_sql(), by event and date
+ * @param int   $since a date that ended before this is left out
+ * @param int   $cap
+ * @return array the rows kept
+ */
+function pg_check_in_picks_nearest(array $rows, $since, $cap = PG_CHECK_IN_PICKS_CAP)
+{
+    $kept = array();
+    $before = array('event' => 0, 'number' => 0, 'date' => '');
+
+    foreach ($rows as $i => $row) {
+        $event_id = (int) $row['calendar_event_id'];
+        $number = (int) $row['recurrence_number'];
+        $repeats = ((int) $row['recurrence'] === 1) && in_array((string) $row['recurrence_type'], array('day', 'week', 'month', 'year'), true);
+
+        if ($repeats && ((int) $row['separate_reservations'] !== 1)) {
+            $kept[] = array('start' => 0, 'order' => $i, 'row' => $row);
+            continue;
+        }
+
+        $date = substr((string) $row['start_time'], 0, 10);
+
+        if ($repeats && ($number > 0)) {
+            $days = array();
+
+            foreach (array('sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat') as $day) {
+                $days[$day] = $row['recurrence_day_' . $day];
+            }
+
+            // Days are counted one by one, so a daily event goes on from the
+            // date before instead of from its first day each time.
+            $on = ($row['recurrence_type'] === 'day') && ($before['event'] === $event_id) && ($before['number'] <= $number);
+            $date = pg_calendar_occurrence_date($on ? $before['date'] : $date, $row['recurrence_type'], $row['recurrence_month_type'], $days, $on ? $number - $before['number'] : $number);
+        }
+
+        $before = array('event' => $event_id, 'number' => $repeats ? $number : 0, 'date' => $date);
+        list($start, $end) = pg_calendar_occurrence_window($date, $row['start_time'], $row['end_time']);
+
+        if ($end >= (int) $since) {
+            $kept[] = array('start' => $start, 'order' => $i, 'row' => $row);
+        }
+    }
+
+    usort($kept, function ($a, $b) {
+        return ($a['start'] - $b['start']) ?: ($a['order'] - $b['order']);
+    });
+
+    return array_column(array_slice($kept, 0, max(0, (int) $cap)), 'row');
 }
 
 /**
@@ -848,7 +913,7 @@ function pg_check_in_picks(array $user, $event_access)
     $picks = array();
     $dated = array();
 
-    $groups = pg_check_in_rows(pg_check_in_picks_groups_sql(), array());
+    $groups = pg_check_in_picks_nearest(pg_check_in_rows(pg_check_in_picks_groups_sql(), array()), time() - 86400);
 
     foreach ($groups as $group) {
         $event_id = (int) $group['calendar_event_id'];

@@ -26,11 +26,11 @@ description: The notes pinned on the Artifact Canvas that a talk line carries in
 
 ## Where are they kept?
 - `data/assistant_talk/notes-<message>.json`, written by `ws_talk_canvas_keep()` even when nobody was asked (an assistant off, too many waiting), gone when the message is deleted. No table.
-- On the sent line (`ws_talk_view_lines()`) as `notes`: the same fields and `name`, the layer's name when sent (the first of several). A line without notes has no key.
+- On the sent line (`ws_talk_view_lines()`) as `notes`, with `name`, the layer's name when sent (the first of several), and `notes_file`, the canvas's file (0: not saved then).
 - `canvas-<message>.json`, the outline for 48 hours: an edited line whose run starts over (`ws_edit_hold_release()` empties `ai_state`) is told the canvas again; before, it lost it (`ws_talk_canvas_told_of()`).
 
 ## What does the editor do?
-- It says the same refusals before anything is sent; the bar, the marks, the chips: `ui/image-editor-assistant-notes.md`. "Go on" carries no notes.
+- It says the same refusals before sending; the bar, the marks, the chips: `ui/image-editor-assistant-notes.md`. "Go on" carries no notes.
 - `origin` [x, y] of the outline (left out at 0, 0): the canvas's top left among the layers' places. A cropped photo's layers keep the whole picture's places, so without it a note on the crop read as outside the canvas. Both assistants are told it as a line of the block.
 
 ## Tests?
