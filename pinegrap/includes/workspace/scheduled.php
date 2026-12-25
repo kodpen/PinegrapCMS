@@ -617,9 +617,10 @@ function ws_scheduled_record_types()
  *
  * kind: count | money | minutes. scope: '' | channel (a channel's tasks only) |
  * threshold (a number the count is measured against). right: what the
- * creator must be able to see.
+ * creator must be able to see. help: what is counted, for a count its label
+ * does not tell.
  *
- * @return array key => label, kind, scope, right, group
+ * @return array key => label, kind, scope, right, group, help (optional)
  */
 function ws_scheduled_metrics()
 {
@@ -634,7 +635,8 @@ function ws_scheduled_metrics()
         'tasks_overdue'     => array('label' => lang('Overdue tasks'), 'kind' => 'count', 'scope' => 'channel', 'right' => '', 'group' => 'work'),
         'tasks_due_today'   => array('label' => lang('Tasks due today'), 'kind' => 'count', 'scope' => 'channel', 'right' => '', 'group' => 'work'),
         'tasks_done_today'  => array('label' => lang('Tasks done today'), 'kind' => 'count', 'scope' => 'channel', 'right' => '', 'group' => 'work'),
-        'forms_new'         => array('label' => lang('New form submissions since the last run'), 'kind' => 'count', 'scope' => '', 'right' => 'forms', 'group' => 'web'),
+        'forms_new'         => array('label' => lang('New form submissions since the last run'), 'kind' => 'count', 'scope' => '', 'right' => 'forms', 'group' => 'web',
+            'help' => lang('What visitors and customers sent. A record staff made or imported is not counted, unless it was made for a customer.')),
         'comments_pending'  => array('label' => lang('Comments waiting for approval'), 'kind' => 'count', 'scope' => '', 'right' => '', 'group' => 'web'),
         'visitors_yesterday' => array('label' => lang('Visitors yesterday'), 'kind' => 'count', 'scope' => '', 'right' => '', 'group' => 'web'),
         'views_yesterday'   => array('label' => lang('Page views yesterday'), 'kind' => 'count', 'scope' => '', 'right' => '', 'group' => 'web'),
@@ -776,7 +778,9 @@ function ws_scheduled_metric_value($viewer, $key, $param = 0, $since = 0)
             break;
 
         case 'forms_new':
-            $value = (int) db_value("SELECT COUNT(*) FROM forms WHERE complete = '1' AND submitted_timestamp > '" . $since . "'");
+            // What visitors sent, counted from the second after the last run.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_visitor.php');
+            $value = pg_form_visitor_count($since + 1)['count'];
             break;
 
         case 'comments_pending':

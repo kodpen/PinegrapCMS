@@ -37,7 +37,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/figures.php');
  * returns:       return requests made in the span, whatever became of them.
  * members:       accounts of the User role made in the span (user_created;
  *                0 on accounts older than the stamp).
- * narrowed:      form entries of one form, orders holding a line of one
+ * narrowed:      what visitors sent on one form, orders holding a line of one
  *                product group and the revenue of those lines (price times
  *                quantity, before tax and shipping; a recurring line that
  *                starts later is not charged and adds nothing, nor does a
@@ -107,7 +107,8 @@ function pg_dashboard_v2_goal_sql($metric, $since, $only, $base, $cards = array(
 
     switch ((string) $metric) {
         case 'forms':
-            return "SELECT COUNT(*) FROM forms WHERE complete = '1' AND page_id = " . $only . " AND submitted_timestamp >= " . $since;
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_visitor.php');
+            return "SELECT COUNT(*) FROM forms WHERE forms.page_id = " . $only . " AND forms.submitted_timestamp >= " . $since . " AND " . pg_form_visitor_sql();
         case 'orders':
             return "SELECT COUNT(DISTINCT orders.id) FROM orders INNER JOIN order_items ON order_items.order_id = orders.id"
                 . " WHERE orders.status != 'incomplete' AND orders.order_date >= " . $since . " AND " . $in_group;
@@ -521,6 +522,18 @@ function pg_dashboard_v2_goal_cards_text($metric, $only, $groups)
 }
 
 /**
+ * What a goal on form entries counts, said in the goal form and the goal's
+ * drawer: a figure without the team's own records is lower than the whole
+ * list's. Pure.
+ *
+ * @return string plain text
+ */
+function pg_dashboard_v2_goal_forms_text()
+{
+    return lang('What visitors and customers sent. A record staff made or imported is not counted, unless it was made for a customer.');
+}
+
+/**
  * The product groups holding a gift card, among those the goals on money are
  * narrowed to. Read only when there is such a goal and the shop has gift cards.
  *
@@ -648,6 +661,7 @@ function pg_dashboard_v2_card_goals($user, $period, $compare)
             'name'   => $goal['name'],
             'only'   => $only_text,
             'cards'  => pg_dashboard_v2_goal_cards_text($goal['metric'], $only, $card_groups),
+            'counts' => ($goal['metric'] === 'forms') ? pg_dashboard_v2_goal_forms_text() : '',
             'only_id' => $only,
             'only_name' => ($only > 0) ? ($names[$narrowing[$goal['metric']] . ':' . $only] ?? '') : '',
             'metric' => $goal['metric'],
@@ -711,6 +725,7 @@ function pg_dashboard_v2_card_goals($user, $period, $compare)
             'every'  => lang('Count everything'),
             'paid'   => lang('What customers paid; gift cards on the day they are sold.'),
             'cards'  => lang('Gift cards are not counted here; they count when they are spent.'),
+            'sent'    => pg_dashboard_v2_goal_forms_text(),
             'nothing' => lang('Nothing found.'),
             'open'    => lang('Open goal {var:1}'),
             'reached' => lang('Reached'),
