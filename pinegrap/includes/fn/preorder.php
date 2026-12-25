@@ -755,8 +755,8 @@ function pg_preorder_address_ready()
  */
 function pg_preorder_line_waits_sql($today, $parts = null, $taken = null)
 {
-    $line_taken = ($taken === null) ? pg_stock_taken_ready('order_items') : $taken;
-    $part_taken = ($taken === null) ? pg_stock_taken_ready('order_item_components') : $taken;
+    $line_taken = ($taken === null) ? pg_schema_has('order_items', 'stock_taken') : $taken;
+    $part_taken = ($taken === null) ? pg_schema_has('order_item_components', 'stock_taken') : $taken;
     $parts = ($parts === null) ? pg_schema_has('order_item_components') : $parts;
 
     return "(order_items.preorder_date IS NOT NULL
