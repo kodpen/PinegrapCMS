@@ -27,6 +27,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_notice_texts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/waybill_units.php');
 
 /** The most lines one delivery note may carry. */
 if (!defined('ERP_WAYBILL_MAX_LINES')) {
