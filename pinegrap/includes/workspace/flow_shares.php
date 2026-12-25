@@ -410,8 +410,9 @@ function ws_flow_share_owner_kind($viewer, $flow)
     $key = $owner_id . '.' . (int) ($GLOBALS['ws_person_asks'] ?? 0) . '.' . (int) ws_request_carried();
 
     if (!isset($kinds[$key])) {
+        // The owner's rights are kept by their own round (ws_person_key()).
         if (ws_request_carried()) {
-            ws_person_round_next($owner_id);
+            $GLOBALS['ws_person_rounds'][$owner_id] = (int) ($GLOBALS['ws_person_rounds'][$owner_id] ?? 0) + 1;
         }
 
         $kinds[$key] = ws_request_sharer_off($owner_id) ? 'disabled' : ws_flow_owner_builder_kind($viewer, $flow);

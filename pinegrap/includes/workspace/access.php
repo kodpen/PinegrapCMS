@@ -93,17 +93,6 @@ function ws_person_key($user_id)
 }
 
 /**
- * The next round of one account alone: its rights are read anew, and what is
- * kept about records and other people stays.
- *
- * @param int $user_id
- */
-function ws_person_round_next($user_id)
-{
-    $GLOBALS['ws_person_rounds'][(int) $user_id] = (int) ($GLOBALS['ws_person_rounds'][(int) $user_id] ?? 0) + 1;
-}
-
-/**
  * Lets the answers kept about one account go, so that each function that
  * keeps one (its rights, its channels, the departments it leads) reads it
  * anew when it is asked next. The rights of other people stay. A run that
@@ -118,7 +107,7 @@ function ws_person_round_next($user_id)
  */
 function ws_person_ask_again($user_id)
 {
-    ws_person_round_next($user_id);
+    $GLOBALS['ws_person_rounds'][(int) $user_id] = (int) ($GLOBALS['ws_person_rounds'][(int) $user_id] ?? 0) + 1;
     $GLOBALS['ws_person_asks'] = (int) ($GLOBALS['ws_person_asks'] ?? 0) + 1;
 
     $held = &ws_channel_rows_held();
