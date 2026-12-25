@@ -1040,6 +1040,8 @@
     "Payment methods (radio buttons, per site setting)": "Modes de paiement (boutons radio, selon les paramètres du site)",
     "Payment methods the checkout does not offer now": "Modes de paiement non proposés actuellement à la validation de commande",
     "Payment needs your confirmation": "Le paiement demande votre confirmation",
+    "Payment not recorded #{var:1}": "Paiement non enregistré n° {var:1}",
+    "Payment not recorded: check it, then refund or close the return": "Paiement non enregistré : vérifiez-le, puis remboursez ou clôturez le retour",
     "Payment not sent: the renewal waits": "Paiement non envoyé : le renouvellement attend",
     "Payment on delivery": "Paiement à la livraison",
     "Payment pending on PayPal": "Paiement en attente chez PayPal",

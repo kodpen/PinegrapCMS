@@ -184,6 +184,9 @@ function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; 
 
 // The modules ask function_exists(), which names the global one.
 eval('function pg_announce() {}');
+// return_payment.php is loaded as it is: with no order read, the payment
+// counts as recorded.
+eval('function pg_order_list_ids($ids) { return array(); }');
 
 foreach (array('returns', 'return_pieces') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
