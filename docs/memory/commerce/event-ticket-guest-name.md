@@ -15,6 +15,7 @@ module: event_tickets_page, event_check_in_list
 - `first_name` and `last_name` unmapped gave the first name alone: ten colleagues on the door's list and on their tickets without a surname. `company_name` asked first put the firm in the name's place.
 
 ## What must a change keep?
+- A form for a child asks for other people too: the name of a parent, a doctor or a contact (`PG_EVENT_TICKET_RELATION_NAME_PATTERN`) is read only when the form names nobody else, so an adult's own form with such a field alone still gives its name.
 - `PG_EVENT_TICKET_GUEST_FIELD_PATTERN` is the search's twin in SQL: it holds the three patterns, so whatever the name is read from is found at the door. It is wider (it finds a firm's name too). The patterns are read by PHP and MySQL alike: no `\b`, no look-ahead.
 
 Tests: `tests/event_tickets_page_test.php`, `tests/event_check_in_test.php`.
