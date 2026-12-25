@@ -164,6 +164,10 @@ function test_order_files_customers_own_name_is_kept_and_shown()
 	pg_assert_same('agpj.exe', pg_pfu_name_given("a\u{202e}gpj.exe\n", 'x'));
 	pg_assert_same(255, mb_strlen(pg_pfu_name_given(str_repeat('表', 400), 'file')));
 
+	$copy = pg_test_read_source('pinegrap/includes/fn/product_form_uploads.php');
+	$copy = substr($copy, strpos($copy, 'function pg_pfu_copy_file('), 2500);
+	pg_assert_contains('pg_pfu_name_given($given, $name)', $copy, 'an order placed again keeps the name too');
+
 	pg_assert_contains('見本 &lt;b&gt;.pdf', pg_pfu_name_given_html('見本 <b>.pdf'));
 	pg_assert_same('', pg_pfu_name_given_html(''));
 	pg_assert_same('', pg_pfu_name_given_html(null));

@@ -1446,7 +1446,7 @@ function pg_pfu_submit_form_file_id($value, $answers)
  */
 function pg_pfu_copy_file($file_id, $folder_id, $user_id = 0)
 {
-    $source = db_item("SELECT name, type FROM files WHERE id = '" . (int) $file_id . "'");
+    $source = db_item("SELECT name, type, description, attachment FROM files WHERE id = '" . (int) $file_id . "'");
 
     if (empty($source['name']) || ((int) $folder_id <= 0)) {
         return false;
@@ -1469,10 +1469,13 @@ function pg_pfu_copy_file($file_id, $folder_id, $user_id = 0)
 
     $size = (int) @filesize($destination);
 
+    // The name the customer's file had goes along (pg_pfu_name_given()).
+    $given = (((int) $source['attachment'] === 1) && ((string) $source['description'] !== '')) ? (string) $source['description'] : (string) $source['name'];
+
     $result = db_q(
-        "INSERT INTO files (name, folder, type, size, user, design, attachment, timestamp)
-        VALUES (?, ?, ?, ?, ?, '0', '1', UNIX_TIMESTAMP())",
-        array($name, (string) pg_cf_upload_folder($folder_id), (string) $source['type'], (string) $size, (string) (int) $user_id));
+        "INSERT INTO files (name, folder, type, size, user, description, design, attachment, timestamp)
+        VALUES (?, ?, ?, ?, ?, ?, '0', '1', UNIX_TIMESTAMP())",
+        array($name, (string) pg_cf_upload_folder($folder_id), (string) $source['type'], (string) $size, (string) (int) $user_id, pg_pfu_name_given($given, $name)));
 
     if ($result === false) {
         @unlink($destination);

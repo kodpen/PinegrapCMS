@@ -18,7 +18,7 @@ module: order_files
 - Files are stored, not compressed: 600 MB took under two seconds and no memory. The session is closed first. The temporary file lies in `data/temp`, is unlinked as soon as it is open for sending, and by a shutdown function when the reader leaves while it is made.
 
 ## Where is the name the customer's file had?
-- `files.name` and the answer's text hold the stored name only. `pg_pfu_place()` writes the name it was sent with into `files.description`, when it says more than the stored one (`pg_pfu_name_given()`); View Order shows it in grey under the link ("The customer's file: …"), no print, page or e-mail does. Files uploaded before #20282 have none. Someone who edits the file's description in Files changes that line.
+- `files.name` and the answer's text hold the stored name only. `pg_pfu_place()` writes the name it was sent with into `files.description`, when it says more than the stored one (`pg_pfu_name_given()`); View Order shows it in grey under the link ("The customer's file: …"), no print, page or e-mail does. A copy (order again, a form record) takes it along. Files uploaded before #20282 have none. Someone who edits the file's description in Files changes that line.
 - The public lists, galleries, the API and the site search leave uploads out; Files shows a basic user the description of a file they may open only (`pg_order_file_description()`). It goes with the file's row when the person is erased.
 
 ## Do an order and the form record it made name each other?
