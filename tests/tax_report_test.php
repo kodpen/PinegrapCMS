@@ -1,0 +1,315 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests the Tax Report (includes/fn/tax_report.php): the tax of a period's
+ * orders by country, name and rate, what the refunds of the period gave back,
+ * and that the table adds up to the orders' tax.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+// The report of November 2026 over these rows, its table held against the orders' tax.
+function tax_report_run(array $case, $tax)
+{
+	$case += array('from' => '2026-11-01', 'to' => '2026-11-30', 'products' => array(array('id' => 1)));
+	$printed = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/tax_report_run.php') . ' ' . escapeshellarg(json_encode($case)) . ' 2>&1');
+	$answer = json_decode($printed, true);
+	pg_assert_true(is_array($answer), 'the run answers: ' . substr($printed, 0, 600));
+	pg_assert_same($tax, $answer['total']['tax'], "the table adds up to the orders' tax");
+	pg_assert_same($tax, array_sum(array_column($answer['rows'], 'tax')), 'and so do its rows');
+
+	$answer['short'] = array();
+
+	foreach ($answer['rows'] as $row) {
+		$answer['short'][trim($row['country'] . ' ' . $row['name'] . ' ' . $row['rate'])] = array($row['taxable'], $row['tax'], $row['charges'], $row['back'], $row['rest']);
+	}
+
+	return $answer;
+}
+
+function tax_report_day($day)
+{
+	return (new DateTime($day, new DateTimeZone('America/Toronto')))->getTimestamp();
+}
+
+// An order of 100.00 taxed 5 % and 9.975 %, and 50.00 without tax.
+function tax_report_quebec(array $order = array(), array $charges = array())
+{
+	$parts = array(
+		array('order_id' => 1, 'order_item_id' => 11, 'name' => 'GST', 'rate' => '5.000', 'amount' => 500, 'position' => 0),
+		array('order_id' => 1, 'order_item_id' => 11, 'name' => 'QST', 'rate' => '9.975', 'amount' => 998, 'position' => 1),
+	);
+
+	return array(
+		'orders' => array($order + array('id' => 1, 'order_date' => tax_report_day('2026-11-10 12:00'), 'tax' => 1498, 'total' => 16498)),
+		'order_items' => array(
+			array('id' => 11, 'order_id' => 1, 'price' => 5000, 'quantity' => 2, 'tax_total' => 1498, 'tax_rate' => '14.975', 'tax_country' => ''),
+			array('id' => 12, 'order_id' => 1, 'price' => 5000, 'quantity' => 1, 'tax_total' => 0, 'tax_rate' => '0.000', 'tax_country' => ''),
+		),
+		'order_tax_parts' => array_merge($parts, $charges),
+	);
+}
+
+function tax_report_refund($day, $amount, array $more = array())
+{
+	return $more + array('order_id' => 1, 'amount_cents' => $amount, 'refund_type' => 'refund', 'notes' => null, 'created_at' => $day . ' 10:00:00');
+}
+
+function test_tax_report_names_and_untaxed_goods()
+{
+	$answer = tax_report_run(tax_report_quebec(), 1498);
+
+	pg_assert_same(array(
+		'CA GST 5.000' => array(10000, 500, 0, 0, 500),
+		'CA QST 9.975' => array(10000, 998, 0, 0, 998),
+		'CA  0.000' => array(5000, 0, 0, 0, 0),
+	), $answer['short']);
+	pg_assert_same(15000, $answer['total']['taxable'], 'an amount under two taxes counts once in the total');
+}
+
+function test_tax_report_discount()
+{
+	// 10 % off: 90.00 taxed 13.48.
+	$answer = tax_report_run(tax_report_quebec(array('discount' => 1500, 'tax' => 1348, 'total' => 14848)), 1348);
+
+	pg_assert_same(array(9000, 450, 0, 0, 450), $answer['short']['CA GST 5.000']);
+	pg_assert_same(array(9000, 898, 0, 0, 898), $answer['short']['CA QST 9.975']);
+	pg_assert_same(array(4500, 0, 0, 0, 0), $answer['short']['CA  0.000']);
+}
+
+function test_tax_report_tax_in_charges_stands_apart()
+{
+	$case = tax_report_quebec(array('shipping' => 1150, 'total' => 17648), array(
+		array('order_id' => 1, 'order_item_id' => null, 'name' => 'GST', 'rate' => '5.000', 'amount' => 35),
+		array('order_id' => 1, 'order_item_id' => null, 'name' => 'QST', 'rate' => '9.975', 'amount' => 70),
+	));
+	$answer = tax_report_run($case, 1498);
+
+	pg_assert_same(array(10000, 500, 35, 0, 535), $answer['short']['CA GST 5.000']);
+	pg_assert_same(105, $answer['total']['charges']);
+	pg_assert_same(1603, $answer['total']['rest']);
+
+	// Only the taxed goods come back; the shipping stays with the shop.
+	$answer = tax_report_run($case + array(
+		'order_refunds' => array(tax_report_refund('2026-11-20', 11498, array('refund_type' => 'return_manual', 'notes' => 'Return request #5'))),
+		'order_return_items' => array(array('return_id' => 5, 'order_item_id' => 11, 'quantity' => 2)),
+	), 1498);
+	pg_assert_same(array(10000, 500, 35, 500, 35), $answer['short']['CA GST 5.000']);
+}
+
+function test_tax_report_return_takes_its_own_goods_tax()
+{
+	$return = function ($line, $quantity, array $amounts) {
+		$refunds = array();
+
+		foreach ($amounts as $type => $amount) {
+			$refunds[] = tax_report_refund('2026-11-20', $amount, array('refund_type' => $type, 'notes' => 'Return request #5'));
+		}
+
+		return tax_report_run(tax_report_quebec() + array('order_refunds' => $refunds, 'order_return_items' => array(array('return_id' => 5, 'order_item_id' => $line, 'quantity' => $quantity))), 1498)['total']['back'];
+	};
+
+	pg_assert_same(0, $return(12, 1, array('return' => 5000)), 'goods sold without tax give none back');
+	pg_assert_same(749, $return(11, 1, array('return' => 5749)), 'one of two pieces: half');
+	pg_assert_same(749, $return(11, 1, array('return' => 3000, 'return_gift_card' => 2749)), 'paid back in two parts: once');
+	pg_assert_same(375, $return(11, 1, array('return' => 2875)), 'half of the price: half of its tax');
+}
+
+function test_tax_report_part_refund_goes_by_money()
+{
+	$case = tax_report_quebec();
+	$case['order_refunds'] = array(tax_report_refund('2026-11-12', 5499), tax_report_refund('2026-11-13', 5500));
+	$answer = tax_report_run($case, 1498);
+
+	pg_assert_same((int) round(1498 * 10999 / 16498), $answer['total']['back'], 'two thirds of the money, two thirds of the tax');
+
+	$case['order_refunds'][] = tax_report_refund('2026-11-14', 5499);
+	$answer = tax_report_run($case, 1498);
+	pg_assert_same(array(10000, 998, 0, 998, 0), $answer['short']['CA QST 9.975'], 'all the money back: every name is at nothing');
+	pg_assert_same(0, $answer['total']['rest']);
+
+	// The order's page names the lines a refund is of.
+	$case['order_refunds'] = array(tax_report_refund('2026-11-12', 5000, array('notes' => 'lines:12=1')));
+	pg_assert_same(0, tax_report_run($case, 1498)['total']['back']);
+}
+
+function test_tax_report_refund_stands_on_its_own_day()
+{
+	$case = tax_report_quebec();
+	$case['order_refunds'] = array(tax_report_refund('2026-11-30', 8249), tax_report_refund('2026-12-01', 8249));
+
+	$november = tax_report_run($case, 1498);
+	$december = tax_report_run($case + array('from' => '2026-12-01', 'to' => '2026-12-31'), 0);
+
+	pg_assert_same(array(1498, 749), array($november['total']['tax'], $november['total']['back']));
+	pg_assert_same(array(0, 0, 749, -749), array($december['total']['taxable'], $december['total']['tax'], $december['total']['back'], $december['total']['rest']), 'an order of an earlier period');
+	pg_assert_same(0, $december['orders']);
+
+	$case['orders'][0]['status'] = 'cancelled';
+	pg_assert_same(array(), tax_report_run($case, 0)['rows'], 'a cancelled order is in no period');
+}
+
+function test_tax_report_orders_without_names()
+{
+	$day = tax_report_day('2026-11-10 12:00');
+	$answer = tax_report_run(array(
+		'orders' => array(
+			array('id' => 1, 'order_date' => $day, 'tax' => 1300, 'total' => 11300),
+			array('id' => 2, 'order_date' => $day, 'tax' => 1900, 'total' => 11900, 'billing_country' => 'EL'),
+			array('id' => 3, 'order_date' => $day, 'tax' => 250, 'total' => 5250, 'billing_country' => 'US'),
+			array('id' => 4, 'order_date' => $day, 'tax' => 0, 'total' => 10000, 'tax_exempt' => 1),
+		),
+		'order_items' => array(
+			array('id' => 11, 'order_id' => 1, 'price' => 10000, 'tax_total' => 1300, 'tax_rate' => '13.000', 'tax_country' => ''),
+			array('id' => 21, 'order_id' => 2, 'price' => 10000, 'tax_total' => 1900, 'tax_rate' => '19.000', 'tax_country' => 'DE'),
+			// An order from before the rate and the country were kept.
+			array('id' => 31, 'order_id' => 3, 'price' => 5000, 'tax' => 200, 'tax_total' => 200, 'ship_to_id' => 9),
+			array('id' => 41, 'order_id' => 4, 'price' => 10000, 'tax_total' => 0, 'tax_rate' => '13.000', 'tax_country' => ''),
+		),
+		'ship_tos' => array(array('id' => 9, 'country' => 'MX')),
+	), 3450);
+
+	pg_assert_same(array(
+		'CA  0.000' => array(10000, 0, 0, 0, 0),
+		'CA  13.000' => array(10000, 1300, 0, 0, 1300),
+		'DE  19.000' => array(10000, 1900, 0, 0, 1900),
+		'MX  4.000' => array(5000, 200, 0, 0, 200),
+		// What the order's own tax holds beyond its lines.
+		'US' => array(0, 50, 0, 0, 50),
+	), $answer['short']);
+}
+
+function test_tax_report_other_currency()
+{
+	$case = tax_report_quebec(array('charged_currency' => 'USD', 'charged_rate' => '1.400000'));
+	$answer = tax_report_run($case, 2097);
+
+	pg_assert_same(array(14000, 700), array_slice($answer['short']['CA GST 5.000'], 0, 2));
+	pg_assert_same(array(14000, 1397), array_slice($answer['short']['CA QST 9.975'], 0, 2));
+
+	$case['order_refunds'] = array(tax_report_refund('2026-11-12', 8249));
+	pg_assert_same(1049, tax_report_run($case, 2097)['total']['back'], 'half of the money, in the order\'s currency');
+}
+
+function test_tax_report_period_is_cut_in_the_sites_zone()
+{
+	$orders = array();
+	$items = array();
+
+	foreach (array('2026-10-31 23:59:59', '2026-11-01 00:00:00', '2026-11-30 23:59:59', '2026-12-01 00:00:00') as $id => $day) {
+		$orders[] = array('id' => $id + 1, 'order_date' => tax_report_day($day), 'tax' => 10 ** $id, 'total' => 0);
+		$items[] = array('id' => $id + 1, 'order_id' => $id + 1, 'price' => 100000, 'tax_total' => 10 ** $id, 'tax_rate' => '5.000');
+	}
+
+	pg_assert_same(2, tax_report_run(array('orders' => $orders, 'order_items' => $items), 110)['orders']);
+}
+
+function test_tax_report_csv_is_the_table()
+{
+	$case = tax_report_quebec();
+	$answer = tax_report_run($case, 1498);
+
+	pg_assert_same(array(
+		array('Country', 'Name', 'Rate', 'Taxable', 'Tax', 'Back', 'Left'),
+		array('CA', 'GST', '5', '100.00', '5.00', '0.00', '5.00'),
+		array('CA', 'QST', '9.975', '100.00', '9.98', '0.00', '9.98'),
+		array('CA', 'Tax', '0', '50.00', '0.00', '0.00', '0.00'),
+		array('Total', '', '', '150.00', '14.98', '0.00', '14.98'),
+	), $answer['csv']);
+
+	// The charges' column stands only where a charge holds tax.
+	$case['order_tax_parts'][] = array('order_id' => 1, 'order_item_id' => null, 'name' => '', 'rate' => '5.000', 'amount' => 35);
+	pg_assert_same(array('CA', 'Tax', '5', '0.00', '0.00', '0.35', '0.00', '0.35'), tax_report_run($case, 1498)['csv'][4], 'and a charge\'s tax without a name has the site\'s word');
+
+	// A name a spreadsheet would run as a formula is written as text.
+	$case['order_tax_parts'][] = array('order_id' => 1, 'order_item_id' => null, 'name' => '=1+1', 'rate' => '5.000', 'amount' => 35);
+	pg_assert_contains("'=1+1", json_encode(tax_report_run($case, 1498)['csv']), 'a formula in a name is guarded');
+}
+
+function test_tax_report_period()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/tax_report.php';
+
+	$year = pg_tax_report_period('year', '2025', '2026-02-10');
+	pg_assert_same(array('2025', '2025-01-01', '2025-12-31', ''), array($year['value'], $year['from'], $year['to'], $year['error']));
+	$bad = pg_tax_report_period('year', '1', '2026-02-10');
+	pg_assert_same(array('2026', true), array($bad['value'], $bad['error'] !== ''));
+	pg_assert_same('2026-01-01', pg_tax_report_period('quarter', '', '2026-02-10')['from']);
+	pg_assert_same(array('2026', '2025'), array_slice(pg_tax_report_period_values('year', '2026-02-10'), 0, 2));
+}
+
+function test_tax_report_screen_has_the_store_right()
+{
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/tax_report.php');
+	$report = strpos($page, 'pg_tax_report_read(');
+	$right = strpos($page, 'validate_ecommerce_access($user);');
+
+	pg_assert_true(($right !== false) && ($report !== false) && ($right < $report), 'a person without the right gets neither the table nor the CSV');
+	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/panel_screens.php'), "array('ecommerce', 'Store', 'Tax Report',") !== false, 'the search offers it with the same right');
+}
+
+function test_tax_report_queries_do_not_grow_with_the_orders()
+{
+	$one = tax_report_quebec();
+	$one['order_refunds'] = array(tax_report_refund('2026-11-12', 1000));
+	$many = $one;
+
+	for ($id = 2; $id <= 40; $id++) {
+		$many['orders'][] = array('id' => $id) + $one['orders'][0];
+		$many['order_items'][] = array('id' => $id * 100, 'order_id' => $id) + $one['order_items'][0];
+		$many['order_refunds'][] = array('order_id' => $id) + $one['order_refunds'][0];
+	}
+
+	pg_assert_same(tax_report_run($one, 1498)['queries'], tax_report_run($many, 1498 * 40)['queries']);
+}
+
+function test_tax_report_adds_up_over_random_orders()
+{
+	mt_srand(7);
+	$case = array('orders' => array(), 'order_items' => array(), 'order_tax_parts' => array(), 'order_refunds' => array());
+	$sum = 0;
+
+	for ($id = 1; $id <= 60; $id++) {
+		$tax = 0;
+		$goods = 0;
+
+		for ($line = 1; $line <= mt_rand(1, 4); $line++) {
+			$price = mt_rand(1, 9999);
+			$quantity = mt_rand(1, 3);
+			$gst = (int) round($price * $quantity * 0.05);
+			$qst = (int) round($price * $quantity * 0.09975);
+			$key = $id * 10 + $line;
+			$case['order_items'][] = array('id' => $key, 'order_id' => $id, 'price' => $price, 'quantity' => $quantity, 'tax_total' => $gst + $qst, 'tax_rate' => '14.975');
+			$case['order_tax_parts'][] = array('order_id' => $id, 'order_item_id' => $key, 'name' => 'GST', 'rate' => '5.000', 'amount' => $gst);
+			$case['order_tax_parts'][] = array('order_id' => $id, 'order_item_id' => $key, 'name' => 'QST', 'rate' => '9.975', 'amount' => $qst);
+			$tax += $gst + $qst;
+			$goods += $price * $quantity;
+		}
+
+		$discount = mt_rand(0, 1) ? (int) round($goods / 7) : 0;
+		$tax = $discount ? (int) round(($goods - $discount) * 0.14975) : $tax;
+		$total = $goods - $discount + $tax;
+		$case['orders'][] = array('id' => $id, 'order_date' => tax_report_day('2026-11-10 12:00'), 'discount' => $discount, 'tax' => $tax, 'total' => $total);
+		$first = intdiv($total, 3);
+
+		foreach (array($first, $total - $first) as $amount) {
+			$case['order_refunds'][] = array('order_id' => $id) + tax_report_refund('2026-11-12', $amount);
+		}
+
+		$sum += $tax;
+	}
+
+	$answer = tax_report_run($case, $sum);
+
+	foreach ($answer['rows'] as $row) {
+		pg_assert_same(0, $row['rest'], 'everything was given back: ' . $row['name']);
+	}
+}

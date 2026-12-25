@@ -318,14 +318,26 @@ function pg_tax_parts_share($parts, $tax, $step = 1, $earlier = array())
  */
 function pg_order_tax_parts($order_id)
 {
-    if (!pg_schema_has('order_tax_parts')) {
-        return array();
-    }
+    return pg_orders_tax_parts(array($order_id))[(int) $order_id] ?? array();
+}
 
+/**
+ * pg_order_tax_parts() of many orders in one query, for a report that reads
+ * a batch of them.
+ *
+ * @param int[] $order_ids
+ * @return array  order id => pg_order_tax_parts(); an order whose tax has no names is not in it
+ */
+function pg_orders_tax_parts(array $order_ids)
+{
     $parts = array();
 
-    foreach ((array) db_items("SELECT order_item_id, name, rate, amount, position FROM order_tax_parts WHERE order_id = '" . (int) $order_id . "' ORDER BY order_item_id, position, id") as $row) {
-        $parts[] = array(
+    if (!$order_ids || !pg_schema_has('order_tax_parts')) {
+        return $parts;
+    }
+
+    foreach ((array) db_items("SELECT order_id, order_item_id, name, rate, amount, position FROM order_tax_parts WHERE order_id IN (" . implode(',', array_map('intval', $order_ids)) . ") ORDER BY order_id, order_item_id, position, id") as $row) {
+        $parts[(int) $row['order_id']][] = array(
             'order_item_id' => ($row['order_item_id'] === null) ? null : (int) $row['order_item_id'],
             'name'          => (string) $row['name'],
             'rate'          => (string) $row['rate'],
