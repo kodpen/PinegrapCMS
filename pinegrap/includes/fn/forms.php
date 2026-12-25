@@ -2985,37 +2985,57 @@ function select_user_role($selected_user_role, $parent_user_role)
     }
     return $output;
 }
-// output options for drop-down selection for selecting a contact group
-function select_contact_group($contact_group_id = '', $user = '')
+/**
+ * The contact groups by name, each with whether a pick list offers it.
+ *
+ * A form that draws several lists of the groups reads them once with this and
+ * hands them to select_contact_group().
+ *
+ * @param array|string $user             The signed-in user (validate_user()),
+ *                                       empty to offer every group
+ * @param int|string   $contact_group_id The group chosen now, which its own
+ *                                       list offers without asking the right
+ * @return array[] id, name and offered (bool)
+ */
+function pg_contact_group_choices($user = '', $contact_group_id = '')
+{
+    $choices = array();
+    $result = mysqli_query(db::$con, "SELECT id, name FROM contact_groups ORDER BY name") or output_error(lang('Query failed.'));
+
+    while ($row = mysqli_fetch_assoc($result)) {
+        $row['offered'] = !$user || ($row['id'] == $contact_group_id) || (validate_contact_group_access($user, $row['id']) == true);
+        $choices[] = $row;
+    }
+
+    return $choices;
+}
+/**
+ * The options of a contact group pick list: the groups the user has access to
+ * and the group chosen now.
+ *
+ * @param int|string   $contact_group_id The group chosen now
+ * @param array|string $user             The signed-in user, empty to offer
+ *                                       every group
+ * @param array|null   $choices          pg_contact_group_choices() of the same
+ *                                       user, when the form draws several lists
+ * @return string
+ */
+function select_contact_group($contact_group_id = '', $user = '', $choices = null)
 {
     $output = '';
-    // get contact groups
-    $query = "SELECT
 
-           id,
+    if ($choices === null) {
+        $choices = pg_contact_group_choices($user, $contact_group_id);
+    }
 
-           name
+    foreach ($choices as $choice) {
+        $selected = ($choice['id'] == $contact_group_id) ? ' selected="selected"' : '';
 
-        FROM contact_groups
-
-        ORDER BY name";
-    $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
-    while ($row = mysqli_fetch_assoc($result)) {
-        $id = $row['id'];
-        $name = $row['name'];
-        if ($id == $contact_group_id) {
-            $selected = ' selected="selected"';
-        } else {
-            $selected = '';
-        }
-        // if access does not need to be validated
-        // or contact group is the current selected contact group
-        // or user has access to this contact group,
-        // prepare to output contact group option
-        if (!$user || $selected || (validate_contact_group_access($user, $id) == true)) {
-            $output .= '<option value="' . $id . '"' . $selected . '>' . h($name) . '</option>';
+        if ($selected || $choice['offered']) {
+            $output .= '<option value="' . $choice['id'] . '"' . $selected . '>' . h($choice['name']) . '</option>';
         }
     }
+
     return $output;
 }
 // Prepare options for a pick list of offers.
