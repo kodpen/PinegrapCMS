@@ -757,7 +757,7 @@ function pg_booking_manage_give($id)
 function pg_booking_customer_replaced($before, $after)
 {
     $email = function ($row) {
-        return mb_strtolower(trim((string) ($row['email'] ?? '')), 'UTF-8');
+        return mb_strtolower(pg_email_one_spelling(trim((string) ($row['email'] ?? ''))), 'UTF-8');
     };
     $kept_phone = (pg_phone_search_national($before['phone'] ?? '') !== '')
         && (pg_phone_search_national($before['phone'] ?? '') === pg_phone_search_national($after['phone'] ?? ''));

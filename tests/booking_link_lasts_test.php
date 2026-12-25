@@ -29,7 +29,7 @@ function booking_link_lasts_test_run($steps)
 
 	foreach (array('pg_booking_manage_origin', 'pg_booking_manage_stored', 'pg_booking_manage_token', 'pg_booking_manage_token_valid', 'pg_booking_manage_token_ended',
 		'pg_booking_manage_give', 'pg_booking_customer_replaced', 'pg_booking_customer', 'pg_booking_insert_answer', 'pg_booking_move_lock_order',
-		'pg_booking_names_differ', 'pg_booking_manage_url', 'pg_booking_end_at', 'pg_booking_agenda_status_sets', 'pg_phone_search_national', 'pg_phone_search_digits', 'pg_sms_number_separators', 'pg_sms_utf8_char') as $name) {
+		'pg_booking_names_differ', 'pg_booking_manage_url', 'pg_booking_end_at', 'pg_booking_agenda_status_sets', 'pg_phone_search_national', 'pg_phone_search_digits', 'pg_sms_number_separators', 'pg_sms_utf8_char', 'pg_email_one_spelling') as $name) {
 		$source .= pg_test_function_source($name) . "\n";
 	}
 
@@ -160,6 +160,11 @@ function test_booking_customer_replaced()
 		array(true, array('name' => '') + $ann, array('name' => '', 'email' => 'tom@example.com', 'phone' => ''), 'no name to go by'),
 		array(false, array('name' => '', 'email' => '', 'phone' => ''), $ann, 'details filled in for the first time'),
 	);
+
+	// An address kept from before there was one spelling is the same address.
+	if (pg_email_idn_ready()) {
+		$cases[] = array(false, array('email' => 'ann@例え.jp') + $ann, array('name' => 'Tom Fox', 'email' => 'ann@xn--r8jz45g.jp', 'phone' => ''), 'the same mailbox in its other spelling');
+	}
 
 	foreach ($cases as $case) {
 		pg_assert_same($case[0], pg_booking_customer_replaced($case[1], $case[2]), $case[3]);
