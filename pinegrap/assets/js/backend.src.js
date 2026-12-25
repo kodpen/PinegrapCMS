@@ -1125,9 +1125,35 @@ $(function () {
 
     window.pgMoneySeparator = { follow: follow, meant: meant };
 
+    // The decimals a box is left with (pgDecimals, pg_money_box_mask()): 12.5
+    // becomes 12.50. '' when the box has them, or holds nothing.
+    var filled = function (text, opts) {
+        var least = parseInt(opts.pgDecimals, 10) || 0;
+        var parts = text.split(opts.radixPoint);
+
+        if ((least === 0) || !/[0-9]/.test(text) || ((parts[1] || '').length >= least)) {
+            return '';
+        }
+
+        return (parts[0] || '0') + opts.radixPoint + ((parts[1] || '') + '000000').slice(0, least);
+    };
+
+    // A pasted figure, written with the box's own marks: read as the server
+    // reads it, or 12.345,67 pasted on an English panel would be 12.35. ''
+    // when the text holds none.
+    var pasted = function (text, opts) {
+        var number = window.pgTypedAmount ? window.pgTypedAmount(text, { decimal: opts.radixPoint }) : null;
+
+        return (number === null) ? '' : String(number).replace('.', opts.radixPoint);
+    };
+
     var settle = function (box) {
         var mask = box && box.inputmask;
         var value = (mask && mask.pgSeparator) ? meant(mask.pgSeparator, box.value, mask.opts) : '';
+
+        if (mask && mask.opts.pgDecimals) {
+            value = filled(value || box.value, mask.opts) || value;
+        }
 
         if (mask) {
             mask.pgSeparator = null;
@@ -1140,6 +1166,30 @@ $(function () {
             box.dispatchEvent(new Event('change', { bubbles: true }));
         }
     };
+
+    // The mask types a pasted text into the figure that stands in the box,
+    // selected or not. The pasted figure takes its place.
+    window.addEventListener('paste', function (event) {
+        var box = event.target;
+        var mask = box && box.inputmask;
+        var data = event.clipboardData;
+
+        if (!mask || (mask.opts.alias !== 'currency') || !data || box.readOnly || box.disabled) {
+            return;
+        }
+
+        var value = pasted(data.getData('text/plain'), mask.opts);
+
+        event.preventDefault();
+        event.stopImmediatePropagation();
+
+        if (value !== '') {
+            box.value = value;
+            mask.pgSeparator = null;
+            box.dispatchEvent(new Event('input', { bubbles: true }));
+            box.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+    }, true);
 
     // An iPhone leaves the focus in the box when a button is tapped, and
     // Return sends the form from it, so leaving the box is not enough.
@@ -1161,6 +1211,7 @@ $(function () {
 
     Inputmask.extendAliases({
         currency: {
+            pgDecimals: '',
             preValidation: function (buffer, position, character, selection, opts, maskset, caret, strict) {
                 if (!strict && (typeof character === 'string') && (opts.groupSeparator !== '')) {
                     // The buffer runs from the last digit to the first.

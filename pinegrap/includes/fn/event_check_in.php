@@ -481,7 +481,7 @@ function pg_check_in_ticket_event(array $ticket)
  * asked for that unit, else the buyer's. Pure.
  *
  * @param array $form  contact_field => value of the unit's form
- * @param array $buyer billing_first_name, billing_last_name
+ * @param array $buyer billing_first_name, billing_last_name, billing_country
  * @return string
  */
 function pg_check_in_guest_name(array $form, array $buyer)
@@ -559,7 +559,7 @@ function pg_check_in_rows($sql, array $params)
 /** The columns a ticket is read with, its order's and its checker's. */
 define('PG_CHECK_IN_TICKET_COLUMNS', "t.id, t.order_id, t.order_item_id, t.unit, t.product_id, t.calendar_event_id,
     t.recurrence_number, t.state, t.used_at, t.used_by, orders.order_number, orders.status AS order_status, orders.billing_first_name,
-    orders.billing_last_name, user.user_username AS used_by_name,
+    orders.billing_last_name, orders.billing_country, user.user_username AS used_by_name,
     (SELECT COUNT(*) FROM event_tickets AS s WHERE s.order_item_id = t.order_item_id) AS line_tickets");
 
 /**
@@ -641,7 +641,7 @@ function pg_check_in_with_names(array $tickets)
  * buyer's. Pure.
  *
  * @param array $tickets   rows with order_item_id, unit, billing_first_name,
- *                         billing_last_name
+ *                         billing_last_name, billing_country
  * @param array $form_rows the lines' form_data rows with contact_field
  * @return array the tickets with guest_name
  */

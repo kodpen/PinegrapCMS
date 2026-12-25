@@ -2380,7 +2380,7 @@
 
             var amount = priceToNumber(raw);
 
-            if (isNaN(amount)) {
+            if (isNaN(amount) || tooFine(amount)) {
                 return false;
             }
 
@@ -3233,43 +3233,28 @@
        and it has to stay the same rule: the preview and the stored price
        disagreeing is worse than no preview.
 
-       Rule: the last separator is the decimal point when one or two digits
-       follow it and nothing else does. Everything else groups thousands.
+       pg_typed_amount.js holds it: one mark with three digits behind it is
+       read by the panel's own decimal mark (1.234), and never groups behind a
+       0 (0.085).
 
          12,50    -> 12.5       1,223.00 -> 1223
          12.50    -> 12.5       1.223,00 -> 1223
-         1,234    -> 1234       1.234    -> 1234
 
        The first version of this did String(v).replace(',', '.'), which replaces
        only the first comma: "1,223.00" became "1.223.00", and parseFloat stops
        at the second dot and returns 1.223. */
     function priceToNumber(value) {
 
-        value = String(value === undefined || value === null ? '' : value)
-            .replace(/[^0-9.,]/g, '');
+        /* The sign is dropped, as the save drops it. */
+        var typed = window.pgTypedAmount(String(value === undefined || value === null ? '' : value)
+            .replace(/[^0-9.,]/g, ''), cfg.moneySeparators);
 
-        if (value === '') {
-            return NaN;
-        }
+        return (typed === null) ? NaN : typed;
+    }
 
-        /* Three digits behind the panel's own decimal mark are a fraction in
-           a currency counted in thousandths; one point is left then, and no
-           grouping. */
-        if (cfg.moneyDecimals === 3) {
-            var typed = window.pgTypedAmount(value, cfg.moneySeparators);
-            return (typed === null) ? NaN : typed;
-        }
-
-        var m = /^(.*)([.,])([0-9]{1,2})$/.exec(value);
-
-        if (m) {
-            var whole = m[1].replace(/[.,]/g, '');
-            value = (whole === '' ? '0' : whole) + '.' + m[3];
-        } else {
-            value = value.replace(/[.,]/g, '');
-        }
-
-        return parseFloat(value);
+    /* Whether an amount has a third decimal, which no price keeps. */
+    function tooFine(amount) {
+        return Math.abs(amount * 100 - Math.round(amount * 100)) > 0.000001 * Math.max(1, Math.abs(amount));
     }
 
     /* An amount as a matrix row's price box shows it: two decimals, the
@@ -3284,6 +3269,10 @@
         /* A third decimal is left for the save to refuse by name. */
         if (cfg.moneyDecimals === 3) {
             return amount.toFixed(3).replace('.', seps.decimal);
+        }
+
+        if (tooFine(amount)) {
+            return String(amount).replace('.', seps.decimal);
         }
 
         return amount.toFixed(((cfg.moneyDecimals === 0) && (Math.round(amount * 100) % 100 === 0)) ? 0 : 2).replace('.', seps.decimal);
@@ -4217,10 +4206,11 @@
 
         var $feedback = $field.siblings('.invalid-feedback');
 
-        /* Under an input group the sentence follows the group, out of reach
-           of the rule that shows it, so it is shown by class. */
+        /* Under an input group, or a box with a sign in it, the sentence
+           follows the group, out of reach of the rule that shows it, so it is
+           shown by class. */
         if (!$feedback.length) {
-            $feedback = $field.closest('.input-group').siblings('.invalid-feedback').addClass('d-block');
+            $feedback = $field.closest('.input-group, .form-adorn').siblings('.invalid-feedback').addClass('d-block');
         }
 
         if ($feedback.length && message) {
@@ -4229,7 +4219,7 @@
     }
 
     $(document).on('input change', '.is-invalid', function () {
-        $(this).removeClass('is-invalid').closest('.input-group').siblings('.invalid-feedback').removeClass('d-block');
+        $(this).removeClass('is-invalid').closest('.input-group, .form-adorn').siblings('.invalid-feedback').removeClass('d-block');
     });
 
     /* Why a row's price cannot be stored, as a label key, '' when it can:
@@ -4250,7 +4240,27 @@
             return 'price_not_number';
         }
 
+        /* Marks that make no amount (1.2.3): pg_amount_typed_unreadable(). */
+        var figure = value.replace(/[^0-9.,]/g, '');
+        var marks  = figure.replace(/[0-9]/g, '');
+
+        if ((marks !== '') && (marks.split(marks.slice(-1)).length > 2) &&
+            (/\..*,|,.*\./.test(marks) || !/^\d{1,3}(?:[.,]\d{2,3})*[.,]\d{3}$/.test(figure))) {
+            return 'price_not_number';
+        }
+
+        /* The save has a sentence of its own for a currency with none or
+           three decimals. */
+        if ((cfg.moneyDecimals !== 0) && (cfg.moneyDecimals !== 3) && tooFine(priceToNumber(value))) {
+            return 'price_too_fine';
+        }
+
         return (Math.round(priceToNumber(value) * 100) > 2147483647) ? 'price_too_large' : '';
+    }
+
+    /* The sentence of rowPriceProblem() for a price as it was read. */
+    function priceProblemText(problem, value) {
+        return label(problem).replace('{price}', typedPrice(priceToNumber(value)));
     }
 
     /* Whether a bundle discount can be stored: the twin of
@@ -4963,7 +4973,11 @@
         }).first();
 
         if ($badPrice.length) {
-            return stopSubmit(event, $badPrice, label(priceProblem));
+            return stopSubmit(event, $badPrice, priceProblemText(priceProblem, $badPrice.val()));
+        }
+
+        if (rowPriceProblem($('#price').val()) === 'price_too_fine') {
+            return stopSubmit(event, $('#price'), priceProblemText('price_too_fine', $('#price').val()));
         }
 
         /* The discount counts only while the bundle is on and its price is

@@ -1379,3 +1379,51 @@ function pg_payment_keep_record($key, $operation, $answer)
             . ', transaction ' . (string) ($answer['transaction_id'] ?? ''));
     }
 }
+
+/**
+ * An amount shared over the order lines charged today, for a payment service
+ * that is shown a basket: over the lines above zero by what they come to,
+ * largest remainder first, so the shares add up to it. A subscription that
+ * starts later and a line whose share comes to nothing are left out. Pure
+ * but for today's date.
+ *
+ * @param array  $lines  order lines as submit_order.php reads them
+ * @param int    $amount minor units
+ * @param string $today  Y-m-d, today's date when ''
+ * @return array list of [line, quantity, share in minor units]
+ */
+function pg_payment_basket_shares($lines, $amount, $today = '')
+{
+    $kept = array();
+    $totals = array();
+    $today = ($today !== '') ? (string) $today : date('Y-m-d');
+
+    foreach ((is_array($lines) ? $lines : array()) as $line) {
+        $price = (isset($line['price']) && is_numeric($line['price'])) ? (int) $line['price'] : 0;
+        $quantity = isset($line['quantity']) ? (int) $line['quantity'] : 1;
+
+        // The same rule as submit_order.php's charged-today lines.
+        if (!empty($line['recurring']) && isset($line['recurring_start_date']) && ((string) $line['recurring_start_date'] > $today)) {
+            continue;
+        }
+
+        if (($price > 0) && ($quantity > 0)) {
+            $kept[] = array($line, $quantity);
+            $totals[] = $price * $quantity;
+        }
+    }
+
+    if (((int) $amount <= 0) || empty($totals)) {
+        return array();
+    }
+
+    $shares = array();
+
+    foreach (pg_tax_spread((int) $amount, $totals) as $index => $share) {
+        if ($share > 0) {
+            $shares[] = array($kept[$index][0], $kept[$index][1], $share);
+        }
+    }
+
+    return $shares;
+}

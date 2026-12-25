@@ -138,7 +138,7 @@ function test_address_lengths_are_checked_where_the_checkout_saves()
 
 function test_address_lengths_are_checked_where_a_member_saves()
 {
-	$book = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/update_address_book.php');
+	$book = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/address_book.php');
 	pg_assert_contains('pg_address_liveform_lengths($liveform);', $book);
 
 	$profile = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/member_profile.php');

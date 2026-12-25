@@ -239,11 +239,11 @@ function test_product_builder_page_stops_what_the_save_refuses()
 {
 	$source = str_replace("\r\n", "\n", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/product_builder.js'));
 	pg_assert_contains('!discountReadable($discount.val())', $source, 'the submit asks of the discount');
-	pg_assert_contains('return stopSubmit(event, $badPrice, label(priceProblem));', $source, 'the submit asks of the rows');
+	pg_assert_contains('return stopSubmit(event, $badPrice, priceProblemText(priceProblem, $badPrice.val()));', $source, 'the submit asks of the rows');
 
-	$script = "var cfg = {};\n";
+	$script = "var window = {};\n" . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_typed_amount.js') . "\nvar cfg = {moneySeparators: " . json_encode(pg_number_separators()) . "};\n";
 
-	foreach (array('priceToNumber', 'rowPriceProblem', 'discountReadable') as $name) {
+	foreach (array('priceToNumber', 'tooFine', 'rowPriceProblem', 'discountReadable') as $name) {
 		pg_assert_same(1, preg_match('/^    function ' . $name . '\(.*?^    \}$/ms', $source, $match), $name . '() is found');
 		$script .= ($match[0] ?? '') . "\n";
 	}
@@ -259,7 +259,7 @@ function test_product_builder_page_stops_what_the_save_refuses()
 		return;
 	}
 
-	$prices = array('', '0', '-0,00', '12,50', '12.50', '1.234,56', '₺12', '12 TL', '1 234,56', '21474836,47', '21474836,48', '-5', 'abc', '1e5', '5-10', '99999999999');
+	$prices = array('', '0', '-0,00', '12,50', '12.50', '1.234,56', '₺12', '12 TL', '1 234,56', '21474836,47', '21474836,48', '-5', 'abc', '1e5', '5-10', '99999999999', '0.085', '0,085', '1.085', '1,085', '1.0850', '1.080', '1234.567', '1.2.3', '1,2,3', '1,234,567', '1,23,456', '1,234.5.6', '19.99', '1005.10');
 	$discounts = array('', ' ', '0', '12,5', '12.5', '10 %', '%10', '100', '150', '100,5', '-5', 'abc', '12,5,5', '%', '10 %%');
 	$file = tempnam(sys_get_temp_dir(), 'pgpb');
 	file_put_contents($file, $script . 'console.log(JSON.stringify([' . json_encode($prices) . '.map(rowPriceProblem), ' . json_encode($discounts) . '.map(discountReadable)]));');

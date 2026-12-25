@@ -1932,7 +1932,7 @@ function get_form_list_view($properties) {
             '<script>
                 software.init_form_list_view({
                     page_id: ' . $page_id . ',
-                    dynamic_fields: ' . encode_json($dynamic_fields) . '})
+                    dynamic_fields: ' . encode_json(pg_form_list_view_script_fields($dynamic_fields)) . '})
             </script>';
     }
 

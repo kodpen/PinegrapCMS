@@ -1359,7 +1359,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         if ($_pg_order_code !== '' && function_exists('get_offer_code_for_special_offer_code')) {
             $_pg_offer_code = (string)get_offer_code_for_special_offer_code($_pg_order_code);
         }
-        $_pg_auto_query = "SELECT id, description, code, require_code
+        $_pg_auto_query = "SELECT id, description, code, require_code, scope
                            FROM offers
                            WHERE status = 'enabled'
                              AND start_date <= CURRENT_DATE()
@@ -1436,7 +1436,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                         // product of that group, the same test the discount
                         // loop applies item by item.
                         if (pg_offer_action_target($_pg_act) === 'cheapest') {
-                            if (!empty($_pg_cart_pids)) {
+                            if (pg_offer_cheapest_applies($_pg_aid, $_pg_aor['scope'], $_pg_act)) {
                                 $_pg_has_applicable = true;
                                 break;
                             }

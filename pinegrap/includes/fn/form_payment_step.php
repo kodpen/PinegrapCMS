@@ -732,12 +732,13 @@ function pg_form_payment_retry_html($page_id, array $pending, array $order)
  * Why an amount is refused, in words.
  *
  * @param string $error pg_form_fee()'s
+ * @param mixed  $typed its 'typed'
  * @return string
  */
-function pg_form_payment_amount_message($error)
+function pg_form_payment_amount_message($error, $typed = null)
 {
     if ($error === 'fraction') {
-        return pg_money_fraction_sentence(lang('Amount'), pg_shop_currency_code());
+        return pg_money_fraction_sentence(lang('Amount'), pg_shop_currency_code(), $typed);
     }
 
     $messages = array(
@@ -803,7 +804,7 @@ function pg_form_payment_check($liveform, $page_id, $fields, $hidden)
     }
 
     if (!$fee['ok']) {
-        $liveform->mark_error($ids[$settings['amount_field']] ?? 'payment_method', h(pg_form_payment_amount_message($fee['error'])));
+        $liveform->mark_error($ids[$settings['amount_field']] ?? 'payment_method', h(pg_form_payment_amount_message($fee['error'], $fee['typed'] ?? null)));
     }
 
     $method = (string) $liveform->get_field_value('payment_method');
