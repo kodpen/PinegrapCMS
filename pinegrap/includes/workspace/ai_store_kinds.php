@@ -30,13 +30,14 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * The target statuses a return change takes: a staff move of the return's
- * screen, or refunded (its refund form). Pure.
+ * screen, refunded (its refund form) or not_sent, which leaves the return
+ * closed (pg_return_not_sent()). Pure.
  *
  * @return string[]
  */
 function ws_ai_store_return_statuses()
 {
-    return array('approved', 'rejected', 'shipped', 'received', 'closed', 'given_back', 'refunded');
+    return array('approved', 'rejected', 'shipped', 'received', 'closed', 'given_back', 'refunded', 'not_sent');
 }
 
 /**
@@ -113,7 +114,7 @@ function ws_ai_store_kinds()
             ),
             'tier3'      => array('status', 'note', 'carrier', 'tracking_number', 'amount', 'method', 'reference', 'goods'),
             'ask_always' => true,
-            'guide'      => 'One move a change, as the return\'s screen makes it: status approved (note, carrier), rejected (note, the customer is told why), shipped (tracking_number, carrier), received (goods, only when the person said where they go: one entry a line of the return, "order_item_id fit=units fit for sale into=location id open to sale unfit_into=location id closed to sale reason=why the others are not fit"; into is left out on a site without stock locations, unfit_into for units thrown away; a set names complete sets, or each product as "order_item_id/product_id fit=units"; left out, no stock moves), closed (goods that were received stay with the shop), given_back (goods received, or closed since, that went back to the customer with no refund, a repaired piece: it can be returned again), or refunded (only a received return: amount in minor units, method driver (the payment service) or manual (recorded, with reference)). The customer is mailed on approved, rejected and refunded',
+            'guide'      => 'One move a change, as the return\'s screen makes it: status approved (note, carrier), rejected (note, the customer is told why), shipped (tracking_number, carrier), received (goods, only when the person said where they go: one entry a line of the return, "order_item_id fit=units fit for sale into=location id open to sale unfit_into=location id closed to sale reason=why the others are not fit"; into is left out on a site without stock locations, unfit_into for units thrown away; a set names complete sets, or each product as "order_item_id/product_id fit=units"; left out, no stock moves; also on a closed return with shipped_at and no received_at whose parcel arrived after all), not_sent (such a closed return whose customer sent nothing: it stays closed and its goods can be returned again), closed (goods that were received stay with the shop), given_back (goods received, or closed since, that went back to the customer with no refund, a repaired piece: it can be returned again), or refunded (only a received return: amount in minor units, method driver (the payment service) or manual (recorded, with reference)). The customer is mailed on approved, rejected and refunded',
         );
     }
 
@@ -264,7 +265,8 @@ function ws_ai_store_scope_refusal($type, $scopes)
  *
  * @param string $status the return's status now
  * @param array  $values field => value, as ws_change_value() gave them
- * @param string[] $moves the statuses staff may move it to (pg_return_staff_actions())
+ * @param string[] $moves the statuses staff may move it to
+ *                         (pg_return_staff_actions()), and not_sent
  * @return string why not, or ''
  */
 function ws_ai_store_return_refusal($status, $values, $moves)
@@ -277,6 +279,10 @@ function ws_ai_store_return_refusal($status, $values, $moves)
 
     $allowed = ($to === 'refunded') ? ((string) $status === 'received') : in_array($to, (array) $moves, true);
 
+    if (!$allowed && (($to === 'not_sent') || (($to === 'received') && ((string) $status === 'closed')))) {
+        return pg_return_take_up_text();
+    }
+
     if (!$allowed) {
         return lang(array('string' => 'A return that is "{var:1}" cannot become "{var:2}".', 'vars' => array(pg_return_status_label((string) $status), pg_return_status_label($to))));
     }
@@ -288,6 +294,7 @@ function ws_ai_store_return_refusal($status, $values, $moves)
         'received' => array('goods'),
         'closed'   => array(),
         'given_back' => array(),
+        'not_sent' => array(),
         'refunded' => array('amount', 'method', 'reference'),
     );
 
@@ -381,7 +388,8 @@ function ws_ai_store_check($viewer, $type, $action, $record, $values)
 
         $status = (string) ($record['status'] ?? '');
 
-        $refusal = ws_ai_store_return_refusal($status, (array) $values, pg_return_staff_actions($status, $record));
+        $moves = array_merge(pg_return_staff_actions($status, $record), pg_return_can_take_up($record) ? array('not_sent') : array());
+        $refusal = ws_ai_store_return_refusal($status, (array) $values, $moves);
 
         if (($refusal !== '') || empty($values['goods'])) {
             return $refusal;
@@ -711,7 +719,7 @@ function ws_ai_store_refunded_was($change, $id)
 /**
  * A return moved by the person who applies the change, as its screen moves
  * it: pg_return_staff_move() (the audit line, the log and the customer's
- * mail) or pg_return_refund() (the payment service or a recorded refund,
+ * mail), pg_return_not_sent() or pg_return_refund() (the payment service or a recorded refund,
  * its mail). The status the change was read at is sent as status_was, so a
  * return moved in between is not moved again; the order's refunded amount at
  * the proposal goes as refunded_was, so money given back in between from the
@@ -757,6 +765,13 @@ function ws_change_write_return($viewer, $action, $record, $values)
     }
 
     $options['status_was'] = (string) ($record['status'] ?? '');
+
+    if ($to === 'not_sent') {
+        $done = pg_return_not_sent($id, $options);
+
+        return array('ok' => $done['ok'], 'error' => $done['error'], 'id' => $id);
+    }
+
     $options += ws_ai_store_return_options($to, $values,
         ($to === 'approved') ? pg_return_suggested_approval($record) : array(),
         ($to === 'approved') ? pg_return_approval_codes(pg_return_previous_approvals($id)) : array());
@@ -966,6 +981,11 @@ function ws_ai_store_show($type, $name, $value, $record_id = 0)
 
     if (($type === 'return') && ($name === 'goods')) {
         return ($value === array()) ? '—' : ws_ai_store_return_goods_text($value, (int) $record_id);
+    }
+
+    // No status of a return: the closed one stays closed.
+    if (($type === 'return') && ($name === 'status') && ($value === 'not_sent')) {
+        return lang('Nothing was sent');
     }
 
     if (($type === 'return') && ($name === 'amount')) {

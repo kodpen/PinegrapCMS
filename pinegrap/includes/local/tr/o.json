@@ -1247,6 +1247,7 @@
     "Only a change applied to the saved page can be taken back here.": "Burada yalnız kayıtlı sayfaya uygulanmış bir değişiklik geri alınabilir.",
     "Only a channel's note is copied to your notes.": "Notlarınıza yalnızca bir kanalın notu kopyalanır.",
     "Only a channel's table has a card in the channel.": "Kanalda kartı yalnızca kanalın tablosunun olur.",
+    "Only a closed return whose parcel was on its way and has not arrived can be changed this way.": "Yalnızca kolisi yoldayken kapatılan ve kolisi gelmemiş bir iade böyle değiştirilebilir.",
     "Only a complete or exported order changes status here. Cancel an order with its Cancel Order button; bring a cancelled order back with Restore Order on the order screen.": "Burada yalnız tamamlanmış ya da dışa aktarılmış bir siparişin durumu değişir. Siparişi satırdaki \"Siparişi İptal Et\" düğmesiyle iptal edin; iptal edilmiş siparişi sipariş ekranındaki \"Siparişi Geri Al\" ile geri alın.",
     "Only a completed order can be returned.": "Yalnızca tamamlanmış bir sipariş iade edilebilir.",
     "Only a condition or a loop holds steps of its own.": "Yalnızca bir koşul ya da döngü kendi adımlarını içerebilir.",
