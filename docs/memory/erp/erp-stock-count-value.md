@@ -22,6 +22,7 @@ description: The Value column of a stock count and its missing, more and net tot
 
 ## Is it booked?
 - No. Architect (2026-12-24): information only. A count carries no cost and writes no entry (`erp-stock-count.md`).
+- Profit and loss reads the net of each applied count (`erp_stock_count_applied_totals()`) as goods lost: `erp-profit-goods-lost.md`.
 - The API gives the same difference and value a line: `erp-stock-count-api-answer.md`.
 
 Tests: `tests/erp_stock_count_value_test.php`.
