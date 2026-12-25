@@ -10565,6 +10565,8 @@ function get_price_range($product_group_id, $discounted_product_prices, $read = 
     // cheapest product in base is not always the cheapest there
     // (pg_price_range_shown()).
     $market_range = null;
+    // Whether one of the prices holds a tax the page says (pg_tax_note_range_html()).
+    $holds_tax = false;
     $product_groups = array();
     if ($read !== null) {
         $product_groups = $read['groups'][$product_group_id] ?? array();
@@ -10606,6 +10608,7 @@ function get_price_range($product_group_id, $discounted_product_prices, $read = 
             }
         }
         $number_of_products = $number_of_products + $price_range['number_of_products'];
+        $holds_tax = $holds_tax || $price_range['holds_tax'];
         // if a discounted product exists in this product group, then remember that and store original price
         if ($price_range['discounted_products_exist'] == true) {
             $discounted_products_exist = true;
@@ -10643,6 +10646,7 @@ function get_price_range($product_group_id, $discounted_product_prices, $read = 
     // update the number of products in this product group
     $number_of_products = $number_of_products + count($products);
     pg_market_prices_read($products);
+    $holds_tax = $holds_tax || pg_tax_note_due(array_column($products, 'id'));
     // loop through all products in order to get price range
     foreach ($products as $product) {
         if (pg_market_pricing()) {
@@ -10680,6 +10684,7 @@ function get_price_range($product_group_id, $discounted_product_prices, $read = 
         'number_of_products' => $number_of_products,
         'discounted_products_exist' => $discounted_products_exist,
         'original_price' => $original_price,
+        'holds_tax' => $holds_tax,
         'market' => $market_range
     );
     return $price_range;
@@ -10694,31 +10699,32 @@ function get_price_info($properties)
     if ($item['type'] == 'product group') {
         // in a market, the range of its prices there
         $item['price_range'] = pg_price_range_shown($item['price_range']);
+        $tax_note = pg_tax_note_range_html($item['price_range']);
         // if there are non-donation products in product group, then output price range
         if ($item['price_range']['non_donation_products_exist'] == true) {
             // if the smallest price and largest price are the same, then just output a price without a range
             if ($item['price_range']['smallest_price'] == $item['price_range']['largest_price']) {
                 // if there is only one product and it is discounted, then prepare to show original price and discounted price
                 if (($item['price_range']['number_of_products'] == 1) && ($item['price_range']['discounted_products_exist'] == true)) {
-                    return pg_shown_price_output($item['price_range']['original_price'], true, $item['price_range']['smallest_price'], 'html');
+                    return pg_shown_price_output($item['price_range']['original_price'], true, $item['price_range']['smallest_price'], 'html') . $tax_note;
                     // else there is more than one product or there are no discounted products, so prepare to just show original price
                 } else {
                     // if this product group has a select display type and there are discounted products in it, then prepare to output single price with discounted styling
                     if (($item['display_type'] == 'select') && ($item['price_range']['discounted_products_exist'] == true)) {
-                        return '<span class="software_discounted_price">' . pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html') . '</span>';
+                        return '<span class="software_discounted_price">' . pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html') . '</span>' . $tax_note;
                         // else this product group does not have a select display type or there are no discounted products in it, so prepare to output single price without discounted styling
                     } else {
-                        return pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html');
+                        return pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html') . $tax_note;
                     }
                 }
                 // else the smallest price and largest price are not the same, so output price range
             } else {
                 // if this product group has a select display type and there are discounted products in it, then prepare to output price range with discounted styling
                 if (($item['display_type'] == 'select') && ($item['price_range']['discounted_products_exist'] == true)) {
-                    return '<span class="software_discounted_price">' . pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html', $show_code = false) . ' - ' . pg_shown_price_output($item['price_range']['largest_price'], false, $discounted_price = '', 'html') . '</span>';
+                    return '<span class="software_discounted_price">' . pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html', $show_code = false) . ' - ' . pg_shown_price_output($item['price_range']['largest_price'], false, $discounted_price = '', 'html') . '</span>' . $tax_note;
                     // else this product group does not have a select display type or there are no discounted products in it, so prepare to output price without discounted styling
                 } else {
-                    return pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html', $show_code = false) . ' - ' . pg_shown_price_output($item['price_range']['largest_price'], false, $discounted_price = '', 'html');
+                    return pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html', $show_code = false) . ' - ' . pg_shown_price_output($item['price_range']['largest_price'], false, $discounted_price = '', 'html') . $tax_note;
                 }
             }
         }

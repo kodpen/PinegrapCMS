@@ -454,7 +454,9 @@ function get_catalog($properties) {
                             }
                         }
                     }
-                    
+
+                    $output_top_item_price = pg_tax_note_range_box($output_top_item_price, $price_range);
+
                 // else this item is a product, so if product is not a donation, then output product's price
                 } elseif ($top_item['selection_type'] != 'donation') {
                     // assume that the product is not discounted, until we find out otherwise
@@ -619,7 +621,9 @@ function get_catalog($properties) {
                                             }
                                         }
                                     }
-                                    
+
+                                    $output_price = pg_tax_note_range_box($output_price, $price_range);
+
                                 // else this item is a product, so if product is not a donation, then output product's price
                                 } elseif ($featured_item['selection_type'] != 'donation') {
                                     // assume that the product is not discounted, until we find out otherwise
@@ -791,7 +795,9 @@ function get_catalog($properties) {
                                             }
                                         }
                                     }
-                                    
+
+                                    $output_price = pg_tax_note_range_box($output_price, $price_range);
+
                                 // else this item is a product, so if product is not a donation, then output product's price
                                 } elseif ($new_item['selection_type'] != 'donation') {
                                     // assume that the product is not discounted, until we find out otherwise
@@ -1050,7 +1056,9 @@ function get_catalog($properties) {
                             }
                         }
                     }
-                    
+
+                    $output_price = pg_tax_note_range_box($output_price, $price_range);
+
                 // else this item is a product, so if product is not a donation, then output product's price
                 } elseif ($item['selection_type'] != 'donation') {
                     // assume that the product is not discounted, until we find out otherwise
