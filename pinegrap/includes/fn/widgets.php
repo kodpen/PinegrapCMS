@@ -2699,7 +2699,15 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
             $title_sql = $search_references
                 ? pg_sw_list_search_reference_sql($search_references, pg_list_search_text_sql('title_q.data', $text))
                 : array();
-            if ($search_rows) $title_sql = array_merge($title_sql, pg_sw_list_search_rows_sql($search_rows, pg_list_search_text_sql('title_q.data', $text)));
+            if ($search_rows) {
+                $title_sql = array_merge($title_sql, pg_sw_list_search_rows_sql(
+                    $search_rows,
+                    pg_list_search_text_sql('title_q.data', $text),
+                    empty($cfg['translate_records']) ? null : function ($field) use ($text) {
+                        return pg_tr_search_list_records($field['form'], array($field['title']), $text);
+                    }
+                ));
+            }
             if (($record_or || $title_sql) && $search_field_ids) {
                 $record_or = array_merge($record_or, array_slice($search_or, 1));
                 $search_or = array(pg_sw_list_search_union_sql($custom_form_page_id, $sf_in, $q_found, $record_or, $title_sql));

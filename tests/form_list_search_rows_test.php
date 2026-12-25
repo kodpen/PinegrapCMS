@@ -62,7 +62,8 @@ function test_form_list_search_rows_wired()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 
-	pg_assert_contains('pg_sw_list_search_rows_sql($search_rows, ', $source);
+	pg_assert_contains('pg_sw_list_search_rows_sql(', $source);
+	pg_assert_contains("pg_tr_search_list_records(\$field['form'], array(\$field['title']), \$text)", $source, 'and for their titles in the language of the page');
 	pg_assert_contains("implode(',', \$search_text_ids)", $source);
 }
 

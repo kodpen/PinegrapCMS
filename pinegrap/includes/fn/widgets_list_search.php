@@ -454,19 +454,23 @@ function pg_sw_list_search_rows_holders($lists)
  *
  * @param array[] $fields pg_sw_list_search_rows_fields()
  * @param string  $found  the condition that finds the text in title_q.data
+ * @param callable|null $translated on a page in another language: a row of
+ *                        $fields => ids of the rows whose title there has
+ *                        the text
  * @return string[]
  */
-function pg_sw_list_search_rows_sql($fields, $found)
+function pg_sw_list_search_rows_sql($fields, $found, $translated = null)
 {
     static $holders = array();
 
     $sql = array();
     foreach ($fields as $field) {
+        $row_ids = ($translated !== null) ? array_map('intval', (array)call_user_func($translated, $field)) : array();
         $codes = (array)db_values(
             "SELECT forms.reference_code FROM form_data title_q
              INNER JOIN forms ON forms.id = title_q.form_id
              WHERE title_q.form_field_id = '" . (int)$field['title'] . "'
-               AND $found
+               AND " . ($row_ids ? "($found OR title_q.form_id IN (" . implode(',', $row_ids) . "))" : $found) . "
                AND forms.page_id = '" . (int)$field['form'] . "'
                AND forms.complete = 1");
         if (!$codes) continue;
