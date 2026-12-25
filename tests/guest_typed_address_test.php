@@ -76,7 +76,7 @@ function _gta_sign_in($order, $typed = null, $account_email = 'ada@example.com')
 	$code = <<<'PHP'
 define('PG_FUNCTIONS_DIR', $argv[1]);
 list($order, $typed, $account) = json_decode($argv[2], true);
-$GLOBALS['order'] = $order;
+$GLOBALS['order'] = $order + array('status' => 'incomplete');
 $GLOBALS['account'] = $account;
 $GLOBALS['written'] = array();
 function e($s) { return $s; }
@@ -88,6 +88,7 @@ function db_q($sql, $values = array()) {
 }
 function db_items($sql) { return (strpos($sql, 'FROM address_book') !== false) ? array() : array(array('id' => 3, 'ship_to_name' => 'myself', 'address_1' => 'New Street 9')); }
 function db_values($sql) { return array(3); }
+function db_value($sql) { return $GLOBALS['order']['lock'] ?? '1'; }
 function db_item($sql) { return (strpos($sql, 'FROM orders') !== false) ? $GLOBALS['order'] : array('id' => 9, 'contact_id' => 4, 'email' => $GLOBALS['account']); }
 function pg_vat_order_ready() { return true; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
@@ -163,4 +164,12 @@ function test_guest_address_one_rule()
 		pg_assert_contains('pg_checkout_saved_address(', file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
 	}
 	pg_assert_contains('pg_guest_addresses_from_link($order_id);', file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/cart_link_owner.php'));
+}
+
+function test_guest_typed_address_an_order_being_paid_is_left_alone()
+{
+	$order = array('id' => 7, 'user_id' => 0, 'billing_email_address' => 'ada@example.com');
+
+	pg_assert_true(_gta_sign_in($order)['note'] !== null, 'the order becomes the account\'s');
+	pg_assert_same(null, _gta_sign_in($order + array('lock' => '0'))['note'], 'another request is paying it');
 }
