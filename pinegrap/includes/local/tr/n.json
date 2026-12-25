@@ -4568,6 +4568,7 @@
     "Numbers a day at most": "Günde en çok numara",
     "Numbers and price": "Sayılar ve fiyat",
     "Numbers are not given now. Please try again within the opening hours.": "Şu anda numara verilmiyor. Lütfen çalışma saatleri içinde tekrar deneyin.",
+    "Numbers are written another way than when this import began, so the rest of the file would be read differently. Choose the panel language of that time to continue, or give the import up.": "Sayılar, bu içe aktarmanın başladığı zamandan başka biçimde yazılıyor; dosyanın kalanı farklı okunurdu. Devam etmek için o zamanki panel dilini seçin ya da içe aktarmayı bırakın.",
     "Numbers in the conditions of flows stay as they are: nothing says which of them is an amount.": "Akışların koşullarındaki sayılar olduğu gibi kalır: hangisinin tutar olduğu belli değildir.",
     "Numbers served": "Hizmet verilen numaralar",
     "Numbers taken": "Alınan numaralar",

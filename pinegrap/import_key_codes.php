@@ -31,6 +31,8 @@ validate_ecommerce_access($user);
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_dates.php');
 include_once('liveform.class.php');
+// An import that is cut off goes on from the row it reached.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_screen.php');
 $liveform = new liveform('import_key_codes');
 
 if (!$_POST) {
@@ -58,7 +60,7 @@ if (!$_POST) {
 <main id="content" class="container-fluid">
     <div class="row">
         <div class="col-12">
-            ' . $liveform->output_errors() . '
+            ' . $liveform->output_errors() . pg_list_run_notes('key_codes', $user) . '
             <form action="import_key_codes.php" method="post" enctype="multipart/form-data">
                 ' . get_token_field() . '
                 <!-- Edit screen layout of product_builder.php: the form column, the sticky status column (Summary), the sticky save bar. -->
@@ -155,83 +157,125 @@ if (!$_POST) {
         go(PATH . SOFTWARE_DIRECTORY . '/import_key_codes.php');
     };
 
-    // A workbook comes in as the CSV file of its chosen sheet.
-    $sheet_refusal = pg_sheet_import_upload('file', lang('Import Key Codes'));
-
-    if ($sheet_refusal !== '') {
-        $refuse(h($sheet_refusal));
-    }
-
-    // if no file was uploaded
-    if (empty($_FILES['file']['name'])) {
-        $refuse(lang('Please select a file') . '.');
-    }
-
-    $upload_limits = pg_upload_limits();
-    $upload_refusal = pg_upload_file_refusal($_FILES['file'], $upload_limits['file_max']);
-
-    if ($upload_refusal !== '') {
-        $refuse(h($upload_refusal));
-    }
-
-    // get file handle for uploaded CSV file
-    $handle = pg_csv_open($_FILES['file']['tmp_name'], $open_error, pg_csv_set_posted(), $csv_read);
-
-    if (!$handle) {
-        $refuse(h(pg_csv_open_message($open_error, $csv_read)));
-    }
-
-    // The header line says which separator the file uses; the cells are then
-    // read from where it starts. pg_csv_open() has stepped over a byte order
-    // mark (Excel's "CSV UTF-8"), so the handle is not rewound onto it: left
-    // in front of a quoted heading it keeps the quotes in the name.
-    $header_start = (int) ftell($handle);
-    $header_line = (string) fgets($handle);
-    $separator = pg_key_code_import_separator($header_line);
-    fseek($handle, $header_start + ((substr($header_line, 0, 3) === "\xEF\xBB\xBF") ? 3 : 0));
-
-    // get column names from first row of CSV file
-    $columns = fgetcsv($handle, 100000, $separator, '"', '\\');
-
-    // if file is empty
-    if (!$columns) {
-        $refuse(lang('The file was empty') . '.');
-    }
-
     // cell index => key_codes column, for the columns the import reads
-    $column_names = array();
+    $read_columns = function ($columns) {
+        $column_names = array();
 
-    foreach ($columns as $key => $value) {
-        $column = pg_key_code_import_column($value);
+        foreach ($columns as $key => $value) {
+            $column = pg_key_code_import_column($value);
 
-        if (($column !== '') && !in_array($column, $column_names, true)) {
-            $column_names[$key] = $column;
+            if (($column !== '') && !in_array($column, $column_names, true)) {
+                $column_names[$key] = $column;
+            }
         }
+
+        return $column_names;
+    };
+
+    // An import that was cut off is continued, begun again or given up; else
+    // a file was sent.
+    $run = pg_list_run_answer('key_codes', $user);
+
+    if (!$run) {
+        // A workbook comes in as the CSV file of its chosen sheet.
+        $sheet_refusal = pg_sheet_import_upload('file', lang('Import Key Codes'));
+
+        if ($sheet_refusal !== '') {
+            $refuse(h($sheet_refusal));
+        }
+
+        // if no file was uploaded
+        if (empty($_FILES['file']['name'])) {
+            $refuse(lang('Please select a file') . '.');
+        }
+
+        $upload_limits = pg_upload_limits();
+        $upload_refusal = pg_upload_file_refusal($_FILES['file'], $upload_limits['file_max']);
+
+        if ($upload_refusal !== '') {
+            $refuse(h($upload_refusal));
+        }
+
+        // get file handle for uploaded CSV file
+        $handle = pg_csv_open($_FILES['file']['tmp_name'], $open_error, pg_csv_set_posted(), $csv_read);
+
+        if (!$handle) {
+            $refuse(h(pg_csv_open_message($open_error, $csv_read)));
+        }
+
+        // The header line says which separator the file uses; the cells are then
+        // read from where it starts. pg_csv_open() has stepped over a byte order
+        // mark (Excel's "CSV UTF-8"), so the handle is not rewound onto it: left
+        // in front of a quoted heading it keeps the quotes in the name.
+        $header_start = (int) ftell($handle);
+        $header_line = (string) fgets($handle);
+        $separator = pg_key_code_import_separator($header_line);
+        fseek($handle, $header_start + ((substr($header_line, 0, 3) === "\xEF\xBB\xBF") ? 3 : 0));
+
+        // get column names from first row of CSV file
+        $columns = fgetcsv($handle, 100000, $separator, '"', '\\');
+
+        // if file is empty
+        if (!$columns) {
+            $refuse(lang('The file was empty') . '.');
+        }
+
+        // if key code column could not be found, output error
+        if (!in_array('code', $read_columns($columns), true)) {
+            $refuse(lang('A key code column could not be found') . '.');
+        }
+
+        $rows = pg_list_run_csv_rows($handle, $separator, '\\', 1 + pg_csv_row_lines($columns));
+        $keys = array_keys($read_columns($columns));
+        $run = pg_list_run_file('key_codes', $user, $_FILES['file'], $columns, '\\', lang('Import Key Codes'),
+            array('read' => $csv_read), array('rows' => $rows, 'keys' => $keys));
     }
 
-    // if key code column could not be found, output error
-    if (!in_array('code', $column_names, true)) {
-        $refuse(lang('A key code column could not be found') . '.');
+    if ($run['refusal'] !== '') {
+        $refuse(h($run['refusal']));
     }
 
-    $summary = array('added' => 0, 'changed' => 0, 'unchanged' => 0);
-    $problems = array();
+    if ($run['answer'] === 'drop') {
+        $liveform->remove_form();
+        pg_list_run_go('key_codes', lang('The import was given up. The rows that were done stay.'));
+    }
+
+    $column_names = $read_columns($run['head']['columns']);
+    $csv_read = $run['head']['read'];
+    $run_refusal = pg_list_run_begin($run, $rows ?? null, $keys ?? array(), array(
+        'added' => 0,
+        'changed' => 0,
+        'unchanged' => 0,
+        // The codes this import added, by id.
+        'key_codes' => array(),
+        'problems' => array(),
+    ));
+
+    if ($run_refusal !== '') {
+        $refuse(h($run_refusal));
+    }
+
     $offer_found = array();
     $zero_codes = null;
-    $next_line = 2;
+    // The codes added so far, to know one that was deleted meanwhile.
+    $added = array_flip($run['totals']['key_codes']);
 
     // loops through all rows of data in CSV file
-    while (($row = fgetcsv($handle, 100000, $separator, '"', '\\')) !== false) {
-        // The file line the row starts on: a quoted cell can hold line
-        // breaks, so a row can take more than one line.
-        $line = $next_line;
-        $next_line += 1 + preg_match_all('/\r\n?|\n/', implode('', (array) $row));
+    while ($entry = pg_list_run_next($run)) {
+        // The file line the row starts on.
+        $line = $entry['line'];
+        $row = $entry['cells'];
 
         $read = pg_key_code_import_row($row, $column_names, DATE_FORMAT);
         $values = $read['values'];
 
         // A row without a key code (a blank line) is passed over.
         if ($values['code'] === '') {
+            continue;
+        }
+
+        // The row the import was cut off in may have been written by then.
+        if ($run['was'] && pg_list_run_key_code_written($run, $values, $user['id'])) {
             continue;
         }
 
@@ -256,8 +300,12 @@ if (!$_POST) {
 
         // The rows already there with this code (the column is not unique).
         $existing = ($problem === '')
-            ? db_items("SELECT offer_code, enabled, expiration_date, notes, single_use, report FROM key_codes WHERE code = '" . e($values['code']) . "'")
+            ? pg_list_run_key_code_rows($values['code'])
             : array();
+
+        if (($problem === '') && !$existing && isset($added[pg_list_run_key_code($values['code'])])) {
+            $problem = lang('This key code was deleted after an earlier row of the file had added it, so it was not added again.');
+        }
 
         if (($problem === '') && !$existing && !isset($values['offer_code'])) {
             $problem = lang('Offer Code is required.');
@@ -267,14 +315,14 @@ if (!$_POST) {
         // it saved the export.
         if (($problem === '') && !$existing) {
             if ($zero_codes === null) {
-                $zero_codes = db_values("SELECT code FROM key_codes WHERE code LIKE '0%'");
+                $zero_codes = db_values("SELECT code FROM key_codes WHERE (code LIKE '0%') AND (id <= '" . (int) $run['head']['marks']['key_codes'] . "')");
             }
 
             $problem = pg_key_code_import_damaged($values['code'], (array) $zero_codes);
         }
 
         if ($problem !== '') {
-            $problems[] = lang(array('string' => 'Line {var:1}: {var:2}', 'vars' => array($line, $values['code'] . ' — ' . $problem)));
+            pg_list_run_note($run, array('>', 'problems', array($line, $values['code'] . ' — ' . $problem)));
             continue;
         }
 
@@ -283,6 +331,7 @@ if (!$_POST) {
         // is compared and updated, so each line of an export changes only its
         // own row instead of stamping its offer code on the code's other rows.
         $where_offer = '';
+        $on_file = $existing;
 
         if ($existing && isset($values['offer_code'])) {
             $same_offer = pg_key_code_import_offer_rows($existing, $values['offer_code']);
@@ -298,6 +347,7 @@ if (!$_POST) {
         if (!$existing) {
             $values += array('enabled' => 1, 'expiration_date' => '0000-00-00', 'single_use' => 0, 'report' => 'key_code', 'notes' => '');
 
+            pg_list_run_note($run, array('=', 'doing', 'add'));
             db("INSERT INTO key_codes (code, offer_code, enabled, expiration_date, single_use, report, notes, user, timestamp)
                 VALUES (
                     '" . e($values['code']) . "',
@@ -310,7 +360,8 @@ if (!$_POST) {
                     '" . (int) $user['id'] . "',
                     UNIX_TIMESTAMP())");
 
-            $summary['added']++;
+            pg_list_run_key_code_added($run, mysqli_insert_id(db::$con), $values['code']);
+            $added[pg_list_run_key_code($values['code'])] = true;
             continue;
         }
 
@@ -324,30 +375,36 @@ if (!$_POST) {
         }
 
         if (!$sets) {
-            $summary['unchanged']++;
+            pg_list_run_note($run, array('+', 'unchanged'));
             continue;
         }
 
+        pg_list_run_note($run, array('=', 'doing', 'change', $on_file));
         db("UPDATE key_codes
             SET " . implode(', ', $sets) . ",
                 user = '" . (int) $user['id'] . "',
                 timestamp = UNIX_TIMESTAMP()
             WHERE code = '" . e($values['code']) . "'" . $where_offer);
 
-        $summary['changed']++;
+        pg_list_run_note($run, array('+', 'changed'));
     }
-    
-    fclose($handle);
+
+    $totals = $run['totals'];
+    $problems = $totals['problems'];
 
     $message = lang(array(
         'string' => 'Key codes imported: {var:1} added, {var:2} changed, {var:3} unchanged, {var:4} line(s) skipped.',
-        'vars'   => array($summary['added'], $summary['changed'], $summary['unchanged'], count($problems)),
+        'vars'   => array($totals['added'], $totals['changed'], $totals['unchanged'], count($problems)),
     ));
 
     log_activity($message, $_SESSION['sessionusername']);
 
     $liveform_view_key_codes = new liveform('view_key_codes');
     $liveform_view_key_codes->add_notice(h($message));
+
+    foreach (pg_list_run_result($run, array())['notices'] as $notice) {
+        $liveform_view_key_codes->add_notice(h($notice));
+    }
 
     if (pg_csv_read_text($csv_read) !== '') {
         $liveform_view_key_codes->add_notice(h(pg_csv_read_text($csv_read)));
@@ -357,14 +414,10 @@ if (!$_POST) {
 
     // The first lines that could not be used, each with its reason.
     if ($problems) {
-        $shown = array_map('h', array_slice($problems, 0, 20));
-
-        if (count($problems) > 20) {
-            $shown[] = h(lang(array('string' => 'and {var:1} more line(s) that could not be used.', 'vars' => array(count($problems) - 20))));
-        }
-
-        $liveform_view_key_codes->add_warning(implode('<br>', $shown));
+        $liveform_view_key_codes->add_warning(implode('<br>', array_map('h', pg_csv_problem_list($problems))));
     }
+
+    pg_list_run_finish($run);
 
     // forward user to view key codes screen
     header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/view_key_codes.php');

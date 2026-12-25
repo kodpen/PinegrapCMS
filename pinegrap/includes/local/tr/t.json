@@ -12744,6 +12744,7 @@
     "This job is busy with another call. Try again in a moment.": "Bu iş başka bir çağrıyla meşgul. Biraz sonra yeniden deneyin.",
     "This job token is not valid for this application.": "Bu iş anahtarı bu uygulama için geçerli değil.",
     "This join request could not be found, or it is not yours to see.": "Bu katılım talebi bulunamadı ya da onu görme yetkiniz yok.",
+    "This key code was deleted after an earlier row of the file had added it, so it was not added again.": "Bu anahtar kodu, dosyanın önceki bir satırıyla eklendikten sonra silindi; bu yüzden yeniden eklenmedi.",
     "This kind of box cannot run yet.": "Bu tür bir kutu henüz çalıştırılamıyor.",
     "This kind of box cannot start a flow.": "Bu tür bir kutu akış başlatamaz.",
     "This kind of box is not open to your own flows.": "Bu kutu türü kendi akışlarınızda kullanılamaz.",
