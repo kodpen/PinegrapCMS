@@ -211,7 +211,8 @@ function ws_canvas_ai_drawing_run($row, &$state, $name, $args, array $context = 
 {
     $told = ws_canvas_ai_drawing_answer($row, $state, $name, $args, $context);
 
-    if (isset($told['error']) && ((int) ($row['page_id'] ?? 0) > 0) && (ws_assistant_window_of($row) === 'studio')) {
+    // A request with a page is the Studio's, a note's aside.
+    if (isset($told['error']) && ((int) ($row['page_id'] ?? 0) > 0) && ((int) ($row['note_id'] ?? 0) === 0)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing_3d.php');
         $told['error'] = pg_picture_drawing_3d_said($told['error']);
     }
