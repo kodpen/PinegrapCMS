@@ -12,7 +12,7 @@ description: Stock Planning in the last days of a season: when last year's comin
 - The earlier window is the thin one: the product may have been new then.
 
 ## And just after the opening?
-- The earlier window is read per day in stock: `erp-stock-plan-season-opening.md`. The coming window is not, so a product sold out at its season's end still reads 0.5.
+- Both windows are read per day in stock (`erp-stock-plan-season-opening.md`), but the days after the coming window's last day in stock count, so a product sold out at its season's end still reads 0.5.
 
 Tests: `tests/seasonal_shop_hunt_test.php`, `tests/erp_stock_plan_forecast_test.php`.
 

@@ -193,6 +193,47 @@ function test_seasonal_shop_stock_plan_season_days_in_stock()
 	pg_assert_same(1.0, erp_stock_plan_season($days, '2029-03-05', '2027-12-01'));
 }
 
+// A product missing for weeks and back again was not in less demand; one that
+// did not come back was at the end of its season.
+function test_seasonal_shop_stock_plan_season_gap_ahead()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/erp/stock_plan.php';
+
+	$today = '2027-06-15';
+	$from = '2026-01-01';
+	$year_ago = erp_stock_plan_shift_day($today, -ERP_STOCK_PLAN_YEAR_DAYS);
+	$before = erp_stock_plan_shift_day($year_ago, -ERP_STOCK_PLAN_SPEED_DAYS);
+	// 10 a day in both windows, but for the days out of stock: first => count.
+	$record = function (array $gaps) use ($before) {
+		$days = seasonal_shop_test_days(array(), $before, 2 * ERP_STOCK_PLAN_SPEED_DAYS, 10);
+		foreach ($gaps as $first => $count) {
+			for ($i = $first; $i < ($first + $count); $i++) {
+				$days[erp_stock_plan_shift_day($before, $i)] = array('sold' => 0, 'stock' => 0);
+			}
+		}
+
+		return $days;
+	};
+
+	foreach (array(7, 14, 28) as $count) {
+		pg_assert_same(1.0, erp_stock_plan_season($record(array(14 => $count)), $today, $from), $count . ' days before');
+		pg_assert_same(1.0, erp_stock_plan_season($record(array(70 => $count)), $today, $from), $count . ' days ahead');
+		pg_assert_same(1.0, erp_stock_plan_season($record(array(14 => $count, 70 => $count)), $today, $from), $count . ' days in both');
+	}
+
+	// Out from a day on to the window's end: the end of a season, as before.
+	pg_assert_same(0.75, erp_stock_plan_season($record(array(98 => 14)), $today, $from));
+	pg_assert_same(0.5, erp_stock_plan_season($record(array(84 => 28)), $today, $from));
+	pg_assert_same(0.5, erp_stock_plan_season($record(array(61 => 51)), $today, $from), '5 days left of the season');
+
+	// A gap and then the end: only the gap is left out.
+	pg_assert_same(0.67, erp_stock_plan_season($record(array(60 => 14, 98 => 14)), $today, $from));
+
+	// Back for the last 13 days only: too few days to read; for 14, enough.
+	pg_assert_same(1.0, erp_stock_plan_season(seasonal_shop_test_days($record(array(56 => 43)), erp_stock_plan_shift_day($before, 99), 13, 20), $today, $from));
+	pg_assert_same(2.0, erp_stock_plan_season(seasonal_shop_test_days($record(array(56 => 42)), erp_stock_plan_shift_day($before, 98), 14, 20), $today, $from));
+}
+
 // Results of a report by year, month (and day) from "2027-09" => total.
 function seasonal_shop_test_results(array $totals)
 {

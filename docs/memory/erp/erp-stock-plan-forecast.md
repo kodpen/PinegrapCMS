@@ -13,8 +13,8 @@ description: Stock plan forecast (erp_stock_plan, 11.0.251, #10654): units a day
 - Days before the record holds anything (`erp_stock_plan_history_from()`) are not counted. Under 14 in-stock days or no sale: null, state `no_history`, quantity 0.
 
 ## How is the season read? (`erp_stock_plan_season()`)
-- Last year = 364 days back (weekdays line up). Units a day of last year's coming 56 days over those per day in stock of the 56 before them (`erp-stock-plan-season-opening.md`), capped 0.5 to 2, 2 places.
-- 1 when either window sold under 10 units or the earlier one had under 14 days in stock or starts before the record; 0.5 at a season's end (`erp-stock-plan-season-end.md`). So 420 days are filled.
+- Last year = 364 days back (weekdays line up). Last year's units per day in stock of the coming 56 days over those of the 56 before (`erp-stock-plan-season-opening.md`), capped 0.5 to 2, 2 places.
+- 1 when either window sold under 10 units or has under 14 days to read, or the earlier starts before the record; 0.5 at a season's end (`erp-stock-plan-season-end.md`). So 420 days are filled.
 
 ## Supplier and lead time?
 - Supplier: account of the latest issued purchase invoice with the product (not draft, not cancelled), else of the latest non-cancelled purchase order whose `line_data` has it (the newest 5000 orders are read), else its supplier feed's ERP account (`commerce/supplier-feed-cost-api.md`).
