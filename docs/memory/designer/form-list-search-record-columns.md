@@ -4,6 +4,10 @@ description: Which columns of a record a form data list's search box reads besid
 module: widgets_list_search
 ---
 
+## How are several words found?
+- `pg_sw_list_search_conditions()`: the whole text in one column, or every word in any of them (two to eight words, `pg_product_search_words()`, as the shop's search). Records holding the text as typed come first, then the list's own order. A text in quotes is looked for whole.
+- Before, "George Orwell" did not find an author written "Orwell, George", nor a title and its author typed together.
+
 ## Which columns of the record can a list's search box read?
 - `search_fields` of a form data list names the form's own fields and, beside them, columns of the record: `reference_code`, `submitted_form_id`, `submitter_name`, `submitter`, `order_number` (`pg_sw_list_search_columns()`, `includes/fn/widgets_list_search.php`, loaded by the list's renderer with `require_once`). Before #19740 such a name was skipped, and staff could not find a request by the code the sender read out.
 - A form's own field of that name wins, so a list saved earlier reads what it read before. A list that names none of them runs the same query as before.

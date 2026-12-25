@@ -257,10 +257,11 @@ function ws_wtable_import_code_like($text)
  * (under 10^15); few labels repeated make a status;
  * anything else is text. People and record links are never guessed.
  *
- * @param string[] $values
+ * @param string[]   $values
+ * @param array|null $known the site's currency codes, null reads them
  * @return array type, options
  */
-function ws_wtable_import_guess($values)
+function ws_wtable_import_guess($values, $known = null)
 {
     $filled = array();
 
@@ -298,6 +299,12 @@ function ws_wtable_import_guess($values)
                 if ($money && ($money['currency'] !== '')) {
                     $marked[$money['currency']] = true;
                 }
+            }
+
+            // Three letters that are no currency are a unit or a shelf mark
+            // ("3 PCS", "823 ROW"): text keeps them.
+            if ((count($marked) === 1) && !ws_wtable_import_currency_used((string) key($marked), $known)) {
+                continue;
             }
 
             // Amounts in two currencies are no one column's money: text
@@ -551,6 +558,27 @@ function ws_wtable_import_heading($name)
     }
 
     return array('name' => $parts[1], 'currency' => strtoupper($parts[2]));
+}
+
+/**
+ * Whether three letters beside a figure are a currency: one a country uses
+ * (includes/install/countries.php, ISO 4217) or one the site keeps.
+ *
+ * @param string     $code
+ * @param array|null $known the site's codes, null reads them
+ * @return bool
+ */
+function ws_wtable_import_currency_used($code, $known = null)
+{
+    static $world = null;
+
+    if ($world === null) {
+        $path = PG_FUNCTIONS_DIR . '/includes/install/countries.php';
+        $data = is_file($path) ? include $path : array();
+        $world = array_merge(array('TRY', 'USD', 'EUR', 'GBP'), array_keys((array) ($data['currencies'] ?? array())));
+    }
+
+    return in_array($code, $world, true) || in_array($code, ($known === null) ? ws_wtable_import_currencies() : (array) $known, true);
 }
 
 /**
@@ -1655,7 +1683,7 @@ function ws_wtable_import_suggest($names, $rows, $known = null)
             $values[] = (string) ($row[$index] ?? '');
         }
 
-        $guess = ws_wtable_import_guess($values);
+        $guess = ws_wtable_import_guess($values, $known);
         $column = array('name' => (string) $name, 'type' => $guess['type'], 'currency' => '');
 
         if (isset($headings[$index])) {

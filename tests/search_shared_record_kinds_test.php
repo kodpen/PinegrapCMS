@@ -42,7 +42,7 @@ function search_shared_record_kinds_test_expected()
 		'offer'         => array(array('offers.code', 'offers.description'), '', 'edit_offer.php?id=7'),
 		'contact'       => array(array('contacts.company', 'contacts.first_name', 'contacts.last_name', 'contacts.email_address'), '', 'edit_contact.php?id=7'),
 		'user_account'  => array(array('user.user_username', 'user.user_email'), 'user.user_id', 'edit_user.php?id=7'),
-		'form'          => array(array('custom_form_pages.form_name', 'forms.reference_code'), '', 'edit_submitted_form.php?id=7'),
+		'form'          => array(array('custom_form_pages.form_name', 'forms.reference_code', 'title_data.data'), '', 'edit_submitted_form.php?id=7'),
 		'booking'       => array(array('bookings.name', 'booking_services.name', 'bookings.email', 'bookings.phone'), 'bookings.id', 'edit_booking.php?id=7'),
 		'file'          => array(array('files.name'), '', 'view_folders.php?file=7&window=1'),
 		'page'          => array(array('page.page_name'), '', 'edit_page.php?id=7'),
