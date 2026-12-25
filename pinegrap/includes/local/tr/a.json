@@ -1212,6 +1212,7 @@
     "A field that takes numbers only.": "Yalnız sayı kabul eden alan.",
     "A field the visitor does not see; it sends a fixed value with the form.": "Ziyaretçinin görmediği alan; formla birlikte sabit bir değer gönderir.",
     "A field's type cannot change once it is made.": "Bir alanın türü oluşturulduktan sonra değişmez.",
+    "A figure in an offer's description or up-sell message stays as it is, though the offer's own limits and discounts are converted.": "Bir teklifin açıklamasındaki veya yukarı satış mesajındaki tutar olduğu gibi kalır; teklifin kendi sınırları ve indirimleri ise çevrilir.",
     "A figure the visitor enters": "Ziyaretçinin girdiği tutar",
     "A figure under the minimum or over the maximum is refused, never changed. Leave a bound empty for none.": "En düşüğün altındaki ya da en yükseğin üstündeki tutar reddedilir, asla değiştirilmez. Sınır istemiyorsanız boş bırakın.",
     "A file": "Bir dosya",
