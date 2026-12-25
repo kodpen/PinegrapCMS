@@ -6120,6 +6120,7 @@
     "contact #{var:1} was unlinked from erp account #{var:2}": "{var:1} numaralı kişinin {var:2} numaralı cari hesapla bağı kaldırıldı",
     "contact ({var:1} {var:2}) was deleted": "kişi ({var:1} {var:2}) silindi",
     "contact ({var:1} {var:2}) was modified": "kişi ({var:1} {var:2}) düzenlendi",
+    "contact ({var:1}) was taken out of the contact group ({var:2}) on the screen of order #{var:3}": "{var:1} adlı kişi, #{var:3} numaralı siparişin ekranından {var:2} kişi grubundan çıkarıldı",
     "contact group": "rehber grubu",
     "contact group #{var:1}": "#{var:1} numaralı kişi grubu",
     "contact group (name: {var:1}) was created": "rehber grubu (adı: {var:1}) oluşturuldu",

@@ -179,6 +179,8 @@ if (isset($_POST['admin_context']) && $_POST['admin_context'] === 'view_orders')
                     $liveform_view_orders->add_warning($put_back_notice);
                 }
             }
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_group_left.php');
+            pg_order_group_left_tell($liveform_view_orders, (int) $order_id);
             break;
 
         case 'already':
