@@ -198,3 +198,21 @@ function test_the_request_page_follows_the_list()
 	pg_assert_true($opens(0, 'mail', 0), 'tied to no account: the link in the mail');
 	pg_assert_true($opens(0, 'mail', 7, array('email' => null)), 'the account is gone');
 }
+
+function test_the_request_page_shows_its_conversation_alone()
+{
+	$html = pg_support_request_page_html(
+		array('id' => 9, 'subject' => 'Lieferung', 'status' => 'open', 'user_id' => 7, 'contact_id' => 31,
+			'customer_email' => 'ana@example.com', 'customer_name' => 'Ana Silva'),
+		array(array('direction' => 'in', 'from_email' => 'ana@example.com', 'from_name' => 'Ana Silva', 'body_text' => 'Wo ist es?',
+			'sent_at' => 1700000000, 'created_at' => 1700000000)),
+		array('action' => '/support_request.php?c=9&t=x', 'date_format' => 'Y-m-d')
+	);
+
+	pg_assert_contains('Wo ist es?', $html, 'the mail');
+	pg_assert_contains('name="reply"', $html, 'the Reply box');
+
+	foreach (array('ana@example.com', 'Ana Silva', '<a ') as $absent) {
+		pg_assert_false(strpos($html, $absent) !== false, 'not on the page: ' . $absent);
+	}
+}
