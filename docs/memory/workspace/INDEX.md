@@ -352,6 +352,7 @@
 - channel-notes-written.md: A document in a channel is a note written there: Write a note, POST /workspace/channels/{id}/notes, edit through the channel's share, the card touched on a save, note_card's fields [decision: decisions-made-workspace-42.md]
 - channel-open-items-line.md: A channel's open items on the "Waiting for you" chip (OI1 #9783) and on GET /workspace/channels/{id} (OI2 #9827): open polls, agent questions (only for those asked), the running check-in, approvals [decision: decisions-made-workspace-33.md, decisions-made-workspace-34.md, decisions-made-workspace-82.md]
 - channel-pin-archive-hunt.md: Bug hunt of a Workspace channel's pin, archive switch, reactions and scheduled messages (2026-12-15): a message pinned again stayed closed, archiving again wrote a second line
+- channel-readers-open-record.md: Whether every reader of a channel could open the record a change is on, before a decision names it and gives values: the one function that asks, the list each kind of change stands in [decision: here]
 - channel-settings-drawer.md: The Channel settings drawer (channelForm(), #9616): four tabs, icon and colour popovers by the name, switches at the row end, one versions list; what stays in Channel info [decision: decisions-made-workspace-32.md]
 - channel-stages-hunt.md: Bug hunt of a channel's own board columns (2026-12-08): what was read, the two faults fixed (doubled default columns, a typed work limit lost), what was left and why
 - channel-state-lines.md: The system lines a channel writes when the channel itself changes: name, a discussion's title, topic, customer, department, watch switch, summary, group (#15893) [decision: here]
@@ -659,6 +660,7 @@
 - poll-question-picture.md: A poll question's own picture (poll_picture.php, #9948): carried by the question's message, the image check, ask again carries it, change while unanswered, the API routes, ws_poll.php --file [decision: here]
 - poll-result-names-hunt.md: Bug hunt of a poll's result line (ws_poll_close()): # tags in the question now stay tags drawn per reader; what read clean and what is left open
 - poll-take-back.md: Take back and Ask again on a poll (poll_again.php): the asker (a person or the asking application), withdrawn_at, again_of, panel actions, API withdraw and again routes
+- poll-vote-write.md: How a poll's vote is written: one writer under the poll's named lock, the poll read again before the write, the closing waits for the vote being written (#20724)
 - polls-support-hunt.md: Bug hunt of polls in messages and support requests (2026-12-17): the guest page's poll box, taking a poll back in a race; what read clean
 - product-change-all-fields.md: A product change by Pinegrap AI or Claude takes barcode, HS code, country of origin, pre-order date, gives tickets, bundle, stock by location and shelf, and the shipping, quantity and tax class fields
 - product-pictures-card.md: One card gives many products their pictures (AP5): bulk operation "pictures", add or replace, a row left out, match_product_pictures pairs a folder's files with products by SKU, what is refused

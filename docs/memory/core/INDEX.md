@@ -176,6 +176,7 @@
 - currency-sign-by-language.md: Where the currency sign stands beside a figure (1.234,56 €, € 1.234,56): the patterns by language (Unicode CLDR 49.1), the money printer and its script twins, the setting
 - currency-symbol-as-text.md: A stored currency symbol is HTML (&#8378;): raw into HTML, decoded (pg_money_text(), html_entity_decode()) before h(), .text(), a canvas or a script; fixed spots, the guard test
 - custom-form-private-access-expiry.md: A custom form's private access expiry is today plus N calendar days (pg_cf_private_expiry_date()), never N * 86400 seconds, so a clock change does not end it a day early (PR #7039)
+- customer-file-life-hunt.md: Bug hunt of a file a customer sent (2026-12-25), from upload to deletion, at every door that takes one: export names it, a chat's file opens for its two sides; what read clean, what was left
 - customer-mails-every-pack.md: Why a customer's e-mail had an English subject on a German, Spanish or French site: its words stood in the Turkish pack alone; which mails every shipped pack must hold, and the test that asks
 - dashboard-turkish-name.md: The Turkish for the Dashboard screen is "Pano"; "Panel" names only the whole admin panel; third-party "Dashboard" product names stay as they are.
 - date-language-pattern.md: A written date per panel language: pg_date_pattern(), pg_date_day_dot(), pg_date_of_word(), pg_date_bare(); German (#12772), Spanish (#17547), French "mardi 1 décembre 2026" (#17634)
