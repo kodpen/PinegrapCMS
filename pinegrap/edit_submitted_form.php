@@ -1457,6 +1457,15 @@ if (!$_POST) {
 
             $message .= ($sender_notice !== '') ? ' ' . $sender_notice : '';
             
+            // The sender of a quiz finished in a second sitting reads its
+            // result, as on the form's page.
+            if ($completed_now && !$submitted_forms_manager) {
+                $message = pg_form_finish_message($message, db_item(
+                    "SELECT custom_form_pages.quiz, custom_form_pages.quiz_pass_percentage, forms.quiz_score
+                    FROM forms INNER JOIN custom_form_pages ON custom_form_pages.page_id = forms.page_id
+                    WHERE forms.id = '" . e($id) . "'"));
+            }
+
             // if there is a send to, then forward user to send to
             if ((isset($_POST['send_to']) == TRUE) && ($_POST['send_to'] != '')) {
                 $liveform->remove_form();

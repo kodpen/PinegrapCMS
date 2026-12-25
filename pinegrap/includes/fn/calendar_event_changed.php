@@ -108,7 +108,7 @@ function pg_calendar_event_order_line_event($event, $gone)
 function pg_calendar_event_order_line($event_id, $number)
 {
     return pg_calendar_event_order_line_event(
-        get_calendar_event((int) $event_id, (int) $number),
+        pg_calendar_event_reserved((int) $event_id, (int) $number),
         pg_calendar_event_date_gone_now($event_id, $number)
     );
 }
