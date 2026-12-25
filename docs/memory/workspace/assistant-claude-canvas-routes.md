@@ -21,6 +21,7 @@ description: Claude's two canvas routes in a person's talk: a design drawn, read
 
 ## Photos, and what is not here?
 - The open canvas's picture: `GET /workspace/claude/requests/{id}/canvas-picture` (`assistant-canvas-picture.md`).
+- 3D drawings: `…/3d-guide`, `…/3d-drafts` and a draft's picture (`assistant-claude-3d-drawings.md`).
 - Free photos: `GET /workspace/claude/requests/{id}/canvas-photos` and an add of type photo on both routes (`assistant-canvas-photos.md`). Attaching a drawn picture to an existing product is separate (AR5).
 
 ## Tests?
