@@ -1,10 +1,10 @@
 ---
 name: erp-waybill-per-address
-description: An order sent to several addresses takes one delivery note for each (erp_waybills.ship_to_id): which lines enter, when a second note is refused, how the invoice is tied, the API's ship_to_id
+description: An order sent to several addresses takes delivery notes for each of them (erp_waybills.ship_to_id): which lines enter, when a second note is refused, how the invoice is tied, the API's ship_to_id
 ---
 
 ## How many delivery notes does an order take?
-- One open note for each shipping address (`ship_tos` row) that has a line; the pair is `erp_waybills.order_id` + `ship_to_id`. It holds only that address's lines; a line without an address then enters none.
+- Notes of its own for each shipping address (`ship_tos` row) that has a line, one for each part its goods go in (`erp-waybill-in-parts.md`); the pair is `erp_waybills.order_id` + `ship_to_id`. A note holds only that address's lines; a line without an address then enters none.
 - An order none of whose lines has an address (a counter sale, a store with shipping off, an order brought in without one) takes one note, `ship_to_id` 0, with all its lines at the account's own address; from its invoice too. A recipient's row without an address, as an old counter sale has, does not count as one.
 - A donation (`products.selection_type`) is on no note, whatever its address: it is money, no goods (architect, 2026-12-23, #19217). An order or invoice of nothing but donations is offered none (documents card, the order list of Delivery Notes, the issued invoice's button) and refused one: `erp_waybill_goods()`, code `no_goods`, `POST /erp/waybills` 409 `no_goods`. Before, "One-Time Donation" was written on a note.
 - A recipient without an address beside one with an address keeps its goods on a note of its own.
@@ -12,7 +12,7 @@ description: An order sent to several addresses takes one delivery note for each
 - Before PR #18689 an order took one note for all its addresses, addressed to the first.
 
 ## When is a second note refused?
-- `erp_waybill_create_locked()` reads the address again before a number is taken; the address's own open note refuses it and names it (`erp_waybill_address_note()`).
+- `erp_waybill_create_locked()` reads the address again before a number is taken; a note is refused where nothing is left on none, or more is typed than is left (`erp-waybill-in-parts.md`). Where the units are not known, the address's own open note refuses it (`erp_waybill_address_note()`).
 - An open note with `ship_to_id` 0 on the order was written for the whole order, before the column: it refuses every address until it is cancelled. The upgrade changes no note.
 - `ship_to_id` 0 is also a note typed by hand, for an invoice without an order, or for an order without an address.
 

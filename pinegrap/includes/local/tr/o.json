@@ -458,6 +458,7 @@
     "On board our ships": "Gemilerimizde",
     "On busy days the ticketed exhibition lets visitors in at set times. Book a free entry time for the day of your visit and bring your ticket with you.": "Yoğun günlerde biletli sergiye belirli saatlerde girilir. Ziyaret gününüz için ücretsiz bir giriş saati ayırın ve biletinizi yanınızda getirin.",
     "On by default": "Açılışta aktif olsun",
+    "On delivery note {var:1}: {var:2} of {var:3}. This one takes from the rest.": "{var:3} adedin {var:2} adedi {var:1} numaralı irsaliyede. Bu irsaliye kalanlar içindir.",
     "On drafts": "Taslaklarda",
     "On each line, tax included, when the listing has no commission and no deduction was read.": "Her satıra, vergi dahil; ilanda komisyon yoksa ve kesinti okunmadıysa.",
     "On each screen": "Her ekranda",

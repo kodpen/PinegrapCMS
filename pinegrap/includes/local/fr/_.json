@@ -2319,6 +2319,7 @@
     "{var:1} of {var:2} linked products have a title and a description ({var:3} are missing one or both)": "{var:1} produits liés sur {var:2} ont un titre et une description ({var:3} n’ont pas l’un ou l’autre)",
     "{var:1} of {var:2} mails · {var:3} of {var:2} texts": "{var:1} e-mails sur {var:2} · {var:3} SMS sur {var:2}",
     "{var:1} of {var:2} messages on": "{var:1} messages sur {var:2} activés",
+    "{var:1} of {var:2} on a note": "{var:1} sur {var:2} sur un bon",
     "{var:1} of {var:2} pages are drafts": "{var:1} pages sur {var:2} sont des brouillons",
     "{var:1} of {var:2} pages checked.": "{var:1} pages sur {var:2} vérifiées.",
     "{var:1} of {var:2} pages done": "{var:1} pages sur {var:2} terminées",
