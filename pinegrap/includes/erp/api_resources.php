@@ -164,7 +164,26 @@ function erp_api_log($what)
 
 function erp_api_account_select()
 {
-    return "SELECT a.*, a.updated_at AS _sort FROM erp_accounts a";
+    return "SELECT a.*, " . erp_api_account_contact_email_sql((array) api_current_scopes(), (array) (api_current_app()['owner'] ?? array())) . " AS contact_email, a.updated_at AS _sort FROM erp_accounts a";
+}
+
+/**
+ * The linked contact's e-mail address, for a key that could read it as a
+ * customer: customers:read, and a contact the key's owner may open
+ * (api_customer_owner_filter()). NULL otherwise and without a contact. Pure.
+ *
+ * @param array $scopes  api_current_scopes()
+ * @param array $owner   the application's owner: id, role
+ * @return string  SQL over erp_accounts a
+ */
+function erp_api_account_contact_email_sql(array $scopes, array $owner)
+{
+    if (!api_has_scope($scopes, 'customers:read')) {
+        return 'NULL';
+    }
+
+    return "(SELECT COALESCE(c.email_address, '') FROM contacts c WHERE c.id = a.contact_id"
+        . (((int) ($owner['role'] ?? 9) < 3) ? '' : ' AND ' . pg_contact_owner_sql((int) ($owner['id'] ?? 0), 'c.id')) . ")";
 }
 
 /**
@@ -219,6 +238,8 @@ function erp_api_account_present($row)
         'balance' => api_money($row['balance']),
         'balance_fc' => api_money(erp_api_account_balance_fc($row, erp_base_currency())),
         'contact_id' => (int) $row['contact_id'],
+        // An erased person's column holds a token in place of the address.
+        'contact_email' => isset($row['contact_email']) ? ((strpos((string) $row['contact_email'], '@') === false) ? '' : trim((string) $row['contact_email'])) : null,
         'payment_days' => (int) ($row['payment_days'] ?? 0),
         'credit_limit' => api_money($row['credit_limit'] ?? 0),
         'invoice_email' => (string) ($row['invoice_email'] ?? ''),
@@ -276,6 +297,7 @@ function erp_api_account_schema()
         'balance' => 'integer',
         'balance_fc' => 'integer',
         'contact_id' => 'integer',
+        'contact_email' => 'string?',
         'payment_days' => 'integer',
         'credit_limit' => 'integer',
         'invoice_email' => 'string',

@@ -266,6 +266,21 @@ if (!$_POST) {
     $show_purchase_orders = $can_order || ($purchase_orders_on
         && ((int) db_value("SELECT COUNT(*) FROM erp_purchase_orders WHERE account_id = '" . (int) $account_id . "'") > 0));
 
+    // The linked contact's address when it is not the account's, in a form of
+    // its own above the account's.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_account_address.php');
+    $output_address = pg_erp_account_address_html(pg_erp_account_address($account_id), pg_erp_account_address_may_use($user));
+
+    if ($output_address !== '') {
+        $output_address = '
+    <form action="' . $self_action . '" method="post" class="mt-7">
+        ' . get_token_field() . '
+        <input type="hidden" name="id" value="' . $account_id . '">
+        <input type="hidden" name="step" value="contact_address">
+        ' . $output_address . '
+    </form>';
+    }
+
     // The record this screen shows, named to the top bar's "Ask the assistant".
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
     pg_assistant_panel_subject('erp_account', $account_id);
@@ -303,7 +318,7 @@ if (!$_POST) {
                         ' . $output_workspace_button . '
                     </nav>
         </div>
-    </div>
+    </div>' . $output_address . '
 
     <form name="form" id="erp_account_form" action="' . $self_action . '" method="post">
         ' . get_token_field() . '
@@ -394,7 +409,7 @@ if (!$_POST) {
     // Every field of the form is one value. One posted as an array counts as
     // not given: (int) read an array id as 1 and saved over that account,
     // (string) wrote "Array" onto the card with a notice.
-    pg_request_single_values(array_merge(erp_account_form_single_fields(), array('id', 'step', 'fx_currency', 'refund_elsewhere', 'back')));
+    pg_request_single_values(array_merge(erp_account_form_single_fields(), array('id', 'step', 'contact_address', 'fx_currency', 'refund_elsewhere', 'back')));
 
     // The Balance card's button, a form of its own beside the account's.
     if (($_POST['step'] ?? '') === 'fx_square') {
@@ -417,6 +432,22 @@ if (!$_POST) {
             $liveform->add_notice(lang(array('string' => 'The exchange difference was written: {var:1}.', 'vars' => erp_money_out($written['amount']))));
         } else {
             $liveform->mark_error('_error', h($written['error']));
+        }
+
+        go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_account.php?id=' . $account_id . $send_to_query);
+    }
+
+    // "Use this address" of the notice above the account's form.
+    if (($_POST['step'] ?? '') === 'contact_address') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_account_address.php');
+
+        $account_id = (int) ($_POST['id'] ?? 0);
+        $used = pg_erp_account_address_use($account_id, $user, $_POST['contact_address'] ?? '');
+
+        if ($used['success']) {
+            $liveform->add_notice(h($used['text']));
+        } else {
+            $liveform->mark_error('_error', h($used['text']));
         }
 
         go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_account.php?id=' . $account_id . $send_to_query);

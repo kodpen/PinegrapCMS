@@ -1420,6 +1420,8 @@
     "Invoices by e-mail": "E-postayla fatura",
     "Invoices change stock": "Faturalar stoğu değiştirsin",
     "Invoices e-mailed to the customer": "Faturalar müşteriye e-postayla gidiyor",
+    "Invoices go to the account's invoice address. It has no address for payment reminders and reconciliation letters; the contact's address is {var:1}.": "Faturalar carinin fatura adresine gider. Ödeme hatırlatmaları ve mutabakat mektupları için adresi yok; kişinin adresi {var:1}.",
+    "Invoices go to the account's invoice address. Its payment reminders and reconciliation letters go to {var:1}; the contact's address is now {var:2}.": "Faturalar carinin fatura adresine gider. Ödeme hatırlatmaları ve mutabakat mektupları {var:1} adresine gider; kişinin adresi artık {var:2}.",
     "Invoices in another currency that were closed with the same figure in {var:1}: {var:2}. The account and the till do not show what they are worth. To put one right, cancel its receipt or payment, then record it again in the invoice's currency.": "Başka para birimindeyken {var:1} olarak aynı rakamla kapatılan faturalar: {var:2}. Cari hesap ve kasa bu faturaların gerçek tutarını göstermiyor. Düzeltmek için tahsilatını ya da ödemesini iptal edin, sonra faturanın para biriminde yeniden girin.",
     "Invoices only.": "Yalnız faturalar için.",
     "Invoices written again every month, every three months or every year: maintenance contracts, rents, subscriptions.": "Her ay, üç ayda, altı ayda ya da yılda bir yeniden kesilen faturalar: bakım sözleşmeleri, kiralar, abonelikler.",

@@ -337,6 +337,7 @@ function erp_audit_event_text($row)
         'erp.edoc.received' => lang('E-document received'),
         'erp.account.created' => lang('Account opened'),
         'erp.account.erased' => lang('Personal data erased'),
+        'erp.account.address_told' => lang('Named in the overdue digest: its contact has another e-mail address'),
         'erp.waybill.created' => lang('Delivery note issued'),
         'erp.waybill.cancelled' => lang('Delivery note cancelled'),
         'erp.expense.created' => lang('Expense recorded'),
