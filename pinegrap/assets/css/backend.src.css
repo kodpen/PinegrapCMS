@@ -37223,6 +37223,10 @@ a.ws-tag-card-head:focus-visible span {
 .ws-task-delegate-made:not(:empty) {
     margin-top: .45rem;
 }
+/* A line under the cards: a piece still being drawn, or why one is not there. */
+.pg-assistant-made > .pg-text-meta:not(:empty) {
+    margin: .5rem 0 0;
+}
 .ws-change-link {
     font-weight: 600;
     text-decoration: none;

@@ -317,7 +317,9 @@ function ws_ai_made_of($viewer, $row)
         if (($piece['kind'] === 'picture') && ((int) $piece['file_id'] > 0)) {
             $said[(int) $piece['file_id']] = $text;
         } else {
-            $lines[] = $text;
+            // On a task a canvas's card says the same words over it, so the
+            // line names what it is about.
+            $lines[] = ($on_task ? $piece['name'] . (($piece['kind'] === 'video') ? '.' . $piece['format'] : '') . ' · ' : '') . $text;
         }
     }
 
@@ -397,8 +399,7 @@ function ws_ai_made_of($viewer, $row)
             'designs'   => $designs,
             'documents' => $documents,
             'pages'     => $pages,
-            // Two pieces under way are told of once.
-            'lines'     => array_values(array_unique($lines)),
+            'lines'     => $lines,
             'again'     => $again && ws_ai_task_made_again_open($viewer, $row, $task),
             'watch'     => $mine && (count($pieces) > 0),
             'waiting'   => count($pieces) > 0,
