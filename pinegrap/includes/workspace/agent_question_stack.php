@@ -212,6 +212,24 @@ function ws_agent_question_line_answer($options, $votes, $pictures = array())
 }
 
 /**
+ * The words written on "Other" as this reader reads them, for the opened
+ * line: a tag as they may see it, the line breaks kept.
+ *
+ * @param array  $viewer
+ * @param string $text
+ * @param array  $refs ws_refs_resolve() of the tags in it
+ * @return string
+ */
+function ws_agent_question_line_words($viewer, $text, $refs)
+{
+    $lines = array_map(function ($line) use ($viewer, $refs) {
+        return ws_plain_line($viewer, $line, $refs);
+    }, explode("\n", (string) $text));
+
+    return trim((string) preg_replace('/\n{3,}/', "\n\n", implode("\n", $lines)));
+}
+
+/**
  * The answers' lines among some messages, as this reader reads them: the
  * line in their language and what the opened line shows, so that opening it
  * asks nothing.
@@ -301,7 +319,7 @@ function ws_agent_question_lines_map($viewer, $rows)
         // The words on "Other" are a person's own: a tag in them reads as
         // the reader may see it.
         foreach ($chosen as $index => $row) {
-            $chosen[$index]['text'] = ($row['text'] !== '') ? ws_plain_line($viewer, $row['text'], $refs) : '';
+            $chosen[$index]['text'] = ws_agent_question_line_words($viewer, $row['text'], $refs);
         }
 
         $out[(int) $poll['result_message_id']] = array(

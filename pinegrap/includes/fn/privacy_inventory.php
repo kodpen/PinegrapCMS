@@ -210,6 +210,8 @@ function pg_privacy_inventory()
             'purpose' => 'Returns and their notes', 'ground' => 'contract', 'retention' => array('orders', 'amazon_orders', 'tiktok_shop_orders')),
         'shipment_labels' => array('categories' => array('identity', 'address'), 'subjects' => array('customer'),
             'purpose' => 'Shipping labels', 'ground' => 'contract', 'retention' => array('orders', 'amazon_orders', 'tiktok_shop_orders')),
+        'order_item_proofs' => array('categories' => array('identity', 'messages', 'uploads'), 'subjects' => array('customer'),
+            'purpose' => 'Proofs of order lines and the buyers\' answers', 'ground' => 'contract', 'retention' => array('orders', 'amazon_orders', 'tiktok_shop_orders')),
         // Swept after PG_AD_CONVERSION_KEEP_DAYS (ad_conversions.php), not
         // by the orders rule.
         'ad_conversion_events' => array('categories' => array('contact', 'ip_cookie'), 'subjects' => array('customer'),
@@ -313,7 +315,7 @@ function pg_privacy_inventory()
             'files' => 'pg_record_import_files_kept'),
         // Files in data/list_imports, not a table.
         'list_imports' => array('categories' => array('identity', 'contact', 'address'), 'subjects' => array('customer', 'visitor', 'staff'),
-            'purpose' => 'Rows of a contact, user, key code or submitted form import that was cut off, so that it can go on; offered to whoever started it, and an erasure reaches them', 'ground' => 'legitimate_interest', 'retention' => array('list_imports', 'until_erased'),
+            'purpose' => 'Rows of a contact, user, key code, submitted form or product import that was cut off, so that it can go on; offered to whoever started it, and an erasure reaches them', 'ground' => 'legitimate_interest', 'retention' => array('list_imports', 'until_erased'),
             'files' => 'pg_list_run_files_kept'),
         'watchers' => array('categories' => array('contact'), 'subjects' => array('customer', 'staff'),
             'purpose' => 'People told of a record\'s changes', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => array('email_address', 'text')),

@@ -188,7 +188,7 @@ function ws_channel_export_poll_line($question, $poll)
         if (!empty($poll['closed'])) {
             $who = trim((string) ($poll['answered_by']['name'] ?? ''));
 
-            return lang(array('string' => 'Agent question: {var:1} — {var:2} ({var:3})', 'vars' => array($question, trim((string) ($poll['answer'] ?? '')), $who)));
+            return lang(array('string' => 'Agent question: {var:1} — {var:2} ({var:3})', 'vars' => array($question, trim((string) preg_replace('/\s+/u', ' ', (string) ($poll['answer'] ?? ''))), $who)));
         }
 
         $asked = array();
@@ -208,7 +208,7 @@ function ws_channel_export_poll_line($question, $poll)
 
         foreach ((array) ($option['voters'] ?? array()) as $voter) {
             if (trim((string) ($voter['text'] ?? '')) !== '') {
-                $words[] = trim((string) $voter['text']);
+                $words[] = trim((string) preg_replace('/\s+/u', ' ', (string) $voter['text']));
             }
         }
 

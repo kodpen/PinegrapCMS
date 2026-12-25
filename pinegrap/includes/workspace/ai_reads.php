@@ -63,6 +63,7 @@ function ws_ai_reads_catalogue()
         'supplier_feeds'        => $kind('store', 'supplier_feeds.list', '', 'products:read', '', '', '', 'supplier feeds that bring products and stock'),
         'orders'                => $kind('store', 'orders.list', 'orders.get', 'orders:read', 'email', 'status', '', 'orders, newest first; without a status as the Orders list opens, Complete or Exported (search: the customer\'s e-mail; status: incomplete, complete, exported or cancelled, comma separated)'),
         'returns'               => $kind('store', 'returns.list', 'returns.get', 'orders:read', '', 'status', 'order_id', 'returns (of_id: an order)'),
+        'order_proofs'          => $kind('store', 'orders.proofs.waiting', '', 'orders:read', '', 'state', '', 'order lines that wait for the buyer to approve a proof (status: to_send, sent or changes)'),
         'pick_waves'            => $kind('store', 'pick_waves.list', 'pick_waves.get', 'orders:read', '', 'status', '', 'pick waves of the warehouse'),
         'shipment_problems'     => $kind('store', 'shipments.problems', '', 'orders:read', 'carrier', 'status', 'order_id', 'parcels with a delivery problem (of_id: an order)'),
         'cart_quotes'           => $kind('store', 'cart_quotes.list', 'cart_quotes.get', 'orders:read', '', 'state', 'order_id', 'cart quotes sent as links (of_id: the order it became)'),

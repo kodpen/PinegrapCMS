@@ -215,8 +215,14 @@ function test_user_held_screen_keeps_the_roles_of_edit_user()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/user_held.php');
 
 	pg_assert_contains("validate_area_access(\$user, 'manager');", $source);
-	pg_assert_contains("((int) \$user['role'] > 0) && ((int) \$user['role'] >= (int) \$held_person['user_role'])", $source);
-	pg_assert_true(strpos($source, 'output_error(lang(\'Access denied\')') < strpos($source, 'pg_user_held_rows('), 'refused before anything is read');
+	pg_assert_contains('pg_user_held_account(', $source);
+	pg_assert_true(strpos($source, 'pg_user_held_account(') < strpos($source, 'pg_user_held_rows('), 'refused before anything is read');
+
+	$rule = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/user_held.php');
+	$rule = substr($rule, strpos($rule, 'function pg_user_held_account('));
+	$rule = substr($rule, 0, strpos($rule, "\n}"));
+	pg_assert_contains("((int) \$user['role'] > 0) && ((int) \$user['role'] >= (int) \$person['user_role'])", $rule);
+	pg_assert_true(strpos($rule, "output_error(lang('Access denied')") < strpos($rule, 'return $person;'));
 }
 
 function test_confirm_message_links_its_words()
