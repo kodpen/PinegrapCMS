@@ -191,6 +191,20 @@ function test_workspace_channel_panes_flow_width()
 	pg_assert_same(2, substr_count($css, '--ws-shadow-soft: '), 'defined for the light and the dark theme');
 }
 
+// The question stack is a little wider than a poll, which keeps the panes'
+// column; the example on the Design examples screen stands in the same host.
+function test_workspace_channel_question_stack_width()
+{
+	$css = workspace_channel_look_css();
+	pg_assert_contains('max-width: 38rem;', workspace_channel_look_block($css, '.ws-qs-host'));
+	pg_assert_contains('--ws-flow-col: 34rem;', $css);
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/look_examples.php');
+	$html = pg_look_examples_question_stack_pattern()['html'];
+	pg_assert_same(2, substr_count($html, '<div class="ws-qs-host">'), 'the card and the folded line');
+	pg_assert_same(false, strpos($html, '34rem'));
+}
+
 // The Decisions tab is one list of cards down the pane, as wide as the pane
 // up to about 72rem: the columns it flowed in grew the pane sideways.
 function test_workspace_channel_panes_decisions_are_one_list()

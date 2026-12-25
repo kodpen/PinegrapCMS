@@ -2420,6 +2420,8 @@ function ws_flow_ai_problem_texts($graph)
 function ws_flow_draft_answer_refusal($graph, $catalogue = null, $problems = null)
 {
     $graph = ws_flow_graph_normalize($graph);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_permission_needs.php');
+
     // A permission is asked for before anything is drawn
     // (assistant_permission_needs.php).
     $stop = ($problems === null) ? ws_ai_permission_claude_flow_stop($graph) : '';

@@ -703,8 +703,15 @@ function get_order_receipt_in_plain_text_content($order_id)
         
         $grand_total += $include_tax ? 0 : $grand_tax;
 
-        $output_grand_tax =
-            lang('Tax') . ': ' . pg_order_tax_words($include_tax, (int) round($grand_tax * 100), prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE)) . "\n";
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+        $tax_text = function ($cents) use ($include_tax) {
+            return pg_order_tax_words($include_tax, $cents, prepare_price_for_output($cents, FALSE, '', 'plain_text', TRUE, FALSE));
+        };
+        $output_grand_tax = '';
+
+        foreach (pg_tax_rows(pg_order_tax_lines($order_id, (int) round($grand_tax * 100)), lang('Tax'), $tax_text((int) round($grand_tax * 100)), $tax_text) as $tax_row) {
+            $output_grand_tax .= $tax_row['label'] . ': ' . $tax_row['amount'] . "\n";
+        }
     }
 
     // if there was at least one shipping recipient for this order, output grand shipping total

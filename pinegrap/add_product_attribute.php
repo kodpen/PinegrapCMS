@@ -22,6 +22,7 @@ validate_ecommerce_access($user);
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_attribute_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds_write.php');
 $liveform = new liveform('add_product_attribute');
 
 // If the form has not been submitted, then output it.
@@ -116,6 +117,8 @@ if (!$_POST) {
                 '" . escape($option['label']) . "',
                 '" . escape($option['no_value']) . "',
                 '$sort_order')");
+
+        pg_product_attribute_option_fields_write(mysqli_insert_id(db::$con), $option, pg_product_attribute_setting($id)['kind']);
     }
     
     log_activity(lang(array('string'=>'product attribute ({var:1}) was created','vars'=>array($liveform->get_field_value('name')) )), $_SESSION['sessionusername']);

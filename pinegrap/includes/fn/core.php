@@ -432,6 +432,14 @@ function pg_db_refused($more = 0)
 // drops them all. Outside pg_db_keeping() nothing is kept: a long job sees what
 // other requests write. A write through mysqli_query() itself is not seen here:
 // what a page draws writes with these helpers or db_q().
+//
+// A page's drawing keeps answers. Work that writes what stock or money rests on
+// keeps none: it runs inside pg_db_not_keeping(), whoever calls it.
+// Where each may stand: docs/memory/core/pg-db-keeping.md.
+
+// The most questions whose answers are kept. A page of 40 lines keeps up to
+// 93 (0.2 MB), one of 100 lines 147; past it a read asks the database.
+define('PG_DB_KEPT_MAX', 500);
 
 function &pg_db_kept()
 {
@@ -467,6 +475,29 @@ function pg_db_keeping($draw)
         if ($kept['open'] === 0) {
             $kept['answers'] = array();
         }
+    }
+}
+
+/**
+ * Runs $work with no answer kept, wherever it is called from: what was kept
+ * is dropped, and keeping goes on empty when the work ends. The work reads
+ * what other requests write meanwhile.
+ *
+ * @param callable $work
+ * @return mixed what $work returns
+ */
+function pg_db_not_keeping($work)
+{
+    $kept = &pg_db_kept();
+    $open = $kept['open'];
+    $kept['open'] = 0;
+    $kept['answers'] = array();
+
+    try {
+        return call_user_func($work);
+    } finally {
+        $kept['open'] = $open;
+        $kept['answers'] = array();
     }
 }
 
@@ -544,7 +575,8 @@ function pg_db_kept_drop($query)
 
 /**
  * Keeps the answer of a read ahead of its question: a page that reads the
- * rows of all its lines at once hands each line its own.
+ * rows of all its lines at once hands each line its own. Past PG_DB_KEPT_MAX
+ * questions no new one is kept.
  *
  * @param string $kind   the helper that will ask, 'db_items' for db_q_rows()
  * @param string $query  the text it will ask with
@@ -554,7 +586,7 @@ function pg_db_keep($kind, $query, $answer)
 {
     $kept = &pg_db_kept();
 
-    if (($kept['open'] > 0) && pg_db_keepable($query)) {
+    if (($kept['open'] > 0) && (isset($kept['answers'][$query]) || (count($kept['answers']) < PG_DB_KEPT_MAX)) && pg_db_keepable($query)) {
         $kept['answers'][$query][$kind] = $answer;
     }
 }
@@ -4634,13 +4666,22 @@ function pg_fields_script_tags()
 
 
 // What the date-and-time control (assets/js/pg_datetime.js) needs from the
-// site: the clock its time row shows (24 with the 24-hour setting, else 12,
-// as pg_time_format_code() reads it), the word on its Done button, and the
-// screen-reader names of the calendar's parts, which vanilla-calendar-pro
-// has in English only.
-function pg_calendar_settings($time_format = null)
+// site: the order its dates are read and written in, the one the server reads
+// them back with (prepare_form_data_for_input()), so a screen that prints no
+// get_date_picker_format() has it too; the day the week starts on in the
+// person's language; the clock its time row shows (24 with the 24-hour
+// setting, else 12, as pg_time_format_code() reads it), the word on its Done
+// button, and the screen-reader names of the calendar's parts, which
+// vanilla-calendar-pro has in English only.
+function pg_calendar_settings($time_format = null, $date_format = null)
 {
+    if ($date_format === null) {
+        $date_format = defined('DATE_FORMAT') ? DATE_FORMAT : 'month_day';
+    }
+
     return array(
+        'dateOrder' => ($date_format == 'month_day') ? 'month_day' : 'day_month',
+        'firstDay' => (int) pg_software_language_first_day(lang(array('info' => ''))),
         'timeMode' => (pg_time_format_code($time_format) === 'H:i') ? 24 : 12,
         'done' => lang('Done'),
         'labels' => array(
@@ -5726,10 +5767,13 @@ function who_is_online($check_time = 50)
         // Prefer session user id if available
         if (isset($_SESSION['sessionuserid']) && $_SESSION['sessionuserid'] !== '') {
             $user_id = (int) $_SESSION['sessionuserid'];
+            // A time ahead of the database's clock is written over too; the
+            // difference of the two would fail the query below zero, as the
+            // column is unsigned.
             $query = "UPDATE user
                       SET user_online_timestamp = UNIX_TIMESTAMP()
                       WHERE user_id = ?
-                        AND (UNIX_TIMESTAMP() - user_online_timestamp) > ?";
+                        AND user_online_timestamp NOT BETWEEN UNIX_TIMESTAMP() - ? AND UNIX_TIMESTAMP()";
             db_q($query, array((string) $user_id, (int) $ct));
             return;
         }

@@ -59,6 +59,7 @@ function pg_image_editor_data_tables_shape($tables, $channel, $palettes)
 
     foreach ((array) $tables as $table) {
         $home = ((int) ($table['channel_id'] ?? 0) > 0) ? $channel((int) $table['channel_id']) : null;
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_chart.php');
         $colour = is_array($home) ? ws_canvas_chart_channel_tone($home) : '';
         $tone = null;
 

@@ -226,6 +226,31 @@ function test_exempt_checkout_order_under_payment()
 	pg_assert_same(1, $ran[1]['flag'], 'paid by another visit: not written');
 }
 
+// Ticked by hand and sent to the payment; the contact's first certificate, or
+// the setting, comes while the buyer is there.
+function test_exempt_checkout_hand_ticked_order_under_payment()
+{
+	$untaxed = array(11 => array(10000, 0, 0), 12 => array(10000, 0, 0));
+	$case = array('flag' => 1, 'mark' => array('by' => 'hand'), 'steps' => array(array('returned')));
+
+	foreach (array(array('certificates' => array(array('DE', '', null))), array('needs' => true)) as $meanwhile) {
+		$ran = exempt_checkout_test_run($meanwhile + $case);
+		pg_assert_same(array('', 1), array($ran[0]['answer'], $ran[0]['flag']));
+		exempt_checkout_test_figures($untaxed, $ran[0]['lines'], 'comes back as it was sent');
+	}
+}
+
+// Setting off: the box stays open to everybody.
+function test_exempt_checkout_ended_certificate_leaves_the_box_open()
+{
+	$ran = exempt_checkout_test_run(array('certificates' => array(array('US', 'TX', '2020-01-01')), 'steps' => array(array('open'), array('post', '1'), array('settle'))));
+
+	pg_assert_same(array(true, '', false), $ran[0]['answer'], 'offered, not ticked');
+	pg_assert_same(array('Your tax exemption certificate for Texas, United States ran out on 2020-01-01.'), $ran[0]['said']);
+	pg_assert_same(array('', 1), array($ran[2]['answer'], $ran[2]['flag']));
+	exempt_checkout_test_figures(array(11 => array(10000, 0, 0), 12 => array(10000, 0, 0)), $ran[2]['lines'], 'a tick exempts');
+}
+
 // Prices that hold their tax: the exempt line is charged the price without
 // the shop's own rate, the other one the price as it stands.
 function test_exempt_checkout_prices_with_tax()
