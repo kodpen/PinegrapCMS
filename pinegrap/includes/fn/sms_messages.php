@@ -503,6 +503,15 @@ function pg_sms_marketing_settings_fields()
     $label = ($marketing['label'] !== '') ? $marketing['label'] : pg_sms_marketing_label_default();
     $note = pg_built_in_text_note($marketing['label'], pg_tr_hold_language('en', 'pg_sms_marketing_label_default'));
 
+    // MERSİS is Turkey's trade registry number: elsewhere the box is there
+    // only to read or clear a number kept already.
+    $mersis = ((strtoupper(trim(pg_address_default_country())) === 'TR') || ($marketing['mersis'] !== '')) ? '
+                                        <div class="col-12 md:col-6">
+                                            <label class="form-label" for="sms_mkt_mersis">' . lang('MERSİS Number') . '</label>
+                                            <input type="text" name="sms_mkt_mersis" id="sms_mkt_mersis" value="' . h($marketing['mersis']) . '" maxlength="20" inputmode="numeric" class="form-control"/>
+                                            <div class="form-text">' . lang('16 digits.') . '</div>
+                                        </div>' : '';
+
     return '
                                         <div class="col-12">
                                             <h6 class="fw-bold mb-1">' . lang('Marketing Messages') . '</h6>
@@ -511,12 +520,7 @@ function pg_sms_marketing_settings_fields()
                                         <div class="col-12 md:col-6">
                                             <label class="form-label" for="sms_mkt_trade_name">' . lang('Trade Name') . '</label>
                                             <input type="text" name="sms_mkt_trade_name" id="sms_mkt_trade_name" value="' . h($marketing['trade_name']) . '" maxlength="120" class="form-control"/>
-                                        </div>
-                                        <div class="col-12 md:col-6">
-                                            <label class="form-label" for="sms_mkt_mersis">' . lang('MERSİS Number') . '</label>
-                                            <input type="text" name="sms_mkt_mersis" id="sms_mkt_mersis" value="' . h($marketing['mersis']) . '" maxlength="20" inputmode="numeric" class="form-control"/>
-                                            <div class="form-text">' . lang('16 digits.') . '</div>
-                                        </div>
+                                        </div>' . $mersis . '
                                         <div class="col-12">
                                             <label class="form-label" for="sms_mkt_label">' . lang('Type Label') . '</label>
                                             <input type="text" name="sms_mkt_label" id="sms_mkt_label" value="' . h($label) . '" maxlength="120" class="form-control"/>
@@ -769,26 +773,34 @@ function pg_sms_order_delivered($order_id, $ship_to_id)
 }
 
 /**
- * The shipped message's carrier, tracking numbers and first tracking link
- * for an address's numbers, shared by the text and the WhatsApp message.
+ * The shipped message's carrier, tracking numbers and tracking link for an
+ * address's numbers, shared by the text and the WhatsApp message. The link
+ * and the carrier are those of the number handed over first.
  *
  * @param int      $ship_to_id
- * @param string[] $numbers the address's numbers as stored
+ * @param string[] $numbers the address's numbers as stored, a new one first
  * @return array carrier, tracking_number, tracking_url
  */
 function pg_sms_order_shipped_fields($ship_to_id, $numbers)
 {
     $method = pg_shipment_methods(array($ship_to_id))[(int) $ship_to_id] ?? '';
     $default = pg_shipping_default_carrier();
-    $numbers = array_map('strtolower', array_map('strval', (array) $numbers));
+    $numbers = array_values(array_map('strtolower', array_map('strval', (array) $numbers)));
     $first = null;
+    $first_place = null;
     $listed = array();
 
     foreach (pg_shipment_rows($ship_to_id) as $row) {
-        if (in_array(strtolower((string) $row['number']), $numbers, true)) {
+        $place = array_search(strtolower((string) $row['number']), $numbers, true);
+
+        if ($place !== false) {
             $view = pg_shipment_view($row, $method, $default);
             $listed[] = $view['number'];
-            $first = ($first === null) ? $view : $first;
+
+            if (($first_place === null) || ($place < $first_place)) {
+                $first = $view;
+                $first_place = $place;
+            }
         }
     }
 

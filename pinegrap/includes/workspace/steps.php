@@ -2288,9 +2288,12 @@ function ws_step_run($run, $step, $node, $graph, $owner)
         $refusal = ($person['error'] === '') && (($config['purpose'] ?? '') === 'marketing') ? ws_flow_mail_marketing_refusal($person['email']) : '';
 
         // A run that joining a contact group started writes no marketing
-        // to a contact who opted out of that group's e-mail.
+        // to a contact who opted out of that group's e-mail; one a delivery
+        // started, none about an order that no longer stands or that this
+        // box has written about.
         if (($person['error'] === '') && ($refusal === '') && (($config['purpose'] ?? '') === 'marketing')) {
             $refusal = ws_flow_mail_group_refusal($run);
+            $refusal = ($refusal !== '') ? $refusal : ws_flow_mail_delivery_refusal($run, (string) $node['id']);
         }
 
         if (($person['error'] !== '') || ($refusal !== '')) {
@@ -2720,6 +2723,7 @@ function ws_flow_box_try($viewer, $flow, $data)
 
             if (($person['error'] === '') && ($refusal === '') && (($config['purpose'] ?? '') === 'marketing')) {
                 $refusal = ws_flow_mail_group_refusal($run);
+                $refusal = ($refusal !== '') ? $refusal : ws_flow_mail_delivery_refusal($run, (string) $node['id']);
             }
 
             if (($person['error'] !== '') || ($refusal !== '')) {

@@ -74,6 +74,7 @@ function pg_legal_document_placeholders()
         'delivery_address'  => lang('Delivery name and address'),
         'shipping_method'   => lang('Shipping method'),
         'arrival_date'      => lang('Estimated delivery date'),
+        'preorder_delivery' => lang('Pre-ordered products and the day each is delivered from (empty without one)'),
         'order_lines'       => lang('Table of ordered items'),
         'subtotal'          => lang('Subtotal'),
         'discount'          => lang('Discount'),
@@ -224,6 +225,32 @@ function pg_legal_document_item_name($short_description, $product_name)
 }
 
 /**
+ * The sentence printed for ^^preorder_delivery^^: each product of the order
+ * sold as a pre-order with the day it is delivered from, in the order of the
+ * lines. The same product with the same day on two lines (two addresses) is
+ * named once. Plain text; '' when no line is a pre-order.
+ *
+ * @param array $lines  each: title, preorder_day (as the site prints it, '' for goods in stock)
+ * @return string
+ */
+function pg_legal_document_preorder_text(array $lines)
+{
+    $products = array();
+
+    foreach ($lines as $line) {
+        $day = trim((string) ($line['preorder_day'] ?? ''));
+
+        if ($day !== '') {
+            $products[] = lang(array('string' => '{var:1}, delivered from {var:2}', 'vars' => array(trim((string) ($line['title'] ?? '')), $day)));
+        }
+    }
+
+    return $products
+        ? lang(array('string' => 'Pre-order in this order: {var:1}.', 'vars' => array(implode('; ', array_unique($products)))))
+        : '';
+}
+
+/**
  * Join the non-empty parts of an address, one line per part group.
  *
  * @param array $lines  each a string or a list of strings joined by a space
@@ -252,7 +279,7 @@ function pg_legal_document_address(array $lines)
  * have. The total is always printed.
  *
  * @param array    $order      orders row fields (billing_*, subtotal, discount, gift_card_discount, tax, shipping, surcharge, installment_charges, total, order_number)
- * @param array    $lines      see pg_legal_document_lines_html()
+ * @param array    $lines      see pg_legal_document_lines_html() and pg_legal_document_preorder_text()
  * @param array    $ship_tos   each: name, address (text), method, arrival_date
  * @param array    $seller     name, address, email, tax_office, tax_number, website
  * @param array    $extra      payment_method, today (already formatted)
@@ -321,6 +348,7 @@ function pg_legal_document_values(array $order, array $lines, array $ship_tos, a
         'delivery_address'  => $deliveries ? implode("\n\n", array_filter($deliveries, 'strlen')) : $buyer_address,
         'shipping_method'   => implode(', ', $methods),
         'arrival_date'      => implode(', ', $arrivals),
+        'preorder_delivery' => pg_legal_document_preorder_text($lines),
         'subtotal'          => $amount('subtotal', true),
         'discount'          => ($discount === 0) ? '' : (string) $money($discount),
         'tax'               => $amount('tax'),
@@ -1002,6 +1030,86 @@ function pg_legal_document_template_posted($type, $posted, $drawn, $language)
 }
 
 /**
+ * The config_text row that holds the field the Legal documents card has
+ * announced and will not announce again.
+ *
+ * @return string
+ */
+function pg_legal_document_field_seen_name()
+{
+    return 'ecommerce_legal_field_seen';
+}
+
+/**
+ * The document types whose own text lacks ^^preorder_delivery^^, which the
+ * built-in texts have: the card says it once to a shop with a text of its
+ * own. Pure.
+ *
+ * @param array  $stored  type => the stored template, '' for the built-in one
+ * @param string $seen    the row's value
+ * @return string[]  types; empty when there is nothing to say
+ */
+function pg_legal_document_field_news(array $stored, $seen)
+{
+    if ((string) $seen === 'preorder_delivery') {
+        return array();
+    }
+
+    return array_keys(array_filter($stored, function ($template) {
+        return (trim((string) $template) !== '') && (strpos((string) $template, '^^preorder_delivery^^') === false);
+    }));
+}
+
+/**
+ * pg_legal_document_field_news() of this shop, from its stored templates.
+ * Nothing where the answer could not be kept (no config_text table).
+ *
+ * @return string[]
+ */
+function pg_legal_document_field_news_now()
+{
+    if (!pg_schema_has('config', 'ecommerce_preinfo_template') || !pg_schema_has('config_text')) {
+        return array();
+    }
+
+    $stored = db_item("SELECT ecommerce_preinfo_template AS preinfo, ecommerce_contract_template AS contract FROM config LIMIT 1");
+
+    return pg_legal_document_field_news(is_array($stored) ? $stored : array(), pg_config_text(pg_legal_document_field_seen_name()));
+}
+
+/**
+ * The note of the Legal documents card about the new field, with the button
+ * that closes it for good; '' when there is nothing to say.
+ *
+ * @param string[] $types  pg_legal_document_field_news()
+ * @return string HTML
+ */
+function pg_legal_document_field_note_html(array $types)
+{
+    if (!$types) {
+        return '';
+    }
+
+    $names = implode(', ', array_intersect_key(pg_legal_document_types(), array_flip($types)));
+    // The field stays in one piece where the line wraps, as it is copied.
+    $say = function ($text) {
+        return preg_replace('/(?:\[\[ )?\^\^preorder_delivery\^\^(?:\]\])?/', '<code class="text-nowrap">$0</code>', h($text));
+    };
+
+    return '
+                    <div class="col-12" id="legal_field_note">
+                        <div class="alert theme-info d-flex gap-3 align-items-start mb-0 small">
+                            <i class="bi bi-info-circle" aria-hidden="true"></i>
+                            <div class="text-break">
+                                <p class="mb-2">' . $say(lang('The built-in templates have a new field, ^^preorder_delivery^^. It names the products sold as a pre-order and the day each is delivered from.')) . '</p>
+                                <p class="mb-4">' . $say(lang(array('string' => 'Your own text was not changed: {var:1}. You can place [[ ^^preorder_delivery^^]] in its paragraph on delivery; it prints nothing for an order without a pre-order.', 'vars' => array($names)))) . '</p>
+                                <button type="submit" name="legal_field_seen" value="1" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Got it')) . '</button>
+                            </div>
+                        </div>
+                    </div>';
+}
+
+/**
  * Whether checkout documents are switched on and the schema has their place.
  *
  * @return bool
@@ -1210,7 +1318,16 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
             'rate'       => $item['tax_rate'] ?? null,
             'charged'    => pg_order_line_charged_today($item['recurring'], $item['recurring_start_date'], $item['start'], $today, $clearcommerce),
             'donation'   => ($item['selection_type'] === 'donation'),
+            'title'      => pg_legal_document_item_name($item['short_description'], $item['product_name']),
+            'product_id' => (int) $item['product_id'],
         );
+    }
+
+    // The same day apart from the note, for ^^preorder_delivery^^.
+    $preorder_days = $preorders ? pg_preorder_days_text(array_column($lines, 'product_id')) : array();
+
+    foreach ($lines as $line_id => $line) {
+        $lines[$line_id]['preorder_day'] = $preorder_days[$line['product_id']] ?? '';
     }
 
     $ship_tos = array();

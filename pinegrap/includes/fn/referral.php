@@ -1510,17 +1510,18 @@ function pg_referral_settings_check(array $post, $offer_exists, $stored = null)
  * What the settings card says for each refusal of
  * pg_referral_settings_check().
  *
+ * @param array $post the boxes as they were typed
  * @return array code => sentence
  */
-function pg_referral_settings_errors()
+function pg_referral_settings_errors(array $post = array())
 {
     return array(
         'reward'        => lang('Type the reward as an amount, such as 50 or 12.50.'),
         'reward_needed' => lang('Type a reward above zero to turn the referral programme on.'),
         'days'          => lang(array('string' => 'Type a whole number of days from 0 to {var:1}; 0 means the credit never expires.', 'vars' => array(PG_REFERRAL_DAYS_MAX))),
         'smallest'      => lang('Type the smallest order as an amount, or leave it empty.'),
-        'reward_fraction'   => h(pg_money_fraction_sentence(lang('Reward'), pg_shop_currency_code())),
-        'smallest_fraction' => h(pg_money_fraction_sentence(lang('Smallest order that counts'), pg_shop_currency_code())),
+        'reward_fraction'   => h(pg_money_fraction_sentence(lang('Reward'), pg_shop_currency_code(), $post['referral_reward'] ?? null)),
+        'smallest_fraction' => h(pg_money_fraction_sentence(lang('Smallest order that counts'), pg_shop_currency_code(), $post['referral_smallest'] ?? null)),
         'month_cap'     => lang(array('string' => 'Type a whole number from 0 to {var:1}; 0 means no limit.', 'vars' => array(PG_REFERRAL_MONTH_CAP_MAX))),
         'offer'         => lang('Choose an offer that exists, or none.'),
     );
