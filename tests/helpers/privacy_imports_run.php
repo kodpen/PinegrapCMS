@@ -135,21 +135,27 @@ foreach ($files as $shop => $text) {
 	$import = $run($two, $shop, $text);
 	$seen['second'] = array('people' => $people(), 'counts' => $import['counts'], 'report' => $import['report'], 'consents' => (int) db_value('SELECT COUNT(*) FROM consent_log'));
 
-	// The first import undone, its rows gone, as after the sweep.
-	db("DELETE FROM import_items WHERE import_id = '" . $one . "'");
-	db("UPDATE imports SET status = 'undone' WHERE id = '" . $one . "'");
+	// Once the rows of both imports are swept nothing tells who it was, and
+	// the person is new to the site.
+	$seen['others'] = (int) db_value('SELECT COUNT(*) FROM import_items WHERE import_id NOT IN (' . $one . ', ' . $two . ')');
+
+	foreach (array($one, $two) as $id) {
+		db(str_replace(' LIMIT 5000', '', pg_import_sweep_sql($id)));
+	}
+
+	$seen['swept'] = (int) db_value('SELECT COUNT(*) FROM import_items');
 	$run($upload($shop, 'dry_run', $text), $shop, $text);
 	$seen['third'] = $people();
 	$out[$shop] = $seen;
 }
 
-// A row known by its line alone: hashed, and not kept for other files.
+// Rows known by their line, their author's login and their address.
 $pdo->exec('DELETE FROM import_items');
 $pdo->exec("INSERT INTO import_items VALUES (1, " . $one . ", 'contact', 5, 'wix:line:3'), (2, " . $one . ", 'user', 6, 'http://old.test:author:ayse'), (3, " . $one . ", 'contact', 9, 'wix:email:ayse@example.com'), (4, " . $one . ", 'contact', 7, 'wix:email:other@example.com')");
 db("UPDATE imports SET status = 'done' WHERE id = '" . $one . "'");
 $scope = pg_privacy_import_scope(array('contact_ids' => array(5), 'user_ids' => array(6), 'plain_emails' => array('ayse@example.com')));
 _pg_privacy_erase_apply_import_items('', array(), $scope, '');
 $out['rows'] = db_items('SELECT id, import_id, source_key FROM import_items ORDER BY id');
-$out['author'] = pg_import_item_erased(array(), array('kind' => 'user', 'source_key' => 'http://old.test:author:ayse'));
+$out['author'] = pg_import_item_erased(array($one), array('kind' => 'user', 'source_key' => 'http://old.test:author:ayse'));
 
 echo json_encode($out);

@@ -6,7 +6,9 @@
  *
  * - The source keys of the person's rows in import_items become a one-way
  *   hash keyed with the site's secret; the importer looks for a key and for
- *   its hash, so the same file does not bring the person back.
+ *   its hash, so the same file does not bring the person back while the row
+ *   is there: it goes with the sweep of its import, and no digest of an
+ *   erased address is kept for good.
  * - The uploaded file and the kept place of a finished import that holds the
  *   person are deleted; the imports row and its import_items stay. The file
  *   of one that runs or waits to be started stays and is listed by
@@ -54,8 +56,8 @@ function pg_import_erased_key($source_key, $secret = null)
 }
 
 /**
- * Whether an item is the row of a person erased here. The hash stands on the
- * import that made the row, and on import 0 for good.
+ * Whether an item is the row of a person erased here: the hash stands on the
+ * import that made the row, until its rows are swept.
  *
  * @param int[] $related pg_import_related_ids()
  * @param array $item
@@ -66,12 +68,12 @@ function pg_import_item_erased($related, $item)
     $kind = (string) ($item['kind'] ?? '');
     $key = in_array($kind, array('contact', 'user'), true) ? pg_import_erased_key($item['source_key'] ?? '') : '';
 
-    return ($key !== '') && (pg_import_item_id(array_merge(array(0), (array) $related), $kind, $key) > 0);
+    return ($key !== '') && (pg_import_item_id($related, $kind, $key) > 0);
 }
 
 /**
- * Such an item as a report may name it: the hash and no name. Pure but for
- * lang() and the site's secret.
+ * Such an item as a report may name it: neither the name nor the key, as a
+ * report is kept. Pure but for lang().
  *
  * @param array $item
  * @return array
@@ -80,7 +82,7 @@ function pg_import_erased_item($item)
 {
     return array(
         'kind'       => (string) ($item['kind'] ?? ''),
-        'source_key' => pg_import_erased_key($item['source_key'] ?? ''),
+        'source_key' => '',
         'title'      => lang('Deleted customer'),
         'data'       => array(),
     );
@@ -311,27 +313,17 @@ function pg_privacy_import_files_kept()
 }
 
 /**
- * The erasure's step for import_items: each source key becomes its hash, and
- * the hash is kept on import 0 too, which no Undo and no sweep reaches. A
- * row known by its line alone is not kept there: the same line of another
- * file is somebody else's.
+ * The erasure's step for import_items: each source key becomes its hash on
+ * the row itself.
  */
 function _pg_privacy_erase_apply_import_items($where, array $fields, array $scope, $name)
 {
     foreach (array_chunk($scope['import_item_ids'], 200) as $ids) {
-        foreach ((array) db_items("SELECT id, kind, item_id, source_key FROM import_items WHERE " . _pg_privacy_export_in('id', $ids)) as $row) {
+        foreach ((array) db_items("SELECT id, source_key FROM import_items WHERE " . _pg_privacy_export_in('id', $ids)) as $row) {
             $key = pg_import_erased_key($row['source_key']);
 
             // Without a secret nothing can be recognised, and the key goes.
             db("UPDATE import_items SET source_key = '" . e(($key !== '') ? $key : PG_IMPORT_ERASED_PREFIX . (int) $row['id']) . "' WHERE id = '" . (int) $row['id'] . "'");
-
-            if (($key !== '') && (strpos((string) $row['source_key'], ':line:') === false)) {
-                db("INSERT IGNORE INTO import_items SET
-                    import_id = '0',
-                    kind = '" . e($row['kind']) . "',
-                    item_id = '" . (int) $row['item_id'] . "',
-                    source_key = '" . e($key) . "'");
-            }
         }
     }
 }

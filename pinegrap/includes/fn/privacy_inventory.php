@@ -110,6 +110,7 @@ function pg_privacy_inventory_retentions()
         'tiktok_shop_orders' => 'Rule: TikTok Shop orders',
         'queue_keep'       => 'The queue place\'s keep period',
         'ad_conversions'   => 'Ad conversion events: 30 days',
+        'import_keys'      => 'Keys of imported contacts and authors: 30 days after the import',
         'import_files'     => 'Uploaded import files: 30 days after the import, 7 days for one not started',
         'record_imports'   => 'Import files: 7 days after the import, 1 day for a preview',
         'list_imports'     => 'Cut-off imports: 7 days after the last row',
@@ -395,7 +396,7 @@ function pg_privacy_inventory()
         'imports' => array('categories' => array('identity', 'contact'), 'subjects' => array('customer'),
             'purpose' => 'Reports of imports from another platform', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
         'import_items' => array('categories' => array('contact'), 'subjects' => array('customer', 'staff'),
-            'purpose' => 'Keys that let an import know a row again', 'ground' => 'legitimate_interest', 'retention' => 'until_erased',
+            'purpose' => 'Keys that let an import know a row again', 'ground' => 'legitimate_interest', 'retention' => 'import_keys',
             'where' => "`kind` IN ('contact', 'user')"),
         // Files in data/temp, not a table.
         'import_files' => array('categories' => array('identity', 'contact', 'address'), 'subjects' => array('customer', 'staff'),

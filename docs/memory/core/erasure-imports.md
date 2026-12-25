@@ -7,10 +7,10 @@ module: privacy_imports
 ## What does an erasure do with the source keys?
 - Architect (2026-12-25): a source key of the person's contact or account in `import_items` becomes a one-way hash keyed with the site's `ENCRYPTION_KEY` (`erased:` and 64 hex characters, `pg_import_erased_key()`); the row stays. The importer looks for the key and for the hash.
 - The rows are found by the contact or account they made (`idx_item`) and by the keys that are an address (`<shop>:email:<address>`).
-- The hash is also kept as a row of import 0, which neither Undo nor the 30-day sweep of `import_items` touches: the same file is refused for that row later too. A key that is only a line number (`<shop>:line:<n>`) gets no such row: the line of another file is somebody else's.
+- The hash stands on the import's own row alone and goes with its 30-day sweep: an erasure keeps no digest of the erased address for good, keyed or not (`workflow/decisions-made-product-304.md`). Until then the same file is refused for that row; after it, or after Undo, the person is new to the site (`platform/feedback-stop-erased.md`).
 
 ## What does the import say of such a row?
-- It is skipped, on the check before the import and in the report, with "Not imported: the personal data of this row's person was erased on this site." The line carries neither name nor address: "Deleted customer" and the hash.
+- It is skipped, on the check before the import and in the report, with "Not imported: the personal data of this row's person was erased on this site." The line says "Deleted customer" and carries no name, address or key: a report is kept, so the hash does not go into it.
 - Nothing else is read from the row: no consent is written and no tax exemption is listed.
 
 ## What happens to the files?

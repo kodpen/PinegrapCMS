@@ -53,7 +53,9 @@ function test_privacy_import_same_file_again()
 		pg_assert_true(in_array('ayse@example.com', $seen['first'], true) && in_array('john@example.com', $seen['first'], true), $shop . ': the first import makes both');
 		$left = array_values(array_diff($seen['first'], array('ayse@example.com')));
 		pg_assert_same($left, $seen['second']['people'], $shop . ': the second brings nobody back');
-		pg_assert_same($left, $seen['third'], $shop . ': nor does one after the first was undone');
+		pg_assert_same(array(0, 0), array(intval($seen['others']), intval($seen['swept'])), $shop . ': the hash stands on the import\'s own row and goes with its sweep');
+		pg_assert_same($seen['first'], $seen['third'], $shop . ': after it the person is new to the site');
+		pg_assert_false(strpos(json_encode($seen['second']['report']) . json_encode($seen['checked']), 'erased:') !== false, $shop . ': no report keeps the hash');
 		pg_assert_same(0, intval($seen['second']['counts']['contact']['made']), $shop . ': nothing made');
 		pg_assert_same(0, intval($seen['second']['consents']), $shop . ': no consent is written');
 
@@ -84,19 +86,12 @@ function test_privacy_import_rows_by_line_account_and_address()
 {
 	$out = privacy_imports_test_run();
 	$keys = array();
-	$kept = 0;
 
 	foreach ($out['rows'] as $row) {
-		if (intval($row['import_id']) === 0) {
-			$kept++;
-			continue;
-		}
-
 		$keys[intval($row['id'])] = strncmp($row['source_key'], 'erased:', 7) === 0;
 	}
 
 	pg_assert_same(array(1 => true, 2 => true, 3 => true, 4 => false), $keys, 'by the contact, by the account and by the address; nobody else\'s');
-	pg_assert_same(2, $kept, 'a line number is not kept for other files');
 	pg_assert_true($out['author'], 'an author is known again');
 }
 
