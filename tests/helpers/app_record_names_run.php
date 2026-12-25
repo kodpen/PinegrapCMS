@@ -166,7 +166,7 @@ function ws_people($ids)
 }
 
 foreach (array('access', 'frame', 'groups', 'customer', 'refs', 'render', 'commands', 'channel_icons', 'agent_channel', 'app_handles', 'mcp', 'direct', 'assistant_talk',
-	'messages', 'message_refs', 'threads', 'palette', 'search_words', 'timeline', 'voice', 'change_names', 'change_scopes') as $file) {
+	'messages', 'message_refs', 'threads', 'palette', 'search_words', 'timeline', 'voice', 'ai_plan_kinds', 'change_names', 'change_scopes') as $file) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php');
 }
 
