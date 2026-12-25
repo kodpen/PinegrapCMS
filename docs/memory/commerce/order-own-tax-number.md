@@ -1,7 +1,29 @@
 ---
 name: order-own-tax-number
 description: The tax number and tax office an order keeps itself (orders.tax_number, orders.tax_office): who writes them, the one reader, how the orders placed before were filled
+module: order_tax_number
 ---
 
 ## Where does an order's tax number come from?
-An order keeps the tax number and the tax office it was placed with in `orders.tax_number` and `orders.tax_office`. One reader answers the order's number, else the contact card's.
+- An order keeps the number and the tax office it was placed with in `orders.tax_number` and `orders.tax_office` (#20880; owner, 2026-12-24, poll 484, `workflow/decisions-made-schema-107.md`). Before, every paper read the contact card, so a card corrected later changed old orders and a buyer with two companies had one number.
+- `pg_order_tax($order, $contact_id)` (`includes/fn/order_tax_number.php`, required where it is used) is the one reader: the order's own, else the card's. `pg_order_tax_pair()` is the rule, pure: the card's office stands beside an order's number only when the card names the same number.
+- `orders.vat_id` is another thing: the id VIES confirmed.
+
+## Who writes it?
+- The three checkout handlers: `pg_order_tax_save_typed()`, whatever "Update my contact info" says. An emptied box clears it, a form without the boxes writes nothing, a new number drops the old office.
+- `pg_order_tax_settle()` as the order is placed: one without its own takes the card's. Called by `pg_order_complete()` (web orders, renewals, form fees, deposits) and `pg_local_order_complete()` (Create Order, `POST /orders`).
+- A renewal copies its first order's, with the billing block it belongs to. A reorder copies no billing block, so its number is typed or the card's.
+- A marketplace order: `mp_order_tax()` from `customer['tax_number']` and `['tax_office']`, else the card's. Trendyol's fields are in its docs (`invoiceAddress.taxNumber`, `taxOffice` on a corporate order, `identityNumber` else). n11's (`taxId`, `taxOffice`, `tcIdentityNumber`, or `billingAddress`) are from a third-party sample, not seen on a live order. eBay gives a tax id only in getOrder, which the import does not call.
+- An order handed to another person by its link (`order_history_retrieve_order.php`) loses it with the billing block.
+
+## How did the orders placed before get theirs?
+- The step `upgrade_2026_11_0_order_own_tax_number()` copies the card's once onto every order that is no cart, 5,000 ids at a time; `config_text.order_own_tax_number` holds the last id, then `done`, so a rerun copies nothing.
+- Sandbox, 200,000 orders of which 120,000 were filled (MariaDB, 2026-12-25): 2 s on InnoDB, 6.6 s on MyISAM, where each column copies the table.
+
+## Who reads it, and who does not yet?
+- The checkout's boxes (order, then the signed-in customer's card) and the ERP: `erp_sale_tax_number()`, the account an order opens (`erp_account_data_with_order()`; where the card names another number, the name and address come from the order's billing block too), the held invoice (`erp/erp-order-tax-number-difference.md`).
+- Still the card: View Order, the printed order, the orders export and Paraşüt, the API, webhooks.
+- The erasure empties both columns (`pg_privacy_erase_tables()`), the export of a person's data prints them with the order's row.
+
+## Which test covers it?
+- `tests/order_tax_number_test.php`.

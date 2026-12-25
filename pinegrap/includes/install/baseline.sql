@@ -4691,6 +4691,8 @@ CREATE TABLE `orders` (
   `payment_driver` varchar(32) NOT NULL DEFAULT '',
   `notes` text DEFAULT NULL,
   `prices_include_tax` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `tax_number` varchar(20) NOT NULL DEFAULT '',
+  `tax_office` varchar(100) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   UNIQUE KEY `reference_code` (`reference_code`),
   KEY `order_date` (`order_date`),

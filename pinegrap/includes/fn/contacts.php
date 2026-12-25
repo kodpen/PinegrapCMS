@@ -2713,8 +2713,8 @@ function pg_checkout_tax_number(string $number, string $country): string
  * contact info with this billing info", or a checkout layout without that
  * box. Only a card with no tax number takes the one typed at checkout (and
  * the tax office typed beside it); a card that already names a number keeps
- * it. The order keeps no tax number of its own, so otherwise the number is
- * lost and the account its invoice goes to opens without one.
+ * it. The order keeps the typed number itself (pg_order_tax_save_typed());
+ * the card takes it for the customer's next order.
  *
  * The number is written as on the express order screen
  * (pg_checkout_tax_number()); both values are cut to their contacts columns.

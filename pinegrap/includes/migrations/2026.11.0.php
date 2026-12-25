@@ -376,6 +376,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_order_item_proofs();      // 11.0.387
 	upgrade_2026_11_0_index_of_shown_fields();  // 11.0.388
 	upgrade_2026_11_0_address_columns_exact();  // 11.0.389
+	upgrade_2026_11_0_order_own_tax_number();   // 11.0.NNN
 
 }
 
@@ -13540,5 +13541,110 @@ function upgrade_2026_11_0_address_columns_exact() {
 	}
 
 	install_note(lang('E-mail addresses that differ only in an accent are now told apart in the returned mail record, among application reviewers and among the blocked senders of the Workspace.'));
+
+}
+
+// 11.0.NNN - An order keeps the tax number and the tax office it was placed
+// with (includes/fn/order_tax_number.php): orders.tax_number and tax_office, as
+// wide as the contact card's. orders.vat_id, the id VIES confirmed, is another
+// thing and stays.
+//
+// The orders there are get, once, the number their screen shows today, the
+// contact card's, so a card changed later leaves them as they are; a cart takes
+// its number when it is placed. Orders are walked by their primary key, 5,000
+// ids at a time. The config_text row order_own_tax_number keeps the last id
+// done, so a pass or a request cut short goes on from there, and 'done' at the
+// end, so a rerun never copies a card that changed since.
+function upgrade_2026_11_0_order_own_tax_number() {
+
+	$columns = array(
+		'tax_number' => "VARCHAR(20) NOT NULL DEFAULT ''",
+		'tax_office' => "VARCHAR(100) NOT NULL DEFAULT ''",
+	);
+
+	if (!install_add_columns_instant('orders', $columns)) {
+
+		foreach ($columns as $column => $definition) {
+
+			if (!install_column_exists('orders', $column) && install_pass_spent()) {
+
+				install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'orders.' . $column)));
+
+			}
+
+			install_add_column('orders', $column, $definition);
+
+		}
+
+	}
+
+	if (!install_table_exists('config_text')) {
+
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'config_text')));
+
+		return;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+
+	$place = (string) db_value("SELECT value FROM config_text WHERE name = 'order_own_tax_number'");
+
+	if ($place === 'done') {
+
+		install_skipped(lang('Orders: every order already keeps its own tax number'));
+
+		return;
+
+	}
+
+	$keep = function ($value) {
+
+		return db_q("INSERT INTO config_text (name, value) VALUES ('order_own_tax_number', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)", array((string) $value)) !== false;
+
+	};
+
+	static $filled = 0;
+
+	$after = (int) $place;
+	$last = (int) db_value("SELECT MAX(id) FROM orders");
+	$read = false;
+
+	while ($after < $last) {
+
+		if ($read && (install_pass_seconds() >= install_pause_budget())) {
+
+			install_pause(lang(array('string' => 'Orders: the tax numbers are being copied from the contact cards, order {var:1} of {var:2}', 'vars' => array($after, $last))));
+
+		}
+
+		$to = min($last, $after + 5000);
+		$rows = pg_order_tax_fill_range($after, $to);
+
+		if (($rows === false) || !$keep($to)) {
+
+			return;
+
+		}
+
+		$filled += $rows;
+		$after = $to;
+		$read = true;
+
+	}
+
+	$keep('done');
+
+	if ($filled > 0) {
+
+		install_ran(lang(array('string' => 'Orders: {var:1} orders keep the tax number of their contact card', 'vars' => $filled)));
+
+	} else {
+
+		install_skipped(lang('Orders: every order already keeps its own tax number'));
+
+	}
+
+	install_note(lang('Orders: an order now keeps the tax number and tax office it was placed with. Existing orders took the ones on their contact card, so a card changed later no longer changes an old order.'));
 
 }
