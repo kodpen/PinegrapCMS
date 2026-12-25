@@ -387,7 +387,7 @@
 - etsy-orders.md: Etsy orders by the scheduled pull (getShopReceipts) in the receipt's currency, a receipt without an address imported with a notice, a parcel reported with tracking code and carrier [decision: decisions-made-product-208.md]
 - etsy-stock-price.md: Etsy stock and price through the queue: inventories read in bulk, one call a listing with its whole products array, price in the shop's currency, paced by limit headers
 - eu-vat-check.md: EU VAT ids checked against VIES: the clean function and patterns per member state, the REST request, answer mapping, a day's cache, the reverse-charge decision; where it is wired [decision: decisions-made-product-19.md, decisions-made-product-26.md]
-- eu-vat-checkout.md: The EU VAT check at checkout: when it runs, what each VIES answer does to tax_exempt and the three orders.vat_* columns, where the customer, the order screen, the API and the ERP invoice show it [decision: decisions-made-schema-102.md]
+- eu-vat-checkout.md: The EU VAT check at checkout: when it runs, what each VIES answer does to tax_exempt and the three orders.vat_* columns, where the customer, the order screen, the API and the ERP invoice show it [decision: decisions-made-product-387.md, decisions-made-schema-102.md]
 - eu-vat-customer-views.md: Where the customer sees the EU VAT check and the reverse charge: checkout notices, the Order Preview, the Order Receipt page and e-mails, the designer widgets (#13245)
 - eu-vat-oss-hunt.md: Bug hunt of the EU VAT id check, the reverse charge and its order, receipt and API views (2026-12-17): nothing fixed, what read clean, the per-line reverse charge sent to #16096 [decision: here]
 - eu-vat-reverse-charge-lines.md: The reverse charge of a VIES-confirmed VAT id is decided per line: goods delivered in the shop's own country are taxed, other lines stay exempt; the box still exempts the whole order (#16096) [decision: decisions-made-schema-102.md]
@@ -490,6 +490,7 @@
 - invoice-title-by-country.md: The titles TAX INVOICE, ADJUSTMENT NOTE, CREDIT NOTE and TAX CREDIT NOTE (AE, AU, IN, SG, ZA; not NZ): what each tax office's own page says, its address and the day it was read
 - item-gone-page-head.md: The page of a product or product group that is gone or switched off (404 or 410): its head is the page's own and says nothing of the item, on classic and designed pages, in every language
 - iyzico-driver-hunt.md: Bug hunt of the iyzico payment drivers (2026-12-05): Pay With Iyzico completing unpaid orders, nameless basket items, a protected currency without a rate; what read clean
+- iyzico-one-name.md: People read "iyzico" everywhere (gateway list, Site Log, receipts, order screens); "Iyzipay" and "Pay With Iyzico" stay only as stored values, keys, classes and API values
 - iyzipay-sdk-php71-patch.md: includes/iyzipay-php (iyzico SDK 2.0.59, asks for PHP 7.4) patched for 7.1: typed properties dropped, \stdClass in the refund mapper; why, what is left, what an SDK update re-applies
 - iyzipay-sdk-php85-patch.md: includes/iyzipay-php 2.0.59 kept quiet on PHP 8.4/8.5: nullable parameters marked, curl_close() guarded; why no update, what an update re-applies (#9485)
 - january-sale-hunt.md: Bug hunt of a shop's January sale (2026-12-24, #20279): prices lowered, a 30% offer at midnight, a second market, what stacks, a return in February, the day after, the figures [decision: decisions-made-product-347.md]
@@ -871,6 +872,7 @@
 - payment-local-methods-hunt.md: Bug hunt of the Stripe local payment methods (LP1 to LP3, 2026-11-29, PR #12364): two refusal sentences fixed, one issue opened, what was read clean
 - payment-lost-answers.md: A payment service's answer lost or given twice: the earlier payment asked about first, a charge repeated under its key, "do not pay again", the second payment alert
 - payment-method-lists.md: One list of checkout payment methods (pg_payment_checkout_methods(), PR #1743): screens that read it, what a redirect driver still needs by hand, the Pay With Iyzico gaps kept [decision: decisions-made-product.md]
+- payment-method-pages.md: Whether the site's checkout pages draw a payment method that is switched on (pg_payment_method_pages()); a page's own layout must loop $payment_driver_methods; what Connections says of it (#21027)
 - payment-no-payment-unheard.md: A second payment of an order (Stripe, PayTR, PayPal, iyzico) is told to the store: which driver says what, how another store on the same account is told apart, one alert a payment [decision: here]
 - payment-pay-with-iyzico-return.md: What the Pay With Iyzico return checks before the order is paid: token and order, iyzico's paymentStatus and fraudStatus, the amount; the unpaid order it once completed (iyzico bug hunt)
 - payment-provider-changed-hunt.md: Bug hunt of a shop that changes its card provider (2026-12-24, #19394): refunds and voids of the old provider's payments, Disconnect and running subscriptions, what read clean, what was left

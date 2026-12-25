@@ -987,9 +987,28 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-383.md: Does Edit Shipping Method need an index to ask for its orders? (architect, 2026-12-25, issue #20756)
 - decisions-made-product-383.md: Where does an order that waits for its proof stand? (architect, 2026-12-25, PR #20675)
 - decisions-made-product-383.md: How are the 3D plan's loop steps cut? (architect, 2026-12-25)
+- decisions-made-product-384.md: What may the assistant of a flow's job do? (owner, 2026-12-25, to the architect)
+- decisions-made-product-384.md: Who changes the rows of Site Settings › Accounts and sign-in? (owner, 2026-12-25, agent channel poll 541, message 8639)
+- decisions-made-product-384.md: Which low-stock line does a product with a minimum of its own follow? (owner, 2026-12-25, agent channel poll 542, message 8647)
+- decisions-made-product-385.md: Who sets how often an agent may be woken in an hour? (owner, 2026-12-26, to the architect)
+- decisions-made-product-385.md: Does the released version get a bridge release for its updater? (owner, 2026-12-26, to the architect)
+- decisions-made-product-385.md: What does the update package of 2026.11.0 hold, and what are old sites served? (owner, 2026-12-26, agent channel poll 544, message 8825)
+- decisions-made-product-386.md: How large may the update package be?
+- decisions-made-product-386.md: What does a restore do when the disk fills? (holds the release)
+- decisions-made-product-386.md: What does a return invoice do to profit? (#21061)
+- decisions-made-product-386.md: Which units does a cancelled order put back? (#21063)
+- decisions-made-product-387.md: What does an erasure do when one of its sections fails?
+- decisions-made-product-387.md: What of an order stays after its buyer is erased?
+- decisions-made-product-387.md: In what order does "Erase and send" work? (holds the release)
+- decisions-made-product-387.md: Whom does an opened inspection of a private channel count for?
+- decisions-made-product-388.md: Where does a talk with an assistant open in the Workspace? (owner, 2026-12-26, to the architect)
+- decisions-made-product-388.md: What ready flows does the site offer? (owner, 2026-12-26, to the architect)
+- decisions-made-product-389.md: May an assistant ask to see the screen? (owner, 2026-12-26, to the architect)
 - decisions-made-product-39.md: When is a backup's age a warning? (2026-11-09)
 - decisions-made-product-39.md: How do carrier label services take part in checkout? (2026-11-09)
 - decisions-made-product-39.md: The 2026-10-19 security audit's items 2-8 (owner, 2026-10-28)
+- decisions-made-product-390.md: How do the cards an assistant asks on look? (owner, 2026-12-26, to the architect)
+- decisions-made-product-390.md: Does an assistant ask before it starts a job? (owner, 2026-12-26, to the architect)
 - decisions-made-product-4.md: How does a carrier return label work on the returns screen? (#3178)
 - decisions-made-product-4.md: What is the W20b starter library? (#3179)
 - decisions-made-product-4.md: Do published pages prefetch same-site links with Speculation Rules? (#3184)
@@ -1274,6 +1293,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-119.md: Where does a sign-up or an address change wait for its link? (owner, 2026-12-25, agent channel poll 527, message 8309)
 - decisions-made-schema-119.md: Which column remembers an order's one-use code? (owner, 2026-12-25, agent channel poll 530, message 8432)
 - decisions-made-schema-119.md: May form_fields.contact_field stop being an ENUM? (architect, 2026-12-25, under the owner's rule of poll 468)
+- decisions-made-schema-120.md: Where does an ERP invoice keep an order's named taxes? (owner, 2026-12-25, agent channel poll 540, message 8618)
+- decisions-made-schema-120.md: Which shape has iyzipay_3ds_state.created_at? (architect, 2026-12-25)
+- decisions-made-schema-120.md: Do a Fediverse comment's actor and id compare exactly? (architect, 2026-12-25, under polls 510 and 511)
+- decisions-made-schema-121.md: What is the last shape of key_codes.notes and config.product_image_code_template?
+- decisions-made-schema-121.md: Where is an agent's hourly wake limit kept?
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -2939,11 +2963,13 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/screen-toolbar-phone-rows.md: Below 768 px the shared screen toolbar (.pg-toolbar-rows) is a head row and a scrolling tools row that never wrap; the classes hand-written bars take
 - ui/seo-panel-run-buttons.md: SEO detail panel and SEO card: Refresh score / Analyze HTML run the link step, work on every edit screen, update every score shown; counter measures like the score; missing page is not found
 - ui/settings-accounting-ease-round.md: Ease round ER8 of Site Settings › Accounting: one line of help a field, the rest in each row's "How does this work?" drawer, Web orders' line and pill, the page filter that showed hidden cards
+- ui/settings-accounts.md: Site Settings › Accounts and sign-in as folded rows: order, who changes which row, each row's line, Sign-in attempts and Deleting many at once, connect rows, anchors
 - ui/settings-assistants-help-lines.md: Site Settings › Assistants and agents, the help (AT3): one line per part with "How does this work?" opening a drawer of numbered steps; Add an agent's "Start from an application"
 - ui/settings-assistants-long-lists.md: Site Settings › Assistants and agents, the long lists (AT6): MCP servers, Workspace agents and Canvas templates show at most five rows, then "Show all N" and the part's drawer
 - ui/settings-card-shared-style.md: What every Site Settings card shares since the scan of 2026-11-21: text sizes, one 32px field height, the select column and chevron, tag fields, swatch edge, quiet head buttons
 - ui/settings-claude-row.md: Claude's opened row in Site Settings › Assistants and agents as drawn: the sentence, the grid, the line to Connections, Try and Set up, the fold Key and secret, the drawer Set up on claude.ai
 - ui/settings-crossings-rule.md: The rule for a hand-over between a Site Settings card and its Connections page (owner, poll 232): one trip, the page finishes it, it returns by itself, nothing lost, no empty page
+- ui/settings-deletion-gates.md: Site Settings › Accounts and sign-in › Deleting many at once: its two switches ("Delete everything a filter matches", the assistants' bulk deletes), what each opens, the old place
 - ui/settings-ecommerce-shipping-unconnected.md: Site Settings › Ecommerce, the Shipping row asks for a carrier or label service switched on whose keys are not on Connections: which parts, the line and pill, why
 - ui/settings-email-tabs.md: Site Settings › E-mail (EM1): one category, tabs E-mail sending and Mailboxes under their old gates, the tab kept in the address, old keys, pages and anchors opening their tab, the save per tab
 - ui/settings-features.md: Site Settings › Features: the Modules board of switch rows, what each row says and posts, Commerce and Accounting with Open, the old card ids, why it was redrawn and what stayed
