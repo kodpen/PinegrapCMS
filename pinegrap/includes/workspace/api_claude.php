@@ -1383,7 +1383,8 @@ function ws_api_claude_channel_act($params)
         api_fail_validation($done['error'], 'action');
     }
 
-    api_ok(array('request_id' => (int) $row['id'], 'action' => $action, 'message_id' => (int) $done['message_id']));
+    api_ok(array('request_id' => (int) $row['id'], 'action' => $action, 'message_id' => (int) $done['message_id'],
+        'mention_notice' => ($done['notice'] !== '') ? $done['notice'] : null));
 }
 
 // What ws_api_claude_channel_act() returns.
@@ -1393,6 +1394,7 @@ function ws_api_claude_channel_act_schema()
         'request_id' => 'integer',
         'action'     => 'string',
         'message_id' => 'integer',
+        'mention_notice' => 'string?',
     );
 }
 
