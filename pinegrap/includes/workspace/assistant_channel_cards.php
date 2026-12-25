@@ -30,8 +30,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /**
  * Where a request may draw a picture, make a video or write a document: a
  * person's talk, a channel, a discussion or a direct message, or a task. A
- * note, a flow's job, a page's request and an MCP server's answer have no
- * place for the cards. Pure but for ws_channel().
+ * note's is made as the asker's talk's (ws_ai_note_made_run()); a flow's
+ * job, a page's request and an MCP server's answer have no place for the
+ * cards. Pure but for ws_channel().
  *
  * @param array      $row     ws_ai_requests row
  * @param array|null $channel its channel, when it is at hand

@@ -118,7 +118,7 @@ function test_assistant_design_card()
 	$card = ws_talk_design_card(array('file_id' => 7, 'message_id' => 41), 'deck.png', $doc, 3, '/pg/', '/');
 
 	pg_assert_same(7, $card['file_id']);
-	pg_assert_same('/deck.png?v=3', $card['url']);
+	pg_assert_same('/deck.png?v=3p', $card['url'], 'the blank still to be drawn has an address of its own');
 	pg_assert_same('1920 × 1080 · 4 pages', $card['size']);
 	pg_assert_same(4, $card['scenes']);
 	pg_assert_true($card['pending']);

@@ -57,7 +57,7 @@ function get_order_preview_content($properties) {
     $terms_page_id = $properties['terms_page_id'];
     $terms_page_name = get_page_name($terms_page_id);
     $submit_button_label = $properties['submit_button_label'];
-    $offline_payment_always_allowed = $properties['offline_payment_always_allowed'];
+    $offline_payment_always_allowed = pg_checkout_page_drawn_always($page_id, $properties['offline_payment_always_allowed']);
     $offline_payment_label = $properties['offline_payment_label'];
 
     $layout_type = $layout_data_only ? 'custom' : get_layout_type($page_id);
@@ -109,6 +109,11 @@ function get_order_preview_content($properties) {
     if (ECOMMERCE_TAX == true) {
         // A VAT id confirmed on an earlier day is asked about again first.
         $vat_notice = pg_vat_order_recheck($order_id);
+
+        // And a certificate that ran out, or holds nowhere the order goes.
+        if ($vat_notice === '') {
+            $vat_notice = pg_checkout_exempt_settle($order_id);
+        }
 
         if ($vat_notice !== '') {
             $vat_form = new liveform('order_preview');

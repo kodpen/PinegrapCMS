@@ -9405,7 +9405,7 @@ function pg_image_editor_strings_starts()
         'startStoryTipsHead'      => lang('Did you know?'),
         'startStoryTipsLine'      => lang('Three things our customers love'),
         'startStoryTipsOne'       => lang('Free delivery on every order'),
-        'startStoryTipsTwo'       => lang('Returns within 30 days'),
+        'startStoryTipsTwo'       => lang('Easy returns'),
         'startStoryTipsThree'     => lang('Friendly help every day'),
         'startStoryTipsMore'      => lang('Swipe up to learn more'),
         'startBannerSaleSmall'    => lang('End of season'),

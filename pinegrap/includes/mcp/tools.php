@@ -520,7 +520,7 @@ function pg_mcp_routes_for($schema, $scopes, $agent = false, $money = true) {
 
 		}
 
-		if (!$money && pg_mcp_route_closed_to_sign_in($route)) {
+		if ((!$money && pg_mcp_route_closed_to_sign_in($route)) || api_route_shop_shut($route)) {
 
 			continue;
 
@@ -934,7 +934,7 @@ function pg_mcp_route_run($route, $arguments, $answer) {
 	// pg_mcp_routes() holds only the routes the caller's scopes cover; the
 	// check is the router's own and stays, so no caller of this function
 	// can run a route past it.
-	api_require_scope($route['scope']);
+	api_require_route($route);
 
 	if ($split['dry_run'] === null) {
 

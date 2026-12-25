@@ -10,8 +10,8 @@ module: tax_parts
 - No row is one tax without a name, and so is a site whose update has not run: the reads answer an empty list, the writes `true` without a query.
 
 ## Who keeps the sums?
-- `tax_zones.tax_rate`, `order_items.tax_total` and `orders.tax` stay the sums; the module changes none of them. A door that saves a zone's taxes writes `pg_zone_taxes_rate()` into `tax_rate` itself.
-- Where `tax_rate` was changed alone (the zone list's quick edit, the API), a split still adds up: the names' rates are read as proportions of the rate the line was taxed at.
+- `tax_zones.tax_rate`, `order_items.tax_total` and `orders.tax` stay the sums; the module changes none of them. `pg_store_tax_zone_save()` writes the sum of a zone's taxes into `tax_rate` (`tax-named-parts-zone.md`).
+- No door changes the `tax_rate` of a zone with names alone (the zone list and the API refuse it). Where the two differ all the same, a split still adds up: the names' rates are read as proportions of the rate the line was taxed at.
 
 ## How is a tax split over the names?
 - `pg_tax_parts_split($tax, pg_zone_taxes($zone), $rate, $step)`: the tax is counted first at the summed rate, then spread by `pg_tax_spread()`. `$rate` is the rate the line was taxed at (a product's own too), `$step` is `pg_currency_minor_step()`: 100 in yen, 1 in dinars, whose amounts are kept in hundredths.
@@ -27,4 +27,4 @@ module: tax_parts
 - A line that leaves an order whose parts are written needs `pg_order_tax_parts_save($order_id, $order_item_id, array())`. The places that delete one line (`remove_order_item()`, `pg_order_drop_saved_lines()`, `pg_cart_held_remove()`, `remove_item_from_cart.php`, the counter sale, a marketplace order's dropped line) do not call it yet: the step that writes the parts (NT3) decides by when it writes them.
 - The privacy tool does not list the tables: they hold a tax's name and an amount, nothing of a person.
 
-Related: docs/memory/workflow/decisions-made-schema-103.md, docs/memory/commerce/prices-with-tax-rule.md, docs/memory/commerce/tax-automatic-rules.md
+Related: docs/memory/commerce/tax-named-parts-zone.md, docs/memory/workflow/decisions-made-schema-103.md, docs/memory/commerce/prices-with-tax-rule.md, docs/memory/commerce/tax-automatic-rules.md

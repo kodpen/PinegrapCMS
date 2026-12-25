@@ -6907,6 +6907,16 @@ body.toolbar {
   height: auto;
   object-fit: contain;
 }
+/* A live page of the talk, run in its card until it is closed. */
+.pg-assistant-page-frame iframe {
+  display: block;
+  width: 100%;
+  height: 240px;
+  margin-bottom: 8px;
+  border: 1px solid var(--pg-border-color-translucent);
+  border-radius: var(--pg-radius-sm);
+  background: var(--pg-bg-1);
+}
 .pg-assistant-picture .pg-assistant-card-title {
   margin-bottom: 0;
   overflow-wrap: anywhere;
@@ -49001,11 +49011,11 @@ button.pg-var-chip:focus-visible {
   container: pg-order-box / inline-size;
 }
 .pg-line-list {
-  --pg-line-cols: 44px minmax(0, 1fr) 8rem 7rem;
+  --pg-line-cols: 44px minmax(0, 1fr) 8rem 8rem;
   margin: 20px 0 0;
 }
 .pg-line-list-ship {
-  --pg-line-cols: 44px minmax(0, 1fr) 8rem 11rem 7rem;
+  --pg-line-cols: 44px minmax(0, 1fr) 8rem 12rem 8rem;
 }
 .pg-line-list:first-child {
   margin-top: 0;
@@ -49067,8 +49077,23 @@ button.pg-var-chip:focus-visible {
   gap: 8px;
 }
 .pg-line-shipped .number-controls {
-  flex: 0 1 7.5rem;
+  flex: 0 1 8.5rem;
   flex-wrap: nowrap;
+}
+/* Four digits fit between the two buttons: the form's own side padding left
+   room for one, so 36 read as 6. */
+.pg-line-shipped .number-controls > .form-control {
+  min-width: 3rem;
+  padding-inline: 4px;
+}
+/* A refused quantity says why under its box, not beside it. */
+.pg-line-shipped:has(> .invalid-feedback) {
+  flex-wrap: wrap;
+}
+.pg-line-shipped > .invalid-feedback {
+  flex: 0 0 100%;
+  order: 1;
+  text-align: inherit;
 }
 .pg-line-of {
   flex: none;
@@ -49081,6 +49106,7 @@ button.pg-var-chip:focus-visible {
   grid-column: -2;
   text-align: right;
   font-weight: var(--pg-weight-title);
+  white-space: nowrap;
 }
 .pg-line-parts {
   grid-column: 2 / -1;
@@ -49152,7 +49178,7 @@ button.pg-var-chip:focus-visible {
   overflow-wrap: anywhere;
 }
 
-@container pg-order-box (max-width: 40rem) {
+@container pg-order-box (max-width: 42rem) {
   .pg-line-row {
     grid-template-columns: 44px minmax(0, 1fr) auto;
   }

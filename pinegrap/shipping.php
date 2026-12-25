@@ -1652,7 +1652,7 @@ function get_shipping_methods($properties) {
 
     // The public API passes its request body here as it came: a value sent
     // as a list counts as empty (trim() threw a TypeError, a 500).
-    foreach (array('ship_to_id', 'address_1', 'state', 'zip_code', 'country', 'arrival_date_id', 'arrival_date') as $key) {
+    foreach (array('ship_to_id', 'address_1', 'state', 'zip_code', 'country', 'arrival_date_id', 'arrival_date', 'chosen_method_id') as $key) {
         if (isset($properties[$key]) && !is_scalar($properties[$key])) {
             $properties[$key] = '';
         }
@@ -2271,12 +2271,27 @@ function get_shipping_methods($properties) {
 
     $shipping_methods = $shipping_methods_for_output;
 
+    // Which of them the page ticks, going by the one the buyer chose, and what it says when that
+    // one is not offered any more.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_method_choice.php');
+    $choice = pg_shipping_method_choice_for(
+        array_column($shipping_methods, 'id'),
+        $properties['chosen_method_id'] ?? '',
+        array(
+            'ship_to_id' => $ship_to_id,
+            'address_1' => $address_1,
+            'state' => $state,
+            'zip_code' => $zip_code,
+            'country' => $country,
+            'arrival_date' => $arrival_date));
+
     // We return the arrival date, so that the JS code can determine if the at once arrival date
     // was selected and so therefore it needs to get an estimated delivery date.
 
     return array(
         'status' => 'success',
         'shipping_methods' => $shipping_methods,
+        'choice' => $choice,
         'arrival_date' => $arrival_date);
 }
 
@@ -2284,6 +2299,8 @@ function get_shipping_methods($properties) {
 // if we should allow it to be selected for a recipient.
 
 function check_shipping_method($properties) {
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_method_choice.php');
 
     $shipping_method_id = $properties['shipping_method_id'];
     $ship_to_id = $properties['ship_to_id'];
@@ -2405,11 +2422,31 @@ function check_shipping_method($properties) {
                 'status' => 'success',
                 'shipping_method' => $shipping_method);
 
-        // Otherwise the method is not valid, so return error.
+        // Otherwise the method is not valid, so return error: the day takes it away when the same
+        // address is offered it without one, else the address does.
         } else {
+            $code = 'address';
+
+            if ($arrival_date and $arrival_date != '0000-00-00') {
+                $response = get_shipping_methods(array(
+                    'ship_to_id' => $ship_to_id,
+                    'address_1' => $address_1,
+                    'state' => $state,
+                    'zip_code' => $zip_code,
+                    'country' => $country));
+
+                if (
+                    !empty($response['shipping_methods'])
+                    and array_finder($response['shipping_methods'], 'id', $shipping_method['id'])
+                ) {
+                    $code = 'arrival_date';
+                }
+            }
+
             return array(
                 'status' => 'error',
-                'message' => lang('Sorry, that shipping method is not allowed for the recipient because the recipient\'s address and/or items are not supported by the method. Please select a different method.'));
+                'code' => $code,
+                'message' => pg_shipping_method_gone_text($code));
         }
     }
 
@@ -2433,7 +2470,8 @@ function check_shipping_method($properties) {
     if ($cutoff and $cutoff <= date('Y-m-d H:i:s')) {
         return array(
             'status' => 'error',
-            'message' => lang('Sorry, the shipping method is no longer available for that arrival date. The cut-off time has passed. You might try selecting a different arrival date or shipping method.'));
+            'code' => 'arrival_date',
+            'message' => pg_shipping_method_gone_text('arrival_date'));
     }
 
     // A cut-off that is still ahead decides alone, as in get_shipping_methods(): the preparation
@@ -2460,7 +2498,8 @@ function check_shipping_method($properties) {
     if (!$delivery_date or $delivery_date > $arrival_date or pg_stock_pickup_closed_on($shipping_method['id'], $arrival_date)) {
         return array(
             'status' => 'error',
-            'message' => lang('Sorry, the shipping method cannot guarantee delivery of the shipment by the requested arrival date. You might try selecting a different arrival date or shipping method.'));
+            'code' => 'arrival_date',
+            'message' => pg_shipping_method_gone_text('arrival_date'));
     }
 
     // If we have gotten here then the shipping method is valid, so return success

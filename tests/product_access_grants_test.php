@@ -54,7 +54,7 @@ function test_product_access_without_a_folder_writes_no_row()
 {
 	$source = pg_test_access_grants_function('pg_order_complete_line_folder_access');
 
-	pg_assert_contains("if ((\$private_folder > 0) && pg_order_folder_access_extends(\$rights, \$expiration_date)) {", $source);
+	pg_assert_contains("if ((\$private_folder > 0) && pg_order_folder_access_extends(\$rights, \$expiration_date) && !pg_order_folder_access_closed(\$private_folder)) {", $source);
 	pg_assert_true(strpos($source, "if (\$line['send_to_page'])") > strpos($source, 'INSERT INTO aclfolder'), 'the start page is still set');
 }
 

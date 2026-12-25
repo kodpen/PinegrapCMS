@@ -10,7 +10,7 @@ module: custom_form, form_finish
 
 ## What did that fix (2026-12-25)?
 - A lone box bound to a contact column was taken for a group. A visitor who ticked "Send me news" (E-mail Opt-In) was stored as never asked, one who left it empty as refused: the yes was lost, with its consent_log row. The same for the SMS question and any other column.
-- Submissions sent before keep their answer in the submission; no contact was changed after the fact.
+- Submissions sent before keep their answer in the submission; staff subscribe those people from a list (`core/lone-box-people-list.md`).
 
 ## Which value is a yes?
 - For `opt_in` and `opt_in_sms` a ticked check box is a yes whatever its value ("Yes", "on"), but for a value of 0 (`pg_cf_opt_in_answer()`). A list or radio button answers by its value (1).

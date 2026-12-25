@@ -1902,6 +1902,8 @@ function pg_payment_return_gate($type_value, $mode, $due = null)
         return;
     }
 
+    pg_payment_return_hold($type_value, $mode);
+
     $express = ((string) $mode === 'paypal_express_checkout_return');
     $started = $express
         ? pg_payment_express_return_started($_SESSION['ecommerce'] ?? null, $_GET['token'] ?? '',
@@ -1949,7 +1951,7 @@ function pg_payment_return_to_receipt($type_value, $order_id)
     $liveform->remove_form();
 
     $page_id = (isset($_GET['page_id']) && is_string($_GET['page_id'])) ? $_GET['page_id'] : '';
-    $page = mysqli_fetch_assoc(db_q(pg_order_checkout_page_sql($type_value), array($page_id)));
+    $page = mysqli_fetch_assoc(db_q(pg_order_checkout_page_sql($type_value), array(pg_checkout_page_serves($type_value, $page_id) ? $page_id : '')));
 
     header('Location: ' . pg_order_next_page_url($page_id, is_array($page) ? $page['next_page_id'] : 0, $order_id));
     exit();
@@ -1969,6 +1971,8 @@ function pg_payment_return_to_receipt($type_value, $order_id)
  */
 function pg_payment_return_receipt($type_value, $mode)
 {
+    pg_payment_return_hold($type_value, $mode);
+
     $states = $_SESSION['ecommerce']['payment_state'] ?? array();
     $order_id = pg_payment_return_state_order_id($mode, $states);
     $status = ($order_id > 0) ? (string) db_value("SELECT status FROM orders WHERE id = '" . $order_id . "'") : '';

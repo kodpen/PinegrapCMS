@@ -62,13 +62,13 @@ function test_email_campaign_recipients_count_query()
 {
 	$sql = email_campaign_recipients_test_squash(pg_email_campaign_group_count_query(true));
 	// A campaign has one recipient row per address (lower case), so an address
-	// held by two contacts of the group counts once.
-	pg_assert_contains('COUNT(DISTINCT LOWER(contacts.email_address)) AS total', $sql, 'total counts addresses');
-	pg_assert_contains('COUNT(DISTINCT CASE WHEN (contacts.opt_in = 1) AND ((opt_in.opt_in = 1) OR (opt_in.opt_in IS NULL)) THEN LOWER(contacts.email_address) END) AS opted_in', $sql, 'opted-in count follows the commercial rule, once per address');
+	// held by two contacts of the group counts once, and one with an accent apart.
+	pg_assert_contains('COUNT(DISTINCT CAST(LOWER(RTRIM(contacts.email_address)) AS BINARY)) AS total', $sql, 'total counts addresses');
+	pg_assert_contains('COUNT(DISTINCT CASE WHEN (contacts.opt_in = 1) AND ((opt_in.opt_in = 1) OR (opt_in.opt_in IS NULL)) THEN CAST(LOWER(RTRIM(contacts.email_address)) AS BINARY) END) AS opted_in', $sql, 'opted-in count follows the commercial rule, once per address');
 	pg_assert_contains("WHERE (contacts_contact_groups_xref.contact_group_id = ?) AND (contacts.email_address != '')", $sql, 'group and address');
 
 	$sql = email_campaign_recipients_test_squash(pg_email_campaign_group_count_query(false));
-	pg_assert_contains('COUNT(DISTINCT CASE WHEN (contacts.opt_in = 1) THEN LOWER(contacts.email_address) END) AS opted_in', $sql, 'global opt-in only');
+	pg_assert_contains('COUNT(DISTINCT CASE WHEN (contacts.opt_in = 1) THEN CAST(LOWER(RTRIM(contacts.email_address)) AS BINARY) END) AS opted_in', $sql, 'global opt-in only');
 	pg_assert_false(strpos($sql, 'LEFT JOIN opt_in') !== false, 'no group join');
 }
 

@@ -226,16 +226,18 @@ function pg_pack_missing_now(array $missing, array $lines)
  *
  * @param string     $status orders.status
  * @param array|null $units  pg_pack_address_units(), null when it has none
- * @return string 'cancelled', 'sent', 'refunded', '' when nothing says so
+ * @param bool       $proof  a line of it waits for its proof
+ * @return string 'cancelled', 'sent', 'refunded', 'proof', '' when nothing
+ *                says so
  */
-function pg_pick_wave_left_reason($status, $units)
+function pg_pick_wave_left_reason($status, $units, $proof = false)
 {
     if (pg_pick_order_cancelled($status)) {
         return 'cancelled';
     }
 
     if (!$units || !$units['done']) {
-        return '';
+        return $proof ? 'proof' : '';
     }
 
     return $units['sent_off'] ? 'sent' : 'refunded';

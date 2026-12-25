@@ -411,18 +411,28 @@ function pg_order_sent_already_html($sent)
 
 /**
  * The update_order() recipient a mark sends: today's ship date and every
- * line shipped in full, as the bulk action sends, plus the typed numbers.
- * Pure.
+ * line shipped in full, as the bulk action sends, plus the typed numbers. A
+ * line whose shipped quantity was changed on the screen is sent as typed: the
+ * rest of it is not in the box. Pure.
  *
  * @param  array    $recipient ship_tos row: id, delivery_date
  * @param  array    $items     its order_items rows: id, quantity
  * @param  string   $today     Y-m-d
  * @param  array    $numbers   tracking_numbers of pg_order_opened_tracking_request()
+ * @param  array    $typed     items of pg_order_opened_shipped_request()
  * @return array
  */
-function pg_order_ship_mark_request($recipient, $items, $today, $numbers)
+function pg_order_ship_mark_request($recipient, $items, $today, $numbers, $typed = array())
 {
     $request = pg_shipping_bulk_mark_recipient($recipient, $items, $today);
+    // An emptied box names no quantity.
+    $typed = array_filter(array_column($typed, 'shipped_quantity', 'id'), 'strlen');
+
+    foreach ($request['items'] as $index => $item) {
+        if (isset($typed[$item['id']])) {
+            $request['items'][$index]['shipped_quantity'] = (int) $typed[$item['id']];
+        }
+    }
 
     if ($numbers) {
         $request['tracking_numbers'] = array_values($numbers);
@@ -440,7 +450,8 @@ function pg_order_ship_mark_request($recipient, $items, $today, $numbers)
  *
  * @param  int $order_id
  * @param  int $ship_to_id
- * @return array|null recipient, items, offered, ask ('' for nothing to ask)
+ * @return array|null recipient (with its pack), items, offered, rest
+ *                    (pg_shipping_mark_rest()), ask ('' for nothing to ask)
  */
 function pg_order_ship_mark_read($order_id, $ship_to_id)
 {
@@ -455,10 +466,10 @@ function pg_order_ship_mark_read($order_id, $ship_to_id)
     }
 
     $items = db_items(
-        "SELECT id, quantity, shipped_quantity FROM order_items
+        "SELECT id, quantity, shipped_quantity, show_shipped_quantity FROM order_items
         WHERE ship_to_id = '" . $ship_to_id . "' AND order_id = '" . $order_id . "'");
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
-    $items = pg_pack_items_refunded(is_array($items) ? $items : array(), $ship_to_id);
+    $recipient['pack'] = pg_shipping_sent_pack($ship_to_id);
+    $items = pg_shipping_mark_lines(is_array($items) ? $items : array(), $ship_to_id, $recipient['pack']);
     $addresses = (int) db_value("SELECT COUNT(*) FROM ship_tos WHERE order_id = '" . $order_id . "'");
 
     $offered = pg_order_ship_mark_offered((string) $status, $addresses, pg_order_ship_mark_has_told($order_id, $ship_to_id), $items);
@@ -467,8 +478,30 @@ function pg_order_ship_mark_read($order_id, $ship_to_id)
         'recipient' => $recipient,
         'items'     => $items,
         'offered'   => $offered,
+        'rest'      => $offered && pg_shipping_mark_rest($items, $recipient['pack']),
         'ask'       => $offered ? pg_pack_box_refunded_text(pg_pack_box_refunded($ship_to_id)) : '',
     );
+}
+
+/**
+ * Whether the order screen a mark was pressed on showed the shipped
+ * quantities as they are stored now. Pure.
+ *
+ * @param  array $items  the address's order_items rows: id, shipped_quantity
+ * @param  array $posted the screen's form
+ * @return bool false also when the form does not carry them
+ */
+function pg_order_ship_mark_seen($items, $posted)
+{
+    foreach ((array) $items as $item) {
+        $was = $posted['order_item_id_' . (int) $item['id'] . '_shipped_quantity_was'] ?? null;
+
+        if (!is_string($was) || ((int) $was !== (int) $item['shipped_quantity'])) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 /**

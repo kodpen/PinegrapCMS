@@ -7,7 +7,7 @@ description: What an assistant draws on a task (picture, canvas, free photos, vi
 - A picture, a canvas (with free photos), a video, a document and a live page, by Pinegrap AI and by Claude (Claude makes no video anywhere, `../api/api-makes-media.md`).
 - Architect (2026-12-25): a task's files go to the task's own attachments. Each joins as one a person adds (`ws_task_file_add()`, `workspace-task-files-adding.md`): posted in the task's channel as the assistant's with the task's tag, tagged at the end of the description, so "Files", the cover, the API, search and notices take it as any other.
 - A document is no file: it stays in the request's work file and stands as a card.
-- A note still draws nothing: `assistant-windows-list.md` counts it as owed.
+- What is asked for in a note stands in the asker's own talk: `assistant-note-made-cards.md`.
 
 ## Whose right is it?
 - The asker's: they may change the task and post in its channel, the assistant is allowed there, and the tag fits the description (`ws_ai_task_add_refusal()`). Asked when it is requested and again when the file is kept.
@@ -26,7 +26,7 @@ description: What an assistant draws on a task (picture, canvas, free photos, vi
 - The drawer asks again while something is drawn (`drawing` of the runs), changes only the cards that changed, and draws the page anew when a file joined; the instruction and the words being written stay.
 
 ## Which routes does Claude use?
-- `POST /workspace/claude/requests/{id}/picture`, `/canvas`, `/document`, `/page` (make, read, edit; tasks alone) and `GET .../canvas-photos`. The channel's own routes refuse a task's request: Claude's key writes there only under a request's message.
+- `POST /workspace/claude/requests/{id}/picture`, `/canvas`, `/document`, `/page` (make, read, edit; also for a note) and `GET .../canvas-photos`. The channel's own routes refuse a task's request: Claude's key writes there only under a request's message.
 
 ## Which faults were met on the way?
 - "Files" named a channel's file "File" to a basic member who reads the channel and opens it by its address: `ws_task_files_resolve()` asks the file's own gate too; the description's tags follow.

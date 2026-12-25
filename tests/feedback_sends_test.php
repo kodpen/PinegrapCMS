@@ -205,7 +205,7 @@ function test_feedback_sends_wiring()
 	pg_assert_contains("pg_announce('workspace.mail.closed', \$closed);", pg_test_function_source('ws_mail_conversation_set'));
 	pg_assert_contains("pg_feedback_cancel_record('conversation'", pg_test_function_source('ws_mail_conversation_set'), 'opened again');
 	pg_assert_contains("pg_feedback_cancel_record('order', \$order_id);", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php'), 'a cancelled order');
-	pg_assert_contains("pg_feedback_cancel_record('order', \$return['order_id']);", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/returns.php'), 'a refunded order');
+	pg_assert_contains("pg_feedback_cancel_record('order', \$order_id);", pg_test_function_source('pg_review_order_refunded'), 'a refunded order');
 	pg_assert_contains('pg_feedback_job_run(time());', (string) file_get_contents(PG_FUNCTIONS_DIR . '/job.php'), 'the general job runs the pass');
 
 	foreach (array('booking.completed', 'ticket.checked_in') as $event) {

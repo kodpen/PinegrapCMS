@@ -233,6 +233,7 @@ function pg_order_untaxed_recipients($order_id, $addresses = null, $discount = n
 
     $addresses = ($addresses === null) ? pg_order_tax_addresses() : $addresses;
     $mode = pg_vat_order_tax_mode($order['tax_exempt'], (string) ($order['vat_id'] ?? ''));
+    $exempt_places = pg_checkout_exempt_places($mode, $order_id);
     $today = date('Y-m-d');
     $site_country = (string) pg_erp_store_country();
     $recipients = array();
@@ -243,9 +244,11 @@ function pg_order_untaxed_recipients($order_id, $addresses = null, $discount = n
         $list_country = '';
         $zone_rate = pg_tax_rate_for_buyer_address($country, (string) ($address['state'] ?? ''), $today, $list_country);
 
+        $its_mode = pg_tax_mode_at($mode, $exempt_places, $country, (string) ($address['state'] ?? ''));
+
         // Its goods can only make it pay: without them it is no candidate either.
-        if (pg_recipient_pays_no_tax($mode, (int) $ship_to['id'], $country, $site_country, $zone_rate, array())) {
-            $recipients[(int) $ship_to['id']] = array('country' => $country, 'zone_rate' => $zone_rate, 'list_country' => $list_country, 'rates' => array());
+        if (pg_recipient_pays_no_tax($its_mode, (int) $ship_to['id'], $country, $site_country, $zone_rate, array())) {
+            $recipients[(int) $ship_to['id']] = array('mode' => $its_mode, 'country' => $country, 'zone_rate' => $zone_rate, 'list_country' => $list_country, 'rates' => array());
         }
     }
 
@@ -276,7 +279,7 @@ function pg_order_untaxed_recipients($order_id, $addresses = null, $discount = n
 
         if (isset($recipients[(int) $item['ship_to_id']])) {
             $to = $recipients[(int) $item['ship_to_id']];
-            $recipients[(int) $item['ship_to_id']]['rates'][] = pg_buyer_line_tax_rate($item, $mode, (int) $item['ship_to_id'],
+            $recipients[(int) $item['ship_to_id']]['rates'][] = pg_buyer_line_tax_rate($item, $to['mode'], (int) $item['ship_to_id'],
                 $to['country'], $site_country, $to['zone_rate'], $to['list_country'], $today, true);
         }
     }
@@ -284,7 +287,7 @@ function pg_order_untaxed_recipients($order_id, $addresses = null, $discount = n
     $untaxed = array();
 
     foreach ($recipients as $ship_to_id => $to) {
-        if (pg_recipient_pays_no_tax($mode, $ship_to_id, $to['country'], $site_country, $to['zone_rate'], $to['rates'])) {
+        if (pg_recipient_pays_no_tax($to['mode'], $ship_to_id, $to['country'], $site_country, $to['zone_rate'], $to['rates'])) {
             $untaxed[$ship_to_id] = array();
         }
     }
@@ -422,9 +425,11 @@ function pg_order_shipping_costs_store($order_id, array $costs)
 
 /**
  * The recipients whose shipping stands without tax beside goods that are
- * taxed, in an order that has both: sent abroad, every line at 0. Pure.
+ * taxed, in an order that has both: sent abroad, or where a tax exemption
+ * certificate holds, every line at 0. Pure.
  *
- * @param array  $lines        rows: ship_to_id, rate (as charged), country (the recipient's)
+ * @param array  $lines        rows: ship_to_id, rate (as charged), country (the recipient's), exempt
+ *                             (true: a taxed product a certificate left without tax)
  * @param string $site_country ISO code of the shop
  * @return int[] ship_to ids, empty for an order all taxed or all without tax
  */
@@ -443,7 +448,7 @@ function pg_order_recipients_apart(array $lines, $site_country)
 
         if ((float) $line['rate'] > 0) {
             $taxed[$id] = true;
-        } elseif (($id > 0) && ($country !== '') && ($country !== strtoupper(trim((string) $site_country)))) {
+        } elseif (($id > 0) && (!empty($line['exempt']) || (($country !== '') && ($country !== strtoupper(trim((string) $site_country)))))) {
             $apart[$id] = true;
         }
     }
@@ -482,14 +487,20 @@ function pg_order_shipping_apart($order_id, array $lines, $rate_key = 'rate')
     $rows = array();
     $addresses = ((string) $order['status'] === 'incomplete') ? pg_order_tax_addresses() : array();
 
-    foreach ((array) db_items("SELECT order_items.id, order_items.ship_to_id, ship_tos.country
+    $in_part = pg_order_exempt_in_part((int) $order_id);
+    $own = $in_part ? pg_shop_own_tax_state() : null;
+
+    foreach ((array) db_items("SELECT order_items.id, order_items.ship_to_id, ship_tos.country" . ($in_part ? ", products.taxable, products.tax_rate" . pg_shop_tax_class_sql('products.') : '') . "
         FROM order_items
-        LEFT JOIN ship_tos ON ship_tos.id = order_items.ship_to_id
+        LEFT JOIN ship_tos ON ship_tos.id = order_items.ship_to_id" . ($in_part ? "
+        LEFT JOIN products ON products.id = order_items.product_id" : '') . "
         WHERE order_items.id IN (" . implode(', ', array_map('intval', array_keys($lines))) . ")") as $row) {
         $rows[(int) $row['id']] = array(
             'ship_to_id' => (int) $row['ship_to_id'],
             'country' => $addresses[(int) $row['ship_to_id']]['country'] ?? $row['country'],
             'rate' => $lines[(int) $row['id']][$rate_key] ?? null,
+            'exempt' => $in_part && !empty($row['taxable']) && ($own['zone_rate'] !== false)
+                && (pg_order_line_tax_rate(true, 1, pg_shop_own_product_rate($own, $row['tax_rate'], (string) ($row['tax_class'] ?? 'standard')), $own['zone_rate']) > 0),
         );
     }
 

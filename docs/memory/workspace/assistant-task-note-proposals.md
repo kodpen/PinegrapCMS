@@ -4,8 +4,7 @@ description: What an assistant proposes when asked on a task or in a note: tasks
 ---
 
 ## What can be proposed there?
-- What a talk takes: a new task, a change, one change for many records, a scheduled action, a flow, a note on another task; by Pinegrap AI and by Claude (#20514). What a task draws: `assistant-task-made-cards.md`. Still owed: a page's content or design, and in a note what is drawn (`assistant-windows-list.md`).
-- What is drawn for a note would stand in the same talk: `ws_ai_made_window()` answers nothing for a note, and `ws_ai_note_answer()` writes the talk's line only for a proposal or a permission; both have to open first.
+- What a talk takes: a new task, a change, one change for many records, a scheduled action, a flow, a note on another task; by Pinegrap AI and by Claude (#20514). What is drawn: on a task `assistant-task-made-cards.md`, for a note `assistant-note-made-cards.md`. Still owed: a page's content or design (`assistant-windows-list.md`).
 - A proposed task is a new record of the kind `task`, never a `ws_ai_drafts` row: that one stands only under a message. Claude's `tasks` are turned into such changes (`ws_ai_drafts_as_changes()`).
 - An application (`workspace.tasks.changes.propose`) still proposes neither a flow nor a bulk change on a task.
 

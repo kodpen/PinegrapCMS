@@ -2033,7 +2033,9 @@
                 // An answer whose changes were applied under the leave as
                 // it came goes on by itself. Otherwise the job's card stands
                 // on the new answer, so the ones before are read again.
-                if (!running && fresh.length && !goesOn(goingOn(fresh))) {
+                // So is an answer whose last piece was drawn meanwhile: its
+                // card shows what came in.
+                if (!running && (fresh.length || lines.some(waits)) && !goesOn(goingOn(fresh))) {
                     refresh();
                 }
                 openDrafted(fresh);
@@ -2041,6 +2043,11 @@
                 // The look waits: its text goes at once.
                 later(lookWanted);
             });
+        }
+
+        // An answer with something still to be drawn when it was read.
+        function waits(item) {
+            return !!item.drawing;
         }
 
         // The answers with something left to decide, read again: another tab
@@ -2052,7 +2059,7 @@
 
         function refresh(always) {
             var open = lines.filter(function (item) {
-                return item.go_on || (item.leave && item.leave.state !== "back") || (item.cards || []).some(function (one) {
+                return waits(item) || item.go_on || (item.leave && item.leave.state !== "back") || (item.cards || []).some(function (one) {
                     return one.status === "pending" || one.status === "applying";
                 });
             }).map(function (item) {

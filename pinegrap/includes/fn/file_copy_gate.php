@@ -52,6 +52,12 @@ function pg_folder_left_message($name)
     return lang(array('string' => '{var:1} holds files you may not open, so it stays where it is.', 'vars' => array((string) $name)));
 }
 
+// The same about a folder whose access was not changed.
+function pg_folder_right_refused_message($name)
+{
+    return lang(array('string' => '{var:1} holds files you may not open, so its access was not changed.', 'vars' => array((string) $name)));
+}
+
 // $items (picker items with id) with each one whose id is in $refused marked
 // 'refused' with $text, so a picker lists it but it cannot be chosen. An item
 // already marked keeps its own reason. Pure.

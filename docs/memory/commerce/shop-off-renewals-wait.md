@@ -1,6 +1,6 @@
 ---
 name: shop-off-renewals-wait
-description: Commerce switched off: renewals wait (a passed date moves on, nothing missed is charged), the counter sale closes, a marketplace gets no stock and its orders are named to staff
+description: Commerce switched off: renewals wait (a passed date moves on, nothing missed is charged), the counter sale closes without the ERP, a marketplace gets no stock and its orders are named to staff
 module: shop_switch, subscription_renewal, subscription_renewal_shop_off
 ---
 
@@ -23,7 +23,7 @@ module: shop_switch, subscription_renewal, subscription_renewal_shop_off
 - PayPal Payments Pro profiles: PayPal charges them. The line beside the switch counts them.
 
 ## What else closes?
-- The counter sale (Create Order): screen and actions refuse, as `POST /orders` does; the product search stays for the Bundle card. No Add Local Order on the ERP dashboard.
+- The counter sale (Create Order, Add Local Order on the ERP dashboard) with the ERP off too; with the ERP on it stays open (`shop-off-what-is-owed.md`). The product search always stays, for the Bundle card. `POST /orders` refuses either way.
 - Marketplaces: `mp_sync_push()` sends no stock, price or listing; the rows wait and go out once Commerce is on. The marketplace goes on selling the figure it was last told, so its listings are closed there. Pausing the account here does not stop it: it only leaves its orders out.
 - An order that comes in is written as always (stock included) and named once by the alert "A marketplace sold while Commerce is off", as the bell's order rows are not shown then.
 
