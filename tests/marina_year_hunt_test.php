@@ -100,3 +100,21 @@ function test_marina_year_hunt_electricity_has_its_unit()
 		pg_assert_true(erp_edoc_isbasi_unit_name($code) !== 'Adet', $code);
 	}
 }
+
+// The invoice draft of a delivery note names the note to the customer.
+function test_marina_year_hunt_delivery_note_draft_in_the_customers_language()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/accounts.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/waybills.php');
+
+	$turkish = pg_tr_hold_language('tr', function () {
+		return lang(array('string' => 'Delivery note {var:1}', 'vars' => 'IRS7'));
+	});
+	$notes = pg_tr_hold_language('en', function () {
+		return erp_waybill_invoice_note('IRS7', 'tr');
+	});
+
+	pg_assert_same($turkish, $notes);
+	pg_assert_same(false, strpos($notes, 'Delivery note'), 'not in the panel\'s language');
+	pg_assert_contains('erp_account_language(', pg_test_function_source('erp_waybill_invoice_locked'), 'the account is asked for its language');
+}

@@ -1724,6 +1724,21 @@ function erp_waybill_invoice($waybill_id, $created_by = 0)
 }
 
 /**
+ * What the invoice draft made from a note says of it, in the language the
+ * account is written to in.
+ *
+ * @param string $number    The note's number
+ * @param string $language  erp_account_language(); '' for the site's
+ * @return string
+ */
+function erp_waybill_invoice_note($number, $language)
+{
+    return erp_outsider_lang($language, function () use ($number) {
+        return lang(array('string' => 'Delivery note {var:1}', 'vars' => $number));
+    });
+}
+
+/**
  * erp_waybill_invoice() under the note's lock.
  *
  * @param int $waybill_id
@@ -1804,7 +1819,7 @@ function erp_waybill_invoice_locked($waybill_id, $created_by)
         'currency' => erp_base_currency(),
         'issue_date' => date('Y-m-d'),
         'due_date' => '',
-        'notes' => lang(array('string' => 'Delivery note {var:1}', 'vars' => $waybill['full_number'])),
+        'notes' => erp_waybill_invoice_note((string) $waybill['full_number'], erp_account_language((int) $waybill['account_id'])),
         'lines' => $lines,
         'created_by' => (int) $created_by,
     ));
