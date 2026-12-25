@@ -18,13 +18,13 @@ module: order_completion
 - `pg_order_line_variable_fields($order, $quantity)` (pure): the variables (`^^billing_first_name^^`, `^^total^^` in major units, `^^order_number^^`, `^^order_date_and_time^^`, `^^quantity^^`, plural suffixes) from the order row's values; the completion passes the order's variables.
 - `pg_order_line_product_form_fields($order_item_id)`: the line's product form answers per unit (`pg_order_product_form_fields()`, pure: a check box group joined by commas). `pg_order_product_form_number()` (pure): the unit's own form, else the first unit's, 0 for none. `pg_order_line_fill()` fills a text with both.
 - `pg_order_complete_line_form_update($line, $variable_fields, $product_form, $user_id, $pretty_urls)`: the oldest submitted form of the product's form page whose "where" field matches gets the product's update fields (`^^quantity^^` adds up); returns its id or 0. a form is created when it returns 0 and creation is on.
-- `pg_order_line_fill_field()` fills a form's field: a date or time field gets the ISO form (before #19210 the printed text); other text stays. The "where" date matches the ISO form or the old printed text.
+- `pg_order_line_fill_field()` fills a form's field: a date or time field gets the ISO form (before #19210 the printed text); other text stays; `pg_order_line_fill_field_values()` gives a check box group or multiple pick list a row a choice. The "where" date matches the ISO form or the old printed text.
 - When neither updates nor creates a form, `$submitted_form_id` is now 0 for the unit.
 
 ## How is a line's submitted form created? (A2c3b)
 - `pg_order_line_watcher($line)`: the user `order_items.add_watcher` names (id, email_address), once per line.
 - `pg_order_complete_line_form_create($line, $order, $variable_fields, $product_form, $watcher, $pretty_urls)`, `$order` = id, user_id, contact_id, billing_email_address: when the update found no form; the form and its create fields, the submitter e-mail (buyer and watcher, a copy each, signed links in the buyer's only), the administrator e-mail (`pg_order_form_admin_addresses()`), the `custom_form_submitted` campaigns. Returns the id, 0 for no form page.
-- Origin from the order row (`pg_order_form_origin()`): `tracking_code`, `affiliate_code`, `http_referer`, `ip_address` (the INET_ATON number, written as is; `pg_order_form_insert_query()`, pure). Before, the request's; the completion writes the same into the order just before, except a tracking code the visit lost (the order keeps the cart's).
+- Origin from the order row (`pg_order_form_origin()`): `tracking_code`, `affiliate_code`, `http_referer`, `ip_address` (the INET_ATON number, written as is; `pg_order_form_insert_query()`, pure).
 - `pg_order_complete_line_watcher($line, $watcher, $submitted_form_id)`: after each unit, the watcher watches the unit's form on the add comment page, once.
 - `tests/form_mail_links_test.php` pins its e-mail path.
 Related: commerce/order-completion.md, commerce/order-completion-line-comments.md, commerce/order-completion-stock-and-spots.md, commerce/order-cancel-gift-cards.md

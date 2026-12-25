@@ -3839,7 +3839,7 @@ function pg_order_line_variable_fields(array $order, $quantity)
 /**
  * The product form answers of an order line as variables, one list per unit
  * (quantity number); a field with several values (a check box group) holds
- * them joined by commas. Pure.
+ * them joined by commas and, beside that, one by one in 'values'. Pure.
  *
  * @param array $items form_data rows in id order: quantity_number,
  *                     form_field_id, data, name, type
@@ -3854,7 +3854,9 @@ function pg_order_product_form_fields(array $items)
         $field_id = $item['form_field_id'];
 
         if (isset($forms[$quantity_number][$field_id])) {
+            $forms[$quantity_number][$field_id] += array('values' => array($forms[$quantity_number][$field_id]['data']));
             $forms[$quantity_number][$field_id]['data'] .= ', ' . $item['data'];
+            $forms[$quantity_number][$field_id]['values'][] = $item['data'];
         } else {
             $forms[$quantity_number][$field_id] = array('name' => $item['name'], 'data' => $item['data'], 'type' => $item['type']);
         }
@@ -3996,6 +3998,34 @@ function pg_order_line_fill_field($content, array $variable_fields, $product_for
 }
 
 /**
+ * The values a submitted form field is filled with, one form_data row each,
+ * as the form itself stores them: a check box group or a multiple pick list
+ * that takes a product form field with several choices gets each choice as a
+ * row of its own, so its boxes, filters and counts find it. Any other field
+ * gets its one text.
+ *
+ * @param string     $content
+ * @param array      $variable_fields pg_order_line_variable_fields()
+ * @param array|null $product_form    the unit's product form fields, null for none
+ * @param array      $field           form_fields type and multiple of the field written to
+ * @return string[]
+ */
+function pg_order_line_fill_field_values($content, array $variable_fields, $product_form, array $field)
+{
+    $several = ($field['type'] == 'check box') || (($field['type'] == 'pick list') && ((int) $field['multiple'] === 1));
+
+    if ($several && preg_match('/^\s*\^\^([^^]+)\^\^\s*$/', (string) $content, $match)) {
+        foreach ((array) $product_form as $answer) {
+            if (isset($answer['values']) && (mb_strtolower($answer['name']) === mb_strtolower($match[1]))) {
+                return $answer['values'];
+            }
+        }
+    }
+
+    return array(pg_order_line_fill_field($content, $variable_fields, $product_form, $field['type']));
+}
+
+/**
  * For a line whose product updates a submitted form: finds the oldest
  * submitted form of the product's custom form page whose "where" field holds
  * the line's "where" value (variables filled from the order and the unit's
@@ -4079,6 +4109,7 @@ function pg_order_complete_line_form_update(array $line, array $variable_fields,
             product_submit_form_fields.value,
             form_fields.name,
             form_fields.type,
+            form_fields.multiple,
             form_fields.wysiwyg
         FROM product_submit_form_fields
         LEFT JOIN form_fields ON product_submit_form_fields.form_field_id = form_fields.id
@@ -4090,7 +4121,7 @@ function pg_order_complete_line_form_update(array $line, array $variable_fields,
             AND (form_fields.type != 'file upload')");
 
     foreach ($submit_form_fields as $submit_form_field) {
-        $value = '';
+        $values = array();
 
         // ^^quantity^^ counts up: the line's quantity is added to the number
         // already there.
@@ -4103,12 +4134,12 @@ function pg_order_complete_line_form_update(array $line, array $variable_fields,
                     AND (form_field_id = '" . $submit_form_field['form_field_id'] . "')");
 
             if (is_numeric($old_quantity) == true) {
-                $value = $old_quantity + $line['quantity'];
+                $values = array($old_quantity + $line['quantity']);
             }
         }
 
-        if ($value == '') {
-            $value = pg_order_line_fill_field($submit_form_field['value'], $variable_fields, $product_form, $submit_form_field['type']);
+        if (!$values) {
+            $values = pg_order_line_fill_field_values($submit_form_field['value'], $variable_fields, $product_form, $submit_form_field);
         }
 
         $form_data_type = pg_order_form_data_type($submit_form_field['type'], $submit_form_field['wysiwyg']);
@@ -4120,19 +4151,21 @@ function pg_order_complete_line_form_update(array $line, array $variable_fields,
                 AND (form_id != '0')
                 AND (form_field_id = '" . $submit_form_field['form_field_id'] . "')");
 
-        db(
-            "INSERT INTO form_data (
-                form_id,
-                form_field_id,
-                data,
-                name,
-                type)
-            VALUES (
-                '$submitted_form_id',
-                '" . $submit_form_field['form_field_id'] . "',
-                '" . escape($value) . "',
-                '" . escape($submit_form_field['name']) . "',
-                '$form_data_type')");
+        foreach ($values as $value) {
+            db(
+                "INSERT INTO form_data (
+                    form_id,
+                    form_field_id,
+                    data,
+                    name,
+                    type)
+                VALUES (
+                    '$submitted_form_id',
+                    '" . $submit_form_field['form_field_id'] . "',
+                    '" . escape($value) . "',
+                    '" . escape($submit_form_field['name']) . "',
+                    '$form_data_type')");
+        }
     }
 
     if ($pretty_urls == true) {
@@ -4346,6 +4379,7 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
             product_submit_form_fields.value,
             form_fields.name,
             form_fields.type,
+            form_fields.multiple,
             form_fields.wysiwyg,
             form_fields.upload_folder_id
         FROM product_submit_form_fields
@@ -4377,23 +4411,24 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
             continue;
         }
 
-        $value = pg_order_line_fill_field($submit_form_field['value'], $variable_fields, $product_form, $submit_form_field['type']);
-
+        $values = pg_order_line_fill_field_values($submit_form_field['value'], $variable_fields, $product_form, $submit_form_field);
         $form_data_type = pg_order_form_data_type($submit_form_field['type'], $submit_form_field['wysiwyg']);
 
-        db(
-            "INSERT INTO form_data (
-                form_id,
-                form_field_id,
-                data,
-                name,
-                type)
-            VALUES (
-                '$submitted_form_id',
-                '" . $submit_form_field['form_field_id'] . "',
-                '" . escape($value) . "',
-                '" . escape($submit_form_field['name']) . "',
-                '$form_data_type')");
+        foreach ($values as $value) {
+            db(
+                "INSERT INTO form_data (
+                    form_id,
+                    form_field_id,
+                    data,
+                    name,
+                    type)
+                VALUES (
+                    '$submitted_form_id',
+                    '" . $submit_form_field['form_field_id'] . "',
+                    '" . escape($value) . "',
+                    '" . escape($submit_form_field['name']) . "',
+                    '$form_data_type')");
+        }
 
         // A chosen option of a pick list, radio button or check box may name
         // an administrator to e-mail.
@@ -4404,7 +4439,7 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
                 WHERE
                     (form_field_id = '" . $submit_form_field['form_field_id'] . "')
                     AND (email_address != '')
-                    AND (value = '" . escape($value) . "')"));
+                    AND (value IN ('" . implode("', '", array_map('escape', $values)) . "'))"));
         }
     }
 
