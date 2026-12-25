@@ -4698,6 +4698,17 @@ if (!class_exists('pg_liveform_snapshot')) {
             return !empty($this->fields[$field]['error']);
         }
 
+        // Every failed field, as liveform::field_error_texts() gives them:
+        // '' for one marked without a message.
+        public function field_error_texts()
+        {
+            $errors = $this->field_errors();
+            foreach ($this->fields as $field => $f) {
+                if (is_array($f) && !empty($f['error']) && !isset($errors[$field])) $errors[$field] = '';
+            }
+            return $errors;
+        }
+
         // Each failed field's message as text: field name => message.
         public function field_errors()
         {

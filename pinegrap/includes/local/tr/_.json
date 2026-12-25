@@ -1909,6 +1909,7 @@
     "{var:1} is not a field of this result type.": "{var:1} bu sonuç türünün bir alanı değil.",
     "{var:1} is not a field of upsell.": "{var:1}, upsell alanlarından biri değil.",
     "{var:1} is not a file type the marketplace takes: send a picture, PDF, Word document or video.": "{var:1} pazaryerinin kabul ettiği bir dosya türü değil: resim, PDF, Word belgesi veya video gönderin.",
+    "{var:1} is not a phone number: digits, spaces and + - ( ) only, 4 to 15 digits.": "{var:1} bir telefon numarası değil: yalnızca rakam, boşluk ve + - ( ), 4 ile 15 rakam arası.",
     "{var:1} is not a picture of the file manager you may use.": "{var:1}, dosya yöneticisinde kullanabileceğiniz bir resim değil.",
     "{var:1} is not a published page of this bundle: send the id of one of the bundle's pages (pages[].id), not a page id.": "{var:1} bu paketin yayımlanmış bir sayfası değil: sayfa kimliğini değil, paketin sayfalarından birinin kimliğini (pages[].id) gönderin.",
     "{var:1} is not a setting that can be changed from here.": "{var:1} buradan değiştirilebilecek bir ayar değil.",
