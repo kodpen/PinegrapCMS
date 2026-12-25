@@ -3509,10 +3509,17 @@ function validate_calendar_event_access($calendar_event_id)
         return false;
     }
 }
+// Whether a person has the campaign right: any role above the user role, or
+// the right to manage e-mails. $user is a validate_user() array, whose rights
+// are booleans. Pure.
+function pg_user_email_access($user)
+{
+    return ($user['role'] < 3) || ($user['manage_emails'] == true);
+}
 function validate_email_access($user)
 {
     // if user has a role greater than user role OR user has access to manage emails, return true
-    if ($user['role'] < 3 || $user['manage_emails'] == true) {
+    if (pg_user_email_access($user)) {
         return true;
         // else user does not have access, so return false
     } else {

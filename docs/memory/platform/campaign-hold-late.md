@@ -8,13 +8,13 @@ module: campaign_hold
 - Its start time is more than 24 hours ago (`PG_CAMPAIGN_LATE_SECONDS`, a constant): `pg_campaign_too_late()`, asked by `email_campaign_job.php` before either sending flow picks recipients.
 - Owner (2026-12-22): "if more than 24 hours have passed, it waits". Nobody expects an old offer days later.
 - One already begun is held only when the job stood still: its last finished run (`pg_cron_health_last_runs()`) is older than `stale_after` in `pg_cron_jobs()` (6 hours). At 25 recipients a run a long list takes over a day, and it must run on.
-- Without a start time (`1000-01-01`, zero date) nothing is late.
-- Only `type = 'manual'`. Mails made for one person (abandoned cart, after an order, flows) go however late. One exception: [[automatic-mails-wait]].
+- Without a start time (`1000-01-01`) nothing is late.
+- Only `type = 'manual'`. Mails made for one person (abandoned cart, after an order, flows) go however late. Except [[automatic-mails-wait]].
 - Maintenance mode stamps no run, so over 24 hours of it holds the campaign on the first run after it.
 
 ## What does held mean in the table?
 - `status = 'paused'`, no new value or column. The start time stays: a paused bulk campaign with an old start time and recipients waiting is the question the screen asks (`pg_email_campaign_held()`).
-- One Site Log line and one bell a campaign (`campaign_held`): the status change is conditional, the run that made it tells.
+- One Site Log line and one bell a campaign (`campaign_held`), told by the run that changed the status.
 - The bell goes to managers and, when the campaign's maker has the User role, to them too: that role opens only its own campaigns.
 - `order_total` of the bell row carries `channel:seconds late:sent:waiting`; the words are made for the reader (`pg_campaign_held_bell_display()`).
 - It is a `warning` row, so the drawer draws "Show", and it has no short title: the drawer shows `short` in place of the title, which names the campaign.
@@ -37,4 +37,4 @@ module: campaign_hold
 - The Send Campaign window asks the same (`pg_email_campaign_close_begun()`).
 - A booking's reminder: `commerce/booking-messages-taken-back.md`.
 
-Related: docs/memory/platform/maintenance-mode-jobs-wait.md, docs/memory/platform/outage-catch-up-hunt.md
+Related: docs/memory/core/email-campaign-scheduler-right.md, docs/memory/platform/maintenance-mode-jobs-wait.md, docs/memory/platform/outage-catch-up-hunt.md
