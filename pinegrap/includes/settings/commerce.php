@@ -973,6 +973,9 @@ foreach ($product_feeds_settings['formats'] as $commerce_feed_format => $commerc
     }
 }
 
+// What the build takes for a seller box left empty.
+$product_feeds_fallback = pg_product_feed_seller_fallback();
+
 $commerce_parts['feeds'] = array('html' => '
     <div id="pgset-feeds" class="pg-set-card">
         <div class="card">
@@ -985,14 +988,15 @@ $commerce_parts['feeds'] = array('html' => '
                         <p class="pg-field-help pg-text-meta fg-secondary mb-0">' . lang('Publishes the products of your catalog as files that shopping platforms and AI shopping assistants read. Each feed has its own private address and is built again every day.') . '</p>' . (($product_feeds_notice !== '') ? '
                         <p class="pg-field-help pg-text-meta fg-warning mb-0">' . h($product_feeds_notice) . '</p>' : '') . '
                     </div>' . $product_feeds_rows . pg_commerce_settings_group(lang('Seller')) . '
+                    <div class="col-12 form-text mt-0">' . lang('Left empty, the name is your organization\'s and the website is this site\'s address, as shown in the boxes.') . '</div>
                     <div class="pg-f-md">
                         <label for="product_feed_seller_name" class="form-label">' . lang('Seller name') . '</label>
-                        <input type="text" name="product_feed_seller_name" id="product_feed_seller_name" class="form-control" maxlength="255" value="' . h(($product_feeds_settings['seller_name'] !== '') ? $product_feeds_settings['seller_name'] : (defined('ORGANIZATION_NAME') ? ORGANIZATION_NAME : '')) . '" aria-describedby="product_feed_seller_name_help"/>
+                        <input type="text" name="product_feed_seller_name" id="product_feed_seller_name" class="form-control" maxlength="255" value="' . h($product_feeds_settings['seller_name']) . '" placeholder="' . h($product_feeds_fallback['seller_name']) . '" aria-describedby="product_feed_seller_name_help"/>
                         <div class="form-text" id="product_feed_seller_name_help">' . lang('The name shoppers see as the seller. The OpenAI feed needs it.') . '</div>
                     </div>
                     <div class="pg-f-lg">
                         <label for="product_feed_seller_url" class="form-label">' . lang('Seller website') . '</label>
-                        <input type="text" inputmode="url" spellcheck="false" autocapitalize="off" name="product_feed_seller_url" id="product_feed_seller_url" class="form-control" maxlength="2000" value="' . h($product_feeds_settings['seller_url']) . '" placeholder="https://"/>
+                        <input type="text" inputmode="url" spellcheck="false" autocapitalize="off" name="product_feed_seller_url" id="product_feed_seller_url" class="form-control" maxlength="2000" value="' . h($product_feeds_settings['seller_url']) . '" placeholder="' . h(($product_feeds_fallback['seller_url'] !== '') ? $product_feeds_fallback['seller_url'] : 'https://') . '"/>
                     </div>
                     <div class="pg-f-lg">
                         <label for="product_feed_privacy_policy_url" class="form-label">' . lang('Privacy policy address') . '</label>
