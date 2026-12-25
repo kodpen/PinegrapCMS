@@ -18,10 +18,14 @@ module: order_card_data
 - Both go when none is left: Remove Card Data for Selected counts again, and so does the filtered list when it is empty.
 
 ## Who may?
-- Whoever may view card data, by the rule of `pg_card_number_for_user()` (`pg_order_card_data_open_to()`). For anybody else the filter does nothing, and Remove Card Data for Selected leaves these orders as they are and says so in its question.
+- Card data is removed from an order by somebody who may view card data: `pg_order_card_data_open_to()`, the rule of `pg_card_number_for_user()`. It holds for every order with a full card number or a security code, with a gateway or without.
+- `pg_order_card_data_split()` is the one place that says which selected orders are taken; the question (`view_orders.php`) and the action (`edit_orders.php`) both ask it. The right is the person's, not the order's: all of the selection or none of it. Only orders that hold card data (`pg_order_card_data_held_where()`, the SQL of `pg_card_data_needs_clearing()`) are counted as left out.
+- For anybody else the filter does nothing and the list does not draw Remove Card Data for Selected. A request that comes anyway is refused by the question and by the action: the text names the right by its label on Edit User ("View card data") and says how many of the selected orders hold card data.
+- The order status move, the export and the hourly sweep clear card data by themselves and ask nobody.
 
 ## What does the question say?
 - "Remove Card Data for Selected" asks the server first (`card_data_question`): the number of orders of the whole selection, also over the whole range of the list, and that a subscription charged by hand from such a number needs another card afterwards. Then each order goes through `pg_order_card_data_clear()`, with its audit line.
+- Refused, the answer carries `refused` and the dialog has Close alone (`pgConfirm()`'s `refused`).
 
 ## What is kept in config_text?
 - `order_card_data_left`: the last count, the oldest order's date for the link, and `told` once the bell row was written. A count that falls to none and rises again shows the same row, never a second one. No day is kept: the line stays for as long as there is such an order.

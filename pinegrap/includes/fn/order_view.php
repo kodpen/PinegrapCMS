@@ -27,6 +27,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // Which transfers count as not arrived; the order list reads it too.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/transfer_payment_known.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_part_payment.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_state.php');
 
 /**
  * One row of an order card: the label, the value on the right.
@@ -1268,7 +1269,8 @@ function pg_order_status_pill($status)
  * @param array  $order     the orders row: status, total and refunded_amount
  *                          in minor units, payment_method, paid_at,
  *                          transaction_id, order_date, erp_on_account,
- *                          gift_card_short (absent: none),
+ *                          gift_card_short (absent: none), what else
+ *                          pg_order_refund_state() reads (absent: none),
  *                          part_payment pg_order_part_payment() (absent: none)
  * @param array  $addresses ship_to_id => see pg_order_view_address_shipping()
  * @param string $today     Y-m-d; no pill reads it, a date proves nothing
@@ -1283,7 +1285,7 @@ function pg_order_view_states(array $order, array $addresses, $today)
     // badge words it; then the refund; then how it was paid.
     $payment = null;
     $total = (int) ($order['total'] ?? 0);
-    $refunded = (int) ($order['refunded_amount'] ?? 0);
+    $refund = pg_order_refund_state($order);
     $part = (isset($order['part_payment']) && is_array($order['part_payment'])) ? $order['part_payment'] : null;
     // The part the gift cards left unpaid comes first, with its amount, also
     // on an order the cards were to pay in full (total 0).
@@ -1294,7 +1296,8 @@ function pg_order_view_states(array $order, array $addresses, $today)
         // the Payment card names what was received.
         $payment = pg_order_view_part_paid_pill($part['received'], $part['received'] + $part['left'], $status === 'cancelled');
         $payment = is_array($payment) ? array(lang($payment[0]), $payment[1]) : null;
-    } elseif (($status !== 'incomplete') && ($total > 0)) {
+    } elseif (($status !== 'incomplete') && (($total > 0) || (pg_order_refund_cards_gave($order) > 0))) {
+        // Total 0 with cards that gave: they paid the whole order.
         if (isset($order['paid_at']) && pg_order_awaiting_payment($order)) {
             if (!empty($order['erp_on_account'])) {
                 $payment = array(lang('On account'), 'amber');
@@ -1305,10 +1308,12 @@ function pg_order_view_states(array $order, array $addresses, $today)
             } else {
                 $payment = array(pg_order_offline_unpaid_label($order), 'amber');
             }
-        } elseif ($refunded >= $total) {
+        } elseif ($refund === 'refunded') {
             $payment = array(lang('Refunded'), 'teal');
-        } elseif ($refunded > 0) {
+        } elseif ($refund === 'partly') {
             $payment = array(lang('Partially refunded'), 'amber');
+        } elseif ($total <= 0) {
+            $payment = array(lang('Paid'), 'teal');
         } elseif (!empty($order['erp_on_account'])) {
             $payment = array(lang('Put on account'), 'blue');
         } elseif (isset($order['paid_at']) && pg_transfer_payment_unknown($order)) {

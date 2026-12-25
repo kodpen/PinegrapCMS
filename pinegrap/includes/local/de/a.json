@@ -4465,7 +4465,6 @@
     "A user could not be deleted because it was the only administrator.": "Ein Benutzer konnte nicht gelöscht werden, da er der einzige Administrator war.",
     "A user needs an e-mail address.": "Ein Benutzer braucht eine E-Mail-Adresse.",
     "A user with this e-mail address exists already.": "Ein Benutzer mit dieser E-Mail-Adresse existiert bereits.",
-    "A valid field name could not be found. Please make sure there is at least one valid field name in the first row of the CSV file.": "Es wurde kein gültiger Feldname gefunden. Bitte stellen Sie sicher, dass die erste Zeile der CSV-Datei mindestens einen gültigen Feldnamen enthält.",
     "A value from the page address, compared with is equal to, finds records": "Ein Wert aus der Seitenadresse, verglichen mit ist gleich, findet Datensätze",
     "A value is kept for a component field that is closed.": "Für ein geschlossenes Komponentenfeld wird ein Wert behalten.",
     "A value may go only into the path or query of the address, never into its host or scheme.": "Ein Wert darf nur in den Pfad oder die Query der Adresse, nie in ihren Host oder ihr Schema.",

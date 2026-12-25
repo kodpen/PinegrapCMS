@@ -2108,8 +2108,8 @@ function ws_note_delete_rows($note, $by)
         ws_note_card_retire($share['message_id']);
     }
 
-    // Nobody keeps access to the note's files through it; the files stay in
-    // the file manager, where staff still see them.
+    // Its files stay in the file manager. The note's author alone keeps them,
+    // beside an administrator (pg_file_open_left()).
     ws_note_folder_sync($note, true);
 
     db("DELETE FROM ws_note_shares WHERE note_id = '" . $id . "'");
@@ -3391,7 +3391,8 @@ function ws_note_readers_of($note, $shares, $members)
  * the Recycle Bin follows too: it comes back with its rights.
  *
  * @param array $note
- * @param bool  $gone the note is being deleted: nobody keeps access
+ * @param bool  $gone the note is being deleted: its author alone keeps the
+ *                    access, and only when they read the note until now
  */
 function ws_note_folder_sync($note, $gone = false)
 {
@@ -3401,11 +3402,42 @@ function ws_note_folder_sync($note, $gone = false)
         return;
     }
 
-    $wanted = $gone ? array() : ws_note_readers($note);
+    $wanted = ws_note_readers($note);
+
+    if ($gone) {
+        $wanted = array_intersect($wanted, array((int) $note['user_id']));
+    }
+
     $held = array_map('intval', (array) db_values("SELECT aclfolder_user FROM aclfolder WHERE aclfolder_folder = '" . $folder_id . "' AND aclfolder_rights = 1"));
 
     ws_folder_grant($folder_id, array_diff($wanted, $held));
     ws_folder_revoke($folder_id, array_diff($held, $wanted));
+
+    if ($gone && $wanted) {
+        ws_note_folder_keep_author($folder_id, (int) reset($wanted));
+    }
+}
+
+/**
+ * Leaves the author's right on a deleted note's folder, staff's too, with the
+ * end date that tells it from any other (PG_FILE_AUTHOR_KEPT): nothing else
+ * says whose the files were.
+ *
+ * @param int $folder_id
+ * @param int $user_id
+ */
+function ws_note_folder_keep_author($folder_id, $user_id)
+{
+    $where = "aclfolder_folder = '" . (int) $folder_id . "' AND aclfolder_user = '" . (int) $user_id . "'";
+
+    db("DELETE FROM aclfolder WHERE " . $where . " AND (aclfolder_rights = 0 OR aclfolder_rights IS NULL)");
+
+    if ((int) db_value("SELECT COUNT(*) FROM aclfolder WHERE " . $where) > 0) {
+        db("UPDATE aclfolder SET expiration_date = '" . PG_FILE_AUTHOR_KEPT . "' WHERE " . $where);
+    } else {
+        db("INSERT INTO aclfolder (aclfolder_user, aclfolder_folder, aclfolder_rights, expiration_date)
+            VALUES ('" . (int) $user_id . "', '" . (int) $folder_id . "', '1', '" . PG_FILE_AUTHOR_KEPT . "')");
+    }
 }
 
 /**

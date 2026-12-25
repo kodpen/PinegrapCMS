@@ -1043,6 +1043,7 @@
     "Payment methods the checkout does not offer now": "Ödeme adımında şu an sunulmayan ödeme yöntemleri",
     "Payment needs your confirmation": "Ödeme onayınızı bekliyor",
     "Payment not sent: the renewal waits": "Ödeme gönderilemedi: yenileme bekliyor",
+    "Payment on arrival": "Gelince ödenecek",
     "Payment on delivery": "Kapıda ödeme",
     "Payment pending on PayPal": "PayPal ödemesi beklemede",
     "Payment pending on Stripe": "Stripe ödemesi beklemede",
