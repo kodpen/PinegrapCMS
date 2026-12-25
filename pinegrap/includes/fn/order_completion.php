@@ -5123,7 +5123,8 @@ function pg_order_line_reward_points(array $line, $program_on)
  * The membership end the reward program gives: lifetime ('0000-00-00') when
  * it gives 0 days or the contact is a lifetime member already
  * (pg_order_membership_lifetime()), else the days added to the current end
- * when it is still ahead, otherwise to today. Pure.
+ * that counts (pg_order_membership_counted_end()) when it is still ahead,
+ * otherwise to today. Pure.
  *
  * @param string $end       the contact's expiration date, '' for none
  * @param int    $days      ECOMMERCE_REWARD_PROGRAM_MEMBERSHIP_DAYS
@@ -5137,7 +5138,7 @@ function pg_order_reward_membership_until($end, $days, $today, $member_id = '')
         return '0000-00-00';
     }
 
-    return pg_order_extended_until($end, $days, 1, $today);
+    return pg_order_extended_until(pg_order_membership_counted_end($member_id, $end), $days, 1, $today);
 }
 
 /**
@@ -5161,9 +5162,24 @@ function pg_order_membership_lifetime($member_id, $end)
 }
 
 /**
+ * The end new membership days are added to: the contact's own, or none ('')
+ * for a contact without a member id, who has no membership. Staff clear a
+ * leaver's member id and the end date stays on the contact. Pure.
+ *
+ * @param mixed $member_id contacts.member_id
+ * @param mixed $end       contacts.expiration_date
+ * @return string Y-m-d, '' for none
+ */
+function pg_order_membership_counted_end($member_id, $end)
+{
+    return (trim((string) $member_id) === '') ? '' : (string) $end;
+}
+
+/**
  * The membership end a renewal line gives: a lifetime member stays lifetime
  * ('0000-00-00': a renewal never shortens what the member had), anybody else
- * gets days x quantity (pg_order_extended_until()). Pure.
+ * gets days x quantity (pg_order_extended_until()) from the end that counts
+ * (pg_order_membership_counted_end()). Pure.
  *
  * @param mixed  $member_id the contact's member id before the order, '' for none
  * @param mixed  $end       the contact's expiration date
@@ -5178,7 +5194,7 @@ function pg_order_membership_renewal_until($member_id, $end, $days, $quantity, $
         return '0000-00-00';
     }
 
-    return pg_order_extended_until((string) $end, $days, $quantity, $today);
+    return pg_order_extended_until(pg_order_membership_counted_end($member_id, $end), $days, $quantity, $today);
 }
 
 /**

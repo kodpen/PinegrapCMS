@@ -173,11 +173,11 @@ function pg_design_template_country_words($node, $vat, $tax_word, $code)
  */
 function pg_design_template_for_store($tpl)
 {
-    // The installer reads a template before it has a database to ask.
-    if (!is_array($tpl) || !class_exists('db', false) || empty(db::$con)) {
+    if (!is_array($tpl)) {
         return $tpl;
     }
 
+    // '' as well while the installer has no database, or an empty one.
     $country = strtoupper(pg_address_default_country());
 
     if ($country === '') {

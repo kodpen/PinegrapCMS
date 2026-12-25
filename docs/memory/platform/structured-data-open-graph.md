@@ -23,3 +23,6 @@ description: Rules for JSON-LD and Open Graph (2026.4.4): no invented data, json
 - Every resolved image address passes `pg_normalize_url_slashes()`. Stored content can carry double-slash addresses (`http://host//x.jpg`); emitted markup must have one form. A new OG / JSON-LD address source must pass it too.
 
 The switch, when JSON-LD is silent and a new installation's value: `platform/structured-data-switch.md`.
+
+## In which language are a record page's head and JSON-LD?
+- The page's: `<title>` and the title and description metas by the language pass (`pg_tr_render_db_html()`), the record's JSON-LD and breadcrumb names by `pg_tr_data_text()` in `get_page_content.php`, as the pass leaves scripts alone (#20220).

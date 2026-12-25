@@ -27,7 +27,7 @@ module: image_editor
 - `pg_image_draw_plan()` refuses (`kind`) a document with any `clipMask`, hidden mask included: a browser draws it.
 
 ## What is not done?
-- In an animation the clip moves with the clipped layer's own motion. A mask with its own effects (shadow, gradient) clips by its shape only.
+- A mask with its own effects (shadow, gradient) clips by its shape only. How a mask moves in an animation: `image-editor-clip-mask-motion.md`.
 
 ## How is it checked?
 - `tests/image_editor_clip_mask_test.php`: Make, Release, copy, delete, nesting, the hit, the rows, the bars and the menu, the solid mask, the server's refusal.

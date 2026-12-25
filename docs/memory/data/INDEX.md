@@ -62,7 +62,7 @@
 - orders-table-write-traps.md: Traps when INSERTing into orders, the next_order_number lock and where it is taken, when the Commerce settings save writes the next number, and the orders.type values.
 - personal-data-hunt.md: Bug hunt of the personal data export and erasure (2026-12-17): store subscriptions were neither erased nor exported; what read clean, what was left
 - product-code-spelling-search.md: The one product search every box asks (pg_product_search_columns()): ID / SKU, name, MPN, GTIN, barcode, however the code's dashes and blanks are typed; what a visitor finds, UPC, cost [decision: here]
-- products-images-xref-columns.md: products_images_xref has only product and file_name; how a product's further pictures are read, in which order, and the ORDER BY id failure it caused
+- products-images-xref-columns.md: products_images_xref has only product and file_name; the order of a product's pictures (product screen, Pictures card) is the order of its rows: one reader, no ORDER BY, no join; when that order holds
 - screen-read-indexes.md: Indexes added for screen reads: step 11.0.342 (ws_mail_items, aclfolder) and 11.0.344 (idx_parent_invoice on erp_invoices): what each serves, figures before and after, write cost [decision: decisions-made-schema-79.md, decisions-made-schema-81.md]
 - site-other-time-zone-hunt.md: Bug hunt of a site in another time zone than the server, read by a person in a third (2026-12-22, PR #17906): the eight faults, the rules they broke, what read clean, what was left
 - slug-generation.md: Which function builds address names and file names, the letters of other alphabets (Cyrillic, Greek, Armenian, Georgian), which name a record keeps, the lowercase-order rule, files.name [decision: here]

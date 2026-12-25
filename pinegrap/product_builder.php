@@ -4979,13 +4979,24 @@ function pg_pb_bundle_discount_problem($value)
  * another bundle switched on, even with no contents yet, would make a
  * bundle in a bundle; otherwise the contents are checked, and a refused
  * component is named, so a bundle of several products says which one to
- * take out.
+ * take out. Before that, whether or not the card was posted: a product a
+ * bundle holds is not switched to what a bundle cannot sell.
  *
  * @param int $product_id
  * @return string the translated message, HTML
  */
 function pg_pb_bundle_post_problem($product_id)
 {
+    $refusal = pg_bundle_part_refusal($product_id, array(
+        'gift_card'            => empty($_POST['gift_card']) ? '0' : '1',
+        'recurring'            => empty($_POST['recurring']) ? '0' : '1',
+        'grant_private_access' => empty($_POST['grant_private_access']) ? '0' : '1',
+        'selection_type'       => $_POST['selection_type'] ?? ''));
+
+    if ($refusal !== '') {
+        return h($refusal);
+    }
+
     if (!pg_pb_bundle_posted($product_id) || empty($_POST['bundle'])) {
         return '';
     }
@@ -5526,7 +5537,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                     price:            ' . json_encode($values['price'], JSON_HEX_TAG) . ',
                     attributes:       ' . json_encode($bc_attributes, JSON_HEX_TAG) . ',
                     labelTemplate:    ' . json_encode(BARCODE_LABEL_TEMPLATE, JSON_HEX_TAG) . ',
-                    productImageSrc:  ' . json_encode(pg_product_picture_url($values['image_name'], PATH), JSON_HEX_TAG) . ',
+                    productImageSrc:  ' . json_encode(pg_file_page_address($values['image_name']), JSON_HEX_TAG) . ',
                     apiToken:         ' . json_encode($_SESSION['software']['token'] ?? '', JSON_HEX_TAG) . '
                 };
                 </script>' .
@@ -9532,6 +9543,12 @@ function pg_pb_quick_update($product_id, $field, $value, $user = null, $was = nu
             }
 
             $change = $asked['change'];
+    }
+
+    $refusal = pg_bundle_part_refusal($product_id, $change);
+
+    if ($refusal !== '') {
+        return array('ok' => false, 'code' => 'bundle', 'message' => $refusal);
     }
 
     $product = array_merge($current, $change);

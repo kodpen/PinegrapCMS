@@ -2085,6 +2085,14 @@
   background: var(--pgie-field);
 }
 
+/* The Text panel's Highlight on marked words: its next press takes the
+   highlight away. */
+.pgie-btn.pgie-markact.on {
+  border-color: var(--pgie-pline);
+  background: var(--pgie-pw);
+  color: var(--pgie-ink);
+}
+
 /* A folded part (Adjust's Details, Text's More) and a row button: a
    label across the panel, a chevron or an icon at its end. */
 .pgie .pgie-fold,
@@ -5811,6 +5819,33 @@ button.pgie-sndfile:hover {
 .pgie-trkey:focus-visible {
   outline: 2px solid var(--pgie-primary);
   outline-offset: 2px;
+}
+
+/* An eased span between two keys: its curve, behind the diamonds. */
+.pgie-trease {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  height: 12px;
+  margin-top: -6px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.pgie-trease polyline {
+  fill: none;
+  stroke: var(--pgie-muted);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.pgie-trease.on .pgie-trease-line {
+  stroke: var(--pgie-sel);
+}
+
+.pgie-trease polyline.pgie-trease-bg {
+  stroke: var(--pgie-surface);
+  stroke-width: 4px;
 }
 
 /* A 24 px target around the small diamond. */

@@ -2534,9 +2534,111 @@
         }).filter(Boolean).slice(0, TEXT_MARK_MAX);
     }
 
+    // The letters written from right to left (Hebrew, Arabic and their
+    // kin), those from left to right, and the digits, which run from left to
+    // right inside either.
+    var TEXT_RTL = /^[\u05be-\u05f4\u0608-\u065f\u066e-\u06ef\u06fa-\u08ff\u200f\ufb1d-\ufdff\ufe70-\ufefc]|^\ud802|^\ud803|^\ud83a|^\ud83b/;
+    var TEXT_LTR = /^[A-Za-z\u00aa\u00b5\u00ba\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02b8\u0370-\u058f\u0900-\u1fff\u200e\u2c00-\u2dff\u3021-\ud7ff\uf900-\ufb1c\uff21-\uff3a\uff41-\uff5a\uff66-\uffdc]/;
+    var TEXT_DIGIT = /^[0-9\u0660-\u0669\u06f0-\u06f9]/;
+
+    // The stretches of a line's characters (list) drawn from right to left,
+    // each [from, to, numbers], numbers the stretches inside it that run
+    // from left to right. A stretch starts at a letter of such a script and
+    // goes on over the spaces, the signs and the digits up to its last
+    // letter or digit before a letter written from left to right; the line
+    // itself runs from left to right, as the stage and the typing box do.
+    function textRtlRuns(list) {
+        var runs = [], run = null;
+
+        list.forEach(function (c, i) {
+            var last;
+
+            if (TEXT_DIGIT.test(c)) {
+                if (!run) {
+                    return;
+                }
+
+                last = run[2][run[2].length - 1];
+
+                // One separator between two digits belongs to the number.
+                if (last && ((last[1] === i) || ((last[1] === i - 1) && /[.,:\/]/.test(list[i - 1])))) {
+                    last[1] = i + 1;
+                } else {
+                    run[2].push([i, i + 1]);
+                }
+
+                run[1] = i + 1;
+            } else if (TEXT_RTL.test(c)) {
+                if (!run) {
+                    run = [i, i, []];
+                    runs.push(run);
+                }
+
+                run[1] = i + 1;
+            } else if (TEXT_LTR.test(c)) {
+                run = null;
+            }
+        });
+
+        return runs;
+    }
+
+    // Where the characters a to b of a line are drawn: [[x0, x1]] from the
+    // line's left, one for each piece that stands apart. A spaced line puts
+    // every character at its own place from the left (line.chars).
+    function textSpans(line, a, b) {
+        var stops = line.stops, runs = line.chars ? [] : textRtlRuns(Array.from(line.text || '')), out = [], at = a;
+        var put = function (x0, x1) { if (x1 > x0) { out.push([x0, x1]); } };
+
+        runs.forEach(function (run) {
+            var end = Math.min(run[1], stops.length - 1), lo = Math.max(a, run[0]), hi = Math.min(b, end), turn = stops[run[0]] + stops[end];
+            var turned = function (from, to) { put(turn - stops[to], turn - stops[from]); };
+
+            if (hi <= lo) {
+                return;
+            }
+
+            if (lo > at) {
+                put(stops[at], stops[lo]);
+            }
+
+            at = lo;
+            run[2].forEach(function (n) {
+                var from = Math.max(lo, n[0]), to = Math.min(hi, n[1]), left = turn - stops[Math.min(n[1], end)];
+
+                if (to > from) {
+                    turned(at, from);
+                    put(left + stops[from] - stops[n[0]], left + stops[to] - stops[n[0]]);
+                    at = to;
+                }
+            });
+            turned(at, hi);
+            at = hi;
+        });
+
+        if (b > at) {
+            put(stops[at], stops[b]);
+        }
+
+        // Pieces that touch are one.
+        return out.sort(function (p, q) { return p[0] - q[0]; }).reduce(function (list, p) {
+            var last = list[list.length - 1];
+
+            if (last && (p[0] - last[1] < 0.01)) {
+                last[1] = Math.max(last[1], p[1]);
+            } else {
+                list.push(p);
+            }
+
+            return list;
+        }, []);
+    }
+
     // The rectangles a layout's marks draw, in the box's frame: one per
     // line a range touches, from the first character's left edge to the
-    // last one's right (textLayout() measures them as stops). A marker
+    // last one's right (textLayout() measures them as stops); one for each
+    // piece where a text of both directions draws the range apart
+    // (textSpans()). A marker
     // covers the letters' middle and lower part, a brush the whole line a
     // little past the letters, an underline a band under the baseline.
     // Each: { x, y, w, h, kind, color, seed } (seed for brushPath()). A
@@ -2555,14 +2657,11 @@
                 }
 
                 var count = line.stops.length - 1, a = Math.max(0, m.from - line.start), b = Math.min(count, m.to - line.start);
-                var size = lay.size, x0, x1, reach, top, h;
+                var size = lay.size, reach, top, h;
 
                 if (b <= a) {
                     return;
                 }
-
-                x0 = line.x + line.stops[a];
-                x1 = line.x + line.stops[b];
 
                 if (m.kind === 'underline') {
                     reach = 0;
@@ -2578,7 +2677,9 @@
                     h = size * 0.72;
                 }
 
-                out.push({ x: textRound(x0 - reach), y: textRound(top), w: textRound(x1 - x0 + 2 * reach), h: textRound(h), kind: m.kind, color: m.color, seed: (m.from + 1) * 97 + j + 1 });
+                textSpans(line, a, b).forEach(function (p) {
+                    out.push({ x: textRound(line.x + p[0] - reach), y: textRound(top), w: textRound(p[1] - p[0] + 2 * reach), h: textRound(h), kind: m.kind, color: m.color, seed: (m.from + 1) * 97 + j + 1 });
+                });
             });
         });
 
@@ -2661,6 +2762,36 @@
         return Array.from(String(text || '').slice(0, Math.max(0, Math.floor(Number(unit) || 0)))).length;
     }
 
+    // The other way: a place counted in characters as a text box's caret
+    // counts it, never inside a character of two units (an emoji).
+    function textUnitAt(text, at) {
+        return Array.from(String(text || '')).slice(0, Math.max(0, Math.floor(Number(at) || 0))).join('').length;
+    }
+
+    // What a press of Highlight works on with the characters from to to
+    // selected (from = to: the caret): { from, to, marked }, marked when
+    // they meet a mark, so the press takes it away (marksToggle()). At a
+    // caret it is the word there; where that word is bare, the mark the
+    // caret is in or at the end of, so a mark just made with the space or
+    // the sign after its word is the one met. null with no word.
+    function textMarkAt(text, marks, from, to) {
+        var list = textMarks(marks), at, range;
+        var meets = function (r) { return list.some(function (m) { return (m.to > r[0]) && (m.from < r[1]); }); };
+
+        if (to > from) {
+            return { from: from, to: to, marked: meets([from, to]) };
+        }
+
+        range = textWordAt(text, from);
+
+        if (!range || !meets(range)) {
+            at = list.filter(function (m) { return (m.from < from) && (m.to >= from); })[0];
+            range = at ? [at.from, at.to] : range;
+        }
+
+        return range ? { from: range[0], to: range[1], marked: meets(range) } : null;
+    }
+
     // A rough brush stroke over rect ({ x, y, w, h }) as an SVG path: its
     // edges wander a little and its ends are torn, from a seeded generator,
     // so the same seed draws the same stroke on the stage and the save.
@@ -2690,7 +2821,7 @@
         TEXT_ECHO_MAX: TEXT_ECHO_MAX, TEXT_EFFECT_REACH: TEXT_EFFECT_REACH, TEXT_EFFECT_READY: TEXT_EFFECT_READY, textEcho: textEcho, textSplice: textSplice,
         textEchoCopies: textEchoCopies, textEffectKind: textEffectKind, textEffectReach: textEffectReach,
         TEXT_MARK_KINDS: TEXT_MARK_KINDS, TEXT_MARK_COLORS: TEXT_MARK_COLORS, TEXT_MARK_MAX: TEXT_MARK_MAX, textMarks: textMarks, marksRects: marksRects,
-        marksAfterEdit: marksAfterEdit, marksToggle: marksToggle, textWordAt: textWordAt, textCharAt: textCharAt, brushPath: brushPath
+        marksAfterEdit: marksAfterEdit, marksToggle: marksToggle, textWordAt: textWordAt, textCharAt: textCharAt, textUnitAt: textUnitAt, textMarkAt: textMarkAt, brushPath: brushPath
     };
 
     // -- stickers and frames (pg_image_editor_sticker.js) --
@@ -6671,12 +6802,15 @@
     // order; x and y move the layer (document units), scale and opacity
     // multiply, rot adds degrees, as M.motionAt()'s state does. Between two
     // keys the later key's ease runs; before the first and after the last
-    // the state holds. Times are ms, rounded to KEY_STEP.
+    // the state holds. Times are ms, rounded to KEY_STEP. A key without an
+    // ease has KEY_EASE: even, so a path through several keys passes through
+    // each of them; an eased span slows to a stop at its key. The server
+    // reads the same default (pg_picture_motion_lists()).
 
-    var KEY_STEP = 10, KEY_NEAR = 5, KEY_SCALE = [0.05, 10];
+    var KEY_STEP = 10, KEY_NEAR = 5, KEY_SCALE = [0.05, 10], KEY_EASE = 'linear';
 
     function keyRest(t) {
-        return { t: t, x: 0, y: 0, scale: 1, rot: 0, opacity: 1, ease: 'in-out' };
+        return { t: t, x: 0, y: 0, scale: 1, rot: 0, opacity: 1, ease: KEY_EASE };
     }
 
     function keyNumber(v, fallback) {
@@ -6698,7 +6832,7 @@
                 scale: clamp(keyNumber(k.scale, 1), KEY_SCALE[0], KEY_SCALE[1]),
                 rot: keyNumber(k.rot, 0),
                 opacity: clamp(keyNumber(k.opacity, 1), 0, 1),
-                ease: (MOTION_EASES.indexOf(k.ease) >= 0) ? k.ease : 'in-out'
+                ease: (MOTION_EASES.indexOf(k.ease) >= 0) ? k.ease : KEY_EASE
             };
         }).sort(function (a, b) { return a.t - b.t; });
     }
@@ -6773,7 +6907,7 @@
             keys[i] = keyClean(Object.assign({}, keys[i], patch, { t: keys[i].t }));
         } else {
             k = keyAt({ anim: { keys: keys } }, t);
-            keys.push(keyClean(Object.assign(k ? Object.assign({}, k) : keyRest(t), { ease: 'in-out' }, patch, { t: t })));
+            keys.push(keyClean(Object.assign(k ? Object.assign({}, k) : keyRest(t), { ease: KEY_EASE }, patch, { t: t })));
         }
 
         return keyList({ anim: { keys: keys } });
@@ -6799,6 +6933,14 @@
         return keys.filter(function (k, n) { return n !== i; });
     }
 
+    // The spans between two of keys (keyList()) that an ease shapes, the
+    // later key's: [{ from, to, ease }]. An even one is not listed.
+    function keyEases(keys) {
+        return keys.map(function (k, i) {
+            return { from: i ? keys[i - 1].t : k.t, to: k.t, ease: k.ease };
+        }).filter(function (s) { return (s.to > s.from) && (s.ease !== KEY_EASE); });
+    }
+
     // The path the layer's centre takes: a dot [x, y, t] at each key and a
     // line sampled at n steps from the first key to the last; null without
     // keys.
@@ -6822,7 +6964,7 @@
         return { line: line, dots: keys.map(function (q) { return [cx + q.x, cy + q.y, q.t]; }) };
     }
 
-    var KEYS = { KEY_STEP: KEY_STEP, keyList: keyList, keyAt: keyAt, keyIndex: keyIndex, keySet: keySet, keyMove: keyMove, keyDrop: keyDrop, keyPath: keyPath };
+    var KEYS = { KEY_STEP: KEY_STEP, KEY_EASE: KEY_EASE, keyEases: keyEases, keyList: keyList, keyAt: keyAt, keyIndex: keyIndex, keySet: keySet, keyMove: keyMove, keyDrop: keyDrop, keyPath: keyPath };
 
     // -- a recorded move (pg_image_editor_record.js) --
     //
@@ -7584,20 +7726,19 @@
     // layers (in the file's order) that moves, its index n (its group's
     // class pgm-n), the centre it turns about and frames [percent, opacity,
     // x, y, scale, rot]. A wipe, a drawn stroke or typed letters show as the
-    // share revealed, faded: a style sheet cannot cut them. null when
-    // nothing moves.
+    // share revealed, faded: a style sheet cannot cut them. A clipped layer
+    // whose masks move otherwise than it does (clipApart()) lies inside
+    // them, not at the top of the file: its entry is marked deep, and each
+    // of its masks that moves has a deep entry of its own ({ of: l's id,
+    // mask: the mask's id }), numbered after the layers. null when nothing
+    // moves.
     function svgMotion(doc, layers) {
-        var m = docMotion(doc), out = [];
-
-        (layers || []).forEach(function (l, n) {
-            if (!attachMoves((doc && doc.layers) || layers, l) || (l.type === 'redact')) {
-                return;
-            }
-
+        var m = docMotion(doc), out = [], all = (doc && doc.layers) || layers, next = (layers || []).length;
+        var add = function (l, n, stateAt, more) {
             var frames = [], len = Array.from(String(l.text || '')).length;
 
             for (var i = 0; i <= SVG_MOTION_STEPS; i++) {
-                var t = Math.min(m.duration - 1, m.duration * i / SVG_MOTION_STEPS), st = groupMotionAt((doc && doc.layers) || layers, l, t, m.duration);
+                var t = Math.min(m.duration - 1, m.duration * i / SVG_MOTION_STEPS), st = stateAt(all, l, t, m.duration);
                 var shown = (st.clip ? clamp(Number(st.clip.f) || 0, 0, 1) : 1) * clamp(st.draw, 0, 1) * ((st.chars !== null) && len ? clamp(st.chars / len, 0, 1) : 1);
 
                 frames.push([Math.round(10000 * i / SVG_MOTION_STEPS) / 100].concat([clamp(st.opacity, 0, 1) * shown, st.x, st.y, st.scale, st.rot].map(function (v) {
@@ -7612,7 +7753,21 @@
                 return !a || !b || (f.slice(1).join() !== a.slice(1).join()) || (f.slice(1).join() !== b.slice(1).join());
             });
 
-            out.push({ n: n, cx: Math.round(((Number(l.x) || 0) + (Number(l.w) || 0) / 2) * 1000) / 1000, cy: Math.round(((Number(l.y) || 0) + (Number(l.h) || 0) / 2) * 1000) / 1000, frames: frames });
+            out.push(Object.assign({ n: n, cx: Math.round(((Number(l.x) || 0) + (Number(l.w) || 0) / 2) * 1000) / 1000, cy: Math.round(((Number(l.y) || 0) + (Number(l.h) || 0) / 2) * 1000) / 1000, frames: frames }, more));
+        };
+
+        (layers || []).forEach(function (l, n) {
+            var apart = clipApart({ layers: all, motion: doc && doc.motion }, l);
+
+            if (attachMoves(all, l) && (l.type !== 'redact')) {
+                add(l, n, groupMotionAt, apart ? { deep: true } : null);
+            }
+
+            (apart ? clipMasks(all, l) : []).forEach(function (k) {
+                if (attachMoves(all, k)) {
+                    add(k, next++, clipMotionAt, { deep: true, of: l.id, mask: k.id });
+                }
+            });
         });
 
         return out.length ? { duration: m.duration, loop: m.loop, layers: out } : null;
@@ -14858,6 +15013,21 @@
         return st;
     }
 
+    // The box round group gid's layers where they show at t: each at its
+    // place, size and turn then (groupMotionAt()); null while none of them
+    // is away from its rest place, and without a group.
+    function groupBoxAt(layers, gid, t, end) {
+        var moved = false, list = (layers || []).filter(function (l) { return groupPath(l).indexOf(gid) >= 0; }).map(function (l) {
+            var st = groupMotionAt(layers, l, t, end), w = l.w * st.scale, h = l.h * st.scale;
+
+            moved = moved || !!(st.x || st.y);
+
+            return Object.assign({}, l, { x: l.x + l.w / 2 + st.x - w / 2, y: l.y + l.h / 2 + st.y - h / 2, w: w, h: h, rot: (Number(l.rot) || 0) + st.rot });
+        });
+
+        return moved ? bounds(list) : null;
+    }
+
     // The layers with group gid's key at t set by patch (keySet()).
     function groupKeySet(layers, gid, t, patch, end) {
         return groupFxSet(layers, gid, { keys: keySet({ anim: { keys: groupFx(layers, gid).keys } }, t, patch, end) });
@@ -14927,7 +15097,7 @@
         groupMake: groupMake, groupBreak: groupBreak, groupOfSelection: groupOfSelection, groupReorder: groupReorder,
         groupCopy: groupCopy, groupRows: groupRows, groupNumber: groupNumber, groupCan: groupCan,
         groupFx: groupFx, groupFxSet: groupFxSet, groupAlpha: groupAlpha, groupLook: groupLook, groupPicked: groupPicked, groupBox: groupBox,
-        groupScale: groupScale, groupTurn: groupTurn, groupMotionAt: groupMotionAt, groupKeySet: groupKeySet, groupKeyLayer: groupKeyLayer,
+        groupScale: groupScale, groupTurn: groupTurn, groupMotionAt: groupMotionAt, groupBoxAt: groupBoxAt, groupKeySet: groupKeySet, groupKeyLayer: groupKeyLayer,
         groupRecordApply: groupRecordApply, groupOwnPaths: groupOwnPaths, groupDropPaths: groupDropPaths, groupTrackRows: groupTrackRows
     };
 
@@ -15201,6 +15371,58 @@
         return c;
     }
 
+    // The mask m at playhead t on a timeline of end ms, a state as
+    // groupMotionAt() gives a drawn layer: its own keys and presets, its
+    // target's motion and its groups' keys, as place, size and turn alone.
+    // A mask cuts with its whole shape at every moment, so its opacity, a
+    // wipe, a drawn stroke and typed letters are left out, and past an end
+    // of its own (out.at) it stays where its exit left it.
+    function clipMotionAt(layers, m, t, end) {
+        var st;
+
+        if ((t !== null) && (t !== undefined) && (motionAt0(m && m.anim) !== null) && (t >= layerUntil(m, end))) {
+            m = clone(m);
+            m.anim.out.delay = end - layerUntil(m, end);
+            delete m.anim.out.at;
+        }
+
+        st = groupMotionAt(layers, m, t, end);
+
+        return Object.assign(motionRest(), { x: st.x, y: st.y, scale: st.scale, rot: st.rot });
+    }
+
+    // State st of layer l (motionAt()) as a matrix: moved by st.x, st.y,
+    // turned and scaled around the centre of l's box, as the stage and a
+    // frame's canvas place the layer.
+    function motionMatrix(l, st) {
+        var cx = (Number(l.x) || 0) + (Number(l.w) || 0) / 2, cy = (Number(l.y) || 0) + (Number(l.h) || 0) / 2;
+
+        return mul(mul(translate(cx + st.x, cy + st.y), rotate(st.rot)), mul(scale(st.scale), translate(-cx, -cy)));
+    }
+
+    // Whether a mask clipping l ever moves otherwise than l does, so that a
+    // file cannot carry the two in one moving group: a motion of the mask's
+    // own, or of l's own under a mask that stands still. A redaction never
+    // moves, nor does what clips it.
+    function clipApart(doc, l) {
+        var layers = (doc && doc.layers) || [], masks = clipMasks(layers, l), end = docMotion(doc).duration;
+
+        return !!l && (l.type !== 'redact') && masks.some(function (m) {
+            for (var i = 0; i <= SVG_MOTION_STEPS; i++) {
+                var t = Math.min(end - 1, end * i / SVG_MOTION_STEPS), a, b;
+
+                a = motionMatrix(l, groupMotionAt(layers, l, t, end));
+                b = motionMatrix(m, clipMotionAt(layers, m, t, end));
+
+                if (a.some(function (v, k) { return Math.abs(v - b[k]) > ((k < 4) ? 1e-6 : 1e-3); })) {
+                    return true;
+                }
+            }
+
+            return false;
+        });
+    }
+
     // The group path copies of list (duplicate, paste) are kept inside: the
     // groups around list down to the innermost clipping group that still
     // clips in layers and whose mask is not among them, so a copy made in a
@@ -15228,7 +15450,7 @@
     var CLIPMASK = {
         clipMaskable: clipMaskable, clipIsMask: clipIsMask, clipMaskLayer: clipMaskLayer, clipMasks: clipMasks, clipShows: clipShows,
         clipMake: clipMake, clipOfSelection: clipOfSelection, clipRelease: clipRelease, clipCan: clipCan, clipSolid: clipSolid,
-        clipCopyInto: clipCopyInto
+        clipCopyInto: clipCopyInto, clipMotionAt: clipMotionAt, clipApart: clipApart, motionMatrix: motionMatrix
     };
 
     // ---- ATTACH (pg_image_editor_layers.js, the menu, the Path tab) ----

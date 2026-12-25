@@ -19,7 +19,8 @@ module: gift_card_product_tax
 ## Which other ways write a product?
 - Products sheet: a new card in a file with no `taxable` column is stored untaxed, any other new product taxed; a value in the file is kept, and an empty cell is a no.
 - A duplicate copies the box of its source.
-- The API, the Workspace and the import of another shop's files have no gift card field: they cannot make a gift card product. `tests/gift_card_product_tax_test.php` turns red when one of them gains the field without asking `pg_new_product_defaults()`.
+- A new gift card product by a Workspace proposal starts untaxed unless the proposal says something of tax: `taxable`, a tax rate or a tax class (`ws_ps_new_taxable()`), and not shipped unless it says `shippable`; on a saved product the boxes stay as they are, and the assistant's guide says to give `taxable` false.
+- `PATCH /products/{id}/sale-settings` writes `gift_card` on a saved product only, so the box stays; the route's text says it. `POST /products` and the import of another shop's files have no gift card field. `tests/gift_card_product_tax_test.php` turns red when one of them gains the field without asking `pg_new_product_defaults()`.
 
 ## What does Site health say?
 - The tile "Taxed Gift Cards" counts the live gift card products that carry tax (Taxable on and a tax rate other than 0), names up to 20 and links each to Edit Product. No weight, no button. Nothing while the shop charges no tax or has no such product.

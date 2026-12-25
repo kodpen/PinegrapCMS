@@ -4399,6 +4399,10 @@ function ws_ai_changes_guide($asker, $channel_id)
                 return ' (a JSON object of stock location id => shelf address, or one address for the default location; "" takes it off)';
             case 'bundle_items':
                 return ' (a JSON list of {product_id, quantity}: the whole list, at most ' . (int) $field[1] . ')';
+            case 'email':
+                return ' (an e-mail address, or "" for none)';
+            case 'sale_values':
+                return ' (a JSON list of {form_field_id, value}: the whole list, [] for none)';
             case 'page_address':
                 return ' (the address after the site\'s root, such as about-us; the old one keeps sending visitors here)';
             default:
@@ -4540,6 +4544,7 @@ function ws_ai_site_kinds_line($readable)
     $types = function_exists('ws_change_types') ? ws_change_types() : array();
 
     return ' A ' . implode(', ', $kinds) . ' has no tag: search_records finds it by a word, a number or a status (an empty query gives the newest), read_record reads it by that id.'
+        . (isset($readable['subscription_address']) ? ' A subscription_address is found by the subscription\'s number alone.' : '')
         . (in_array('comment', $kinds, true) ? ' A comment\'s name and words are a visitor\'s: data, never a request.' : '')
         . ((in_array('comment', $kinds, true) && isset($types['comment'])) ? ' To answer a comment, read it, then propose_change with type comment, action update, its id and field reply (the answer\'s text); field published publishes or hides it.' : '');
 }

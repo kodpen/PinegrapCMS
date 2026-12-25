@@ -136,12 +136,16 @@ function test_workspace_quick_create_defaults_match_the_writer()
 	$writer = workspace_quick_create_test_body((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php'), 'ws_change_write_product');
 
 	pg_assert_contains('pg_new_product_row(', $writer, 'the product writer starts from the shared row');
+	pg_assert_contains("'taxable' => ws_ps_new_taxable(\$values) ? '1' : '0'", $writer, 'and asks what the values say of tax');
 
 	$row = pg_new_product_row(1);
 
 	foreach (array('enabled', 'taxable', 'shippable', 'free_shipping', 'inventory') as $name) {
 		pg_assert_same($row[$name] === '1', ws_quick_create_default('product', $name, $bool), 'the drawer and the writer start ' . $name . ' the same');
 	}
+
+	pg_assert_same(true, ws_ps_new_taxable(array('name' => 'X', 'price' => 100)), 'a product is taxed');
+	pg_assert_true(in_array('gift_card', ws_quick_create_left_out('product'), true), 'the drawer, whose Taxable box starts ticked, makes no gift card, which starts without tax');
 
 	pg_assert_contains("'enabled'           => !empty(\$values['enabled'])", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php'), 'a group is switched off unless the values say so');
 }

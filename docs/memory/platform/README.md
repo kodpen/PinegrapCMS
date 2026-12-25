@@ -38,7 +38,7 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 - `get-file-*`: 7 files.
 - `image-server-*`: 6 files.
 - `install-baseline-*`: 9 files.
-- `install-region-*`: 6 files.
+- `install-region-*`: 7 files.
 - `maintenance-mode-*`: 6 files.
 - `messages-area-*`: 8 files.
 - `new-site-*`: 6 files.
