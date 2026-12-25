@@ -114,6 +114,14 @@ div#pg-chat-site.pinegrap-chat-view-conv .pinegrap-chat-header {
     padding-right: 42px !important;
 }
 
+/* ── Long words ───────────────────────────────────────────────────────
+   Bootstrap's sheet for right to left leaves .text-break out. A word wider
+   than its box (a Latin company name, a code) breaks there too, once no
+   other break is left. */
+.text-break {
+    overflow-wrap: anywhere;
+}
+
 /* ── Icons that point sideways ────────────────────────────────────────
    Mirrored where the text around them runs from right to left. The drawing
    (::before) is turned and not the element, whose own transform a design may

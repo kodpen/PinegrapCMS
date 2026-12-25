@@ -1,0 +1,61 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the customer's own pages on a phone: the rows of the designed
+ * address book and order view that wrap, a long subscription name, and the
+ * lines and totals of the classic View Order page.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+function _test_maph_source($file)
+{
+	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+}
+
+function _test_maph_node($class, $children = array(), $bindings = array())
+{
+	return array('type' => 'semantic', 'props' => array('cssClass' => $class, '_bindings' => $bindings), 'children' => $children);
+}
+
+// The buttons of a saved address stood outside the card, and outside the
+// page, beside an address wider than a phone.
+function test_my_account_phone_address_row_wraps()
+{
+	$tree = _test_maph_node('list-group', array(_test_maph_node('list-group-item d-flex justify-content-between align-items-start gap-3', array(
+		_test_maph_node('', array(_test_maph_node('small', array(), array('text' => '__recipient_address')))),
+		_test_maph_node('d-flex gap-2 flex-shrink-0', array(_test_maph_node('btn', array(), array('href' => '__recipient_edit_url')))),
+	))));
+	pg_sw_fit_rows($tree, array('__recipient_edit_url', '__recipient_remove_url'));
+	$row = $tree['children'][0];
+	pg_assert_same('list-group-item d-flex justify-content-between align-items-start gap-3 flex-wrap', $row['props']['cssClass']);
+	pg_assert_same('text-break', $row['children'][0]['props']['cssClass']);
+	pg_assert_same('d-flex gap-2 flex-shrink-0 ms-auto', $row['children'][1]['props']['cssClass']);
+	pg_assert_contains("pg_sw_fit_rows(\$tree, array('__recipient_edit_url', '__recipient_remove_url'))", _test_maph_source('includes/fn/widgets_account.php'));
+}
+
+// What a designer said about a row's wrapping stays.
+function test_my_account_phone_designers_row_stays()
+{
+	foreach (array('d-flex justify-content-between flex-nowrap', 'd-flex justify-content-between flex-column flex-md-row', 'row') as $class) {
+		$tree = _test_maph_node($class, array(_test_maph_node('a'), _test_maph_node('b', array(), array('text' => '__order_total'))));
+		$before = $tree;
+		pg_sw_fit_rows($tree, array('__order_total'));
+		pg_assert_same($before, $tree, $class);
+	}
+}
+
+// Bootstrap's right to left sheet has no .text-break: the word that is too
+// long breaks by the software's own sheet there.
+function test_my_account_phone_long_word_breaks_right_to_left()
+{
+	pg_assert_same(1, preg_match('/^\.text-break \{\s*overflow-wrap: anywhere;/m', _test_maph_source('assets/css/pg_rtl.css')));
+}

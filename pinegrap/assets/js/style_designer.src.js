@@ -83367,8 +83367,8 @@ const StyleDesigner = (function () {
                 // edits one. Posts to update_address_book.php.
                 var abId = 'f_' + Math.random().toString(36).slice(2, 7);
                 var abLoop = createNode('loop_area', {}, [
-                    createNode('semantic', { tag: 'div', cssClass: 'list-group-item d-flex justify-content-between align-items-start gap-3', customName: _sdT('Recipient') }, [
-                        createNode('semantic', { tag: 'div', cssClass: '', customName: _sdT('Address') }, [
+                    createNode('semantic', { tag: 'div', cssClass: 'list-group-item d-flex justify-content-between align-items-start gap-3 flex-wrap', customName: _sdT('Recipient') }, [
+                        createNode('semantic', { tag: 'div', cssClass: 'text-break', customName: _sdT('Address') }, [
                             createNode('content', { contentType: 'paragraph', text: _sdT('Ship-to name'), cssClass: 'fw-semibold mb-0',
                                 _bindings: { text: '__recipient_name' } }),
                             createNode('content', { contentType: 'paragraph', text: _sdT('Full name'), cssClass: 'small mb-0',
@@ -83378,7 +83378,7 @@ const StyleDesigner = (function () {
                             createNode('content', { contentType: 'paragraph', text: _sdT('Phone'), cssClass: 'small text-muted mb-0',
                                 _bindings: { text: '__recipient_phone' } })
                         ]),
-                        createNode('semantic', { tag: 'div', cssClass: 'd-flex gap-2 flex-shrink-0', customName: _sdT('Actions') }, [
+                        createNode('semantic', { tag: 'div', cssClass: 'd-flex gap-2 flex-shrink-0 ms-auto', customName: _sdT('Actions') }, [
                             createNode('content', { contentType: 'link', text: _sdT('Edit'), href: '#', cssClass: 'btn btn-sm btn-outline-primary',
                                 _bindings: { href: '__recipient_edit_url' } }),
                             createNode('content', { contentType: 'link', text: _sdT('Remove'), href: '#', cssClass: 'btn btn-sm btn-outline-danger',

@@ -1317,6 +1317,8 @@ function _render_system_widget_address_book($tree_json, $widget_id, $cfg = array
     pg_sa_state_list_fit($tree, 'state');
     $place = _pg_acct_states();
     pg_sa_address_labels($tree, '', $values['country']);
+    // A long address leaves no room for its buttons on a phone.
+    pg_sw_fit_rows($tree, array('__recipient_edit_url', '__recipient_remove_url'));
     $fill = $values;
     unset($fill['state']);
     _pg_acct_fill_values($tree, $fill, array(
