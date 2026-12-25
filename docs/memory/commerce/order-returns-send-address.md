@@ -14,6 +14,9 @@ module: returns
 - The sample street line an installation wrote ("1234 Any Street", in Turkish "1234 bir mahalle ve sokak") counts as none: `pg_return_sample_address_line()`.
 - It is read when the text is made: the mail keeps the address of that day, the order page shows today's.
 
+## What when the parcel came back uncollected?
+- Every parcel of the delivery is returned (`pg_return_came_back()`): the mail and the order page say there is nothing to send, no carrier, code or address, and the approval needs no note.
+
 ## What does whoever approves see?
 - Under the carrier and code of **Answer the Request** (`view_return.php`), while there is no code: the address the customer will be told, so the note is needed only for what differs.
 

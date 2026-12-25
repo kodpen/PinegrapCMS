@@ -22,6 +22,8 @@ description: Bug hunt 2026-12-23: hours recorded on Workspace tasks and billed f
 - A purchase order's lines come free by themselves when the invoice is cancelled, as nobody types them again by hand. Hours are often typed again on another invoice by hand; freed by themselves they would be offered, and billed, a second time.
 - So they have to be seen: the invoice's row on the card says they are not billed, and the draft form names their count and time (`ws_task_time_held_note()`). The card lists the latest twenty invoices and every older one that holds such time.
 
+- A line given back whole with a return invoice frees its hours too: `law-office-hours-hunt.md`.
+
 ## What does the mark on a line not cover?
 - An invoice none of whose lines carries a mark says nothing: drafts made before #19132, a draft whose lines were all replaced, or one whose lines were sent again over the API.
 

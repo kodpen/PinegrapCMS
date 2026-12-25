@@ -228,7 +228,7 @@ if (!$_POST) {
         $rows = pg_list_run_csv_rows($handle, $separator, '\\', 1 + pg_csv_row_lines($columns));
         $keys = array_keys($read_columns($columns));
         $run = pg_list_run_file('key_codes', $user, $_FILES['file'], $columns, '\\', lang('Import Key Codes'),
-            array('read' => $csv_read), array('rows' => $rows, 'keys' => $keys));
+            $csv_read, array(), array('rows' => $rows, 'keys' => $keys));
     }
 
     if ($run['refusal'] !== '') {
@@ -241,7 +241,6 @@ if (!$_POST) {
     }
 
     $column_names = $read_columns($run['head']['columns']);
-    $csv_read = $run['head']['read'];
     $run_refusal = pg_list_run_begin($run, $rows ?? null, $keys ?? array(), array(
         'added' => 0,
         'changed' => 0,
@@ -404,10 +403,6 @@ if (!$_POST) {
 
     foreach (pg_list_run_result($run, array())['notices'] as $notice) {
         $liveform_view_key_codes->add_notice(h($notice));
-    }
-
-    if (pg_csv_read_text($csv_read) !== '') {
-        $liveform_view_key_codes->add_notice(h(pg_csv_read_text($csv_read)));
     }
 
     $liveform->remove_form();

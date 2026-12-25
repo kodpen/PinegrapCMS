@@ -720,6 +720,24 @@ function erp_profit_margin_text($margin)
 }
 
 /**
+ * The line under the dashboard's net profit: the margin, and how many lines
+ * have no known cost, as Profit and loss says in its own note. Without it a
+ * month of goods sold before their purchase invoice reads as all profit. Pure.
+ *
+ * @param float|null $margin          erp_profit_margin()
+ * @param int        $uncosted_lines  erp_profit_report()['uncosted_lines']
+ * @return string
+ */
+function erp_profit_month_note($margin, $uncosted_lines)
+{
+    $text = erp_profit_margin_text($margin);
+
+    return ((int) $uncosted_lines > 0)
+        ? lang(array('string' => 'Margin {var:1}, too high: no cost known for {var:2} line(s)', 'vars' => array($text, (int) $uncosted_lines)))
+        : lang(array('string' => 'Margin {var:1}', 'vars' => $text));
+}
+
+/**
  * The ERP accounts among the By account rows. Pure.
  *
  * @param array $accounts  rows with account_id, 0 for a customer without an account
@@ -1514,6 +1532,84 @@ function erp_profit_order_lines($from, $to, $ids = null)
 }
 
 /**
+ * The rows of the workbook's first sheet: the period, then every row the
+ * statement of erp_profit.php draws, in its order and with its words; a row
+ * the screen leaves out is left out here too. The rows the screen draws small
+ * open the row above and are no part of the sum: they start with spaces.
+ *
+ * @param array $report           erp_profit_report()
+ * @param int   $gift_cards_sold  pg_gift_card_sales_between() of its days
+ * @return array [label, amount, margin where the screen shows one]
+ */
+function erp_profit_summary_rows($report, $gift_cards_sold)
+{
+    $totals = $report['totals'];
+    $detail = '    ';
+    $margin = function ($profit) use ($totals) {
+        $value = erp_profit_margin($profit, $totals['revenue']);
+
+        return ($value !== null) ? (float) $value : '';
+    };
+
+    $rows = array(
+        array(lang('Period'), array('t' => 'date', 'v' => (string) $report['from'])),
+        array('', array('t' => 'date', 'v' => (string) $report['to'])),
+        array(lang('Sales'), $totals['sales']),
+    );
+
+    if (!empty($report['orders']['included'])) {
+        $rows[] = array(lang('Completed orders without an invoice'), $totals['order_sales']);
+    }
+
+    $rows[] = array(lang('Returns'), -$totals['returns']);
+    $rows[] = array(lang('Net sales'), $totals['revenue']);
+
+    if ((int) $gift_cards_sold !== 0) {
+        $rows[] = array($detail . lang('Gift cards sold, not in net sales'), (int) $gift_cards_sold);
+    }
+
+    $rows[] = array(lang('Cost of goods sold'), -$totals['cogs']);
+
+    if ((int) $totals['cogs_estimated'] !== 0) {
+        $rows[] = array($detail . lang('Of the cost of goods, estimated at today\'s average cost'), $totals['cogs_estimated']);
+    }
+
+    $lost_parts = erp_profit_goods_lost_parts($report['goods_lost']);
+
+    if ($lost_parts) {
+        $rows[] = array(lang('Goods lost'), -$totals['goods_lost']);
+
+        foreach ($lost_parts as $part) {
+            $rows[] = array($detail . $part['label'], -$part['amount']);
+        }
+    }
+
+    $rows[] = array(lang('Gross profit'), $totals['gross'], $margin($totals['gross']));
+    $rows[] = array(lang('Costs from purchase invoices'), -$totals['purchase_costs']);
+    $rows[] = array(lang('Expenses'), -$totals['expenses']);
+
+    foreach ((array) ($report['expenses']['categories'] ?? array()) as $category) {
+        $rows[] = array($detail . trim($category['name'] . ' ' . $category['code']), -$category['cost']);
+    }
+
+    if ((int) $totals['given_up'] !== 0) {
+        $rows[] = array(lang('Small remainders given up'), -$totals['given_up']);
+    }
+
+    if ((int) $report['exchange_rows'] > 0) {
+        $rows[] = array(lang('Exchange difference (realised)'), $totals['exchange_difference']);
+    }
+
+    if ((int) $report['rounding_rows'] > 0) {
+        $rows[] = array(lang('Cash rounding'), $totals['cash_rounding']);
+    }
+
+    $rows[] = array(lang('Net profit'), array('t' => 'money_bold', 'v' => $totals['net']), $margin($totals['net']));
+
+    return $rows;
+}
+
+/**
  * The report as a workbook: the summary, the months, the products, the
  * accounts and the expense categories.
  *
@@ -1527,45 +1623,13 @@ function erp_profit_workbook($report, $path)
     $money = function ($label, $width = 16) use ($base) {
         return array('label' => $label . ' (' . $base . ')', 'type' => 'money', 'width' => $width);
     };
-    $totals = $report['totals'];
 
-    $summary_rows = array(
-        array(lang('Period'), array('t' => 'date', 'v' => (string) $report['from'])),
-        array('', array('t' => 'date', 'v' => (string) $report['to'])),
-        array(lang('Sales'), $totals['sales']),
-        array(lang('Completed orders without an invoice'), $totals['order_sales']),
-        array(lang('Returns'), -$totals['returns']),
-        array(lang('Net sales'), $totals['revenue']),
-        array(lang('Cost of goods sold'), -$totals['cogs']),
-        array(lang('Goods lost'), -$totals['goods_lost']),
-        array(lang('Gross profit'), $totals['gross']),
-        array(lang('Costs from purchase invoices'), -$totals['purchase_costs']),
-        array(lang('Expenses'), -$totals['expenses']),
-        array(lang('Small remainders given up'), -$totals['given_up']),
-    );
+    // The gift cards sold are asked as the screen asks them, for the same days.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_sales.php');
+    $summary_rows = erp_profit_summary_rows($report, pg_gift_card_sales_between($report['from'], $report['to']));
 
-    // A shop that keeps one currency has no such line and no such column.
     $has_exchange = ((int) $report['exchange_rows'] > 0);
-
-    if ($has_exchange) {
-        $summary_rows[] = array(lang('Exchange difference (realised)'), $totals['exchange_difference']);
-    }
-
     $has_rounding = ((int) $report['rounding_rows'] > 0);
-
-    if ($has_rounding) {
-        $summary_rows[] = array(lang('Cash rounding'), $totals['cash_rounding']);
-    }
-
-    $summary_rows[] = array(lang('Net profit'), array('t' => 'money_bold', 'v' => $totals['net']));
-
-    if ((int) $totals['cogs_estimated'] !== 0) {
-        $summary_rows[] = array(lang('Of the cost of goods, estimated at today\'s average cost'), $totals['cogs_estimated']);
-    }
-
-    foreach (erp_profit_goods_lost_parts($report['goods_lost']) as $part) {
-        $summary_rows[] = array(lang(array('string' => 'Of the goods lost: {var:1}', 'vars' => array($part['label']))), -$part['amount']);
-    }
 
     if ((int) $report['uncosted_lines'] > 0) {
         $summary_rows[] = array(lang('Lines of products with no cost known (profit overstated)'), array('t' => 'int', 'v' => (int) $report['uncosted_lines']));
@@ -1580,6 +1644,7 @@ function erp_profit_workbook($report, $path)
     $sheets['summary'] = array('title' => lang('Profit and loss'), 'columns' => array(
         array('label' => lang('Line item'), 'type' => 'text', 'width' => 44),
         $money(lang('Amount'), 20),
+        array('label' => lang('Margin (%)'), 'type' => 'number', 'width' => 12),
     ), 'rows' => $summary_rows, 'filter' => false);
 
     $month_rows = array();

@@ -351,15 +351,13 @@ if (!$_POST && isset($record_import['main'])) {
             if (!$run) {
                 $keys = array_merge(array_column($fields, 'key'), ($status_key === false) ? array() : array($status_key));
                 $rows = pg_list_run_form_rows($handle, $separator, $columns);
-                $run = pg_list_run_file('submitted_forms', $user, $_FILES['file'], $columns, '\\', lang('Import Submitted Forms'), array(
-                    'read'    => $csv_read,
+                $run = pg_list_run_file('submitted_forms', $user, $_FILES['file'], $columns, '\\', lang('Import Submitted Forms'), $csv_read, array(
                     'numbers' => pg_number_separators(),
                     'fields'  => array_column($fields, 'id', 'key'),
                     'notes'   => $notes,
                 ), array('rows' => $rows, 'keys' => $keys));
             }
 
-            $csv_read = $run['head']['read'];
             $run_refusal = ($run['refusal'] !== '') ? $run['refusal'] : pg_list_run_begin($run, $rows ?? null, $keys ?? array(), array(
                 'imported' => 0,
                 'forms' => array(),
@@ -610,10 +608,6 @@ if (!$_POST && isset($record_import['main'])) {
         log_activity(lang(array('string'=>'{var:1} submitted form(s) were imported','vars'=>$imported_submitted_forms)), $_SESSION['sessionusername']);
 
         $liveform->add_notice(lang(array('string'=>'{var:1} submitted form(s) have been imported.','vars'=>$imported_submitted_forms)) );
-
-        if (pg_csv_read_text($csv_read) !== '') {
-            $liveform->add_notice(h(pg_csv_read_text($csv_read)));
-        }
 
         foreach (pg_list_run_result($run, array())['notices'] as $notice) {
             $liveform->add_notice(h($notice));

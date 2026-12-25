@@ -83,7 +83,7 @@ function test_catalog_converted_surround()
 	pg_assert_false(strpos($found, 'Sorry') !== false, 'no words for no result');
 	$none = _pg_sw_resolve_visibility($static, pg_catalog_listing_flags(0, false, array()));
 	pg_assert_false(strpos($none, '<!--pg-loop-slot-->') !== false, 'no list\'s place');
-	pg_assert_true(strpos($none, 'no products were found in this product proup') !== false, 'the words for an empty group');
+	pg_assert_true(strpos($none, 'no products were found in this product group') !== false, 'the words for an empty group');
 	pg_assert_false(strpos($none, 'containing') !== false, 'not those of a search');
 	pg_assert_false(strpos($none, 'currency_id') !== false, 'no currency choice');
 }

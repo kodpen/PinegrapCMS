@@ -24,14 +24,15 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_records.php');
 
 /**
  * The choices of a posted import form, to go on with: neither its token nor
- * the fields of the questions asked in between.
+ * the fields of the questions asked in between, nor the character set, as the
+ * rows are kept as they were read.
  *
  * @param array $post
  * @return array
  */
 function pg_list_run_choices(array $post)
 {
-    return array_diff_key($post, array_flip(array('token', 'pg_sheet', 'pg_sheet_token', 'submit_import', 'saved_once_key', 'list_run', 'list_run_answer')));
+    return array_diff_key($post, array_flip(array('token', 'pg_sheet', 'pg_sheet_token', 'submit_import', 'saved_once_key', 'list_run', 'list_run_answer', 'encoding')));
 }
 
 /**
@@ -48,6 +49,26 @@ function pg_list_run_same_choices(array $first, array $second)
     ksort($second);
 
     return $first === $second;
+}
+
+/**
+ * Whether a file sent again is read as the rows kept of its first time were.
+ * A guess keeps the lines that are UTF-8 by themselves and a pick does not,
+ * so the two differ in the same set too. Pure.
+ *
+ * @param array|null $first pg_csv_read_state(), null for a run kept without it
+ * @param array|null $now
+ * @return bool
+ */
+function pg_list_run_same_set($first, $now)
+{
+    $picked = (($now['source'] ?? '') === 'pick');
+
+    if (!is_array($first) || !is_array($now)) {
+        return !$picked;
+    }
+
+    return ($first['encoding'] === $now['encoding']) && (($now['encoding'] === 'utf-8') || (($first['source'] === 'pick') === $picked));
 }
 
 /**
@@ -165,12 +186,13 @@ function pg_list_run_unseen($kind, $token)
  * @param array  $columns its headings
  * @param string $escape  how its backslashes are read
  * @param string $title   the screen's title
- * @param array  $read    what else the screen needs to go on, into the head
+ * @param array|null $read what it was read as (pg_csv_read_state())
+ * @param array  $more    what else the screen needs to go on, into the head
  * @param array  $again   'rows' and 'keys' as for pg_list_run_begin(), kept
  *                        while the person is asked, for Begin Again
  * @return array as pg_list_run_answer(), 'answer' new
  */
-function pg_list_run_file($kind, $user, $upload, array $columns, $escape, $title, array $read = array(), array $again = array())
+function pg_list_run_file($kind, $user, $upload, array $columns, $escape, $title, $read = null, array $more = array(), array $again = array())
 {
     $run = array('answer' => 'new', 'refusal' => '', 'token' => '', 'lock' => null, 'head' => array(
         'kind'        => $kind,
@@ -181,7 +203,8 @@ function pg_list_run_file($kind, $user, $upload, array $columns, $escape, $title
         'date_format' => DATE_FORMAT,
         'marks'       => pg_list_run_marks($kind),
         'post'        => pg_list_run_choices($_POST),
-    ) + $read);
+        'read'        => $read,
+    ) + $more);
 
     // Without a folder of its own the import runs as one that cannot go on.
     if (pg_list_run_directory() === '') {
@@ -213,7 +236,7 @@ function pg_list_run_file($kind, $user, $upload, array $columns, $escape, $title
         }
 
         fclose($run['lock']);
-        echo pg_list_run_question($old, $title);
+        echo pg_list_run_question($old, $title, $read, $again !== array());
         exit();
     }
 
@@ -255,11 +278,16 @@ function pg_list_run_state_text(array $run)
  *
  * @param array  $run   pg_list_run_unfinished()
  * @param string $title the screen's title
+ * @param array|null $read what the file was read as now; in another set than
+ *                         the first time, the rows kept cannot be begun again
+ * @param bool   $again whether the rows as they were read now are kept too
  * @return string HTML
  */
-function pg_list_run_question(array $run, $title)
+function pg_list_run_question(array $run, $title, $read = null, $again = false)
 {
-    $same = pg_list_run_same_choices($run['post'], pg_list_run_choices($_POST));
+    $same_set = pg_list_run_same_set($run['read'] ?? null, $read);
+    $same = pg_list_run_same_choices($run['post'], pg_list_run_choices($_POST)) && ($same_set || !$again);
+    $same_set = $same_set || $again;
     $url = pg_list_run_url($run['kind']);
 
     return pg_page_shell(array(
@@ -278,10 +306,14 @@ function pg_list_run_question(array $run, $title)
             <h2 class="pg-title-section mb-4 text-break" id="pg_list_run_file">' . h($run['name']) . '</h2>
             <p class="text-break">' . h(pg_list_run_state_text($run)) . '</p>
             <p class="pg-field-help">' . h(lang('Continue: the rows that are done are not imported a second time.') . ($same ? '' : ' ' . lang('The choices of the first time stay in force, not the ones you made now.'))) . '</p>
-            <p class="pg-field-help">' . h(lang('Begin Again: every row is imported anew with the choices you made now, also the ones that are done.')) . '</p>
+            <p class="pg-field-help">' . h($same_set
+                ? lang('Begin Again: every row is imported anew with the choices you made now, also the ones that are done.')
+                : lang('The file is now read in another character set than the first time. Continue goes on in the first one. To import it in the other one, give this import up and send the file again; the rows that are done stay.')) . '</p>
             <div class="d-flex flex-wrap gap-3 mt-5">
                 <button type="submit" class="pg-button pg-button-fill" name="list_run_answer" value="go">' . h(lang('Continue')) . '</button>
-                <button type="submit" class="pg-button pg-button-quiet" name="list_run_answer" value="again">' . h(lang('Begin Again')) . '</button>
+                ' . ($same_set
+                    ? '<button type="submit" class="pg-button pg-button-quiet" name="list_run_answer" value="again">' . h(lang('Begin Again')) . '</button>'
+                    : '<button type="submit" class="pg-button pg-button-danger" name="list_run_answer" value="drop">' . h(lang('Give Up')) . '</button>') . '
                 <a class="pg-button pg-button-quiet" href="' . h($url) . '">' . h(lang('Cancel')) . '</a>
             </div>
         </section>
@@ -327,7 +359,8 @@ function pg_list_run_notes($kind, $user)
 }
 
 /**
- * What the result adds for a run that was cut off and went on.
+ * What the result adds: the character set the file was read as, and what is
+ * to say of a run that was cut off and went on.
  *
  * @param array $run
  * @param array $cut_groups pg_list_run_announce()
@@ -335,7 +368,8 @@ function pg_list_run_notes($kind, $user)
  */
 function pg_list_run_result(array $run, array $cut_groups)
 {
-    $result = array('notices' => array(), 'warnings' => array());
+    $set = pg_csv_read_text($run['head']['read'] ?? null);
+    $result = array('notices' => ($set === '') ? array() : array($set), 'warnings' => array());
 
     if ($run['resumed']) {
         $result['notices'][] = lang('This import was cut off and continued. The figures are of the whole file.');

@@ -119,6 +119,22 @@ function ws_parts()
                 'approvals',
             ),
         ),
+        // The general job's looks: is anything due? Its passes take the whole
+        // module, loaded by job.php behind a look that says yes; only the link
+        // previews run on the part.
+        'job' => array(
+            'doors' => array(
+                'ws_ready', 'ws_enabled', 'ws_scheduled_due', 'ws_flows_ready',
+                'ws_agent_wakes_due', 'ws_agent_waiting_due', 'ws_ref_sources_backfill_due',
+                'ws_link_preview_due', 'ws_link_preview_run', 'ws_mail_send_orphans_due',
+                'ws_mail_later_due',
+            ),
+            'files' => array(
+                'access', 'frame', 'refs', 'agents', 'eras', 'link_preview', 'interact',
+                'personal_plans', 'reminders', 'watch', 'scheduled', 'flows', 'flow_runs',
+                'approvals', 'acks', 'mail_later', 'mail_remind', 'job_looks',
+            ),
+        ),
     );
 }
 

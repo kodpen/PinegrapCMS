@@ -35,7 +35,7 @@ function test_wine_shop_dashboard_stock_counts_the_parts_alone()
 	pg_assert_contains("\$counted = 'products.inventory = 1' . (pg_bundles_ready() ? ' AND products.bundle = 0' : '');", $body);
 	pg_assert_same(3, substr_count($body, 'CASE WHEN " . $counted . " THEN'), 'products, pieces and value count the same products');
 	pg_assert_same(false, strpos($body, 'CASE WHEN products.inventory = 1 THEN'), 'no figure counts a bundle');
-	pg_assert_contains("CASE WHEN products.out_of_stock = '1' THEN 1", $body, 'a bundle out of stock is still not selling');
+	pg_assert_contains('CASE WHEN " . pg_product_out_of_stock_where() . " THEN 1', $body, 'a bundle out of stock is still not selling');
 }
 
 // A case has no purchase of its own: a cost typed for it would put the same

@@ -326,9 +326,16 @@ function pg_drawing_3d_settle($doc, $keep, $seconds = 20, array $context = array
             }
 
             if ($file !== null) {
+                $change = $layer->drawing3d->change ?? null;
                 $layer->src = $file['url'];
                 $layer->fileId = (int) $file['id'];
                 $layer->drawing3d = (object) $told['field'];
+
+                // Changed by hand and not drawn yet: the canvas orders it.
+                if (is_string($change)) {
+                    $layer->drawing3d->change = $change;
+                }
+
                 $changed++;
             } elseif (in_array($told['state'], array('refused', 'failed'), true)) {
                 unset($layer->drawing3d->want);

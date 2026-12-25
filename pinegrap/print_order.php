@@ -189,7 +189,7 @@ if ($order_awaiting_payment) {
     } else {
         $part_payment = pg_order_part_payment_of($row);
         $output_status_note = ' (' . (is_array($part_payment)
-            ? lang('Partially paid') . '; ' . lang('Still to be paid') . ': ' . h(pg_order_money($row, $part_payment['left']))
+            ? lang('Partially paid') . (($part_payment['left'] > 0) ? '; ' . lang('Still to be paid') . ': ' . h(pg_order_money($row, $part_payment['left'])) : '')
             : pg_order_offline_unpaid_label($row)) . ')';
     }
 }

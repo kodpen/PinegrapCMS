@@ -617,9 +617,10 @@ function ws_scheduled_record_types()
  *
  * kind: count | money | minutes. scope: '' | channel (a channel's tasks only) |
  * threshold (a number the count is measured against). right: what the
- * creator must be able to see.
+ * creator must be able to see. help: what is counted, for a count its label
+ * does not tell.
  *
- * @return array key => label, kind, scope, right, group
+ * @return array key => label, kind, scope, right, group, help (optional)
  */
 function ws_scheduled_metrics()
 {
@@ -634,7 +635,8 @@ function ws_scheduled_metrics()
         'tasks_overdue'     => array('label' => lang('Overdue tasks'), 'kind' => 'count', 'scope' => 'channel', 'right' => '', 'group' => 'work'),
         'tasks_due_today'   => array('label' => lang('Tasks due today'), 'kind' => 'count', 'scope' => 'channel', 'right' => '', 'group' => 'work'),
         'tasks_done_today'  => array('label' => lang('Tasks done today'), 'kind' => 'count', 'scope' => 'channel', 'right' => '', 'group' => 'work'),
-        'forms_new'         => array('label' => lang('New form submissions since the last run'), 'kind' => 'count', 'scope' => '', 'right' => 'forms', 'group' => 'web'),
+        'forms_new'         => array('label' => lang('New form submissions since the last run'), 'kind' => 'count', 'scope' => '', 'right' => 'forms', 'group' => 'web',
+            'help' => lang('What visitors and customers sent. A record staff made or imported is not counted, unless it was made for a customer.')),
         'comments_pending'  => array('label' => lang('Comments waiting for approval'), 'kind' => 'count', 'scope' => '', 'right' => '', 'group' => 'web'),
         'visitors_yesterday' => array('label' => lang('Visitors yesterday'), 'kind' => 'count', 'scope' => '', 'right' => '', 'group' => 'web'),
         'views_yesterday'   => array('label' => lang('Page views yesterday'), 'kind' => 'count', 'scope' => '', 'right' => '', 'group' => 'web'),
@@ -776,7 +778,9 @@ function ws_scheduled_metric_value($viewer, $key, $param = 0, $since = 0)
             break;
 
         case 'forms_new':
-            $value = (int) db_value("SELECT COUNT(*) FROM forms WHERE complete = '1' AND submitted_timestamp > '" . $since . "'");
+            // What visitors sent, counted from the second after the last run.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_visitor.php');
+            $value = pg_form_visitor_count($since + 1)['count'];
             break;
 
         case 'comments_pending':
@@ -3718,6 +3722,30 @@ function ws_scheduled_set_status($viewer, $row, $to)
 // ─── Running ────────────────────────────────────────────────────────────
 
 /**
+ * The scheduled actions whose time has come: the condition of the look
+ * (ws_scheduled_due()) and of the pass (ws_scheduled_run()).
+ *
+ * @param int $now
+ * @return string SQL
+ */
+function ws_scheduled_due_where($now)
+{
+    return "status = 'active' AND next_run_at > 0 AND next_run_at <= '" . (int) $now . "'
+        AND running_at < '" . ((int) $now - WS_SCHEDULED_LOCK) . "'" . ws_scheduled_running_only() . ws_scheduled_creator_enabled_only();
+}
+
+/**
+ * The queued starts whose time has come, for the same two.
+ *
+ * @param int $now
+ * @return string SQL
+ */
+function ws_scheduled_queue_due_where($now)
+{
+    return "status = 'waiting' AND due_at <= '" . (int) $now . "'" . ws_scheduled_queue_running_only();
+}
+
+/**
  * Is something due? Indexed reads, for ws_sync to tell an open screen to
  * start a run, and for the general job. With the Workspace off only what
  * flows run is asked about (ws_scheduled_running_only()).
@@ -3753,13 +3781,12 @@ function ws_scheduled_due()
     $now = time();
 
     if (db_value("SELECT id FROM ws_scheduled_actions
-        WHERE status = 'active' AND next_run_at > 0 AND next_run_at <= '" . $now . "'
-        AND running_at < '" . ($now - WS_SCHEDULED_LOCK) . "'" . ws_scheduled_running_only() . ws_scheduled_creator_enabled_only() . " LIMIT 1")) {
+        WHERE " . ws_scheduled_due_where($now) . " LIMIT 1")) {
         return true;
     }
 
     return ws_scheduled_chains_ready()
-        && (bool) db_value("SELECT id FROM ws_scheduled_queue WHERE status = 'waiting' AND due_at <= '" . $now . "'" . ws_scheduled_queue_running_only() . " LIMIT 1");
+        && (bool) db_value("SELECT id FROM ws_scheduled_queue WHERE " . ws_scheduled_queue_due_where($now) . " LIMIT 1");
 }
 
 /**
@@ -3824,8 +3851,7 @@ function ws_scheduled_run($limit = WS_SCHEDULED_BATCH, $flow_budget = 0)
     $left = max(1, (int) $limit);
 
     foreach ((array) db_values("SELECT id FROM ws_scheduled_actions
-        WHERE status = 'active' AND next_run_at > 0 AND next_run_at <= '" . $now . "'
-        AND running_at < '" . ($now - WS_SCHEDULED_LOCK) . "'" . ws_scheduled_running_only() . ws_scheduled_creator_enabled_only() . "
+        WHERE " . ws_scheduled_due_where($now) . "
         ORDER BY next_run_at LIMIT " . $left) as $id) {
 
         $status = ws_scheduled_execute((int) $id, false);
@@ -3846,7 +3872,7 @@ function ws_scheduled_run($limit = WS_SCHEDULED_BATCH, $flow_budget = 0)
     // Round by round: a start written by this run with no wait is read in
     // the next round, as long as the batch has room.
     for ($round = 0; ($round < WS_SCHEDULED_CHAIN_DEPTH) && ($left > 0); $round++) {
-        $queue = (array) db_items("SELECT * FROM ws_scheduled_queue WHERE status = 'waiting' AND due_at <= '" . time() . "'" . ws_scheduled_queue_running_only() . " ORDER BY due_at, id LIMIT " . max(1, $left));
+        $queue = (array) db_items("SELECT * FROM ws_scheduled_queue WHERE " . ws_scheduled_queue_due_where(time()) . " ORDER BY due_at, id LIMIT " . max(1, $left));
 
         if (empty($queue)) {
             break;

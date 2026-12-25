@@ -344,10 +344,10 @@ function test_list_import_run_begins_again_with_the_rows_of_this_time()
 	pg_list_run_next($run);
 	list_import_run_test_cut($run);
 
-	$head = array('kind' => 'submitted_forms', 'post' => array('encoding' => 'windows-1254')) + $run['head'];
+	$head = array('kind' => 'submitted_forms', 'post' => array('custom_form_page_id' => '5')) + $run['head'];
 	pg_assert_true(pg_list_run_keep_again(array('token' => $token, 'head' => array('total' => 0) + $head), array(2 => array('Ann', 'x', 'Şule'), 3 => array('Bob', 'x', 'Işık')), array(2)));
 	$again = pg_list_run_again_head($token);
-	pg_assert_same(array(2, 'windows-1254'), array($again['total'], $again['post']['encoding']), 'what it was read as');
+	pg_assert_same(array(2, '5'), array($again['total'], $again['post']['custom_form_page_id']), 'what it was read as');
 	pg_assert_same(1, pg_list_run_unfinished($token)['done'], 'the run waits as it was');
 
 	$run = array('answer' => 'again', 'refusal' => '', 'token' => $token, 'lock' => pg_list_run_lock($token), 'head' => $again);

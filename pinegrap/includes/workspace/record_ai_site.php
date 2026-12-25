@@ -541,6 +541,7 @@ function ws_record_site_return_search(&$state, $try)
 
     $rows = (array) api_rows('SELECT * FROM order_returns' . (empty($where) ? '' : ' WHERE ' . implode(' AND ', $where))
         . ' ORDER BY id DESC LIMIT ' . (int) WS_RECORD_SITE_MAX);
+    $rows = pg_return_rows_waived($rows);
     $items = pg_return_items_of(array_map(function ($row) {
         return (int) $row['id'];
     }, $rows));
@@ -549,7 +550,7 @@ function ws_record_site_return_search(&$state, $try)
     foreach ($rows as $row) {
         $row['items'] = $items[(int) $row['id']] ?? array();
         $line = ws_record_site_return_line($row, WS_RECORD_SITE_SHORT);
-        $out[] = array_intersect_key($line, array_flip(array('type', 'id', 'order', 'status', 'status_label', 'reason_label', 'customer_note', 'requested_at', 'modified_at')));
+        $out[] = array_intersect_key($line, array_flip(array('type', 'id', 'order', 'status', 'status_label', 'reason_label', 'without_goods', 'customer_note', 'requested_at', 'modified_at')));
         ws_record_site_seen($state, 'return', (int) $row['id']);
         ws_ai_seen_add($state, $line['order']);
     }

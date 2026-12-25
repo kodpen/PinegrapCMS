@@ -22,6 +22,12 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_dates.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_import.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_payments_file.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_import.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_screen.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/import.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/bank_import.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/translate/jobs.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes_io.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes_html.php');
 require_once(PG_FUNCTIONS_DIR . '/import_products_f.php');
 
 // Which file opens an upload, the screen with its form and the file that
@@ -29,9 +35,11 @@ require_once(PG_FUNCTIONS_DIR . '/import_products_f.php');
 function csv_set_on_import_forms_doors()
 {
 	return array(
+		'import_contacts.php'                 => array('import_contacts.php', 'includes/fn/list_import_run_screen.php'),
+		'import_users.php'                    => array('import_users.php', 'includes/fn/list_import_run_screen.php'),
 		'import_products.php'                 => array('import_products.php', 'import_products.php'),
-		'import_submitted_forms.php'          => array('import_submitted_forms.php', 'import_submitted_forms.php'),
-		'import_key_codes.php'                => array('import_key_codes.php', 'import_key_codes.php'),
+		'import_submitted_forms.php'          => array('import_submitted_forms.php', 'includes/fn/list_import_run_screen.php'),
+		'import_key_codes.php'                => array('import_key_codes.php', 'includes/fn/list_import_run_screen.php'),
 		'import_email_campaign_profiles.php'  => array('import_email_campaign_profiles.php', 'import_email_campaign_profiles.php'),
 		'includes/fn/shipping_import.php'     => array('import_shipments.php', 'includes/fn/shipping_import.php'),
 		'includes/fn/order_payments_file.php' => array('import_payments.php', 'import_payments.php'),
@@ -46,9 +54,33 @@ function csv_set_on_import_forms_doors()
 function csv_set_on_import_forms_left_out()
 {
 	return array(
-		'import_contacts.php'           => 'its run is rewritten to go on from the row it reached; the choice follows that',
-		'import_users.php'              => 'its run is rewritten to go on from the row it reached; the choice follows that',
 		'includes/fn/supplier_feed.php' => 'a feed is fetched from an address, not chosen on a form',
+	);
+}
+
+// The importers that hold a file's bytes: which file turns them into UTF-8,
+// the screen with its form and the file that shows what was read.
+function csv_set_on_import_forms_byte_doors()
+{
+	return array(
+		'includes/erp/import.php'              => array('erp_accounts_import.php', 'erp_accounts_import.php'),
+		'includes/erp/bank_import.php'         => array('erp_bank_statements.php', 'erp_bank_statements.php'),
+		'includes/fn/short_link_redirects.php' => array('import_short_links.php', 'import_short_links.php'),
+		'includes/translate/jobs.php'          => array('translations.php', 'translations_action.php'),
+		'includes/workspace/notes_io.php'      => array('includes/workspace/screen.php', 'includes/workspace/notes_import.php'),
+	);
+}
+
+// The files that read bytes in a found set and are no import form.
+function csv_set_on_import_forms_byte_left_out()
+{
+	return array(
+		'includes/fn/core.php'                 => 'the shared readers themselves',
+		'includes/fn/unspaced_text.php'        => 'the character sets themselves',
+		'includes/fn/office.php'               => 'the preview, with a Character set choice of its own',
+		'includes/fn/mail_parse.php'           => 'a received message',
+		'includes/workspace/wtable_import.php' => 'a data table, whose form has the choice (..._a_data_table_passes_it_too())',
+		'includes/workspace/file_edits.php'    => 'the text window saves a file in the set it was read in',
 	);
 }
 
@@ -119,6 +151,126 @@ function test_csv_set_on_import_forms_every_door_passes_the_pick_and_says_what_i
 		pg_assert_contains('pg_csv_set_field(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $where[0]), $where[0] . ': the form has the choice');
 		pg_assert_same(1, preg_match('/pg_csv_(read_text|set_told)\(/', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $where[1])), $where[1] . ': says what the file was read as');
 	}
+}
+
+function test_csv_set_on_import_forms_every_reader_of_bytes_has_the_choice()
+{
+	$doors = csv_set_on_import_forms_byte_doors();
+	$left_out = csv_set_on_import_forms_byte_left_out();
+	$files = array();
+
+	foreach (array('pg_csv_bytes_utf8', 'pg_csv_utf8_handle', 'pg_text_file_encoding', 'pg_text_handle_encoding') as $function) {
+		$files += csv_set_on_import_forms_calls($function);
+	}
+
+	pg_assert_same(array(), array_values(array_diff(array_keys($files), array_keys($doors), array_keys($left_out))), 'an importer that finds the set of a file has the choice, or stands among the left out with its reason');
+
+	$readers = csv_set_on_import_forms_calls('pg_csv_bytes_utf8') + csv_set_on_import_forms_calls('pg_csv_utf8_handle');
+
+	foreach ($doors as $file => $where) {
+		pg_assert_same(array(3), $readers[$file] ?? null, $file . ': the pick and what was read go through the shared reader');
+		pg_assert_contains('pg_csv_set_field(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $where[0]), $where[0] . ': the form has the choice');
+		pg_assert_contains('pg_csv_read_text(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $where[1]), $where[1] . ': says what the file was read as');
+	}
+}
+
+function test_csv_set_on_import_forms_bytes_are_read_in_the_order_of_the_reader()
+{
+	$text = "ad;şehir\nIşık;Muğla\n";
+	$bytes = iconv('UTF-8', 'windows-1254', $text);
+	$greek = iconv('UTF-8', 'windows-1253', "Ελλάδα\n");
+	$kana = mb_convert_encoding("ヤマト運輸ソ\n", 'SJIS-win', 'UTF-8');
+
+	pg_assert_same($text, pg_csv_bytes_utf8("\xEF\xBB\xBF" . $text, 'windows-1253', $read));
+	pg_assert_same(pg_csv_read_state('utf-8', 'mark'), $read);
+	pg_assert_same($text, pg_csv_bytes_utf8("\xFF\xFE" . mb_convert_encoding($text, 'UTF-16LE', 'UTF-8'), 'windows-1253', $read));
+	pg_assert_same(pg_csv_read_state('utf-16le', 'mark'), $read);
+	pg_assert_same($text, pg_csv_bytes_utf8($bytes, 'Windows-1254', $read));
+	pg_assert_same(pg_csv_read_state('windows-1254', 'pick'), $read);
+	pg_assert_same("Ελλάδα\n", pg_csv_bytes_utf8($greek, 'windows-1253'));
+	pg_assert_same("ヤマト運輸ソ\n", pg_csv_bytes_utf8($kana, 'sjis-win'));
+	pg_assert_same("Ã©", pg_csv_bytes_utf8('é', 'windows-1252'), 'the pick wins over valid UTF-8');
+	pg_assert_same($text, pg_csv_bytes_utf8($text, '', $read));
+	pg_assert_same(pg_csv_read_state('utf-8', 'utf-8'), $read);
+	pg_csv_bytes_utf8($bytes, '', $read);
+	pg_assert_same('guess', $read['source']);
+
+	pg_assert_same(null, pg_csv_bytes_utf8("a\r\nb\r\n" . $bytes, 'utf-8', $read));
+	pg_assert_same(pg_csv_read_state('utf-8', 'pick', 'letters', 3), $read);
+	pg_assert_same(null, pg_csv_bytes_utf8('a', 'latin-9', $read));
+	pg_assert_same('set', $read['error']);
+}
+
+function test_csv_set_on_import_forms_the_importers_of_bytes_take_the_pick()
+{
+	$rows = "from;to\n/ışık;/şehir\n";
+	$bytes = iconv('UTF-8', 'windows-1254', $rows);
+	$told = lang(array('string' => 'Read as {var:1}', 'vars' => 'Windows-1254'));
+	$read = null;
+
+	pg_assert_same($rows, erp_import_to_utf8($bytes, $encoding, 'windows-1254', $read));
+	pg_assert_same($told, pg_csv_read_text($read));
+	pg_assert_same(null, erp_import_to_utf8($bytes, $encoding, 'utf-8', $read));
+	pg_assert_same(2, $read['line']);
+
+	$links = pg_short_link_csv_rows($bytes, $heading, 'windows-1254', $read);
+	pg_assert_same(array('/ışık', '/şehir'), array($links[0]['from'], $links[0]['to']));
+	pg_assert_same($told, pg_csv_read_text($read));
+	pg_assert_same(array(), pg_short_link_csv_rows($bytes, $heading, 'utf-8', $read));
+	pg_assert_same('letters', $read['error']);
+	$links = pg_short_link_csv_rows(mb_convert_encoding($rows, 'UTF-16LE', 'UTF-8'), $heading, 'windows-1254', $read);
+	pg_assert_same('/ışık', $links[0]['from'], 'UTF-16 without a mark is told by its NUL bytes');
+
+	$path = csv_set_on_import_forms_file(iconv('UTF-8', 'windows-1254', "Tarih;Açıklama;Tutar\n01.02.2026;Işık;10,00\n"));
+	$bank = erp_bank_read_file($path, 'a.csv', 0, 'windows-1254', $read);
+	pg_assert_same('Işık', $bank['rows'][1][1]);
+	pg_assert_same($told, pg_csv_read_text($read));
+	$bank = erp_bank_read_file($path, 'a.csv', 0, 'utf-8', $read);
+	pg_assert_same(pg_csv_open_message('letters', $read), $bank['error']);
+	unlink($path);
+
+	$handle = pg_tr_csv_import_open($bytes, $delimiter, 'windows-1254', $read);
+	pg_assert_same($rows, stream_get_contents($handle));
+	pg_assert_same($told, pg_csv_read_text($read));
+	pg_assert_same(false, pg_tr_csv_import_open($bytes, $delimiter, 'utf-8', $read));
+	pg_assert_same(array('letters', 2), array($read['error'], $read['line']));
+	pg_assert_same($rows, stream_get_contents(pg_tr_csv_import_open("\xEF\xBB\xBF" . $rows, $delimiter, 'windows-1254', $read)), 'a mark wins over the pick');
+}
+
+function test_csv_set_on_import_forms_notes_keep_their_utf8_files()
+{
+	$bytes = iconv('UTF-8', 'windows-1254', "Işık\n");
+
+	pg_assert_same("Işık\n", ws_note_import_text($bytes, 'windows-1254', $read));
+	pg_assert_same('pick', $read['source']);
+	pg_assert_same("Işık\n", ws_note_import_text("Işık\n", 'windows-1254', $read), 'one pick for an upload of many files');
+	pg_assert_same(null, ws_note_import_text("a\n" . $bytes, 'utf-8', $read));
+	pg_assert_same(2, $read['line']);
+
+	$page = '<html><head><meta charset="windows-1252"></head><body>' . iconv('UTF-8', 'windows-1254', 'Işık') . '</body></html>';
+	pg_assert_contains('Işık', ws_note_html_decode($page, 'windows-1254', $read), 'the pick wins over what the page says of itself');
+	pg_assert_false(strpos(ws_note_html_decode($page), 'Işık') !== false);
+	pg_assert_same(null, ws_note_html_decode($page, 'utf-8', $read));
+}
+
+function test_csv_set_on_import_forms_a_run_that_goes_on()
+{
+	$pick = pg_csv_read_state('windows-1254', 'pick');
+	$guess = pg_csv_read_state('windows-1254', 'guess');
+	$utf8 = pg_csv_read_state('utf-8', 'utf-8');
+
+	pg_assert_true(pg_list_run_same_set($pick, $pick));
+	pg_assert_true(pg_list_run_same_set($utf8, pg_csv_read_state('utf-8', 'pick')));
+	pg_assert_false(pg_list_run_same_set($guess, $pick), 'a guess keeps the lines that are UTF-8');
+	pg_assert_false(pg_list_run_same_set($guess, pg_csv_read_state('windows-1253', 'pick')));
+	pg_assert_true(pg_list_run_same_set(null, $guess), 'a run kept before it was noted');
+	pg_assert_false(pg_list_run_same_set(null, $pick));
+	pg_assert_same(array('import_mode' => 'x'), pg_list_run_choices(array('import_mode' => 'x', 'encoding' => 'windows-1254')), 'the rows are kept as they were read');
+
+	// The set travels in the run's own description, so its last part says it too.
+	$result = pg_list_run_result(array('head' => array('read' => $pick), 'resumed' => true), array());
+	pg_assert_same(lang(array('string' => 'Read as {var:1}', 'vars' => 'Windows-1254')), $result['notices'][0]);
+	pg_assert_same(array(), pg_list_run_result(array('head' => array(), 'resumed' => false), array())['notices']);
 }
 
 function test_csv_set_on_import_forms_a_data_table_passes_it_too()

@@ -26,6 +26,9 @@ module: tax_exemption
 - A merge moves them to the contact that stays, an erasure deletes them, the personal data export has the section "Tax exemption certificates", the data inventory a line; a contact made by a form that holds one is kept when its record is deleted.
 - A plain delete of a contact leaves them, as it leaves the other rows of `pg_contact_holders()`.
 
+## Who speaks of exemptions without the table?
+- The report of a shop import names the customers its file marks tax exempt and says where staff leave the tax off a sale; the step that puts certificates on the contact card rewrites that sentence (`platform/import-tax-exempt.md`).
+
 Tests: `tests/tax_exemption_test.php`, `tests/contact_holders_test.php`.
 
 Related: docs/memory/workflow/decisions-made-schema-102.md, docs/memory/commerce/counter-sale-tax-exempt.md

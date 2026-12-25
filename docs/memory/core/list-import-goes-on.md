@@ -14,6 +14,7 @@ module: list_import_run, list_import_run_rows, list_import_run_screen, list_impo
 ## What is kept, and where?
 - `data/list_imports/<token>.json|rows|log|lock`, never served; no table or column. `rows` holds only the columns the import reads, so an unread one (a password) is written nowhere.
 - Removed when done or given up, else 7 days after the last row (`PG_LIST_RUN_KEEP`; `pg_list_run_sweep()`, each import and `job.php`). Only the person who started it is offered it, behind the screen's own gate.
+- The rows are kept as UTF-8 and the set they were read in in `json` (`read`), so Continue asks no character set. The same file sent again in another set offers Give Up in place of Begin Again (`pg_list_run_same_set()`): the rows kept are of the first set; key codes and forms keep both.
 - Without a writable folder the import runs as before and cannot go on.
 
 ## How is no row written twice?

@@ -367,8 +367,8 @@ function test_event_ticket_series_removed_date_moves_the_waiting_messages()
 function test_event_ticket_series_every_order_line_asks_for_the_reserved_event()
 {
 	foreach (array('get_shopping_cart.php' => 2, 'get_order_preview.php' => 2, 'get_express_order.php' => 2, 'get_shipping_method.php' => 2, 'view_order.php' => 2,
-		'includes/fn/widgets_cart.php' => 2, 'includes/fn/widgets_entity_fields.php' => 1, 'includes/fn/widgets_order_told.php' => 1,
-		// The receipts, the classic order page and Print Order ask through it;
+		'includes/fn/widgets_cart.php' => 2,
+		// The receipts, the order pages and Print Order ask through it;
 		// a waiting message counts from it.
 		'includes/fn/calendar_event_changed.php' => 2,
 		// The messages about a reservation: when they go and what they name.
@@ -376,5 +376,12 @@ function test_event_ticket_series_every_order_line_asks_for_the_reserved_event()
 		'email_campaign_job.php' => 1, 'send_email_campaign.php' => 1, 'view_email_campaign.php' => 1) as $file => $count) {
 		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_same($count, substr_count($source, 'pg_calendar_event_reserved('), $file);
+	}
+
+	// The designed order page and its receipt ask through
+	// pg_calendar_event_order_line(), which names a date that is gone.
+	foreach (array('includes/fn/widgets_entity_fields.php', 'includes/fn/widgets_order_told.php') as $file) {
+		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_same(1, substr_count($source, 'pg_calendar_event_order_line((int)'), $file);
 	}
 }

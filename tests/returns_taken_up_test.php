@@ -190,7 +190,7 @@ function test_returns_taken_up_timeline()
 	pg_assert_same(30, $free['not_sent']['at']);
 	pg_assert_same(array(null, null), array($free['closed_before'], $free['taken_up']), 'its own stamp says it');
 
-	pg_assert_same(array('closed_before' => null, 'taken_up' => null, 'not_sent' => null), pg_return_timeline_of(array($line(1, array(), array()), array('after_json' => null))));
+	pg_assert_same(array('closed_before' => null, 'taken_up' => null, 'not_sent' => null, 'waived' => null), pg_return_timeline_of(array($line(1, array(), array()), array('after_json' => null))));
 }
 
 function test_returns_taken_up_hint_names_the_way_on()

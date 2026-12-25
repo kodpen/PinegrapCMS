@@ -2565,7 +2565,8 @@ function pg_short_link_languages_messages($result, $base = '/')
  * comma, semicolon or tab that splits the most lines into two or three cells
  * (pg_short_link_csv_separator()). The text is read as UTF-8
  * (pg_short_link_csv_text(): UTF-16 as Excel's "Unicode Text" writes it,
- * the Windows Turkish code page for bytes that are not UTF-8). A first line
+ * the set picked, or the site's own code page for bytes that are not UTF-8).
+ * A first line
  * whose second cell holds no / is a heading (from,to, Eski adres;Yeni adres)
  * and is skipped, as are empty lines. The apostrophe pg_short_link_csv() puts
  * before a formula character is taken off again.
@@ -2582,12 +2583,15 @@ function pg_short_link_languages_messages($result, $base = '/')
  * @param string|null $heading Set to 'own' when the first line skipped as a heading carries the
  *                             list's own column names (pg_short_link_csv_heading_is_own()),
  *                             'other' when another first line was skipped, '' when none was
+ * @param string      $encoding the character set a person picked, '' for none
+ * @param array|null  $read     set to what was read (pg_csv_read_state()); no line comes back
+ *                              when its error says the pick is refused
  * @return array[] array('line' => int, 'from' => string, 'to' => string, 'code' => string, 'mode' => string, 'expiry' => string)
  */
-function pg_short_link_csv_rows($bytes, &$heading = null)
+function pg_short_link_csv_rows($bytes, &$heading = null, $encoding = '', &$read = null)
 {
     $heading = '';
-    $bytes = str_replace(array("\r\n", "\r"), "\n", pg_short_link_csv_text($bytes));
+    $bytes = str_replace(array("\r\n", "\r"), "\n", (string) pg_short_link_csv_text($bytes, $encoding, $read));
     $delimiter = pg_short_link_csv_separator($bytes);
 
     $cell = function ($cells, $index) {
@@ -2724,21 +2728,24 @@ function pg_short_link_csv_expiry_read($text)
 }
 
 /**
- * A CSV file's bytes as UTF-8 text without a byte order mark. UTF-16 is what
- * Excel's "Unicode Text" writes (FF FE, little-endian, tab-separated); without
- * a mark it is told by its NUL bytes, which text in any 8-bit encoding does
- * not have. A line whose bytes are not UTF-8 is read in the code page of the
- * site's own language (pg_text_file_encoding()).
+ * A CSV file's bytes as UTF-8 text without a byte order mark
+ * (pg_csv_bytes_utf8()). UTF-16 is what Excel's "Unicode Text" writes (FF FE,
+ * little-endian, tab-separated); without a mark it is told by its NUL bytes,
+ * which text in any set that can be picked does not have, so it is read as
+ * one with its mark. Without a pick, the UTF-8 lines of a file saved in both
+ * (an export with lines added in an editor that writes the code page) keep
+ * their letters.
  *
- * @param string $bytes
- * @return string
+ * @param string     $bytes
+ * @param string     $encoding the character set a person picked, '' for none
+ * @param array|null $read     set to what was read (pg_csv_read_state())
+ * @return string|null null when the pick is refused
  */
-function pg_short_link_csv_text($bytes)
+function pg_short_link_csv_text($bytes, $encoding = '', &$read = null)
 {
     $bytes = (string) $bytes;
-    $utf16 = pg_csv_utf16_mark_encoding($bytes);
 
-    if (($utf16 === '') && (strpos($bytes, "\0") !== false)) {
+    if ((pg_csv_utf16_mark_encoding($bytes) === '') && (strpos($bytes, "\0") !== false)) {
         // ASCII in UTF-16LE puts the NUL after each letter, in UTF-16BE before.
         $sample = substr($bytes, 0, 4096);
         $odd = 0;
@@ -2754,25 +2761,10 @@ function pg_short_link_csv_text($bytes)
             }
         }
 
-        $utf16 = ($odd >= $even) ? 'UTF-16LE' : 'UTF-16BE';
+        $bytes = (($odd >= $even) ? "\xFF\xFE" : "\xFE\xFF") . $bytes;
     }
 
-    if ($utf16 !== '') {
-        $bytes = (string) mb_convert_encoding($bytes, 'UTF-8', $utf16);
-    }
-
-    if (substr($bytes, 0, 3) === "\xEF\xBB\xBF") {
-        $bytes = substr($bytes, 3);
-    }
-
-    if (!mb_check_encoding($bytes, 'UTF-8')) {
-        // A file can hold lines saved in both (an export in UTF-8 with
-        // lines added in an editor that writes the code page): its UTF-8
-        // lines keep their letters.
-        $bytes = pg_text_file_utf8($bytes, pg_text_file_encoding($bytes));
-    }
-
-    return $bytes;
+    return pg_csv_bytes_utf8($bytes, $encoding, $read);
 }
 
 /**

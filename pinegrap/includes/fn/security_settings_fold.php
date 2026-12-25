@@ -227,18 +227,25 @@ function pg_security_fold_forms($captcha, $stopforumspam, $blocked)
 }
 
 /**
- * The Registration and membership row's line: the expiration warning.
+ * The Registration and membership row's line: the expiration warning, and
+ * that the site does not say who has an account.
  *
  * @param bool $warning Send an expiration warning to members
  * @param int  $days    days before expiration
+ * @param bool $hidden  Do not say whether an address has an account
  * @return array line, pill, attention
  */
-function pg_security_fold_membership($warning, $days)
+function pg_security_fold_membership($warning, $days, $hidden = false)
 {
     $days = (int) $days;
     $line = $warning
         ? lang(array('string' => 'Expiration warning sent {var:1} day{suffix:1} before', 'vars' => $days, 'suffix' => array(($days === 1) ? '' : 's')))
         : lang('No expiration warning');
+
+    if ($hidden) {
+        // First, so a phone's cut line still names it.
+        $line = lang('Accounts not disclosed') . ' · ' . $line;
+    }
 
     return array('line' => $line, 'pill' => null, 'attention' => false);
 }

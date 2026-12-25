@@ -90,7 +90,7 @@ function test_visitor_report_view_over_the_table()
 	pg_assert_contains("'figures' => pg_report_view_visitor_figures(\$report_view_grand, \$output_order_cells, BASE_CURRENCY_SYMBOL),", $source, 'figures from the grand total, order figures only with e-commerce');
 	pg_assert_contains("'count' => \$grand_count, 'page_views' => \$grand_page_views, 'custom_form_submitted' => \$grand_custom_form_submitted, 'order_completed' => \$grand_order_completed, 'order_total' => \$grand_order_total", $source, 'the Grand Total row\'s variables');
 	pg_assert_contains("'chart' => (\$grand_count > 0) ? pg_report_view_visitor_chart(\$report_view_kind, \$report_view_groups, \$report_view_names, \$report_view_label, \$report_view_codes) : null,", $source, 'no chart without a visitor');
-	pg_assert_contains('pg_report_view_time_groups($results, $report_view_levels, \'update_summarize_by_name\')', $source, 'a line over the finest date level');
+	pg_assert_contains('pg_report_view_time_groups($results, $report_view_levels, \'update_summarize_by_name\', array(', $source, 'a line over the finest date level');
 
 	// The view reads $results before the table sorts it by Order by.
 	$data = strpos($source, '$report_view = array(');
