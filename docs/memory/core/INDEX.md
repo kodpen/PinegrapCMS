@@ -313,6 +313,7 @@
 - member-registration-hunt.md: Bug hunt of the public sign-up (registration entrance, registration confirmation, confirm_email_address.php), 2026-12-15: the confirmation screens fixed, what read clean, what was left
 - membership-day-in-get-file.md: Which calendar day ends a membership or private access in get_file.php (site zone set before USER_MEMBER) and in the recurring job (the calendar day before)
 - message-carried-values.md: Values a liveform message carries (records, panel input, service and database texts) go in through h(); the connect flash, upload values, logs and PHP-escaped warnings
+- message-file-readers.md: Who opens a file sent with a message (comment) on a submitted form's record: whoever the page shows that message; the function that answers and what it asks
 - multibyte-trim.md: trim()/rtrim()/ltrim() read their character list byte by byte, so "–", "—", "·" or "“" in it breaks other characters; trim those with a /u regex (pg_ai_write_cut(), #744)
 - my-account-back-link.md: Every way back to My Account (saves, Cancel and Back links, account actions, the panel's My Account row) goes through pg_my_account_url(): the page, else my_account.php
 - my-reviews-hunt.md: Bug hunt of the application programmes' "My reviews" code (application_my_reviews.php, 2026-12-05): three faults fixed, what read clean
