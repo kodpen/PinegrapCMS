@@ -5722,6 +5722,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     }
 
     $has_groups = pg_pb_has_product_groups();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_shown_in.php');
 
     // Parent group (group mode) and catalog groups (single mode) are two different
     // questions, so they are two different controls — see the note in
@@ -6409,7 +6410,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
         <div class="col-12">
             ' . $liveform->output_errors() . '
             ' . $liveform->get_warnings() . '
-            ' . $liveform->output_notices() . '
+            ' . pg_product_no_group_after($liveform->output_notices(), (($pg_mode === 'edit') && !$pg_recycled) ? $pg_product_id : 0) . '
             ' . ($pg_recycled
                 ? '<div class="alert theme-warning d-flex flex-wrap align-items-center gap-3" role="alert"><span class="bi bi-trash3"></span><span class="me-auto">' . lang('This product is in the Recycle Bin. Restore it from the Recycle Bin in the Catalog Manager before changing it.') . '</span><a class="btn btn-sm btn-outline theme-secondary" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_product_groups.php?view=bin">' . lang('Open the Recycle Bin') . '</a></div>'
                 : '') . '
@@ -6482,6 +6483,10 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                         ' . $output_opened_values . '
                                         <div class="form-text pg-pb-group-only d-none">' . lang('Starting price for every variant; each row can differ.') . '</div>
                                     </div>
+
+                                    <!-- Beside the name and the price, since the groups section is
+                                         far down: a product in no group is found by no visitor. -->
+                                    ' . ((($pg_mode === 'create') && $has_groups) ? pg_product_shown_in_field() : '') . '
 
                                     ' . pg_pb_render_switch_row(
                                             pg_pb_render_switch(array(

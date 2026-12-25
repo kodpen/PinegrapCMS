@@ -492,6 +492,7 @@
     "On sale": "Satışta",
     "On sale without a picture of their own once applied: {var:1} of {var:2} products.": "Uygulandığında kendi görseli olmadan satışta olacak: {var:2} üründen {var:1} tanesi.",
     "On sale without a picture of their own: {var:1} of {var:2} products.": "Kendi görseli olmadan satışta olan: {var:2} üründen {var:1} tanesi.",
+    "On sale, in no group": "Satışta, grubu yok",
     "On sales; on purchases {var:1}": "Satışlarda; alışlarda {var:1}",
     "On screen": "Ekranda",
     "On shoot days, from the call time": "Çekim günlerinde, çağrı saatinden itibaren",
