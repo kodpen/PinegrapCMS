@@ -38,9 +38,10 @@ function pg_membership_link_number($number)
 
 /**
  * The end date the account's contact gets: a lifetime membership on either
- * side wins, else the later date. A date column left empty on a contact
- * without a member number is no lifetime membership
- * (pg_order_membership_lifetime()). Pure.
+ * side wins, else the later date. A contact without a member number has no
+ * membership, whatever its date column holds: neither an empty date
+ * (pg_order_membership_lifetime()) nor an old one
+ * (pg_order_membership_counted_end()) counts. Pure.
  *
  * @param mixed $own_member_id the account's contact
  * @param mixed $own_end
@@ -56,7 +57,7 @@ function pg_membership_link_end($own_member_id, $own_end, $end)
         return '0000-00-00';
     }
 
-    return max($own_end, $end);
+    return max(pg_order_membership_counted_end($own_member_id, $own_end), $end);
 }
 
 /**
