@@ -3616,23 +3616,6 @@ function parasut_order_invoice_lines($order, $items, $charges_taxed = null, $cle
 }
 
 /**
- * An order's lines, read the way the ERP reads them for the order's invoice,
- * as parasut_order_invoice_lines() takes them.
- *
- * @param int $order_id
- * @return array
- */
-function parasut_order_invoice_items($order_id)
-{
-    return (array) db_items("SELECT order_items.*, products.short_description,
-            products.tax_rate AS product_tax_rate, products.start AS product_start, products.selection_type AS product_selection_type
-        FROM order_items
-        LEFT JOIN products ON order_items.product_id = products.id
-        WHERE order_items.order_id = '" . (int) $order_id . "' AND order_items.saved_for_later = 0
-        ORDER BY order_items.id ASC");
-}
-
-/**
  * What an order's invoice comes to at Paraşüt when that is lower than the
  * total (erp_edoc_parasut_lowered_lines()), for the order screen's totals;
  * null for an order whose prices do not hold their tax, one that gets no
@@ -3657,7 +3640,14 @@ function parasut_order_document_lower($order)
         return null;
     }
 
-    $built = parasut_order_invoice_lines($order, parasut_order_invoice_items((int) $order['id']));
+    // Only the figures count here; the names stay with the document.
+    $items = (array) db_items("SELECT order_items.*, '' AS short_description,
+            products.tax_rate AS product_tax_rate, products.start AS product_start, products.selection_type AS product_selection_type
+        FROM order_items
+        LEFT JOIN products ON order_items.product_id = products.id
+        WHERE order_items.order_id = '" . (int) $order['id'] . "' AND order_items.saved_for_later = 0
+        ORDER BY order_items.id ASC");
+    $built = parasut_order_invoice_lines($order, $items);
 
     return ($built['totals']['rates_left'] > 0) ? array('total' => $built['expected'], 'left' => $built['totals']['rates_left']) : null;
 }
@@ -4927,7 +4917,13 @@ function _parasut_create_invoice_claimed($order_id, &$notices)
         return ['success' => false, 'parasut_invoice_id' => null, 'error' => $shipment_refusal];
     }
 
-    $items = parasut_order_invoice_items((int) $order['id']);
+    // The lines, read the way the ERP reads them for the order's invoice.
+    $items = (array) db_items("SELECT order_items.*, products.short_description,
+            products.tax_rate AS product_tax_rate, products.start AS product_start, products.selection_type AS product_selection_type
+        FROM order_items
+        LEFT JOIN products ON order_items.product_id = products.id
+        WHERE order_items.order_id = '" . (int) $order['id'] . "' AND order_items.saved_for_later = 0
+        ORDER BY order_items.id ASC");
 
     if (empty($items)) {
         return ['success' => false, 'parasut_invoice_id' => null, 'error' => lang('This order has no items.')];

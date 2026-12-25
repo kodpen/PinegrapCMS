@@ -3037,7 +3037,7 @@ if (!$_POST) {
     $order_lower = parasut_order_document_lower($head_order);
     if ($order_lower !== null) {
         $output_payment_sum .= pg_order_view_kv(lang('Invoice at Paraşüt'), '<span class="pg-tabular">' . $order_cents($order_lower['total'] - $order_lower['left']) . '</span>'
-            . '<span class="pg-kv-note">' . h(erp_edoc_parasut_left_text($order_lower['total'], $order_lower['left'], pg_order_amount_currency($head_order, BASE_CURRENCY_CODE))) . '</span>');
+            . '<span class="pg-kv-note">' . h(lang(array('string' => '{var:1} below the total: with Paraşüt\'s VAT no amount comes to it.', 'vars' => erp_money_out_currency($order_lower['left'], pg_order_amount_currency($head_order, BASE_CURRENCY_CODE))))) . '</span>');
     }
     $output_payment_card =
         '<div class="card pg-card">
