@@ -14,10 +14,12 @@
 //
 // job.php names each part with pg_job_part() before it runs. A Throwable a
 // part throws is caught at the part's end (pg_job_part_failed()): it goes to
-// the site log and the next part runs. What PHP cannot survive (the time
-// limit, the memory limit, a fatal error, an exit() inside a part) ends the
-// process; the shutdown handler then keeps the part's name and the last PHP
-// error in data/temp/job_stop.json, where System Status reads it, and writes
+// the site log and the next part runs. A failed query is one of them: while
+// the parts run, output_error() throws (pg_error_throws()) in place of ending
+// the process, except when the database connection is lost. What PHP cannot
+// survive (the time limit, the memory limit, a fatal error, an exit() inside a
+// part) ends the process; the shutdown handler then keeps the part's name and
+// the last PHP error in data/temp/job_stop.json, where System Status reads it, and writes
 // them to the site log once per distinct failure a day. A tick that reaches
 // the end of the parts marks the stop point as past (pg_job_parts_done()).
 // The file holds no request data: part, error type, message, file and line.
@@ -48,7 +50,8 @@ function pg_job_part_current($name = null)
 /**
  * Enter a part of the general job. The first call arms the shutdown handler
  * and sets aside a little memory it frees first, so the handler can still
- * write after the memory limit ended the process.
+ * write after the memory limit ended the process. From here to
+ * pg_job_parts_done() a failed query throws, so it ends this part alone.
  *
  * @param string $name a short stable name, e.g. 'audiences'
  * @return void
@@ -64,6 +67,7 @@ function pg_job_part($name)
     }
 
     pg_job_part_current($name);
+    pg_error_throws(true);
 }
 
 /**
@@ -81,25 +85,105 @@ function pg_job_part_reserve($hold)
 
 /**
  * The guard's catch: a part threw. The error goes to the site log (once per
- * distinct failure a day) and the job goes on with the next part.
+ * distinct failure a day) and the job goes on with the next part. With the
+ * database connection lost every later part would fail as well, so the
+ * process ends here and this part is kept as the stop point.
  *
  * @param Throwable $thrown
  * @return void
  */
 function pg_job_part_failed($thrown)
 {
+    if (function_exists('pg_db_guard_stop_if_lost')) {
+        pg_db_guard_stop_if_lost();
+    }
+
+    $place = pg_job_thrown_place($thrown->getFile(), $thrown->getLine(), $thrown->getTrace());
+    $message = $thrown->getMessage();
+
+    // The number only: MySQL's own text can hold a value of a row. It is in
+    // the server's error log.
+    try {
+        if ($place['helper'] && is_object(db::$con) && (($errno = mysqli_errno(db::$con)) !== 0)) {
+            $message .= ' (MySQL ' . $errno . ')';
+        }
+
+        pg_job_part_give_back();
+    } catch (Throwable $closed) {
+        // A connection the part closed holds nothing.
+    }
+
     $failure = pg_job_stop_record(
         pg_job_part_current(),
         get_class($thrown),
-        $thrown->getMessage(),
-        $thrown->getFile(),
-        $thrown->getLine(),
+        $message,
+        $place['file'],
+        $place['line'],
         time()
     );
 
     pg_job_stop_state(function ($state) use ($failure, $thrown) {
         return pg_job_stop_log_once($state, $failure, 'error', pg_error_trace_short($thrown->getTrace()));
     });
+}
+
+/**
+ * Where a failure comes from. Every failed query is thrown by output_error()
+ * in core.php; the place to show is the first caller outside that file. Any
+ * other Throwable keeps its own place. Pure.
+ *
+ * @param string  $file  the Throwable's
+ * @param int     $line
+ * @param array[] $trace
+ * @return array{file:string,line:int,helper:bool}
+ */
+function pg_job_thrown_place($file, $line, array $trace)
+{
+    $helper = isset($trace[0]['function']) && ($trace[0]['function'] === 'output_error');
+
+    if ($helper) {
+        foreach ($trace as $frame) {
+            if (isset($frame['file'], $frame['line']) && (basename(str_replace('\\', '/', $frame['file'])) !== 'core.php')) {
+                return array('file' => (string) $frame['file'], 'line' => (int) $frame['line'], 'helper' => true);
+            }
+        }
+    }
+
+    return array('file' => (string) $file, 'line' => (int) $line, 'helper' => $helper);
+}
+
+/**
+ * What a failed part may still hold on the connection, given back in this
+ * order: an open transaction first, as UNLOCK TABLES commits one. Pure.
+ *
+ * @return string[] SQL
+ */
+function pg_job_part_give_back_sql()
+{
+    return array('ROLLBACK', 'UNLOCK TABLES', 'SELECT RELEASE_ALL_LOCKS()');
+}
+
+/**
+ * Gives back what the end of the process would have: without it the next
+ * part would work inside the failed part's transaction, and its own START
+ * TRANSACTION would commit that part's half-done work. MariaDB before 10.5
+ * has no RELEASE_ALL_LOCKS(); that failure is ignored.
+ *
+ * @return void
+ */
+function pg_job_part_give_back()
+{
+    if (!is_object(db::$con)) {
+        return;
+    }
+
+    foreach (pg_job_part_give_back_sql() as $sql) {
+        $result = @mysqli_query(db::$con, $sql);
+
+        if ($result instanceof mysqli_result) {
+            mysqli_free_result($result);
+        }
+    }
 }
 
 /**
@@ -112,6 +196,7 @@ function pg_job_part_failed($thrown)
 function pg_job_parts_done()
 {
     pg_job_part_current('');
+    pg_error_throws(false);
 
     if (!is_file(pg_job_stop_path())) {
         return;
@@ -137,6 +222,7 @@ function pg_job_parts_done()
 function pg_job_part_shutdown()
 {
     pg_job_part_reserve(false);
+    pg_error_throws(false);
 
     $part = pg_job_part_current();
 

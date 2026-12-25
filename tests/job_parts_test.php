@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/php_run.php');
+
 // A fatal error is kept with its type, message, file and line; PHP's stack
 // trace, which can carry call arguments, is left out.
 function test_job_parts_fatal_error_is_kept_without_trace()
@@ -181,4 +183,94 @@ function test_job_parts_job_script_guards_its_parts()
 	$dispatch = strpos($source, 'pg_cron_dispatch_next();');
 
 	pg_assert_true(($done !== false) && ($dispatch !== false) && ($done < $dispatch), 'done before the dispatch');
+}
+
+// A run of three parts in a process of its own, the database and the site log
+// faked; the second part's query fails as $case says. The state file goes
+// into a folder of its own.
+function job_parts_test_run($case)
+{
+	return pg_test_php_run('
+$case = ' . var_export($case, true) . ';
+define("PG_FUNCTIONS_DIR", sys_get_temp_dir() . "/pgjob" . getmypid());
+$GLOBALS["seen"] = array("ran" => array(), "log" => array(), "sql" => array(), "after" => null);
+class db { public static $con = null; }
+function pg_error_throws($set = null) { static $value = false; if ($set !== null) { $value = (bool) $set; } return $value; }
+function output_error($message) { if (pg_error_throws()) { throw new RuntimeException($message); } exit; }
+function pg_error_trace_short($frames) { return array(); }
+function pg_error_entry($level, $type, $message, $file, $line, $trace) { return array("message" => $message, "file" => basename($file), "line" => $line); }
+function pg_error_write($entry) { $GLOBALS["seen"]["log"][] = $entry; }
+function pg_error_type_name($type) { return "E"; }
+function pg_db_guard_stop_if_lost() { if ($GLOBALS["case"] === "lost") { exit; } }
+require $pg_dir . "/includes/fn/job_parts.php";
+// Registered from a shutdown function, so it runs after the stop point is kept.
+register_shutdown_function(function () { register_shutdown_function(function () {
+	$state = json_decode((string) @file_get_contents(pg_job_stop_path()), true);
+	$GLOBALS["seen"]["stop"] = isset($state["stop"]["part"]) ? $state["stop"]["part"] : "";
+	@unlink(pg_job_stop_path()); @rmdir(PG_FUNCTIONS_DIR . "/data/temp"); @rmdir(PG_FUNCTIONS_DIR . "/data"); @rmdir(PG_FUNCTIONS_DIR);
+	echo json_encode($GLOBALS["seen"]);
+}); });
+foreach (array("one", "two", "three") as $name) {
+	pg_job_part($name);
+	try {
+		$GLOBALS["seen"]["ran"][] = $name;
+		if ($name === "two") { $GLOBALS["line"] = __LINE__; output_error("Query failed."); }
+	} catch (Throwable $thrown) {
+		pg_job_part_failed($thrown);
+	}
+}
+pg_job_parts_done();
+$GLOBALS["seen"]["after"] = pg_error_throws();
+$GLOBALS["seen"]["asked"] = $GLOBALS["line"];
+');
+}
+
+function test_job_parts_failed_query_leaves_the_rest_running()
+{
+	$seen = job_parts_test_run('failed');
+
+	if ($seen === null) {
+		return;
+	}
+
+	pg_assert_same(array('one', 'two', 'three'), $seen['ran'] ?? $seen);
+	pg_assert_same(1, count($seen['log']), 'the failure is logged once');
+	pg_assert_contains('part two: Query failed.', $seen['log'][0]['message']);
+	pg_assert_same($seen['asked'], $seen['log'][0]['line'], 'the line that asked, not the helper that threw');
+	pg_assert_same('', $seen['stop'], 'the run reached its end');
+	pg_assert_same(false, $seen['after'], 'given back before the dispatched job');
+}
+
+function test_job_parts_lost_connection_ends_the_run()
+{
+	$seen = job_parts_test_run('lost');
+
+	if ($seen === null) {
+		return;
+	}
+
+	pg_assert_same(array('one', 'two'), $seen['ran'] ?? $seen, 'no part after it');
+	pg_assert_same('two', $seen['stop'], 'the part is the stop point');
+}
+
+function test_job_parts_failed_part_gives_back_what_it_held()
+{
+	$sql = pg_job_part_give_back_sql();
+
+	pg_assert_same('ROLLBACK', $sql[0], 'before UNLOCK TABLES, which commits');
+	pg_assert_true(in_array('UNLOCK TABLES', $sql, true));
+	pg_assert_true(in_array('SELECT RELEASE_ALL_LOCKS()', $sql, true));
+}
+
+// A query fails inside core.php's helpers; the place shown is the part's.
+function test_job_parts_failed_query_names_who_asked()
+{
+	$trace = array(
+		array('file' => '/s/includes/fn/core.php', 'line' => 316, 'function' => 'output_error'),
+		array('file' => '/s/includes/fn/core.php', 'line' => 625, 'function' => 'pg_db_run'),
+		array('file' => '/s/includes/fn/campaign_profile_flow.php', 'line' => 795, 'function' => 'db_value'),
+	);
+
+	pg_assert_same(array('file' => '/s/includes/fn/campaign_profile_flow.php', 'line' => 795, 'helper' => true), pg_job_thrown_place('/s/includes/fn/core.php', 2606, $trace));
+	pg_assert_same(array('file' => '/s/a.php', 'line' => 7, 'helper' => false), pg_job_thrown_place('/s/a.php', 7, array(array('file' => '/s/b.php', 'line' => 1, 'function' => 'other'))), 'thrown by the code itself');
 }
