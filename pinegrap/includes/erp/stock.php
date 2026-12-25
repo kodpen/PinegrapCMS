@@ -240,7 +240,7 @@ function erp_stock_standing_purchases($product_id)
  *
  * @param array $move  as erp_stock_record() takes it
  * @param bool  $in
- * @return array|null  id, unit_cost, stock_after
+ * @return array|null  id, line_id, unit_cost, stock_after
  */
 function erp_stock_purchase_of($move, $in)
 {
@@ -250,10 +250,29 @@ function erp_stock_purchase_of($move, $in)
         $line_id = (int) db_value("SELECT parent_line_id FROM erp_invoice_items WHERE id = '" . $line_id . "' LIMIT 1");
     }
 
-    $row = db_item("SELECT id, unit_cost, stock_after FROM erp_stock_moves
+    $row = db_item("SELECT id, line_id, unit_cost, stock_after FROM erp_stock_moves
         WHERE kind = 'purchase' AND line_id = '" . $line_id . "' AND product_id = '" . (int) $move['product_id'] . "' LIMIT 1");
 
     return is_array($row) ? $row : null;
+}
+
+/**
+ * Whether another purchase of the product, or a return of one, has moved the
+ * average since this purchase did.
+ *
+ * @param array $purchase    erp_stock_purchase_of()
+ * @param int   $product_id
+ * @return bool
+ */
+function erp_stock_average_moved_since($purchase, $product_id)
+{
+    return ((int) db_value("SELECT COUNT(*) FROM erp_stock_moves m
+        LEFT JOIN erp_stock_moves undone ON undone.id = m.reverses_id
+        LEFT JOIN erp_invoice_items i ON i.id = m.line_id
+        WHERE m.product_id = '" . (int) $product_id . "' AND m.id > '" . (int) $purchase['id'] . "'
+          AND (m.kind IN ('purchase', 'purchase_return') OR undone.kind IN ('purchase', 'purchase_return'))
+          AND m.line_id <> '" . (int) $purchase['line_id'] . "'
+          AND (i.parent_line_id IS NULL OR i.parent_line_id <> '" . (int) $purchase['line_id'] . "')") > 0);
 }
 
 /**
@@ -434,11 +453,10 @@ function erp_stock_record($move)
         $after = $basis - $signed;
 
         if ($uncosted) {
-            $average = (int) $purchase['unit_cost'];
+            $average = $in ? (int) $purchase['unit_cost'] : 0;
         } else {
             // These goods never reached the count, so they are on top of it.
-            $exact = $tracked && ((int) $purchase['stock_after'] > 0)
-                && (max(array_keys($standing + array(0 => true))) <= (int) $purchase['id']);
+            $exact = $tracked && ((int) $purchase['stock_after'] > 0) && !erp_stock_average_moved_since($purchase, $product_id);
             $units = $tracked
                 ? ($exact ? (int) $purchase['stock_after'] : $basis) + ($standing[(int) $purchase['id']]['left'] ?? 0) + $signed
                 : $basis;

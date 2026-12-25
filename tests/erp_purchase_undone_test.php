@@ -96,6 +96,14 @@ function test_erp_purchase_returned_beside_another_leaves_the_others_price()
 	pg_assert_same(200, $out[2][1][0], 'the older one given back');
 	pg_assert_same(200, $out[3][1][0]);
 	pg_assert_same(array(null, 200), $out[4][1], 'and then the other in two parts');
+
+	$out = erp_purchase_undone_steps(array_merge($two, array(array('give back', 3, array(10 => 5)), array('give back', 4, array(20 => 10)))),
+		array('products' => array(1 => array('stock' => 10))));
+	pg_assert_same(100, $out[3][1][0], 'half of the older one given back first');
+
+	// The cost row is gone, for whatever reason: a cancelled purchase gives none.
+	$out = erp_purchase_undone_steps(array_merge($two, array(array('sql', 'DELETE FROM erp_product_costs'), array('cancel', 2))));
+	pg_assert_true(empty($out[3][1][0]), 'no cost comes from goods that go');
 }
 
 function test_erp_typed_cost_stays_when_the_purchase_goes()

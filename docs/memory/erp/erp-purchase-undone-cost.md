@@ -15,12 +15,12 @@ description: What the average cost becomes when a purchase invoice is cancelled 
 
 ## How is the part taken out while the count is kept by hand?
 - `erp_stock_average_without()`. The purchase's goods lie on top of the count, so they are added to it before they are taken out.
-- A purchase move that changes no count keeps in `stock_after` the units it was averaged over; while no later purchase stands these are used, so a sale or a hand-made count in between changes nothing. Older moves have 0 there and take the count of today.
+- A purchase move that changes no count keeps in `stock_after` the units it was averaged over; while no other purchase or return of one came after it these are used, so a sale or a hand-made count in between changes nothing. Older moves have 0 there and take the count of today.
 - The result stays between the prices of the standing purchases, unless a typed (opening) cost shows: the average lies outside them, or the kept units give another figure.
 
 ## Can a return take a typed opening cost away?
 - No: it comes back, to the rounding of the average (one unit at 5.00 under 100 bought at 9.00 comes back as 4.96); where nothing can be worked out the average stays.
-- Limit: a typed cost under two purchases or more, with a later purchase standing or a move from before the units were kept, can be read as the standing purchase's price: the row does not say that a cost was typed.
+- Limit: a typed cost under two purchases or more, with a later purchase or return, or a move from before the units were kept, can be read as the standing purchase's price: the row does not say that a cost was typed.
 
 ## Where does the last price come from once the row is gone?
 - `erp_stock_price_hint()` reads the last purchase that was not cancelled; the line of a purchase invoice, a purchase order and the shares of a bought bundle use it. Profit and loss and the order's profit took it for an average of 0; they do not now.
