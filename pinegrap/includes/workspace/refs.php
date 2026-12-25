@@ -1704,18 +1704,6 @@ function ws_erp_money_out($minor, $currency)
 }
 
 /**
- * The number of a receipt or a payment, erp_cash_transactions read as c: ''
- * until the update adds the column. Read here and not from the ERP's own
- * file, which is not loaded for a tag.
- *
- * @return string
- */
-function ws_erp_receipt_number_sql()
-{
-    return waf_table_has_column('erp_cash_transactions', 'full_number') ? 'c.full_number' : "''";
-}
-
-/**
  * Which files the file tag's search may offer: those in a folder, less
  * every folder of the Workspace folder's branch, whose files are a
  * channel's attachments and the notes' files (staff may edit every folder,
@@ -2680,6 +2668,18 @@ function ws_ref_search_grouped($viewer, $query, $per)
     }
 
     return $out;
+}
+
+/**
+ * The number of a receipt or a payment, erp_cash_transactions read as c: ''
+ * until the update adds the column. Read here and not from the ERP's own
+ * file, which is not loaded for a tag.
+ *
+ * @return string
+ */
+function ws_erp_receipt_number_sql()
+{
+    return waf_table_has_column('erp_cash_transactions', 'full_number') ? 'c.full_number' : "''";
 }
 
 /**

@@ -4,14 +4,14 @@ description: ERP document numbers: erp_next_number() inside the transaction, the
 ---
 
 ## How is a document number taken?
-- Only through `erp_next_number($series, $doc_kind, $issue_date)` (`includes/erp/numbering.php`), inside the transaction that writes the document: the `erp_document_series` row is read `FOR UPDATE`, so two operators saving at once never get the same number, and a rollback hands it back. Taken when a form opens it leaves holes.
+- Only through `erp_next_number($series, $doc_kind, $issue_date)` (`includes/erp/numbering.php`), inside the transaction that writes the document: the `erp_document_series` row is read `FOR UPDATE`, so two saves never get one number, and a rollback hands it back.
 - Every take first runs `INSERT … ON DUPLICATE KEY UPDATE id = id` on the series row, then reads it `FOR UPDATE`: a locking read of a missing row takes only the gap, and a year's first two documents deadlocked.
 - Refusals run before it (period lock, the order totals check, account fields the e-document provider needs, credit limit, missing rate), so a refused attempt spends no number.
 - Kinds in use: `sales_invoice`, `purchase_invoice`, `sales_return` (returns of both directions), `waybill`, `proforma` (quotes), `purchase_order`, `collection` and `payment` (`erp-receipt-numbers.md`).
 - `erp_document_series.doc_kind` is an ENUM: a new kind needs a migration step that widens it, never narrows it. A value it does not know is stored as nothing and the number is refused.
 
 ## What shapes can a number take (4.72)?
-- `erp_number_style()` reads `config.erp_number_style`: `gib` (default; `PGF2026000000001`, series + year + nine digits, restarts yearly), `year` (`PGF-2026-0001`, by fiscal year: `erp-fiscal-year-numbers.md`), `continuous` (`PGF-000001`, never restarts). `erp_number_styles($series)` gives the examples for the settings card.
+- `erp_number_style()` reads `config.erp_number_style`: `gib` (default; `PGF2026000000001`, series + year + nine digits, restarts yearly), `year` (`PGF-2026-0001`, by fiscal year: `erp-fiscal-year-numbers.md`), `continuous` (`PGF-000001`, never restarts).
 - The shape is built only in `erp_number_text()`, the counter's year only in `erp_number_years()` (0 for continuous): never build a number elsewhere, never parse a year or the digits back out of `full_number`.
 
 ## What goes into issue_year?
