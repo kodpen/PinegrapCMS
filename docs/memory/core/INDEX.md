@@ -578,6 +578,7 @@
 - volunteer-document-upload.md: "Upload a new one" under My documents (VS4c): who uploads, the kind, number and date checks, PDF or picture by first bytes, 10 MB cap, 20 documents, the stored row and the Open links
 - volunteer-documents-hunt.md: Bug hunt of volunteer documents (2026-12-17, #16127): the upload, get_file.php's volunteer door, the validity readers, the profile drawer, erasure; two faults fixed, what read clean, what was left
 - volunteer-events.md: Volunteer shift events (VS8): applied, approved, shift signed up and unfilled, checked in, hours approved; where each is announced, after the shift lock; the catalogues
+- volunteer-file-loads.md: A volunteer file loads the functions it calls: which volunteer files functions.php loads, which are loaded where needed, where a function several of them call stands
 - volunteer-hours-hunt.md: Bug hunt of volunteer check-in and hours (2026-12-06, PR #13879): what it fixed in volunteer_hours.php, the issues it opened, what read clean [decision: decisions-made-product-172.md]
 - volunteer-hours.md: Volunteer check-in and hours (VS6): a place's QR poster, volunteer_check_in.php, the Hours tab's list of the day, "Did not come" after 30 minutes, hours approval, hours outside a shift [decision: decisions-made-product-172.md]
 - volunteer-link-session.md: What a volunteer's signed link opened in a browser lets that session do, and how a new "Send sign-up link" ends it (#13882)
