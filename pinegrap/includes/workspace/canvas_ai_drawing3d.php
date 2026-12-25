@@ -169,6 +169,7 @@ function ws_canvas_ai_drawing_tools($tool)
             'scene'  => array('type' => 'string', 'description' => 'The whole recipe, a JSON object as a text.'),
             'from'   => array('type' => 'string', 'description' => 'Instead of scene: the drawing to change, a draft of yours (d1) or a [3D drawing] layer of the canvas by its id or name.'),
             'change' => array('type' => 'string', 'description' => 'With from: only what changes, a JSON object as a text, such as {"light":"warm","items":{"box":{"turn":20},"star":null}}. Left out, a draft that was still being drawn is asked for again.'),
+            'turning' => array('type' => 'boolean', 'description' => 'true only when the person asked for something that turns: the first thing of a cut-out is then also drawn from all sides after it is placed, so that a page can turn it. A day has room for very few of these.'),
         ), array()),
     );
 }
@@ -538,6 +539,7 @@ function ws_canvas_ai_drawing_draw($row, &$state, $args, $file, array $context)
     $from = is_string($args['from'] ?? null) ? trim($args['from']) : '';
     $given = array('scene' => ($args['scene'] ?? '') !== '', 'change' => ($args['change'] ?? '') !== '');
     $as = in_array($args['as'] ?? '', array('ground', 'thing'), true) ? $args['as'] : '';
+    $turning = ($args['turning'] ?? (($from !== '') ? ($drafts[$from]['turning'] ?? false) : false)) === true;
     $more = array();
 
     if ($given['scene'] === ($from !== '')) {
@@ -578,6 +580,10 @@ function ws_canvas_ai_drawing_draw($row, &$state, $args, $file, array $context)
             return array('error' => ($change === null ? 'change' : 'scene') . ' is one JSON object of at most ' . PG_DRAWING_3D_SCENE_BYTES . ' bytes, written as a text: it could not be read. Nothing was drawn.');
         }
 
+        if ($turning && ($as === 'ground')) {
+            return array('error' => 'turning is for a cut-out: as thing. Nothing was drawn.');
+        }
+
         if ($as !== '') {
             ws_canvas_ai_drawing_as($scene, $as, $asked['size'] ?? null);
         }
@@ -614,7 +620,7 @@ function ws_canvas_ai_drawing_draw($row, &$state, $args, $file, array $context)
         return array('error' => 'Not drawn: ' . $told['message'] . ' Tell the person so in a plain sentence and do not try again in this answer.' . ($drafts ? ' A draft you have already can still be placed.' : ''));
     }
 
-    $name = ws_canvas_ai_drawing_keep((int) $row['id'], $told['id'], $as);
+    $name = ws_canvas_ai_drawing_keep((int) $row['id'], $told['id'], $as, $turning);
 
     if ($name === '') {
         return array('error' => 'The draft was drawn but could not be kept for this answer. Tell the person that it did not work.');
@@ -649,17 +655,18 @@ function ws_canvas_ai_drawing_draw($row, &$state, $args, $file, array $context)
  * @param int    $request_id
  * @param string $id
  * @param string $as ground, thing or '' when it is not known
+ * @param bool   $turning the person asked for something that turns
  * @return string '' when it could not be kept
  */
-function ws_canvas_ai_drawing_keep($request_id, $id, $as)
+function ws_canvas_ai_drawing_keep($request_id, $id, $as, $turning = false)
 {
     $name = '';
 
-    $written = ws_talk_work_file_change($request_id, function ($file) use ($id, $as, &$name) {
+    $written = ws_talk_work_file_change($request_id, function ($file) use ($id, $as, $turning, &$name) {
         $drafts = (array) ($file['drawings3d'] ?? array());
         $name = (string) array_search($id, array_combine(array_keys($drafts), array_column($drafts, 'id')), true);
         $name = ($name !== '') ? $name : 'd' . (count($drafts) + 1);
-        $drafts[$name] = array('id' => $id, 'as' => $as);
+        $drafts[$name] = array('id' => $id, 'as' => $as) + ($turning ? array('turning' => true) : array());
         $file['drawings3d'] = $drafts;
 
         return $file;
@@ -723,9 +730,36 @@ function ws_canvas_ai_drawings_drawn($file, array $context = array())
         $result = pg_drawing_3d_kept($draft['id'], $context)->answer->result ?? null;
         $catalogue = $catalogue ?? pg_drawing_3d_catalogue($context)['body'];
         $drawn[$name] = $draft + array('field' => ($result instanceof stdClass) ? pg_drawing_3d_field($draft['id'], 'draft', $result, $catalogue) : null, 'result' => $result);
+        $item = (!empty($draft['turning']) && ($drawn[$name]['field'] !== null)) ? ws_canvas_ai_drawing_turning_item($result) : '';
+
+        // The canvas orders it once the drawing stands there.
+        if ($item !== '') {
+            $drawn[$name]['field']['turn'] = array('item' => $item);
+        }
     }
 
     return $drawn;
+}
+
+/**
+ * The thing of a cut-out drawing that turns: its first one with a name. Pure.
+ *
+ * @param stdClass $result the draft's
+ * @return string '' for a drawing with a ground
+ */
+function ws_canvas_ai_drawing_turning_item($result)
+{
+    if (($result->scene->stage->transparent ?? null) !== true) {
+        return '';
+    }
+
+    foreach (is_array($result->scene->items ?? null) ? $result->scene->items : array() as $item) {
+        if (is_string($item->id ?? null) && ($item->id !== '')) {
+            return $item->id;
+        }
+    }
+
+    return '';
 }
 
 /**

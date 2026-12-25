@@ -337,6 +337,33 @@ function test_canvas_ai_drawing3d_operations()
 	pg_assert_same(array(lang('Drew a 3D draft'), lang('Placed a 3D drawing')), array(ws_talk_work_label('draw_3d'), ws_talk_work_label('place_3d')));
 }
 
+// A turning object: only where the assistant was asked for one, kept through a
+// change and put on a cut-out's first thing; every other drawing is as it was.
+function test_canvas_ai_drawing3d_turning()
+{
+	canvas_ai_drawing3d_test_request(function ($row) {
+		$context = canvas_ai_drawing3d_test_context();
+		$state = canvas_ai_drawing3d_test_state();
+		$draw = function ($args) use ($row, &$state, $context) {
+			return ws_canvas_ai_drawing_run($row, $state, 'draw_3d', $args, $context);
+		};
+		$shoe = '{"items":[{"id":"shoe","object":"sneaker"}]}';
+		$draw(array('as' => 'thing', 'scene' => $shoe));
+		$draw(array('as' => 'thing', 'scene' => str_replace('shoe', 'boot', $shoe), 'turning' => true));
+		$draw(array('from' => 'd2', 'change' => '{"items":{"boot":{"turn":30}}}'));
+		$draw(array('from' => 'd2', 'change' => '{"items":{"boot":{"turn":40}}}', 'turning' => false));
+		pg_assert_contains('turning is for a cut-out', json_encode($draw(array('as' => 'ground', 'scene' => $shoe, 'turning' => true))));
+
+		$file = ws_talk_work_file($row['id']);
+		$drawn = ws_canvas_ai_drawings_drawn($file, $context);
+		pg_assert_same(array('id', 'as'), array_keys($file['drawings3d']['d1']), 'kept as before');
+		pg_assert_same(array(null, array('item' => 'boot'), array('item' => 'boot'), null), array_map(function ($name) use ($drawn) {
+			return $drawn[$name]['field']['turn'] ?? null;
+		}, array('d1', 'd2', 'd3', 'd4')));
+	});
+	pg_assert_same('', ws_canvas_ai_drawing_turning_item(json_decode('{"scene":{"items":[{"id":"a"}]}}')), 'one with a ground');
+}
+
 // The recipes beside the outline: kept with the request, never in its state.
 function test_canvas_ai_drawing3d_outline()
 {

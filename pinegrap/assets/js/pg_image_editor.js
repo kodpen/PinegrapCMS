@@ -3086,7 +3086,7 @@
 
         // Pictures the save kept as files: their layers point at them.
         if (this.takePictures) {
-            this.takePictures(r.pictures);
+            this.takePictures(r.pictures, r.turns);
         }
 
         // "Save as a presentation" wrote a .pptx beside a .png canvas: the

@@ -14,10 +14,10 @@ description: Pinegrap AI draws in 3D on the open Artifact Canvas: read_3d_guide,
 - When and in which order they are used stands in `draw_3d`'s description alone, so nothing of 3D is told where it is not offered.
 
 ## What does draw_3d do?
-- `as` ground (the site writes `size`: the board's shape, long side 1600) or thing (see-through, 1200 x 1200 unless the recipe has a size) with `scene`; or `from` (d1, or a layer) with `change`. Always a draft, waited for 10 seconds twice; still running, it is asked for again with `from` and no change.
+- `as` ground (the site writes `size`: the board's shape, long side 1600) or thing (see-through, 1200 x 1200 unless the recipe has a size) with `scene`; or `from` (d1, or a layer) with `change`. Always a draft, waited for 10 seconds twice; still running, it is asked for again with `from` and no change. `turning` true, for a cut-out: its first thing gets "Turning object" once placed.
 - The answer: name, places in percent, `room` (the empty side in the board's pixels, from 20 % free), notes; a refusal's reason word for word.
 - Names d1, d2 … stand in the request's work file (`drawings3d`: id, as); everything else is read from `pg_drawing_3d_kept()`. The same recipe keeps its name and counts once.
-- The look goes with the next turn (`images_asked` with `drawing3d`); only the last two are sent, and they take no place of the four pictures of a request. A model that reads no pictures is told that it did not see the draft.
+- The look goes with the next turn (`images_asked` with `drawing3d`); only the last two are sent, beside a request's four pictures. A model that reads no pictures is told that it did not see the draft.
 
 ## How does it get onto the canvas?
 - `{"op":"add","type":"drawing3d","drawing":"d1","cover":true}`, or x, y, w. The step carries the field `drawing3d`; the browser reads the pixels (`assistDrawing()`) before the answer's steps run and orders the full size after them (`assistDrawn()`).
@@ -29,7 +29,7 @@ description: Pinegrap AI draws in 3D on the open Artifact Canvas: read_3d_guide,
 
 ## Which limits are there?
 - An answer: 6 drafts (a refused recipe is none), 3 placed. A person: 30 orders a minute, one count with the canvas's own.
-- `read_3d_guide` answers 20,000 characters (others 12,000), as text and not JSON; an example that does not fit is left out, the guide never.
+- `read_3d_guide` answers 20,000 characters (others 12,000), as text; an example that does not fit is left out, the guide never.
 
 ## What is told where 3D cannot be drawn?
 - No tool is offered. Only a request that names it ("3D", "üç boyut", "dreidimensional", "render") is told the reason: no licence key, switched off, not in the licence, a demonstration site, not asked yet, the day used up with its time.

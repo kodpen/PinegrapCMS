@@ -220,7 +220,15 @@ function drawing_3d_stand_in_answer(array &$server, $method, $path, array $heade
 	}
 
 	// The socket's loop asks again until the wait is over.
-	return $json(202, array('id' => $id, 'kind' => $drawing['order']->kind, 'state' => 'drawing')) + array('until' => min($drawing['done'], $now + max(0, min(10, (int) ($query['wait'] ?? 0)))));
+	$told = array('id' => $id, 'kind' => $drawing['order']->kind, 'state' => 'drawing');
+
+	// A long drawing says which of its pictures it is at.
+	if (!in_array($told['kind'], array('draft', 'final'), true)) {
+		$steps = ($told['kind'] === 'turn') ? (int) ($drawing['order']->frames ?? 36) : 48;
+		$told['step'] = array(min($steps, 1 + (int) floor($steps * ($now - $drawing['from']) / max(1, $drawing['done'] - $drawing['from']))), $steps);
+	}
+
+	return $json(202, $told) + array('until' => min($drawing['done'], $now + max(0, min(10, (int) ($query['wait'] ?? 0)))));
 }
 
 /**
@@ -298,7 +306,11 @@ function drawing_3d_stand_in_draw(array &$server, $id)
 		$frames = max(8, min(72, (int) ($order->frames ?? 36)));
 		$columns = (int) ceil(sqrt($frames));
 		$rows = (int) ceil($frames / $columns);
-		$add('drawing-around.webp', 'turn', 'image/webp', drawing_3d_stand_in_picture($server, $scene, $side, $side, 'webp', array($frames, $columns, $rows))['bytes']);
+		$alone = clone $scene;
+		$alone->items = array_values(array_filter((array) ($scene->items ?? array()), function ($item) use ($order) {
+			return !isset($order->only) || (($item->id ?? null) === $order->only);
+		}));
+		$add('drawing-around.webp', 'turn', 'image/webp', drawing_3d_stand_in_picture($server, $alone, $side, $side, 'webp', array($frames, $columns, $rows))['bytes']);
 		// An empty scene in the binary form of glTF.
 		$chunk = str_pad('{"asset":{"version":"2.0"}}', 28);
 		$add('drawing.glb', 'model', 'model/gltf-binary', 'glTF' . pack('VVVV', 2, 20 + strlen($chunk), strlen($chunk), 0x4E4F534A) . $chunk);
