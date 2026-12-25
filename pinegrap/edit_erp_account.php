@@ -183,9 +183,18 @@ if (!$_POST) {
         $output_credit = '<div class="small mt-3 ' . ($credit_state['over'] ? 'fg-danger fw-bold' : 'fg-secondary') . '">'
             . '<i class="bi bi-speedometer2 me-1" aria-hidden="true"></i>'
             . h($credit_state['over']
-                ? lang(array('string' => 'Credit limit {var:1}, over by {var:2}', 'vars' => array(erp_money_out($credit_state['limit']), erp_money_out($credit_state['balance'] - $credit_state['limit']))))
+                ? lang(array('string' => 'Credit limit {var:1}, over by {var:2}', 'vars' => array(erp_money_out($credit_state['limit']), erp_money_out($credit_state['owed'] - $credit_state['limit']))))
                 : lang(array('string' => 'Credit limit {var:1}, {var:2} left', 'vars' => array(erp_money_out($credit_state['limit']), erp_money_out($credit_state['available'])))))
             . '</div>';
+
+        // The balance above has the deposit taken off, so it is not the debt
+        // the limit weighs: both are said side by side.
+        if ($credit_state['deposit'] > 0) {
+            $output_credit .= '<dl class="pg-kv mt-3 mb-0" id="erp_account_credit_weighed">
+                            <dt>' . lang('Owed, as the limit counts it') . '</dt><dd>' . h(erp_money_out($credit_state['owed'])) . '</dd>
+                            <dt>' . lang('Deposit held') . '</dt><dd>' . h(erp_money_out($credit_state['deposit'])) . '</dd>
+                        </dl>';
+        }
     }
 
     // What the account has run up in late payment fees this year, with the
@@ -204,10 +213,20 @@ if (!$_POST) {
     // order because each line's balance is the one before it plus this line.
     // Sorting it by any other column turns that column of figures into
     // nonsense, so the ordering is not the reader's to change.
-    $statement = erp_account_statement($account_id);
+    $statement = erp_held_deposit_statement(erp_account_statement($account_id), $account_id);
     $output_statement_rows = '';
 
     foreach ($statement['rows'] as $row) {
+        // The total owed, between the payments and the deposits.
+        if (!empty($row['heading'])) {
+            $output_statement_rows .= '
+            <tr class="fw-bold" data-pg-sort-fixed>
+                <td class="align-middle" colspan="4">' . h($row['description']) . '</td>
+                <td class="align-middle text-end">' . h(erp_money_out((int) $row['running_balance'])) . '</td>
+            </tr>';
+            continue;
+        }
+
         $is_debit = ($row['direction'] === 'debit');
 
         // The statement runs in the base currency; a movement made in another

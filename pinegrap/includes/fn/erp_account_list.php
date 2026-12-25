@@ -71,7 +71,7 @@ function pg_erp_account_list_kinds()
 function pg_erp_account_list_over_sql($credit_ready)
 {
     return $credit_ready
-        ? "(erp_accounts.status = 'active' AND erp_accounts.credit_limit > 0 AND erp_accounts.balance > erp_accounts.credit_limit)"
+        ? "(erp_accounts.status = 'active' AND erp_accounts.credit_limit > 0 AND " . erp_credit_owed_sql() . " > erp_accounts.credit_limit)"
         : '(1 = 0)';
 }
 
@@ -169,7 +169,7 @@ function pg_erp_account_list_search(array $context)
     if ($context['credit_ready']) {
         $over = pg_erp_account_list_over_sql(true);
         $columns[] = 'IF(' . $over . ', ' . pg_erp_account_list_amount_sql('erp_accounts.credit_limit', $symbol, $suffix, $separators) . ', NULL)';
-        $columns[] = 'IF(' . $over . ', ' . pg_erp_account_list_amount_sql('(erp_accounts.balance - erp_accounts.credit_limit)', $symbol, $suffix, $separators) . ', NULL)';
+        $columns[] = 'IF(' . $over . ', ' . pg_erp_account_list_amount_sql('(' . erp_credit_owed_sql() . ' - erp_accounts.credit_limit)', $symbol, $suffix, $separators) . ', NULL)';
         $labels[] = array('expr' => 'IF(' . $over . ', 1, 0)', 'labels' => array(
             '1' => lang('Over limit') . ' ' . lang(array('string' => 'Credit limit {var:1}, over by {var:2}', 'vars' => array('', ''))),
         ));
@@ -406,7 +406,7 @@ function pg_erp_account_list_rows(array $records, $user, $contacts_access, $list
         $credit_state = ((string) $account['status'] === 'active') ? erp_credit_state($account) : null;
         $output_credit_flag = '';
         if (($credit_state !== null) && $credit_state['over']) {
-            $credit_text = lang(array('string' => 'Credit limit {var:1}, over by {var:2}', 'vars' => array(erp_money_out($credit_state['limit']), erp_money_out($credit_state['balance'] - $credit_state['limit']))));
+            $credit_text = lang(array('string' => 'Credit limit {var:1}, over by {var:2}', 'vars' => array(erp_money_out($credit_state['limit']), erp_money_out($credit_state['owed'] - $credit_state['limit'])))) . erp_credit_deposit_text($credit_state['deposit']);
             $output_credit_flag = ' ' . pg_pill(lang('Over limit'), 'danger', 'title="' . h($credit_text) . '"') . '<span class="visually-hidden"> ' . h($credit_text) . '</span>';
         }
 

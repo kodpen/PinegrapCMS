@@ -201,7 +201,7 @@ function erp_storefront_line_figures($product)
  * warning.
  *
  * @param int $limit    erp_accounts.credit_limit (kurus, base currency), 0 for none
- * @param int $balance  erp_accounts.balance: what the account owes today, below
+ * @param int $balance  erp_credit_owed(): what the account owes today, below
  *                      zero when the store owes the customer
  * @param int $pending  The account's orders on account not invoiced yet (kurus)
  * @param int $total    This order's total (kurus)
@@ -282,8 +282,9 @@ function erp_storefront_opened_sql($account_id)
  *
  * @param int $account_id
  * @param int $total  This order's total (kurus)
- * @return array  erp_storefront_on_account()'s answer, and busy (bool): the
- *                lock was not got in time and nothing was weighed
+ * @return array  erp_storefront_on_account()'s answer, deposit
+ *                (erp_credit_owed()) and busy (bool): the lock was not got in
+ *                time and nothing was weighed
  */
 function erp_storefront_on_account_hold($account_id, $total)
 {
@@ -293,10 +294,12 @@ function erp_storefront_on_account_hold($account_id, $total)
         return array('allowed' => false, 'available' => 0, 'after' => 0, 'busy' => true);
     }
 
-    $row = db_item("SELECT credit_limit, balance FROM erp_accounts WHERE id = '" . $account_id . "' LIMIT 1");
+    $row = db_item("SELECT id, credit_limit, balance FROM erp_accounts WHERE id = '" . $account_id . "' LIMIT 1");
     $row = is_array($row) ? $row : array('credit_limit' => 0, 'balance' => 0);
+    $owed = erp_credit_owed($row);
 
-    $check = erp_storefront_on_account((int) $row['credit_limit'], (int) $row['balance'], erp_storefront_on_account_pending($account_id), (int) $total);
+    $check = erp_storefront_on_account((int) $row['credit_limit'], $owed['owed'], erp_storefront_on_account_pending($account_id), (int) $total);
+    $check['deposit'] = $owed['deposit'];
     $check['busy'] = false;
 
     if (!$check['allowed']) {

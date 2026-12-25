@@ -11,14 +11,15 @@ description: A receipt or supplier payment marked "Deposit, to be given back": w
 - Nothing: the overdue reminder, Aging, the late payment fee and the reconciliation letter weigh the debt whole. Before, a tenant behind with the rent who had left a deposit got no reminder and no late fee.
 - One fragment keeps it out: `erp_held_deposit_free_sql()`. It counts of a deposit only what a document was given, and stands in both definitions of the money no document has taken (`erp-money-on-account.md`). The late fee's day-by-day history leaves the marked row out and counts what was set against an invoice from that day.
 - An order's "still owed back" guess and the store credit left on an account leave it out too (`erp_held_deposit_position()`).
-- The account's balance and its credit limit are the ledger's and still hold it.
+- The credit limit weighs the debt without it too (`erp-credit-owed.md`). The account's balance is the ledger's and still holds it.
 
 ## Where is it named?
-- On a line of its own, per currency, never added to other money: Aging (under the table; "Deposits held" in the file), the Balance card and Statement of Edit Account, an open invoice, the reminder and the staff's digest, the late fee panel, the letter, My Invoices (token `__held_deposit`, flag `has_held_deposit`), the invoice's e-mail (the invoice's currency alone).
+- On a line of its own, per currency, never added to other money: Aging (under the table; "Deposits held" in the file), the Balance card of Edit Account, an open invoice, the reminder and the staff's digest, the late fee panel, the letter, My Invoices (token `__held_deposit`, flag `has_held_deposit`), the invoice's e-mail (the invoice's currency alone).
+- The Statement of Edit Account and the letter's movements (`erp_held_deposit_statement()`): the payments, "Total owed, without the deposits", then the deposits, ending on the ledger's balance. What was set against an invoice is a payment there from its day.
 
 ## How does it leave?
 - Only by a person's step on the receipt's screen, whole or in part, each written to the site log. "Allocate to open invoices", the automatic settlement and the API's `/allocate` are refused.
-- "Give back" (a supplier's: "Record it given back") writes a movement the other way through `erp_post_receipt()`. Its till row names the deposit's in `transfer_pair_id`, a column receipts did not use: no other record tells which of two deposits a part belongs to.
+- "Give back" (a supplier's: "Record it given back") writes a movement the other way through `erp_post_receipt()`. Its till row names the deposit's (`erp-cash-row-pair.md`), as nothing else tells which of two deposits a part belongs to.
 - "Set against a document" counts from the day it is done, not from the receipt's date as other allocations do: until then the money covered nothing. A second part on the same invoice keeps the first one's day, as the pair is one row.
 - Taking the allocation off, or cancelling the movement that gave back, holds the money again.
 - The period lock holds for both steps.

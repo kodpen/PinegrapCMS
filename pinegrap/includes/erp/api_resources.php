@@ -248,6 +248,8 @@ function erp_api_account_present($row)
         'contact_email' => isset($row['contact_email']) ? ((strpos((string) $row['contact_email'], '@') === false) ? '' : trim((string) $row['contact_email'])) : null,
         'payment_days' => (int) ($row['payment_days'] ?? 0),
         'credit_limit' => api_money($row['credit_limit'] ?? 0),
+        // What the limit is weighed against: balance without the deposits.
+        'credit_owed' => ((int) ($row['credit_limit'] ?? 0) > 0) ? api_money(erp_credit_owed($row)['owed']) : null,
         'invoice_email' => (string) ($row['invoice_email'] ?? ''),
         'language' => erp_account_language_known($row['language'] ?? ''),
         'price_account_id' => (int) ($row['price_account_id'] ?? 0),
@@ -334,6 +336,7 @@ function erp_api_account_schema()
         'contact_email' => 'string?',
         'payment_days' => 'integer',
         'credit_limit' => 'integer',
+        'credit_owed' => 'integer?',
         'invoice_email' => 'string',
         'language' => 'string',
         'price_account_id' => 'integer',
@@ -1401,6 +1404,7 @@ function erp_api_receipt_select()
             (SELECT l.id FROM erp_account_transactions l WHERE l.doc_type = c.doc_type AND l.doc_id = c.id LIMIT 1) AS ledger_id,
             (SELECT r.id FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = c.id LIMIT 1) AS reversal_id,
             " . (erp_held_deposit_ready() ? "(SELECT h.held_deposit FROM erp_account_transactions h WHERE h.doc_type = c.doc_type AND h.doc_id = c.id LIMIT 1)" : '0') . " AS held_deposit,
+            " . erp_held_deposit_tie_sql('c') . " AS gives_back_receipt_id,
             (SELECT COALESCE(SUM(IF((l.direction = 'credit') = (c.direction = 'in'), l.amount, -l.amount)), 0)
                 FROM erp_account_transactions l WHERE l.doc_type = 'cash_rounding' AND l.doc_id = c.id) AS cash_rounding
         FROM erp_cash_transactions c
@@ -1500,7 +1504,7 @@ function erp_api_receipt_present($row, $settlements)
         // Money to be given back is no money to allocate, so it is named apart.
         'held_deposit' => ($mark === 1),
         'deposit_left' => api_money(($mark === 1) ? $left : 0),
-        'gives_back_receipt_id' => (($mark === 2) && ((int) $row['transfer_pair_id'] > 0)) ? (int) $row['transfer_pair_id'] : null,
+        'gives_back_receipt_id' => (($mark === 2) && ((int) ($row['gives_back_receipt_id'] ?? 0) > 0)) ? (int) $row['gives_back_receipt_id'] : null,
         // What the money stands for less the cash that moved.
         'cash_rounding' => api_money($row['cash_rounding'] ?? 0),
         'created_at' => api_time($row['created_at']),

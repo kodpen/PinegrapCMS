@@ -16188,7 +16188,7 @@ function pg_erp_open_account()
         return $open;
     }
 
-    $row = db_item("SELECT credit_limit, balance FROM erp_accounts WHERE id = '" . (int) $account['id'] . "' LIMIT 1");
+    $row = db_item("SELECT id, credit_limit, balance FROM erp_accounts WHERE id = '" . (int) $account['id'] . "' LIMIT 1");
 
     if (!is_array($row) || ((int) $row['credit_limit'] <= 0)) {
         return $open;
@@ -16198,7 +16198,8 @@ function pg_erp_open_account()
 
     $pending = erp_storefront_on_account_pending((int) $account['id']);
 
-    $standing = erp_storefront_on_account((int) $row['credit_limit'], (int) $row['balance'], $pending, 0);
+    $owed = erp_credit_owed($row);
+    $standing = erp_storefront_on_account((int) $row['credit_limit'], $owed['owed'], $pending, 0);
 
     $open = array(
         'id' => (int) $account['id'],
@@ -16206,6 +16207,7 @@ function pg_erp_open_account()
         'balance' => (int) $row['balance'],
         'pending' => $pending,
         'available' => $standing['available'],
+        'deposit' => $owed['deposit'],
     );
 
     return $open;
@@ -16252,7 +16254,7 @@ function pg_erp_open_account_refusal($total, $order_id = 0)
     return lang(array(
         'string' => 'This order would take your account past its credit limit; {var:1} of it is available. Please choose another payment method.',
         'vars' => erp_money_out($check['available']),
-    ));
+    )) . erp_credit_deposit_text((int) ($check['deposit'] ?? 0));
 }
 
 /**
@@ -16273,7 +16275,7 @@ function pg_erp_open_account_option()
     return array(
         'value' => 'On Account',
         'label' => lang('Put it on my account'),
-        'note' => lang(array('string' => 'Available credit: {var:1}', 'vars' => erp_money_out($open['available']))),
+        'note' => lang(array('string' => 'Available credit: {var:1}', 'vars' => erp_money_out($open['available']))) . (($open['deposit'] > 0) ? '.' . erp_credit_deposit_text($open['deposit']) : ''),
     );
 }
 

@@ -13,8 +13,9 @@
  *
  * held_deposit: 0 ordinary money; 1 a deposit; 2 a movement that closes one
  * (money given back, a cancellation, a bounced cheque). The till row of money
- * given back names the deposit's till row in transfer_pair_id, which links two
- * till rows and is 0 on every other receipt.
+ * given back names the deposit's till row in transfer_pair_id: written by
+ * erp_held_deposit_tie() alone and read through erp_held_deposit_tie_sql()
+ * alone, as on a transfer the same column names the other half.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -33,7 +34,7 @@ if (!defined('PG_ERP_ENTRY')) {
  */
 function erp_held_deposit_ready()
 {
-    return erp_overdue_column_exists('erp_account_transactions', 'held_deposit');
+    return function_exists('erp_overdue_column_exists') && erp_overdue_column_exists('erp_account_transactions', 'held_deposit');
 }
 
 /* ----------------------------------------------------------------- reading */
@@ -74,26 +75,70 @@ function erp_held_deposit_ordinary_sql($alias)
 }
 
 /**
- * The account's ledger position, debit less credit, that is held as deposits
- * and is no money for anything else, in the base currency or in one currency.
+ * The ledger position, debit less credit, that an account holds as deposits,
+ * as SQL: negative while its own money is held, '0' before the site's update.
  *
- * @param int    $account_id
- * @param string $currency  '' for all of it in the base currency
- * @return int  negative while the account's own money is held
+ * @param string $account_id  a number, or the column that names the account
+ * @param string $currency    '' for all of it in the base currency
+ * @param string $as_of       Y-m-d, already checked; '' for now
+ * @return string
  */
-function erp_held_deposit_position($account_id, $currency = '')
+function erp_held_deposit_position_sql($account_id, $currency = '', $as_of = '')
 {
     if (!erp_held_deposit_ready()) {
-        return 0;
+        return '0';
     }
 
     $column = ($currency === '') ? 'amount_base' : 'amount';
-    $held = 't.' . $column . ' - ' . erp_held_deposit_free_sql('t', '', $column);
 
-    return (int) db_value("SELECT COALESCE(SUM(IF(t.direction = 'debit', 1, -1) * (" . $held . ")), 0)
-        FROM erp_account_transactions t
-        WHERE t.account_id = '" . (int) $account_id . "' AND t.held_deposit > 0"
-            . (($currency !== '') ? " AND t.currency = '" . escape($currency) . "'" : ''));
+    return "(SELECT COALESCE(SUM(IF(hp.direction = 'debit', 1, -1) * (hp." . $column . " - " . erp_held_deposit_free_sql('hp', $as_of, $column) . ")), 0)
+        FROM erp_account_transactions hp
+        WHERE hp.account_id = " . $account_id . " AND hp.held_deposit > 0"
+            . (($currency !== '') ? " AND hp.currency = '" . escape($currency) . "'" : '')
+            . (($as_of !== '') ? " AND hp.doc_date <= '" . escape($as_of) . "'" : '') . ")";
+}
+
+/**
+ * erp_held_deposit_position_sql() of one account.
+ *
+ * @param int    $account_id
+ * @param string $currency
+ * @param string $as_of
+ * @param bool   $lock  a locking read, which sees what was committed since the
+ *                      caller's transaction took its first plain read
+ * @return int
+ */
+function erp_held_deposit_position($account_id, $currency = '', $as_of = '', $lock = false)
+{
+    // The fragment without its brackets is a statement of its own.
+    return erp_held_deposit_ready()
+        ? (int) db_value(substr(erp_held_deposit_position_sql((string) (int) $account_id, $currency, $as_of), 1, -1) . ($lock ? ' LOCK IN SHARE MODE' : ''))
+        : 0;
+}
+
+/**
+ * The deposit a receipt or payment gives back, as SQL over its till row: the
+ * deposit's till row, 0 for every other movement, a transfer included.
+ *
+ * @param string $alias  the alias of erp_cash_transactions
+ * @return string
+ */
+function erp_held_deposit_tie_sql($alias)
+{
+    return "IF(" . $alias . ".doc_type IN ('collection', 'payment'), " . $alias . ".transfer_pair_id, 0)";
+}
+
+/**
+ * Names the deposit on the till row of the movement that gives it back.
+ *
+ * @param int $cash_id     that movement, written in the caller's transaction
+ * @param int $deposit_id  the deposit's till row
+ * @return bool
+ */
+function erp_held_deposit_tie($cash_id, $deposit_id)
+{
+    return erp_query("UPDATE erp_cash_transactions SET transfer_pair_id = '" . (int) $deposit_id . "'
+        WHERE id = '" . (int) $cash_id . "' AND doc_type IN ('collection', 'payment')") !== false;
 }
 
 /**
@@ -108,8 +153,7 @@ function erp_held_deposit_given_sql($alias, $as_of = '')
     $day = ($as_of !== '') ? " AND %s.doc_date <= '" . escape($as_of) . "'" : '';
 
     return "COALESCE((SELECT SUM(hg.amount) FROM erp_cash_transactions hg
-                WHERE hg.account_id = " . $alias . ".account_id AND hg.transfer_pair_id = " . $alias . ".doc_id
-                  AND hg.doc_type IN ('collection', 'payment')" . str_replace('%s', 'hg', $day) . "
+                WHERE hg.account_id = " . $alias . ".account_id AND " . erp_held_deposit_tie_sql('hg') . " = " . $alias . ".doc_id" . str_replace('%s', 'hg', $day) . "
                   AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions hc
                       WHERE hc.doc_type = 'cancel' AND hc.doc_id = hg.id" . str_replace('%s', 'hc', $day) . ")), 0)";
 }
@@ -222,7 +266,7 @@ function erp_held_deposit_state($receipt)
     $state['mark'] = (int) db_value("SELECT held_deposit FROM erp_account_transactions WHERE id = '" . (int) $receipt['ledger_id'] . "' LIMIT 1");
 
     if ($state['mark'] === 2) {
-        $state['gives_back'] = (int) db_value("SELECT transfer_pair_id FROM erp_cash_transactions WHERE id = '" . (int) $receipt['id'] . "' LIMIT 1");
+        $state['gives_back'] = (int) db_value("SELECT " . erp_held_deposit_tie_sql('g') . " FROM erp_cash_transactions g WHERE g.id = '" . (int) $receipt['id'] . "' LIMIT 1");
     } elseif ($state['mark'] === 1) {
         $state['left'] = erp_txn_unallocated((int) $receipt['ledger_id']);
         $state['given'] = erp_held_deposit_given((int) $receipt['id']);
@@ -240,7 +284,7 @@ function erp_held_deposit_state($receipt)
 function erp_held_deposit_given($cash_id)
 {
     return (array) db_items("SELECT g.id, g.doc_date, g.amount FROM erp_cash_transactions g
-        WHERE g.transfer_pair_id = '" . (int) $cash_id . "' AND g.doc_type IN ('collection', 'payment')
+        WHERE " . erp_held_deposit_tie_sql('g') . " = " . (int) $cash_id . "
           AND g.account_id = (SELECT d.account_id FROM erp_cash_transactions d WHERE d.id = '" . (int) $cash_id . "')
           AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions c WHERE c.doc_type = 'cancel' AND c.doc_id = g.id)
         ORDER BY g.doc_date ASC, g.id ASC");
@@ -346,6 +390,110 @@ function erp_held_deposit_html($rows, $direction = 'sales', $can_open = null)
     }
 
     return $output;
+}
+
+/**
+ * An account's statement as it is printed and mailed: the deposits stand apart
+ * from the payments, after one line with the total owed without them. What was
+ * set against an invoice is a payment among the movements from its day, and
+ * comes off the deposits. The two parts end on the ledger's own balance.
+ *
+ * @param array  $statement  erp_account_statement()
+ * @param int    $account_id
+ * @param string $from       Y-m-d, the first day of the statement, or ''
+ * @param string $to         Y-m-d, or ''
+ * @return array  the same, its rows in that order; a row with 'heading' is a
+ *                line of words and a balance alone. Unchanged without a deposit.
+ */
+function erp_held_deposit_statement($statement, $account_id, $from = '', $to = '')
+{
+    if (!erp_held_deposit_ready()) {
+        return $statement;
+    }
+
+    $before = ((string) $from !== '') ? date('Y-m-d', strtotime($from . ' -1 day')) : '';
+    $held = ($before !== '') ? erp_held_deposit_position($account_id, '', $before) : 0;
+    $set = (array) db_items("SELECT s.id, s.doc_date, s.amount, s.amount_base, t.currency, t.direction, t.doc_type, t.doc_id, i.full_number
+        FROM erp_settlements s
+        INNER JOIN erp_account_transactions t ON t.id = s.account_txn_id
+        LEFT JOIN erp_invoices i ON i.id = s.invoice_id
+        WHERE t.account_id = '" . (int) $account_id . "' AND t.held_deposit = 1"
+            . (((string) $from !== '') ? " AND s.doc_date >= '" . escape($from) . "'" : '')
+            . (((string) $to !== '') ? " AND s.doc_date <= '" . escape($to) . "'" : '') . "
+        ORDER BY s.doc_date ASC, s.id ASC");
+
+    return erp_held_deposit_statement_split($statement, $held, $set);
+}
+
+/**
+ * erp_held_deposit_statement() without the database. Pure.
+ *
+ * @param array $statement  erp_account_statement()
+ * @param int   $held       the deposits' ledger position before the first day
+ * @param array $set        what was set against invoices in the period
+ * @return array
+ */
+function erp_held_deposit_statement_split($statement, $held, $set)
+{
+    $money = array();
+    $deposits = array();
+
+    foreach ($statement['rows'] as $row) {
+        if ((int) ($row['held_deposit'] ?? 0) > 0) {
+            $deposits[] = $row;
+        } else {
+            $money[] = $row;
+        }
+    }
+
+    if (!$deposits && !$set && ((int) $held === 0)) {
+        return $statement;
+    }
+
+    foreach ($set as $row) {
+        $row['description'] = lang(array(
+            'string' => ((string) $row['doc_type'] === 'payment') ? 'Deposit of payment #{var:1} set against invoice {var:2}' : 'Deposit of receipt #{var:1} set against invoice {var:2}',
+            'vars' => array((int) $row['doc_id'], (string) $row['full_number']),
+        ));
+        $row['doc_type'] = 'deposit_set';
+        $money[] = $row;
+        $deposits[] = array('direction' => ((string) $row['direction'] === 'debit') ? 'credit' : 'debit') + $row;
+    }
+
+    // By day, and on one day in the order they were read.
+    $by_day = function (array $rows) {
+        $order = array_keys($rows);
+        array_multisort(array_column($rows, 'doc_date'), SORT_ASC, SORT_STRING, $order, SORT_ASC, $rows);
+
+        return $rows;
+    };
+
+    $running = (int) $statement['opening'] - (int) $held;
+    $result = array('opening' => $running, 'rows' => array(), 'closing' => (int) $statement['closing']);
+    $add = function (array $row) use (&$running, &$result) {
+        $running += ((string) $row['direction'] === 'debit') ? (int) $row['amount_base'] : -(int) $row['amount_base'];
+        $result['rows'][] = array('running_balance' => $running) + $row;
+    };
+
+    foreach ($by_day($money) as $row) {
+        $add($row);
+    }
+
+    $result['owed'] = $running;
+    $result['rows'][] = array('heading' => true, 'running_balance' => $running, 'doc_date' => '', 'direction' => '', 'amount' => 0, 'amount_base' => 0, 'currency' => '', 'doc_type' => '', 'doc_id' => 0,
+        'description' => ($running >= 0) ? lang('Total owed, without the deposits') : lang('Balance without the deposits'));
+
+    if ((int) $held !== 0) {
+        $running += (int) $held;
+        $result['rows'][] = array('heading' => true, 'running_balance' => $running, 'doc_date' => '', 'direction' => '', 'amount' => 0, 'amount_base' => 0, 'currency' => '', 'doc_type' => '', 'doc_id' => 0,
+            'description' => lang('Deposits held before this period'));
+    }
+
+    foreach ($by_day($deposits) as $row) {
+        $add($row);
+    }
+
+    return $result;
 }
 
 /* ---------------------------------------------------------------- refusals */
@@ -567,7 +715,7 @@ function erp_held_deposit_give_back($cash_id, $data)
                 'vars' => (int) $receipt['id'],
             )), 0, 255),
             'created_by' => (int) ($data['created_by'] ?? 0),
-            'gives_back' => (int) $receipt['id'],
+            'closes_deposit' => true,
         ) + erp_auto_receipt_rate(array(
             'source' => ($currency === erp_base_currency()) ? 'base' : (string) $receipt['exchange_rate_source'],
             'rate' => (float) $receipt['exchange_rate'],
@@ -575,6 +723,10 @@ function erp_held_deposit_give_back($cash_id, $data)
         ), '', $day, $known));
 
         $error = empty($posted['success']) ? (string) $posted['error'] : '';
+
+        if (($error === '') && !erp_held_deposit_tie((int) $posted['cash_id'], (int) $receipt['id'])) {
+            $error = (erp_db_error() !== '') ? erp_db_error() : lang('The receipt was not saved.');
+        }
     }
 
     if (($error === '') && !erp_tx_commit()) {

@@ -574,9 +574,8 @@ function erp_receipt_account_row_refusal($account)
  *                     allow_future_date lets it carry a date after today, for
  *                     the cheque module's own postings only; held_deposit
  *                     marks the money as a deposit to be given back, and
- *                     gives_back is the till row of the deposit this movement
- *                     gives back (held_deposit.php); closes_deposit is the
- *                     bounce of a deposit's cheque
+ *                     closes_deposit as the movement that gives one back or
+ *                     the bounce of its cheque (held_deposit.php)
  * @return array ['success' => bool, 'cash_id' => int, 'account_id' => int,
  *                'settled' => int, 'error' => string]
  */
@@ -938,7 +937,6 @@ function erp_post_receipt($data)
         'account_id' => $account_id,
         'payment_method' => $payment_method,
         'doc_type' => $is_collection ? 'collection' : 'payment',
-        'transfer_pair_id' => (int) ($data['gives_back'] ?? 0),
     ));
 
     if ($cash_id === false) {
@@ -967,7 +965,7 @@ function erp_post_receipt($data)
         'direction' => $is_collection ? 'credit' : 'debit',
         'doc_type' => $is_collection ? 'collection' : 'payment',
         'doc_id' => $cash_id,
-        'held_deposit' => (!empty($data['gives_back']) || !empty($data['closes_deposit'])) ? 2 : (empty($data['held_deposit']) ? 0 : 1),
+        'held_deposit' => !empty($data['closes_deposit']) ? 2 : (empty($data['held_deposit']) ? 0 : 1),
     ));
 
     if ($ledger_id === false) {
