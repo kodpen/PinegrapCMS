@@ -938,7 +938,8 @@ function pg_file_open_attachment_shown($ask, $file_id, &$designed)
 }
 
 // Whether the person sees one comment an attachment came with: its editor, or
-// a reader of the page while the comments are on and this one is published.
+// a reader of the page while the comments are on and this one is published. On
+// a record it is seen by whoever the page shows the record.
 function pg_file_open_comment_shown($ask, $viewer, $comment)
 {
     if (pg_file_open_can_edit($ask, $comment['folder_id'])) {
@@ -949,49 +950,110 @@ function pg_file_open_comment_shown($ask, $viewer, $comment)
         return false;
     }
 
-    // A comment on a record's page is seen by whoever sees the record.
-    if (($comment['page_type'] != 'form item view') || ($comment['item_type'] != 'submitted_form')) {
+    if ($comment['item_type'] != 'submitted_form') {
         return true;
     }
 
-    $form_item_view = db_item(
-        "SELECT
-            custom_form_page_id,
-            submitter_security
-        FROM form_item_view_pages
-        WHERE
-            (page_id = '" . $comment['page_id'] . "')
-            AND (collection = 'a')");
+    return pg_file_open_memo($ask, 'record ' . (int) $comment['page_id'] . ' ' . (int) $comment['item_id'], function () use ($ask, $viewer, $comment) {
+        return pg_file_open_comment_record_shown($ask, $viewer, $comment);
+    });
+}
 
-    if (!is_array($form_item_view) || ($form_item_view['submitter_security'] != 1)) {
-        return true;
-    }
+/**
+ * Whether the page a comment stands on shows the person the record the
+ * comment is about: a classic form item view by its submitter security, any
+ * other page by its record view (pg_sw_record_comment_context() draws the
+ * comments by the same: the access setting, then the filters). A record that
+ * is gone, or that the page does not show, has no reader here.
+ *
+ * The person is $viewer, whoever's request it is; a record sent in this
+ * browser session counts for the session's own person.
+ *
+ * @param stdClass $ask
+ * @param array    $viewer  pg_file_open_viewer()
+ * @param array    $comment page_id, page_type, item_id
+ * @return bool
+ */
+function pg_file_open_comment_record_shown($ask, $viewer, $comment)
+{
+    $classic = ($comment['page_type'] == 'form item view');
 
-    if (!$viewer['signed_in']) {
-        return false;
+    if ($classic) {
+        $form_item_view = db_item(
+            "SELECT submitter_security
+            FROM form_item_view_pages
+            WHERE
+                (page_id = '" . (int) $comment['page_id'] . "')
+                AND (collection = 'a')");
+
+        if (!is_array($form_item_view) || ($form_item_view['submitter_security'] != 1)) {
+            return true;
+        }
     }
 
     $submitted_form = db_item(
         "SELECT
             forms.id,
+            forms.page_id AS custom_form_page_id,
+            forms.reference_code,
             forms.form_editor_user_id,
             forms.user_id AS submitter_user_id,
             page.page_folder AS custom_form_folder_id
         FROM forms
         LEFT JOIN page ON forms.page_id = page.page_id
-        WHERE forms.id = '" . $comment['item_id'] . "'");
+        WHERE forms.id = '" . (int) $comment['item_id'] . "'");
 
-    // The record the comment stood on may be gone: it is read as one nobody
-    // sent.
-    if (!is_array($submitted_form) || !isset($submitted_form['id'])) {
-        $submitted_form = array('id' => 0, 'form_editor_user_id' => null, 'submitter_user_id' => null, 'custom_form_folder_id' => null);
+    if (!is_array($submitted_form) || empty($submitted_form['id'])) {
+        return false;
     }
 
-    return pg_file_open_can_edit($ask, $submitted_form['custom_form_folder_id'])
-        || ($viewer['id'] == $submitted_form['form_editor_user_id'])
-        || ($viewer['id'] == $submitted_form['submitter_user_id'])
-        || pg_file_open_record_address($viewer, $submitted_form['id'])
-        || pg_file_open_record_watched($viewer, $comment['page_id'], $submitted_form['id']);
+    // The record's own staff read its messages whatever the page shows.
+    if ($viewer['signed_in']
+        && (($viewer['id'] == $submitted_form['form_editor_user_id'])
+            || (isset($submitted_form['custom_form_folder_id']) && pg_file_open_can_edit($ask, $submitted_form['custom_form_folder_id'])))) {
+        return true;
+    }
+
+    if ($classic) {
+        return pg_file_open_record_own($viewer, $submitted_form, $comment['page_id']);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/record_files.php');
+
+    $view = pg_file_open_memo($ask, 'record view ' . (int) $comment['page_id'], function () use ($comment) {
+        return pg_record_file_page_view($comment['page_id']);
+    });
+
+    if (($view === null) || (pg_record_file_page_view_form($view) !== (int) $submitted_form['custom_form_page_id'])) {
+        return false;
+    }
+
+    $access = pg_record_file_page_view_access($view);
+
+    if ((($access === 'logged_in') && !$viewer['signed_in'])
+        || (($access === 'submitter_only') && !pg_file_open_record_own($viewer, $submitted_form, $comment['page_id']))) {
+        return false;
+    }
+
+    return pg_record_file_page_view_passes($view, $comment['page_id'], $submitted_form['id'], array(
+        'username' => $viewer['signed_in'] ? (string) $viewer['row']['username'] : '',
+        'email_address' => $viewer['signed_in'] ? (string) pg_proven_email_address($viewer['id'], $viewer['row']['email_address']) : ''));
+}
+
+// Whether a record is the person's: sent in this browser session, or by their
+// account, or with their proven address, or watched by them on the page.
+function pg_file_open_record_own($viewer, $submitted_form, $page_id)
+{
+    $sent = $viewer['session'] ? ($_SESSION['software']['submitted_form_reference_codes'] ?? null) : null;
+
+    if (is_array($sent) && in_array((string) $submitted_form['reference_code'], $sent, true)) {
+        return true;
+    }
+
+    return $viewer['signed_in']
+        && (($viewer['id'] == $submitted_form['submitter_user_id'])
+            || pg_file_open_record_address($viewer, $submitted_form['id'])
+            || pg_file_open_record_watched($viewer, $page_id, $submitted_form['id']));
 }
 
 // Whether a classic form list view, or the item view it names, shows the
