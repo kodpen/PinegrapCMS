@@ -116,9 +116,9 @@ function test_privacy_people_own()
 
 function test_privacy_people_input()
 {
-	pg_assert_same(array('people' => null, 'address_only' => false), pg_privacy_people_input(array()), 'not sent');
-	pg_assert_same(array('people' => null, 'address_only' => false), pg_privacy_people_input(array('people' => 'n1', 'address_only' => 'x')), 'no list, no tick');
-	pg_assert_same(array('people' => array('n1'), 'address_only' => true), pg_privacy_people_input(array('people' => array('n1', array('n2')), 'address_only' => '1')), 'the ticks');
+	pg_assert_same(array('people' => null, 'address_only' => false, 'number_only' => false), pg_privacy_people_input(array()), 'not sent');
+	pg_assert_same(array('people' => null, 'address_only' => false, 'number_only' => false), pg_privacy_people_input(array('people' => 'n1', 'address_only' => 'x')), 'no list, no tick');
+	pg_assert_same(array('people' => array('n1'), 'address_only' => true, 'number_only' => false), pg_privacy_people_input(array('people' => array('n1', array('n2')), 'address_only' => '1')), 'the ticks');
 }
 
 function test_privacy_address_left_counts_a_record_once()
@@ -185,6 +185,7 @@ function test_privacy_request_people_same()
 	pg_assert_true(pg_privacy_request_people_keep(7, array('people' => array('n2', 'n1'), 'address_only' => false)), 'ticked');
 	pg_assert_true(pg_privacy_request_people_same(7, array('people' => array('n1', 'n2'), 'address_only' => false)), 'the same');
 	pg_assert_false(pg_privacy_request_people_same(7, array('people' => array('n1'), 'address_only' => false)), 'one less');
+	pg_assert_false(pg_privacy_request_people_same(7, array('people' => array('n1', 'n2'), 'address_only' => false, 'number_only' => true)), 'the tick of a number');
 	pg_assert_false(pg_privacy_request_people_same(8, array('people' => array('n1', 'n2'), 'address_only' => false)), 'another request');
 
 	$_SESSION['pg_privacy_request_people'] = $kept;

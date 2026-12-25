@@ -346,6 +346,7 @@ if (!$_POST) {
         $result = db_q($query, array((string) $id)) or output_error('Query failed.');
 
         pg_audit_record('delete', 'contacts', $id, $audit_before);
+        pg_contact_left_behind(array((int) $id => $audit_before));
         
         // delete contact references in contacts_contact_groups_xref
         $query = "DELETE FROM contacts_contact_groups_xref WHERE contact_id = ?";
@@ -436,6 +437,7 @@ if (!$_POST) {
         }
 
         pg_audit_record('update', 'contacts', (int) $contact_id, $audit_before);
+        pg_contact_left_behind(array((int) $contact_id => $audit_before));
 
         pg_email_move_waiting_mail($stored_contact['email_address'] ?? '', $_POST['email_address']);
 

@@ -39,6 +39,7 @@ function pg_mail_bounce_spellings_of($addresses) { return $addresses; }
 function pg_feedback_person_hashes(array $people) { return array_map('md5', $people); }
 function pg_privacy_normalize_actor($actor) { return (string) $actor; }
 function pg_privacy_export_phones(array $rows) { return array(); }
+function pg_privacy_people_with_numbers(array $found, array $input) { return $found; }
 
 // --- the product's functions -------------------------------------------------
 

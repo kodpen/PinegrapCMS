@@ -2277,6 +2277,7 @@
     "When products a customer buys again are due": "Bir müşterinin yeniden aldığı ürünlerin zamanı geldiğinde",
     "When ready, click 'Save & Continue' at the bottom of this screen to create the Custom Billing Form.": "Hazır olduğunuzda, Özel Fatura Formunu oluşturmak için bu ekranın altındaki 'Kaydet ve Devam Et' düğmesini tıklayın.",
     "When ready, click 'Save & Continue' at the bottom of this screen to create the Custom Shipping Form.": "Hazır olduğunuzda, Özel Gönderi Formunu oluşturmak için bu ekranın altındaki 'Kaydet ve Devam Et' düğmesini tıklayın.",
+    "When records of a shared e-mail address or phone number stay behind, after an erasure or after a contact that had it is deleted, merged or changed, the audit trail keeps a mark made from it, not the address or number itself, so that later requests ask again whose they are.": "Paylaşılan bir e-posta adresinin veya telefon numarasının kayıtları bir silme işleminden sonra ya da onu taşıyan bir kişi silindiğinde, birleştirildiğinde veya değiştirildiğinde geride kalırsa, denetim kaydında adresin ya da numaranın kendisi değil, ondan üretilen bir işaret tutulur; böylece sonraki başvurularda kayıtların kime ait olduğu yeniden sorulur.",
     "When should I call 112 instead?": "Ne zaman 112'yi aramalıyım?",
     "When should it be posted?": "Ne zaman gönderilsin?",
     "When somebody joins": "Biri katıldığında",

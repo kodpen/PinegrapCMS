@@ -1176,6 +1176,7 @@ function pg_import_undo($import_id, $budget = 10)
     $stop = microtime(true) + max(1, (int) $budget);
     $kept_kinds = array();
     $kept_rows = 0;
+    pg_contact_left_behind_batch(true);
 
     while (microtime(true) < $stop) {
 
@@ -1215,6 +1216,7 @@ function pg_import_undo($import_id, $budget = 10)
         }
     }
 
+    pg_contact_left_behind_batch(false);
     $answer['left'] = (int) db_value("SELECT COUNT(*) FROM import_items WHERE import_id = '" . $import_id . "'");
 
     if ($kept_kinds) {

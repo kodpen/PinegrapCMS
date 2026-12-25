@@ -466,6 +466,7 @@ function pg_import_unwrite_contact($contact_id)
     db("DELETE FROM opt_in WHERE contact_id = '" . $contact_id . "'");
 
     pg_audit_record_many('delete', 'contacts', $before);
+    pg_contact_left_behind($before);
 
     return true;
 }
