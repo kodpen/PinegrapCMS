@@ -41,9 +41,6 @@ module: memory_limit, lang_files
 - A file one screen, driver or job needs is loaded there, never by `functions.php` or `bootstrap.php`; `test_request_memory_limit_files_loaded_where_used` lists such files (`form_account_mails.php`, #20628).
 - `php tools/measure_load.php [functions|workspace|api]` prints one line a file with its megabytes.
 
-## Where is a new file loaded?
-- A new file that one screen, one driver or one job needs is loaded where it is needed, never by `functions.php` or `bootstrap.php`.
-
 ## What is left?
 - Loading by entry point (what only the panel, the API, the job or a switched-off module needs leaves the visitor's load) is a plan of its own. A call graph cannot find it: through `db()` nearly every function reaches 120 of the 123 MB.
 
