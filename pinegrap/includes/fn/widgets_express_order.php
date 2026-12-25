@@ -5221,9 +5221,14 @@ function _eo_render_shipping_section($recipients, $lf, $form_id, $widget_id, $in
         // script had not filled the choice in. Empty until one is picked.
         $_eo_method_val = $get('shipping_method_id');
         if ((int)$_eo_method_val <= 0) $_eo_method_val = '';
-        // A liveform value from the last submit wins over the stored one.
-        $_eo_posted_method = $get('method');
-        if ((int)$_eo_posted_method > 0) $_eo_method_val = $_eo_posted_method;
+        // A liveform value from the last submit wins over the stored one. The
+        // page posts the method the visitor chose beside an empty choice too
+        // (method_wanted), so it comes back with the date that offers it.
+        foreach (array('method_wanted', 'method') as $_eo_posted_field) {
+            $_eo_posted_method = $get($_eo_posted_field);
+            if ((int)$_eo_posted_method > 0) $_eo_method_val = (string)(int)$_eo_posted_method;
+        }
+        $_eo_method_own = $_eo_method_val;
 
         // Without the script nothing fills the list below, and no method can
         // be picked. When the country is already known (an earlier submit,
@@ -5249,14 +5254,19 @@ function _eo_render_shipping_section($recipients, $lf, $form_id, $widget_id, $in
                 'country'         => $_eo_country,
                 'arrival_date_id' => $_eo_aid,
                 'arrival_date'    => ($_eo_aid !== '') ? _eo_custom_arrival_value($get('custom_arrival_date_' . $_eo_aid), $r, $_eo_aid) : '',
+                'chosen_method_id' => $_eo_method_own,
             ));
             if (is_array($_eo_resp) && ($_eo_resp['status'] ?? '') === 'success' && !empty($_eo_resp['shipping_methods'])) {
                 $_eo_methods = array_values($_eo_resp['shipping_methods']);
-                // The script's rule: the previous pick while it is still on
-                // offer, otherwise the cheapest (the list comes sorted by cost).
-                $_eo_pick = (string)$_eo_methods[0]['id'];
-                foreach ($_eo_methods as $_m) {
-                    if ((string)$_m['id'] === (string)$_eo_method_val) { $_eo_pick = (string)$_m['id']; break; }
+                // The visitor's own method, or the default while they have
+                // none; nothing when theirs is gone (pg_shipping_method_choice()).
+                $_eo_choice = $_eo_resp['choice'];
+                $_eo_pick = ($_eo_choice['chosen'] !== '') ? $_eo_choice['chosen'] : $_eo_choice['default'];
+                $_eo_method_val = $_eo_pick;
+                if ($_eo_choice['notice'] !== '') {
+                    $_eo_status_html = '<div class="alert alert-' . ($_eo_choice['state'] === 'gone' ? 'warning' : 'info') . ' small mb-0" role="alert">' . h($_eo_choice['notice']) . '</div>';
+                } else {
+                    $_eo_status_text = ($_eo_pick === '') ? lang('Please select a shipping method.') : '';
                 }
                 foreach ($_eo_methods as $_m) {
                     $_mid  = (string)$_m['id'];
@@ -5285,10 +5295,11 @@ function _eo_render_shipping_section($recipients, $lf, $form_id, $widget_id, $in
         }
         $out .= '<div class="pg-eo-shipping-methods mt-3" data-pg-eo-rid="' . $rid . '">'
               . '<label class="form-label small fw-semibold d-block">' . h(lang('Shipping Method')) . '</label>'
-              . '<div class="text-muted small pg-eo-methods-status"' . ($_eo_server_list !== '' ? ' style="display:none"' : '') . '>' . ($_eo_status_html !== '' ? $_eo_status_html : h($_eo_status_text)) . '</div>'
+              . '<div class="text-muted small pg-eo-methods-status"' . (($_eo_status_html === '' && $_eo_status_text === '') ? ' style="display:none"' : '') . '>' . ($_eo_status_html !== '' ? $_eo_status_html : h($_eo_status_text)) . '</div>'
               . '<div class="pg-eo-methods-list mt-2">' . $_eo_server_list . '</div>'
               . '<input type="hidden" name="shipping_' . $rid . '_method" value="' . h($_eo_method_val) . '" class="pg-eo-method-input"'
               .   ($_eo_server_list !== '' ? ' disabled' : '') . '>'
+              . '<input type="hidden" name="shipping_' . $rid . '_method_wanted" value="' . h($_eo_method_own) . '" class="pg-eo-method-wanted">'
               . '</div>';
 
         $out .= '</div>'; // /pg-eo-recipient
@@ -5346,6 +5357,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     // server gave replaces the placeholder (or the line goes).
     $_eo_no_ship_tpl        = json_encode(_eo_no_shipping_notice_html('__PG_EO_DETAIL__'));
     $_eo_label_network_err  = json_encode((string)lang('The shipping methods cannot be read now. They will be asked for again when there is a connection.'));
+    $_eo_label_pick_method  = json_encode((string)lang('Please select a shipping method.'));
     $_eo_label_free         = json_encode((string)lang('Free'));
     $_eo_label_credit_wait  = json_encode((string)lang('There is no connection now. Your choice will be sent when the connection is back.'));
     $_eo_label_pick_date    = json_encode((string)lang('Please pick an arrival date.'));
@@ -5399,7 +5411,8 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     var AS_KEPT = {$_eo_as_kept};
     // The discount and the tax of the drawn total.
     var OTHER_LINES = {$_eo_other_lines};
-    // The recipients no shipping method serves at the address on the page.
+    // The recipients without a shipping method on the page: none serves the
+    // address, or the visitor has to choose one.
     var NO_METHODS = {};
     var form = document.getElementById(FORM_ID);
     if (!form) return;
@@ -5896,7 +5909,8 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
             arrival_date_id: arrivalId,
             // Convert ISO YYYY-MM-DD from the date input → server's
             // DATE_FORMAT-aware format. Server's validate_date rejects ISO.
-            arrival_date:    isoToServerDate(arrivalDate)
+            arrival_date:    isoToServerDate(arrivalDate),
+            chosen_method_id: wantedInput(rid).value
         };
 
         fetch(API_URL, {
@@ -5929,8 +5943,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
                     detail ? '<div class="mt-1">' + escapeHtml(detail) + '</div>' : '');
                 return;
             }
-            statusEl.style.display = 'none';
-            renderMethods(rid, json.shipping_methods);
+            renderMethods(rid, json.shipping_methods, json.choice);
         })
         .catch(function () {
             if (seq !== methodSeq[rid]) return;
@@ -5941,34 +5954,31 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
             if (!reached) debounceTimers[rid] = setTimeout(function () { askAgain(rid); }, 10000);
         });
     }
-    function renderMethods(rid, methods) {
+    // Holds the method the visitor chose, '' while the page's default is
+    // ticked; it stays when that method is not offered, so it comes back with
+    // the date or the address that offers it.
+    function wantedInput(rid) {
+        return form.querySelector('.pg-eo-shipping-methods[data-pg-eo-rid="' + rid + '"] .pg-eo-method-wanted') || { value: '' };
+    }
+    function renderMethods(rid, methods, choice) {
         var listEl = form.querySelector('.pg-eo-shipping-methods[data-pg-eo-rid="' + rid + '"] .pg-eo-methods-list');
         var hidEl  = form.querySelector('.pg-eo-shipping-methods[data-pg-eo-rid="' + rid + '"] .pg-eo-method-input');
-        if (!listEl || !hidEl) return;
-        delete NO_METHODS[rid];
-        var prevPick = hidEl.value;
-        // Which entry gets the default tick when there's nothing to restore:
-        // the cheapest, falling back to the first when costs tie or are
-        // missing. Leaving the group blank meant the visitor could reach
-        // "Siparişi Tamamla" with no shipping method chosen and get bounced
-        // by the server, and a stale hidden value that no longer matches any
-        // offered method produced exactly that state.
-        var defaultIdx = 0;
-        for (var di = 1; di < methods.length; di++) {
-            var c  = parseFloat(methods[di].cost);
-            var cb = parseFloat(methods[defaultIdx].cost);
-            if (!isNaN(c) && (isNaN(cb) || c < cb)) defaultIdx = di;
+        var statusEl = form.querySelector('.pg-eo-shipping-methods[data-pg-eo-rid="' + rid + '"] .pg-eo-methods-status');
+        if (!listEl || !hidEl || !statusEl) return;
+        // The server says which one is ticked (pg_shipping_method_choice()):
+        // the visitor's own, or the default while they have none; nothing when
+        // theirs is gone, and the page asks for another.
+        var pick = choice.chosen || choice.default;
+        if (choice.notice) {
+            statusEl.innerHTML = '<div class="alert alert-' + (choice.state === 'gone' ? 'warning' : 'info') + ' small mb-0" role="alert">' + escapeHtml(choice.notice) + '</div>';
+        } else {
+            statusEl.textContent = pick ? '' : {$_eo_label_pick_method};
         }
-        var prevStillOffered = false;
-        for (var pi = 0; pi < methods.length; pi++) {
-            if (prevPick === String(methods[pi].id)) { prevStillOffered = true; break; }
-        }
+        statusEl.style.display = (choice.notice || !pick) ? '' : 'none';
         var html = '';
-        methods.forEach(function (m, i) {
+        methods.forEach(function (m) {
             var id = 'pg_eo_ship_' + rid + '_' + m.id;
-            // Re-pick the visitor's previous choice when it's still on offer;
-            // otherwise tick the default worked out above.
-            var sel = prevStillOffered ? (prevPick === String(m.id)) : (i === defaultIdx);
+            var sel = (pick === String(m.id));
             var cost = (m.cost === 0) ? {$_eo_label_free} : (m.cost_info || (m.cost + ''));
             html += '<div class="form-check d-flex align-items-center justify-content-between border-bottom py-2">'
                  +   '<div>'
@@ -5985,14 +5995,14 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
                  + '</div>';
         });
         listEl.innerHTML = html;
-        // Sync the initial pick into the hidden input + sidebar cost.
-        var picked = listEl.querySelector('input.pg-eo-method-radio:checked');
-        if (picked) updateMethodSelection(rid, picked);
+        updateMethodSelection(rid, pick);
     }
-    function updateMethodSelection(rid, radio) {
+    // Puts the ticked method ('' for none) in the posted field and in the totals.
+    function updateMethodSelection(rid, id) {
         var hidEl = form.querySelector('.pg-eo-shipping-methods[data-pg-eo-rid="' + rid + '"] .pg-eo-method-input');
         if (!hidEl) return;
-        hidEl.value = radio.value;
+        hidEl.value = id;
+        if (id) delete NO_METHODS[rid]; else NO_METHODS[rid] = true;
         redrawShipping();
     }
     // Shows the shipping of the methods picked and moves the totals with it:
@@ -6000,8 +6010,8 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     // units. While the methods picked are the ones the page was drawn with,
     // the shipping is the one the order is charged: a minor unit lower where
     // the order's tax rates need it (pg_order_charges_reachable() on the
-    // server). With none picked it is the stored one, or none where no
-    // method serves the address.
+    // server). With none picked it is the stored one, or none where the page
+    // has no method for a recipient.
     // The line under the shipping that says it is without tax, as the server
     // worded it; it goes while nothing is charged.
     function drawUntaxedNote(show) {
@@ -6025,7 +6035,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         var shipCents = Math.round(total * 100);
         if (picked.length ? shipCents === SHIP_DRAWN : !Object.keys(NO_METHODS).length) shipCents = SHIP_CHARGED;
         if (RIDS.length) {
-            drawFigure('shipping', shipCents > 0 ? visitorMoney(shipCents) : (picked.length ? {$_eo_label_free} : '—'));
+            drawFigure('shipping', shipCents > 0 ? visitorMoney(shipCents) : (picked.length && !Object.keys(NO_METHODS).length ? {$_eo_label_free} : '—'));
         }
         drawUntaxedNote(SHIP_UNTAXED !== '' && shipCents > 0);
         recomputeSidebarTotal(shipCents);
@@ -6162,12 +6172,20 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
             inp.addEventListener('change', function () { fetchMethods(rid); });
         });
         // Method picker → update hidden input + sidebar
-        form.addEventListener('change', function (e) {
+        // A click on the method the page has ticked already is a choice too, and sends no change.
+        var pickMethod = function (e) {
             if (e.target && e.target.classList && e.target.classList.contains('pg-eo-method-radio')) {
                 var trid = e.target.getAttribute('data-pg-eo-rid');
-                if (String(trid) === String(rid)) updateMethodSelection(rid, e.target);
+                if (String(trid) !== String(rid)) return;
+                // Only the visitor's own tick is a choice; it answers what the page asked.
+                wantedInput(rid).value = e.target.value;
+                var asked = form.querySelector('.pg-eo-shipping-methods[data-pg-eo-rid="' + rid + '"] .pg-eo-methods-status');
+                if (asked) asked.style.display = 'none';
+                updateMethodSelection(rid, e.target.value);
             }
-        });
+        };
+        form.addEventListener('change', pickMethod);
+        form.addEventListener('click', pickMethod);
         // The page may already carry the list (worked out on the server for
         // visitors without the script): adopt it — the radios become the
         // picker and the hidden input posts the choice — instead of asking
@@ -6178,7 +6196,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         if (served.length) {
             served.forEach(function (r) { r.name = 'pg_eo_ship_picker_' + rid; });
             var servedPick = form.querySelector('.pg-eo-shipping-methods[data-pg-eo-rid="' + rid + '"] input.pg-eo-method-radio:checked');
-            if (servedPick) updateMethodSelection(rid, servedPick);
+            updateMethodSelection(rid, servedPick ? servedPick.value : '');
         // Initial fetch as soon as a country is set (covers the prefilled
         // case — visitor lands on the page with country=TR already chosen
         // from address_book / orders, so we surface methods immediately
