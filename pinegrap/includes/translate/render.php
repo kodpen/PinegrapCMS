@@ -198,8 +198,9 @@ function pg_tr_render_text($text, $format = 'text', $kind = 'content', &$state =
 
     if ($found === null) {
         // Words of the software a widget wrote into a node: no text of the
-        // site, and in the page's language already.
-        if (pg_tr_render_software_text($normalized, $format)) {
+        // site, and in the page's language already. Not asked for a text
+        // counted as data: no verdict reads those counts.
+        if ((pg_tr_render_scope() === 'own') && pg_tr_render_software_text($normalized, $format)) {
             pg_tr_render_counter('total', -1);
             return $text;
         }
@@ -240,29 +241,123 @@ function pg_tr_render_text($text, $format = 'text', $kind = 'content', &$state =
 function pg_tr_render_software_text($normalized, $format)
 {
     static $known = array();
-    static $index = array();
 
     $language = pg_tr_language();
     $key = $language . '|' . $format . '|' . $normalized;
 
-    if (isset($known[$key])) {
-        return $known[$key];
+    // The store first: an untranslated text is nearly always the site's, and
+    // the store tells so without the software's wording being read.
+    if (!isset($known[$key])) {
+        $known[$key] = !pg_tr_untranslated_in_use(pg_tr_hash($normalized, $format), $language)
+            && pg_tr_software_wording_known($normalized, $language);
     }
-
-    if (!isset($index[$language])) {
-        // lang() gives the English wording, the keys of the Turkish file, in
-        // a language with no file or without the key.
-        $map = pg_tr_ui_has_file($language) ? pg_lang_map($language) : array();
-        $index[$language] = pg_tr_software_wording_index(array_merge(array_keys(pg_lang_map('tr')), array_values($map)));
-    }
-
-    $known[$key] = pg_tr_software_wording($normalized, $index[$language])
-        && !db_value("SELECT s.id FROM translation_strings s
-                      WHERE s.hash = '" . e(pg_tr_hash($normalized, $format)) . "'
-                        AND EXISTS (SELECT 1 FROM translation_uses u WHERE u.string_id = s.id AND u.owner_type <> 'ui')
-                      LIMIT 1");
 
     return $known[$key];
+}
+
+/**
+ * Whether a text is the software's wording on a page in a language: a
+ * wording of the language's own file, or an English one (the keys of the
+ * Turkish file), which lang() gives in a language with no file or without
+ * the key.
+ *
+ * A wording printed as it stands is found in the text of the files. Only a
+ * text not found there has the whole wording read, once a request.
+ *
+ * @param string $text     normalised
+ * @param string $language
+ * @return bool
+ */
+function pg_tr_software_wording_known($text, $language)
+{
+    static $index = array();
+
+    $code = pg_tr_ui_has_file($language) ? $language : '';
+
+    if (!isset($index[$code])) {
+        if (pg_tr_software_wording_printed($text, $code)) {
+            return true;
+        }
+
+        $index[$code] = array();
+
+        foreach (array('array_keys' => 'tr', 'array_values' => $code) as $part => $from) {
+            // OPcache holds a language's map outside the request; without it
+            // the map is some 20 MB, so the files are read one at a time.
+            $whole = pg_lang_cache_useful();
+
+            foreach ($whole ? array($from) : pg_tr_software_wording_files($from) as $source) {
+                $map = $whole ? pg_lang_map($source) : json_decode((string) @file_get_contents($source), true);
+
+                if (is_array($map)) {
+                    $index[$code] = pg_tr_software_wording_index($part($map), $index[$code]);
+                }
+            }
+        }
+    }
+
+    return pg_tr_software_wording($text, $index[$code]);
+}
+
+/**
+ * Whether a text stands in the software's language files as it is, one file
+ * in memory at a time and none decoded: as an English key, or as a wording
+ * of the language ('' for a language with no file). A shard keeps a key and
+ * its wording on one line (pg_lang_file_encode()). False is no last answer:
+ * a file written in another shape is only read by the whole index
+ * (pg_tr_software_wording_known()).
+ *
+ * @param string $text
+ * @param string $code
+ * @return bool
+ */
+function pg_tr_software_wording_printed($text, $code)
+{
+    // With a placeholder it is no wording a page shows.
+    if (strpos($text, '{var') !== false) {
+        return false;
+    }
+
+    $printed = json_encode((string) $text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_LINE_TERMINATORS);
+
+    if ($printed === false) {
+        return false;
+    }
+
+    $shard = pg_lang_shard_of($text) . '.json';
+
+    foreach (pg_tr_software_wording_files('tr') as $file) {
+        if ((basename($file) === $shard) && (strpos((string) @file_get_contents($file), "\n    " . $printed . ': "') !== false)) {
+            return true;
+        }
+    }
+
+    foreach (pg_tr_software_wording_files($code) as $file) {
+        $lines = (string) @file_get_contents($file);
+
+        if ((strpos($lines, '": ' . $printed . ",\n") !== false) || (strpos($lines, '": ' . $printed . "\n") !== false)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The files a language's wording is kept in: its shards, or its one file.
+ *
+ * @param string $code '' for no language
+ * @return array
+ */
+function pg_tr_software_wording_files($code)
+{
+    $source = pg_lang_source($code);
+
+    if ($source === null) {
+        return array();
+    }
+
+    return is_dir($source) ? (array) glob($source . '/*.json') : array($source);
 }
 
 /**
@@ -270,18 +365,30 @@ function pg_tr_render_software_text($normalized, $format)
  * (pg_tr_software_wording()): the plain ones, and those with a placeholder
  * lang() fills in, by the words before and after it.
  *
+ * There are some 180,000 of them for two languages, so a plain one is kept
+ * as eight bytes of its hash, in a string for each first byte, and a filled
+ * one as one string, under the first byte a text has to begin with.
+ *
  * @param array $wordings
- * @return array(plain => array(text => true), filled => array(array(before, after)))
+ * @param array $index what the wordings before these gave
+ * @return array(plain => array(byte => hashes), filled => array(byte => array(before . "\0" . after)))
  */
-function pg_tr_software_wording_index($wordings)
+function pg_tr_software_wording_index($wordings, $index = array())
 {
-    $index = array('plain' => array(), 'filled' => array());
+    $index += array('plain' => array_fill(0, 256, ''), 'filled' => array());
 
     foreach ($wordings as $wording) {
         $wording = (string) $wording;
 
         if (strpos($wording, '{var') === false) {
-            $index['plain'][pg_tr_normalize($wording, 'text')] = true;
+            // Few have a space pg_tr_normalize() touches; asking first takes a
+            // third of the time.
+            if ((strpbrk($wording, "\t\r\n\x0B\f") !== false) || (strpos($wording, '  ') !== false) || (trim($wording) !== $wording)) {
+                $wording = pg_tr_normalize($wording, 'text');
+            }
+
+            $hash = md5($wording, true);
+            $index['plain'][ord($hash)] .= substr($hash, 0, 8);
             continue;
         }
 
@@ -290,7 +397,7 @@ function pg_tr_software_wording_index($wordings)
 
         // Two values with hardly a word around them fit any text.
         if (mb_strlen(trim($before . $after)) >= 8) {
-            $index['filled'][] = array($before, $after);
+            $index['filled'][(string) substr($before, 0, 1)][] = $before . "\0" . $after;
         }
     }
 
@@ -312,17 +419,25 @@ function pg_tr_software_wording($text, $index)
         return false;
     }
 
-    if (isset($index['plain'][$text])) {
-        return true;
+    $hash = md5($text, true);
+    $at = -1;
+
+    // The hashes stand one after the other: a match counts where one starts.
+    while (($at = strpos($index['plain'][ord($hash)], substr($hash, 0, 8), $at + 1)) !== false) {
+        if (($at % 8) === 0) {
+            return true;
+        }
     }
 
-    foreach ($index['filled'] as $around) {
-        list($before, $after) = $around;
+    foreach (array('', $text[0]) as $first) {
+        foreach (($index['filled'][$first] ?? array()) as $around) {
+            list($before, $after) = explode("\0", $around, 2);
 
-        if ((strlen($text) > strlen($before) + strlen($after))
-            && (strncmp($text, $before, strlen($before)) === 0)
-            && (($after === '') || (substr($text, -strlen($after)) === $after))) {
-            return true;
+            if ((strlen($text) > strlen($before) + strlen($after))
+                && (strncmp($text, $before, strlen($before)) === 0)
+                && (($after === '') || (substr($text, -strlen($after)) === $after))) {
+                return true;
+            }
         }
     }
 
