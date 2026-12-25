@@ -16768,7 +16768,7 @@ function iyzipay_cancel_payment($options, $payment_id, $conversation_id, $reason
     $reason = (string) $reason;
 
     if ($payment_id === '') {
-        log_activity(pg_log_lang(array('string' => 'Iyzipay payment could not be cancelled because the payment id is empty ({var:1}).', 'vars' => array($reason))));
+        log_activity(pg_log_lang(array('string' => 'iyzico payment could not be cancelled because the payment id is empty ({var:1}).', 'vars' => array($reason))));
         return false;
     }
 
@@ -16786,16 +16786,16 @@ function iyzipay_cancel_payment($options, $payment_id, $conversation_id, $reason
         $cancel = \Iyzipay\Model\Cancel::create($request, $options);
 
         if ($cancel->getStatus() == 'success') {
-            log_activity(pg_log_lang(array('string' => 'Iyzipay payment {var:1} was cancelled: {var:2}.', 'vars' => array($payment_id, $reason))));
+            log_activity(pg_log_lang(array('string' => 'iyzico payment {var:1} was cancelled: {var:2}.', 'vars' => array($payment_id, $reason))));
             return true;
         }
 
         $error_message = method_exists($cancel, 'getErrorMessage') ? (string) $cancel->getErrorMessage() : '';
         log_activity(pg_log_lang(array(
-            'string' => 'Iyzipay payment {var:1} could not be cancelled ({var:2}). MANUAL REFUND REQUIRED. Gateway message: {var:3}',
+            'string' => 'iyzico payment {var:1} could not be cancelled ({var:2}). MANUAL REFUND REQUIRED. Gateway message: {var:3}',
             'vars' => array($payment_id, $reason, ($error_message !== '') ? $error_message : pg_log_lang(array('string' => '(no message)'))))));
     } catch (\Throwable $e) {
-        log_activity(pg_log_lang(array('string' => 'Iyzipay payment {var:1} could not be cancelled ({var:2}). MANUAL REFUND REQUIRED. {var:3}', 'vars' => array($payment_id, $reason, $e->getMessage()))));
+        log_activity(pg_log_lang(array('string' => 'iyzico payment {var:1} could not be cancelled ({var:2}). MANUAL REFUND REQUIRED. {var:3}', 'vars' => array($payment_id, $reason, $e->getMessage()))));
     }
 
     return false;

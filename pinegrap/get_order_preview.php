@@ -1688,7 +1688,7 @@ function get_order_preview_content($properties) {
                     $pay_with_iyzico_checked = '';
                 }
 
-                $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_pay_with_iyzico', 'value'=>'Pay With Iyzico', 'checked'=>$pay_with_iyzico_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_pay_with_iyzico"> <img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/iyzico.png" width="80" height="26" border="0" alt="' . h(lang('Pay with Iyzico')) . '" onclick="document.getElementById(\'payment_method_pay_with_iyzico\').checked = true;"></label></div>';
+                $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_pay_with_iyzico', 'value'=>'Pay With Iyzico', 'checked'=>$pay_with_iyzico_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_pay_with_iyzico"> <img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/iyzico.png" width="80" height="26" border="0" alt="' . h(lang('Pay with iyzico')) . '" onclick="document.getElementById(\'payment_method_pay_with_iyzico\').checked = true;"></label></div>';
             }
 
             // A redirect driver's method: its own radio, selected when it is the only method.
@@ -1808,7 +1808,7 @@ function get_order_preview_content($properties) {
 
             // If Pay with Iyzico method is shown, then store label in purchase now button.
             if ($show_pay_with_iyzico_payment_method) {
-                $iyzico_label = ' data-iyzico-label="' . h(lang('Continue to Iyzico')) . '"';
+                $iyzico_label = ' data-iyzico-label="' . h(lang('Continue to iyzico')) . '"';
             }
             
             $output_purchase_now_button =

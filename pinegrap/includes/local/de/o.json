@@ -2826,7 +2826,7 @@
     "Order timeline (ready-made HTML)": "Bestellzeitachse (fertiges HTML)",
     "Order total": "Bestellsumme",
     "Order total changed during 3D Secure verification": "Bestellsumme hat sich während der 3D-Secure-Prüfung geändert",
-    "Order total changed during Pay with Iyzico checkout": "Bestellsumme hat sich während „Mit Iyzico bezahlen“ geändert",
+    "Order total changed during Pay with Iyzico checkout": "Bestellsumme hat sich während „Mit iyzico bezahlen“ geändert",
     "Order totals (computed by backend: VAT, card surcharge, total)": "Bestellsummen (vom Backend berechnet: MwSt., Kartenzuschlag, Gesamt)",
     "Order type": "Bestelltyp",
     "Order was already cancelled.": "Die Bestellung war bereits storniert.",

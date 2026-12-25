@@ -660,7 +660,7 @@ if (!$_POST) {
                 <div class="pg-order-pay-method">
                     <span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" aria-hidden="true"><span class="bi ' . ((($payment_method == 'Credit/Debit Card') && !$paid_with_method) ? 'bi-credit-card' : ($order_on_account ? 'bi-journal-text' : 'bi-wallet2')) . '"></span></span>
                     <div class="pg-order-pay-method-text">
-                        <strong class="pg-list-row-title">' . h($order_on_account ? lang('Put on account') : lang($payment_method)) . '</strong>
+                        <strong class="pg-list-row-title">' . h($order_on_account ? lang('Put on account') : pg_payment_method_label($payment_method)) . '</strong>
                         ' . (($output_card_line !== '') ? '<span class="pg-text-meta">' . $output_card_line . '</span>' : '') . '
                     </div>
                 </div>

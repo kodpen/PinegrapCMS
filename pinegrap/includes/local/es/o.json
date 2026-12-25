@@ -2826,7 +2826,7 @@
     "Order timeline (ready-made HTML)": "Cronología del pedido (HTML ya preparado)",
     "Order total": "Total del pedido",
     "Order total changed during 3D Secure verification": "El total del pedido cambió durante la verificación 3D Secure",
-    "Order total changed during Pay with Iyzico checkout": "El total del pedido cambió durante el pago con Iyzico",
+    "Order total changed during Pay with Iyzico checkout": "El total del pedido cambió durante el pago con iyzico",
     "Order totals (computed by backend: VAT, card surcharge, total)": "Totales del pedido (calculados por el servidor: IVA, recargo de tarjeta, total)",
     "Order type": "Tipo de pedido",
     "Order was already cancelled.": "El pedido ya estaba cancelado.",
