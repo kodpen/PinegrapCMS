@@ -47,6 +47,8 @@ define('SOFTWARE_DIRECTORY', 'pinegrap');
 
 class written_campaign extends Exception {}
 
+function pg_privacy_is_person_token($token) { return false; }
+function pg_privacy_shown_address($email, $as = '') { return (string) $email; }
 function e($text) { return addslashes((string) $text); }
 function pg_schema_has($table, $column) { return true; }
 function db_value($sql)

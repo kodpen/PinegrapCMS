@@ -29,3 +29,4 @@ description: Designer and widget images with srcset/sizes, AVIF/WebP <picture> o
 
 ## When does a page get it?
 - `page_tree_code` is written at publish; older pages get it from Rebuild Page HTML (`docs/memory/designer/page-html-rebuild.md`), run unasked when the formats change. Shared components get it on the next request. A classic page's raw `style_code` HTML is left as written.
+- A `-loop.webp` under reduced motion: `ui/image-editor-drawing-3d-loop.md`.

@@ -923,7 +923,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     // A background render (the designer's Preview) reads the order as it
     // stands: the session's order is the operator's own cart there.
     $_pg_cart_write = pg_preview_as_may_write();
-    if ($_pg_cart_write && function_exists('initialize_order') && !empty($_SESSION['ecommerce']['order_id'])) initialize_order();
+    if ($_pg_cart_write && function_exists('initialize_order') && !empty($_SESSION['ecommerce']['order_id'])) initialize_order(true);
     // The product's minimum and maximum quantity and the calendar event's
     // places are checked around the stock, as the legacy cart does: left to
     // the submit, the cart showed and totalled a quantity the payment step
@@ -1613,6 +1613,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         }
         // No picture whose file was deleted, asked once for the cart.
         if (is_array($rows)) $rows = pg_shop_rows_pictures($rows, 'product_id');
+        if (is_array($rows)) _pg_cart_item_forms_keep($rows, 'product_has_form');
         // The Preview's case "Long": the lines with the most text first.
         if (is_array($rows)) $rows = pg_preview_as_rows($rows, array('product_name', 'short_description', 'full_description'));
         if (is_array($rows)) {
@@ -3569,7 +3570,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     // Only an order already in the session is brought up to date; viewing
     // the page creates none (see the shopping cart widget above). Without
     // an order the cart is empty and the widget shows its empty message.
-    if ($_eo_write && function_exists('initialize_order') && !empty($_SESSION['ecommerce']['order_id'])) initialize_order();
+    if ($_eo_write && function_exists('initialize_order') && !empty($_SESSION['ecommerce']['order_id'])) initialize_order(true);
     // Quantity limits and event places as well as the stock, as the legacy
     // express order page checks them (see the shopping cart widget above).
     // Units held for a payment the visitor left are freed (see the shopping
@@ -3695,6 +3696,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         if (is_array($items)) $items = pg_preorder_label_rows($items, 'product_id');
         // No picture whose file was deleted, asked once for the page.
         if (is_array($items)) $items = pg_shop_rows_pictures($items, 'product_id');
+        if (is_array($items)) _pg_cart_item_forms_keep($items);
     }
     $cart_count = is_array($items) ? count($items) : 0;
 

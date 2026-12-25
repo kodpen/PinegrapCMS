@@ -248,8 +248,10 @@ if (!empty($_POST['quick_add'])) {
             WHERE id = ?";
         $result = db_q($query, array((string) ($_POST['quick_add_product_id'] ?? ''))) or output_error('Query failed.');
         
-        // if quick add product was found, continue
-        if (mysqli_num_rows($result) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+
+        // if quick add product was found and the visitor may open it, continue
+        if ((mysqli_num_rows($result) > 0) && !pg_catalog_product_closed($_POST['quick_add_product_id'])) {
             $row = mysqli_fetch_assoc($result);
             
             $name = $row['name'];
@@ -467,6 +469,9 @@ if ($order_submitted == false) {
         }
     }
 
+    // The recipients whose shipping changes with a quantity.
+    $pg_shipping_due = array();
+
     // loop through all order items in order
     foreach ($order_items as $key => $order_item) {
         // An item's donation amount and quantity are one string each; one posted as an
@@ -545,11 +550,16 @@ if ($order_submitted == false) {
                 $result = db_q($query, array((string) $posted_quantity, (string) $order_item['id'])) or output_error('Query failed.');
 
                 // The units the line no longer holds and its recipient's shipping.
-                pg_express_order_quantity_written($order_item['id'], $order_item['quantity'], $posted_quantity);
+                $pg_shipping_due[] = pg_express_order_quantity_written($order_item['id'], $order_item['quantity'], $posted_quantity);
 
                 $order_items[$key]['quantity'] = $posted_quantity;
             }
         }
+    }
+
+    if ($pg_shipping_due) {
+        require_once(dirname(__FILE__) . '/shipping.php');
+        pg_shipping_costs_update($pg_shipping_due);
     }
 
     // if a special offer code field existed
@@ -2006,7 +2016,8 @@ if (ECOMMERCE_SHIPPING) {
 
             // Otherwise the shipping method is not valid, so add error
             } else {
-                $liveform->mark_error($prefix . 'method', h($response['message']) . $output_message_ship_to_name);
+                $refused_text = pg_shipping_method_refused_text($response, get_shipping_methods(array('chosen_method_id' => $shipping_method_id) + $request));
+                $liveform->mark_error($prefix . 'method', h($refused_text) . $output_message_ship_to_name);
 
                 // Log activity because it is important for an admin to know if there are shipping
                 // method issues preventing orders from being completed.

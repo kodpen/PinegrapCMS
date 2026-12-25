@@ -44,6 +44,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
  *                         | approval_answered (somebody outside the team answered: approval_guests.php)
  *                         | task_note (a note on a task one is on: task_work.php)
  *                         | task_taken (somebody took over a task of one's: task_taken.php)
+ *                         | work_handed (the work of a person was handed over: work_handed.php)
  *                         | task_reminder | task_overdue | meeting_soon (reminders.php)
  *                         | plan_reminder (personal_plans.php)
  *                         | timer_kept (a timer of one's was left running and its time is kept
@@ -716,6 +717,11 @@ function ws_inbox_describe($viewer, $row)
 
         case 'task_taken':
             return ws_task_taken_describe($viewer, $row);
+
+        case 'work_handed':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/work_handed.php');
+
+            return ws_work_handed_describe($row, $actor, $base);
 
         case 'completed':
             return array(

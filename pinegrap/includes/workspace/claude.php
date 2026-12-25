@@ -853,9 +853,9 @@ function ws_claude_dispatch()
     }
 
     // A request waiting for the asker's own session starts no run.
-    $queued = count(ws_claude_routine_ids());
+    $waiting = ws_claude_routine_ids();
 
-    if ($queued === 0) {
+    if (!$waiting) {
         return array('ok' => true, 'status' => 'idle', 'error' => '');
     }
 
@@ -870,6 +870,13 @@ function ws_claude_dispatch()
 
     if (ws_claude_config(true)['hold_until'] > time()) {
         return array('ok' => true, 'status' => 'held', 'error' => '');
+    }
+
+    // No run is started for a request whose place closed to its asker.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+
+    if (ws_request_places_end_closed((array) db_items("SELECT * FROM ws_ai_requests WHERE id IN (" . implode(',', $waiting) . ")")) >= count($waiting)) {
+        return array('ok' => true, 'status' => 'idle', 'error' => '');
     }
 
     // Two screens asking at the same moment would both see the queue waiting
@@ -3004,7 +3011,7 @@ function ws_claude_settings_card($self_url, $viewer, $credentials = null, $form 
     }
 
     // The grey line beside the buttons: the newest request and how it stands.
-    $latest = ws_claude_latest_requests();
+    $latest = ws_claude_latest_requests($viewer);
     $last = empty($latest)
         ? lang('Nobody has asked Claude yet.')
         : lang(array('string' => 'Last request {var:1}', 'vars' => ws_time_label($latest[0]['created_at']))) . ' · ' . ws_claude_request_state($viewer, $latest[0], true)['label'];
@@ -3399,10 +3406,13 @@ function ws_claude_fold_script()
 /**
  * The ten newest requests to Claude with their channel's name, read once a
  * page: the row's last line and the drawer "The latest requests" share them.
+ * Where the reader may not read the place, its name and the closing words
+ * are left out (ws_requests_as_read_by()).
  *
+ * @param array $viewer
  * @return array[]
  */
-function ws_claude_latest_requests()
+function ws_claude_latest_requests($viewer)
 {
     static $rows = null;
 
@@ -3411,6 +3421,8 @@ function ws_claude_latest_requests()
             LEFT JOIN ws_channels c ON c.id = r.channel_id
             WHERE 1 = 1" . ws_claude_only('r') . "
             ORDER BY r.id DESC LIMIT 10");
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+        $rows = ws_requests_as_read_by($viewer, $rows);
     }
 
     return $rows;
@@ -3548,6 +3560,8 @@ function ws_claude_request_rows($viewer, $requests)
             $where = '<a href="workspace_tasks.php?task=' . (int) $row['task_id'] . '">' . h(ws_task_number($row['task_id'])) . '</a>';
         } elseif ((int) ($row['note_id'] ?? 0) > 0) {
             $where = '<span>' . h(lang('A note')) . '</span>';
+        } elseif ($row['channel_name'] === null) {
+            $where = '<span>' . h(lang('A channel')) . '</span>';
         } else {
             $where = '<a href="workspace.php?channel=' . (int) $row['channel_id'] . '">#' . h((string) $row['channel_name']) . '</a>';
         }
@@ -3581,7 +3595,7 @@ function ws_settings_claude_requests_drawer($viewer, $in_dialog)
         return '';
     }
 
-    return pg_settings_drawer('pgset-ws-claude-requests', h(lang('The latest requests')), ws_claude_requests_drawer_html(ws_claude_instructions_version(), ws_claude_request_rows($viewer, ws_claude_latest_requests())), $in_dialog);
+    return pg_settings_drawer('pgset-ws-claude-requests', h(lang('The latest requests')), ws_claude_requests_drawer_html(ws_claude_instructions_version(), ws_claude_request_rows($viewer, ws_claude_latest_requests($viewer))), $in_dialog);
 }
 
 /**

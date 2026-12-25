@@ -86,6 +86,9 @@ $reasons = pg_return_reasons();
 $today = date('Y-m-d');
 $list_rows = array();
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_payment.php');
+$payments = pg_return_payments_of_returns($rows);
+
 foreach ($rows as $row) {
     $id = (int) $row['id'];
     $status = (string) $row['status'];
@@ -105,6 +108,14 @@ foreach ($rows as $row) {
         $output_refund_due = (strcmp($today, $refund_due) > 0)
             ? '<span class="fg-danger fw-semibold">' . h(pg_return_day_text($refund_due)) . '</span>'
             : h(pg_return_day_text($refund_due));
+
+        // What of a part gives money back is worked out on the return's own
+        // screen: the list only says that it is a part.
+        $payment = $payments[(int) $row['order_id']]['payment'] ?? '';
+
+        if ($payment !== '') {
+            $output_refund_due .= '<div class="small fg-secondary text-wrap">' . h(($payment === 'none') ? pg_return_payment_unrecorded_text() : lang('Partially paid')) . '</div>';
+        }
     }
 
     // The return's number opens it. Approve Selected acts on the requests

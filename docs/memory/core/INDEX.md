@@ -210,6 +210,8 @@
 - email-preferences-address-proof.md: A new address typed on the e-mail preferences page by a visitor not signed in: the signed stateless link to it, confirm_email_address.php, its states, the daily mail limits (EP1, poll 30) [decision: decisions-made-product-148.md]
 - email-preferences-list-tick.md: E-mail Preferences: a list ticked switches the campaign opt-in on, the first box cleared stops every list; the deciding function, the preferences_drawn field, the doors [decision: decisions-made-product-330.md]
 - erased-member-topic-stays.md: Erasing a member keeps the submission other people answered on a public page: when it stays, what is replaced, which copies go, the screens' numbers, the retention rule (#19361) [decision: here]
+- erased-person-shown.md: What a screen, a paper, an export, a form, the API and an event show where an erased person's e-mail address was: pg_privacy_shown_address() and its three answers, what a form saves [decision: here]
+- erased-public-addresses.md: After an erasure no address opens the person's papers without a sign-in: invoice, quote, cart quote, approval, tickets, proofs; how each is taken out of use, what a new link does, how they are counted [decision: here]
 - error-path-missing-methods.md: liveform has add_error() for form-level messages vs mark_error() per field; never call a method that does not exist on error branches (PHP 8 gives a blank HTTP 500).
 - error-reporting.md: How PHP errors are reported (SET_ERROR_REPORTING, php_errors.log on Site Log), how a PHP error log is read and its warnings fixed by cause, never with @; what the 2026 PHP 8.5 log clean-up left
 - error-screen-language-and-status.md: The error screen output_error() draws: a site error in the site's language (pg_tr_finalize()), a panel screen's error in the panel's own frame (#9024); which "not found" screens answer 404
@@ -290,10 +292,12 @@
 - limited-role-panel-hunt.md: Bug hunt of the panel as people of limited role meet it (content, orders, contacts, calendars, forms, designer, manager), 2026-12-22: what was fixed, what read clean, what was left
 - list-import-goes-on.md: Import Contacts and Import Users cut off (time limit, closed connection, restart) go on from the row reached: Continue, Begin Again, Give Up, the kept files, the log of each row, no row twice
 - list-import-key-codes-and-forms.md: Import Key Codes and Import Submitted Forms cut off go on from the row reached (PR #20709): how a row is known again, Begin Again with other choices, a changed form
+- list-import-products.md: Import Products cut off goes on from the row reached: one transaction a row with its mark, no stock written twice, what Continue refuses, what Give Up still pays, the kept columns
 - load-user-row-rights.md: Which rights pg_load_user_row() carries and in what form; a basic user's calendar and email campaign rights were missing for assistants, tags and notices
 - log-line-language.md: The language of a text staff read later but a visitor's request writes (Site Log, order note, trail, Workspace post): pg_log_lang() or pg_staff_lang(), and the test that keeps it
 - log-line-stored-words.md: A Site Log line of a payment or an e-mail names the payment method and the bounce kind as the panel does, not by the stored value (Offline Payment, hard); the helpers that word them
 - log-warnings-forms-default-screens.md: Form, calendar and default screen warnings of the PHP 8.5 error log fixed by cause (#10304, `error-reporting.md`): what each screen now does when a row, a page or a posted key is missing
+- login-as-ends-with-operator.md: A Log in as User session ends when the operator's own sign-in ends: the operator's auth_tokens selector is kept in the session (login_as_selector)
 - login-as-sign-out.md: Sign-out after Login as User: the operator lands on Edit User of that account, signed back in by their cookie, with a notice; without one the logout page (#9007)
 - lone-box-people-list.md: Ticked, never subscribed (ticked_consents.php): the people who ticked a lone e-mail consent box on a designed form before it was read; who is listed, what a press writes, how long it stays [decision: here]
 - mail-bounce-key-spelling.md: How an address is keyed in mail_bounces (domain in punycode, both spellings looked up, old Unicode rows still found), müller@ and muller@ apart, and when a record's campaign changes [decision: here]
@@ -430,7 +434,7 @@
 - privacy-centre-hunt.md: Bug hunt of Contacts › Privacy centre (2026-12-11, #14994): six faults fixed in the request drawer, the request list and the Retention rules card; what read clean, what was left
 - privacy-centre-screen.md: Contacts › Privacy centre (privacy_centre.php, KV2): three views (Data inventory, Retention rules, Data requests); the inventory and transfers, the Excel and the PDF with the destruction records
 - privacy-centre.md: Start file of Contacts › Privacy centre (KVKK): inventory and transfers, Excel/PDF, Retention rules, request box with 30 days, public request form, download link, privacy API; which file holds what [decision: decisions-made-product-87.md]
-- privacy-copied-texts.md: Personal data erasure and the texts the software copied by itself (a payment's words from the bank line, site log, product audit lines, import reports), the card "Where the name may still stand" [decision: here]
+- privacy-copied-texts.md: An erasure and the texts the software copied by itself (bank words on a payment, site log, product audit lines, import reports); the card "Where the name may still stand" [decision: here]
 - privacy-engine-hunt.md: Second bug hunt of the Privacy centre (2026-12-22, #17679): the engine behind export, erasure and retention rules; eight faults fixed, what read clean, what was left as issues [decision: decisions-made-product-284.md]
 - privacy-erase-after-information-answer.md: A live download link not yet used holds a person's erasure (owner, poll 48, #13111): status link of pg_privacy_erase(), what frees it, the two screens' warning, the passive contacts skip [decision: here]
 - privacy-erasure-as-deletion.md: Erasing a person's data removes what deleting the account removes: the account step runs the deletion's own list, and a test compares the two functions
@@ -447,6 +451,7 @@
 - privacy-rule-site-chats.md: The Privacy centre's "Site chats" rule (off, 60 days) that replaced Chat's unread Chat Retention Period; what it picks and deletes, why the update deletes nothing [decision: here]
 - privacy-rules-card.md: Privacy centre › Retention rules view (?view=rules): switch rows, which rules show, the forms' fold, the interval, Dry run with its effect lines, the yes; anchor privacy-rules
 - privacy-rules-shown.md: Which retention rules have a row on Privacy centre › Retention rules: the catalogue's needs key (a marketplace provider or a table), pg_privacy_rule_shown(), pg_privacy_rules_present() (PC1)
+- privacy-waiting-events.md: An erasure and the webhook queue: every event still to be sent or sent again goes out without the person; how an event is theirs, the sender that reads after its claim, measured time
 - product-attribute-form-hunt.md: Bug hunt of the product attribute screens and product_attribute_action.php, 2026-12-08: edit id gate, action text lengths and posted lists, option labels for translation
 - push-disabled-account.md: The device push queue drops a disabled or deleted account's queued rows and browsers instead of waking them (pg_push_account_wakeable())
 - qr-code-generator.md: QR code generation via includes/fn/qr.php (pg_qr_matrix, pg_qr_svg), its limits, forbidden library paths, and why secret QRs are inline SVG only.
@@ -552,7 +557,8 @@
 - user-delete-shown-records.md: How the question before a user is deleted counts the person's submitted form records the site still shows, where its link goes, shown_records in the API (#20400)
 - user-disabled-notice.md: What the notice says once "Account enabled" is switched off on Edit User - what stops, bookings ahead, where the address is still a recipient - and the recipients in the Delete question (#19032)
 - user-disabled.md: Disabled users (2026.11.0, 11.0.160): user.user_disabled_at, the helpers every sign-in path asks, the gates, the Account enabled switch and its guards (#6186) [decision: decisions-made-product-263.md]
-- user-held-records.md: Edit User's questions before deleting or disabling - each count a link to its records (user_held.php, My Tasks by person), tasks in channels the editor is not in, flows of others that name the person [decision: decisions-made-product-367.md]
+- user-hand-over.md: "Hand over the work" of Edit User (user_hand_over.php) - open tasks and customer visits ahead of a person go to one colleague; what stays and why, one line in the bell, how a long list goes on [decision: here]
+- user-held-records.md: Edit User's questions before deleting or disabling - each count a link to its records (user_held.php, My Tasks by person), tasks in channels the editor is not in, flows of others that name the person [decision: here]
 - user-number.md: A new account never takes a number used before: pg_user_insert() is the only INSERT INTO user, the kept value in config_text user_number_highest, its lock, its first value (11.0.345) [decision: decisions-made-product-291.md]
 - user-write.md: Creating, saving and deleting a panel account goes through includes/fn/user_write.php, shared by add_user.php, edit_user.php, delete_users.php and the /users API writes [decision: decisions-made-product-291.md]
 - users-hunt.md: Bug hunt of the Users list, Create User and Edit User after NU1 and FU3 (2026-12-02): four faults fixed, roles and rights read clean, two open faults fixed later [decision: here]

@@ -1284,6 +1284,13 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
         pg_base_move_completed_log($order_id, $order_number);
     }
 
+    // The named taxes inside the shipping and the surcharges, now that what
+    // was charged for them is final.
+    if (pg_order_tax_parts($order_id)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_order.php');
+        pg_order_charge_tax_parts_save($order_id);
+    }
+
     // A cart quote whose link filled this cart is now ordered.
     pg_cart_quote_order_completed($order_id);
 
@@ -2607,8 +2614,9 @@ function pg_order_extended_until($end, $days, $quantity, $today)
     $until = strtotime('+' . min((int) $days * (int) $quantity, 3000000) . ' day', strtotime($from));
 
     // A DATE column ends with the year 9999: a later end was stored as
-    // 0000-00-00, an access no refund could take back.
-    return (($until === false) || ((int) date('Y', $until) > 9999)) ? '9999-12-31' : date('Y-m-d', $until);
+    // 0000-00-00, an access no refund could take back. Its last day is no end
+    // either: it marks a deleted note's author (PG_FILE_AUTHOR_KEPT).
+    return (($until === false) || ((int) date('Y', $until) > 9999)) ? '9999-12-30' : min(date('Y-m-d', $until), '9999-12-30');
 }
 
 /**
@@ -3159,26 +3167,29 @@ function pg_order_folder_access_by_day(array $lines)
 }
 
 /**
- * Takes back the folder access of an order's lines from its customer
- * (pg_order_folder_access_revoked()), for the units given. What the
+ * What taking back the folder access of an order's lines from its customer
+ * does (pg_order_folder_access_revoked()), for the units given. What the
  * customer's purchases that stay still give is left
  * (pg_order_folder_access_left()), and so is a never-ending access to the
- * store's private folder, which every order gives.
+ * store's private folder, which every order gives. Writes nothing.
  *
  * @param array $lines    rows: quantity (the units taken back),
  *                        grant_private_access, private_folder, private_days
  * @param int   $user_id
  * @param int   $except_order_id an order that keeps nothing (a cancelled
  *                               one), 0 when what the order keeps counts
- * @return int the access rows changed or removed
+ * @return array folder id => action ('update' or 'delete'), expiration_date
+ *               (for update), end (the end now); folders that keep theirs are
+ *               left out
  */
-function pg_order_folder_access_take_back(array $lines, $user_id, $except_order_id = 0)
+function pg_order_folder_access_back(array $lines, $user_id, $except_order_id = 0)
 {
     $user_id = (int) $user_id;
-    $changed = 0;
+    $rows = array();
+    $changes = array();
 
     if ($user_id <= 0) {
-        return 0;
+        return array();
     }
 
     foreach ($lines as $line) {
@@ -3188,11 +3199,14 @@ function pg_order_folder_access_take_back(array $lines, $user_id, $except_order_
             continue;
         }
 
-        $row = db_item(
-            "SELECT aclfolder_rights AS rights, expiration_date
-            FROM aclfolder
-            WHERE (aclfolder_user = '$user_id') AND (aclfolder_folder = '$folder')");
+        if (!isset($rows[$folder])) {
+            $rows[$folder] = (array) db_item(
+                "SELECT aclfolder_rights AS rights, expiration_date
+                FROM aclfolder
+                WHERE (aclfolder_user = '$user_id') AND (aclfolder_folder = '$folder')");
+        }
 
+        $row = $rows[$folder];
         $plan = pg_order_folder_access_revoked($row['rights'] ?? '', $row['expiration_date'] ?? '', $line['private_days'], $line['quantity'], date('Y-m-d'));
 
         if (($plan['action'] === 'delete') && ((int) $line['private_days'] <= 0) && ($folder === (int) ECOMMERCE_PRIVATE_FOLDER_ID)) {
@@ -3204,17 +3218,40 @@ function pg_order_folder_access_take_back(array $lines, $user_id, $except_order_
             $plan = pg_order_folder_access_left($plan, (string) $row['expiration_date'], $bought, date('Y-m-d'));
         }
 
-        if ($plan['action'] === 'delete') {
-            db("DELETE FROM aclfolder WHERE (aclfolder_user = '$user_id') AND (aclfolder_folder = '$folder')");
-            $changed++;
-        } elseif ($plan['action'] === 'update') {
-            db("UPDATE aclfolder SET expiration_date = '" . e($plan['expiration_date']) . "'
-                WHERE (aclfolder_user = '$user_id') AND (aclfolder_folder = '$folder')");
-            $changed++;
+        if ($plan['action'] === 'keep') {
+            continue;
         }
+
+        // A second line on the folder starts from what the first one left.
+        $changes[$folder] = $plan + array('end' => $changes[$folder]['end'] ?? (string) $row['expiration_date']);
+        $rows[$folder] = ($plan['action'] === 'update') ? array('rights' => $row['rights'], 'expiration_date' => $plan['expiration_date']) : array();
     }
 
-    return $changed;
+    return $changes;
+}
+
+/**
+ * Takes back the folder access of an order's lines from its customer
+ * (pg_order_folder_access_back()).
+ *
+ * @param array $lines           as pg_order_folder_access_back()
+ * @param int   $user_id
+ * @param int   $except_order_id
+ * @return int the access rows changed or removed
+ */
+function pg_order_folder_access_take_back(array $lines, $user_id, $except_order_id = 0)
+{
+    $changes = pg_order_folder_access_back($lines, $user_id, $except_order_id);
+
+    foreach ($changes as $folder => $change) {
+        $where = "(aclfolder_user = '" . (int) $user_id . "') AND (aclfolder_folder = '" . (int) $folder . "')";
+
+        db(($change['action'] === 'delete')
+            ? "DELETE FROM aclfolder WHERE $where"
+            : "UPDATE aclfolder SET expiration_date = '" . e($change['expiration_date']) . "' WHERE $where");
+    }
+
+    return count($changes);
 }
 
 /**
@@ -3340,14 +3377,15 @@ function pg_order_folder_access_return_lines(array $lines, array $quantities)
 }
 
 /**
- * A refunded return takes back the folder access of its lines. A cancelled
+ * A refund of units takes back the folder access of their lines. A cancelled
  * order's access went with the cancellation.
  *
  * @param int   $order_id
- * @param array $quantities order item id => quantity refunded
+ * @param array $quantities order item id => quantity refunded, recorded already
+ * @param bool  $by_return  a return's refund, false for one by lines
  * @return int the access rows changed or removed
  */
-function pg_order_folder_access_lines_refunded($order_id, array $quantities)
+function pg_order_folder_access_lines_refunded($order_id, array $quantities, $by_return = true)
 {
     $order = db_item("SELECT id, user_id, status, order_number FROM orders WHERE id = '" . (int) $order_id . "'");
     $user_id = is_array($order) ? pg_order_rights_user_id($order) : 0;
@@ -3357,13 +3395,15 @@ function pg_order_folder_access_lines_refunded($order_id, array $quantities)
     }
 
     $lines = pg_order_folder_access_return_lines(pg_order_folder_access_lines($order['id']), $quantities);
-    // The return is already counted as refunded, so the order's own lines
+    // The refund is recorded already, so the order's own lines
     // tell what it keeps, beside the customer's other orders.
     $changed = pg_order_folder_access_take_back($lines, $user_id);
 
     if ($changed > 0) {
         log_activity(pg_log_lang(array(
-            'string' => 'Private folder access granted by order #{var:1} taken back for the refunded return.',
+            'string' => $by_return
+                ? 'Private folder access granted by order #{var:1} taken back for the refunded return.'
+                : 'Private folder access granted by order #{var:1} taken back for the refunded lines.',
             'vars'   => array(pg_order_log_number($order)))));
     }
 

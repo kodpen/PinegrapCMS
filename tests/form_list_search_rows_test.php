@@ -4,7 +4,7 @@
  *
  * Tests of a form data list's search in the rows of its records
  * (includes/fn/widgets_list_search.php): which fields are rows, which
- * records hold a row found, and what the search index draws of them.
+ * records hold a row found, and which list the search index takes for them.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -67,8 +67,9 @@ function test_form_list_search_rows_wired()
 	pg_assert_contains("implode(',', \$search_text_ids)", $source);
 }
 
-// The words of an empty list of rows were stored as every record's text.
-function test_search_index_draws_no_rows_of_the_record()
+// Which list the search index draws as the rows of the record; what it takes
+// of them: tests/site_search_rows_test.php.
+function test_search_index_knows_the_rows_of_the_record()
 {
 	$rows = array('field' => 'reference_code', 'operator' => 'is equal to', 'value' => '', 'dynamic_value' => 'shown record rows', 'dynamic_value_attribute' => 'ingredients');
 

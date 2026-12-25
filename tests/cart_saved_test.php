@@ -347,6 +347,6 @@ function test_cart_saved_is_wired()
 	pg_assert_contains('pg_cart_saved_remember();', $read('connect_user_to_order.php'));
 
 	$ecommerce = $read('includes/fn/ecommerce.php');
-	$start = strpos($ecommerce, 'function initialize_order()');
+	$start = strpos($ecommerce, 'function initialize_order(');
 	pg_assert_true(strpos($ecommerce, 'pg_cart_saved_before_write();', $start) < strpos($ecommerce, 'INSERT INTO orders', $start), 'before an order is written');
 }

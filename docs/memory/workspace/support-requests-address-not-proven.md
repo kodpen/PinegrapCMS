@@ -12,10 +12,11 @@ module: support_requests, widgets_support_requests
 - One sentence is the list's first row, about the rows without a link (`pg_support_request_account_note()`). All made with the account's own address: "The answers are sent to a***@example.com. They are shown here once this address is confirmed." (`pg_comments_mask_email()`). Another address among them: the answers go by e-mail to the address the request was made with; no address is named.
 - Under it "Confirm my address" (docs/memory/core/confirm-my-address.md), only while confirming opens one of them.
 - `has_requests` stays true. No row is stored or changed: the proof is asked when the list is read, so proving the address brings its links at once.
+- A request kept under an earlier address the account had proven keeps its link: its line says `proven` (`workspace/support-request-follows-address.md`). One made with that address after the account left it does not.
 - What counts as proven: `core/account-email-proven.md`. An ordinary sign-up starts not proven.
 
 ## Where is it done?
-- `pg_support_request_account_addresses()` gives the addresses the account has proven; `pg_support_request_account_rows()` marks each row `proven` by its `customer_email`, and `pg_support_request_account_view()` leaves `url` '' for the others. The section and the list `account.requests` (`__request_url`) both read that view.
+- `pg_support_request_account_addresses()` gives the address the account has proven, `pg_support_request_account_earlier()` the earlier ones by conversation; `pg_support_request_account_rows()` marks each row `proven` by its `customer_email`, and `pg_support_request_account_view()` leaves `url` '' for the others. The section and the list `account.requests` (`__request_url`) both read that view.
 - A page opened into elements keeps its own link elements: `pg_support_request_account_unlink()` puts a `<div>` beside an `<a>` bound to `__request_url`, each with its condition on the address, hides any other element bound to it (a button) in a row without one, and puts the sentence first in the `pg-sw-requests` box and "Answered by e-mail" after the date of the last answer. A list in a box without that class gets no sentence.
 - A condition goes into the element's first free `show_if` slot, or into a plain box around it when none is free or the slots are joined by "any".
 - The designer's twin `_sdAccountRequestsHtml()` draws a row without an address the same way.

@@ -1035,8 +1035,10 @@ function erp_invoice_recurring_write($id, $date, $skipped = array())
         return $fail($saved['error']);
     }
 
+    $note = mb_substr(trim($saved['note'] . ' ' . erp_invoice_recurring_skipped_text($skipped)), 0, 255);
+
     db("UPDATE erp_invoice_recurrences SET " . $moved . ", occurrences = occurrences + 1, last_invoice_id = '" . (int) $saved['invoice_id'] . "',
-            last_error = '" . escape(mb_substr(trim($saved['note'] . ' ' . erp_invoice_recurring_skipped_text($skipped)), 0, 255)) . "'
+            last_error = '" . escape($note) . "'
         WHERE id = '" . (int) $id . "'");
 
     if (!erp_tx_commit()) {
@@ -1045,6 +1047,16 @@ function erp_invoice_recurring_write($id, $date, $skipped = array())
 
     if ((string) $recurrence['mode'] === 'issue') {
         erp_stock_apply_pending();
+
+        // Nobody is at the screen: the lines in a unit of measure are named
+        // on the repeat, after what it already says.
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_measure.php');
+        $measure = erp_stock_measure_short(erp_stock_measure_rows(erp_stock_measure_moves((int) $saved['invoice_id'])), 254 - mb_strlen($note));
+
+        if ($measure !== '') {
+            db("UPDATE erp_invoice_recurrences SET last_error = '" . escape(trim($note . ' ' . $measure)) . "'
+                WHERE id = '" . (int) $id . "' AND last_invoice_id = '" . (int) $saved['invoice_id'] . "'");
+        }
     }
 
     if (function_exists('log_activity')) {

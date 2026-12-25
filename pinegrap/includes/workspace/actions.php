@@ -3918,7 +3918,7 @@ function ws_handle_action($action, $request)
                 $form = ws_mail_answer_form($viewer, $conversation_id);
 
                 return $form['ok']
-                    ? ws_action_ok(array('to' => $form['to'], 'name' => $form['name'], 'others' => $form['others'], 'seen' => $form['seen'], 'sender_note' => $form['sender_note'], 'file_field' => ws_mail_file_field('ws-mail-reply-file'),
+                    ? ws_action_ok(array('to' => $form['to'], 'name' => $form['name'], 'others' => $form['others'], 'notice' => $form['notice'], 'seen' => $form['seen'], 'sender_note' => $form['sender_note'], 'file_field' => ws_mail_file_field('ws-mail-reply-file'),
                         'box' => $form['box'], 'writer' => ws_person_name((int) $viewer['id']), 'own_signature' => ws_mail_own_signature((int) $viewer['id'])))
                     : ws_action_error(ws_mail_reply_error_text($form['error']));
             }

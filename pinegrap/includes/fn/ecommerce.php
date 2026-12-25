@@ -693,6 +693,7 @@ function remove_order_item($order_item_id)
     $query = "DELETE FROM order_items WHERE id = ?";
     $result = db_q($query, array((string) $order_item_id)) or output_error(lang('Query failed.'));
     db("DELETE FROM order_item_gift_cards WHERE order_item_id = '" . escape($order_item_id) . "'");
+    pg_tax_parts_lines_left($order_item_id);
     // A file a shopper uploaded with the line's product form goes with its answer.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
     pg_pfu_remove_line_files($order_item_id);
@@ -2713,6 +2714,61 @@ function pg_shipping_zones_shared(array $destination_zones, array $product_zones
 }
 
 /**
+ * The question of pg_product_shipping_zone_ids(), in one place:
+ * pg_product_shipping_zones_keep() answers it ahead. Pure.
+ */
+function pg_product_shipping_zones_sql($product_id)
+{
+    return "SELECT zone_id FROM products_zones_xref WHERE product_id = '" . (int) $product_id . "'";
+}
+
+/**
+ * The shipping zones a product may go to.
+ *
+ * @param int $product_id
+ * @return array zone ids
+ */
+function pg_product_shipping_zone_ids($product_id)
+{
+    return db_values(pg_product_shipping_zones_sql($product_id));
+}
+
+/**
+ * Reads the shipping zones of several products in one query, so that
+ * pg_product_shipping_zone_ids() asks nothing for them while the page is
+ * drawn (pg_db_keeping()). Outside it nothing is read.
+ *
+ * @param array $product_ids
+ */
+function pg_product_shipping_zones_keep($product_ids)
+{
+    if (!pg_db_is_keeping()) {
+        return;
+    }
+
+    $zones = array();
+
+    foreach ($product_ids as $product_id) {
+        if (((int) $product_id > 0) && (pg_db_kept_answer('db_values', pg_product_shipping_zones_sql($product_id)) === null)) {
+            $zones[(int) $product_id] = array();
+        }
+    }
+
+    if (count($zones) < 2) {
+        return;
+    }
+
+    foreach (db_items("SELECT product_id, zone_id FROM products_zones_xref WHERE product_id IN (" . implode(',', array_keys($zones)) . ")") as $row) {
+        $zones[(int) $row['product_id']][] = $row['zone_id'];
+    }
+
+    foreach ($zones as $product_id => $zone_ids) {
+        pg_db_keep('db_values', pg_product_shipping_zones_sql($product_id), $zone_ids);
+    }
+}
+
+
+/**
  * The shipping zones a recipient's cart lines may be sent by to an address,
  * the first one being the one that is charged
  * (pg_shipping_zones_shared()).
@@ -2736,22 +2792,12 @@ function get_valid_zones($ship_to_id, $country_code, $state_code)
     while ($row = mysqli_fetch_assoc($result)) {
         $order_items[] = $row['product_id'];
     }
-    $zones_for_order_items = array();
-    // loop through all order items
-    foreach ($order_items as $product_id) {
-        $zones_for_order_item = array();
-        // get all allowed zones for this order item
-        $query = "SELECT zone_id
+    // get all allowed zones for each order item, read once for all of them
+    $zones_for_order_items = pg_db_keeping(function () use ($order_items) {
+        pg_product_shipping_zones_keep($order_items);
 
-                 FROM products_zones_xref
-
-                 WHERE product_id = ?";
-        $result = db_q($query, array((string) $product_id)) or output_error(lang('Query failed.'));
-        while ($row = mysqli_fetch_assoc($result)) {
-            $zones_for_order_item[] = $row['zone_id'];
-        }
-        $zones_for_order_items[] = $zones_for_order_item;
-    }
+        return array_map('pg_product_shipping_zone_ids', $order_items);
+    });
 
     return pg_shipping_zones_shared(get_valid_zones_for_destination($country_code, $state_code), $zones_for_order_items);
 }
@@ -2781,17 +2827,7 @@ function get_valid_zones_for_destination($country_code, $state_code)
  */
 function validate_product_for_destination($product_id, $country_code, $state_code)
 {
-    $query = "SELECT zone_id
-
-             FROM products_zones_xref
-
-             WHERE product_id = ?";
-    $result = db_q($query, array((string) $product_id)) or output_error(lang('Query failed.'));
-    $zones = array();
-
-    while ($row = mysqli_fetch_assoc($result)) {
-        $zones[] = (int) $row['zone_id'];
-    }
+    $zones = array_map('intval', pg_product_shipping_zone_ids($product_id));
 
     if (!$zones) {
         return false;
@@ -3054,6 +3090,7 @@ function pg_order_drop_saved_lines($order_id)
     pg_pfu_remove_line_files($ids);
     db("DELETE FROM form_data WHERE (order_item_id IN (" . $list . ")) AND (order_item_id != '0')");
     db("DELETE FROM order_items WHERE id IN (" . $list . ")");
+    pg_tax_parts_lines_left($ids);
 
     foreach ($ship_to_ids as $ship_to_id) {
         $empty = db_value("SELECT id FROM ship_tos
@@ -3074,9 +3111,8 @@ function get_order_subtotal()
         return 0;
     }
     $query = "SELECT price, quantity FROM order_items WHERE order_id = ?" . pg_order_item_active_sql();
-    $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error(lang('Query failed.'));
     $order_subtotal = 0;
-    while ($row = mysqli_fetch_assoc($result)) {
+    foreach (db_q_rows($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) as $row) {
         $order_subtotal += $row['price'] * $row['quantity'];
     }
     return $order_subtotal;
@@ -6411,7 +6447,8 @@ function pg_order_installment_charge($lines, $discount, $charges, $installment, 
 /**
  * Takes the tax of every line of the session's order and writes it to
  * order_items.tax_total (and tax_rate): a line with a recipient on the
- * recipient's address, a line without one on the billing address.
+ * recipient's address, a line without one on the billing address. Its named
+ * parts are written beside it (pg_order_line_tax_parts_save()).
  *
  * @param array $ship_to_addresses ship_to_id => [country, state] taken instead of the
  *                                 stored ship_tos address. The express order widget passes
@@ -6481,6 +6518,7 @@ function update_order_item_taxes($ship_to_addresses = array())
 
                  WHERE order_id = ?";
         $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error(lang('Query failed.'));
+        pg_order_line_tax_parts_save((int) ($_SESSION['ecommerce']['order_id'] ?? 0), array(), array());
         // else order is not tax-exempt, so we need to apply taxes to order items
     } else {
         // Each line's amount and the rate it is charged at, gathered over every
@@ -6588,6 +6626,8 @@ function update_order_item_taxes($ship_to_addresses = array())
                     'amount' => (int) $order_item['price'] * $line_quantity,
                     'country' => ($line_mode === 'exempt') ? '' : $line_country,
                     'ship_to_id' => (int) $ship_to['ship_to_id'],
+                    // Whose zone's named taxes the line's tax is split over.
+                    'place' => array((string) $line_country, (string) $line_state),
                     'rate' => pg_buyer_line_tax_rate($order_item, $line_mode, (int) $ship_to['ship_to_id'], $line_country, $site_country, $zone_rate, $list_country, $today, pg_tax_switched_on()),
                     // A line saved for later is no part of the sale.
                     'alone' => !empty($order_item['saved_for_later'])
@@ -6616,6 +6656,8 @@ function update_order_item_taxes($ship_to_addresses = array())
                      WHERE id = ?";
             $result = db_q($query, array((string) (int) $taxes[$id], (string) (int) $id)) or output_error(lang('Query failed.'));
         }
+
+        pg_order_line_tax_parts_save($taxed_order_id, $lines, $taxes, pg_order_money_step($taxed_order_id));
     }
 }
 // Does this shopper meet the conditions an offer sets on them?
@@ -8096,13 +8138,13 @@ function validate_offer($offer_id, $ship_to_id = 0, $subtotal = '')
             AND (offers.start_date <= CURRENT_DATE())
 
             AND (CURRENT_DATE() <= offers.end_date)";
-    $result = db_q($query, array((string) $offer_id)) or output_error(lang('Query failed.'));
+    $rows = db_q_rows($query, array((string) $offer_id));
     // if an offer was not found, then the offer is not valid, so return false
-    if (mysqli_num_rows($result) == 0) {
+    if (!$rows) {
         return false;
     }
     // The required subtotal in the cart's currency.
-    $row = pg_market_cart_offer_row(mysqli_fetch_assoc($result));
+    $row = pg_market_cart_offer_row($rows[0]);
     $scope = $row['scope'];
     // Conditions that live outside the offer_rules row are checked before
     // anything else: an offer with no rule at all is otherwise valid for
@@ -8223,11 +8265,10 @@ function get_offer_code_for_special_offer_code($special_offer_code)
 {
     $offer_code = '';
     $query = "SELECT code FROM offers WHERE code = ?";
-    $result = db_q($query, array((string) $special_offer_code)) or output_error(lang('Query failed.'));
+    $rows = db_q_rows($query, array((string) $special_offer_code));
     // If an offer was found, use that code.
-    if (mysqli_num_rows($result) > 0) {
-        $row = mysqli_fetch_assoc($result);
-        $offer_code = $row['code'];
+    if ($rows) {
+        $offer_code = $rows[0]['code'];
         // Otherwise an offer was not found, so check if there is an active key code.
     } else {
         $offer_code = db_value("SELECT offers.code
@@ -10001,11 +10042,10 @@ function get_best_shipping_discount_offer($ship_to_id, $shipping_method_id)
 {
     // get special offer code that shopper might have entered
     $query = "SELECT special_offer_code FROM orders WHERE id = ?";
-    $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error(lang('Query failed.'));
-    $row = mysqli_fetch_assoc($result);
+    $rows = db_q_rows($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? '')));
 
-    // $row is null when there is no order in the session yet.
-    $special_offer_code = isset($row['special_offer_code']) ? $row['special_offer_code'] : '';
+    // No row when there is no order in the session yet.
+    $special_offer_code = isset($rows[0]['special_offer_code']) ? $rows[0]['special_offer_code'] : '';
     $offer_code = '';
     // if there is a special offer code for this order, then get offer code because the special offer code might just be a key code
     if ($special_offer_code != '') {
@@ -10033,11 +10073,7 @@ function get_best_shipping_discount_offer($ship_to_id, $shipping_method_id)
             AND ((offers.require_code = 0) OR (offers.code = ?))
 
         ORDER BY offers.code ASC";
-    $result = db_q($query, array((string) $offer_code)) or output_error(lang('Query failed.'));
-    $offers = array();
-    while ($row = mysqli_fetch_assoc($result)) {
-        $offers[] = $row;
-    }
+    $offers = db_q_rows($query, array((string) $offer_code));
     // prepare to get best offers (including non-competing offers and competing offers that are the best offer)
     // competing offers are offers that share the same code but where only the best offer will be applied
     $best_offers = array();
@@ -10105,11 +10141,7 @@ function get_best_shipping_discount_offer($ship_to_id, $shipping_method_id)
                     AND (offer_actions.discount_shipping_percentage != '0')
 
                     AND (offer_actions_shipping_methods_xref.shipping_method_id = ?)";
-            $result = db_q($query, array((string) $offer['id'], (string) $shipping_method_id)) or output_error(lang('Query failed.'));
-            $offer_actions = array();
-            while ($row = mysqli_fetch_assoc($result)) {
-                $offer_actions[] = $row;
-            }
+            $offer_actions = db_q_rows($query, array((string) $offer['id'], (string) $shipping_method_id));
             // loop through the offer actions in order to find the best shipping discount
             foreach ($offer_actions as $offer_action) {
                 // if this offer provides the best shipping discount so far then remember that
@@ -10137,11 +10169,10 @@ function check_if_active_shipping_discount_offer_exists()
 {
     // get special offer code that shopper might have entered
     $query = "SELECT special_offer_code FROM orders WHERE id = ?";
-    $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error(lang('Query failed.'));
-    $row = mysqli_fetch_assoc($result);
+    $rows = db_q_rows($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? '')));
 
-    // $row is null when there is no order in the session yet.
-    $special_offer_code = isset($row['special_offer_code']) ? $row['special_offer_code'] : '';
+    // No row when there is no order in the session yet.
+    $special_offer_code = isset($rows[0]['special_offer_code']) ? $rows[0]['special_offer_code'] : '';
     $offer_code = '';
     // if there is a special offer code for this order, then get offer code because the special offer code might just be a key code
     if ($special_offer_code != '') {
@@ -10554,7 +10585,9 @@ function add_pending_offers($liveform, $redirect = true)
         }
     }
 }
-function initialize_order()
+// $view: a page that only shows the cart brings its owner up to date; it changes
+// nothing in it.
+function initialize_order($view = false)
 {
     // A visit without a cart goes on with the one the visitor left.
     pg_cart_saved_before_write();
@@ -10675,6 +10708,10 @@ function initialize_order()
         }
     }
     pg_cart_saved_after_write();
+
+    if (!$view) {
+        pg_cart_staff_unreminded((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+    }
 }
 // $read: the groups and products of several groups read together
 // (_pg_sw_search_groups_read()), so that a list asks once for all of its groups;
@@ -14039,6 +14076,7 @@ function duplicate_product($id)
 
                 '" . escape($submit_form_field['value']) . "')");
     }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds_write.php');
     // Get product attributes in order to duplicate them.
     $attributes = db_items("SELECT
 
@@ -14046,7 +14084,7 @@ function duplicate_product($id)
 
             option_id,
 
-            sort_order
+            sort_order" . (pg_product_attribute_kinds_ready() ? ", image_name" : "") . "
 
         FROM products_attributes_xref
 
@@ -14071,6 +14109,8 @@ function duplicate_product($id)
                 '" . $attribute['option_id'] . "',
 
                 '" . $attribute['sort_order'] . "')");
+
+        pg_product_option_picture_copy($new_product_id, $attribute);
     }
 
     // Get product groups in order to duplicate them.
@@ -16082,7 +16122,14 @@ function pg_order_restore_gift_cards($order_id, $order_number, $cancelled_at)
            AND expiration_date = '" . e($expired_on) . "'"
     );
 
+    // A card whose line was refunded stays stopped.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_rights.php');
+    $refunded_gift_cards = $expired_gift_cards ? pg_order_refund_cards_stopped_ids($order_id) : array();
+
     foreach ((array) $expired_gift_cards as $expired_gift_card) {
+        if (in_array((int) $expired_gift_card['id'], $refunded_gift_cards, true)) {
+            continue;
+        }
         $expiration_before = pg_gift_card_expiration_before_cancel($expired_gift_card['notes'], $order_number);
         if ($expiration_before === null) {
             continue;

@@ -376,6 +376,8 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_order_item_proofs();      // 11.0.387
 	upgrade_2026_11_0_index_of_shown_fields();  // 11.0.388
 	upgrade_2026_11_0_address_columns_exact();  // 11.0.389
+	upgrade_2026_11_0_form_gives_waiting();     // 11.0.390
+	upgrade_2026_11_0_attribute_kinds();        // 11.0.391
 
 }
 
@@ -13540,5 +13542,61 @@ function upgrade_2026_11_0_address_columns_exact() {
 	}
 
 	install_note(lang('E-mail addresses that differ only in an accent are now told apart in the returned mail record, among application reviewers and among the blocked senders of the Workspace.'));
+
+}
+
+// 11.0.390 - What a form with a fee gives waits for its payment on the record:
+// forms.gives_waiting, JSON of setting ids, days and flags as they stood at
+// the send, NULL while nothing waits (includes/fn/form_gives.php). It is
+// written at the send and emptied by the payment. The records there are keep
+// NULL: they gave at the send. The column goes in place where the server can,
+// else it copies the table, as 11.0.158 does.
+function upgrade_2026_11_0_form_gives_waiting() {
+
+	if (!install_add_columns_instant('forms', array('gives_waiting' => "TEXT DEFAULT NULL"))) {
+
+		if (install_pass_spent() && !install_column_exists('forms', 'gives_waiting')) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'forms.gives_waiting')));
+
+		}
+
+		install_add_column('forms', 'gives_waiting', "TEXT DEFAULT NULL");
+
+	}
+
+	install_note(lang('Forms: what a form with a fee gives is given when its payment is recorded. The submissions you already have keep what they were given.'));
+
+}
+
+// 11.0.391 - What a product attribute is (includes/fn/product_attribute_kinds.php):
+// how its options are drawn (kind, unit), what it is for (role: a shopper's
+// choice, a quality of the product or a way to look at it; view_list and
+// view_product say where a view is offered) and what its options are
+// (meaning). An option gets two colors as six hex digits, a picture and the
+// number its label says; a product's option the picture of the product that
+// shows it. The product_attributes columns come last, view_product at the
+// end: it is the one the readers ask for. An attribute marked "A product can
+// have several of these" is a quality; every other one stays the shopper's
+// choice it was. The rows are asked, so a second run changes none.
+function upgrade_2026_11_0_attribute_kinds() {
+
+	install_add_column('products_attributes_xref', 'image_name', "VARCHAR(255) NOT NULL DEFAULT ''");
+
+	install_add_column('product_attribute_options', 'color', "CHAR(6) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT ''");
+	install_add_column('product_attribute_options', 'color2', "CHAR(6) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT ''");
+	install_add_column('product_attribute_options', 'image_name', "VARCHAR(255) NOT NULL DEFAULT ''");
+	install_add_column('product_attribute_options', 'amount', "DECIMAL(15,4) NOT NULL DEFAULT 0");
+
+	install_add_column('product_attributes', 'kind', "VARCHAR(16) NOT NULL DEFAULT 'text'");
+	install_add_column('product_attributes', 'role', "VARCHAR(16) NOT NULL DEFAULT 'choice'");
+	install_add_column('product_attributes', 'meaning', "VARCHAR(24) NOT NULL DEFAULT ''");
+	install_add_column('product_attributes', 'unit', "VARCHAR(16) NOT NULL DEFAULT ''");
+	install_add_column('product_attributes', 'view_list', "VARCHAR(8) NOT NULL DEFAULT 'switch'");
+	install_add_column('product_attributes', 'view_product', "TINYINT(3) UNSIGNED NOT NULL DEFAULT 1");
+
+	db("UPDATE product_attributes SET role = 'quality' WHERE several = 1 AND role = 'choice'");
+
+	install_note(lang('A product attribute has room for a kind, a use and a meaning, and its options for a color, a picture and a number. The attributes already there work as before.'));
 
 }

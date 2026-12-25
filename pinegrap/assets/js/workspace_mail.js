@@ -112,6 +112,11 @@
             form.appendChild(el('div', 'small fg-secondary mb-3 ws-mail-sender-note', data.sender_note));
         }
 
+        // The account has another address now (ws_mail_answer_form()).
+        if (data.notice) {
+            form.appendChild(el('div', 'alert theme-warning small mb-5', data.notice));
+        }
+
         function addresses(name, label) {
             var field = el('input', 'pg-input pg-input-sm');
 

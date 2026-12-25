@@ -32,6 +32,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // The document and the work list of a talk's answer, whose handlers and
 // schemas the routes below name (api_claude_talk.php).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude_talk.php');
+// The 3D drawings of an open canvas.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude_drawing3d.php');
 // The open screen's fields, read and filled (`fields` of the screen route,
 // `fill` of the answer).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_fill_claude.php');
@@ -49,7 +51,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_fill_claude.php')
  */
 function ws_claude_api_routes()
 {
-    return array(
+    // The 3D drawings of an open canvas: api_claude_drawing3d.php.
+    return array_merge(ws_claude_drawing_api_routes(), array(
 
         array(
             'id'          => 'workspace.claude.requests.list',
@@ -61,6 +64,7 @@ function ws_claude_api_routes()
             'returns'     => array('list' => 'WorkspaceClaudeRequest'),
             'summary'     => 'The requests waiting for Claude',
             'description' => 'For the application chosen for Claude under Site Settings › Assistants and agents, and for the asker\'s own session through an OAuth connection: a connection lists only what its owner asked, and a request asked in a message waits two minutes for the asker\'s session while one is online (it called within two minutes) before the routine lists it. status open (the default) is what is waiting to be claimed, oldest first; all is the latest 50 of every state. message.text is the request with every tag spelled out.',
+            'details'     => 'Names of records come with the scope that reads them: design.page_name with pages:read, and what the task block says of the task beside its id and number with tasks:read; without it they are empty.',
             'params'      => array(
                 array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('open', 'running', 'answered', 'failed', 'cancelled', 'all'), 'default' => 'open'),
                 array('name' => 'version', 'in' => 'query', 'type' => 'int', 'min' => 0, 'description' => 'The version of the prompt pasted into the routine, as the instructions say to send it. Left out, Site Settings › Assistants and agents says the routine still runs a prompt pasted before it read its instructions from the site.'),
@@ -384,7 +388,7 @@ function ws_claude_api_routes()
             'description' => 'For a request asked from the Assistant tab of an open Artifact Canvas (its brief carries the canvas block): the steps are kept for the answer and applied to that open canvas when the answer arrives, each one step the person can undo; nothing is saved until they press Save. Checked before they are kept: a known op with its own fields, colours as #rrggbb, a style the layer\'s kind shows, an svg through the sanitizer, a picture the person may add from Files, a free photo read again from its source (at most six an answer), with the scope of chosen layers only those, at most 20 a call and 60 an answer; one fault, or a call past the answer\'s 60, refuses the whole call (422 on operations). 409 when the request is closed or not of a talk, not_canvas when it was not asked from an open canvas (draw or change a design of the talk with POST /workspace/claude/requests/{id}/canvas).',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-                array('name' => 'operations', 'in' => 'body', 'type' => 'list', 'of' => array('op' => 'string', 'type' => 'string', 'layer' => 'string', 'text' => 'string', 'shape' => 'string', 'x' => 'number', 'y' => 'number', 'w' => 'number', 'h' => 'number', 'x2' => 'number', 'y2' => 'number', 'rot' => 'number', 'size' => 'number', 'font' => 'string', 'weight' => 'number', 'italic' => 'boolean', 'align' => 'string', 'color' => 'string', 'fill' => 'string', 'stroke' => 'number', 'radius' => 'number', 'opacity' => 'number', 'to' => 'string', 'name' => 'string', 'locked' => 'boolean', 'svg' => 'string', 'file_id' => 'integer', 'source' => 'string', 'id' => 'string'), 'max_items' => 20, 'required' => true, 'description' => 'In order: add (type text with text, x, y, w: a box width its lines wrap to and align works in, size, font, weight, color, align, name; type shape with shape rectangle, ellipse or line, x, y, w, h, color: filled, fill #rrggbb or none for an outline, stroke, radius: a rectangle\'s corners; a line with x, y, x2, y2; type svg with svg, a whole <svg> element cleaned as Import cleans it, x, y, w; type image with file_id, a picture of Files the person may add, x, y, w; type photo with source and id, a photo of GET /workspace/claude/requests/{id}/canvas-photos, x, y, w: its credit and alt text are kept, at most six an answer), remove (layer), text (layer, text, color), box (layer, x, y, w, h, rot), style (layer, font, size, weight, italic, align, color, fill, stroke, radius, opacity: what the layer\'s kind shows; an svg or image layer opacity alone), order (layer, to front, back, forward or backward), name (layer, name), lock (layer, locked), size (w, h: the board, 16 to 8000), background (color), scene (name: adds a scene). A layer by its id or name from the canvas block; numbers in the board\'s pixels.'),
+                array('name' => 'operations', 'in' => 'body', 'type' => 'list', 'of' => array('op' => 'string', 'type' => 'string', 'layer' => 'string', 'text' => 'string', 'shape' => 'string', 'x' => 'number', 'y' => 'number', 'w' => 'number', 'h' => 'number', 'x2' => 'number', 'y2' => 'number', 'rot' => 'number', 'size' => 'number', 'font' => 'string', 'weight' => 'number', 'italic' => 'boolean', 'align' => 'string', 'color' => 'string', 'fill' => 'string', 'stroke' => 'number', 'radius' => 'number', 'opacity' => 'number', 'to' => 'string', 'name' => 'string', 'locked' => 'boolean', 'svg' => 'string', 'file_id' => 'integer', 'source' => 'string', 'id' => 'string', 'drawing' => 'string', 'cover' => 'boolean', 'on' => 'object'), 'more_fields' => true, 'max_items' => 20, 'required' => true, 'description' => 'In order: add (type text with text, x, y, w: a box width its lines wrap to and align works in, size, font, weight, color, align, name; type shape with shape rectangle, ellipse or line, x, y, w, h, color: filled, fill #rrggbb or none for an outline, stroke, radius: a rectangle\'s corners; a line with x, y, x2, y2; type svg with svg, a whole <svg> element cleaned as Import cleans it, x, y, w; type image with file_id, a picture of Files the person may add, x, y, w; type photo with source and id, a photo of GET /workspace/claude/requests/{id}/canvas-photos, x, y, w: its credit and alt text are kept, at most six an answer; type drawing3d with drawing, the name of a draft of POST /workspace/claude/requests/{id}/3d-drafts, and cover true for the whole board or x, y, w, at most three an answer; a text, an image or a photo takes on {drawing or layer, item, n} in place of x and y, to stand on a thing of a 3D drawing), remove (layer), text (layer, text, color), box (layer, x, y, w, h, rot), style (layer, font, size, weight, italic, align, color, fill, stroke, radius, opacity: what the layer\'s kind shows; an svg or image layer opacity alone), order (layer, to front, back, forward or backward), name (layer, name), lock (layer, locked), size (w, h: the board, 16 to 8000), background (color), scene (name: adds a scene). A layer by its id or name from the canvas block; numbers in the board\'s pixels.'),
             ),
         ),
 
@@ -469,7 +473,7 @@ function ws_claude_api_routes()
             ),
         ),
 
-    );
+    ));
 }
 
 /**
@@ -496,6 +500,9 @@ function ws_api_claude_session_routes()
         'workspace.claude.requests.canvas_steps',
         'workspace.claude.requests.canvas_picture',
         'workspace.claude.requests.canvas_photos',
+        'workspace.claude.requests.drawing_guide',
+        'workspace.claude.requests.drawing_draft',
+        'workspace.claude.requests.drawing_picture',
         'workspace.claude.requests.document',
         'workspace.claude.requests.feedback',
         'workspace.claude.requests.work',
@@ -548,7 +555,8 @@ function ws_api_claude_guard($route = '')
  * routine's, an OAuth connection on one its owner asked that waits for their
  * session or that this connection claimed (ws_claude_request_holder()).
  * Another person's request is a 404 to a connection; one held by the other
- * side a 409.
+ * side a 409, and so is an open one whose place closed to the person who
+ * asked (request_place.php), which ends with it.
  *
  * @param array $viewer ws_api_claude_guard()
  * @param int   $id
@@ -572,6 +580,9 @@ function ws_api_claude_request_for_caller($viewer, $id)
             ? lang('This request is no longer waiting for your own session: the site\'s Claude routine takes it.')
             : lang('This request is waiting for the asker\'s own Claude session.'));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+    ws_api_request_place_stop($row);
 
     return $row;
 }
@@ -675,10 +686,23 @@ function ws_api_request_files($message)
     }, ws_file_group_files($message, ws_file_group_rows($message)));
 }
 
-function ws_api_claude_request_present($viewer, $row)
+/**
+ * A request as the agents' routes give it, its place read with the access
+ * the person who asked has now (request_place.php): a closed place gives
+ * neither its text nor the line that asked.
+ *
+ * @param array      $viewer
+ * @param array      $row   ws_ai_requests
+ * @param array|null $place its entry of ws_request_places(), read here when
+ *                          the caller has none
+ * @return array
+ */
+function ws_api_claude_request_present($viewer, $row, $place = null)
 {
-    $message = ws_message($row['message_id']);
-    $channel = ws_channel($row['channel_id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+    $place = $place ? $place : ws_request_place($row);
+    $message = $place['message'];
+    $channel = $place['channel'];
     $body = ($message && ((int) $message['deleted_at'] === 0)) ? (string) $message['body'] : '';
 
     // A request written as a reply (to one of Claude's answers, say): the
@@ -691,15 +715,9 @@ function ws_api_claude_request_present($viewer, $row)
     $note = null;
 
     if ((int) ($row['note_id'] ?? 0) > 0) {
-        $body = (string) $row['note_text'];
-        $note = function_exists('ws_note') ? ws_note($row['note_id']) : null;
-
-        // A note locked after it asked: Claude reads neither the note nor
-        // the line (note_lock.php).
-        if ($note && function_exists('ws_note_locked_by_owner') && ws_note_locked_by_owner($note)) {
-            $note = null;
-            $body = '';
-        }
+        // Closed or locked since it asked: neither the note nor the line.
+        $note = $place['note'];
+        $body = $note ? (string) $row['note_text'] : '';
     }
 
     // A request from the Visual Page Editor (5.70): the words that asked, and
@@ -709,16 +727,15 @@ function ws_api_claude_request_present($viewer, $row)
     $design = array('page_id' => 0, 'page_name' => '', 'node_id' => '', 'scope' => '', 'from_editor' => false);
 
     if (((int) ($row['page_id'] ?? 0) > 0) && function_exists('ws_design_ai') && ws_design_ai()) {
-        $page = db_item("SELECT page_name FROM page WHERE page_id = '" . (int) $row['page_id'] . "' LIMIT 1");
         $from_editor = pg_design_ai_is_design_request($row);
 
         if ($from_editor) {
-            $body = (string) $row['note_text'];
+            $body = $place['ok'] ? (string) $row['note_text'] : '';
         }
 
         $design = array(
             'page_id'     => (int) $row['page_id'],
-            'page_name'   => is_array($page) ? pg_row_own_name((string) $page['page_name'], (int) $row['page_id']) : '',
+            'page_name'   => $place['page_name'],
             'node_id'     => pg_design_ai_is_site_request($row) ? '' : (string) $row['node_id'],
             'scope'       => pg_design_ai_is_site_request($row) ? 'site' : (((string) $row['node_id'] !== '') ? 'node' : 'page'),
             'from_editor' => $from_editor,
@@ -729,7 +746,7 @@ function ws_api_claude_request_present($viewer, $row)
     // it, its latest notes, and what the assistants were asked and answered
     // on it before; message.text is the instruction, "" when the task itself
     // says what to do.
-    $task = ws_api_claude_task_present($row);
+    $task = ws_api_claude_task_present($place['ok'] ? $row : array());
 
     if ($task['id'] > 0) {
         $body = (string) $row['note_text'];
@@ -738,7 +755,7 @@ function ws_api_claude_request_present($viewer, $row)
     // The daily summary (claude.php): no message asked, the site does.
     $summary = function_exists('ws_claude_is_summary_request') && ws_claude_is_summary_request($row);
 
-    if ($summary) {
+    if ($summary && $place['ok']) {
         $body = ws_claude_summary_text($row['id']);
     }
 
@@ -781,7 +798,8 @@ function ws_api_claude_request_present($viewer, $row)
             'title' => $note ? (string) $note['title'] : '',
             'body'  => $note ? ws_calc_plain((string) $note['body']) : '',
         ),
-        'design'           => $design,
+        // The page's name with the scope that reads a page (change_scopes.php).
+        'design'           => ws_change_kind_read('page', $viewer['record_scopes'] ?? null) ? $design : array_merge($design, array('page_name' => '')),
         'task'             => $task,
         'summary'          => $summary,
         // A flow job (assist_claude.php): its brief hands it over; 0 for none.
@@ -869,7 +887,8 @@ function ws_api_claude_request_schema()
  * The task block of a request: filled for a run on a task, empty otherwise.
  * The task is read with the rights of the person who asked; channel_id is
  * set only where Claude may be asked in the task's channel and that person
- * reads it.
+ * reads it. An application without tasks:read is given the task's number and
+ * nothing it holds.
  *
  * @param array $row
  * @return array
@@ -916,6 +935,17 @@ function ws_api_claude_task_present($row)
         return $out;
     }
 
+    $place = array(
+        'id'          => (int) $task['id'],
+        'number'      => ws_task_number($task['id']),
+        'channel_id'  => ($channel && ws_api_claude_task_channel_allowed($row, $task, $channel) && ws_can_read_channel($asker, $channel)) ? (int) $channel['id'] : 0,
+        'handed_over' => (bool) $context['delegated'],
+    );
+
+    if (!ws_change_kind_read('task', $asker['record_scopes'] ?? null)) {
+        return array_merge($out, $place);
+    }
+
     $read = ws_ai_task_present($asker, $task);
     $earlier = array();
 
@@ -929,21 +959,17 @@ function ws_api_claude_task_present($row)
         );
     }
 
-    return array(
-        'id'          => (int) $task['id'],
-        'number'      => (string) $read['number'],
+    return array_merge($out, $place, array(
         'title'       => (string) $read['title'],
         'description' => (string) $read['description'],
         'status'      => (string) $read['status'],
         'priority'    => (string) $read['priority'],
         'start_date'  => $read['start_date'],
         'due_date'    => $read['due_date'],
-        'channel_id'  => ($channel && ws_api_claude_task_channel_allowed($row, $task, $channel) && ws_can_read_channel($asker, $channel)) ? (int) $channel['id'] : 0,
-        'handed_over' => (bool) $context['delegated'],
         'assignees'   => array_values($read['assignees']),
         'notes'       => array_values($read['notes']),
         'earlier'     => $earlier,
-    );
+    ));
 }
 
 /**
@@ -1471,12 +1497,14 @@ function ws_api_claude_requests_list($params)
 
     $out = array();
     $holders = ws_claude_request_holders($rows, time());
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+    $places = ws_request_places($rows, null, true);
 
     // Each side lists only what it may take or took: a request waiting for
     // the asker's session is not the routine's yet.
     foreach ($rows as $row) {
         if (ws_claude_caller_may($holders[(int) $row['id']], $row, $owner_id, $device_id)) {
-            $out[] = ws_api_claude_request_present($viewer, $row);
+            $out[] = ws_api_claude_request_present($viewer, $row, $places[(int) $row['id']]);
         }
     }
 
@@ -2258,7 +2286,9 @@ function ws_api_claude_canvas_steps($params)
     ws_talk_work_tool($row, 'change_canvas', $args, $result);
 
     if (isset($result['error'])) {
-        api_fail_validation((string) $result['error'], 'operations');
+        // What it says of 3D drafts names the routes, not Pinegrap AI's tools.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php');
+        api_fail_validation(ws_canvas_ai_drawing_routed($result['error'], (int) $row['id']), 'operations');
     }
 
     api_ok(array('operations' => (int) $result['operations'], 'note' => (string) $result['note']));

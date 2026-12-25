@@ -90,10 +90,14 @@ function pg_record_sender_effects(array $sender)
 
     if ($requests) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_requests.php');
-        $addresses = pg_support_request_account_addresses($user_id);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_request_address.php');
+        $addresses = (array) pg_support_request_account_addresses($user_id);
+        $earlier = pg_support_request_account_earlier($user_id);
 
         foreach ($requests as $key => $request) {
-            $requests[$key]['own'] = pg_support_request_address_proven($request, $addresses);
+            // One tied to the contact alone was never kept for the account.
+            $kept = ((int) $request['user_id'] === $user_id) ? ($earlier[(int) $request['id']] ?? array()) : array();
+            $requests[$key]['own'] = pg_support_request_address_proven($request, array_merge($addresses, $kept));
         }
     }
 

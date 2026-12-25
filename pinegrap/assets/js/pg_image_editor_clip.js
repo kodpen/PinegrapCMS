@@ -327,6 +327,11 @@
     function clipReady(l) {
         var self = this, key = restKey(l), entry = this.clipRests[key];
 
+        // The still of a 3D drawing's loop is the drawing under it.
+        if (l.loop3d) {
+            return Promise.resolve();
+        }
+
         if (entry) {
             return entry.promise;
         }
