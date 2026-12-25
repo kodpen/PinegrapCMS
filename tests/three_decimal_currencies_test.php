@@ -123,8 +123,12 @@ $out["box"] = array(pg_money_box(125, BASE_CURRENCY_CODE), pg_money_box_mask(BAS
 
 	foreach (array('TRY' => '1.234,56') as $base => $sample) {
 		$got = three_decimals_shop($base, $sample, '$m = pg_number_separators()["decimal"];' . $code);
-		pg_assert_same('', implode('', $got['refused']), $base . ' is told nothing of a limit');
-		pg_assert_same('2', $got['box'][1], $base);
+
+		foreach ($got['refused'] as $refusal) {
+			pg_assert_contains('has more than two decimals.', $refusal, $base . ' has the plain sentence, not the one of a currency counted in thousandths');
+		}
+
+		pg_assert_same('6', $got['box'][1], $base . ': the box takes a third decimal, for the refusal to name');
 	}
 }
 
@@ -154,17 +158,15 @@ $out["card"] = array_map(function ($code) { return ws_quick_edit_field_meta("pro
 	$code = 'require_once PG_FUNCTIONS_DIR . "/product_builder.php"; require_once PG_FUNCTIONS_DIR . "/includes/workspace/commands.php";' . $code;
 	$point = array(1.25, 1250, 1250, 0.125);
 	$comma = array(1250, 1.25, 1250, 0.125);
-	$grouped = array(125000, 125000, 125000, 12500);
 	$others = array(0, 0, 12, -1.25, 1250000, 1234.56, 1250.5, 1234.567, 1250, 0.5, 7.5, 1.2505);
 	$others_comma = array_replace($others, array(3 => -1250));
-	$no = array(false, false, false, false);
 	$last = array(false, false, false, true);
 	$rows = array(
 		// currency, a number as the language writes it, read, refused, /price, others
-		array('USD', '1,234.56', $point, $no, $grouped, $others),
-		array('TRY', '1.234,56', $comma, $no, $grouped, $others_comma),
-		array('JPY', '1,234.56', $point, array(true, false, false, true), $grouped, $others),
-		array('JPY', '1.234,56', $comma, array(false, true, false, true), $grouped, $others_comma),
+		array('USD', '1,234.56', $point, $last, array(125, 125000, 125000, null), $others),
+		array('TRY', '1.234,56', $comma, $last, array(125000, 125, 125000, null), $others_comma),
+		array('JPY', '1,234.56', $point, array(true, false, false, true), array(125, 125000, 125000, null), $others),
+		array('JPY', '1.234,56', $comma, array(false, true, false, true), array(125000, 125, 125000, null), $others_comma),
 		array('KWD', '1,234.56', $point, $last, array(125, 125000, 125000, null), $others),
 		array('TND', '1.234,56', $comma, $last, array(125000, 125, 125000, null), $others_comma),
 	);
@@ -182,15 +184,15 @@ $out["card"] = array_map(function ($code) { return ws_quick_edit_field_meta("pro
 		pg_assert_same($refused, $got['asked'], $name . ': refused');
 		pg_assert_same($command, $got['command'], $name . ': /price');
 		pg_assert_loose($rest, $got['others'], $name . ': other texts');
-		pg_assert_same(array($last, $no), array($got['dinar_box'], $got['euro_box']), $name . ': a box is asked in its own currency');
-		pg_assert_same(array(1, 0), $got['market'], $name . ': a market price is asked in its market\'s currency');
+		pg_assert_same(array($last, $last), array($got['dinar_box'], $got['euro_box']), $name . ': 0,125 is refused in every currency');
+		pg_assert_same(array(1, 1), $got['market'], $name . ': a market price too');
 		$mark = substr($sample, -3, 1);
 		pg_assert_same(array(in_array($base, array('KWD', 'TND'), true) ? $mark : '', $mark, ''), $got['card'], $name . ': the record card');
 	}
 }
 
-// The record card's money box reads a dinar by the site's decimal mark and
-// refuses a third decimal other than 0; any other currency reads as before.
+// The record card's money box reads an amount by the site's decimal mark and
+// refuses a third decimal other than 0.
 function test_three_decimals_record_card_box()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
@@ -200,17 +202,16 @@ function test_three_decimals_record_card_box()
 		return;
 	}
 
-	$typed = array('1.250', '1,250', '1.250,00', '0,125', '0.500', '1.255', '1,234.500', '1.250.000', '12.5');
+	$typed = array('1.250', '1,250', '1.250,00', '0,125', '0.500', '1.255', '1,234.500', '1.250.000', '12.5', '1.0850', '1.0800');
 	$file = tempnam(sys_get_temp_dir(), 'pgthree');
-	file_put_contents($file, $match[0] . "\nconsole.log(JSON.stringify([undefined, {decimal: '.'}, {decimal: ','}].map(function (box) { return "
+	file_put_contents($file, $match[0] . "\nconsole.log(JSON.stringify(['.', ','].map(function (box) { return "
 		. json_encode($typed) . ".map(function (text) { return typedNumber(text, 'money', box); }); })));");
 	$lines = array();
 	exec('node ' . escapeshellarg($file) . ' 2>&1', $lines);
 	unlink($file);
 	pg_assert_same(array(
-		array('1250', '1250', '1250.00', null, null, '1255', null, '1250000', '12.5'),
-		array('1.25', '1250', '1250.00', null, '0.50', null, '1234.50', '1250000', '12.5'),
-		array('1250', '1.25', '1250.00', null, '0.50', '1255', '1234.50', '1250000', '12.5'),
+		array('1.25', '1250', '1250.00', null, '0.50', null, '1234.50', '1250000', '12.5', null, '1.08'),
+		array('1250', '1.25', '1250.00', null, '0.50', '1255', '1234.50', '1250000', '12.5', null, '1.08'),
 	), json_decode(implode("\n", $lines), true), implode("\n", array_slice($lines, 0, 5)));
 }
 
@@ -273,8 +274,11 @@ $out["file"] = array(pg_money_cell_refusal("Price", "1.255", BASE_CURRENCY_CODE)
 
 	$lira = three_decimals_shop('TRY', '1.234,56', '$m = ",";' . $code);
 
+	// The ERP's own reader takes 1,255 for 1,255.00 (erp_kurus()).
+	unset($lira['good']['api_terms']);
+
 	foreach ($lira['good'] as $door => $answer) {
-		pg_assert_true(empty($answer) && empty($lira['bad'][$door]), 'a lira shop is not asked: ' . $door);
+		pg_assert_true(empty($answer) && !empty($lira['bad'][$door]), 'a lira shop refuses the third decimal too: ' . $door);
 	}
 }
 

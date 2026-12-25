@@ -852,7 +852,8 @@ function pg_layout_convert_types()
  * holding it stands in the loop's place, the body is not read), or 'keep'
  * (a grouping the widget's list does not have: the body is read once),
  * 'widget' (rows the widget adds itself: the body is not read), or
- * 'source:<list>' (one of the widget's lists: its body is the list's row).
+ * 'source:<list>' (one of the widget's lists: its body is the list's row),
+ * or 'source:<list>:<flag>' (only the list's rows the flag holds for).
  *
  * Optional: 'forms' => 'strip' (the layout's <form> tags go: the widget
  * draws its own form around the tree), 'flag_list' => true (a flag may
@@ -882,7 +883,9 @@ function pg_layout_convert_types()
  * 'when' => array(flag => array('tokens' => list, 'op' => operator, 'value'
  * => operand)) (a flag of the map that is no widget flag: what it covers is
  * shown only when a value passes the test, show_if; several tokens are
- * joined by 'any', at most three).
+ * joined by 'any', at most three), 'named' => array(variable => rules)
+ * ('if' and 'loop' rules that stand before the map's own in a layout that
+ * names the variable).
  *
  * @param string $type
  * @return array|null
@@ -2221,8 +2224,27 @@ function _pg_lc_my_account_map($none)
         ),
         'else' => array("USER_EXPIRATION_DATE == '0000-00-00'" => 'when_expiry'),
         'loop' => array('$complete_orders as $order' => 'source:account.orders'),
+        // A layout with a block for the cancelled orders: two lists of the
+        // same rows, each showing its kind. One without it keeps every
+        // order in its one list, or the cancelled ones would be gone.
+        'named' => array('$canceled_orders' => array(
+            'if' => array(
+                '$complete_orders or $canceled_orders or $incomplete_orders' => $flag('has_orders'),
+                '$complete_orders or $canceled_orders' => $flag('has_orders'),
+                '$complete_orders' => $flag('has_complete_orders'),
+                '$canceled_orders' => $flag('has_cancelled_orders'),
+            ),
+            'loop' => array(
+                '$complete_orders as $order' => 'source:account.orders:when_order_stands',
+                '$complete_orders as $key => $order' => 'source:account.orders:when_order_stands',
+                '$canceled_orders as $order' => 'source:account.orders:when_order_cancelled',
+                '$canceled_orders as $key => $order' => 'source:account.orders:when_order_cancelled',
+            ),
+        )),
         'record' => true,
         'when' => array(
+            'when_order_stands' => array('tokens' => array('__order_is_cancelled'), 'op' => 'empty'),
+            'when_order_cancelled' => array('tokens' => array('__order_is_cancelled')),
             'when_name' => array('tokens' => array('first_name', 'last_name')),
             'when_job_title' => array('tokens' => array('__member_job_title')),
             'when_company' => array('tokens' => array('__member_company')),
@@ -2375,6 +2397,10 @@ function pg_layout_convert($type, $code, $ctx = array())
     $map = pg_layout_piece_map($type);
     $parts = ($map === null) ? null : pg_di_php_parts((string)$code);
     if ($parts === null) return $out;
+    foreach ((array)($map['named'] ?? array()) as $name => $over) {
+        if (strpos((string)$code, $name) === false) continue;
+        foreach ($over as $k => $rules) $map[$k] = $rules + (array)($map[$k] ?? array());
+    }
 
     $norm = function ($s) { return preg_replace('/\s+/', '', (string)$s); };
     $echo = array();
@@ -2549,7 +2575,8 @@ function pg_layout_convert($type, $code, $ctx = array())
                 $stack[] = array('mode' => 'keep');
             } elseif (strpos($lv, 'source:') === 0 && !$in_tag()) {
                 // One of the widget's further lists: the body is its row.
-                $write('<pg-source data-source="' . h(substr($lv, 7)) . '">');
+                $lv = explode(':', $lv);
+                $write('<pg-source data-source="' . h($lv[1]) . '"' . (isset($lv[2]) ? ' data-row-flag="' . h($lv[2]) . '"' : '') . '>');
                 $stack[] = array('mode' => 'list', 'close' => '</pg-source>');
             } elseif (strpos($lv, 'token:') === 0 && !$in_tag()) {
                 // Rows the widget prints whole: the value in their place.
@@ -2870,6 +2897,9 @@ function _pg_lc_finish($nodes, $row, $map = array())
             continue;
         }
         if ($tag === 'pg-source') {
+            // One kind of the list's rows.
+            $kind = (string)_pg_lfc_attr($n, 'data-row-flag');
+            if ($kind !== '') foreach ($kids as $i => $k) $kids[$i] = _pg_lc_flag($k, $kind);
             $out[] = pg_di_mk('loop_area', array('source' => (string)_pg_lfc_attr($n, 'data-source')), $kids);
             continue;
         }
@@ -3089,8 +3119,11 @@ function _pg_lc_flag($n, $flag, $on_list = false)
         foreach ($n['children'] as $i => $c) $n['children'][$i] = _pg_lc_flag($c, $flag);
         return $n;
     }
-    // The same flag again (a condition repeated inside its own branch).
-    if ((string)($n['props']['_bindings']['eo_visible_if'] ?? '') === (string)$flag) return $n;
+    // The same flag again (a condition repeated inside its own branch), or
+    // one that holds only while this one does.
+    $has = (string)($n['props']['_bindings']['eo_visible_if'] ?? '');
+    if ($has === (string)$flag) return $n;
+    if ($flag === 'has_orders' && in_array($has, array('has_complete_orders', 'has_cancelled_orders'), true)) return $n;
     if (isset($n['props']['_bindings']['eo_visible_if'])) {
         return pg_di_mk('semantic', array('tag' => 'div', 'cssClass' => '', '_bindings' => array('eo_visible_if' => $flag)), array($n));
     }

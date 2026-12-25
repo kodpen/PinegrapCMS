@@ -46,11 +46,14 @@ StyleDesigner.registerBlockFamily(function (kit) {
                               '.pg-boutique-index .pg-boutique-no { width: 2rem; flex-shrink: 0; font-variant-numeric: tabular-nums; color: var(--bs-secondary-color); }',
         // A ring drawn at its inside diameter: the border sits outside the
         // width, so the hole is the size. CSS millimetres follow 96 pixels
-        // an inch, close to true size on most screens.
+        // an inch: near true size on a desk screen, about two thirds of it
+        // on a phone. The check line is a bank card's short side (53.98 mm),
+        // so a reader sees whether this screen can be trusted.
         'pg-boutique-ring':   '.pg-boutique-ring-box { height: 22mm; display: grid; place-items: center; } ' +
                               '.pg-boutique-ring { box-sizing: content-box; aspect-ratio: 1 / 1; border: 2mm solid var(--bs-primary); border-radius: 50%; } ' +
                               '.pg-boutique-ring-5 { width: 15.7mm; } .pg-boutique-ring-6 { width: 16.5mm; } .pg-boutique-ring-7 { width: 17.3mm; } ' +
-                              '.pg-boutique-ring-8 { width: 18.1mm; } .pg-boutique-ring-9 { width: 19mm; } .pg-boutique-ring-10 { width: 19.8mm; }'
+                              '.pg-boutique-ring-8 { width: 18.1mm; } .pg-boutique-ring-9 { width: 19mm; } .pg-boutique-ring-10 { width: 19.8mm; } ' +
+                              '.pg-boutique-ring-check { display: block; width: 54mm; max-width: 100%; height: .75rem; border: solid var(--bs-primary); border-width: 0 1px 2px; }'
     };
 
     var _SD_BLOCK_CSS_NEEDS = {
@@ -238,7 +241,8 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     eyebrow(_sdT('Ring sizes')),
                     kit.h('h2', _sdT('Find your ring size'), 'h2 mb-2'),
                     kit.p(_sdT('Lay a ring that fits on the circles: the one that fills its inside edge is your size. Between two sizes, take the larger.'), 'text-body-secondary mb-1'),
-                    kit.p(_sdT('Drawn close to true size on most screens, at 100% zoom.'), 'small text-body-secondary mb-0')
+                    kit.p(_sdT('Check the scale first: lay the short side of a bank card on this line. If the two are not the same length, use a strip of paper instead.'), 'small text-body-secondary mb-2'),
+                    span('', 'pg-boutique-ring-check', _sdT('Scale Check Line'), [{ name: 'aria-hidden', value: 'true' }])
                 ], '8')
             ], 'mb-4'),
             kit.row(_sdT('Sizes Row'), [

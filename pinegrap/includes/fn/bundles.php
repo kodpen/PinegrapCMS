@@ -1214,7 +1214,10 @@ function pg_bundle_take_stock($order_item_id, $bundle_id, $quantity, $source, $l
         LIMIT 1");
     $order_id = is_array($order) ? (int) $order['order_id'] : 0;
     $ref = pg_bundle_sale_ref($order);
-    $costs = pg_schema_has('erp_product_costs');
+    // While the shop moves to another base currency the averages are still in
+    // the old one: a part kept without a cost is worked out at its average
+    // later.
+    $costs = pg_schema_has('erp_product_costs') && !pg_base_move_waits('erp');
 
     foreach (pg_bundle_items($bundle_id) as $component) {
         $product_id = (int) $component['product_id'];

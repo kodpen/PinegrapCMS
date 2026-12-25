@@ -5,7 +5,7 @@ module: tax_note
 ---
 
 ## Where does the shop say that a price includes its tax?
-- "Tax included" stands after a price of the product page, a list, a group's range, Favourites, the order form, the classic search and the unit price of a cart line, when the shop's prices hold their tax (PR #20512). Before, a shop that states prices with tax said so nowhere.
+- "Tax included" stands after a price of the product page, a list, a group's range, Favourites, the order form, the classic search, the Search widget and the unit price of a cart line, when the shop's prices hold their tax (PR #20512). Before, a shop that states prices with tax said so nowhere.
 - `includes/fn/tax_note.php` writes it: `pg_tax_note_html($ids)` for products, `pg_tax_note_range_html($range)` and `pg_tax_note_range_box()` for `get_price_range()` (its key `holds_tax`), `pg_tax_note_cart_html()` for a cart line. `pg_product_price_output()` in `html` adds it itself; `plain_text` (a pick list) never has it.
 - The designed pages carry it inside `__price_formatted`, `__price_range`, `__price_block_html` and `__item_price`, so a published design needs no change. In "Products bought together" and the cart's list part the price is plain text, and the words are part of that text.
 
@@ -26,9 +26,5 @@ module: tax_note
 ## What do the panel and the API say?
 - "Unit Price (with tax)" on Edit Product and "Price (with tax)" in the products list, its quick edit and a change card: `pg_typed_price_label()`.
 - `prices_include_tax`: on a product the shop's setting (boolean), on an order the rule it was placed by (null on a database without the column). True on an order: the lines' prices and `totals.subtotal` hold the tax, and `totals.tax` is part of `totals.total`. The MCP tools read the same schema.
-
-## What was left out?
-- The price of a product group in the Search widget (`_pg_sw_search_group_price()` in `fn/widgets.php`): append `pg_tax_note_range_html($range)`. A product's price there has the note.
-- The answer of `POST /orders` (`api/resources/orders_create.php`), the order preview and the papers: PT3 and PT4.
 
 Related: docs/memory/commerce/prices-with-tax-rule.md, docs/memory/commerce/prices-with-tax-cart.md

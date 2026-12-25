@@ -1179,6 +1179,15 @@
                     chain.appendChild(kindTile(step.kind, 'wsf-quick-tile-sm'));
                 });
                 card.appendChild(chain);
+
+                if (recipe.help) {
+                    card.appendChild(el('span', 'pg-text-meta wsf-quick-card-line', recipe.help));
+                }
+
+                if (recipe.note) {
+                    card.appendChild(el('span', 'pg-text-meta fg-body', recipe.note));
+                }
+
                 card.addEventListener('click', function () {
                     state.chosen.steps = fromRecipe(recipe, state.chosen.steps);
                     state.at = state.chosen.steps.length ? state.chosen.steps[0].id : '';

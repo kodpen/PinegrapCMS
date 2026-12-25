@@ -28,4 +28,4 @@ description: Legal documents (pre-information form, distance sales contract): se
 
 ## Why, and what next?
 - Turkish distance-selling rules (Mesafeli Sözleşmeler Yönetmeliği, 1 Jan 2026 text) require both documents. HTML only; a PDF (dompdf is vendored for ERP) when customers ask.
-- See checkout-legal-checkboxes.md, checkout-kvkk-notice.md, order-view-legal-documents.md, order-withdrawal-deadline.md.
+- See order-legal-preorder-delivery.md, checkout-legal-checkboxes.md, checkout-kvkk-notice.md, order-view-legal-documents.md, order-withdrawal-deadline.md.

@@ -315,16 +315,8 @@ function api_storefront_customer_order($params) {
 
 	$shopper = api_storefront_customer();
 
-	// The condition of the list, so another person's order, a cart and a
-	// number nobody has are one answer.
-	$row = api_row("SELECT orders.id, orders.status, orders.total, orders.payment_method, orders.transaction_id, orders.order_date,
-			orders.reference_code, orders.card_type, orders.card_number
-		FROM orders
-		WHERE " . pg_order_history_sql($shopper['user_id']) . "
-			AND (orders.order_number = '" . (int)$params['number'] . "')
-		ORDER BY orders.id DESC
-		LIMIT 1");
-	$order = ($row === null) ? null : api_order_full((int)$row['id']);
+	$row = api_storefront_order_row($shopper['user_id'], $params['number']);
+	$order = api_order_full((int)$row['id']);
 
 	if ($order === null) {
 
@@ -342,7 +334,33 @@ function api_storefront_customer_order($params) {
 	$order['payment']['shown'] = pg_order_payment_method_shown($row);
 	$order['payment']['card'] = (string)_pg_mask_order_card_number((string)$row['card_number']);
 
-	api_ok(api_storefront_order_present($order, api_storefront_order_titles($id), api_storefront_order_days($order)));
+	$titles = api_storefront_order_titles($id);
+	$order += api_storefront_order_returns($id, $titles);
+
+	api_ok(api_storefront_order_present($order, $titles, api_storefront_order_days($order)));
+
+}
+
+// An order of the shopper by its number, or the 404. The condition is the
+// list's, so another person's order, a cart and a number nobody has are one
+// answer.
+function api_storefront_order_row($user_id, $number) {
+
+	$row = api_row("SELECT orders.id, orders.status, orders.total, orders.payment_method, orders.transaction_id, orders.order_date,
+			orders.reference_code, orders.card_type, orders.card_number
+		FROM orders
+		WHERE " . pg_order_history_sql($user_id) . "
+			AND (orders.order_number = '" . (int)$number . "')
+		ORDER BY orders.id DESC
+		LIMIT 1");
+
+	if ($row === null) {
+
+		api_fail_not_found(lang('Order'));
+
+	}
+
+	return $row;
 
 }
 
@@ -447,6 +465,8 @@ function api_storefront_order_present($order, $titles, $days) {
 		'cancellation_reason' => $order['cancellation_reason'],
 		'refunded_amount'     => $order['refunded_amount'],
 		'withdrawal'          => ($order['withdrawal'] === null) ? null : api_storefront_pick($order['withdrawal'], array('deadline', 'estimated', 'open')),
+		'return_options'      => $order['return_options'],
+		'returns'             => $order['returns'],
 		'items'               => array(),
 		'shipments'           => array()
 	);
@@ -627,6 +647,8 @@ function api_storefront_order_schema() {
 		'cancellation_reason' => 'string?',
 		'refunded_amount'     => 'integer?',
 		'withdrawal'          => 'StorefrontWithdrawal?',
+		'return_options'      => 'StorefrontReturnOptions?',
+		'returns'             => 'StorefrontReturn[]',
 		'items' => array(array(
 			'id'          => 'integer',
 			'product_id'  => 'integer?',

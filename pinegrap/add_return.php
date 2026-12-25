@@ -197,7 +197,7 @@ if ($order_id <= 0) {
 
     $order = db_item(
         "SELECT id, order_number, status, type, payment_method, order_date,
-            billing_first_name, billing_last_name, billing_company, billing_email_address, billing_phone_number
+            billing_first_name, billing_last_name, billing_company, billing_country, billing_email_address, billing_phone_number
         FROM orders
         WHERE id = '" . $order_id . "'");
 

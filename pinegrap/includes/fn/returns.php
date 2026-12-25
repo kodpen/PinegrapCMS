@@ -3041,7 +3041,7 @@ function pg_return_mail_context($return_id)
     }
 
     $order = db_item(
-        "SELECT id, order_number, user_id, billing_first_name, billing_last_name"
+        "SELECT id, order_number, user_id, billing_first_name, billing_last_name, billing_country"
         . (pg_order_charged_ready() ? ', charged_currency' : '')
         . (pg_schema_has('orders', 'legal_acceptance') ? ', legal_acceptance' : '') . "
         FROM orders
@@ -3215,7 +3215,7 @@ function pg_return_status_counts()
  * The customer of a return as the panel names it: the billing person and the
  * company, as the order screen writes them. Pure.
  *
- * @param mixed $order billing_first_name, billing_last_name, billing_company
+ * @param mixed $order billing_first_name, billing_last_name, billing_company, billing_country
  * @return string '' for an order deleted since
  */
 function pg_return_customer_name($order)
@@ -3261,6 +3261,7 @@ function pg_returns_panel_rows($statuses, $limit = PG_RETURN_PANEL_LIMIT)
             orders.billing_first_name,
             orders.billing_last_name,
             orders.billing_company,
+            orders.billing_country,
             orders.billing_email_address
         FROM order_returns
         LEFT JOIN orders ON orders.id = order_returns.order_id
