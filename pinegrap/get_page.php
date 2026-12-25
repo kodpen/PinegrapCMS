@@ -3493,6 +3493,13 @@ if (isset($pg_feed_newest)) {
 	$content = pg_feed_conditional_answer($content, $pg_feed_newest);
 }
 
+// A save that did not take every answer says so on the page it leads to,
+// put in after the page cache took its copy.
+if (isset($_SESSION['software']['form_refused_sentence'])) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_refused_answers.php');
+	$content = pg_form_refused_said($content);
+}
+
 echo $content;
 // A record a designed record page showed (form_item_view) counts one view on
 // that page, as the legacy form item view counts - but not for crawlers,
