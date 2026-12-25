@@ -2364,6 +2364,7 @@
     "The account details, and every movement behind its balance.": "Cari hesap bilgileri ve bakiyesinin arkasındaki tüm hareketler.",
     "The account goes on seeing the record: the new e-mail address is its own.": "Hesap kaydı görmeye devam eder: yeni e-posta adresi kendi adresidir.",
     "The account has a password": "Hesabın parolası var",
+    "The account has an invoice address only, and payment reminders are not sent there. The contact's address is {var:1}.": "Carinin yalnızca fatura adresi var ve ödeme hatırlatmaları oraya gönderilmez. Kişinin adresi {var:1}.",
     "The account has been created.": "Cari hesap oluşturuldu.",
     "The account has been saved.": "Cari hesap kaydedildi.",
     "The account has more templates than are read at once.": "Hesapta bir seferde okunandan daha fazla şablon var.",

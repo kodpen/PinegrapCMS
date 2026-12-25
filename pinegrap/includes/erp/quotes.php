@@ -890,11 +890,11 @@ function erp_quote_mail_text($quote, $today)
  */
 function erp_quote_mail_defaults($quote)
 {
-    $to = trim((string) ($quote['invoice_email'] ?? ''));
+    $to = erp_mail_paper_recipient($quote['account_email'] ?? '', $quote['invoice_email'] ?? '');
 
     return erp_outsider_lang(erp_account_language($quote['account_id'] ?? 0), function () use ($quote, $to) {
         return array(
-            'to' => ($to !== '') ? $to : trim((string) ($quote['account_email'] ?? '')),
+            'to' => $to,
             'subject' => ORGANIZATION_NAME . ' - ' . lang('Sales quote') . ' ' . (string) $quote['full_number'],
             'message' => erp_quote_mail_text($quote, date('Y-m-d')),
         );
