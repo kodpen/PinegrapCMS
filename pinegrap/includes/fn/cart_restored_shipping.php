@@ -44,9 +44,10 @@ function pg_cart_restored_shipping_text($deliverable, $product)
  * @param array $ship_to     the recipient's id, address_1, state, zip_code,
  *                           country, arrival_date and shipping_method_id
  * @param array $product_ids the products that must be allowed at the address
+ * @param bool  $change      false to look only: nothing is charged or marked
  * @return string '' when the shipping holds, 'destination' or 'method'
  */
-function pg_cart_shipping_problem($ship_to, $product_ids)
+function pg_cart_shipping_problem($ship_to, $product_ids, $change = true)
 {
     require_once(PG_FUNCTIONS_DIR . '/shipping.php');
 
@@ -70,6 +71,10 @@ function pg_cart_shipping_problem($ship_to, $product_ids)
             'arrival_date' => $ship_to['arrival_date']));
 
         if ($check['status'] === 'success') {
+            if (!$change) {
+                return '';
+            }
+
             db("UPDATE ship_tos SET zone_id = '" . (int) ($check['zone']['id'] ?? 0) . "' WHERE id = '" . (int) $ship_to['id'] . "'");
             update_shipping_cost_for_ship_to($ship_to['id']);
 
@@ -79,7 +84,9 @@ function pg_cart_shipping_problem($ship_to, $product_ids)
         $problem = 'method';
     }
 
-    db("UPDATE ship_tos SET complete = 0 WHERE id = '" . (int) $ship_to['id'] . "'");
+    if ($change) {
+        db("UPDATE ship_tos SET complete = 0 WHERE id = '" . (int) $ship_to['id'] . "'");
+    }
 
     return $problem;
 }
@@ -151,13 +158,14 @@ function pg_cart_arrival_date_offered($ship_to)
  * chosen shipping unusable. A recipient that fails is asked for its shipping
  * again; the others stay as they are.
  *
- * @param int $order_id
+ * @param int  $order_id
+ * @param bool $change   false to look only: nothing is charged or marked
  * @return array recipient id => what no longer holds, for
  *               pg_cart_shipping_change_text(): problem ('destination',
  *               'arrival_date', 'day', 'method' or 'rate'), day, method,
  *               product, and ship_to_name when the cart has several
  */
-function pg_cart_checkout_shipping_check($order_id)
+function pg_cart_checkout_shipping_check($order_id, $change = true)
 {
     $ship_tos = (array) db_items(
         "SELECT id, ship_to_name, address_1, state, zip_code, country, arrival_date, arrival_date_id, shipping_method_id, complete
@@ -178,15 +186,18 @@ function pg_cart_checkout_shipping_check($order_id)
             WHERE order_items.ship_to_id = '" . (int) $ship_to['id'] . "'" . pg_order_item_active_sql('order_items'));
 
         if (pg_cart_arrival_date_offered($ship_to)) {
-            $problem = pg_cart_shipping_problem($ship_to, $product_ids);
+            $problem = pg_cart_shipping_problem($ship_to, $product_ids, $change);
         } else {
             $problem = 'arrival_date';
-            db("UPDATE ship_tos SET complete = 0 WHERE id = '" . (int) $ship_to['id'] . "'");
+
+            if ($change) {
+                db("UPDATE ship_tos SET complete = 0 WHERE id = '" . (int) $ship_to['id'] . "'");
+            }
         }
 
         // A live rate that cannot be had now marks the recipient incomplete
         // while it is priced.
-        if (($problem === '') && ((string) db_value("SELECT complete FROM ship_tos WHERE id = '" . (int) $ship_to['id'] . "'") === '0')) {
+        if ($change && ($problem === '') && ((string) db_value("SELECT complete FROM ship_tos WHERE id = '" . (int) $ship_to['id'] . "'") === '0')) {
             $problem = 'rate';
         }
 
@@ -281,7 +292,8 @@ function pg_cart_shipping_change_text($change)
  * Checks the shipping of an order again when Purchase Now is pressed on the
  * order preview, before any payment starts. A payment that was started and is
  * not known yet may have been taken: it is settled at the order as it was
- * shown (pg_payment_earlier()), so nothing is asked again meanwhile.
+ * shown (pg_payment_earlier()), so nothing is asked again meanwhile
+ * (pg_order_preview_unpaid_shipping_check() does it after that).
  *
  * @param int $order_id
  * @return array see pg_cart_checkout_shipping_check()
@@ -299,4 +311,48 @@ function pg_order_preview_shipping_check($order_id)
     }
 
     return pg_cart_checkout_shipping_check($order_id);
+}
+
+/**
+ * Checks the shipping of an order that kept a started payment, once that
+ * payment is known to have taken nothing and before a new one starts. Taken,
+ * still open or not known, the order goes on as it was shown.
+ *
+ * Only looked at while the shipping holds: the order was totalled before, so
+ * no recipient may be priced anew here.
+ *
+ * @param array    $order   the orders row before the payment was asked about
+ * @param array    $earlier what pg_payment_earlier() answered
+ * @param callable $ask     asks about a payment that is left to its own driver
+ *                          (Stripe, PayPal), and answers like $earlier
+ * @return array earlier (to go on with), changes (see
+ *               pg_cart_checkout_shipping_check(); those recipients are
+ *               incomplete now)
+ */
+function pg_order_preview_unpaid_shipping_check($order, $earlier, $ask)
+{
+    $go_on = array('earlier' => $earlier, 'changes' => array());
+
+    if (!defined('ECOMMERCE_SHIPPING') || !ECOMMERCE_SHIPPING || ($earlier['answer'] !== null) || (pg_payment_earlier_driver($order) === '')) {
+        return $go_on;
+    }
+
+    $changes = pg_cart_checkout_shipping_check($order['id'], false);
+
+    if (!$changes) {
+        return $go_on;
+    }
+
+    // Nobody asked yet, so "no answer" does not mean that nothing was paid.
+    if (empty($earlier['unpaid'])) {
+        $earlier = $ask();
+
+        if (($earlier['answer'] !== null) || empty($earlier['unpaid'])) {
+            return array('earlier' => $earlier, 'changes' => array());
+        }
+    }
+
+    db("UPDATE ship_tos SET complete = 0 WHERE id IN (" . implode(', ', array_map('intval', array_keys($changes))) . ")");
+
+    return array('earlier' => $earlier, 'changes' => $changes);
 }

@@ -93,6 +93,37 @@ function submit_order($type) {
             go($url);
         };
 
+        // Sends the customer to the shipping step of a recipient, told what no
+        // longer holds (pg_cart_checkout_shipping_check()).
+        $ask_shipping_again = function ($recipient_id, $shipping_changes) use ($go_to_step, $type, $liveform, $page_id) {
+            $message = lang('Sorry, your order could not be completed because the shipping info is incomplete. Please update the shipping info below.');
+
+            if ($shipping_changes) {
+                $message = implode('<br>', array_merge(
+                    isset($shipping_changes[$recipient_id]) ? array() : array($message),
+                    array_map('h', array_map('pg_cart_shipping_change_text', $shipping_changes))));
+                log_activity(pg_staff_lang(function () use ($shipping_changes) {
+                    return implode(' ', array_map('pg_cart_shipping_change_text', $shipping_changes));
+                }));
+            } else {
+                log_activity(pg_log_lang(array('string' => 'Sorry, your order could not be completed because the shipping info is incomplete. Please update the shipping info below.')));
+            }
+
+            // If the customer came from order preview, then send customer to shipping address page.
+            if ($type == 'order preview') {
+
+                $go_to_step('shopping_cart_shipping', 'shipping_address_and_arrival', 'incomplete_ship_tos_error', $message,
+                    '?ship_to_id=' . $recipient_id);
+
+            // Otherwise the customer came from PayPal, by way of express order, so send customer
+            // to express order page.
+            } else {
+
+                $liveform->mark_error('incomplete_ship_tos_error', $message);
+                go(PATH . encode_url_path(get_page_name($page_id)));
+            }
+        };
+
         // The day or the method of a recipient may have closed while the order
         // preview was open. Not asked on the way back from a payment: that
         // money is authorised or taken already.
@@ -114,32 +145,7 @@ function submit_order($type) {
 
         // If there is an incomplete recipient, show error.
         if ($incomplete_recipient_id) {
-            $message = lang('Sorry, your order could not be completed because the shipping info is incomplete. Please update the shipping info below.');
-
-            if ($shipping_changes) {
-                $message = implode('<br>', array_merge(
-                    isset($shipping_changes[$incomplete_recipient_id]) ? array() : array($message),
-                    array_map('h', array_map('pg_cart_shipping_change_text', $shipping_changes))));
-                log_activity(pg_staff_lang(function () use ($shipping_changes) {
-                    return implode(' ', array_map('pg_cart_shipping_change_text', $shipping_changes));
-                }));
-            } else {
-                log_activity(pg_log_lang(array('string' => 'Sorry, your order could not be completed because the shipping info is incomplete. Please update the shipping info below.')));
-            }
-
-            // If the customer came from order preview, then send customer to shipping address page.
-            if ($type == 'order preview') {
-
-                $go_to_step('shopping_cart_shipping', 'shipping_address_and_arrival', 'incomplete_ship_tos_error', $message,
-                    '?ship_to_id=' . $incomplete_recipient_id);
-
-            // Otherwise the customer came from PayPal, by way of express order, so send customer
-            // to express order page.
-            } else {
-
-                $liveform->mark_error('incomplete_ship_tos_error', $message);
-                go(PATH . encode_url_path(get_page_name($page_id)));
-            }
+            $ask_shipping_again($incomplete_recipient_id, $shipping_changes);
         }
 
         // Check if billing info is complete. A saved cart opened again through
@@ -2202,10 +2208,28 @@ function submit_order($type) {
 
     if (!$payment_return) {
         $payment_earlier = pg_payment_earlier($payment_order, (int) $total, $payment_driver, $_SESSION['ecommerce']['payment_state'] ?? array());
+        $shipping_changes = array();
+
+        // The first look at the shipping left an order with a started payment
+        // alone. Now that nothing was paid, a new one starts only while the
+        // day and the method still hold.
+        if (($type == 'order preview') && !pg_payment_is_return_mode($_GET['mode'] ?? '')) {
+            $shipping_checked = pg_order_preview_unpaid_shipping_check($payment_order, $payment_earlier, function () use ($payment_order, $total) {
+                return pg_payment_earlier($payment_order, (int) $total, '', $_SESSION['ecommerce']['payment_state'] ?? array());
+            });
+            $payment_earlier = $shipping_checked['earlier'];
+            $shipping_changes = $shipping_checked['changes'];
+        }
+
         $payment_order = $payment_earlier['order'];
 
         foreach ($payment_earlier['log'] as $payment_log_line) {
             log_activity($payment_log_line);
+        }
+
+        if ($shipping_changes) {
+            pg_stock_hold_release($stock_hold_order_id);
+            $ask_shipping_again((int) key($shipping_changes), $shipping_changes);
         }
 
         if ($payment_earlier['answer'] !== null) {

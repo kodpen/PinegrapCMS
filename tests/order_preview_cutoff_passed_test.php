@@ -25,6 +25,9 @@ if (!defined('PG_TEST_RUNNER')) {
 //   goes        whether the products may go to the address
 //   rate        false: the live rate cannot be had
 //   order       the orders row; mode: the payment return
+//   service     what the service answers about the payment the order keeps:
+//               only that part of the checkout runs then, with the driver key
+//               'pays' about to take the new payment
 // Answers the address, the messages, the recipients left complete, the log
 // and how often a method was asked about. Null when PHP cannot be started.
 function order_preview_cutoff_press($shop)
@@ -75,6 +78,7 @@ function order_preview_cutoff_end($url) {
 }
 function go($url) { order_preview_cutoff_end($url); }
 function db($sql) {
+	if (preg_match("/UPDATE ship_tos SET complete = 0 WHERE id IN \(([\d, ]+)\)/", $sql, $match)) { foreach (explode(", ", $match[1]) as $id) { $GLOBALS["shop"]["recipients"][$id]["complete"] = "0"; } return true; }
 	if (preg_match("/UPDATE ship_tos SET complete = 0 WHERE id = '(\d+)'/", $sql, $match)) { $GLOBALS["shop"]["recipients"][$match[1]]["complete"] = "0"; return true; }
 	if (strpos($sql, "billing_complete") !== false) { order_preview_cutoff_end("placed"); }
 	if (strpos($sql, "FROM ship_tos") !== false) {
@@ -100,7 +104,7 @@ function check_shipping_method($asked) {
 	return array("status" => in_array($asked["shipping_method_id"] . "/" . $asked["arrival_date"], $GLOBALS["shop"]["refused"], true) ? "error" : "success", "message" => "", "zone" => array("id" => 4));
 }
 function validate_product_for_destination($id, $country, $state) { return $GLOBALS["shop"]["goes"]; }
-function update_shipping_cost_for_ship_to($id) { if (!$GLOBALS["shop"]["rate"]) { $GLOBALS["shop"]["recipients"][$id]["complete"] = "0"; } }
+function update_shipping_cost_for_ship_to($id) { $GLOBALS["seen"]["priced"][] = $id; if (!$GLOBALS["shop"]["rate"]) { $GLOBALS["shop"]["recipients"][$id]["complete"] = "0"; } }
 function pg_arrival_dates_offered_sql($time) { return "(status = 1)"; }
 function pg_order_item_active_sql() { return ""; }
 function pg_tr_data_text($text) { return $text; }
@@ -111,6 +115,7 @@ function log_activity($message) { $GLOBALS["seen"]["log"][] = $message; }
 function pg_log_lang($text) { return $text["string"]; }
 function check_banned_ip_addresses($action) {}
 function pg_payment_posted_secret($name) { return ""; }
+function pg_payment_driver($key) { return null; }
 function pg_payment_is_return_mode($mode) { return $mode !== ""; }
 function pg_payment_return_method($mode) { return ""; }
 function pg_payment_return_gate($type_value, $mode) {}
@@ -129,6 +134,20 @@ function pg_checkout_page_is_express($id) { return false; }
 require $argv[3] . "/includes/fn/payment_earlier.php";
 $_GET["mode"] = $GLOBALS["shop"]["mode"];
 $_SESSION = array("ecommerce" => array("order_id" => 7, "shopping_cart_page_id" => 5, "shipping_address_and_arrival_page_id" => 11, "billing_information_page_id" => 20));
+if (isset($GLOBALS["shop"]["service"])) {
+	require $argv[3] . "/includes/fn/cart_restored_shipping.php";
+	$order = array("id" => 7) + $GLOBALS["shop"]["order"];
+	$inquire = function ($key) use ($order) {
+		return pg_payment_earlier($order, 1000, $key, array(), array(
+			"call"   => function ($driver, $args) { $GLOBALS["seen"]["service"][] = $driver; return $GLOBALS["shop"]["service"] + array("error" => "", "raw" => array(), "log" => array(), "state" => array()); },
+			"change" => function () { return true; },
+			"alert"  => function () {}));
+	};
+	$checked = pg_order_preview_unpaid_shipping_check($order, $inquire($GLOBALS["shop"]["pays"]), function () use ($inquire) { return $inquire(""); });
+	$GLOBALS["seen"]["answer"] = $checked["earlier"]["answer"] === null ? null : $checked["earlier"]["answer"]["success"];
+	$GLOBALS["seen"]["changes"] = array_map("pg_cart_shipping_change_text", $checked["changes"]);
+	order_preview_cutoff_end("");
+}
 require $argv[3] . "/submit_order.php";
 submit_order("order preview");
 PHP
@@ -298,4 +317,84 @@ function test_order_preview_leaves_a_payment_under_way_alone()
 	pg_assert_same('placed', $answer['url'] ?? $answer, 'a payment started before and not known yet');
 	$answer = order_preview_cutoff_press(array('order' => array('status' => 'complete')) + $shop);
 	pg_assert_same(array(8), $answer['complete'] ?? $answer, 'a placed order keeps its recipients');
+}
+
+// The buyer left the bank's page, the day closed, and Purchase Now is pressed
+// again: once the service says that nothing was paid, the shipping is asked
+// before a new payment starts.
+function test_order_preview_asks_again_once_the_earlier_payment_is_known_to_be_unpaid()
+{
+	$none = array('success' => true, 'status' => 'none');
+	$shop = array(
+		'recipients' => array(
+			8 => array('arrival_date' => '2026-12-31', 'arrival_date_id' => '3', 'ship_to_name' => 'Ann'),
+			9 => array('shipping_method_id' => '6', 'ship_to_name' => 'Bob')),
+		'offered'    => array(3 => order_preview_cutoff_day()),
+		'refused'    => array('5/2026-12-31'),
+	);
+
+	// Stripe asks about its own payment only when it takes the new one, so it
+	// is asked before the day is refused.
+	foreach (array('iyzico-bank-1-2' => array('iyzico', 'iyzico'), 'pi_3Abc' => array('stripe', 'stripe'), 'PG7T1' => array('stripe', 'paytr')) as $payment => $drivers) {
+		$answer = order_preview_cutoff_press(array('order' => array('transaction_id' => $payment), 'service' => $none, 'pays' => $drivers[0]) + $shop);
+
+		if ($answer === null) {
+			return;
+		}
+
+		pg_assert_same(array(9), $answer['complete'] ?? $answer, $payment);
+		pg_assert_contains('Courier & Co is no longer available for 12/31/2026', (string) ($answer['changes'][8] ?? ''), $payment);
+		pg_assert_same(array($drivers[1]), $answer['service'], $payment . ': asked once');
+		pg_assert_false(isset($answer['priced']), 'the order was totalled before: nobody is priced anew');
+	}
+}
+
+function test_order_preview_keeps_a_payment_that_was_taken_or_is_not_known()
+{
+	$shop = array(
+		'recipients' => array(8 => array('arrival_date' => '2026-12-31', 'arrival_date_id' => '3')),
+		'refused'    => array('5/2026-12-31', '5/'),
+	);
+
+	foreach (array('paid' => true, 'unknown' => false) as $status => $success) {
+		foreach (array('iyzico-bank-1-2' => 'iyzico', 'pi_3Abc' => 'stripe') as $payment => $pays) {
+			$answer = order_preview_cutoff_press(array('order' => array('transaction_id' => $payment), 'pays' => $pays, 'service' => array('success' => $success, 'status' => $status)) + $shop);
+
+			if ($answer === null) {
+				return;
+			}
+
+			pg_assert_same(array(8), $answer['complete'] ?? $answer, $payment . ' ' . $status);
+			pg_assert_same(array(), $answer['changes'], $payment . ' ' . $status);
+			pg_assert_same($success, $answer['answer'], 'its answer is acted on, no new payment');
+		}
+	}
+}
+
+// While the shipping holds, the payment's own driver goes on as before.
+function test_order_preview_goes_on_while_the_shipping_holds()
+{
+	$answer = order_preview_cutoff_press(array(
+		'recipients' => array(8 => array('arrival_date' => '2026-12-31', 'arrival_date_id' => '3')),
+		'offered'    => array(3 => order_preview_cutoff_day()),
+		'order'      => array('transaction_id' => 'pi_3Abc'),
+		'pays'       => 'stripe',
+		'service'    => array('success' => true, 'status' => 'none'),
+	));
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array(8), $answer['complete'] ?? $answer);
+	pg_assert_false(isset($answer['service']), 'nothing more is asked of the service');
+	pg_assert_false(isset($answer['priced']));
+
+	// The stock is let go before the buyer is sent away, and no payment has
+	// been started by then.
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$checked = strpos($source, 'pg_order_preview_unpaid_shipping_check(');
+	$released = strpos($source, 'pg_stock_hold_release($stock_hold_order_id);', $checked);
+	$sent = strpos($source, '$ask_shipping_again((int) key(', $checked);
+	pg_assert_true(($checked !== false) && ($checked < $released) && ($released < $sent) && ($sent < strpos($source, "pg_payment_call(\$payment_driver, 'authorize'")));
 }

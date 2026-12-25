@@ -11,8 +11,13 @@ module: cart_restored_shipping
 
 ## When is it not asked?
 - On every way back from a payment (`pg_payment_is_return_mode()`: 3-D Secure, a payment page, PayPal, also by way of Express Order) and in the payment notices, which never run `submit_order()`: the money is authorised or taken, so the order is completed as it was shown.
-- While the order keeps a payment that was started and is not known yet (`pg_payment_earlier_driver()`): it may have been paid, and `pg_payment_earlier()` settles it further down. When it turns out unpaid the order goes on without the check (#20347).
+- While the order keeps a payment that was started and is not known yet (`pg_payment_earlier_driver()`): it may have been paid. The check comes later on that road (next question).
 - Express Order checks its own fields on every submit.
+
+## What when the buyer left the bank's page unpaid and presses Purchase Now again? (#20347)
+- `pg_order_preview_unpaid_shipping_check()` runs right after `pg_payment_earlier()`: only when the service said nothing of the payment is left (`unpaid` in its answer) is the shipping asked, before a new payment starts. Taken, still open or unknown: the order goes on with that answer.
+- A null `answer` alone does not mean unpaid: Stripe and PayPal ask about their own payment inside the new one. They are asked first, only when the shipping would be refused.
+- It only looks (`pg_cart_checkout_shipping_check($order_id, false)`): the order is totalled by then, so no recipient may be priced anew there. A refusal releases the stock hold.
 
 ## What does the buyer read?
 - Which day or method no longer holds, by name, with the recipient's name when there are several; one sentence for each recipient that failed. A recipient that was already incomplete gets the general "the shipping info is incomplete".
