@@ -56,8 +56,9 @@ function pg_stock_web_asked($asker = 'visitor', $reset = false)
     }
 
     // Only a visitor who may choose the protected methods has other places
-    // than the public.
-    if (($asker === 'visitor') && (!defined('USER_LOGGED_IN') || (get_protected_shipping_method_filter() !== ''))) {
+    // than the public. A refused file's request does not know them
+    // (includes/file_access_ended.php).
+    if (($asker === 'visitor') && (!defined('USER_LOGGED_IN') || !function_exists('get_protected_shipping_method_filter') || (get_protected_shipping_method_filter() !== ''))) {
         $asker = 'public';
     }
 

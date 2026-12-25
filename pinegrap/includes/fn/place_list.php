@@ -554,7 +554,7 @@ function pg_place_list_order($form_page_id, $cfg, $lookup = null, $stats_ready =
         };
     }
 
-    $resolve = function ($field, $direction, $alias) use ($cfg, $lookup, &$stats_ready) {
+    $resolve = function ($field, $direction, $alias) use ($form_page_id, $cfg, $lookup, &$stats_ready) {
         if ($field === '') {
             return null;
         }
@@ -583,7 +583,8 @@ function pg_place_list_order($form_page_id, $cfg, $lookup = null, $stats_ready =
             return null;
         }
 
-        return pg_sw_form_list_field_order($alias, (int) $row['id'], (string) $row['type'], $row['multiple'], (string) $row['collection_kind'], $direction);
+        return pg_sw_form_list_field_order($alias, (int) $row['id'], (string) $row['type'], $row['multiple'], (string) $row['collection_kind'], $direction,
+            pg_sw_list_sort_reference($form_page_id, (int) $row['id'], $row['collection_kind']));
     };
 
     $direction = (isset($cfg['order_by_direction']) && (strtoupper((string) $cfg['order_by_direction']) === 'ASC')) ? 'ASC' : 'DESC';

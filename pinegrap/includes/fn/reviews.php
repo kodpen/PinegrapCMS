@@ -191,7 +191,9 @@ function pg_review_refusal($signed_in, $bought, $free_order_id)
  * @param int        $user_id   the signed-in person, 0 for a visitor
  * @param string     $item_type comments.item_type
  * @param int|string $item_id   comments.item_id
- * @return array refusal (see pg_review_refusal()), order_id
+ * @return array refusal (see pg_review_refusal()), order_id, reviewed (whether
+ *               a review of the item names one of those orders already,
+ *               published or not; a later order still opens the next one)
  */
 function pg_review_eligibility($user_id, $item_type, $item_id)
 {
@@ -199,7 +201,7 @@ function pg_review_eligibility($user_id, $item_type, $item_id)
     $lines = pg_review_item_lines_sql($item_type, $item_id);
 
     if (($user_id <= 0) || ($lines === '')) {
-        return array('refusal' => pg_review_refusal($user_id > 0, 0, 0), 'order_id' => 0);
+        return array('refusal' => pg_review_refusal($user_id > 0, 0, 0), 'order_id' => 0, 'reviewed' => false);
     }
 
     $orders = db_items(
@@ -217,15 +219,17 @@ function pg_review_eligibility($user_id, $item_type, $item_id)
         ORDER BY orders.order_date DESC, orders.id DESC");
 
     $free = 0;
+    $reviewed = false;
 
     foreach ((array) $orders as $order) {
-        if ((int) $order['reviews'] === 0) {
+        if ((int) $order['reviews'] > 0) {
+            $reviewed = true;
+        } elseif ($free === 0) {
             $free = (int) $order['id'];
-            break;
         }
     }
 
-    return array('refusal' => pg_review_refusal(true, count((array) $orders), $free), 'order_id' => $free);
+    return array('refusal' => pg_review_refusal(true, count((array) $orders), $free), 'order_id' => $free, 'reviewed' => $reviewed);
 }
 
 /**
@@ -764,6 +768,8 @@ function pg_comment_image_thumbnail_html($file_name, $size = 160, $link = 'softw
 // only where a review could be written - an order placed with an account
 // (the form asks the reader to sign in with it) and bought by the same rule
 // the form checks - and only once per order, whatever came of the first one.
+// What the buyer already reviewed is left out, at the start and again when the
+// e-mail is sent, and a subscription's renewals ask only while no order of it did.
 // Cancelling the order cancels a request that has not been sent yet.
 //
 // Comment Moderation lists verified purchases, or everything else, apart.
@@ -969,6 +975,139 @@ function pg_review_request_targets($order_id)
 }
 
 /**
+ * The items of pg_review_request_targets() the order's buyer has not reviewed
+ * yet, as the product page knows it (pg_review_eligibility()): the account
+ * the order's rights belong to, so a counter sale's buyer, not its cashier.
+ *
+ * @param int   $order_id
+ * @param array $targets pg_review_request_targets()
+ * @return array the same shape
+ */
+function pg_review_request_targets_left($order_id, $targets)
+{
+    if (!$targets) {
+        return array();
+    }
+
+    $order = db_item("SELECT id, user_id FROM orders WHERE id = '" . (int) $order_id . "'");
+    $user_id = is_array($order) ? pg_order_rights_user_id($order) : 0;
+
+    return array_values(array_filter($targets, function ($target) use ($user_id) {
+        return !pg_review_eligibility($user_id, $target['item_type'], $target['item_id'])['reviewed'];
+    }));
+}
+
+/**
+ * Whether the order is a subscription's renewal and another order of that
+ * subscription (its first one or another renewal) has a review request that
+ * was sent or still waits. A cancelled request asked nobody.
+ *
+ * @param int $order_id
+ * @return bool
+ */
+function pg_review_request_subscription_asked($order_id)
+{
+    $order_id = (int) $order_id;
+
+    if (!pg_subscriptions_ready()) {
+        return false;
+    }
+
+    $renewals = "SELECT subscription_id FROM subscription_events WHERE (kind = 'renewed') AND (order_id = '" . $order_id . "')";
+    $orders = array();
+
+    foreach (array(
+        "SELECT order_id FROM subscriptions WHERE id IN (" . $renewals . ")",
+        "SELECT order_id FROM subscription_events WHERE (kind = 'renewed') AND (subscription_id IN (" . $renewals . "))",
+    ) as $sql) {
+        foreach ((array) db_items($sql) as $row) {
+            $orders[] = (int) $row['order_id'];
+        }
+    }
+
+    $orders = array_diff(array_unique($orders), array(0, $order_id));
+
+    return $orders && (bool) db_value(
+        "SELECT 1 FROM email_campaigns
+        WHERE
+            (action = 'order_review_request')
+            AND (status <> 'cancelled')
+            AND (order_id IN (" . implode(', ', $orders) . "))
+        LIMIT 1");
+}
+
+/**
+ * Cancels a review request about to be sent when its customer has reviewed
+ * everything it asks about since it was made. One whose items can no longer
+ * be opened at all is not decided here.
+ *
+ * @param int $campaign_id
+ * @param int $order_id
+ * @return bool whether nothing was left to ask
+ */
+function pg_review_request_close_reviewed($campaign_id, $order_id)
+{
+    $targets = pg_review_request_targets($order_id);
+
+    if (!$targets || pg_review_request_targets_left($order_id, $targets)) {
+        return false;
+    }
+
+    db(
+        "UPDATE email_campaigns
+        SET
+            status = 'cancelled',
+            last_modified_user_id = '" . (defined('USER_ID') ? (int) USER_ID : 0) . "',
+            last_modified_timestamp = '" . time() . "'
+        WHERE
+            (id = '" . (int) $campaign_id . "')
+            AND (status = 'ready')");
+
+    return true;
+}
+
+/**
+ * The campaign job's pass over the review requests it is about to send, in
+ * the order it takes them: pg_review_request_close_reviewed() on each until
+ * as many as one run sends are left.
+ *
+ * @param int $number recipients of one run
+ * @return void
+ */
+function pg_review_requests_close_reviewed($number)
+{
+    if (!pg_reviews_ready()) {
+        return;
+    }
+
+    $kept = 0;
+
+    $campaigns = (array) db_items(
+        "SELECT email_campaigns.id, email_campaigns.order_id
+        FROM email_campaigns
+        WHERE
+            (email_campaigns.action = 'order_review_request')
+            AND (email_campaigns.status = 'ready')
+            AND (email_campaigns.start_time <= NOW())
+            AND (email_campaigns.order_id > 0)
+            AND EXISTS (
+                SELECT 1 FROM email_recipients
+                WHERE (email_recipients.email_campaign_id = email_campaigns.id)
+                AND (email_recipients.complete = '0')" . (pg_email_retry_ready() ? " AND (email_recipients.claimed_at = 0) AND (email_recipients.next_attempt_at <= UNIX_TIMESTAMP())" : '') . ")
+        ORDER BY email_campaigns.start_time, email_campaigns.id");
+
+    foreach ($campaigns as $campaign) {
+        if ($kept >= (int) $number) {
+            break;
+        }
+
+        if (!pg_review_request_close_reviewed($campaign['id'], $campaign['order_id'])) {
+            $kept++;
+        }
+    }
+}
+
+/**
  * The name of the lock that keeps two saves of one order from both passing
  * the once-per-order check of its review request. GET_LOCK names belong to
  * the whole database server, so the name carries the database.
@@ -989,7 +1128,10 @@ function pg_review_request_lock_name($order_id)
  * Nothing is started for an order placed without an account or not bought
  * (pg_review_bought_sql()), for one that already has a review request in any
  * state (sent, waiting or cancelled), or when no item of it has a review form
- * to link to. A shipment while no profile of the action is enabled starts
+ * to link to that its buyer has not reviewed yet
+ * (pg_review_request_targets_left()). A subscription's renewal asks only
+ * while no other order of the subscription did
+ * (pg_review_request_subscription_asked()). A shipment while no profile of the action is enabled starts
  * nothing either, so a later shipment of the same order may still start it
  * once one is. An order that never ships (downloads, services) gets no
  * request.
@@ -1032,9 +1174,9 @@ function pg_review_request_start($order_id)
         return false;
     }
 
-    $targets = pg_review_request_targets($order_id);
+    $targets = pg_review_request_targets_left($order_id, pg_review_request_targets($order_id));
 
-    if (!pg_review_request_links($targets, $detail_page)) {
+    if (!pg_review_request_links($targets, $detail_page) || pg_review_request_subscription_asked($order_id)) {
         return false;
     }
 

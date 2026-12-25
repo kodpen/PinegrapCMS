@@ -98,7 +98,9 @@ function pg_import_cell_time($text)
 
 /**
  * A number as written in a file, in machine form ("1234.5"), or null.
- * Spaces and a thousands separator are dropped, but a mark before a space
+ * Spaces (the no-break and the thin ones French figures are grouped with
+ * too), the Swiss apostrophe, typed or typographic, and a thousands separator
+ * are dropped, but a mark before a space
  * separates the numbers of a list, which is no number; with both "." and ","
  * the last one is the decimal mark, and the same mark more than once
  * separates thousands (groups of three after one to three digits;
@@ -119,7 +121,7 @@ function pg_import_cell_number($text, $thousands)
         return null;
     }
 
-    $text = str_replace(array(' ', "\xC2\xA0", "'"), '', trim((string) $text));
+    $text = str_replace(array(' ', "\u{00A0}", "\u{2009}", "\u{202F}", "'", "\u{2019}"), '', trim((string) $text));
 
     if (!preg_match('/^[-+]?[0-9.,]+$/', $text) || !preg_match('/[0-9]/', $text)) {
         return null;

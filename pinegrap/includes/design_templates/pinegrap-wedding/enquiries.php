@@ -343,15 +343,17 @@ $bound = function ($sample, $field) use ($bind) {
 };
 
 // The lines of an enquiry, for its e-mails.
-$mail_enquiry = function () use ($mail_box, $mail_line, $span, $bind, $sample_package, $sample_service, $sample_space, $sample_date, $sample_season, $sample_budget) {
+$mail_enquiry = function () use ($mail_box, $mail_line, $span, $bind, $sample_package, $sample_service, $sample_space, $sample_date, $sample_season, $sample_budget, $ceremony_choices) {
     return $mail_box(array(
         $mail_line(lang('Package'), array($span($sample_package, '', lang('Package'), $bind('package')))),
+        $mail_line(lang('Ceremony'), array($span($ceremony_choices[0][1], '', lang('Ceremony'), $bind('ceremony')))),
         $mail_line(lang('Planning'), array($span($sample_service, '', lang('Service'), $bind('service')))),
         $mail_line(lang('Venue Space'), array($span($sample_space, '', lang('Space'), $bind('space')))),
         $mail_line(lang('Wedding Date'), array($span($sample_date, '', lang('Wedding Date'), $bind('wedding_date')))),
         $mail_line(lang('Season'), array($span($sample_season, '', lang('Season'), $bind('season')))),
         $mail_line(lang('Guests'), array($span('120', '', lang('Guests'), $bind('guests')))),
         $mail_line(lang('Budget'), array($span($sample_budget, '', lang('Budget'), $bind('budget')))),
+        $mail_line(lang('Mood board or guest list'), array($span('mood-board.pdf', '', lang('Value'), $bind('documents__file_name')))),
     ), lang('Wedding Enquiry'));
 };
 // A reference code line under a staff e-mail.
@@ -552,6 +554,8 @@ $enquiry_widgets = array(
                                             $link('mood-board.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                                                 '_bindings' => array('href' => 'documents', 'text' => 'documents__file_name'))),
                                         ), true),
+                                        $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                                        $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                                         $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
                                     )),
                                 )),

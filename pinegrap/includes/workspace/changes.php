@@ -186,7 +186,7 @@ function ws_change_types()
                 'gtin'                    => array('text', 50, lang('GTIN'), 'gtin'),
                 'mpn'                     => array('text', 50, lang('MPN'), 'mpn'),
                 'google_product_category' => array('text', 255, lang('Google Product Category'), 'google_product_category'),
-                'price'                   => array('money', 2147483647, lang('Price'), 'price'),
+                'price'                   => array('money', 2147483647, pg_typed_price_label(lang('Price'), lang('Price (with tax)')), 'price'),
                 'enabled'                 => array('bool', 0, lang('On sale'), 'enabled'),
                 'taxable'                 => array('bool', 0, lang('Taxable'), 'taxable'),
                 // Empty follows the tax zone.
@@ -529,7 +529,7 @@ function ws_change_types()
                 // the order the picker shows them.
                 'axes'        => array('axes', 20, lang('Options'), ''),
                 // The base the rules price from; a row's own price stays.
-                'price'       => array('money', 2147483647, lang('Base price'), ''),
+                'price'       => array('money', 2147483647, pg_typed_price_label(lang('Base price'), lang('Base price (with tax)')), ''),
                 'price_rules' => array('price_rules', 0, lang('Price rules'), ''),
                 // [at most, longest SKU or short description].
                 'variants'    => array('variants', array(100, 100), lang('Variants'), ''),
@@ -3167,8 +3167,9 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 $rows_kinds = function_exists('pg_coll_field_kinds') ? pg_coll_field_kinds((int) ($record['page_id'] ?? 0)) : array();
 
                 // An answer nobody changed may be older than its field's kind.
-                $refusal = ((string) ($record['__answers'][$name] ?? '') === (string) $answer) ? ''
-                    : pg_duration_answer_refusal($rows_kinds, $field_id, $answer, (string) $name);
+                $kept = ((string) ($record['__answers'][$name] ?? '') === (string) $answer);
+                $refusal = $kept ? '' : pg_duration_answer_refusal($rows_kinds, $field_id, $answer, (string) $name);
+                $refusal = ($kept || ($refusal !== '')) ? $refusal : pg_coll_choice_answer_refusal($rows_kinds, $field_id, $answer, (string) $name);
 
                 if ($refusal !== '') {
                     return $refusal;
@@ -5897,9 +5898,10 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
             $sentence = '{var:1} was changed on Claude\'s proposal. {var:2}';
     }
 
+    $answer = ($action === 'create') ? ws_change_decision_answer($type, $values, implode(' · ', $lines)) : '';
 
     return array(
-        'body'  => trim(lang(array('string' => $sentence, 'vars' => array($tag, implode(' · ', $lines))))),
+        'body'  => ($answer !== '') ? $answer : trim(lang(array('string' => $sentence, 'vars' => array($tag, implode(' · ', $lines))))),
         'lines' => $lines,
     );
 }

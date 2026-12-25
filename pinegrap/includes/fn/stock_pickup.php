@@ -237,6 +237,47 @@ function pg_stock_pickup_charged_rates(array $rates, $location_id)
 }
 
 /**
+ * Whether lines that cost nothing may be alone in a recipient. The checkout
+ * asks for a paid line beside them because somebody has to pay the carriage;
+ * goods the customer collects have none. While no method is chosen yet a
+ * place that is open is enough, and the submit asks again with the method.
+ * Pure.
+ *
+ * @param int|null $location_id the location the recipient's method names, 0
+ *                              for a delivery, null when no method is chosen
+ * @param array    $open_places pg_stock_pickup_open_places()
+ * @return bool
+ */
+function pg_stock_pickup_free_line_alone($location_id, array $open_places)
+{
+    return ($location_id === null) ? (bool) $open_places : ((int) $location_id > 0);
+}
+
+/**
+ * pg_stock_pickup_free_line_alone() for a recipient of the cart. The cart
+ * page passes false for $chosen: the method can still be changed after it.
+ *
+ * @param int  $ship_to_id
+ * @param bool $chosen whether the recipient's method is final
+ * @return bool false on a site without locations
+ */
+function pg_stock_pickup_free_lines_alone($ship_to_id, $chosen = true)
+{
+    if (!pg_stock_has_locations()) {
+        return false;
+    }
+
+    if (!$chosen) {
+        return pg_stock_pickup_free_line_alone(null, pg_stock_pickup_open_places());
+    }
+
+    $method_id = (int) db_value("SELECT shipping_method_id FROM ship_tos WHERE id = '" . (int) $ship_to_id . "'");
+    $locations = pg_stock_pickup_method_locations(array($method_id));
+
+    return pg_stock_pickup_free_line_alone($locations[$method_id] ?? 0, array());
+}
+
+/**
  * The units a cart's lines need from one location, product id =>
  * array('quantity' => units, 'total' => products.inventory_quantity). A
  * plain line needs its product; a bundle line needs each component for its

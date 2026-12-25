@@ -88,6 +88,7 @@ function pg_form_unread_menu_url($oldest, $now)
         'advanced_filters' => 'false',
         'answered' => 'any',
         'recent' => '0',
+        'sender' => 'any',
     ) + $range);
 }
 

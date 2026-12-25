@@ -109,6 +109,8 @@ function test_social_profiles_lists_read_what_links_send()
 	foreach (array('member_profile', 'member_posts') as $key) {
 		$f = $w[$key]['config']['filters'][0];
 		pg_assert_same(array('submitter_name', 'member'), array($f['field'], $f['dynamic_value_attribute']), "$key reads ?member= as the author name");
+		$f = $w[$key]['config']['filters'][1];
+		pg_assert_same(array('submitter_user_id', 'is equal to', 'member_id'), array($f['field'], $f['operator'], $f['dynamic_value_attribute']), "$key tells two members of one name apart");
 	}
 	pg_assert_contains('"is not equal to","value":"' . lang('Hidden') . '"', json_encode($w['member_posts']['config']['filters']), 'hidden posts stay off');
 	pg_assert_same('{{tab:post_new}}', $w['member_posts']['config']['custom_form_page_id']);
@@ -120,6 +122,7 @@ function test_social_profiles_lists_read_what_links_send()
 	preg_match_all('/"name":"member","token":"([a-z_]+)"/', $json, $m);
 	pg_assert_true(count($m[1]) >= 3, 'links to the member page');
 	foreach ($m[1] as $token) pg_assert_same('submitter_name', $token);
+	pg_assert_same(count($m[1]), substr_count($json, '"name":"member_id","token":"submitter_user_id"'), 'each link names the account too');
 	pg_assert_false((bool)preg_match('/"href":"website"/', $json), 'a member\'s address is never a link');
 }
 

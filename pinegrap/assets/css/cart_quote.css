@@ -137,6 +137,7 @@ body.pg-cart-quote {
   }
 
   .pg-cart-quote .btn,
+  .pg-cart-quote-answers,
   .pg-cart-quote [data-pg-signature-status] {
     display: none !important;
   }

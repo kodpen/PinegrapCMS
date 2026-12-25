@@ -216,10 +216,9 @@ function pg_express_order_quantity_written($order_item_id, $was, $now)
  *
  * @param int   $page_id the checkout page
  * @param array $cfg     the express order widget's settings
- * @param int   $offline 1 when the store allows offline payment
  * @return bool true when a row was added
  */
-function pg_express_order_page_row_add($page_id, $cfg = array(), $offline = 0)
+function pg_express_order_page_row_add($page_id, $cfg = array())
 {
     $page_id = (int) $page_id;
 
@@ -230,8 +229,11 @@ function pg_express_order_page_row_add($page_id, $cfg = array(), $offline = 0)
     $cart = (isset($cfg['cart_section_label']) && (string) $cfg['cart_section_label'] !== '') ? (string) $cfg['cart_section_label'] : (string) lang('cart');
     $offer = (isset($cfg['special_offer_code_label']) && (string) $cfg['special_offer_code_label'] !== '') ? (string) $cfg['special_offer_code_label'] : (string) lang('Special Offer Code');
 
+    $offline = pg_offline_payment_widget_choice($cfg);
+    $offline = ($offline !== null) ? $offline : pg_offline_payment_first_flag();
+
     return db("INSERT INTO express_order_pages (page_id, shopping_cart_label, special_offer_code_label, shipping_form, form, offline_payment_always_allowed)
-         VALUES ('" . $page_id . "', '" . e($cart) . "', '" . e($offer) . "', 0, 0, '" . ((int) $offline ? 1 : 0) . "')") !== false;
+         VALUES ('" . $page_id . "', '" . e($cart) . "', '" . e($offer) . "', 0, 0, '" . $offline . "')") !== false;
 }
 
 /**
@@ -795,7 +797,7 @@ function _eo_compute_item_tokens($item, $widget_id, $form_id, $fmt, $lf, $gc_dat
         // The accessible name of the row's quantity box, or of its amount
         // box on a donation (_eo_control_fallback_name()).
         '^^__item_qty_label^^'            => h((($item['selection_type'] ?? '') === 'donation') ? pg_sw_amount_label($title) : pg_sw_quantity_label($title)),
-        '^^__item_price^^'      => $fmt($price),
+        '^^__item_price^^'      => $fmt($price) . pg_tax_note_cart_html((int)($_SESSION['ecommerce']['order_id'] ?? 0), $iid, (int)($item['product_id'] ?? 0)),
         '^^__item_total^^' => $fmt($line),
         '^^__item_image^^'                => h($img_url),
         '^^__item_url^^'           => h($detail_url),
@@ -817,6 +819,8 @@ function _eo_compute_item_tokens($item, $widget_id, $form_id, $fmt, $lf, $gc_dat
  *
  * @param array $item  a row of the widget's items: 'recurring',
  *                     'recurring_payment_period', 'payment_period',
+ *                     'recurring_schedule_editable_by_customer',
+ *                     'product_number_of_payments',
  *                     'inventory', 'backorder', 'inventory_quantity',
  *                     'out_of_stock_message', 'preorder_label'
  * @param array $event the reserved event (get_calendar_event()): 'name',
@@ -831,7 +835,8 @@ function pg_eo_item_layout_values($item, $event = array())
     $out = (int)($item['inventory'] ?? 0) === 1 && (int)($item['backorder'] ?? 0) !== 1 && (int)($item['inventory_quantity'] ?? 0) <= 0;
     $message = (string)($item['out_of_stock_message'] ?? '');
     return array(
-        '^^__item_recurring_period^^'      => (!empty($item['recurring']) && $period !== '') ? h(lang($period)) : '',
+        '^^__item_recurring_period^^'      => (!empty($item['recurring']) && $period !== '')
+            ? h(pg_order_view_period_told($period, $item['recurring_schedule_editable_by_customer'] ?? 0, $item['product_number_of_payments'] ?? 0)) : '',
         '^^__item_out_of_stock_message^^'  => ($out && trim(strip_tags($message)) !== '') ? _pg_rich_text_to_inline($message) : '',
         '^^__item_preorder_label^^'        => h((string)($item['preorder_label'] ?? '')),
         '^^__item_calendar_event_name^^'   => h((string)($event['name'] ?? '')),
@@ -3170,6 +3175,7 @@ function _eo_render_cart_summary($items, $widget_id, $form_id, $fmt, $lf = null,
           .   '</td>'
           .   '<td class="text-start text-lg-end d-block d-lg-table-cell">'
           .     '<span class="d-lg-none text-muted small me-2">' . h(lang('Price')) . '</span>' . $fmt($price)
+          .     pg_tax_note_cart_html((int)($_SESSION['ecommerce']['order_id'] ?? 0), $iid, (int)($it['product_id'] ?? 0))
           .   '</td>'
           .   '<td class="text-start text-lg-end fw-semibold d-block d-lg-table-cell">'
           .     '<span class="d-lg-none text-muted small fw-normal me-2">' . h(lang('Amount')) . '</span>' . $fmt($line)
@@ -3420,7 +3426,14 @@ function _eo_payment_method_label_html($method)
         }
     }
 
-    return h(pg_payment_method_label($method));
+    return h(pg_transfer_checkout_label($method));
+}
+
+// The bank account of a transfer, under the methods: shown while Offline
+// Payment is the one picked (pg_transfer_script()).
+function _eo_transfer_box_html($methods)
+{
+    return in_array('Offline Payment', $methods, true) ? pg_transfer_checkout_html() : '';
 }
 
 // ── Helper: render conditional payment methods ───────────────────────────────
@@ -3434,12 +3447,12 @@ function _eo_payment_method_label_html($method)
 // — kept as separate small functions so the designer can place each piece
 // independently (radios in one section, card fields as real <input>s in
 // another, installment selector in a third).
-function _eo_render_payment_methods_only($lf, $hosted_card_html = '')
+function _eo_render_payment_methods_only($lf, $hosted_card_html = '', $offline_offered = true)
 {
     $recurring = pg_payment_order_recurring((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
-    $methods = _eo_payment_methods_offered($recurring, pg_erp_open_account_option());
+    $methods = _eo_payment_methods_offered($recurring, pg_erp_open_account_option(), $offline_offered);
     if (empty($methods)) {
-        return _eo_payment_box_html(_eo_no_payment_method_html($recurring));
+        return _eo_payment_box_html(_eo_no_payment_method_html($recurring || !$offline_offered));
     }
     $sel = $lf ? (string)$lf->get_field_value('payment_method') : '';
     if (!in_array($sel, $methods, true)) $sel = $methods[0];
@@ -3449,7 +3462,7 @@ function _eo_render_payment_methods_only($lf, $hosted_card_html = '')
     if (count($methods) === 1) {
         return _eo_payment_box_html('<input type="hidden" name="payment_method" value="' . h($methods[0]) . '">'
              . '<div class="text-muted small">' . _eo_payment_method_label_html($methods[0]) . '</div>'
-             . _eo_card_saved_html() . $hosted);
+             . _eo_card_saved_html() . $hosted) . _eo_transfer_box_html($methods);
     }
     $html = '';
     foreach ($methods as $m) {
@@ -3461,7 +3474,7 @@ function _eo_render_payment_methods_only($lf, $hosted_card_html = '')
               . '<label class="form-check-label" for="' . h($id) . '">' . _eo_payment_method_label_html($m) . '</label>'
               . '</div>';
     }
-    return _eo_payment_box_html($html . _eo_card_saved_html() . $hosted);
+    return _eo_payment_box_html($html . _eo_card_saved_html() . $hosted) . _eo_transfer_box_html($methods);
 }
 
 /**
@@ -3471,15 +3484,16 @@ function _eo_render_payment_methods_only($lf, $hosted_card_html = '')
  * whose ERP account has a credit limit. An order with a recurring line gets
  * no redirect method and not the account: neither can be charged again.
  *
- * @param bool       $recurring   the order has a recurring line with a price
- * @param array|null $on_account  pg_erp_open_account_option()
+ * @param bool       $recurring       the order has a recurring line with a price
+ * @param array|null $on_account      pg_erp_open_account_option()
+ * @param bool       $offline_offered pg_express_order_offline_offered()
  * @return array methods
  */
-function _eo_payment_methods_offered($recurring, $on_account)
+function _eo_payment_methods_offered($recurring, $on_account, $offline_offered = true)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_on_account.php');
 
-    $methods = pg_payment_checkout_methods(array('card_brands' => true, 'recurring' => (bool) $recurring));
+    $methods = pg_payment_checkout_methods(array('card_brands' => true, 'recurring' => (bool) $recurring, 'offline_allowed' => (bool) $offline_offered));
 
     if (pg_checkout_on_account_choice($on_account, (bool) $recurring, null) !== null) {
         $methods[] = 'On Account';
@@ -3490,16 +3504,16 @@ function _eo_payment_methods_offered($recurring, $on_account)
 
 /**
  * What stands in the place of the methods when the order is offered none: a
- * recurring order can be left without one in a store that has methods for
- * other orders.
+ * recurring order, or one that may not be paid offline, can be left without
+ * one in a store that has methods for other orders.
  *
- * @param bool $recurring the order has a recurring line with a price
+ * @param bool $left_out a method of the store may not be used for this order
  * @return string
  */
-function _eo_no_payment_method_html($recurring)
+function _eo_no_payment_method_html($left_out)
 {
     return '<div class="alert alert-warning mb-0">'
-         . h($recurring
+         . h($left_out
              ? lang('Sorry, this order may not be submitted, because there is not an available payment method. Please contact the administrator of this website.')
              : lang('No payment methods are configured. Please contact the site administrator.'))
          . '</div>';
@@ -4262,13 +4276,13 @@ function _eo_render_installment_box($lf)
     return $html;
 }
 
-function _eo_render_payment_methods($lf, $cfg, $hosted_card_html = '')
+function _eo_render_payment_methods($lf, $cfg, $hosted_card_html = '', $offline_offered = true)
 {
     $recurring = pg_payment_order_recurring((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
-    $methods = _eo_payment_methods_offered($recurring, pg_erp_open_account_option());
+    $methods = _eo_payment_methods_offered($recurring, pg_erp_open_account_option(), $offline_offered);
 
     if (empty($methods)) {
-        return _eo_payment_box_html(_eo_no_payment_method_html($recurring));
+        return _eo_payment_box_html(_eo_no_payment_method_html($recurring || !$offline_offered));
     }
 
     // Pre-selection: persisted from previous submit, else the first available.
@@ -4296,7 +4310,7 @@ function _eo_render_payment_methods($lf, $cfg, $hosted_card_html = '')
         $html .= '<input type="hidden" name="payment_method" value="' . h($methods[0]) . '">';
         $html .= '<div class="text-muted small mb-3">' . _eo_payment_method_label_html($methods[0]) . '</div>';
     }
-    $html = _eo_payment_box_html($html . _eo_card_saved_html());
+    $html = _eo_payment_box_html($html . _eo_card_saved_html()) . _eo_transfer_box_html($methods);
 
     // Card fields — drawn when the card is the method picked; the page's
     // script follows the choice and the total from there (syncPayment()).

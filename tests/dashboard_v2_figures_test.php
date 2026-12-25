@@ -304,6 +304,7 @@ function test_dashboard_v2_chip_url_resets_the_kept_filters()
 		'payment'          => 'any',
 		'answered'         => 'any',
 		'recent'           => '0',
+		'sender'           => 'visitors',
 	) as $name => $value) {
 		pg_assert_same($value, $forms[$name] ?? null, 'forms ' . $name);
 	}

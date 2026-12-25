@@ -1264,6 +1264,8 @@
     "Personal data inventory, retention rules and requests": "Inventaire des données personnelles, règles de conservation et demandes",
     "Personal data protection (KVKK and GDPR)": "Protection des données personnelles (KVKK et RGPD)",
     "Personal data summary": "Résumé des données personnelles",
+    "Personal data was erased on this site after the import began, so this row was not imported.": "Des données personnelles ont été effacées sur ce site après le début de l’import, cette ligne n’a donc pas été importée.",
+    "Personal data was erased on this site while the import ran, so it stopped at the row it had reached. Go on with it from the import screen.": "Des données personnelles ont été effacées sur ce site pendant l’import, qui s’est donc arrêté à la ligne atteinte. Poursuivez-le depuis l’écran d’import.",
     "Personal plans made for a customer": "Plans personnels établis pour un client",
     "Personal training": "Coaching personnel",
     "Personal training session": "Séance de coaching personnel",

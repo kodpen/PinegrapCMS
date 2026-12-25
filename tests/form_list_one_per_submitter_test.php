@@ -57,3 +57,30 @@ function test_form_list_one_per_submitter_renderer_wiring()
 	pg_assert_true($base !== false && $add !== false && $base < $add, 'added to the filters');
 	pg_assert_true($count !== false, 'before the count');
 }
+
+// The list's feed asks the condition beside the list's filters; a record
+// page's own feed has no such switch.
+function test_form_list_one_per_submitter_feed()
+{
+	$pick = pg_test_function_source('pg_sw_form_feed_pick');
+	$list = strpos($pick, '$filter_clause = pg_sw_list_record_filter_clause(');
+	$add  = strpos($pick, "\$filter_clause['where'] .= pg_sw_form_list_one_per_submitter_sql(\$cfg);");
+	$read = strpos($pick, 'pg_sw_form_feed_pick_sql(');
+	pg_assert_true($list !== false && $add !== false && $list < $add && $add < $read, 'added to the list\'s clause before the rows are read');
+	$clause = array('join' => '', 'where' => pg_sw_form_list_one_per_submitter_sql(array('one_per_submitter' => true)));
+	pg_assert_contains('newer_form.user_id = forms.user_id', pg_sw_form_feed_pick_sql(12, $clause, array()));
+}
+
+// The sitemap asks it of each list, and tells the records only tree lists
+// lead to which records the lists above left out, so that one of those
+// another list hands out is still found.
+function test_form_list_one_per_submitter_sitemap()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_lists_tree_reach.php');
+	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/get_sitemap_info.php');
+	$asked = strpos($source, '$newest_sql = pg_sw_form_list_one_per_submitter_sql($cfg);');
+	pg_assert_true($asked !== false, 'asked of the list');
+	pg_assert_true(strpos($source, "\$filter_sql['where'] . \$newest_sql", (int) $asked) !== false, 'in the query of its records');
+	pg_assert_contains("'where' => \$newest_sql)", $source);
+	pg_assert_contains("\$clause['where'] .= (string) (\$lists[\$i]['where'] ?? '');", pg_test_function_source('pg_sw_tree_reach'));
+}

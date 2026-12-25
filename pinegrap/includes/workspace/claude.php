@@ -1757,13 +1757,11 @@ function ws_claude_draft_accept($viewer, $draft_id)
 
     // The same clash check a task drawer makes: leave is a hard stop unless
     // the acceptor may overrule it.
-    $check = ws_assignment_check($viewer, array('id' => 0, 'title' => $data['title'], 'status' => 'todo', 'start_date' => null,
+    $refusal = ws_task_handover_refusal($viewer, array('id' => 0, 'title' => $data['title'], 'status' => 'todo', 'start_date' => null,
         'due_date' => ($due !== '') ? $due : null, 'estimate_minutes' => 0, 'department_id' => 0), $people);
 
-    $may_override = $viewer['board'] || ((int) $viewer['role'] < 3);
-
-    if ($check['hard'] && !$may_override) {
-        return array('ok' => false, 'error' => lang('Somebody on this task is away then. Only a lead or somebody with the team board can hand it over anyway.'), 'task_id' => 0);
+    if ($refusal !== '') {
+        return array('ok' => false, 'error' => $refusal, 'task_id' => 0);
     }
 
     // Claimed before the task is opened: of two presses at once (or an
@@ -2289,7 +2287,9 @@ Work through the queue:
           gift_card_email_body, gift_card_email_page_id, required_product_id,
           commissionable, commission_rate_limit (a percentage),
           order_receipt_bcc_email_address, email_page_id, email_bcc,
-          contact_group_id, submit_form, submit_form_custom_form_page_id,
+          contact_group_id (the group its buyer joins: when the order is paid
+          with access_when_paid on, else with the order), submit_form,
+          submit_form_custom_form_page_id,
           submit_form_create, submit_form_create_fields (the whole list of
           {form_field_id, value}), submit_form_update,
           submit_form_update_where_field, submit_form_update_where_value,
