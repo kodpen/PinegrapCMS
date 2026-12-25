@@ -286,6 +286,21 @@ function pg_cf_sms_answers($asked, $number, $posted, $country = '')
 }
 
 /**
+ * What a visitor reads who sends a form that closed while it was open before
+ * them: that nothing was saved, or an application programme's own text, and
+ * the way back to the page the form stood on. Pure but for lang().
+ *
+ * @param string $page_url the page's path (pg_safe_redirect_path())
+ * @param string $text     the programme's text, '' for the form switched off
+ * @return string HTML for output_error()
+ */
+function pg_cf_late_refusal_html($page_url, $text = '')
+{
+    if ((string)$text === '') $text = lang('This form was closed before your answers arrived, so they were not saved.');
+    return h($text) . ' <a class="pg-error-link" href="' . h($page_url) . '">' . h(lang('Back to the page')) . '</a>';
+}
+
+/**
  * The answer of a check box that is its field's only one, as one value. A
  * designed form posts every check box as a list, so the answer of a lone box
  * bound to a contact column was taken for a group's, which writes nothing.

@@ -223,16 +223,18 @@ if (check_view_access($folder_id) == false) {
 
 /* end: check that user has access to submit this form */
 
+// The page the form was drawn on, which goes on showing what the form led to.
+$drawn_on = pg_safe_redirect_path($_POST['send_to'] ?? '', PATH . encode_url_path(get_page_name((int) $_POST['page_id'])));
+
 // if form is disabled, output error
 if (!$enabled) {
-    output_error(lang('The form is disabled.'));
+    output_error(pg_cf_late_refusal_html($drawn_on));
 }
 
 // A signed-in visitor who already sent the form is not shown it again ("If User
 // has already submitted form in the past, then show"), so a second answer is not
 // stored either: the visitor goes to the page or the message the form shows. Staff
 // who opened the form from the panel or in edit mode may send it.
-$drawn_on = pg_safe_redirect_path($_POST['send_to'] ?? '', PATH . encode_url_path(get_page_name((int) $_POST['page_id'])));
 $answered = pg_cf_answered_screen((int) $_POST['page_id'], $return_settings,
     check_edit_access($folder_id) && ((($_POST['office_use_only'] ?? '') === 'true') || pg_cf_answered_from_panel($drawn_on)));
 
@@ -246,7 +248,7 @@ if ($answered['show'] != '') {
 $application_refusal = pg_application_submit_refusal((int) $_POST['page_id']);
 
 if ($application_refusal !== '') {
-    output_error(h($application_refusal));
+    output_error(pg_cf_late_refusal_html($drawn_on, $application_refusal));
 }
 
 include_once('liveform.class.php');
