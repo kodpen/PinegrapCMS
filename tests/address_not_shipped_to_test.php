@@ -49,11 +49,12 @@ $asked = null; $priced = null; $wrote = array();
 function h($text) { return htmlspecialchars($text); }
 function lang($text) { return is_array($text) ? str_replace('{var:1}', $text['vars'][0], $text['string']) : $text; }
 function db($sql) { $GLOBALS['wrote'][] = $sql; }
-function db_item($sql) { return array('id' => 8, 'address_1' => 'A 1', 'state' => '', 'zip_code' => '34000', 'country' => 'TR', 'arrival_date' => '0000-00-00', 'shipping_method_id' => 5, 'complete' => $GLOBALS['argv'][3]); }
+function db_item($sql) { return array('id' => 8, 'address_1' => 'A 1', 'state' => '', 'zip_code' => '34000', 'country' => 'TR', 'arrival_date' => '0000-00-00', 'arrival_date_id' => 0, 'ship_to_name' => 'myself', 'shipping_method_id' => 5, 'complete' => $GLOBALS['argv'][3]); }
 function validate_product_for_destination($id, $country, $state) { return $GLOBALS['argv'][4] === '1'; }
 require $argv[2];
 function db_items($sql) { return array(db_item($sql)); }
 function db_values($sql) { return array('41', '70'); }
+function db_value($sql) { return '1'; }
 function pg_ship_to_active_sql() { return ''; }
 function pg_order_item_active_sql() { return ''; }
 $text = eval('return ' . $argv[6] . ';');

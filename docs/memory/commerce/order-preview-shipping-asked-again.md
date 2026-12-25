@@ -11,11 +11,14 @@ module: cart_restored_shipping
 
 ## When is it not asked?
 - On every way back from a payment (`pg_payment_is_return_mode()`: 3-D Secure, a payment page, PayPal, also by way of Express Order) and in the payment notices, which never run `submit_order()`: the money is authorised or taken, so the order is completed as it was shown.
-- While the order keeps a payment that was started and is not known yet (`pg_payment_earlier_driver()`): it may have been paid, and `pg_payment_earlier()` settles it further down.
+- While the order keeps a payment that was started and is not known yet (`pg_payment_earlier_driver()`): it may have been paid, and `pg_payment_earlier()` settles it further down. When it turns out unpaid the order goes on without the check (#20347).
 - Express Order checks its own fields on every submit.
 
 ## What does the buyer read?
 - Which day or method no longer holds, by name, with the recipient's name when there are several; one sentence for each recipient that failed. A recipient that was already incomplete gets the general "the shipping info is incomplete".
+
+## What do the cart's Checkout buttons say?
+- Nothing: they clear `complete` and open the shipping step without a sentence. The classic cart (`shopping_cart.php`) has its own copy, which does not look at whether the arrival date is still offered; the order preview catches it.
 
 ## Does it ask the carrier for a second rate?
 - Not within a day: the rate and the delivery date answers are kept in the database (`shipping-rate-paths.md`).

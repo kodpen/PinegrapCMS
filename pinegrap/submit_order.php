@@ -93,6 +93,16 @@ function submit_order($type) {
             go($url);
         };
 
+        // The day or the method of a recipient may have closed while the order
+        // preview was open. Not asked on the way back from a payment: that
+        // money is authorised or taken already.
+        $shipping_changes = array();
+
+        if (!pg_payment_is_return_mode($_GET['mode'] ?? '')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_restored_shipping.php');
+            $shipping_changes = pg_order_preview_shipping_check($_SESSION['ecommerce']['order_id'] ?? 0);
+        }
+
         // Check for an incomplete recipient: its shipping cost was not worked
         // out for the address it holds now.
         $incomplete_recipient_id = db("
@@ -105,7 +115,17 @@ function submit_order($type) {
         // If there is an incomplete recipient, show error.
         if ($incomplete_recipient_id) {
             $message = lang('Sorry, your order could not be completed because the shipping info is incomplete. Please update the shipping info below.');
-            log_activity(pg_log_lang(array('string' => 'Sorry, your order could not be completed because the shipping info is incomplete. Please update the shipping info below.')));
+
+            if ($shipping_changes) {
+                $message = implode('<br>', array_merge(
+                    isset($shipping_changes[$incomplete_recipient_id]) ? array() : array($message),
+                    array_map('h', array_map('pg_cart_shipping_change_text', $shipping_changes))));
+                log_activity(pg_staff_lang(function () use ($shipping_changes) {
+                    return implode(' ', array_map('pg_cart_shipping_change_text', $shipping_changes));
+                }));
+            } else {
+                log_activity(pg_log_lang(array('string' => 'Sorry, your order could not be completed because the shipping info is incomplete. Please update the shipping info below.')));
+            }
 
             // If the customer came from order preview, then send customer to shipping address page.
             if ($type == 'order preview') {
