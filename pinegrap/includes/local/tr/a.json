@@ -3576,6 +3576,7 @@
     "A reservation of the last 30 days was sent its mail more than 90 days later; a Wait box waits at most 90 days.": "Son 30 günde bir rezervasyonun e-postası 90 günden daha sonra gönderildi; Bekle kutusu en çok 90 gün bekler.",
     "A reserved workshop seat": "Ayrılmış bir atölye koltuğu",
     "A restore does not run this statement, because it could change the tables of the site before the backup is in place.": "Geri yükleme bu ifadeyi çalıştırmaz, çünkü yedek yerine konmadan sitenin tablolarını değiştirebilir.",
+    "A restore of the backup {var:1} is unfinished (last step {var:2}). The database is already the one of the backup, but its files and design templates may be missing.": "{var:1} yedeğinin geri yüklenmesi yarım kaldı (son adım {var:2}). Veritabanı artık yedeğin, ama dosyaları ve tasarım şablonları eksik olabilir.",
     "A restore of the backup {var:1} is unfinished ({var:2}, last step {var:3}). The site runs on its own tables until it is finished.": "{var:1} yedeğinin geri yüklemesi yarım kaldı ({var:2}, son adım {var:3}). Bitene kadar site kendi tablolarıyla çalışır.",
     "A retired schoolteacher has volunteered to read them all. She comes in three days a week, opens the next book where she left off, and copies anything interesting onto index cards.": "Emekli bir öğretmen hepsini okumaya gönüllü oldu. Haftada üç gün geliyor, sıradaki defteri kaldığı yerden açıyor ve ilginç bulduğu her şeyi fiş kartlarına geçiriyor.",
     "A return arrives back": "Bir iade geri ulaşır",

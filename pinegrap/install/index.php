@@ -2652,7 +2652,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			<div class="flex-grow-1">
 				<b>' . lang('An unfinished restore') . '</b>
 				<div class="small">' . h(lang(array('string' => '{var:1} · {var:2} · last step {var:3}', 'vars' => array(($install_unfinished_baseline == true) ? lang('A new site') : $install_unfinished_restore['folder'], pg_restore_progress_text($install_unfinished_restore), pg_install_short_time_text((int) $install_unfinished_restore['updated']))))) . '</div>
-				<div class="small mt-1">' . pg_install_unfinished_restore_hint($install_unfinished_baseline) . '</div>
+				<div class="small mt-1">' . pg_install_unfinished_restore_hint($install_unfinished_baseline, $install_unfinished_restore['phase'] === 'swapped') . '</div>
 				<button type="submit" class="pg-button pg-button-quiet pg-button-sm mt-3" name="install_action" value="restore_discard" formnovalidate><i class="bi bi-trash" aria-hidden="true"></i>' . lang('Discard') . '</button>
 			</div>
 		</div>';
@@ -5654,6 +5654,10 @@ else {
 
 			add_install_step(lang('The end of the backup\'s database file could not be checked'), lang('Look through the restored site for missing content.'), 'warning');
 
+		} else if (($install_restore['phase'] == 'loaded') && (empty($install_restore['dump_announced'])) && (pg_install_writes_new_site_state($install_new_site_language) == false)) {
+
+			add_install_step(lang('The backup was taken by a version that did not write how many tables it holds'), lang(array('string' => '{var:1} tables', 'vars' => count($install_restore['tables']))), 'warning');
+
 		}
 
 		pg_restore_fill_missing($install_restore, get_tables());
@@ -5681,6 +5685,19 @@ else {
 		add_install_step(lang('Put the loaded tables in place of the old ones'), lang(array('string' => '{var:1} tables', 'vars' => $install_restore_swap['tables'])) . ' · ' . lang(array('string' => '{var:1} old tables removed', 'vars' => $install_restore_swap['removed'])));
 
 		$install_restore_save();
+
+		// Counted in the database itself: nothing below may call the restore complete before.
+		$install_restore_short = pg_restore_count_error($install_restore, pg_restore_tables(''));
+
+		if ($install_restore_short !== '') {
+
+			log_activity($install_restore_short, get_install_log_username());
+
+			$liveform->mark_error('', h($install_restore_short));
+
+			return_to_form();
+
+		}
 
 		// The tables are now the backup's (or the starter site's). What
 		// pg_schema_has() remembered in data/temp was about the replaced ones,
