@@ -603,6 +603,7 @@
     "Delete this note? The copies handed to others stay theirs.": "Bu not silinsin mi? Başkalarına verilen kopyalar onlarda kalır.",
     "Delete this plan? It cannot be brought back.": "Bu plan silinsin mi? Geri getirilemez.",
     "Delete this plan? The automatic answer to e-mails stops and your stand-in is released. It cannot be brought back.": "Bu plan silinsin mi? E-postalara verilen otomatik yanıt durur ve vekilinizin görevi biter. Geri getirilemez.",
+    "Delete this question for good? Its {var:1} answer{suffix:1} and the files sent in them are deleted too.": "Bu soru kalıcı olarak silinsin mi? {var:1} yanıtı ve yanıtlarda gönderilen dosyalar da silinir.",
     "Delete this row for good? It cannot be brought back.": "Bu satır kalıcı olarak silinsin mi? Geri getirilemez.",
     "Delete this row?": "Bu satır silinsin mi?",
     "Delete this row? It stays in the table's deleted rows for {var:1} days, where it can be restored.": "Bu satır silinsin mi? {var:1} gün tablonun silinmiş satırlarında kalır; oradan geri getirilebilir.",

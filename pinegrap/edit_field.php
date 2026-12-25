@@ -311,9 +311,9 @@ if ($designer_form) {
                     <input type="hidden" name="id" value="' . h($id) . '">
                     <input type="hidden" name="send_to" value="' . h($_GET['send_to'] ?? '') . '">
                     <button type="submit" name="submit_delete" value="Delete" class="pg-button pg-button-danger pg-button-sm" data-confirm-content="' . h(lang(array(
-                        'string' => 'The question "{var:1}" and its {var:2} answer{suffix:2} are deleted for good, with the files sent in them.',
-                        'vars' => array(($field['label'] !== '') ? $field['label'] : $field['name'], $answers),
-                        'suffix' => array('', ($answers === 1) ? '' : 's')))) . '"><i class="bi bi-trash me-1" aria-hidden="true"></i>' . lang('Delete the question and its answers') . '</button>
+                        'string' => 'Delete this question for good? Its {var:1} answer{suffix:1} and the files sent in them are deleted too.',
+                        'vars' => array($answers),
+                        'suffix' => ($answers === 1) ? '' : 's'))) . '"><i class="bi bi-trash me-1" aria-hidden="true"></i>' . lang('Delete the question and its answers') . '</button>
                 </form>' : '') . '
             </div>';
     }

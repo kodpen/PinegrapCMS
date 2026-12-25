@@ -8526,7 +8526,6 @@
     "The quarantine folder could not be made. Check the permissions of the data folder.": "Karantina klasörü oluşturulamadı. data klasörünün izinlerini denetleyin.",
     "The quarantined file is missing.": "Karantinadaki dosya bulunamadı.",
     "The quay in front of the café": "Kafenin önündeki rıhtım",
-    "The question \"{var:1}\" and its {var:2} answer{suffix:2} are deleted for good, with the files sent in them.": "\"{var:1}\" sorusu ve {var:2} yanıtı, içindeki dosyalarla birlikte kalıcı olarak silinir.",
     "The question could not be found.": "Soru bulunamadı.",
     "The question of the topic has an answer. When a reply solves your question, say so in a reply, and a moderator marks the topic as solved.": "Konudaki sorunun bir yanıtı var demektir. Bir yanıt sorunuzu çözdüğünde bunu bir yanıtla belirtin; bir moderatör konuyu çözüldü olarak işaretler.",
     "The question of the topic has an answer. When a reply solves your question, say so in a reply: a moderator marks the topic as solved and shows that reply first, as the best answer.": "Konudaki sorunun bir yanıtı var demektir. Bir yanıt sorunuzu çözdüğünde bunu bir yanıtla belirtin: bir moderatör konuyu çözüldü olarak işaretler ve o yanıtı en iyi yanıt olarak en başta gösterir.",
