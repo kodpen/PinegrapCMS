@@ -449,6 +449,7 @@
     "Save a barcode first before printing.": "Yazdırmadan önce bir barkod kaydedin.",
     "Save a copy as .xlsx": "Bir kopyasını .xlsx olarak kaydet",
     "Save a copy as {var:1}": "{var:1} olarak kopya kaydet",
+    "Save a page as a draft first; the link is made here after that.": "Önce bir sayfayı taslak olarak kaydedin; bağlantı ondan sonra burada oluşturulur.",
     "Save a page as a draft in the Page Design Studio to play it here as a prototype.": "Burada prototip olarak oynatmak için Sayfa Tasarım Stüdyosu'nda bir sayfayı taslak olarak kaydedin.",
     "Save a shorter part of it, or paste its text.": "Daha kısa bir bölümünü kaydedin ya da metnini yapıştırın.",
     "Save address": "Adresi kaydet",
