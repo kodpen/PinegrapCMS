@@ -85,7 +85,7 @@ function test_assistant_talk_think_header()
 
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 	pg_assert_true(strpos($source, 'ws_ai_think_headers(ws_ai_thinking())') !== false, 'ws_ai_http() adds the header');
-	pg_assert_true(preg_match('/ws_ai_thinking\(ws_talk_think_of\(\$row\)\);\s*\$step = ws_ai_step\(\$row\);\s*ws_ai_thinking\(false\);/', $source) === 1, 'set around one step and cleared');
+	pg_assert_true(preg_match('/ws_ai_thinking\(ws_talk_think_of\(\$row\)\);\s*\$step = ws_request_carry\(function \(\) use \(\$row\) \{\s*return ws_ai_step\(\$row\);\s*\}\);\s*ws_ai_thinking\(false\);/', $source) === 1, 'set around one step and cleared');
 }
 
 function test_assistant_talk_think_lines()

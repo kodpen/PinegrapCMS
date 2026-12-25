@@ -93,6 +93,17 @@ function ws_person_key($user_id)
 }
 
 /**
+ * The next round of one account alone: its rights are read anew, and what is
+ * kept about records and other people stays.
+ *
+ * @param int $user_id
+ */
+function ws_person_round_next($user_id)
+{
+    $GLOBALS['ws_person_rounds'][(int) $user_id] = (int) ($GLOBALS['ws_person_rounds'][(int) $user_id] ?? 0) + 1;
+}
+
+/**
  * Lets the answers kept about one account go, so that each function that
  * keeps one (its rights, its channels, the departments it leads) reads it
  * anew when it is asked next. The rights of other people stay. A run that
@@ -107,11 +118,53 @@ function ws_person_key($user_id)
  */
 function ws_person_ask_again($user_id)
 {
-    $GLOBALS['ws_person_rounds'][(int) $user_id] = (int) ($GLOBALS['ws_person_rounds'][(int) $user_id] ?? 0) + 1;
+    ws_person_round_next($user_id);
     $GLOBALS['ws_person_asks'] = (int) ($GLOBALS['ws_person_asks'] ?? 0) + 1;
 
     $held = &ws_channel_rows_held();
     $held = array();
+}
+
+/**
+ * Carries a step of an assistant's request. Meanwhile the browser that
+ * carries it gives its session's inspections to nobody (ws_audit_open()),
+ * and what a disabled account shared is closed (ws_request_sharer_off()).
+ *
+ * @param callable $step
+ * @return mixed what $step returns
+ */
+function ws_request_carry($step)
+{
+    $GLOBALS['ws_request_carried'] = (int) ($GLOBALS['ws_request_carried'] ?? 0) + 1;
+
+    try {
+        return $step();
+    } finally {
+        $GLOBALS['ws_request_carried']--;
+    }
+}
+
+/**
+ * Whether an assistant's request takes a step now (ws_request_carry()).
+ *
+ * @return bool
+ */
+function ws_request_carried()
+{
+    return (int) ($GLOBALS['ws_request_carried'] ?? 0) > 0;
+}
+
+/**
+ * Whether what this account shared (a flow, a table) is closed to the
+ * request that takes a step now: its account is disabled. A person's own
+ * screens are answered by the share alone.
+ *
+ * @param int $user_id
+ * @return bool
+ */
+function ws_request_sharer_off($user_id)
+{
+    return ws_request_carried() && pg_user_id_is_disabled((int) $user_id);
 }
 
 /**
@@ -502,24 +555,37 @@ function ws_channel_membership_forget()
 }
 
 /**
- * Has this session opened a private channel for inspection?
+ * Has this person opened a private channel for inspection?
  *
  * An administrator does not read private channels in passing. Opening one is
  * a deliberate act that leaves a line in the channel itself and in the
  * activity log (ws_channel_audit_open()); the session then remembers it for
  * as long as it lasts.
  *
+ * It counts for the session's own person, in a page: nobody else read for in
+ * the same call has it, and a request's viewer (ws_ai_viewer()) never does,
+ * whoever's browser carries the request.
+ *
  * A channel a member of staff is in is never open to inspection by another:
  * staff read the private rooms of the people they are responsible for, not
  * each other's. The answer follows the membership as it is now, so a room
  * opened for inspection closes again when a member of staff joins it.
  *
- * @param int $channel_id
+ * @param int   $channel_id
+ * @param array $viewer
  * @return bool
  */
-function ws_audit_open($channel_id)
+function ws_audit_open($channel_id, $viewer)
 {
-    return !empty($_SESSION['software']['ws_audit'][(int) $channel_id]) && !ws_channel_has_staff($channel_id);
+    $id = (int) ($viewer['id'] ?? 0);
+
+    if (($id <= 0) || ((int) ($viewer['role'] ?? 3) >= 3) || !empty($viewer['of_request']) || ws_request_carried()) {
+        return false;
+    }
+
+    return ((int) ($_SESSION['sessionuserid'] ?? 0) === $id)
+        && !empty($_SESSION['software']['ws_audit'][(int) $channel_id])
+        && !ws_channel_has_staff($channel_id);
 }
 
 /**
@@ -614,7 +680,7 @@ function ws_can_read_channel($rights, $channel)
         return true;
     }
 
-    return ($rights['role'] < 3) && ws_audit_open($channel['id']);
+    return ws_audit_open($channel['id'], $rights);
 }
 
 /**

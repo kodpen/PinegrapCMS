@@ -716,12 +716,14 @@ function pg_file_open_in_channel($ask, $channel_id)
 }
 
 // Whether staff opened a channel for inspection, and no member of staff is in
-// it: staff do not inspect each other's private channels.
+// it: staff do not inspect each other's private channels. A step of an
+// assistant's request (ws_request_carry()) has no inspection, whoever's
+// browser carries it.
 function pg_file_open_inspects($ask, $channel_id)
 {
     $viewer = pg_file_open_viewer($ask);
 
-    if (!$viewer['session'] || ($viewer['role'] >= 3) || !pg_file_open_team($ask) || empty($_SESSION['software']['ws_audit'][(int) $channel_id])) {
+    if (!empty($GLOBALS['ws_request_carried']) || !$viewer['session'] || ($viewer['role'] >= 3) || !pg_file_open_team($ask) || empty($_SESSION['software']['ws_audit'][(int) $channel_id])) {
         return false;
     }
 

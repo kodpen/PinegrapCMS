@@ -197,14 +197,15 @@ function ws_flow_share_manages($is_owner, $access)
  * Do a flow's shares reach anybody, given what kind of builder its owner is
  * now (ws_flow_builder_kind())? Not once the owner is a role-3 member: their
  * own flow is theirs alone (flow_member.php), and shares made while they were
- * on the staff no longer show to them to be taken back. Pure.
+ * on the staff no longer show to them to be taken back. Nor in a request of
+ * an assistant once the owner's account is disabled. Pure.
  *
- * @param string $owner_kind staff | member | ''
+ * @param string $owner_kind ws_flow_share_owner_kind()
  * @return bool
  */
 function ws_flow_share_reach_holds($owner_kind)
 {
-    return $owner_kind !== 'member';
+    return !in_array($owner_kind, array('member', 'disabled'), true);
 }
 
 /**
@@ -389,11 +390,12 @@ function ws_flow_channel_readable($viewer, $channel_id, $also = array())
 
 /**
  * What kind of builder a flow's owner is now (ws_flow_owner_builder_kind()),
- * read once a request per owner: a list asks it for every shared flow.
+ * read once a request per owner, as a list asks it for every shared flow, and
+ * anew once an assistant's request asks again (ws_person_ask_again()).
  *
  * @param array $viewer
  * @param array $flow
- * @return string staff | member | ''
+ * @return string staff | member | '', or disabled (ws_request_sharer_off())
  */
 function ws_flow_share_owner_kind($viewer, $flow)
 {
@@ -405,11 +407,17 @@ function ws_flow_share_owner_kind($viewer, $flow)
         return ws_flow_builder_kind($viewer);
     }
 
-    if (!isset($kinds[$owner_id])) {
-        $kinds[$owner_id] = ws_flow_owner_builder_kind($viewer, $flow);
+    $key = $owner_id . '.' . (int) ($GLOBALS['ws_person_asks'] ?? 0) . '.' . (int) ws_request_carried();
+
+    if (!isset($kinds[$key])) {
+        if (ws_request_carried()) {
+            ws_person_round_next($owner_id);
+        }
+
+        $kinds[$key] = ws_request_sharer_off($owner_id) ? 'disabled' : ws_flow_owner_builder_kind($viewer, $flow);
     }
 
-    return $kinds[$owner_id];
+    return $kinds[$key];
 }
 
 /**

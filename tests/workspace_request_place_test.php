@@ -164,7 +164,7 @@ function workspace_request_place_run($scenario)
 	$sources = '';
 
 	foreach (array(
-		'access.php'         => array('ws_person_key', 'ws_person_ask_again', 'ws_can_read_channel', 'ws_channel', 'ws_channel_rows_held', 'ws_channels_by_ids', 'ws_channels_hold', 'ws_channel_membership', 'ws_channel_membership_rows', 'ws_channel_membership_forget', 'ws_channels_can_read_ahead', 'ws_can_see_task', 'ws_task_assignee_ids', 'ws_channel_is_assistant_talk', 'ws_talk_read_verdict'),
+		'access.php'         => array('ws_person_key', 'ws_person_round_next', 'ws_person_ask_again', 'ws_can_read_channel', 'ws_channel', 'ws_channel_rows_held', 'ws_channels_by_ids', 'ws_channels_hold', 'ws_channel_membership', 'ws_channel_membership_rows', 'ws_channel_membership_forget', 'ws_channels_can_read_ahead', 'ws_can_see_task', 'ws_task_assignee_ids', 'ws_channel_is_assistant_talk', 'ws_talk_read_verdict'),
 		'notes.php'          => array('ws_note', 'ws_note_access', 'ws_note_access_of', 'ws_note_for', 'ws_note_shares_map'),
 		'tasks.php'          => array('ws_task', 'ws_task_assignees_map'),
 		'messages.php'       => array('ws_message', 'ws_item_of'),
@@ -226,7 +226,7 @@ function ws_notes_ready() { return true; }
 function ws_note_channel_of($note) { return (int) $note['owner_channel_id']; }
 function ws_note_locked_by_owner($note) { return !empty($note['locked']); }
 function ws_can_post_channel($viewer, $channel) { return ws_can_read_channel($viewer, $channel); }
-function ws_audit_open($id) { return in_array((int) $id, $GLOBALS['audit'] ?? array(), true); }
+function ws_audit_open($id, $viewer) { return ($viewer['role'] < 3) && in_array((int) $id, $GLOBALS['audit'] ?? array(), true); }
 function ws_task_live_sql() { return 'deleted_at = 0'; }
 function ws_lead_task_departments($id) { return array(); }
 function ws_task_event_payload($task, $people) { return array(); }
