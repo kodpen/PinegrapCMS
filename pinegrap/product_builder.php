@@ -494,25 +494,17 @@ function pg_pb_product_attribute_rows($product_id)
  * Prices are stored as integer cents throughout the codebase. The input mask
  * on these fields writes the panel language's separators
  * (pg_money_mask_attributes(): 1.234,56 on a Turkish panel, 1,234.56 on an
- * English one), and the rule below reads both without a locale guess.
+ * English one); pg_pb_price_figure() reads either.
  *
- * round() rather than (int): a 33% discount on 1499 produces 1004.33 and
- * truncation loses a cent against the feed and the card charge.
+ * A third decimal is rounded here, the same on every PHP version. A box
+ * refuses it first, with the text as it was typed (pg_money_fraction_refusal()).
  *
  * @param string $value
  * @return int cents
  */
 function pg_pb_price_to_cents($value)
 {
-    $figure = pg_pb_price_figure($value);
-
-    if ($figure === '') {
-        return 0;
-    }
-
-    // round(), not truncation: a discounted price lands on fractional cents and
-    // dropping them puts the feed and the card charge a cent apart.
-    return (int) round(((float) $figure) * 100);
+    return (int) pg_amount_figure_minor(pg_pb_price_figure($value));
 }
 
 /**
@@ -533,14 +525,14 @@ function pg_pb_price_above_column_top($value)
         return true;
     }
 
-    $figure = pg_pb_price_figure($value);
-
-    return ($figure !== '') && (round(((float) $figure) * 100) > 2147483647);
+    return pg_amount_figure_minor(pg_pb_price_figure($value)) > 2147483647;
 }
 
 /**
- * A typed price as a dot-decimal figure ('1234.56'), by the rule of
- * pg_pb_price_to_cents(), or '' when it holds no digit or separator.
+ * A typed price as a dot-decimal figure without its sign ('1234.56'), '' when
+ * it holds no digit: pg_amount_typed_figure(), as every amount typed on the
+ * panel is read. The old screen's input mask is a convenience, not a
+ * guarantee: paste, autofill and a browser without scripts send any text.
  *
  * Kept apart so a caller that must bound the amount (the product import) can
  * check the float before the int cast: on a 32-bit build the cast wraps an
@@ -551,45 +543,7 @@ function pg_pb_price_above_column_top($value)
  */
 function pg_pb_price_figure($value)
 {
-    $value = trim((string) $value);
-
-    // A shop whose currency is counted in thousandths writes three digits
-    // behind the decimal mark (1.250), so there the site's mark decides.
-    if (pg_currency_thousandths(defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '')) {
-        return ltrim(pg_amount_typed_figure($value), '-');
-    }
-
-    // Keep digits and separators only; a currency symbol pasted in with the
-    // number should not turn the whole thing into zero.
-    $value = (string) preg_replace('/[^0-9.,]/', '', $value);
-
-    if ($value === '') {
-        return '';
-    }
-
-    // Which separator is the decimal point cannot be assumed. The old screen
-    // strips every comma and treats the dot as decimal, which is right for
-    // "1,234.56" and catastrophically wrong for "12,50" — the Turkish way of
-    // writing twelve lira fifty becomes one thousand two hundred and fifty.
-    // The legacy screen gets away with it because an inputmask makes that
-    // input impossible; a mask is a UI convenience, not a guarantee, and it is
-    // defeated by paste, autofill and any caller that is not that screen.
-    //
-    // Rule: the last separator is the decimal point when one or two digits
-    // follow it and nothing else does. Every other separator groups thousands.
-    //
-    //   12,50     -> 12.50      1,234.56 -> 1234.56
-    //   12.50     -> 12.50      1.234,56 -> 1234.56
-    //   1,234     -> 1234       1.234    -> 1234
-    if (preg_match('/^(.*)([.,])([0-9]{1,2})$/', $value, $matches)) {
-        $whole   = preg_replace('/[.,]/', '', $matches[1]);
-        $decimal = $matches[3];
-        $value   = ($whole === '' ? '0' : $whole) . '.' . $decimal;
-    } else {
-        $value = preg_replace('/[.,]/', '', $value);
-    }
-
-    return (string) $value;
+    return ltrim(pg_amount_typed_figure($value), '-');
 }
 
 /**
@@ -6254,6 +6208,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
         'required_sku'       => lang(array('string' => '{var:1} is required', 'vars' => array(lang('Product ID / SKU')))),
         'price_negative'     => lang(array('string' => '{var:1} cannot be negative.', 'vars' => array(lang('Unit Price')))),
         'price_not_number'   => lang(array('string' => '{var:1} must be a number.', 'vars' => array(lang('Unit Price')))),
+        'price_too_fine'     => lang(array('string' => '{var:1}: {var:2} has more than two decimals.', 'vars' => array(lang('Unit Price'), '{price}'))),
         'price_too_large'    => lang(array('string' => '{var:1} is too large.', 'vars' => array(lang('Unit Price')))),
         'request_failed'     => lang('Sorry, we could not accept your request.'),
         'no_images_to_apply' => lang('There are no images to apply.'),
@@ -6510,6 +6465,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                             <span class="form-adorn-text" aria-hidden="true">' . BASE_CURRENCY_SYMBOL . '</span>
                                             <input value="' . h($v('price', '0')) . '" type="text" name="price" id="price" class="form-ghost" maxlength="13" inputmode="decimal" inputmask=""' . pg_money_box_mask_html(pg_shop_currency_code()) . ' style="text-align:right;" />
                                         </label>
+                                        <div class="invalid-feedback"></div>
                                         ' . $output_opened_values . '
                                         <div class="form-text pg-pb-group-only d-none">' . lang('Starting price for every variant; each row can differ.') . '</div>
                                     </div>

@@ -1125,9 +1125,34 @@ $(function () {
 
     window.pgMoneySeparator = { follow: follow, meant: meant };
 
+    // The decimals a box is left with (pgDecimals, pg_money_box_mask()): 12.5
+    // becomes 12.50. '' when the box has them, or holds nothing.
+    var filled = function (text, opts) {
+        var least = parseInt(opts.pgDecimals, 10) || 0;
+        var parts = text.split(opts.radixPoint);
+
+        if ((least === 0) || !/[0-9]/.test(text) || ((parts[1] || '').length >= least)) {
+            return '';
+        }
+
+        return (parts[0] || '0') + opts.radixPoint + ((parts[1] || '') + '000000').slice(0, least);
+    };
+
+    // A pasted figure, written with the box's own marks: read as the server
+    // reads it, or 12.345,67 pasted on an English panel would be 12.35.
+    var pasted = function (text, opts) {
+        var number = window.pgTypedAmount ? window.pgTypedAmount(text, { decimal: opts.radixPoint }) : null;
+
+        return (number === null) ? text : String(number).replace('.', opts.radixPoint);
+    };
+
     var settle = function (box) {
         var mask = box && box.inputmask;
         var value = (mask && mask.pgSeparator) ? meant(mask.pgSeparator, box.value, mask.opts) : '';
+
+        if (mask && mask.opts.pgDecimals) {
+            value = filled(value || box.value, mask.opts) || value;
+        }
 
         if (mask) {
             mask.pgSeparator = null;
@@ -1161,6 +1186,10 @@ $(function () {
 
     Inputmask.extendAliases({
         currency: {
+            pgDecimals: '',
+            onBeforePaste: function (text, opts) {
+                return pasted(text, opts);
+            },
             preValidation: function (buffer, position, character, selection, opts, maskset, caret, strict) {
                 if (!strict && (typeof character === 'string') && (opts.groupSeparator !== '')) {
                     // The buffer runs from the last digit to the first.

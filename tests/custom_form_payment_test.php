@@ -64,8 +64,11 @@ function test_form_fee_from_field()
 	pg_assert_same(2500, $fee['amount'], '25 is 2500 minor units');
 	pg_assert_same(1, $fee['offline'], 'offline payment allowed');
 
+	$fee = pg_form_fee($settings, array('donation' => '1.234,560'));
+	pg_assert_same(123456, $fee['amount'], 'grouping read');
+
 	$fee = pg_form_fee($settings, array('donation' => '1.234,567'));
-	pg_assert_same(123457, $fee['amount'], 'grouping read, the third decimal rounded, never truncated');
+	pg_assert_same(array(false, 'fraction', '1.234,567'), array($fee['ok'], $fee['error'], $fee['typed']), 'a third decimal is refused, with the text for the sentence');
 
 	$fee = pg_form_fee($settings, array('donation' => array('30')));
 	pg_assert_same(3000, $fee['amount'], 'a one-value list is read as its value');
