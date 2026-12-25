@@ -19,7 +19,7 @@ module: booking_deposit_back
 - The Site API and MCP keep the booking; `cancel_booking: true` needs `bookings:write`. The answer says what became of it (`booking`, `booking_note`).
 
 ## What when nobody was asked?
-- The unpaid order job, a marketplace, the customer's own cancel, a flow or scheduled action that does not name `cancel_booking`, an API cancel without the parameter, a return refunded whole: the booking stays, and its staff member gets one bell line ([[booking-tells-staff]]). Left on purpose, nobody is told.
+- The unpaid order job, a marketplace, a flow or scheduled action that does not name `cancel_booking`, an API cancel without the parameter, a return refunded whole: the booking stays, and its staff member gets one bell line ([[booking-tells-staff]]). Left on purpose, nobody is told.
 - A refund made on the payment service's own screen is not written on the order, so the label stays "Deposit paid" until staff record it; the bell line goes all the same.
 
 ## What does a restore of the order do?

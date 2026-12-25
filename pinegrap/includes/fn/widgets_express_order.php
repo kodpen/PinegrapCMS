@@ -4069,9 +4069,13 @@ function _eo_render_cancel_order_form($order_id, $payment_method, $total_cents)
 // ── Cancellation status alert (order_view __cancel_status token) ─────────
 // Translates the ?cancelled=X query flag into an appropriate alert. Returns
 // empty string when no flag → no alert renders. Designer drops
-// ^^__cancel_status^^ at the top of the layout.
-function _eo_render_cancel_status_alert($flash)
+// ^^__cancel_status^^ at the top of the layout. $closed is the block that says
+// why the order may not be cancelled any more
+// (pg_customer_order_cancel_block()): it stands without a flag, and in place
+// of a refusal's notice, which would say the same twice.
+function _eo_render_cancel_status_alert($flash, $closed = '')
 {
+    if (($closed !== '') && !in_array((string)$flash, array('1', 'already'), true)) return $closed;
     if ($flash === '' || $flash === null) return '';
     switch ((string)$flash) {
         case '1':
@@ -4093,6 +4097,7 @@ function _eo_render_cancel_status_alert($flash)
                  .   '<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="' . h(lang('Close')) . '"></button>'
                  . '</div>';
         case 'err':
+        case 'closed':
         case 'notfound':
             // cancel_order.php could not cancel it: said, not left silent.
             return '<div class="alert alert-danger alert-dismissible fade show" role="alert">'
