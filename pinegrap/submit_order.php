@@ -1605,23 +1605,19 @@ function submit_order($type) {
             // if required product is not in cart, add product to cart and add notice, so user knows that required product was added to cart
             if (mysqli_num_rows($result) == 0) {
                 // get information about required product
-                $query = "SELECT name FROM products WHERE id = ?";
+                $query = "SELECT name, short_description FROM products WHERE id = ?";
                 $result = db_q($query, array((string) $product['required_product'])) or output_error('Query failed.');
-                $row = mysqli_fetch_assoc($result);
-                $required_product_name = $row['name'];
+                $required_product = (array) mysqli_fetch_assoc($result);
 
                 // add required product to cart; one that cannot be bought now
                 // holds the order, which was sent back for ever with the
                 // notice that it had been added
-                if (!pg_required_product_add($product['required_product'])) {
+                if (!pg_required_product_add($product['required_product'], $product['order_item_id'])) {
                     $liveform->mark_error('required_product', pg_required_product_error(($product['short_description'] != '') ? $product['short_description'] : $product['product_name']));
                     continue;
                 }
 
-                $liveform->add_notice(lang(array(
-                    'string' => '{var:1} requires {var:2}, so {var:2} has been added to your order.',
-                    'vars' => array(h($product['product_name']), h($required_product_name))
-                )));
+                $liveform->add_notice(pg_required_product_notice($product, $required_product));
             }
         }
     }
