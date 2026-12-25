@@ -125,6 +125,11 @@ function pg_payment_iyzico_earlier($order, $amount, $context)
     return pg_payment_iyzico_earlier_with($order, $amount, $context, pg_payment_iyzico_settings(true), 'pg_payment_iyzico_started_row', pg_payment_iyzico_wait());
 }
 
+function pg_payment_iyzico_look($order, $amount)
+{
+    return pg_payment_iyzico_look_with($order, $amount, pg_payment_iyzico_settings(true), 'pg_payment_iyzico_started_row');
+}
+
 function pg_payment_iyzico_complete($order, $amount, $return, $state)
 {
     return pg_payment_iyzico_complete_with($order, $amount, $return, $state, pg_payment_iyzico_settings(true), 'pg_payment_iyzico_threeds_find', 'pg_payment_iyzico_threeds_claim', 'pg_payment_iyzico_threeds_release', pg_payment_iyzico_wait());
@@ -162,6 +167,11 @@ function pg_payment_pay_with_iyzico_authorize($order, $amount, $payment)
 function pg_payment_pay_with_iyzico_earlier($order, $amount, $context)
 {
     return pg_payment_iyzico_earlier_with($order, $amount, $context, pg_payment_iyzico_settings(true), 'pg_payment_iyzico_started_row', pg_payment_iyzico_wait());
+}
+
+function pg_payment_pay_with_iyzico_look($order, $amount)
+{
+    return pg_payment_iyzico_look_with($order, $amount, pg_payment_iyzico_settings(true), 'pg_payment_iyzico_started_row');
 }
 
 function pg_payment_pay_with_iyzico_complete($order, $amount, $return, $state)
@@ -2166,6 +2176,79 @@ function pg_payment_iyzico_earlier_with($order, $amount, $context, $settings, $r
 }
 
 /**
+ * What iyzico says of an order's payment, with nothing closed or given back
+ * (pg_payment_<key>_look() in driver.php). A payment that is over can still
+ * have its row or its page open here: earlier() withdraws it.
+ *
+ * @param array    $order    orders row (id, status, transaction_id)
+ * @param int      $amount   hundredths the order totals now
+ * @param array    $settings pg_payment_iyzico_settings(true)
+ * @param callable $row      reads the row (pg_payment_iyzico_started_row())
+ * @return array an answer: paid, waiting, none, or a failure
+ */
+function pg_payment_iyzico_look_with($order, $amount, $settings, $row)
+{
+    $mark = pg_payment_iyzico_mark_parts(pg_payment_iyzico_order_value($order, 'transaction_id'));
+    $order_id = (int) pg_payment_iyzico_order_value($order, 'id');
+
+    if (($mark === null) || ($order_id <= 0) || (pg_payment_iyzico_order_value($order, 'status') !== 'incomplete')) {
+        return array('success' => true, 'status' => 'none');
+    }
+
+    $settings = pg_payment_iyzico_order_settings($settings, $order);
+    $row = call_user_func($row, $mark['key'], $order_id);
+    $waiting = array('success' => true, 'status' => 'waiting');
+
+    $unclear = function ($message, $payment_id = '') use ($order, $mark) {
+        return pg_payment_iyzico_unanswered($order, $payment_id, $mark['key'], $message, array());
+    };
+
+    $over = function () {
+        return array('success' => true, 'status' => 'none', 'raw' => array('withdraw' => true));
+    };
+
+    if (($settings['api_key'] === '') || ($settings['secret_key'] === '')) {
+        return $unclear(pg_payment_no_keys_message());
+    }
+
+    $options = pg_payment_iyzico_options($settings);
+    $asked = ($mark['kind'] === 'page')
+        ? pg_payment_iyzico_ask_page($mark['key'], $settings, $options)
+        : pg_payment_iyzico_ask_card($mark['key'], $settings, $options);
+
+    if (!$asked['answered']) {
+        return $unclear($asked['message']);
+    }
+
+    if ($asked['result'] === 'SUCCESS') {
+        return ($asked['payment']->getFraudStatus() === -1)
+            ? $over()
+            : pg_payment_iyzico_earlier_taken($order, (int) $amount, $mark, $row, $asked['payment'], $settings, $options, $unclear, $over, true);
+    }
+
+    if ($asked['result'] === 'FAILURE') {
+        return $over();
+    }
+
+    $open = ($row !== null) && ((int) $row['age'] < pg_payment_iyzico_open_seconds());
+
+    if ($open) {
+        return (($mark['kind'] === 'bank') && ($row['payment_id'] === 'closed')) ? $over() : $waiting;
+    }
+
+    if ($mark['kind'] === 'page') {
+        return $over();
+    }
+
+    // iyzico takes a payment at the bank only on the store's own request.
+    if (($mark['kind'] === 'bank') && ($row !== null) && (($row['payment_id'] === null) || ($row['payment_id'] === 'closed'))) {
+        return $over();
+    }
+
+    return ($asked['unknown'] || (($mark['kind'] === 'bank') && $asked['open'])) ? $over() : $unclear($asked['message']);
+}
+
+/**
  * Whether an error code of iyzico says nothing of the payment asked about:
  * the request did not reach it (curl_<n>), the store's account was refused
  * (1000 to 1099) or iyzico failed itself (1, 2, 100001). Pure.
@@ -2362,9 +2445,11 @@ function pg_payment_iyzico_report($payment_id, $conversation_id, $options)
  * @param \Iyzipay\Options $options
  * @param callable         $unclear  the answer while nobody knows
  * @param callable         $over     the answer once nothing of it is left
+ * @param bool             $look     only read: one that would be given back
+ *                                   answers waiting
  * @return array an answer: paid, none or a failure
  */
-function pg_payment_iyzico_earlier_taken($order, $amount, $mark, $row, $payment, $settings, $options, $unclear, $over)
+function pg_payment_iyzico_earlier_taken($order, $amount, $mark, $row, $payment, $settings, $options, $unclear, $over, $look = false)
 {
     $order_id = (int) pg_payment_iyzico_order_value($order, 'id');
     $payment_id = (string) $payment->getPaymentId();
@@ -2421,7 +2506,7 @@ function pg_payment_iyzico_earlier_taken($order, $amount, $mark, $row, $payment,
     }
 
     if ($base !== $amount) {
-        return pg_payment_iyzico_earlier_give_back($order, $amount, $mark, $payment_id, $paid, $settings, $options, $unclear, $over);
+        return $look ? array('success' => true, 'status' => 'waiting') : pg_payment_iyzico_earlier_give_back($order, $amount, $mark, $payment_id, $paid, $settings, $options, $unclear, $over);
     }
 
     $log = array(pg_log_lang(array('string' => 'Order #{var:1} was already paid by payment {var:2}, whose result had not reached the store: it was not charged again.', 'vars' => array($order_id, $payment_id))));

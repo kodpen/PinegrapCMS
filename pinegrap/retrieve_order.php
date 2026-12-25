@@ -70,7 +70,14 @@ function retrieve_order($request) {
         return success_response();
     }
 
-    pg_cart_link_open($order['id']);
+    // Its payment has started, or was found taken just now.
+    if (!pg_cart_link_open($order['id'])) {
+        log_activity(pg_log_lang(array('string' => 'The {var:1} could not be retrieved, because its payment has started ({var:2}).', 'vars' => array($order_label, $reference_code))));
+
+        pg_order_under_payment_told(true);
+
+        return error_response(pg_order_under_payment_note());
+    }
 
     // A link of a message sent to the left cart was followed.
     pg_cart_recovery_restored($order['id']);

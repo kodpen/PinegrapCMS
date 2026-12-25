@@ -426,9 +426,15 @@ function _eo_restore_cart_from_reference_code()
     }
     $prev_oid = isset($_SESSION['ecommerce']['order_id']) ? (int)($_SESSION['ecommerce']['order_id'] ?? '') : 0;
     $new_oid  = (int)$row['id'];
+    $_door    = ($prev_oid !== $new_oid) ? pg_order_under_payment_door($new_oid) : 'own';
+
+    // Under a payment, or completed by it: the page says so
+    // (pg_order_under_payment_tell()) and nothing on the order changes.
+    if (($_door === 'open') || ($_door === 'taken')) return;
+
     $_SESSION['ecommerce']['order_id'] = $new_oid;
 
-    if ($prev_oid !== $new_oid) {
+    if ($_door === 'free') {
         // The link of a message sent to the left cart was followed.
         pg_cart_recovery_restored($new_oid);
 
@@ -445,6 +451,7 @@ function _eo_restore_cart_from_reference_code()
 
         // The visit that opened the link, as on the classic pages.
         pg_cart_link_record_visit($new_oid);
+        pg_payment_order_unlock($new_oid);
     }
 
     // Surface a one-shot notice so the visitor knows the cart was restored.

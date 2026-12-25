@@ -20,6 +20,7 @@
 // email for abandon cart emails.
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_sign_in.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_under_payment.php');
 
 function connect_user_to_order() {
 
@@ -59,7 +60,9 @@ function connect_user_to_order() {
         FROM user
         WHERE user_username = '" . e($_SESSION['sessionusername']) . "'");
 
-    if (!$user) {
+    // An order whose payment has started keeps its customer until the payment
+    // is settled.
+    if (!$user || !pg_order_under_payment_may_bind($order['id'])) {
         return;
     }
 
@@ -73,6 +76,7 @@ function connect_user_to_order() {
 
     // An address typed a moment ago stays in the shipping forms.
     pg_guest_addresses_note($order, $user);
+    pg_payment_order_unlock($order['id']);
 
     // The browser keeps the cart as the account's from here on.
     pg_cart_saved_remember();

@@ -10101,8 +10101,9 @@ function initialize_order()
             // user/contact info for order. Both sides are numbers: a user with no
             // contact has USER_CONTACT_ID null where the row holds 0, and compared
             // as text the order was rewritten (with '', warning 1366) on every change.
-            if ($order && (((int) $order['user_id'] !== (int) USER_ID) || ((int) $order['contact_id'] !== (int) USER_CONTACT_ID))) {
+            if ($order && (((int) $order['user_id'] !== (int) USER_ID) || ((int) $order['contact_id'] !== (int) USER_CONTACT_ID)) && pg_order_under_payment_may_bind((int) $_SESSION['ecommerce']['order_id'])) {
                 db_q("UPDATE orders SET user_id = ?, contact_id = ? WHERE id = ?", array((int) USER_ID, (int) USER_CONTACT_ID, (int) $_SESSION['ecommerce']['order_id']));
+                pg_payment_order_unlock((int) $_SESSION['ecommerce']['order_id']);
                 pg_cart_saved_remember();
             }
         }

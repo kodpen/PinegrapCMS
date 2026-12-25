@@ -103,6 +103,25 @@ function pg_payment_paypal_earlier($order, $amount, $context)
     return ($earlier !== null) ? $earlier : array('success' => true, 'status' => 'none');
 }
 
+function pg_payment_paypal_look($order, $amount)
+{
+    $settings = pg_payment_paypal_order_settings(pg_payment_paypal_settings(), $order) + array('time' => time());
+
+    if (($settings['client_id'] === '') || ($settings['client_secret'] === '')) {
+        return pg_payment_paypal_earlier_unasked($order, pg_payment_no_keys_message(), 'pg_payment_earlier_log_has');
+    }
+
+    $token = pg_payment_paypal_token($settings, 'pg_payment_paypal_request');
+
+    if ($token['token'] === '') {
+        return ($token['status'] === 401)
+            ? pg_payment_paypal_earlier_unasked($order, $token['message'], 'pg_payment_earlier_log_has')
+            : pg_payment_earlier_unknown('PayPal', (int) pg_payment_paypal_order_value($order, 'id'), pg_payment_paypal_order_value($order, 'transaction_id'), $token['message']);
+    }
+
+    return pg_payment_paypal_look_with($order, $amount, $settings, 'pg_payment_paypal_request', $token['token']);
+}
+
 /**
  * The earlier payment of an order while the store holds no keys for PayPal, or
  * PayPal refuses them. The order keeps the PayPal order from the moment the
@@ -660,6 +679,69 @@ function pg_payment_paypal_earlier_with($order, $amount, $settings, $http, $toke
     }
 
     return $answer;
+}
+
+/**
+ * What PayPal says of an order's PayPal order, with nothing captured or given
+ * back (pg_payment_<key>_look() in driver.php). A capture under review waits
+ * until PayPal decides; an order nobody captured ends with
+ * pg_payment_look_seconds(), as only the visit that started it captures it.
+ *
+ * @param array    $order
+ * @param int      $amount   hundredths the order totals now
+ * @param array    $settings the order's own; time
+ * @param callable $http
+ * @param string   $token
+ * @return array an answer: paid, waiting, none, or a failure
+ */
+function pg_payment_paypal_look_with($order, $amount, $settings, $http, $token)
+{
+    $none = array('success' => true, 'status' => 'none');
+    $waiting = array('success' => true, 'status' => 'waiting');
+    $paypal_id = pg_payment_paypal_order_value($order, 'transaction_id');
+    $order_id = pg_payment_paypal_order_value($order, 'id');
+
+    if ((pg_payment_paypal_order_value($order, 'status') !== 'incomplete') || !pg_payment_paypal_id_valid($paypal_id)) {
+        return $none;
+    }
+
+    $read = pg_payment_paypal_call($http, $settings, $token, 'GET', '/v2/checkout/orders/' . $paypal_id);
+
+    if (!$read['ok']) {
+        return ($read['status'] === 404) ? $none : pg_payment_earlier_unknown('PayPal', (int) $order_id, $paypal_id, $read['message']);
+    }
+
+    $status = (isset($read['body']['status']) && is_string($read['body']['status'])) ? $read['body']['status'] : '';
+    $unit = pg_payment_paypal_unit($read['body']);
+
+    if ($status === '') {
+        return pg_payment_earlier_unknown('PayPal', (int) $order_id, $paypal_id, '');
+    }
+
+    if (!isset($unit['custom_id']) || ((string) $unit['custom_id'] !== $order_id) || ($status === 'VOIDED')) {
+        return $none;
+    }
+
+    if ($status !== 'COMPLETED') {
+        $created = isset($read['body']['create_time']) && is_string($read['body']['create_time']) ? strtotime($read['body']['create_time']) : false;
+
+        // Without its time, the order's own payment is taken as just begun.
+        return (($created !== false) && ((int) $settings['time'] - $created >= pg_payment_look_seconds())) ? $none : $waiting;
+    }
+
+    $capture = pg_payment_paypal_capture_of($read['body']);
+    $captured = (isset($capture['status']) && is_string($capture['status'])) ? $capture['status'] : '';
+
+    if (in_array($captured, array('DECLINED', 'FAILED', 'REFUNDED'), true)) {
+        return $none;
+    }
+
+    // Under review, given back in part or taken for another total.
+    if (($captured !== 'COMPLETED') || !pg_payment_paypal_money_is($capture['amount'] ?? null, $amount, $settings['currency'])) {
+        return $waiting;
+    }
+
+    return pg_payment_paypal_capture_answer($order, $amount, (int) $amount, $read['body'], $settings, $http, $token);
 }
 
 /**

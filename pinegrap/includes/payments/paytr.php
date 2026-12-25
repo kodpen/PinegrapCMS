@@ -117,6 +117,11 @@ function pg_payment_paytr_earlier($order, $amount, $context)
     return pg_payment_paytr_earlier_with($order, $amount, pg_payment_paytr_settings() + array('time' => time()), 'pg_payment_paytr_request');
 }
 
+function pg_payment_paytr_look($order, $amount)
+{
+    return pg_payment_paytr_look_with($order, $amount, pg_payment_paytr_settings() + array('time' => time()), 'pg_payment_paytr_request');
+}
+
 function pg_payment_paytr_refund($order, $amount, $lines)
 {
     return pg_payment_paytr_refund_with($order, $amount, pg_payment_paytr_settings() + array('time' => time()), 'pg_payment_paytr_request');
@@ -659,9 +664,11 @@ function pg_payment_paytr_status_hash($fields, $key, $salt)
  * @param int      $amount   hundredths the order totals now
  * @param array    $settings pg_payment_paytr_settings(); time
  * @param callable $http     pg_payment_paytr_request() or a stand-in
+ * @param bool     $look     only read: a payment PayTR does not know yet, and
+ *                           one that would be given back, answers waiting
  * @return array an answer: paid, none, or a failure while nobody knows
  */
-function pg_payment_paytr_earlier_with($order, $amount, $settings, $http)
+function pg_payment_paytr_earlier_with($order, $amount, $settings, $http, $look = false)
 {
     $none = array('success' => true, 'status' => 'none');
     $oid = (is_array($order) && isset($order['transaction_id']) && is_scalar($order['transaction_id'])) ? (string) $order['transaction_id'] : '';
@@ -685,8 +692,12 @@ function pg_payment_paytr_earlier_with($order, $amount, $settings, $http)
         return (isset($body[$name]) && is_scalar($body[$name])) ? trim((string) $body[$name]) : '';
     };
 
+    $waiting = array('success' => true, 'status' => 'waiting');
+
     if (($value('status') !== 'success') && ($value('err_no') === '004')) {
-        return $none;
+        $started = pg_payment_paytr_oid_parts($oid)['time'];
+
+        return ($look && ((int) $settings['time'] - $started < pg_payment_look_seconds())) ? $waiting : $none;
     }
 
     $paid = is_numeric($value('payment_total')) ? pg_payment_hundredths($value('payment_total')) : null;
@@ -722,7 +733,7 @@ function pg_payment_paytr_earlier_with($order, $amount, $settings, $http)
     }
 
     if (!empty($body['returns'])) {
-        return pg_payment_earlier_kept($order_id, array(pg_log_lang(array('string' => 'The earlier payment {var:1} of order #{var:2} was given back only in part at {var:3}. MANUAL REFUND REQUIRED.', 'vars' => array($oid, $order_id, 'PayTR')))), '');
+        return $look ? $waiting : pg_payment_earlier_kept($order_id, array(pg_log_lang(array('string' => 'The earlier payment {var:1} of order #{var:2} was given back only in part at {var:3}. MANUAL REFUND REQUIRED.', 'vars' => array($oid, $order_id, 'PayTR')))), '');
     }
 
     $installments = max(1, (int) $value('taksit'));
@@ -739,6 +750,10 @@ function pg_payment_paytr_earlier_with($order, $amount, $settings, $http)
         );
     }
 
+    if ($look) {
+        return $waiting;
+    }
+
     $refund = pg_payment_paytr_refund_with($order, $paid, $settings, $http);
 
     if (empty($refund['success'])) {
@@ -748,6 +763,21 @@ function pg_payment_paytr_earlier_with($order, $amount, $settings, $http)
     return $none + array('log' => array_merge(
         array(pg_log_lang(array('string' => 'The earlier payment {var:1} of order #{var:2} was taken for another total than the order has now: it was refunded in full.', 'vars' => array($oid, $order_id)))),
         $refund['log']));
+}
+
+/**
+ * What PayTR says of an order's payment, with nothing given back
+ * (pg_payment_<key>_look() in driver.php).
+ *
+ * @param array    $order
+ * @param int      $amount
+ * @param array    $settings pg_payment_paytr_settings(); time
+ * @param callable $http
+ * @return array an answer: paid, waiting, none, or a failure
+ */
+function pg_payment_paytr_look_with($order, $amount, $settings, $http)
+{
+    return pg_payment_paytr_earlier_with($order, $amount, $settings, $http, true);
 }
 
 /**
