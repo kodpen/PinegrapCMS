@@ -239,7 +239,11 @@ if (!$_POST) {
             $row['expiration_date'] = '';
         }
 
-        $row['expiration_date'] = prepare_form_data_for_output($row['expiration_date'], 'date');
+        // A stored date that is none (2027-00-10) is shown as it is stored, so
+        // it posts back unchanged.
+        if (pg_date_input_iso($row['expiration_date']) !== '') {
+            $row['expiration_date'] = prepare_form_data_for_output($row['expiration_date'], 'date');
+        }
     }
 
     $contact_groups = pg_contact_form_groups($user);
@@ -302,7 +306,7 @@ if (!$_POST) {
                                         <div class="col-12 md:col-6 my-3">
                                             <label for="email_address" class="form-label pg-field-label">' . lang('Email') . '</label>
                                             <span class="pg-input">
-                                                <input value="' . $email_address . '" type="text" name="email_address" id="email_address" autocomplete="off" maxlength="100" inputmode="email" data-inputmask-alias="email" />
+                                                <input value="' . $email_address . '" type="text" name="email_address" id="email_address" autocomplete="off" maxlength="100" inputmode="email"' . pg_contact_form_email_mask($row['email_address'] ?? '') . ' />
                                                 ' . (($email_address !== '') ? '<a class="pg-icon-button pg-icon-button-sm" href="mailto:' . $email_address . '" aria-label="' . h(lang('Send Email')) . '"><span class="bi bi-envelope" aria-hidden="true"></span></a>' : '') . '
                                             </span>
                                         </div>

@@ -587,6 +587,21 @@ function pg_contact_form_commission_rate_value($rate)
 }
 
 /**
+ * The e-mail mask of the address box, '' for a value that is no address: the
+ * mask would take its spaces out while the page loads, and the save would
+ * read that as a change.
+ *
+ * @param mixed $email_address
+ * @return string
+ */
+function pg_contact_form_email_mask($email_address)
+{
+    $email_address = trim((string) $email_address);
+
+    return (($email_address === '') || validate_email_address($email_address)) ? ' data-inputmask-alias="email"' : '';
+}
+
+/**
  * One folded part of a card (pg_settings_fold_row(), the Design examples'
  * Advanced fold): open when one of its fields holds a value, so nothing
  * stored, and no box a refused save marked, stays out of sight.
@@ -1305,7 +1320,7 @@ function pg_contact_form_more_card($values)
                                         <div class="col-12 md:col-6 my-3">
                                             <label for="affiliate_commission_rate" class="form-label pg-field-label">' . lang('Commission Rate') . '</label>
                                             <span class="pg-input">
-                                                <input value="' . h($rate) . '" type="text" name="affiliate_commission_rate" id="affiliate_commission_rate" size="6" maxlength="6" inputmode="decimal" data-inputmask-alias="decimal" data-inputmask-allowminus="false" data-inputmask-max="100" data-inputmask-placeholder="0" style="text-align: right;" aria-describedby="affiliate_commission_rate_hint">
+                                                <input value="' . h($rate) . '" type="text" name="affiliate_commission_rate" id="affiliate_commission_rate" size="6" maxlength="6" inputmode="decimal" data-inputmask-alias="decimal" data-inputmask-allowminus="false"' . (((float) $rate > 100) ? '' : ' data-inputmask-max="100"') . ' data-inputmask-placeholder="0" style="text-align: right;" aria-describedby="affiliate_commission_rate_hint">
                                                 <span class="pg-input-end" aria-hidden="true">%</span>
                                             </span>
                                             <div class="pg-field-help" id="affiliate_commission_rate_hint">' . lang(array('string'=>'leave blank for default: {var:1}%','vars'=>pg_format_number(AFFILIATE_DEFAULT_COMMISSION_RATE, 2))) . '</div>

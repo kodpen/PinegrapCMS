@@ -208,3 +208,10 @@ function test_a_contact_picture_nobody_touched_stays()
 		pg_assert_same(array(), array_diff(array('file_id', 'image'), pg_contact_form_untouched($post, true)));
 	}
 }
+
+function test_the_contact_email_mask_leaves_a_stored_value_that_is_no_address()
+{
+	pg_assert_contains('alias="email"', pg_contact_form_email_mask(null));
+	pg_assert_contains('alias="email"', pg_contact_form_email_mask('ada@example.com'));
+	pg_assert_same('', pg_contact_form_email_mask('ada at example'));
+}
