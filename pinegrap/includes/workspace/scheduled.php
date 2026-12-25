@@ -1043,7 +1043,14 @@ function ws_scheduled_js_config($viewer, $flows = false)
                 }
             }
 
-            $out[$name] = array(
+            // The site's decimal mark tells "1.250" from a thousand and more
+            // in the box (ws_quick_edit_field_meta()).
+            $decimal = ($field[0] === 'money') ? array('decimal' => pg_number_separators()['decimal']) : array();
+            $thousandths = (($field[0] === 'money') && pg_currency_thousandths(pg_shop_currency_code()))
+                ? array('thousandths' => array('decimal' => pg_number_separators()['decimal'], 'note' => pg_currency_thousandths_note()))
+                : array();
+
+            $out[$name] = $thousandths + $decimal + array(
                 'kind'   => (string) $field[0],
                 // A bare weight or size of an action or a flow is in the unit
                 // the record keeps, so that one saved before keeps its meaning.
@@ -1330,6 +1337,24 @@ function ws_scheduled_count_number($typed, $money)
 }
 
 /**
+ * Why the sum a count of money is compared with is refused: a third decimal in
+ * a currency counted in thousandths. An int or a float is a number already
+ * read, so its point is the decimal mark whatever the site writes. Plain text.
+ *
+ * @param string $label
+ * @param mixed  $typed
+ * @return string  '' when it can be kept
+ */
+function ws_scheduled_money_refusal($label, $typed)
+{
+    if (is_float($typed)) {
+        $typed = str_replace('.', pg_number_separators()['decimal'], rtrim(rtrim(sprintf('%.8F', $typed), '0'), '.'));
+    }
+
+    return is_string($typed) ? pg_money_thousandth_refusal($label, $typed, pg_shop_currency_code()) : '';
+}
+
+/**
  * One rule.
  *
  * @param array $viewer
@@ -1581,6 +1606,13 @@ function ws_scheduled_rule_input($viewer, $rule)
             if ($value === null) {
                 return $fail(lang('The number the count is compared with is too large.'));
             }
+
+            $fraction = ($metric['kind'] === 'money') ? ws_scheduled_money_refusal($metric['label'], $rule['value'] ?? '') : '';
+
+            if ($fraction !== '') {
+                return $fail($fraction);
+            }
+
             $param = max(0, (int) ($rule['param'] ?? 0));
 
             if (($metric['scope'] === 'channel') && ($param > 0)) {
@@ -5761,24 +5793,19 @@ function ws_scheduled_change_said($types, $type, $action, $fields, $values, $rec
     $kind = $types[$type];
     $numbered = $kind['label'] . ' #' . (int) $record_id;
 
-    if ((string) $action === 'delete') {
-        $name = ($named && !ws_change_decision_private($type)) ? ws_change_record_name($type, (array) $record, $kind) : '';
-        $name = ($name !== '') ? '“' . $name . '” (' . $numbered . ')' : $numbered;
+    // A name the change gives is a value too.
+    $name = ws_change_said_name($kind, $type, $action, $named ? $values : array(), $record, $record_id, $label, $named, $own);
 
+    if ((string) $action === 'delete') {
         return array(
             'body' => lang(array('string' => '{var:1} was deleted by the scheduled action “{var:2}”.', 'vars' => array($name, $action_name))),
             'text' => lang(array('string' => '{var:1} deleted', 'vars' => $name)),
         );
     }
 
-    if ($named) {
-        $name = ws_change_decision_name($kind, $type, ws_change_name_after($kind, $type, $values, $record, true), $record_id, $label);
-        $lines = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, true, $own)['lines'];
-    } else {
-        // A name the change gives is a value too.
-        $name = ws_change_decision_name($kind, $type, '', $record_id);
-        $lines = ws_change_decision_changed($kind, $type, $fields);
-    }
+    $lines = $named
+        ? ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, true, $own)['lines']
+        : ws_change_decision_changed($kind, $type, $fields);
 
     $plain_name = (strpos($name, '<#') === 0) ? $numbered : $name;
     $plain_lines = preg_replace('/<#[a-z_]+:([0-9]+)>/', '#$1', implode(', ', $lines));

@@ -117,6 +117,11 @@ function pg_payment_paytr_earlier($order, $amount, $context)
     return pg_payment_paytr_earlier_with($order, $amount, pg_payment_paytr_settings() + array('time' => time()), 'pg_payment_paytr_request');
 }
 
+function pg_payment_paytr_look($order, $amount)
+{
+    return pg_payment_paytr_look_with($order, $amount, pg_payment_paytr_settings() + array('time' => time()), 'pg_payment_paytr_request');
+}
+
 function pg_payment_paytr_refund($order, $amount, $lines)
 {
     return pg_payment_paytr_refund_with($order, $amount, pg_payment_paytr_settings() + array('time' => time()), 'pg_payment_paytr_request');
@@ -331,14 +336,33 @@ function pg_payment_paytr_oid_valid($oid)
 
 /**
  * The basket PayTR shows: [name, unit price as decimal text, quantity] per
- * order line with a price, base64 of the JSON.
+ * order line with a price, base64 of the JSON. Where the prices hold their
+ * tax the basket adds up to the amount charged: the discount, the shipping
+ * and a gift card's part are shared over the lines, each then one piece.
+ * Where no line has a price, what is charged is the delivery, the basket's
+ * only row.
  *
- * @param array $lines order lines as submit_order.php reads them
+ * @param array    $lines   order lines as submit_order.php reads them
+ * @param int|null $amount  what is charged, hundredths, for prices that hold
+ *                          their tax; null for a tax added to them
+ * @param string   $today   Y-m-d, today's date when ''
+ * @param int      $charged what is charged, hundredths, in either case
  * @return string
  */
-function pg_payment_paytr_basket($lines)
+function pg_payment_paytr_basket($lines, $amount = null, $today = '', $charged = 0)
 {
     $items = array();
+
+    if ($amount !== null) {
+        $shares = pg_payment_basket_shares($lines, $amount, $today);
+        $lines = array();
+
+        foreach ($shares as $share) {
+            list($line, $quantity, $cents) = $share;
+            $whole = $cents === (int) $line['price'] * $quantity;
+            $lines[] = array('price' => $whole ? $line['price'] : $cents, 'quantity' => $whole ? $quantity : 1, 'pieces' => $whole ? 1 : $quantity) + $line;
+        }
+    }
 
     foreach ((is_array($lines) ? $lines : array()) as $line) {
         $price = (isset($line['price']) && is_numeric($line['price'])) ? (int) round((float) $line['price']) : 0;
@@ -354,7 +378,14 @@ function pg_payment_paytr_basket($lines)
             $name = isset($line['product_name']) ? trim((string) $line['product_name']) : '';
         }
 
-        $items[] = array(($name !== '') ? $name : '-', pg_payment_decimal($price), $quantity);
+        $name = (($name !== '') ? $name : '-');
+        $items[] = array((($line['pieces'] ?? 1) > 1) ? $line['pieces'] . ' x ' . $name : $name, pg_payment_decimal($price), $quantity);
+    }
+
+    $charged = ($amount !== null) ? (int) $amount : (int) $charged;
+
+    if (empty($items) && ($charged > 0)) {
+        $items[] = array(lang('Shipping'), pg_payment_decimal($charged), 1);
     }
 
     return base64_encode((string) json_encode($items));
@@ -476,7 +507,8 @@ function pg_payment_paytr_token_fields($order, $amount, $payment, $settings, $oi
         'merchant_oid'      => $oid,
         'email'             => $value('billing_email_address'),
         'payment_amount'    => pg_payment_paytr_amount($amount),
-        'user_basket'       => pg_payment_paytr_basket(is_array($payment) && isset($payment['lines']) ? $payment['lines'] : array()),
+        'user_basket'       => pg_payment_paytr_basket(is_array($payment) && isset($payment['lines']) ? $payment['lines'] : array(),
+            (is_array($payment) && !empty($payment['prices_include_tax'])) ? (int) $amount : null, '', (int) $amount),
         // A single payment unless the store allows instalments; the token
         // hash covers both fields.
         'no_installment'    => ($installments > 0) ? '0' : '1',
@@ -659,9 +691,11 @@ function pg_payment_paytr_status_hash($fields, $key, $salt)
  * @param int      $amount   hundredths the order totals now
  * @param array    $settings pg_payment_paytr_settings(); time
  * @param callable $http     pg_payment_paytr_request() or a stand-in
+ * @param bool     $look     only read: a payment PayTR does not know yet, and
+ *                           one that would be given back, answers waiting
  * @return array an answer: paid, none, or a failure while nobody knows
  */
-function pg_payment_paytr_earlier_with($order, $amount, $settings, $http)
+function pg_payment_paytr_earlier_with($order, $amount, $settings, $http, $look = false)
 {
     $none = array('success' => true, 'status' => 'none');
     $oid = (is_array($order) && isset($order['transaction_id']) && is_scalar($order['transaction_id'])) ? (string) $order['transaction_id'] : '';
@@ -685,8 +719,12 @@ function pg_payment_paytr_earlier_with($order, $amount, $settings, $http)
         return (isset($body[$name]) && is_scalar($body[$name])) ? trim((string) $body[$name]) : '';
     };
 
+    $waiting = array('success' => true, 'status' => 'waiting');
+
     if (($value('status') !== 'success') && ($value('err_no') === '004')) {
-        return $none;
+        $started = pg_payment_paytr_oid_parts($oid)['time'];
+
+        return ($look && ((int) $settings['time'] - $started < pg_payment_look_seconds())) ? $waiting : $none;
     }
 
     $paid = is_numeric($value('payment_total')) ? pg_payment_hundredths($value('payment_total')) : null;
@@ -722,7 +760,7 @@ function pg_payment_paytr_earlier_with($order, $amount, $settings, $http)
     }
 
     if (!empty($body['returns'])) {
-        return pg_payment_earlier_kept($order_id, array(pg_log_lang(array('string' => 'The earlier payment {var:1} of order #{var:2} was given back only in part at {var:3}. MANUAL REFUND REQUIRED.', 'vars' => array($oid, $order_id, 'PayTR')))), '');
+        return $look ? $waiting : pg_payment_earlier_kept($order_id, array(pg_log_lang(array('string' => 'The earlier payment {var:1} of order #{var:2} was given back only in part at {var:3}. MANUAL REFUND REQUIRED.', 'vars' => array($oid, $order_id, 'PayTR')))), '');
     }
 
     $installments = max(1, (int) $value('taksit'));
@@ -739,6 +777,10 @@ function pg_payment_paytr_earlier_with($order, $amount, $settings, $http)
         );
     }
 
+    if ($look) {
+        return $waiting;
+    }
+
     $refund = pg_payment_paytr_refund_with($order, $paid, $settings, $http);
 
     if (empty($refund['success'])) {
@@ -748,6 +790,21 @@ function pg_payment_paytr_earlier_with($order, $amount, $settings, $http)
     return $none + array('log' => array_merge(
         array(pg_log_lang(array('string' => 'The earlier payment {var:1} of order #{var:2} was taken for another total than the order has now: it was refunded in full.', 'vars' => array($oid, $order_id)))),
         $refund['log']));
+}
+
+/**
+ * What PayTR says of an order's payment, with nothing given back
+ * (pg_payment_<key>_look() in driver.php).
+ *
+ * @param array    $order
+ * @param int      $amount
+ * @param array    $settings pg_payment_paytr_settings(); time
+ * @param callable $http
+ * @return array an answer: paid, waiting, none, or a failure
+ */
+function pg_payment_paytr_look_with($order, $amount, $settings, $http)
+{
+    return pg_payment_paytr_earlier_with($order, $amount, $settings, $http, true);
 }
 
 /**

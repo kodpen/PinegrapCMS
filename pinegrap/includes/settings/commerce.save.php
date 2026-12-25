@@ -37,6 +37,18 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         }
     }
 
+    // The return period (includes/fn/return_period.php): checked here too.
+    $return_period_checked = null;
+
+    if (post_value('return_period_card') && pg_schema_has('config_text')) {
+        $return_period_checked = pg_return_period_check(array_intersect_key($_POST, array(
+            'return_period_days' => '', 'return_legal_days' => '', 'return_shipping_legal' => '', 'return_shipping_after' => '',
+        )));
+
+        foreach ($return_period_checked['errors'] as $return_period_field => $return_period_error) {
+            $liveform->mark_error($return_period_field, $return_period_error);
+        }
+    }
 
     // Stock locations (2026.11.0, includes/fn/stock_moves.php): checked here,
     // before anything on this screen is written, and stored after the card's
@@ -190,6 +202,13 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         }
     }
 
+    // Points to store credit: the smallest conversion is an amount of money.
+    $credit_points_refusal = array_key_exists('credit_points_per_unit', $_POST) ? pg_credit_points_smallest_refusal(post_value('credit_points_smallest')) : '';
+
+    if ($credit_points_refusal !== '') {
+        $liveform->mark_error('credit_points_smallest', h($credit_points_refusal));
+    }
+
     // Referral programme: every box checked before any write.
     $referral_decision = null;
 
@@ -197,7 +216,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         $referral_decision = pg_referral_settings_check($_POST, function ($offer_id) {
             return (int) db_value("SELECT id FROM offers WHERE id = '" . (int) $offer_id . "'") === (int) $offer_id;
         });
-        $referral_errors = pg_referral_settings_errors();
+        $referral_errors = pg_referral_settings_errors($_POST);
 
         foreach ($referral_decision['errors'] as $referral_field => $referral_error) {
             $liveform->mark_error($referral_field, $referral_errors[$referral_error]);
@@ -410,11 +429,20 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         pg_config_text_save('customer_order_cancel', post_value('customer_order_cancel') ? '1' : '0');
     }
 
+    if ($return_period_checked !== null) {
+        pg_return_period_save($return_period_checked['rows']);
+    }
+
     // Rates by the buyer's country: a config_text row, '1' on, '' (no row)
     // off; written only when the Store card drew the switch.
     if (post_value('ecommerce_tax_by_country_card') && pg_schema_has('config_text')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/config_text.php');
         pg_config_text_save('ecommerce_tax_by_country', post_value('ecommerce_tax_by_country') ? '1' : '');
+    }
+
+    // Free products ordered on their own: the same, '1' on, no row off.
+    if (post_value('ecommerce_free_products_alone_card') && pg_schema_has('config_text')) {
+        pg_config_text_save('ecommerce_free_products_alone', post_value('ecommerce_free_products_alone') ? '1' : '');
     }
 
     // The bonus on refunds given as store credit: a config_text row, '' is

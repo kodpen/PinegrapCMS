@@ -272,14 +272,19 @@ function pg_submitted_form_rule_hidden_in($fields, $rows, $given)
  * @param object $liveform
  * @param array  $fields     form_fields rows: id, type
  * @param bool   $whole_form
+ * @param array  $not_offered  ids of the fields left to their stored answers
  * @return array
  */
-function pg_submitted_form_posted_answers($liveform, $fields, $whole_form)
+function pg_submitted_form_posted_answers($liveform, $fields, $whole_form, $not_offered = array())
 {
     $given = array();
 
     foreach ($fields as $field) {
         $id = (string) $field['id'];
+
+        if (in_array($field['id'], $not_offered, true)) {
+            continue;
+        }
 
         if (($field['type'] == 'file upload') || ($field['type'] == 'signature')) {
             if (!empty($_FILES[$id]['name'])) {
@@ -475,6 +480,138 @@ function pg_submitted_form_untouched_by_hook($liveform, $ids, $values)
     }
 
     return $untouched;
+}
+
+/**
+ * Whether a form item view page offers a field for editing: a layout text
+ * names it (^^name^^, also inside a condition), as the page's own edit form
+ * asks, or a hand-written edit form of the page prints it by its id. Pure.
+ *
+ * @param array $field       form_fields row: id, name
+ * @param array $layouts     the page's layout texts, one a collection
+ * @param array $own_fields  pg_own_form_page_fields()
+ * @return bool
+ */
+function pg_submitted_form_page_offers($field, $layouts, $own_fields = array())
+{
+    if (isset($own_fields[(int) $field['id']])) {
+        return true;
+    }
+
+    foreach ($layouts as $layout) {
+        if (preg_match('/\^\^' . escape_regex($field['name']) . '\^\^/i', (string) $layout)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether a post sends another answer than the stored one for a field the
+ * save refuses.
+ *
+ * @param liveform $liveform  before the stored answer is put back
+ * @param array $field        form_fields row: id, type, wysiwyg
+ * @param array $stored       the stored values, as they are written
+ * @param int|string $page_id  the custom form's page
+ * @param int|string $form_id
+ * @return bool
+ */
+function pg_submitted_form_sends_change($liveform, $field, $stored, $page_id, $form_id)
+{
+    $id = $field['id'];
+
+    if (!pg_submitted_form_edit_writes_field($field)) {
+        return false;
+    }
+
+    if ($field['type'] == 'file upload') {
+        if (($_FILES[$id]['name'] ?? '') != '') {
+            return true;
+        }
+
+        return ($liveform->get_field_value($id . '_delete_file') == 1)
+            && !empty(pg_submitted_form_stored_file($form_id, $id)['file_id']);
+    }
+
+    $rows = pg_coll_rows_posted($liveform->get_field_value('rows_' . $id));
+
+    if ($rows !== null) {
+        $spec = pg_coll_rows_fields($page_id)[(int) $id]['spec'] ?? array('ok' => false);
+
+        return $spec['ok'] && !pg_coll_rows_same_lists($rows, pg_coll_rows_stored_list($spec, $form_id, $id));
+    }
+
+    if (!isset($_POST[$id])) {
+        return false;
+    }
+
+    $sent = pg_submitted_form_comparable_answer($field, $liveform->get_field_value($id));
+    $shown = pg_submitted_form_shown_answer($field, (count($stored) > 1) ? $stored : ($stored[0] ?? ''));
+
+    return ($sent !== pg_submitted_form_comparable_answer($field, $shown))
+        && ($sent !== pg_submitted_form_comparable_answer($field, $stored));
+}
+
+/**
+ * The Site Log line of a save that refused changed fields: the page and the
+ * fields by name, never a value. Long names and a long list are cut. Pure.
+ *
+ * @param array $fields       form_fields rows: label, name
+ * @param string $page_name
+ * @param string $form_name
+ * @param string $reference_code
+ * @return string
+ */
+function pg_submitted_form_refused_line($fields, $page_name, $form_name, $reference_code)
+{
+    $cut = function ($name) {
+        $name = trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) $name)));
+
+        return (mb_strlen($name) > 60) ? mb_substr($name, 0, 59) . '…' : $name;
+    };
+    $names = array_map(function ($field) use ($cut) {
+        // A label often ends with a colon.
+        return $cut(rtrim(pg_submitted_form_field_caption($field), " :"));
+    }, array_slice($fields, 0, 10));
+
+    if (count($fields) > 10) {
+        $names[] = '…';
+    }
+
+    return pg_log_lang(array(
+        'string' => 'fields ({var:1}) were not saved because the page ({var:2}) does not offer them for editing (form name: {var:3}, reference code: {var:4})',
+        'vars' => array(implode(', ', $names), $cut($page_name), $cut($form_name), $reference_code),
+    ));
+}
+
+/**
+ * The layout texts that say which fields a form item view page offers, or
+ * null when the page has none.
+ *
+ * @param int|string $page_id  The form item view page
+ * @return array|null
+ */
+function pg_submitted_form_page_layouts($page_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
+
+    $page_id = (int) $page_id;
+    $mobile_style_id = (int) db_value("SELECT mobile_style_id FROM page WHERE page_id = '" . $page_id . "'");
+    $drawn = array(pg_layout_drawn_pages(array($page_id)));
+
+    if ($mobile_style_id > 0) {
+        $drawn[] = pg_layout_drawn_pages(array($page_id), pg_layout_style_override($mobile_style_id));
+    }
+
+    foreach ($drawn as $pages) {
+        if (($pages[$page_id]['drawn'] ?? '') === 'file') {
+            return null;
+        }
+    }
+
+    return array_column((array) db_items("SELECT layout FROM form_item_view_pages WHERE page_id = '" . $page_id . "'"), 'layout');
 }
 
 /**
@@ -820,14 +957,11 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
         // products or pages, a pick list after an empty choice, as the site
         // form does (pg_cf_apply_field_bindings()).
         $coll_kind = isset($coll_kinds[(int) $field['id']]) ? $coll_kinds[(int) $field['id']] : array('kind' => '', 'reference_page_id' => 0);
-        $coll_choices = in_array($field['type'], array('pick list', 'radio button', 'check box'), true) ? pg_coll_kind_options($coll_kind) : null;
+        // The list is cut at the most recent: the stored record stays a
+        // choice, or the save would empty the field.
+        $coll_choices = in_array($field['type'], array('pick list', 'radio button', 'check box'), true) ? pg_coll_choices_asked($coll_kind, $liveform->get_field_value($field['id'])) : null;
 
         if ($coll_choices !== null) {
-            // The list is cut at the most recent: the stored record stays a
-            // choice, or the save would empty the field.
-            $coll_choices = pg_coll_choices_with_held($coll_choices, $liveform->get_field_value($field['id']), function ($code) use ($coll_kind) {
-                return pg_coll_choice_label($coll_kind, $code);
-            });
             $options = ($field['type'] == 'pick list')
                 ? array(array('id' => $field['id'] . '_ref', 'label' => '', 'value' => '', 'default_selected' => 0))
                 : array();
@@ -1737,9 +1871,65 @@ function pg_submitted_form_check_visitor_rules($liveform, $field, $fields, $answ
         unset($rules['min_date']);
     }
 
+    // Asked of both dates at once: pg_submitted_form_check_date_order().
+    unset($rules['not_before']);
+
     pg_cf_check_rules($liveform, array('rules' => $rules) + $field, $fields, $submit, function ($row) use ($answers) {
         return $answers[(string) $row['id']] ?? '';
     });
+}
+
+/**
+ * Holds a visitor's edit from a form item view page to the rule "Not before
+ * this field" of the form's dates. Either of the two dates may have been
+ * moved, and a page may draw one of them alone: the refusal stands on the
+ * date with the rule, or on the other when only that one is drawn. Two dates
+ * the edit leaves as they are stored are not asked again, unless a draft is
+ * sent with them now. Office use only fields and questions the rules hide
+ * are not asked. Pure.
+ *
+ * @param object $liveform
+ * @param array  $fields     every field row of the form, in form order
+ * @param array  $answers    field id => the answer once saved
+ * @param array  $stored     field id => the stored answer
+ * @param array  $hidden     pg_submitted_form_rule_hidden()'s answer
+ * @param array  $drawn      ids of the fields the post carries
+ * @param bool   $completing whether this save sends a draft
+ */
+function pg_submitted_form_check_date_order($liveform, $fields, $answers, $stored, $hidden, $drawn, $completing)
+{
+    $drawn = array_map('strval', $drawn);
+
+    foreach ($fields as $field) {
+        $other = (empty($field['office_use_only']) && !isset($hidden[(string) $field['id']])) ? pg_cf_not_before_of($field, $fields) : null;
+
+        if (($other === null) || isset($hidden[(string) $other['id']])) {
+            continue;
+        }
+
+        $days = array();
+        $moved = $completing;
+
+        foreach (array($field, $other) as $row) {
+            $id = (string) $row['id'];
+            $day = pg_cf_not_before_day($answers[$id] ?? '', (string) $row['type']);
+            $days[] = $liveform->check_field_error($row['id']) ? '' : $day;
+            $moved = $moved || ($day !== pg_cf_not_before_day($stored[$id] ?? '', (string) $row['type']));
+        }
+
+        $rule = pg_cf_rules_clean($field['rules'], (string) $field['type'])['not_before'];
+
+        if (!$moved || !pg_cf_not_before_broken($rule, $days[0], $days[1])) {
+            continue;
+        }
+
+        foreach (array($field, $other) as $row) {
+            if (in_array((string) $row['id'], $drawn, true)) {
+                $liveform->mark_error($row['id'], pg_cf_not_before_message($field, $other, $rule));
+                break;
+            }
+        }
+    }
 }
 
 /**

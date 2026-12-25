@@ -36,6 +36,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/blog_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/typed_submission_fee.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/submission_customer.php');
 
 // The custom form's page is one value; one sent as an array (page_id[]=x)
 // counts as not given: it ended in an error page.
@@ -214,6 +215,9 @@ if (!$_POST) {
 
         $form_markup = pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use_only_access, '', $folder_id);
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
+        $customer_fields = pg_submitted_form_fields($page_id);
+
         // The form's fee, named before the save; the amounts drawn are kept
         // for a move of the shop to another base currency.
         $typed_fee_settings = pg_typed_fee_settings($page_id);
@@ -256,6 +260,7 @@ if (!$_POST) {
                                 . pg_submitted_form_status_row(lang('Custom Form'), h($form_name))
                                 . (($typed_fee_settings !== null) ? pg_submitted_form_status_row(lang('Fee'), pg_typed_fee_text($typed_fee_settings)) : '') . '
                                         </dl>')
+                            . pg_submission_customer_card($liveform, $user, $page_id, $customer_fields)
                             . pg_submitted_form_status_card(lang('Notifications'), '
                                         <div class="d-flex align-items-center gap-3">
                                             ' . $liveform->output_field(array('type'=>'checkbox', 'name'=>'send_notifications', 'id'=>'send_notifications', 'value'=>'1', 'class'=>'pg-switch no-bs', 'aria-describedby'=>'send_notifications_help')) . '
@@ -280,6 +285,16 @@ if (!$_POST) {
 // Otherwise the form was submitted, so create the submitted form.
 } else {
     validate_token_field();
+
+    // The box "For the customer" asks for the contacts of the typed address.
+    if (isset($_POST['customer_choices'])) {
+        $address = $_POST['address'] ?? '';
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo json_encode(array('html' => (($page_id != '') && is_string($address) && validate_contacts_access($user, true)) ? pg_submission_customer_choices_read($user, $page_id, $address) : ''));
+        exit();
+    }
+
     pg_form_saved_once_open('add_submitted_form');
 
     // If a custom form was not posted, then send the user back to choose one.
@@ -304,6 +319,9 @@ if (!$_POST) {
     // a partially filled in submitted form can still be stored.
     pg_submitted_form_create_check($liveform, $fields, $page_id, $complete_clicked, $office_use_only_access, $pretty_urls, $_FILES);
 
+    // The customer staff confirmed, null for none.
+    $customer = pg_submission_customer_check($liveform, $user, $page_id, $fields);
+
     // The form's fee, owed once the record is completed.
     $typed_fee = $complete_clicked ? pg_typed_fee_check($liveform, $page_id, $fields) : null;
 
@@ -320,7 +338,7 @@ if (!$_POST) {
         // The user creating the submitted form is stored as the submitter,
         // which is what import_submitted_forms.php does as well. The e-mails
         // of a record that owes a fee wait until its payment is recorded.
-        $created = pg_submitted_form_create($liveform, $fields, $page_id, ($new_complete == 1), $user['id'], $office_use_only_access, $pretty_urls, $_FILES, ($typed_fee === null) && ($liveform->get_field_value('send_notifications') == 1));
+        $created = pg_submitted_form_create($liveform, $fields, $page_id, ($new_complete == 1), $user['id'], $office_use_only_access, $pretty_urls, $_FILES, ($typed_fee === null) && ($liveform->get_field_value('send_notifications') == 1), $customer);
 
         if ($created === false) {
             output_error(lang('Query failed.'));
@@ -339,7 +357,7 @@ if (!$_POST) {
 
         // Flows and webhooks waiting for the form hear of it when the form's
         // campaign profiles start: with the notifications on.
-        pg_submitted_form_typed_announce($page_id, $created['id'], $form_name, $reference_code, ($new_complete == 1), ($liveform->get_field_value('send_notifications') == 1));
+        pg_submitted_form_typed_announce($page_id, $created['id'], $form_name, $reference_code, ($new_complete == 1), ($liveform->get_field_value('send_notifications') == 1), $created['contact_id']);
 
         // A record the screen's user (who may edit the form's records)
         // completed: its texts go to the languages that translate on save.

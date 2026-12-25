@@ -164,7 +164,7 @@ function pg_check_in_list_sql(array $pick, array $ask = array(), $series = false
     }
 
     return array(
-        'sql'    => "SELECT " . PG_CHECK_IN_TICKET_COLUMNS . "
+        'sql'    => "SELECT " . PG_CHECK_IN_TICKET_COLUMNS . ", " . pg_check_in_payment_columns_sql() . "
         FROM event_tickets AS t
         LEFT JOIN orders ON orders.id = t.order_id
         LEFT JOIN user ON user.user_id = t.used_by" . $join . "
@@ -334,12 +334,62 @@ function pg_check_in_void_text($ticket)
 }
 
 /**
+ * The columns of the joined orders row that pg_check_in_awaiting_payment()
+ * reads, for the statement that reads the tickets: a page of tickets needs
+ * no further query. Pure but for asking the schema.
+ *
+ * @param bool|null $short_ready pg_order_gift_card_short_ready(), read when
+ *                               null
+ * @return string
+ */
+function pg_check_in_payment_columns_sql($short_ready = null)
+{
+    return 'orders.payment_method, orders.transaction_id, orders.paid_at, orders.order_date, orders.type, orders.total, '
+        . pg_order_gift_card_short_select_sql('orders', ($short_ready === null) ? pg_order_gift_card_short_ready() : (bool) $short_ready);
+}
+
+/**
+ * Whether a ticket's order still awaits its payment, by the reader of the
+ * order's own screens (pg_order_awaiting_payment()). It says nothing about
+ * who may come in: a ticket goes out before the payment. Pure but for the
+ * settings its reader asks.
+ *
+ * @param array $ticket the ticket with pg_check_in_payment_columns_sql() and
+ *                      its order's status, as order_status or status
+ * @return bool|null null when it is not told: a void ticket, which lets
+ *                   nobody in, and an order that is gone or was not read.
+ *                   false says that nothing is awaited, which is not "paid":
+ *                   an order with nothing to pay is false too
+ */
+function pg_check_in_awaiting_payment(array $ticket)
+{
+    if (((string) ($ticket['state'] ?? '') === 'void') || !isset($ticket['paid_at'])) {
+        return null;
+    }
+
+    return pg_order_awaiting_payment(array('status' => (string) ($ticket['order_status'] ?? ($ticket['status'] ?? ''))) + $ticket);
+}
+
+/**
+ * The words of that mark, as the orders list's pill has them: neither the
+ * amount nor the way of payment.
+ *
+ * @param array|null $ticket
+ * @return string '' for a ticket without the mark
+ */
+function pg_check_in_awaiting_text($ticket)
+{
+    return (is_array($ticket) && (pg_check_in_awaiting_payment($ticket) === true)) ? lang('Awaiting Payment') : '';
+}
+
+/**
  * A ticket as a row of the list.
  *
  * @param array $ticket a ticket of pg_check_in_list()
  * @return array id, line (tickets of one line change their "came" together),
  *               name, of (booked by, ticket 1 of 2, the order), came ('' for
- *               a reservation of one place), state, pill, tone, note
+ *               a reservation of one place), state, pill, tone, note,
+ *               awaiting (pg_check_in_awaiting_text())
  */
 function pg_check_in_row_out(array $ticket)
 {
@@ -364,6 +414,7 @@ function pg_check_in_row_out(array $ticket)
         'pill'  => ($state === 'used') ? lang('Checked in') : (($state === 'void') ? lang('Voided') : ''),
         'tone'  => ($state === 'used') ? 'teal' : (($state === 'void') ? 'rose' : 'gray'),
         'note'  => ($state === 'used') ? pg_check_in_used_text($ticket) : (($state === 'void') ? pg_check_in_void_text($ticket) : ''),
+        'awaiting' => pg_check_in_awaiting_text($ticket),
     );
 }
 
@@ -484,6 +535,7 @@ function pg_check_in_export_row(array $ticket)
         $used ? lang('Checked in') : (($state === 'void') ? lang('Voided') : lang('Not checked in')),
         ($used && ((int) $ticket['used_at'] > 0)) ? pg_csv_export_time((int) $ticket['used_at']) : '',
         $used ? (string) ($ticket['used_by_name'] ?? '') : '',
+        pg_check_in_awaiting_text($ticket),
     );
 }
 
@@ -492,7 +544,7 @@ function pg_check_in_export_row(array $ticket)
  */
 function pg_check_in_export_headings()
 {
-    return array(lang('Guest'), lang('Booked by'), lang('Order'), lang('Ticket'), lang('Tickets'), lang('Status'), lang('Checked in at'), lang('Checked in by'));
+    return array(lang('Guest'), lang('Booked by'), lang('Order'), lang('Ticket'), lang('Tickets'), lang('Status'), lang('Checked in at'), lang('Checked in by'), lang('Payment'));
 }
 
 /**

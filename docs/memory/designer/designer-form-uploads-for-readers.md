@@ -17,10 +17,10 @@ description: Designed-form uploads open for visitors when a public designed reco
 
 ## What keeps it closed?
 - Filtered-out records, incomplete ones under a list or a public view, a closed filter set (missing field, unknown operator, 51st row, address filter on a record view), a private widget, a viewer filtered list, a binned, draft or unviewable page, a field the widget does not print (a list's surround only).
-- Filters only `functions.php` builds: a standard field, the viewer or their e-mail, a date in the site's format, a reference field "is (not) equal to" a value.
+- Built for messages only: a standard field, the viewer or their e-mail, a date in the site's format, a reference field "is (not) equal to" a value.
 - A widget inside another shared component is not found.
 - A private upload folder stays closed (its check runs first) to all but the sender (below).
-- Comment attachments: out of scope.
+- A comment's file: [[message-file-readers]].
 
 ## When does the sender of a record open its files?
 - `pg_record_file_own_access($file, $user)` (#17755), asked only where a signed-in visitor would get 403 (private folder or attachment). `forms.user_id` is the visitor (no e-mail match); the field is not office use only; the form's page is not binned or a draft.

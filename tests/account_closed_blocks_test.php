@@ -33,6 +33,13 @@ if (!defined('BASE_CURRENCY_SYMBOL')) {
 	define('BASE_CURRENCY_SYMBOL', '$');
 }
 
+// What the volunteering card's times and addresses are written with.
+foreach (array('DATE_FORMAT' => 'day_month', 'TIME_FORMAT' => 'twenty_four_hours', 'OUTPUT_PATH' => '/', 'OUTPUT_SOFTWARE_DIRECTORY' => 'pinegrap') as $constant => $value) {
+	if (!defined($constant)) {
+		define($constant, $value);
+	}
+}
+
 function account_blocks_test_source()
 {
 	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
@@ -64,7 +71,8 @@ function account_blocks_test_run($expr)
 		. "function createNode(type, props, children) { return { type: type, props: props || {}, children: children || [] }; }\n";
 	foreach (array('_sdPartEl', '_sdPartWhen', '_sdPartSentence', '_sdAccountPart', '_sdAccountOrderHistoryHtml', '_sdAccountBookingsHtml',
 		'_sdAccountSubscriptionsHtml', '_sdAccountSubscriptionActionsHtml', '_sdAccountSubscriptionAddressHtml', '_sdAccountCreditCardsHtml', '_sdAccountStoreCreditHtml',
-		'_sdAccountTicketsHtml', '_sdAccountRequestsHtml', '_sdAccountReferralHtml', '_sdAccountReferralLinkHtml', '_sdSentenceIsMark') as $fn) {
+		'_sdAccountTicketsHtml', '_sdAccountRequestsHtml', '_sdAccountReferralHtml', '_sdAccountReferralLinkHtml',
+		'_sdAccountVolunteeringPart', '_sdAccountVolunteerList', '_sdSentenceIsMark') as $fn) {
 		$script .= account_blocks_test_function($source, $fn) . "\n";
 	}
 	$script .= 'console.log(JSON.stringify(' . $expr . '));';
@@ -180,10 +188,10 @@ function account_blocks_test_text($html)
 }
 
 // A part of the my account widget drawn with its lists filled from $rows.
-function account_blocks_test_draw($section, $rows, $flags, $sections = array(), $values = array())
+function account_blocks_test_draw($section, $rows, $flags, $sections = array(), $values = array(), $tree = null)
 {
 	static $sid = 70;
-	$tree = array('type' => 'root', 'props' => array(), 'children' => pg_acct_part($section));
+	$tree = ($tree !== null) ? $tree : array('type' => 'root', 'props' => array(), 'children' => pg_acct_part($section));
 	pg_cf_apply_section_bindings($tree, $sections);
 	_eo_apply_visibility_bindings($tree, $flags);
 	$scope = pg_sw_finish_open(array('sid' => ++$sid, 'kind' => 'my_account', 'email' => false));
@@ -222,7 +230,7 @@ function account_blocks_test_subscriptions_as_development_printed($rows, $action
 
 		$html .= '<div class="list-group-item">'
 			. '<div class="d-flex flex-wrap justify-content-between align-items-center gap-2">'
-			. '<span class="fw-semibold">' . h((string) $row['product_name']) . '</span>'
+			. '<span class="fw-semibold text-break">' . h((string) $row['product_name']) . '</span>'
 			. '<span>' . h(trim(pg_format_number($amount / 100, 2) . ' ' . (string) $row['currency'])) . '</span>'
 			. '</div>'
 			. '<div class="small text-body-secondary">'
@@ -486,7 +494,7 @@ function account_blocks_test_tickets()
 }
 
 // Requests in each state, answered and not.
-function account_blocks_test_requests()
+function account_blocks_test_requests($proven = true)
 {
 	$row = array('created_at' => 1700000000, 'last_in_at' => 1700000000);
 
@@ -494,7 +502,7 @@ function account_blocks_test_requests()
 		array('id' => 9, 'subject' => 'Broken <b>mug</b> & lid', 'status' => 'waiting', 'last_out_at' => 1700049600) + $row,
 		array('id' => 8, 'subject' => 'My address', 'status' => 'open', 'last_out_at' => 0) + $row,
 		array('id' => 7, 'subject' => 'Late parcel', 'status' => 'closed', 'last_out_at' => 1700049600) + $row,
-	), str_repeat('k', 64), '/support_request.php', 'd.m.Y');
+	), str_repeat('k', 64), '/support_request.php', 'd.m.Y', $proven);
 }
 
 // The opened tickets and requests say what the sections say, in their classes.
@@ -568,6 +576,27 @@ function test_account_blocks_ticket_request_twins()
 	pg_assert_same(json_decode(json_encode(pg_acct_part('requests')), true), $drawn[1], 'the requests part');
 	pg_assert_same(pg_event_tickets_account_html($tickets), $drawn[2], 'the tickets section');
 	pg_assert_same(pg_support_request_account_html($requests), $drawn[3], 'the requests section');
+}
+
+// An account whose address is not proven: the opened list says what the
+// section says, without a link, and the editor draws the section as the site.
+function test_account_blocks_requests_without_links()
+{
+	$requests = account_blocks_test_requests(false);
+	$note = 'Sent to a***@example.com & kept.';
+	$section = pg_support_request_account_html($requests, $note);
+	$tree = array('type' => 'root', 'props' => array(), 'children' => pg_acct_part('requests'));
+	pg_support_request_account_unlink($tree, $note);
+	$opened = account_blocks_test_draw('requests', pg_sw_list_account_request_rows(7, $requests), array('has_requests' => true), array(), array(), $tree);
+	pg_assert_same(account_blocks_test_text($section), account_blocks_test_text($opened), 'the same words');
+	foreach (array('<a', 'href', 'list-group-item-action') as $absent) {
+		pg_assert_false(strpos($section . $opened, $absent) !== false, 'nothing to press: ' . $absent);
+	}
+	pg_assert_same(2, substr_count($opened, lang('Answered by e-mail')), 'the two that were answered');
+	$drawn = account_blocks_test_run('_sdAccountRequestsHtml(' . json_encode(pg_sw_list_account_request_rows(7, $requests)['account.requests'][7]) . ', ' . json_encode($note) . ')');
+	if ($drawn !== null) {
+		pg_assert_same($section, $drawn, 'the twin');
+	}
 }
 
 // The list is known to the editor, with a card, a second row and a starter.
@@ -961,4 +990,259 @@ function test_account_blocks_wiring()
 	pg_assert_contains("customName: _sdT('Store credit') }, _sdAccountPart('store_credit')),", $js);
 	pg_assert_contains("['has_subscriptions', _sdT('The member has subscriptions')]", $js);
 	pg_assert_contains("'__subscription_actions_html', '__schedule_period_options_html',", $js);
+}
+
+// The member's volunteer programmes as pg_volunteer_self_view() reads them: an
+// open one with every part, a paused one with nothing, one applied for, one
+// the member paused; names, notes and roles that need escaping.
+function account_blocks_test_volunteering()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_volunteering.php');
+	$shift = function ($id, $note = '') {
+		return array('id' => $id, 'start' => '2027-01-0' . $id . ' 14:00:00', 'end' => '2027-01-0' . $id . ' 18:00:00', 'place' => 'Depot & "yard"', 'note' => $note);
+	};
+	$signup = function ($id, $state, $offered, $swap, $asked, $actions, $note = '') use ($shift) {
+		return array('id' => $id * 10, 'shift_id' => $id, 'role' => 'r1', 'state' => $state, 'offered_at' => $offered, 'swap_from' => $swap, 'asked' => $asked,
+			'actions' => $actions, 'shift' => $shift($id, $note));
+	};
+	$programme = function ($name, $state, $documents, $channels) {
+		return array('id' => 1, 'name' => $name, 'state' => $state, 'roles' => array('r1' => array('name' => 'Driver <b>', 'documents' => $documents)), 'call_channels' => $channels);
+	};
+	$volunteer = function ($id, $state) {
+		return array('id' => $id, 'state' => $state, 'calls' => '1', 'call_channel' => 'sms');
+	};
+
+	return array(
+		array('programme' => $programme('Food <i>bank</i> & more', 'open', array('Licence'), array('email', 'sms')), 'volunteer' => $volunteer(4, 'active'), 'approved_minutes' => 450,
+			'mine' => array(
+				$signup(1, 'signed', 0, 0, false, array('cancel', 'offer'), 'Bring <gloves>'),
+				$signup(2, 'signed', 5, 0, false, array('keep')),
+				$signup(3, 'signed', 5, 0, true, array()),
+				$signup(4, 'waiting', 0, 0, false, array('cancel')),
+				$signup(5, 'waiting', 0, 7, false, array('cancel')),
+			),
+			'open' => array(
+				array('shift' => $shift(6, 'Heavy > light'), 'choices' => array(array('action' => 'sign_up', 'role' => 'r1', 'signup' => 0), array('action' => 'waitlist', 'role' => 'r1', 'signup' => 0))),
+				array('shift' => $shift(7), 'choices' => array(array('action' => 'take', 'role' => 'r1', 'signup' => 3))),
+			),
+			'documents' => array(
+				array('kind' => 'Licence <A>', 'valid_until' => '2099-12-31', 'file_name' => 'volunteer-doc-4-ab.pdf'),
+				array('kind' => 'First aid', 'valid_until' => '2020-01-31', 'file_name' => ''),
+				array('kind' => 'Training', 'valid_until' => null, 'file_name' => null),
+			)),
+		array('programme' => $programme('Park', 'paused', array(), array()), 'volunteer' => $volunteer(5, 'active'), 'approved_minutes' => 0, 'mine' => array(), 'open' => array(), 'documents' => array()),
+		array('programme' => $programme('Museum', 'open', array('Licence'), array('email')), 'volunteer' => $volunteer(6, 'applied'), 'approved_minutes' => 0, 'mine' => array(), 'open' => array(), 'documents' => array()),
+		array('programme' => $programme('Library', 'open', array(), array()), 'volunteer' => $volunteer(7, 'paused'), 'approved_minutes' => 0, 'mine' => array(), 'open' => array(), 'documents' => array()),
+		array('programme' => $programme('Kitchen', 'open', array(), array()), 'volunteer' => $volunteer(8, 'active'), 'approved_minutes' => 60, 'mine' => array(), 'open' => array(), 'documents' => array()),
+	);
+}
+
+// The section as development printed it.
+function account_blocks_test_volunteering_as_development_printed(array $views, array $form, array $classes)
+{
+	$c = $classes;
+	$pill = function ($label, $tone) use ($c) {
+		return '<span class="' . $c['pill'] . $c['tones'][$tone] . '">' . h($label) . '</span>';
+	};
+	$html = '';
+
+	foreach ($views as $view) {
+		$programme = $view['programme'];
+		$volunteer = $view['volunteer'];
+		$profile = array('p' => (int) $volunteer['id']);
+		$state_note = array(
+			'applied' => lang('Your application is being reviewed. You can sign up for shifts once it is approved.'),
+			'paused'  => lang('Your volunteering is paused. Ask the coordinator to make it active again.'),
+		);
+		$html .= '<section class="' . $c['box'] . '"><div class="' . $c['body'] . '">'
+			. '<h2 class="h5 mb-3">' . h($programme['name']) . '</h2>';
+
+		if (isset($state_note[$volunteer['state']])) {
+			$html .= '<p class="' . $c['meta'] . '">' . h($state_note[$volunteer['state']]) . '</p>';
+		} elseif ($programme['state'] === 'paused') {
+			$html .= '<p class="' . $c['meta'] . '">' . h(lang('This programme takes no new sign-ups for now.')) . '</p>';
+		}
+
+		$html .= '<h3 class="h6 mb-2">' . h(lang('My next shifts')) . '</h3>';
+		$rows = '';
+
+		foreach ($view['mine'] as $signup) {
+			$label = pg_volunteer_signup_label($signup);
+			$fields = $profile + array('shift' => (int) $signup['shift_id']);
+			$buttons = '';
+
+			foreach ($signup['actions'] as $action) {
+				if ($action === 'cancel') {
+					// A waiting row with swap_from asks to take an offered
+					// place: it is no waitlist place.
+					$leave = ((int) $signup['swap_from'] > 0) ? lang('Withdraw my request') : lang('Leave the waitlist');
+					$buttons .= _pg_volunteer_page_button($form, $c['danger'], ($signup['state'] === 'waiting') ? $leave : lang('Cancel'), $fields + array('action' => 'cancel'),
+						($signup['state'] === 'signed') ? lang('Cancel this shift? Your place goes to the next volunteer.') : '');
+				} elseif ($action === 'offer') {
+					$buttons .= _pg_volunteer_page_button($form, $c['quiet'], lang('Offer my place'), $fields + array('action' => 'offer'));
+				} elseif ($action === 'keep') {
+					$buttons .= _pg_volunteer_page_button($form, $c['quiet'], lang('Keep my place'), $fields + array('action' => 'keep'));
+				}
+			}
+
+			$rows .= '<div class="' . $c['item'] . '"><span><span class="fw-semibold">' . h(pg_volunteer_shift_when($signup['shift'])) . '</span>'
+				. '<span class="d-block ' . $c['meta'] . '">' . h(pg_volunteer_role_name($programme, $signup['role'])) . ' ' . $pill($label[0], $label[1]) . '</span>'
+				. (((string) ($signup['shift']['note'] ?? '') !== '') ? '<span class="d-block ' . $c['meta'] . '">' . h($signup['shift']['note']) . '</span>' : '') . '</span>'
+				. (($buttons !== '') ? '<span class="d-flex flex-wrap gap-2">' . $buttons . '</span>' : '') . '</div>';
+		}
+
+		$html .= ($rows !== '') ? '<div class="' . $c['list'] . '">' . $rows . '</div>' : '<p class="' . $c['meta'] . '">' . h(lang('No shifts yet.')) . '</p>';
+
+		if (($programme['state'] === 'open') && ($volunteer['state'] === 'active')) {
+			$html .= '<h3 class="h6 mb-2">' . h(lang('Shifts for you')) . '</h3>';
+			$rows = '';
+			$words = array('sign_up' => lang('Sign up'), 'waitlist' => lang('Join the waitlist'), 'take' => lang('Take this place'));
+
+			foreach ($view['open'] as $open) {
+				$buttons = '';
+
+				foreach ($open['choices'] as $choice) {
+					$buttons .= _pg_volunteer_page_button($form, ($choice['action'] === 'sign_up') ? $c['fill'] : $c['quiet'], $words[$choice['action']] . ' · ' . pg_volunteer_role_name($programme, $choice['role']),
+						$profile + array('shift' => (int) $open['shift']['id'], 'action' => $choice['action'], 'role' => $choice['role'], 'target' => (int) $choice['signup']));
+				}
+
+				$rows .= '<div class="' . $c['item'] . '"><span><span class="fw-semibold">' . h(pg_volunteer_shift_when($open['shift'])) . '</span>'
+					. (($open['shift']['note'] !== '') ? '<span class="d-block ' . $c['meta'] . '">' . h($open['shift']['note']) . '</span>' : '') . '</span>'
+					. '<span class="d-flex flex-wrap gap-2">' . $buttons . '</span></div>';
+			}
+
+			$html .= ($rows !== '') ? '<div class="' . $c['list'] . '">' . $rows . '</div>' : '<p class="' . $c['meta'] . '">' . h(lang('No shifts for you right now.')) . '</p>';
+		}
+
+		if ($volunteer['state'] === 'active') {
+			$html .= '<h3 class="h6 mb-2">' . h(lang('Hours')) . '</h3>'
+				. '<p class="' . $c['meta'] . '">' . h(lang('At your shift, scan the QR poster of your place to check in and out.')) . ' <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/volunteer_check_in.php') . '">' . h(lang('Scan the poster')) . '</a></p>'
+				. '<p class="' . $c['meta'] . '">' . h(lang(array('string' => 'Approved hours this year: {var:1}.', 'vars' => array(pg_volunteer_hours_number($view['approved_minutes']))))) . ' <a href="' . h(pg_volunteer_certificate_url(array('p' => (int) $profile['p']))) . '" target="_blank" rel="noopener">' . h(lang('Get my certificate')) . '</a></p>'
+				. pg_volunteer_page_hours_values($form, $c, $profile, 0)['form_html'];
+		}
+
+		$kinds = pg_volunteer_programme_kinds($programme);
+
+		if ($view['documents'] || $kinds) {
+			$html .= '<h3 class="h6 mb-2">' . h(lang('My documents')) . '</h3>';
+			$rows = '';
+
+			foreach ($view['documents'] as $document) {
+				// The volunteer's own file, opened through get_file.php's
+				// volunteer door.
+				$open = ((string) ($document['file_name'] ?? '') !== '')
+					? ' <a class="' . $c['link'] . '" href="' . h(OUTPUT_PATH . encode_url_path($document['file_name'])) . '" target="_blank" rel="noopener">' . h(lang('Open it')) . '</a>'
+					: '';
+				$date = pg_volunteer_document_date_text($document['valid_until'], date('Y-m-d'));
+				$rows .= '<div class="' . $c['item'] . '"><span>' . h($document['kind']) . $open . '</span><span class="' . ($date[1] ? $c['expired'] : $c['meta']) . '">'
+					. h($date[0]) . '</span></div>';
+			}
+
+			$html .= ($rows !== '') ? '<div class="' . $c['list'] . ' mb-0">' . $rows . '</div>' : '<p class="' . $c['meta'] . ' mb-0">' . h(lang('No documents yet.')) . '</p>';
+			$html .= pg_volunteer_doc_form_html($form, $c, $volunteer, $kinds);
+		}
+
+		$calls = pg_volunteer_calls_form_html($form, $c, $volunteer, $programme['call_channels']);
+		$html .= ($calls !== '') ? '<h3 class="h6 mt-5 mb-2">' . h(lang('Shift calls')) . '</h3>' . $calls
+			. '<p class="' . $c['meta'] . ' mt-2 mb-0">' . h(lang('The reminder the day before your shift comes either way.')) . '</p>' : '';
+		$moves = pg_volunteer_self_move_html($form, $c, $volunteer);
+		$html .= ($moves !== '') ? '<div class="d-flex flex-wrap gap-2 mt-5">' . $moves . '</div>' : '';
+		$html .= '</div></section>';
+	}
+
+	return $html;
+}
+
+// The section and the volunteer's own page print what they printed.
+function test_account_blocks_volunteering_section_unchanged()
+{
+	$views = account_blocks_test_volunteering();
+	$form = array('action' => '/pinegrap/volunteer.php', 'hidden' => '<input type="hidden" name="token" value="t">');
+	foreach (array('the site' => pg_volunteer_page_site_classes(), 'the signed page' => pg_volunteer_page_secure_classes()) as $look => $classes) {
+		pg_assert_same(account_blocks_test_volunteering_as_development_printed($views, $form, $classes), pg_volunteer_page_html($views, $form, $classes), $look);
+	}
+	$programmes = pg_volunteer_account_programmes($views, '/my-account');
+	pg_assert_same(5, substr_count(pg_volunteer_account_html($programmes), 'pg-sw-volunteering'), 'a card a programme');
+	pg_assert_same('', pg_volunteer_account_html(array()), 'nothing without a programme');
+}
+
+// The opened part prints the section's words, classes, links and forms.
+function test_account_blocks_volunteering_part()
+{
+	foreach (array_merge(array(account_blocks_test_volunteering()), array_map(function ($view) {
+		return array($view);
+	}, account_blocks_test_volunteering())) as $views) {
+		$programmes = pg_volunteer_account_programmes($views, '/my-account');
+		$name = count($views) . ' ' . $views[0]['programme']['name'];
+		$old = str_replace('list-group mb-3 mb-0', 'list-group mb-3', pg_volunteer_account_html($programmes));
+		$new = account_blocks_test_draw('volunteering', pg_sw_list_account_volunteer_rows(7, $programmes), array('has_volunteering' => true));
+		// Each row's ids are made its own on the page.
+		$new = preg_replace('/_pgw\d+r\d+/', '', $new);
+		pg_assert_same(account_blocks_test_text($old), account_blocks_test_text($new), $name . ': the same words');
+		preg_match_all('/class="([^"]*)"/', $old, $m);
+		foreach (array_unique($m[1]) as $class) {
+			pg_assert_same(substr_count($old, 'class="' . $class . '"'), substr_count($new, 'class="' . $class . '"'), $name . ': class ' . $class);
+		}
+		preg_match_all('/href="[^"]*"/', $old, $m);
+		foreach ($m[0] as $href) {
+			pg_assert_same(substr_count($old, $href), substr_count($new, $href), $name . ': ' . $href);
+		}
+		preg_match_all('#<form.*?</form>#s', $old, $m);
+		foreach ($m[0] as $form) {
+			pg_assert_contains($form, $new, $name . ': the form as the server prints it');
+		}
+	}
+	pg_assert_same('', trim(account_blocks_test_draw('volunteering', pg_sw_list_account_volunteer_rows(7, array()), array('has_volunteering' => false))), 'nothing without a programme');
+}
+
+// The rows carry exactly their source's tokens, raw, a card's lists under its volunteer.
+function test_account_blocks_volunteering_rows()
+{
+	$filed = pg_sw_list_account_volunteer_rows('7', pg_volunteer_account_programmes(account_blocks_test_volunteering(), '/my-account'));
+	pg_assert_same(array(7), array_keys($filed['account.volunteer_programmes']), 'filed under the account');
+	foreach ($filed as $source => $keys) {
+		foreach ($keys as $rows) {
+			foreach ($rows as $row) {
+				pg_assert_same(array_column(pg_sw_list_sources()[$source]['tokens'], 0), array_keys($row), $source . ': exactly the source\'s tokens');
+			}
+		}
+	}
+	pg_assert_same(array(4, 5, 6, 7, 8), array_keys($filed['account.volunteer_shifts']), 'by the programme\'s volunteer');
+	pg_assert_same('Food <i>bank</i> & more', $filed['account.volunteer_programmes'][7][0]['__volunteer_programme'], 'raw, escaped once by the pass');
+	pg_assert_same(array('success', 'warning', 'info', 'warning', 'info'), array_column($filed['account.volunteer_shifts'][4], '__volunteer_shift_tone'));
+	pg_assert_same(array('1', '1', '', '1', '1'), array_column($filed['account.volunteer_shifts'][4], '__volunteer_shift_has_actions'));
+	pg_assert_same(array('', '1', ''), array_column($filed['account.volunteer_documents'][4], '__volunteer_document_is_expired'));
+	foreach ($filed as $keys) {
+		foreach ($keys as $rows) {
+			foreach ($rows as $row) {
+				foreach ($row as $token => $value) {
+					if (substr($token, -5) === '_html') pg_assert_true(isset(pg_sw_raw_token_keys()[$token]), $token . ' is markup');
+				}
+			}
+		}
+	}
+}
+
+// The editor builds the same part, starts each list from it and knows the sources.
+function test_account_blocks_volunteering_twin()
+{
+	$js = account_blocks_test_source();
+	$sources = array('account.volunteer_programmes', 'account.volunteer_shifts', 'account.volunteer_offers', 'account.volunteer_documents');
+	foreach ($sources as $source) {
+		$from = (int) strpos($js, "\n        '" . $source . "': {");
+		pg_assert_true($from > 0, 'the editor knows ' . $source);
+		$block = substr($js, $from, (int) strpos($js, "\n        },", $from) - $from);
+		foreach (pg_sw_list_sources()[$source]['tokens'] as $pair) {
+			pg_assert_contains("['" . $pair[0] . "',", $block, 'the editor offers ' . $pair[0]);
+		}
+		pg_assert_contains("extra: { listSource: '" . $source . "' }", $js, 'in the palette');
+		pg_assert_contains("'l:" . $source . "': {", $js, 'found by its words');
+	}
+	$drawn = account_blocks_test_run('[_sdAccountPart("volunteering"), ' . json_encode(array_slice($sources, 1))
+		. '.map(function (s) { var box = _sdAccountVolunteerList(_sdAccountPart("volunteering")[0], s); return [box.props.tag, box.children[0].props.source]; })]');
+	if ($drawn === null) {
+		return;
+	}
+	pg_assert_same(json_decode(json_encode(pg_acct_part('volunteering')), true), $drawn[0], 'the part');
+	pg_assert_same(array(array('div', $sources[1]), array('div', $sources[2]), array('div', $sources[3])), $drawn[1], 'a list starts as the box around it');
 }

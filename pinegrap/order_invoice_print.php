@@ -193,6 +193,9 @@ $order_state = pg_order_customer_state_of($order);
 // The seller's address, under its name.
 $seller_lines = pg_order_summary_seller_lines($company);
 
+// Whether the order's prices hold their tax: it is then said, not added.
+$include_tax = pg_order_include_tax($order_id);
+
 // The captions of the totals rows (pg_order_print_totals()).
 $total_labels = array(
     'subtotal'            => lang('Subtotal'),
@@ -274,7 +277,7 @@ header('Content-Type: text/html; charset=utf-8');
             <?php endif; ?>
             <?php foreach ($seller_lines as $seller_line): ?>
                 <div class="to"><?= pg_rtl_isolate(h($seller_line)) ?></div>
-            <?php endforeach; ?>
+            <?php endforeach; ?><?= ($company['phone'] !== '') ? '<div class="to">' . pg_organization_phone_html($company['phone'], false) . "</div>\n" : '' ?>
         </div>
         <div class="meta">
             <strong><?= pg_rtl_isolate(h('#' . (string)$order['order_number'])) ?></strong>
@@ -344,8 +347,10 @@ header('Content-Type: text/html; charset=utf-8');
     </table>
 
     <div class="totals">
-        <?php foreach (pg_order_print_totals($order) as $total_row): ?>
-            <div class="row<?= $total_row['grand'] ? ' grand' : '' ?>"><span><?= h($total_labels[$total_row['key']]) ?></span><span><bdi dir="ltr"><?= $total_row['negative'] ? '-' : '' ?><?= h($fmt($total_row['amount'])) ?></bdi></span></div>
+        <?php foreach (pg_order_print_totals($order) as $total_row):
+            $total_amount = '<bdi dir="ltr">' . ($total_row['negative'] ? '-' : '') . h($fmt($total_row['amount'])) . '</bdi>';
+        ?>
+            <div class="row<?= $total_row['grand'] ? ' grand' : '' ?>"><span><?= h($total_labels[$total_row['key']]) ?></span><span><?= ($total_row['key'] === 'tax') ? pg_order_tax_words($include_tax, $total_row['amount'], $total_amount) : $total_amount ?></span></div>
         <?php endforeach; ?>
         <?php if ((int)$order['payment_installment'] > 1): ?>
             <div class="row" style="font-size:.85rem;color:#6c757d">

@@ -33,6 +33,10 @@
            .is_internet_sale .payment_method_label .payment_date
            .shipment_date .carrier_title .carrier_vkn .web_address .notes
            .is_purchase .supplier_invoice_no .supplier_invoice_date
+           .has_waybills .waybills
+  waybills (list) .text is the number of a delivery note the goods of the
+  invoice's order went with, in the order they were issued; .next is set on
+  every one but the first
   lines    (list) .no .description .product_code .quantity .unit .unit_name
            .unit_price .discount
            .has_discount .base .tax_rate .tax .total .withholding
@@ -50,6 +54,7 @@
            .has_discount .has_shipping .has_surcharge .has_gift_card
            .has_withholding .has_tax2
   label    .invoice_no .invoice_date .due_date .returned_invoice .order_no
+           .waybill_no
            .order .currency .exchange_rate .exchange_rate_date .tax_id .account_tax_id
            .tax_office .bill_to .description .product_code .quantity
            .unit_price .discount
@@ -130,7 +135,7 @@
                 {{#seller.vkn}}{{label.tax_id}}: <b>{{seller.vkn}}</b>{{/seller.vkn}}
                 {{#seller.tax_office}} &nbsp;{{label.tax_office}}: <b>{{seller.tax_office}}</b>{{/seller.tax_office}}<br>
                 {{#seller.web_address}}{{seller.web_address}}{{/seller.web_address}}
-                {{#seller.email}} &nbsp;{{seller.email}}{{/seller.email}}
+                {{#seller.email}} &nbsp;{{seller.email}}{{/seller.email}}{{#seller.phone}} &nbsp;<span dir="ltr">{{seller.phone}}</span>{{/seller.phone}}
             </div>
         </td>
         <td class="doc">
@@ -141,6 +146,7 @@
                 {{#invoice.due_date}}<tr><td class="k">{{label.due_date}}</td><td class="v">{{invoice.due_date}}</td></tr>{{/invoice.due_date}}
                 {{#invoice.against_number}}<tr><td class="k">{{label.returned_invoice}}</td><td class="v">{{invoice.against_number}}</td></tr>{{/invoice.against_number}}
                 {{#invoice.order_number}}<tr><td class="k">{{label.order_no}}</td><td class="v">{{invoice.order_number}}</td></tr>{{/invoice.order_number}}
+                {{#invoice.has_waybills}}<tr><td class="k">{{label.waybill_no}}</td><td class="v">{{#invoice.waybills}}{{#next}}<br>{{/next}}{{text}}{{/invoice.waybills}}</td></tr>{{/invoice.has_waybills}}
                 {{#invoice.po_number}}<tr><td class="k">{{label.po_no}}</td><td class="v">{{invoice.po_number}}</td></tr>{{/invoice.po_number}}
                 <tr><td class="k">{{label.currency}}</td><td class="v">{{invoice.currency}}</td></tr>
                 {{#invoice.is_foreign}}<tr><td class="k">{{label.exchange_rate}}</td><td class="v">{{invoice.exchange_rate}}</td></tr>

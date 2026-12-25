@@ -59,8 +59,9 @@ define('WS_QUICK_EDIT_STOCK_FIELD', 'quantity');
  * @param array  $field the catalogue's [kind, limit, label, column]
  * @param string $currency the currency a money field is in, '' for the shop's own
  * @return array name, kind, label, limit, values, labels, column; a money
- *               field counted in thousandths also has thousandths (the
- *               site's decimal mark and the sentence that tells the limit)
+ *               field also has decimal (the site's decimal mark) and, counted
+ *               in thousandths, thousandths (that mark and the sentence that
+ *               tells the limit)
  */
 function ws_quick_edit_field_meta($type, $name, $field, $currency = '')
 {
@@ -104,7 +105,11 @@ function ws_quick_edit_field_meta($type, $name, $field, $currency = '')
         'column' => ((string) $field[3] !== ''),
     );
 
-    // "1.250" is one and a quarter dinars in the box, not a thousand and more.
+    // Tells "1.250" from a thousand and more in the box.
+    if ($kind === 'money') {
+        $meta['decimal'] = pg_number_separators()['decimal'];
+    }
+
     if (($kind === 'money') && pg_currency_thousandths(($currency !== '') ? $currency : pg_shop_currency_code())) {
         $meta['thousandths'] = array('decimal' => pg_number_separators()['decimal'], 'note' => pg_currency_thousandths_note());
     }
@@ -183,6 +188,7 @@ function ws_quick_edit_js_strings()
         'qe_saved'       => lang('Saved.'),
         'qe_nothing'     => lang('Nothing changed.'),
         'qe_unread'      => ws_js_template('{var:1} cannot be read as it is typed.', 1),
+        'qe_decimals'    => ws_js_template('{var:1}: {var:2} has more than two decimals.', 2),
         'qe_stale'       => lang('The record changed meanwhile, so nothing was written.'),
         'qe_reload'      => lang('Load it again'),
         'qe_decision'    => lang('Keep it in this channel as a decision'),
@@ -478,6 +484,10 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
     }
 
     $lines = array();
+    // What the channel is told of them.
+    $told = array();
+    $channel = ((int) $channel_id > 0) ? ws_channel((int) $channel_id) : null;
+    $own = ws_ai_pk_own_talk($channel, (int) $viewer['id']);
     $warnings = array();
     $off_sale = array();
     $person = ws_person_name($viewer['id']);
@@ -515,6 +525,12 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
                 $lines[] = ((string) $field[3] === '')
                     ? $field[2] . ': “' . ws_change_show($row['type'], $item['name'], $item['to'], 120) . '”'
                     : $field[2] . ': “' . ws_change_show($row['type'], $item['name'], $item['from'], 120) . '” → “' . ws_change_show($row['type'], $item['name'], $item['to'], 120) . '”';
+
+                $says = ws_change_decision_says($row['type'], (string) $item['name'], 'update', ws_change_decision_named($viewer, $row['type'], $check['record'], $channel), $own);
+
+                if ($says !== '') {
+                    $told[] = ($says === 'label') ? ws_change_decision_label_line($field, $item['to'], $check['record']) : end($lines);
+                }
             }
         }
 
@@ -533,10 +549,9 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
 
     // Kept in the channel the drawer was opened from, as a locked decision.
     $decision_id = 0;
-    $channel = ((int) $channel_id > 0) ? ws_channel((int) $channel_id) : null;
 
     if ($decision && $channel && ws_can_post_channel($viewer, $channel)) {
-        $body = ws_quick_edit_decision_body($type, $tag, $lines);
+        $body = ws_quick_edit_decision_body($type, $tag, $told);
         $body .= $warnings ? "\n" . implode("\n", $warnings) : '';
         $goes_on = ws_off_sale_said($off_sale);
         $body .= ($goes_on !== '') ? "\n" . $goes_on : '';
@@ -1021,6 +1036,9 @@ function ws_quick_create_save($viewer, $type, $fields, $channel_id = 0, $decisio
     // (drawn as chips), the activity log gives their numbers.
     $lines = array();
     $logged = array();
+    $channel = ((int) $channel_id > 0) ? ws_channel((int) $channel_id) : null;
+    $own = ws_ai_pk_own_talk($channel, (int) $viewer['id']);
+    $told = array();
 
     foreach ($input['row']['fields'] as $item) {
         $field = ws_change_field($types[$type], (string) $item['name']);
@@ -1033,6 +1051,11 @@ function ws_quick_create_save($viewer, $type, $fields, $channel_id = 0, $decisio
         // Records the workspace tags as their tags; calendars by name.
         $lines[] = (((string) $field[0] === 'ids') && isset($types[(string) $field[1]])) ? $field[2] . ': ' . ws_change_ids_tokens($field, $item['to']) : $shown;
         $logged[] = $shown;
+        $says = ws_change_decision_says($type, (string) $item['name'], 'create', ws_change_decision_named($viewer, $type, $values, $channel), $own);
+
+        if ($says !== '') {
+            $told[] = ($says === 'label') ? ws_change_decision_label_line($field, $item['to'], null) : end($lines);
+        }
     }
 
     $now = time();
@@ -1054,14 +1077,13 @@ function ws_quick_create_save($viewer, $type, $fields, $channel_id = 0, $decisio
     log_activity(lang(array('string' => '{var:1} ({var:2}) was added in the Workspace: {var:3}', 'vars' => array($types[$type]['label'], $name, implode(', ', $logged)))), ws_quick_edit_log_name($viewer));
 
     $decision_id = 0;
-    $channel = ((int) $channel_id > 0) ? ws_channel((int) $channel_id) : null;
 
     if ($decision && $channel && ws_can_post_channel($viewer, $channel)) {
         // A contact's and a current account's decision names it by its tag
         // alone (ws_quick_edit_private()).
         $body = ws_quick_edit_private($type)
             ? lang(array('string' => '{var:1} was added.', 'vars' => array($tag)))
-            : lang(array('string' => '{var:1} was added. {var:2}', 'vars' => array($tag, implode(' · ', $lines))));
+            : lang(array('string' => '{var:1} was added. {var:2}', 'vars' => array($tag, implode(' · ', $told))));
         $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision'));
 
         if ($sent['ok']) {

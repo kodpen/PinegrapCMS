@@ -73,8 +73,31 @@ function test_checkout_zip_star_state_label()
 	}
 }
 
-// The checkout's own rows, drawn where a design has no address boxes: one
-// script for each, without the states these rows do not switch by it.
+// The state of the checkout's own rows, drawn where a design has no address
+// boxes: asked for, with a star, only where the country has states.
+function test_checkout_state_own_rows()
+{
+	$label = array('text' => 'State / Province', 'attrs' => '');
+	$with = _eo_state_row_html('billing_', 'California', array(array('CA', 'California'), array('NY', 'New York')), $label);
+	pg_assert_contains('for="billing_state_list"', $with, 'the label is the list\'s');
+	pg_assert_contains(' <span class="text-danger">*</span></label>', $with, 'with a star');
+	pg_assert_contains('<select class="form-select" id="billing_state_list" name="billing_state" required ', $with, 'the list posts and is asked for');
+	pg_assert_contains('<option value="CA" selected>California</option>', $with, 'a stored name is chosen');
+	pg_assert_contains('id="billing_state" name="" hidden ', $with, 'the text box posts nothing');
+
+	$none = _eo_state_row_html('shipping_7_', 'Du<bai', array(), $label);
+	pg_assert_contains('for="shipping_7_state"', $none, 'the label is the text box\'s');
+	pg_assert_contains(' <span class="text-danger" hidden>*</span></label>', $none, 'without a star');
+	pg_assert_contains('id="shipping_7_state" name="shipping_7_state" value="Du&lt;bai"', $none, 'the text box posts');
+	pg_assert_contains('id="shipping_7_state_list" name="" hidden ', $none, 'the list posts nothing');
+	pg_assert_same(0, substr_count($none, 'required'), 'and may stay empty');
+
+	$eo = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_express_order.php');
+	pg_assert_same(3, substr_count($eo, '_eo_state_row_html('), 'the function and both rows');
+	pg_assert_false(strpos($eo, 'toggleStateField'), 'no second script moves the pair back');
+}
+
+// One script for each of the checkout's own rows.
 function test_checkout_zip_star_own_rows()
 {
 	pg_assert_same(' <span class="text-danger" data-pg-sa-zip="billing_">*</span>', _eo_zip_star_html('billing_', true));
@@ -83,7 +106,7 @@ function test_checkout_zip_star_own_rows()
 	_eo_state_list_prefixes(null, true);
 	_eo_state_list_prefixes('billing_');
 	$html = _eo_zip_star_html('billing_', true) . _eo_zip_star_html('shipping_7_', false);
-	pg_assert_same(array('billing_' => true, 'shipping_7_' => false), _eo_state_list_script_addresses($html), 'each address once, the noted one with its states');
+	pg_assert_same(array('billing_', 'shipping_7_'), _eo_state_list_script_addresses($html), 'each address once');
 	pg_assert_same(array(), _eo_state_list_script_addresses('<p>x</p>'), 'taken');
 
 	$eo = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_express_order.php');

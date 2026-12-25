@@ -373,6 +373,7 @@ function pg_privacy_unsure_forms_url(array $account, $now)
         'payment'          => 'any',
         'answered'         => 'any',
         'recent'           => '0',
+        'sender'           => 'any',
         'advanced_filters' => 'false',
         'start_month'      => date('m', (int) $account['oldest']),
         'start_day'        => date('d', (int) $account['oldest']),

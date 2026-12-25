@@ -223,16 +223,18 @@ if (check_view_access($folder_id) == false) {
 
 /* end: check that user has access to submit this form */
 
+// The page the form was drawn on, which goes on showing what the form led to.
+$drawn_on = pg_safe_redirect_path($_POST['send_to'] ?? '', PATH . encode_url_path(get_page_name((int) $_POST['page_id'])));
+
 // if form is disabled, output error
 if (!$enabled) {
-    output_error(lang('The form is disabled.'));
+    output_error(pg_cf_late_refusal_html($drawn_on));
 }
 
 // A signed-in visitor who already sent the form is not shown it again ("If User
 // has already submitted form in the past, then show"), so a second answer is not
 // stored either: the visitor goes to the page or the message the form shows. Staff
 // who opened the form from the panel or in edit mode may send it.
-$drawn_on = pg_safe_redirect_path($_POST['send_to'] ?? '', PATH . encode_url_path(get_page_name((int) $_POST['page_id'])));
 $answered = pg_cf_answered_screen((int) $_POST['page_id'], $return_settings,
     check_edit_access($folder_id) && ((($_POST['office_use_only'] ?? '') === 'true') || pg_cf_answered_from_panel($drawn_on)));
 
@@ -246,7 +248,7 @@ if ($answered['show'] != '') {
 $application_refusal = pg_application_submit_refusal((int) $_POST['page_id']);
 
 if ($application_refusal !== '') {
-    output_error(h($application_refusal));
+    output_error(pg_cf_late_refusal_html($drawn_on, $application_refusal));
 }
 
 include_once('liveform.class.php');
@@ -898,6 +900,13 @@ if ($liveform->check_form_errors() == false) {
 
     // The signatures drawn on the form, stored after the loop.
     $signature_pending = array();
+
+    // How many options each check box field has: a box alone is one answer.
+    $box_options = array();
+
+    foreach ((array) db_items("SELECT form_field_id, COUNT(*) AS options FROM form_field_options WHERE page_id = '" . (int) $_POST['page_id'] . "' GROUP BY form_field_id") as $row) {
+        $box_options[(int) $row['form_field_id']] = (int) $row['options'];
+    }
     
     // loop through all fields
     foreach ($fields as $field_key => $field) {
@@ -933,6 +942,10 @@ if ($liveform->check_form_errors() == false) {
             $liveform->assign_field_value($field['id'], prepare_rich_text_editor_content_for_input(pg_sanitize_rich_text($liveform->get_field_value($field['id']))));
         }
         
+        if ($field['type'] == 'check box') {
+            $liveform->assign_field_value($field['id'], pg_cf_lone_box_value($liveform->get_field_value($field['id']), $box_options[(int) $field['id']] ?? 0));
+        }
+
         // if this field has multiple values (i.e. check box group or pick list)
         if (is_array($liveform->get_field_value($field['id'])) == true) {
             foreach ($liveform->get_field_value($field['id']) as $value) {
@@ -1016,13 +1029,14 @@ if ($liveform->check_form_errors() == false) {
                 // or carries its default, a designed hidden input is
                 // stored as a text box, and a field hidden through the
                 // address posts its default.
+                $contact_answer = pg_cf_opt_in_answer($field, $liveform->get_field_value($field['id']));
                 $field_asked = ($field['office_use_only'] == 0)
                     && pg_cf_type_has_options($field['type'])
                     && !(isset($send_to_query['show_' . $field['id']]) && ($send_to_query['show_' . $field['id']] === 'false'));
 
                 if (!pg_cf_contact_column($field['contact_field'])) {
                     $contact_sms_opt_in_asked = $field_asked && !isset($sms_question_dropped[$field_key]);
-                    $contact_sms_opt_in = $liveform->get_field_value($field['id']);
+                    $contact_sms_opt_in = $contact_answer;
 
                 // if contact_field is image and type is file upload we can use file id for connect to contact image
                 } else if(($field['contact_field'] == 'image') && ($field['type'] == 'file upload')){
@@ -1034,7 +1048,7 @@ if ($liveform->check_form_errors() == false) {
                     if($field['contact_field'] == 'image'){
                         $sql_update_contact .= "file_id = '0', ";
                     }
-                    $sql_update_contact .= $field['contact_field'] . " = '" . escape($liveform->get_field_value($field['id'])) . "', ";
+                    $sql_update_contact .= $field['contact_field'] . " = '" . escape($contact_answer) . "', ";
 
                     if ($field['contact_field'] == 'opt_in') {
                         $contact_opt_in_asked = $field_asked;
@@ -1043,7 +1057,7 @@ if ($liveform->check_form_errors() == false) {
                         // answer, unless staff filled the field in.
                         if (
                             pg_contact_unasked_ready()
-                            && ($field_asked || (($field['office_use_only'] == 1) && $office_use_only) || ((int) $liveform->get_field_value($field['id']) === 1))
+                            && ($field_asked || (($field['office_use_only'] == 1) && $office_use_only) || ((int) $contact_answer === 1))
                         ) {
                             $sql_update_contact .= "opt_in_unasked = '0', ";
                         }
@@ -1675,6 +1689,9 @@ if ($liveform->check_form_errors() == false) {
         pg_form_payment_start((int) $_POST['page_id'], (int) $form_id, $reference_code, $form_fee, (int) $contact_id, $submitter_email_address, (int) $user_id, $send_to);
     }
 
+    // Staff find the record in the bell, a quiz that was not passed too.
+    create_notification(array('action'=>'form_submited', 'type'=>'success','form_id'=>$form_id, 'title'=>$reference_code,'user'=>$username));
+
     // A quiz that was not passed: back to the form with a notice.
     if (!$quiz_passed) {
         $quiz_notice = lang(array('string'=>'The quiz was submitted successfully, however you did not pass the quiz. Your score was {var:1}%.','vars'=>$quiz_score));
@@ -1749,11 +1766,6 @@ if ($liveform->check_form_errors() == false) {
 
         header('Location: ' . $url);
     }
-    //create Submit form notification.
-    create_notification(array('action'=>'form_submited', 'type'=>'success','form_id'=>$form_id, 'title'=>$reference_code,'user'=>$username));
-
-    
-
 
 // else an error does exist
 } else {

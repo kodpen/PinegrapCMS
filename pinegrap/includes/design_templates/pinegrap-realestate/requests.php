@@ -462,7 +462,7 @@ $file_link = function ($field, $sample) use ($link, $span, $bind) {
     return array(
         $span($sample, 'pg-field-value d-none', lang('Value'), $bind($field)),
         $link($sample, '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-            '_bindings' => array('href' => $field, 'text' => $field))),
+            '_bindings' => array('href' => $field, 'text' => $field . '__file_name'))),
     );
 };
 
@@ -643,8 +643,12 @@ $mail_valuation = function () use ($mail_box, $mail_line, $span, $bind, $area_ti
         $mail_line(lang('Valuation for'), array($span(lang('To sell'), '', lang('Valuation for'), $bind('purpose')))),
         $mail_line(lang('Neighbourhood'), array($span($area_titles[0], '', lang('Neighbourhood'), $bind('area')))),
         $mail_line(lang('Property type'), array($span($type_titles[0], '', lang('Property type'), $bind('property_type')))),
+        $mail_line(lang('Bedrooms'), array($span('2', '', lang('Bedrooms'), $bind('bedrooms')))),
+        $mail_line(lang('Size (m²)'), array($span('95', '', lang('Size (m²)'), $bind('size')))),
         $mail_line(lang('Agent'), array($span($agent_choices[0], '', lang('Agent'), $bind('agent')))),
         $mail_line(lang('Time of day'), array($span($time_windows[0], '', lang('Time'), $bind('preferred_time')))),
+        $mail_line(lang('Best way to reach you'), array($span(lang('Phone'), '', lang('Best way to reach you'), $bind('contact_method')))),
+        $mail_line(lang('Photos or papers'), array($span('floor-plan.pdf', '', lang('Value'), $bind('documents__file_name')))),
     ), lang('Valuation'));
 };
 $sample_viewing_note = lang('We would like to see the flat on a weekday evening, if possible with a look at the storage room.');
@@ -750,6 +754,8 @@ $request_widgets = array(
                             $detail(lang('Time of day'), '', lang('Time'), $bound($time_windows[0], 'preferred_time')),
                             $detail(lang('Best way to reach you'), '', lang('Contact by'), $bound(lang('Phone'), 'contact_method')),
                             $detail(lang('Client'), '', lang('Client'), $person_name(), true),
+                            $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                            $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                             $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
                         )),
                     )),
@@ -835,6 +841,9 @@ $request_widgets = array(
                             $detail(lang('Time of day'), '', lang('Time'), $bound($time_windows[0], 'preferred_time')),
                             $detail(lang('Client'), '', lang('Client'), $person_name(), true),
                             $detail(lang('Photos or papers'), 'text-break', lang('Documents'), $file_link('documents', 'floor-plan.pdf'), true),
+                            $detail(lang('Best way to reach you'), '', lang('Contact by'), $bound(lang('Phone'), 'contact_method')),
+                            $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                            $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                             $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
                         )),
                     )),

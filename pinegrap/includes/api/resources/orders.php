@@ -25,6 +25,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 }
 
 require_once(dirname(dirname(__FILE__)) . '/outbound/webhooks.php');
+require_once(dirname(__FILE__) . '/order_answers.php');
 
 // The store's own vocabulary, spelled the way the column spells it.
 //
@@ -84,6 +85,10 @@ function api_order_present($row, $items = null, $shipments = null) {
 		// The currency every amount of the order is in: the one it is kept
 		// and charged in, the base currency for an order without one.
 		'currency' => pg_order_amount_currency($row, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''),
+		// Whether the lines' prices hold their tax, as the order was placed:
+		// totals.tax is then a part of totals.total and not added to it. Null
+		// on a site without the column (2026.11.0).
+		'prices_include_tax' => array_key_exists('prices_include_tax', $row) ? ((int)$row['prices_include_tax'] === 1) : null,
 		'totals' => array(),
 		// paid_with: a card order's card brand, or the method that paid it
 		// (iDEAL, Klarna, BLIK, ...) as orders.card_type keeps it; '' for
@@ -363,7 +368,7 @@ function api_order_shipment_answers_present($rows, $base_url = '/') {
 // awaiting_payment, payment_driver payment.provider).
 function api_order_state_columns() {
 
-	return array('type', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at', 'gift_card_short', 'payment_driver', 'notes');
+	return array('type', 'prices_include_tax', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at', 'gift_card_short', 'payment_driver', 'notes');
 
 }
 
@@ -739,6 +744,8 @@ function api_order_full($id) {
 
 	$answers = api_order_item_answers($id);
 
+	$correctable = api_order_answers_correctable($id, array_keys($answers));
+
 	$components = pg_pick_pack_bundle_components(array_column($item_rows, 'id'));
 
 	foreach ($item_rows as $item) {
@@ -761,6 +768,9 @@ function api_order_full($id) {
 			// until its product is out.
 			'access_from'    => pg_preorder_access_from($item, $row),
 			'answers'        => isset($answers[(int)$item['id']]) ? $answers[(int)$item['id']] : array(),
+			// What POST /orders/{id}/answers takes for them, and of which piece.
+			'answer_fields'  => isset($correctable[(int)$item['id']]) ? $correctable[(int)$item['id']]['fields'] : array(),
+			'answer_units'   => isset($correctable[(int)$item['id']]) ? $correctable[(int)$item['id']]['units'] : array(),
 			'components'     => api_order_item_components_present(
 				isset($components[(int)$item['id']]) ? $components[(int)$item['id']] : array(), $item['quantity'])
 		);
@@ -1317,7 +1327,7 @@ function api_orders_cancel_booking_answer($result) {
 
 	return array(
 		'booking'      => api_order_booking_present($result['facts']),
-		'booking_note' => $notices[0]['text']
+		'booking_note' => implode(' ', array_column($notices, 'text'))
 	);
 
 }
@@ -2021,7 +2031,7 @@ function api_return_stock_moves_present($changes) {
 // it, otherwise the text given). reason_label is null for a code this version
 // has no name for. refund is api_order_return_refund_present()'s, withdrawal
 // api_order_return_withdrawal_present()'s, from $windows: the deliveries'
-// withdrawal windows, prepared once per request by api_order_return_windows().
+// return windows, prepared once per request by api_order_return_windows().
 function api_order_return_present($row, $reasons = null, $windows = array()) {
 
 	if ($reasons === null) {
@@ -2076,7 +2086,10 @@ function api_order_return_present($row, $reasons = null, $windows = array()) {
 		// /returns?modified_since= walks; null before the step adds it.
 		'modified_at'     => api_time(isset($row['updated_at']) ? $row['updated_at'] : 0),
 		'refund'          => api_order_return_refund_present($row),
-		'withdrawal'      => api_order_return_withdrawal_present($row, $windows)
+		'withdrawal'      => api_order_return_withdrawal_present($row, $windows),
+		// Who pays for sending the goods back, as the customer is told it:
+		// shop, customer, or null while nothing is told.
+		'return_shipping_paid_by' => api_order_return_shipping_present($row, $windows)
 	);
 
 }
@@ -2084,7 +2097,7 @@ function api_order_return_present($row, $reasons = null, $windows = array()) {
 // Whether a return came in time, as the panel's side column shows it
 // (pg_return_timing()): the day its delivery was delivered, or is taken to
 // have been (delivered_estimated: worked out from the ship date or the
-// expected delivery date), the last day of the withdrawal period, and whether
+// expected delivery date), the last day of the return period, and whether
 // the request was made by then. Read from the delivery as it is known today,
 // so a delivery date learned later moves the deadline and can change the
 // answer. null when no date is known for the delivery, when the delivery is
@@ -2114,7 +2127,22 @@ function api_order_return_withdrawal_present($row, $windows) {
 
 }
 
-// The withdrawal window of each delivery the returns name, read once per
+// Who pays for sending a return's goods back (pg_return_shipping_of()): shop,
+// customer, or null while the shop has not saved its return settings, on a
+// counter sale, and when no day is known for the delivery and it depends on it.
+function api_order_return_shipping_present($row, $windows) {
+
+	$ship_to_id = (int)$row['ship_to_id'];
+
+	$window = (is_array($windows) && isset($windows[$ship_to_id])) ? $windows[$ship_to_id] : null;
+
+	$payer = pg_return_shipping_of($row, $window)['payer'];
+
+	return ($payer !== '') ? $payer : null;
+
+}
+
+// The return window of each delivery the returns name, read once per
 // delivery (pg_return_delivery_state() as of today), so a page of an order's
 // returns asks for each delivery once. ship_to_id => pg_return_window(), or
 // null when the delivery has no date or is gone.
@@ -2356,7 +2384,7 @@ function api_orders_returns_refuse($result, $ship_to) {
 // Recorded the way My Account records a customer's request
 // (pg_return_create()), with source api and the application's owner as the
 // person who asked. By default a request recorded for the shop skips the
-// customer's timing rules, as a staff member's does: the withdrawal period,
+// customer's timing rules, as a staff member's does: the return period,
 // that the goods have left, that a delivery date is known. Staff decide on
 // the panel, which shows whether the request came in time (and so does the
 // answer's withdrawal); a delivery not yet sent is normally cancelled
@@ -2550,7 +2578,8 @@ function api_order_return_schema() {
 		'closed_at'       => 'datetime?',
 		'modified_at'     => 'datetime?',
 		'refund'          => 'OrderReturnRefund?',
-		'withdrawal'      => 'OrderReturnWithdrawal?'
+		'withdrawal'      => 'OrderReturnWithdrawal?',
+		'return_shipping_paid_by' => 'string?'
 	);
 
 }
@@ -2626,6 +2655,7 @@ function api_order_schema() {
 			'country' => 'string?'
 		),
 		'currency' => 'string',
+		'prices_include_tax' => 'boolean?',
 		'totals' => array(
 			'subtotal'  => 'integer',
 			'discount'  => 'integer',
@@ -2669,6 +2699,8 @@ function api_order_schema() {
 			'shipping'       => 'integer',
 			'access_from'    => 'date?',
 			'answers'        => array(api_order_answer_schema()),
+			'answer_fields'  => array(api_order_answer_field_schema()),
+			'answer_units'   => array(api_order_answer_unit_schema()),
 			'components'     => array(array(
 				'product_id'  => 'integer',
 				'name'        => 'string?',

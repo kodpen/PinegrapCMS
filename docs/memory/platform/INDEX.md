@@ -53,12 +53,14 @@
 - backup-upload-extraction.md: Backup archives: install-screen upload streamed into data/temp and checksum-checked; the file explorer's backup extract/upload and web-root zip extract follow the same rule plus name and size limits.
 - backups-designer-and-administrator.md: Backups: Designer and Administrator see, take and download (pg_backup_role_allowed()); the Administrator alone changes or restores (pg_backup_change_role_allowed()); a Manager sees none
 - backups-hunt.md: Third bug hunt of Backup Manager and Settings › Backups (2026-12-12), on the sandbox at 1,440 and 390 px, light and dark: six faults fixed, what read clean, what was left
+- binned-file-keeps-its-rule.md: Who may open a file in the Recycle Bin: the rule of the place it came from, deleting it gives nobody a right; how the place is found, the strictest case, who restores it and where to [decision: here]
 - browser-image-preshrink.md: Browser-side pre-shrink of images over server upload limits: when, EXIF orientation check, quality-before-pixels order, shrinkTo/shrinkQuality, blob name.
 - busy-news-day-hunt.md: Bug hunt of a local news site on a very busy day (2026-12-24, #19344): one story written, corrected, moved, taken back and shared; what each list, feed, card and mail says of it
 - ca-bundle-panel-update.md: Panel CA bundle update (ca_bundle_update, pg_ca_bundle_update): https-only source, validation checks, atomic write to data/cacert.pem.
 - ca-store-choice.md: pg_ca_bundle_effective() chooses the CA store: the CURL_CA_BUNDLE override, the shipped data/cacert.pem when PHP has no store or the probe failed, else the server's store; the probe record. [decision: decisions-made-product-153.md, decisions-made-product-19.md]
 - cache-control-shared-caches.md: Which answers may carry a Cache-Control a CDN or proxy keeps; pg_cache_control_shared_safe() and the guard test over literal header('Cache-Control: …') lines
 - campaign-hold-late.md: A bulk e-mail or SMS campaign more than 24 hours late is held (paused, bell, Send now / Cancel); a message set to go before a calendar event is closed once the event has begun [decision: here]
+- campaign-month-hunt.md: Bug hunt of a month of e-mail and SMS campaigns (2026-12-25): picked at the send, a colleague's schedule, half sent, corrections, SMS counts, API and assistant, events [decision: decisions-made-product-363.md]
 - canvas-data-layers-hunt.md: The bug hunt of the canvas data layers drawn by the server (image_draw_data.php, 2026-12-05): three port faults fixed, the label sort issue, what read clean
 - canvas-presentations-hunt.md: Bug hunt of Canvas presentations (#15018): Present's bar and options, Slides outside the editor; what was fixed, what read clean, what was left
 - canvas-slides-preview.md: A canvas of two scenes or more outside the editor (CP5): Slides in the file window, Quick Look and a channel, the card's pill and Present, the doors that answer its document
@@ -120,6 +122,7 @@
 - custom-form-upload-placement.md: Custom form file uploads (custom_form.php): an upload error code is refused at validation; every file is copied and given its files row before the forms row, and a failed copy sends the form back.
 - database-answers-slowly.md: Every screen of a site takes many seconds while PHP, CPU and disk are free: the database server answers each query slowly; how it was told apart on one shared host (2026-12-21) and what follows [decision: decisions-made-schema-79.md]
 - database-briefly-unreachable-hunt.md: Bug hunt over a database away for a minute (stopped, full, lost mid-request): what visitors, services, the panel and jobs meet, what was fixed, what was left (#18172) [decision: decisions-made-product-292.md]
+- deleted-place-keeps-file-rule.md: Who may open a file once its note, channel or other record is deleted: the note's author and an administrator; how the folder and the author are told, which doors ask [decision: here]
 - design-template-install-at-setup.md: The installer's Design step installs a template: the two requests, StyleDesigner.starterTree() API, home/staff keys, starter removal and preview lists
 - development-mode.md: Development mode from config.php or the Site Settings switch: the reader pg_development_mode(), what it changes (sources, no integrity check, no security alert), the save and audit [decision: here]
 - diagnostics-pages-hunt.md: Bug hunt of the panel JavaScript error reports and the System Info page (2026-12-19): what was fixed, what read clean
@@ -136,6 +139,7 @@
 - download-assistant-session.md: Who starts the session in the root download_assistant.php: pinegrap/init.php on an installed site, the assistant itself (da_session_start()) only before an install (#10439)
 - download-assistant-signature.md: Root download_assistant.php checks manifest.json and its .sig before the package (#12682): unsigned only when both are 404, half an answer fails, OpenSSL required, size and SHA-256 of the entry [decision: decisions-made-product-130.md]
 - drawing-3d-client.md: The client of the Kodpen API's 3D drawing address (drawing_3d.php): what a call sends, its functions and results, what is kept in data/cache/drawing_3d, when 3D is offered, the stand-in for sandboxes
+- drawing-3d-refusals.md: The 3D drawing client's day numbers and refusals: the licence's number and the site's share, the sentence that says which ran out, a call refused for its form (422), an example's picture address [decision: decisions-made-product-365.md]
 - editor-image-upload-refusals.md: The rich text editor's Image > Upload (editor_add_file.php): a discarded body, a missing file, an upload error code or a failed copy() is refused in the dialog, never inserted as a picture.
 - email-campaign-report-hunt.md: Bug hunt of one campaign e-mail from its draft to its report (2026-12-23, #18817): blank body, stale design, tracking codes of a copy and a test, who is mailed when groups change, stuck "Scheduled"
 - email-campaigns-hunt.md: Bug hunt of e-mail campaigns from campaign to inbox (2026-12-12): ?t= codes skipped on ?cat= links, Edit Campaign's two ids, the web version's order code; what read clean, what was left
@@ -491,6 +495,7 @@
 - ops-alerts-status-chip.md: The System Status Alerts chip on both dashboards: a record of what was sent, Sent / Still open / Resolved per row by the code's holds fact, the link by role, when the chip warns [decision: decisions-made-product-152.md]
 - ops-alerts-wording.md: How an operations alert's detail names a moment (pg_ops_alert_moment(), day and hour in the site's zone) and why the alert mail_failures opens Sends on 30 days
 - ops-alerts.md: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-day rule, channels, where each source is checked, the notification row as the record, settings columns, cron limits [decision: decisions-made-product-231.md, decisions-made-product-84.md]
+- organization-phone.md: The organization's phone number (Site Settings, General, Organization): where it is kept, the one function that reads it, when it is a link that dials, which papers, mails and structured data show it [decision: here]
 - outage-catch-up-hunt.md: Bug hunt over the first runs after the scheduled task stood still for three to five days: what is made up for, sent once, dropped or skipped (#18009)
 - outside-service-down-hunt.md: Bug hunt of outside services that are slow, closed or answer something else (2026-12-22, #18279): address and map lookups, exchange rates, carriers, translation, AI, Kodpen API; fixed, clean, left
 - page-cache-background-writers.md: How the content import, the translation job and the bulk move to the visual designer mark the page cache dirty outside a signed-in request
@@ -552,7 +557,7 @@
 - redirects-hunt.md: Bug hunt of the site's redirects apart from the 404 handler (2026-12-17): language-prefixed short link names and the main-host redirect behind a port-forwarding proxy fixed, what read clean
 - release-signature-slh-dsa-verifier.md: pg_slh_dsa_verify() and twin da_slh_dsa_verify(): SLH-DSA-SHA2-192s (FIPS 205) in plain PHP, raw or PEM key, NIST vectors; verifies line 2 of every release signature file
 - renamed-records-hunt.md: Bug hunt (2026-12-23) of a page, product, category, file, form, offer code or contact group renamed: what was fixed, read clean, left [decision: here]
-- request-memory-limit.md: What an ordinary request takes under the default memory_limit of 128 MB without OPcache, the one function that raises it, the words read from an index, the tests that warn early
+- request-memory-limit.md: What an ordinary request takes under the default memory_limit of 128 MB without OPcache, the one function that raises it, the words read from an index, the tests that warn early [decision: decisions-made-product-370.md]
 - restore-files-placement.md: The install-screen restore replaces data/files and data/layouts only when the disk holds the backup's files, and names files it could not write (pg_restore_place_folder())
 - restore-keeps-site-state.md: A restore keeps the backup's e-mail addresses and row times and the site's encryption key; a new site's run state is written only for a starter folder or the baseline [decision: decisions-made-product-289.md]
 - restore-newer-version-refused.md: The install-screen restore refuses a backup taken with a newer software version, after loading and before the swap, so the site is never changed (pg_restore_version_newer())

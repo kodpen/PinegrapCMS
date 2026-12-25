@@ -7,11 +7,12 @@
 - accessibility-view-rules.md: What binds the designer's Accessibility view (View menu switch, Tab order, Headings, Names, "See as"): why it exists, what it may never do, which file holds each part; landed in AV1 to AV4 [decision: decisions-made-product-108.md]
 - accessibility-view-see-as.md: The Accessibility view's "See as" sight filters (AV3, board V5): the menu, the filter on the canvas frame only, the pill, never kept
 - accessibility-view.md: The designer's Accessibility view as built (AV2 #11657, AV3): the View menu switch, the part accessview, the card, the tab order, heading and name marks, the fault's card
-- account-email-pages.md: Designable welcome and password reset e-mails: Account E-mail widget, *_email_page_id settings, resolver, stored recipient, 'secret' mail (#1192).
+- account-email-pages.md: Designable welcome and password reset e-mails: Account E-mail widget, *_email_page_id settings, resolver, stored recipient, 'secret' mail (#1192). [decision: decisions-made-product-365.md]
 - account-order-open-blocks.md: My Account blocks opened (CB6e1): order history on account.orders, bookings on two booking lists and their flags, the sections built from the same rows
 - account-referral-open-blocks.md: My Account's referral section opened into elements: the values and conditions it stands on, the list account.referrals, the kept link box with Copy
 - account-subscription-credit-open-blocks.md: My Account subscriptions and store credit opened (CB6e2): account.subscriptions with the section's own action forms, account.store_credit and its uses, the points form kept
 - account-tickets-requests-open-blocks.md: My Account tickets and support requests opened into elements: account.tickets, the new list account.requests, separators as their own element so the canvas keeps its spaces
+- account-volunteering-open.md: My Account's volunteering section ("My volunteering") opened into elements: a card a programme, its lists in a list, the forms kept; what a deleted or copied piece does
 - account-widget-forms.md: Designed account widgets: the login region's two states and per-placement ids, account_security's one form per block, links dropped in a grid, comments on a form detail page, one-screen widget kinds.
 - ad-region-interval-default.md: A blank autoplay Interval (stored 0) turns every five seconds on the classic <ad> region and the Ad Region widget alike, through pg_ad_region_interval_seconds() (#13199)
 - ad-region-widget.md: Ad Region widget (ad_region, #1836): the classic <ad> region in the designer; which ads show and in which order, the carousel and its rotation, raw ad markup, edit chips, what is left out.
@@ -99,6 +100,7 @@
 - cart-starter-quantity-width.md: The cart widget's "Product cards" starter on a phone: why the quantity box pushed Remove out of the card, the grid row that holds both, long names, how a page made earlier is repaired (#19026)
 - cart-widget-row-link.md: Where the Shopping Cart widget's own rows link the product name (__item_url): the product under the detail page, '#' without one or for a switched-off product (#17043)
 - catalog-binding-disabled-no-output.md: A switched-off feature emits no output: catalog bindings, whole calendar, catalog and Favourites widgets, the calendar event view page (pg_sw_feature_off()), canvas twins
+- catalog-detail-lines-keywords-open.md: Catalog Item Detail's product_lines and keywords sections opened into elements: the lists product.lines and product.keywords, where their rows come from, what a picked variant changes
 - catalog-detail-open-blocks.md: Catalog detail closed blocks opened (CB6a1, #9849): the Breadcrumb node drawn as its crumbs part and converted into it, the product carousel and the Checkout Options rows drawn true on the canvas
 - catalog-detail-variant-price-blocks.md: Catalog detail closed blocks a variant switch redraws (CB6a2): the price block and the Variant Attribute node drawn on the canvas as the site prints them, settings only, why neither is a tree
 - catalog-filter-group-cards.md: Which group cards a Catalog List keeps while the price, stock or attribute filter is on: only a group with a matching product in its tree; the card's range and count, search and filter together
@@ -118,6 +120,7 @@
 - chosen-picture-shape.md: A picture chosen for an Image element, or a photo "Describe it" puts in, keeps its shape (#19006, #19007): no size written, the last file's size goes, img-fluid for an unsized one
 - classic-form-list-filters-closed.md: A classic Form List View whose filter cannot be applied shows no record (page, directory, feed, sitemap, search index); its edit screen names the row and keeps the stored filter [decision: here]
 - classic-form-list-search-fields.md: Which fields the search of a classic Form List View reads for a visitor, a member and somebody who may edit the form's records; browse and advanced search follow it, stored filters and order do not
+- classic-form-list-search-record-columns.md: For whom a classic Form List View's search and advanced search read a record's own columns (reference code, submitter): where the list shows them, or for an editor of the records
 - classic-regions-in-designer.md: Where each classic region type goes in the visual designer (common, designer, dynamic, page, data-driven regions), the owner's decisions behind it, and what is still open [decision: decisions-made-product-3.md]
 - classic-style-design-files.md: A classic style converted to a visual design: its own linked CSS/JS files become managed file entries, editable in the designer (P7, #2484, #2532)
 - classic-style-design-save.md: Save of a classic style opened in the visual designer: what the converting save writes, the legacy framework, the Head code cleared, the refusal before the database update (#13900)
@@ -253,9 +256,11 @@
 - custom-form-group-rule.md: "Show this group if" / "Show this step if" (board C2): kept on the node, saved into each field as shown_with, the whole box hidden on the site, a hidden step skipped
 - custom-form-kind.md: A designed form field's kind (form_fields.rules `kind`) and the "Star rating" field: the kind's shape, pg_cf_field_kind(), the markup, the panel rows, the site's draw and where "4 / 5" is shown
 - custom-form-logic.md: The designed forms' Shown-when rules, steps with progress and payment step as one feature: what binds all three, which questions were decided (#5035), where each part is described [decision: decisions-made-product-19.md, decisions-made-schema-9.md]
+- custom-form-lone-box.md: A check box that is its field's only one on a designed form: posted as a list, read as one answer, what it writes to the contact, a ticked opt-in is a yes whatever its value
 - custom-form-mails.md: The e-mails of a submitted custom form in one function (pg_cf_form_mails_send()), held back while a fee is owed and sent when the record is marked paid (FL5b)
 - custom-form-max-length.md: A custom form field's maximum length (form_fields.maxlength) is checked by custom_form.php as well as the browser: which types, how it is counted, the message
 - custom-form-model.md: custom_form widget model: controls are the fields (no field list), column sources, props._cf record, form_source page vs existing. [decision: decisions-made-product-283.md]
+- custom-form-not-before-field.md: Visitor rule "Not before this field" of a designed form's date field (rules.not_before): one date may not come before another of the same form, "The same day is allowed", circles, copies, browser min
 - custom-form-open-slots.md: Custom form slots opened (CB4, #9806): the step buttons a designer builds (form_step_nav), the steps and CAPTCHA drawn on the canvas as the site prints them
 - custom-form-options-and-rules.md: custom_form options live on the element, page_type is not the form marker (pg_form_page_sql), validation, confirmation, email body, CAPTCHA, migration, legacy field screens read-only.
 - custom-form-other-reworded.md: The "Other" option of a designed form given another text: its earlier answers stay its own (rules.other.earlier), who reads them, a site reworded before that, where an ordinary option is told
@@ -264,7 +269,7 @@
 - custom-form-page-copy.md: What Duplicate Page copies of a form: every column of the fields, choices and pick list targets, a field once, a designed form's settings and its field-id settings moved to the copy (#11453, #16276)
 - custom-form-payment-staff.md: Paid state of a designed form's record for staff and integrations: the badge, the order link, Record an offline payment, the API fields, form.paid
 - custom-form-payment-step.md: The payment step of a designed form on the site (FL5, #6368): choices, pg_payment_box(), submit, the fee order's completion, 3-D Secure return, the payment alone on retry [decision: here]
-- custom-form-payment.md: Fee of a designed form: the setting's shape and store, pg_form_fee() rules, the fee order, forms.order_id and paid_at [decision: decisions-made-product-19.md]
+- custom-form-payment.md: Fee of a designed form: the setting's shape and store, pg_form_fee() rules, the fee order, forms.order_id and paid_at [decision: decisions-made-product-19.md, decisions-made-product-368.md, decisions-made-schema-118.md]
 - custom-form-picture.md: The "Picture choice" form field (kind picture, board N5): tiles of a picture and a text, One or Several, the Options panel's "Picture" cell, the option's text as the stored answer
 - custom-form-quiz-gives.md: What a quiz form gives (membership, private access, contact group, offer) goes only to a submission that passed; the one pass rule, failing first, ways that never give [decision: decisions-made-product-283.md]
 - custom-form-quiz-panel-import.md: Quiz Score of a record added with Add Submitted Form or brought in by Import Submitted Forms: when it is scored, the file's quiz_score column, an incomplete row, a second import, what it costs a row
@@ -327,6 +332,7 @@
 - design-template-account-words.md: Shipped design templates name signing in and signing up with the account widgets' own words (Log In, Sign Up) in the account bar and the page titles; the test over all templates
 - design-template-ads-and-queue.md: A design template's sample ad region with its ads (ad_regions) and closed walk-in queue place (queue_places): keys, placeholders, who gets them, a queue link left out
 - design-template-answer-mail.md: Why a design template has two comment e-mail pages: email_reply says "We have answered your message" to the customer of a request or conversation, email_comment tells the followers of an open page
+- design-template-answers-in-mail.md: Where the answers of a design template's form are read: the staff e-mail and the signed-in detail screen both; which kinds of answer an e-mail never carries, and what it says instead [decision: decisions-made-product-363.md]
 - design-template-appstudio-support-email.md: Mobile App Developer template 1.2.0 (TR20): Support by E-mail page, My Account's e-mail requests, features forms and workspace
 - design-template-appstudio-theme.md: App Studio template 1.2.2: fonts only under its own look (glass) and with no look, no pill buttons or badges, card edges from the look, neutral icons; what keeps a fixed colour, what was opened
 - design-template-appstudio.md: Mobile App Developer template (pinegrap-appstudio): apps and release notes as collections, support and project requests followed from the account, beta sign-up, pma- look, tests.
@@ -347,7 +353,7 @@
 - design-template-bikeshop-trial.md: What the architect saw on the installed Bike Shop template (2026-12-20, two looks): what held, the two kinds of fault no test caught, what the second look found, what was not looked at [decision: decisions-made-product-265.md]
 - design-template-bikeshop.md: Bike Shop template (pinegrap-bikeshop, 1.0.1): a bike shop with a workshop; order 147, its parts, what it reuses and does not build, look, fonts and colours
 - design-template-blog-cover.md: A design template's blog or article Cover Image input takes image/* and carries _cf.kind = image; templates whose $file helper defaults to documents pass it explicitly (#7513)
-- design-template-booking-mail.md: The confirmation e-mail's campaign profile a design template with the booking widget brings at Publish: when it is made, what it holds, when a site keeps its own [decision: decisions-made-product-284.md]
+- design-template-booking-mail.md: The four booking e-mails' campaign profiles a design template with the booking widget brings at Publish: when they are made, what they hold, when a site keeps its own [decision: decisions-made-product-284.md]
 - design-template-booking.md: A template's `booking` key (TF2): sample services and weekly hours, Publish making them when Settings › Bookings has no service, the publisher as staff, the journey's "Booking hours" step [decision: decisions-made-product-154.md]
 - design-template-bookshop-events.md: Bookshop template (1.3.0) events as records of a collection form, the Café way: New Event page, sample events dated from today, home and events lists from today on, no fixed dates [decision: here]
 - design-template-bookshop-pages.md: Bookshop template 1.5.0 (bookshop-2): home on the staff picks and the first page, the book club reading along, motion on shop, product, events; what keeps a widget and stays still
@@ -471,7 +477,7 @@
 - design-template-homeservices-theme.md: Home Services template 2.1.1: its fonts only under modern-sharp and with no look, no pill corner on a badge, the check icons on the palette; what keeps a fixed colour
 - design-template-homeservices.md: Home Services template (pinegrap-homeservices): services and team as collections, visit bookings and estimate requests, service areas, price guide, care plans in the shop, phs- look, tests.
 - design-template-hotel-gift-cards-map.md: Hotel template 2.1.0 (TR32): two gift card products, reviews with stars on a voucher's page, the Map of places over the Hotel Places list on the getting-here page, its features
-- design-template-hotel-pages.md: Hotel template 2.0.0: home, rooms and rates on the Hotel blocks: the builders, each page's composition, motion, what left, the test
+- design-template-hotel-pages.md: Hotel template 2.0.0: home, rooms and rates on the Hotel blocks: the builders, each page's composition, motion, what left, the test [decision: decisions-made-product-354.md]
 - design-template-hotel-theme.md: Hotel template 2.1.2: its fonts only under its own look (elegant) and with no look, no pill buttons or badges, neutral sample portraits; what keeps a fixed colour
 - design-template-hotel.md: Hotel template (pinegrap-hotel): rooms as a collection with rates, booking requests and event enquiries followed from the account, gift cards in the shop, the map, pht- look, tests.
 - design-template-install-gaps.md: What Publish of a design template sets up and leaves undone: features, booking samples, a site's pages ("-2" names, home page), what Delete takes, gaps open (queue, live chat) [decision: decisions-made-product-154.md, decisions-made-product-157.md]
@@ -728,7 +734,7 @@
 - designer-blocks-bakery.md: The Bakery block family (bakery- prefix, own palette group): fresh-from-the-oven hero with oven times and an order tag, cake size guide drawn to scale; blocks placed instead; test
 - designer-blocks-bikeshop.md: The Bike Shop block family (bikeshop- prefix, its own palette group): the four blocks, what each draws, the blocks reused instead, its pg-bike-* rules, motion and test
 - designer-blocks-bookshop.md: Bookshop block family (bookshop-, own group): staff picks with shelf talkers, a book's first page to read, the book club's weekly readings; blocks placed instead; test
-- designer-blocks-boutique.md: Boutique block family (boutique-, own group): edit hero with a picture stack and a numbered index, gift wrapping, ring size guide drawn to scale; Store and general blocks placed instead; test
+- designer-blocks-boutique.md: Boutique block family (boutique-, own group): edit hero with a picture stack and a numbered index, gift wrapping, ring size guide; test
 - designer-blocks-brewery.md: The Brewery block family (brewery- prefix, own palette group): pour hero, tap board, tasting flight, fresh release; the palette-toned glass; general blocks placed instead; rules, test
 - designer-blocks-cafe.md: The Cafe block family (cafe- prefix, own palette group): counter hero with today's board, brew guide; general blocks placed instead; rules, test
 - designer-blocks-campsite.md: The Campsite block family (campsite- prefix, own palette group): hero with a kind-of-stay chooser, comfort scale, pitch drawing; general and other blocks placed instead; rules, test
@@ -1205,11 +1211,16 @@
 - form-list-browse-search-markup.md: The form list view template's Browse select and Search box: markup read by Bootstrap 3 and 5.3.8 alike, inline SVG icons, no Glyphicons (#9034)
 - form-list-filters-fail-closed.md: A form list filter on a missing field or unknown operator shows no record (page, feeds, sitemap, index); address filters unchanged; editor warning; unanswered lists use comments less than 1 [decision: here]
 - form-list-one-per-submitter.md: The form list's one_per_submitter option: each signed-in submitter's newest record only; used by the Social template's People and staff lists [decision: decisions-made-product-36.md]
+- form-list-overview.md: Start file of the form data list (form_list_view system widget) notes: which file says what about its filters, viewer filter, search box, sorting, count and empty state
 - form-list-result-count.md: form_list_view ^^__result_count^^ (records matched, capped at max_results, grouped digits), the flags has_records / no_records, the count strip (empty loop area), canvas and installer preview [decision: here]
+- form-list-search-choices.md: Which names the designer's "Searchable fields" of a form data list offers beside the form's fields, where they come from, what one switch writes, and for whom the search reads the record's columns [decision: here]
 - form-list-search-empty.md: The form list's empty state when a visitor's search matches nothing: "Nothing matched your search", not the configured empty message
-- form-list-search-record-columns.md: Which columns of a record a form data list's search box reads beside the form's fields (reference code, number, sender, order number), and how a typed reference code is matched
+- form-list-search-record-columns.md: Which columns of a record a form data list's search box reads beside the form's fields (reference code, number, sender, order number), and how a typed reference code is matched [decision: decisions-made-product-354.md]
+- form-list-search-reference-titles.md: A form data list's search box finds a record by the title of the record its Reference field names (a lot by its maker), and which titles a visitor may search by
 - form-list-sort-multi-value.md: The form_list widget sorted by a check box or a multiple pick list sorts by the values joined in a subquery, so a record is listed once, not once per value (#7689)
-- form-list-url-filters.md: form_list_view filters valued from the page address (author, tag archives): reserved names, value rules, who passes the address, canonical/title/noindex, token, flags, feed
+- form-list-sort-reference.md: A form data list sorted by a Reference field sorts by the title of the record named, not by its stored code; who is told a title, several codes, speed
+- form-list-texts-outside-the-list.md: The fields of a form a list's site search text, RSS feed and page script carry (the ones a visitor's search of the list reads), and the one function that says so
+- form-list-url-filters.md: form_list_view filters valued from the page address: reserved names, value rules, who passes the address, canonical/title/noindex, token, flags, feed
 - form-list-viewer-filter.md: A form list's viewer filter (submitter, editor, watcher, ORed): who counts as which; watchers of the detail page, classic or designed with a record view of the list's form
 - form-mail-absolute-dates.md: Which date an e-mail prints for ^^field^^%%relative%%: the absolute date and time in the site's zone; only a page being drawn prints "2 minutes ago"
 - form-new-fields-drawing.md: Drawing of the six new form fields in words, boards N1 to N6: star rating, scale, table question, ranking, picture choice and the "Other" option, with what each stores [decision: decisions-made-product-161.md]
@@ -1432,6 +1443,7 @@
 - palette-lists-keyboard.md: Palette lists from the keyboard: focusable rows Enter/Space insert, header toggle buttons with aria-expanded, named search boxes, reachable bulk box, tip card on focus
 - palette-search-other-lists.md: The designer palette's search in all four lists (Components, Blocks, Shared, System): the line under the results that names the other lists holding the word and opens them, what counts
 - passkey-widget-list.md: Passkeys in the designed account_security widget (PR #1843, #2279): the list, row tokens, flags, rename/remove, the add form with the e-mailed code, device rows
+- petition-campaign-hunt.md: Bug hunt of one petition (2026-12-25, #20647): the designed form, the number, the bar and the names, the news question, 6,000 signatures in a day, paper signatures, the closing, the hand-over
 - phone-preview-hunt.md: Bug hunt of "Preview on a phone" (#16542, 2026-12-18): what was fixed, what read clean, what was left
 - photo-contest-hunt.md: Bug hunt of a museum's photo contest with public votes (2026-12-24, #19343): the entry form's pictures, approval, the public gallery, votes, the jury, export and the page after the end
 - photo-gallery-classic-page.md: The classic photo gallery page (get_photo_gallery.php): which files are photos, how an album opens, the script list, the album frames, the lightbox's pictures, caption, count and fit to the window
@@ -1657,6 +1669,8 @@
 - sketch-texts-brief.md: The brief a "Describe it" run sends with each section's "Write the texts" request: what it carries, how the server checks it, what the prompt does with it, and why (#17153)
 - small-ads-site-hunt.md: Bug hunt of a town's small ads site where visitors write, pay for, change and end the ads themselves (2026-12-25): what was fixed, what read clean, what was left
 - small-firm-help-centre-hunt.md: Bug hunt of a small firm's help centre (2026-12-24): an article's old address, links to a withdrawn article, votes, a support request, two languages; what read clean and what is left
+- small-hotel-hunt.md: Bug hunt of a small hotel's summer on the Hotel template (2026-12-25, #20432): rooms, booking requests, the desk, a meeting quote with several tax rates, gift cards; fixed, read clean, left [decision: decisions-made-product-354.md]
+- sports-club-season-hunt.md: Bug hunt of an amateur sports club's season on the Sports Club template (2026-12-25, #20442): what was fixed, what the secretary changes by hand, what read clean, what was left
 - staff-answer-site-name.md: Staff's answer in a customer's form conversation, name left empty: signed with the site's name what a conversation is, the field's hint, the reply e-mail's opening, no mail to the writer [decision: here]
 - start-abandoned-cleanup.md: What an abandoned Figma or Canva start deletes (#11705): the stop step, the window's close, a failed finish, the Cleanup tool's work files, the Canva drop by session ids [decision: here]
 - store-template-front-end.md: Store template front-end fixes (#3621): footer contact column, no card hint at checkout, product tabs on one line, the product page's edit pencil on the widget and clear of headings.
@@ -1711,6 +1725,8 @@
 - theme-picker-settings-row.md: Settings › Theme's "Theme" row that opens the theme drawer, the Themes tab's head row, and "Make your own look" / "Your own colours" opened inside the drawer (TP6)
 - theme-picker.md: Theme picker overview: ready themes (look + colour palette) in the installer, the New design window and the designer's "Theme" drawer; decisions, files [decision: decisions-made-product-177.md]
 - token-dictionary.md: System widget token namespaces (bare vs __ prefix), shared cart vocabulary, where token names may appear, old names kept as aliases, raw-HTML key escaping, row id uniquify, check_bindings.php.
+- town-hall-winter-hunt.md: Bug hunt of a small town hall's winter on the City Hall template in Spanish and Catalan (2026-12-25, #20476): reports, permits with a fee, dated notices, the year's figures; fixed, clean, left
+- town-library-hunt.md: A town library's autumn walked step by step (catalogue, search, reservations, loans in a Data table, reminders, a withdrawn title): what was fixed, read clean, not walked
 - tree-list-records-found.md: Records only a tree list ("Records that point at the record") leads to: how sitemap.xml and the site search find them, what is left out, the quick index update, what it costs (#18970)
 - tree-search-find-replace.md: Find & Replace over designer trees: the Designer Pages, Visual Designs and Shared Components scopes, how each writer saves a tree, pages held in the designer
 - tree-search-text-pieces.md: How Find & Replace and site search read one designer text in pieces: inline words and worded attributes, entities as shown, a sentence around its places (PR #16221)
@@ -1725,6 +1741,7 @@
 - variant-switch-page-parity.md: A picked variant shows what its page shows - an offer's strike-through price block (get_product price_block_html), the short description as photo alt, a rich text's value inside its markup [decision: decisions-made-product-40.md]
 - variant-switch-text-values.md: The variant chooser (pg_civ_variants.js) writes a bound value as text unless its key holds markup (HTML_FIELDS), as the server escapes the token; why the script decides, tests
 - veterinary-clinic-hunt.md: Bug hunt of a veterinary clinic (2026-12-25): own fields in the booking form, a record per animal, the yearly reminder, a no-show and a walk-in; fixed, clean, left
+- welcome-page-confirm-link.md: The designer's line on a welcome e-mail page without the "Confirm my address" link, its "Add the link" button, and the one rule for "the layout carries the link" (#20667)
 - widget-accessible-names.md: Names and keyboard use in system widget output: CAPTCHA answer id and label, no empty liveform ids, product carousel link names, the login region's account toggle as a button.
 - widget-address-params.md: How the system widgets read a value from the address (?r=, ?cancelled=, ?query=): one value only, an array is no value; the warnings #5173 fixed
 - widget-attr-bindings.md: A widget record's values in an element's attributes ({{token}} in the Attributes panel or a title): placeholder and carrier, the pass stage, refused attributes and tokens, editor completion (W15)
@@ -1764,7 +1781,7 @@
 - widget-fill-shop.md: A bound value's format in the shop widgets (catalog, catalog detail, cart, express order, order view): fills, no change without a format, order view dates, fallback words (#1701).
 - widget-finish-pass-hunt.md: Bug hunt of the system widget finish pass (includes/fn/widgets_finish.php), 2026-12-06, PR #14037: two edit pencil faults around pg-hide-if-empty fixed; what read clean and what was left
 - widget-finish-pass.md: The finish pass every system widget render goes through: scope, markers, carriers, nonce, row positions, cut points, pg-hide-if-empty, the edit pencil, the strip (#1592).
-- widget-hide-if-empty.md: pg-hide-if-empty in every widget kind (W23, #2225): how an element is judged, the value element, the finish pass, the variant wait, the editor switch and its canvas state [decision: here]
+- widget-hide-if-empty.md: pg-hide-if-empty in every widget kind (W23, #2225): how an element is judged, the value element, the finish pass, the variant wait, the editor switch and its canvas state [decision: decisions-made-product-354.md]
 - widget-layout-gallery.md: W5 layout gallery of a system widget: sources (Default, Starters, From the template, On this site), the filters, Try/Keep/Cancel, undo, saves and rights [decision: here]
 - widget-list-flags.md: A widget flag (eo_visible_if) inside a list's row naming a row value is a value condition on it (W23): the alias, the two tree walkers that leave it, the editor's offer, what is not covered
 - widget-list-paging-catalog-search.md: Catalog listing and search results paging (W12c, #1968): own page parameter, offset, paging tokens and flags as the form list has them; what differs from the form list, the canonical, what is left

@@ -38,14 +38,17 @@ $commerce_parts = array();
 // ── Enable Commerce ──
 // The module's switch stands above the rows, with its line while the store
 // is off: the rows' settings are kept but nothing on the site uses them.
+// What switching it off does to what is running is said under it.
+$commerce_goes_on = pg_shop_switch_goes_on_sentence(pg_shop_switch_goes_on(), $commerce_on);
 $commerce_head = '
     <div class="d-flex flex-column gap-3 mb-5">
         <div class="d-flex align-items-center gap-5">
             <input type="checkbox" class="pg-switch" value="1"' . $ecommerce_checked . ' id="ecommerce" name="ecommerce" aria-describedby="ecommerce_help"/>
             <label class="pg-text-2" for="ecommerce">' . lang('Enable Commerce') . '</label>
         </div>' . ($commerce_on ? '
-        <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="ecommerce_help">' . lang('Switched off, nothing can be bought: the cart and checkout pages stay empty, and product addresses answer "not found" to visitors and search engines until it is on again. Products and orders are kept.') . '</p>' : '
-        <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="ecommerce_help">' . lang('The store is off. These settings are kept but nothing on the site uses them until Commerce is enabled.') . '</p>') . '
+        <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="ecommerce_help">' . lang('Switched off, nothing can be bought: the cart and checkout pages stay empty, and product addresses answer "not found" to visitors and search engines until it is on again. Products and orders are kept.') . ' ' . lang('To stop only new sales and go on charging subscriptions, leave Commerce on and take the products off sale.') . '</p>' : '
+        <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="ecommerce_help">' . lang('The store is off. These settings are kept but nothing on the site uses them until Commerce is enabled.') . '</p>') . (($commerce_goes_on !== '') ? '
+        <p class="pg-field-help pg-text-meta ' . ($commerce_on ? 'fg-secondary' : 'fg-warning') . ' mb-0" id="ecommerce_goes_on">' . $commerce_goes_on . '</p>' : '') . '
     </div>';
 
 // What the checkout needs from other screens: an address takes its tax from a
@@ -91,16 +94,31 @@ if (pg_schema_has('config_text')) {
     );
 }
 
+// Free products ordered on their own (pg_free_products_alone_on()): a
+// config_text row, drawn and saved the same way.
+$free_products_alone_row = pg_schema_has('config_text')
+    ? pg_commerce_settings_switch(
+        'ecommerce_free_products_alone',
+        pg_free_products_alone_on(),
+        lang('Free products can be ordered on their own'),
+        lang('A product whose own price is 0, a sample for example, can then be shipped with no paid product beside it. The delivery method\'s price still applies. What an offer gives free still needs a paid product.'),
+        '',
+        '
+                        <input type="hidden" name="ecommerce_free_products_alone_card" value="1"/>')
+    : '';
+
 // What a customer may do with an order from their account
 // (includes/fn/customer_order_switches.php): two config_text rows, saved only
-// when drawn (customer_order_switches_card).
+// when drawn (customer_order_switches_card). The return period
+// (includes/fn/return_period.php) follows them, with a mark of its own.
 $customer_order_rows = '';
 
 if (pg_schema_has('config_text')) {
     $customer_order_rows = pg_commerce_settings_group(lang('Returns and cancellation')) . '
                     <input type="hidden" name="customer_order_switches_card" value="1"/>'
-        . pg_commerce_settings_switch('customer_returns', pg_customer_returns_on(), lang('Customers can ask for a return from their account'), lang('The order page offers it once the goods have left, until the withdrawal period ends. You answer each request on Returns.'))
-        . pg_commerce_settings_switch('customer_order_cancel', pg_customer_cancel_on(), lang('Customers can cancel an order that has not shipped'), lang('The order page then shows a cancel form. You can cancel an order from the panel either way.'));
+        . pg_commerce_settings_switch('customer_returns', pg_customer_returns_on(), lang('Customers can ask for a return from their account'), lang('The order page offers it once the goods have left, until the return period ends. You answer each request on Returns.'))
+        . pg_commerce_settings_switch('customer_order_cancel', pg_customer_cancel_on(), lang('Customers can cancel an order that has not shipped'), lang('Only while nothing of the order has been handed over, used or begun. You can cancel an order from the panel either way.'))
+        . pg_return_period_settings_html();
 }
 
 // The four labels a product may fill in, numbered as the product form shows
@@ -150,6 +168,7 @@ $commerce_parts['store'] = array('html' => '
                     </div>' . pg_commerce_settings_group(lang('Products'))
                     . pg_commerce_settings_switch('ecommerce_show_product_images', $ecommerce_show_product_images_checked !== '', lang('Show product images in tables'))
                     . ($review_photos_ready ? pg_commerce_settings_switch('review_photos', $review_photos_checked !== '', lang('Photo reviews'), lang('A customer may add one image (JPG, PNG, GIF or WebP) to a product review. Other files are never taken on a review, whatever the page allows.')) : '')
+                    . $free_products_alone_row
                     . pg_commerce_settings_switch('barcode_enabled', $barcode_enabled_checked !== '', lang('Barcodes')) . '
                     <div class="pg-f-sm">
                         <label class="form-label" for="barcode_default_type">' . lang('Default barcode type') . '</label>
@@ -552,6 +571,14 @@ if ($ecommerce_offline_payment == 1) {
     $commerce_methods[] = array(lang('Offline payments'), true);
 }
 
+// The checkout pages that offer offline payment on every order, named under
+// "Only on specific orders" while that box is on.
+$commerce_offline_pages = array();
+
+foreach (pg_offline_payment_always_pages() as $commerce_offline_page) {
+    $commerce_offline_pages[] = array('page_name' => $commerce_offline_page['page_name'], 'url' => pg_page_edit_url_by_id($commerce_offline_page['page_id']));
+}
+
 $commerce_parts['payments'] = array('html' => '
     <div id="pgset-payments" class="pg-set-card">
         <div class="card">
@@ -635,7 +662,9 @@ $commerce_parts['payments'] = array('html' => '
                     </div>' . pg_payment_method_connection_html('paypal_express', $ecommerce_method_connection_stored)
                     . pg_payment_settings_redirect_rows()
                     . pg_commerce_settings_group_switch('ecommerce_offline_payment', $ecommerce_offline_payment_checked !== '', lang('Offline payments'))
-                    . pg_commerce_settings_switch('ecommerce_offline_payment_only_specific_orders', $ecommerce_offline_payment_only_specific_orders_checked !== '', lang('Only on specific orders')) . '
+                    . pg_commerce_settings_switch('ecommerce_offline_payment_only_specific_orders', $ecommerce_offline_payment_only_specific_orders_checked !== '', lang('Only on specific orders'), '',
+                        $commerce_offline_pages ? ' data-pg-commerce-shows="ecommerce_offline_payment_always_note"' : '',
+                        pg_offline_payment_always_note_html($commerce_offline_pages, $ecommerce_offline_payment_only_specific_orders_checked !== '')) . '
                     <div class="pg-f-xs">
                         <label class="form-label" for="ecommerce_offline_payment_cancel_days">' . lang('Cancel unpaid bank transfer orders after') . '</label>
                         <label class="form-control form-adorn form-adorn-end">

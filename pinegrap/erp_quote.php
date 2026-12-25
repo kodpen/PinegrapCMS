@@ -3,15 +3,17 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The page a sales quote's guest link leads to (includes/erp/quote_links.php):
- * the customer reads the quote and accepts it with a drawn signature, without
- * an account. The token in the address opens this one quote.
+ * the customer reads the quote and accepts it with a drawn signature, declines
+ * it or asks for a change (includes/erp/quote_answers.php), without an
+ * account. The token in the address opens this one quote.
  *
  *   GET  erp_quote.php?t=...   the quote, or where it stands
  *   POST erp_quote.php         t, d (the hash of the quote shown), signer_name,
- *                              signature, token (the form token)
+ *                              signature, token (the form token); with act
+ *                              decline or change: t, d, note, token
  *
  * Opening the page changes nothing, so a mail scanner or a link preview
- * accepts nothing. A wrong, unknown or revoked token gets the same neutral
+ * accepts and declines nothing. A wrong, unknown or revoked token gets the same neutral
  * answer. There is no payment or collection here: the quote becomes an
  * invoice on the panel. Counted on the firewall's sensitive allowance
  * (waf_sensitive_scripts()).
@@ -45,22 +47,28 @@ if (!function_exists('erp_quote_links_ready') || !erp_quote_links_ready()) {
 $self = PATH . SOFTWARE_DIRECTORY . '/erp_quote.php';
 $error = '';
 $signer_name = '';
+$act = '';
+$note = '';
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     validate_token_field();
 
     // A field posted as an array counts as not given.
-    pg_request_single_values(array('t', 'd', 'signer_name', 'signature'));
+    pg_request_single_values(array('t', 'd', 'act', 'note', 'signer_name', 'signature'));
 
     $token = (isset($_POST['t']) && is_string($_POST['t'])) ? $_POST['t'] : '';
     $signer_name = (isset($_POST['signer_name']) && is_string($_POST['signer_name'])) ? mb_substr(trim($_POST['signer_name']), 0, 255) : '';
     $shown_hash = (isset($_POST['d']) && is_string($_POST['d'])) ? $_POST['d'] : '';
+    $act = (isset($_POST['act']) && in_array($_POST['act'], array('decline', 'change'), true)) ? $_POST['act'] : '';
+    $note = (isset($_POST['note']) && is_string($_POST['note'])) ? $_POST['note'] : '';
     $drawn = (isset($_POST['signature']) && is_string($_POST['signature'])) ? $_POST['signature'] : '';
     $png = pg_signature_png_from_data_url($drawn);
 
     // An empty pad posts nothing: the customer is told to draw, not that a
     // drawing could not be read.
-    if ($drawn === '') {
+    if ($act !== '') {
+        $result = erp_quote_link_answer($token, $act, $note, $shown_hash);
+    } elseif ($drawn === '') {
         $result = array('success' => false, 'error' => lang('Draw the signature in the box before signing.'));
     } elseif ($png === false) {
         $result = array('success' => false, 'error' => lang('The signature could not be read. Sign again.'));
@@ -90,6 +98,7 @@ $software = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY;
 $version = function ($path) {
     return (string) @filemtime(PG_FUNCTIONS_DIR . $path);
 };
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
 $site = defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '';
 $card = '';
 $scripts = '';
@@ -98,10 +107,17 @@ $scripts = '';
 // link used by the first, and the refusal stood above the thanks. A link that
 // takes no signature any more says so itself below.
 if (($error !== '') && ($state === 'open')) {
-    $card .= '<div class="alert theme-warning py-3" role="alert">' . h($error) . '</div>';
+    $card .= '<div class="alert theme-warning py-3 mb-5" role="alert">' . h($error) . '</div>';
 }
 
 if ($state === 'open') {
+    $answers = erp_quote_answers(array((int) $quote['id']));
+    $changes_waiting = count(erp_quote_changes_waiting($answers[(int) $quote['id']] ?? array(), (int) $link['created_at']));
+
+    if (($changes_waiting > 0) && ($error === '')) {
+        $card .= '<div class="alert theme-success py-3 mb-5" role="status">' . h(lang('Your request for a change has reached us. We will come back to you.')) . '</div>';
+    }
+
     $money = function ($minor) use ($quote) {
         return pg_rtl_isolate(h(erp_money_out_currency((int) $minor, (string) $quote['currency'])));
     };
@@ -165,6 +181,11 @@ if ($state === 'open') {
             . '</form>';
         $scripts = pg_signature_includes();
     }
+
+    $card .= erp_quote_answer_forms_html(pg_tr_script_url($self), $token, $quote, ($error !== '') ? $act : '', $note, $changes_waiting, get_token_field());
+} elseif ($state === 'declined') {
+    $card .= '<h1 class="pg-cart-quote-title">' . h(lang(array('string' => 'Quote {var:1}', 'vars' => (string) $quote['full_number']))) . '</h1>'
+        . '<p class="pg-cart-quote-meta">' . h(lang('You declined this quote. Thank you for letting us know.')) . '</p>' . pg_mail_link_way_on_html();
 } elseif (($state === 'used') || ($state === 'accepted')) {
     $card .= '<h1 class="pg-cart-quote-title">' . h(lang(array('string' => 'Quote {var:1}', 'vars' => (string) $quote['full_number']))) . '</h1>'
         . '<p class="pg-cart-quote-meta">' . h(lang('This quote has been accepted. Thank you.')) . '</p>' . pg_mail_link_way_on_html();
@@ -176,6 +197,10 @@ if ($state === 'open') {
 } else {
     $card .= '<h1 class="pg-cart-quote-title">' . h(lang('This link is not valid.')) . '</h1>'
         . '<p class="pg-cart-quote-meta">' . h(lang('Check that the whole address from the message was opened, or ask for a new link.')) . '</p>' . pg_mail_link_way_on_html();
+}
+
+if ($state !== 'revoked') {
+    $card .= erp_quote_contact_html(erp_reconciliation_sender(), (string) $quote['full_number'], pg_organization_phone());
 }
 
 // The browser names a saved PDF after the title: with its number, two quotes

@@ -134,6 +134,69 @@ function pg_form_payment_step_html($view)
 }
 
 /**
+ * The payment step's markup, hidden in the browser while the form asks no fee
+ * (pg_form_fee_unasked()): under the rules of the amount's field, those of the
+ * groups and steps around it first, and while the answer is a choice worth 0.
+ * pg_cf_validation_script() reads the rules, and switches off what the hidden
+ * part holds, so no payment method is asked. Pure.
+ *
+ * @param string $html     pg_form_payment_step_html()
+ * @param array  $settings pg_form_payment_settings()
+ * @param array  $map      pg_cf_field_map()
+ * @param array  $choices  the options of the amount's field
+ * @return string
+ */
+function pg_form_payment_ruled_html($html, $settings, $map, $choices)
+{
+    $row = $map[mb_strtolower((string) ($settings['amount_field'] ?? ''), 'UTF-8')] ?? null;
+
+    if ((($settings['amount_source'] ?? '') !== 'field') || !is_array($row)) {
+        return $html;
+    }
+
+    $rules = pg_cf_rules_clean($row['rules'] ?? '', (string) $row['type']);
+    $over = $rules['shown_with'] ?? array();
+
+    if (isset($rules['shown_when'])) {
+        $over[] = $rules['shown_when'];
+    }
+
+    $free = array_values(array_unique(array_filter(array_map('strval', (array) $choices), 'pg_form_fee_zero')));
+
+    if ($free && in_array((string) $row['type'], array('pick list', 'radio button'), true)) {
+        $over[] = array('join' => 'all', 'conds' => array(array('field' => (string) $row['name'], 'op' => 'is_not', 'answers' => $free)));
+    }
+
+    foreach (array_reverse($over) as $rule) {
+        $attributes = '';
+
+        foreach (pg_cf_rule_attrs(pg_cf_rule_conds($rule), $map, 'data-pg-group') as $name => $value) {
+            $attributes .= ' ' . $name . '="' . h($value) . '"';
+        }
+
+        if ($attributes !== '') {
+            $html = '<div' . $attributes . '>' . $html . '</div>';
+        }
+    }
+
+    return $html;
+}
+
+// pg_form_payment_ruled_html() of a form's page.
+function pg_form_payment_ruled($html, $page_id, $map)
+{
+    $settings = pg_form_payment_settings($page_id);
+    $row = $map[mb_strtolower((string) ($settings['amount_field'] ?? ''), 'UTF-8')] ?? null;
+
+    if (($settings === null) || !is_array($row)) {
+        return $html;
+    }
+
+    return pg_form_payment_ruled_html($html, $settings, $map,
+        (array) db_values("SELECT value FROM form_field_options WHERE form_field_id = '" . (int) $row['id'] . "'"));
+}
+
+/**
  * Puts the payment step into a form's tree: before the submit button (and a
  * CAPTCHA right before it), or at the end of the form when there is none.
  * In a stepped form (pg_cf_apply_steps()) whose stepped container holds the
@@ -669,10 +732,15 @@ function pg_form_payment_retry_html($page_id, array $pending, array $order)
  * Why an amount is refused, in words.
  *
  * @param string $error pg_form_fee()'s
+ * @param mixed  $typed its 'typed'
  * @return string
  */
-function pg_form_payment_amount_message($error)
+function pg_form_payment_amount_message($error, $typed = null)
 {
+    if ($error === 'fraction') {
+        return pg_money_fraction_sentence(lang('Amount'), pg_shop_currency_code(), $typed);
+    }
+
     $messages = array(
         'below_min' => lang('The amount is below the minimum.'),
         'above_max' => lang('The amount is above the maximum.'),
@@ -719,22 +787,24 @@ function pg_form_payment_check($liveform, $page_id, $fields, $hidden)
 
     $values = array();
     $ids = array();
+    $answers = array();
 
     foreach ((array) $fields as $field) {
         if (!isset($hidden[$field['id']])) {
-            $values[$field['name']] = $liveform->get_field_value($field['id']);
+            $answers[$field['id']] = $liveform->get_field_value($field['id']);
+            $values[$field['name']] = $answers[$field['id']];
             $ids[$field['name']] = $field['id'];
         }
     }
 
-    $fee = pg_form_fee($settings, $values);
+    $fee = pg_form_fee_unasked($settings, $fields, $answers, $hidden) ? null : pg_form_fee($settings, $values);
 
     if ($fee === null) {
         return null;
     }
 
     if (!$fee['ok']) {
-        $liveform->mark_error($ids[$settings['amount_field']] ?? 'payment_method', pg_form_payment_amount_message($fee['error']));
+        $liveform->mark_error($ids[$settings['amount_field']] ?? 'payment_method', h(pg_form_payment_amount_message($fee['error'], $fee['typed'] ?? null)));
     }
 
     $method = (string) $liveform->get_field_value('payment_method');

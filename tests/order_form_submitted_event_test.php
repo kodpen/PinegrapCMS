@@ -251,3 +251,28 @@ PHP
 	pg_assert_same(1, substr_count($screen, 'pg_submitted_form_typed_announce('), 'the screen announces once');
 	pg_assert_true(strpos($screen, 'pg_typed_fee_write(') < strpos($screen, 'pg_submitted_form_typed_announce('), 'after its fee is written');
 }
+
+// A record saved for later says draft once it is finished, whether its
+// sender finished it ($finish) or staff completed it in the panel.
+function test_order_form_submitted_event_of_a_finished_draft()
+{
+	$run = pg_test_php_run(<<<'PHP'
+$told = array();
+function db_value($sql) { return (strpos($sql, 'form_name') !== false) ? 'Warranty' : 'K4M9QZ'; }
+function pg_form_finish_staff_fee($page_id, $form_id, $contact_id) { return null; }
+function pg_form_finish_send($page_id, $form_id, $finish) { return true; }
+function pg_send_custom_form_notifications($page_id, $form_id, $contact_id = 0, $require = false) { return true; }
+function pg_application_entry_record($page_id, $form_id) {}
+function pg_announce($event, $data = array(), $options = array()) { $GLOBALS['told'][] = array($event, $data['source'] ?? '', $data['contact_id']); return 0; }
+preg_match('/^function pg_submitted_form_completed_actions\(.*?^}/ms', file_get_contents($pg_dir . '/includes/fn/submitted_form_list_edit.php'), $m);
+eval($m[0]);
+pg_submitted_form_completed_actions(4, 2210, 884, array('contact_id' => 884, 'outcome' => ''));
+pg_submitted_form_completed_actions(4, 2210, 0);
+echo json_encode($told);
+PHP
+	);
+
+	if ($run !== null) {
+		pg_assert_same(array(array('form.submitted', 'draft', 884), array('form.submitted', 'draft', null)), $run, 'its sender, then staff');
+	}
+}

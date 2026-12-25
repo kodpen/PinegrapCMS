@@ -84,6 +84,15 @@ if (function_exists('erp_profit_report')) {
             'bi-graph-up', 'erp_profit.php?range=month&month=' . substr($month_from, 0, 7),
             ($month_net < 0) ? 'fg-danger' : '', 'violet');
 
+    // Goods thrown away or missing: drawn only in a month that has some.
+    $month_lost = (int) $month_report['totals']['goods_lost'];
+
+    if ($month_lost !== 0) {
+        $cards_month[] = $card(lang('Goods lost this month'), erp_money_out($month_lost),
+            ($month_lost > 0) ? lang('Already off the profit') : lang('More was found than lost'),
+            'bi-box-arrow-down', 'erp_profit.php?range=month&month=' . substr($month_from, 0, 7), '', 'gray');
+    }
+
     if (erp_expenses_ready()) {
         $month_expenses = $month_report['expenses']['total'];
         $expenses_open = erp_expense_unpaid_summary();
@@ -211,7 +220,9 @@ foreach ($receivables['top'] as $account) {
                         <tr>
                             <th scope="row" class="text-wrap text-break"><a href="edit_erp_account.php?id=' . (int) $account['id'] . '" class="pg-link-body-emphasis">' . h($account['title']) . '</a></th>
                             <td class="text-end text-nowrap fg-secondary" data-sort="' . (int) $account['oldest_days'] . '">' . h(lang(array('string' => '{var:1} day{suffix:1}', 'vars' => (int) $account['oldest_days'], 'suffix' => ((int) $account['oldest_days'] == 1) ? '' : 's'))) . '</td>
-                            <td class="text-end text-nowrap" data-sort="' . (int) $account['total'] . '"><a href="erp_invoices.php?filter=overdue&amp;direction=sales&amp;account_id=' . (int) $account['id'] . '" class="pg-link-body-emphasis">' . h(erp_money_out((int) $account['total'])) . '</a></td>
+                            <td class="text-end text-nowrap" data-sort="' . (int) $account['total'] . '"><a href="erp_invoices.php?filter=overdue&amp;direction=sales&amp;account_id=' . (int) $account['id'] . '" class="pg-link-body-emphasis">' . h(erp_money_out((int) $account['total'])) . '</a>' . (((int) $account['unallocated'] > 0)
+                                ? '<div class="pg-text-meta fg-secondary text-wrap">' . h(lang(array('string' => 'Unallocated: {var:1}', 'vars' => erp_money_out((int) $account['unallocated'])))) . '</div>'
+                                : '') . '</td>
                         </tr>';
 }
 if ($output_top === '') {
@@ -315,7 +326,7 @@ if ($can_see_cash) {
     $today_flow = erp_cashflow_report(erp_cashflow_options(array('from' => $today, 'to' => $today, 'group' => 'day')));
 
     $recent = (array) db_items("SELECT c.id, c.doc_date, c.direction, c.amount, c.currency, c.doc_type, c.doc_id, c.description,
-            c.cash_account_id, t.name AS till_name, a.title AS account_title, c.account_id,
+            c.cash_account_id, t.name AS till_name, " . erp_account_copy_select('erp_cash_transactions', 'c', 'a') . ", c.account_id,
             (SELECT r.id FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = c.id LIMIT 1) AS reversal_id,
             o.doc_type AS cancelled_type, o.doc_id AS cancelled_doc_id
         FROM erp_cash_transactions c
@@ -431,8 +442,8 @@ echo pg_page_shell(array(
     </div>'
     // A counter sale is where most of the ERP's invoices start, so the screen
     // that opens it sits at the head of the dashboard - for an operator who
-    // may use it (validate_ecommerce_access).
-    . ((((int) $user['role'] < 3) || !empty($user['manage_ecommerce'])) ? '
+    // may use it (validate_ecommerce_access), while the shop is on.
+    . ((!pg_shop_off() && (((int) $user['role'] < 3) || !empty($user['manage_ecommerce']))) ? '
     <div class="pg-toolbar" id="button_bar">
         <a class="pg-button pg-button-fill" href="add_order.php"><i class="bi bi-cart-plus" aria-hidden="true"></i>' . lang('Add Local Order') . '</a>
     </div>' : '') . '

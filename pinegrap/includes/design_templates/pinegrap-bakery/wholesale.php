@@ -76,6 +76,7 @@ $mail_enquiry = function () use ($mail_box, $mail_line, $span, $bind, $sample_bu
         $line(lang('Delivery days'), $sample_days, 'delivery_days'),
         $line(lang('Start from'), $sample_start, 'start_date'),
         $line(lang('Delivery address'), $sample_trade_address, 'address'),
+        $line(lang('Your menu'), 'menu.pdf', 'menu__file_name'),
     ), lang('Wholesale Enquiry'));
 };
 
@@ -207,9 +208,12 @@ $wholesale_widgets = array(
                 $bk_detail(lang('Your menu'), array(
                     $span('menu.pdf', 'pg-field-value d-none', lang('Value'), $bind('menu')),
                     $link('menu.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-                        '_bindings' => array('href' => 'menu', 'text' => 'menu'))),
+                        '_bindings' => array('href' => 'menu', 'text' => 'menu__file_name'))),
                 ), true, 'text-break'),
                 $bk_detail(lang('Name'), $bk_sender_name(), true),
+                $bk_detail(lang('Contact by'), $bk_bound($contact_choices[0][1], 'contact_method')),
+                $bk_detail(lang('Email'), $bk_bound('jane.cooper@example.com', 'email'), false, 'text-break'),
+                $bk_detail(lang('Phone'), $bk_bound('+90 555 000 00 00', 'phone')),
                 $bk_detail(lang('Reference Code'), $bk_bound('ABC123', 'reference_code'), false, 'mb-0 font-monospace')
             ),
             'words_label'   => lang('Anything else'),

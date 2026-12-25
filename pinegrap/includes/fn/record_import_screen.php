@@ -178,6 +178,7 @@ function pg_record_import_screen_preview($user, $liveform, $page_id, $path)
         'key'         => is_string($_POST['correct_key'] ?? null) ? $_POST['correct_key'] : '',
         'empty_cells' => !empty($_POST['correct_empty']),
         'add_new'     => !empty($_POST['correct_new']),
+        'encoding'    => pg_csv_set_posted(),
     ));
 
     if (!$preview['ok']) {
@@ -458,6 +459,11 @@ function pg_record_import_screen_summary($state, $form_name)
 {
     $rows = array(array(lang('Custom Form'), $form_name));
 
+    // Which character set the plan's texts were read in.
+    if (pg_csv_read_text($state['set'] ?? null) !== '') {
+        $rows[] = array(lang('File'), pg_csv_read_text($state['set']));
+    }
+
     if ($state['restore'] === '') {
         $keys = pg_record_import_key_options($state['page_id']);
         $rows[] = array(lang('A record is named by'), (string) ($keys[$state['key'] ?? ''] ?? ''));
@@ -469,7 +475,7 @@ function pg_record_import_screen_summary($state, $form_name)
 
     foreach ($rows as $index => $row) {
         $html .= '
-                                    <div class="d-flex justify-content-between gap-3 py-2' . (($index === count($rows) - 1) ? '' : ' border-bottom') . '"><dt class="fw-normal">' . h($row[0]) . '</dt><dd class="mb-0 fw-bold text-end ' . (($index < 2) ? 'text-break' : 'text-nowrap') . '">' . h($row[1]) . '</dd></div>';
+                                    <div class="d-flex justify-content-between gap-3 py-2' . (($index === count($rows) - 1) ? '' : ' border-bottom') . '"><dt class="fw-normal">' . h($row[0]) . '</dt><dd class="mb-0 fw-bold text-end ' . (($index < count($rows) - 2) ? 'text-break' : 'text-nowrap') . '">' . h($row[1]) . '</dd></div>';
     }
 
     return '
@@ -491,13 +497,10 @@ function pg_record_import_screen_preview_notes($state)
 {
     // A restore file's plan has no columns.
     $names = array_map('pg_csv_headings_text', $state['headings']);
-    $notes = array();
+    $notes = pg_submitted_form_import_notes($state['headings']);
 
     foreach (array(
-        'unknown'  => lang(array('string' => 'These columns name no field of the form and were left out: {var:1}', 'vars' => array($names['unknown']))),
-        'repeated' => lang(array('string' => 'These columns name a field an earlier column already fills and were left out: {var:1}', 'vars' => array($names['repeated']))),
-        'rows'     => lang(array('string' => 'These columns fill a rows field and were left out, so no record takes over another record\'s rows: {var:1}', 'vars' => array($names['rows']))),
-        'files'    => lang(array('string' => 'These columns fill a file upload field and were left out, as a file is changed on the record itself: {var:1}', 'vars' => array($names['files']))),
+        'files'    => lang(array('string' => 'These columns fill a file upload field and are left out, as a file is changed on the record itself: {var:1}', 'vars' => array($names['files']))),
         'seconds'  => lang(array('string' => 'These fields keep hours and minutes, so the seconds in the file are left out: {var:1}. Use a Text Box field for a finish time or a duration.', 'vars' => array($names['seconds']))),
     ) as $list => $sentence) {
         if ($names[$list] !== '') {

@@ -829,7 +829,7 @@ function get_shopping_cart_content($properties) {
                     
                     // if calendars is enabled and this order item is for a calendar event reservation, then add calendar event name and date and time range to description
                     if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
-                        $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
+                        $calendar_event = pg_calendar_event_reserved($calendar_event_id, $recurrence_number);
                         
                         $output_description .=
                             '<p>
@@ -876,7 +876,8 @@ function get_shopping_cart_content($properties) {
                             $discounted = TRUE;
                         }
                         
-                        $output_product_price = prepare_price_for_output(pg_market_cart_line_list($original_product_price * 100, $product_id, $product_price * 100, $discounted, $order_item_id), $discounted, $product_price * 100, 'html');
+                        $output_product_price = prepare_price_for_output(pg_market_cart_line_list($original_product_price * 100, $product_id, $product_price * 100, $discounted, $order_item_id), $discounted, $product_price * 100, 'html')
+                            . pg_tax_note_cart_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $order_item_id, $product_id);
                     }
                     
                     $total_price = $product_price * $quantity;
@@ -1363,7 +1364,7 @@ function get_shopping_cart_content($properties) {
                             '<tr class="products data row_' . ($row_count % 2) . '">
                                 <td class="mobile_left" style="vertical-align: top">' . h($name) . '</td>
                                 <td class="mobile_right mobile_width" style="vertical-align: top; width: 100%">' . $output_description . '</td>
-                                <td class="mobile_left" style="vertical-align: top">' . h(lang($payment_period)) . '</td>
+                                <td class="mobile_left" style="vertical-align: top">' . h(pg_order_view_period_told($payment_period, $recurring_schedule_editable_by_customer, $number_of_payments)) . '</td>
                                 <td class="mobile_left" style="vertical-align: top; margin-left: .5em">' . $output_quantity . '</td>
                                 <td class="mobile_left" style="vertical-align: top; text-align: right; margin-left: .5em">' . $output_product_price . '</td>
                                 <td class="mobile_right" style="vertical-align: top; text-align: right; white-space: nowrap; margin-left: .5em">' . $output_total_price_or_donation_amount_text_box . '</td>
@@ -2187,6 +2188,10 @@ function get_shopping_cart_content($properties) {
             $date_and_time_fields = array();
             $time_fields = array();
 
+            // The products' pictures, read once for all recipients: none whose file
+            // was deleted.
+            $line_pictures = pg_shop_order_pictures($order_id);
+
             foreach ($recipients as $key => $recipient) {
 
                 $recipient['shipping'] = false;
@@ -2405,6 +2410,8 @@ function get_shopping_cart_content($properties) {
 
                     $item['image_url'] = '';
 
+                    $item['image_name'] = $line_pictures[$item['product_id']] ?? '';
+
                     if ($item['image_name'] != '') {
                         $item['image_url'] = pg_product_picture_url($item['image_name'], PATH);
                     }
@@ -2444,7 +2451,7 @@ function get_shopping_cart_content($properties) {
                     $item['calendar_event'] = false;
 
                     if (CALENDARS and $item['calendar_event_id']) {
-                        $item['calendar_event'] = get_calendar_event($item['calendar_event_id'], $item['recurrence_number']);
+                        $item['calendar_event'] = pg_calendar_event_reserved($item['calendar_event_id'], $item['recurrence_number']);
                     }
 
                     // If this item is a gift card, then prepare info.
@@ -2799,7 +2806,8 @@ function get_shopping_cart_content($properties) {
 
                     // If this item is not a donation then prepare price.
                     if ($item['selection_type'] != 'donation') {
-                        $item['price_info'] = prepare_price_for_output(pg_market_cart_line_list($item['product_price'] * 100, $item['product_id'], $item['price'] * 100, $item['discounted'], $item['id']), $item['discounted'], $item['price'] * 100, 'html');
+                        $item['price_info'] = prepare_price_for_output(pg_market_cart_line_list($item['product_price'] * 100, $item['product_id'], $item['price'] * 100, $item['discounted'], $item['id']), $item['discounted'], $item['price'] * 100, 'html')
+                            . pg_tax_note_cart_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $item['id'], $item['product_id']);
                     }
 
                     // If this item is a donation, then prepare donation amount field.
@@ -2858,6 +2866,12 @@ function get_shopping_cart_content($properties) {
                         }
 
                         $payment_periods = pg_order_view_period_add($payment_periods, $item['payment_period'], $item['amount'], 0);
+
+                        // The layout prints the period beside the item: a
+                        // fixed number of payments is told with it.
+                        if (pg_order_view_schedule_told(1, 0, $item['number_of_payments'])) {
+                            $item['payment_period'] = pg_order_view_period_told($item['payment_period'], $item['recurring_schedule_editable_by_customer'], $item['number_of_payments']);
+                        }
 
                     }
 

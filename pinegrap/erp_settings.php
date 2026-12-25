@@ -197,6 +197,7 @@ $placeholders = array(
         'seller.tax_office' => lang('Seller Tax Office'),
         'seller.web_address' => lang('Address the sale was made at'),
         'seller.email' => lang('Email'),
+        'seller.phone' => lang('Organization Phone'),
         'seller.logo_url' => lang('Logo address'),
         'seller.logo_data_uri' => lang('Logo embedded in the document, for the img src'),
     ),
@@ -330,6 +331,7 @@ foreach ($placeholders as $group => $names) {
                                 </div>';
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
 $output_cards = '';
 $output_seller = '';
 $output_seller_title = '';
@@ -412,7 +414,7 @@ if ($can_site_settings) {
     // One line instead of the cards: they are edited in the Accounting pane.
     // It is read in the status column.
     $output_seller_title = lang('Accounting');
-    $output_seller = '
+    $output_seller = erp_settings_phone_html(pg_organization_phone(), 'screen') . '
                         <p class="small mb-0">' . lang('The seller, the accounting rules, the late payment fee and the e-Fatura threshold are in the accounting settings.') . '
                             <a href="' . h(pg_settings_link('accounting')) . '">' . lang('Site Settings') . ' &rsaquo; ' . lang('Accounting') . '</a></p>';
 } else {
@@ -421,7 +423,7 @@ if ($can_site_settings) {
     $output_seller_title = lang('Seller Information');
     $output_seller = '
                         <p class="small mb-3">' . lang('The seller title, address, logo, tax number and tax office printed on the invoice are on the Organization card.') . '
-                            ' . $organization_place . '</p>
+                            ' . $organization_place . '</p>' . erp_settings_phone_html(pg_organization_phone(), 'screen_only') . '
                         <p class="small mb-3">' . lang('The address the sale was made at is on the Documents row of the accounting settings.') . '
                             ' . $settings_place . '</p>
                         <p class="small mb-0">' . lang('The e-document provider (Paraşüt, Logo İşbaşı) is picked on the E-Invoice card of the accounting settings; its credentials are on its page of Connections.') . '

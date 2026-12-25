@@ -5,8 +5,8 @@ module: shipment_correction
 ---
 
 ## What can staff change on a placed order?
-- Status, notes (API, Workspace), PO number and custom fields (Workspace), tracking numbers with their carrier, ship and delivery date, shipped quantity, paid, refunds and returns. No screen, API call or Workspace change writes the address, contact, lines, ordered quantity, shipping method or payment method.
-- Every shipping change goes through `update_order()`; what a correction does to the parcels is `includes/fn/shipment_correction.php`.
+- Status, notes (API, Workspace), PO number and custom fields (Workspace), tracking numbers with their carrier, ship and delivery date, shipped quantity, paid, refunds and returns, a line's form answers (`order-line-answers-edit.md`). No screen, API call or Workspace change writes the address, contact, lines, ordered quantity, shipping method or payment method.
+- Shipping changes: `update_order()`; the parcels: `includes/fn/shipment_correction.php`.
 
 ## What happens when staff correct the delivery date?
 - Before, a delivery typed with the wrong day kept that day on the parcel: the customer's withdrawal deadline ran from it, and a date cleared left the parcel "Delivered" and no longer tracked.

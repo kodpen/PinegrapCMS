@@ -376,13 +376,23 @@ $ds_contact_fields = function ($p) use ($row, $col, $field, $input, $radios, $co
 
 // ── E-mail pieces ───────────────────────────────────────────────────────
 
+// A line of an e-mail for an answer a mailbox must not hold: $word says that
+// the question was answered. The line leaves with an empty field.
+$mail_answered = function ($label, $field, $word) use ($mail_line, $span) {
+    return $mail_line($label, array($span($word, '', lang('Value'), array(
+        '_bindings'   => array('show_if' => $field),
+        '_bindParams' => array('show_if' => array('op' => 'not_empty')),
+    ))));
+};
 // The lines of an enrolment, for its e-mails.
-$mail_enrolment = function () use ($mail_box, $mail_line, $span, $bind, $sample_course, $sample_branch, $sample_lesson_times, $sample_theory) {
+$mail_enrolment = function ($word) use ($mail_box, $mail_line, $span, $bind, $sample_course, $sample_branch, $sample_lesson_times, $sample_theory, $mail_answered) {
     return $mail_box(array(
         $mail_line(lang('Course'), array($span($sample_course, '', lang('Course'), $bind('course')))),
         $mail_line(lang('Branch'), array($span($sample_branch, '', lang('Branch'), $bind('branch')))),
         $mail_line(lang('Lesson Times'), array($span($sample_lesson_times, '', lang('Lesson Times'), $bind('lesson_times')))),
         $mail_line(lang('Theory Test'), array($span($sample_theory, '', lang('Theory Test'), $bind('theory_test')))),
+        $mail_line(lang('Provisional Licence'), array($span(lang('No'), '', lang('Provisional Licence'), $bind('provisional_licence')))),
+        $mail_answered(lang('Date of Birth'), 'date_of_birth', $word),
     ), lang('Enrolment'));
 };
 // The learner's lines of a staff e-mail, with what they wrote.
@@ -618,6 +628,9 @@ $enrolment_widgets = array(
                 $detail(lang('Provisional Licence'), '', lang('Provisional Licence'), $bound(lang('No'), 'provisional_licence')),
                 $detail(lang('Date of Birth'), '', lang('Date of Birth'), $bound(lang('Date'), 'date_of_birth')),
                 $detail(lang('Learner'), '', lang('Learner'), $learner_name(), true),
+                $detail(lang('Contact by'), '', lang('Contact by'), $bound(lang('E-mail'), 'contact_method')),
+                $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),
             'words_label'   => lang('Anything we should know?'),
@@ -643,7 +656,7 @@ $enrolment_widgets = array(
         'tree' => $widget_root(array(
             $mail_heading(lang('A new course enrolment')),
             $mail_para(lang('It came from the enrolment form. Call the learner to confirm the place, then set the status on the enrolment\'s page; what you write there reaches the learner by e-mail.')),
-            $mail_enrolment(),
+            $mail_enrolment(lang('Answered, see the record')),
             $mail_learner(lang('Anything we should know?'), $sample_enrolment_notes, 'notes'),
             $mail_button(lang('Open the enrolment'), '{{page:enrolment_view}}?r=^^reference_code^^'),
             $mail_reference(),
@@ -654,7 +667,7 @@ $enrolment_widgets = array(
             $mail_heading(lang('We received your course enrolment')),
             $mail_greeting(),
             $mail_para(lang('Thank you. We call you within one working day to agree your first lesson and your instructor. You pay the course at the branch once your place is confirmed.')),
-            $mail_enrolment(),
+            $mail_enrolment(lang('Your answer has reached us')),
             $mail_para(lang('A question before you start? Write to us on the enrolment\'s page; everything about it stays there.')),
             $mail_button(lang('Open my enrolment'), '{{page:enrolment_view}}?r=^^reference_code^^'),
             $mail_new_account(),

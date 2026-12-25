@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_past.php');
+
 /**
  * Brings the commissions list's date range in the session into shape and
  * answers it: a month ago to today worked out on every request unless the
@@ -306,28 +308,34 @@ function pg_commission_list_cancelled_badge($order_status)
  */
 function pg_commission_order_refund_sql($ready)
 {
-    return $ready ? ', orders.total AS order_total, orders.refunded_amount AS order_refunded' : '';
+    return $ready ? ', orders.total AS order_total, orders.refunded_amount AS order_refunded, ' . pg_order_refund_cards_select_sql() : '';
 }
 
 /**
  * The badge of a commission whose order's money went back in full or in
- * part, '' otherwise. A partial refund moves no commission, so whoever pays
+ * part, by the payment or by gift cards, '' otherwise. A partial refund moves no commission, so whoever pays
  * it sees that the sale it was worked out on got smaller; the refund that
  * gives back the last of the money through Returns voids it
  * (pg_order_cancel_commissions()). A cancelled order has its own badge. Pure.
  *
- * @param array $record order_status, order_total, order_refunded (minor units)
+ * @param array $record order_status, order_total, order_refunded (minor units),
+ *                      gift_card_redeemed, gift_card_owed
  * @return string escaped
  */
 function pg_commission_list_refunded_badge($record)
 {
-    $refunded = (int) round((float) ($record['order_refunded'] ?? 0));
+    $refund = pg_order_refund_state(array(
+        'total' => $record['order_total'] ?? 0,
+        'refunded_amount' => $record['order_refunded'] ?? 0,
+        'gift_card_redeemed' => $record['gift_card_redeemed'] ?? 0,
+        'gift_card_owed' => $record['gift_card_owed'] ?? 0,
+    ));
 
-    if (($refunded <= 0) || ((string) ($record['order_status'] ?? '') === 'cancelled')) {
+    if (($refund === '') || ((string) ($record['order_status'] ?? '') === 'cancelled')) {
         return '';
     }
 
-    $label = ($refunded >= (int) round((float) ($record['order_total'] ?? 0))) ? lang('Refunded order') : lang('Partly refunded order');
+    $label = ($refund === 'refunded') ? lang('Refunded order') : lang('Partly refunded order');
 
     return ' <span class="badge badge-subtle theme-warning border fw-light">' . h($label) . '</span>';
 }
@@ -369,7 +377,7 @@ function pg_commission_edit_summary($record)
         $rows[lang('Reference Code')] = h((string) $record['reference_code']);
     }
 
-    $rows[lang('Amount')] = pg_format_money(((int) ($record['amount'] ?? 0)) / 100, BASE_CURRENCY_SYMBOL);
+    $rows[lang('Amount')] = h(pg_base_move_past_commission_text($record));
 
     $order = '';
     if (((int) ($record['order_id'] ?? 0) > 0) && ((string) ($record['order_number'] ?? '') !== '')) {
@@ -498,7 +506,7 @@ function pg_commission_list_row($commission)
         'affiliate_code' => pg_list_cell(h($commission['affiliate_code']) . pg_commission_list_referral_badge($commission['affiliate_code'])),
         'reference_code' => pg_list_cell(h($commission['reference_code'])),
         'status' => pg_list_cell('<span class="badge ' . ($badges[$status] ?? 'theme-secondary fw-light') . '">' . h(lang(ucwords($status))) . '</span>' . pg_commission_list_cancelled_badge($commission['order_status'] ?? null) . pg_commission_list_refunded_badge($commission)),
-        'amount' => pg_list_cell(pg_format_money($commission['amount'] / 100, BASE_CURRENCY_SYMBOL), 'align-middle text-end'),
+        'amount' => pg_list_cell(h(pg_base_move_past_commission_text($commission)), 'align-middle text-end'),
         'frequency' => pg_list_cell(h(pg_commission_list_periods()[(string) $commission['period']] ?? lang(ucwords((string) $commission['period'])))),
         'order_number' => pg_list_cell(h($commission['order_number'])),
         'product' => pg_list_cell(h($product)),
@@ -508,7 +516,7 @@ function pg_commission_list_row($commission)
 
     // What "Export this view to Excel" writes: the amount in the site's
     // currency and the moments, from the record.
-    $cells['amount'] = pg_list_cell_export($cells['amount'], 'money', (int) $commission['amount']);
+    $cells['amount'] = pg_list_cell_export($cells['amount'], 'money', pg_base_move_past_commission_base($commission, pg_base_move_past()));
     $cells['created'] = pg_list_cell_export($cells['created'], 'datetime', (int) $commission['created_timestamp'] ?: null);
     $cells['last_modified'] = pg_list_cell_export($cells['last_modified'], 'datetime', (int) $commission['last_modified_timestamp'] ?: null);
 
@@ -834,7 +842,7 @@ function pg_commission_status_save($id, $status, $user_id, &$error = null)
     for ($attempt = 0; $attempt < 3; $attempt++) {
         db("START TRANSACTION");
 
-        $row = db_item("SELECT id, reference_code, affiliate_code, order_id, amount, status FROM commissions WHERE id = '" . (int) $id . "' FOR UPDATE");
+        $row = db_item("SELECT id, reference_code, affiliate_code, order_id, amount, status, created_timestamp, last_modified_timestamp FROM commissions WHERE id = '" . (int) $id . "' FOR UPDATE");
 
         // A referral's row follows its order (includes/fn/referral.php): its
         // status is never set by hand.
@@ -843,6 +851,14 @@ function pg_commission_status_save($id, $status, $user_id, &$error = null)
             $error = $row ? 'referral' : 'not_found';
 
             return false;
+        }
+
+        // Saved again as paid, a commission paid out before a move to another
+        // base currency keeps its time: it says which base the figure is in.
+        if (((string) $row['status'] === $status) && pg_base_move_past_commission($row, pg_base_move_past())) {
+            db("ROLLBACK");
+
+            return (string) $row['status'];
         }
 
         $result = db_q(

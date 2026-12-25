@@ -5395,6 +5395,8 @@ var software = {
                 var number_of_products = 0;
                 var discounted_products_exist = false;
                 var original_price = 0;
+                // "Tax included" from the server, on each product whose price holds its tax.
+                var tax_note = '';
 
                 // Loop through the matched products in order to calculate the new price range.
                 software_$.each(matched_products, function(index, product) {
@@ -5404,6 +5406,7 @@ var software = {
                     }
 
                     number_of_products++;
+                    tax_note = tax_note || product.tax_note || '';
 
                     var price = parseInt(product.price);
 
@@ -5485,6 +5488,8 @@ var software = {
                                 <span style="white-space: nowrap">' + software_place_money(output_largest_price, visitor_currency_symbol, visitor_currency_code_for_output) + '</span>' +
                             output_discount_container_end;
                     }
+
+                    output_price += tax_note;
                 }
             }
 

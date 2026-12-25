@@ -93,7 +93,7 @@ function pg_sw_list_sources()
 // The sources a widget kind offers (source => descriptor): the form record
 // sources in the two form views, the product sources in the catalog detail
 // view and, but for the products bought together (a cross-sell lookup per
-// card), in the catalog listing, the crumbs of the catalog path in both
+// card), the quantity prices, the lines and the keywords, in the catalog listing, the crumbs of the catalog path in both
 // and the listing's active attribute filters
 // (widgets_lists_product.php), the calendar
 // grid sources in the calendar view (widgets_lists_calendar.php), the order
@@ -116,7 +116,7 @@ function pg_sw_kind_lists($kind)
                       'express_order' => array('cart', 'checkout'), 'order_preview' => 'checkout',
                       'menu_region' => 'menu', 'folder_view' => 'folder_view', 'account_security' => 'security', 'search_results' => 'paging',
                       'comments' => 'paging', 'data_view' => 'data', 'shipping_method' => 'shipping');
-    $except   = array('catalog_listing' => array('product.related' => true, 'product.quantity_prices' => true), 'cart_link' => array('cart.item_gift_cards' => true, 'cart.item_schedule' => true,
+    $except   = array('catalog_listing' => array('product.related' => true, 'product.quantity_prices' => true, 'product.lines' => true, 'product.keywords' => true), 'cart_link' => array('cart.item_gift_cards' => true, 'cart.item_schedule' => true,
                           'cart.item_forms' => true, 'cart.item_form_fields' => true, 'cart.item_form_field_options' => true,
                           'cart.offers' => true, 'cart.periods' => true),
                       // The express order lists its own offers (checkout.offers).

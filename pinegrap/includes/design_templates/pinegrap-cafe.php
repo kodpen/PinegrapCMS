@@ -3822,6 +3822,7 @@ $widgets = array(
                 $detail(lang('Guests'), '2', 'guests'),
                 $detail(lang('Seating'), lang('Terrace'), 'seating'),
                 $name_detail(lang('Name')),
+                $detail(lang('Email'), 'jane.cooper@example.com', 'email', 'col-sm-8 text-break'),
                 $detail(lang('Phone'), '+90 555 000 00 00', 'phone'),
                 $detail(lang('Reference Code'), 'ABC123', 'reference_code', 'col-sm-8 mb-0 font-monospace')
             )),
@@ -3907,7 +3908,7 @@ $widgets = array(
                 array('field' => 'reservation_date', 'operator' => 'is greater than or equal to', 'value' => '', 'dynamic_value' => 'current date'),
             ),
             'search_enabled'       => true,
-            'search_fields'        => array('first_name', 'last_name', 'cafe', 'status'),
+            'search_fields'        => array('first_name', 'last_name', 'cafe', 'status', 'reference_code'),
             'search_width'         => 'half',
             'search_label'         => lang('Search by guest, café or status...'),
             'empty_message'        => lang('No bookings from today on.'),
@@ -3999,6 +4000,7 @@ $widgets = array(
                 $detail(lang('Guests'), '25', 'guests'),
                 $detail(lang('Delivery'), lang('Delivered to us'), 'delivery'),
                 $name_detail(lang('Contact person')),
+                $detail(lang('Email'), 'jane.cooper@example.com', 'email', 'col-sm-8 text-break'),
                 $detail(lang('Phone'), '+90 555 000 00 00', 'phone'),
                 $detail(lang('Reference Code'), 'ABC123', 'reference_code', 'col-sm-8 mb-0 font-monospace')
             )),
@@ -4500,6 +4502,10 @@ $widgets = array(
                                 $el('div', 'p-4 rounded-4 bg-body-tertiary', lang('First Message'), array(
                                     $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Sender'), array_merge(
                                         array($icon('bi-person-circle', 'fs-5 text-primary')), $person_name())),
+                                    $el('div', 'small mb-3', lang('Contact Details'), array(
+                                        $el('p', 'pg-hide-if-empty mb-1', lang('Email'), array($span(lang('Email') . ': ', 'text-body-secondary', lang('Label')), $span('jane.cooper@example.com', 'pg-field-value text-break', lang('Email'), $bind('email')))),
+                                        $el('p', 'pg-hide-if-empty mb-1', lang('Phone'), array($span(lang('Phone') . ': ', 'text-body-secondary', lang('Label')), $span('+90 555 000 00 00', 'pg-field-value', lang('Phone'), $bind('phone')))),
+                                    )),
                                     $el('div', 'lh-lg', lang('Message'), array(), array_merge(
                                         array('text' => lang('Hello, we would like to celebrate a birthday upstairs at Riverside for about thirty people.')), $bind('message'))),
                                 )),
@@ -4855,6 +4861,7 @@ $widgets['email_application_admin'] = $mail_widget('email_application_new', 'car
         $mail_line(lang('Position applied for'), array($span(lang('Barista'), '', lang('Job Opening'), $bind('position')))),
         $mail_line(lang('Café'), array($span(lang('Old Town'), '', lang('Café'), $bind('cafe')))),
         $mail_line(lang('Preferred hours'), array($span(lang('Part time'), '', lang('Preferred hours'), $bind('availability')))),
+        $mail_line(lang('CV (PDF or Word)'), array($span('cv.pdf', '', lang('Value'), $bind('cv__file_name')))),
     ), lang('Job Application')),
     $mail_person(lang('Applicant')),
     $mail_line(lang('A few words about you'), array($span(lang('Two summers behind the counter of a beach café, and I love latte art.'), '', lang('Message'), $bind('message')))),
@@ -5003,7 +5010,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Café'),
-    'version'     => '1.5.8',
+    'version'     => '1.5.9',
     // Switched on at the first Publish where they are off: the forms the
     // booking, catering and contact pages are, the contact page's map and
     // the calendars the calendar page shows.

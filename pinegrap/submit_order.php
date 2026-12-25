@@ -1125,7 +1125,7 @@ function submit_order($type) {
     $row = mysqli_fetch_assoc($result) ?: array();
     
     $terms_page_name = $row['page_name'] ?? '';
-    $offline_payment_always_allowed = $row['offline_payment_always_allowed'] ?? '';
+    $offline_payment_always_allowed = pg_checkout_page_offline_always($type_value, (int) $page_id, $row['offline_payment_always_allowed'] ?? 0);
     $auto_registration = $row['auto_registration'] ?? '';
     $pre_save_hook_code = $row['pre_save_hook_code'] ?? '';
     $post_save_hook_code = $row['post_save_hook_code'] ?? '';
@@ -1206,7 +1206,7 @@ function submit_order($type) {
             if ($liveform->check_field_error('payment_method') == FALSE) {
                 $allowed_payment_methods = pg_payment_checkout_methods(array(
                     'recurring'       => ($recurring_transaction == TRUE),
-                    'offline_allowed' => (($offline_payment_allowed == '1') || ($offline_payment_always_allowed == 1)),
+                    'offline_allowed' => pg_offline_payment_offered($offline_payment_always_allowed, $offline_payment_allowed),
                 ));
 
                 // An order goes on the account only for a member who has one
@@ -1605,23 +1605,19 @@ function submit_order($type) {
             // if required product is not in cart, add product to cart and add notice, so user knows that required product was added to cart
             if (mysqli_num_rows($result) == 0) {
                 // get information about required product
-                $query = "SELECT name FROM products WHERE id = ?";
+                $query = "SELECT name, short_description FROM products WHERE id = ?";
                 $result = db_q($query, array((string) $product['required_product'])) or output_error('Query failed.');
-                $row = mysqli_fetch_assoc($result);
-                $required_product_name = $row['name'];
+                $required_product = (array) mysqli_fetch_assoc($result);
 
                 // add required product to cart; one that cannot be bought now
                 // holds the order, which was sent back for ever with the
                 // notice that it had been added
-                if (!pg_required_product_add($product['required_product'])) {
+                if (!pg_required_product_add($product['required_product'], $product['order_item_id'])) {
                     $liveform->mark_error('required_product', pg_required_product_error(($product['short_description'] != '') ? $product['short_description'] : $product['product_name']));
                     continue;
                 }
 
-                $liveform->add_notice(lang(array(
-                    'string' => '{var:1} requires {var:2}, so {var:2} has been added to your order.',
-                    'vars' => array(h($product['product_name']), h($required_product_name))
-                )));
+                $liveform->add_notice(pg_required_product_notice($product, $required_product));
             }
         }
     }
@@ -1630,43 +1626,15 @@ function submit_order($type) {
     
     // products.short_description is the name the shopper sees; order_items.product_name
     // carries the item code, which means nothing to them in a warning.
-    $query =
-        "SELECT
-            order_items.ship_to_id,
-            order_items.product_name,
-            products.short_description
-        FROM order_items
-        LEFT JOIN products ON order_items.product_id = products.id
-        WHERE
-            (order_items.order_id = ?)" . pg_order_item_active_sql() . "
-            AND (order_items.ship_to_id > 0)
-            AND (order_items.price <= 0)";
-    $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error('Query failed.');
-    
-    $free_order_items = array();
-    
-    while ($row = mysqli_fetch_assoc($result)) {
-        $free_order_items[] = $row;
-    }
-    
-    // loop through all free order items to see if they are alone in ship to
-    foreach ($free_order_items as $free_order_item) {
-        // try to get a non-free order item in the same ship to as the free order item
-        $query =
-            "SELECT id
-            FROM order_items
-            WHERE
-                (order_id = ?)" . pg_order_item_active_sql() . "
-                AND (ship_to_id = ?)
-                AND (price > 0)";
-        $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''), (string) $free_order_item['ship_to_id'])) or output_error('Query failed.');
-        
-        // if a non-free order item could not be found, add error
-        if (mysqli_num_rows($result) == 0) {
-            $liveform->mark_error('free_order_item_error', lang(array('string' => '{var:1} is a free item that you have requested to ship with no non-free items. Free items must be shipped with at least one non-free item. You may update your order so that the item is shipped with at least one non-free item or you may remove the item.', 'vars' => array(h($free_order_item['short_description'] != '' ? $free_order_item['short_description'] : $free_order_item['product_name'])))));
+    foreach (pg_cart_free_lines_alone($_SESSION['ecommerce']['order_id'] ?? '') as $free_line) {
+        // a recipient that collects the goods has no carriage to pay
+        if (pg_stock_pickup_free_lines_alone($free_line['ship_to_id'])) {
+            continue;
         }
+        $liveform->mark_error('free_order_item_error', lang(array('string' => '{var:1} is a free item that you have requested to ship with no non-free items. Free items must be shipped with at least one non-free item. You may update your order so that the item is shipped with at least one non-free item or you may remove the item.', 'vars' => array(h($free_line['short_description'] != '' ? $free_line['short_description'] : $free_line['product_name'])))));
+        break;
     }
-    
+
     /* end: check that there are no free order items alone in a ship to */
     
     // If this is not a PayPal return and there is not already an error or notice and the total is
@@ -2294,6 +2262,7 @@ function submit_order($type) {
                 'recurring'                => ($recurring_transaction === TRUE),
                 'subtotal'                 => $subtotal,
                 'discount'                 => $discount,
+                'prices_include_tax'       => $include_tax,
                 // What the instalment charge is settled against: it goes the
                 // fewest kurus lower where it would leave a rate's total out
                 // of reach, as the shipping does (pg_order_installment_charge()).
@@ -2784,7 +2753,7 @@ function submit_order($type) {
                                 </orderoptions>
                                 <payment>
                                     <subtotal>' . $subtotal / 100 . '</subtotal>
-                                    <tax>' . $tax / 100 . '</tax>
+                                    <tax>' . pg_order_tax_added($include_tax, $tax) / 100 . '</tax>
                                     <shipping>' . $shipping / 100 . '</shipping>
                                     <chargetotal>' . sprintf("%01.2lf", $total / 100) . '</chargetotal>
                                 </payment>
@@ -3148,10 +3117,12 @@ function submit_order($type) {
                         // If there is not a gift card discount and not a surcharge, then prepare to send optional details.
                         // We can't send this data if there is a gift card discount or surcharge, because PayPal returns an error:
                         // "The totals of the cart item amounts do not match order amounts."
-                        if (($gift_card_discount == 0) && ($surcharge == 0)) {
+                        // Goods that come to nothing send the total alone too: PayPal takes no item total of zero.
+                        if (($gift_card_discount == 0) && ($surcharge == 0) && ($subtotal > $discount)) {
                             $transaction_values['ITEMAMT'] = sprintf("%01.2lf", ($subtotal - $discount) / 100);
                             $transaction_values['SHIPPINGAMT'] = sprintf("%01.2lf", $shipping / 100);
-                            $transaction_values['TAXAMT'] = sprintf("%01.2lf", $tax / 100);
+                            // PayPal adds the three up: a tax the items hold is not told apart.
+                            $transaction_values['TAXAMT'] = sprintf("%01.2lf", pg_order_tax_added($include_tax, $tax) / 100);
                         }
                         
                         $post_data = '';
@@ -3602,11 +3573,13 @@ function submit_order($type) {
                 // there is a chance we could add the gift card discount as a line item with a negative amount (i.e. similar to the order discount),
                 // however we have decided not to do that for now because we don't know if that would work and it has not been tested
                 // For example, what if the gift card discounts more than the whole subtotal
-                if (($gift_card_discount == 0) && ($surcharge == 0)) {
+                // Goods that come to nothing (free products, a whole discount) with a delivery to pay
+                // send the total alone as well: PayPal takes no item total of zero.
+                if (($gift_card_discount == 0) && ($surcharge == 0) && ($subtotal > $discount)) {
                     $paypal_express_checkout_order_details .=
                         'PAYMENTREQUEST_0_ITEMAMT=' . sprintf("%01.2lf", ($subtotal - $discount) / 100) . '&' .
                         'PAYMENTREQUEST_0_SHIPPINGAMT=' . sprintf("%01.2lf", $shipping / 100) . '&' .
-                        'PAYMENTREQUEST_0_TAXAMT=' . sprintf("%01.2lf", $tax / 100) . '&';
+                        'PAYMENTREQUEST_0_TAXAMT=' . sprintf("%01.2lf", pg_order_tax_added($include_tax, $tax) / 100) . '&';
 
                     // loop through non-recurring order items in order to send order item details to PayPal Express Checkout
                     foreach ($nonrecurring_products as $line_item_number => $product) {
@@ -3621,7 +3594,7 @@ function submit_order($type) {
                     if ($discount) {
                         $line_item_number += 1;
 
-                        $tax_discount = $original_tax - $tax;
+                        $tax_discount = pg_order_tax_added($include_tax, $original_tax - $tax);
 
                         $paypal_express_checkout_order_details .=
                             'L_PAYMENTREQUEST_0_NAME' . $line_item_number . '=' . urlencode('Discount') . '&' .

@@ -221,9 +221,10 @@ function api_webhook_core_events() {
 		'user.updated'         => 'A panel user account was changed through the API',
 		'user.deleted'         => 'A panel user account was deleted through the API',
 		// Every row of the consent log a person gave (sign-up, account and
-		// unsubscribe pages, checkout, custom forms) or İYS sent back; a
-		// cookie answer names no customer, an import is a bulk path.
-		'customer.consent_changed' => 'A customer gave or withdrew a consent: on a sign-up, account or unsubscribe page, at checkout, on a form, or as a refusal pulled back from İYS (not imports or cookie answers); GET /customers/{id}/consents lists them',
+		// unsubscribe pages, checkout, custom forms), staff or an application
+		// set, or İYS sent back; a cookie answer and an erasure name no
+		// customer, an import is a bulk path.
+		'customer.consent_changed' => 'A customer gave or withdrew a consent: on a sign-up, account or unsubscribe page, at checkout, on a form, or as a refusal pulled back from İYS; or staff or an application set it for them (consent.source is panel or api) (not imports, erasures or cookie answers); GET /customers/{id}/consents lists them',
 		// Customer rhythm (includes/fn/customer_rhythm_tell.php), from the
 		// nightly pass on a site with the shop: id is the customer's contact;
 		// the stage, the one before, the own interval, the days since the last
@@ -327,7 +328,7 @@ function api_webhook_core_events() {
 		// placed (includes/fn/order_completion.php,
 		// pg_order_complete_line_reservation()): id is the event's;
 		// recurrence_number, quantity, order_item_id, order_id, order_number,
-		// contact_id and start_at (the reserved repeat's start, UTC) follow. GET /calendars/events/{id}/reservations lists
+		// contact_id, start_at and end_at (the reserved repeat's start and end, UTC) follow. GET /calendars/events/{id}/reservations lists
 		// them. A cancellation does not give the spots back and is not
 		// announced here (order.cancelled is).
 		'calendar_event.reserved' => 'A placed order reserved spots on a calendar event (a cart that is not ordered yet is not announced)',

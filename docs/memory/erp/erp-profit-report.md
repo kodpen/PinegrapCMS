@@ -4,15 +4,17 @@ description: ERP profit and loss (includes/erp/profit.php): what counts as reven
 ---
 
 ## Where is the profit and loss built?
-- `includes/erp/profit.php`, `erp_profit_report($from, $to, $options)`; screen `erp_profit.php` (`?export=xlsx` writes `erp_profit_workbook()`), the month card of `erp_dashboard.php`, and the API (`api_reports.php`, `orders` parameter). Period at most two years, years 1970-2100 only (`erp_profit_period()`, `ERP_PROFIT_FIRST_YEAR`/`LAST_YEAR`); outside them this month with "Please enter a valid date.". The VAT report uses the same period.
-- Reversed dates are swapped, then capped.
-- A management view, not the accountant's books: base currency, without VAT.
+- `includes/erp/profit.php`, `erp_profit_report($from, $to, $options)`; screen `erp_profit.php` (`?export=xlsx` writes `erp_profit_workbook()`), the month card of `erp_dashboard.php`, and the API (`api_reports.php`, `orders` parameter). At most two years, 1970-2100 (`erp_profit_period()`, `ERP_PROFIT_FIRST_YEAR`/`LAST_YEAR`); outside them this month with "Please enter a valid date.". The VAT report uses the same period.
+- Reversed dates: swapped, then capped.
+- Not the books: base currency, without VAT.
 
 ## What counts?
 - Sales: the line base (line total less discount) of issued sales invoices of the period, less the returns issued in it; `draft` and `cancelled` are left out. Foreign documents: [[erp-profit-report-returns-rest]].
-- Cost of goods: from the stock moves of each line sold or taken back (`includes/erp/stock.php`). A line with a product but no move (invoiced before stock was kept), or a move of cost 0 (`erp_stock_record()` writes 0 when the product had no `erp_product_costs` row yet), is costed at today's average cost and counted as estimated; with no average either it counts in `uncosted_lines` ("no cost known", the overstated-profit note, the workbook row) like an order line (#5702). A line without a product (service, shipping) has none.
+- Cost of goods: from the stock moves of each line sold or taken back (`includes/erp/stock.php`). A line with a product but no move (invoiced before stock was kept), or a move of cost 0 (`erp_stock_record()` writes 0 when the product had no `erp_product_costs` row yet), is costed at today's average cost and counted as estimated; with no average either it counts in `uncosted_lines` ("no cost known", the note, the workbook row) like an order line.
+- 0: a line without a product; a service without a cost (`erp-profit-service-without-cost.md`).
 - Purchase invoice lines without a product are costs (a service bought on an invoice), less what went back.
 - Expenses at cost: net plus the VAT not reclaimed (`total_base - tax_base` when `tax_deductible`).
+- Goods lost: `erp-profit-goods-lost.md`.
 - Small remainders closed: `given_up` ([[erp-close-remainder]]).
 - Cash rounding: `cash_rounding`, above 0 a gain ([[counter-sale-cash-rounding]]).
 - A new cost or revenue source goes into `erp_profit_report()` AND its workbook `erp_profit_workbook()`, or the screen and the Excel disagree.

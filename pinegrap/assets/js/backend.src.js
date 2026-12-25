@@ -1125,9 +1125,35 @@ $(function () {
 
     window.pgMoneySeparator = { follow: follow, meant: meant };
 
+    // The decimals a box is left with (pgDecimals, pg_money_box_mask()): 12.5
+    // becomes 12.50. '' when the box has them, or holds nothing.
+    var filled = function (text, opts) {
+        var least = parseInt(opts.pgDecimals, 10) || 0;
+        var parts = text.split(opts.radixPoint);
+
+        if ((least === 0) || !/[0-9]/.test(text) || ((parts[1] || '').length >= least)) {
+            return '';
+        }
+
+        return (parts[0] || '0') + opts.radixPoint + ((parts[1] || '') + '000000').slice(0, least);
+    };
+
+    // A pasted figure, written with the box's own marks: read as the server
+    // reads it, or 12.345,67 pasted on an English panel would be 12.35. ''
+    // when the text holds none.
+    var pasted = function (text, opts) {
+        var number = window.pgTypedAmount ? window.pgTypedAmount(text, { decimal: opts.radixPoint }) : null;
+
+        return (number === null) ? '' : String(number).replace('.', opts.radixPoint);
+    };
+
     var settle = function (box) {
         var mask = box && box.inputmask;
         var value = (mask && mask.pgSeparator) ? meant(mask.pgSeparator, box.value, mask.opts) : '';
+
+        if (mask && mask.opts.pgDecimals) {
+            value = filled(value || box.value, mask.opts) || value;
+        }
 
         if (mask) {
             mask.pgSeparator = null;
@@ -1140,6 +1166,30 @@ $(function () {
             box.dispatchEvent(new Event('change', { bubbles: true }));
         }
     };
+
+    // The mask types a pasted text into the figure that stands in the box,
+    // selected or not. The pasted figure takes its place.
+    window.addEventListener('paste', function (event) {
+        var box = event.target;
+        var mask = box && box.inputmask;
+        var data = event.clipboardData;
+
+        if (!mask || (mask.opts.alias !== 'currency') || !data || box.readOnly || box.disabled) {
+            return;
+        }
+
+        var value = pasted(data.getData('text/plain'), mask.opts);
+
+        event.preventDefault();
+        event.stopImmediatePropagation();
+
+        if (value !== '') {
+            box.value = value;
+            mask.pgSeparator = null;
+            box.dispatchEvent(new Event('input', { bubbles: true }));
+            box.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+    }, true);
 
     // An iPhone leaves the focus in the box when a button is tapped, and
     // Return sends the form from it, so leaving the box is not enough.
@@ -1161,6 +1211,7 @@ $(function () {
 
     Inputmask.extendAliases({
         currency: {
+            pgDecimals: '',
             preValidation: function (buffer, position, character, selection, opts, maskset, caret, strict) {
                 if (!strict && (typeof character === 'string') && (opts.groupSeparator !== '')) {
                     // The buffer runs from the last digit to the first.
@@ -1688,7 +1739,8 @@ $(document).ready(function () {
                 checks: checks,
                 link: el.attr('data-confirm-link-href') ? { href: el.attr('data-confirm-link-href'), text: el.attr('data-confirm-link-text') || '' } : null,
                 confirmText: $.trim(el.text()) || lang('OK'),
-                variant: value == 'Delete Selected' ? 'danger' : 'primary'
+                variant: value == 'Delete Selected' ? 'danger' : 'primary',
+                refused: answer.refused === true
             }).then(function (ok) {
                 if (ok) {
                     if (checkName !== '') {
@@ -7453,6 +7505,7 @@ function change_email_campaign_profile_action() {
     $('#contact_group_id_row').removeClass('show');
     $('#schedule_period').removeClass('show');
     $('#schedule_base').removeClass('show');
+    $('#schedule_base_help').removeClass('show');
     $('#standard_schedule_period_and_base').removeClass('show');
     $('#subscription_fields_row').removeClass('show');
     $('#shipment_fields_row').removeClass('show');
@@ -7483,6 +7536,7 @@ function change_email_campaign_profile_action() {
             $('#calendar_event_id_row').addClass('show');
             $('#schedule_period').addClass('show');
             $('#schedule_base').addClass('show');
+            $('#schedule_base_help').addClass('show');
             break;
 
         case 'custom_form_submitted':
@@ -7587,7 +7641,7 @@ var pg_campaign_profile_starts = {
 
         var asked = function () {
             var from_event = (fields.action.value === 'calendar_event_reserved')
-                && ((fields.schedule_period.value === 'before') || (fields.schedule_base.value === 'calendar_event_start_time'));
+                && ((fields.schedule_period.value === 'before') || (fields.schedule_base.value.indexOf('calendar_event_') === 0));
 
             return self.of(starts, fields.action.value, from_event);
         };
@@ -12058,6 +12112,8 @@ function pgConfirmFocusAction(variant) {
      * checks: optional list of {label, on, off}, further switches under it,
      * on at the start, each with its line while it is on and off; checked
      * holds each answer
+     * refused: true says the message and offers Close alone; the answer is
+     * always false
      * afterClose: true answers only once the dialog has closed; until then
      * the page is inert and a click() sent to it does nothing
      */
@@ -12066,7 +12122,8 @@ function pgConfirmFocusAction(variant) {
         var title = opts.title != null ? String(opts.title) : lang('Confirm');
         var message = opts.message != null ? String(opts.message) : '';
         var confirmText = opts.confirmText != null ? String(opts.confirmText) : lang('OK');
-        var cancelText = opts.cancelText != null ? String(opts.cancelText) : lang('Cancel');
+        var refused = (opts.refused === true);
+        var cancelText = opts.cancelText != null ? String(opts.cancelText) : (refused ? lang('Close') : lang('Cancel'));
         var variantWhitelist = { danger: 1, primary: 1, warning: 1, success: 1 };
         var variant = variantWhitelist[opts.variant] ? opts.variant : 'danger';
         var lookA = (opts.look === 'a');
@@ -12113,6 +12170,9 @@ function pgConfirmFocusAction(variant) {
                             '<button type="button" class="' + cancelClass + '" data-pg-action="cancel" data-bs-dismiss="dialog">' + escapeHtml(cancelText) + '</button>' +
                             '<button type="button" class="' + confirmClass + '" data-pg-action="confirm">' + escapeHtml(confirmText) + '</button>' +
                         '</div>';
+            if (refused) {
+                modalEl.querySelector('[data-pg-action="confirm"]').remove();
+            }
             document.body.appendChild(modalEl);
 
             if (check) {
@@ -12149,6 +12209,11 @@ function pgConfirmFocusAction(variant) {
             if (!modal) {
                 // Fallback: native confirm if Bootstrap not loaded
                 modalEl.remove();
+                if (refused) {
+                    window.alert(message);
+                    done(false);
+                    return;
+                }
                 // A question asked in its title alone is still asked.
                 done(window.confirm(message !== '' ? message : title));
                 return;
@@ -12166,13 +12231,15 @@ function pgConfirmFocusAction(variant) {
                 }
             }
 
-            modalEl.querySelector('[data-pg-action="confirm"]').addEventListener('click', function () {
-                chosen = true;
-                if (!opts.afterClose) {
-                    done(true);
-                }
-                close();
-            });
+            if (!refused) {
+                modalEl.querySelector('[data-pg-action="confirm"]').addEventListener('click', function () {
+                    chosen = true;
+                    if (!opts.afterClose) {
+                        done(true);
+                    }
+                    close();
+                });
+            }
             modalEl.querySelector('[data-pg-action="cancel"]').addEventListener('click', function () {
                 chosen = false;
                 close();
@@ -12183,14 +12250,15 @@ function pgConfirmFocusAction(variant) {
             });
             modal.show();
             // Focus a button once shown, for keyboard users: Cancel in a
-            // danger confirm, the confirm button otherwise.
+            // danger confirm, Close in a refusal, the confirm button otherwise.
             pgUI.dialog.on(modalEl, 'shown', function () {
                 shown = true;
                 if (hideWhenShown) {
                     modal.hide();
                     return;
                 }
-                var btn = modalEl.querySelector('[data-pg-action="' + pgConfirmFocusAction(variant) + '"]');
+                var btn = modalEl.querySelector('[data-pg-action="' + pgConfirmFocusAction(variant) + '"]')
+                    || modalEl.querySelector('[data-pg-action="cancel"]');
                 if (btn) btn.focus();
             });
         });

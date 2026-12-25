@@ -17,8 +17,14 @@
  *   invoice issued before stock was kept - or a move of no cost - the product
  *   had no cost yet when it was sold - is costed at the product's average
  *   cost today, and the report says how much of the cost was estimated so;
- *   with no average either, the line counts as of unknown cost. A line with
- *   no product (a service, shipping) has no cost of goods.
+ *   with no average either, the line counts as of unknown cost, but for a
+ *   donation, a service or a digital product, which then costs nothing
+ *   (includes/erp/profit_costless.php). A line with no product (shipping, a
+ *   text typed by hand) has no cost of goods.
+ * - Goods lost: goods thrown away or missing, at their cost
+ *   (includes/erp/profit_goods_lost.php). They belong to no product and no
+ *   account of the report: By product and By account say what was earned on
+ *   what was sold.
  * - Costs from purchase invoices: the lines of purchase invoices that carry no
  *   product (a service bought on an invoice), less what went back.
  * - Expenses: the expense receipts of the period (includes/erp/expenses.php),
@@ -46,6 +52,9 @@ if (!defined('PG_ERP_ENTRY')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_order.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/fiscal_year.php');
+
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit_goods_lost.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit_costless.php');
 
 /**
  * The first and last year a report period may reach. A date outside them is
@@ -403,6 +412,7 @@ function erp_profit_blank()
         'revenue' => 0,
         'cogs' => 0,
         'cogs_estimated' => 0,
+        'goods_lost' => 0,
         'gross' => 0,
         'purchase_costs' => 0,
         'expenses' => 0,
@@ -422,7 +432,7 @@ function erp_profit_blank()
 function erp_profit_finish($figures)
 {
     $figures['revenue'] = $figures['sales'] + $figures['order_sales'] - $figures['returns'];
-    $figures['gross'] = $figures['revenue'] - $figures['cogs'];
+    $figures['gross'] = $figures['revenue'] - $figures['cogs'] - $figures['goods_lost'];
     $figures['net'] = $figures['gross'] - $figures['purchase_costs'] - $figures['expenses'] - $figures['given_up']
         + $figures['exchange_difference'] + $figures['cash_rounding'];
 
@@ -520,7 +530,8 @@ function erp_profit_order_account_key($line)
 /**
  * A bundle's unit cost from its components' unit costs, or null when one of
  * them has none: a sum of the known parts alone would understate the cost
- * and overstate the profit without the "no cost known" note.
+ * and overstate the profit without the "no cost known" note. A part that
+ * costs nothing (0) is known.
  *
  * @param array    $components  rows with product_id and quantity
  * @param callable $unit_of     product id => unit cost in minor units, or null
@@ -544,7 +555,7 @@ function erp_profit_bundle_unit($components, $unit_of)
         $unit += (int) round((int) $part * max(1, (int) $component['quantity']));
     }
 
-    return ($unit > 0) ? $unit : null;
+    return $unit;
 }
 
 /**
@@ -592,27 +603,6 @@ function erp_profit_move_costs($moves)
     }
 
     return array_diff_key($costs, $unknown);
-}
-
-/**
- * The report's products with the lines of donations taken as costed: a gift
- * of money has no goods behind it, so its cost is 0 and known, not missing.
- * No line keeps the type it was sold with, so the product is asked as it is
- * now; one deleted since has no row and its lines stay of unknown cost. Pure.
- *
- * @param array $products  product id => row with uncosted (lines of unknown cost)
- * @param array $rows      product id => products row with selection_type
- * @return array  $products, uncosted 0 for a donation
- */
-function erp_profit_donations_costed($products, $rows)
-{
-    foreach ($products as $id => $product) {
-        if (($rows[$id]['selection_type'] ?? '') === 'donation') {
-            $products[$id]['uncosted'] = 0;
-        }
-    }
-
-    return $products;
 }
 
 /**
@@ -730,6 +720,43 @@ function erp_profit_margin_text($margin)
 }
 
 /**
+ * The ERP accounts among the By account rows. Pure.
+ *
+ * @param array $accounts  rows with account_id, 0 for a customer without an account
+ * @return int[]
+ */
+function erp_profit_account_ids($accounts)
+{
+    return array_values(array_unique(array_filter(array_map('intval', array_column($accounts, 'account_id')), function ($id) {
+        return $id > 0;
+    })));
+}
+
+/**
+ * The By account rows named by the account card.
+ *
+ * A row adds up all documents of one account, so it cannot take the name of
+ * one of them: a document keeps the name it was issued to, also after the
+ * account was renamed. An account that is gone keeps that name. Pure.
+ *
+ * @param array $accounts  key => row with account_id and title
+ * @param array $cards     account id => title
+ * @return array
+ */
+function erp_profit_accounts_titled($accounts, $cards)
+{
+    foreach ($accounts as $key => $account) {
+        $title = (string) ($cards[(int) $account['account_id']] ?? '');
+
+        if ($title !== '') {
+            $accounts[$key]['title'] = $title;
+        }
+    }
+
+    return $accounts;
+}
+
+/**
  * The report.
  *
  * @param string $from     Y-m-d
@@ -744,6 +771,9 @@ function erp_profit_margin_text($margin)
  *     'expenses' => erp_expense_totals() of the period,
  *     'purchase_cost_lines' => int,
  *     'estimated_lines' => int, 'uncosted_lines' => int,
+ *     'zero_cost_lines' => int, the lines with a service or a digital product
+ *                          that has no cost and counts as costing nothing,
+ *     'goods_lost' => erp_profit_goods_lost_fold(), the parts of the goods lost,
  *     'exchange_rows' => int, how many exchange differences the period has,
  *     'rounding_rows' => int, how many rounded cash payments it has,
  *     'orders' => ['included' => bool, 'count' => int, 'net' => int],
@@ -766,6 +796,7 @@ function erp_profit_report($from, $to, $options = array())
     $products = array();
     $accounts = array();
     $estimated_lines = 0;
+    $zero_cost_lines = 0;
     $purchase_cost_lines = 0;
 
     $documents = erp_vat_with_return_rests((array) db_items("SELECT i.id, i.direction, i.doc_type, i.status, i.parent_invoice_id,
@@ -818,14 +849,12 @@ function erp_profit_report($from, $to, $options = array())
 
     if ($stock) {
         foreach (array_chunk(array_values(array_unique(array_merge($line_ids, array_values($parent_ids)))), 500) as $chunk) {
-            foreach ((array) db_items("SELECT line_id, kind, cost_total FROM erp_stock_moves
+            foreach ((array) db_items("SELECT line_id, product_id, kind, cost_total FROM erp_stock_moves
                 WHERE kind IN ('sale', 'sales_return') AND line_id IN (" . implode(',', $chunk) . ")") as $move) {
                 $move_rows[] = $move;
             }
         }
     }
-
-    $moves = erp_profit_move_costs($move_rows);
 
     $parents = array();
     foreach (array_chunk(array_values($parent_ids), 500) as $chunk) {
@@ -847,9 +876,12 @@ function erp_profit_report($from, $to, $options = array())
     }
 
     // A product's average cost today, for a line whose move is missing. A
-    // bundle has no cost of its own: its components' costs add up to it.
+    // bundle has no cost of its own: its components' costs add up to it. A
+    // product that costs nothing without a cost has 0, and the services among
+    // them, with the bundles that hold one, are kept for the report's note.
     $averages = array();
-    $average = function ($product_id) use (&$averages, &$average, $stock) {
+    $services = array();
+    $average = function ($product_id) use (&$averages, &$average, &$services, $stock) {
         $product_id = (int) $product_id;
 
         if (!array_key_exists($product_id, $averages)) {
@@ -861,15 +893,37 @@ function erp_profit_report($from, $to, $options = array())
                 $unit = (int) $cost['last_cost'];
             }
 
-            if (($unit <= 0) && !is_array($cost) && function_exists('pg_bundle_items')) {
-                $unit = (int) erp_profit_bundle_unit(pg_bundle_items($product_id), $average);
+            $unit = ($unit > 0) ? $unit : null;
+
+            if (($unit === null) && !is_array($cost) && function_exists('pg_bundle_items')) {
+                $parts = pg_bundle_items($product_id);
+                $unit = erp_profit_bundle_unit($parts, $average);
+
+                if (array_intersect_key($services, array_flip(array_column($parts, 'product_id')))) {
+                    $services[$product_id] = true;
+                }
             }
 
-            $averages[$product_id] = ($unit > 0) ? $unit : null;
+            if ($unit === null) {
+                $kind = erp_profit_costless_products(array($product_id))[$product_id] ?? '';
+                $unit = ($kind !== '') ? 0 : null;
+
+                if ($kind === 'service') {
+                    $services[$product_id] = true;
+                }
+            }
+
+            $averages[$product_id] = $unit;
         }
 
         return $averages[$product_id];
     };
+
+    // The move of a product that costs nothing says nothing: the other parts
+    // of its bundle keep the cost their own moves recorded.
+    $moves = erp_profit_move_costs(array_filter($move_rows, function ($move) use ($average) {
+        return ((int) $move['cost_total'] > 0) || ($average($move['product_id']) !== 0);
+    }));
 
     $product_ids = array();
     $cards = erp_profit_gift_card_products(array_merge(array_column($lines, 'product_id'), array_column($parents, 'product_id')));
@@ -922,10 +976,13 @@ function erp_profit_report($from, $to, $options = array())
                 $cost = (int) round($moves['sale:' . (int) $parent['id']] * $quantity / (float) $parent['quantity']);
             } elseif (($unit = erp_profit_line_unit($product_id, $contents[(int) $line['id']] ?? $contents[(int) $line['parent_line_id']] ?? array(), $average)) !== null) {
                 $cost = (int) round($unit * $quantity);
-                $estimated = true;
+                $estimated = ($unit > 0);
             } else {
                 $costed = false;
             }
+
+            $parts = array_column($contents[(int) $line['id']] ?? $contents[(int) $line['parent_line_id']] ?? array(), 'product_id');
+            $zero_cost_lines += array_intersect_key($services, array_flip($parts ?: array($product_id))) ? 1 : 0;
         }
 
         unset($parent);
@@ -1031,10 +1088,6 @@ function erp_profit_report($from, $to, $options = array())
     $orders_info = erp_profit_uninvoiced_orders($from, $to);
     $orders_info['included'] = !empty($options['orders']);
 
-    // The account rows an order opened: titled by the account card below,
-    // not by the order's billing name.
-    $order_accounts = array();
-
     if ($orders_info['included'] && ($orders_info['count'] > 0)) {
         foreach (erp_profit_order_lines($from, $to) as $line) {
             if ($line['gift_card']) {
@@ -1056,6 +1109,8 @@ function erp_profit_report($from, $to, $options = array())
                 } else {
                     $costed = false;
                 }
+
+                $zero_cost_lines += isset($services[$product_id]) ? 1 : 0;
             }
 
             $totals['order_sales'] += $net;
@@ -1095,10 +1150,6 @@ function erp_profit_report($from, $to, $options = array())
 
             if (!isset($accounts[$account_key])) {
                 $accounts[$account_key] = array('account_id' => max(0, $line['account_id']), 'title' => $line['customer'], 'documents' => array(), 'revenue' => 0, 'cost' => 0, 'estimated' => 0);
-
-                if ($line['account_id'] > 0) {
-                    $order_accounts[$line['account_id']] = $line['account_id'];
-                }
             }
 
             $accounts[$account_key]['documents']['o' . $line['order_id']] = true;
@@ -1150,21 +1201,29 @@ function erp_profit_report($from, $to, $options = array())
         }
     }
 
+    // Goods thrown away or missing (includes/erp/profit_goods_lost.php).
+    $goods_lost = erp_profit_goods_lost($from, $to, $orders_info['included']);
+    $totals['goods_lost'] = $goods_lost['total'];
+
+    foreach ($goods_lost['months'] as $month => $amount) {
+        if (isset($months[$month])) {
+            $months[$month]['goods_lost'] += $amount;
+        }
+    }
+
     foreach ($months as $key => $figures) {
         $months[$key] = erp_profit_finish($figures);
     }
 
     $totals = erp_profit_finish($totals);
 
-    // Names and selection types of the products.
+    // Names of the products.
     $names = array();
     foreach (array_chunk(array_values($product_ids), 500) as $chunk) {
-        foreach ((array) db_items("SELECT id, name, short_description, selection_type FROM products WHERE id IN (" . implode(',', $chunk) . ")") as $product) {
+        foreach ((array) db_items("SELECT id, name, short_description FROM products WHERE id IN (" . implode(',', $chunk) . ")") as $product) {
             $names[(int) $product['id']] = $product;
         }
     }
-
-    $products = erp_profit_donations_costed($products, $names);
 
     foreach ($products as $key => $product) {
         $products[$key]['sku'] = isset($names[$key]) ? (string) $names[$key]['name'] : '';
@@ -1175,13 +1234,14 @@ function erp_profit_report($from, $to, $options = array())
         $products[$key]['margin'] = erp_profit_margin($products[$key]['profit'], $product['revenue']);
     }
 
-    foreach (array_chunk(array_values($order_accounts), 500) as $chunk) {
-        foreach ((array) db_items("SELECT id, title FROM erp_accounts WHERE id IN (" . implode(',', array_map('intval', $chunk)) . ")") as $card) {
-            if (isset($accounts[(int) $card['id']]) && ((string) $card['title'] !== '')) {
-                $accounts[(int) $card['id']]['title'] = (string) $card['title'];
-            }
+    $cards = array();
+    foreach (array_chunk(erp_profit_account_ids($accounts), 500) as $chunk) {
+        foreach ((array) db_items("SELECT id, title FROM erp_accounts WHERE id IN (" . implode(',', $chunk) . ")") as $card) {
+            $cards[(int) $card['id']] = (string) $card['title'];
         }
     }
+
+    $accounts = erp_profit_accounts_titled($accounts, $cards);
 
     foreach ($accounts as $key => $account) {
         $accounts[$key]['documents'] = count($account['documents']);
@@ -1210,7 +1270,9 @@ function erp_profit_report($from, $to, $options = array())
         'expenses' => $expenses,
         'purchase_cost_lines' => $purchase_cost_lines,
         'estimated_lines' => $estimated_lines,
-        'uncosted_lines' => array_sum(array_column($products, 'uncosted')),
+        'uncosted_lines' => array_sum(array_column($products, 'uncosted')) + $goods_lost['uncosted'],
+        'zero_cost_lines' => $zero_cost_lines,
+        'goods_lost' => $goods_lost,
         'exchange_rows' => $exchange_rows,
         'rounding_rows' => $rounding_rows,
         'orders' => $orders_info,
@@ -1236,9 +1298,19 @@ function erp_profit_orders_where($from, $to)
     $start = strtotime((string) $from . ' 00:00:00');
     $end = strtotime((string) $to . ' 23:59:59');
 
-    return erp_order_billable_sql('orders.status') . " AND orders.erp_invoice_id = 0
-        AND NOT " . erp_order_before_books_sql('orders') . "
+    return erp_profit_order_open_sql() . "
         AND orders.order_date BETWEEN '" . (int) $start . "' AND '" . (int) $end . "'";
+}
+
+/**
+ * erp_profit_orders_where() for an order of any day.
+ *
+ * @return string  WHERE condition over orders
+ */
+function erp_profit_order_open_sql()
+{
+    return erp_order_billable_sql('orders.status') . " AND orders.erp_invoice_id = 0
+        AND NOT " . erp_order_before_books_sql('orders');
 }
 
 /**
@@ -1465,6 +1537,7 @@ function erp_profit_workbook($report, $path)
         array(lang('Returns'), -$totals['returns']),
         array(lang('Net sales'), $totals['revenue']),
         array(lang('Cost of goods sold'), -$totals['cogs']),
+        array(lang('Goods lost'), -$totals['goods_lost']),
         array(lang('Gross profit'), $totals['gross']),
         array(lang('Costs from purchase invoices'), -$totals['purchase_costs']),
         array(lang('Expenses'), -$totals['expenses']),
@@ -1490,8 +1563,16 @@ function erp_profit_workbook($report, $path)
         $summary_rows[] = array(lang('Of the cost of goods, estimated at today\'s average cost'), $totals['cogs_estimated']);
     }
 
+    foreach (erp_profit_goods_lost_parts($report['goods_lost']) as $part) {
+        $summary_rows[] = array(lang(array('string' => 'Of the goods lost: {var:1}', 'vars' => array($part['label']))), -$part['amount']);
+    }
+
     if ((int) $report['uncosted_lines'] > 0) {
         $summary_rows[] = array(lang('Lines of products with no cost known (profit overstated)'), array('t' => 'int', 'v' => (int) $report['uncosted_lines']));
+    }
+
+    if ((int) $report['zero_cost_lines'] > 0) {
+        $summary_rows[] = array(lang('Lines of services and digital products without a cost (counted as 0)'), array('t' => 'int', 'v' => (int) $report['zero_cost_lines']));
     }
 
     $sheets = array();
@@ -1504,7 +1585,7 @@ function erp_profit_workbook($report, $path)
     $month_rows = array();
     foreach ($report['months'] as $month => $figures) {
         $month_rows[] = array_merge(
-            array($month, $figures['revenue'], $figures['cogs'], $figures['gross'], $figures['purchase_costs'], $figures['expenses'], $figures['given_up']),
+            array($month, $figures['revenue'], $figures['cogs'], $figures['goods_lost'], $figures['gross'], $figures['purchase_costs'], $figures['expenses'], $figures['given_up']),
             $has_exchange ? array($figures['exchange_difference']) : array(),
             $has_rounding ? array($figures['cash_rounding']) : array(),
             array($figures['net'])
@@ -1515,6 +1596,7 @@ function erp_profit_workbook($report, $path)
         array('label' => lang('Month'), 'type' => 'text', 'width' => 10),
         $money(lang('Net sales')),
         $money(lang('Cost of goods sold')),
+        $money(lang('Goods lost')),
         $money(lang('Gross profit')),
         $money(lang('Costs from purchase invoices')),
         $money(lang('Expenses')),

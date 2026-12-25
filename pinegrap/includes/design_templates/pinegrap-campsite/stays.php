@@ -696,9 +696,11 @@ $gr_mail_enquiry = function () use ($mail_box, $mail_line, $span, $bind, $st_dat
     return $mail_box(array(
         $mail_line(lang('Kind of group'), array($span($group_kinds[0], '', lang('Kind of group'), $bind('group_kind')))),
         $mail_line(lang('Group size'), array($span($group_sizes[1], '', lang('Group size'), $bind('group_size')))),
+        $mail_line(lang('School, club or organisation'), array($span(lang('Pine Valley Scouts'), '', lang('School, club or organisation'), $bind('organisation')))),
         $mail_line(lang('Stay'), $st_dates()),
         $mail_line(lang('How the group sleeps'), array($span($kind_titles[0], '', lang('How the group sleeps'), $bind('stay_kind')))),
         $mail_line(lang('Contact by'), array($span(lang('E-mail'), '', lang('Contact by'), $bind('contact_method')))),
+        $mail_line(lang('Programme or list'), array($span('programme.pdf', '', lang('Value'), $bind('documents__file_name')))),
     ), lang('Group Enquiry'));
 };
 // The guest's lines of a staff e-mail; $words is the field of what the
@@ -746,11 +748,12 @@ $st_contact_fields = function ($prefix) use ($row, $col, $field, $input) {
         $col(array($field($prefix . '-phone', lang('Phone'), $input($prefix . '-phone', 'tel', 'phone', 'tel', true, array('contact_field' => 'mobile_phone')))), '6'),
     ), '3');
 };
-// The arrival and departure dates, never before today.
+// The arrival and departure dates, never before today, nor the departure
+// before the arrival.
 $st_date_fields = function ($prefix) use ($row, $col, $field, $input, $st_not_before_today) {
     return $row(array(
         $col(array($field($prefix . '-arrival', lang('Arrival'), $input($prefix . '-arrival', 'date', 'arrival_date', 'off', true, $st_not_before_today))), '6'),
-        $col(array($field($prefix . '-departure', lang('Departure'), $input($prefix . '-departure', 'date', 'departure_date', 'off', true, $st_not_before_today))), '6'),
+        $col(array($field($prefix . '-departure', lang('Departure'), $input($prefix . '-departure', 'date', 'departure_date', 'off', true, array('rules' => array('min_date' => 'today', 'not_before' => array('field' => 'arrival_date', 'same_day' => true)))))), '6'),
     ), '3');
 };
 // The end of a form: the consent with the privacy link, the CAPTCHA, the
@@ -832,6 +835,8 @@ $stay_widgets = array(
                 $st_detail(lang('Outfit'), '', lang('Outfit'), $st_bound($outfit_choices[2], 'outfit')),
                 $st_detail(lang('Outfit length (m)'), '', lang('Outfit length (m)'), $st_bound('7', 'outfit_length')),
                 $st_detail(lang('Guest'), '', lang('Guest'), $st_person(), true),
+                $st_detail(lang('Email'), 'text-break', lang('Email'), $st_bound('jane.cooper@example.com', 'email')),
+                $st_detail(lang('Phone'), '', lang('Phone'), $st_bound('+90 555 000 00 00', 'phone')),
                 $st_detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $st_bound('ABC123', 'reference_code'))
             ),
             'words_label'     => lang('Notes'),
@@ -933,6 +938,8 @@ $stay_widgets = array(
                     $link('programme.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                         '_bindings' => array('href' => 'documents', 'text' => 'documents__file_name'))),
                 ), true),
+                $st_detail(lang('Email'), 'text-break', lang('Email'), $st_bound('jane.cooper@example.com', 'email')),
+                $st_detail(lang('Phone'), '', lang('Phone'), $st_bound('+90 555 000 00 00', 'phone')),
                 $st_detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $st_bound('ABC123', 'reference_code'))
             ),
             'words_label'     => lang('About the group'),

@@ -1314,7 +1314,7 @@ function erp_bank_statement_match_again($statement, $line_id = 0)
  */
 function erp_bank_statement_lines($statement_id)
 {
-    return (array) db_items("SELECT l.*, t.description AS cash_description, t.doc_type AS cash_doc_type, a.title AS account_title,
+    return (array) db_items("SELECT l.*, t.description AS cash_description, t.doc_type AS cash_doc_type, " . erp_account_copy_select('erp_cash_transactions', 't', 'a') . ",
             (l.cash_id > 0 AND EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = l.cash_id)) AS cash_cancelled
         FROM erp_bank_statement_lines l
         LEFT JOIN erp_cash_transactions t ON t.id = l.cash_id
@@ -1352,13 +1352,16 @@ function erp_bank_line_currency($till_currency)
  * @param string $currency   The line's currency (erp_bank_line_currency())
  * @param bool   $fx_on      Whether foreign currencies are on (erp_fx_enabled())
  * @param int    $amount     kurus, unsigned
+ * @param int[]  $account_ids  Only these accounts' invoices; every account's when empty
  * @return string
  */
-function erp_bank_open_invoice_query($direction, $currency, $fx_on, $amount)
+function erp_bank_open_invoice_query($direction, $currency, $fx_on, $amount, $account_ids = array())
 {
     $code = preg_replace('/[^A-Z]/', '', strtoupper((string) $currency));
     $currency_rule = "
           AND " . ($fx_on ? "i.currency = '" . $code . "'" : "(i.currency IN ('', '" . $code . "') OR i.exchange_rate = 1)");
+    $account_rule = $account_ids ? "
+          AND i.account_id IN (" . implode(', ', array_map('intval', $account_ids)) . ")" : '';
 
     // The returns are summed once per query rather than once per open
     // invoice; idx_parent_invoice holds every column the sum needs.
@@ -1370,7 +1373,7 @@ function erp_bank_open_invoice_query($direction, $currency, $fx_on, $amount)
             GROUP BY r.parent_invoice_id) ret ON ret.parent_invoice_id = i.id
         WHERE i.direction = '" . (((string) $direction === 'purchase') ? 'purchase' : 'sales') . "'
           AND i.doc_type = 'invoice'
-          AND i.status IN ('issued', 'partially_paid')" . $currency_rule . "
+          AND i.status IN ('issued', 'partially_paid')" . $currency_rule . $account_rule . "
           AND (i.grand_total - i.paid_total - COALESCE(ret.returned, 0)) = '" . (int) $amount . "'
         LIMIT 2";
 }
@@ -1412,10 +1415,14 @@ function erp_bank_line_names($description, $title)
 
 /**
  * The account a bank line's words name: one whose tax number (at least ten
- * digits) stands in them as a whole run of digits, failing that the one with
- * the longest name in them (erp_bank_line_names()). Two accounts with that
- * tax number, or two with the longest name, name none: "Record the suggested
- * lines" would put the money on whichever came first.
+ * digits, or eight characters with a letter among them, as ATU12345675)
+ * stands in them as a whole run, failing that the one with the longest name in
+ * them (erp_bank_line_names()). Two accounts with that tax number, or two with
+ * the longest name, name none: "Record the suggested lines" would put the
+ * money on whichever came first. A passive account counts among them, so its
+ * money never goes to an active one of the same name, but is never the answer.
+ * Every account the words may mean is handed back beside the answer, so a line
+ * that names several is not read as one that names nobody.
  *
  * Before, the line's digits were joined before the tax number was looked
  * for, so a ten-digit number matched inside an eleven-digit one or across an
@@ -1423,31 +1430,38 @@ function erp_bank_line_names($description, $title)
  * "Yılmaz İnşaat" took a line of "Yılmaz İnşaat Ticaret".
  *
  * @param string $words     The line's description
- * @param array  $accounts  rows: id, title, tax_number
- * @return array ['account_id' => int (0 for none), 'by' => tax | name | '']
+ * @param array  $accounts  rows: id, title, tax_number, status (active when left out)
+ * @return array ['account_id' => int (0 for none), 'by' => tax | name | '',
+ *               'accounts' => account id => whether it is active, all the words may mean]
  */
 function erp_bank_line_account($words, $accounts)
 {
     $words = (string) $words;
 
     if ($words === '') {
-        return array('account_id' => 0, 'by' => '');
+        return array('account_id' => 0, 'by' => '', 'accounts' => array());
     }
 
     preg_match_all('/\d+/', $words, $runs);
     $runs = array_flip($runs[0]);
+    preg_match_all('/[A-Z0-9]+/', strtoupper($words), $mixed_runs);
+    $mixed_runs = array_flip($mixed_runs[0]);
     $taxed = array();
 
     foreach ((array) $accounts as $account) {
         $tax = preg_replace('/\D/', '', (string) ($account['tax_number'] ?? ''));
+        $mixed = preg_replace('/[^A-Z0-9]/', '', strtoupper((string) ($account['tax_number'] ?? '')));
 
-        if ((strlen($tax) >= 10) && isset($runs[$tax])) {
-            $taxed[(int) $account['id']] = true;
+        if (((strlen($tax) >= 10) && isset($runs[$tax]))
+            || ((strlen($mixed) >= 8) && preg_match('/[A-Z]/', $mixed) && isset($mixed_runs[$mixed]))) {
+            $taxed[(int) $account['id']] = (($account['status'] ?? 'active') === 'active');
         }
     }
 
     if ($taxed) {
-        return (count($taxed) === 1) ? array('account_id' => (int) key($taxed), 'by' => 'tax') : array('account_id' => 0, 'by' => '');
+        $one = (count($taxed) === 1) && reset($taxed);
+
+        return array('account_id' => $one ? (int) key($taxed) : 0, 'by' => $one ? 'tax' : '', 'accounts' => $taxed);
     }
 
     $longest = 0;
@@ -1466,17 +1480,22 @@ function erp_bank_line_account($words, $accounts)
         }
 
         if ($length === $longest) {
-            $named[(int) $account['id']] = true;
+            $named[(int) $account['id']] = (($account['status'] ?? 'active') === 'active');
         }
     }
 
-    return (count($named) === 1) ? array('account_id' => (int) key($named), 'by' => 'name') : array('account_id' => 0, 'by' => '');
+    $one = (count($named) === 1) && reset($named);
+
+    return array('account_id' => $one ? (int) key($named) : 0, 'by' => $one ? 'name' : '', 'accounts' => $named);
 }
 
 /**
  * Who an unmatched line is likely from: an account whose tax number, or
  * whose name, the bank wrote in the line; failing that, the one open invoice
- * the amount closes exactly (erp_bank_open_invoice_query()).
+ * the amount closes exactly (erp_bank_open_invoice_query()). Where the words may
+ * mean several accounts, only an invoice of theirs counts, and one of a passive
+ * account is never offered: any other account's would take the money of a firm
+ * the bank did name.
  *
  * @param array $line
  * @return array ['account_id' => int, 'invoice_id' => int, 'why' => string]
@@ -1487,7 +1506,7 @@ function erp_bank_line_suggestion($line)
     static $till_currencies = array();
 
     if ($accounts === null) {
-        $accounts = (array) db_items("SELECT id, title, tax_number FROM erp_accounts WHERE status = 'active'");
+        $accounts = (array) db_items("SELECT id, title, tax_number, status FROM erp_accounts");
     }
 
     $words = (string) $line['description'];
@@ -1496,6 +1515,11 @@ function erp_bank_line_suggestion($line)
 
     if ($named['account_id'] > 0) {
         return array('account_id' => $named['account_id'], 'invoice_id' => 0, 'why' => ($named['by'] === 'tax') ? lang('tax number in the line') : lang('name in the line'));
+    }
+
+    // Named, but by passive accounts only.
+    if ($named['accounts'] && !array_filter($named['accounts'])) {
+        return $none;
     }
 
     $fx_on = erp_fx_enabled();
@@ -1514,9 +1538,14 @@ function erp_bank_line_suggestion($line)
 
     $amount = abs((int) $line['amount']);
     $direction = ((int) $line['amount'] > 0) ? 'sales' : 'purchase';
-    $open = (array) db_items(erp_bank_open_invoice_query($direction, $currency, $fx_on, $amount));
+    $open = (array) db_items(erp_bank_open_invoice_query($direction, $currency, $fx_on, $amount, array_keys($named['accounts'])));
 
     if (count($open) === 1) {
+        if ($named['accounts']) {
+            return empty($named['accounts'][(int) $open[0]['account_id']]) ? $none
+                : array('account_id' => (int) $open[0]['account_id'], 'invoice_id' => (int) $open[0]['id'], 'why' => lang('the one open invoice of this amount among the accounts the line may mean'));
+        }
+
         return array('account_id' => (int) $open[0]['account_id'], 'invoice_id' => (int) $open[0]['id'], 'why' => lang('the one open invoice of this amount'));
     }
 

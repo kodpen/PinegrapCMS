@@ -66,6 +66,7 @@ $providers = array_filter(pg_connect_providers(), function ($provider) {
 // drawer, search hit, counts and attention line are left out, and its
 // writes are refused.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_page.php');
 
 $provider_categories = pg_connections_provider_categories($user);
 
@@ -773,6 +774,34 @@ if ($_POST) {
 				log_activity(lang(array('string' => 'changed the {var:1} connection', 'vars' => 'Unsplash')), $_SESSION['sessionusername']);
 			}
 
+		}
+
+	}
+
+	// 3D drawings: the open page asks whether the licence includes them and
+	// what is used today ("Check again" whatever is kept), and gets its cards
+	// anew. The session is let go first, as the address may be slow.
+	if (($action === 'drawing_3d_ask') && pg_drawing_3d_page_may_open($user)) {
+
+		session_write_close();
+		pg_drawing_3d_status(!empty($_POST['again']) ? 0 : PG_DRAWING_3D_PAGE_AGE);
+
+		header('Content-Type: application/json; charset=utf-8');
+		header('Cache-Control: no-store');
+		echo json_encode(pg_drawing_3d_page_parts());
+		exit();
+
+	}
+
+	if (($action === 'drawing_3d_switch') && pg_drawing_3d_page_may_open($user)) {
+
+		$drawing_3d_on = !empty($_POST['on']);
+
+		if (!pg_drawing_3d_switch($drawing_3d_on, (int) $user['id'])) {
+			$liveform->add_error(h(lang('The change could not be saved.')));
+		} else {
+			$liveform->add_notice($drawing_3d_on ? lang('3D drawings were switched on for this site.') : lang('3D drawings were switched off for this site.'));
+			log_activity($drawing_3d_on ? lang('switched 3D drawings on') : lang('switched 3D drawings off'), $_SESSION['sessionusername']);
 		}
 
 	}
@@ -2299,6 +2328,11 @@ foreach ($registry as $id => $service) {
 		continue;
 	}
 
+	// 3D drawings are the site's, with the Workspace or without it.
+	if (($id === 'drawing_3d') && !pg_drawing_3d_page_may_open($user)) {
+		continue;
+	}
+
 	$place = connections_place($service['place'], $category_list, $tool_labels);
 	$uses = lang($service['uses']);
 
@@ -2330,6 +2364,13 @@ foreach ($registry as $id => $service) {
 		);
 		$rows[$id]['state'] = $ga_two_parts['state'];
 		$rows[$id]['pill'] = $ga_two_parts;
+	}
+
+	// 3D drawings say more than connected or not: off here, not in the
+	// licence, on while nobody draws. Nobody is asked for the list.
+	if ($id === 'drawing_3d') {
+		$rows[$id]['pill'] = pg_drawing_3d_page_facts()['view'];
+		$rows[$id]['state'] = $rows[$id]['pill']['state'];
 	}
 
 	// On a hosted or demonstration site the Cloudflare row stays, closed:
@@ -6071,6 +6112,11 @@ if ($provider_page !== '') {
 	// Unsplash's page: the access key and the image editor that searches with it.
 	if ($page_id === 'unsplash') {
 		$page = connections_unsplash_page($page, $is_manager, $liveform);
+	}
+
+	// 3D drawings' page: their state, today's numbers and the site's switch.
+	if ($page_id === 'drawing_3d') {
+		$page = pg_drawing_3d_page($page, pg_drawing_3d_page_places_for($user, isset($tool_labels['api_settings.php'])));
 	}
 
 	// Cloudflare's page: the token, its zone and Cloudflare Tools.

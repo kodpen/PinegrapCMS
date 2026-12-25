@@ -19,7 +19,6 @@ module: units_to_send
 - No screen of the walk is wider than a phone of 390 px.
 
 ## What was left?
-- The delivery note of an order lists all lines of the address, also those not sent, and the address takes one open note: the first part's note is corrected on the form, the second part's is typed by hand.
 - The shipping e-mail says "Your order … has been shipped" for a part too: no merge field names the goods.
 - A review is asked for at the first part, for every line (`product-review-request-email.md`).
 - A price reduction without goods coming back has no document of its own: a return takes whole units.

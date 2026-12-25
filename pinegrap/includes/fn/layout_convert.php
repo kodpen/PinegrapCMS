@@ -545,6 +545,10 @@ function _pg_lfc_cf($f, $page_id)
         $cf['quiz_answer'] = (string)$f['quiz_answer'];
     }
     if (isset($f['type']) && $f['type'] === 'text area') $cf['wysiwyg'] = !empty($f['wysiwyg']);
+    // The rules a design left on the row; those of a group or a step around
+    // the field belong to boxes the layout does not have.
+    $rules = array_diff_key(pg_cf_visitor_rules(isset($f['rules']) ? $f['rules'] : '', isset($f['type']) ? (string)$f['type'] : ''), array('shown_with' => true));
+    if ($rules) $cf['rules'] = $rules;
     if (isset($f['translate'])) $cf['translate'] = !empty($f['translate']);
     return $cf;
 }
@@ -848,7 +852,8 @@ function pg_layout_convert_types()
  * holding it stands in the loop's place, the body is not read), or 'keep'
  * (a grouping the widget's list does not have: the body is read once),
  * 'widget' (rows the widget adds itself: the body is not read), or
- * 'source:<list>' (one of the widget's lists: its body is the list's row).
+ * 'source:<list>' (one of the widget's lists: its body is the list's row),
+ * or 'source:<list>:<flag>' (only the list's rows the flag holds for).
  *
  * Optional: 'forms' => 'strip' (the layout's <form> tags go: the widget
  * draws its own form around the tree), 'flag_list' => true (a flag may
@@ -878,7 +883,9 @@ function pg_layout_convert_types()
  * 'when' => array(flag => array('tokens' => list, 'op' => operator, 'value'
  * => operand)) (a flag of the map that is no widget flag: what it covers is
  * shown only when a value passes the test, show_if; several tokens are
- * joined by 'any', at most three).
+ * joined by 'any', at most three), 'named' => array(variable => rules)
+ * ('if' and 'loop' rules that stand before the map's own in a layout that
+ * names the variable).
  *
  * @param string $type
  * @return array|null
@@ -1768,11 +1775,11 @@ function _pg_lc_order_preview_map($none)
 // list is added. The recipients are read once, their heading the first
 // recipient's values (a site shipping to several reports it); the items
 // the widget's order.items list, their event, schedule and shipped
-// quantity its row values; the parcels its order.parcels list; the
-// product form and gift card blocks the widget's parts. The totals,
-// billing and payment under the widget's flags; the recurring charges,
-// applied offers and gift cards, the receipt messages and the custom
-// forms' answers have no element and are reported.
+// quantity its row values; the parcels its order.parcels list, the applied
+// offers its order.offers list; the product form and gift card blocks the
+// widget's parts. The totals, billing and payment under the widget's
+// flags; the recurring charges, the applied gift cards, the receipt
+// messages and the custom forms' answers have no element and are reported.
 function _pg_lc_view_order_map($none)
 {
     $flag = function ($f) { return array('becomes' => 'flag', 'flag' => $f); };
@@ -1843,6 +1850,8 @@ function _pg_lc_view_order_map($none)
         // The stock template's plural headings: the widget's lists hold many.
         "h(count(\$recipient['shipping_tracking_numbers']) > 1 ? lang('Tracking Numbers') : lang('Tracking Number'))" => 'text:Tracking Numbers',
         "h(\$number_of_applied_gift_cards > 1 ? lang('Gift Cards') : lang('Gift Card'))" => 'text:Gift Cards',
+        "h(\$number_of_applied_offers > 1 ? lang('Applied Offers') : lang('Applied Offer'))" => 'text:Applied Offers',
+        "h(\$offer['description'])" => 'token:__offer_text',
     );
     foreach (array('salutation', 'first_name', 'last_name', 'company', 'address_1', 'address_2', 'city', 'state', 'country') as $part) {
         $echo['h($billing_' . $part . ')'] = 'token:__billing_' . $part;
@@ -1904,6 +1913,9 @@ function _pg_lc_view_order_map($none)
             // The widget draws nothing while the shop is off.
             '!pg_shop_off()' => $keep,
             '$number_of_applied_gift_cards > 1' => $keep,
+            '$applied_offers' => $flag('has_applied_offers'),
+            // The plural's list: the widget's holds many.
+            '$number_of_applied_offers > 1' => $keep,
             '$surcharge_info' => $flag('has_surcharge'),
             '$installment_charges_info' => $flag('has_installment_charges'),
             // The widget shows the amounts charged: no converted total.
@@ -1930,11 +1942,13 @@ function _pg_lc_view_order_map($none)
             "get_shipping_tracking_url(\$shipping_tracking_number['number'],\$recipient['shipping_method_code']) != ''" => 'widget',
             "\$shipping_tracking_number['url'] != ''" => 'widget',
             "\$recipient['arrival_date_custom']" => 'widget',
+            '$number_of_applied_offers > 1' => 'widget',
         ),
         'loop' => array(
             "\$recipient['shipping_tracking_numbers'] as \$key => \$shipping_tracking_number" => 'source:order.parcels',
             '$recipients as $recipient' => 'keep',
             "\$recipient['items'] as \$item" => 'source:order.items',
+            '$applied_offers as $offer' => 'source:order.offers',
         ),
         'replace' => array('/order_history_reorder.php?id=^^__order_id^^' => '^^__reorder_url^^'),
         'record' => true,
@@ -2208,8 +2222,27 @@ function _pg_lc_my_account_map($none)
         ),
         'else' => array("USER_EXPIRATION_DATE == '0000-00-00'" => 'when_expiry'),
         'loop' => array('$complete_orders as $order' => 'source:account.orders'),
+        // A layout with a block for the cancelled orders: two lists of the
+        // same rows, each showing its kind. One without it keeps every
+        // order in its one list, or the cancelled ones would be gone.
+        'named' => array('$canceled_orders' => array(
+            'if' => array(
+                '$complete_orders or $canceled_orders or $incomplete_orders' => $flag('has_orders'),
+                '$complete_orders or $canceled_orders' => $flag('has_orders'),
+                '$complete_orders' => $flag('has_complete_orders'),
+                '$canceled_orders' => $flag('has_cancelled_orders'),
+            ),
+            'loop' => array(
+                '$complete_orders as $order' => 'source:account.orders:when_order_stands',
+                '$complete_orders as $key => $order' => 'source:account.orders:when_order_stands',
+                '$canceled_orders as $order' => 'source:account.orders:when_order_cancelled',
+                '$canceled_orders as $key => $order' => 'source:account.orders:when_order_cancelled',
+            ),
+        )),
         'record' => true,
         'when' => array(
+            'when_order_stands' => array('tokens' => array('__order_is_cancelled'), 'op' => 'empty'),
+            'when_order_cancelled' => array('tokens' => array('__order_is_cancelled')),
             'when_name' => array('tokens' => array('first_name', 'last_name')),
             'when_job_title' => array('tokens' => array('__member_job_title')),
             'when_company' => array('tokens' => array('__member_company')),
@@ -2362,6 +2395,10 @@ function pg_layout_convert($type, $code, $ctx = array())
     $map = pg_layout_piece_map($type);
     $parts = ($map === null) ? null : pg_di_php_parts((string)$code);
     if ($parts === null) return $out;
+    foreach ((array)($map['named'] ?? array()) as $name => $over) {
+        if (strpos((string)$code, $name) === false) continue;
+        foreach ($over as $k => $rules) $map[$k] = $rules + (array)($map[$k] ?? array());
+    }
 
     $norm = function ($s) { return preg_replace('/\s+/', '', (string)$s); };
     $echo = array();
@@ -2536,7 +2573,8 @@ function pg_layout_convert($type, $code, $ctx = array())
                 $stack[] = array('mode' => 'keep');
             } elseif (strpos($lv, 'source:') === 0 && !$in_tag()) {
                 // One of the widget's further lists: the body is its row.
-                $write('<pg-source data-source="' . h(substr($lv, 7)) . '">');
+                $lv = explode(':', $lv);
+                $write('<pg-source data-source="' . h($lv[1]) . '"' . (isset($lv[2]) ? ' data-row-flag="' . h($lv[2]) . '"' : '') . '>');
                 $stack[] = array('mode' => 'list', 'close' => '</pg-source>');
             } elseif (strpos($lv, 'token:') === 0 && !$in_tag()) {
                 // Rows the widget prints whole: the value in their place.
@@ -2857,6 +2895,9 @@ function _pg_lc_finish($nodes, $row, $map = array())
             continue;
         }
         if ($tag === 'pg-source') {
+            // One kind of the list's rows.
+            $kind = (string)_pg_lfc_attr($n, 'data-row-flag');
+            if ($kind !== '') foreach ($kids as $i => $k) $kids[$i] = _pg_lc_flag($k, $kind);
             $out[] = pg_di_mk('loop_area', array('source' => (string)_pg_lfc_attr($n, 'data-source')), $kids);
             continue;
         }
@@ -3076,8 +3117,11 @@ function _pg_lc_flag($n, $flag, $on_list = false)
         foreach ($n['children'] as $i => $c) $n['children'][$i] = _pg_lc_flag($c, $flag);
         return $n;
     }
-    // The same flag again (a condition repeated inside its own branch).
-    if ((string)($n['props']['_bindings']['eo_visible_if'] ?? '') === (string)$flag) return $n;
+    // The same flag again (a condition repeated inside its own branch), or
+    // one that holds only while this one does.
+    $has = (string)($n['props']['_bindings']['eo_visible_if'] ?? '');
+    if ($has === (string)$flag) return $n;
+    if ($flag === 'has_orders' && in_array($has, array('has_complete_orders', 'has_cancelled_orders'), true)) return $n;
     if (isset($n['props']['_bindings']['eo_visible_if'])) {
         return pg_di_mk('semantic', array('tag' => 'div', 'cssClass' => '', '_bindings' => array('eo_visible_if' => $flag)), array($n));
     }

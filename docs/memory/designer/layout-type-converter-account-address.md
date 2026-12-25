@@ -12,7 +12,7 @@ module: layout_convert
 
 ## What does the my account map do?
 - `_pg_lc_my_account_map()`: the member's lines become the widget's account tokens (`username`, `email_address`, `first_name`, `last_name`, `__member_*`, `member_id`, new `__member_id_label`), each shown under a value condition (`show_if`), not a flag: the widget reads its values after its flags.
-- Links: `__profile_url`, `__email_preferences_url`, `__change_password_url`, `__logout_url`, `__address_book_url` (the widget drops a link with nowhere to go). Complete orders → the `account.orders` list (`source:`) under `has_orders`; the View button shows when `__order_url` is not `#`; the Reorder button goes (`unlink:`).
+- Links: `__profile_url`, `__email_preferences_url`, `__change_password_url`, `__logout_url`, `__address_book_url` (the widget drops a link with nowhere to go). Complete and cancelled orders → two `account.orders` lists (`source:`), each under its own flag (commerce/my-account-cancelled-orders.md); the View button shows when `__order_url` is not `#`; the Reorder button goes (`unlink:`).
 - Stock template only: the store credit block → sections `store_credit` and `store_credit_convert` under `has_store_credit`; the personal data block under `__privacy_request_url`.
 
 ## What drops (reported)?

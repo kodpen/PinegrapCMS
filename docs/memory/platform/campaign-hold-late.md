@@ -21,13 +21,13 @@ module: campaign_hold
 - Each run of the campaign job removes the bell lines of e-mail campaigns no longer paused: released, cancelled or deleted from the list or through the API (`pg_email_campaign_held_bells_prune()`).
 
 ## How is an SMS campaign held?
-- `pg_sms_campaigns_run_due()` calls `pg_sms_campaigns_hold_late()` first; `sms_campaigns.status` becomes `paused`, a value of the VARCHAR column. It is edited and deleted like a scheduled one; only `ready` is ever queued, and the calendar shows only `ready`, as for e-mail.
+- `pg_sms_campaigns_run_due()` calls `pg_sms_campaigns_hold_late()` first; `sms_campaigns.status` becomes `paused`, a value of the VARCHAR column. It is edited and deleted like a scheduled one; only `ready` is queued or shown on the calendar.
 - Edit SMS Campaign shows the same question. Saved with "Send at this Date & Time" and the old time it asks for a new one; "Send now" goes however late.
 - A half-sent one needs no hold: it is queued whole and unsent messages expire after 6 hours.
 
 ## What do the two buttons do?
 - Edit Campaign shows "Send now" and "Cancel" (`pg_campaign_held_card()`, posted as `held_answer`). Send now sets the start time to now, or the next run would hold it again; Cancel sets `cancelled`. Both remove the bell line.
-- Saving the form with the status changed to Scheduled does the same as Send now when the start time is over a day old (`pg_email_campaign_released_start()`), on the screen and in `PATCH /campaigns/{id}`.
+- Saving the form with the status changed to Scheduled does the same as Send now when the start time is over a day old (`pg_email_campaign_released_start()`), on the screen, in `PATCH /campaigns/{id}` and in the Workspace.
 
 ## When is a message about an event not sent?
 - `pg_campaign_event_begun()`: its time was before the start of the reserved occurrence and that has begun. The campaign becomes `complete` without a send, with one Site Log line naming the event and the profile.

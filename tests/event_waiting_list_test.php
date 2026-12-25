@@ -185,6 +185,26 @@ function test_event_waiting_list_mail()
 	pg_assert_contains('https://example.com/', $mail['body'], 'the site');
 }
 
+// The mail led to the home page: whoever was told "it goes to whoever orders
+// first" had to look for the event and its date.
+function test_event_waiting_list_mail_opens_the_date()
+{
+	pg_assert_same('https://example.com/shop/our%20event?id=7&recurrence_number=2', pg_stock_notify_event_url('https://example.com/shop/', 'our event', 7, 2), 'the date of a series');
+	pg_assert_same('https://example.com/event?id=7', pg_stock_notify_event_url('https://example.com/', 'event', 7, 0), 'the first date, or an event of one date');
+	pg_assert_same('', pg_stock_notify_event_url('https://example.com/', '', 7, 0), 'no event page');
+
+	$mail = pg_stock_notify_event_mail('Concert', '1 May', 'https://example.com/event?id=7&recurrence_number=2', true);
+	pg_assert_contains('href="https://example.com/event?id=7&amp;recurrence_number=2"', $mail['body'], 'the link, escaped');
+	pg_assert_contains(lang('View the event'), $mail['body'], 'its words');
+	pg_assert_contains(lang('Visit the site'), pg_stock_notify_event_mail('Concert', '', 'https://example.com/')['body'], 'the site when no page shows the event');
+
+	$send = pg_test_function_source('pg_stock_notify_event_send');
+	pg_assert_contains('pg_stock_notify_event_url(', $send, 'the mail that goes asks for the page');
+
+	$page = pg_test_function_source('pg_stock_notify_event_page_name');
+	pg_assert_contains("array('public', 'guest', 'registration')", $page, 'a page the reader may not open is passed over');
+}
+
 // Runs the schema step in a second PHP against stubs: twice where the table
 // has neither column; the second run writes nothing.
 function test_event_waiting_list_step_run_twice()

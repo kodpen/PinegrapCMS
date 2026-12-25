@@ -23,6 +23,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_copy.php');
+
 /**
  * The members of erp_cash_transactions.payment_method, in the order the
  * receipt form offers them.
@@ -91,6 +93,10 @@ function erp_no_till_hint($usable_count, $kind = 'till')
  *
  * Runs inside the caller's transaction, like its counterpart in the ledger.
  *
+ * The row keeps a copy of its account's name and tax number
+ * (erp_account_copy()). A movement that takes another one back passes that
+ * one's copy as 'account_copy'.
+ *
  * @param array $movement
  * @return int|false
  */
@@ -123,10 +129,13 @@ function erp_cash_post($movement)
         return false;
     }
 
+    // Read under the locks, so it is the name the movement is saved with.
+    $copy = isset($movement['account_copy']) ? (array) $movement['account_copy'] : erp_account_copy('erp_cash_transactions', (int) ($movement['account_id'] ?? 0));
+
     $ok = erp_query("INSERT INTO erp_cash_transactions
             (cash_account_id, doc_date, direction, amount, currency, exchange_rate,
              exchange_rate_date, exchange_rate_source, amount_base, account_id, doc_type, doc_id,
-             payment_method, transfer_pair_id, description, created_by, created_at)
+             payment_method, transfer_pair_id, description, created_by, created_at" . ($copy ? ', account_title, account_tax_number' : '') . ")
         VALUES (
             '" . $cash_account_id . "',
             '" . escape($movement['doc_date'] ?? date('Y-m-d')) . "',
@@ -144,7 +153,7 @@ function erp_cash_post($movement)
             '" . (int) ($movement['transfer_pair_id'] ?? 0) . "',
             '" . escape($movement['description'] ?? '') . "',
             '" . (int) ($movement['created_by'] ?? 0) . "',
-            '" . time() . "')");
+            '" . time() . "'" . ($copy ? ", '" . escape($copy['account_title']) . "', '" . escape($copy['account_tax_number']) . "'" : '') . ")");
 
     if ($ok === false) {
         return false;
@@ -931,6 +940,8 @@ function erp_post_receipt($data)
         'account_id' => $account_id,
         'payment_method' => $payment_method,
         'doc_type' => $is_collection ? 'collection' : 'payment',
+        // A bounced cheque goes back under the name it came in with.
+        'account_copy' => $data['account_copy'] ?? null,
     ));
 
     if ($cash_id === false) {
@@ -1386,7 +1397,7 @@ function erp_post_transfer($data)
 function erp_receipt($cash_id)
 {
     $row = db_item("SELECT c.*, t.name AS cash_account_name, t.currency AS till_currency,
-            a.title AS account_title,
+            " . erp_account_copy_select('erp_cash_transactions', 'c', 'a') . ",
             (SELECT l.id FROM erp_account_transactions l WHERE l.doc_type = c.doc_type AND l.doc_id = c.id LIMIT 1) AS ledger_id,
             (SELECT r.id FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = c.id LIMIT 1) AS reversal_id
         FROM erp_cash_transactions c
@@ -1679,6 +1690,7 @@ function erp_receipt_cancel($cash_id, $reason, $created_by = 0)
         'amount_base' => (int) $receipt['amount_base'],
         'account_id' => $account_id,
         'payment_method' => (string) $receipt['payment_method'],
+        'account_copy' => erp_account_copy_held('erp_cash_transactions', $cash_id),
     ));
 
     if ($reversal_id === false) {

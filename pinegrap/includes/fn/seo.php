@@ -1683,7 +1683,10 @@ function pg_file_open_to_everyone($file_id)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/record_files.php');
 
-    return pg_record_file_anonymous_access($file_id);
+    // A folder a deleted note or conversation left behind opens to nobody by
+    // its own access.
+    return pg_record_file_anonymous_access($file_id)
+        && !pg_folders_left_ids(array((int) db_value("SELECT folder FROM files WHERE id = '" . $file_id . "'")));
 }
 
 /**
@@ -2248,10 +2251,14 @@ function pg_submitted_form_author_name($submitted_form_id)
     $contact_name = '';
 
     if ($choice['source'] === 'field') {
-        $field_value = (string) db_value(
-            "SELECT data FROM form_data
-            WHERE (form_id = '" . $submitted_form_id . "') AND (form_field_id = '" . $choice['field_id'] . "')
-            LIMIT 1");
+        // A field for office use only names nobody.
+        $field_values = pg_form_list_view_search_fields(db_items(
+            "SELECT form_data.data, form_fields.office_use_only
+            FROM form_data
+            INNER JOIN form_fields ON form_data.form_field_id = form_fields.id
+            WHERE (form_data.form_id = '" . $submitted_form_id . "') AND (form_data.form_field_id = '" . $choice['field_id'] . "')
+            LIMIT 1"), false);
+        $field_value = (string) ($field_values[0]['data'] ?? '');
     }
 
     if (($choice['source'] !== 'organization') && ((int) ($form['contact_id'] ?? 0) > 0)) {
@@ -2342,7 +2349,7 @@ function pg_merchant_jsonld_configured()
     return defined('MERCHANT_COUNTRY')
         && (MERCHANT_COUNTRY !== '')
         && ((defined('MERCHANT_SHIPPING_RATE') && MERCHANT_SHIPPING_RATE >= 0)
-            || (defined('MERCHANT_RETURN_DAYS') && MERCHANT_RETURN_DAYS >= 0));
+            || (pg_return_period_told() >= 0));
 }
 
 /**
@@ -2391,7 +2398,9 @@ function pg_product_merchant_jsonld_parts($shippable)
         );
     }
 
-    if (defined('MERCHANT_RETURN_DAYS') && MERCHANT_RETURN_DAYS >= 0) {
+    $return_days = pg_return_period_told();
+
+    if ($return_days >= 0) {
         $return_policy = array(
             '@type'             => 'MerchantReturnPolicy',
             'applicableCountry' => MERCHANT_COUNTRY,
@@ -2399,15 +2408,13 @@ function pg_product_merchant_jsonld_parts($shippable)
 
         // Zero is an answer, not an omission: returns are not accepted, and
         // saying so is valid markup.
-        if (MERCHANT_RETURN_DAYS == 0) {
+        if ($return_days === 0) {
             $return_policy['returnPolicyCategory'] = 'https://schema.org/MerchantReturnNotPermitted';
         } else {
             $return_policy['returnPolicyCategory'] = 'https://schema.org/MerchantReturnFiniteReturnWindow';
-            $return_policy['merchantReturnDays'] = (int) MERCHANT_RETURN_DAYS;
+            $return_policy['merchantReturnDays'] = $return_days;
             $return_policy['returnMethod'] = 'https://schema.org/ReturnByMail';
-            $return_policy['returnFees'] = (defined('MERCHANT_RETURN_FEES') && MERCHANT_RETURN_FEES == 1)
-                ? 'https://schema.org/ReturnShippingFees'
-                : 'https://schema.org/FreeReturn';
+            $return_policy['returnFees'] = pg_return_fees_told();
         }
 
         $parts['hasMerchantReturnPolicy'] = $return_policy;
@@ -2633,14 +2640,15 @@ function pg_organization_jsonld_id($home_url)
  * its logo (pg_resolve_config_image(): url, width, height). The @id
  * (pg_organization_jsonld_id()) is what the WebSite block names as its
  * publisher. The logo is an ImageObject; width and height only when the file
- * row knows them.
+ * row knows them. The phone number is written as the site types it.
  *
  * @param string     $name
  * @param string     $home_url
  * @param array|null $logo
+ * @param string     $phone  '' leaves telephone out
  * @return array
  */
-function pg_organization_jsonld($name, $home_url, $logo = null)
+function pg_organization_jsonld($name, $home_url, $logo = null, $phone = '')
 {
     $data = array(
         '@context' => 'https://schema.org',
@@ -2659,6 +2667,10 @@ function pg_organization_jsonld($name, $home_url, $logo = null)
         }
 
         $data['logo'] = $image;
+    }
+
+    if ((string) $phone !== '') {
+        $data['telephone'] = (string) $phone;
     }
 
     return $data;
@@ -2705,7 +2717,9 @@ function pg_build_organization_jsonld()
     $site = pg_home_jsonld_identity();
     $logo = defined('ORGANIZATION_LOGO') ? pg_resolve_config_image(ORGANIZATION_LOGO) : null;
 
-    return pg_organization_jsonld($site['name'], $site['url'], $logo);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+    return pg_organization_jsonld($site['name'], $site['url'], $logo, pg_organization_phone());
 }
 
 /**

@@ -134,6 +134,12 @@ if (($status == 'ready') && pg_email_campaign_close_begun(array('id' => $id) + $
     output_error_in_popup(h(lang('The message was not sent: it was to go before an event that has begun.')));
 }
 
+// So is a review request whose customer has reviewed everything it asks about.
+if (($status == 'ready') && ($action == 'order_review_request') && ((int) $email_campaign['order_id'] > 0) && pg_reviews_ready()
+    && pg_review_request_close_reviewed($id, $email_campaign['order_id'])) {
+    output_error_in_popup(h(lang('The message was not sent: the customer has already reviewed everything it asks about.')));
+}
+
 // Only a ready campaign is sent: a paused or cancelled one stops here even
 // when the window was opened from an earlier link. A complete one skips
 // the send and shows its summary.
@@ -220,6 +226,12 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
     
     foreach ($email_recipients as $email_recipient) {
 
+        // Taken by a job run meanwhile, or the campaign was stopped: this
+        // recipient is no longer this window's to send.
+        if (($claim_token !== null) && !pg_email_campaign_claim_renew($email_recipient['id'], $claim_token)) {
+            continue;
+        }
+
         // A commercial recipient who opted out since the campaign was created
         // (globally, or from the campaign's own lists) is dropped, as in the
         // job (pg_email_campaign_recipient_opted_out()).
@@ -239,6 +251,15 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
         if (($purpose == 'commercial') and pg_iys_email_refused($email_recipient['email_address'])) {
 
             db("DELETE FROM email_recipients WHERE id = '" . $email_recipient['id'] . "'");
+
+            continue;
+        }
+
+        // A review request or an abandoned cart reminder to a disabled account
+        // is dropped, as in the job.
+        if (pg_email_campaign_account_disabled($action, $email_recipient['email_address'])) {
+
+            db("DELETE FROM email_recipients WHERE id = '" . (int) $email_recipient['id'] . "'");
 
             continue;
         }
@@ -348,7 +369,7 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
 
             // If this email campaign was created due to a calendar event being reserved, then add fields for that.
             if ($action == 'calendar_event_reserved') {
-                $calendar_event = get_calendar_event($action_item_id, $calendar_event_recurrence_number);
+                $calendar_event = pg_calendar_event_reserved($action_item_id, $calendar_event_recurrence_number);
 
                 // Add field for calendar event date and time range.
                 $fields[] = array(

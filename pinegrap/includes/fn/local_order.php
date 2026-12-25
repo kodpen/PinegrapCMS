@@ -67,6 +67,44 @@ function pg_local_order_unit_gross($price, $rate)
 }
 
 /**
+ * A product's price as the counter shows one piece of it: with its tax, or
+ * without. Where the prices hold their tax the price itself is the one with
+ * it, and the one without is worked out of it for display. Pure but for the
+ * store's currency.
+ *
+ * @param int   $price    minor units, as the line is charged it
+ * @param float $rate     percent
+ * @param mixed $include  whether the price holds its tax
+ * @param bool  $net      the price without tax
+ * @return int
+ */
+function pg_local_order_unit_shown($price, $rate, $include, $net)
+{
+    if (empty($include)) {
+        return $net ? pg_local_order_round($price) : pg_local_order_unit_gross($price, $rate);
+    }
+
+    return $net ? pg_price_without_tax(pg_local_order_round($price), $rate, pg_local_order_step()) : pg_local_order_round($price);
+}
+
+/**
+ * The shop's own rate that comes out of a product's price on a sale without
+ * tax, 0 where the price stands as typed: the counter's
+ * pg_cart_line_untaxed_rate(), for goods handed over in the shop.
+ *
+ * @param array $product taxable, tax_rate, tax_class, selection_type
+ * @param bool  $exempt  the sale is without tax (pg_local_order_tax_exempt())
+ * @param mixed $include whether the prices hold their tax
+ * @return float percent
+ */
+function pg_local_order_untaxed_rate($product, $exempt, $include)
+{
+    return ($exempt && !empty($include) && pg_tax_switched_on())
+        ? pg_cart_line_untaxed_rate(array('today_known' => true, 'today_rate' => 0) + $product, pg_shop_own_tax_state())
+        : 0.0;
+}
+
+/**
  * Whether a sale made here now to this contact is without tax
  * (pg_contact_tax_exempt()): goods handed over at the counter are taxed where
  * the shop stands. The state is known while the ERP is on, as it is for the
@@ -92,16 +130,19 @@ function pg_local_order_tax_exempt($contact_id, $switched)
  * (local_sale_lines()) or the rows an API call is about to write. In a
  * currency without decimals every figure is a whole unit.
  *
- * net / tax / gross are the line's; unit_gross is the price with VAT a shelf
- * label would carry, for display only.
+ * amount is the price times the quantity; net / tax / gross are the line's,
+ * worked out of it by the sale's rule. unit_net and unit_gross are the price
+ * without and with VAT, for display only.
  *
  * @param array $rows  id, product_id, quantity, price, and the product's
  *                     name, short_description, enabled, inventory,
  *                     inventory_quantity, taxable, tax_rate
  * @param bool  $exempt the sale is without tax (pg_local_order_tax_exempt())
+ * @param mixed $include whether the prices hold their tax (pg_prices_include_tax(),
+ *                      read once for the sale)
  * @return array
  */
-function pg_local_order_lines($rows, $exempt = false)
+function pg_local_order_lines($rows, $exempt = false, $include = 0)
 {
     $lines = array();
     $taxed = array();
@@ -109,30 +150,29 @@ function pg_local_order_lines($rows, $exempt = false)
     foreach ($rows as $row) {
         $rate = $exempt ? 0.0 : local_sale_line_rate($row);
         $row['price'] = pg_local_order_round($row['price']);
-        $net = $row['price'] * (int) $row['quantity'];
-
         $row['rate'] = $rate;
-        $row['net'] = $net;
+        $row['include_tax'] = empty($include) ? 0 : 1;
+        $row['amount'] = $row['price'] * (int) $row['quantity'];
         $lines[] = $row;
-        $taxed[] = array('amount' => $net, 'rate' => $rate);
+        $taxed[] = array('amount' => $row['amount'], 'rate' => $rate);
     }
 
     // The VAT per rate on the sum of the sale's lines, spread back over them,
-    // as the checkout takes it (pg_tax_by_rate()): the order's tax and its
-    // invoice's are then the e-document provider's.
-    $taxes = pg_tax_by_rate($taxed, pg_local_order_step());
+    // as the checkout takes it (pg_tax_lines_by_rule()): the order's tax and
+    // its invoice's are then the e-document provider's.
+    $taxes = pg_tax_lines_by_rule($include, $taxed, pg_local_order_step());
 
     foreach ($lines as $index => $row) {
         $tax = (int) $taxes[$index];
-        $rate = $row['rate'];
-        $net = $row['net'];
 
         $lines[$index]['tax'] = $tax;
-        $lines[$index]['gross'] = $net + $tax;
-        $lines[$index]['unit_gross'] = pg_local_order_unit_gross($row['price'], $rate);
+        $lines[$index]['net'] = pg_line_amount_without_tax($include, $row['amount'], $tax);
+        $lines[$index]['gross'] = $row['amount'] + pg_order_tax_added($include, $tax);
+        $lines[$index]['unit_net'] = pg_local_order_unit_shown($row['price'], $row['rate'], $include, true);
+        $lines[$index]['unit_gross'] = pg_local_order_unit_shown($row['price'], $row['rate'], $include, false);
         // What the till view shows (local_sale_prices_net()).
-        $lines[$index]['unit_till'] = local_sale_prices_net() ? $row['price'] : $lines[$index]['unit_gross'];
-        $lines[$index]['amount_till'] = local_sale_prices_net() ? $net : ($net + $tax);
+        $lines[$index]['unit_till'] = $lines[$index][local_sale_prices_net() ? 'unit_net' : 'unit_gross'];
+        $lines[$index]['amount_till'] = $lines[$index][local_sale_prices_net() ? 'net' : 'gross'];
     }
 
     return $lines;
@@ -147,15 +187,18 @@ function pg_local_order_lines($rows, $exempt = false)
  * card is money and sells at its face value, and so does a donation with a
  * price: one without keeps its amount. In a currency without decimals the
  * price is rounded to a whole unit, an agreed one once its discount is taken,
- * as the site's cart does. Pure but for the store's currency.
+ * as the site's cart does. On a sale without tax of a shop whose prices hold
+ * their tax the shop's own rate then comes out of it. Pure but for the
+ * store's currency.
  *
  * @param array      $line   price, list_price (products.price, null when the
  *                           product is gone), selection_type, gift_card,
  *                           added_by_offer, offer_id
  * @param array|null $terms  erp_account_price_terms(), null without an account
+ * @param float      $untaxed_rate  pg_local_order_untaxed_rate()
  * @return array  price (int), agreed (bool): the account's terms set it
  */
-function local_sale_line_price($line, $terms)
+function local_sale_line_price($line, $terms, $untaxed_rate = 0.0)
 {
     $donation = ((string) ($line['selection_type'] ?? '') === 'donation');
 
@@ -169,7 +212,7 @@ function local_sale_line_price($line, $terms)
     $list = (int) $line['list_price'];
 
     if (!is_array($terms) || $donation || ((int) ($line['gift_card'] ?? 0) === 1)) {
-        return array('price' => pg_local_order_round($list), 'agreed' => false);
+        return array('price' => pg_price_without_tax(pg_local_order_round($list), $untaxed_rate, pg_local_order_step()), 'agreed' => false);
     }
 
     $pick = erp_storefront_price($list, $terms, null);
@@ -177,7 +220,7 @@ function local_sale_line_price($line, $terms)
     $price = pg_local_order_round($pick['price']);
 
     // An agreed price that rounds to the list price is the list price.
-    return array('price' => $price, 'agreed' => (($pick['source'] === 'account') && ($price < pg_local_order_round($list))));
+    return array('price' => pg_price_without_tax($price, $untaxed_rate, pg_local_order_step()), 'agreed' => (($pick['source'] === 'account') && ($price < pg_local_order_round($list))));
 }
 
 /**
@@ -535,6 +578,7 @@ function pg_local_order_discard($order_id)
     }
 
     db("DELETE FROM order_items WHERE order_id = '" . $order_id . "'");
+    pg_order_tax_parts_delete($order_id);
     db("DELETE FROM orders WHERE id = '" . $order_id . "' AND status = 'incomplete'");
 
     // An incomplete order has no bell row yet; asked all the same, as every
@@ -754,6 +798,23 @@ function pg_local_order_payment_unrecorded_warning($pay_method, $can_cash, $tota
 }
 
 /**
+ * What is said when the cash received is short of the total: to split the
+ * payment only where the sale can be split, by an operator whose payments are
+ * recorded in a till. The counter's screen, its check and the API's refusal
+ * say it.
+ *
+ * @param string $amount    the shortfall as text
+ * @param bool   $can_split local_sale_can_record()
+ * @return string
+ */
+function pg_local_order_cash_short_text($amount, $can_split)
+{
+    return $can_split
+        ? lang(array('string' => 'The amount received is {var:1} short of the total. Correct it or split the payment.', 'vars' => array($amount)))
+        : lang(array('string' => 'The amount received is {var:1} short of the total. Correct it to complete the sale.', 'vars' => array($amount)));
+}
+
+/**
  * Everything a completion checks before it writes: an order with lines, the
  * stock (another till may have sold the last units since they were added),
  * the total the screen showed, cash received short of the total, and a split
@@ -826,7 +887,7 @@ function pg_local_order_check($user, $order_id, $lines, $input)
     $short = local_sale_cash_short($pay_method_in, pg_local_order_round($input['received'] ?? 0), min($total, pg_cash_rounding($total)));
 
     if ($short > 0) {
-        return local_sale_fail(lang(array('string' => 'The amount received is {var:1} short of the total. Correct it or split the payment.', 'vars' => array(local_sale_money_text($short)))), array('field' => 'received', 'level' => 'warning'));
+        return local_sale_fail(pg_local_order_cash_short_text(local_sale_money_text($short), local_sale_can_record($user)), array('field' => 'received', 'level' => 'warning'));
     }
 
     // A split payment is checked before the sale is claimed: a part that
@@ -1037,9 +1098,19 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
     $billing = local_sale_billing_name($customer);
     $phone_of = $account_open ? $customer : array('contact_id' => $contact_id, 'account_id' => 0);
 
+    // The rule the lines were priced by stays on the order; its subtotal is
+    // the lines as they are priced, like a web order's.
+    $sql_include = pg_schema_has('orders', 'prices_include_tax') ? "prices_include_tax = '" . (int) $totals['include_tax'] . "'," : '';
+
+    // No legal document is shown at the till or by an application's call; a
+    // cart the operator took to a payment service keeps what it says already.
+    $sql_legal = pg_schema_has('orders', 'legal_acceptance')
+        ? "legal_acceptance = COALESCE(legal_acceptance, '" . escape(pg_order_no_document_shown_json($now)) . "')," : '';
+
     db("UPDATE orders SET
             order_number = '" . (int) $order_number . "',
-            subtotal = '" . (int) $totals['net'] . "',
+            " . $sql_include . "
+            subtotal = '" . (int) $totals['amount'] . "',
             tax = '" . (int) $totals['tax'] . "',
             total = '" . (int) $totals['gross'] . "',
             tax_exempt = '" . ($tax_exempt ? 1 : 0) . "',
@@ -1052,6 +1123,7 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
             billing_phone_number = '" . e(pg_counter_sale_phone($phone_of)) . "',
             order_date = '" . $now . "',
             " . $sql_paid . "
+            " . $sql_legal . "
             last_modified_timestamp = '" . $now . "',
             ip_address = IFNULL(INET_ATON('" . escape(pg_auth_request_address()) . "'), 0)
         WHERE id = '" . $order_id . "'");

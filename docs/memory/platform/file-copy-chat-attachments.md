@@ -11,7 +11,7 @@ module: file_open, file_copy_gate
 ## Which function answers?
 - `pg_file_open($file, $person)` in `includes/fn/file_open.php`: open, or the reason it is refused. `$person` null is the request's visitor, read only when a file asks for one; else an array with `id`. `get_file.php` turns the reason into its answer and decides nothing itself.
 - The doors use `pg_files_refused_ids($ids, $person)` and `pg_file_refused($id, $person)`. Ask a whole selection or folder at once: what the database knows is read once a kind for 500 files (11 queries), never a file at a time.
-- It needs nothing of `functions.php`, as `get_file.php` never loads it. A page's view of a record is judged for the request's own person alone.
+- It needs nothing of `functions.php`, as `get_file.php` never loads it. A page's view of a form's own upload is judged for the request's own person alone, of a message's file for anybody ([[message-file-readers]]).
 - `pg_file_open_to_everyone()` (`includes/fn/seo.php`) still answers for og:image and feeds, an anonymous visitor's case only.
 
 ## Which doors ask?
@@ -36,4 +36,4 @@ module: file_open, file_copy_gate
 ## Tests?
 - `tests/file_open_test.php`: the answer for six people, the paste and the folder archive run, every door asks first. `tests/file_copy_gate_test.php`: the marks, the picker, files in the object store.
 
-Related: platform/chat-attachment-access.md, workspace/workspace-file-address-gate.md, designer/site-search-document-text.md, commerce/product-form-uploads.md
+Related: platform/binned-file-keeps-its-rule.md, platform/chat-attachment-access.md, workspace/workspace-file-address-gate.md, designer/site-search-document-text.md, commerce/product-form-uploads.md

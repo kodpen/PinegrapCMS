@@ -31,6 +31,21 @@ function record_import_test_cell($cell, $field, $stored, $empty = false)
 	return ($read['state'] === 'new') ? $read['values'] : $read['state'];
 }
 
+// A code in another letter case is the stored one, or is written as its
+// record has it.
+function test_record_import_reads_a_code_as_its_record_has_it()
+{
+	$field = record_import_test_field('text box', array('kind' => 'reference'));
+	$code_of = function ($code) {
+		return in_array(strtoupper($code), array('AB12', 'CD34'), true) ? strtoupper($code) : $code;
+	};
+
+	pg_assert_same('same', pg_record_import_cell('ab12', $field, array('AB12'), false, $code_of)['state'], 'the stored one');
+	pg_assert_same(array('CD34'), pg_record_import_cell('cd34', $field, array('AB12'), false, $code_of)['values'], 'another one');
+	pg_assert_same(array('AB12'), pg_record_import_cell('AB12', $field, array('ab12'), false, $code_of)['values'], 'one stored in the wrong case is put right');
+	pg_assert_same(array('zz'), pg_record_import_cell('zz', $field, array('AB12'), false, $code_of)['values'], 'one that names nothing goes on to the check');
+}
+
 // The body of one function of the module.
 function record_import_test_source($name)
 {
@@ -64,6 +79,16 @@ function test_record_import_key_fields()
 
 	pg_assert_true(!pg_record_import_key_ok(record_import_test_field('pick list', array('multiple' => 1))), 'a list of several');
 	pg_assert_true(!pg_record_import_key_ok(record_import_test_field('text box', array('kind' => 'rows'))), 'a rows field');
+}
+
+function test_record_import_key_labels_are_told_apart()
+{
+	pg_assert_same(array(3 => 'Date of birth', 5 => 'Phone (home)', 6 => 'Phone (work)', 7 => 'code'), pg_record_import_key_labels(array(
+		3 => array('name' => 'born', 'label' => '<b>Date of birth</b>: *'),
+		5 => array('name' => 'home', 'label' => 'Phone'),
+		6 => array('name' => 'work', 'label' => 'Phone:'),
+		7 => array('name' => 'code', 'label' => ''),
+	)));
 }
 
 function test_record_import_code_column()

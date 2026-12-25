@@ -125,6 +125,11 @@ function pg_payment_iyzico_earlier($order, $amount, $context)
     return pg_payment_iyzico_earlier_with($order, $amount, $context, pg_payment_iyzico_settings(true), 'pg_payment_iyzico_started_row', pg_payment_iyzico_wait());
 }
 
+function pg_payment_iyzico_look($order, $amount)
+{
+    return pg_payment_iyzico_look_with($order, $amount, pg_payment_iyzico_settings(true), 'pg_payment_iyzico_started_row');
+}
+
 function pg_payment_iyzico_complete($order, $amount, $return, $state)
 {
     return pg_payment_iyzico_complete_with($order, $amount, $return, $state, pg_payment_iyzico_settings(true), 'pg_payment_iyzico_threeds_find', 'pg_payment_iyzico_threeds_claim', 'pg_payment_iyzico_threeds_release', pg_payment_iyzico_wait());
@@ -162,6 +167,11 @@ function pg_payment_pay_with_iyzico_authorize($order, $amount, $payment)
 function pg_payment_pay_with_iyzico_earlier($order, $amount, $context)
 {
     return pg_payment_iyzico_earlier_with($order, $amount, $context, pg_payment_iyzico_settings(true), 'pg_payment_iyzico_started_row', pg_payment_iyzico_wait());
+}
+
+function pg_payment_pay_with_iyzico_look($order, $amount)
+{
+    return pg_payment_iyzico_look_with($order, $amount, pg_payment_iyzico_settings(true), 'pg_payment_iyzico_started_row');
 }
 
 function pg_payment_pay_with_iyzico_complete($order, $amount, $return, $state)
@@ -429,6 +439,20 @@ function pg_payment_iyzico_buyer($order, $payment)
 }
 
 /**
+ * The request's price: the goods charged today. iyzico refuses a price of
+ * 0.00, so where the goods cost nothing and the delivery does, the price is
+ * what is to be paid. Pure.
+ *
+ * @param int $subtotal the goods charged today, minor units
+ * @param int $total    the order total without an instalment charge
+ * @return int
+ */
+function pg_payment_iyzico_price($subtotal, $total)
+{
+    return ((int) $subtotal > 0) ? (int) $subtotal : max(0, (int) $total);
+}
+
+/**
  * The basket iyzico is shown: one item per order line charged today, the
  * items adding up to the request's price.
  *
@@ -439,7 +463,8 @@ function pg_payment_iyzico_buyer($order, $payment)
  * first (pg_tax_spread()): a line below zero lowers the others, and in the
  * protected currency the subtotal converted as a whole is shared instead of
  * each unit being converted and rounded on its own. A line whose share comes
- * to nothing is left out.
+ * to nothing is left out. With no line above zero the amount is the delivery
+ * (pg_payment_iyzico_price()), one item of its own.
  *
  * @param array  $lines  order lines as submit_order.php reads them
  * @param int    $amount the request's price in minor units, in the currency
@@ -450,41 +475,9 @@ function pg_payment_iyzico_buyer($order, $payment)
 function pg_payment_iyzico_basket($lines, $amount, $today = '')
 {
     $items = array();
-    $kept = array();
-    $totals = array();
-    $amount = (int) $amount;
-    $today = ($today !== '') ? (string) $today : date('Y-m-d');
 
-    foreach ((is_array($lines) ? $lines : array()) as $line) {
-        $price_cents = (isset($line['price']) && is_numeric($line['price'])) ? (int) $line['price'] : 0;
-        $quantity = isset($line['quantity']) ? (int) $line['quantity'] : 1;
-
-        // The same rule as submit_order.php's charged-today lines.
-        if (!empty($line['recurring']) && isset($line['recurring_start_date']) && ((string) $line['recurring_start_date'] > $today)) {
-            continue;
-        }
-
-        if (($price_cents <= 0) || ($quantity <= 0)) {
-            continue;
-        }
-
-        $kept[] = array($line, $quantity);
-        $totals[] = $price_cents * $quantity;
-    }
-
-    if (($amount <= 0) || empty($totals)) {
-        return array();
-    }
-
-    $totals = pg_tax_spread($amount, $totals);
-
-    foreach ($kept as $index => $pair) {
-        list($line, $quantity) = $pair;
-        $line_cents = $totals[$index];
-
-        if ($line_cents <= 0) {
-            continue;
-        }
+    foreach (pg_payment_basket_shares($lines, $amount, $today) as $share) {
+        list($line, $quantity, $line_cents) = $share;
 
         // iyzico refuses an item without an id, a name or a category. A short
         // description may be empty and a deleted product's line has neither
@@ -510,6 +503,17 @@ function pg_payment_iyzico_basket($lines, $amount, $today = '')
         $item->setPrice(sprintf('%01.2lf', $line_cents / 100));
         $item->setItemType(!empty($line['shippable']) ? \Iyzipay\Model\BasketItemType::PHYSICAL : \Iyzipay\Model\BasketItemType::VIRTUAL);
         $item->setCategory1($description);
+
+        $items[] = $item;
+    }
+
+    if (empty($items) && ((int) $amount > 0)) {
+        $item = new \Iyzipay\Model\BasketItem();
+        $item->setId('shipping');
+        $item->setName(lang('Shipping'));
+        $item->setPrice(sprintf('%01.2lf', $amount / 100));
+        $item->setItemType(\Iyzipay\Model\BasketItemType::VIRTUAL);
+        $item->setCategory1(lang('Shipping'));
 
         $items[] = $item;
     }
@@ -834,7 +838,8 @@ function pg_payment_iyzico_authorize_with($order, $amount, $payment, $settings, 
                                 $discount,
                                 isset($payment['charges']) ? $payment['charges'] : array(),
                                 $installment_charge,
-                                pg_currency_minor_step($settings['currency']));
+                                pg_currency_minor_step($settings['currency']),
+                                isset($payment['prices_include_tax']) ? $payment['prices_include_tax'] : 0);
                         }
 
                         $total = $total + $installment_charge;
@@ -881,15 +886,16 @@ function pg_payment_iyzico_authorize_with($order, $amount, $payment, $settings, 
     // In the protected currency the amounts are converted at today's rate.
     $currency = $settings['currency'];
     $rate = 0.0;
-    $charged_subtotal = $subtotal;
+    $price = pg_payment_iyzico_price($subtotal, $total - $installment_charge);
+    $charged_subtotal = $price;
     $charged_total = $total;
 
     if ($settings['protected_currency'] !== '') {
         $currency = $settings['protected_currency'];
         $rate = (float) $settings['protected_rate'];
 
-        if ($subtotal > 0) {
-            $charged_subtotal = (int) round(($subtotal / 100.0) * $rate * 100);
+        if ($price > 0) {
+            $charged_subtotal = (int) round(($price / 100.0) * $rate * 100);
         }
 
         if ($total > 0) {
@@ -1618,12 +1624,13 @@ function pg_payment_pay_with_iyzico_authorize_with($order, $amount, $payment, $s
 
     $total = (int) $amount;
     $subtotal = isset($payment['subtotal']) ? (int) $payment['subtotal'] : 0;
+    $price = pg_payment_iyzico_price($subtotal, $total);
     $conversation_id = pg_payment_iyzico_conversation_id();
 
     $request = new \Iyzipay\Request\CreatePayWithIyzicoInitializeRequest();
     $request->setLocale($settings['locale']);
     $request->setConversationId($conversation_id);
-    $request->setPrice(sprintf('%01.2lf', $subtotal / 100));
+    $request->setPrice(sprintf('%01.2lf', $price / 100));
     $request->setPaidPrice(sprintf('%01.2lf', $total / 100));
     $request->setCurrency($settings['currency']);
     $request->setBasketId(isset($payment['basket_id']) ? (string) $payment['basket_id'] : '');
@@ -1642,7 +1649,7 @@ function pg_payment_pay_with_iyzico_authorize_with($order, $amount, $payment, $s
     $shipping->setZipCode(pg_payment_iyzico_order_value($order, 'billing_zip_code'));
     $request->setShippingAddress($shipping);
 
-    $request->setBasketItems(pg_payment_iyzico_basket(isset($payment['lines']) ? $payment['lines'] : array(), $subtotal));
+    $request->setBasketItems(pg_payment_iyzico_basket(isset($payment['lines']) ? $payment['lines'] : array(), $price));
     $request->setCallbackUrl(isset($payment['return_url']) ? (string) $payment['return_url'] : '');
 
     $result = \Iyzipay\Model\PayWithIyzicoInitialize::create($request, $options);
@@ -2166,6 +2173,79 @@ function pg_payment_iyzico_earlier_with($order, $amount, $context, $settings, $r
 }
 
 /**
+ * What iyzico says of an order's payment, with nothing closed or given back
+ * (pg_payment_<key>_look() in driver.php). A payment that is over can still
+ * have its row or its page open here: earlier() withdraws it.
+ *
+ * @param array    $order    orders row (id, status, transaction_id)
+ * @param int      $amount   hundredths the order totals now
+ * @param array    $settings pg_payment_iyzico_settings(true)
+ * @param callable $row      reads the row (pg_payment_iyzico_started_row())
+ * @return array an answer: paid, waiting, none, or a failure
+ */
+function pg_payment_iyzico_look_with($order, $amount, $settings, $row)
+{
+    $mark = pg_payment_iyzico_mark_parts(pg_payment_iyzico_order_value($order, 'transaction_id'));
+    $order_id = (int) pg_payment_iyzico_order_value($order, 'id');
+
+    if (($mark === null) || ($order_id <= 0) || (pg_payment_iyzico_order_value($order, 'status') !== 'incomplete')) {
+        return array('success' => true, 'status' => 'none');
+    }
+
+    $settings = pg_payment_iyzico_order_settings($settings, $order);
+    $row = call_user_func($row, $mark['key'], $order_id);
+    $waiting = array('success' => true, 'status' => 'waiting');
+
+    $unclear = function ($message, $payment_id = '') use ($order, $mark) {
+        return pg_payment_iyzico_unanswered($order, $payment_id, $mark['key'], $message, array());
+    };
+
+    $over = function () {
+        return array('success' => true, 'status' => 'none', 'raw' => array('withdraw' => true));
+    };
+
+    if (($settings['api_key'] === '') || ($settings['secret_key'] === '')) {
+        return $unclear(pg_payment_no_keys_message());
+    }
+
+    $options = pg_payment_iyzico_options($settings);
+    $asked = ($mark['kind'] === 'page')
+        ? pg_payment_iyzico_ask_page($mark['key'], $settings, $options)
+        : pg_payment_iyzico_ask_card($mark['key'], $settings, $options);
+
+    if (!$asked['answered']) {
+        return $unclear($asked['message']);
+    }
+
+    if ($asked['result'] === 'SUCCESS') {
+        return ($asked['payment']->getFraudStatus() === -1)
+            ? $over()
+            : pg_payment_iyzico_earlier_taken($order, (int) $amount, $mark, $row, $asked['payment'], $settings, $options, $unclear, $over, true);
+    }
+
+    if ($asked['result'] === 'FAILURE') {
+        return $over();
+    }
+
+    $open = ($row !== null) && ((int) $row['age'] < pg_payment_iyzico_open_seconds());
+
+    if ($open) {
+        return (($mark['kind'] === 'bank') && ($row['payment_id'] === 'closed')) ? $over() : $waiting;
+    }
+
+    if ($mark['kind'] === 'page') {
+        return $over();
+    }
+
+    // iyzico takes a payment at the bank only on the store's own request.
+    if (($mark['kind'] === 'bank') && ($row !== null) && (($row['payment_id'] === null) || ($row['payment_id'] === 'closed'))) {
+        return $over();
+    }
+
+    return ($asked['unknown'] || (($mark['kind'] === 'bank') && $asked['open'])) ? $over() : $unclear($asked['message']);
+}
+
+/**
  * Whether an error code of iyzico says nothing of the payment asked about:
  * the request did not reach it (curl_<n>), the store's account was refused
  * (1000 to 1099) or iyzico failed itself (1, 2, 100001). Pure.
@@ -2362,9 +2442,11 @@ function pg_payment_iyzico_report($payment_id, $conversation_id, $options)
  * @param \Iyzipay\Options $options
  * @param callable         $unclear  the answer while nobody knows
  * @param callable         $over     the answer once nothing of it is left
+ * @param bool             $look     only read: one that would be given back
+ *                                   answers waiting
  * @return array an answer: paid, none or a failure
  */
-function pg_payment_iyzico_earlier_taken($order, $amount, $mark, $row, $payment, $settings, $options, $unclear, $over)
+function pg_payment_iyzico_earlier_taken($order, $amount, $mark, $row, $payment, $settings, $options, $unclear, $over, $look = false)
 {
     $order_id = (int) pg_payment_iyzico_order_value($order, 'id');
     $payment_id = (string) $payment->getPaymentId();
@@ -2421,7 +2503,7 @@ function pg_payment_iyzico_earlier_taken($order, $amount, $mark, $row, $payment,
     }
 
     if ($base !== $amount) {
-        return pg_payment_iyzico_earlier_give_back($order, $amount, $mark, $payment_id, $paid, $settings, $options, $unclear, $over);
+        return $look ? array('success' => true, 'status' => 'waiting') : pg_payment_iyzico_earlier_give_back($order, $amount, $mark, $payment_id, $paid, $settings, $options, $unclear, $over);
     }
 
     $log = array(pg_log_lang(array('string' => 'Order #{var:1} was already paid by payment {var:2}, whose result had not reached the store: it was not charged again.', 'vars' => array($order_id, $payment_id))));

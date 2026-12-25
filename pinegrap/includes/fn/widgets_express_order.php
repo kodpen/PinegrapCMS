@@ -216,10 +216,9 @@ function pg_express_order_quantity_written($order_item_id, $was, $now)
  *
  * @param int   $page_id the checkout page
  * @param array $cfg     the express order widget's settings
- * @param int   $offline 1 when the store allows offline payment
  * @return bool true when a row was added
  */
-function pg_express_order_page_row_add($page_id, $cfg = array(), $offline = 0)
+function pg_express_order_page_row_add($page_id, $cfg = array())
 {
     $page_id = (int) $page_id;
 
@@ -230,8 +229,11 @@ function pg_express_order_page_row_add($page_id, $cfg = array(), $offline = 0)
     $cart = (isset($cfg['cart_section_label']) && (string) $cfg['cart_section_label'] !== '') ? (string) $cfg['cart_section_label'] : (string) lang('cart');
     $offer = (isset($cfg['special_offer_code_label']) && (string) $cfg['special_offer_code_label'] !== '') ? (string) $cfg['special_offer_code_label'] : (string) lang('Special Offer Code');
 
+    $offline = pg_offline_payment_widget_choice($cfg);
+    $offline = ($offline !== null) ? $offline : pg_offline_payment_first_flag();
+
     return db("INSERT INTO express_order_pages (page_id, shopping_cart_label, special_offer_code_label, shipping_form, form, offline_payment_always_allowed)
-         VALUES ('" . $page_id . "', '" . e($cart) . "', '" . e($offer) . "', 0, 0, '" . ((int) $offline ? 1 : 0) . "')") !== false;
+         VALUES ('" . $page_id . "', '" . e($cart) . "', '" . e($offer) . "', 0, 0, '" . $offline . "')") !== false;
 }
 
 /**
@@ -426,9 +428,15 @@ function _eo_restore_cart_from_reference_code()
     }
     $prev_oid = isset($_SESSION['ecommerce']['order_id']) ? (int)($_SESSION['ecommerce']['order_id'] ?? '') : 0;
     $new_oid  = (int)$row['id'];
+    $_door    = ($prev_oid !== $new_oid) ? pg_order_under_payment_door($new_oid) : 'own';
+
+    // Under a payment, or completed by it: the page says so
+    // (pg_order_under_payment_tell()) and nothing on the order changes.
+    if (($_door === 'open') || ($_door === 'taken')) return;
+
     $_SESSION['ecommerce']['order_id'] = $new_oid;
 
-    if ($prev_oid !== $new_oid) {
+    if ($_door === 'free') {
         // The link of a message sent to the left cart was followed.
         pg_cart_recovery_restored($new_oid);
 
@@ -445,6 +453,7 @@ function _eo_restore_cart_from_reference_code()
 
         // The visit that opened the link, as on the classic pages.
         pg_cart_link_record_visit($new_oid);
+        pg_payment_order_unlock($new_oid);
     }
 
     // Surface a one-shot notice so the visitor knows the cart was restored.
@@ -788,7 +797,7 @@ function _eo_compute_item_tokens($item, $widget_id, $form_id, $fmt, $lf, $gc_dat
         // The accessible name of the row's quantity box, or of its amount
         // box on a donation (_eo_control_fallback_name()).
         '^^__item_qty_label^^'            => h((($item['selection_type'] ?? '') === 'donation') ? pg_sw_amount_label($title) : pg_sw_quantity_label($title)),
-        '^^__item_price^^'      => $fmt($price),
+        '^^__item_price^^'      => $fmt($price) . pg_tax_note_cart_html((int)($_SESSION['ecommerce']['order_id'] ?? 0), $iid, (int)($item['product_id'] ?? 0)),
         '^^__item_total^^' => $fmt($line),
         '^^__item_image^^'                => h($img_url),
         '^^__item_url^^'           => h($detail_url),
@@ -810,6 +819,8 @@ function _eo_compute_item_tokens($item, $widget_id, $form_id, $fmt, $lf, $gc_dat
  *
  * @param array $item  a row of the widget's items: 'recurring',
  *                     'recurring_payment_period', 'payment_period',
+ *                     'recurring_schedule_editable_by_customer',
+ *                     'product_number_of_payments',
  *                     'inventory', 'backorder', 'inventory_quantity',
  *                     'out_of_stock_message', 'preorder_label'
  * @param array $event the reserved event (get_calendar_event()): 'name',
@@ -824,7 +835,8 @@ function pg_eo_item_layout_values($item, $event = array())
     $out = (int)($item['inventory'] ?? 0) === 1 && (int)($item['backorder'] ?? 0) !== 1 && (int)($item['inventory_quantity'] ?? 0) <= 0;
     $message = (string)($item['out_of_stock_message'] ?? '');
     return array(
-        '^^__item_recurring_period^^'      => (!empty($item['recurring']) && $period !== '') ? h(lang($period)) : '',
+        '^^__item_recurring_period^^'      => (!empty($item['recurring']) && $period !== '')
+            ? h(pg_order_view_period_told($period, $item['recurring_schedule_editable_by_customer'] ?? 0, $item['product_number_of_payments'] ?? 0)) : '',
         '^^__item_out_of_stock_message^^'  => ($out && trim(strip_tags($message)) !== '') ? _pg_rich_text_to_inline($message) : '',
         '^^__item_preorder_label^^'        => h((string)($item['preorder_label'] ?? '')),
         '^^__item_calendar_event_name^^'   => h((string)($event['name'] ?? '')),
@@ -1297,17 +1309,15 @@ function _eo_fit_district_field(&$tree, $ship_rid = 0)
 // digits, a pattern the browser enforces). A store elsewhere takes an EU VAT
 // id with its prefix, which the pattern would refuse: the box loses the
 // pattern, widens to the column, and the digits hint beside it becomes the
-// VAT id hint (pg_vat_tax_number_attrs_fit(), pg_vat_tax_number_hint()).
+// store's (pg_vat_tax_number_attrs_fit(), pg_vat_tax_number_box_hint()).
 function _eo_fit_tax_number_field(&$tree, $store_country = null)
 {
     if (!is_array($tree)) return;
     if ($store_country === null) {
         $store_country = function_exists('pg_erp_store_country') ? (string) pg_erp_store_country() : '';
     }
-    $hint = pg_vat_tax_number_hint($store_country);
+    $hint = pg_vat_tax_number_box_hint($store_country);
     if ($hint === '') return;
-    // A VAT id says nothing to a buyer of a store outside the EU.
-    if (!pg_vat_tax_boxes_offered($store_country)) $hint = lang('Your tax number, printed on the invoice.');
     $source = '11 digits for a person, 10 for a company.';
     $digits_hints = array($source, lang($source));
     $walk = function (&$node) use (&$walk, $store_country, $hint, $digits_hints) {
@@ -1395,13 +1405,11 @@ function _eo_fit_state_list(&$tree, $name, $value, $country_states)
 function _eo_fit_state_lists(&$tree, $lf, $ship_rid = 0)
 {
     if (!is_array($tree) || !$lf) return;
-    $place = _eo_state_list_place();
     $prefixes = array(($ship_rid > 0) ? 'shipping_' . (int)$ship_rid . '_' : 'shipping_', 'billing_');
     foreach ($prefixes as $prefix) {
         $country = (string)$lf->get_field_value($prefix . 'country');
         if ($country === '') $country = _eo_default_country();
-        $states = isset($place['states'][$country]) ? $place['states'][$country] : array();
-        $has_state = _eo_fit_state_list($tree, $prefix . 'state', (string)$lf->get_field_value($prefix . 'state'), $states);
+        $has_state = _eo_fit_state_list($tree, $prefix . 'state', (string)$lf->get_field_value($prefix . 'state'), _eo_country_states($country));
         $has_zip = _pg_sa_zip_control($tree, _eo_zip_asked($country), $prefix . 'zip_code');
         if ($has_state || $has_zip) _eo_state_list_prefixes($prefix);
     }
@@ -1436,6 +1444,13 @@ function _eo_state_list_prefixes($add = null, $take = false)
     return $out;
 }
 
+// The states of the country with code $country, a list of [code, name].
+function _eo_country_states($country)
+{
+    $place = _eo_state_list_place();
+    return $place['states'][(string)$country] ?? array();
+}
+
 // Whether the country with code $country asks for a zip code.
 function _eo_zip_asked($country)
 {
@@ -1451,18 +1466,46 @@ function _eo_zip_star_html($prefix, $asked)
     return ' <span class="text-danger" data-pg-sa-zip="' . h((string)$prefix) . '"' . ($asked ? '' : ' hidden') . '>*</span>';
 }
 
-// The addresses of a drawn checkout that need the state script: name prefix
-// => whether the script switches the state too. Those noted by
-// _eo_fit_state_lists() do (taken from the note), the checkout's own rows in
-// $html have a state control of their own and need the zip code alone.
+/**
+ * The state of the checkout's own address rows, as _eo_fit_state_list()
+ * gives it to a designed box: a text box and a pick list, the one the
+ * address's country does not use hidden and without a name. A country with
+ * states has the list, the star and the required mark, any other a text box
+ * that may stay empty. pg_sa_state_script() switches the pair. Pure.
+ *
+ * @param string $prefix  the address's name prefix ('billing_', 'shipping_7_')
+ * @param string $value   the stored or posted state
+ * @param array  $states  list of [code, name] of the country the address starts with (_eo_country_states())
+ * @param array  $label   pg_address_labels_html() of the label
+ * @return string
+ */
+function _eo_state_row_html($prefix, $value, array $states, array $label)
+{
+    $name = (string)$prefix . 'state';
+    $chosen = pg_sa_state_pick((string)$value, $states);
+    $options = '<option value=""></option>';
+    foreach ($states as $state) {
+        $options .= '<option value="' . h($state[0]) . '"' . (((string)$state[0] === $chosen) ? ' selected' : '') . '>' . h($state[1]) . '</option>';
+    }
+    $used = ' name="' . h($name) . '"';
+    $unused = ' name="" hidden';
+    return '<div class="col-12 col-md-6 mb-3">'
+        . '<label class="form-label small fw-semibold" for="' . h($name . ($states ? '_list' : '')) . '"' . $label['attrs'] . '>' . $label['text']
+        .   ' <span class="text-danger"' . ($states ? '' : ' hidden') . '>*</span></label>'
+        . '<input type="text" class="form-control" id="' . h($name) . '"' . ($states ? $unused : $used) . ' value="' . h($value) . '"'
+        .   ' data-pg-sa-state="text" data-pg-sa-for="' . h($name) . '">'
+        . '<select class="form-select" id="' . h($name . '_list') . '"' . ($states ? $used . ' required' : $unused)
+        .   ' data-pg-sa-state="list" data-pg-sa-for="' . h($name) . '">' . $options . '</select>'
+        . '</div>';
+}
+
+// The name prefixes of the addresses of a drawn checkout that need the state
+// script: those noted by _eo_fit_state_lists() (taken from the note) and the
+// checkout's own rows in $html.
 function _eo_state_list_script_addresses($html)
 {
-    $out = array_fill_keys(_eo_state_list_prefixes(null, true), true);
     preg_match_all('/ data-pg-sa-zip="([a-z0-9_]+)"/', (string)$html, $m);
-    foreach ($m[1] as $prefix) {
-        if (!isset($out[$prefix])) $out[$prefix] = false;
-    }
-    return $out;
+    return array_values(array_unique(array_merge(_eo_state_list_prefixes(null, true), $m[1])));
 }
 
 // The state script (pg_sa_state_script()) of every address of the checkout
@@ -1474,8 +1517,8 @@ function _eo_state_list_scripts($form_id, $html = '')
     if (!$addresses) return '';
     $place = _eo_state_list_place();
     $out = '';
-    foreach ($addresses as $prefix => $switches_state) {
-        $out .= pg_sa_state_script((string)$form_id, $switches_state ? $place['states'] : array(), $place['zip'], $prefix);
+    foreach ($addresses as $prefix) {
+        $out .= pg_sa_state_script((string)$form_id, $place['states'], $place['zip'], $prefix);
     }
     return $out;
 }
@@ -3130,6 +3173,7 @@ function _eo_render_cart_summary($items, $widget_id, $form_id, $fmt, $lf = null,
           .   '</td>'
           .   '<td class="text-start text-lg-end d-block d-lg-table-cell">'
           .     '<span class="d-lg-none text-muted small me-2">' . h(lang('Price')) . '</span>' . $fmt($price)
+          .     pg_tax_note_cart_html((int)($_SESSION['ecommerce']['order_id'] ?? 0), $iid, (int)($it['product_id'] ?? 0))
           .   '</td>'
           .   '<td class="text-start text-lg-end fw-semibold d-block d-lg-table-cell">'
           .     '<span class="d-lg-none text-muted small fw-normal me-2">' . h(lang('Amount')) . '</span>' . $fmt($line)
@@ -3316,8 +3360,8 @@ function _eo_render_billing_address($lf, $totals, $cfg)
     }
 
     // Two-column row helper
-    // A city or state row ($slot) takes the country's words, İlçe and İl
-    // for Turkey (pg_address_labels_html()).
+    // A city row ($slot) takes the country's words, İlçe for Turkey
+    // (pg_address_labels_html()).
     $country = ($get('billing_country') !== '') ? $get('billing_country') : _eo_default_country();
     $row = function ($label, $name, $type = 'text', $value = '', $required = false, $extra = '', $slot = '', $star = null) use ($country) {
         $req = ($star !== null) ? $star : ($required ? ' <span class="text-danger">*</span>' : '');
@@ -3355,9 +3399,10 @@ function _eo_render_billing_address($lf, $totals, $cfg)
     // The server asks for the state when the picked country has states, and
     // for the zip code when countries.zip_code_required is set
     // (submit_order.php). Marked here, so the visitor sees the * and the
-    // browser catches the missing field before the post. The zip code's mark
-    // follows the country (_eo_state_list_scripts()).
-    $html .= $row(lang('State / Province'), 'billing_state', 'text', $get('billing_state'), true, '', 'state');
+    // browser catches the missing field before the post. Both marks follow
+    // the country (_eo_state_list_scripts()).
+    $html .= _eo_state_row_html('billing_', $get('billing_state'), _eo_country_states($country),
+        pg_address_labels_html(lang('State / Province'), 'state', 'billing_country', $country));
     $zip_asked = _eo_zip_asked($country);
     $html .= $row(lang('Zip / Postal Code'), 'billing_zip_code', 'text', $get('billing_zip_code'), $zip_asked, '', '', _eo_zip_star_html('billing_', $zip_asked));
     $html .= $row(lang('Phone'), 'billing_phone_number', 'tel', $get('billing_phone_number'), true);
@@ -3379,7 +3424,14 @@ function _eo_payment_method_label_html($method)
         }
     }
 
-    return h(pg_payment_method_label($method));
+    return h(pg_transfer_checkout_label($method));
+}
+
+// The bank account of a transfer, under the methods: shown while Offline
+// Payment is the one picked (pg_transfer_script()).
+function _eo_transfer_box_html($methods)
+{
+    return in_array('Offline Payment', $methods, true) ? pg_transfer_checkout_html() : '';
 }
 
 // ── Helper: render conditional payment methods ───────────────────────────────
@@ -3393,12 +3445,12 @@ function _eo_payment_method_label_html($method)
 // — kept as separate small functions so the designer can place each piece
 // independently (radios in one section, card fields as real <input>s in
 // another, installment selector in a third).
-function _eo_render_payment_methods_only($lf, $hosted_card_html = '')
+function _eo_render_payment_methods_only($lf, $hosted_card_html = '', $offline_offered = true)
 {
     $recurring = pg_payment_order_recurring((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
-    $methods = _eo_payment_methods_offered($recurring, pg_erp_open_account_option());
+    $methods = _eo_payment_methods_offered($recurring, pg_erp_open_account_option(), $offline_offered);
     if (empty($methods)) {
-        return _eo_payment_box_html(_eo_no_payment_method_html($recurring));
+        return _eo_payment_box_html(_eo_no_payment_method_html($recurring || !$offline_offered));
     }
     $sel = $lf ? (string)$lf->get_field_value('payment_method') : '';
     if (!in_array($sel, $methods, true)) $sel = $methods[0];
@@ -3408,7 +3460,7 @@ function _eo_render_payment_methods_only($lf, $hosted_card_html = '')
     if (count($methods) === 1) {
         return _eo_payment_box_html('<input type="hidden" name="payment_method" value="' . h($methods[0]) . '">'
              . '<div class="text-muted small">' . _eo_payment_method_label_html($methods[0]) . '</div>'
-             . _eo_card_saved_html() . $hosted);
+             . _eo_card_saved_html() . $hosted) . _eo_transfer_box_html($methods);
     }
     $html = '';
     foreach ($methods as $m) {
@@ -3420,7 +3472,7 @@ function _eo_render_payment_methods_only($lf, $hosted_card_html = '')
               . '<label class="form-check-label" for="' . h($id) . '">' . _eo_payment_method_label_html($m) . '</label>'
               . '</div>';
     }
-    return _eo_payment_box_html($html . _eo_card_saved_html() . $hosted);
+    return _eo_payment_box_html($html . _eo_card_saved_html() . $hosted) . _eo_transfer_box_html($methods);
 }
 
 /**
@@ -3430,15 +3482,16 @@ function _eo_render_payment_methods_only($lf, $hosted_card_html = '')
  * whose ERP account has a credit limit. An order with a recurring line gets
  * no redirect method and not the account: neither can be charged again.
  *
- * @param bool       $recurring   the order has a recurring line with a price
- * @param array|null $on_account  pg_erp_open_account_option()
+ * @param bool       $recurring       the order has a recurring line with a price
+ * @param array|null $on_account      pg_erp_open_account_option()
+ * @param bool       $offline_offered pg_express_order_offline_offered()
  * @return array methods
  */
-function _eo_payment_methods_offered($recurring, $on_account)
+function _eo_payment_methods_offered($recurring, $on_account, $offline_offered = true)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_on_account.php');
 
-    $methods = pg_payment_checkout_methods(array('card_brands' => true, 'recurring' => (bool) $recurring));
+    $methods = pg_payment_checkout_methods(array('card_brands' => true, 'recurring' => (bool) $recurring, 'offline_allowed' => (bool) $offline_offered));
 
     if (pg_checkout_on_account_choice($on_account, (bool) $recurring, null) !== null) {
         $methods[] = 'On Account';
@@ -3449,16 +3502,16 @@ function _eo_payment_methods_offered($recurring, $on_account)
 
 /**
  * What stands in the place of the methods when the order is offered none: a
- * recurring order can be left without one in a store that has methods for
- * other orders.
+ * recurring order, or one that may not be paid offline, can be left without
+ * one in a store that has methods for other orders.
  *
- * @param bool $recurring the order has a recurring line with a price
+ * @param bool $left_out a method of the store may not be used for this order
  * @return string
  */
-function _eo_no_payment_method_html($recurring)
+function _eo_no_payment_method_html($left_out)
 {
     return '<div class="alert alert-warning mb-0">'
-         . h($recurring
+         . h($left_out
              ? lang('Sorry, this order may not be submitted, because there is not an available payment method. Please contact the administrator of this website.')
              : lang('No payment methods are configured. Please contact the site administrator.'))
          . '</div>';
@@ -4028,9 +4081,13 @@ function _eo_render_cancel_order_form($order_id, $payment_method, $total_cents)
 // ── Cancellation status alert (order_view __cancel_status token) ─────────
 // Translates the ?cancelled=X query flag into an appropriate alert. Returns
 // empty string when no flag → no alert renders. Designer drops
-// ^^__cancel_status^^ at the top of the layout.
-function _eo_render_cancel_status_alert($flash)
+// ^^__cancel_status^^ at the top of the layout. $closed is the block that says
+// why the order may not be cancelled any more
+// (pg_customer_order_cancel_block()): it stands without a flag, and in place
+// of a refusal's notice, which would say the same twice.
+function _eo_render_cancel_status_alert($flash, $closed = '')
 {
+    if (($closed !== '') && !in_array((string)$flash, array('1', 'already'), true)) return $closed;
     if ($flash === '' || $flash === null) return '';
     switch ((string)$flash) {
         case '1':
@@ -4052,6 +4109,7 @@ function _eo_render_cancel_status_alert($flash)
                  .   '<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="' . h(lang('Close')) . '"></button>'
                  . '</div>';
         case 'err':
+        case 'closed':
         case 'notfound':
             // cancel_order.php could not cancel it: said, not left silent.
             return '<div class="alert alert-danger alert-dismissible fade show" role="alert">'
@@ -4216,13 +4274,13 @@ function _eo_render_installment_box($lf)
     return $html;
 }
 
-function _eo_render_payment_methods($lf, $cfg, $hosted_card_html = '')
+function _eo_render_payment_methods($lf, $cfg, $hosted_card_html = '', $offline_offered = true)
 {
     $recurring = pg_payment_order_recurring((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
-    $methods = _eo_payment_methods_offered($recurring, pg_erp_open_account_option());
+    $methods = _eo_payment_methods_offered($recurring, pg_erp_open_account_option(), $offline_offered);
 
     if (empty($methods)) {
-        return _eo_payment_box_html(_eo_no_payment_method_html($recurring));
+        return _eo_payment_box_html(_eo_no_payment_method_html($recurring || !$offline_offered));
     }
 
     // Pre-selection: persisted from previous submit, else the first available.
@@ -4250,7 +4308,7 @@ function _eo_render_payment_methods($lf, $cfg, $hosted_card_html = '')
         $html .= '<input type="hidden" name="payment_method" value="' . h($methods[0]) . '">';
         $html .= '<div class="text-muted small mb-3">' . _eo_payment_method_label_html($methods[0]) . '</div>';
     }
-    $html = _eo_payment_box_html($html . _eo_card_saved_html());
+    $html = _eo_payment_box_html($html . _eo_card_saved_html()) . _eo_transfer_box_html($methods);
 
     // Card fields — drawn when the card is the method picked; the page's
     // script follows the choice and the total from there (syncPayment()).
@@ -4817,39 +4875,6 @@ function _eo_country_options($selected_code = '')
     return $out;
 }
 
-// ── Helper: state <option> list keyed by states.code (NOT id) ───────────────
-// Matches the country-code rationale above. `ship_tos.state` and
-// `orders.billing_state` store state code (e.g. 'CA'); validators look it
-// up via `states.code = '...'`. Optional country filter narrows the list
-// to that country's states once we know which country was picked.
-function _eo_state_options($selected_code = '', $country_code = '')
-{
-    $where = '';
-    if ($country_code !== '') {
-        $where = " WHERE countries.code = '" . e($country_code) . "'";
-    }
-    $rows = db_items(
-        "SELECT states.code, states.name, countries.name AS country_name
-         FROM states
-         LEFT JOIN countries ON states.country_id = countries.id
-         $where
-         ORDER BY countries.name ASC, states.name ASC"
-    );
-    if (!is_array($rows)) return '';
-    $sel = (string)$selected_code;
-    $out = '<option value="">' . h(lang('Select...')) . '</option>';
-    foreach ($rows as $r) {
-        $code = (string)$r['code'];
-        $label = $country_code === '' && !empty($r['country_name'])
-                    ? ($r['country_name'] . ' — ' . $r['name'])
-                    : (string)$r['name'];
-        $out .= '<option value="' . h($code) . '"' . ($code === $sel ? ' selected' : '') . '>'
-              . h($label)
-              . '</option>';
-    }
-    return $out;
-}
-
 // ── Helper: render shipping section (multi-recipient, Phase 2) ───────────────
 // One block per ship_tos row. Each block contains:
 //   • Recipient heading (when multi-recipient mode)
@@ -4986,7 +5011,7 @@ function _eo_render_shipping_section($recipients, $lf, $form_id, $widget_id, $in
         if (!is_array($arrival_dates)) $arrival_dates = array();
     }
 
-    // Country / state options come from the code-keyed helpers above. Using
+    // Country options come from the code-keyed helper above. Using
     // ID-based options here would silently break shipping — see
     // `_eo_country_options()` comment for the full rationale.
     // Salutation options
@@ -5086,27 +5111,18 @@ function _eo_render_shipping_section($recipients, $lf, $form_id, $widget_id, $in
             // Country select
             $out .= '<div class="col-12 col-md-6 mb-3">'
                   . '<label class="form-label small fw-semibold" for="shipping_' . $rid . '_country">' . h(lang('Country')) . ' <span class="text-danger">*</span></label>'
-                  . '<select class="form-select pg-eo-country" id="shipping_' . $rid . '_country" name="shipping_' . $rid . '_country" required data-pg-eo-rid="' . $rid . '">'
+                  . '<select class="form-select" id="shipping_' . $rid . '_country" name="shipping_' . $rid . '_country" required data-pg-eo-rid="' . $rid . '">'
                   . '<option value="">' . h(lang('Select...')) . '</option>'
                   . $countries_with_selected
                   . '</select>'
                   . '</div>';
 
-            // State — dual input pattern. Same `name` on both; JS toggles which
-            // is visible based on selected country (text for countries without
-            // states in DB, select otherwise). Both inputs store state CODE
-            // (e.g. 'CA') — this is what `validate_product_for_destination` and
+            // The state's code is what `validate_product_for_destination` and
             // `get_tax_rate_for_address` look up against `states.code`.
-            $sel_state_code = $get('state');
-            $state_sel_html = _eo_state_options($sel_state_code, '');  // all countries; JS narrows when country picked
-            $state_label = pg_address_labels_html(lang('State / Province'), 'state', 'shipping_' . $rid . '_country', $ship_country);
-            $out .= '<div class="col-12 col-md-6 mb-3">'
-                  . '<label class="form-label small fw-semibold" for="shipping_' . $rid . '_state_text_box"' . $state_label['attrs'] . '>' . $state_label['text'] . '</label>'
-                  . '<input type="text" class="form-control pg-eo-state-text" id="shipping_' . $rid . '_state_text_box" name="shipping_' . $rid . '_state" value="' . h($sel_state_code) . '">'
-                  . '<select class="form-select pg-eo-state-select" id="shipping_' . $rid . '_state_pick_list" name="shipping_' . $rid . '_state" style="display:none" disabled>' . $state_sel_html . '</select>'
-                  . '</div>';
+            $out .= _eo_state_row_html('shipping_' . $rid . '_', $get('state'), _eo_country_states($ship_country),
+                pg_address_labels_html(lang('State / Province'), 'state', 'shipping_' . $rid . '_country', $ship_country));
 
-            // Zip + phone. The star follows the country (_eo_state_list_scripts()).
+            // Zip + phone. The star follows the country, as the state's does (_eo_state_list_scripts()).
             $zip_asked = _eo_zip_asked($ship_country);
             $out .= '<div class="col-12 col-md-6 mb-3">'
                   . '<label class="form-label small fw-semibold" for="shipping_' . $rid . '_zip_code">' . h(lang('Zip / Postal Code'))
@@ -5278,10 +5294,9 @@ function _eo_render_shipping_section($recipients, $lf, $form_id, $widget_id, $in
     return $out;
 }
 
-// ── Helper: emit per-widget JS (shipping calculator + address toggles) ──────
-// Two responsibilities:
-//   1. Country-aware state field swap (text vs select) + zip required asterisk
-//   2. Shipping method calculator: debounced fetch of /api.php?action=get_shipping_methods
+// ── Helper: emit per-widget JS (shipping calculator) ────────────────────────
+// The state and the zip code follow the country by _eo_state_list_scripts().
+//   • Shipping method calculator: debounced fetch of /api.php?action=get_shipping_methods
 //      whenever the visitor finishes editing address fields. Renders methods
 //      as radio buttons; on selection, updates the hidden shipping_<rid>_method
 //      input AND the sidebar shipping cost in-place.
@@ -5793,32 +5808,6 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     // listeners.
     if (!RIDS.length) return;
 
-    // ── Country → state text/select toggle + zip required ──────────────────
-    // States table is queried server-side; here we just swap visibility of
-    // the dual inputs based on whether the state select has any matching
-    // options for the chosen country code. For now we use a simpler rule:
-    // when a country is picked, show the select; when blank, show the text.
-    // The full per-country state filter can be wired in Phase 4 once we add
-    // the /api.php?action=get_states endpoint.
-    function toggleStateField(countryEl) {
-        var rid = countryEl.getAttribute('data-pg-eo-rid');
-        var txt = form.querySelector('.pg-eo-state-text[name="shipping_' + rid + '_state"]');
-        var sel = form.querySelector('.pg-eo-state-select[name="shipping_' + rid + '_state"]');
-        if (!txt || !sel) return;
-        // For now both inputs share the same name → only one should be in
-        // the DOM at submit time. We hide the inactive one with display:none
-        // (HTML still submits hidden inputs, but the <input> in display:none
-        // still posts its value — same `name` collision risk). Workaround:
-        // disable the inactive one so it doesn't post.
-        var hasCountry = countryEl.value !== '';
-        // Default behavior: text always works. Select fills when we have a
-        // states API. For Phase 2 we keep text active by default.
-        txt.style.display = hasCountry ? '' : '';
-        sel.style.display = 'none';
-        sel.disabled = true;
-        txt.disabled = false;
-    }
-
     // ── Shipping method fetch (debounced per recipient) ────────────────────
     // Only the answer of a recipient's last request is drawn: methodSeq moves
     // on with every change of the address, so an answer to an earlier one is
@@ -6125,12 +6114,11 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
 
     // ── Wire listeners per recipient ────────────────────────────────────────
     RIDS.forEach(function (rid) {
-        // Country toggles state field + triggers method fetch
+        // Country triggers the method fetch (its state control is switched
+        // by pg_sa_state_script())
         var ctry = form.querySelector('[name="shipping_' + rid + '_country"]');
         if (ctry) {
-            toggleStateField(ctry);
             ctry.addEventListener('change', function () {
-                toggleStateField(ctry);
                 fetchMethods(rid);
             });
         }

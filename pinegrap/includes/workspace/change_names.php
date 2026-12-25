@@ -62,6 +62,8 @@ function ws_change_decision_left_out($type, $named = true)
 {
     $left_out = array(
         'campaign'       => array('contact_group_ids', 'excluded_contact_group_ids', 'email_address'),
+        // The recipient an order was sent to; the parcels are the order's.
+        'order'          => array('address_id'),
         'task_note_edit' => array('text'),
         'task_time'      => array('note'),
     );
@@ -71,15 +73,231 @@ function ws_change_decision_left_out($type, $named = true)
 
 /**
  * The fields a decision names without their value, before or after: a
- * person's address is not told to a channel, that it was changed is. The
- * person's own talk with an assistant keeps the values. Pure.
+ * person's address or number is not told to a channel, that it was changed
+ * is, and so are the answers of a submitted form
+ * (ws_change_decision_label()). A campaign's sender is on the campaign for
+ * whoever reads it and is said. The person's own talk with an assistant keeps
+ * the values. Pure.
  *
  * @param string $type
  * @return string[]
  */
 function ws_change_decision_unsaid($type)
 {
-    return ((string) $type === 'user') ? array('email') : array();
+    $unsaid = array(
+        'user'             => array('email'),
+        'product'          => array('order_receipt_bcc_email_address', 'email_bcc'),
+        'form'             => array('answers'),
+        'form_new'         => array('notify_email'),
+        // A carrier may be a person, whose tax number is their identity number.
+        'shipping_method'  => array('carrier_tax_number'),
+        'verified_address' => array('company', 'address_1', 'address_2', 'city', 'state_id', 'zip_code'),
+    );
+
+    return $unsaid[(string) $type] ?? array();
+}
+
+/**
+ * The kinds a decision tells by the record alone when one is made or deleted:
+ * a submitted form is its sender's answers, a verified address an address
+ * whole. A deleted one goes by its kind and number, as does one without a
+ * tag at any time. Pure.
+ *
+ * @param string $type
+ * @return bool
+ */
+function ws_change_decision_record_alone($type)
+{
+    return in_array((string) $type, array('form', 'record_new', 'verified_address'), true);
+}
+
+/**
+ * Whether what is said of a change may hold the name its record goes by.
+ * Pure.
+ *
+ * @param string $type
+ * @param bool   $named ws_change_decision_named()
+ * @param bool   $own   the person's own talk (ws_ai_pk_own_talk())
+ * @return bool
+ */
+function ws_change_decision_name_said($type, $named, $own = false)
+{
+    return $named && ($own || !ws_change_decision_record_alone($type));
+}
+
+/**
+ * What a channel is told of one field of a change: its value, its label
+ * alone, or nothing. Every text a channel reads of a change asks here - the
+ * decision of a proposal, of a save in the record drawer and of a scheduled
+ * action, the summary of a bulk change and what a flow's change box asks for
+ * - so none of them holds more than each reader could open on the record
+ * itself. Pure.
+ *
+ * @param string $type
+ * @param string $name
+ * @param string $action create, update, delete, add, remove, ship, ...
+ * @param bool   $named  ws_change_decision_named()
+ * @param bool   $own    the person's own talk (ws_ai_pk_own_talk())
+ * @return string value | label | ''
+ */
+function ws_change_decision_says($type, $name, $action, $named = true, $own = false)
+{
+    $name = (string) $name;
+    $action = (string) $action;
+
+    if ((ws_change_decision_private($type) && !in_array($name, ws_change_decision_open($type), true))
+        || in_array($name, ws_change_decision_left_out($type, $named), true)) {
+        return '';
+    }
+
+    if (!$named) {
+        return ($action === 'update') ? 'label' : '';
+    }
+
+    if ($own) {
+        return 'value';
+    }
+
+    if (in_array($action, array('create', 'delete'), true) && ws_change_decision_record_alone($type)) {
+        return '';
+    }
+
+    if (in_array($name, ws_change_decision_unsaid($type), true)) {
+        // Nothing of a deleted record changed.
+        return ($action === 'delete') ? '' : 'label';
+    }
+
+    return 'value';
+}
+
+/**
+ * How a field said without its value is named: by its label; the answers of
+ * a submitted form by the fields whose answer changes, the ones not named
+ * counted (ws_change_answer_labels()).
+ *
+ * @param array      $field  ws_change_field()
+ * @param mixed      $to     the new value
+ * @param array|null $record ws_change_record() before the change
+ * @return array label, count (how many answers, where none is named; else 0)
+ */
+function ws_change_decision_label($field, $to, $record)
+{
+    if ((string) $field[0] !== 'answers') {
+        return array('label' => (string) $field[2], 'count' => 0);
+    }
+
+    $changed = ws_change_answer_labels($to, $record);
+
+    if (empty($changed['labels'])) {
+        return array('label' => (string) $field[2], 'count' => $changed['more']);
+    }
+
+    $label = implode(', ', $changed['labels']);
+
+    return array(
+        'label' => ($changed['more'] > 0) ? lang(array('string' => '{var:1}, and {var:2} more', 'vars' => array($label, $changed['more']))) : $label,
+        'count' => 0,
+    );
+}
+
+/**
+ * The line of a decision for a field said without its value.
+ *
+ * @param array      $field
+ * @param mixed      $to
+ * @param array|null $record
+ * @return string
+ */
+function ws_change_decision_label_line($field, $to, $record)
+{
+    $label = ws_change_decision_label($field, $to, $record);
+
+    return ($label['count'] > 0)
+        ? $label['label'] . ': ' . lang(array('string' => '{var:1} changed', 'vars' => $label['count']))
+        : lang(array('string' => '{var:1}: changed', 'vars' => $label['label']));
+}
+
+/**
+ * The fields of a submitted form a change gives another answer, by their
+ * label, else their name. A field staff keep to themselves, a signature, a
+ * file and one the form does not know are counted and not named, and so are
+ * the ones past the tenth. Pure.
+ *
+ * @param array      $to     field name => answer
+ * @param array|null $record ws_change_record(): __answers, __answer_kinds
+ * @return array labels, more
+ */
+function ws_change_answer_labels($to, $record)
+{
+    $labels = array();
+    $more = 0;
+
+    foreach ((array) $to as $name => $answer) {
+        if (is_scalar($answer) && isset($record['__answers'][$name]) && ((string) $record['__answers'][$name] === (string) $answer)) {
+            continue;
+        }
+
+        $kind = $record['__answer_kinds'][$name] ?? null;
+
+        if (!is_array($kind) || !empty($kind['staff']) || in_array((string) ($kind['type'] ?? ''), array('signature', 'file upload'), true) || (count($labels) >= 10)) {
+            $more++;
+            continue;
+        }
+
+        $label = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) ($kind['label'] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+        $label = rtrim(($label !== '') ? $label : (string) $name, ': ');
+        $labels[] = (mb_strlen($label) > 60) ? rtrim(mb_substr($label, 0, 59)) . '…' : $label;
+    }
+
+    return array('labels' => $labels, 'more' => $more);
+}
+
+/**
+ * A change that is asked for, in the words of the decision that will follow
+ * it (ws_scheduled_change_said()): the record by the same name, a value where
+ * the decision gives it, the field alone where it names one without its value
+ * or leaves it out. Plain text: a tag goes by its number.
+ *
+ * @param array      $types     ws_change_types()
+ * @param string     $type
+ * @param string     $action    update | delete
+ * @param array      $values    field => new value
+ * @param array|null $record    the record as it is now
+ * @param int        $record_id
+ * @param string     $label     ws_assist_up_record_label()
+ * @param bool       $named     ws_change_decision_named()
+ * @param bool       $own       the person's own talk (ws_ai_pk_own_talk())
+ * @return array name, text
+ */
+function ws_change_asked_said($types, $type, $action, $values, $record, $record_id, $label = '', $named = true, $own = false)
+{
+    $kind = $types[$type];
+    $name = ws_change_said_name($kind, $type, $action, array(), $record, $record_id, $label, $named, $own);
+    $name = (strpos($name, '<#') === 0) ? $kind['label'] . ' #' . (int) $record_id : $name;
+
+    if ((string) $action === 'delete') {
+        return array('name' => $name, 'text' => lang(array('string' => 'Delete {var:1}', 'vars' => $name)));
+    }
+
+    $parts = array();
+
+    foreach ((array) $values as $field_name => $value) {
+        $field = ws_change_field($kind, (string) $field_name);
+
+        if ($field === null) {
+            continue;
+        }
+
+        if (ws_change_decision_says($type, $field_name, $action, $named, $own) === 'value') {
+            $parts[] = $field[2] . ' → “' . ws_scheduled_value_label($type, $field_name, $value) . '”';
+            continue;
+        }
+
+        $told = ws_change_decision_label($field, $value, $record);
+        $parts[] = $told['label'] . (($told['count'] > 0) ? ' (' . $told['count'] . ')' : '');
+    }
+
+    return array('name' => $name, 'text' => lang(array('string' => 'Change {var:1}: {var:2}', 'vars' => array($name, implode(', ', $parts)))));
 }
 
 /**
@@ -100,8 +318,7 @@ function ws_change_decision_changed($kind, $type, $fields)
         $name = (string) ($item['name'] ?? '');
         $field = ws_change_field($kind, $name);
 
-        if (($field === null) || in_array($name, ws_change_decision_left_out($type, false), true)
-            || (ws_change_decision_private($type) && !in_array($name, ws_change_decision_open($type), true))) {
+        if (($field === null) || (ws_change_decision_says($type, $name, 'update', false) === '')) {
             continue;
         }
 
@@ -114,14 +331,25 @@ function ws_change_decision_changed($kind, $type, $fields)
 /**
  * Whether a bulk change's summary keeps its values and its search words: not
  * for a private kind, nor for one whose record a decision names by kind and
- * number only.
+ * number only, nor for a field a decision gives no value of.
  *
- * @param string $type
+ * @param string   $type
+ * @param string[] $names the fields it changes
  * @return bool
  */
-function ws_change_bulk_values_said($type)
+function ws_change_bulk_values_said($type, $names = array())
 {
-    return !ws_change_decision_private($type) && ws_change_decision_named(array('id' => 0), $type, null, null);
+    if (ws_change_decision_private($type) || !ws_change_decision_named(array('id' => 0), $type, null, null)) {
+        return false;
+    }
+
+    foreach ((array) $names as $name) {
+        if (((string) $name !== '') && (ws_change_decision_says($type, $name, 'update') !== 'value')) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 /**
@@ -392,21 +620,149 @@ function ws_change_decision_name($kind, $type, $name, $record_id, $label = '')
         return '“' . $name . '” (' . $kind['label'] . ')';
     }
 
-    // The person's own status, quiet hours and plans are not numbered;
-    // an e-mail conversation's number means nothing to a person.
-    $numbered = ((int) $record_id > 0) && ((string) $type !== 'mail_state') && !in_array((string) $type, ws_ai_pk_own_kinds(), true);
+    $numbered = ((int) $record_id > 0) && ws_change_decision_numbered($type);
 
     return $kind['label'] . ($numbered ? ' #' . (int) $record_id : '');
 }
 
 /**
- * Whether a decision may name a record by the name it holds. A note, a
- * group of notes, a table's row, a flow and a message's file open to some
- * people only, and the decision is read by the whole channel: they are named
- * in the person's own talk, a file also in the channel its message is in, an
- * e-mail conversation in the channel it is kept in. A
- * board's column or field is named where its board is read too
- * (ws_ai_bk_named()).
+ * Where a decision names a record of a kind and gives its values: every kind
+ * the proposals know stands in one of these lists, and one in none of them
+ * is told as if in 'own'. Pure.
+ *
+ * named  in every channel, with the fields ws_change_decision_private(),
+ *        _left_out() and _unsaid() hold back
+ * place  in the channel it is kept in (ws_change_decision_place(), a board's
+ *        by ws_ai_bk_named()) and in the person's own talk: only that
+ *        channel's readers may open it
+ * own    in the person's own talk alone: some people only may open it
+ *
+ * @return array named, place, own => string[]
+ */
+function ws_change_decision_kinds()
+{
+    return array(
+        'named' => array(
+            // The shop.
+            'product', 'product_new', 'product_group', 'product_attribute', 'variant_set', 'stock', 'offer', 'order', 'return',
+            'gift_card', 'commission', 'cart_quote', 'referral_source', 'currency', 'exchange_rates', 'tax_zone', 'country', 'state',
+            'shipping_method', 'shipping_zone', 'arrival_date', 'ship_date_adjustment', 'verified_address',
+            // People, customers and accounts.
+            'contact', 'contact_group', 'group_members', 'campaign', 'user', 'erp_account', 'erp_quote',
+            // Calendars and bookings.
+            'calendar', 'calendar_event', 'event_location', 'booking',
+            // The site's content and settings.
+            'page', 'page_new', 'page_text', 'page_publish', 'page_restore', 'page_times', 'bundle_publish', 'common_region', 'ad', 'ad_region',
+            'auto_dialog', 'menu_item', 'short_link', 'redirect', 'folder', 'file', 'form', 'form_new', 'record_new', 'comment', 'setting',
+            'glossary_term', 'translation', 'translation_update', 'record_translation', 'review_date', 'record_review_date',
+            // The Workspace.
+            'channel', 'channel_file', 'channel_note', 'memory', 'note_copy', 'note_word', 'plan_item', 'board_import',
+            'task', 'task_note', 'task_note_edit', 'task_file', 'task_copy', 'task_item', 'task_repeat', 'task_restore', 'task_handover',
+            'task_time', 'task_timer', 'own_status', 'own_quiet_hours',
+        ),
+        'place' => array(
+            'mail_reply', 'mail_state', 'message_file', 'message_mark', 'message_task', 'approval',
+            'board_column', 'board_field', 'board_statuses',
+        ),
+        'own'   => array('note', 'note_keep', 'note_group', 'table_row', 'flow_state', 'own_plan'),
+    );
+}
+
+/**
+ * The list of ws_change_decision_kinds() a kind stands in. Pure.
+ *
+ * @param string $type
+ * @return string named | place | own | '' for a kind in none
+ */
+function ws_change_decision_told($type)
+{
+    foreach (ws_change_decision_kinds() as $told => $kinds) {
+        if (in_array((string) $type, $kinds, true)) {
+            return $told;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * The channel a record told in its own place is kept in: the message's, the
+ * e-mail conversation's; for a new answer that of the conversation it names.
+ *
+ * @param string     $type
+ * @param array|null $record the record; for a new one the change's values
+ * @return int 0 for none
+ */
+function ws_change_decision_place($type, $record)
+{
+    $channel_id = (int) ($record['channel_id'] ?? 0);
+
+    if (($channel_id <= 0) && ((string) $type === 'mail_reply') && ((int) ($record['conversation_id'] ?? 0) > 0)) {
+        $channel_id = (int) (ws_ai_mk_channel((int) $record['conversation_id'])['id'] ?? 0);
+    }
+
+    return $channel_id;
+}
+
+/**
+ * Whether the number of a kind's record names it to a person: not that of an
+ * e-mail conversation, nor of a person's own status, quiet hours and plan.
+ * Pure.
+ *
+ * @param string $type
+ * @return bool
+ */
+function ws_change_decision_numbered($type)
+{
+    return !in_array((string) $type, array('mail_reply', 'mail_state'), true) && !in_array((string) $type, ws_ai_pk_own_kinds(), true);
+}
+
+/**
+ * Whether the number of the record stands beside a decision where decisions
+ * are listed: that of an e-mail conversation only in the channel it is kept
+ * in and in a person's talk with an assistant.
+ *
+ * @param string $type
+ * @param int    $record_id
+ * @param int    $channel_id where the decision is posted
+ * @return bool
+ */
+function ws_change_decision_number_told($type, $record_id, $channel_id)
+{
+    if (!in_array((string) $type, array('mail_reply', 'mail_state'), true)) {
+        return true;
+    }
+
+    $kept = ws_ai_mk_channel((int) $record_id);
+
+    return ($kept && ((int) $kept['id'] === (int) $channel_id)) || ws_channel_is_assistant_talk(ws_channel((int) $channel_id));
+}
+
+/**
+ * What is said of an answer to an e-mail that was written: that it was
+ * drafted, or that it was sent. '' for any other kind. Pure but for lang().
+ *
+ * @param string $type
+ * @param array  $values field => new value
+ * @param string $lines  the values told, '' where none is
+ * @return string
+ */
+function ws_change_decision_answer($type, $values, $lines)
+{
+    if ((string) $type !== 'mail_reply') {
+        return '';
+    }
+
+    return trim(!empty($values['send'])
+        ? lang(array('string' => 'An e-mail answer was sent on Claude\'s proposal. {var:1}', 'vars' => $lines))
+        : lang(array('string' => 'An e-mail answer was drafted on Claude\'s proposal. {var:1}', 'vars' => $lines)));
+}
+
+/**
+ * Whether a decision may name a record by the name it holds and give its
+ * values: by the list its kind stands in (ws_change_decision_kinds()), since
+ * the whole channel reads the decision. A kind in no list is named in the
+ * person's own talk alone.
  *
  * @param array      $viewer  the person who applies the change
  * @param string     $type
@@ -424,11 +780,13 @@ function ws_change_decision_named($viewer, $type, $record, $channel)
         return ws_ai_tw_named($type, $record, $channel) || ws_ai_pk_own_talk($channel, (int) $viewer['id']);
     }
 
-    if (!in_array((string) $type, array('note', 'note_keep', 'note_group', 'table_row', 'flow_state', 'message_file', 'mail_state', 'own_plan'), true)) {
+    $told = ws_change_decision_told($type);
+
+    if ($told === 'named') {
         return true;
     }
 
-    if (in_array((string) $type, array('message_file', 'mail_state'), true) && ((int) ($record['channel_id'] ?? 0) > 0) && ((int) $record['channel_id'] === (int) ($channel['id'] ?? 0))) {
+    if (($told === 'place') && ((int) ($channel['id'] ?? 0) > 0) && (ws_change_decision_place($type, $record) === (int) $channel['id'])) {
         return true;
     }
 
@@ -467,6 +825,38 @@ function ws_change_name_after($kind, $type, $values, $record, $named)
 }
 
 /**
+ * How a scheduled action and a flow's change box name the record of a change,
+ * as a decision does: by its tag, else its name, else its kind and number; a
+ * deleted one, whose tag cannot stand in any more, by its name and number, or
+ * by its number alone where the name is not told. Pure.
+ *
+ * @param array      $kind      the kind (ws_change_types())
+ * @param string     $type
+ * @param string     $action    update | delete
+ * @param array      $values    field => new value, a name among them being one
+ *                              it is told by
+ * @param array|null $record    the record before the change
+ * @param int        $record_id
+ * @param string     $label     ws_assist_up_record_label()
+ * @param bool       $named     ws_change_decision_named()
+ * @param bool       $own       the person's own talk (ws_ai_pk_own_talk())
+ * @return string
+ */
+function ws_change_said_name($kind, $type, $action, $values, $record, $record_id, $label, $named, $own = false)
+{
+    $told = ws_change_decision_name_said($type, $named, $own);
+
+    if ((string) $action === 'delete') {
+        $numbered = $kind['label'] . ' #' . (int) $record_id;
+        $name = ($told && !ws_change_decision_private($type)) ? ws_change_record_name($type, (array) $record, $kind) : '';
+
+        return ($name !== '') ? '“' . $name . '” (' . $numbered . ')' : $numbered;
+    }
+
+    return ws_change_decision_name($kind, $type, $told ? ws_change_name_after($kind, $type, $values, $record, true) : '', $record_id, $named ? $label : '');
+}
+
+/**
  * How the message of an undo names its record, as the decision of the change
  * does: a record put back by ws_change_decision_name(), one taken away, whose
  * tag cannot stand in any more, by its name and number. Without $named, and
@@ -489,12 +879,14 @@ function ws_change_undo_name($kind, $type, $action, $values, $record, $record_id
         return ws_change_setting_heading(array_keys((array) $values));
     }
 
+    $named = ws_change_decision_name_said($type, $named);
+
     if ((string) $action !== 'delete') {
         return ws_change_decision_name($kind, $type, $named ? ws_change_name_after($kind, $type, $values, $record, true) : '', $record_id, $label);
     }
 
     $name = ($named && !ws_change_decision_private($type)) ? ws_change_record_name($type, (array) $record, $kind) : '';
-    $tag = $kind['label'] . (in_array((string) $type, ws_ai_pk_own_kinds(), true) ? '' : ' #' . (int) $record_id);
+    $tag = $kind['label'] . (ws_change_decision_numbered($type) ? ' #' . (int) $record_id : '');
 
     return ($name !== '') ? '“' . $name . '” (' . $tag . ')' : $tag;
 }
@@ -521,6 +913,7 @@ function ws_change_points_to($type, $name)
         'board_field'  => array('channel_id' => 'channel'),
         'board_import' => array('file_id' => 'file'),
         'plan_item'    => array('contact_id' => 'contact'),
+        'form'         => array('contact_id' => 'contact'),
     );
 
     return $points[(string) $type][(string) $name] ?? '';

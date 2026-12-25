@@ -30,6 +30,8 @@ $user = validate_user();
 validate_ecommerce_access($user);
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_dates.php');
+include_once('liveform.class.php');
+$liveform = new liveform('import_key_codes');
 
 if (!$_POST) {
     // One Summary row of the status column: a label (plain text), its value
@@ -56,6 +58,7 @@ if (!$_POST) {
 <main id="content" class="container-fluid">
     <div class="row">
         <div class="col-12">
+            ' . $liveform->output_errors() . '
             <form action="import_key_codes.php" method="post" enctype="multipart/form-data">
                 ' . get_token_field() . '
                 <!-- Edit screen layout of product_builder.php: the form column, the sticky status column (Summary), the sticky save bar. -->
@@ -71,6 +74,7 @@ if (!$_POST) {
                                     <input type="file" id="file" name="file" class="form-control" required />
                                     ' . pg_sheet_import_hint() . pg_upload_limit_hint() . '
                                 </div>
+                                ' . pg_csv_set_field($liveform->get_field_value('encoding'), true) . '
                                 ' . pg_import_dates_line(pg_key_code_import_date_lines(DATE_FORMAT)) . '
                             </div>
                         </div>
@@ -130,6 +134,8 @@ if (!$_POST) {
     output_footer();
 
     print $output;
+
+    $liveform->remove_form();
     
 } else {
     // The form asks about the chosen file before the import, in JSON.
@@ -141,30 +147,38 @@ if (!$_POST) {
 
     validate_token_field();
 
+    // A refused file brings the form back with its choice and the reason
+    // (HTML).
+    $liveform->add_fields_to_session();
+    $refuse = function ($message) use ($liveform) {
+        $liveform->mark_error('file', $message);
+        go(PATH . SOFTWARE_DIRECTORY . '/import_key_codes.php');
+    };
+
     // A workbook comes in as the CSV file of its chosen sheet.
     $sheet_refusal = pg_sheet_import_upload('file', lang('Import Key Codes'));
 
     if ($sheet_refusal !== '') {
-        output_error(h($sheet_refusal) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        $refuse(h($sheet_refusal));
     }
 
     // if no file was uploaded
     if (empty($_FILES['file']['name'])) {
-        output_error(lang('Please select a file') . '. <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        $refuse(lang('Please select a file') . '.');
     }
 
     $upload_limits = pg_upload_limits();
     $upload_refusal = pg_upload_file_refusal($_FILES['file'], $upload_limits['file_max']);
 
     if ($upload_refusal !== '') {
-        output_error(h($upload_refusal) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        $refuse(h($upload_refusal));
     }
 
     // get file handle for uploaded CSV file
-    $handle = pg_csv_open($_FILES['file']['tmp_name'], $open_error);
+    $handle = pg_csv_open($_FILES['file']['tmp_name'], $open_error, pg_csv_set_posted(), $csv_read);
 
     if (!$handle) {
-        output_error(h(pg_csv_open_message($open_error)) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        $refuse(h(pg_csv_open_message($open_error, $csv_read)));
     }
 
     // The header line says which separator the file uses; the cells are then
@@ -181,7 +195,7 @@ if (!$_POST) {
 
     // if file is empty
     if (!$columns) {
-        output_error(lang('The file was empty') . '. <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        $refuse(lang('The file was empty') . '.');
     }
 
     // cell index => key_codes column, for the columns the import reads
@@ -197,7 +211,7 @@ if (!$_POST) {
 
     // if key code column could not be found, output error
     if (!in_array('code', $column_names, true)) {
-        output_error(lang('A key code column could not be found') . '. <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        $refuse(lang('A key code column could not be found') . '.');
     }
 
     $summary = array('added' => 0, 'changed' => 0, 'unchanged' => 0);
@@ -334,6 +348,12 @@ if (!$_POST) {
 
     $liveform_view_key_codes = new liveform('view_key_codes');
     $liveform_view_key_codes->add_notice(h($message));
+
+    if (pg_csv_read_text($csv_read) !== '') {
+        $liveform_view_key_codes->add_notice(h(pg_csv_read_text($csv_read)));
+    }
+
+    $liveform->remove_form();
 
     // The first lines that could not be used, each with its reason.
     if ($problems) {

@@ -62,6 +62,34 @@ function erp_accounts($filters = array())
 }
 
 /**
+ * The names a form lists accounts by, by account id. A name two or more of
+ * them carry is followed by what the account search shows under it (tax
+ * number, city, account number), so money or a document does not go to the
+ * wrong one. Plain text, not escaped. Pure.
+ *
+ * @param array $accounts  rows with id, title, tax_number, city
+ * @return array id => label, in the order given
+ */
+function erp_account_list_labels($accounts)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
+
+    $fold = function ($account) {
+        return mb_strtolower(trim((string) ($account['title'] ?? '')), 'UTF-8');
+    };
+
+    $times = array_count_values(array_map($fold, $accounts));
+    $labels = array();
+
+    foreach ($accounts as $account) {
+        $item = pg_picker_erp_account_item($account);
+        $labels[$item['id']] = $item['text'] . (($times[$fold($account)] > 1) ? ' (' . $item['detail'] . ')' : '');
+    }
+
+    return $labels;
+}
+
+/**
  * The country an account is in when nothing says otherwise.
  *
  * The store names its home country in the countries table (default_selected),
@@ -282,7 +310,8 @@ function erp_address_locality($parts, $country_code, $with_country = true)
             break;
 
         default:
-            $line = $join(array($district, $join(array($postcode, $city)), $state), ', ');
+            // A state named as its town ("Dubai, Dubai") is written once.
+            $line = $join(array($district, $join(array($postcode, $city)), (mb_strtolower($state, 'UTF-8') === mb_strtolower($city, 'UTF-8')) ? '' : $state), ', ');
     }
 
     if ($with_country && ($country !== '') && ($country !== erp_default_country_code())) {
@@ -555,25 +584,37 @@ function erp_tax_number_search_or_sql($column, $text)
  */
 function erp_account_by_tax_number($number, $exclude_id = 0, $active_only = false)
 {
+    $rows = erp_accounts_by_tax_number($number, $exclude_id, $active_only);
+
+    return $rows ? array_intersect_key($rows[0], array('id' => 1, 'title' => 1, 'tax_number' => 1)) : null;
+}
+
+/**
+ * Every account whose tax number is the given one, passive ones too, as
+ * erp_account_by_tax_number() compares them.
+ *
+ * @param string $number
+ * @param int    $exclude_id   An account to leave out, 0 for none
+ * @param bool   $active_only  Only active accounts
+ * @return array  erp_accounts rows: id, title, tax_number, kind, status, contact_id
+ */
+function erp_accounts_by_tax_number($number, $exclude_id = 0, $active_only = false)
+{
     $key = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $number));
 
     if ($key === '') {
-        return null;
+        return array();
     }
 
-    $rows = db_items("SELECT id, title, tax_number FROM erp_accounts
+    $rows = db_items("SELECT id, title, tax_number, kind, status, contact_id FROM erp_accounts
         WHERE " . erp_account_tax_key_sql('tax_number') . " = '" . escape($key) . "'"
         . ($active_only ? " AND status = 'active'" : '')
         . " AND id <> '" . (int) $exclude_id . "'
         ORDER BY id ASC");
 
-    foreach ((array) $rows as $row) {
-        if (strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $row['tax_number'])) === $key) {
-            return $row;
-        }
-    }
-
-    return null;
+    return array_values(array_filter((array) $rows, function ($row) use ($key) {
+        return is_array($row) && (strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $row['tax_number'])) === $key);
+    }));
 }
 
 /**

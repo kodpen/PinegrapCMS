@@ -91,6 +91,7 @@ if (!$_POST) {
                                     ' . pg_upload_limit_hint() . '
                                     <div id="import_units" role="status"></div>
                                 </div>
+                                ' . pg_csv_set_field($liveform->get_field_value('encoding'), true) . '
                                 <div class="my-3">
                                     <div class="form-field">
                                         <div class="switch">' . $liveform->output_field(array('type'=>'checkbox', 'name'=>'update_existing_products', 'id'=>'update_existing_products', 'value'=>'1', 'class'=>'no-bs')) . '</div>
@@ -168,6 +169,9 @@ if (!$_POST) {
 
     validate_token_field();
 
+    // A refused file brings the form back with its choices.
+    $liveform->add_fields_to_session();
+
     // An answer to the sheet question puts the kept workbook back in the
     // field, so the checks below see it as on the first post.
     $import_sheet = pg_sheet_import_workbook_answer('file', $sheet_refusal);
@@ -244,10 +248,11 @@ if (!$_POST) {
     }
 
     // get file handle for uploaded CSV file
-    $handle = pg_csv_open($import_path, $open_error);
+    // The rows of a spreadsheet were written as UTF-8 above: no pick is theirs.
+    $handle = pg_csv_open($import_path, $open_error, ($import_temp_path != '') ? '' : pg_csv_set_posted(), $csv_read);
 
     if (!$handle) {
-        $liveform->mark_error('file', h(pg_csv_open_message($open_error)));
+        $liveform->mark_error('file', h(pg_csv_open_message($open_error, $csv_read)));
 
         if ($import_temp_path != '') { unlink($import_temp_path); }
 
@@ -555,6 +560,9 @@ if (!$_POST) {
     $rows_cut = array();
     // The rows whose amounts were rounded, as the currency has no decimals.
     $rows_rounded = array();
+    // Rows left out for a third decimal,
+    // each with the sentences of its cells, as HTML.
+    $rows_fractions = array();
     // The positions a cut cell is looked for in: every products column but
     // the name, which finds the product, and the submit form columns.
     $cut_check_positions = array_values(array_diff(array_keys($column_names), array($name_key)));
@@ -598,6 +606,15 @@ if (!$_POST) {
 
             if (($tax_rate_position !== false) && (pg_tax_rate_problem(pg_products_import_row_value($row, $tax_rate_position)) !== '')) {
                 $rows_tax_rate_not_valid[] = $row_label;
+                continue;
+            }
+
+            // Every such cell of the row at once, its market prices too.
+            $row_fractions = array_merge($row_read['fractions'] ?? array(),
+                pg_market_price_import_refusals($row, $market_price_positions, $market_price_markets, $prices_with_comma));
+
+            if ($row_fractions && (!$row_read['refused'] || !empty($row_read['fractions']))) {
+                $rows_fractions[] = $row_label . ' – ' . h(implode(' ', $row_fractions));
                 continue;
             }
 
@@ -698,7 +715,7 @@ if (!$_POST) {
             // The fixed prices by market: an empty cell leaves the market's
             // price as it is, 0 takes it off, a cell that is not an amount
             // leaves the row out.
-            $row_market_prices = pg_market_price_import_row($row, $market_price_positions);
+            $row_market_prices = pg_market_price_import_row($row, $market_price_positions, $market_price_markets, $prices_with_comma);
 
             if ($row_market_prices === false) {
                 $rows_not_amounts[] = $row_label;
@@ -1558,6 +1575,12 @@ if (!$_POST) {
         $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because a price, compare-at price or extra shipping cost in them is too large (at most {var:1}): {var:2}.', 'vars' => array($price_top, $rows_listed))));
     }
 
+    // Rows left out for a third decimal, a line each with its own sentences.
+    if ($rows_fractions) {
+        $rows_listed = implode('<br>', array_slice($rows_fractions, 0, 50)) . ((count($rows_fractions) > 50) ? '<br>...' : '');
+        $liveform_view_products->add_error(lang('These rows were not imported because an amount in them cannot be kept as it is written:') . '<br>' . $rows_listed);
+    }
+
     // Rows imported with an amount rounded to a whole one.
     if ($rows_rounded) {
         $rows_listed = implode(', ', array_slice($rows_rounded, 0, 50)) . ((count($rows_rounded) > 50) ? ', ...' : '');
@@ -1759,6 +1782,12 @@ if (!$_POST) {
         $liveform_view_products->add_notice( lang(array('string'=>'No {var:1} have been imported or updated.','vars'=>array(lang('product')))) );
     }
     
+    if (pg_csv_read_text($csv_read) !== '') {
+        $liveform_view_products->add_notice(h(pg_csv_read_text($csv_read)));
+    }
+
+    $liveform->remove_form();
+
     header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_products.php');
 }
 
@@ -1784,6 +1813,10 @@ function convert_column_name($column_name)
 
         if ($column === 'access_when_paid') {
             return pg_schema_has('products', 'access_when_paid') ? $column : false;
+        }
+
+        if ($column === 'proof_required') {
+            return pg_schema_has('products', 'proof_required') ? $column : false;
         }
 
         return $column;

@@ -618,14 +618,17 @@ function pg_audience_sql_condition(array $c, $now, array &$params)
             list($channel, $purpose) = explode(':', $value, 2);
             $params[] = $channel;
             $params[] = $purpose;
-            // The latest answered row of the channel and purpose decides;
-            // a pending row is no answer.
+            // The latest answered row of the channel and purpose decides, by
+            // time and then id, as pg_consent_log_current() reads it; a
+            // pending row is no answer.
             $sub = "SELECT consent_log.contact_id FROM consent_log"
                 . " WHERE consent_log.contact_id <> 0 AND consent_log.channel = ? AND consent_log.purpose = ?"
                 . " AND consent_log.status = 'granted'"
-                . " AND consent_log.id = (SELECT MAX(later.id) FROM consent_log AS later"
+                . " AND NOT EXISTS (SELECT 1 FROM consent_log AS later"
                 . " WHERE later.contact_id = consent_log.contact_id AND later.channel = consent_log.channel"
-                . " AND later.purpose = consent_log.purpose AND later.status <> 'pending')";
+                . " AND later.purpose = consent_log.purpose AND later.status <> 'pending'"
+                . " AND (later.created_at > consent_log.created_at"
+                . " OR (later.created_at = consent_log.created_at AND later.id > consent_log.id)))";
 
             return pg_audience_sql_in($sub, $op === 'granted');
 
@@ -725,6 +728,7 @@ function pg_audience_sql_condition(array $c, $now, array &$params)
             return pg_audience_sql_in("SELECT orders.contact_id FROM orders"
                 . " INNER JOIN order_items ON order_items.order_id = orders.id"
                 . " WHERE orders.status = 'incomplete' AND orders.contact_id <> 0 AND orders.last_modified_timestamp >= ?"
+                . " AND " . pg_cart_started_sql()
                 . pg_counter_sale_left_out_sql('orders'), true);
 
         case 'returned':

@@ -160,16 +160,21 @@ function pg_event_ticket_series_numbers($total, array $exceptions)
 /**
  * An event that gives series tickets, with its dates; read once a request.
  *
- * @param int $event_id
+ * @param int  $event_id
+ * @param bool $forget   whether to read it again (a date was removed or put back)
  * @return array|null event (get_calendar_event() of its first date), dates
  *                    (pg_event_ticket_series_numbers()); null when the
  *                    event gives no series tickets
  */
-function pg_event_ticket_series($event_id)
+function pg_event_ticket_series($event_id, $forget = false)
 {
     static $series = array();
 
     $event_id = (int) $event_id;
+
+    if ($forget) {
+        unset($series[$event_id]);
+    }
 
     // Without the entries' table a series ticket is read as before: on date 0.
     if (($event_id <= 0) || !function_exists('get_calendar_event') || !pg_event_ticket_checkins_ready()) {
@@ -192,6 +197,88 @@ function pg_event_ticket_series($event_id)
     }
 
     return $series[$event_id];
+}
+
+/**
+ * The dates of a series in the words of get_calendar_event()'s
+ * date_and_time_range: the first and the last date, and the hours when each
+ * date begins and ends on one day; the first date's own words when no later
+ * date is left. Pure but for the site's date format.
+ *
+ * @param array       $first get_calendar_event() of the first date
+ * @param array|false $last  get_calendar_event() of the last date
+ * @return string
+ */
+function pg_event_ticket_series_range(array $first, $last)
+{
+    $start = strtotime((string) ($first['start_date_and_time'] ?? ''));
+    $end = is_array($last) ? strtotime((string) ($last['start_date_and_time'] ?? '')) : false;
+
+    if (($start === false) || ($end === false) || ($end <= $start)) {
+        return (string) ($first['date_and_time_range'] ?? '');
+    }
+
+    $dates = array();
+
+    foreach (array($start, $end) as $day) {
+        $dates[] = get_absolute_time(array('timestamp' => $day, 'format' => 'plain_text', 'type' => 'date', 'size' => 'long'));
+    }
+
+    $hours = ((string) ($first['start_date'] ?? '') === (string) ($first['end_date'] ?? '')) ? (string) ($first['time_range'] ?? '') : '';
+
+    return implode(' - ', $dates) . (($hours !== '') ? ', ' . $hours : '');
+}
+
+/**
+ * A series as those who reserved it read it: its range names the first and
+ * the last date, and it starts and ends with the first one that takes
+ * place, which is a later one once the first was removed. Pure but for the
+ * site's date form.
+ *
+ * @param array       $event get_calendar_event() of date 0
+ * @param array       $first get_calendar_event() of the first date left
+ * @param array|false $last  get_calendar_event() of the last date
+ * @return array $event with those three
+ */
+function pg_event_ticket_series_event(array $event, array $first, $last)
+{
+    foreach (array('start_date_and_time', 'end_date_and_time') as $key) {
+        if (isset($first[$key])) {
+            $event[$key] = $first[$key];
+        }
+    }
+
+    $event['date_and_time_range'] = pg_event_ticket_series_range($first, $last);
+
+    return $event;
+}
+
+/**
+ * The event an order line reserved, for the cart, the checkout, the order
+ * and the messages about it. A line of a series whose dates share their
+ * places is kept on date 0 but holds a place on every date
+ * (pg_event_ticket_series_event()).
+ *
+ * @param int  $event_id
+ * @param int  $recurrence_number the line's
+ * @param bool $forget            whether to read the series' dates again
+ * @return array|false get_calendar_event()
+ */
+function pg_calendar_event_reserved($event_id, $recurrence_number, $forget = false)
+{
+    $event = get_calendar_event($event_id, $recurrence_number);
+    $series = (is_array($event) && ((int) $recurrence_number === 0)) ? pg_event_ticket_series((int) $event_id, $forget) : null;
+
+    if (($series === null) || !$series['dates']) {
+        return $event;
+    }
+
+    $first = (int) reset($series['dates']);
+
+    return pg_event_ticket_series_event(
+        $event,
+        ($first === 0) ? $event : (array) get_calendar_event($event_id, $first),
+        get_calendar_event($event_id, (int) end($series['dates'])));
 }
 
 /**

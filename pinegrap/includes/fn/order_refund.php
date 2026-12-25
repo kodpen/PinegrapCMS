@@ -114,6 +114,8 @@ function pg_order_refund_closed(array $order)
  * @param int   $order_id
  * @param array $ask cents (int minor units, null when none was given;
  *                   with quantities, only compared with what they come to),
+ *                   typed (the text the amount was typed as, null for one
+ *                   that came in minor units),
  *                   quantities (refund line id => quantity, null for an
  *                   amount), user (who refunds, for
  *                   pg_order_refund_source()), refunded_was (the refunded
@@ -197,7 +199,7 @@ function pg_order_refund_plan($order_id, array $ask)
 
         // A fraction in a currency without decimals, unless it is all that is
         // left of an order that has one.
-        $fraction = pg_money_fraction_refusal(lang('Refund Amount'), $plan['cents'], pg_order_amount_currency($order, BASE_CURRENCY_CODE), $plan['remaining']);
+        $fraction = pg_money_fraction_refusal(lang('Refund Amount'), $plan['cents'], pg_order_amount_currency($order, BASE_CURRENCY_CODE), $plan['remaining'], $ask['typed'] ?? null);
 
         if ($fraction !== '') {
             return $refuse('amount_refused', $fraction, 'amount');

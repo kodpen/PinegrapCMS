@@ -77,6 +77,18 @@ function pg_credit_points_parse_smallest($raw)
 }
 
 /**
+ * Why the smallest conversion typed in Site Settings is refused: a third
+ * decimal other than 0. '' when it is taken. Plain text.
+ *
+ * @param mixed $raw
+ * @return string
+ */
+function pg_credit_points_smallest_refusal($raw)
+{
+    return pg_money_decimals_refusal(lang('Smallest conversion'), $raw, pg_shop_currency_code());
+}
+
+/**
  * The rate as the settings screen shows it, with the panel's decimal mark.
  *
  * @param string $stored  pg_credit_points_parse_rate()'s answer

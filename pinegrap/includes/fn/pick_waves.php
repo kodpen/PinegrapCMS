@@ -118,8 +118,9 @@ function pg_pick_location_of($stored)
 
 /**
  * The condition that an order's money does not keep it from being picked and
- * packed: it is paid, it has nothing to pay, or it is cash on delivery and
- * paid at the door (pg_order_payment_waits_sql()), and its gift cards left no part unpaid
+ * packed: it is paid, it has nothing to pay, it is cash on delivery and
+ * paid at the door, or it stands on the customer's ERP account
+ * (pg_order_payment_waits_sql()), and its gift cards left no part unpaid
  * (orders.gift_card_short). The waves, Pack and the units Pack counts as
  * held all read it. Each argument is read from the site when null.
  *
@@ -158,7 +159,7 @@ function pg_pick_waiting_ship_by($ship_date, $payable_from, $preorder_from, $han
 /**
  * Every address that could be picked now, as pg_pick_wave_rule_match()
  * reads them: of an order placed in the last PG_PICK_WAITING_DAYS days that
- * is complete or exported and paid, free or cash on delivery
+ * is complete or exported and paid, free, cash on delivery or on the ERP account
  * (pg_pick_payment_ready_sql()), with a unit to send. Shipped, packed
  * and in an open wave are flags the rule reads, not left out here; an
  * address with nothing but advance orders of products not out yet is.
@@ -190,12 +191,16 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
         ? "(SELECT MIN(map.account_id) FROM marketplace_order_map AS map WHERE map.order_id = orders.id)"
         : "0";
 
-    // An order with nothing to pay and an unpaid cash-on-delivery order count
-    // their ship-by day from the day they were placed.
+    // An order with nothing to pay, an unpaid cash-on-delivery order and one on
+    // the ERP account count their ship-by day from the day they were placed.
     $cod_on = pg_cod_event_on();
     $on_account_known = pg_schema_has('orders', 'erp_on_account');
-    $cod_columns = $cod_on ? "
-            " . pg_order_is_cod_sql(true, $on_account_known) . " AS cod," : '';
+    $sent_unpaid = array_merge(
+        $cod_on ? array(pg_order_is_cod_sql(true, $on_account_known)) : array(),
+        $on_account_known ? array(pg_order_on_account_sql(true)) : array()
+    );
+    $sent_unpaid_column = $sent_unpaid ? "
+            (" . implode(' OR ', $sent_unpaid) . ") AS sent_unpaid," : '';
 
     // Advance orders: an address whose every line still waits for its
     // product's day is not picked, though a scanned order (ids given) opens;
@@ -231,7 +236,7 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
             orders.status,
             orders.paid_at,
             orders.order_date,
-            orders.total," . $cod_columns . "
+            orders.total," . $sent_unpaid_column . "
             orders.stock_location_id,
             shipping_methods.handle_days,
             shipping_methods.carrier,
@@ -284,7 +289,7 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
             continue;
         }
 
-        $payable_from = pg_pick_payable_from($row['paid_at'], $row['order_date'], !empty($row['cod']), $row['total']);
+        $payable_from = pg_pick_payable_from($row['paid_at'], $row['order_date'], !empty($row['sent_unpaid']), $row['total']);
         // The query lets through only orders whose payment holds nothing back:
         // a bank transfer nobody knows of counts from the day it was placed.
         if ($payable_from <= 0) {
@@ -636,25 +641,75 @@ function pg_pick_pack_pill($status)
     return '<span class="pg-pill pg-tone-amber">' . h(lang('Waiting')) . '</span>';
 }
 
-// The columns pg_pick_recipient_name() reads.
+// The columns pg_pick_recipient_name() reads: the names, and what tells in
+// which order the address's country writes them.
 function pg_pick_recipient_columns()
 {
-    return 'ship_tos.first_name, ship_tos.last_name, ship_tos.country, ship_tos.ship_to_name';
+    return 'ship_tos.first_name, ship_tos.last_name, ship_tos.company, ship_tos.address_1, ship_tos.city, ship_tos.state, ship_tos.country, ship_tos.ship_to_name';
 }
 
 /**
- * The name an address of ship_tos is told by: the full name in the order of
- * the address's country, else the name it was given in the cart ("Ship to"),
- * '' without one. Pure but for the site's country.
+ * The name an address of ship_tos is told by, on one line: the person and
+ * the firm ("Ann Lee · Blue Catering Ltd") in the order the address block and
+ * the packing slip write them for the address's country. Without a person the
+ * name given in the cart ("Ship to") stands for them, but for the buyer's own
+ * word ("myself") beside a firm. A firm that is the same name is not written
+ * twice, whatever the letter case and spaces. '' without any. Pure but for
+ * the site's country.
  *
  * @param array $row pg_pick_recipient_columns()
- * @return string
+ * @return string plain text
  */
 function pg_pick_recipient_name(array $row)
 {
-    $name = pg_person_name($row['first_name'], $row['last_name'], $row['country']);
+    $line = function ($text) {
+        return trim((string) preg_replace('/[\s\p{Z}\p{Cc}]+/u', ' ', is_scalar($text) ? (string) $text : ''));
+    };
+    $name = $line(pg_person_name($row['first_name'], $row['last_name'], $row['country']));
+    $firm = $line($row['company'] ?? '');
 
-    return ($name !== '') ? $name : (string) $row['ship_to_name'];
+    if ($name === '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_own_recipient.php');
+        $name = $line($row['ship_to_name']);
+
+        if (($firm !== '') && (pg_own_recipient_is($name) || (pg_list_search_fold($name) === pg_list_search_fold($firm)))) {
+            return $firm;
+        }
+    }
+
+    if (($name === '') || ($firm === '') || (pg_list_search_fold($name) === pg_list_search_fold($firm))) {
+        return ($name !== '') ? $name : $firm;
+    }
+
+    $names = array();
+
+    foreach (pg_address_rows(array('name' => $name, 'company' => $firm) + $row, 'panel') as $address_line) {
+        foreach (array_intersect_key($address_line['parts'], array('N' => 1, 'O' => 1)) as $part) {
+            $names[] = $part;
+        }
+    }
+
+    return implode(' · ', $names);
+}
+
+/**
+ * A recipient after an order number or "Address 1" in plain text (a heading,
+ * a list's entry, a label a screen reader says): with the dot before it, and
+ * set apart (U+2068, U+2069) where the directions of the letters differ, or
+ * the date and the number after an Arabic name are laid out as part of it.
+ *
+ * @param string $recipient pg_pick_recipient_name()
+ * @return string plain text, '' for no recipient
+ */
+function pg_pick_recipient_beside($recipient)
+{
+    $recipient = (string) $recipient;
+
+    if ($recipient === '') {
+        return '';
+    }
+
+    return ' · ' . (pg_rtl_apart($recipient) ? "\u{2068}" . $recipient . "\u{2069}" : $recipient);
 }
 
 /**

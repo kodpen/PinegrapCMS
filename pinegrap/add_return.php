@@ -199,7 +199,7 @@ if ($order_id <= 0) {
 
     $order = db_item(
         "SELECT id, order_number, status, type, payment_method, order_date,
-            billing_first_name, billing_last_name, billing_company, billing_email_address, billing_phone_number
+            billing_first_name, billing_last_name, billing_company, billing_country, billing_email_address, billing_phone_number
         FROM orders
         WHERE id = '" . $order_id . "'");
 
@@ -229,21 +229,13 @@ if ($order_id <= 0) {
     $deliveries = pg_return_staff_deliveries($order_lines, $states, $today);
 
     if (empty($deliveries)) {
-        // A closed return holds its goods until somebody says they went back
-        // to the customer (pg_return_can_give_back()): name the ones that may
-        // be what is in the way.
-        $kept = array();
-
-        foreach (pg_returns_of_order($order_id) as $row) {
-            if (((string) $row['status'] === 'closed') && pg_return_can_give_back($row)) {
-                $kept[] = '#' . (int) $row['id'];
-            }
-        }
+        // The closed returns that may be what is in the way.
+        $kept = pg_return_kept_hint(pg_returns_of_order($order_id));
 
         $leave('view_order', $order_url, (((string) $order['type'] === 'local')
                 ? lang('Nothing on this counter sale can be returned: every item is already in a return or is not goods handed over at the counter.')
                 : lang('Nothing on this order can be returned: every item is already in a return or was not sent to an address.'))
-            . ($kept ? ' ' . lang(array('string' => 'If the goods of a closed return went back to the customer, open that return and record it: {var:1}.', 'vars' => array(implode(', ', $kept)))) : ''));
+            . (($kept !== '') ? ' ' . $kept : ''));
     }
 
     // The delivery asked for when it is one of them, else the first.
@@ -285,6 +277,12 @@ if ($order_id <= 0) {
                                     <td style="width:8rem">' . $output_box . '</td>
                                 </tr>';
     }
+
+    // Why less is left of a line than was ordered, where a closed return
+    // may be what holds it.
+    $kept = array_filter($delivery['lines'], function ($line) { return (int) $line['held'] > 0; })
+        ? pg_return_kept_hint(array_filter(pg_returns_of_order($order_id), function ($row) use ($ship_to_id) { return (int) $row['ship_to_id'] === $ship_to_id; }))
+        : '';
 
     // Where a counter sale's goods go: they are here already.
     $output_stock = '';
@@ -376,7 +374,11 @@ if ($order_id <= 0) {
                         <div class="row">
                             <span class="col fg-secondary">' . h($timing['estimated'] ? lang('Delivered (estimated)') : lang('Delivered')) . ':</span>
                             <span class="col text-end">' . h(pg_return_day_text($timing['delivered'])) . '</span>
-                        </div>
+                        </div>' . (($timing['legal_deadline'] !== '') ? '
+                        <div class="row">
+                            <span class="col fg-secondary">' . h(lang('Legal period ends')) . ':</span>
+                            <span class="col text-end">' . h(pg_return_day_text($timing['legal_deadline'])) . '</span>
+                        </div>' : '') . '
                         <div class="row">
                             <span class="col fg-secondary">' . h(lang('Return period ends')) . ':</span>
                             <span class="col text-end">' . h(pg_return_day_text($timing['deadline'])) . '</span>
@@ -437,7 +439,8 @@ if ($order_id <= 0) {
                                 <tbody>' . $output_lines . '
                                 </tbody>
                             </table>
-                        </div>
+                        </div>' . (($kept !== '') ? '
+                        <div class="form-text">' . h($kept) . '</div>' : '') . '
                     </div>
                 </div>
                 ' . $output_stock . '

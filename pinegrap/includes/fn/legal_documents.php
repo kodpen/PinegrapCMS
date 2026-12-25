@@ -74,6 +74,7 @@ function pg_legal_document_placeholders()
         'delivery_address'  => lang('Delivery name and address'),
         'shipping_method'   => lang('Shipping method'),
         'arrival_date'      => lang('Estimated delivery date'),
+        'preorder_delivery' => lang('Pre-ordered products and the day each is delivered from (empty without one)'),
         'order_lines'       => lang('Table of ordered items'),
         'subtotal'          => lang('Subtotal'),
         'discount'          => lang('Discount'),
@@ -224,6 +225,32 @@ function pg_legal_document_item_name($short_description, $product_name)
 }
 
 /**
+ * The sentence printed for ^^preorder_delivery^^: each product of the order
+ * sold as a pre-order with the day it is delivered from, in the order of the
+ * lines. The same product with the same day on two lines (two addresses) is
+ * named once. Plain text; '' when no line is a pre-order.
+ *
+ * @param array $lines  each: title, preorder_day (as the site prints it, '' for goods in stock)
+ * @return string
+ */
+function pg_legal_document_preorder_text(array $lines)
+{
+    $products = array();
+
+    foreach ($lines as $line) {
+        $day = trim((string) ($line['preorder_day'] ?? ''));
+
+        if ($day !== '') {
+            $products[] = lang(array('string' => '{var:1}, delivered from {var:2}', 'vars' => array(trim((string) ($line['title'] ?? '')), $day)));
+        }
+    }
+
+    return $products
+        ? lang(array('string' => 'Pre-order in this order: {var:1}.', 'vars' => array(implode('; ', array_unique($products)))))
+        : '';
+}
+
+/**
  * Join the non-empty parts of an address, one line per part group.
  *
  * @param array $lines  each a string or a list of strings joined by a space
@@ -252,7 +279,7 @@ function pg_legal_document_address(array $lines)
  * have. The total is always printed.
  *
  * @param array    $order      orders row fields (billing_*, subtotal, discount, gift_card_discount, tax, shipping, surcharge, installment_charges, total, order_number)
- * @param array    $lines      see pg_legal_document_lines_html()
+ * @param array    $lines      see pg_legal_document_lines_html() and pg_legal_document_preorder_text()
  * @param array    $ship_tos   each: name, address (text), method, arrival_date
  * @param array    $seller     name, address, email, tax_office, tax_number, website
  * @param array    $extra      payment_method, today (already formatted)
@@ -321,6 +348,7 @@ function pg_legal_document_values(array $order, array $lines, array $ship_tos, a
         'delivery_address'  => $deliveries ? implode("\n\n", array_filter($deliveries, 'strlen')) : $buyer_address,
         'shipping_method'   => implode(', ', $methods),
         'arrival_date'      => implode(', ', $arrivals),
+        'preorder_delivery' => pg_legal_document_preorder_text($lines),
         'subtotal'          => $amount('subtotal', true),
         'discount'          => ($discount === 0) ? '' : (string) $money($discount),
         'tax'               => $amount('tax'),
@@ -1002,6 +1030,86 @@ function pg_legal_document_template_posted($type, $posted, $drawn, $language)
 }
 
 /**
+ * The config_text row that holds the field the Legal documents card has
+ * announced and will not announce again.
+ *
+ * @return string
+ */
+function pg_legal_document_field_seen_name()
+{
+    return 'ecommerce_legal_field_seen';
+}
+
+/**
+ * The document types whose own text lacks ^^preorder_delivery^^, which the
+ * built-in texts have: the card says it once to a shop with a text of its
+ * own. Pure.
+ *
+ * @param array  $stored  type => the stored template, '' for the built-in one
+ * @param string $seen    the row's value
+ * @return string[]  types; empty when there is nothing to say
+ */
+function pg_legal_document_field_news(array $stored, $seen)
+{
+    if ((string) $seen === 'preorder_delivery') {
+        return array();
+    }
+
+    return array_keys(array_filter($stored, function ($template) {
+        return (trim((string) $template) !== '') && (strpos((string) $template, '^^preorder_delivery^^') === false);
+    }));
+}
+
+/**
+ * pg_legal_document_field_news() of this shop, from its stored templates.
+ * Nothing where the answer could not be kept (no config_text table).
+ *
+ * @return string[]
+ */
+function pg_legal_document_field_news_now()
+{
+    if (!pg_schema_has('config', 'ecommerce_preinfo_template') || !pg_schema_has('config_text')) {
+        return array();
+    }
+
+    $stored = db_item("SELECT ecommerce_preinfo_template AS preinfo, ecommerce_contract_template AS contract FROM config LIMIT 1");
+
+    return pg_legal_document_field_news(is_array($stored) ? $stored : array(), pg_config_text(pg_legal_document_field_seen_name()));
+}
+
+/**
+ * The note of the Legal documents card about the new field, with the button
+ * that closes it for good; '' when there is nothing to say.
+ *
+ * @param string[] $types  pg_legal_document_field_news()
+ * @return string HTML
+ */
+function pg_legal_document_field_note_html(array $types)
+{
+    if (!$types) {
+        return '';
+    }
+
+    $names = implode(', ', array_intersect_key(pg_legal_document_types(), array_flip($types)));
+    // The field stays in one piece where the line wraps, as it is copied.
+    $say = function ($text) {
+        return preg_replace('/(?:\[\[ )?\^\^preorder_delivery\^\^(?:\]\])?/', '<code class="text-nowrap">$0</code>', h($text));
+    };
+
+    return '
+                    <div class="col-12" id="legal_field_note">
+                        <div class="alert theme-info d-flex gap-3 align-items-start mb-0 small">
+                            <i class="bi bi-info-circle" aria-hidden="true"></i>
+                            <div class="text-break">
+                                <p class="mb-2">' . $say(lang('The built-in templates have a new field, ^^preorder_delivery^^. It names the products sold as a pre-order and the day each is delivered from.')) . '</p>
+                                <p class="mb-4">' . $say(lang(array('string' => 'Your own text was not changed: {var:1}. You can place [[ ^^preorder_delivery^^]] in its paragraph on delivery; it prints nothing for an order without a pre-order.', 'vars' => array($names)))) . '</p>
+                                <button type="submit" name="legal_field_seen" value="1" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Got it')) . '</button>
+                            </div>
+                        </div>
+                    </div>';
+}
+
+/**
  * Whether checkout documents are switched on and the schema has their place.
  *
  * @return bool
@@ -1174,7 +1282,7 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
     $today = date('Y-m-d');
 
     // A line saved for later is no part of the order.
-    foreach ((array) db_items(
+    $items = (array) db_items(
         "SELECT
             order_items.id,
             order_items.product_name,
@@ -1183,6 +1291,7 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
             order_items.price,
             order_items.tax_total,
             order_items.recurring_start_date,
+            order_items.product_id,
             products.recurring,
             products.selection_type,
             products.start" . (pg_schema_has('order_items', 'tax_rate') ? ",
@@ -1191,10 +1300,17 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE order_items.order_id = '" . $order_id . "'" . pg_order_item_active_sql() . "
         ORDER BY order_items.id"
-    ) as $item) {
+    );
+
+    // The buyer agrees to the day a pre-order ships from. The documents are
+    // made before the order's lines take stock, so its product still says it.
+    $preorders = pg_preorder_labels(array_column($items, 'product_id'), false);
+
+    foreach ($items as $item) {
         $quantity = (int) $item['quantity'];
         $lines[(int) $item['id']] = array(
-            'name'       => pg_legal_document_item_name($item['short_description'], $item['product_name']),
+            'name'       => pg_legal_document_item_name($item['short_description'], $item['product_name'])
+                . pg_preorder_list_text($preorders[(int) $item['product_id']] ?? ''),
             'quantity'   => $quantity,
             'unit_price' => (int) round($item['price']),
             'line_total' => (int) round($item['price'] * $quantity),
@@ -1202,7 +1318,16 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
             'rate'       => $item['tax_rate'] ?? null,
             'charged'    => pg_order_line_charged_today($item['recurring'], $item['recurring_start_date'], $item['start'], $today, $clearcommerce),
             'donation'   => ($item['selection_type'] === 'donation'),
+            'title'      => pg_legal_document_item_name($item['short_description'], $item['product_name']),
+            'product_id' => (int) $item['product_id'],
         );
+    }
+
+    // The same day apart from the note, for ^^preorder_delivery^^.
+    $preorder_days = $preorders ? pg_preorder_days_text(array_column($lines, 'product_id')) : array();
+
+    foreach ($lines as $line_id => $line) {
+        $lines[$line_id]['preorder_day'] = $preorder_days[$line['product_id']] ?? '';
     }
 
     $ship_tos = array();
@@ -1736,12 +1861,12 @@ table { width: 100%; border-collapse: collapse; margin: .5rem 0 1rem; }
 th, td { padding: .35rem .5rem; border-bottom: 1px solid #dee2e6; vertical-align: top; }
 th { font-weight: 600; }
 .pg-legal-empty, .pg-legal-note { padding: 1rem; border: 1px solid #dee2e6; border-radius: .375rem; }
-.pg-legal-note { margin-top: 2rem; color: #495057; }
+.pg-legal-note { margin-top: 2rem; color: #495057; overflow-wrap: anywhere; }
 @media print { body { padding: 0; } }
 </style>
 </head>
 <body>
-<main dir="auto">' . $body . ((trim((string) $note) !== '') ? '<p class="pg-legal-note">' . h((string) $note) . '</p>' : '') . '</main>
+<main dir="auto">' . $body . ((trim((string) $note) !== '') ? '<p class="pg-legal-note">' . nl2br(h((string) $note)) . '</p>' : '') . '</main>
 </body>
 </html>';
 }
@@ -1801,6 +1926,32 @@ function pg_legal_document_acceptance_note(array $row)
     }
 
     return lang(array('string' => 'Accepted by the customer on {var:1}.', 'vars' => array(pg_legal_document_time_text($accepted))));
+}
+
+/**
+ * The acceptance note as the store's staff read it: with the address and the
+ * browser the document was accepted from, which is what the shop shows when a
+ * buyer says they never ordered. The buyer's own page and e-mail carry the
+ * note alone.
+ *
+ * @param array $row  order_documents row
+ * @return string
+ */
+function pg_legal_document_acceptance_proof(array $row)
+{
+    $parts = array(pg_legal_document_acceptance_note($row));
+
+    if ((int) ($row['accepted_at'] ?? 0) > 0) {
+        foreach (array('ip' => lang('IP Address'), 'user_agent' => lang('Browser')) as $name => $label) {
+            $value = trim((string) ($row[$name] ?? ''));
+
+            if ($value !== '') {
+                $parts[] = $label . ': ' . $value;
+            }
+        }
+    }
+
+    return implode("\n", $parts);
 }
 
 /**
@@ -1923,9 +2074,10 @@ function pg_legal_document_copy_urls(array $kept, $order_id, $page_url = null)
  * The last day of an order's right of withdrawal, from the withdrawal window
  * of each of its deliveries (pg_return_window()).
  *
- * For the goods of one order delivered separately the 14 days run from the
- * last delivery, so the latest deadline is the order's. A delivery with no
- * known or planned date leaves the last delivery unknown: no date is given
+ * The legal period alone counts, not the days a shop gives of itself. For the
+ * goods of one order delivered separately it runs from the last delivery, so
+ * the latest deadline is the order's. A delivery with no known or planned date
+ * leaves the last delivery unknown: no date is given
  * rather than one that could be too early. The date is an estimate while any
  * delivery is estimated, since that delivery may still arrive later.
  *
@@ -1940,7 +2092,13 @@ function pg_legal_withdrawal_deadline(array $windows)
     $estimated = false;
 
     foreach ($windows as $window) {
-        if (!is_array($window) || !isset($window['deadline']) || (pg_return_date((string) $window['deadline']) === '')) {
+        if (!is_array($window)) {
+            return null;
+        }
+
+        $deadline = pg_return_date((string) ($window['legal_deadline'] ?? ''));
+
+        if ($deadline === '') {
             return null;
         }
 
@@ -1948,7 +2106,7 @@ function pg_legal_withdrawal_deadline(array $windows)
             $estimated = true;
         }
 
-        if (($last === null) || (strcmp($window['deadline'], $last['deadline']) > 0)) {
+        if (($last === null) || (strcmp($deadline, $last['legal_deadline']) > 0)) {
             $last = $window;
         }
     }
@@ -1958,9 +2116,9 @@ function pg_legal_withdrawal_deadline(array $windows)
     }
 
     return array(
-        'deadline'  => (string) $last['deadline'],
+        'deadline'  => (string) $last['legal_deadline'],
         'estimated' => $estimated,
-        'open'      => !empty($last['open']),
+        'open'      => !empty($last['legal_open']),
     );
 }
 
@@ -2037,7 +2195,7 @@ function pg_legal_withdrawal_text($withdrawal, $date_text)
     }
 
     return $withdrawal['estimated']
-        ? lang(array('string' => 'Last day of the right of withdrawal: {var:1} (estimated; the 14 days run from delivery).', 'vars' => array($date_text)))
+        ? lang(array('string' => 'Last day of the right of withdrawal: {var:1} (estimated; the period runs from delivery).', 'vars' => array($date_text)))
         : lang(array('string' => 'Last day of the right of withdrawal: {var:1}', 'vars' => array($date_text)));
 }
 
@@ -2069,7 +2227,7 @@ function pg_legal_documents_panel_card($order_id)
 
         $rows .= '<div class="row">
                         <span class="col fg-secondary"><a class="pg-link-secondary" href="' . h(pg_legal_document_copy_url($order_id, $type)) . '" target="_blank" rel="noopener">' . h($types[$type]) . '</a>:</span>
-                        <span class="col text-end" title="' . h((string) $row['ip']) . '">' . $status . '</span>
+                        <span class="col text-end">' . $status . ((($accepted > 0) && (trim((string) $row['ip']) !== '')) ? '<span class="d-block small fg-secondary">' . h((string) $row['ip']) . '</span>' : '') . '</span>
                     </div>';
     }
 
@@ -2088,7 +2246,7 @@ function pg_legal_documents_panel_card($order_id)
 
         $rows .= '<div class="row">
                         <span class="col fg-secondary">' . h(lang('Right of withdrawal until')) . ':</span>
-                        <span class="col text-end"' . ($withdrawal['estimated'] ? ' title="' . h(lang('Estimated from the ship date or the expected delivery date; the 14 days run from delivery.')) . '"' : '') . '>'
+                        <span class="col text-end"' . ($withdrawal['estimated'] ? ' title="' . h(lang('Estimated from the ship date or the expected delivery date; the period runs from delivery.')) . '"' : '') . '>'
                             . h(pg_return_day_text($withdrawal['deadline']))
                             . (($note !== '') ? ' <span class="fg-secondary small">(' . h($note) . ')</span>' : '')
                         . '</span>

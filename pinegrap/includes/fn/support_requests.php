@@ -417,7 +417,7 @@ function pg_support_request_account_rows($user_id)
         return array();
     }
 
-    $rows = (array) db_items("SELECT c.id, c.box_id, c.subject, c.status, c.created_at, c.last_in_at, c.last_out_at, b.transport, b.settings
+    $rows = (array) db_items("SELECT c.id, c.box_id, c.subject, c.customer_email, c.status, c.created_at, c.last_in_at, c.last_out_at, b.transport, b.settings
         FROM ws_mail_conversations AS c
         JOIN ws_mail_boxes AS b ON b.id = c.box_id
         WHERE " . pg_support_request_account_where($user_id, ws_mail_plain_box_ids(), $proven) . "
@@ -429,15 +429,17 @@ function pg_support_request_account_rows($user_id)
 
 /**
  * The My Account view of those requests (pure): number, subject, state,
- * the last answer's date and the signed link.
+ * the last answer's date and the signed link, which is '' while the
+ * account's address is not proven.
  *
  * @param array  $rows        pg_support_request_account_rows()
  * @param string $key
  * @param string $base        the page's address, '…/support_request.php'
  * @param string $date_format
+ * @param bool   $proven      the account's address is proven
  * @return array rows of id, number, subject, state, label, tone, last_answer, url
  */
-function pg_support_request_account_view(array $rows, $key, $base, $date_format)
+function pg_support_request_account_view(array $rows, $key, $base, $date_format, $proven = true)
 {
     $view = array();
 
@@ -459,7 +461,7 @@ function pg_support_request_account_view(array $rows, $key, $base, $date_format)
             'label'       => $state['label'],
             'tone'        => $state['site_tone'],
             'last_answer' => ((int) $row['last_out_at'] > 0) ? date($date_format, (int) $row['last_out_at']) : '',
-            'url'         => $base . '?c=' . (int) $row['id'] . '&t=' . $token,
+            'url'         => $proven ? $base . '?c=' . (int) $row['id'] . '&t=' . $token : '',
         );
     }
 

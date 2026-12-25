@@ -17,7 +17,7 @@ description: The Trello import in the external API: POST /workspace/board-import
 - `ws_api_board_import_or_404()`: only a stage of the calling application and its owner is found; the panel's (no `app`) and another application's answer 404.
 
 ## How does the run go?
-- Call until `done`: the first call makes the channel, columns and labels (`ws_board_import_begin()` inside `ws_api_as_owner()`, for the Site Log name), every call writes cards for `WS_BOARD_IMPORT_SECONDS`; the last one writes the summary line and removes the stage, so a later call is 404. Answer `WorkspaceBoardImportRun`: `channel_id`, `next`, `total`, `tasks`, `failed`, `comments`, `text` (only at the end).
+- Call until `done`: the first call makes the channel, columns and labels (`ws_board_import_begin()` inside `ws_api_as_owner()`, for the Site Log name), every call writes cards for `WS_BOARD_IMPORT_SECONDS`; the last one writes the summary line and removes the stage, so a later call is 404. Answer `WorkspaceBoardImportRun`: `channel_id`, `next`, `total`, `tasks`, `failed`, `comments`, `text`, `away`, `clashes_url` (only at the end).
 - `run.lock` in the stage folder, `flock` without waiting: a second call of the same import answers 409 `import_running`. A dry run answers `begins`, `next`, `total` and takes no lock.
 
 Related: docs/memory/workspace/workspace-board-import-trello.md, docs/memory/workspace/workspace-board-import-write.md, docs/memory/workspace/workspace-api-endpoint-rules.md

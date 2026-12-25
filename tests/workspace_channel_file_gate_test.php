@@ -192,7 +192,7 @@ function test_workspace_file_gate_refusals_never_cached()
 	// A refusal answers one person on a file address a CDN may cache by its
 	// extension: kept, it would be served to the channel's or note's readers.
 	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/get_file.php');
-	$start = strpos($source, "array('withheld', 'erp', 'workspace', 'note', 'note_lock'), true)) {");
+	$start = strpos($source, "array('withheld', 'erp', 'workspace', 'note', 'note_lock', 'left', 'bin'), true)) {");
 	$cache = strpos($source, "if (!in_array(\$file_open['reason'], array('withheld', 'erp'), true)) {\n        header('Cache-Control: no-store');", (int) $start);
 	$refusal = strpos($source, 'output_error(', (int) $start);
 

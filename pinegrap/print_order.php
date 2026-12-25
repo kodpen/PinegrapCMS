@@ -62,6 +62,7 @@ $row = mysqli_fetch_assoc($result);
 $status = $row['status'];
 $order_number = $row['order_number'] ?? '';
 $order_date = get_absolute_time(array('timestamp' => $row['order_date']));
+$order_placed_at = (int) $row['order_date'];
 // The company the order was placed with, as it was on that day.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
 $company = pg_company_at((int) $row['order_date']);
@@ -98,6 +99,8 @@ $order_money = pg_order_money_symbol($row);
 $order_amount = function ($amount) use ($order_money) {
     return pg_format_money($amount, $order_money['symbol'], $order_money['suffix'], $order_money['code']);
 };
+// Where the order's prices hold their tax it is said, not added.
+$order_tax_text = pg_order_tax_words($row['prices_include_tax'] ?? 0, $row['tax'], $order_amount($tax));
 
 // A cash payment rounded to a coin: what the ERP's receipts hold, or, with no
 // ERP to keep it, what the till says as the sale is printed (cash=1).
@@ -362,6 +365,8 @@ if ($order_tax_exempt_shown) {
 $output_gift_card_discount_row = '';
 // if there is a gift card discount, then prepare to output row for it
 if ($gift_card_discount > 0) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_past.php');
+
     // get applied gift cards in order to output them
     $query =
         "SELECT
@@ -756,7 +761,8 @@ if ($ship_to_exists == true) {
                 $parcels = array();
 
                 foreach (pg_shipment_rows($ship_tos[$key]['ship_to_id']) as $shipment_row) {
-                    $parcels[] = pg_shipment_view($shipment_row, $shipment_methods[$ship_tos[$key]['ship_to_id']] ?? '', $shipping_default_carrier);
+                    $parcels[] = pg_shipment_view($shipment_row, $shipment_methods[$ship_tos[$key]['ship_to_id']] ?? '', $shipping_default_carrier)
+                        + array('delivered_on' => pg_shipment_delivered_day($shipment_row));
                 }
 
                 $output_shipping_tracking_numbers = pg_print_order_tracking_text($parcels);
@@ -1596,7 +1602,7 @@ if (($gift_card_discount > 0)  && (count($applied_gift_cards) > 0)) {
             </div>' : '') . '
             <div class="row" >
                 <span class="translateable col fg-secondary">' . lang('Remaining Balance') . ':</span>
-                <span class="col text-end">' . pg_format_money($applied_gift_card['new_balance'] / 100, BASE_CURRENCY_SYMBOL) . '</span>
+                <span class="col text-end">' . pg_format_money(pg_base_move_past_card_base($applied_gift_card['new_balance'], $order_placed_at, pg_base_move_past()) / 100, BASE_CURRENCY_SYMBOL) . '</span>
             </div>';
     }
     
@@ -1617,11 +1623,14 @@ $billing_address_inline = pg_rtl_isolate(h(implode(', ', pg_address_lines(array(
     'zip_code' => $billing_zip_code, 'country' => $billing_country, 'country_label' => pg_order_view_country($billing_country),
 ), 'print'))));
 
-// The header's payment block: method, offer and reference codes, currency.
-// The codes print for a free order too, where the offer code made it free.
+// The header's payment block: method, offer code, applied offers, reference
+// code, currency. The codes and offers print for a free order too, where the
+// offer code made it free.
+$order_offers = pg_order_view_offer_names(pg_sw_list_order_applied_offers($id), $special_offer_code);
 $output_print_payment =
     ($payment_method ? '<div><strong>' . ($order_on_account ? lang('Put on account') : lang(h($payment_method))) . '</strong></div>' : '') .
-    ($special_offer_code ? '<div>' . lang('Special Offer Code') . ': ' . h($special_offer_code) . '</div>' : '') .
+    ($special_offer_code ? '<div>' . lang('Special Offer Code') . ': ' . h($special_offer_code) . ($order_offers['typed'] ? ' (' . h(lang('Applied')) . ')' : '') . '</div>' : '') .
+    ($order_offers['names'] ? '<div style="overflow-wrap:anywhere">' . h((count($order_offers['names']) > 1) ? lang('Applied Offers') : lang('Applied Offer')) . ': ' . implode('; ', array_map(function ($name) { return pg_rtl_isolate(h($name)); }, $order_offers['names'])) . '</div>' : '') .
     ($reference_code ? '<div>' . lang('Reference Code') . ': ' . h($reference_code) . '</div>' : '') .
     (((ECOMMERCE_MULTICURRENCY === true) || ($charged_code !== '')) && ($currency_code != '') ? '<div>' . lang('Currency') . ': ' . h(pg_currency_name_and_code(get_currency_name_from_code($currency_code), $currency_code)) . '</div>' : '');
 
@@ -1833,7 +1842,7 @@ td, th { text-align: right; }
     <table class="print-order-totals" style="margin-left:auto;margin-top:.5em;border-collapse:collapse">
         <tr><td style="padding:.15em .5em">' . lang('Subtotal') . '</td><td style="padding:.15em .5em;text-align:right">' . $order_amount($subtotal) . '</td></tr>
         ' . ($discount > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Discount') . '</td><td style="padding:.15em .5em;text-align:right">' . pg_rtl_isolate('-' . $order_amount($discount)) . '</td></tr>' : '') . '
-        ' . ($tax > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Tax') . '</td><td style="padding:.15em .5em;text-align:right">' . $order_amount($tax) . '</td></tr>' : '') . '
+        ' . ($tax > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Tax') . '</td><td style="padding:.15em .5em;text-align:right">' . $order_tax_text . '</td></tr>' : '') . '
         ' . ($shipping > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Shipping') . '</td><td style="padding:.15em .5em;text-align:right">' . $order_amount($shipping) . '</td></tr>' : '') . '
         ' . ($gift_card_discount > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Gift Card') . '</td><td style="padding:.15em .5em;text-align:right">' . pg_rtl_isolate('-' . $order_amount($gift_card_discount)) . '</td></tr>' : '') . '
         ' . ($surcharge > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Surcharge') . '</td><td style="padding:.15em .5em;text-align:right">' . $order_amount($surcharge) . '</td></tr>' : '') . '

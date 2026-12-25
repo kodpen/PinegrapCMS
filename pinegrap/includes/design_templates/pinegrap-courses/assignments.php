@@ -17,7 +17,7 @@
  * An assignment is a record of the Assignments form, sent by a signed-in
  * student from the course's classroom; only its sender and the staff open
  * it (submitter_only). Both carry an office-use-only Status the staff
- * change (Requested, Enrolled, Waitlisted, Declined; Submitted, Needs
+ * change (Requested, Enrolled, Waitlisted, Declined; Sent, Needs
  * revision, Passed); the messages and the feedback under them are the
  * page's comments, mailed to the student and to the school.
  *
@@ -247,7 +247,8 @@ $study_pages[] = array(
                         )),
                         $el('div', 'p-4 rounded-4 border', lang('Statuses'), array(
                             $heading('h2', lang('What the status means'), 'h6 fw-bold mb-2'),
-                            $para(lang('Submitted: waiting for the instructor. Needs revision: read the feedback and send a new version. Passed: well done.'), 'small text-body-secondary mb-0'),
+                            // The words of $assignment_statuses, as the badge writes them.
+                            $para(lang(array('string' => '{var:1}: waiting for the instructor. {var:2}: read the feedback and send a new version. {var:3}: well done.', 'vars' => $assignment_statuses)), 'small text-body-secondary mb-0'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -343,7 +344,7 @@ $mail_assignment = function () use ($mail_box, $mail_line, $span, $bind, $studen
         $mail_line(lang('Course'), array($span($first_course['title'], '', lang('Course'), $bind('course')))),
         $mail_line(lang('Student'), $student_name()),
         $mail_line(lang('Link to the project'), array($span('https://example.com/my-project', '', lang('Link'), $bind('project_link')))),
-        $mail_line(lang('File'), array($span('project.pdf', '', lang('File'), $bind('project_file')))),
+        $mail_line(lang('File'), array($span('project.pdf', '', lang('File'), $bind('project_file__file_name')))),
     ), lang('Assignment'));
 };
 
@@ -601,6 +602,8 @@ $study_widgets = array(
                 $detail(lang('Number of people'), '', lang('Number of people'), array_merge(array('text' => '1'), $bind('seats'))),
                 $detail(lang('Company'), '', lang('Company'), array_merge(array('text' => lang('Northwind Labs')), $bind('company'))),
                 $detail(lang('Payment'), '', lang('Payment'), array_merge(array('text' => lang('Invoice to my company')), $bind('payment'))),
+                $detail(lang('Email'), 'text-break', lang('Email'), array_merge(array('text' => 'jane.cooper@example.com'), $bind('email'))),
+                $detail(lang('Phone'), '', lang('Phone'), array_merge(array('text' => '+90 555 000 00 00'), $bind('phone'))),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), array_merge(array('text' => 'ABC123'), $bind('reference_code')))
             )),
             $record_notes(lang('Notes'), 'notes', lang('Please send the invoice to our finance team at finance@example.com.')),
@@ -619,7 +622,7 @@ $study_widgets = array(
     // The assignment: the course, the work (a link, a file or both) and a
     // note. Name and e-mail come from the student's account. The Status is
     // the instructor's (office use only); every project starts as
-    // Submitted.
+    // Sent.
     'assignment_form' => array(
         'page'   => 'assignment',
         'slug'   => 'form',
@@ -654,6 +657,7 @@ $study_widgets = array(
         array(
             $record_card(lang('Assignment'), array_merge(
                 $detail(lang('Student'), '', lang('Student'), $student_name(), true),
+                $detail(lang('Email'), 'text-break', lang('Email'), array_merge(array('text' => 'jane.cooper@example.com'), $bind('email'))),
                 $detail(lang('Sent'), '', lang('Sent'), array_merge(array('text' => lang('Date')), $bind('submitted_date_and_time'))),
                 $detail(lang('Link to the project'), 'text-break', lang('Link'), array(
                     $span('https://example.com/my-project', 'pg-field-value d-none', lang('Value'), $bind('project_link')),
@@ -663,7 +667,7 @@ $study_widgets = array(
                 $detail(lang('File'), 'mb-0', lang('File'), array(
                     $span('project.pdf', 'pg-field-value d-none', lang('Value'), $bind('project_file')),
                     $link('project.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-                        '_bindings' => array('href' => 'project_file', 'text' => 'project_file'))),
+                        '_bindings' => array('href' => 'project_file', 'text' => 'project_file__file_name'))),
                 ), true)
             )),
             $record_notes(lang('A note to the instructor'), 'notes', lang('I was not sure how to make the menu fit on a phone; is my way right?')),
@@ -719,6 +723,7 @@ $study_widgets = array(
         $mail_para(lang('A student sent the project of a course. Write your feedback under it and set its status: Needs revision or Passed.')),
         $mail_assignment(),
         $mail_box(array(
+            $mail_line(lang('Email'), array($span('jane.cooper@example.com', '', lang('Email'), $bind('email')))),
             $mail_line(lang('A note to the instructor'), array($span(lang('I was not sure how to make the menu fit on a phone; is my way right?'), '', lang('Notes'), $bind('notes')))),
         ), lang('Note')),
         $mail_button(lang('Open the project'), '{{page:assignment_view}}?r=^^reference_code^^'),

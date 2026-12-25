@@ -119,7 +119,7 @@ function pg_explorer_handle_zip_create($type, $request, $user)
             }
 
             if (in_array((int) $file['id'], $refused, true)) {
-                $left_out[] = $file['name'];
+                $left_out[] = pg_explorer_own_name($file['name'], $file['id']);
                 continue;
             }
 
@@ -232,7 +232,7 @@ function pg_explorer_handle_zip_extract($type, $request, $user)
     }
 
     if (pg_file_refused($file['id'], $user)) {
-        respond(array('status' => 'error', 'message' => pg_files_left_out_message(1, $file['name'])));
+        respond(array('status' => 'error', 'message' => pg_files_left_out_message(1, pg_explorer_own_name($file['name'], $file['id']))));
     }
 
     if (mb_strtolower($file['type']) != 'zip') {

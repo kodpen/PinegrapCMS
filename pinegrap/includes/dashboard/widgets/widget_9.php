@@ -460,6 +460,7 @@ function pg_dashboard_ops_refund_list($limit)
             orders.order_number,
             orders.billing_first_name,
             orders.billing_last_name,
+            orders.billing_country,
             orders.total,
             orders.payment_method,
             orders.transaction_id,
@@ -700,10 +701,15 @@ function pg_dashboard_ops_stock()
     }
 
     // A picture deleted in the File Manager leaves image_name behind; the
-    // badge then keeps its icon instead of an empty <img>.
-    $thumb = function ($row, $icon) {
-        return (!empty($row['image_name']) && ((pg_product_picture_outside($row['image_name']) !== '') || is_file(FILE_DIRECTORY_PATH . '/' . basename($row['image_name']))))
-            ? '<img src="' . h(pg_product_picture_url($row['image_name'], PATH)) . '" alt="">'
+    // badge then keeps its icon. Both lists are asked for together.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+    $pictures = pg_product_pictures_read(array_merge(array_column((array) $rows, 'image_name'), array_column((array) $low_rows, 'image_name')));
+
+    $thumb = function ($row, $icon) use ($pictures) {
+        $image = pg_product_picture_shown($row['image_name'], $pictures);
+
+        return ($image !== '')
+            ? '<img src="' . h(pg_product_picture_url($image, PATH)) . '" alt="">'
             : '<i class="bi ' . $icon . '"></i>';
     };
 

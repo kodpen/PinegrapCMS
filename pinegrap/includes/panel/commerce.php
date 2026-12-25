@@ -524,68 +524,21 @@ function pg_panel_get_product($request, $action)
 
 
 
-    //if code has ^^image_loop_start^^ and ^^image_url^^ and ^^image_loop_end^^. with these we can make an ease loop
-    if (
-        (strpos($product_raw['code'], '^^image_url^^') !== false) &&
-        (strpos($product_raw['code'], '^^image_loop_start^^') !== false) &&
-        (strpos($product_raw['code'], '^^image_loop_end^^') !== false)
-    ) {
-        //check for image list from products_images_xref
-        $item_images = "SELECT product,file_name FROM products_images_xref WHERE product = ?";
-        $image_results = db_q($item_images, array((string) $product_id)) or output_error('Query failed');
+    // The pictures of the answer: none whose file was deleted. The first of
+    // the gallery that is there stands in for the main one.
+    $_pg_pictures = pg_shop_item_pictures($product_raw['image_name'], pg_shop_gallery($product_id));
+    $product_raw['image_name'] = $_pg_pictures['image_name'];
 
-        $code_header_position = strpos($product_raw['code'], '^^image_loop_start^');//number
-        $code_content_position = strpos($product_raw['code'], '^^image_url^^');
-        $code_footer_position = strpos($product_raw['code'], '^^image_loop_end^');//number
-        $code_header = substr($product_raw['code'], 0, strpos($product_raw['code'], '^^image_loop_start^'));
-        $code_content_raw = substr($product_raw['code'], (strpos($product_raw['code'], '^^image_loop_start^') + 20), (strpos($product_raw['code'], '^^image_loop_end^') - strpos($product_raw['code'], '^^image_loop_start^') - 20));
-        $code_footer = substr($product_raw['code'], strpos($product_raw['code'], '^^image_loop_end^') + 18);
-        $code_image_alt = false;
-        if (strpos($product_raw['code'], '^^image_alt^^') !== false) {
-            $code_image_alt = true;
-        }
+    // The code with its picture loop (^^image_loop_start^^ ... ^^image_url^^
+    // ... ^^image_loop_end^^), once for each picture, or as it is without one.
+    $_pg_addresses = array();
 
-        //if product image xref or product group  xref exist. this mean this selected multiple product image
-        if (mysqli_num_rows($image_results) != 0) {
-
-            //if there is image alt tag
-            if ($code_image_alt !== false) {
-                $code_content = str_replace("^^image_url^^", pg_file_page_address($product_raw['image_name']), str_replace("^^image_alt^^", pg_product_store_name($product_raw['short_description'], $product_raw['name'] ?? ''), $code_content_raw));
-                //if there is no image alt tag
-            } else {
-                $code_content = str_replace("^^image_url^^", pg_file_page_address($product_raw['image_name']), $code_content_raw);
-
-            }
-            while ($image = mysqli_fetch_assoc($image_results)) {
-                //if there is image alt tag
-                if ($code_image_alt !== false) {
-                    $code_content .= str_replace("^^image_url^^", pg_file_page_address($image['file_name']), str_replace("^^image_alt^^", pg_product_store_name($product_raw['short_description'], $product_raw['name'] ?? ''), $code_content_raw));
-                    //if there is no image alt tag
-                } else {
-                    $code_content .= str_replace("^^image_url^^", pg_file_page_address($image['file_name']), $code_content_raw);
-                }
-            }
-            $product_replace = ['code' => $code_header . $code_content . $code_footer];
-            $product = array_replace($product_raw, $product_replace);
-        } else {
-            //else if less an image selected and only one image selected, but there is code for action we output single image
-            if ($product_raw['image_name']) {
-                //if there is image alt tag
-                if ($code_image_alt !== false) {
-                    $code_single_content = str_replace("^^image_url^^", pg_file_page_address($product_raw['image_name']), str_replace("^^image_alt^^", pg_product_store_name($product_raw['short_description'], $product_raw['name'] ?? ''), $code_content_raw));
-                    //if there is no image alt tag
-                } else {
-                    $code_single_content = str_replace("^^image_url^^", pg_file_page_address($product_raw['image_name']), $code_content_raw);
-                }
-                $product_replace = ['code' => $code_header . $code_single_content . $code_footer];
-                $product = array_replace($product_raw, $product_replace);
-            } else {
-                $product = $product_raw;
-            }
-        }
-    } else {
-        $product = $product_raw;
+    foreach (array_merge(array($_pg_pictures['image_name']), $_pg_pictures['gallery']) as $_pg_picture) {
+        $_pg_addresses[] = pg_file_page_address($_pg_picture);
     }
+
+    $product_raw['code'] = pg_shop_code_with_pictures($product_raw['code'], $_pg_addresses, pg_product_store_name($product_raw['short_description'], $product_raw['name'] ?? ''));
+    $product = $product_raw;
 
     // If a product was not found then respond with an error.
     if (!$product) {
@@ -634,18 +587,12 @@ function pg_panel_get_product($request, $action)
             'alt' => pg_product_store_name($product['short_description'], $product['name'] ?? ''),
         );
     }
-    $_pg_xref = db_q(
-        "SELECT file_name FROM products_images_xref WHERE product = ?",
-        array((string) $_pg_pid)
-    );
-    if ($_pg_xref) {
-        while ($_pg_row = mysqli_fetch_assoc($_pg_xref)) {
-            if (!empty($_pg_row['file_name'])) {
-                $_pg_gallery[] = array(
-                    'url' => pg_file_page_address($_pg_row['file_name']),
-                    'alt' => pg_product_store_name($product['short_description'], $product['name'] ?? ''),
-                );
-            }
+    foreach ($_pg_pictures['gallery'] as $_pg_picture) {
+        if ((string) $_pg_picture !== '') {
+            $_pg_gallery[] = array(
+                'url' => pg_file_page_address($_pg_picture),
+                'alt' => pg_product_store_name($product['short_description'], $product['name'] ?? ''),
+            );
         }
     }
     // Pricing — effective vs. sticker.
@@ -704,6 +651,8 @@ function pg_panel_get_product($request, $action)
     // during an offer; price_formatted stays the amount for the layouts
     // that read it.
     $product['price_block_html']         = pg_shown_price_block($_pg_shown['list'], $_pg_shown['price'], $_pg_curr);
+    // "Tax included", which the page writes after either of the two.
+    $product['price_tax_note']           = pg_tax_note_html($_pg_pid);
     $product['image_url']       = $_pg_main !== '' ? pg_file_page_address($_pg_main) : '';
     $product['address_name']    = $_pg_addr;
     $product['gallery']         = $_pg_gallery;

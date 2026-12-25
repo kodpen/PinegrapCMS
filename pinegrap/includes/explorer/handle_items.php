@@ -859,6 +859,8 @@ function pg_explorer_handle_move($type, $request, $user)
     // these may leave it.
     $moved_items = array();
     $held = pg_explorer_refused_files($items, $user, true);
+    $unread = pg_explorer_bin_unread($items, $user, pg_explorer_folder_map());
+    $origins = ($unread['file'] || $unread['folder']) ? pg_explorer_restore_origins($items) : array();
 
     foreach ($items as $item) {
 
@@ -888,15 +890,25 @@ function pg_explorer_handle_move($type, $request, $user)
                     break;
                 }
 
+                // Out of the bin it goes only where it came from, when this
+                // person may not open it.
+                $from_bin = pg_recycle_is_inside($file['folder']);
+                $unread_refusal = $from_bin ? pg_explorer_bin_unread_refusal('file', pg_explorer_own_name($file['name'], $item_id),
+                    $unread['file'][$item_id] ?? '', ($origins['file'][$item_id] ?? 0) === $target_id) : '';
+
+                if ($unread_refusal !== '') {
+                    $errors[] = $unread_refusal;
+                    break;
+                }
+
                 // Closed by the folder it lies in, it would open in another.
-                if (in_array((int) $file['id'], $held, true)) {
+                if (!$from_bin && in_array((int) $file['id'], $held, true)) {
                     $errors[] = pg_file_held_message(pg_explorer_own_name($file['name'], $item_id));
                     break;
                 }
 
                 if ((int) $file['folder'] != $target_id) {
 
-                    $from_bin = pg_recycle_is_inside($file['folder']);
                     pg_cloudflare_note_files(array($item_id));
                     $audit_before = pg_audit_fetch('files', $item_id);
                     db(
@@ -984,6 +996,21 @@ function pg_explorer_handle_move($type, $request, $user)
                 // that would detach the branch from the tree.
                 if (pg_explorer_is_self_or_descendant($item_id, $target_id)) {
                     $errors[] = lang(array('string' => 'A folder cannot be moved into itself ({var:1}).', 'vars' => pg_explorer_own_name($folder['folder_name'], $item_id)));
+                    break;
+                }
+
+                $unread_refusal = pg_explorer_bin_unread_refusal('folder', pg_explorer_own_name($folder['folder_name'], $item_id),
+                    $unread['folder'][$item_id] ?? '', ($origins['folder'][$item_id] ?? 0) === $target_id);
+
+                if ($unread_refusal !== '') {
+                    $errors[] = $unread_refusal;
+                    break;
+                }
+
+                // Files of a deleted note or conversation are told by where
+                // their folder lies: it is moved only by who may open them.
+                if (((int) $folder['folder_parent'] != $target_id) && pg_folder_left_refused($item_id, $user)) {
+                    $errors[] = pg_folder_left_message(pg_explorer_own_name($folder['folder_name'], $item_id));
                     break;
                 }
 

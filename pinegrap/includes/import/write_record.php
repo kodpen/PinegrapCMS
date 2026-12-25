@@ -128,7 +128,9 @@ function pg_import_record_author_key($item)
 /**
  * Category or tag names as a field takes them. A field with choices (an
  * option set, a reference) keeps the choices whose label or value matches a
- * name, case ignored; a text field takes the names. Each name once. Pure.
+ * name, case ignored; a text field takes the names. Each name once. The
+ * names no choice matches are put to $field['named'] together, which knows
+ * the records older than the list. Pure but for that.
  *
  * @param string[] $names
  * @param array    $field pg_import_record_form_fields() row
@@ -152,15 +154,7 @@ function pg_import_record_terms($names, $field)
             continue;
         }
 
-        $wanted = mb_strtolower($name);
-        $found = null;
-
-        foreach ($options as $value => $label) {
-            if ((mb_strtolower((string) $label) === $wanted) || (mb_strtolower((string) $value) === $wanted)) {
-                $found = (string) $value;
-                break;
-            }
-        }
+        $found = pg_import_record_choice($name, $options);
 
         if ($found === null) {
             $missing[] = $name;
@@ -169,7 +163,71 @@ function pg_import_record_terms($names, $field)
         }
     }
 
+    if ($missing && isset($field['named'])) {
+        $older = (array) call_user_func($field['named'], array_values(array_unique($missing)));
+
+        foreach ($missing as $i => $name) {
+            $found = pg_import_record_choice($name, $older);
+
+            if ($found !== null) {
+                $values[] = $found;
+                unset($missing[$i]);
+            }
+        }
+    }
+
     return array('values' => array_values(array_unique($values)), 'missing' => array_values(array_unique($missing)));
+}
+
+/**
+ * The choice whose label or value is a name, case ignored; null when none
+ * is. Pure.
+ *
+ * @param string $name
+ * @param array  $options value => label
+ * @return string|null
+ */
+function pg_import_record_choice($name, $options)
+{
+    $wanted = mb_strtolower($name);
+
+    foreach ($options as $value => $label) {
+        if ((mb_strtolower((string) $label) === $wanted) || (mb_strtolower((string) $value) === $wanted)) {
+            return (string) $value;
+        }
+    }
+
+    return null;
+}
+
+/**
+ * The records, products or pages a name or a code stands for, code => label,
+ * also those older than the 500 a field lists.
+ *
+ * @param array    $kind  pg_coll_field_kinds() entry
+ * @param string[] $names
+ * @return array
+ */
+function pg_import_record_named($kind, $names)
+{
+    $in = "IN ('" . implode("','", array_map('e', $names)) . "')";
+
+    if ($kind['kind'] === 'product') {
+        $codes = db_values("SELECT id FROM products WHERE short_description $in OR name $in");
+    } elseif ($kind['kind'] === 'page') {
+        $codes = db_values("SELECT page_id FROM page WHERE page_name $in");
+    } else {
+        $codes = db_values("SELECT forms.reference_code
+            FROM form_fields
+            JOIN form_data ON form_data.form_field_id = form_fields.id
+            JOIN forms ON forms.id = form_data.form_id
+            WHERE form_fields.page_id = '" . (int) $kind['reference_page_id'] . "'
+                AND form_fields.rss_field = 'title'
+                AND form_fields.office_use_only = 0
+                AND form_data.data $in");
+    }
+
+    return pg_coll_choices_named($kind, array_merge((array) $codes, $names));
 }
 
 /**
@@ -497,6 +555,12 @@ function pg_import_record_form_fields($page_id)
             'kind'     => $kind['kind'],
             'options'  => is_array($options) ? $options : null,
         );
+
+        if (is_array($options) && ($kind['kind'] !== '')) {
+            $fields[$id]['named'] = function ($names) use ($kind) {
+                return pg_import_record_named($kind, $names);
+            };
+        }
     }
 
     return $fields;

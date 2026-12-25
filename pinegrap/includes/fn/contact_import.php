@@ -26,6 +26,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_cell.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_dates.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_import_consent.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketing_refusal.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/consent_staff.php');
 
 /**
  * The e-mail address of an imported row as the contacts table stores it:
@@ -362,15 +363,19 @@ function pg_contact_import_columns($headings, $field)
  *
  * @param string $path the file on disk
  * @param string $name its name
+ * @param string     $encoding the character set picked for a CSV file
+ * @param array|null $read     set to what a CSV file was read as
+ *                             (pg_csv_read_state()), null for a workbook
  * @return array[] rows of headings, by the sheet's number (0 for a CSV file)
  */
-function pg_contact_import_headings($path, $name)
+function pg_contact_import_headings($path, $name, $encoding = '', &$read = null)
 {
     $kind = pg_sheet_import_content_kind($path, $name);
     $headings = array();
+    $read = null;
 
     if ($kind === '') {
-        $handle = pg_csv_open($path);
+        $handle = pg_csv_open($path, $error, $encoding, $read);
 
         if (!$handle) {
             return $headings;
@@ -624,7 +629,9 @@ function pg_contact_import_opt_in_result($imported, $opted_in, $opted_out, $kept
 
 /**
  * Opts out the other contacts of an address the file says no for, as the
- * contact form and the API do, with their audit lines.
+ * contact form and the API do, with their audit lines. A no uploaded for a
+ * contact on file is staff's answer and kept as such (source panel); it is
+ * announced to nobody, an import being a bulk path.
  *
  * @param string $address
  * @param int    $contact_id the contact the row made, 0 for none
@@ -650,15 +657,20 @@ function pg_contact_import_refuse_address($address, $contact_id, array $unaudite
         $ids[] = (int) $row['id'];
     }
 
-    if (!$ids) {
-        return $ids;
+    if ($ids) {
+        $before = pg_audit_fetch_many('contacts', array_values(array_diff($ids, array_map('intval', $unaudited))));
+
+        db_q("UPDATE contacts SET opt_in = 0" . pg_contact_answered_sql() . " WHERE " . $where, $params) or output_error('Query failed.');
+
+        pg_audit_record_many('update', 'contacts', $before);
     }
 
-    $before = pg_audit_fetch_many('contacts', array_values(array_diff($ids, array_map('intval', $unaudited))));
+    $made = array_merge(array((int) $contact_id), array_map('intval', $unaudited));
+    $on_file = (int) db_value("SELECT id FROM contacts WHERE (" . pg_email_address_sql('email_address', $address) . ") AND (id NOT IN (" . implode(', ', $made) . ")) ORDER BY id LIMIT 1");
 
-    db_q("UPDATE contacts SET opt_in = 0" . pg_contact_answered_sql() . " WHERE " . $where, $params) or output_error('Query failed.');
-
-    pg_audit_record_many('update', 'contacts', $before);
+    if ($on_file > 0) {
+        pg_consent_log_staff($on_file, $address, false, array('source' => 'panel', 'announce' => false));
+    }
 
     return $ids;
 }
@@ -952,7 +964,9 @@ function pg_contact_import_update($contact_id, array $values, $refused, $user_id
     $email = $values['email_address'] ?? '';
 
     if (!$refused && pg_email_given($before['email_address'], $email)) {
-        pg_email_keep_opt_out($contact_id, $email);
+        if (pg_email_keep_opt_out($contact_id, $email, false, true, false)) {
+            pg_consent_log_staff($contact_id, $email, false, array('source' => 'panel', 'announce' => false));
+        }
     }
 
     pg_audit_record('update', 'contacts', $contact_id, $audit_before);

@@ -858,6 +858,9 @@ function pg_sheet_import_upload($field, $title, $options = array())
         'tmp_name' => $csv,
         'error'    => UPLOAD_ERR_OK,
         'size'     => (int) filesize($csv),
+        // The character set picked for a CSV is not this file's
+        // (pg_csv_set_posted()).
+        'from_workbook' => true,
     );
 
     return '';

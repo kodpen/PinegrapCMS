@@ -2321,8 +2321,11 @@
     // table there): the Data tables' import (workspace_wtables.php,
     // import_read with message and sheet) reads the sheet shown into a new
     // table of the channel or rows of a table the person may write, and its
-    // screen confirms the columns first. The file stays as it is.
-    function previewTableButton(file, offer, box) {
+    // screen confirms the columns first. The file stays as it is. opened: the
+    // character set a .csv was first read in ('' for another file); the one
+    // its sheet is shown in goes with the read when it is another, so the
+    // import reads what the person sees.
+    function previewTableButton(file, offer, box, opened) {
         var open = lookButton('pg-button pg-button-quiet pg-button-sm', t('file_table_save'), 'bi-table');
 
         open.addEventListener('click', function () {
@@ -2362,10 +2365,16 @@
                 }
 
                 var post = el('form', 'd-none');
+                var shown = box.getAttribute('data-csv-read') || '';
+                var fields = [['token', CFG.token], ['wt_action', 'import_read'], ['wt_table', into.value], ['message', String(file.message_id)], ['sheet', String(previewSheetShown(box))]];
+
+                if (opened && shown && (shown !== opened)) {
+                    fields.push(['encoding', shown]);
+                }
 
                 post.method = 'post';
                 post.action = offer.url;
-                [['token', CFG.token], ['wt_action', 'import_read'], ['wt_table', into.value], ['message', String(file.message_id)], ['sheet', String(previewSheetShown(box))]].forEach(function (pair) {
+                fields.forEach(function (pair) {
                     var input = el('input');
 
                     input.type = 'hidden';
@@ -2708,7 +2717,7 @@
 
                 // "Save as data" stands in the head's slot.
                 if (data.table_import) {
-                    now.slot = previewTableButton(file, data.table_import, box);
+                    now.slot = previewTableButton(file, data.table_import, box, (data.office && data.office.csv) ? data.office.csv.encoding : '');
                     drawPreviewHead();
                 }
 
@@ -10280,6 +10289,18 @@
         return first.concat(rest);
     }
 
+    // The team and, before it, whom the record names though they are no longer
+    // on the team: left out of the list, nobody could see or take them off.
+    function peopleWithLeft(people, selected, left) {
+        var team = people || [];
+
+        return (left || []).filter(function (member) {
+            return ((selected || []).indexOf(member.id) !== -1) && !team.some(function (other) { return other.id === member.id; });
+        }).map(function (member) {
+            return Object.assign({}, member, { left: true });
+        }).concat(team);
+    }
+
     // The name of the first department that holds a person; '' for none.
     function peopleDepartment(id, departments) {
         var list = departments || [];
@@ -10300,12 +10321,13 @@
     // stands on top with the count and a chip for each chosen person. A row
     // never moves when it is chosen; the list shows six rows and scrolls
     // inside. value() gives the chosen ids, set(ids) chooses again without
-    // a change event, a toggle sends one.
-    function peoplePicker(selected, allowed) {
+    // a change event, a toggle sends one. left: the people the record names,
+    // so that one no longer on the team is drawn too.
+    function peoplePicker(selected, allowed, left) {
         var box = el('div', 'ws-people-select ws-pp');
         var listBox = el('div', 'ws-pp-list');
         var none = el('div', 'ws-pp-none');
-        var list = peopleOrder((BOOT && BOOT.people) || [], selected, allowed);
+        var list = peopleOrder(peopleWithLeft((BOOT && BOOT.people) || [], selected, left), selected, allowed);
         var searchable = list.length > 8;
         var prefix = 'ws-pp-' + (++peoplePickerCount) + '-';
         var chosen = {};
@@ -10516,7 +10538,7 @@
         list.forEach(function (member, index) {
             var node = el('button', 'ws-pp-row');
             var name = el('span', 'ws-pp-name');
-            var department = peopleDepartment(member.id, BOOT && BOOT.departments);
+            var department = member.left ? t('person_left') : peopleDepartment(member.id, BOOT && BOOT.departments);
             var row = { member: member, node: node, name: name };
 
             node.type = 'button';
@@ -10834,11 +10856,36 @@
     function partHelpers() {
         return {
             api: api, ask: ask, toast: toast, fail: fail, t: t, el: el, icon: icon, button: button,
+            // The team with whom the task names though they left it.
+            peopleWithLeft: peopleWithLeft,
             clear: clear, select: select, avatar: avatar, avatarStack: avatarStack, nextId: nextId, debounce: debounce,
             pressKeys: pressKeys, pictureLine: pictureLine,
             mcpConnect: mcpConnect, dateField: pgDateField,
             boot: function () { return BOOT; },
+            changeCards: changeCards,
             openTask: function (taskId, onSaved) { taskDrawer.open(taskId, null, onSaved || taskDrawer.onSaved); }
+        };
+    }
+
+    // The cards of proposed changes outside a channel: the channel's own
+    // (app.changesNode()), with what a decision sets off done by the holder.
+    // holder: task_id, sync() after a decision or a bulk change's slice,
+    // told(answer, change) in place of the channel's words on Apply. Answers
+    // node(changes, ai), the cards of one answer.
+    function changeCards(holder) {
+        var view = Object.create(app);
+
+        view.channel = null;
+        view.bulkRunning = {};
+        view.bulkUnfolded = {};
+        view.flowGraphs = {};
+        view.flowOpen = null;
+        view.taskId = holder.task_id;
+        view.sync = holder.sync;
+        view.applied = holder.told;
+
+        return function (changes, ai) {
+            return view.changesNode({ changes: changes, sender: { ai: ai } });
         };
     }
 
@@ -11196,7 +11243,7 @@
                 });
             }
 
-            f.people = peoplePicker(task ? task.assignees.map(function (member) { return member.id; }) : (defaults.assignees || [BOOT.me.id]), allowed);
+            f.people = peoplePicker(task ? task.assignees.map(function (member) { return member.id; }) : (defaults.assignees || [BOOT.me.id]), allowed, task && task.assignees);
             body.appendChild(formRow(t('people'), f.people, t('people_help')));
 
             var refsWrap = el('div', 'mb-5');
@@ -13158,7 +13205,7 @@
                 hideOffcanvas(node);
 
                 if (result.warning) {
-                    toast(result.warning, 'warning');
+                    toast(result.warning, 'warning', result.clashes_url ? { href: result.clashes_url, label: t('tpl_clashes'), delay: 20000 } : null);
                 } else if (!defaults.note_id) {
                     toast(result.notice || (channel ? t('channel_saved') : t('channel_created')), 'success');
                 }
@@ -23105,8 +23152,9 @@
         // folded until they are opened, each with a button that takes its
         // product out for the person who may apply the card. A card of work
         // (bulk_work.php) says beside each row what it came to, and applies
-        // one alone. Answers the button that opens the folded ones, null
-        // where all of them show.
+        // one alone; a card of variant sets (bulk_variant_sets.php) opens
+        // each set's variants. Answers the button that opens the folded ones,
+        // null where all of them show.
         bulkPictureRows: function (list, change) {
             var self = this;
             var folded = [];
@@ -23118,7 +23166,7 @@
                 var name = el('dt', '', field.label);
                 var value = el('dd', change.bulk.take_out ? 'ws-bulk-take' : '');
 
-                var says = value.appendChild(el('span', 'ws-change-to'));
+                var says = value.appendChild(el('span', field.matrix ? 'ws-change-to me-2' : 'ws-change-to'));
 
                 if (field.state !== 'refused') {
                     if (field.from) {
@@ -23131,6 +23179,10 @@
 
                 if (field.mark) {
                     says.appendChild(el('span', 'ws-bulk-mark is-' + field.state, field.mark + (field.why ? ': ' + field.why : '')));
+                }
+
+                if (field.matrix) {
+                    self.variantMatrix(value, field.matrix, change.id + ':' + index, field.label);
                 }
 
                 var act = function (icon, label, what) {
@@ -23187,6 +23239,75 @@
             });
             tell();
             return fold;
+        },
+
+        // The variants of a new variant set: its attributes, a row per variant,
+        // the price each will be written with and its stock, under a button;
+        // open stays open, by its key, when the card is drawn again. With
+        // several sets on a card the button is named by its set as well.
+        variantMatrix: function (value, matrix, key, set) {
+            var self = this;
+            var wrap = el('div', 'table-responsive');
+            var table = el('table', 'table table-sm table-borderless my-0 ws-change-matrix');
+            var headRow = el('tr');
+
+            matrix.head.forEach(function (name, index) {
+                var th = el('th', ((index === matrix.price) || (index === matrix.price + 1)) ? 'text-end text-nowrap' : 'text-nowrap', name);
+                th.setAttribute('scope', 'col');
+                headRow.appendChild(th);
+            });
+
+            table.appendChild(el('thead')).appendChild(headRow);
+
+            var body = table.appendChild(el('tbody'));
+
+            matrix.rows.forEach(function (row) {
+                var tr = el('tr');
+
+                row.options.forEach(function (option) {
+                    tr.appendChild(el('td', 'text-nowrap', option));
+                });
+
+                tr.appendChild(el('td', 'font-monospace text-nowrap', row.sku));
+
+                var price = el('td', 'text-end text-nowrap', row.price);
+
+                if (row.manual) {
+                    var mark = icon('bi-pencil', 'ms-1 fg-secondary');
+                    mark.setAttribute('title', matrix.manual);
+                    price.appendChild(mark);
+                    price.appendChild(el('span', 'visually-hidden', ' (' + matrix.manual + ')'));
+                }
+
+                tr.appendChild(price);
+                tr.appendChild(el('td', 'text-end text-nowrap', row.stock));
+                row.more.forEach(function (text) {
+                    tr.appendChild(el('td', 'text-nowrap', text));
+                });
+                body.appendChild(tr);
+            });
+
+            wrap.appendChild(table);
+            self.bulkUnfolded = self.bulkUnfolded || {};
+
+            var compare = button('pg-button pg-button-ghost pg-button-sm', matrix.compare);
+            var tellCompare = function () {
+                wrap.hidden = !self.bulkUnfolded[key];
+                compare.setAttribute('aria-expanded', wrap.hidden ? 'false' : 'true');
+            };
+
+            compare.addEventListener('click', function () {
+                self.bulkUnfolded[key] = !self.bulkUnfolded[key];
+                tellCompare();
+            });
+            tellCompare();
+
+            if (set) {
+                compare.setAttribute('aria-label', matrix.compare + ': ' + set);
+            }
+
+            value.appendChild(compare);
+            value.appendChild(wrap);
         },
 
         // A task's steps on its card: a box each, ticked where the change
@@ -23693,7 +23814,7 @@
                     var reach = el('div', 'ws-bulk-reach');
                     reach.appendChild(el('b', '', t('bulk_records', change.bulk.total)));
 
-                    if (change.fields.length && !change.bulk.pictures) {
+                    if (change.fields.length && !change.bulk.pictures && !change.bulk.sets) {
                         reach.appendChild(document.createTextNode(' · ' + t('bulk_sample')));
                     }
 
@@ -23705,7 +23826,7 @@
                 } else {
                     var list = el('dl', 'ws-change-fields');
 
-                    var many = !!(change.bulk && (change.bulk.pictures || change.bulk.work));
+                    var many = !!(change.bulk && (change.bulk.pictures || change.bulk.work || change.bulk.sets));
                     var fold = many ? self.bulkPictureRows(list, change) : null;
 
                     (many ? [] : change.fields).filter(function (field) {
@@ -23716,67 +23837,8 @@
                         var value = el('dd');
 
                         if (field.matrix) {
-                            // A variant set: its attributes, a row per variant,
-                            // the price each will be written with and its
-                            // stock, under a button; open stays open when the
-                            // card is drawn again.
-                            var wrap = el('div', 'table-responsive');
-                            var table = el('table', 'table table-sm table-borderless my-0 ws-change-matrix');
-                            var headRow = el('tr');
-
-                            field.matrix.head.forEach(function (name, index) {
-                                var th = el('th', ((index === field.matrix.price) || (index === field.matrix.price + 1)) ? 'text-end text-nowrap' : 'text-nowrap', name);
-                                th.setAttribute('scope', 'col');
-                                headRow.appendChild(th);
-                            });
-
-                            table.appendChild(el('thead')).appendChild(headRow);
-
-                            var body = table.appendChild(el('tbody'));
-
-                            field.matrix.rows.forEach(function (row) {
-                                var tr = el('tr');
-
-                                row.options.forEach(function (option) {
-                                    tr.appendChild(el('td', 'text-nowrap', option));
-                                });
-
-                                tr.appendChild(el('td', 'font-monospace text-nowrap', row.sku));
-
-                                var price = el('td', 'text-end text-nowrap', row.price);
-
-                                if (row.manual) {
-                                    var mark = icon('bi-pencil', 'ms-1 fg-secondary');
-                                    mark.setAttribute('title', field.matrix.manual);
-                                    price.appendChild(mark);
-                                    price.appendChild(el('span', 'visually-hidden', ' (' + field.matrix.manual + ')'));
-                                }
-
-                                tr.appendChild(price);
-                                tr.appendChild(el('td', 'text-end text-nowrap', row.stock));
-                                row.more.forEach(function (text) {
-                                    tr.appendChild(el('td', 'text-nowrap', text));
-                                });
-                                body.appendChild(tr);
-                            });
-
-                            wrap.appendChild(table);
-                            self.bulkUnfolded = self.bulkUnfolded || {};
-
-                            var compare = button('pg-button pg-button-ghost pg-button-sm', field.matrix.compare);
-                            var tellCompare = function () {
-                                wrap.hidden = !self.bulkUnfolded[change.id];
-                                compare.setAttribute('aria-expanded', wrap.hidden ? 'false' : 'true');
-                            };
-
-                            compare.addEventListener('click', function () {
-                                self.bulkUnfolded[change.id] = !self.bulkUnfolded[change.id];
-                                tellCompare();
-                            });
-                            tellCompare();
                             value.appendChild(el('span', 'ws-change-to me-2', field.matrix.count));
-                            value.appendChild(compare);
-                            value.appendChild(wrap);
+                            self.variantMatrix(value, field.matrix, change.id);
                         } else if (field.steps) {
                             value.appendChild(self.changeSteps(change, field));
                         } else if (field.html) {
@@ -23885,6 +23947,8 @@
                                 // A leave over bookings already made says so.
                                 if (answer && answer.bookings) {
                                     planItemSaved(answer);
+                                } else if (self.applied) {
+                                    self.applied(answer, change);
                                 } else {
                                     toast(t(change.agent ? 'mcp_agent_sent' : 'change_done'), 'success');
                                 }
@@ -23945,7 +24009,7 @@
                         connect.disabled = true;
                         mcpConnect(change.connect.server_id, self.channel ? self.channel.id : 0, function () {
                             connect.disabled = false;
-                        });
+                        }, self.taskId);
                     });
 
                     actions.appendChild(connect);
@@ -35431,12 +35495,11 @@
     // A typed figure as a plain number ("1250.5"), '' for an empty box, null
     // when it cannot be read. The decimal mark is a comma or a point, the
     // other one groups thousands; a lone mark with three digits after it
-    // groups them in an amount or a whole number, as /price and /stock read
-    // it, and is the decimal mark of a measure (0,125). Pure.
-    // thousandths: of an amount in a currency written with three decimals, the
-    // site's decimal mark, which tells "1.250" from a thousand and more; the
-    // third decimal must be 0 (pg_amount_typed_figure()).
-    function typedNumber(text, kind, thousandths) {
+    // groups them in a whole number, as /stock reads it, and is the decimal
+    // mark of a measure (0,125). In an amount the site's decimal mark tells
+    // "1.250" from a thousand and more, as /price reads it, and a decimal
+    // after the second must be 0 (pg_amount_typed_figure()). Pure.
+    function typedNumber(text, kind, decimal) {
         text = String(text === null || text === undefined ? '' : text).trim();
 
         if (text === '') {
@@ -35447,17 +35510,15 @@
             return null;
         }
 
-        if (kind === 'money' && thousandths && /[.,]\d{3}$/.test(text)) {
-            var sign = text.charAt(text.length - 4);
-            var before = text.slice(0, -4);
+        var fine = (kind === 'money') ? /^(.*)([.,])(\d{2})(\d+)$/.exec(text) : null;
 
-            if (before.indexOf(sign) === -1 && (sign === thousandths.decimal || !/^[1-9]\d{0,2}$/.test(before))) {
-                if (text.slice(-1) !== '0') {
-                    return null;
-                }
-
-                text = text.slice(0, -1);
+        if (fine && fine[1].indexOf(fine[2]) === -1
+            && (fine[4].length > 1 || fine[2] === decimal || !/^[1-9]\d{0,2}$/.test(fine[1]))) {
+            if (/[1-9]/.test(fine[4])) {
+                return null;
             }
+
+            text = fine[1] + fine[2] + fine[3];
         }
 
         var at = Math.max(text.lastIndexOf(','), text.lastIndexOf('.'));
@@ -35503,6 +35564,10 @@
         }
 
         inputs[name].focus();
+
+        if (metas[name].kind === 'money' && !metas[name].thousandths && /[.,]\d{3,}$/.test(inputs[name].value.trim())) {
+            return t('qe_decimals', metas[name].label, inputs[name].value.trim());
+        }
 
         return t('qe_unread', metas[name].label) + (metas[name].thousandths ? ' ' + metas[name].thousandths.note : '');
     }
@@ -35586,7 +35651,7 @@
         input.classList.add('ws-sa-value');
         input.read = function () {
             if (meta.kind === 'money') {
-                var units = typedNumber(input.value, 'money', meta.thousandths);
+                var units = typedNumber(input.value, 'money', meta.decimal);
                 return units ? Math.round(parseFloat(units) * 100) : '';
             }
 
@@ -35610,7 +35675,7 @@
         // no number, a date typed half? Its value would read as empty.
         input.unread = function () {
             if (meta.kind === 'int' || meta.kind === 'money' || meta.kind === 'decimal') {
-                return typedNumber(input.value, meta.kind, meta.thousandths) === null;
+                return typedNumber(input.value, meta.kind, meta.decimal) === null;
             }
 
             return !!(input.validity && input.validity.badInput);
@@ -37774,6 +37839,12 @@
         }
 
         load();
+
+        // ?clashes=1: a result that counted tasks on days their person is
+        // away leads to the list itself.
+        if (params().clashes === '1') {
+            showConflicts();
+        }
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -38821,7 +38892,7 @@
         // people closed, with the reason; only the people it names are listed.
         var kept = (event && event.kept_reason) || '';
         var closed = !!event && !event.can_edit;
-        var people = peoplePicker(event ? event.people : (defaults.people || [BOOT.me.id]), (kept || closed) ? event.people : undefined);
+        var people = peoplePicker(event ? event.people : (defaults.people || [BOOT.me.id]), (kept || closed) ? event.people : undefined, event && event.left);
         var peopleRow = el('div', 'ws-plan-field');
         people.setAttribute('aria-label', t('scope_people'));
         peopleRow.appendChild(people);
