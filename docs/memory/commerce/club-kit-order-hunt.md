@@ -15,10 +15,9 @@ description: Bug hunt of a club's shared kit order (2026-12-25, PR #20745): pers
 - The pre-order day in the listing, cart, express order, receipt and order page; the closed window for the cart, express order, saved cart link, quote and reorder; a year-old order against the new price and day.
 - Name and number per piece, in the order screen, the CSV and the prints, also after a correction; special characters; a cancelled order leaves the list. Units of the workbook equal those of the orders.
 - To ship on the Operations Desk, the order list and older orders share one condition. ShipWorks sends the lowered quantity. A pickup order names the place and the day.
-- Sitemap, site search and catalog search give a guest none of the members' products.
 
 ## What is the rule for a product on a members-only page?
-- A product is to be as private as the only pages that list it.
+- What only a private page lists opens for those who may open that page.
 
 ## What was left?
 - The CSV holds orders whose transfer has not come: only an empty `payment_provider` tells them. The order list filters `awaiting_transfer`, with no opposite.
