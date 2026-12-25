@@ -207,6 +207,29 @@ PHP
 	}
 }
 
+// Two detail widgets of one form with two lists: each takes the filter of the
+// lists, and neither waits for the other. The lists are only read.
+function test_detail_date_filter_step_fills_every_detail_widget_of_a_form()
+{
+	$run = detail_date_filter_step_run(<<<'PHP'
+put(2, $config, $tree);
+put(3, $list);
+put(4, $config, $tree);
+$read = function ($ids) { return array_column(db_items('SELECT system_region_config FROM shared_components WHERE id IN (' . $ids . ') ORDER BY id'), 'system_region_config'); };
+$lists = $read('1, 3');
+run($step);
+$views = $read('2, 4');
+$out = array(count($writes), held(), $views[0] === $views[1], $read('1, 3') === $lists);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(2, true, true, true), $run);
+}
+
 // No list keeps a record back, the page is not published yet, or the widget
 // is for some visitors alone: nothing to add and nothing to name.
 function test_detail_date_filter_step_has_nothing_to_say()
