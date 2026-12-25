@@ -159,3 +159,19 @@ function test_product_several_goes_out_api_schema_takes_every_row()
 
 	pg_assert_same(2, $seen);
 }
+
+// An assistant reads and fills the ticks of a marked attribute as one list.
+function test_product_several_goes_out_screen_fill_knows_the_ticks()
+{
+	require_once(__DIR__ . '/helpers/source_reader.php');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_fill.js');
+
+	pg_assert_contains('[data-pg-date-selects], [data-pg-several], #pg_pb_attributes', $script, 'the card is a field');
+	pg_assert_contains('return "several_options:" + el.getAttribute("data-pg-several");', $script);
+
+	$look = ws_ai_fill_look_clean(json_encode(array('look' => 'abcdef12-1', 'screen' => 'edit_product.php', 'title' => 'Edit Product', 'fields' => array(
+		array('key' => 'several_options:9', 'label' => 'Fits', 'type' => 'multi', 'choices' => array(array('91', 'A'), array('92', 'B'), array('93', 'C')), 'now' => 'A; C'),
+	))));
+	pg_assert_contains('several_options:9 | multi | Fits | choices: "91" = A; "92" = B; "93" = C | now: A; C', ws_ai_fill_look_text($look));
+	pg_assert_same(array('several_options:9' => array('A', 'B', 'C')), ws_ai_fill_check($look, array('several_options:9' => array('A', 'B', 'C')))['fields']);
+}
