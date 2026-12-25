@@ -96,6 +96,7 @@
     "1 field was not filled": "1 alan doldurulmadı",
     "1 file": "1 dosya",
     "1 file inside the folders": "klasörlerin içinde 1 dosya",
+    "1 file was left out because you may not open it.": "Açma yetkiniz olmayan 1 dosya dışarıda bırakıldı.",
     "1 file · at most {size} per file": "1 dosya · dosya başına en çok {size}",
     "1 finished task matches": "1 biten görev eşleşiyor",
     "1 flow was made. The report is on the Automatic sends tab.": "1 akış oluşturuldu. Rapor Otomatik gönderimler sekmesindedir.",

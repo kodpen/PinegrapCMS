@@ -1539,6 +1539,7 @@
     "{var:1} files were compressed": "{var:1} dosya sıkıştırıldı",
     "{var:1} files were deleted.": "{var:1} dosya silindi.",
     "{var:1} files were extracted": "{var:1} dosya çıkartıldı",
+    "{var:1} files were left out because you may not open them.": "Açma yetkiniz olmayan {var:1} dosya dışarıda bırakıldı.",
     "{var:1} files were updated": "{var:1} dosya güncellendi",
     "{var:1} files will be updated. Fields left on \"Do not change\" are not touched.": "{var:1} dosya güncellenecek. \"Değiştirme\" bırakılan alanlara dokunulmaz.",
     "{var:1} file{suffix:1} uploaded": "{var:1} dosya yüklendi",

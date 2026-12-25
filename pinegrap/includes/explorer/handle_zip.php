@@ -204,7 +204,7 @@ function pg_explorer_handle_zip_create($type, $request, $user)
     $message = (($added == 1) ? lang(array('string' => '{var:1} file was compressed', 'vars' => 1)) : lang(array('string' => '{var:1} files were compressed', 'vars' => $added)));
 
     if ($skipped_pages > 0) {
-        $message .= ' ' . lang(array('string' => '{var:1} page(s) were left out: a page is a record, not a file.', 'vars' => $skipped_pages));
+        $message .= '. ' . lang(array('string' => '{var:1} page(s) were left out: a page is a record, not a file.', 'vars' => $skipped_pages));
     }
 
     respond(array(
@@ -213,7 +213,7 @@ function pg_explorer_handle_zip_create($type, $request, $user)
         'created' => array(array('kind' => 'file', 'id' => $new_file_id)),
         'name' => $zip_name,
         'errors' => $errors,
-        'message' => (count($errors) > 0) ? (implode(' ', $errors) . ' ' . $message) : $message));
+        'message' => (count($errors) > 0) ? (rtrim($message, '.') . '. ' . implode(' ', $errors)) : $message));
 }
 
 // ── Extract a zip file into this folder ─────────────────────────

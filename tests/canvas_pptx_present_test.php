@@ -78,7 +78,7 @@ function test_canvas_pptx_present_door()
 		'only the newest document, kept while the file holds its bytes');
 
 	$media = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_files_media.php');
-	$refused = strpos($media, "(check_view_access(\$office_file['folder']) == false)");
+	$refused = strpos($media, "pg_file_refused(\$office_file['id'], \$user)");
 	$answer = strpos($media, "\$answer['canvas_present'] = pg_image_editor_canvas_pptx_present((int) \$office_file['id'])");
 	$copy = strpos($media, "\$canvas = (\$office['kind'] === 'pptx') ? pg_explorer_office_canvas_door(\$office_file, \$office_erp) : null;");
 

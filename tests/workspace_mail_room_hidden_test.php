@@ -62,12 +62,10 @@ function workspace_mail_room_hidden_test_readers()
 		// A file's channel by its folder, and only a public one opens it to
 		// the team; a channel's own note's channel; a shared note's public
 		// channel; an old file's channel.
-		'get_file.php::(file)'                                             => array('key:folder_id', 'id', 'kinds', 'id'),
+		'includes/fn/file_open.php::pg_file_open_facts'                    => array('key:folder_id', 'id', 'kinds', 'id'),
 		'includes/dashboard/v2/cards/ai.php::pg_dashboard_v2_ai_channels'   => array('kinds'),
 		// Every channel's folder is one, the room's as well.
 		'includes/fn/image.php::pg_image_warmup_fetch'                     => array('key:folder_id'),
-		// The image editor asks get_file.php's question of a file's folder.
-		'includes/fn/image_editor.php::pg_image_editor_workspace_closed'   => array('key:folder_id', 'id', 'kinds', 'id'),
 		'includes/fn/privacy_export.php::pg_privacy_export_collect'        => array('key:contact_id'),
 		'includes/fn/content_proposals.php::pg_content_proposals_channel_offered' => array('kinds'),
 		// The public channels a survey's low scores may be told in.
