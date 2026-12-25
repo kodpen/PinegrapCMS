@@ -189,7 +189,7 @@ function pg_install_country_sentence($tax, $shipping, $country = '', $word = '')
         $name = ($name === '') ? (string) $word : $name;
 
         if ($tax['where'] === 'states') {
-            $parts[] = lang('the sales taxes of each province');
+            $parts[] = lang('the GST or HST of each province');
         } elseif ($tax['where'] === 'state') {
             $parts[] = lang(array('string' => '{var:1} sales tax in {var:2}', 'vars' => array($rate, $tax['state'])));
         } elseif ($name !== '') {

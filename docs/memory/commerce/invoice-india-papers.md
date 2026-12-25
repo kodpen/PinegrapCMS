@@ -19,6 +19,7 @@ description: "A seller in India's ERP invoice: the HS code under a line (gtip), 
 
 ## Why does the title not say "Bill of Supply" yet?
 - A line delivered inside India with a stored rate of 0 may be exempt goods, an address in no tax zone, or a zone at 0: `order_items` keeps the rate and not the reason. A shop that forgot one state's zone would head taxable goods "Bill of Supply".
+- An order sold as Tax-Exempt keeps the invoice's title (`plans/named-tax-parts-india.md`).
 - `erp_invoice_items.vat_exemption_code` is not used for it: it holds Turkey's three-digit codes.
 
 Tests: `tests/erp_india_papers_test.php`.

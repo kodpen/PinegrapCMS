@@ -4,8 +4,11 @@
  *
  * The region of a new site in Canada: the Canadian dollar, Toronto time, the
  * ten provinces and three territories, and a tax zone for each of them with
- * its taxes by name. There is no shipping zone or method, as in a country
- * without a file: the shop sets them up.
+ * its GST or HST. The tax of a province's own is charged only by a shop that
+ * is registered there, so it stands in 'provincial_taxes' and in no zone: All
+ * Tax Zones tells the shop what to add (pg_tax_zone_provincial_text()). There
+ * is no shipping zone or method, as in a country without a file: the shop
+ * sets them up.
  *
  * The rates are those of the Canada Revenue Agency's table "GST/HST and PST
  * rates" (page modified 2025-04-01), read on 2026-12-25:
@@ -50,37 +53,31 @@ foreach ($names as $code => $name) {
     $states[] = array('country' => 'CA', 'code' => $code, 'name' => $name);
 }
 
-// The taxes of each, in the order they print. A province with the HST has no
-// tax beside it.
-$taxes = array(
-    'AB' => array('GST' => '5.000'),
-    'BC' => array('GST' => '5.000', 'PST' => '7.000'),
-    'MB' => array('GST' => '5.000', 'RST' => '7.000'),
-    'NB' => array('HST' => '15.000'),
-    'NL' => array('HST' => '15.000'),
-    'NS' => array('HST' => '14.000'),
-    'NT' => array('GST' => '5.000'),
-    'NU' => array('GST' => '5.000'),
-    'ON' => array('HST' => '13.000'),
-    'PE' => array('HST' => '15.000'),
-    'QC' => array('GST' => '5.000', 'QST' => '9.975'),
-    'SK' => array('GST' => '5.000', 'PST' => '6.000'),
-    'YT' => array('GST' => '5.000'),
+// What every seller registered for the GST charges there: the GST, or the HST
+// where the province has joined its own tax to it.
+$federal = array(
+    'AB' => array('GST', '5.000'),
+    'BC' => array('GST', '5.000'),
+    'MB' => array('GST', '5.000'),
+    'NB' => array('HST', '15.000'),
+    'NL' => array('HST', '15.000'),
+    'NS' => array('HST', '14.000'),
+    'NT' => array('GST', '5.000'),
+    'NU' => array('GST', '5.000'),
+    'ON' => array('HST', '13.000'),
+    'PE' => array('HST', '15.000'),
+    'QC' => array('GST', '5.000'),
+    'SK' => array('GST', '5.000'),
+    'YT' => array('GST', '5.000'),
 );
 
 $tax_zones = array();
 
-foreach ($taxes as $code => $rates) {
-    $named = array();
-
-    foreach ($rates as $name => $rate) {
-        $named[] = array('name' => array('string' => $name), 'rate' => $rate);
-    }
-
+foreach ($federal as $code => $tax) {
     $tax_zones[] = array(
         'name' => array('string' => $names[$code]),
-        'tax_rate' => number_format(array_sum($rates), 3, '.', ''),
-        'taxes' => $named,
+        'tax_rate' => $tax[1],
+        'taxes' => array(array('name' => array('string' => $tax[0]), 'rate' => $tax[1])),
         'countries' => array('CA'),
         'states' => array('CA' => array($code)),
     );
@@ -93,6 +90,17 @@ return array(
         array('code' => 'CAD', 'name' => array('string' => 'Canadian dollar'), 'symbol' => '$', 'exchange_rate' => '1.00000', 'base' => 1),
     ),
     'tax_zones' => $tax_zones,
+    // Beside the GST, each on the price alone; written into no zone.
+    'provincial_taxes' => array(
+        'page' => 'https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html',
+        'read' => '2026-12-25',
+        'taxes' => array(
+            array('state' => 'BC', 'name' => 'PST', 'rate' => '7.000'),
+            array('state' => 'MB', 'name' => 'RST', 'rate' => '7.000'),
+            array('state' => 'QC', 'name' => 'QST', 'rate' => '9.975'),
+            array('state' => 'SK', 'name' => 'PST', 'rate' => '6.000'),
+        ),
+    ),
     'zones' => array(),
     'shipping_methods' => array(),
     'config' => array(

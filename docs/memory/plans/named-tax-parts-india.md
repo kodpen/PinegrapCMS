@@ -8,6 +8,7 @@ description: NT7 of plans/named-tax-parts.md, India: the paper's title follows t
 - Every line exempt or nil-rated: "Bill of Supply".
 - An export: the invoice, with the line the order already shows for a delivery outside the tax area (`commerce/no-tax-outside-the-tax-area.md`).
 - Taxed and exempt lines together for a buyer without a GSTIN: "Invoice-cum-Bill of Supply" (CGST Rules, rule 46A).
+- An order sold as Tax-Exempt keeps the invoice's title: a bill of supply is for exempt goods, not for a buyer who pays no tax (architect, 2026-12-25).
 - The reason is the one the order already knows for its own notes (`commerce/buyer-pays-no-tax-hunt.md`). If a stored order cannot tell the reason for an older zero, the worker asks the architect before building: that would be a schema question.
 
 ## What is left out?
