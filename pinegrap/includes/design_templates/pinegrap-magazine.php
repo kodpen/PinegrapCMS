@@ -4644,6 +4644,7 @@ foreach ($plans as $key => $p) {
                             $span('', 'me-1', lang('Label'), $bind('__reference_label')),
                             $span('', 'text-nowrap', lang('Reference Price'), $bind('__reference_price')),
                         )),
+                        pg_sw_stock_note(),
                     )),
                     $span($p['per'], 'pm-meta', lang('Label')),
                 )),

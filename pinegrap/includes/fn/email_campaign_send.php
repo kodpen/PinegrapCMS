@@ -175,11 +175,12 @@ function pg_email_campaign_left_lists($opted_out, $still_in)
  */
 function pg_email_campaign_list_counts_query($campaign_id, $email_address)
 {
-    $campaign_id = (int) $campaign_id;
+    $campaign_ids = array_map('intval', array_values((array) $campaign_id));
+    $campaign = (count($campaign_ids) === 1) ? "= '" . $campaign_ids[0] . "'" : "IN ('" . implode("', '", $campaign_ids) . "')";
     $address = e((string) $email_address);
     $groups = "FROM contact_groups_email_campaigns_xref
             INNER JOIN contact_groups ON contact_groups.id = contact_groups_email_campaigns_xref.contact_group_id";
-    $where = "(contact_groups_email_campaigns_xref.email_campaign_id = '" . $campaign_id . "')
+    $where = "(contact_groups_email_campaigns_xref.email_campaign_id " . $campaign . ")
                 AND (contact_groups_email_campaigns_xref.type = 'included')";
 
     return "SELECT
@@ -282,9 +283,11 @@ function pg_email_campaign_recipient_opted_out($campaign_id, $campaign_type, $co
     }
 
     // A recipient picked from the campaign's groups who unticked them on the
-    // e-mail preferences screen after the campaign was scheduled.
+    // e-mail preferences screen after the campaign was scheduled. One made
+    // for the people who got another campaign has that one's groups too.
     if ($rule === 'contact') {
-        $lists = db_item(pg_email_campaign_list_counts_query($campaign_id, $email_address));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_got.php');
+        $lists = db_item(pg_email_campaign_list_counts_query(pg_email_campaign_got_list_ids($campaign_id, $action, $action_item_id), $email_address));
 
         if ($lists && pg_email_campaign_left_lists($lists['opted_out'], $lists['still_in'])) {
             return true;

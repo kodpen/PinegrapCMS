@@ -322,6 +322,7 @@ $product_card = function ($item, $icon_name, $sample_picture, $unit, $lg) use ($
                             $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
                             $span($money($item['price']), 'pfl-price', lang('Price'), $bind('__reference_price')),
                         )),
+                        pg_sw_stock_note(),
                     )),
                     array('type' => 'component', 'props' => array(
                         'componentType' => 'btn', 'btnElement' => 'button', 'btnType' => 'button', 'size' => 'sm', 'text' => lang('Add to cart'), 'variant' => 'primary',

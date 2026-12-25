@@ -39,6 +39,7 @@ function _test_scat_view()
 		'convert'      => array(
 			'shown' => true, 'url' => '/pinegrap/convert_reward_points.php', 'token_field' => '', 'send_to' => '/my-account',
 			'minimum' => 50, 'points' => 12345, 'value_info' => '$1,234.50',
+			'box_value' => '12345', 'box_invalid' => false,
 		),
 		'cards'        => array(
 			array('kind_label' => 'Given by staff', 'reason' => 'Wrong size', 'amount_info' => '$999,999.99', 'balance_info' => '$999,999.99',

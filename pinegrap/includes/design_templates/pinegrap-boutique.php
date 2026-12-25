@@ -561,6 +561,7 @@ $price = function ($class) use ($el, $span, $bind) {
             $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
             $span(lang('$145.00'), '', lang('Price'), $bind('__reference_price')),
         )),
+        pg_sw_stock_note(),
     ));
 };
 
@@ -694,6 +695,7 @@ $edit_index = function ($pieces) use ($el, $heading, $span, $bind, $fx, $loop, $
                     $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
                     $span(lang('$145.00'), '', lang('Price'), $bind('__reference_price')),
                 )),
+                pg_sw_stock_note(),
             )),
         ), array('href' => '#', '_bindings' => array('href' => '__detail_url'))),
     ));

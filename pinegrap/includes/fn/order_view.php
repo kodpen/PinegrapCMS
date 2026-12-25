@@ -480,7 +480,6 @@ function pg_order_view_shipment_title($number, $count)
  */
 function pg_order_view_unshipped_title($has_address)
 {
-    // "Products": the key "Items" already reads as a count of items.
     return $has_address ? lang('Items not shipped') : lang('Products');
 }
 

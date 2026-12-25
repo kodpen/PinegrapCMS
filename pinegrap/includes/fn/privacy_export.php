@@ -564,7 +564,7 @@ function pg_privacy_export_summary_html(array $document)
 
     $names = array_values(array_unique(array_filter($names, 'strlen')));
 
-    $html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' . h(lang('Personal data summary')) . '</title><style>'
+    $html = '<!DOCTYPE html><html' . pg_pdf_rtl_mirror_attr(lang(array('info' => ''))) . '><head><meta charset="utf-8"><title>' . h(lang('Personal data summary')) . '</title><style>'
         . '@page{margin:18mm 16mm}'
         . 'body{font-family:"DejaVu Sans",sans-serif;font-size:9pt;color:#222}'
         . 'h1{font-size:15pt;margin:0 0 4pt}'

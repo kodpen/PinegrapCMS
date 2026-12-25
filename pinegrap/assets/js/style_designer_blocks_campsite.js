@@ -133,7 +133,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     var list = function (title, icon, items, name) {
         return kit.div('mb-3', name, [
             kit.h('h4', title, 'small text-uppercase fw-semibold text-body-secondary mb-2'),
-            kit.tag('ul', 'list-unstyled small mb-0', _sdT('Items'), items.map(function (t, i) {
+            kit.tag('ul', 'list-unstyled small mb-0', _sdT('List'), items.map(function (t, i) {
                 return kit.tag('li', 'd-flex gap-2 mb-1', _sdT('Item {var}', i + 1), [
                     kit.icon(icon, 'text-primary flex-shrink-0'),
                     kit.h('span', t)

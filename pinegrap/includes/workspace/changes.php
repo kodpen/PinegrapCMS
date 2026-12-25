@@ -5495,7 +5495,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
         $body .= "\n" . $notice;
     }
 
-    $off_sale = ws_off_sale_said(ws_off_sale_facts_after($type, $action, $record, $values));
+    $off_sale = ws_off_sale_said(ws_off_sale_facts_after($type, $action, $record, $values, $done));
 
     if ($off_sale !== '') {
         $body .= "\n" . $off_sale;
@@ -7356,6 +7356,7 @@ function ws_change_write_product_group($viewer, $action, $record, $values)
         }
 
         if (function_exists('update_product_group_status')) {
+            $going_off = $values['enabled'] ? array() : pg_product_groups_going_off(array($id));
             update_product_group_status(array('id' => $id, 'status' => $values['enabled'] ? 'enabled' : 'disabled', 'user' => (int) $viewer['id']));
         }
     }
@@ -7373,7 +7374,9 @@ function ws_change_write_product_group($viewer, $action, $record, $values)
     ws_change_log(lang(array('string' => 'Product group ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => $record['name'])));
     pg_announce('product_group.updated', array('id' => $id, 'name' => (string) $record['name']));
 
-    return array('ok' => true, 'error' => '', 'id' => $id);
+    // going_off: the products its switch was to take off sale, for what goes on
+    // being sold (ws_off_sale_facts_after()).
+    return array('ok' => true, 'error' => '', 'id' => $id, 'going_off' => $going_off ?? array());
 }
 
 /**

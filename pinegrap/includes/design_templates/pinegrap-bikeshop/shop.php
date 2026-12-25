@@ -231,7 +231,10 @@ $shop_card = function ($group_key, $title, $summary, $price, $lg) use ($el, $lin
                 $el('div', 'pbs-card-text small text-body-secondary', lang('Description'), array(),
                     array('text' => $summary, '_bindings' => array('text' => '__description'))),
                 $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $span($price, 'pbs-price pg-bike-num fw-bold fs-5', lang('Price'), $bind('__price_formatted')),
+                    $el('div', '', lang('Price'), array(
+                        $span($price, 'pbs-price pg-bike-num fw-bold fs-5', lang('Price'), $bind('__price_formatted')),
+                        pg_sw_stock_note(),
+                    )),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
                 )),
@@ -382,6 +385,7 @@ $shop_widgets = array(
                         $el('p', 'small mb-0', lang('Price Row'), array(
                             $span($money($product_prices['tarmac']), 'pbs-price pg-bike-num fw-bold fs-5', lang('Price'), $bind('__price_formatted')),
                         )),
+                        pg_sw_stock_note(),
                     )),
                 )),
             )))),

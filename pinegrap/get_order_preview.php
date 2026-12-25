@@ -132,6 +132,7 @@ function get_order_preview_content($properties) {
         $subtotal = 0;
         $grand_tax = 0;
         $grand_shipping = 0;
+        $shipping_costs = pg_order_shipping_costs($order_id);
         $output_discount = '';
         $output_card_verification_number_help = '';
 
@@ -236,8 +237,9 @@ function get_order_preview_content($properties) {
                 $shipping_method_id = $row['shipping_method_id'];
                 $shipping_method_name = pg_tr_data_text((string) $row['shipping_method_name']);
                 $shipping_method_description = pg_stock_pickup_describe($row['shipping_method_id'], $row['shipping_method_description'], true);
-                $shipping_cost = $row['shipping_cost'] / 100;
-                $original_shipping_cost = $row['original_shipping_cost'] / 100;
+                // One who pays no tax is charged it without the tax it holds.
+                $shipping_cost = ($shipping_costs[(int) $ship_to_id]['cost'] ?? 0) / 100;
+                $original_shipping_cost = ($shipping_costs[(int) $ship_to_id]['original'] ?? 0) / 100;
                 $ship_to_offer_id = $row['offer_id'];
                 
                 // Named in the visitor's language from the stored code, also
@@ -1002,7 +1004,7 @@ function get_order_preview_content($properties) {
             $output_grand_shipping =
                 '<tr class="order_totals data">
                     <td class="mobile_left" colspan="4" style="text-align: right">' . h(lang('Shipping')) . ':</td>
-                    <td class="mobile_right" style="text-align: right">' . prepare_price_for_output($grand_shipping * 100, FALSE, $discounted_price = '', 'html') . '</td>
+                    <td class="mobile_right" style="text-align: right">' . pg_order_shipping_amount_html($order_id, prepare_price_for_output($grand_shipping * 100, FALSE, $discounted_price = '', 'html')) . '</td>
                 </tr>';
         }
         
@@ -1961,6 +1963,7 @@ function get_order_preview_content($properties) {
             LEFT JOIN arrival_dates ON ship_tos.arrival_date_id = arrival_dates.id
             WHERE ship_tos.order_id = '" . e($order_id) . "'
             ORDER BY ship_tos.id");
+        $ship_tos = pg_order_ship_to_rows($order_id, $ship_tos, 100);
 
         // The pickup place follows the method's description; the country is
         // named in the visitor's language from the stored code, also when the
@@ -2533,7 +2536,7 @@ function get_order_preview_content($properties) {
 
                 $total += $shipping;
 
-                $shipping_info = prepare_price_for_output($shipping * 100, false, $discounted_price = '', 'html');
+                $shipping_info = pg_order_shipping_amount_html($order_id, prepare_price_for_output($shipping * 100, false, $discounted_price = '', 'html'));
             }
 
             // If gift cards are enabled then get applied gift cards

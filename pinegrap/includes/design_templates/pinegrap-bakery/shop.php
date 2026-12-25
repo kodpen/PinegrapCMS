@@ -332,6 +332,7 @@ $shop_line = function ($p, $tag, $md) use ($el, $link, $span, $col, $bind, $mone
                 $span($price, 'pbk-price fw-semibold text-nowrap', lang('Price'), $bind('__price_formatted')),
             )),
             $shop_reference($price),
+            pg_sw_stock_note(),
             $el('div', 'small text-body-secondary mt-1 mb-2', lang('Description'), array(), array_merge(array('text' => $p['description']), $bind('__description'))),
             $el('div', 'mt-auto', lang('Buy Line'), array(
                 $shop_button(lang('Add to cart'), 'outline-primary', '', array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),

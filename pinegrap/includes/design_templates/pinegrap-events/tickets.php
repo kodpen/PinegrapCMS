@@ -230,6 +230,7 @@ $ticket_widgets = array(
                                         $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
                                         $span($passes['full']['price'], '', lang('Price'), $bind('__reference_price')),
                                     )),
+                                    pg_sw_stock_note(),
                                 )),
                                 $el('div', 'd-grid gap-2 position-relative z-2', lang('Buttons'), array(
                                     $button(lang('Add to cart'), 'primary', '', array('_bindings' => array('action' => 'catalog_add_to_cart'))),
