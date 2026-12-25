@@ -272,14 +272,19 @@ function pg_accounting_fold_auto_receipts($on, $named, $broken)
  * @param string|null $limit_mode   warn or block; null before its column
  * @param bool|null   $store_prices the Account prices in the store switch; null before its column
  * @param bool|null   $on_account   the Put it on my account switch; null before its column
+ * @param string      $counter_mode warn or block for a counter sale; '' where it is not drawn
  * @return array line, pill, attention
  */
-function pg_accounting_fold_accounts($limit_mode, $store_prices, $on_account)
+function pg_accounting_fold_accounts($limit_mode, $store_prices, $on_account, $counter_mode = '')
 {
     $parts = array();
 
     if ($limit_mode !== null) {
         $parts[] = ($limit_mode === 'block') ? lang('Over the limit: refused') : lang('Over the limit: warned');
+
+        if ($counter_mode === 'block') {
+            $parts[] = lang('at the counter: refused');
+        }
 
         if ($store_prices) {
             $parts[] = lang('account prices in the store');
@@ -364,7 +369,7 @@ function pg_accounting_fold_currency($on, $base, $codes, $listed = null)
 function pg_accounting_fold_notices($days, $frequency, $hour, $notices)
 {
     $days = (int) $days;
-    $at = sprintf('%02d:00', min(23, max(0, (int) $hour)));
+    $at = pg_form_output_time(sprintf('%02d:00', min(23, max(0, (int) $hour))));
 
     if ($days > 0) {
         $line = ($frequency === 'weekly')

@@ -5,7 +5,7 @@
  * What an order's receipt adds to its lines, on the receipt page, in its
  * plain text and in the receipt e-mail: for a line that sells a membership
  * the member number and where the membership is opened, and for a
- * subscription no card was saved for, that it will not renew by itself, or
+ * subscription nothing charges again, that it will not renew by itself, or
  * whose card was saved without a payment, when it is first charged; for a
  * booking's deposit the service, day and hour it holds, and for a bundle the
  * products it held when it was sold. The second is told to the store too: a bell row, an activity log line and the
@@ -27,8 +27,86 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
 
 /**
+ * Whether nothing runs renewals on the gateway an order's card was typed for:
+ * a driver without a recurring mode (iyzico with stored-card renewals off)
+ * or Stripe (classic), which makes no recurring profile. The other legacy
+ * gateways make one; with no gateway the store charges the card by hand. Pure.
+ *
+ * @param string $payment_method orders.payment_method
+ * @param string $gateway        the Payment Gateway setting
+ * @param string $driver         pg_payment_order_driver(), '' for a legacy gateway
+ * @param string $recurring_mode pg_payment_recurring_mode() of that driver
+ * @return bool
+ */
+function pg_order_receipt_gateway_renews_nothing($payment_method, $gateway, $driver, $recurring_mode)
+{
+    if (((string) $payment_method !== 'Credit/Debit Card') || ((string) $gateway === '')) {
+        return false;
+    }
+
+    return ((string) $driver !== '') ? ((string) $recurring_mode === '') : ((string) $gateway === 'Stripe');
+}
+
+/**
+ * Whether nothing charges the next payments of an order that was charged,
+ * asked of the service that took its payment (pg_payment_provider_known()),
+ * never of the gateway the store has now. False when that service is not
+ * known: an older gateway, which makes a profile of its own, an order from
+ * before the column, a bank transfer. Pure over the registered drivers.
+ *
+ * Asked for lines that have no subscription and no profile. While the order is
+ * being placed its subscription is not made yet, so the service's recurring
+ * mode answers; afterwards the missing subscription does, whatever the
+ * service's switch says by then.
+ *
+ * @param array  $order          payment_method, transaction_id, payment_driver
+ * @param string $recurring_mode pg_payment_recurring_mode() of that service now
+ * @param bool   $placing        the order is being completed by this request
+ * @return bool
+ */
+function pg_order_receipt_charge_renews_nothing(array $order, $recurring_mode, $placing)
+{
+    // Stripe (classic): a charge of its own, no driver and no profile.
+    if ((pg_payment_provider_key($order['payment_driver'] ?? '') === '')
+        && ((string) ($order['payment_method'] ?? '') === 'Credit/Debit Card')
+        && (strpos(trim((string) ($order['transaction_id'] ?? '')), 'ch_') === 0)) {
+        return true;
+    }
+
+    if (pg_payment_provider_known($order) === '') {
+        return false;
+    }
+
+    return $placing ? ((string) $recurring_mode === '') : ((string) $recurring_mode !== 'psp');
+}
+
+/**
+ * The lines of an order that still have a payment to come and nothing to
+ * charge it: no recurring profile, no subscription, and more payments than the
+ * order itself took. Pure.
+ *
+ * @param array $lines      pg_order_receipt_note_lines(), subscription_id with
+ *                          them when known
+ * @param int   $order_date
+ * @param bool  $charged    the order took a payment: only lines sold with a
+ *                          schedule count, as a product may have become a
+ *                          subscription after the order
+ * @return array
+ */
+function pg_order_receipt_lines_to_renew(array $lines, $order_date, $charged)
+{
+    return array_values(array_filter($lines, function ($line) use ($order_date, $charged) {
+        return !($charged && ((string) ($line['recurring_payment_period'] ?? '') === ''))
+            && ((string) ($line['recurring_profile_id'] ?? '') === '')
+            && ((int) ($line['subscription_id'] ?? 0) <= 0)
+            && (pg_subscription_renewal_payments_left(array('created_at' => (int) $order_date), $line, 0) !== 0);
+    }));
+}
+
+/**
  * Whether the subscription an order sold will not renew: the store charges
- * the renewals itself, the order charged nothing and kept no card. Decided
+ * the renewals itself and the order charged nothing and kept no card, or
+ * nothing charges them on the service of the order. Decided
  * by pg_subscription_checkout_card_step(), which answers 'save_card' for a
  * card that could be kept and 'no_renewal' for none. Pure.
  *
@@ -37,15 +115,18 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
  * @param string $recurring_mode pg_payment_recurring_mode() of the order's driver
  * @param bool   $card_saved     a card was kept for the order
  * @param bool   $charged_today  the order took a payment
+ * @param bool   $renews_nothing pg_order_receipt_gateway_renews_nothing(), or
+ *                               pg_order_receipt_charge_renews_nothing() for
+ *                               an order that was charged
  * @return bool
  */
-function pg_order_receipt_will_not_renew(array $lines, $recurring_mode, $card_saved, $charged_today)
+function pg_order_receipt_will_not_renew(array $lines, $recurring_mode, $card_saved, $charged_today, $renews_nothing = false)
 {
     $held = array_filter($lines, function ($line) {
         return (int) ($line['quantity'] ?? 1) > 0;
     });
 
-    return ($recurring_mode === 'store')
+    return (($recurring_mode === 'store') || ($renews_nothing && !$card_saved))
         && (pg_subscription_checkout_card_step($held, $recurring_mode, $card_saved, $charged_today) === 'no_renewal');
 }
 
@@ -200,7 +281,8 @@ function pg_order_receipt_card_saved_text($order_id)
  * An order's lines with the units still held, for the notes.
  *
  * @param int $order_id
- * @return array rows: order_item_id, quantity, price, recurring, membership_renewal
+ * @return array rows: order_item_id, quantity, price, the schedule's columns,
+ *               recurring_profile_id, recurring, membership_renewal
  */
 function pg_order_receipt_note_lines($order_id)
 {
@@ -209,6 +291,10 @@ function pg_order_receipt_note_lines($order_id)
             order_items.id AS order_item_id,
             order_items.quantity,
             order_items.price,
+            order_items.recurring_payment_period,
+            order_items.recurring_number_of_payments,
+            order_items.recurring_start_date,
+            order_items.recurring_profile_id,
             products.recurring,
             products.membership_renewal
         FROM order_items
@@ -229,22 +315,29 @@ function pg_order_receipt_note_lines($order_id)
  * subscription row has its card.
  *
  * @param int        $order_id
- * @param array|null $lines pg_order_receipt_note_lines() when already read
+ * @param array|null $lines   pg_order_receipt_note_lines() when already read
+ * @param bool       $placing the order is being completed by this request, so
+ *                            its subscriptions are not made yet
  * @return bool
  */
-function pg_order_receipt_no_renewal($order_id, $lines = null)
+function pg_order_receipt_no_renewal($order_id, $lines = null, $placing = false)
 {
     $order_id = (int) $order_id;
-    $order = db_item("SELECT status, total, payment_method FROM orders WHERE id = '$order_id'");
+    $order = db_item("SELECT status, total, payment_method, transaction_id, order_date" . pg_payment_provider_select() . " FROM orders WHERE id = '$order_id'");
 
-    if (!is_array($order) || !in_array((string) $order['status'], array('complete', 'exported'), true) || ((int) $order['total'] > 0)) {
+    if (!is_array($order) || !in_array((string) $order['status'], array('complete', 'exported'), true)) {
         return false;
     }
 
-    $lines = is_array($lines) ? $lines : pg_order_receipt_note_lines($order_id);
+    $charged = (int) $order['total'] > 0;
+    $lines = pg_order_receipt_lines_to_renew(is_array($lines) ? $lines : pg_order_receipt_note_lines($order_id), (int) $order['order_date'], $charged);
 
     if (!pg_subscription_checkout_priced_lines($lines)) {
         return false;
+    }
+
+    if ($charged) {
+        return pg_order_receipt_charged_no_renewal($order_id, $order, $lines, $placing);
     }
 
     $driver = pg_payment_order_driver((string) $order['payment_method']);
@@ -253,7 +346,49 @@ function pg_order_receipt_no_renewal($order_id, $lines = null)
         || (pg_subscriptions_ready() && ((int) db_value("SELECT COUNT(*) FROM subscriptions WHERE order_id = '$order_id'") > 0))
         || ((int) db_value("SELECT COUNT(*) FROM order_items WHERE (order_id = '$order_id') AND (recurring_profile_id <> '')") > 0);
 
-    return pg_order_receipt_will_not_renew($lines, ($driver !== '') ? pg_payment_recurring_mode($driver) : '', $card_saved, false);
+    $recurring_mode = ($driver !== '') ? pg_payment_recurring_mode($driver) : '';
+    $gateway = defined('ECOMMERCE_PAYMENT_GATEWAY') ? (string) ECOMMERCE_PAYMENT_GATEWAY : '';
+
+    return pg_order_receipt_will_not_renew($lines, $recurring_mode, $card_saved, false,
+        pg_order_receipt_gateway_renews_nothing($order['payment_method'], $gateway, $driver, $recurring_mode));
+}
+
+/**
+ * pg_order_receipt_no_renewal() for an order that was charged.
+ *
+ * @param int   $order_id
+ * @param array $order   payment_method, transaction_id, payment_driver,
+ *                       order_date
+ * @param array $lines   pg_order_receipt_lines_to_renew()
+ * @param bool  $placing as there
+ * @return bool
+ */
+function pg_order_receipt_charged_no_renewal($order_id, array $order, array $lines, $placing)
+{
+    $order_id = (int) $order_id;
+    $service = pg_payment_provider_known($order);
+
+    if (!pg_order_receipt_charge_renews_nothing($order, ($service !== '') ? pg_payment_recurring_mode($service) : '', $placing)) {
+        return false;
+    }
+
+    if (pg_subscriptions_ready()) {
+        // A renewal's own order repeats the line of the subscription it was
+        // charged for.
+        if ((int) db_value("SELECT COUNT(*) FROM subscription_events WHERE (order_id = '$order_id') AND (kind = 'renewed')") > 0) {
+            return false;
+        }
+
+        $rows = array_column((array) db_items("SELECT id, order_item_id FROM subscriptions WHERE order_id = '$order_id'"), 'id', 'order_item_id');
+
+        foreach ($lines as $index => $line) {
+            $lines[$index]['subscription_id'] = (int) ($rows[(int) $line['order_item_id']] ?? 0);
+        }
+
+        $lines = pg_order_receipt_lines_to_renew($lines, (int) $order['order_date'], true);
+    }
+
+    return pg_order_receipt_will_not_renew($lines, '', false, true, true);
 }
 
 /**
@@ -275,7 +410,8 @@ function pg_order_receipt_notes($order_id)
         return $notes;
     }
 
-    $notes['no_renewal'] = pg_order_receipt_no_renewal($order_id, $lines);
+    // The e-mails are drawn while the order is being placed.
+    $notes['no_renewal'] = pg_order_receipt_no_renewal($order_id, $lines, pg_order_receipt_audience() !== 'screen');
     $notes['card_saved'] = pg_subscription_checkout_priced_lines($lines) ? pg_order_receipt_card_saved_text($order_id) : '';
 
     // Membership days that wait for the payment have not been given yet.
@@ -520,7 +656,7 @@ function pg_order_receipt_no_renewal_text(array $notes)
 }
 
 /**
- * What the receipt says about the renewals of an order that charged nothing:
+ * What the receipt says about the renewals of an order that sold a subscription:
  * that there are none, or the card that was saved for them and when it is
  * charged.
  *
@@ -545,13 +681,18 @@ function pg_order_receipt_renewal_text(array $notes)
  */
 function pg_order_receipt_no_renewal_notify($order_id, $order_number)
 {
-    if (!pg_order_receipt_no_renewal($order_id)) {
+    if (!pg_order_receipt_no_renewal($order_id, null, true)) {
         return false;
     }
 
-    log_activity(pg_log_lang(array(
-        'string' => 'Order #{var:1} has no card for its subscription, so the subscription will not renew.',
-        'vars'   => array((string) $order_number))));
+    // Two literal sentences: the language tools read the source.
+    log_activity(((int) db_value("SELECT total FROM orders WHERE id = '" . (int) $order_id . "'") > 0)
+        ? pg_log_lang(array(
+            'string' => 'Order #{var:1} was paid, but nothing charges the next payments of its subscription, so the subscription will not renew.',
+            'vars'   => array((string) $order_number)))
+        : pg_log_lang(array(
+            'string' => 'Order #{var:1} has no card for its subscription, so the subscription will not renew.',
+            'vars'   => array((string) $order_number))));
 
     create_notification(array(
         'action'   => 'subscription_no_card',
@@ -572,11 +713,15 @@ function pg_order_receipt_no_renewal_notify($order_id, $order_number)
  */
 function pg_order_receipt_no_renewal_notice($order_id)
 {
-    return pg_order_receipt_no_renewal($order_id)
-        ? pg_order_access_waiting_alert(
-            'bi-credit-card-2-front',
-            lang('The subscription will not renew'),
-            '',
-            lang('Nothing was charged when this order was placed, so no card was saved for the subscription.'))
-        : '';
+    if (!pg_order_receipt_no_renewal($order_id)) {
+        return '';
+    }
+
+    return pg_order_access_waiting_alert(
+        'bi-credit-card-2-front',
+        lang('The subscription will not renew'),
+        '',
+        ((int) db_value("SELECT total FROM orders WHERE id = '" . (int) $order_id . "'") > 0)
+            ? lang('This order was paid, but nothing charges the next payments of the subscription. Please collect them from the customer yourself.')
+            : lang('Nothing was charged when this order was placed, so no card was saved for the subscription.'));
 }

@@ -330,9 +330,11 @@ function pg_product_attribute_options_of($id)
  * @param string $label
  * @param array  $options checked options (label, no_value)
  * @param int    $user_id who made it
+ * @param bool   $several a product can have several of its options
+ *                        (product_attribute_several.php)
  * @return int its id, 0 when it was not written
  */
-function pg_product_attribute_create($name, $label, $options, $user_id)
+function pg_product_attribute_create($name, $label, $options, $user_id, $several = false)
 {
     db("INSERT INTO product_attributes (name, label, created_user_id, created_timestamp, last_modified_user_id, last_modified_timestamp)
         VALUES ('" . e(trim((string) $name)) . "', '" . e((string) $label) . "', '" . (int) $user_id . "', UNIX_TIMESTAMP(), '" . (int) $user_id . "', UNIX_TIMESTAMP())");
@@ -340,6 +342,11 @@ function pg_product_attribute_create($name, $label, $options, $user_id)
 
     if ($id <= 0) {
         return 0;
+    }
+
+    // Nothing uses a new attribute yet, so its mark meets no refusal.
+    if ($several) {
+        pg_product_attribute_several_save($id, true);
     }
 
     $sort_order = 0;

@@ -110,7 +110,7 @@ function pg_order_files_named(array $rows, $order_number)
  *
  * @param int $order_id
  * @return array file_id, file_name, stored, attachment, folder_id,
- *               erp_doc_type, field_name, product_name, line_number
+ *               field_name, product_name, line_number
  */
 function pg_order_file_rows($order_id)
 {
@@ -137,8 +137,7 @@ function pg_order_file_rows($order_id)
             files.id AS stored_id,
             files.name AS file_name,
             files.attachment,
-            files.folder AS folder_id,
-            files.erp_doc_type
+            files.folder AS folder_id
         FROM form_data
         INNER JOIN order_items ON order_items.id = form_data.order_item_id
         LEFT JOIN form_fields ON form_fields.id = form_data.form_field_id
@@ -179,7 +178,6 @@ function pg_order_file_rows($order_id)
             'stored' => $stored,
             'attachment' => (int) $answer['attachment'],
             'folder_id' => (int) $answer['folder_id'],
-            'erp_doc_type' => (string) $answer['erp_doc_type'],
             'field_name' => ((string) $answer['answer_name'] !== '') ? (string) $answer['answer_name'] : (string) $answer['field_name'],
             'product_name' => $line['name'],
             'line_number' => $line['number'],
@@ -256,38 +254,34 @@ function pg_order_files_button($order_id, $order_number)
 }
 
 /**
- * Whether get_file.php decides this file by its order at all: an ERP
- * document, a file of a Workspace channel or note and a file that is no
- * upload go by rules of their own there, so the zip leaves them out. Pure.
+ * The files among an order's the person asking may open, by the one rule
+ * every door that hands a file on asks (pg_files_open()).
  *
- * @param array $row               one of pg_order_file_rows()
- * @param array $workspace_folders pg_order_file_workspace_folders()
- * @return bool
+ * @param array      $rows   pg_order_file_rows()
+ * @param array|null $person as pg_files_open() takes it
+ * @return array file id => true
  */
-function pg_order_file_by_order(array $row, array $workspace_folders)
+function pg_order_files_opening(array $rows, $person = null)
 {
-    return $row['stored'] && ($row['attachment'] === 1) && ($row['erp_doc_type'] === '')
-        && !in_array($row['folder_id'], $workspace_folders, true);
-}
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_open.php');
 
-/**
- * Those of the files' folders that belong to a Workspace channel or note.
- *
- * @param array $rows pg_order_file_rows()
- * @return int[]
- */
-function pg_order_file_workspace_folders(array $rows)
-{
-    $folders = array_filter(array_unique(array_map('intval', array_column($rows, 'folder_id'))));
-    $found = array();
+    $files = array();
 
-    foreach (array('ws_channels', 'ws_notes') as $table) {
-        if ($folders && pg_schema_has($table, 'folder_id')) {
-            $found = array_merge($found, (array) db_values("SELECT folder_id FROM " . $table . " WHERE folder_id IN (" . implode(',', $folders) . ")"));
+    foreach ($rows as $row) {
+        if ($row['stored']) {
+            $files[] = array('id' => $row['file_id'], 'name' => $row['file_name'], 'folder_id' => $row['folder_id'], 'attachment' => $row['attachment']);
         }
     }
 
-    return array_map('intval', $found);
+    $opening = array();
+
+    foreach (pg_files_open($files, $person) as $id => $answer) {
+        if ($answer['open']) {
+            $opening[$id] = true;
+        }
+    }
+
+    return $opening;
 }
 
 /**
@@ -339,22 +333,23 @@ function pg_order_files_zip(array $files, $zip_path, $path_of)
 }
 
 /**
- * A file's description as Files shows it to this person: that of a product
- * form's file holds the name the customer's own file had, so someone who may
- * open neither the order nor the file reads none. Such files are asked for
- * only for a person without the commerce right.
+ * A file's description as Files shows it to this person: that of an upload
+ * can hold the name the customer's own file had, so a basic user who may not
+ * open the file (pg_file_refused()) reads none.
  *
  * @param array $file id, attachment, description
- * @param array $user role, manage_ecommerce
+ * @param array $user id, role
  * @return string
  */
 function pg_order_file_description(array $file, array $user)
 {
     $description = (string) $file['description'];
 
-    if (($description === '') || ((int) ($file['attachment'] ?? 0) !== 1) || ((int) $user['role'] < 3) || !empty($user['manage_ecommerce'])) {
+    if (($description === '') || ((int) ($file['attachment'] ?? 0) !== 1) || ((int) $user['role'] < 3)) {
         return $description;
     }
 
-    return ((int) db_value("SELECT COUNT(*) FROM form_data WHERE (file_id = '" . (int) $file['id'] . "') AND (form_id = '0') AND (order_item_id > 0)") > 0) ? '' : $description;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_open.php');
+
+    return pg_file_refused((int) $file['id'], $user) ? '' : $description;
 }

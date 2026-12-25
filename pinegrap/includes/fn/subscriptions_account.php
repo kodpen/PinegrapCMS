@@ -15,8 +15,8 @@
  *                 next_charge_at; the renewal job ends it on that date
  *                 (pg_subscription_cancelled_ends_run()). No refund or
  *                 proration.
- *   update_card   a running row: the payment service's own card page,
- *                 through the driver's update_card()
+ *   update_card   a running row: the payment service's own card page
+ *                 (includes/fn/subscription_card_move.php)
  *   address       a running row: where its renewals are delivered
  *                 (includes/fn/subscription_address_account.php)
  *
@@ -203,7 +203,7 @@ function pg_subscription_customer_io()
         'unlock' => function ($id) {
             db_value("SELECT RELEASE_LOCK('" . e('pg_subscription_renewal_' . (int) $id) . "')");
         },
-    );
+    ) + pg_subscription_card_move_io();
 }
 
 /**
@@ -215,9 +215,8 @@ function pg_subscription_customer_io()
  * @param string $return_url where the payment service's card page sends the
  *                           customer back (absolute)
  * @param array|null $io     stand-ins for tests; null for the database
- * @return array result: done, redirect, not_found, refused, failed, or shop
- *               (the card page stays closed until the shop puts its own keys
- *               right); url: the card page for redirect
+ * @return array result: done, not_found, refused, or for the card page what
+ *               pg_subscription_card_open() answers; url: the card page
  */
 function pg_subscription_customer_action($user_id, $id, $action, $return_url, $io = null)
 {
@@ -239,28 +238,7 @@ function pg_subscription_customer_action($user_id, $id, $action, $return_url, $i
     $action = (string) $action;
 
     if ($action === 'update_card') {
-        if (pg_subscription_renewal_wait_reason($row, $io) !== '') {
-            return array('result' => 'shop', 'url' => '');
-        }
-
-        $driver_row = pg_subscription_driver_row($row);
-        $driver_row['return_url'] = (string) $return_url;
-        $first = isset($io['first_order']) ? call_user_func($io['first_order'], $row) : null;
-
-        if (is_array($first) && isset($first['order'])) {
-            $driver_row['order'] = $first['order'];
-        }
-
-        $answer = $io['call']((string) $row['driver'], 'update_card', $driver_row);
-        $url = (string) ($answer['redirect_url'] ?? '');
-
-        if (empty($answer['success']) || (preg_match('~^https://~i', $url) !== 1)) {
-            return array('result' => (pg_subscription_renewal_keys_refused($answer) !== '') ? 'shop' : 'failed', 'url' => '');
-        }
-
-        $io['event']((int) $row['id'], 'card_update_opened', 'customer');
-
-        return array('result' => 'redirect', 'url' => $url);
+        return pg_subscription_card_open($row, $return_url, $io);
     }
 
     if (!pg_subscription_store_move($row, $action, 'customer', $io)) {
@@ -452,7 +430,12 @@ function pg_subscription_customer_event_label($kind)
         case 'address_cleared':
             return lang('Delivery address set back to the first order\'s');
         case 'card_update_opened':
+        case 'card_move_opened':
             return lang('Card update opened');
+        case 'card_moved':
+            return lang('New card saved');
+        case 'card_move_dropped':
+            return lang('New card not used');
         case 'price_notice':
             return lang('Price change notice');
         case 'vat_check':

@@ -254,17 +254,52 @@ function test_check_in_screen_source()
 	pg_assert_false(strpos($script, 'innerHTML') !== false, 'the script writes text only');
 }
 
-function test_check_in_picks_keep_the_newest_dates_under_the_cap()
+// A row of pg_check_in_picks_groups_sql(): an event of half an hour, daily
+// but on Mondays, with places of its own on every date.
+function check_in_test_sold($event_id, $number, array $more = array())
 {
-	// The pick list reads at most 500 event dates and drops the ended ones
-	// afterwards; without an order the oldest dates filled the 500 and a
-	// new event never reached the list.
+	return $more + array(
+		'calendar_event_id' => $event_id, 'recurrence_number' => $number,
+		'start_time' => '2027-02-02 10:00:00', 'end_time' => '2027-02-02 10:30:00',
+		'recurrence' => 1, 'separate_reservations' => 1, 'recurrence_type' => 'day', 'recurrence_month_type' => 'day_of_the_month',
+		'recurrence_day_sun' => 1, 'recurrence_day_mon' => 0, 'recurrence_day_tue' => 1, 'recurrence_day_wed' => 1,
+		'recurrence_day_thu' => 1, 'recurrence_day_fri' => 1, 'recurrence_day_sat' => 1,
+	);
+}
+
+function test_check_in_picks_keep_the_nearest_dates_under_the_cap()
+{
 	$sql = pg_check_in_picks_groups_sql();
 
-	pg_assert_contains('GROUP BY calendar_event_id, recurrence_number', $sql, 'one row per event date');
+	pg_assert_contains('SELECT DISTINCT calendar_event_id, recurrence_number', $sql, 'one row per event date');
 	pg_assert_contains("(state <> 'void')", $sql, 'void tickets left out');
-	pg_assert_contains('ORDER BY MAX(id) DESC', $sql, 'the dates sold most lately first');
-	pg_assert_true(strpos($sql, 'ORDER BY') < strpos($sql, 'LIMIT 500'), 'ordered before the cap');
+	pg_assert_false(strpos($sql, 'LIMIT') !== false, 'the cap comes after the ended dates are dropped');
+
+	// Two entries a day for thirty days, sold in no order of their dates.
+	$rows = array();
+
+	foreach (array(7, 8) as $event_id) {
+		for ($number = 0; $number < 30; $number++) {
+			$rows[] = check_in_test_sold($event_id, $number, ($event_id === 8) ? array('start_time' => '2027-02-02 10:30:00', 'end_time' => '2027-02-02 11:00:00') : array());
+		}
+	}
+
+	$name = function ($row) {
+		return $row['calendar_event_id'] . '-' . $row['recurrence_number'];
+	};
+	// Tuesday 9 February, 10:15: the museum was closed on Monday the 8th, so
+	// Sunday the 7th is date 5 and Tuesday the 9th is date 6.
+	$now = strtotime('2027-02-09 10:15:00');
+
+	pg_assert_same(array('7-6', '8-6', '7-7', '8-7'), array_map($name, pg_check_in_picks_nearest($rows, $now - 86400, 4)));
+	pg_assert_same(48, count(pg_check_in_picks_nearest($rows, $now - 86400, 500)), 'six days are over');
+
+	// A series that shares its places is kept, and so is an event that does
+	// not repeat, on its own day.
+	$rows[] = check_in_test_sold(9, 0, array('separate_reservations' => 0, 'start_time' => '2026-01-01 10:00:00', 'end_time' => '2026-01-01 11:00:00'));
+	$rows[] = check_in_test_sold(10, 0, array('recurrence' => 0, 'start_time' => '2027-02-09 09:00:00', 'end_time' => '2027-02-09 09:30:00'));
+	$rows[] = check_in_test_sold(11, 0, array('recurrence' => 0, 'start_time' => '2027-02-01 09:00:00', 'end_time' => '2027-02-01 09:30:00'));
+	pg_assert_same(array('9-0', '10-0', '7-6'), array_map($name, pg_check_in_picks_nearest($rows, $now - 86400, 3)));
 }
 
 function test_check_in_lost_write_answers_from_the_row_read_again()
@@ -486,6 +521,12 @@ function test_check_in_search_by_full_name_phone_and_order_number()
 	$phone = pg_check_in_list_sql($pick, array('q' => '0532 111 22 33'), false, '');
 	pg_assert_contains('orders.billing_phone_number', $phone['sql'], 'the buyer\'s phone');
 	pg_assert_contains("'mobile_phone'", $phone['sql'], 'and the guest\'s on the form');
+	pg_assert_true(defined('PG_CHECK_IN_PHONE_FIELD_PATTERN') && in_array(PG_CHECK_IN_PHONE_FIELD_PATTERN, $phone['params'], true), 'a product form maps no field to a contact, so a field named for a phone counts');
+
+	foreach (array('phone' => 1, 'attendee_phone' => 1, 'mobile-number' => 1, 'telefon' => 1, 'cep_telefonu' => 1, 'microphone' => 0, 'hotel' => 0) as $field => $is) {
+		pg_assert_same($is, preg_match('/' . PG_CHECK_IN_PHONE_FIELD_PATTERN . '/', $field), $field);
+	}
+
 	pg_assert_true(in_array('%5321112233%', $phone['params'], true), 'by its digits');
 	pg_assert_same(substr_count($phone['sql'], '?'), count($phone['params']), 'a value for each mark');
 

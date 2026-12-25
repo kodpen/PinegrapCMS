@@ -530,7 +530,7 @@ function api_orders_list_where($params, $statuses) {
 
 	if (isset($params['email']) && $params['email'] !== '') {
 
-		$where[] = "orders.billing_email_address = '" . escape(pg_email_address_from_query($params['email'])) . "'";
+		$where[] = pg_email_address_sql('orders.billing_email_address', pg_email_address_from_query($params['email']));
 
 	}
 
@@ -1968,6 +1968,34 @@ function api_order_document_schema() {
 
 }
 
+// The stock changes of a call as the answer and a rehearsal list them.
+// quantity is signed; location_id is null on a site without stock locations.
+function api_return_stock_moves_present($changes) {
+
+	$moves = array();
+
+	foreach ((array)$changes as $change) {
+
+		if ((int)$change['delta'] === 0) {
+
+			continue;
+
+		}
+
+		$moves[] = array(
+			'order_item_id' => (int)$change['item_id'],
+			'product_id'    => (int)$change['product_id'],
+			'location_id'   => ((int)$change['location_id'] > 0) ? (int)$change['location_id'] : null,
+			'quantity'      => (int)$change['delta'],
+			'fit'           => (bool)$change['fit']
+		);
+
+	}
+
+	return $moves;
+
+}
+
 // A customer return (includes/fn/returns.php): one request to send back goods
 // of one delivery of the order, as pg_return_load() and pg_returns_of_order()
 // read it. The lines are the order's own line ids and how many of each go
@@ -1993,8 +2021,14 @@ function api_order_return_present($row, $reasons = null, $windows = array()) {
 	foreach ((array)(isset($row['items']) ? $row['items'] : array()) as $item) {
 
 		$items[] = array(
-			'order_item_id' => (int)$item['order_item_id'],
-			'quantity'      => (int)$item['quantity']
+			'order_item_id'   => (int)$item['order_item_id'],
+			'quantity'        => (int)$item['quantity'],
+			// How many of them were found fit for sale, null while nobody has
+			// said, and the stock location that took them.
+			'fit_quantity'    => isset($item['fit_quantity']) ? (int)$item['fit_quantity'] : null,
+			'fit_location_id' => !empty($item['fit_location_id']) ? (int)$item['fit_location_id'] : null,
+			// Which pieces of the line, null while it was not said.
+			'pieces'          => !empty($item['pieces']) ? $item['pieces'] : null
 		);
 
 	}
@@ -2016,6 +2050,8 @@ function api_order_return_present($row, $reasons = null, $windows = array()) {
 		'carrier_code'    => (string)$row['carrier_code'],
 		'tracking_number' => (string)$row['tracking_number'],
 		'items'           => $items,
+		// What this call moved in the stock (POST /returns/{id}), empty on a read.
+		'stock_moves'     => api_return_stock_moves_present(isset($row['stock_moves']) ? $row['stock_moves'] : array()),
 		'requested_at'    => api_time($row['requested_at']),
 		'decided_at'      => api_time($row['decided_at']),
 		'shipped_at'      => api_time($row['shipped_at']),
@@ -2171,16 +2207,21 @@ function api_orders_returns($params) {
 // model's to judge (pg_return_check_lines()), so the API and My Account meet
 // one set of refusals. An empty list is the model's too.
 //
-// Returns ok, error and quantities.
+// pieces, when given, is a list of the line's unit numbers; which of them may
+// come back is the model's too (pg_return_pieces_check()).
+//
+// Returns ok, error, quantities and pieces (order item id => numbers).
 function api_order_returns_lines($items) {
 
 	$refuse = function ($error) {
 
-		return array('ok' => false, 'error' => $error, 'quantities' => array());
+		return array('ok' => false, 'error' => $error, 'quantities' => array(), 'pieces' => array());
 
 	};
 
 	$quantities = array();
+
+	$pieces = array();
 
 	foreach ((array)$items as $item) {
 
@@ -2209,9 +2250,21 @@ function api_order_returns_lines($items) {
 
 		$quantities[(int)$line] = $item['quantity'];
 
+		if (isset($item['pieces'])) {
+
+			$pieces[(int)$line] = pg_return_pieces_list($item['pieces']);
+
+			if (!is_array($item['pieces']) || (count($pieces[(int)$line]) !== count($item['pieces']))) {
+
+				return $refuse(lang('pieces is a list of different whole numbers of 1 or more.'));
+
+			}
+
+		}
+
 	}
 
-	return array('ok' => true, 'error' => '', 'quantities' => $quantities);
+	return array('ok' => true, 'error' => '', 'quantities' => $quantities, 'pieces' => $pieces);
 
 }
 
@@ -2360,6 +2413,7 @@ function api_orders_returns_create($params) {
 	$options = array(
 		'source'         => 'api',
 		'user_id'        => (int)$app['owner']['id'],
+		'pieces'         => $lines['pieces'],
 		'customer_rules' => (isset($params['customer_rules']) && $params['customer_rules'])
 	);
 
@@ -2461,8 +2515,18 @@ function api_order_return_schema() {
 		'carrier_code'    => 'string',
 		'tracking_number' => 'string',
 		'items'           => array(array(
+			'order_item_id'   => 'integer',
+			'quantity'        => 'integer',
+			'fit_quantity'    => 'integer?',
+			'fit_location_id' => 'integer?',
+			'pieces'          => 'integer[]?'
+		)),
+		'stock_moves'     => array(array(
 			'order_item_id' => 'integer',
-			'quantity'      => 'integer'
+			'product_id'    => 'integer',
+			'location_id'   => 'integer?',
+			'quantity'      => 'integer',
+			'fit'           => 'boolean'
 		)),
 		'requested_at'    => 'datetime',
 		'decided_at'      => 'datetime?',

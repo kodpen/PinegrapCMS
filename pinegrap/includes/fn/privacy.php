@@ -29,7 +29,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * An e-mail address in the one form the person token is made from: trimmed
- * and lower-cased. Anything that is not one address comes back empty.
+ * and lower-cased, its domain in the one spelling (pg_email_one_spelling()).
+ * Anything that is not one address comes back empty.
  *
  * @param mixed $email
  * @return string
@@ -40,7 +41,7 @@ function pg_privacy_normalize_email($email)
         return '';
     }
 
-    $email = mb_strtolower(trim($email), 'UTF-8');
+    $email = mb_strtolower(pg_email_one_spelling(trim($email)), 'UTF-8');
 
     if (($email === '') || (strlen($email) > 254) || preg_match('/[\s<>,;"]/u', $email)) {
         return '';
@@ -595,10 +596,8 @@ function pg_consent_contact_opt_in($asked, $new_contact, $answer)
  * while its tree draws the box, and nothing without it. Without 'true' the
  * contact is not written, or starts at 0 when the checkout made it
  * (pg_consent_contact_opt_in()). A custom billing
- * information or express order layout edited to leave the box out still
- * posts 'true', because the server prints the marker from the contact, not
- * from the layout: its post looks like an unticked box, so its 0 is
- * recorded as a refusal. While staff are ghosting, the box is answered by
+ * information or express order layout edited to leave the box out posts ''
+ * (pg_layout_opt_in_marker()). While staff are ghosting, the box is answered by
  * the staff member, not by the customer.
  *
  * @param mixed $opt_in_displayed  the posted opt_in_displayed
@@ -852,7 +851,8 @@ function pg_consent_sms_contact_known($contact_id)
  * A column not listed is kept: amounts, dates, statuses, products, payment
  * and carrier references, the country (tax reports read it). An entry keyed
  * otherwise than its table names it in 'table'; one that replaces only a
- * part of the inventory's categories names that part in 'categories'.
+ * part of the inventory's categories names that part in 'categories'. An
+ * entry with 'files' has no table: that function finds and removes.
  *
  * @return array  key => find, action, fields, and table when it is not the key
  */
@@ -1082,6 +1082,11 @@ function pg_privacy_erase_tables()
         // The revisions of every item the erasure deletes or blanks: an old
         // copy would still hold what the record no longer does.
         'record_revisions'             => array('find' => array('form_id' => 'revision_form_ids'), 'action' => 'delete', 'fields' => array()),
+        // The files an import of corrected records keeps to undo it hold the
+        // records as they were (includes/fn/record_import_erase.php). No
+        // table: the entry's function counts the files and takes out of them
+        // the same records whose revisions go.
+        'record_imports'               => array('files' => 'pg_record_import_erase', 'find' => array('form_id' => 'revision_form_ids'), 'action' => 'delete', 'fields' => array()),
         'files'                        => array('find' => array('id' => 'file_ids'), 'action' => 'delete', 'fields' => array()),
         // A field of somebody else's record that holds the person's address
         // (a colleague's e-mail, a gift recipient) loses only that value.
@@ -1410,6 +1415,7 @@ function pg_privacy_erase_labels()
         'ws_wtable_added'              => lang('Data table rows a flow added for the submissions'),
         'ws_wtable_bin_added'          => lang('Deleted Data table rows a flow had added for the submissions'),
         'record_revisions'             => lang('Item revisions'),
+        'record_imports'               => lang('Copies of the records in import files (number of files)'),
         'files'                        => lang('Uploaded files'),
         'form_data_cells'              => lang('Form answers holding the address'),
         'form_data'                    => lang('Form answers'),
@@ -1486,6 +1492,14 @@ function pg_privacy_erase_where(array $find, array $scope, $table = '')
     $meant = isset($scope['meant']) ? $scope['meant'] : null;
 
     foreach ($find as $column => $key) {
+        // A phone number goes by a tick of its own (pg_privacy_number_meant()).
+        if (isset($scope['number_meant']) && in_array($key, array('phones', 'feedback_hashes'), true)) {
+            $conditions[] = ($table === '') ? '' : (($key === 'phones')
+                ? pg_privacy_address_where($table, $column, $scope['phones'], $scope['number_meant'])
+                : pg_privacy_feedback_where($scope['emails'], $scope['phones'], $meant, $scope['number_meant']));
+            continue;
+        }
+
         if (is_array($meant)) {
             if (isset($scope['own'][$key])) {
                 $conditions[] = ($table === '') ? '' : pg_privacy_address_where($table, $column, (array) $scope[$key], array('own' => $scope['own'][$key]) + $meant);
@@ -1576,6 +1590,29 @@ function pg_privacy_customer_keys(array $emails, array $contact_ids)
 }
 
 /**
+ * The person's orders. A counter sale keeps the cashier in user_id and its
+ * buyer in contact_id, so the person's account finds only the orders it
+ * placed itself.
+ *
+ * @param array $scope  contact_ids, user_ids, emails; with a shared address
+ *                      also meant and own
+ * @return int[]
+ */
+function pg_privacy_erase_order_ids(array $scope)
+{
+    $mine = pg_privacy_erase_where(array('contact_id' => 'contact_ids', 'billing_email_address' => 'emails'), $scope, 'orders');
+    $by_user = _pg_privacy_export_in('user_id', $scope['user_ids']);
+
+    if (($by_user !== '') && pg_schema_has('orders', 'type')) {
+        $by_user = "(" . $by_user . " AND (type <> 'local'))";
+    }
+
+    $where = _pg_privacy_export_any(array($mine, $by_user));
+
+    return ($where !== '') ? _pg_privacy_export_ids(db_values("SELECT id FROM orders WHERE " . $where)) : array();
+}
+
+/**
  * Everything an erasure works on: the person as pg_privacy_export_find()
  * puts them together, their person tokens and mobile numbers, and the ids
  * of the records tied to them. ERP accounts are the person's only when
@@ -1653,20 +1690,7 @@ function pg_privacy_erase_scope(array $found)
         $scope['own'] = array('emails' => $meant['own'], 'tokens' => array_values(array_filter(array_map('pg_privacy_person_token', $meant['own']), 'strlen')), 'phones' => array(), 'feedback_hashes' => array());
     }
 
-    // A counter sale keeps the cashier in user_id and its buyer in contact_id,
-    // so the person's account finds only the orders it placed itself.
-    $mine = pg_privacy_erase_where(array('contact_id' => 'contact_ids', 'billing_email_address' => 'emails'), $scope, 'orders');
-    $by_user = _pg_privacy_export_in('user_id', $scope['user_ids']);
-
-    if (($by_user !== '') && pg_schema_has('orders', 'type')) {
-        $by_user = "(" . $by_user . " AND (type <> 'local'))";
-    }
-
-    $where = _pg_privacy_export_any(array($mine, $by_user));
-
-    if ($where !== '') {
-        $scope['order_ids'] = _pg_privacy_export_ids(db_values("SELECT id FROM orders WHERE " . $where));
-    }
+    $scope['order_ids'] = pg_privacy_erase_order_ids($scope);
 
     // Form submissions are the person's by their contact, or when their
     // account sent them from the site for nobody else
@@ -1706,8 +1730,8 @@ function pg_privacy_erase_scope(array $found)
     if ($scope['emails'] && pg_schema_has('record_revisions', 'source')) {
         $likes = array();
 
-        foreach (pg_record_revision_value_patterns($scope['emails']) as $pattern) {
-            $likes[] = "values_json LIKE '" . e($pattern) . "'";
+        foreach (pg_record_revision_value_patterns(pg_email_spellings($scope['emails'])) as $pattern) {
+            $likes[] = "CAST(LOWER(values_json) AS BINARY) LIKE CAST('" . e($pattern) . "' AS BINARY)";
         }
 
         if ($likes) {
@@ -1795,10 +1819,8 @@ function pg_privacy_erase_scope(array $found)
 
     $scope['phones'] = pg_privacy_export_phones($rows);
 
-    if (is_array($meant)) {
-        $scope['own']['phones'] = pg_privacy_people_own($scope['phones'], $meant['others_phones']);
-        $scope['own']['feedback_hashes'] = pg_feedback_person_hashes(array_merge($meant['own'], $scope['own']['phones']));
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_numbers.php');
+    $scope['number_meant'] = pg_privacy_number_meant($found, $scope['phones']);
 
     // Satisfaction survey answers are found by the hash of the address or
     // number they went to, as well as by the contact.
@@ -1991,7 +2013,7 @@ function _pg_privacy_erase_document_mail_rows(array $scope)
     $own = $own ? '(' . implode(' OR ', $own) . ')' : '(1 = 0)';
     $where = array($own);
 
-    foreach ($scope['plain_emails'] as $email) {
+    foreach (pg_email_spellings($scope['plain_emails']) as $email) {
         $where[] = "(LOCATE('" . e($email) . "', to_address) > 0)";
     }
 
@@ -2662,6 +2684,20 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
             continue;
         }
 
+        if (isset($spec['files'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_import_erase.php');
+
+            // Called with nothing to find too: an erasure ends the previews
+            // that wait, whose new lines name no record.
+            $rows = (int) $spec['files']((array) ($scope[reset($spec['find'])] ?? array()), $apply);
+
+            if ($rows > 0) {
+                $result[$key] = array('action' => $spec['action'], 'rows' => $rows);
+            }
+
+            continue;
+        }
+
         $table = isset($spec['table']) ? $spec['table'] : $key;
 
         if (!pg_schema_has($table)) {
@@ -2819,13 +2855,23 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     $result['unsure_forms'] = pg_privacy_unsure_forms($scope);
     $result['tables'] = pg_privacy_erase_run($scope, false);
     $result['left'] = pg_privacy_address_left();
+    $marks = is_array($scope['meant']) ? pg_privacy_address_marks($scope['emails'], $scope['meant']['own'], pg_privacy_address_left_by()) : array();
+
+    // The records of a shared number, left out without their tick: the line
+    // counts them, the screens say them beside the tick.
+    $left = $result['left'];
+
+    if (!empty($found['number']['left']) && !$found['number']['ticked']) {
+        $left += $found['number']['left'];
+        $marks = array_merge($marks, array_values(array_filter(array_map('pg_privacy_number_token', $found['number']['only']), 'strlen')));
+    }
 
     if (!$result['tables']) {
         $result['status'] = 'not_found';
     } elseif ($apply) {
         $result['tables'] = pg_privacy_erase_run($scope, true);
         _pg_privacy_erase_unproven_requests($scope);
-        pg_audit('erase', 'person', 0, array(), pg_privacy_erase_audit_entry($scope, $result['tables']), '');
+        pg_audit('erase', 'person', 0, array(), pg_privacy_erase_audit_entry($scope, $result['tables'], $left, $marks), '');
     }
 
     return $result;
@@ -2995,13 +3041,17 @@ function pg_privacy_erase_live_links(array $scope, $now = null)
 /**
  * The after side of an erasure's audit line: the person token (under a name
  * the trail does not mask), the ids, and the rows of each table. No address
- * and no name. Pure.
+ * and no name. With records of a shared address left out also how many
+ * (left) and the marks of those addresses: pg_privacy_address_kept() reads
+ * them. Pure.
  *
- * @param array $scope
- * @param array $tables  see pg_privacy_erase_run()
+ * @param array    $scope
+ * @param array    $tables  see pg_privacy_erase_run()
+ * @param int      $left    pg_privacy_address_left()
+ * @param string[] $marks   pg_privacy_address_marks()
  * @return array
  */
-function pg_privacy_erase_audit_entry(array $scope, array $tables)
+function pg_privacy_erase_audit_entry(array $scope, array $tables, $left = 0, array $marks = array())
 {
     $entry = array(
         'person'      => $scope['tokens'] ? (string) reset($scope['tokens']) : '',
@@ -3015,7 +3065,7 @@ function pg_privacy_erase_audit_entry(array $scope, array $tables)
         $entry[($done['action'] === 'delete') ? 'deleted' : 'anonymised'][$table] = (int) $done['rows'];
     }
 
-    return $entry;
+    return $marks ? $entry + array('left' => (int) $left, 'marks' => array_values($marks)) : $entry;
 }
 
 /**
@@ -3841,7 +3891,7 @@ function _pg_privacy_erase_shared_emails(array $emails, array $scope)
         $own = _pg_privacy_export_in($source[2], $scope[$source[3]]);
         $holds = array();
 
-        foreach ($emails as $email) {
+        foreach (pg_email_spellings($emails) as $email) {
             $holds[] = "(LOCATE('" . e($email) . "', " . $source[1] . ") > 0)";
         }
 

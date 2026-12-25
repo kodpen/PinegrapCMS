@@ -113,16 +113,18 @@ function test_api_customers_every_route_applies_the_group_rule()
 			(strpos($source, 'api_customer_owner_filter(') !== false)
 				|| (strpos($source, 'api_customer_reachable_or_fail(') !== false)
 				|| (strpos($source, 'api_customer_create_group_or_fail(') !== false)
+				|| (strpos($source, 'api_customer_subscription_row_or_fail(') !== false)
 				|| (strpos($source, 'api_customer_subscription_move_check(') !== false),
 			$route['id'] . ': ' . $route['handler'] . '() applies the group rule'
 		);
 	}
 
-	pg_assert_same(19, $found, 'list, get, hot, journey, score, wishlist, consents, subscriptions and their three moves, credit with its issue and void, allow mail, create, update and both deletes');
+	pg_assert_same(21, $found, 'list, get, hot, journey, score, wishlist, consents, subscriptions, their three moves, their addresses and the address move, credit with its issue and void, allow mail, create, update and both deletes');
 
 	pg_assert_contains('api_customer_owner_filter(', api_customers_test_function_source('api_customer_reachable_or_fail'), 'the record loader');
 	pg_assert_contains('api_customer_create_group(', api_customers_test_function_source('api_customer_create_group_or_fail'), 'the create\'s group');
-	pg_assert_contains('api_customer_reachable_or_fail(', api_customers_test_function_source('api_customer_subscription_move_check'), 'the subscription moves');
+	pg_assert_contains('api_customer_subscription_row_or_fail(', api_customers_test_function_source('api_customer_subscription_move_check'), 'the subscription moves');
+	pg_assert_contains('api_customer_reachable_or_fail(', api_customers_test_function_source('api_customer_subscription_row_or_fail'), 'the subscription a move names');
 }
 
 // Putting a contact in a group reaches only contacts the owner already reaches,

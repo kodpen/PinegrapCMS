@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/email_sql.php');
+
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // escape() asks the connection class; without a database it falls back to
@@ -97,7 +99,7 @@ function test_privacy_erase_tables_are_pinned()
 			'order_returns' => 'anonymise', 'shipment_labels' => 'anonymise', 'ad_conversion_events' => 'delete', 'gift_cards' => 'anonymise', 'order_item_gift_cards' => 'anonymise', 'store_credit' => 'anonymise', 'subscriptions' => 'anonymise', 'erp_audit_log' => 'anonymise', 'erp_accounts' => 'anonymise',
 			'erp_invoices' => 'anonymise', 'erp_quotes' => 'anonymise', 'erp_waybills' => 'anonymise', 'erp_document_mails' => 'anonymise',
 			'comments' => 'anonymise', 'prototype_comments' => 'anonymise', 'prototype_verdicts' => 'anonymise', 'prototype_link_approvers' => 'anonymise', 'remote_comments' => 'delete', 'ap_followers' => 'delete', 'ap_reactions' => 'delete', 'consent_log' => 'anonymise', 'ws_approval_guests' => 'anonymise', 'ws_events' => 'anonymise', 'ws_personal_plans' => 'anonymise', 'cart_quotes' => 'anonymise', 'privacy_requests' => 'anonymise',
-			'audit_log' => 'anonymise', 'ws_events_in' => 'delete', 'ws_scheduled_queue' => 'delete', 'ws_flow_runs_open' => 'anonymise', 'ws_flow_runs' => 'anonymise', 'ws_wtable_added' => 'delete', 'ws_wtable_bin_added' => 'delete', 'record_revisions' => 'delete', 'files' => 'delete', 'form_data_cells' => 'anonymise',
+			'audit_log' => 'anonymise', 'ws_events_in' => 'delete', 'ws_scheduled_queue' => 'delete', 'ws_flow_runs_open' => 'anonymise', 'ws_flow_runs' => 'anonymise', 'ws_wtable_added' => 'delete', 'ws_wtable_bin_added' => 'delete', 'record_revisions' => 'delete', 'record_imports' => 'delete', 'files' => 'delete', 'form_data_cells' => 'anonymise',
 			'form_data' => 'delete', 'form_signatures' => 'delete', 'form_old_address' => 'delete', 'form_old_file' => 'delete', 'seo_record' => 'delete',
 			'application_reviews' => 'delete', 'application_entries' => 'delete', 'application_reviewers' => 'anonymise',
 			'kept_forms' => 'anonymise', 'forms' => 'delete',
@@ -239,6 +241,7 @@ function test_privacy_erase_find_columns_are_pinned()
 			'ws_wtable_added' => array('id' => 'wtable_added_ids'),
 			'ws_wtable_bin_added' => array('id' => 'wtable_bin_added_ids'),
 			'record_revisions' => array('form_id' => 'revision_form_ids'),
+			'record_imports' => array('form_id' => 'revision_form_ids'),
 			'files' => array('id' => 'file_ids'),
 			'form_data_cells' => array('id' => 'cell_ids'),
 			'form_data' => array('form_id' => 'gone_form_ids', 'order_id' => 'order_ids'),
@@ -350,15 +353,15 @@ function test_privacy_erase_where_joins_the_find_columns()
 
 	pg_assert_same('(`id` IN (30, 31))', pg_privacy_erase_where(array('id' => 'order_ids'), $scope), 'ids');
 	pg_assert_same(
-		"(`user_id` IN (7) OR `email_address` IN ('ali@example.com'))",
-		pg_privacy_erase_where(array('user_id' => 'user_ids', 'email_address' => 'emails'), $scope),
+		"(`user_id` IN (7) OR `email_address` = 'ali@example.com')",
+		pg_test_email_sql_plain(pg_privacy_erase_where(array('user_id' => 'user_ids', 'email_address' => 'emails'), $scope)),
 		'id or address'
 	);
 
 	$scope['user_ids'] = array();
 	pg_assert_same(
-		"(`email_address` IN ('ali@example.com'))",
-		pg_privacy_erase_where(array('user_id' => 'user_ids', 'email_address' => 'emails'), $scope),
+		"(`email_address` = 'ali@example.com')",
+		pg_test_email_sql_plain(pg_privacy_erase_where(array('user_id' => 'user_ids', 'email_address' => 'emails'), $scope)),
 		'an empty list is left out'
 	);
 
@@ -550,7 +553,7 @@ function test_privacy_erase_scope_takes_only_the_persons_records()
 {
 	$scope = pg_test_function_source('pg_privacy_erase_scope');
 
-	pg_assert_contains("\$by_user = \"(\" . \$by_user . \" AND (type <> 'local'))\";", $scope, 'orders by account leave counter sales out');
+	pg_assert_contains("\$by_user = \"(\" . \$by_user . \" AND (type <> 'local'))\";", pg_test_function_source('pg_privacy_erase_order_ids'), 'orders by account leave counter sales out');
 	pg_assert_contains("pg_privacy_export_forms_where(\$scope['user_ids'], \$scope['contact_ids'], array(), '', \$scope['member_ids'])", $scope, 'submissions by account: the export\'s condition, sent from the site for nobody else');
 	pg_assert_false(strpos($scope, "_pg_privacy_export_in('id', _pg_privacy_export_ids(\$named))") !== false, 'no submission taken whole for a field value');
 	pg_assert_contains("SELECT id FROM form_data WHERE \" . _pg_privacy_export_in('data', \$scope['emails'])", $scope, 'fields holding the address');

@@ -72,7 +72,8 @@ function erp_bank_line_statuses()
 /**
  * Read an uploaded CSV into rows of cells: the separator is the one given, or
  * guessed from the first lines (see erp_bank_csv_separator()), and a file
- * that is not UTF-8 is read as Windows-1254, the way Turkish banks save it.
+ * that is not UTF-8 is read in the code page of the site's own language, the
+ * way the banks of its country save it (pg_text_file_encoding()).
  * The non-empty lines come back too, so the statement can keep them and be
  * split again on another separator before its columns are chosen.
  *
@@ -111,8 +112,7 @@ function erp_bank_csv_lines($path)
     }
 
     if (!mb_check_encoding($text, 'UTF-8')) {
-        $converted = function_exists('iconv') ? @iconv('Windows-1254', 'UTF-8//IGNORE', $text) : false;
-        $text = ($converted !== false) ? $converted : mb_convert_encoding($text, 'UTF-8', 'ISO-8859-9');
+        $text = pg_text_file_utf8($text, pg_text_file_encoding($text));
     }
 
     $lines = array();

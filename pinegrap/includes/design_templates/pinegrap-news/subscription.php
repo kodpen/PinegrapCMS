@@ -102,7 +102,7 @@ $sub_fx = function ($node, $effect, $delay = 0) {
 $sub_price = function ($key) use ($sub_plans) {
     $cur = (defined('BASE_CURRENCY_CODE') && strtoupper((string)BASE_CURRENCY_CODE) === 'TRY') ? 'TRY' : 'USD';
     $amount = $sub_plans[$key]['price'][$cur];
-    return $cur === 'TRY' ? '₺' . number_format($amount, 0, ',', '.') : '$' . number_format($amount, 2);
+    return $cur === 'TRY' ? pg_money_placed(number_format($amount, 0, ',', '.'), '₺') : pg_money_placed(number_format($amount, 2), '$');
 };
 
 // ── The Subscribe page ──────────────────────────────────────────────────
@@ -213,6 +213,7 @@ $sub_card = function ($key) use ($el, $link, $span, $col, $para, $bind, $icon, $
                         $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
                         $span($sub_price($key), '', lang('Price'), $bind('__reference_price')),
                     )),
+                    pg_sw_stock_note(),
                 )),
                 array('type' => 'component', 'props' => array('componentType' => 'btn', 'btnElement' => 'button', 'btnType' => 'submit',
                     'variant' => 'primary', 'text' => lang('Subscribe'), 'cssClass' => 'position-relative z-2 text-nowrap px-4',
@@ -291,6 +292,7 @@ $sub_widgets['order_view'] = array(
     'slug'     => lang('order'),
     'config'   => array('regionType' => 'order_view', 'date_format' => ''),
     'tree'     => 'starter',
+    'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
 );
 
 // A line of the receipt's totals, shown while its flag holds.
@@ -324,6 +326,7 @@ $sub_widgets['email_order'] = array(
                             $span($sub_plans['yearly']['title'], 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                             $span(' × ', 'text-body-secondary', lang('Text')),
                             $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                            pg_sw_order_event_lines(true),
                         ), $mail_style('padding:8px 0;border-bottom:1px solid #d8dfe9')),
                         $el('td', 'pe-0 text-end', lang('Total'), array(
                             $span('$80.00', '', lang('Amount'), $bind('__item_total')),

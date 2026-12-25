@@ -458,6 +458,12 @@ function erp_profitability_rate_in($percent, $fixed)
             return $out;
         }
 
+        if (($refusal = pg_money_thousandth_refusal(lang('Fixed part'), $fixed, erp_base_currency())) !== '') {
+            $out['error'] = $refusal;
+
+            return $out;
+        }
+
         $out['fixed'] = $kurus;
     }
 

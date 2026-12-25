@@ -199,22 +199,111 @@ function local_sale_account_buys($account, $walkin_id)
 }
 
 /**
+ * The contacts a counter sale may be made to, as a condition to append: every
+ * contact from the manager role up, those filed in a contact group given to
+ * the person for the user role (pg_contact_owner_sql()).
+ *
+ * @param array  $user    the operator, or the owner of the API application (id, role)
+ * @param string $column  the contact id column of the caller's query
+ * @return string '' or " AND (...)"
+ */
+function pg_local_order_contact_scope_sql($user, $column)
+{
+    if ((int) ($user['role'] ?? 3) < 3) {
+        return '';
+    }
+
+    return ' AND (' . pg_contact_owner_sql((int) ($user['id'] ?? 0), $column) . ')';
+}
+
+/**
+ * Whether a counter sale of this person may be made to a contact
+ * (pg_local_order_contact_scope_sql()).
+ *
+ * @param array $user
+ * @param int   $contact_id
+ * @return bool
+ */
+function pg_local_order_contact_open($user, $contact_id)
+{
+    $scope = pg_local_order_contact_scope_sql($user, 'contacts.id');
+
+    return ($scope === '')
+        || ((int) db_value("SELECT COUNT(*) FROM contacts WHERE contacts.id = '" . (int) $contact_id . "'" . $scope) > 0);
+}
+
+/**
+ * Whether what an ERP account keeps (its term, limit, balance, address) is
+ * shown to this person at the counter: an account linked to no contact, or to
+ * one a sale of theirs may be made to (pg_local_order_contact_open()). A sale
+ * billed to any other account, the one that holds the buyer's tax number,
+ * shows its title only.
+ *
+ * @param array $user
+ * @param int   $account_id
+ * @return bool
+ */
+function pg_local_order_account_open($user, $account_id)
+{
+    if (((int) $account_id <= 0) || (pg_local_order_contact_scope_sql($user, 'contacts.id') === '')) {
+        return true;
+    }
+
+    $contact_id = db_value("SELECT contact_id FROM erp_accounts WHERE id = '" . (int) $account_id . "' LIMIT 1");
+
+    // No answer opens nothing.
+    return is_numeric($contact_id) && (((int) $contact_id <= 0) || pg_local_order_contact_open($user, (int) $contact_id));
+}
+
+/**
+ * The customer a sale of this person is recorded for
+ * (pg_local_order_customer_read()), null for a contact it may not be made to
+ * and for an account linked to one, as for an id that is not there.
+ *
+ * @param array $user       the operator, or the owner of the API application
+ * @param int   $contact_id
+ * @param int   $account_id read only when no contact is given
+ * @param bool  $separate   the sale is not to go to the account of the number
+ * @return array|null
+ */
+function pg_local_order_customer($user, $contact_id, $account_id, $separate = false)
+{
+    $customer = pg_local_order_customer_read($contact_id, $account_id, $separate);
+
+    if (($customer !== null) && ($customer['contact_id'] > 0) && !pg_local_order_contact_open($user, $customer['contact_id'])) {
+        return null;
+    }
+
+    return $customer;
+}
+
+/**
  * The customer a sale is recorded for: a contact (with the ERP account it is
  * linked to) or, with the ERP on, an account. null when neither is found.
  *
- * @param int $contact_id
- * @param int $account_id  read only when no contact is given
+ * A contact with no account of its own is sold to the one customer account
+ * that holds its card's tax number (erp_account_match_for_contact()): a
+ * second person of a firm buys on the firm's account. Several firms may share
+ * a number (a VAT group), so staff may say no with $separate; the sale's
+ * invoice then opens the contact's own account.
+ *
+ * @param int  $contact_id
+ * @param int  $account_id  read only when no contact is given
+ * @param bool $separate    the sale is not to go to the account of the number
  * @return array|null  contact_id, account_id, label (what the API answers: it
  *                     ends at the company, a key that may not read contacts
- *                     is told no address), name (what the panel shows)
+ *                     is told no address), name (what the panel shows),
+ *                     match_id (the account of the number, 0 for none),
+ *                     separate (staff said no to it)
  */
-function pg_local_order_customer($contact_id, $account_id)
+function pg_local_order_customer_read($contact_id, $account_id, $separate = false)
 {
     $contact_id = (int) $contact_id;
     $account_id = (int) $account_id;
     $erp = local_sale_erp_on();
     $label = '';
     $name = '';
+    $match_id = 0;
 
     if ($contact_id > 0) {
         $contact = db_item("SELECT id, first_name, last_name, company, email_address FROM contacts WHERE id = '" . $contact_id . "' LIMIT 1");
@@ -225,6 +314,12 @@ function pg_local_order_customer($contact_id, $account_id)
             // The account the contact is linked to, when it has one; the ERP
             // opens one from the card otherwise, at invoicing.
             $account_id = $erp ? (int) db_value("SELECT id FROM erp_accounts WHERE contact_id = '" . $contact_id . "' ORDER BY id ASC LIMIT 1") : 0;
+
+            if ($erp && ($account_id <= 0)) {
+                $match = erp_account_match_for_contact($contact_id);
+                $match_id = is_array($match) ? (int) $match['id'] : 0;
+                $account_id = $separate ? 0 : $match_id;
+            }
         } else {
             $contact_id = 0;
         }
@@ -244,7 +339,100 @@ function pg_local_order_customer($contact_id, $account_id)
         return null;
     }
 
-    return array('contact_id' => $contact_id, 'account_id' => $account_id, 'label' => $label, 'name' => ($name !== '') ? $name : $label);
+    return array('contact_id' => $contact_id, 'account_id' => $account_id, 'label' => $label, 'name' => ($name !== '') ? $name : $label,
+        'match_id' => $match_id, 'separate' => $separate && ($match_id > 0));
+}
+
+/**
+ * What part of a sale stays owed on the account: all of it with "Collect
+ * later", what the parts leave in a split payment, nothing otherwise. Pure.
+ *
+ * @param string     $pay_method  pg_local_order_pay_method()
+ * @param int        $total       minor units
+ * @param array|null $split       local_sale_split_parts()
+ * @return int  minor units
+ */
+function pg_local_order_owed($pay_method, $total, $split)
+{
+    if ($pay_method === 'later') {
+        return max(0, (int) $total);
+    }
+
+    if (($pay_method === 'split') && is_array($split)) {
+        return max(0, (int) $total - array_sum(array_map('intval', array_column($split['parts'], 'amount'))));
+    }
+
+    return 0;
+}
+
+/**
+ * What a sale past the credit limit does in a mode: 'warn', 'refuse', or ''
+ * within the limit. Reaching the limit exactly is within it, and an account
+ * without a limit has none to pass. Pure.
+ *
+ * @param array  $account  erp_accounts row: credit_limit, balance
+ * @param int    $pending  what its orders on account not invoiced yet come to
+ * @param int    $owed     pg_local_order_owed()
+ * @param string $mode     'warn' or 'block'
+ * @return array  answer, and with one: limit, after (what the account would owe)
+ */
+function pg_local_order_credit_answer($account, $pending, $owed, $mode)
+{
+    $limit = (int) ($account['credit_limit'] ?? 0);
+    $after = (int) ($account['balance'] ?? 0) + max(0, (int) $pending) + max(0, (int) $owed);
+
+    if (($limit <= 0) || ((int) $owed <= 0) || ($after <= $limit)) {
+        return array('answer' => '', 'limit' => $limit, 'after' => $after);
+    }
+
+    return array('answer' => ($mode === 'block') ? 'refuse' : 'warn', 'limit' => $limit, 'after' => $after);
+}
+
+/**
+ * What a sale left owed does to the credit limit of the account it is billed
+ * to (pg_local_order_credit_answer()) and the words for it. The orders put on
+ * the account at checkout and not invoiced yet count, as they do there.
+ *
+ * @param int    $account_id  0 for an account not opened yet
+ * @param int    $owed        pg_local_order_owed()
+ * @param bool   $figures     the reader may see accounts: the text gives the limit and what would be owed
+ * @param string $mode        erp_credit_counter_mode()
+ * @return array  text ('' within the limit), block (bool), key (what the
+ *                screen sends back once it showed the text)
+ */
+function pg_local_order_credit($account_id, $owed, $figures, $mode)
+{
+    $none = array('text' => '', 'block' => false, 'key' => '');
+
+    if (((int) $account_id <= 0) || ((int) $owed <= 0) || !local_sale_erp_on() || !erp_credit_ready()) {
+        return $none;
+    }
+
+    $account = db_item("SELECT credit_limit, balance FROM erp_accounts WHERE id = '" . (int) $account_id . "' LIMIT 1");
+
+    if (!is_array($account) || ((int) ($account['credit_limit'] ?? 0) <= 0)) {
+        return $none;
+    }
+
+    $credit = pg_local_order_credit_answer($account, erp_storefront_on_account_pending((int) $account_id), $owed, $mode);
+
+    if ($credit['answer'] === '') {
+        return $none;
+    }
+
+    $refused = ($credit['answer'] === 'refuse');
+
+    if ($figures) {
+        $text = lang(array(
+            'string' => 'The account\'s credit limit is {var:1}; with this sale it would owe {var:2}, {var:3} over.',
+            'vars' => array(erp_money_out($credit['limit']), erp_money_out($credit['after']), erp_money_out($credit['after'] - $credit['limit'])),
+        )) . ' ' . ($refused ? lang('Take a payment first, or raise the limit on the account card.') : lang('It can still be completed.'));
+    } else {
+        $text = lang('What this sale leaves owed takes the account it is billed to past its credit limit.') . ' '
+            . ($refused ? lang('Take the payment now, or ask the ERP manager.') : lang('It can still be completed.'));
+    }
+
+    return array('text' => $text, 'block' => $refused, 'key' => (int) $account_id . '-' . (int) $owed);
 }
 
 /**
@@ -440,7 +628,8 @@ function pg_local_order_line_errors($lines, $contents = null)
         }
     }
 
-    return $line_errors;
+    // The limits of the pre-orders among them, which the lines share.
+    return $line_errors + pg_preorder_line_errors($lines);
 }
 
 /**
@@ -557,8 +746,11 @@ function pg_local_order_payment_unrecorded_warning($pay_method, $can_cash, $tota
  * @param array $user
  * @param int   $order_id  the incomplete order, 0 while the lines are not written yet
  * @param array $lines     local_sale_lines($order_id), or pg_local_order_lines() of the rows to be written
- * @param array $input     pay_method, pay_till, received (kuruş), pay_parts, shown_total (kuruş; '' when no screen showed one)
- * @return array  local_sale_ok() with split (the parts, or null), or a refusal
+ * @param array $input     pay_method, pay_till, received (kuruş), pay_parts, shown_total (kuruş; '' when no screen showed one),
+ *                         billing_account_id (the account the sale is billed to), credit_seen (the key of the
+ *                         credit warning the screen showed; true where the caller hands it on itself),
+ *                         credit_figures (bool: the warning may give figures; the operator's ERP right when left out)
+ * @return array  local_sale_ok() with split (the parts, or null) and credit (the warning, ''), or a refusal
  */
 function pg_local_order_check($user, $order_id, $lines, $input)
 {
@@ -636,7 +828,22 @@ function pg_local_order_check($user, $order_id, $lines, $input)
         }
     }
 
-    return local_sale_ok('', array('split' => $split));
+    // What stays owed is weighed against the credit limit before the sale is
+    // claimed: refused, or said on the screen once and completed next.
+    $credit = pg_local_order_credit((int) ($input['billing_account_id'] ?? 0),
+        pg_local_order_owed(pg_local_order_pay_method($input['pay_method'] ?? 'cash'), $total, $split),
+        (bool) ($input['credit_figures'] ?? local_sale_can_erp($user)),
+        local_sale_erp_on() ? erp_credit_counter_mode() : 'warn');
+
+    if ($credit['block']) {
+        return local_sale_fail($credit['text'], array('code' => 'credit_limit', 'level' => 'warning'));
+    }
+
+    if (($credit['text'] !== '') && !in_array($input['credit_seen'] ?? '', array(true, $credit['key']), true)) {
+        return local_sale_fail($credit['text'] . ' ' . lang('Complete the sale again to go on.'), array('code' => 'credit', 'level' => 'warning', 'credit_key' => $credit['key']));
+    }
+
+    return local_sale_ok('', array('split' => $split, 'credit' => $credit['text']));
 }
 
 /**
@@ -731,6 +938,22 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
     // the total then differs from the one the screen showed.
     $tax_exempt = pg_local_order_tax_exempt(is_array($customer) ? (int) ($customer['contact_id'] ?? 0) : 0, $input['tax_exempt'] ?? null);
     $lines = local_sale_lines($order_id, (int) ($input['price_account_id'] ?? 0), $tax_exempt);
+    $input['billing_account_id'] = is_array($customer) ? (int) ($customer['account_id'] ?? 0) : 0;
+    $account_open = pg_local_order_account_open($user, $input['billing_account_id']);
+    $input['credit_figures'] = $account_open && ($input['credit_figures'] ?? local_sale_can_erp($user));
+
+    // Two sales on one account, each within its limit alone: the second waits
+    // until the first is invoiced (the lock goes with the request).
+    if (($input['billing_account_id'] > 0) && local_sale_erp_on() && (erp_credit_counter_mode() === 'block')
+        && in_array(pg_local_order_pay_method($input['pay_method'] ?? 'cash'), array('later', 'split'), true)) {
+        if (!erp_credit_lock($input['billing_account_id'])) {
+            db_value("SELECT RELEASE_LOCK(" . $lock . ")");
+            return local_sale_fail(lang('Another sale is being completed. Try again.'), array('code' => 'busy', 'level' => 'warning'));
+        }
+
+        register_shutdown_function('erp_credit_unlock', $input['billing_account_id']);
+    }
+
     $checked = pg_local_order_check($user, $order_id, $lines, $input);
 
     if (!$checked['ok']) {
@@ -789,8 +1012,10 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
     // The buyer's name on the order, so the order list, its name filter and
     // search find the sale: the picked contact's card, else the picked
     // account's title as the company. A walk-in sale keeps no name. The
-    // phone is kept beside it (pg_counter_sale_phone()) for the same search.
+    // phone is kept beside it (pg_counter_sale_phone()) for the same search,
+    // the account's own only where the account is open to the operator.
     $billing = local_sale_billing_name($customer);
+    $phone_of = $account_open ? $customer : array('contact_id' => $contact_id, 'account_id' => 0);
 
     db("UPDATE orders SET
             order_number = '" . (int) $order_number . "',
@@ -804,7 +1029,7 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
             billing_first_name = '" . e($billing['first_name']) . "',
             billing_last_name = '" . e($billing['last_name']) . "',
             billing_company = '" . e($billing['company']) . "',
-            billing_phone_number = '" . e(pg_counter_sale_phone($customer)) . "',
+            billing_phone_number = '" . e(pg_counter_sale_phone($phone_of)) . "',
             order_date = '" . $now . "',
             last_modified_timestamp = '" . $now . "',
             ip_address = IFNULL(INET_ATON('" . escape(pg_auth_request_address()) . "'), 0)
@@ -944,12 +1169,12 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
     $result['invoice'] = array(
         'id' => (int) $made['invoice_id'],
         'number' => (string) $made['full_number'],
-        'type' => local_sale_doc_type_label(is_array($invoice) ? (int) $invoice['account_id'] : 0),
+        'type' => $account_open ? local_sale_doc_type_label(is_array($invoice) ? (int) $invoice['account_id'] : 0) : '',
     );
 
     // What the e-document still needs is the ERP manager's to put right; a
     // cashier without the ERP right is not shown a card they cannot open.
-    if (is_array($invoice) && local_sale_can_erp($user) && function_exists('erp_edoc_invoice_party_missing')) {
+    if (is_array($invoice) && $account_open && local_sale_can_erp($user) && function_exists('erp_edoc_invoice_party_missing')) {
         $missing = erp_edoc_invoice_party_missing($invoice);
         if (!empty($missing['fields'])) {
             $result['warnings'][] = lang(array('string' => 'The invoice was issued, but it cannot go out as an e-document until the account has: {var:1}.', 'vars' => array(implode(', ', $missing['fields']))));

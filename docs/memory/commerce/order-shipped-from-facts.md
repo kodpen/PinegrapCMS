@@ -32,7 +32,7 @@ module: order_view, order_list
 
 ## Who else reads it?
 - The dashboard (To ship lane, Next up, greeting, pipeline flag), the daily digest and the older-orders line, all by `pg_order_quick_to_ship_sql()` or the same code; an invoice's day of dispatch (`erp/erp-shipment-date-from-facts.md`).
-- Not the Shipping Report on refunds.
+- The Shipping Report.
 
 ## Why may a return be asked for once the ship date has passed?
 - `pg_return_goods_left()` keeps a ship date that has come beside a number or a shipped quantity. Of a shop that records nothing the units reader says "nothing sent", not "not known", within the 14 days: its buyers, who hold the goods, would be refused.

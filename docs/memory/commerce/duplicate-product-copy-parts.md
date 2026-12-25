@@ -6,7 +6,7 @@ module: product_copy_parts
 
 ## What does it write?
 - `pg_product_copy_parts($product_id, $new_product_id)` (`includes/fn/product_copy_parts.php`) runs after `duplicate_product()` in Duplicate and Duplicate Product Group, and inside `duplicate_products()` in the bulk screen, before the copy is announced. A new screen that copies a product calls it too.
-- `preorder` and `preorder_date` while the original's pre-order runs (`pg_preorder_active_date()`).
+- `preorder` and `preorder_date` while the original's pre-order runs (`pg_preorder_active_date()`), with its limit (`preorder_limit`).
 - For each copied order form field, the settings the copies' column lists leave out: `upload_folder_id`, `rules`, `validation_regex`, `validation_message`, `translate_values` (`pg_product_copy_field_columns()`). A later column goes there.
 
 ## Why is the copy's barcode empty? (architect, 2026-12-23)

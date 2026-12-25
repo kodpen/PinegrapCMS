@@ -188,6 +188,8 @@ function _pg_tpl_preview_products($tpl, $config)
                 '__price_formatted'   => pg_money_text($price($p), $symbol),
                 '__reference_label'   => '',
                 '__reference_price'   => '',
+                '__out_of_stock_label' => '',
+                '__preorder_label'    => '',
                 '__category_name'     => isset($def['title']) ? (string)$def['title'] : '',
             ),
             'image' => isset($p['image']) ? (string)$p['image'] : '',

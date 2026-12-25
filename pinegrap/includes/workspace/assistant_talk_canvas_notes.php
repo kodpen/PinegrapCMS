@@ -138,7 +138,7 @@ function ws_talk_canvas_note_numbers($value, $count)
  * or an area; or why it cannot be taken. Pure.
  *
  * @param array $note
- * @param array $outline size, layers
+ * @param array $outline size, origin (the canvas's top left, 0, 0 unless named), layers
  * @param bool  $open    the note's scene is the open one, whose layers the
  *                       outline holds
  * @return array place, why ('' when taken)
@@ -200,7 +200,9 @@ function ws_talk_canvas_note_place($note, $outline, $open)
         return $refused('shape');
     }
 
-    if (($left < 0) || ($top < 0) || ($right > $outline['size']['w']) || ($bottom > $outline['size']['h'])) {
+    list($x, $y) = $outline['origin'] ?? array(0, 0);
+
+    if (($left < $x) || ($top < $y) || ($right > $x + $outline['size']['w']) || ($bottom > $y + $outline['size']['h'])) {
         return $refused('outside');
     }
 
@@ -353,6 +355,30 @@ function ws_talk_canvas_notes_parts($outline)
             return $note['n'] . '. ' . $note['text'];
         }, $outline['notes']))),
     );
+}
+
+/**
+ * What both assistants are told of the notes' numbers drawn on the canvas's
+ * picture: whose they are, that they are no part of the design, and which
+ * notes it does not show (those of a closed scene). Pure.
+ *
+ * @param array|null $meta    ws_talk_canvas_picture_meta(): marks, the numbers drawn
+ * @param array|null $outline
+ * @return string[] none for a picture without marks
+ */
+function ws_talk_canvas_notes_marked($meta, $outline)
+{
+    $marks = (array) ($meta['marks'] ?? array());
+
+    if (!$marks || empty($outline['notes'])) {
+        return array();
+    }
+
+    $others = array_diff(array_column($outline['notes'], 'n'), $marks);
+
+    return array('The numbered marks in the picture (a round number in magenta with a white edge, with a dot on a point or a dashed frame round an area or layers) are the person\'s notes pinned on this canvas, note ' . implode(', ', $marks)
+        . ', each drawn where its note stands. They are not part of the design and not on the canvas: never take one for a layer, never remove, move, copy or draw one, and keep no room for them.'
+        . ($others ? ' Not marked in the picture: note ' . implode(', ', $others) . '.' : ''));
 }
 
 /**
@@ -524,18 +550,23 @@ function ws_talk_canvas_told_of($row)
 
 /**
  * The lines of a talk, the person's own asked from the canvas with the
- * notes they were sent with (notes). A line without notes stays as it is.
+ * notes they were sent with (notes) and the canvas's file (notes_file, 0
+ * for one not saved then), so that the editor shows a note's place only on
+ * the canvas it stood on. A line without notes stays as it is.
  *
- * @param array[] $lines ws_talk_line()
+ * @param array[]  $lines ws_talk_line()
+ * @param string[] $tags  the lines' asked places, by their id
  * @return array[]
  */
-function ws_talk_canvas_notes_lines($lines)
+function ws_talk_canvas_notes_lines($lines, $tags = array())
 {
     foreach ($lines as $index => $line) {
         $notes = (!empty($line['mine']) && (($line['origin'] ?? '') === 'canvas')) ? ws_talk_canvas_notes_of_line((int) $line['id']) : array();
 
         if ($notes) {
+            $place = ws_talk_place_parse($tags[(int) $line['id']] ?? '');
             $lines[$index]['notes'] = $notes;
+            $lines[$index]['notes_file'] = $place ? (int) $place['id'] : 0;
         }
     }
 

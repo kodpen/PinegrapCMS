@@ -11,6 +11,8 @@
  * the details step in place of the form; paying posts that form to
  * booking_slots.php, which ends on this page again with the
  * #pg-booking-payment fragment, and the widget asks how the payment went.
+ * A field a design adds to the details form (ownAnswers()) goes with them and
+ * is kept in the booking's notes.
  * The widget's parts are found by the attributes their
  * bindings gave them (data-pg-booking-part, data-pg-booking-action), never
  * by a class, so a designer may style and move them freely.
@@ -85,6 +87,52 @@
         return String(text || '').replace(/\{(\w+)\}/g, function (all, key) {
             return Object.prototype.hasOwnProperty.call(values, key) ? values[key] : all;
         });
+    }
+
+    // The answers of the fields a design adds to the details form beside the
+    // five the widget knows (an animal's name, a number plate): what stands on
+    // the field's label and what was answered, in the form's order. The boxes
+    // ticked under one name are one answer. A chosen file cannot go with the
+    // details, so its name goes with the word that it was not sent.
+    function ownAnswers(form) {
+        var list = [], ticked = {};
+        Array.prototype.forEach.call(form.elements, function (el) {
+            var type = String(el.type || '').toLowerCase(), group = type === 'checkbox' || type === 'radio';
+            if (!el.name || el.disabled || FIELDS.indexOf(el.name) !== -1 || /^(hidden|password|submit|button|reset|image|fieldset)$/.test(type) || (group && !el.checked)) {
+                return;
+            }
+            var own = el.labels && el.labels[0] ? el.labels[0].textContent : '', value = '', file = false;
+            var box = group && el.closest ? el.closest('fieldset') : null;
+            var legend = box && box.querySelector('legend') ? box.querySelector('legend').textContent : '';
+            if (type === 'file') {
+                file = true;
+                value = Array.prototype.map.call(el.files || [], function (one) { return one.name; }).join(', ');
+            } else if (group) {
+                value = el.value !== 'on' && (legend || type === 'radio') ? el.value : (legend ? own : '\u2713');
+            } else if (el.options) {
+                value = Array.prototype.filter.call(el.options, function (one) { return one.selected && one.value !== ''; }).map(function (one) { return one.text; }).join(', ');
+            } else {
+                value = el.value;
+            }
+            value = String(value || '').trim();
+            if (value === '') {
+                return;
+            }
+            if (group && Object.prototype.hasOwnProperty.call(ticked, el.name) && legend) {
+                ticked[el.name].value += ', ' + value;
+                return;
+            }
+            var label = String(legend || (type === 'radio' ? '' : own) || el.getAttribute('aria-label') || el.placeholder || el.name).replace(/\s+/g, ' ').replace(/[\s*:]+$/, '').trim();
+            var answer = { label: (label || el.name).slice(0, 100), value: value.slice(0, 1000) };
+            if (file) {
+                answer.file = true;
+            }
+            if (group) {
+                ticked[el.name] = answer;
+            }
+            list.push(answer);
+        });
+        return list.slice(0, 30);
     }
 
     function Widget(root, settings) {
@@ -420,6 +468,27 @@
         });
     };
 
+    // What the page was opened about (?about=, the title of the home, room or
+    // car whose page linked here): the notes box starts with it, so staff
+    // read what the appointment is for. The visitor may change it.
+    Widget.prototype.about = function () {
+        var el = this.field('notes'), text = '';
+        if (!el || el.value || !window.URLSearchParams) {
+            return;
+        }
+        try {
+            text = new window.URLSearchParams(window.location.search).get('about') || '';
+        } catch (e) {
+            return;
+        }
+        text = text.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 200);
+        if (text) {
+            // The default too: the form's reset brings it back.
+            el.defaultValue = text;
+            el.value = text;
+        }
+    };
+
     Widget.prototype.mark = function (errors) {
         var self = this, first = null;
         FIELDS.forEach(function (name) {
@@ -496,6 +565,10 @@
                 body[name] = name === 'consent' ? !!el.checked : String(el.value || '');
             }
         });
+        var answers = ownAnswers(form);
+        if (answers.length) {
+            body.answers = answers;
+        }
         var submit = form.querySelector('[type="submit"]');
         this.sending = true;
         if (submit) {
@@ -614,11 +687,13 @@
     // paid elsewhere and not yet confirmed), the booking made, or the time lost.
     Widget.prototype.resume = function () {
         var self = this;
-        if (window.history && window.history.replaceState) {
-            window.history.replaceState(null, '', window.location.pathname + window.location.search);
-        }
         this.post({ action: 'payment' }).then(function (answer) {
             answer = answer || {};
+            // A payment still open stays in the address: it may ask for the
+            // page to be loaded again, which then asks for its state again.
+            if (answer.state && answer.state !== 'open' && window.history && window.history.replaceState) {
+                window.history.replaceState(null, '', window.location.pathname + window.location.search);
+            }
             if (answer.state === 'open') {
                 self.state.path = ['step_service', 'step_details'];
                 self.show('step_details');
@@ -626,7 +701,7 @@
             } else if (answer.state === 'done') {
                 self.state.path = ['step_done'];
                 self.show('step_done');
-                self.say(answer.message || '');
+                self.say((answer.message || '') + (answer.when ? ' ' + self.dayLabel(answer.when.day) + ' ' + answer.when.label : ''));
                 self.close(answer);
             } else if (answer.state === 'expired') {
                 self.say(answer.message || self.w.taken);
@@ -643,6 +718,7 @@
             status.setAttribute('aria-live', 'polite');
         }
         this.show('step_service', false);
+        this.about();
         if (window.location.hash === '#pg-booking-payment' && !document.querySelector('[data-pg-booking-resumed]')) {
             this.root.setAttribute('data-pg-booking-resumed', '');
             this.resume();

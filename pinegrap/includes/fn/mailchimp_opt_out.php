@@ -195,12 +195,12 @@ function pg_mailchimp_opt_out_moved(array $opted_out)
     $addresses = array();
 
     foreach (array_chunk(pg_mailchimp_opt_out_former(db_items(pg_mailchimp_moved_query()), $opted_out), 500, true) as $former) {
-        $list = "'" . implode("', '", array_map('e', array_keys($former))) . "'";
+        $list = array_map('strval', array_keys($former));
 
         $addresses = array_merge($addresses, pg_mailchimp_opt_out_unused(
             $former,
-            db_items("SELECT email_address FROM contacts WHERE email_address IN (" . $list . ")"),
-            db_items("SELECT user_email, user_contact FROM user WHERE user_email IN (" . $list . ")")));
+            db_items("SELECT email_address FROM contacts WHERE " . pg_email_addresses_sql('email_address', $list)),
+            db_items("SELECT user_email, user_contact FROM user WHERE " . pg_email_addresses_sql('user_email', $list))));
     }
 
     return $addresses;

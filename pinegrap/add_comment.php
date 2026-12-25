@@ -300,8 +300,8 @@ $query =
         user.user_id,
         user.user_role
     FROM user
-    WHERE user.user_username = ?";
-$result = db_q($query, array((string) ($_SESSION['sessionusername'] ?? ''))) or output_error('Query failed.');
+    WHERE " . pg_email_address_sql('user.user_username', $_SESSION['sessionusername'] ?? '');
+$result = db_q($query, array()) or output_error('Query failed.');
 $row = mysqli_fetch_assoc($result);
 
 // A visitor who is not signed in has no row: no user, no role.
@@ -479,7 +479,7 @@ if ($item_type == 'submitted_form') {
                         WHERE
                             (
                                 (user_id = '" . USER_ID . "')
-                                OR ((email_address = '" . escape(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . "') AND (email_address != ''))
+                                OR ((" . pg_email_address_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . ") AND (email_address != ''))
                             )
                             AND (page_id = '" . escape($page_id) . "')
                             AND (item_id = '" . $submitted_form['id'] . "')
@@ -646,7 +646,7 @@ $name_by_site = ($item_type == 'submitted_form') && pg_comment_signed_by_site(
         ($comments_allow_user_to_select_name == 1)
     ),
     $user_id,
-    $submitted_form['submitter_user_id']
+    pg_comment_conversation_sender($item_id, $submitted_form['submitter_user_id'], $user_id)
 );
 $name = pg_comment_answer_name($name, $name_by_site, pg_comment_site_name(ORGANIZATION_NAME, HOSTNAME_SETTING));
 
@@ -985,8 +985,8 @@ if (count($administrator_email_addresses) > 0) {
                     contacts.last_name
                 FROM user
                 LEFT JOIN contacts ON user.user_contact = contacts.id
-                WHERE user.user_username = ?";
-            $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error('Query failed');
+                WHERE " . pg_email_address_sql('user.user_username', $_SESSION['sessionusername']);
+            $result = db_q($query, array()) or output_error('Query failed');
             $row = mysqli_fetch_assoc($result);
             $first_name = $row['first_name'];
             $last_name = $row['last_name'];

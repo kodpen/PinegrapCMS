@@ -108,7 +108,7 @@ if (isset($_GET['course'])) {
                 . '<dt>' . h(lang('Name')) . '</dt><dd dir="auto">' . h($found['name']) . '</dd>'
                 . '<dt>' . h(lang('Course')) . '</dt><dd dir="auto">' . h($found['course']) . '</dd>'
                 . '<dt>' . h(lang('Completed on')) . '</dt><dd>' . h(pg_course_certificate_day($found['completed_at'])) . '</dd>'
-                . '<dt>' . h(lang('Certificate code')) . '</dt><dd>' . h($found['code']) . '</dd>'
+                . '<dt>' . h(lang('Certificate code')) . '</dt><dd>' . pg_rtl_isolate(h($found['code'])) . '</dd>'
                 . '</dl>';
         }
     }

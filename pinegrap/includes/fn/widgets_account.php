@@ -386,8 +386,7 @@ function _pg_acct_country_options()
 function _pg_acct_states()
 {
     $states = array();
-    foreach ((array)db_items("SELECT states.code, states.name, countries.code AS country_code FROM states
-        LEFT JOIN countries ON countries.id = states.country_id ORDER BY states.name") as $s) {
+    foreach (pg_state_rows() as $s) {
         $states[(string)$s['country_code']][] = array((string)$s['code'], (string)$s['name']);
     }
     $zip = array();
@@ -929,6 +928,7 @@ function _render_system_widget_account_profile($tree_json, $widget_id, $cfg = ar
     ));
     _pg_sa_state_controls($tree, $values['business_state'], isset($place['states'][$values['business_country']])
         ? $place['states'][$values['business_country']] : array(), 'business_state');
+    _pg_sa_zip_control($tree, in_array((string)$values['business_country'], $place['zip'], true), 'business_zip_code');
 
     $account_url = _pg_acct_page_url(isset($cfg['my_account_page_id']) ? $cfg['my_account_page_id'] : 0, 'my account');
     $send_to     = _pg_member_page_url(isset($cfg['redirect_page_id']) ? $cfg['redirect_page_id'] : 0);
@@ -1169,7 +1169,7 @@ function pg_address_book_label($row)
     $v = function ($k) use ($row) {
         return (is_array($row) && isset($row[$k])) ? trim((string)$row[$k]) : '';
     };
-    foreach (array($v('ship_to_name'), trim($v('first_name') . ' ' . $v('last_name')), $v('company'), $v('address_1'), $v('city')) as $label) {
+    foreach (array($v('ship_to_name'), pg_person_name($v('first_name'), $v('last_name'), $v('country')), $v('company'), $v('address_1'), $v('city')) as $label) {
         if ($label !== '') return $label;
     }
     return lang('Address');
@@ -1325,6 +1325,7 @@ function _render_system_widget_address_book($tree_json, $widget_id, $cfg = array
     ));
     _pg_sa_state_controls($tree, $values['state'], isset($place['states'][$values['country']])
         ? $place['states'][$values['country']] : array());
+    _pg_sa_zip_control($tree, in_array((string)$values['country'], $place['zip'], true));
     if ($type_on) _pg_acct_check_value($tree, 'address_type', $type_value);
     else          _pg_member_drop_control($tree, 'address_type');
 
@@ -1358,16 +1359,10 @@ function _render_system_widget_address_book($tree_json, $widget_id, $cfg = array
         $template = trim($template);
         foreach ($recipients as $r) {
             $rid  = (int)$r['id'];
-            $name = trim(implode(' ', array_filter(array((string)$r['salutation'], (string)$r['first_name'], (string)$r['last_name']), 'strlen')));
+            $name = pg_person_name($r['first_name'], $r['last_name'], $r['country'], $r['salutation']);
             // The country in the site language, as the address forms list it.
             $country = isset($countries[(string)$r['country']]) ? pg_geo_country_label($countries[(string)$r['country']], (string)$r['country']) : (string)$r['country'];
-            $lines = array_values(array_filter(array(
-                (string)$r['address_1'],
-                (string)$r['address_2'],
-                trim(implode(' ', array_filter(array((string)$r['zip_code'], (string)$r['city'],
-                    ((string)$r['state'] !== (string)$r['city']) ? (string)$r['state'] : ''), 'strlen'))),
-                $country,
-            ), 'strlen'));
+            $lines = pg_address_lines(array('name' => '', 'company' => '', 'country_label' => $country) + $r);
             // Then the recipient's allow-listed values (pg_sw_entity_fields(
             // 'address_book')); its type only where the form asks for it.
             $html = _pg_sw_fill_tokens($template, array(
@@ -1945,7 +1940,7 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
                 '__device_user_agent' => trim((string)$d['user_agent']),
                 '__device_ip'         => (string)$d['ip_address'],
                 '__device_last_used'  => strip_tags(get_relative_time(array('timestamp' => $fresh))),
-                '__device_first_seen' => date('Y-m-d H:i', (int)$d['created_at']),
+                '__device_first_seen' => date('Y-m-d ' . pg_time_format_code(), (int)$d['created_at']),
                 '__device_selector'   => (string)$d['selector'],
                 '__device_passkey'    => $d_pk > 0 ? $pk_names[$d_pk] : '',
                 '__passkey_id'        => $d_pk > 0 ? (string)$d_pk : '',
@@ -3223,7 +3218,23 @@ function pg_account_email_has_link($body, $token)
     return (bool)preg_match('/[?&;]k=' . preg_quote($token, '/') . '(?![A-Za-z0-9])/', $body);
 }
 
-// The e-mail page drawn for the member, in the visitor's language.
+// The subject and the drawn page of an account's e-mail, both in the
+// language of the account ($role, pg_outside_mail_account_lang()). $subject is
+// the widget's own, $fallback (a lang() text) stands in for an empty one.
+function pg_account_email_drawn($role, $page_id, $ctx, $subject, $fallback)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/outside_mail_language.php');
+    pg_auto_campaign_renderer_language();
+
+    return pg_outside_mail_account_lang($role, function () use ($page_id, $ctx, $subject, $fallback) {
+        return array(
+            pg_account_email_subject(function_exists('pg_tr_text') ? pg_tr_text($subject) : $subject, lang($fallback)),
+            pg_account_email_body($page_id, $ctx),
+        );
+    });
+}
+
+// The e-mail page drawn for the member, in the language spoken.
 function pg_account_email_body($page_id, $ctx)
 {
     require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
@@ -3246,13 +3257,12 @@ function pg_account_email_send_welcome($user_id, $type, $widget_id)
         }
         return false;
     }
-    $to = (string)db_value("SELECT user_email FROM user WHERE user_id = '" . $user_id . "' LIMIT 1");
+    $user = db_item("SELECT user_email, user_role FROM user WHERE user_id = '" . $user_id . "' LIMIT 1");
+    $to = is_array($user) ? (string)$user['user_email'] : '';
     if ($to === '') return false;
 
-    $body = pg_account_email_body($set['page_id'], array('kind' => 'welcome', 'user_id' => $user_id));
-    $subject = pg_account_email_subject(
-        function_exists('pg_tr_text') ? pg_tr_text($set['subject']) : $set['subject'],
-        lang(array('string' => 'Welcome to {var:1}', 'vars' => ORGANIZATION_NAME)));
+    list($subject, $body) = pg_account_email_drawn($user['user_role'], $set['page_id'], array('kind' => 'welcome', 'user_id' => $user_id),
+        $set['subject'], array('string' => 'Welcome to {var:1}', 'vars' => ORGANIZATION_NAME));
 
     return email(array(
         'to'                 => $to,
@@ -3282,24 +3292,24 @@ function pg_account_session_label($row)
 function pg_account_email_reset_unsent($set)
 {
     if (!is_array($set) || empty($set['page_id']) || (int)$set['page_id'] <= 0) return;
-    pg_account_email_body((int)$set['page_id'], array('kind' => ''));
+    pg_account_email_drawn(3, (int)$set['page_id'], array('kind' => ''), $set['subject'], 'Reset Password');
 }
 
 // The designed password reset e-mail. $set is the request's forgot_password
 // pg_account_email_setting(), $to the account's stored address, $link the
-// reset link with $token in it. True once the designed page was sent (even
+// reset link with $token in it, $role the account's user_role. True once the designed page was sent (even
 // when the mail server refused it, so the member never gets two e-mails);
 // false when the caller sends the built-in e-mail: no page chosen, the page
 // cannot be sent, or its body does not carry the link.
-function pg_account_email_send_reset($user_id, $to, $link, $token, $set)
+function pg_account_email_send_reset($user_id, $to, $link, $token, $set, $role = 3)
 {
     if (!is_array($set) || empty($set['page_id']) || (int)$set['page_id'] <= 0) return false;
 
-    $body = pg_account_email_body($set['page_id'], array(
+    list($subject, $body) = pg_account_email_drawn($role, $set['page_id'], array(
         'kind'             => 'password_reset',
         'user_id'          => (int)$user_id,
         'set_password_url' => (string)$link,
-    ));
+    ), $set['subject'], 'Reset Password');
     if (!pg_account_email_has_link($body, $token)) {
         log_activity(pg_log_lang(array('string' => 'The password reset e-mail page shows no set password link, so the built-in e-mail was sent.')));
         return false;
@@ -3309,9 +3319,7 @@ function pg_account_email_send_reset($user_id, $to, $link, $token, $set)
         'to'                 => (string)$to,
         'from_name'          => ORGANIZATION_NAME,
         'from_email_address' => EMAIL_ADDRESS,
-        'subject'            => pg_account_email_subject(
-            function_exists('pg_tr_text') ? pg_tr_text($set['subject']) : $set['subject'],
-            lang('Reset Password')),
+        'subject'            => $subject,
         'format'             => 'html',
         'body'               => $body,
         'queue'              => true,

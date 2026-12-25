@@ -2202,7 +2202,7 @@ function ws_command_run_recap($viewer, $channel, $rest, $options)
     }
 
     if (function_exists('set_time_limit') && defined('WS_AI_CALL_TIMEOUT')) {
-        @set_time_limit(WS_AI_CALL_TIMEOUT + 30);
+        pg_time_limit(WS_AI_CALL_TIMEOUT + 30);
     }
 
     $recap = ws_recap_ai($viewer, $channel, $since_id);
@@ -4572,7 +4572,12 @@ function ws_command_away($viewer, $text)
         return array('type' => 'error', 'error' => $result['error']);
     }
 
-    return array('type' => 'ephemeral', 'html' => h(lang(array('string' => 'Leave written on the plan: {var:1}.', 'vars' => ws_command_event_span($data)))));
+    // Bookings already made on those days, when the writer may see them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/leave_bookings.php');
+    $bookings = ws_leave_bookings_html(ws_leave_bookings_saved((int) $result['event_id'], $viewer));
+
+    return array('type' => 'ephemeral', 'html' => h(lang(array('string' => 'Leave written on the plan: {var:1}.', 'vars' => ws_command_event_span($data))))
+        . (($bookings !== '') ? '<br>' . $bookings : ''));
 }
 
 /**
@@ -4625,7 +4630,7 @@ function ws_command_event_span($data)
         return ws_day_words($data['start']) . (($data['end'] !== $data['start']) ? ' – ' . ws_day_words($data['end']) : '');
     }
 
-    return ws_day_words($data['start']) . ' ' . $data['start_time'] . '–' . $data['end_time']
+    return ws_day_words($data['start']) . ' ' . pg_form_output_time($data['start_time']) . '–' . pg_form_output_time($data['end_time'])
         . (($data['end'] !== $data['start']) ? ' (' . ws_day_words($data['end']) . ')' : '');
 }
 
@@ -4747,7 +4752,9 @@ function ws_command_plan($viewer, $text)
  * currency sign or code beside it ignored. The last separator is the decimal
  * point when one or two digits follow it; a separator followed by three
  * digits groups thousands. The preview shows the amount back before anything
- * is written, so a misread is seen.
+ * is written, so a misread is seen. In a shop whose currency is counted in
+ * thousandths, three digits after the mark are read as the panel's boxes
+ * read them (pg_amount_typed_figure()), and the third must be 0.
  *
  * @param string $text
  * @return int|null minor units, or null when the text is not an amount
@@ -4759,6 +4766,15 @@ function ws_command_parse_amount($text)
 
     if (!preg_match('/^[0-9][0-9.,]*$/', $text) || preg_match('/[.,][.,]|[.,]$/', $text)) {
         return null;
+    }
+
+    if (preg_match('/[.,][0-9]{3}$/', $text) && pg_currency_thousandths(pg_shop_currency_code())
+        && (strpos(pg_amount_typed_figure($text), '.') !== false)) {
+        if (substr($text, -1) !== '0') {
+            return null;
+        }
+
+        $text = substr($text, 0, -1);
     }
 
     $whole = $text;
@@ -4897,7 +4913,9 @@ function ws_command_record_change($viewer, $channel, $command, $text, $options)
         $value = ws_command_parse_amount($value_text);
 
         if ($value === null) {
-            return $error(lang('Write the new price after the product, like 149,90.'));
+            $limit = pg_money_thousandth_refusal((string) $field[2], $value_text, pg_shop_currency_code());
+
+            return $error(($limit !== '') ? $limit : lang('Write the new price after the product, like 149,90.'));
         }
     }
 
@@ -4938,7 +4956,7 @@ function ws_command_record_change($viewer, $channel, $command, $text, $options)
         return $error($saved['stale'] ? lang('The record changed meanwhile, so nothing was written. Send the command again to see what it holds now.') : $saved['error']);
     }
 
-    return array('type' => 'done', 'saved' => true, 'lines' => $saved['lines'], 'message_id' => $saved['decision_id']);
+    return array('type' => 'done', 'saved' => true, 'lines' => $saved['lines'], 'warnings' => $saved['warnings'], 'message_id' => $saved['decision_id']);
 }
 
 /**
@@ -5061,7 +5079,7 @@ function ws_command_tracking($viewer, $channel, $text, $options)
         return $error($saved['stale'] ? lang('The record changed meanwhile, so nothing was written. Send the command again to see what it holds now.') : $saved['error']);
     }
 
-    return array('type' => 'done', 'saved' => true, 'lines' => $saved['lines'], 'message_id' => $saved['decision_id']);
+    return array('type' => 'done', 'saved' => true, 'lines' => $saved['lines'], 'warnings' => $saved['warnings'], 'message_id' => $saved['decision_id']);
 }
 
 /**

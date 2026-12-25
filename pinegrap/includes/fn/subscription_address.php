@@ -286,42 +286,19 @@ function pg_subscription_address_tax_place($address)
  * rate stands for (tax_place), to be held against each other and the last
  * renewal's (pg_subscription_renewal_last_line()).
  *
- * A subscription in another currency than the base has no today: its amount
- * never moves with the product's price. Sent to another tax place it gets
- * one without a price, so that amount is split at the place's rate.
- *
  * @param array $row  the subscriptions row (id, currency)
  * @param array $item pg_subscription_renewal_first_order()'s line, with today
  * @return array
  */
 function pg_subscription_address_tax_places($row, $item)
 {
-    if ((int) ($item['ship_to_id'] ?? 0) <= 0) {
+    if (((int) ($item['ship_to_id'] ?? 0) <= 0) || !is_array($item['today'] ?? null)) {
         return $item;
     }
 
     $id = (int) ($row['id'] ?? 0);
     $first = pg_subscription_address_first_recipient($id);
     $entry = pg_subscription_address_entry($id);
-
-    if (!is_array($item['today'] ?? null)) {
-        if (($entry === null) || (pg_subscription_address_tax_place($entry) === pg_subscription_address_tax_place($first))) {
-            return $item;
-        }
-
-        // Without a currency nothing is compared: the rate is read alone.
-        $today = pg_subscription_price_today(array('currency' => '') + $row);
-
-        if ($today === null) {
-            return $item;
-        }
-
-        $item['today'] = array(
-            'price' => '0',
-            'rate'  => $today['rate'],
-            'step'  => pg_currency_minor_step((string) ($row['currency'] ?? '')),
-        );
-    }
 
     $item['tax_place'] = pg_subscription_address_tax_place($first);
     $item['today']['tax_place'] = pg_subscription_address_tax_place(($entry !== null) ? $entry : $first);

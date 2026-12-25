@@ -182,3 +182,17 @@ while (true) {
 	pg_assert_same('error', is_array($answer) ? $answer['status'] : $output, 'the half answer is dropped, JSON is sent');
 	pg_assert_contains('256M', is_array($answer) ? $answer['message'] : '', 'what to ask the host for');
 }
+
+function test_request_memory_limit_advice_is_translated()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/memory_limit.php');
+
+	pg_assert_true(preg_match_all("/lang\\('([^']+)'\\)/", $source, $found) >= 5, 'the sentences of memory_limit.php');
+
+	foreach (array('tr', 'de', 'es', 'fr') as $language) {
+		foreach (array_merge($found[1], array('PHP memory', 'PHP Memory', 'OPcache off')) as $text) {
+			$words = (array) json_decode((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/' . $language . '/' . strtolower($text[0]) . '.json'), true);
+			pg_assert_true(isset($words[$text]), $language . ': ' . $text);
+		}
+	}
+}

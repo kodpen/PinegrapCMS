@@ -84,6 +84,7 @@ function test_workspace_flow_choices_events_and_channels()
 			'workspace.task.column_changed'  => array('label' => 'A task comes to a column', 'filter' => 'stage', 'filter_label' => 'Column it comes to', 'per_channel' => true, 'channel' => true),
 			'workspace.task.status_changed'  => array('label' => 'A task moves', 'filter' => 'task_status', 'filter_label' => 'Status', 'options' => array(array('done', 'Done'))),
 			'contact.created'                => array('label' => 'A contact', 'filter' => ''),
+			'order.shipped'                  => array('label' => 'An order is shipped', 'filter' => '', 'untracked' => array('label' => 'Also when no tracking number is entered')),
 		),
 		'forms'    => array(array(12, 'Contact us')),
 		'statuses' => array(array('shipped', 'Shipped')),
@@ -107,6 +108,8 @@ function test_workspace_flow_choices_events_and_channels()
 	pg_assert_same(array(), $by['workspace.task.column_changed']['options'], 'a column is the channel\'s');
 	pg_assert_true($by['workspace.task.column_changed']['per_channel'] && $by['workspace.task.column_changed']['channel']);
 	pg_assert_same(null, $by['contact.created']['filter']);
+	pg_assert_true($by['order.shipped']['untracked'], 'the start takes the setting');
+	pg_assert_false($by['contact.created']['untracked']);
 	pg_assert_same(array('event', 'record_id', 'title'), array_column($by['workspace.task.status_changed']['outputs'], 'key'), 'record_id once');
 	pg_assert_true($by['workspace.task.status_changed']['task_fields']);
 	pg_assert_false($by['contact.created']['task_fields']);

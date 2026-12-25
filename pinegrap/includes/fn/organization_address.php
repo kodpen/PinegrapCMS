@@ -109,27 +109,55 @@ function pg_organization_address()
 }
 
 /**
- * The address as a print view draws it, one line under another: '' when
- * nobody gave one, never the country alone or an empty line. Pure.
+ * The site's own address as lines, in the order of its country; none when
+ * nobody gave one, never the country alone.
  *
- * @param array  $address      address_1, address_2, city, state, zip_code
- * @param string $country_html the country's name, escaped
- * @return string HTML
+ * @param array  $address address_1, address_2, city, state, zip_code; country
+ *                        when it is another than today's (pg_company_at())
+ * @param string $country the country's name as it is printed
+ * @param string $writing pg_address_own_writing()
+ * @return string[] plain text
  */
-function pg_organization_address_html($address, $country_html)
+function pg_organization_address_lines($address, $country, $writing = 'document')
 {
     if (!pg_organization_address_given($address)) {
-        return '';
+        return array();
     }
 
-    $part = function ($name) use ($address) {
-        return isset($address[$name]) ? trim((string) $address[$name]) : '';
-    };
+    return pg_address_lines(array(
+        'name' => '', 'company' => '', 'country_label' => $country,
+        'country' => $address['country'] ?? (defined('ORGANIZATION_COUNTRY') ? ORGANIZATION_COUNTRY : $country),
+    ) + $address, $writing);
+}
 
-    $town = implode(', ', array_filter(array($part('city'), $part('state')), 'strlen'));
-    $lines = array(h($part('address_1')), h($part('address_2')), h(trim($town . ' ' . $part('zip_code'))), trim((string) $country_html));
+/**
+ * The address as a print view draws it, one line under another: '' when
+ * nobody gave one.
+ *
+ * @param array  $address address_1, address_2, city, state, zip_code
+ * @param string $country the country's name
+ * @return string HTML
+ */
+function pg_organization_address_html($address, $country)
+{
+    return implode('<br />', array_map('pg_rtl_isolate', array_map('h', pg_organization_address_lines($address, $country, 'receipt'))));
+}
 
-    return implode('<br />', array_filter($lines, 'strlen'));
+/**
+ * The organization's address as a mail's footer writes it in a country with
+ * an order of its own; null where the footer keeps its own text.
+ *
+ * @param array $organization address_1, address_2, city, state, zip_code,
+ *                            country as they were typed
+ * @return string[]|null plain text
+ */
+function pg_organization_address_footer_lines($organization)
+{
+    if (!pg_organization_address_given($organization) || !pg_address_order_differs($organization)) {
+        return null;
+    }
+
+    return pg_address_lines(array('name' => '', 'company' => '') + $organization);
 }
 
 /**

@@ -192,6 +192,7 @@ $placeholders = array(
         'seller.zip_code' => lang('Zip Code'),
         'seller.country' => lang('Country'),
         'seller.locality' => lang('Place line in the country\'s order: postcode, city, state, country'),
+        'seller.address_lines' => lang('The whole address in the country\'s order, a list of lines; print each one with {{text}}'),
         'seller.vkn' => (erp_account_country('') === 'TR') ? lang('Seller VKN / TCKN') : lang('Seller tax number'),
         'seller.tax_office' => lang('Seller Tax Office'),
         'seller.web_address' => lang('Address the sale was made at'),
@@ -211,6 +212,7 @@ $placeholders = array(
         'account.country' => lang('Country'),
         'account.postcode' => lang('Postcode'),
         'account.locality' => lang('Place line in the country\'s order: postcode, city, state, country'),
+        'account.address_lines' => lang('The whole address in the country\'s order, a list of lines; print each one with {{text}}'),
         'account.email' => lang('Email'),
         'account.phone' => lang('Phone'),
     ),
@@ -509,6 +511,7 @@ echo pg_page_shell(array(
     ' . $liveform->output_errors() . '
     ' . $liveform->get_warnings() . '
     ' . $liveform->output_notices() . '
+    ' . erp_pdf_letters_settings_notice() . '
     <div class="row">
         <div class="col-12 lg:col-8 2xl:col-9 order-1">
 ' . $output_cards . '

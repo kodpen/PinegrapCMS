@@ -177,9 +177,9 @@ function pg_subscription_tax_order(array $order, $state, $reason)
  *
  * @param array      $order        the first order
  * @param array|null $state        pg_subscription_vat_state()
- * @param float|null $today_rate   today's rate of the line, null when the
- *                                 subscription does not follow the store's
- *                                 price (another currency)
+ * @param float|null $today_rate   today's rate of the line, null when it
+ *                                 cannot be told (the product or the first
+ *                                 recipient is gone)
  * @param float      $charged_rate the rate the amount is split at
  * @return array the order
  */
@@ -211,20 +211,23 @@ function pg_subscription_renewal_tax_order(array $order, $state, $today_rate, $c
    --------------------------------------------------------------------------- */
 
 /**
- * A price_notice event's detail: its date, and why the amount moved when the
- * VAT id is the cause. Pure.
+ * A price_notice event's detail (pg_subscription_notice_detail()): its date,
+ * why the amount moved when the VAT id is the cause, and for a subscription
+ * in another currency than the store's that currency and its net price. Pure.
  *
- * @param mixed $detail 'Y-m-d' or 'Y-m-d vat_ended' / 'Y-m-d vat_confirmed'
+ * @param mixed $detail 'Y-m-d', behind it 'vat_ended' or 'vat_confirmed',
+ *                      behind that 'JPY 200000'
  * @return array date ('' for another text), reason ('' for the price or the
- *               tax rate)
+ *               tax rate), currency ('' for a notice of the product's price),
+ *               net (the unit price without tax, minor units; 0 for none)
  */
 function pg_subscription_notice_parts($detail)
 {
-    if (preg_match('/^([0-9]{4}-[0-9]{2}-[0-9]{2})(?: (vat_ended|vat_confirmed))?$/', (string) $detail, $match) !== 1) {
-        return array('date' => '', 'reason' => '');
+    if (preg_match('/^([0-9]{4}-[0-9]{2}-[0-9]{2})(?: (vat_ended|vat_confirmed))?(?: ([A-Z]{3}) ([0-9]{1,12}))?$/', (string) $detail, $match) !== 1) {
+        return array('date' => '', 'reason' => '', 'currency' => '', 'net' => 0);
     }
 
-    return array('date' => $match[1], 'reason' => (string) ($match[2] ?? ''));
+    return array('date' => $match[1], 'reason' => (string) ($match[2] ?? ''), 'currency' => (string) ($match[3] ?? ''), 'net' => (int) ($match[4] ?? 0));
 }
 
 /**
@@ -657,13 +660,12 @@ function pg_subscription_vat_daily($now, array $io)
  *
  * @param array      $order      the first order (tax_exempt, vat_id)
  * @param array|null $state      pg_subscription_vat_state()
- * @param bool       $comparable pg_subscription_price_comparable()
  * @param bool       $taxed      pg_subscription_vat_charged_ended()
  * @param array|null $pending    pg_subscription_price_pending()
  * @param callable   $date       timestamp => date text
  * @return string plain text, '' for an ordinary subscription
  */
-function pg_subscription_tax_fact(array $order, $state, $comparable, $taxed, $pending, $date)
+function pg_subscription_tax_fact(array $order, $state, $taxed, $pending, $date)
 {
     $reason = pg_subscription_tax_free_reason($order, $state);
 
@@ -680,12 +682,6 @@ function pg_subscription_tax_fact(array $order, $state, $comparable, $taxed, $pe
         : (($state['confirmed_at'] > 0)
             ? lang(array('string' => 'Reverse charge: VAT id {var:1} confirmed by VIES on {var:2}.', 'vars' => array($state['id'], call_user_func($date, $state['confirmed_at']))))
             : lang(array('string' => 'Reverse charge: VAT id {var:1} confirmed by VIES.', 'vars' => array($state['id']))));
-
-    if (!$comparable) {
-        return ($state['status'] === 'ended')
-            ? $text . ' ' . lang('The subscription is in another currency than the store\'s, so its amount does not change by itself: it goes on without VAT.')
-            : $text;
-    }
 
     if ($taxed && ($state['status'] === 'ended')) {
         return $text . ' ' . lang('VAT is charged.');
@@ -705,7 +701,7 @@ function pg_subscription_tax_fact(array $order, $state, $comparable, $taxed, $pe
 /**
  * pg_subscription_tax_fact() of a subscription, read from the database.
  *
- * @param array      $row     the subscriptions row (id, order_id, amount, currency)
+ * @param array      $row     the subscriptions row (id, order_id, amount)
  * @param array|null $pending pg_subscription_price_pending()
  * @return string plain text
  */
@@ -722,7 +718,6 @@ function pg_subscription_tax_fact_of($row, $pending)
     return pg_subscription_tax_fact(
         $order,
         pg_subscription_vat_state($order, pg_subscription_vat_last((int) $row['id'])),
-        pg_subscription_price_comparable($row),
         pg_subscription_vat_charged_ended($row['amount'], pg_subscription_price_notices((int) $row['id']), date('Y-m-d')),
         $pending,
         function ($time) {

@@ -180,6 +180,28 @@ function test_activitypub_outbox_backoff_follows_the_mail_ladder()
 	}
 }
 
+// A server that never answers, with the clock moved to each next attempt:
+// the time the attempts take is the time the settings and the API name.
+function test_activitypub_outbox_attempts_last_as_long_as_said()
+{
+	$start = 1000000;
+	$now = $start;
+	$row = array('state' => 'queued', 'attempts' => 0, 'next_at' => $start);
+	$at = array();
+
+	while (($row['state'] === 'queued') && (count($at) < 20)) {
+		$now = $row['next_at'];
+		$at[] = $now - $start;
+		$row = pg_ap_delivery_update('retry', $row['attempts'], $now);
+	}
+
+	pg_assert_same(array(0, 60, 360, 2160, 9360, 30960), $at, 'six attempts, the last after 8 hours 36 minutes');
+	pg_assert_same('failed', $row['state']);
+
+	pg_assert_contains('six times over about eight and a half hours;', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/fediverse.php'));
+	pg_assert_contains('six times in all: at once, then after 1, 5 and 30 minutes and 2 and 6 hours, about eight and a half hours in all.', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/schema.php'));
+}
+
 function test_activitypub_outbox_delivery_outcome_and_update()
 {
 	pg_assert_same('sent', pg_ap_delivery_outcome(202));

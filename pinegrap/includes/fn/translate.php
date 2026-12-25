@@ -90,9 +90,11 @@ function pg_tr_active()
     }
 
     // A language held for one part of the request (pg_tr_in_language())
-    // was checked to be served when it was taken.
+    // was checked to be served when it was taken. The source language held
+    // for an e-mail (pg_site_lang()) is no translation: its pages have no
+    // directory, and /<source>/page would be a page that is not there.
     if (pg_tr_held_language() !== '') {
-        return true;
+        return (pg_tr_held_language() !== pg_tr_source_language());
     }
 
     if ($active !== null) {
@@ -569,6 +571,27 @@ function pg_tr_visitor_scripts()
         'remove_item_from_cart.php', 'remove_gift_card_from_order.php', 'remove_recipient.php',
         'order_history_reorder.php', 'order_history_retrieve_order.php', 'order_history_delete_order.php', 'order_invoice_print.php',
     );
+}
+
+/**
+ * The scripts that answer a visitor: the pages themselves (router.php), the
+ * ones a visitor is sent on to (pg_tr_visitor_scripts()) and the ones the
+ * forms and scripts of a page post to. What they write and read is in the
+ * page's language (pg_visitor_request()). api.php is not here: the panel
+ * calls it too, and its table of actions says which are the visitors'.
+ *
+ * @return array file names
+ */
+function pg_tr_request_scripts()
+{
+    return array_merge(pg_tr_visitor_scripts(), array(
+        'router.php', 'add_comment.php', 'add_or_remove_watcher.php', 'add_to_cart.php', 'affiliate_sign_up_form.php',
+        'affiliate_sign_up_confirmation.php', 'billing_information.php', 'booking_slots.php', 'cart_action.php', 'catalog_detail.php',
+        'convert_reward_points.php', 'course_action.php', 'custom_form.php', 'data_rows.php', 'email_a_friend.php', 'express_order.php',
+        'order_form.php', 'order_history_view_order.php', 'order_preview.php', 'order_return.php', 'reorder.php', 'reserve_calendar_event.php',
+        'retrieve_order.php', 'shipping_address_and_arrival.php', 'shipping_method.php', 'shopping_cart.php', 'stock_notify.php',
+        'submit_order.php', 'subscription_action.php', 'volunteer_certificate.php', 'wishlist.php',
+    ));
 }
 
 /**
@@ -1226,6 +1249,21 @@ function pg_tr_locale($what)
     pg_tr_load();
 
     return pg_tr_locale_value($what);
+}
+
+/**
+ * How a language writes the figure 1234.56 ("1.234,56"): the site's own
+ * setting for it, else the list of known languages; '' for a language
+ * neither knows.
+ *
+ * @param string $code
+ * @return string
+ */
+function pg_tr_number_sample($code)
+{
+    pg_tr_load();
+
+    return pg_tr_locale_value('number', $code);
 }
 
 /**

@@ -19,7 +19,7 @@ priority: 6
 - Tax report: a row a name within each zone, with the sum as today.
 
 ## Which steps are there? (claim as `[plan:named-tax-parts] NT1 — …`)
-The plan's holder marks lines `free`; a line without the word waits. NT1 waits for its turn on the migration file, after FS1 of `open-version-final-shape`, the schema step of `shop-prices-with-tax` and TE1 of `tax-exemption-certificates`.
+The plan's holder marks lines `free`; a line without the word waits. NT1 waits for its turn on the migration file, after the schema step of `shop-prices-with-tax` and TE1 of `tax-exemption-certificates`.
 
 - NT1 (S) The two tables and the module. The schema step, in `baseline.sql` too, rerun twice; the pure split with red tests first: two and three names, a product's own rate, rate 0, one minor unit that does not divide, a currency without cents.
 - NT2 (M) after NT1: the tax zone form and list, the zone's `taxes` on the API's tax zone routes, a `taxes` key in a region file's zone (`platform/install-region-files.md`). Screen check.
@@ -27,11 +27,11 @@ The plan's holder marks lines `free`; a line without the word waits. NT1 waits f
 - NT4 (M) after NT3: showing them: cart and checkout summary, order pages in the panel and My Account, receipt, e-mails, invoice, the order export, `tax_lines` on the API's order and its lines. Screen check.
 - NT5 (S) after NT3: the tax report and its CSV by name. The One-Stop Shop Report does not change.
 - NT6 (S) after NT3: the ERP invoice made from an order carries the names (`erp/erp-vat-per-rate-group.md`). If an ERP document cannot hold more than two taxes, ask the architect before building.
-- NT7 (M) after NT2 and NT4: Canada's region file with each province's taxes, read at the tax office's own page and named in the file with the day; for a seller in India the HS code under the invoice line and the place of supply. India's rates are not in a region file: they hang on the product and on the seller's own state.
+- NT7 (M) after NT2 and NT4: Canada's region file with each province's taxes, read at the tax office's own page and named in the file with the day; for a seller in India the HS code under the invoice line and the place of supply. India's rates are not in a region file: they hang on the product and on the seller's own state. The paper's title there: `plans/named-tax-parts-india.md`.
 - NT8 (S) after all, by the architect: `commerce/tax-named-parts.md`, the user-docs note, this plan deleted.
 
 ## What is not in the plan?
 - Tax on tax; a tax for some products of a zone only; taxes by county or city looked up from an address.
 - Names on the marketplace connectors' prices.
 
-Related: docs/memory/workflow/decisions-made-schema-103.md, docs/memory/plans/tax-exemption-certificates.md, docs/memory/plans/open-version-final-shape.md, docs/memory/platform/install-region-files.md
+Related: docs/memory/workflow/decisions-made-schema-103.md, docs/memory/plans/tax-exemption-certificates.md, docs/memory/platform/install-region-files.md

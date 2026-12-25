@@ -28,7 +28,7 @@ module: shipment_correction, sms_campaigns, email_campaign_create
 - An e-mail campaign cancelled half way shows how many got it; the send window and the job refuse it.
 
 ## What was left?
-- Issues: #19128 (Workspace deletes a contact an ERP account is linked to), #19130 (no campaign to those who got an earlier one). A cancelled and a restored order's e-mails: `order-mails-follow-its-state.md`.
+- Issue: #19128 (Workspace deletes a contact an ERP account is linked to). A correction to those who got a campaign: `ui/email-campaign-to-those-who-got-one.md`. A cancelled and a restored order's e-mails: `order-mails-follow-its-state.md`.
 - Cancel Selected asks for no reason, so the cancellation e-mails of a wrong price say none; one order's Cancel Order does.
 - A profile that became a flow is not withdrawn: the flow's own Wait box holds it.
 - Deleting an SMS campaign that is being sent leaves its messages in the queue: stop it first.

@@ -17,7 +17,7 @@ module: booking_settings
 - `includes/workspace/leave_bookings.php` finds the staff, keeps them to the viewer's scope and adds `bookings` (text, label, url) to the answer of `ws_event_save`, inside `pg_panel_sent_once()`, so an answer given again says it too.
 - The link opens the agenda's month list at the first such booking, narrowed to the member when there is one.
 
-## What says nothing?
-- `/away`, the API and Pinegrap AI save the same item without a word about bookings.
+## What do the other ways say?
+- `/away`, a day off added in the settings, the API and Pinegrap AI: [[leave-bookings-other-ways]].
 
 Related: docs/memory/commerce/booking-staff-leaves-hunt.md, docs/memory/ui/booking-settings.md

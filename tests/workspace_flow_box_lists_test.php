@@ -279,9 +279,7 @@ function test_workspace_flow_box_lists_notes()
 	}));
 	pg_assert_same(array('reads', 'groups'), $asked);
 
-	foreach (array('ws_flow_draft_proposal_row', 'ws_flow_ai_sketch') as $function) {
-		pg_assert_contains('ws_flow_empty_notes(', pg_test_function_source($function), $function);
-	}
+	pg_assert_contains('ws_flow_empty_notes(', pg_test_function_source('ws_flow_draft_proposal_row'));
 }
 
 // One sentence everywhere: each check asks this file, and so do the three

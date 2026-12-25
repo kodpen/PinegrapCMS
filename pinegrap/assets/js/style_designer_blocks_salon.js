@@ -60,7 +60,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     };
     // A line with an icon in front.
     var fact = function (icon, text) {
-        return kit.tag('li', 'd-flex align-items-start gap-2', _sdT('Item'), [
+        return kit.tag('li', 'd-flex align-items-start gap-2', _sdT('List Item'), [
             kit.icon(icon, 'text-primary'),
             kit.h('span', text)
         ]);
@@ -237,9 +237,9 @@ StyleDesigner.registerBlockFamily(function (kit) {
                                     kit.icon('bi-calendar2-heart', 'fs-2 mb-3'),
                                     kit.h('h3', _sdT('Book your next visit before you leave'), 'h5 fw-bold mb-3'),
                                     kit.tag('ul', 'list-unstyled d-grid gap-2 small mb-4', _sdT('Reasons'), [
-                                        kit.tag('li', 'd-flex align-items-start gap-2', _sdT('Item'), [ kit.icon('bi-check2'), kit.h('span', _sdT('The same stylist and your favourite time')) ]),
-                                        kit.tag('li', 'd-flex align-items-start gap-2', _sdT('Item'), [ kit.icon('bi-check2'), kit.h('span', _sdT('A reminder by e-mail a week before')) ]),
-                                        kit.tag('li', 'd-flex align-items-start gap-2', _sdT('Item'), [ kit.icon('bi-check2'), kit.h('span', _sdT('Change it any time under your booking')) ])
+                                        kit.tag('li', 'd-flex align-items-start gap-2', _sdT('List Item'), [ kit.icon('bi-check2'), kit.h('span', _sdT('The same stylist and your favourite time')) ]),
+                                        kit.tag('li', 'd-flex align-items-start gap-2', _sdT('List Item'), [ kit.icon('bi-check2'), kit.h('span', _sdT('A reminder by e-mail a week before')) ]),
+                                        kit.tag('li', 'd-flex align-items-start gap-2', _sdT('List Item'), [ kit.icon('bi-check2'), kit.h('span', _sdT('Change it any time under your booking')) ])
                                     ]),
                                     kit.div('mt-auto', _sdT('Button Wrap'), [ kit.btn(_sdT('Book Your Next Visit'), 'primary', '') ])
                                 ])

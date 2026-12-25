@@ -141,7 +141,7 @@ function pg_container_form_cards($liveform, $status_rows = '', $metric = null)
                                             </div>
                                             <div class="d-flex justify-content-between gap-3 py-2">
                                                 <dt class="fw-normal">' . lang('Cost') . '</dt>
-                                                <dd class="mb-0 fw-bold text-end text-break" id="container_summary_cost" data-symbol="' . h(html_entity_decode(BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8')) . '"></dd>
+                                                <dd class="mb-0 fw-bold text-end text-break" id="container_summary_cost" data-symbol="' . h(html_entity_decode(BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8')) . '" data-sign="' . h(pg_money_sign_pattern()) . '"></dd>
                                             </div>
                                             ' . $status_rows . '
                                         </dl>
@@ -214,7 +214,7 @@ function pg_container_form_script()
                             $weight.text(weight === "" ? "" : weight + " " + $weight.attr("data-unit"));
                             var $cost = $("#container_summary_cost");
                             var cost = $.trim($("#cost").val());
-                            $cost.text(cost === "" ? "" : $cost.attr("data-symbol") + cost);
+                            $cost.text(cost === "" ? "" : pgMoneyPlaced($cost.attr("data-sign"), cost, $cost.attr("data-symbol")));
                         }
                         $("#length, #width, #height, #weight, #cost").on("input", summary);
                         summary();
@@ -329,13 +329,14 @@ function pg_container_form_validate($liveform, $container_id = 0, $metric = null
         }
     }
 
-    // A new cost with a fraction in a currency without decimals.
-    if (!$liveform->check_field_error('cost') && (pg_currency_decimals(pg_shop_currency_code()) === 0)) {
+    // A new cost with a fraction its currency does not keep.
+    if (!$liveform->check_field_error('cost') && (pg_currency_written_decimals(pg_shop_currency_code()) !== 2)) {
         $refusal = pg_money_fraction_refusal(
             lang('Cost'),
             (int) round(pg_parse_amount($liveform->get_field_value('cost')) * 100),
             pg_shop_currency_code(),
-            $container_id ? db_value("SELECT cost FROM containers WHERE id = '" . (int) $container_id . "'") : null
+            $container_id ? db_value("SELECT cost FROM containers WHERE id = '" . (int) $container_id . "'") : null,
+            $liveform->get_field_value('cost')
         );
 
         if ($refusal !== '') {

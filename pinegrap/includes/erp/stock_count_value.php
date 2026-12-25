@@ -40,6 +40,31 @@ function erp_stock_count_value($cost, $diff, $currency)
 }
 
 /**
+ * The average costs of a count's products in one read, for a caller that
+ * goes over every line (erp_stock_cost() reads one product at a time).
+ *
+ * @param int $count_id
+ * @return array product id => row with avg_cost, as erp_stock_cost() gives it
+ */
+function erp_stock_count_costs($count_id)
+{
+    $costs = array();
+
+    if (!erp_stock_ready()) {
+        return $costs;
+    }
+
+    foreach ((array) db_items("SELECT c.product_id, c.avg_cost
+        FROM erp_stock_count_items i
+        INNER JOIN erp_product_costs c ON c.product_id = i.product_id
+        WHERE i.count_id = '" . (int) $count_id . "'") as $row) {
+        $costs[(int) $row['product_id']] = $row;
+    }
+
+    return $costs;
+}
+
+/**
  * The totals of the lines that have a difference. Pure.
  *
  * @param array $lines rows of diff (int), value (erp_stock_count_value())
@@ -81,8 +106,8 @@ function erp_stock_count_value_format($value, array $marks, $decimals)
     $value = (int) $value;
     $separators = erp_number_separators();
 
-    return (($value > 0) ? '+' : (($value < 0) ? '-' : ''))
-        . $marks['symbol'] . number_format(abs($value) / 100, (int) $decimals, $separators['decimal'], $separators['thousands']) . $marks['suffix'];
+    return pg_money_placed(number_format(abs($value) / 100, (int) $decimals, $separators['decimal'], $separators['thousands']),
+        $marks['symbol'], $marks['suffix'], ($value > 0) ? '+' : (($value < 0) ? '-' : ''));
 }
 
 /**
@@ -94,7 +119,7 @@ function erp_stock_count_value_format($value, array $marks, $decimals)
  */
 function erp_stock_count_value_text($value)
 {
-    return erp_stock_count_value_format($value, erp_currency_marks(BASE_CURRENCY_CODE), pg_currency_decimals(BASE_CURRENCY_CODE));
+    return erp_stock_count_value_format($value, erp_currency_marks(BASE_CURRENCY_CODE), pg_currency_written_decimals(BASE_CURRENCY_CODE));
 }
 
 /**

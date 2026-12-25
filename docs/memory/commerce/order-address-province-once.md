@@ -9,7 +9,7 @@ module: order_view
 - The same helper decides a district that repeats the city (`pg_order_view_district()`).
 
 ## Which documents use it?
-- The Order Summary widget and its lists (`_pg_sw_list_order_city_line()`), the order's billing tokens (`__billing_full_address` in `includes/fn/widgets.php`), the legal documents and the printed order documents (`pg_legal_document_city_line()`).
+- The Order Summary widget and its lists (`pg_address_lines()`), the order's billing tokens (`__billing_full_address` in `includes/fn/widgets.php`), the legal documents and the printed order documents (the same function, writing `document`).
 
 ## What was the symptom?
 - The province check used `mb_strtolower()`, which turns "I" into "i" and "İ" into "i" plus a combining dot. A customer who typed the city in capitals ("AYDIN", "IZMIR", "DİYARBAKIR") and picked the province from the list ("Aydın", "İzmir", "Diyarbakır") got both on the receipt, the contract and the e-mail: "09100 AYDIN Aydın". Test: `tests/order_address_state_repeats_city_test.php`.

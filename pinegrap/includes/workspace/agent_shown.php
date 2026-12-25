@@ -195,7 +195,7 @@ function ws_agent_request_label($status, $handle, $error, $next_try, $now, $repl
     switch ((string) $status) {
         case 'queued':
             return ((int) $next_try > (int) $now)
-                ? array('label' => lang(array('string' => 'Waiting: {var:1} could not be reached. Next try: {var:2}.', 'vars' => array($handle, date('H:i', (int) $next_try)))), 'icon' => 'bi-hourglass-split')
+                ? array('label' => lang(array('string' => 'Waiting: {var:1} could not be reached. Next try: {var:2}.', 'vars' => array($handle, pg_short_time_text((int) $next_try, 'time')))), 'icon' => 'bi-hourglass-split')
                 : array('label' => lang(array('string' => 'Waiting for {var:1}', 'vars' => $handle)), 'icon' => 'bi-hourglass-split');
 
         case 'sent':
@@ -380,7 +380,7 @@ function ws_agent_request_progress_line($row)
 
     return array(
         'note'  => $note ? $note['text'] : '',
-        'since' => lang(array('string' => 'since {var:1}', 'vars' => date('H:i', (int) $row['claimed_at']))),
+        'since' => lang(array('string' => 'since {var:1}', 'vars' => pg_short_time_text((int) $row['claimed_at'], 'time'))),
     );
 }
 

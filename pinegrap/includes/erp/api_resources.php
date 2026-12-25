@@ -162,9 +162,33 @@ function erp_api_log($what)
    Accounts
    --------------------------------------------------------------------------- */
 
-function erp_api_account_select()
+/**
+ * @param array $owner  whose contacts may be read: the calling application's
+ *                      owner, or the person who asked the assistant
+ * @return string
+ */
+function erp_api_account_select($owner)
 {
-    return "SELECT a.*, a.updated_at AS _sort FROM erp_accounts a";
+    return "SELECT a.*, " . erp_api_account_contact_email_sql((array) api_current_scopes(), (array) $owner) . " AS contact_email, a.updated_at AS _sort FROM erp_accounts a";
+}
+
+/**
+ * The linked contact's e-mail address, for a key that could read it as a
+ * customer: customers:read, and a contact the owner may open
+ * (api_customer_owner_filter()). NULL otherwise and without a contact. Pure.
+ *
+ * @param array $scopes  api_current_scopes()
+ * @param array $owner   id, role
+ * @return string  SQL over erp_accounts a
+ */
+function erp_api_account_contact_email_sql(array $scopes, array $owner)
+{
+    if (!api_has_scope($scopes, 'customers:read')) {
+        return 'NULL';
+    }
+
+    return "(SELECT COALESCE(c.email_address, '') FROM contacts c WHERE c.id = a.contact_id"
+        . (((int) ($owner['role'] ?? 9) < 3) ? '' : ' AND ' . pg_contact_owner_sql((int) ($owner['id'] ?? 0), 'c.id')) . ")";
 }
 
 /**
@@ -219,6 +243,8 @@ function erp_api_account_present($row)
         'balance' => api_money($row['balance']),
         'balance_fc' => api_money(erp_api_account_balance_fc($row, erp_base_currency())),
         'contact_id' => (int) $row['contact_id'],
+        // An erased person's column holds a token in place of the address.
+        'contact_email' => isset($row['contact_email']) ? ((strpos((string) $row['contact_email'], '@') === false) ? '' : trim((string) $row['contact_email'])) : null,
         'payment_days' => (int) ($row['payment_days'] ?? 0),
         'credit_limit' => api_money($row['credit_limit'] ?? 0),
         'invoice_email' => (string) ($row['invoice_email'] ?? ''),
@@ -276,6 +302,7 @@ function erp_api_account_schema()
         'balance' => 'integer',
         'balance_fc' => 'integer',
         'contact_id' => 'integer',
+        'contact_email' => 'string?',
         'payment_days' => 'integer',
         'credit_limit' => 'integer',
         'invoice_email' => 'string',
@@ -291,11 +318,17 @@ function erp_api_account_schema()
 
 function erp_api_accounts_list($params)
 {
+    erp_api_accounts_list_for((array) (api_current_app()['owner'] ?? array()), $params);
+}
+
+// The list for $owner; the assistant passes the person who asked.
+function erp_api_accounts_list_for($owner, $params)
+{
     $where = array();
 
     if (isset($params['search']) && ($params['search'] !== '')) {
         $search = escape(escape_like($params['search']));
-        $where[] = "(a.title LIKE '%" . $search . "%' OR a.tax_number LIKE '%" . $search . "%' OR a.email LIKE '%" . $search . "%'" . pg_phone_search_or_sql(array('a.phone'), $params['search']) . ")";
+        $where[] = "(a.title LIKE '%" . $search . "%' OR a.tax_number LIKE '%" . $search . "%' OR a.email LIKE '%" . $search . "%'" . pg_email_search_or_sql(array('a.email'), $params['search']) . pg_phone_search_or_sql(array('a.phone'), $params['search']) . ")";
     }
 
     if (isset($params['kind'])) {
@@ -324,7 +357,7 @@ function erp_api_accounts_list($params)
         $where[] = "a.updated_at >= '" . (int) $params['updated_since'] . "'";
     }
 
-    $page = erp_api_page(erp_api_account_select(), $where, 'a.updated_at', 'a.id', $params, "FROM erp_accounts a");
+    $page = erp_api_page(erp_api_account_select($owner), $where, 'a.updated_at', 'a.id', $params, "FROM erp_accounts a");
 
     $out = array();
 
@@ -337,7 +370,13 @@ function erp_api_accounts_list($params)
 
 function erp_api_accounts_get($params)
 {
-    $row = db_item(erp_api_account_select() . " WHERE a.id = '" . (int) $params['id'] . "' LIMIT 1");
+    erp_api_accounts_get_for((array) (api_current_app()['owner'] ?? array()), $params);
+}
+
+// One account for $owner; the assistant passes the person who asked.
+function erp_api_accounts_get_for($owner, $params)
+{
+    $row = db_item(erp_api_account_select($owner) . " WHERE a.id = '" . (int) $params['id'] . "' LIMIT 1");
 
     if (!is_array($row)) {
         api_fail_not_found(lang('Account'));
@@ -593,7 +632,7 @@ function erp_api_accounts_create($params)
         'vars' => array($account_id, $data['title']),
     )));
 
-    $row = db_item(erp_api_account_select() . " WHERE a.id = '" . $account_id . "' LIMIT 1");
+    $row = db_item(erp_api_account_select((array) (api_current_app()['owner'] ?? array())) . " WHERE a.id = '" . $account_id . "' LIMIT 1");
 
     api_ok(erp_api_account_present($row), 201);
 }
@@ -846,7 +885,7 @@ function erp_api_accounts_update($params)
         'vars' => array($account_id, $data['title'], implode(', ', $changed)),
     )));
 
-    $row = db_item(erp_api_account_select() . " WHERE a.id = '" . $account_id . "' LIMIT 1");
+    $row = db_item(erp_api_account_select((array) (api_current_app()['owner'] ?? array())) . " WHERE a.id = '" . $account_id . "' LIMIT 1");
 
     api_ok(erp_api_account_present($row));
 }
@@ -870,6 +909,8 @@ function erp_api_accounts_reconciliation($params)
     if ($pdf === false) {
         api_fail(503, 'service_unavailable', lang('The PDF library is not installed.'));
     }
+
+    erp_pdf_letters_api_warn('reconciliation', $account_id, lang('Reconciliation Letter'), $options);
 
     api_ok(erp_api_document_present(erp_reconciliation_file_name($account_id, $options['as_of']) . '.pdf', 'application/pdf', $pdf));
 }
@@ -1311,6 +1352,8 @@ function erp_api_invoices_document($params)
     if (trim($file_name, '_') === '') {
         $file_name = 'invoice_' . (int) $row['id'];
     }
+
+    erp_pdf_letters_api_warn('invoice', (int) $row['id'], (string) $row['full_number']);
 
     api_ok(erp_api_document_present($file_name . '.pdf', 'application/pdf', $pdf));
 }
@@ -1965,6 +2008,8 @@ function erp_api_waybills_document($params)
     if (trim($file_name, '_') === '') {
         $file_name = 'waybill_' . (int) $row['id'];
     }
+
+    erp_pdf_letters_api_warn('waybill', (int) $row['id'], (string) $row['full_number']);
 
     api_ok(erp_api_document_present($file_name . '.pdf', 'application/pdf', $pdf));
 }
@@ -3258,6 +3303,8 @@ function erp_api_stock_level_present($row)
         'name' => erp_stock_product_label($row),
         'enabled' => ((int) $row['enabled'] === 1),
         'quantity' => $quantity,
+        // Units at locations closed to sale: in neither quantity nor low.
+        'closed_quantity' => (int) ($row['closed_quantity'] ?? 0),
         'minimum' => $minimum,
         // The Minimum stock screen's rule: on sale and at or under a minimum.
         'low' => erp_stock_level_low($row),
@@ -3273,6 +3320,7 @@ function erp_api_stock_level_schema()
         'name' => 'string',
         'enabled' => 'boolean',
         'quantity' => 'integer',
+        'closed_quantity' => 'integer',
         'minimum' => 'integer',
         'low' => 'boolean',
     );
@@ -3301,8 +3349,9 @@ function erp_api_stock_levels($params)
         $where, '', 'p.id', $params, $from);
 
     $out = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
 
-    foreach ($page['rows'] as $row) {
+    foreach (pg_stock_closed_attach($page['rows'], 'id') as $row) {
         $out[] = erp_api_stock_level_present($row);
     }
 
@@ -3448,22 +3497,48 @@ function erp_api_stock_counts_ready()
 /**
  * One line of a count. What the store had before is written when the count
  * is applied; until then system_before is the column's default and says
- * nothing, so it goes out as null.
+ * nothing, so it goes out as null. The difference is the one the count's
+ * screen shows (erp_stock_count_line_change()): null where the screen has a
+ * dash, for a product the apply left alone. The line of a product deleted
+ * since has the figures of the apply (erp_stock_count_gone_row()) and null for
+ * what only the product knows.
  *
- * @param array $row      erp_stock_count_items() row
+ * @param array $row      erp_stock_count_items() or erp_stock_count_gone_items() row
  * @param bool  $applied  Whether the count has been applied
+ * @param array $context  bundles: pg_bundle_ids_among(); moved:
+ *                        erp_stock_count_moved(); costs:
+ *                        erp_stock_count_costs(); held: pg_stock_count_held()
+ *                        on an open count, else empty; currency: the books'
  * @return array
  */
-function erp_api_stock_count_item_present($row, $applied)
+function erp_api_stock_count_item_present($row, $applied, array $context)
 {
+    $product_id = (int) $row['product_id'];
+    $gone = !isset($row['inventory']);
+    $change = $gone
+        ? erp_stock_count_gone_row($row, $applied ? 'applied' : 'open', $context['moved'])
+        : erp_stock_count_line_change($row, $applied, isset($context['bundles'][$product_id]), $context['moved']);
+    $left_alone = (!$gone && ($change['skip'] !== ''));
+    $difference = ($applied && !$left_alone) ? (int) $change['diff'] : null;
+    $value = ($difference === null) ? null : erp_stock_count_value($context['costs'][$product_id] ?? null, $difference, $context['currency']);
+
+    // The line keeps the held pieces with the stock at its scan; without that
+    // figure applying sets what was counted and keeps none.
+    $kept = (!$gone && !$left_alone && isset($context['held'][$product_id]) && (erp_stock_count_line_scan_stock($row) !== null))
+        ? (int) array_sum($context['held'][$product_id])
+        : null;
+
     return array(
-        'product_id' => (int) $row['product_id'],
-        'sku' => (string) ($row['product_sku'] ?? ''),
-        'name' => erp_stock_product_label($row),
+        'product_id' => $product_id,
+        'sku' => $gone ? null : (string) ($row['product_sku'] ?? ''),
+        'name' => $gone ? null : erp_stock_product_label($row),
         'counted' => (int) $row['counted'],
         'stock_before' => $applied ? (int) $row['system_before'] : null,
-        'stock_now' => (int) $row['inventory_quantity'],
-        'difference' => $applied ? ((int) $row['counted'] - (int) $row['system_before']) : null,
+        'stock_now' => $gone ? null : (int) $row['inventory_quantity'],
+        'difference' => $difference,
+        'difference_value' => ($value === null) ? null : api_money($value),
+        'currency' => (string) $context['currency'],
+        'kept_for_orders' => $kept,
     );
 }
 
@@ -3472,12 +3547,15 @@ function erp_api_stock_count_item_schema()
 {
     return array(
         'product_id' => 'integer',
-        'sku' => 'string',
-        'name' => 'string',
+        'sku' => 'string?',
+        'name' => 'string?',
         'counted' => 'integer',
         'stock_before' => 'integer?',
-        'stock_now' => 'integer',
+        'stock_now' => 'integer?',
         'difference' => 'integer?',
+        'difference_value' => 'integer?',
+        'currency' => 'string',
+        'kept_for_orders' => 'integer?',
     );
 }
 
@@ -3568,11 +3646,29 @@ function erp_api_stock_count_answer($count_id, $status = 200)
         api_fail_not_found(lang('Stock count'));
     }
 
+    // Loaded here: only this answer reads what the count's screen reads.
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_count_screen.php');
+
     $applied = ((string) $count['status'] === 'applied');
+    $rows = erp_stock_count_items((int) $count['id']);
+    $product_ids = array_column($rows, 'product_id');
     $items = array();
 
-    foreach (erp_stock_count_items((int) $count['id']) as $row) {
-        $items[] = erp_api_stock_count_item_present($row, $applied);
+    // Read once for the whole count, which can be thousands of lines.
+    $context = array(
+        'bundles' => pg_bundle_ids_among($product_ids),
+        'moved' => $applied ? erp_stock_count_moved($count) : null,
+        'costs' => $applied ? erp_stock_count_costs((int) $count['id']) : array(),
+        'held' => ((string) $count['status'] === 'open') ? pg_stock_count_held($product_ids) : array(),
+        'currency' => erp_base_currency(),
+    );
+
+    // The lines of products deleted since come last, as on the screen, so
+    // line_count is the one the list of counts gives.
+    $rows = array_merge($rows, erp_stock_count_gone_items((int) $count['id']));
+
+    foreach ($rows as $row) {
+        $items[] = erp_api_stock_count_item_present($row, $applied, $context);
     }
 
     api_ok(erp_api_stock_count_present($count, count($items), $items), $status);

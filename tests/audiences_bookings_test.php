@@ -4,8 +4,8 @@
  *
  * Tests for the contact group rules about bookings (includes/fn/audiences.php,
  * family "bookings"): which bookings are a visit, whose contact a booking is,
- * who "not in the last days" and "no" take, a site that takes no bookings, and
- * the rule editor's service picker (assets/js/pg_audience_editor.js).
+ * who "not in the last days" and "no" take, when such a rule rests, and the
+ * rule editor's service picker (assets/js/pg_audience_editor.js).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -149,20 +149,49 @@ function test_audiences_bookings_none_yet()
 	pg_assert_same($all, $ids('booking_missed', 'not_within', 30));
 }
 
-function test_audiences_bookings_off_match_nobody()
+function test_audiences_bookings_services_off_change_no_group()
 {
+	$conditions = array(
+		array('key' => 'booking_visited', 'op' => 'within', 'value' => 180),
+		array('key' => 'booking_visited', 'op' => 'not_within', 'value' => 180),
+		array('key' => 'booking_service', 'op' => 'yes', 'value' => 1),
+		array('key' => 'booking_service', 'op' => 'no', 'value' => 1),
+		array('key' => 'booking_ahead', 'op' => 'yes'),
+		array('key' => 'booking_ahead', 'op' => 'no'),
+		array('key' => 'booking_missed', 'op' => 'within', 'value' => 30),
+		array('key' => 'booking_missed', 'op' => 'not_within', 'value' => 30),
+	);
+
+	foreach ($conditions as $condition) {
+		$on = _audiences_bookings_ids(array($condition), 1);
+		pg_assert_true($on !== array(), 'has members: ' . $condition['key'] . ' ' . $condition['op']);
+		pg_assert_same($on, _audiences_bookings_ids(array($condition), 0), 'every service off: ' . $condition['key'] . ' ' . $condition['op']);
+	}
+
+	$now = AUDIENCES_BOOKINGS_TEST_NOW;
+	$cancelled = array(array(1, 0, 'can@firma.test', $now - 86400, $now - 84600, 'cancelled'));
+	$ahead = array(array('key' => 'booking_ahead', 'op' => 'no'));
+	pg_assert_same(array(1, 2, 3, 4, 5, 6, 7, 8, 9), _audiences_bookings_ids($ahead, 0, 'all', $cancelled), 'a cancelled booking is a booking');
+}
+
+function test_audiences_bookings_rest_without_booking_and_service()
+{
+	$ids = function (array $condition) {
+		return _audiences_bookings_ids(array($condition), 0, 'all', array());
+	};
+
 	foreach (array('within', 'not_within') as $op) {
-		pg_assert_same(array(), _audiences_bookings_ids(array(array('key' => 'booking_visited', 'op' => $op, 'value' => 500)), 0), 'visited ' . $op);
-		pg_assert_same(array(), _audiences_bookings_ids(array(array('key' => 'booking_missed', 'op' => $op, 'value' => 500)), 0), 'missed ' . $op);
+		pg_assert_same(array(), $ids(array('key' => 'booking_visited', 'op' => $op, 'value' => 500)), 'visited ' . $op);
+		pg_assert_same(array(), $ids(array('key' => 'booking_missed', 'op' => $op, 'value' => 500)), 'missed ' . $op);
 	}
 
 	foreach (array('yes', 'no') as $op) {
-		pg_assert_same(array(), _audiences_bookings_ids(array(array('key' => 'booking_service', 'op' => $op, 'value' => 1)), 0), 'service ' . $op);
-		pg_assert_same(array(), _audiences_bookings_ids(array(array('key' => 'booking_ahead', 'op' => $op)), 0), 'ahead ' . $op);
+		pg_assert_same(array(), $ids(array('key' => 'booking_service', 'op' => $op, 'value' => 1)), 'service ' . $op);
+		pg_assert_same(array(), $ids(array('key' => 'booking_ahead', 'op' => $op)), 'ahead ' . $op);
 	}
 
 	$germany = array('key' => 'country', 'op' => 'eq', 'value' => 'DE');
-	pg_assert_same(array(5, 9), _audiences_bookings_ids(array($germany, array('key' => 'booking_ahead', 'op' => 'no')), 0, 'any'), 'another condition of an "any" group still counts');
+	pg_assert_same(array(5, 9), _audiences_bookings_ids(array($germany, array('key' => 'booking_ahead', 'op' => 'no')), 0, 'any', array()), 'another condition of an "any" group still counts');
 }
 
 function test_audiences_bookings_clean_keeps_the_service()
@@ -187,7 +216,7 @@ function test_audiences_bookings_clean_keeps_the_service()
 	pg_assert_same(array(4, 7), pg_audience_rules_refs($rules)['booking_service'], 'both places name a service');
 }
 
-function test_audiences_bookings_offered_and_refused_while_off()
+function test_audiences_bookings_offered_and_refused_while_resting()
 {
 	$keys = array('booking_visited', 'booking_service', 'booking_ahead', 'booking_missed');
 	$marked = function ($on) {
@@ -202,8 +231,8 @@ function test_audiences_bookings_offered_and_refused_while_off()
 		return $out;
 	};
 
-	pg_assert_same($keys, $marked(false), 'bookings off');
-	pg_assert_same(array(), $marked(true), 'bookings on');
+	pg_assert_same($keys, $marked(false), 'no booking and no service');
+	pg_assert_same(array(), $marked(true), 'a booking or a service');
 
 	$posted = function (array $conditions) {
 		return pg_audience_editor_posted(array('kind' => 'dynamic', 'rules' => json_encode(array('conditions' => $conditions))));
@@ -213,7 +242,7 @@ function test_audiences_bookings_offered_and_refused_while_off()
 
 	pg_assert_same(1, count(pg_audience_save_refusals(4, $posted(array($ahead)), '', array(), true, false)), 'a new one');
 	pg_assert_same(array(), pg_audience_save_refusals(4, $posted(array(array('op' => 'yes') + $ahead)), $stored, array(), true, false), 'a stored one may stay and change');
-	pg_assert_same(array(), pg_audience_save_refusals(4, $posted(array($ahead)), '', array(), true, true), 'bookings on');
+	pg_assert_same(array(), pg_audience_save_refusals(4, $posted(array($ahead)), '', array(), true, true), 'a booking or a service');
 
 	pg_assert_true(pg_audience_bookings_idle($stored, false), 'the card says why nobody matches');
 	pg_assert_false(pg_audience_bookings_idle($stored, true));

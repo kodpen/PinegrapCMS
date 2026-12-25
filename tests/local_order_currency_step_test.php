@@ -270,7 +270,7 @@ function test_local_order_currency_step_screen_amount()
 
 	foreach (array(100 => array(10100, 325700, 0), 1 => array(10050, 325660, 40)) as $step => $expected) {
 		$out = array();
-		exec('node -e ' . escapeshellarg('var moneyStep = ' . $step . ';' . $parse . 'console.log(JSON.stringify([parseAmount("100.50"), parseAmount("3,256.60"), parseAmount("0.40")]));') . ' 2>&1', $out, $exit);
+		exec('node -e ' . escapeshellarg('var cfg = {}; var moneyStep = ' . $step . ';' . $parse . 'console.log(JSON.stringify([parseAmount("100.50"), parseAmount("3,256.60"), parseAmount("0.40")]));') . ' 2>&1', $out, $exit);
 		pg_assert_same($expected, json_decode(implode('', $out), true), 'a step of ' . $step);
 	}
 

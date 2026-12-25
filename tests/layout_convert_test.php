@@ -538,7 +538,7 @@ function test_lc_catalog_starting_site_texts()
 			pg_assert_contains($want, $flags, $label . ': flag ' . $want);
 		}
 		pg_assert_true(strpos($json, '^^__result_count^^') !== false && strpos($json, '^^__search_query^^') !== false, $label . ': the count and the words searched');
-		pg_assert_same(array('__active_cat_description', '__short_description', '__price_formatted', '__active_cat_code'), _test_lc_bound($r['tree'], 'text'), $label . ': the group\'s description and code, the row\'s words and price');
+		pg_assert_same(array_merge(array('__active_cat_description', '__short_description', '__price_formatted'), (strpos($label, 'english') === 0) ? array('__preorder_label') : array(), array('__active_cat_code')), _test_lc_bound($r['tree'], 'text'), $label . ': the group\'s description and code, the row\'s words and price');
 		$sections = _test_lc_bound($r['tree'], 'section');
 		pg_assert_same(in_array(substr($label, -3), array('985', '997'), true) ? array('group_tree') : array(), $sections, $label . ': the categories');
 	}

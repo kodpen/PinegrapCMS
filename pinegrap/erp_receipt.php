@@ -157,7 +157,12 @@ if ($_POST) {
         foreach ($amounts as $invoice_id => $text) {
             // An amount is one figure; one posted as an array
             // (allocate[5][]=x) is nothing allocated to that invoice.
-            $amount = is_scalar($text) ? erp_kurus((string) $text) : 0;
+            $amount = is_scalar($text) ? erp_kurus((string) $text, (string) $receipt['currency']) : 0;
+
+            if (is_scalar($text) && (($refusal = pg_money_thousandth_refusal(lang('Amount'), $text, (string) $receipt['currency'])) !== '')) {
+                $errors[] = $refusal;
+                continue;
+            }
 
             if ($amount <= 0) {
                 continue;

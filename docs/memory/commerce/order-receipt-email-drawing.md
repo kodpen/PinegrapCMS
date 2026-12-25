@@ -19,6 +19,6 @@ module: order_completion
 
 ## How are the shipping and city lines joined?
 - `pg_order_receipt_shipping_line()`: method, requested arrival date and description joined by "; " with the empty ones left out (no trailing "; " for a method without a description).
-- `pg_order_receipt_city_line($city, $state, $zip)`: "City, State Zip" with missing parts left out, in both receipts' billing block.
+- Both receipts' addresses ask `pg_address_rows()` (`address-in-country-order.md`): "City, State Zip" with missing parts left out, or the country's own order.
 - The plain-text recurring line names its period through `lang()`, as the HTML receipt does.
 - Tests: `tests/order_emails_test.php`.

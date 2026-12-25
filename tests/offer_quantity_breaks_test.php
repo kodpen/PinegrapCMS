@@ -117,6 +117,7 @@ $GLOBALS['sql'] = array();
 $GLOBALS['campaign_sql'] = array();
 
 function e($value) { return addslashes((string) $value); }
+function escape($value) { return e($value); }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function pg_schema_has($table, $column = null) { return true; }
 
@@ -165,6 +166,8 @@ function pg_market_cart_step_for($market) { return 1; }
 function db($sql) { return true; }
 
 require PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php';
+require PG_FUNCTIONS_DIR . '/includes/authentication.php';
+require PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php';
 
 PHP

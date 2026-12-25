@@ -9,6 +9,7 @@ description: Per-document template settings in erp_settings.php (config.erp_<doc
 - `*_html($id, $template = null)`: `null` = saved/built-in, a string = preview.
 - Preview PDF scripts take `POST template` only with `validate_erp_access($user, 'settings')`.
 - The Preview is the PDF: a posted template goes through `erp_template_preview_send()` (`includes/erp/settings_cards.php`), which renders with `erp_invoice_pdf()` (no remote files, DejaVu Sans, chroot, `erp_paper_size()`) and streams it inline with `Cache-Control: private, no-store`, before any kept copy is read or written. Only when the library is missing or dompdf throws does it show the HTML, opened by a one-line note. Before, Preview was the HTML, so a remote logo, a web font, flex/grid or `text-transform:uppercase` looked right there and wrong in the customer's PDF. `?html=1` still returns the HTML. Test: `tests/erp_template_preview_pdf_test.php`.
+- On a document in Arabic, Hebrew, Persian or Urdu the built-in template is laid out from right to left; a saved one keeps the places its author gave (`docs/memory/core/pdf-right-to-left-layout.md`).
 
 ## Which invoice does the invoice template preview draw on?
 - With no `id`, `get_erp_invoice_pdf.php` takes `erp_invoice_template_sample_query()` (`includes/erp/document.php`): the newest sales invoice (`doc_type = 'invoice'`) that is neither a draft nor cancelled. Until #4105 it took the newest row of any direction, kind or status, so a purchase invoice or a draft previewed the sales template (#3997). None: "There is no invoice to preview yet."

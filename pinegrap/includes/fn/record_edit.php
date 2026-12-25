@@ -383,6 +383,10 @@ function pg_rec_edit_fields($record)
     foreach ($fields as $id => $field) {
         $fields[$id]['value'] = pg_rec_edit_stored($field['control'], $rows[$id] ?? array(), $field['separator']);
 
+        if (($field['control'] === 'reference') && ($field['reference_page_id'] > 0)) {
+            $fields[$id]['options'] = pg_reference_visitor_options($field['reference_page_id'], array_column($rows[$id] ?? array(), 'data'));
+        }
+
         if ($field['control'] === 'rich') {
             $fields[$id]['value'] = pg_rec_edit_rich_out($fields[$id]['value'], PATH);
         }
@@ -401,8 +405,9 @@ function pg_rec_edit_fields($record)
 /**
  * The fields of choices with their options, as value => label in the
  * form's order: a choice or check box field its option rows, a reference
- * field the records of the collection it points into
- * (pg_coll_reference_options()). A choice or check box field with no
+ * field the records of the collection it points into that the site shows
+ * (pg_reference_visitor_options(); pg_rec_edit_fields() adds the stored
+ * ones). A choice or check box field with no
  * option rows (a lone box) has nothing to choose and is left out.
  *
  * @param int   $page_id  the form's page
@@ -433,7 +438,7 @@ function pg_rec_edit_with_options($page_id, $fields)
 
     foreach ($fields as $id => $field) {
         if ($field['control'] === 'reference') {
-            $fields[$id]['options'] = ($field['reference_page_id'] > 0) ? pg_coll_reference_options($field['reference_page_id']) : array();
+            $fields[$id]['options'] = ($field['reference_page_id'] > 0) ? pg_reference_visitor_options($field['reference_page_id']) : array();
         } elseif (in_array($field['control'], array('choice', 'check'), true) && !$field['options']) {
             unset($fields[$id]);
         }
@@ -655,10 +660,10 @@ function pg_rec_edit_picture_refusal($value)
         return lang('Please choose an image (JPG, PNG, GIF or WebP).');
     }
 
-    $file = db_item("SELECT name, folder, attachment, design FROM files WHERE id = '" . (int) $value . "' LIMIT 1");
+    $file = db_item("SELECT id, name, folder, attachment, design FROM files WHERE id = '" . (int) $value . "' LIMIT 1");
 
     if (
-        !pg_rec_edit_picture_file_ok($file, $file && pg_folder_binned((int) $file['folder']), $file && (pg_file_chat_conversations((int) $value) !== array()))
+        !pg_rec_edit_picture_file_ok($file, $file && pg_folder_binned((int) $file['folder']), $file && (pg_files_beyond_folder(array($file)) !== array()))
         || !check_view_access((int) $file['folder'])
     ) {
         return lang('Please choose an image (JPG, PNG, GIF or WebP).');
@@ -671,16 +676,17 @@ function pg_rec_edit_picture_refusal($value)
  * Whether a files row may be a record's picture, by the pickers' rule
  * (pg_picker_files_where()): an image name, in a folder, not an attachment
  * (another record's form upload, a volunteer document), not a design file,
- * not in the Recycle Bin (purged with it) and not a team chat attachment.
+ * not in the Recycle Bin (purged with it) and not one that belongs to
+ * something beside its folder, as a team chat's does.
  * A file id can be sent by hand, so the save asks what "Choose a
  * picture…" would offer. Pure.
  *
  * @param array|null $file    files row: name, folder, attachment, design
  * @param bool       $binned  its folder is in the Recycle Bin
- * @param bool       $chat    a panel team chat message carries it
+ * @param bool       $beyond  pg_files_beyond_folder() names it
  * @return bool
  */
-function pg_rec_edit_picture_file_ok($file, $binned, $chat)
+function pg_rec_edit_picture_file_ok($file, $binned, $beyond)
 {
     return is_array($file)
         && pg_coll_image_name_ok((string) ($file['name'] ?? ''))
@@ -688,7 +694,7 @@ function pg_rec_edit_picture_file_ok($file, $binned, $chat)
         && empty($file['attachment'])
         && empty($file['design'])
         && !$binned
-        && !$chat;
+        && !$beyond;
 }
 
 /**
@@ -725,6 +731,11 @@ function pg_rec_edit_check($record, $fields, $write)
         }
 
         pg_submitted_form_check_field($liveform, $field, $record['page_id'], $pretty_urls, (string) $record['id']);
+
+        // A reference takes what the read offered.
+        if (($field['control'] === 'reference') && ($field['reference_page_id'] > 0) && !$liveform->check_field_error($id)) {
+            pg_coll_check_field($liveform, $field, array((int) $id => array('kind' => 'reference', 'reference_page_id' => (int) $field['reference_page_id'], 'options' => $field['options'])));
+        }
 
         if (in_array($field['control'], array('choice', 'check'), true) && !$liveform->check_field_error($id)) {
             $error = pg_rec_edit_option_refusal($field, $value);

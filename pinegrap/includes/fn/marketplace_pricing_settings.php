@@ -104,7 +104,7 @@ function mp_pricing_settings_parse($input, $category_ids)
     $errors = array();
     $categories = array_flip(array_map('intval', (array) $category_ids));
 
-    $figure = function ($key, $default, $min, $max, $message) use ($input, &$errors) {
+    $figure = function ($key, $default, $min, $max, $message, $money = false) use ($input, &$errors) {
         $value = mp_pricing_settings_hundredths($input[$key] ?? null);
 
         if ($value === null) {
@@ -113,6 +113,8 @@ function mp_pricing_settings_parse($input, $category_ids)
 
         if (!mp_pricing_settings_is_figure($input[$key]) || ($value < $min) || ($value > $max)) {
             $errors[$key] = $message;
+        } elseif ($money && (($refusal = pg_money_thousandth_refusal(lang('Amount'), $input[$key], pg_shop_currency_code())) !== '')) {
+            $errors[$key] = $refusal;
         }
 
         return $value;
@@ -127,7 +129,7 @@ function mp_pricing_settings_parse($input, $category_ids)
         'scope_id' => 0,
         'scope_key' => '',
         'percent' => $figure('pr_percent', 0, -9000, 100000, $percent_message),
-        'fixed' => $figure('pr_fixed', 0, -100000000, 100000000, $amount_message),
+        'fixed' => $figure('pr_fixed', 0, -100000000, 100000000, $amount_message, true),
         'rounding' => mp_pricing_rounding($input['pr_rounding'] ?? 'none'),
         // The switch posts nothing when it is off; a form that never drew
         // it (no pr_step either) keeps try first on.
@@ -188,6 +190,8 @@ function mp_pricing_settings_parse($input, $category_ids)
             $errors[$field] = $percent_message;
         } elseif (!mp_pricing_settings_is_figure($typed_fixed) || (abs($row['fixed']) > 100000000)) {
             $errors[$field] = $amount_message;
+        } elseif (($refusal = pg_money_thousandth_refusal(lang('Amount'), $typed_fixed, pg_shop_currency_code())) !== '') {
+            $errors[$field] = $refusal;
         }
 
         $rules[] = $row;
@@ -498,6 +502,12 @@ function mp_pricing_listing_parse($own_price, $strategy, $provider)
 
     if (($price <= 0) || ($price > 100000000)) {
         $answer['error'] = lang('Own price: an amount over zero and up to 1,000,000, or empty to price by the rules.');
+        return $answer;
+    }
+
+    $answer['error'] = pg_money_thousandth_refusal(lang('Own price'), $own_price, pg_shop_currency_code());
+
+    if ($answer['error'] !== '') {
         return $answer;
     }
 

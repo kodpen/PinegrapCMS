@@ -81,9 +81,9 @@ function test_collections_rows_api_single_read_gives_the_rows()
 	pg_assert_same(902, $second['id']);
 	pg_assert_same('b2', $second['reference_code']);
 	pg_assert_same(array(
-		array('field_id' => 71, 'name' => 'step', 'label' => 'Step', 'type' => 'text box', 'value' => 'Bake'),
-		array('field_id' => 76, 'name' => 'tools', 'label' => 'Tools', 'type' => 'check box', 'value' => 'bowl'),
-		array('field_id' => 76, 'name' => 'tools', 'label' => 'Tools', 'type' => 'check box', 'value' => 'oven'),
+		array('field_id' => 71, 'name' => 'step', 'label' => 'Step', 'type' => 'text box', 'value' => 'Bake', 'seconds' => null),
+		array('field_id' => 76, 'name' => 'tools', 'label' => 'Tools', 'type' => 'check box', 'value' => 'bowl', 'seconds' => null),
+		array('field_id' => 76, 'name' => 'tools', 'label' => 'Tools', 'type' => 'check box', 'value' => 'oven', 'seconds' => null),
 	), $second['values'], 'in the child form\'s field order, one item a choice, no file');
 
 	$presented = array(5 => array(api_form_row_present($rows[0], $child_fields), api_form_row_present($rows[1], $child_fields)));

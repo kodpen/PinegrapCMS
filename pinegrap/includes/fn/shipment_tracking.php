@@ -389,8 +389,8 @@ function pg_shipment_tracking_notify($order_type)
  * arrival by pg_shipment_delivered(), so its mail-merge fields already carry
  * the carrier's tracking page; the customer's notice only for an order the
  * shop sold itself (pg_shipment_tracking_notify()). A parcel removed from the order screen since
- * the run read it takes nothing: an arrival recorded for it would stamp the
- * address's other parcels.
+ * the run read it takes nothing. The arrival is this parcel's alone: the
+ * address's others are still on their way and go on being asked about.
  *
  * @param array $row      pg_shipment_tracking_open() row
  * @param array $decision pg_shipment_tracking_decide()
@@ -428,7 +428,7 @@ function pg_shipment_tracking_apply($row, $decision)
         ? (string) $row['order_type']
         : (string) db_value("SELECT type FROM orders WHERE id = '" . (int) $row['order_id'] . "'");
 
-    pg_shipment_delivered((int) $row['ship_to_id'], $decision['at'], array('notify' => pg_shipment_tracking_notify($type)));
+    pg_shipment_delivered((int) $row['ship_to_id'], $decision['at'], array('notify' => pg_shipment_tracking_notify($type), 'parcel' => $recorded['id']));
     pg_shipment_correction_invoice_follow((int) $row['order_id'], $invoice_ship_date);
 
     log_activity(lang(array(

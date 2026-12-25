@@ -85,7 +85,7 @@ foreach ($rental as $key => $r) {
 // the order completes (_pg_tpl_gift_card_columns()); ^^amount^^ is the bare
 // figure, so the e-mail writes the currency sign itself, as a character, not
 // the entity the setting may hold (&#8378;): the e-mail is plain text.
-$card_amount = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8') . '^^amount^^';
+$card_amount = pg_money_placed('^^amount^^', html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8'));
 $card_email = array(
     'subject' => sprintf(lang('Your %s gift card for the mountain'), $card_amount),
     'body'    => implode("\n\n", array(
@@ -341,6 +341,7 @@ $shop_card = function ($icon_name, $title, $text, $price, $lg = '3', $picture = 
                     $el('div', '', lang('Price'), array(
                         $span($price, 'psk-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
                         $shop_reference($price),
+                        pg_sw_stock_note(),
                     )),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
@@ -361,6 +362,7 @@ $price_line = function ($title, $price) use ($el, $link, $span, $bind, $shop_ref
         $el('dd', 'mb-0 text-end', lang('Price'), array(
             $span($price, 'psk-price fw-bold', lang('Price'), $bind('__price_formatted')),
             $shop_reference($price),
+            pg_sw_stock_note(),
         )),
     ));
 };
@@ -528,6 +530,7 @@ $shop_widgets = array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The receipt: the order's number and date, its products, the totals,
@@ -554,6 +557,7 @@ $shop_widgets = array(
                                 $span($lift_passes['day']['title'], 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary', lang('Text')),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #dde3ea')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span($money($lift_pass_prices['day']), '', lang('Amount'), $bind('__item_total')),

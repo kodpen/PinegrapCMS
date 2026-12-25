@@ -19,6 +19,7 @@
 require_once(dirname(__FILE__) . '/includes/fn/shipment_correction.php');
 require_once(dirname(__FILE__) . '/includes/fn/shipment_later.php');
 require_once(dirname(__FILE__) . '/includes/fn/order_ship_mark.php');
+require_once(dirname(__FILE__) . '/includes/fn/units_to_send.php');
 
 // Updates an order (currently just supports updating shipping & tracking for completed order).
 //
@@ -404,13 +405,13 @@ function update_order($request, $locked = false) {
     // the save.
     foreach ($order['recipients'] as $shipped_recipient) {
 
-        if (empty($shipped_recipient['new_tracking_number'])) {
+        $flows_only = pg_order_ship_flows_only($shipped_recipient, $mails_customer);
+
+        if (empty($shipped_recipient['new_tracking_number']) && !$flows_only) {
             continue;
         }
 
-        require_once(dirname(__FILE__) . '/includes/api/outbound/webhooks.php');
-
-        pg_announce('order.shipped', array(
+        $shipped_payload = array(
             'id'               => (int) $order['id'],
             'order_number'     => $order['order_number'],
             'ship_to_id'       => (int) $shipped_recipient['id'],
@@ -419,7 +420,24 @@ function update_order($request, $locked = false) {
                 : array(),
             'ship_date'        => pg_shipment_event_ship_date($shipped_recipient['ship_date'] ?? null),
             'parcels'          => pg_shipment_api_parcels((int) $shipped_recipient['id']),
-        ) + pg_shipment_event_values(pg_shipment_mail_fields(array((int) $shipped_recipient['id']))), array('listeners' => false));
+        ) + pg_shipment_event_values(pg_shipment_mail_fields(array((int) $shipped_recipient['id'])));
+
+        // Marked shipped without a new number: told to the flows whose start
+        // box asks for it, as the shipping e-mail goes then too. No webhook,
+        // text or WhatsApp message, which say a number was recorded.
+        if ($flows_only) {
+            pg_event_record('order.shipped', $shipped_payload + array('untracked' => 1));
+            continue;
+        }
+
+        require_once(dirname(__FILE__) . '/includes/api/outbound/webhooks.php');
+
+        // Webhooks hear every number alike; the kept copy says when this save
+        // keeps the shipping e-mail back.
+        pg_announce('order.shipped', $shipped_payload, array(
+            'listeners' => false,
+            'kept'      => pg_order_ship_untold($shipped_recipient, $mails_customer) ? array('untold' => 1) : array(),
+        ));
 
         // The customer's text and WhatsApp messages, held back like the
         // e-mail when the caller says the customer is not to be told.
@@ -480,6 +498,8 @@ function update_order($request, $locked = false) {
     // the address's parcels and announces order.delivered (and starts the
     // order_delivered e-mail) the first time only; 'first' is this save's own
     // guard for an address without a tracking number to keep the record on.
+    // There the delivery of a first part announces nothing: the day the rest
+    // arrives is entered as a new delivery date and speaks for the order.
     foreach ($order['recipients'] as $key => $delivered_recipient) {
 
         if (!isset($deliveries[$delivered_recipient['id']])) {
@@ -491,7 +511,7 @@ function update_order($request, $locked = false) {
         $order['recipients'][$key]['just_delivered'] = pg_shipment_delivered(
             $delivered_recipient['id'],
             pg_shipment_day_time($delivery['day'], time()),
-            array('notify' => $delivery['notify'], 'first' => true));
+            array('notify' => $delivery['notify'], 'first' => !pg_ship_to_part_sent($order['id'], $delivered_recipient['id'])));
     }
 
     // A store that invoices orders on their own once they ship (ERP settings)

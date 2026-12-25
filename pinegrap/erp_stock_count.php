@@ -178,28 +178,15 @@ $unkept = 0;
 
 foreach ($items as $item) {
     $name = (trim((string) $item['product_name']) !== '') ? (string) $item['product_name'] : (string) $item['product_sku'];
-    $system = $applied ? (int) $item['system_before'] : (int) $item['inventory_quantity'];
-    // A product that stopped tracking stock or became a bundle while the
-    // count was open is not applied: it has no difference to set.
-    $skip = erp_stock_count_line_skip((string) $item['inventory'] === '1', isset($bundles[(int) $item['product_id']]));
-
-    // One the apply did change shows it, whatever became of it since.
-    if (isset($moved[(int) $item['product_id']])) {
-        $skip = '';
-    }
-
-    // The difference is what the apply changes (or changed): the count
-    // moved by what was sold or received since the line was counted.
+    // The difference is what the apply changes, or changed.
+    $change = erp_stock_count_line_change($item, $applied, isset($bundles[(int) $item['product_id']]), $moved);
+    $skip = $change['skip'];
+    $system = $change['system'];
+    $diff = $change['diff'];
+    $note = $change['note'];
     $scan_stock = erp_stock_count_line_scan_stock($item);
-    $diff = ($skip === '') ? erp_stock_count_target((int) $item['counted'], $scan_stock, $system) - $system : 0;
-    $note = '';
     $places = '';
     $waiting_note = '';
-
-    if ($applied && ($skip === '')) {
-        list($diff, $note) = erp_stock_count_line_made($moved, (int) $item['product_id'], $system, $diff);
-        $note = (($note === '') && ($scan_stock !== null)) ? erp_stock_count_applied_note((int) $item['counted'], $system + $diff) : $note;
-    }
 
     $total_diff += abs($diff);
 

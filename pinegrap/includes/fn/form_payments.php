@@ -421,7 +421,7 @@ function pg_form_payment_mark_paid($order_id, $now = null)
 
     $row = db_item(
         "SELECT forms.id, forms.page_id, forms.reference_code, forms.contact_id, forms.order_id,
-            forms.paid_at, forms.user_id, orders.order_number
+            forms.paid_at, forms.user_id, orders.order_number" . (pg_schema_has('orders', 'legal_acceptance') ? ", orders.legal_acceptance" : "") . "
         FROM forms
         LEFT JOIN orders ON orders.id = forms.order_id
         WHERE forms.order_id = '" . e((int) $order_id) . "'

@@ -215,7 +215,7 @@ function pg_person_name_same($one, $other)
  */
 function pg_contact_of_person_name($row)
 {
-    $name = trim(($row['first_name'] ?? '') . ' ' . ($row['last_name'] ?? ''));
+    $name = pg_person_name($row['first_name'] ?? '', $row['last_name'] ?? '', $row['business_country'] ?? '');
 
     return ($name !== '') ? $name : trim((string) ($row['company'] ?? ''));
 }
@@ -358,7 +358,7 @@ function pg_contact_of_person($address, $name = '', $user_id = 0)
             "SELECT contacts.id, contacts.first_name, contacts.last_name, contacts.company, user.user_id
             FROM contacts
             LEFT JOIN user ON user.user_contact = contacts.id
-            WHERE contacts.email_address = '" . e($address) . "'
+            WHERE " . pg_email_address_sql('contacts.email_address', $address) . "
             ORDER BY contacts.id
             LIMIT 200"),
         $name,

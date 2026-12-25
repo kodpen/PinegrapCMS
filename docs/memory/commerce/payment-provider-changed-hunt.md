@@ -17,13 +17,13 @@ module: payments, connections_screen, subscriptions
 ## What read clean?
 - A late signed Stripe message after the change completes the order: the callback goes by the driver in its address, not by the chosen gateway.
 - A form's fee and a booking's deposit keep the driver they started with and finish the return with it.
-- Renewals follow `subscriptions.driver`, so they go on at the old provider while its keys are stored.
+- Renewals follow `subscriptions.driver`, so they go on at the old provider while its keys are stored, until the customer enters a new card.
 - PayPal Checkout, PayTR and Pay with iyzico are methods of their own: their orders refund through their own driver, switched on or off.
 - A checkout page drawn before the change and sent after it asks for the card again; nothing is charged.
 - A gateway is newly chosen only once its keys are stored.
 
 ## What was left?
-- Issues: renewals without keys (#19409); subscriptions cannot move to the new provider (#19410).
+- Both done since: renewals without keys (#19409, `subscriptions-provider-keys.md`), subscriptions that move (#19410, `subscriptions-card-moves-service.md`).
 - iyzico's test or live host follows the shared Mode of the Payment Methods card, so iyzico renewals and refunds go to its sandbox while another gateway is tried in Test. Read in the code only.
 
 Tests: `tests/payment_provider_changed_test.php`.

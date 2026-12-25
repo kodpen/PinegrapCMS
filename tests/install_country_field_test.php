@@ -153,7 +153,9 @@ function test_install_country_field_line_follows_the_region_files()
 		$region = pg_install_region_data(basename($file, '.php'));
 		$row = $starts['countries'][$region['country']];
 
-		pg_assert_same(pg_install_country_sentence(pg_install_country_tax($region), pg_install_country_shipping($region), $region['country']), $starts['sentences'][$row[2]], basename($file) . ': its tax and shipping');
+		$word = isset($region['config']['erp_tax_name']) ? $region['config']['erp_tax_name'] : '';
+
+		pg_assert_same(pg_install_country_sentence(pg_install_country_tax($region), pg_install_country_shipping($region), $region['country'], $word), $starts['sentences'][$row[2]], basename($file) . ': its tax and shipping');
 
 		if ($region['tax_zones']) {
 			pg_assert_true(pg_install_country_tax($region) !== null, basename($file) . ': a tax the file holds is named');
@@ -163,7 +165,7 @@ function test_install_country_field_line_follows_the_region_files()
 		pg_assert_same(pg_timezone_canonical($region['config']['timezone']), $row[1], basename($file) . ': its time zone');
 	}
 
-	pg_assert_same(array('CHF', 'Europe/Zurich', 0), $starts['countries']['CH'], 'a country without a file: no tax, no shipping');
+	pg_assert_same(array('NOK', 'Europe/Oslo', 0), $starts['countries']['NO'], 'a country without a file: no tax, no shipping');
 }
 
 // The line names the time zone the installation writes: the browser's when

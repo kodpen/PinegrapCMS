@@ -81,7 +81,7 @@ function test_email_campaign_contact_group_radios_are_named()
 {
 	$src = email_campaign_screens_source('add_email_campaign.php');
 
-	pg_assert_contains('<td id="contact_group_name_' . "' . \$id . '" . '">', $src, 'the group name cell has an id');
+	pg_assert_contains('<span id="contact_group_name_' . "' . \$id . '" . '">', $src, 'the group name has an id');
 	foreach (array('ignored' => 'ignore', 'included' => 'include', 'excluded' => 'exclude') as $value => $column) {
 		pg_assert_contains('<th id="contact_group_' . $column . '"', $src, 'the ' . $column . ' header has an id');
 		pg_assert_contains('value="' . $value . '" aria-labelledby="contact_group_name_' . "' . \$id . '" . ' contact_group_' . $column . '"', $src, 'the ' . $value . ' radio names its group and choice');

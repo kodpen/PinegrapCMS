@@ -247,7 +247,7 @@ $card_band = function () use ($el, $heading, $para, $link, $span, $icon, $contai
         $el('tbody', '', lang('Table Body'), $rows),
     ));
     $tick = function ($icon_name, $text) use ($el, $icon, $span) {
-        return $el('li', 'd-flex align-items-center gap-2', lang('Item'), array($icon($icon_name, 'text-primary'), $span($text, '', lang('Text'))));
+        return $el('li', 'd-flex align-items-center gap-2', lang('List Item'), array($icon($icon_name, 'text-primary'), $span($text, '', lang('Text'))));
     };
     $card = $fx($el('div', 'pg-library-card d-flex flex-column justify-content-between gap-3 p-4 rounded-4 text-bg-primary shadow-lg', lang('Card'), array(
         $el('div', 'd-flex align-items-start justify-content-between gap-3', lang('Card Top'), array(

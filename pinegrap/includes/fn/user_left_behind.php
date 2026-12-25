@@ -29,7 +29,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * counts nothing.
  *
  * @param int $user_id
- * @return int[] bookings, flows, waiting, tasks, keys, notes, tables
+ * @return int[] bookings, visits, flows, waiting, tasks, keys, notes, tables
  */
 function pg_user_left_behind($user_id)
 {
@@ -39,6 +39,8 @@ function pg_user_left_behind($user_id)
     $queries = array(
         'bookings' => array('booking_staff', 'user_id', "SELECT COUNT(*) FROM bookings INNER JOIN booking_staff ON booking_staff.id = bookings.staff_id
             WHERE booking_staff.user_id = '" . $id . "' AND bookings.status IN ('requested', 'confirmed') AND bookings.end_at > '" . time() . "'"),
+        'visits'  => array('ws_event_people', 'user_id', "SELECT COUNT(*) FROM ws_event_people p INNER JOIN ws_events e ON e.id = p.event_id
+            WHERE p.user_id = '" . $id . "' AND e.kind = 'visit' AND e.ends_at > '" . time() . "'"),
         'flows'   => array('ws_flows', 'owner_id', "SELECT COUNT(*) FROM ws_flows WHERE owner_id = '" . $id . "' AND status = 'live'"),
         'waiting' => array('ws_scheduled_actions', 'flow_id', "SELECT COUNT(*) FROM ws_scheduled_actions WHERE created_by = '" . $id . "' AND status IN ('active', 'paused') AND flow_id = 0"),
         'tasks'   => array('ws_task_assignees', 'user_id', "SELECT COUNT(*) FROM ws_task_assignees a INNER JOIN ws_tasks t ON t.id = a.task_id
@@ -87,6 +89,7 @@ function pg_user_left_behind_text($counts)
 {
     $labels = array(
         'bookings' => 'bookings ahead that lose their staff member: {var:1}',
+        'visits'  => 'customer visits ahead that lose this person: {var:1}',
         'flows'   => 'running flows that stop: {var:1}',
         'waiting' => 'scheduled messages and actions that will not run: {var:1}',
         'tasks'   => 'open tasks given to the account: {var:1}',
@@ -465,7 +468,7 @@ function pg_user_delete_selected_question($editor, array $user_ids)
 /**
  * What a disabled account leaves, a sentence each: its flows, its scheduled
  * messages and its applications wait until it is enabled again, its bookings
- * ahead stay; tasks, notes and tables stay as they are and are not named.
+ * and customer visits ahead stay; tasks, notes and tables stay as they are and are not named.
  * The question before the save and the notice after it say the same. Plain
  * text. Pure.
  *
@@ -496,6 +499,10 @@ function pg_user_disabled_sentences(array $counts)
         $told[] = lang(array('string' => 'Bookings ahead with this person, which stay as they are: {var:1}.', 'vars' => pg_format_number((int) $counts['bookings'], 0)));
     }
 
+    if ((int) ($counts['visits'] ?? 0) > 0) {
+        $told[] = lang(array('string' => 'Customer visits ahead with this person, which stay as they are: {var:1}.', 'vars' => pg_format_number((int) $counts['visits'], 0)));
+    }
+
     return $told;
 }
 
@@ -513,6 +520,56 @@ function pg_user_disabled_text(array $counts, array $recipients)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_recipients.php');
 
     return implode(' ', array_merge(pg_user_disabled_sentences($counts), pg_mail_recipients_left_lines($recipients)));
+}
+
+/**
+ * The way to the bookings ahead of an account just disabled: the agenda's
+ * list from the first of them on, kept to the person. Edit User is opened by
+ * managers and above, who all see the agenda.
+ *
+ * @param int $user_id
+ * @return string HTML, '' without a booking ahead
+ */
+function pg_user_bookings_link($user_id)
+{
+    if (!pg_booking_ready()) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_settings.php');
+
+    $staff_id = (int) db_value("SELECT id FROM booking_staff WHERE user_id = '" . (int) $user_id . "'");
+    $rows = ($staff_id > 0) ? pg_booking_settings_ahead_rows($staff_id, time()) : array();
+
+    return $rows
+        ? '<a href="' . h(pg_booking_agenda_link(array('view' => 'list', 'date' => date('Y-m-d', (int) $rows[0]['start_at']), 'staff' => $staff_id))) . '">' . h(lang('Open the bookings')) . '</a>'
+        : '';
+}
+
+/**
+ * What the API answers of the bookings ahead when it disables an account: the
+ * sentence Edit User says, for an owner who sees the person's bookings on the
+ * agenda and a key that may read bookings. Plain text.
+ *
+ * @param int      $user_id
+ * @param array    $owner  id, role
+ * @param string[] $scopes of the key
+ * @return string '' for nothing to tell
+ */
+function pg_user_disabled_bookings_told($user_id, $owner, $scopes)
+{
+    if (!in_array('bookings:read', (array) $scopes, true) || !pg_booking_ready()) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+
+    $staff_id = (int) db_value("SELECT id FROM booking_staff WHERE user_id = '" . (int) $user_id . "'");
+
+    return pg_booking_agenda_scope_allows(pg_booking_agenda_user_scope($owner), $staff_id)
+        ? implode(' ', pg_user_disabled_sentences(array('bookings' => pg_user_left_behind($user_id)['bookings'])))
+        : '';
 }
 
 /**

@@ -591,7 +591,7 @@ function ws_search_ai_customer_sql($query, $filter, $limit, $offset = 0, $total 
         $where[] = "(c.first_name LIKE '%" . $like . "%' OR c.last_name LIKE '%" . $like . "%'"
             . " OR CONCAT(c.first_name, ' ', c.last_name) LIKE '%" . $like . "%'"
             . " OR c.company LIKE '%" . $like . "%' OR c.email_address LIKE '%" . $like . "%'"
-            . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $query) . ")";
+            . pg_email_search_or_sql(array('c.email_address'), $query) . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $query) . ")";
     }
 
     $times = ws_search_ai_range_times((string) ($filter['from'] ?? ''), (string) ($filter['to'] ?? ''));

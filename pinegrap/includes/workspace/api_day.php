@@ -479,6 +479,24 @@ function ws_api_plan_item_would_contacts($viewer, $params, $checked)
     return ws_api_plan_item_contacts($viewer, array(array('kind' => $checked['item']['kind'], 'contact_id' => $checked['item']['contact_id'])));
 }
 
+/**
+ * Bookings already made that a leave or a holiday falls on: a sentence in
+ * warnings of the answer and of its rehearsal, when the owner and the key may
+ * read bookings.
+ *
+ * @param array $viewer
+ * @param array $checked ws_event_save_check()
+ */
+function ws_api_plan_item_bookings_note($viewer, $checked)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/leave_bookings.php');
+    $notice = ws_leave_bookings_of($checked['item'], $viewer, api_current_scopes());
+
+    if ($notice !== null) {
+        api_answer_warnings(array($notice['text']));
+    }
+}
+
 function ws_api_plan_items_create($params)
 {
     $viewer = ws_api_viewer();
@@ -492,6 +510,7 @@ function ws_api_plan_items_create($params)
         ws_api_plan_item_refused($checked, $data);
     }
 
+    ws_api_plan_item_bookings_note($viewer, $checked);
     api_dry_run_stop('created', 'workspace_plan_item', ws_api_plan_item_would($checked, array_key_exists('contact_id', $params), ws_api_plan_item_would_contacts($viewer, $params, $checked)));
 
     $result = ws_event_save($viewer, $data);
@@ -519,6 +538,7 @@ function ws_api_plan_items_update($params)
         ws_api_plan_item_refused($checked, $data);
     }
 
+    ws_api_plan_item_bookings_note($viewer, $checked);
     api_dry_run_stop('updated', 'workspace_plan_item', ws_api_plan_item_would($checked, array_key_exists('contact_id', $params), ws_api_plan_item_would_contacts($viewer, $params, $checked)));
 
     $result = ws_event_save($viewer, $data);

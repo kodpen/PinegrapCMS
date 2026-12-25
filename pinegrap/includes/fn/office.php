@@ -2912,11 +2912,11 @@ function pg_office_csv_choice($request)
 
 /**
  * The character set of a .csv's bytes: UTF-8 with a byte order mark or
- * without one when every byte fits, else Windows-1254, the Turkish code
- * page Excel and older programs on a Turkish Windows save in.
+ * without one when every byte fits, else the code page Excel and older
+ * programs save in in the country of the site (pg_text_file_encoding()).
  *
  * @param string $bytes whole lines of the file's beginning
- * @return string utf-8 | windows-1254
+ * @return string utf-8 | windows-1254 | windows-1250 | sjis-win | …
  */
 function pg_office_csv_encoding($bytes)
 {
@@ -2924,42 +2924,93 @@ function pg_office_csv_encoding($bytes)
         return 'utf-8';
     }
 
-    return pg_mail_is_utf8($bytes) ? 'utf-8' : 'windows-1254';
+    return strtolower(pg_text_file_encoding($bytes));
+}
+
+/**
+ * The character sets beside UTF-8 a .csv can be read in, by what each is
+ * for: the pages of pg_text_code_page() and pg_csv_country_encoding() that
+ * this server reads (some need iconv).
+ *
+ * @return array[] encoding, label
+ */
+function pg_office_csv_sets()
+{
+    $known = array_map('strtolower', mb_list_encodings());
+    $sets = array();
+
+    $names = array(
+        'windows-1250' => lang('Central European languages'),
+        'windows-1251' => lang('Cyrillic'),
+        'windows-1252' => lang('Western European languages'),
+        'windows-1253' => lang('Greek'),
+        'windows-1254' => lang('Turkish'),
+        'windows-1255' => lang('Hebrew'),
+        'windows-1256' => lang('Arabic'),
+        'windows-1257' => lang('Baltic languages'),
+        'windows-1258' => lang('Vietnamese'),
+        'sjis-win'     => lang('Japanese'),
+        'uhc'          => lang('Korean'),
+        'gb18030'      => lang('Chinese (Simplified)'),
+        'cp950'        => lang('Chinese (Traditional)'),
+        'cp874'        => lang('Thai'),
+    );
+
+    foreach ($names as $encoding => $name) {
+        $one_byte = ($encoding === 'cp874') || (strpos($encoding, 'windows-') === 0);
+
+        if ($one_byte ? (pg_text_page_letters($encoding) !== array()) : in_array($encoding, $known, true)) {
+            $sets[] = array('encoding' => $encoding, 'label' => $name . ' · ' . pg_text_encoding_label($encoding));
+        }
+    }
+
+    return $sets;
+}
+
+/**
+ * The character set offered beside UTF-8 above a .csv's sheet: the one its
+ * bytes were guessed to be in, and for a file that is UTF-8 the code page of
+ * the site's own language, or Windows-1254 where the server cannot read that.
+ *
+ * @param string $guessed pg_office_csv_encoding()
+ * @return array encoding, label
+ */
+function pg_office_csv_other_set($guessed)
+{
+    $encoding = ($guessed === 'utf-8') ? strtolower(pg_text_code_page(pg_text_site_language())) : $guessed;
+    $labels = array_column(pg_office_csv_sets(), 'label', 'encoding');
+    $encoding = isset($labels[$encoding]) ? $encoding : 'windows-1254';
+
+    // Windows-1254 is the page of Turkish; a site in another language that
+    // is read in it is not told of Turkish.
+    if (($encoding === 'windows-1254') && (strncmp(strtolower(pg_text_site_language()), 'tr', 2) !== 0)) {
+        return array('encoding' => $encoding, 'label' => pg_text_encoding_label($encoding));
+    }
+
+    return array('encoding' => $encoding, 'label' => $labels[$encoding]);
 }
 
 /**
  * A .csv's bytes as UTF-8 text in the character set given: the byte order
- * mark left out, a byte that is not UTF-8 read as UTF-8 shown as a
- * replacement mark, Windows-1254 converted byte by byte from the code
- * page's own table (pg_mail_single_byte_to_utf8()).
+ * mark left out, a byte that has no letter in it shown as a replacement
+ * mark.
  *
  * @param string $bytes
- * @param string $encoding utf-8 | windows-1254
+ * @param string $encoding pg_office_csv_encoding()
  * @return string
  */
 function pg_office_csv_text($bytes, $encoding)
 {
-    static $code_page = null;
-
     if (strncmp($bytes, "\xEF\xBB\xBF", 3) === 0) {
         $bytes = (string) substr($bytes, 3);
     }
 
-    if ($encoding !== 'windows-1254') {
+    if ($encoding === 'utf-8') {
         return pg_mail_is_utf8($bytes) ? $bytes : pg_mail_utf8_scrub($bytes);
     }
 
-    // One table of the 128 upper bytes, so a large file is converted by
-    // strtr() rather than a byte at a time.
-    if ($code_page === null) {
-        $code_page = array();
-
-        for ($byte = 0x80; $byte <= 0xFF; $byte++) {
-            $code_page[chr($byte)] = pg_mail_single_byte_to_utf8(chr($byte), 'windows-1254');
-        }
-    }
-
-    return strtr($bytes, $code_page);
+    // The set chosen is shown as it reads, a cell that would be UTF-8 too.
+    return (strpos($encoding, 'windows-') === 0) ? pg_text_page_utf8($bytes, $encoding) : pg_csv_country_utf8($bytes, $encoding);
 }
 
 /**
@@ -3149,8 +3200,10 @@ function pg_office_csv_delimiter($text, $name)
  *
  * @param string $path
  * @param string $name   the file's name
- * @param array  $choice delimiter (comma, semicolon, tab), encoding (utf-8, windows-1254); others guessed
- * @return array ok, error, sheets, truncated, csv (delimiter, encoding: what the sheet was read with)
+ * @param array  $choice delimiter (comma, semicolon, tab), encoding (utf-8 or one of pg_office_csv_sets()); others guessed
+ * @return array ok, error, sheets, truncated, csv (delimiter, encoding: what the sheet was read with),
+ *               csv_other (the set offered beside UTF-8, pg_office_csv_other_set()),
+ *               csv_sets (every set beside UTF-8, pg_office_csv_sets(); none for a UTF-16 file, whose mark is followed)
  */
 function pg_office_csv_read($path, $name, $choice = array())
 {
@@ -3196,10 +3249,11 @@ function pg_office_csv_read($path, $name, $choice = array())
     $delimiters = pg_office_csv_delimiters();
     $encoding = isset($choice['encoding']) ? (string) $choice['encoding'] : '';
 
-    if ($utf16 !== '') {
-        $encoding = 'utf-8';
-    } elseif (!in_array($encoding, array('utf-8', 'windows-1254'), true)) {
-        $encoding = pg_office_csv_encoding($bytes);
+    $guessed = ($utf16 !== '') ? 'utf-8' : pg_office_csv_encoding($bytes);
+    $sets = ($utf16 !== '') ? array() : pg_office_csv_sets();
+
+    if (($utf16 !== '') || !in_array($encoding, array_merge(array('utf-8'), array_column($sets, 'encoding')), true)) {
+        $encoding = $guessed;
     }
 
     if (strncmp($bytes, "\xEF\xBB\xBF", 3) === 0) {
@@ -3229,6 +3283,8 @@ function pg_office_csv_read($path, $name, $choice = array())
         'sheets'    => array(array('name' => pg_file_name_stem($name), 'hidden' => false, 'rows' => $rows, 'truncated' => $cut)),
         'truncated' => $cut,
         'csv'       => array('delimiter' => $delimiter, 'encoding' => $encoding),
+        'csv_other' => pg_office_csv_other_set($guessed),
+        'csv_sets'  => $sets,
     );
 }
 
@@ -3502,7 +3558,7 @@ function pg_office_xls_memory()
     $bytes *= ($unit === 'g') ? 1073741824 : (($unit === 'm') ? 1048576 : (($unit === 'k') ? 1024 : 1));
 
     if ($bytes < 512 * 1048576) {
-        @ini_set('memory_limit', '512M');
+        @pg_ini_set('memory_limit', '512M');
     }
 }
 
@@ -4362,7 +4418,8 @@ function pg_office_view_strings()
         'csv_tab'           => lang('Tab'),
         'csv_encoding'      => lang('Character set'),
         'csv_utf8'          => lang('UTF-8'),
-        'csv_1254'          => lang('Windows-1254 (Turkish)'),
+        'csv_sets'          => lang('Other character sets'),
+        'csv_sets_rest'     => lang('Other'),
         'slides'            => lang('Slides'),
         'slide'             => lang('Slide {1}'),
         'slide_hidden'      => lang('Hidden slide'),

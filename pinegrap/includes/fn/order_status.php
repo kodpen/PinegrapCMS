@@ -397,9 +397,10 @@ function pg_order_has_return($order_id)
  * @param string $paid_invoice number of the order's paid ERP invoice, '' for none
  * @param int    $cancel_days  days after which an unpaid transfer is cancelled,
  *                             0 when this order is not due for it
+ * @param string $cards        pg_order_gift_cards_stay_text(), '' for none
  * @return string
  */
-function pg_order_payment_undo_question($paid_invoice, $cancel_days)
+function pg_order_payment_undo_question($paid_invoice, $cancel_days, $cards = '')
 {
     $parts = array(lang('Take the recorded payment back? The order waits for its payment again; documents and labels already made stay.'));
 
@@ -409,6 +410,10 @@ function pg_order_payment_undo_question($paid_invoice, $cancel_days)
 
     if ((int) $cancel_days > 0) {
         $parts[] = lang(array('string' => 'Unpaid orders are cancelled automatically after {var:1} day(s), and this order is older than that.', 'vars' => array((int) $cancel_days)));
+    }
+
+    if ((string) $cards !== '') {
+        $parts[] = (string) $cards;
     }
 
     return implode(' ', $parts);

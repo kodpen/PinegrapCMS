@@ -111,6 +111,13 @@
         currencySteps = {};
     }
 
+    // The codes written with three decimals (pg_currency_thousandths()).
+    var currencyThousandths = (root.getAttribute('data-currency-thousandths') || '').split(' ');
+
+    function countsThousandths(code) {
+        return (code !== '') && (currencyThousandths.indexOf(code) !== -1);
+    }
+
     /* ------------------------------------------------------------ parsing */
 
     // erp_kurus(): both separators in either role; the last separator with at
@@ -124,6 +131,11 @@
         var digits = raw.replace(/[^0-9.,]/g, '');
         if (digits === '') {
             return 0;
+        }
+        // Three digits behind the site's decimal mark are a fraction there.
+        if (countsThousandths(currentCurrency())) {
+            var typed = Math.floor(Math.round((window.pgTypedAmount(digits, { decimal: decimalMark }) || 0) * 1000) / 10);
+            return negative ? -typed : typed;
         }
         var lastDot = digits.lastIndexOf('.');
         var lastComma = digits.lastIndexOf(',');
@@ -407,15 +419,18 @@
 
     var numberFormat = null;
     var wholeFormat = null;
+    var threeFormat = null;
     try {
         numberFormat = new Intl.NumberFormat(document.documentElement.lang || undefined, {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2
         });
         wholeFormat = new Intl.NumberFormat(document.documentElement.lang || undefined, { maximumFractionDigits: 0 });
+        threeFormat = new Intl.NumberFormat(document.documentElement.lang || undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 });
     } catch (error) {
         numberFormat = null;
         wholeFormat = null;
+        threeFormat = null;
     }
 
     function currentCurrency() {
@@ -437,6 +452,9 @@
         var whole = (currencySteps[code] === 100) && (kurus % 100 === 0);
         var format = whole ? wholeFormat : numberFormat;
         var text = format ? format.format(amount) : amount.toFixed(whole ? 0 : 2);
+        if (countsThousandths(code)) {
+            text = threeFormat ? threeFormat.format(amount) : amount.toFixed(3);
+        }
         return code ? (text + ' ' + code) : text;
     }
 

@@ -107,20 +107,20 @@ function pg_sw_list_product_sources()
 
 // The rows of an images list: the product's main image first, then its
 // other images in the order given, each address once. $main: the
-// product's image_name; $extra: products_images_xref rows (file_name).
+// product's image_name; $extra: its other file names, as
+// pg_product_more_images() gives them.
 function pg_sw_list_product_image_rows($main, $extra)
 {
     $base  = defined('OUTPUT_PATH') ? OUTPUT_PATH : '/';
     $names = array((string)$main);
-    foreach (is_array($extra) ? $extra : array() as $row) {
-        if (is_array($row) && isset($row['file_name'])) $names[] = (string)$row['file_name'];
-    }
+    foreach (is_array($extra) ? $extra : array() as $name) $names[] = (string)$name;
     $out  = array();
     $seen = array();
     foreach ($names as $name) {
         if (trim($name) === '' || isset($seen[$name])) continue;
         $seen[$name] = true;
-        $out[] = array('__gallery_url' => $base . encode_url_path($name));
+        $url = pg_product_picture_url($name, $base);
+        if ($url !== '') $out[] = array('__gallery_url' => $url);
     }
     return $out;
 }
@@ -255,30 +255,16 @@ function pg_sw_list_product_read($products, $sources, $detail_page_id = 0, $bund
     $ids = implode(',', array_keys($main));
 
     if (isset($sources['product.images'])) {
-        $by = array();
-        $rows = db_items(
-            "SELECT product, file_name FROM products_images_xref
-             WHERE product IN ($ids) AND file_name != ''
-             ORDER BY product ASC, file_name ASC"
-        );
-        foreach (is_array($rows) ? $rows : array() as $row) $by[(int)$row['product']][] = $row;
+        $by = pg_product_more_images(array_keys($main));
         foreach ($main as $pid => $image) {
             $out['product.images'][$pid] = array_slice(pg_sw_list_product_image_rows($image, isset($by[$pid]) ? $by[$pid] : array()), 0, 100);
         }
     }
     if (isset($sources['product.attributes'])) {
-        $by = array();
-        $rows = db_items(
-            "SELECT pax.product_id, pax.sort_order, pa.name, pa.label, pao.label AS option_label, pao.no_value
-             FROM products_attributes_xref pax
-             INNER JOIN product_attributes pa ON pa.id = pax.attribute_id
-             INNER JOIN product_attribute_options pao ON pao.id = pax.option_id
-             WHERE pax.product_id IN ($ids)
-             ORDER BY pax.product_id ASC, pax.sort_order ASC, pa.id ASC, pao.sort_order ASC"
-        );
-        foreach (is_array($rows) ? $rows : array() as $row) $by[(int)$row['product_id']][] = $row;
+        // An attribute the product has several options of is one row.
+        $by = pg_product_several_rows(array_keys($main));
         foreach (array_keys($main) as $pid) {
-            $out['product.attributes'][$pid] = array_slice(pg_sw_list_product_attr_rows(isset($by[$pid]) ? $by[$pid] : array()), 0, 100);
+            $out['product.attributes'][$pid] = array_slice(pg_sw_list_product_attr_rows(pg_product_several_fold_rows(isset($by[$pid]) ? $by[$pid] : array())), 0, 100);
         }
     }
     // The price before the discount of every related card is read once,
@@ -387,7 +373,8 @@ function pg_sw_list_active_filter_rows($active, $available, $url_without)
             }
         }
         if ($opt === '') $opt = '#' . $oid;
-        $out[] = pg_sw_list_active_filter_row($label . ': ' . $opt, call_user_func($url_without, $aid));
+        // The label may close with a colon of its own ("Color:").
+        $out[] = pg_sw_list_active_filter_row(rtrim($label, ': ') . ': ' . $opt, call_user_func($url_without, $aid));
     }
     return $out;
 }

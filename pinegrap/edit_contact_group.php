@@ -104,7 +104,7 @@ if (!$_POST) {
         $liveform->assign_field_value('kind', $group_rules['kind']);
         $liveform->assign_field_value('rules', (string) $group_rules['rules']);
         $minimum_order_stored = pg_minimum_order_of_group($id);
-        $liveform->assign_field_value('minimum_order', ($minimum_order_stored > 0) ? pg_format_number($minimum_order_stored / 100, 2) : '');
+        $liveform->assign_field_value('minimum_order', ($minimum_order_stored > 0) ? pg_money_box($minimum_order_stored, pg_shop_currency_code()) : '');
     }
     
     // Every member, the rule-added ones included, for the Summary.
@@ -256,8 +256,10 @@ if (!$_POST) {
 
         $minimum_order_posted = $may_set_minimum_order ? pg_minimum_order_posted($_POST['minimum_order'] ?? '') : 0;
 
-        if ($minimum_order_posted === null) {
-            $liveform->mark_error('minimum_order', lang(array('string' => 'Enter a minimum order value from {var:1} to {var:2}, or leave it empty for no minimum.', 'vars' => array(pg_format_number(0.01, 2), pg_format_number(PG_MINIMUM_ORDER_MAX / 100, 0)))));
+        $minimum_order_refusal = $may_set_minimum_order ? pg_minimum_order_refusal($minimum_order_posted, pg_minimum_order_of_group($id)) : '';
+
+        if ($minimum_order_refusal !== '') {
+            $liveform->mark_error('minimum_order', h($minimum_order_refusal));
         }
         
         // if there is an error, forward user back to edit contact group screen

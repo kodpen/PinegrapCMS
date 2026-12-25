@@ -740,6 +740,34 @@ function pg_pick_wave_status_now($status, array $lines, array $picked)
 }
 
 /**
+ * The days a packing slip names: the one the buyer asked for, and beside it
+ * the delivery date when staff moved it to another. Without a day asked for
+ * the delivery date is the checkout's estimate and stays off the paper. Pure.
+ *
+ * @param string|null $arrival_date  ship_tos.arrival_date, Y-m-d
+ * @param string|null $delivery_date ship_tos.delivery_date, Y-m-d
+ * @return array 'requested' and 'delivery', each only when it is to be printed
+ */
+function pg_pick_slip_days($arrival_date, $delivery_date)
+{
+    $none = array('', '0000-00-00');
+    $arrival_date = substr((string) $arrival_date, 0, 10);
+    $delivery_date = substr((string) $delivery_date, 0, 10);
+
+    if (in_array($arrival_date, $none, true)) {
+        return array();
+    }
+
+    $days = array('requested' => $arrival_date);
+
+    if (!in_array($delivery_date, $none, true) && ($delivery_date !== $arrival_date)) {
+        $days['delivery'] = $delivery_date;
+    }
+
+    return $days;
+}
+
+/**
  * How a ship-by day reads against today: 'late' before today, 'today' on
  * it, '' after it or when no day is known.
  *

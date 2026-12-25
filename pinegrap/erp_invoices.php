@@ -101,7 +101,7 @@ if ($_POST && $edoc_bulk && in_array((string) ($_POST['erp_action'] ?? ''), arra
         go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . $self_url);
     }
 
-    @set_time_limit(300);
+    pg_time_limit(300);
 
     // Each document by its number, else its id.
     $bulk_name = function ($id) {

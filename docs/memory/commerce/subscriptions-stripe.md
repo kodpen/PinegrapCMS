@@ -5,12 +5,14 @@ module: subscriptions
 ---
 
 ## When does Stripe run subscriptions?
-- Always: `'recurring' => 'store'` with no switch, as Stripe charges a kept card off-session for any account. The checkout hook of slice 2 (`pg_subscription_checkout_create()`) picks it up unchanged, later lines included (`subscriptions-later-start.md`).
+- Always: `'recurring' => 'store'` with no switch, as Stripe charges a kept card off-session for any account. `pg_subscription_checkout_create()` makes the rows, later lines included (`subscriptions-later-start.md`).
 
 ## How is the card kept on the first payment?
 - `authorize()` with `payment['recurring']` (the cart has a priced recurring line) first makes a Customer (`POST /v1/customers`: email, name, metadata order_id and user_id; key `pg-cus-` + order + token), then creates the intent with `customer` and `setup_future_usage: off_session`.
 - The Payment Element must be built with the same `setupFutureUsage`, or Stripe refuses the confirmation token: `prepare()` adds `client.setup_future_usage` when `$order['recurring']`; `_eo_hosted_card_html()` sets it from `pg_payment_order_recurring()` (fn/payments.php: active line, `products.recurring`, `order_items.price > 0`, as `submit_order.php` decides); `payment_hosted.js` passes it on.
 - `card_ref` = `"<cus_…>|<pm_…>"` (`pg_payment_stripe_card_ref()`, ≤150), answered by `authorize` and the 3-D Secure `complete` from any intent with `setup_future_usage` off_session. The checkout seals it.
+
+- Nothing charged today: `subscriptions-save-card-stripe.md`.
 
 ## What does charge_renewal do?
 - Lists the Customer's cards (`GET /v1/customers/{id}/payment_methods`) and charges the newest (a card added on the update page takes over; answered as the new `card_ref` for the caller to re-seal, the old card detached after it paid). List not read → the stored card; list empty → plain failure.
@@ -26,6 +28,6 @@ module: subscriptions
 - `payment_intent.succeeded` carries `subscription_id`, not `order_id`: `notify()` answers it with `raw.subscription_id` and the renewal writer takes it (`subscriptions-renewal.md`). An order's own one answers `card_ref` (#11422). Failed: `subscriptions-held-renewal.md`.
 
 ## How was it verified?
-- `tests/payment_stripe_test.php` (stand-in HTTP caller). No Stripe test-mode run: the off-session and confirmation flows follow Stripe's documentation.
+- `tests/payment_stripe_test.php` (stand-in HTTP caller). No Stripe test-mode run: the flows follow Stripe's documentation.
 
 Related: commerce/subscriptions.md, commerce/payment-driver-stripe.md, commerce/subscriptions-decisions.md

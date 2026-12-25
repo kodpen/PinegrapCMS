@@ -120,9 +120,10 @@ if ($request === 'search_products') {
 
 /* ---------------------------------------------------------
    GET: customer search  (?request=search_customers&q=...)
-   Contacts by name, company, e-mail or phone, each with the ERP account it is
-   linked to; and, with the ERP on, accounts that have no contact of their
-   own. The sale is billed to whichever is picked.
+   Contacts by name, company, e-mail or phone, and tax number with the ERP on,
+   each with the ERP account it is linked to; and, with the ERP on, accounts that have no contact of their
+   own. The sale is billed to whichever is picked. The contacts are those a
+   sale of this operator may be made to (pg_local_order_contact_scope_sql()).
    --------------------------------------------------------- */
 if ($request === 'search_customers') {
     $q = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
@@ -137,12 +138,13 @@ if ($request === 'search_customers') {
         "SELECT c.id, c.first_name, c.last_name, c.company, c.email_address, c.mobile_phone, c.business_phone, c.home_phone, c.business_state"
         . ($erp_tables ? ", (SELECT a.id FROM erp_accounts a WHERE a.contact_id = c.id ORDER BY a.id ASC LIMIT 1) AS account_id" : ", 0 AS account_id") . "
          FROM contacts c
-         WHERE c.first_name LIKE '%" . $like . "%'
+         WHERE (c.first_name LIKE '%" . $like . "%'
             OR c.last_name LIKE '%" . $like . "%'
             OR CONCAT(c.first_name, ' ', c.last_name) LIKE '%" . $like . "%'
             OR c.company LIKE '%" . $like . "%'
             OR c.email_address LIKE '%" . $like . "%'"
-        . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $q) . "
+        . pg_email_search_or_sql(array('c.email_address'), $q) . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $q)
+        . ($erp_tables ? erp_tax_number_search_or_sql('c.tax_number', $q) : '') . ")" . pg_local_order_contact_scope_sql($user, 'c.id') . "
          ORDER BY c.last_name, c.first_name
          LIMIT 10"
     );
@@ -162,7 +164,7 @@ if ($request === 'search_customers') {
             "SELECT id, title, email, phone, city, tax_number
              FROM erp_accounts
              WHERE contact_id = 0 AND status = 'active' AND kind IN ('customer', 'both')
-               AND (title LIKE '%" . $like . "%' OR email LIKE '%" . $like . "%' OR tax_number LIKE '%" . $like . "%'" . pg_phone_search_or_sql(array('phone'), $q) . ")
+               AND (title LIKE '%" . $like . "%' OR email LIKE '%" . $like . "%' OR tax_number LIKE '%" . $like . "%'" . erp_tax_number_search_or_sql('tax_number', $q) . pg_email_search_or_sql(array('email'), $q) . pg_phone_search_or_sql(array('phone'), $q) . ")
              ORDER BY title
              LIMIT 10"
         );
@@ -180,11 +182,19 @@ if ($request === 'search_customers') {
     add_order_json(array('results' => $results));
 }
 
+// Before the customer is drawn or billed: may the sale still be made to them.
+if (($request === '') || ($request === 'state')) {
+    local_sale_check_customer($user);
+}
+
 /* ---------------------------------------------------------
    GET: the whole screen state, and the recent sales drawer
    --------------------------------------------------------- */
 if ($request === 'state') {
-    add_order_json(local_sale_payload($user, local_sale_ok(), true));
+    // A screen whose cart was completed while its line was down is shown the
+    // sale, not an empty cart.
+    $finished = local_sale_finished(is_scalar($_GET['cart_id'] ?? null) ? (int) $_GET['cart_id'] : 0);
+    add_order_json(local_sale_payload($user, local_sale_ok('', ($finished !== null) ? array('result' => $finished) : array()), true));
 }
 
 if ($request === 'recent') {
@@ -198,7 +208,7 @@ if ($request === 'recent') {
 // included. One posted as an array counts as not given: (int) read an array
 // id as 1 (the first item, product, contact or order), (string) wrote
 // "Array" with a notice.
-pg_request_single_values(array('action', 'cart_id', 'cart_contact_id', 'cart_account_id', 'cart_tax_exempt', 'tax_exempt', 'item_id', 'barcode', 'product_id', 'quantity', 'contact_id', 'account_id', 'title', 'is_person', 'tax_number', 'email', 'phone', 'pay_method', 'pay_till', 'received', 'pay_parts', 'shown_total', 'order_id'));
+pg_request_single_values(array('action', 'cart_id', 'cart_contact_id', 'cart_account_id', 'cart_tax_exempt', 'cart_separate', 'tax_exempt', 'separate', 'credit_seen', 'item_id', 'barcode', 'product_id', 'quantity', 'contact_id', 'account_id', 'title', 'is_person', 'tax_number', 'email', 'phone', 'pay_method', 'pay_till', 'received', 'pay_parts', 'shown_total', 'order_id'));
 
 $action = isset($_POST['action']) ? trim((string) $_POST['action']) : '';
 
@@ -218,7 +228,7 @@ if ($action !== '') {
 
     // The script names the cart and the customer it shows.
     if ($ajax) {
-        local_sale_resume($user, (int) ($_POST['cart_id'] ?? 0), (int) ($_POST['cart_contact_id'] ?? 0), (int) ($_POST['cart_account_id'] ?? 0), (string) ($_POST['cart_tax_exempt'] ?? '') === '1');
+        local_sale_resume($user, (int) ($_POST['cart_id'] ?? 0), (int) ($_POST['cart_contact_id'] ?? 0), (int) ($_POST['cart_account_id'] ?? 0), (string) ($_POST['cart_tax_exempt'] ?? '') === '1', (string) ($_POST['cart_separate'] ?? '') === '1');
     }
 
     $item_id = (int) ($_POST['item_id'] ?? 0);
@@ -250,7 +260,11 @@ if ($action !== '') {
             break;
 
         case 'set_customer':
-            $res = local_sale_set_customer((int) ($_POST['contact_id'] ?? 0), (int) ($_POST['account_id'] ?? 0));
+            $res = local_sale_set_customer($user, (int) ($_POST['contact_id'] ?? 0), (int) ($_POST['account_id'] ?? 0));
+            break;
+
+        case 'set_separate':
+            $res = local_sale_set_separate($user, (string) ($_POST['separate'] ?? '') === '1');
             break;
 
         case 'clear_customer':
@@ -268,11 +282,14 @@ if ($action !== '') {
         case 'complete':
         case 'complete_order':
             $res = local_sale_complete($user, array(
+                'cart_id' => (int) ($_POST['cart_id'] ?? 0),
                 'pay_method' => (string) ($_POST['pay_method'] ?? ''),
                 'pay_till' => (int) ($_POST['pay_till'] ?? 0),
                 'received' => (int) ($_POST['received'] ?? 0),
                 'pay_parts' => (string) ($_POST['pay_parts'] ?? ''),
                 'shown_total' => (string) ($_POST['shown_total'] ?? ''),
+                // A form without the script has no second press to ask for.
+                'credit_seen' => $ajax ? (string) ($_POST['credit_seen'] ?? '') : true,
             ));
             break;
 
@@ -282,6 +299,11 @@ if ($action !== '') {
 
         default:
             $res = local_sale_fail(lang('Invalid action.'));
+    }
+
+    // The screen still shows the customer the cart lost.
+    if (local_sale_customer_left()) {
+        $res['customer_changed'] = true;
     }
 
     if ($ajax) {
@@ -319,7 +341,7 @@ if ($action !== '') {
 $order_id = local_sale_order_id();
 $tax_exempt = local_sale_tax_exempt();
 $lines = local_sale_lines($order_id, local_sale_price_account(), $tax_exempt);
-$agreed_text = local_sale_agreed_text($lines);
+$agreed_text = local_sale_agreed_text($lines, $user);
 $totals = local_sale_totals($lines);
 $erp_on = local_sale_erp_on();
 $can_erp = local_sale_can_erp($user);
@@ -333,6 +355,7 @@ $methods = local_sale_methods();
 $config = array(
     'url' => $page_url,
     'symbol' => html_entity_decode(BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+    'sign' => pg_money_sign_pattern(),
     // How local_sale_money() writes amounts, for the change and the quick
     // amounts the script formats itself.
     'decimal' => local_sale_number_separators()['decimal'],
@@ -340,17 +363,20 @@ $config = array(
     // The currency's smallest unit in hundredths: 100 where it has no
     // decimals, and an amount typed with a fraction is then a whole one.
     'step' => pg_local_order_step(),
+    'decimals' => pg_currency_written_decimals(BASE_CURRENCY_CODE),
     'erp' => $erp_on,
     'canErp' => $can_erp,
     'defaultMode' => $default_mode,
     'cartId' => $order_id,
     'customer' => local_sale_customer(),
     'taxExempt' => $tax_exempt,
+    'credit' => local_sale_credit_note($user, $totals),
     'total' => (int) $totals['gross'],
     'drawerUrl' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/get_erp_drawer.php',
     'methods' => $methods,
     'rounding' => pg_cash_rounding_here(BASE_CURRENCY_CODE),
     'i18n' => array(
+        'thousandths' => pg_currency_thousandths_note(),
         'cashToTake' => lang('Cash to take: {var:1} (rounded)'),
         'ready' => lang('Scanner ready — scan wherever the cursor is'),
         'working' => lang('Working…'),
@@ -624,6 +650,7 @@ echo
 
     ' . output_footer() . '
 
+    <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_typed_amount.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_typed_amount.js') . '"></script>
     <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/add_order.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/add_order.js') . '"></script>
 ';
 

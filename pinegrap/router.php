@@ -24,13 +24,20 @@ if (!file_exists(dirname(__FILE__) . '/data/config.php')) {
 }
 require(dirname(__FILE__) . '/data/config.php');
 
+if (!defined('PG_FUNCTIONS_DIR')) {
+    define('PG_FUNCTIONS_DIR', dirname(__FILE__));
+}
+
+// A host may have disabled ini_set().
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/ini_set.php');
+
 // Pinegrap error reporting: suppress notices and deprecated warnings.
 // Set SET_ERROR_REPORTING to false in config.php to let php.ini take over.
 if (!defined('SET_ERROR_REPORTING') or SET_ERROR_REPORTING) {
-    ini_set('error_reporting', E_ALL & ~E_NOTICE & ~E_DEPRECATED);
+    pg_ini_set('error_reporting', E_ALL & ~E_NOTICE & ~E_DEPRECATED);
 }
 
-ini_set('default_charset', 'utf-8');
+pg_ini_set('default_charset', 'utf-8');
 mb_internal_encoding('UTF-8');
 mb_http_output('UTF-8');
 

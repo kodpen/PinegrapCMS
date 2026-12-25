@@ -17,7 +17,7 @@ module: widgets_entity_fields
 
 ## Which outputs of a designed page carry the figures?
 - Catalog card and product detail: all four. Favourites, the order view's item loop and the `order.items` list: the three sizes.
-- The variant switch writes the weight again: from the page's payload (`$vproducts` in `widgets_catalog.php`) and from the `get_product` answer (`includes/panel/commerce.php`); both give the page's own text. The sizes keep showing the product the page opened with ([[widget-entity-fields]]).
+- The variant switch writes the weight and the three sizes again (`pg_sw_entity_variant_measures()`; one not set clears the figure shown before): from the page's payload (`$vproducts` in `widgets_catalog.php`) and from the `get_product` answer (`includes/panel/commerce.php`); both give the page's own text.
 - "Show only when a value..." reads the bare figure in the site's unit: a condition typed in pounds on a kilogram site needs its number changed.
 - None of the four is in the product feeds or the structured data for search engines (`includes/fn/product_feeds.php`, `seo.php`). One added there names a unit code (KGM, LBR, CMT, INH), never this text.
 - The editor's canvas samples: `_sdMeasure()` with `software_metric_units` (`designer_screen.php`).

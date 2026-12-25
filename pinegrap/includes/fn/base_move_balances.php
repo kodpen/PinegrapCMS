@@ -187,7 +187,7 @@ function pg_base_move_balances_extra(array $move, array $write)
 {
     $token = pg_base_move_balances_token($move);
     $money = function ($minor) use ($move) {
-        return number_format($minor / 100, 2, '.', '') . ' ' . $move['old'];
+        return number_format($minor / 100, pg_money_decimals($minor, $move['old']), '.', '') . ' ' . $move['old'];
     };
 
     return array(
@@ -615,7 +615,7 @@ function pg_base_move_card_short_settle($order_id, $order_number, $short, array 
 
     $order = db_item("SELECT charged_currency, charged_rate FROM orders WHERE id = '" . (int) $order_id . "'");
     $money = function ($minor, $code) {
-        return number_format($minor / 100, 2, '.', '') . ' ' . $code;
+        return number_format($minor / 100, pg_money_decimals($minor, $code), '.', '') . ' ' . $code;
     };
 
     // The last card first: it is the one asked for the rest.

@@ -12,7 +12,8 @@
  * currency and time zone (includes/install/countries.php) and no tax zone,
  * shipping zone or shipping method. The date order and the clock are the
  * language's, not the country's: a language of the shipped list brings its
- * own (pg_install_region_config()).
+ * own; only English takes its date order from the country
+ * (pg_install_region_config()).
  *
  * A name a region file gives as array('string' => ...) is English and is
  * written through lang() in the site's language; codes, state names and the
@@ -140,16 +141,15 @@ function pg_install_region_timezone($asked, $own)
 }
 
 // The region of a country that has no file: the country selected, its
-// currency as the only one, its time zone, the United States' states as every
-// site has them, and no tax zone, shipping zone or shipping method, as a rate
+// currency as the only one, its time zone, its own states where
+// its addresses need one (pg_install_region_filled()), and no tax zone, shipping zone or shipping method, as a rate
 // nobody read or a carrier nobody has would be worse than none. An empty array
 // for a country the table does not hold.
 function pg_install_region_build($country)
 {
     $countries = pg_install_countries_data();
-    $default = pg_install_region_data('default');
 
-    if (!isset($countries['countries'][$country], $default['states'])) {
+    if (!isset($countries['countries'][$country])) {
         return array();
     }
 
@@ -161,7 +161,7 @@ function pg_install_region_build($country)
 
     return pg_install_region_filled(array(
         'country' => $country,
-        'states' => $default['states'],
+        'states' => array(),
         'currencies' => array(
             array('code' => $code, 'name' => $currency['name'], 'symbol' => $currency['symbol'], 'exchange_rate' => '1.00000', 'base' => 1),
         ),
@@ -255,11 +255,19 @@ function pg_install_region_data($region)
 }
 
 // A region's data with the parts a file may leave out: without transit_days
-// no country adds a day.
+// no country adds a day, and the states of a country whose addresses require
+// one are the shipped ones (pg_country_states()) where the file lists none. No
+// zone names them: a zone that lists a country and none of its states covers
+// the whole country (pg_zone_address_zones()).
 function pg_install_region_filled($data)
 {
     if (!isset($data['transit_days'])) {
         $data['transit_days'] = array_fill_keys(array_keys(pg_install_countries_data()['countries']), 0);
+    }
+
+    if (isset($data['country'], $data['states']) && !in_array($data['country'], array_column($data['states'], 'country'), true)) {
+        require_once PG_FUNCTIONS_DIR . '/includes/fn/country_states.php';
+        $data['states'] = array_merge($data['states'], pg_country_states($data['country']));
     }
 
     return $data;
@@ -408,9 +416,11 @@ function pg_install_region_problems($data)
 
 // The config values a new site starts with: the region's, with the date and
 // time format the language has in pg_software_language_catalog(). A language
-// outside that list keeps the region's. A value given as
-// array('string' => ...) is written in the site's language.
-function pg_install_region_config($config, $language)
+// outside that list keeps the region's. English is written in both orders, so
+// its date order is the country's: month first in the countries countries.php
+// names, day first in any other; without a country it keeps the language's. A
+// value given as array('string' => ...) is written in the site's language.
+function pg_install_region_config($config, $language, $country = '')
 {
     $catalog = function_exists('pg_software_language_catalog') ? pg_software_language_catalog() : array();
     $language = (string) $language;
@@ -419,6 +429,10 @@ function pg_install_region_config($config, $language)
         if (isset($catalog[$language][$column])) {
             $config[$column] = $catalog[$language][$column];
         }
+    }
+
+    if (($language === 'en') && ($country !== '')) {
+        $config['date_format'] = in_array($country, pg_install_countries_data()['month_first'], true) ? 'month_day' : 'day_month';
     }
 
     foreach ($config as $column => $value) {
@@ -554,7 +568,7 @@ function pg_install_region_statements($data, $language)
 
     $set = array();
 
-    foreach (pg_install_region_config($data['config'], $language) as $column => $value) {
+    foreach (pg_install_region_config($data['config'], $language, $data['country']) as $column => $value) {
         $set[] = $column . ' = ' . $quote($value);
     }
 

@@ -46,6 +46,7 @@ function db_items($sql) {
 		array('page_id' => 3, 'page_name' => 'shop', 'page_home' => 'no'));
 }
 function pg_tr_prefix_map() { return array('de' => 'de', 'ar' => 'ar'); }
+function pg_tr_source_language() { return 'en'; }
 function pg_lang_short_link_path() { return ''; }
 function prepare_form_data_for_output($data, $type, $html) { return $html ? h($data) : $data; }
 

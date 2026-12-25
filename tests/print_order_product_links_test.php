@@ -28,5 +28,5 @@ function test_print_order_product_links_are_anchors()
 	pg_assert_false((bool) preg_match('/<(span|img)\b[^>]*\bonclick=/', $source), 'onclick on a span or img');
 	pg_assert_false(strpos($source, "document.location.href = \\'edit_product.php") !== false, 'navigation in a script');
 	pg_assert_true(substr_count($source, '<a href="edit_product.php?id=\' . (int) $product_id . \'" class="pg-link-body-emphasis text-decoration-none">') === 2, 'product name linked in both item blocks');
-	pg_assert_true(strpos($source, '<a href="edit_product.php?id=\' . (int) $product_id . \'" class="d-block pg-print-none" style="top:52px;position:sticky;" tabindex="-1" aria-hidden="true"><img class="rounded-9 card-img" src="\' .  h(pg_product_picture_url($image_name, PATH)) . \'" alt=""/></a>') !== false, 'product image inside a silent link');
+	pg_assert_true(strpos($source, '<a href="edit_product.php?id=\' . (int) $product_id . \'" class="d-block pg-print-none" style="top:52px;position:sticky;" tabindex="-1" aria-hidden="true"><img class="rounded-9 card-img" src="\' .  h(pg_file_page_address($image_name)) . \'" alt=""/></a>') !== false, 'product image inside a silent link');
 }

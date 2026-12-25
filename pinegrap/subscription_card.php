@@ -7,7 +7,12 @@
  * the link changes nothing: mail scanners and link previews open links on
  * their own. The page shows a button, and only its POST, with the form token
  * and the same signed values, asks the payment service for its card page
- * (the driver's update_card()) and sends the customer there.
+ * (pg_subscription_card_open()) and sends the customer there.
+ *
+ * The page of a service the subscription moves to (My Account's button opens
+ * it too) sends the customer back here with r=1. That visit proves nothing:
+ * the service itself is asked whether a card was saved
+ * (pg_subscription_card_move_settle()), as often as the page is opened.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -25,7 +30,10 @@ header('Cache-Control: no-store, private');
 header('X-Robots-Tag: noindex, nofollow');
 header('Referrer-Policy: no-referrer');
 
-$pg_sc_post = (isset($_SERVER['REQUEST_METHOD']) && ($_SERVER['REQUEST_METHOD'] === 'POST'));
+// A service may send the customer back with a POST of its own, without the
+// form token: the signed values stand in the address.
+$pg_sc_back = (($_GET['r'] ?? '') === '1');
+$pg_sc_post = !$pg_sc_back && isset($_SERVER['REQUEST_METHOD']) && ($_SERVER['REQUEST_METHOD'] === 'POST');
 
 if ($pg_sc_post) {
     validate_token_field();
@@ -38,33 +46,29 @@ $pg_sc_row = (($pg_sc_id > 0) && pg_subscriptions_ready())
     : null;
 $pg_sc_state = pg_subscription_card_link_state($pg_sc_source, pg_encryption_key_own(), $pg_sc_row ?: null, time());
 
-// The site has no keys to ask the service with, or cannot open the stored
-// card: a second try would answer the same, so no button is shown.
-if (($pg_sc_state === 'open') && (pg_subscription_renewal_wait_reason($pg_sc_row, pg_subscription_renewal_io()) !== '')) {
-    $pg_sc_state = 'shop';
-}
+$pg_sc_again = '';
 
-if ($pg_sc_post && ($pg_sc_state === 'open')) {
-    // The first order: iyzico's card page names the buyer by its e-mail.
-    $pg_sc_driver_row = pg_subscription_driver_row($pg_sc_row);
-    $pg_sc_first = pg_subscription_renewal_first_order($pg_sc_row);
+if ($pg_sc_back && in_array($pg_sc_state, array('open', 'closed'), true) && $pg_sc_row) {
+    $pg_sc_settled = pg_subscription_card_move_settle((int) $pg_sc_row['id']);
+    $pg_sc_state = (($pg_sc_settled === 'none') && ($pg_sc_state === 'closed')) ? 'closed' : $pg_sc_settled;
+    $pg_sc_again = ($pg_sc_state === 'waiting') ? lang('Check again') : '';
+} elseif ($pg_sc_state === 'open') {
+    $pg_sc_io = pg_subscription_customer_io();
 
-    if (is_array($pg_sc_first)) {
-        $pg_sc_driver_row['order'] = $pg_sc_first['order'];
+    if ($pg_sc_post) {
+        $pg_sc_opened = pg_subscription_card_open($pg_sc_row, '', $pg_sc_io);
+
+        if ($pg_sc_opened['result'] === 'redirect') {
+            header('Location: ' . $pg_sc_opened['url'], true, 303);
+            exit;
+        }
+
+        $pg_sc_state = $pg_sc_opened['result'];
+    } elseif (pg_subscription_card_page_closed($pg_sc_row, $pg_sc_io)) {
+        // The site has no keys to ask a service with, or cannot open the
+        // stored card: a try would answer the same, so no button is shown.
+        $pg_sc_state = 'shop';
     }
-
-    $pg_sc_answer = pg_payment_call((string) $pg_sc_row['driver'], 'update_card', array($pg_sc_driver_row));
-    $pg_sc_url = (string) ($pg_sc_answer['redirect_url'] ?? '');
-
-    if (!empty($pg_sc_answer['success']) && (preg_match('~^https://~i', $pg_sc_url) === 1)) {
-        // The next renewal looks for the new card, as after My Account's button.
-        pg_subscription_event_write((int) $pg_sc_row['id'], 'card_update_opened', 0, 0, '', 'customer');
-
-        header('Location: ' . $pg_sc_url, true, 303);
-        exit;
-    }
-
-    $pg_sc_state = (pg_subscription_renewal_keys_refused($pg_sc_answer) !== '') ? 'shop' : 'failed';
 }
 
 switch ($pg_sc_state) {
@@ -78,6 +82,26 @@ switch ($pg_sc_state) {
 
     case 'shop':
         $pg_sc_message = lang('The card of this subscription cannot be changed online at the moment. Please contact us.');
+        break;
+
+    case 'busy':
+        $pg_sc_message = pg_subscription_card_busy_text();
+        break;
+
+    case 'moved':
+        $pg_sc_message = lang('Your new card is saved. Your subscription is charged to it from the next payment on; its price and its dates stay the same.');
+        break;
+
+    case 'none':
+        $pg_sc_message = lang('No new card was saved, so nothing has changed: your subscription goes on with the card it had.');
+        break;
+
+    case 'waiting':
+        $pg_sc_message = lang('The payment service has not told us yet whether your new card is saved. Until then your subscription goes on with the card it had. Please check again in a few minutes.');
+        break;
+
+    case 'service':
+        $pg_sc_message = lang('Your new card could not be taken over, so your subscription goes on with the card it had. Please enter your card once more.');
         break;
 
     case 'expired':
@@ -94,7 +118,9 @@ switch ($pg_sc_state) {
 
 $pg_sc_content = '<p>' . h($pg_sc_message) . '</p>';
 
-if (($pg_sc_state === 'open') || ($pg_sc_state === 'failed')) {
+if ($pg_sc_again !== '') {
+    $pg_sc_content .= pg_mail_link_way_on_html(pg_subscription_card_move_io()['return_to']((int) $pg_sc_row['id']), $pg_sc_again);
+} elseif (in_array($pg_sc_state, array('open', 'failed', 'none', 'service', 'busy'), true)) {
     $pg_sc_content .=
         '<form method="post" action="' . h(pg_tr_script_url(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/subscription_card.php')) . '" class="mt-5">'
         . get_token_field()
@@ -103,6 +129,8 @@ if (($pg_sc_state === 'open') || ($pg_sc_state === 'failed')) {
         . '<input type="hidden" name="k" value="' . h((string) $pg_sc_source['k']) . '"/>'
         . '<button type="submit" class="btn btn-solid theme-primary">' . h(lang('Update my card')) . '</button>'
         . '</form>';
+} elseif (($pg_sc_state === 'moved') && defined('USER_LOGGED_IN') && USER_LOGGED_IN) {
+    $pg_sc_content .= pg_mail_link_way_on_html(pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY), lang('My Account'));
 } else {
     $pg_sc_content .= pg_mail_link_way_on_html();
 }

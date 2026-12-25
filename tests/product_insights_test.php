@@ -458,6 +458,18 @@ function test_product_insights_head_pills()
 	pg_assert_same(array(lang('Backorder'), 'amber'), pg_product_insights_stock_pill(array('inventory' => '1', 'inventory_quantity' => '-2', 'backorder' => '1')));
 }
 
+// A running pre-order is what the head says of the stock, tracked or not.
+function test_product_insights_head_says_preorder()
+{
+	$product = array('inventory' => '1', 'inventory_quantity' => '0', 'backorder' => '1', 'preorder' => '1', 'preorder_date' => date('Y-m-d', strtotime(pg_preorder_today() . ' +20 days')));
+
+	pg_assert_same(lang('Pre-order'), pg_product_insights_stock_pill($product)[0]);
+	pg_assert_same(lang('Pre-order'), pg_product_insights_stock_pill(array('inventory' => '0') + $product)[0], 'stock not tracked');
+	pg_assert_same('teal', pg_product_insights_stock_pill(array('inventory_quantity' => '2') + $product)[1], 'the stock came early');
+	pg_assert_same(lang('Backorder'), pg_product_insights_stock_pill(array('preorder_date' => pg_preorder_today()) + $product)[0], 'its day has come');
+	pg_assert_contains("pg_preorder_select_sql('products'", pg_test_function_source('pg_pb_render_head'), 'the head reads the columns');
+}
+
 function test_product_insights_change_note()
 {
 	pg_assert_same(array('', ''), pg_product_insights_change_note(null));

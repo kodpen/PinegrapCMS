@@ -259,10 +259,10 @@ function pg_user_quick_change($stored, $field, $value, $editor_role, $last_admin
                 return $refuse(lang(array('string' => '{var:1} is too long.', 'vars' => lang('Username'))));
             }
 
-            return $pass('user_username', $value);
+            return $pass('user_username', pg_email_one_spelling($value));
 
         case 'email':
-            return $pass('user_email', $value);
+            return $pass('user_email', pg_email_address_pasted((string) $value));
 
         case 'role':
             $role = pg_user_form_role((string) $value);

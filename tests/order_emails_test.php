@@ -88,15 +88,15 @@ function test_order_emails_shipping_line()
 // The billing city line drops the parts the address does not have.
 function test_order_emails_city_line()
 {
-	pg_assert_same('Tire, İzmir 35900', pg_order_receipt_city_line('Tire', 'İzmir', '35900'));
-	pg_assert_same('Tire 35900', pg_order_receipt_city_line('Tire', '', '35900'));
-	pg_assert_same('İzmir 35900', pg_order_receipt_city_line('', 'İzmir', '35900'));
-	pg_assert_same('Tire, İzmir', pg_order_receipt_city_line('Tire', 'İzmir', ''));
-	pg_assert_same('', pg_order_receipt_city_line(' ', '', ''));
+	pg_assert_same(array('Tire, İzmir 35900'), pg_address_lines(array('city' => 'Tire', 'state' => 'İzmir', 'zip_code' => '35900'), 'receipt'));
+	pg_assert_same(array('Tire 35900'), pg_address_lines(array('city' => 'Tire', 'state' => '', 'zip_code' => '35900'), 'receipt'));
+	pg_assert_same(array('İzmir 35900'), pg_address_lines(array('city' => '', 'state' => 'İzmir', 'zip_code' => '35900'), 'receipt'));
+	pg_assert_same(array('Tire, İzmir'), pg_address_lines(array('city' => 'Tire', 'state' => 'İzmir', 'zip_code' => ''), 'receipt'));
+	pg_assert_same(array(), pg_address_lines(array('city' => ' ', 'state' => '', 'zip_code' => ''), 'receipt'));
 
 	$plain = order_emails_test_function('get_order_receipt_in_plain_text.php', 'get_order_receipt_in_plain_text_content');
 	pg_assert_same(false, strpos($plain, "\$billing_city . ', ' . \$billing_state"), 'the plain-text receipt writes no lone comma');
-	pg_assert_true(strpos($plain, 'pg_order_receipt_city_line(') !== false, 'the plain-text receipt uses the city line');
+	pg_assert_true(strpos($plain, "), 'receipt'))") !== false, 'the plain-text receipt asks the one function');
 }
 
 // A recurring line names its payment period in the order's language.

@@ -224,9 +224,9 @@ function test_event_tickets_refund_opens_each_unit_once()
 
 function test_event_tickets_order_screen_refund_calls_it()
 {
-	$view = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php');
+	$view = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_refund.php');
 	$noted = strpos($view, 'INSERT INTO order_refunds');
-	$call = strpos($view, 'pg_event_tickets_return_refunded($order_id, $refund_points_lines)');
+	$call = strpos($view, 'pg_event_tickets_return_refunded($order_id, $points_lines)');
 
 	pg_assert_true(($noted !== false) && ($call !== false) && ($call > $noted), 'after the refund is noted');
 	pg_assert_true($call < strpos($view, "lang('The full amount was refunded.')"), 'before the cancellation of an order refunded in full, which frees only the rest');

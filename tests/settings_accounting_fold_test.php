@@ -120,6 +120,7 @@ function test_settings_accounting_fold_orders_and_accounts_lines()
 	pg_assert_same(lang('Over the limit: warned'), pg_accounting_fold_accounts('warn', false, false)['line'], 'warned');
 	pg_assert_same(lang('Over the limit: refused') . ' · ' . lang('account prices in the store') . ' · ' . lang('on account at checkout'),
 		pg_accounting_fold_accounts('block', true, true)['line'], 'refused, with both switches on');
+	pg_assert_same(lang('Over the limit: warned') . ' · ' . lang('at the counter: refused'), pg_accounting_fold_accounts('warn', false, false, 'block')['line'], 'a counter sale refused');
 	pg_assert_same(lang('On account at checkout'), pg_accounting_fold_accounts(null, false, true)['line'], 'without the limit\'s column');
 	pg_assert_same(lang('List prices for everyone'), pg_accounting_fold_accounts(null, false, null)['line'], 'nothing on');
 }
@@ -207,7 +208,7 @@ function test_settings_accounting_fold_the_cut()
 		'pgset-erp' => array('erp_default_series', 'erp_number_style', 'erp_tax_name', 'erp_tax2_name', 'erp_web_address', 'erp_default_due_days'),
 		'pgset-erp-sales' => array('erp_walkin_account_id', 'local_sale_prices', 'erp_stock_documents'),
 		'pgset-erp-orders' => array('erp_auto_invoice_on', 'erp_auto_invoice_min_total', 'erp_auto_invoice_tax_number_only', 'erp_auto_invoice_marketplace', 'erp_books_start_date', 'erp_invoice_mail_auto', 'erp_invoice_mail_message', 'erp_shipping_tax'),
-		'pgset-erp-accounts' => array('erp_credit_limit_mode', 'erp_storefront_account_prices', 'erp_open_account_payment'),
+		'pgset-erp-accounts' => array('erp_credit_limit_mode', 'erp_credit_counter_mode', 'erp_storefront_account_prices', 'erp_open_account_payment'),
 		'pgset-erp-currency' => array('erp_fx_enabled', 'erp_fx_auto_diff'),
 		'pgset-erp-notices' => array('erp_overdue_notify_days', 'erp_overdue_notify_frequency', 'erp_overdue_notify_hour', 'erp_overdue_notify_panel', 'erp_overdue_notify_email', 'erp_overdue_notify_push', 'erp_overdue_notify_customer', 'erp_overdue_notify_recipients', 'erp_notify_collections', 'erp_notify_collection_min', 'erp_notify_low_stock', 'erp_notify_quote_expiry', 'erp_notify_quote_expiry_days', 'erp_quote_expiry_followup'),
 	);

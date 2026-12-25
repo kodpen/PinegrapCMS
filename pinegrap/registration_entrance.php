@@ -234,13 +234,11 @@ if (!$_POST) {
         // Whether the marketing question was on the screen, so that only an
         // answer the visitor gave is recorded. A widget post asks the
         // widget's tree for the opt_in control. A post without one comes from
-        // the legacy screen: its system layout and the shipped custom layouts
-        // draw the box, but a custom layout edited to leave it out posts the
-        // same as an unticked box, so it still counts as asked and its 0 is
-        // recorded as a refusal.
+        // the legacy screen, whose form says whether its layout drew the box
+        // (pg_layout_opt_in_marker()).
         $register_opts['opt_in_asked'] = isset($_POST['pg_widget_id'])
             ? pg_member_widget_asks_opt_in((int) $_POST['pg_widget_id'], 'registration')
-            : true;
+            : pg_sign_up_opt_in_asked($_POST);
 
         // The SMS question is drawn only by a widget that asks for the mobile
         // number, while SMS is on; the legacy screen asks for no number.

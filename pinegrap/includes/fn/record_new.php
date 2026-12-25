@@ -622,7 +622,8 @@ function pg_rec_new_fields($form)
         WHERE page_id = '" . $form . "' AND type != 'information'
         ORDER BY sort_order ASC, id ASC") as $field
     ) {
-        $field['control'] = pg_rec_new_control($field, $kinds[(int) $field['id']]['kind'] ?? '');
+        $field['kind'] = $kinds[(int) $field['id']]['kind'] ?? '';
+        $field['control'] = pg_rec_new_control($field, $field['kind']);
         // The in-place control, which the record page's spots are found by
         // (PGRecordEditSpots).
         $field['edit'] = pg_rec_edit_control($field, $kinds[(int) $field['id']]['kind'] ?? '');

@@ -158,15 +158,14 @@ function pg_contact_merged_opt_in(array $rows)
 }
 
 /**
- * Whether a rendered checkout layout draws the e-mail box, or another
- * control: one of the given name that the visitor can answer, as
+ * Whether a rendered layout draws the e-mail box, or another control: one of the given name that the visitor can answer, as
  * _eo_tree_asks_opt_in() reads a designed page. Pure.
  *
  * @param string $html
  * @param string $field
  * @return bool
  */
-function pg_checkout_layout_asks_opt_in($html, $field = 'opt_in')
+function pg_layout_asks_opt_in($html, $field = 'opt_in')
 {
     $html = (string) preg_replace('/<!--.*?-->/s', '', (string) $html);
 
@@ -183,21 +182,92 @@ function pg_checkout_layout_asks_opt_in($html, $field = 'opt_in')
 }
 
 /**
- * A rendered checkout layout with the opt_in_displayed the server put beside
- * it made true to it: a layout without the box posts no answer ('', as
- * pg_bi_opt_in_displayed() says for a designed page), so its order is no
- * refusal. Pure.
+ * A rendered layout of a checkout or a sign-up with the opt_in_displayed the
+ * server put beside it made true to it: a layout without the box posts no
+ * answer ('', as pg_bi_opt_in_displayed() says for a designed page), so its
+ * order or sign-up is no refusal. A box a layout adds by script is not seen
+ * here. Pure.
  *
  * @param string $html the layout after the form filled its values in
  * @return string
  */
-function pg_checkout_opt_in_marker($html)
+function pg_layout_opt_in_marker($html)
 {
-    if (pg_checkout_layout_asks_opt_in($html)) {
+    if (pg_layout_asks_opt_in($html)) {
         return $html;
     }
 
     return preg_replace('/(<input\b[^>]*\sname="opt_in_displayed"[^>]*\svalue=")true(")/i', '$1$2', (string) $html) ?? $html;
+}
+
+/**
+ * Whether a sign-up posted from a legacy entrance screen asked the e-mail
+ * question. The form says it in opt_in_displayed. A post without that field
+ * (a page opened before the field was there, a form a site wrote by hand)
+ * counts as asked only with a ticked box: an absent box may as well not have
+ * been drawn, and no refusal is written that nobody gave. Pure.
+ *
+ * @param array $post
+ * @return bool
+ */
+function pg_sign_up_opt_in_asked(array $post)
+{
+    if (array_key_exists('opt_in_displayed', $post)) {
+        return $post['opt_in_displayed'] === 'true';
+    }
+
+    $answer = $post['opt_in'] ?? '';
+
+    return is_string($answer) && !in_array(trim($answer), array('', '0'), true);
+}
+
+/**
+ * The hidden field a designed custom form posts for the e-mail questions it
+ * holds but does not draw: a field deleted from the design is kept while it
+ * has answers. '' when every one of them is drawn. Pure.
+ *
+ * @param string $html   the rendered form
+ * @param array  $fields form_fields rows (id, contact_field, office_use_only)
+ * @return string
+ */
+function pg_form_opt_in_undrawn_field($html, array $fields)
+{
+    $ids = array();
+
+    foreach ($fields as $field) {
+        if ((($field['contact_field'] ?? '') !== 'opt_in') || ((int) ($field['office_use_only'] ?? 0) === 1)) {
+            continue;
+        }
+
+        $id = (int) $field['id'];
+
+        // A group of check boxes is named with brackets.
+        if (!pg_layout_asks_opt_in($html, (string) $id) && !pg_layout_asks_opt_in($html, $id . '[]')) {
+            $ids[] = $id;
+        }
+    }
+
+    return $ids ? '<input type="hidden" name="opt_in_not_drawn" value="' . implode(',', $ids) . '">' : '';
+}
+
+/**
+ * Whether a custom form's field bound to opt_in was not drawn, as the form
+ * said (pg_form_opt_in_undrawn_field()). A field that posted a value was
+ * there whatever the form said. Pure.
+ *
+ * @param array $field a form_fields row (id, contact_field, office_use_only)
+ * @param array $post
+ * @return bool
+ */
+function pg_form_opt_in_undrawn(array $field, array $post)
+{
+    $listed = $post['opt_in_not_drawn'] ?? '';
+
+    return (($field['contact_field'] ?? '') === 'opt_in')
+        && ((int) ($field['office_use_only'] ?? 0) === 0)
+        && is_string($listed)
+        && in_array((string) $field['id'], explode(',', $listed), true)
+        && in_array($post[$field['id']] ?? '', array('', array()), true);
 }
 
 /**
@@ -211,7 +281,7 @@ function pg_checkout_opt_in_marker($html)
  */
 function pg_checkout_update_contact_marker($html)
 {
-    $drawn = pg_checkout_layout_asks_opt_in($html, 'update_contact') ? 'true' : 'false';
+    $drawn = pg_layout_asks_opt_in($html, 'update_contact') ? 'true' : 'false';
 
     return preg_replace('/(<input\b[^>]*\sname="update_contact_displayed"[^>]*\svalue=")[^"]*(")/i', '${1}' . $drawn . '${2}', (string) $html) ?? $html;
 }

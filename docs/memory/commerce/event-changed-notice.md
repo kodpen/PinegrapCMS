@@ -27,6 +27,8 @@ module: calendar_event_notice
 - With a scheduled job running every message is queued (`mail_outbox`). Without one, ten go out in the request and the rest wait in Communication › Sends; staff read how many wait.
 - The Site Log gets one line an action: how many were told, how many not (no address, or the mail server refused). A failure never stops the save.
 
+- Whom to refund after a delete: `order-screen-deleted-event.md`.
+
 ## Where are the switches drawn?
 - Edit Event: `includes/forms/calendar_event_form.php`, card "Event Location(s)". Delete: the dialog's switch (`ui/confirm-button-panel-dialog.md`). Remove: `ui/calendar-event-exception-endpoint.md`.
 - The warning's sentence follows the switch (`pg_calendar_event_reserved_text($places, $told)`).

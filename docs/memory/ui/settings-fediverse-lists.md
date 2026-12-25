@@ -15,4 +15,7 @@ module: fediverse_settings_fold, activitypub_settings
 - A delivery's pill: Waiting grey, Sent teal, Failed rose (`pg_fediverse_fold_state_pill()`); its line "1 attempt" / "2 attempts". Blocks: uncapped, pill Account/Server, "Lift the block" (not `lang('Lift')`: that key is a real-estate feature, Turkish "Asansör"), the block form one line under them (danger, small, with its confirm).
 - The follow and queue times in a row are `get_absolute_time(… 'format' => 'plain_text')`: the default HTML `<time>` went through `h()` and showed as markup (bug hunt, 2026-11-29).
 
+## How long is a delivery tried?
+- Six attempts: at once, then after 1, 5 and 30 minutes and 2 and 6 hours, 8 h 36 min in all; a refusal that will not change ends it at once. The help line and `GET /fediverse/deliveries` say "about eight and a half hours"; they said "about a day". It is the mail queue's ladder, which keeps six attempts (`platform/activitypub-outbox.md`); the webhooks have a longer one of their own (`api/api-webhook-events.md`).
+
 Related: docs/memory/ui/settings-fediverse.md, docs/memory/platform/activitypub-moderation.md

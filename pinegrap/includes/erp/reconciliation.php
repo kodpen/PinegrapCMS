@@ -346,6 +346,7 @@ function erp_reconciliation_data($account_id, $options)
         'logo_data_uri' => $logo['data_uri'],
     );
     $seller['locality'] = erp_seller_locality($seller);
+    $seller['address_lines'] = erp_template_text_rows(erp_seller_lines($seller));
 
     $account = array(
         'title' => (string) $account_row['title'],
@@ -360,6 +361,7 @@ function erp_reconciliation_data($account_id, $options)
         'email' => (string) $account_row['email'],
     );
     $account['locality'] = erp_address_locality($account, $account['country']);
+    $account['address_lines'] = erp_template_text_rows(erp_address_lines($account, $account['country']));
 
     // ----------------------------------------------------------- the balance
     $balance = erp_reconciliation_balance($account_id, $options['as_of']);
@@ -470,7 +472,7 @@ function erp_reconciliation_data($account_id, $options)
         'label' => array_merge(erp_reconciliation_labels(), array('account_tax_id' => erp_tax_id_label((string) ($account['country'] ?? '')))),
         'language' => defined('SOFTWARE_LANGUAGE') ? (string) SOFTWARE_LANGUAGE : 'en',
         'paper' => erp_paper_size(),
-        'generated_at' => (string) prepare_form_data_for_output(date('Y-m-d H:i:s'), 'date and time', false),
+        'generated_at' => erp_document_date(date('Y-m-d H:i:s'), 'date and time'),
     );
 }
 
@@ -648,7 +650,7 @@ function erp_reconciliation_mail_html($data)
  */
 function erp_reconciliation_send($account_id, $options, $to, $created_by = 0)
 {
-    $to = trim((string) $to);
+    $to = pg_email_address_pasted(trim((string) $to));
 
     if (($to === '') || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
         return array('success' => false, 'error' => lang('Please enter a valid e-mail address to send the letter to.'), 'field' => 'to');

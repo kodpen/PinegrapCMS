@@ -20,6 +20,16 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
 
+// The drawer's own rules for one selector, joined, outside every @media.
+function bell_filters_css_rule($css, $selector)
+{
+	$at = strpos($css, "\n" . $selector . " {\n");
+	pg_assert_true($at !== false, $selector . ' is there');
+	$end = strpos($css, "\n}", (int) $at);
+
+	return substr($css, (int) $at, (int) $end - (int) $at);
+}
+
 // The part of the script from one marker to the next top-level function.
 function bell_filters_js_part($js, $marker)
 {
@@ -147,4 +157,54 @@ function test_bell_filters_hidden_chip_rule()
 {
 	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains("#notifications .pg-bell-chips[hidden],\n#notifications .pg-bell-filter[hidden] {\n  display: none;\n}", $css);
+}
+
+// Every filter of the selector is read whole on a phone: a filter is never
+// narrower than its word and count, and the row wraps where they do not fit.
+// Under a finger a chip answers on 44 px inside the line that clips it, and
+// the head gives way before Close does.
+function test_bell_filters_read_whole_on_a_phone()
+{
+	$css = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css'));
+
+	pg_assert_contains('flex-wrap: wrap;', bell_filters_css_rule($css, '#notifications .pg-bell-seg'));
+	$item = bell_filters_css_rule($css, '#notifications .pg-bell-seg > .pg-seg-item');
+	pg_assert_contains('flex: 1 0 auto;', $item);
+	pg_assert_false(strpos($item, 'min-width: 0'), 'a filter is not pressed under its word');
+
+	pg_assert_contains("    margin-block: 1px -9px;\n    padding-block: 9px;\n", $css, 'the line of chips takes the room of the press area');
+	pg_assert_contains("  #notifications .pg-bell-filter::after {\n    content: \"\";\n    position: absolute;\n    inset: -9px 0;\n", $css);
+
+	pg_assert_contains('text-overflow: ellipsis;', bell_filters_css_rule($css, '#notifications .pg-bell-heading'));
+	pg_assert_contains('flex: 0 0 auto;', bell_filters_css_rule($css, '#notifications .pg-bell-head .pg-icon-button'));
+}
+
+// The chip kept from the last visit is scrolled into sight once an opening,
+// by whichever load is drawn: the unread poll can overtake the first one.
+function test_bell_filters_kept_chip_in_sight()
+{
+	$js = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js'));
+	$load = bell_filters_js_part($js, 'function get_notifications(keep_place) {');
+
+	pg_assert_contains('pgBellOpening = true;', $load);
+	$drawn = strpos($load, 'if (pgBellOpening) {');
+	pg_assert_true($drawn !== false, 'a drawn list puts the chip in sight');
+	pg_assert_true($drawn > (int) strpos($load, 'restore_place();'), 'after both branches');
+	pg_assert_contains("pgBellOpening = false;\n                    pg_bell_chip_in_sight();", $load);
+
+	@exec('node --version 2>&1', $version, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'bell');
+	file_put_contents($file, bell_filters_js_part($js, 'function pg_bell_scroll_by(line, item) {') . "\n}\n"
+		. "const line = { left: 20, right: 300 };\n"
+		. "console.log(JSON.stringify([[20, 90], [250, 300], [280, 349.4], [-60.5, 10], [40, 400]].map(([left, right]) => pg_bell_scroll_by(line, { left, right }))));\n");
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+
+	pg_assert_same(0, $code, implode("\n", $out));
+	pg_assert_same('[0,0,50,-81,20]', implode('', $out), 'whole, at the edge, past the end, before the start, wider than the line');
 }

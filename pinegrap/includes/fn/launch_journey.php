@@ -44,8 +44,9 @@
  * - shop             bool, the shop is switched on (ECOMMERCE)
  * - shop_sells       bool, the shop is on and has a product on sale: the
  *                    journey asks for payments whatever the purpose
- * - tax_zone_missing, shipping_method_missing
- *                    bool, what the shop needs of the two and does not have
+ * - tax_zone_missing, shipping_method_missing, zone_missing, zones_empty,
+ *   products_no_zone
+ *                    bool, what the shop needs of them and does not have
  *                    (pg_launch_journey_taxes_shipping_missing())
  * - booking_hours    bool, bookable hours are set
  * - booking_setup    bool, a bookable service exists (read once the
@@ -138,8 +139,9 @@ function pg_launch_journey_catalogue()
  * The set-up steps of a purpose, in the order it walks them. A site installed
  * with its design chosen later, while it waits for that design (fact
  * design_later), starts with "Choose your design". A site that sells is asked
- * for its taxes and shipping while a tax zone or a shipping method it needs is
- * missing, whether it never had one or its last one was deleted. Pure.
+ * for its taxes and shipping while a tax zone, a shipping zone or a shipping
+ * method it needs is missing, whether it never had one or its last one was
+ * deleted, and while a product on sale has no shipping zone. Pure.
  *
  * @param string $purpose
  * @param array  $facts
@@ -157,7 +159,8 @@ function pg_launch_journey_steps($purpose, $facts = array())
     $sells = is_array($facts) && !empty($facts['shop_sells']);
     $payment = $sells ? array('payment_live') : array();
     $supply = ((($purpose === 'shop') || $sells) && !empty($facts['shop'])
-        && (!empty($facts['tax_zone_missing']) || !empty($facts['shipping_method_missing']))) ? array('taxes_shipping') : array();
+        && (!empty($facts['tax_zone_missing']) || !empty($facts['shipping_method_missing'])
+            || !empty($facts['zone_missing']) || !empty($facts['products_no_zone']))) ? array('taxes_shipping') : array();
 
     switch ($purpose) {
 
@@ -193,16 +196,22 @@ function pg_launch_journey_hidden_clean($hidden)
 }
 
 /**
- * Which of a tax zone and a shipping method a shop needs and does not have.
+ * Which of a tax zone, a shipping method and a shipping zone a shop needs and
+ * does not have, and whether a product on sale has no zone while others do.
  * Neither is asked of a shop whose Tax or Shipping switch is off, nor of one
  * with nothing on sale that is taxed or shipped (downloads, tickets,
  * bookings). With nothing on sale yet both are taken to be needed. Pure.
  *
  * @param array $shop tax_on, shipping_on (the shop's switches), tax_set (an
  *                    address can be taxed), method_set (a method reaches a
- *                    country), on_sale, taxable, shippable (how many products
- *                    are on sale, and how many of them are taxed and shipped)
- * @return array tax_zone_missing, shipping_method_missing
+ *                    country), zone_set (it has a shipping zone with a
+ *                    country), zone_any (it has a zone, with one or not), on_sale,
+ *                    taxable, shippable (how many products are on sale, and
+ *                    how many of them are taxed and shipped), no_zone (how
+ *                    many shipped ones on sale have no zone)
+ * @return array tax_zone_missing, shipping_method_missing, zone_missing,
+ *               zones_empty (the zones are there and none has a country),
+ *               products_no_zone
  */
 function pg_launch_journey_taxes_shipping_missing($shop)
 {
@@ -216,6 +225,9 @@ function pg_launch_journey_taxes_shipping_missing($shop)
     return array(
         'tax_zone_missing'        => $read('tax_on') && !$read('tax_set') && $needed('taxable'),
         'shipping_method_missing' => $read('shipping_on') && !$read('method_set') && $needed('shippable'),
+        'zone_missing'            => $read('shipping_on') && !$read('zone_set') && $needed('shippable'),
+        'zones_empty'             => $read('shipping_on') && !$read('zone_set') && $read('zone_any') && $needed('shippable'),
+        'products_no_zone'        => $read('shipping_on') && $read('zone_set') && $read('no_zone'),
     );
 }
 
@@ -568,17 +580,27 @@ function pg_launch_journey_rule($key, $facts, $purpose)
             return pg_launch_journey_answer('done');
 
         // A shop may sell without either (it charges no tax, it sends by
-        // hand), so it is worth a look and never keeps the site closed.
+        // hand), so it is worth a look and never keeps the site closed. What
+        // stops an order is said before a tax that is not charged, and a zone
+        // first: a shipping method cannot be set without one.
         case 'taxes_shipping':
             if (!$has('tax_zone_missing') || !$has('shipping_method_missing')) {
                 return $unknown;
             }
 
-            if ($facts['tax_zone_missing']) {
-                return pg_launch_journey_answer('todo', 'warning', $facts['shipping_method_missing'] ? 'none' : 'no_tax_zone');
+            if (!empty($facts['zone_missing'])) {
+                return pg_launch_journey_answer('todo', 'warning', empty($facts['zones_empty']) ? 'no_zone' : 'zones_empty');
             }
 
-            return $facts['shipping_method_missing'] ? pg_launch_journey_answer('todo', 'warning', 'no_shipping_method') : pg_launch_journey_answer('done');
+            if ($facts['shipping_method_missing']) {
+                return pg_launch_journey_answer('todo', 'warning', $facts['tax_zone_missing'] ? 'none' : 'no_shipping_method');
+            }
+
+            if (!empty($facts['products_no_zone'])) {
+                return pg_launch_journey_answer('todo', 'warning', 'products_no_zone');
+            }
+
+            return $facts['tax_zone_missing'] ? pg_launch_journey_answer('todo', 'warning', 'no_tax_zone') : pg_launch_journey_answer('done');
 
         case 'booking_hours':
             if (!$has('booking_hours')) {
@@ -986,8 +1008,8 @@ function pg_launch_journey_describe_line($problem)
 
 /**
  * Where a row's "Do it" or "Fix" goes: the step's screen, or the card that
- * clears the row's reason (the shop's switch, its Shipping card, the bookable
- * services, the KVKK notice, cookie consent). Pure.
+ * clears the row's reason (the shop's switch, its Shipping card, Create Zone,
+ * the zones, the products without one, the bookable services, the KVKK notice, cookie consent). Pure.
  *
  * @param array $row a row of pg_launch_journey_state()
  * @return string
@@ -1004,6 +1026,18 @@ function pg_launch_journey_step_url($row)
     // and holds the switch for a shop that charges no tax or ships nothing.
     if (($row['key'] === 'taxes_shipping') && ($reason === 'no_shipping_method')) {
         return '#settings/commerce/pgset-shipping';
+    }
+
+    if (($row['key'] === 'taxes_shipping') && ($reason === 'no_zone')) {
+        return 'add_zone.php';
+    }
+
+    if (($row['key'] === 'taxes_shipping') && ($reason === 'zones_empty')) {
+        return 'view_zones.php';
+    }
+
+    if (($row['key'] === 'taxes_shipping') && ($reason === 'products_no_zone')) {
+        return 'view_products.php?filter=no_zone_products';
     }
 
     if (($row['key'] === 'booking_hours') && ($reason === 'not_set_up')) {
@@ -1092,6 +1126,9 @@ function pg_launch_journey_step_line($row, $facts)
         'payment_live:test_mode'           => lang('A payment way is in test mode'),
         'payment_live:mode_unknown'        => lang('The payment mode could not be read'),
         'taxes_shipping:'                  => lang('Tax zones and shipping methods are set'),
+        'taxes_shipping:no_zone'           => lang('No shipping zone yet, so nothing can be shipped'),
+        'taxes_shipping:products_no_zone'  => lang('Some products on sale have no shipping zone with a country'),
+        'taxes_shipping:zones_empty'       => lang('No shipping zone has a country yet, so nothing can be shipped'),
         'taxes_shipping:none'              => lang('No tax zone and no shipping method yet'),
         'taxes_shipping:no_tax_zone'       => lang('No tax zone covers a country yet'),
         'taxes_shipping:no_shipping_method' => lang('No shipping method reaches a country yet'),

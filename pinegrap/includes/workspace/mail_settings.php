@@ -158,7 +158,7 @@ function ws_mail_box_input($input)
     $kept_in = (($input['kept_in'] ?? '') === 'mailbox') ? 'mailbox' : 'channel';
     $values = array(
         'name'        => $line('name'),
-        'address'     => strtolower($line('address')),
+        'address'     => strtolower(pg_email_address_pasted($line('address'))),
         'kept_in'     => $kept_in,
         'channel_id'  => ($kept_in === 'mailbox') ? 0 : (int) ($input['channel_id'] ?? 0),
         'auth_server' => $auth_server,
@@ -167,7 +167,7 @@ function ws_mail_box_input($input)
         'host'        => $host,
         'port'        => $port,
         // A connected account's mailbox signs in as its own address.
-        'user'        => $line('user', ($connection_id > 0) ? strtolower($line('address')) : ''),
+        'user'        => $line('user', ($connection_id > 0) ? strtolower(pg_email_address_pasted($line('address'))) : ''),
         'password'    => (string) ($input['password'] ?? ''),
         'folder'      => $line('folder', 'INBOX'),
         'after_fetch' => $after_fetch,

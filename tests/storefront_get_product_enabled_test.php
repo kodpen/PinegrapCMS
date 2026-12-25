@@ -123,6 +123,7 @@ function storefront_get_product_row($enabled)
 		'details' => '', 'code' => '', 'image_name' => 'red.jpg', 'inventory' => '1',
 		'inventory_quantity' => '5', 'backorder' => '0', 'out_of_stock_message' => '',
 		'price' => '12990', 'mpn' => '', 'gtin' => '', 'brand' => '', 'weight' => '2.7558',
+		'length' => '11.8110', 'width' => '0.0000', 'height' => '3.9370',
 		'shippable' => '1', 'taxable' => '1', 'reward_points' => '0', 'seo_score' => '0',
 		'custom_field_1' => '', 'custom_field_2' => '', 'custom_field_3' => '',
 		'custom_field_4' => '', 'timestamp' => '0', 'enabled' => $enabled);
@@ -159,6 +160,13 @@ function test_storefront_get_product_answers_enabled_product()
 	pg_assert_same(12990, $run['answer']['product']['price_cents']);
 	pg_assert_same('1.25', $run['answer']['product']['weight'], 'the site\'s unit, never the stored pounds');
 	pg_assert_same('1.25 kg', $run['answer']['product']['weight_with_unit']);
+	pg_assert_same('30', $run['answer']['product']['length'], 'the sizes too: the page writes them over the variant shown before');
+	pg_assert_same('30 cm', $run['answer']['product']['length_with_unit']);
+	pg_assert_same('10', $run['answer']['product']['height']);
+	pg_assert_same('10 cm', $run['answer']['product']['height_with_unit']);
+	pg_assert_same('', $run['answer']['product']['width'], 'a size not set clears the one shown before');
+	pg_assert_same('', $run['answer']['product']['width_with_unit']);
+	pg_assert_same(1, preg_match('/\blength,\s+width,\s+height,/', $run['queries'][0]), 'the three are read');
 	pg_assert_false(array_key_exists('enabled', $run['answer']['product']), 'the enabled column is in the answer');
 	pg_assert_contains('enabled', $run['queries'][0]);
 }

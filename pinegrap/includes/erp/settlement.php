@@ -589,7 +589,7 @@ function erp_settle_gift_card($data)
         return false;
     }
 
-    $amount_base = $foreign ? erp_to_base($amount, $exchange_rate) : $amount;
+    $amount_base = $foreign ? erp_home_allocation_read($invoice_id, $amount, $exchange_rate)['base'] : $amount;
 
     $txn_id = erp_account_post(array(
         'account_id' => $account_id,
@@ -646,7 +646,7 @@ function erp_credit_take($wanted, $left, $left_base, $rate)
         return array('amount' => $amount, 'base' => max(0, (int) $left_base));
     }
 
-    return array('amount' => $amount, 'base' => max(0, min((int) $left_base, (int) erp_to_base($amount, (float) $rate))));
+    return array('amount' => $amount, 'base' => max(0, min((int) $left_base, erp_home_value($amount, (float) $rate, array((int) $left_base)))));
 }
 
 /**
@@ -853,7 +853,7 @@ function erp_store_credit_order_money($invoice)
 
     return erp_store_credit_money_count($rows['receipts'], $rows['refunds'], $currency, $rate, (int) ($invoice['grand_total'] ?? 0), function ($code, $date) use ($currency, $rate) {
         return erp_fx_day_rate($code, $date, $currency, $rate);
-    });
+    }, erp_home_step(array((int) ($invoice['grand_total_base'] ?? db_value("SELECT grand_total_base FROM erp_invoices WHERE id = '" . (int) $invoice['id'] . "' LIMIT 1")))));
 }
 
 /**
@@ -874,13 +874,17 @@ function erp_store_credit_order_money($invoice)
  * @param float    $rate      the invoice's
  * @param int      $total     the invoice's
  * @param callable $rate_of   (code, date) => home units per unit
+ * @param int      $step      erp_home_step() of the invoice's home total
  * @return array in, out (the payments back), limit (of in, the invoice's
  *               share), base (the home value of limit less out at the
  *               invoice's rate), gap (home currency, above 0: more came in)
  */
-function erp_store_credit_money_count(array $receipts, array $refunds, $currency, $rate, $total, $rate_of)
+function erp_store_credit_money_count(array $receipts, array $refunds, $currency, $rate, $total, $rate_of, $step = 1)
 {
     $rate = ((float) $rate > 0) ? (float) $rate : 1.0;
+    $home = function ($units) use ($rate, $step) {
+        return ($step > 1) ? erp_to_step($units, $rate, $step) : (int) round($units * $rate);
+    };
     $elsewhere = function ($row) use ($currency) {
         return (string) $row['currency'] !== $currency;
     };
@@ -896,14 +900,14 @@ function erp_store_credit_money_count(array $receipts, array $refunds, $currency
 
     $limit = ($total > 0) ? min($came, (int) $total) : $came;
     $other_base = array_sum(array_map('intval', array_column($others, 'amount_base')));
-    $base = (($total > 0) && ($came >= $total)) ? (int) erp_to_base((int) $total, $rate) : (int) round($in['exact'] * $rate);
-    $out_base = (int) round($out['exact'] * $rate);
+    $base = (($total > 0) && ($came >= $total)) ? erp_to_step((int) $total, $rate, $step) : $home($in['exact']);
+    $out_base = $home($out['exact']);
     $gap = 0;
 
     if (!empty($others) || !empty(array_filter($refunds, $elsewhere))) {
-        $own_base = (int) erp_to_base($in['amount'] - $other['amount'], $rate);
+        $own_base = erp_to_step($in['amount'] - $other['amount'], $rate, $step);
         $over = min($other['amount'], $came - $limit);
-        $share = ($over > 0) ? (int) round($other_base * ($other['amount'] - $over) / $other['amount']) : $other_base;
+        $share = ($over > 0) ? (int) pg_round_to_step(round($other_base * ($other['amount'] - $over) / $other['amount']), $step) : $other_base;
         $gap = (empty($others) ? 0 : $share - ($base - $own_base))
             - (array_sum(array_map('intval', array_column($refunds, 'amount_base'))) - $out_base);
     }
@@ -930,7 +934,7 @@ function erp_store_credit_entry($given, $posted, $money, $rate)
     $amount = erp_store_credit_payment_due($given, $posted['amount'], $money['in'], $money['out']);
     $left = (int) $money['limit'] - (int) $money['out'] - (int) $posted['amount'];
     $take = ($amount > $left)
-        ? array('amount' => $amount, 'base' => (int) erp_to_base($amount, (float) $rate))
+        ? array('amount' => $amount, 'base' => erp_home_value($amount, (float) $rate, array((int) $money['base'])))
         : erp_credit_take($amount, $left, (int) $money['base'] - ((int) $posted['base'] - (int) $posted['difference']), (float) $rate);
 
     return $take + array('difference' => ((($amount > 0) || !empty($posted['withdrawn'])) && ($amount >= $left)) ? (int) $money['gap'] - (int) $posted['difference'] : 0);
@@ -1081,13 +1085,19 @@ function erp_store_credit_order_due($wanted, $money, $rate)
 {
     $left = (int) $money['in'] - (int) $money['out'] - (int) $money['posted'];
     $amount = max(0, min((int) $wanted, $left));
-    $base = (int) erp_to_base($amount, (float) $rate);
+    $left_base = (int) $money['in_base'] - (int) $money['out_base'] - (int) $money['posted_base'];
+    $base = erp_home_value($amount, (float) $rate, array($left_base));
     $closed = ($left === $amount) && (($amount > 0) || ((int) $money['posted'] > 0));
+
+    // Yen given back in pieces can be one off the whole: rounding, no rate.
+    if ($closed && ($amount > 0) && (erp_home_unit() > 1) && (abs($left_base - $base) <= erp_home_unit())) {
+        $base = $left_base;
+    }
 
     return array(
         'amount' => $amount,
         'base' => $base,
-        'difference' => $closed ? (int) $money['in_base'] - (int) $money['out_base'] - (int) $money['posted_base'] - $base : 0,
+        'difference' => $closed ? $left_base - $base : 0,
     );
 }
 
@@ -1861,7 +1871,7 @@ function erp_settlement_allocate($data)
         'account_txn_id' => $txn_id,
         'account_id' => (int) $txn['account_id'],
         'amount' => $amount,
-        'amount_base' => ($currency === $base) ? $amount : erp_to_base($amount, (float) $txn['exchange_rate']),
+        'amount_base' => ($currency === $base) ? $amount : erp_home_allocation_read($invoice_id, $amount, (float) $txn['exchange_rate'], $txn_id)['base'],
         'doc_date' => (string) $txn['doc_date'],
         'created_by' => $created_by,
     ));

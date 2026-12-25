@@ -14,6 +14,11 @@ module: stock_locations
 - No extra move, nothing taken off the next purchase: the software cannot know which later purchase is the correction (architect, `workflow/decisions-made-product-317.md`).
 - Before, nothing was said: stock 10, 3 sold, returned whole, entered again, and the stock stood at 10 instead of 7 without a word.
 
+## What does a sales invoice say when the stock no longer holds its goods? (#20276)
+- A draft (typed, or made from a quote) warns while it is open: "This draft sells 1 × Used camera, the stock holds 0." (`erp_stock_draft_short_warnings()`); once issued, the document's page says what the stock gave (`erp_stock_sale_short_warnings()`). Both name Stock counts, and the location counted when there are any.
+- It refuses nothing: the goods may be in the shop and the count wrong. Left out: an order's invoice, untracked products, products on back order, parts of a unit; a bundle's parts are named only once it is issued.
+- Before, a piece quoted to one customer and sold meanwhile on the site or at the counter was invoiced a second time without a word ("−1, stock now 0"). The API and a repeating invoice still say nothing.
+
 ## Where is the figure from?
 - `erp_stock_apply_pending()` notes for each move what it asked of the count and what it changed (`erp_stock_changed()`, kept for the request only, no column). `erp_stock_shortages()` reads it, `erp_stock_shortage_warnings()` words it.
 - A move another request applied first is not in the note, so nothing is said for it.

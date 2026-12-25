@@ -811,7 +811,7 @@ function ws_ai_mk_undo($viewer, $change)
     $error = '';
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(120);
+        pg_time_limit(120);
     }
 
     foreach (ws_ai_mk_undo_of($change) as $id => $journal) {

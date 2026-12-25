@@ -202,7 +202,8 @@ function test_api_customer_subscriptions_routes()
 		pg_assert_same('Subscription', $route['returns'], $action . ' returns');
 	}
 
-	pg_assert_contains('api_customer_reachable_or_fail(', api_customer_subscriptions_test_source('api_customer_subscription_move_check'), 'row rule');
+	pg_assert_contains('api_customer_subscription_row_or_fail(', api_customer_subscriptions_test_source('api_customer_subscription_move_check'), 'the row');
+	pg_assert_contains('api_customer_reachable_or_fail(', api_customer_subscriptions_test_source('api_customer_subscription_row_or_fail'), 'row rule');
 	pg_assert_contains('pg_subscription_operator_refusal(', api_customer_subscriptions_test_source('api_customer_subscription_move_check'), 'the status rules');
 	pg_assert_contains('pg_subscription_store_move(', api_customer_subscriptions_test_source('api_customer_subscription_move'), 'shared move');
 

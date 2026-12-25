@@ -39,6 +39,8 @@ function pg_pasted_text_bare($text)
  * address (a sentence, a name) comes back unchanged. A dotless ı and a space
  * inside are left for the validation to refuse, as what was meant is a
  * guess.
+ * Its domain comes in the one spelling it is stored in
+ * (pg_email_one_spelling()).
  *
  * @param string $text
  * @return string
@@ -57,7 +59,30 @@ function pg_email_address_pasted($text)
     // (U+0307), which the panel's e-mail boxes post.
     $address = str_replace(array('İ', "i\xCC\x87", "I\xCC\x87"), array('I', 'i', 'I'), pg_pasted_text_bare($plain));
 
-    return preg_match('/^[^\s@]+@[^\s@]+$/D', $address) ? $address : $text;
+    return preg_match('/^[^\s@]+@[^\s@]+$/D', $address) ? pg_email_pasted_spelling($text, $address) : $text;
+}
+
+/**
+ * An address already freed of its marks, in its one spelling. A joiner inside
+ * a Persian or an Indic domain is a letter of its name: dropped with the
+ * marks, the address would be another firm's. So where the text has one the
+ * domain is read from it first.
+ *
+ * @param string $text    as typed
+ * @param string $address the same without its marks
+ * @return string
+ */
+function pg_email_pasted_spelling($text, $address)
+{
+    if (preg_match('/[\x{200C}\x{200D}].*$/u', $text) && preg_match('/[@\x{FF20}]([^@\x{FF20}]+)$/uD', $text, $match)) {
+        $domain = pg_email_domain_ascii(trim((string) preg_replace('/(?![\x{200C}\x{200D}])\p{Cf}/u', '', $match[1])));
+
+        if (preg_match('/^[\x21-\x7E]+$/D', $domain)) {
+            return substr($address, 0, strpos($address, '@') + 1) . $domain;
+        }
+    }
+
+    return pg_email_one_spelling($address);
 }
 
 /**
@@ -77,6 +102,165 @@ function pg_email_address_from_query($text)
     }
 
     return pg_email_address_pasted($text);
+}
+
+/**
+ * A typed list of e-mail addresses, whatever stands between them, with every
+ * address in its one spelling (pg_email_one_spelling()).
+ *
+ * @param mixed $text
+ * @return string
+ */
+function pg_email_list_spelling($text)
+{
+    $text = is_scalar($text) ? (string) $text : '';
+
+    if (preg_match('/[\x80-\xFF]/', $text) !== 1) {
+        return $text;
+    }
+
+    return (string) preg_replace_callback('/[^\s,;<>"@]+@[^\s,;<>"@]+/', function ($match) {
+        return pg_email_one_spelling($match[0]);
+    }, $text);
+}
+
+/**
+ * A text as an SQL literal that db_q() can take in its query too: a ? in it,
+ * which the part before the @ may hold, would count as a placeholder there.
+ * Escaped with escape(), the one get_file.php has.
+ *
+ * @param string $text
+ * @return string
+ */
+function pg_email_sql_literal($text)
+{
+    $text = (string) $text;
+
+    return (strpos($text, '?') === false) ? "'" . escape($text) . "'" : "_utf8mb4 X'" . bin2hex($text) . "'";
+}
+
+/**
+ * Every spelling some e-mail addresses may be stored in, lower case: each as
+ * pg_email_one_spelling() gives it, and with its domain in letters where it
+ * has any (pg_email_domain_spellings()). Pure.
+ *
+ * @param array $addresses
+ * @return string[]
+ */
+function pg_email_spellings(array $addresses)
+{
+    $spellings = array();
+
+    foreach ($addresses as $address) {
+        $address = rtrim(pg_email_fold(pg_email_one_spelling($address)), ' ');
+        $at = strrpos($address, '@');
+
+        foreach (($at === false) ? array($address) : pg_email_domain_spellings(substr($address, $at + 1)) as $end) {
+            $spellings[] = ($at === false) ? $end : substr($address, 0, $at + 1) . $end;
+        }
+    }
+
+    return array_values(array_unique($spellings));
+}
+
+/**
+ * The condition that a column holds an e-mail address. Every lookup that
+ * takes a person or an account by an address is written by this function (or
+ * pg_email_addresses_sql() for several addresses). Letter case and the
+ * spelling of the domain do not count; an accent does: the column's collation
+ * takes münchen.de for munchen.de, so the stored address is compared exactly
+ * beside the plain comparison, which uses the index. For any other text, a
+ * user name included, it is the plain comparison alone.
+ *
+ * @param string $column  a trusted column name
+ * @param mixed  $address
+ * @return string
+ */
+function pg_email_address_sql($column, $address)
+{
+    $address = pg_email_one_spelling($address);
+
+    return (strpos($address, '@') === false)
+        ? $column . ' = ' . pg_email_sql_literal($address)
+        : pg_email_addresses_sql($column, array($address));
+}
+
+/**
+ * The condition that a column holds one of some e-mail addresses, compared as
+ * pg_email_address_sql() says; one that no row meets for an empty list.
+ *
+ * @param string $column    a trusted column name
+ * @param array  $addresses
+ * @return string
+ */
+function pg_email_addresses_sql($column, array $addresses)
+{
+    $literals = array_map('pg_email_sql_literal', pg_email_spellings($addresses));
+
+    if (!$literals) {
+        return '(1 = 0)';
+    }
+
+    $one = (count($literals) === 1);
+    $exact = array_map(function ($literal) {
+        return 'CAST(' . $literal . ' AS BINARY)';
+    }, $literals);
+
+    return '(' . $column . ($one ? ' = ' . $literals[0] : ' IN (' . implode(', ', $literals) . ')')
+        . ' AND CAST(LOWER(RTRIM(' . $column . ')) AS BINARY)' . ($one ? ' = ' . $exact[0] : ' IN (' . implode(', ', $exact) . ')') . ')';
+}
+
+/**
+ * The other spelling of a word typed into a search box that is an e-mail
+ * address, a domain or a whole part of one (例え): the xn-- form of letters,
+ * the letters of an xn-- form. '' for every other word.
+ *
+ * @param mixed $text
+ * @return string
+ */
+function pg_email_search_spelling($text)
+{
+    $text = is_scalar($text) ? trim((string) $text) : '';
+
+    if (!preg_match('/[\x80-\xFF]|xn--/i', $text) || preg_match('/\s/', $text)) {
+        return '';
+    }
+
+    $at = strrpos($text, '@');
+    $head = ($at === false) ? '' : substr($text, 0, $at + 1);
+    $domain = ($at === false) ? $text : substr($text, $at + 1);
+    $ascii = pg_email_domain_ascii($domain);
+
+    if ($ascii !== $domain) {
+        return $head . $ascii;
+    }
+
+    $domains = pg_email_domain_spellings($domain);
+
+    return isset($domains[1]) ? $head . $domains[1] : '';
+}
+
+/**
+ * The conditions a LIKE search adds to find an address in the other spelling
+ * (pg_email_search_spelling()): " OR ..." for each column, '' for any other
+ * text.
+ *
+ * @param string[] $columns trusted column names
+ * @param mixed    $text    the search box
+ * @return string
+ */
+function pg_email_search_or_sql(array $columns, $text)
+{
+    $other = pg_email_search_spelling($text);
+    $sql = '';
+
+    if ($other !== '') {
+        foreach ($columns as $column) {
+            $sql .= ' OR ' . $column . ' LIKE ' . pg_email_sql_literal('%' . escape_like($other) . '%');
+        }
+    }
+
+    return $sql;
 }
 
 /**

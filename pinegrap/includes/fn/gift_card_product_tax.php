@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The tax of a gift card product: a new one starts without it, because tax
- * is taken when the card is spent, and Site health names the gift card
- * products that carry it.
+ * is taken when the card is spent (pg_new_product_defaults()), and Site health
+ * names the gift card products that carry it.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -18,21 +18,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 // How many products the Site health hint names; the rest are counted.
 const PG_GIFT_CARD_TAXED_NAMED = 20;
-
-/**
- * Whether a new product starts with its Taxable box ticked when nobody said:
- * while the shop charges tax, unless the product is a gift card, whose
- * goods are taxed when the card is spent. Every way of making a product that
- * can make a gift card asks this; a value that is sent is kept. Pure.
- *
- * @param bool $tax_on    pg_tax_switched_on()
- * @param bool $gift_card whether the product is a gift card
- * @return bool
- */
-function pg_new_product_taxable($tax_on, $gift_card)
-{
-    return $tax_on && !$gift_card;
-}
 
 /**
  * The SQL condition of a gift card product that carries tax: a rate of its

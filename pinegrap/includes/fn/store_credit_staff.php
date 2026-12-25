@@ -63,7 +63,7 @@ function pg_credit_staff_issue_input($amount_raw, $last_day_raw, $reason_raw, $n
         return $out;
     }
 
-    if (pg_money_fraction_refusal('', $amount, pg_shop_currency_code()) !== '') {
+    if (pg_money_fraction_refusal('', $amount, pg_shop_currency_code(), null, $amount_raw) !== '') {
         $out['error'] = 'fraction';
 
         return $out;
@@ -138,7 +138,7 @@ function pg_credit_staff_issue_error($code)
         case 'amount':
             return lang('Enter the amount of store credit, such as 25 or 25.50.');
         case 'fraction':
-            return pg_money_fraction_refusal(lang('Amount'), 1, pg_shop_currency_code());
+            return pg_money_fraction_sentence(lang('Amount'), pg_shop_currency_code());
         case 'date':
             return lang('The last day must be a date in the future, or left empty.');
         case 'reason':

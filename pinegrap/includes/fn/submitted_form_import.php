@@ -33,7 +33,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_dates.php');
  * @param array         $field  'type', 'multiple', 'kind' (pg_coll_field_kinds()' kind or ''),
  *                              'options' (the option values, pg_submitted_form_option_values())
  * @param callable|null $exists code => whether the field may name it; null for a field that names nothing
- * @return array 'values' => list of strings, 'problem' => '' | 'date' | 'number' | 'choice'
+ * @return array 'values' => list of strings, 'problem' => '' | 'date' | 'number' | 'duration' | 'choice'
  */
 function pg_submitted_form_import_values($cell, $field, $exists = null)
 {
@@ -54,6 +54,17 @@ function pg_submitted_form_import_values($cell, $field, $exists = null)
             return array('values' => array(), 'problem' => 'number');
         }
         $data = $number;
+    }
+
+    // A length is kept only as every other door stores it (duration_field.php).
+    $unit = pg_duration_unit($field['kind'] ?? '');
+
+    if ($unit !== '') {
+        $data = pg_duration_read($data, $unit);
+
+        if ($data === null) {
+            return array('values' => array(), 'problem' => 'duration');
+        }
     }
 
     $values = array($data);

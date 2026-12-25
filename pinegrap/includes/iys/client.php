@@ -107,7 +107,7 @@ function pg_iys_email_refused($email)
         "SELECT id
         FROM contacts
         WHERE
-            (email_address = '" . e((string) $email) . "')
+            (" . pg_email_address_sql('email_address', (string) $email) . ")
             AND (iys_email_status = 'refused')
         LIMIT 1");
 }
@@ -878,7 +878,7 @@ function pg_iys_push($app, $limit = 500, $sms = false)
                 $result['pushed']++;
                 $audit_before = pg_audit_fetch_by('contacts', 'email_address', $consent['recipient']);
                 db("UPDATE contacts SET iys_email_status = '" . (($consent['status'] === 'ONAY') ? 'approved' : 'refused') . "'
-                    WHERE email_address = '" . e($consent['recipient']) . "'");
+                    WHERE " . pg_email_address_sql('email_address', $consent['recipient']));
                 pg_audit_record_many('update', 'contacts', $audit_before);
             } else {
                 $result['rejected']++;
@@ -978,7 +978,7 @@ function pg_iys_apply_change($change)
     $ids = array();
     $logged = false;
 
-    foreach ((array) db_items("SELECT id, opt_in FROM contacts WHERE email_address = '" . e($change['email']) . "' ORDER BY id") as $contact) {
+    foreach ((array) db_items("SELECT id, opt_in FROM contacts WHERE " . pg_email_address_sql('email_address', $change['email']) . " ORDER BY id") as $contact) {
         $current = pg_consent_log_current(pg_consent_log_rows(array('contact_id' => (int) $contact['id'], 'email' => $change['email'])));
 
         if (pg_iys_change_outdated($current, 'email:marketing', $change['at'])) {

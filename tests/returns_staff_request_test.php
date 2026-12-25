@@ -184,6 +184,33 @@ function test_returns_staff_request_quantities()
 	pg_assert_same(array(), pg_return_staff_quantities(array(), array('qty_7' => '1')), 'no lines');
 }
 
+// The boxes are text boxes, read as the storefront's: a number box drops the
+// comma of "1,5" and sends 15.
+function test_returns_staff_request_quantities_as_typed()
+{
+	$german = array('decimal' => ',', 'thousands' => '.');
+	$english = array('decimal' => '.', 'thousands' => ',');
+	$lines = array(
+		7 => array('name' => 'Mug') + returns_staff_request_test_line(7, 11, 2000, 0),
+		9 => array('name' => 'Shirt') + returns_staff_request_test_line(9, 11, 5, 0),
+	);
+
+	pg_assert_same(array(7 => '1250', 9 => '1,5'), pg_return_staff_quantities($lines, array('qty_7' => ' 1.250 ', 'qty_9' => '1,5'), $german));
+	pg_assert_same(array(7 => '1250', 9 => '1.250'), pg_return_staff_quantities($lines, array('qty_7' => '1,250', 'qty_9' => '1.250'), $english));
+
+	$sentence = function ($name) {
+		return lang(array('string' => '{var:1}: enter the number of items to return as a whole number.', 'vars' => array($name)));
+	};
+
+	pg_assert_same(array('qty_9' => $sentence('Shirt')), pg_return_staff_quantity_errors($lines, array(7 => '1250', 9 => '1,5')));
+	pg_assert_same(array('qty_7' => $sentence('Mug'), 'qty_9' => $sentence('Shirt')), pg_return_staff_quantity_errors($lines, array(7 => '-1', 9 => 'abc')));
+	pg_assert_same(array(), pg_return_staff_quantity_errors($lines, array(7 => '', 9 => '0')), 'an empty box asks for nothing');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_return.php');
+	pg_assert_contains("array('type' => 'text', 'name' => 'qty_' . \$id,", $screen, 'a number box would drop the comma');
+	pg_assert_true(strpos($screen, 'pg_return_staff_quantity_errors(') < strpos($screen, '$recorded = pg_return_staff_record('), 'refused before anything is recorded');
+}
+
 // A liveform select takes label => value and prints both as they are: each
 // label is escaped and the posted value is the reason's code.
 function test_returns_staff_request_reason_options()

@@ -58,7 +58,7 @@ function _test_msm_reference_lines($id, $min)
 		foreach (_tpl_threads_nodes($w['tree']) as $box) {
 			if (_tpl_threads_binding($box, 'text') === '__price_formatted') $prices++;
 			$kids = isset($box['children']) && is_array($box['children']) ? array_values($box['children']) : array();
-			if (count($kids) !== 2 || _tpl_threads_binding($kids[0], 'text') !== '__price_formatted') {
+			if (count($kids) !== 3 || _tpl_threads_binding($kids[0], 'text') !== '__price_formatted') {
 				continue;
 			}
 			$paired++;

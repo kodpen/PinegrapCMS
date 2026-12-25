@@ -27,4 +27,7 @@ description: Several new records in one answer (AA1): the name each has (new), a
 ## Tests?
 - `tests/workspace_change_new_test.php`, `tests/workspace_ai_new_records_test.php`.
 
+## Who does a proposed task name?
+- `ws_ai_assignees_read()` (`ai_new_records.php`): a whole id or a person's tag (`<@user:5>`). Anything else ("5-x") refuses the proposal with "assignees: …", so the model writes it again; before, its digits were read as person 5. A whole id of nobody in the team is left out, and the answer to the model says so.
+
 Related: assistant-answer-counts.md, assistant-job-leave.md, workspace-change-proposals.md, assistant-talk-cards-read.md

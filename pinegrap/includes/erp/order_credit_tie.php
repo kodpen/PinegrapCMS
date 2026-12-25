@@ -139,7 +139,7 @@ function erp_order_credit_untied($order_id)
 
     $balance = (int) db_value("SELECT COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount_base ELSE -amount_base END), 0)
         FROM erp_account_transactions WHERE account_id = '" . $account_id . "'");
-    $stays = erp_order_credit_stays($balance, $worth, (int) erp_to_base($gap, $rate));
+    $stays = erp_order_credit_stays($balance, $worth, erp_home_value($gap, $rate, array($balance, $worth)));
 
     if ($stays <= 0) {
         return null;

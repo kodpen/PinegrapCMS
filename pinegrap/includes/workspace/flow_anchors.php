@@ -337,12 +337,32 @@ function ws_flow_task_field_lists($viewer)
 }
 
 /**
+ * Where a submitted form's record came from, as form.submitted says it in
+ * source (api_webhook_event_payloads()): each value with the words the flow
+ * editor shows for it. Pure.
+ *
+ * @return array value => label
+ */
+function ws_flow_form_sources()
+{
+    return array(
+        'site'      => lang('Sent on the site'),
+        'draft'     => lang('Saved for later, completed afterwards'),
+        'panel'     => lang('Added in the panel'),
+        'api'       => lang('Added through the API'),
+        'workspace' => lang('Added in the Workspace'),
+        'order'     => lang('Made by an order'),
+    );
+}
+
+/**
  * What each event's payload gives {{trigger.<field>}} beside its name and
  * record: the single values the code that announces it always sends
  * (pg_announce(), ws_event()); a list (a task's assignees, a delivery's
- * parcels) is never one. Pure.
+ * parcels) is never one. A value that is one of a few carries them in
+ * values (value => label), so a condition offers a list. Pure.
  *
- * @return array event => list of key, type, label
+ * @return array event => list of key, type, label, values
  */
 function ws_flow_event_outputs()
 {
@@ -368,9 +388,12 @@ function ws_flow_event_outputs()
         $value('previous_status', 'text', lang('Previous status')), $value('order_id', 'number', lang('Order')), $value('retry_count', 'number', lang('Retries')),
         $value('product_name', 'text', lang('The name of the product')), $value('order_number', 'text', lang('Order number')),
         $value('amount', 'number', lang('Amount in minor units')), $value('currency', 'text', lang('Currency')), $value('next_charge_at', 'text', lang('Next charge')));
-    // The tracking values a shipment mail fills (pg_shipment_event_values()).
+    // The values a shipment mail fills: the tracking values
+    // (pg_shipment_event_values()) and whose parcel it is, empty for an order
+    // with one address (pg_event_workspace_payload()).
     $tracking = array($value('tracking_numbers_text', 'text', lang('Tracking numbers')), $value('carrier_name', 'text', lang('Carrier')),
-        $value('tracking_url', 'text', lang('Tracking link')));
+        $value('tracking_url', 'text', lang('Tracking link')),
+        $value('recipient_names', 'text', lang('Recipient names (order to several addresses)')));
     // A delivery problem (pg_delivery_tower_event_payload()); usual_days may
     // be a fraction or empty, so it is offered as text.
     $problem = array($order, $value('order_type', 'text', lang('Order type')), $value('number', 'text', lang('Tracking number')),
@@ -403,7 +426,7 @@ function ws_flow_event_outputs()
     // An affiliate's application or approval (pg_affiliate_applied_event()).
     $affiliate = array($value('affiliate_code', 'text', lang('Affiliate code')), $value('affiliate_name', 'text', lang('Affiliate name')));
     // A walk-in queue number (pg_waiting_event_payload()).
-    $queue = array($value('number', 'text', lang('Number')), $value('place_name', 'text', lang('Place')), $value('service_name', 'text', lang('Service')),
+    $queue = array($value('number', 'text', lang('Queue number')), $value('place_name', 'text', lang('Place')), $value('service_name', 'text', lang('Service')),
         $value('desk_name', 'text', lang('Desk')), $value('state', 'text', lang('Status')), $value('name', 'text', lang('Name')),
         $value('phone', 'text', lang('Mobile number')), $value('email', 'text', lang('E-mail')), $value('contact_id', 'number', lang('Contact')),
         $value('booking_id', 'number', lang('Booking')));
@@ -440,7 +463,8 @@ function ws_flow_event_outputs()
         'stock.low'              => array($value('name', 'text', lang('Product')), $value('quantity', 'number', lang('Quantity')), $value('threshold', 'number', lang('Threshold'))),
         'customer.created'       => array($value('email', 'text', lang('E-mail'))),
         'customer.updated'       => array($value('email', 'text', lang('E-mail'))),
-        'form.submitted'         => array(),
+        // order_id only for a record an order made.
+        'form.submitted'         => array($value('source', 'text', lang('Where the record came from')) + array('values' => ws_flow_form_sources()), $value('order_id', 'number', lang('Order'))),
         'application.scored'     => array($value('reference_code', 'text', lang('Reference code')), $value('program_name', 'text', lang('Programme')), $value('category', 'text', lang('Category')),
             $value('round', 'number', lang('Round')), $value('total', 'number', lang('Weighted total')), $value('score_raw', 'number', lang('Mean')), $value('reviews_sent', 'number', lang('Reviews sent'))),
         'application.decided'    => array($value('reference_code', 'text', lang('Reference code')), $value('program_name', 'text', lang('Programme')), $value('category', 'text', lang('Category')),
@@ -517,12 +541,25 @@ function ws_flow_event_outputs()
 }
 
 /**
+ * Does an event start box take the setting "Also when no tracking number is
+ * entered" (untracked)? Pure.
+ *
+ * @param string $event
+ * @return bool
+ */
+function ws_flow_event_takes_untracked($event)
+{
+    return (string) $event === 'order.shipped';
+}
+
+/**
  * The settings of a box that starts a flow, as its rule keeps them; unknown
  * keys are dropped. Pure: ws_flow_anchor_check() asks the rest.
  *
  * schedule: date (YYYY-MM-DD), time (HH:MM), repeat, every, days (1-7),
  *           until ('' or YYYY-MM-DD)
- * event:    event, page_id (a form), status ('' for any), channel_id
+ * event:    event, page_id (a form), status ('' for any), channel_id;
+ *           untracked (true) with order.shipped alone, kept only when on
  * join:     channel_id (0 for any public channel)
  * row:      table_id, what (created, updated, deleted), column_id (a change
  *           counts only when it writes this column; 0 for any, and 0 for
@@ -569,6 +606,12 @@ function ws_flow_anchor_normalize($kind, $config)
                 'status'     => ws_flow_token($config['status'] ?? '', 32),
                 'channel_id' => $number($config['channel_id'] ?? 0),
             );
+
+            // An address marked shipped without a tracking number starts it
+            // too. A box without the key hears a recorded number alone.
+            if (ws_flow_event_takes_untracked($event['event']) && !empty($config['untracked'])) {
+                $event['untracked'] = true;
+            }
 
             // A flow an e-mail campaign profile became keeps the profile and
             // the second it was switched off: events around that second

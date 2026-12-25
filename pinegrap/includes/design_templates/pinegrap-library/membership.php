@@ -588,6 +588,7 @@ $friend_card = function ($key) use ($el, $link, $span, $col, $bind, $icon_tile, 
                     $el('div', 'col', lang('Price'), array(
                         $span($friend_price($key), 'plb-stat fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
                         $friend_reference($key),
+                        pg_sw_stock_note(),
                     )),
                     array('type' => 'component', 'props' => array('componentType' => 'btn', 'btnElement' => 'button', 'btnType' => 'submit',
                         'variant' => 'primary', 'text' => lang('Add to cart'), 'cssClass' => 'position-relative z-2 text-nowrap', 'size' => 'sm',
@@ -649,6 +650,7 @@ $membership_widgets['friends_band'] = array(
                                 $span(lang('Starting at') . ' ', '', lang('Text')),
                                 $span($friend_price('friend'), 'plb-stat', lang('Price'), $bind('__price_formatted')),
                                 $friend_reference('friend'),
+                                pg_sw_stock_note(),
                             )),
                         )),
                     )),
@@ -706,6 +708,7 @@ $membership_widgets['order_view'] = array(
     'slug'     => lang('order'),
     'config'   => array('regionType' => 'order_view', 'date_format' => ''),
     'tree'     => 'starter',
+    'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
 );
 
 // The receipt: the order's number and date, the Friend memberships, the
@@ -731,6 +734,7 @@ $membership_widgets['email_order'] = array(
                             $span($friend_plans['friend']['title'], 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                             $span(' × ', 'text-body-secondary', lang('Text')),
                             $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                            pg_sw_order_event_lines(true),
                         ), $mail_style('padding:8px 0;border-bottom:1px solid #e5e7eb')),
                         $el('td', 'pe-0 text-end', lang('Total'), array(
                             $span('$25.00', '', lang('Amount'), $bind('__item_total')),

@@ -93,7 +93,7 @@ function pg_email_shown_where($contact_id, $address, $proven)
     $address = trim((string) $address);
 
     if ($proven && ($address !== '')) {
-        $where = "(" . $where . " OR (contacts.email_address = '" . e($address) . "'))";
+        $where = "(" . $where . " OR (" . pg_email_address_sql('contacts.email_address', $address) . "))";
     }
 
     return $where;

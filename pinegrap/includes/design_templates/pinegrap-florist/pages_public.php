@@ -242,7 +242,7 @@ $card_band = function ($props = array()) use ($el, $heading, $para, $link, $span
         ));
     }
     $fact = function ($icon_name, $text) use ($el, $icon, $span) {
-        return $el('li', 'd-flex align-items-center gap-2', lang('Item'), array($icon($icon_name, 'text-primary'), $span($text, '', lang('Text'))));
+        return $el('li', 'd-flex align-items-center gap-2', lang('List Item'), array($icon($icon_name, 'text-primary'), $span($text, '', lang('Text'))));
     };
     return $el('section', 'py-5 bg-body-tertiary overflow-hidden', lang('Florist Card Message'), array(
         $container(array(

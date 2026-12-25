@@ -171,7 +171,7 @@
         }
     }
 
-    // What a new site starts with in a country: the names of its currency and
+    // What a new site starts with in a country: the names of its currency (and its code) and
     // of the time zone's place, and the sentence that says it. A time zone the
     // server does not take gives the country's own, as the installation does.
     // Null for a country the page does not hold.
@@ -189,6 +189,7 @@
 
         return {
             currency: currency,
+            code: row[0],
             place: place,
             sentence: data.sentences[row[2]].replace('{currency}', function () { return currency; }).replace('{place}', function () { return place; })
         };

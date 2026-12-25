@@ -332,8 +332,8 @@ function pg_payment_provider_cancel_effects(array $effects, array $plan, $servic
 }
 
 /**
- * How the site log names what an order was paid with: the method, and the
- * provider when it is known.
+ * How the site log names what an order was paid with: the method as the panel
+ * names it, in the panel's language, and the provider when it is known.
  *
  * @param array $order
  * @return string
@@ -342,8 +342,11 @@ function pg_payment_provider_log_method(array $order)
 {
     $method = (string) ($order['payment_method'] ?? '');
     $name = ($method === 'Credit/Debit Card') ? pg_payment_provider_name($order) : '';
+    $label = pg_staff_lang(function () use ($method) {
+        return pg_payment_method_label($method);
+    });
 
-    return ($name !== '') ? $method . ' (' . $name . ')' : $method;
+    return ($name !== '') ? $label . ' (' . $name . ')' : $label;
 }
 
 /**

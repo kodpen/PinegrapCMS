@@ -6040,7 +6040,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
 
         // The sample account of a Preview watches nothing.
         if ($signed_in && !$as['sample']) {
-            $who = "(user_id = '" . $user_id . "')" . (($proven_email !== '') ? " || (email_address = '" . e($proven_email) . "')" : '');
+            $who = "(user_id = '" . $user_id . "')" . (($proven_email !== '') ? " || " . pg_email_address_sql('email_address', $proven_email) : '');
             $is_watcher = ((int) db_value("SELECT COUNT(*) FROM watchers WHERE (" . $who . ") AND (page_id = '" . $page_id . "')" . pg_comments_thread_sql($post_thread)) > 0);
 
             // A submitter who is mailed anyway is not asked to watch, as on
@@ -6281,7 +6281,8 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     // name when the name is left empty (add_comment.php); the box says so.
     $name_hint = !$questions && pg_comment_signed_by_site(
         pg_comment_is_conversation($post_type, $record, 0),
-        $name_mode, $user_id, ($record !== null) ? $record['form']['user_id'] : 0);
+        $name_mode, $user_id,
+        ($record !== null) ? pg_comment_conversation_sender($record['form']['id'], $record['form']['user_id'], $user_id) : 0);
 
     $options_html = '';
 
@@ -6348,7 +6349,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
             $cancel = ($field('publish_cancel') === '1');
         } else {
             $publish = $settings['auto_publish'] ? 'now' : 'manual';
-            $when = date(((defined('DATE_FORMAT') && (DATE_FORMAT == 'month_day')) ? 'n/j' : 'j/n') . '/Y g:i A', time() + 3600);
+            $when = date(((defined('DATE_FORMAT') && (DATE_FORMAT == 'month_day')) ? 'n/j' : 'j/n') . '/Y ' . pg_time_format_code(), time() + 3600);
             $cancel = true;
         }
 

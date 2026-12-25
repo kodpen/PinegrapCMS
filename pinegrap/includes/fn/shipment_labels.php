@@ -2229,7 +2229,7 @@ function pg_shipment_label_bulk_create($order_ids, $user_id, $limit = 20)
         ORDER BY order_items.ship_to_id");
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(300);
+        pg_time_limit(300);
     }
 
     $marketplaces = array();
@@ -2447,7 +2447,8 @@ function pg_shipment_label_bulk_note($left_out, $zpl_count)
         return '';
     }
 
-    $note = '<meta charset="utf-8">';
+    $mirror = pg_pdf_rtl_mirror_attr(lang(array('info' => '')));
+    $note = (($mirror !== '') ? '<html' . $mirror . '>' : '') . '<meta charset="utf-8">';
 
     if ($zpl_count > 0) {
         $note .= '<p>' . h(lang(array('string' => '{var:1} ZPL label(s) are in the Download ZPL Labels file.', 'vars' => array(pg_format_number($zpl_count, 0))))) . '</p>';

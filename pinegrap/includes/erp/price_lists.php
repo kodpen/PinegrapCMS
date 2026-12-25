@@ -468,7 +468,7 @@ function erp_account_price_rows($account_id)
  *
  * A panel passes the price kept now, so that a new fraction in a currency
  * without decimals is refused; the API passes none and stores what it is
- * sent.
+ * sent. A third decimal no currency keeps is refused for both.
  *
  * @param array    $value         ['price' => text, 'discount' => text]
  * @param int|null $stored_price  minor units; null leaves a fraction alone
@@ -490,12 +490,12 @@ function erp_account_price_terms_read($value, $stored_price = null)
         return array('price' => 0, 'discount_rate' => 0.0, 'error' => lang(array('string' => '{var:1} is too large.', 'vars' => array(lang('Account price')))));
     }
 
-    if ($stored_price !== null) {
-        $refusal = pg_money_fraction_refusal(lang('Account price'), $price, erp_base_currency(), $stored_price);
+    $refusal = ($stored_price !== null)
+        ? pg_money_fraction_refusal(lang('Account price'), $price, erp_base_currency(), $stored_price, $value['price'] ?? '')
+        : pg_money_thousandth_refusal(lang('Account price'), $value['price'] ?? '', erp_base_currency());
 
-        if ($refusal !== '') {
-            return array('price' => 0, 'discount_rate' => 0.0, 'error' => $refusal);
-        }
+    if ($refusal !== '') {
+        return array('price' => 0, 'discount_rate' => 0.0, 'error' => $refusal);
     }
 
     return array('price' => (int) $price, 'discount_rate' => round($rate, 3), 'error' => '');
@@ -739,8 +739,14 @@ function erp_account_price_count($account_id)
 function erp_account_price_input($kurus)
 {
     $amount = ((int) $kurus) / 100;
+    $mark = erp_decimal_comma() ? ',' : '.';
 
-    return ($amount > 0) ? number_format($amount, pg_money_decimals($amount, erp_base_currency()), erp_decimal_comma() ? ',' : '.', '') : '';
+    // Read back by the site's mark, not the country's (erp_kurus()).
+    if (pg_currency_thousandths(erp_base_currency())) {
+        $mark = erp_number_separators()['decimal'];
+    }
+
+    return ($amount > 0) ? number_format($amount, pg_money_decimals($amount, erp_base_currency()), $mark, '') : '';
 }
 
 /**

@@ -564,7 +564,7 @@ function ws_assist_mcp_run($row)
     );
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(WS_ASSIST_MCP_TIMEOUT * 2 + 30);
+        pg_time_limit(WS_ASSIST_MCP_TIMEOUT * 2 + 30);
     }
 
     $conn = ws_mcp_agent_connection($server, WS_ASSIST_MCP_TIMEOUT, (int) $actor['id']);

@@ -37,7 +37,7 @@ function test_order_view_return_kept_sent_is_read_for_its_order()
 	$stored = array('order_id' => '5', 'ship_to_id' => '7', 'qty' => array('11' => '1', '12' => 'x', 'a' => '2'), 'reason' => 'other', 'note' => '  ');
 	$sent = pg_return_form_sent($stored, 5);
 	pg_assert_same(7, $sent['ship_to_id'], 'the delivery');
-	pg_assert_same(array(11 => '1', 12 => '0'), $sent['qty'], 'whole numbers only, by item id');
+	pg_assert_same(array(11 => '1', 12 => 'x'), $sent['qty'], 'what was typed, by item id');
 	pg_assert_same('other', $sent['reason'], 'a reason of the shop');
 	pg_assert_same('  ', $sent['note'], 'the note as typed');
 	pg_assert_same(array(), pg_return_form_sent($stored, 6), 'another order gets nothing');
@@ -103,8 +103,8 @@ function test_order_view_return_kept_classic_form()
 	$form = array('action' => '/x.php', 'send_to' => '/o', 'token' => '', 'order_id' => 5);
 	$sent = pg_return_form_sent(array('order_id' => 5, 'ship_to_id' => 7, 'qty' => array(11 => '2'), 'reason' => 'other', 'note' => '<b>"too small"</b>'), 5);
 	$html = pg_return_form_html(_ovrk_deliveries(), $form + array('sent' => $sent));
-	pg_assert_contains('name="qty[11]" min="0" max="2" step="1" value="2"', $html, 'the shirt');
-	pg_assert_contains('name="qty[12]" min="0" max="1" step="1" value="0"', $html, 'the mug');
+	pg_assert_contains('name="qty[11]" value="2"', $html, 'the shirt');
+	pg_assert_contains('name="qty[12]" value="0"', $html, 'the mug');
 	pg_assert_contains('<option value="other" selected>', $html, 'the reason');
 	pg_assert_same(1, substr_count($html, ' selected'), 'only the refused delivery');
 	pg_assert_contains('>&lt;b&gt;&quot;too small&quot;&lt;/b&gt;</textarea>', $html, 'the note, escaped');

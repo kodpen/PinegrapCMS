@@ -4545,15 +4545,13 @@ function ws_flow_js_strings()
         'fl_tpl_start'        => lang('Start a new flow'),
         'fl_tpl_empty'        => lang('Empty canvas'),
         'fl_tpl_empty_help'   => lang('Start with nothing and add the boxes yourself.'),
-        'fl_ai_sketch'        => lang('Describe it to AI'),
-        'fl_ai_sketch_help'   => lang('Say in one sentence what the flow should do. Pinegrap AI draws a draft for you to check and publish.'),
-        'fl_ai_sketch_example' => lang('For example: every Monday at 09:00, send the team the orders still open'),
-        'fl_ai_sketch_go'     => lang('Draft the flow'),
-        'fl_ai_sketch_working' => lang('Pinegrap AI is drafting the flow. This can take a little while.'),
-        'fl_ai_sketch_empty'  => lang('Write in a sentence what the flow should do.'),
-        'fl_ai_sketch_region' => lang('Drafted by Pinegrap AI'),
-        'fl_ai_sketch_drafted' => lang('Pinegrap AI drafted this flow from your sentence. Check every box before you publish it.'),
-        'fl_ai_sketch_hide'   => lang('Hide'),
+        'fl_ai_start'         => lang('Draft it with the assistant'),
+        'fl_ai_start_help'    => lang('Say in your own words what the flow should do. The assistant draws a draft for you to check and publish.'),
+        'fl_ai_start_go'      => lang('Describe it to the assistant'),
+        'fl_ai_start_guide'   => lang('Describe your flow: what starts it, what should happen and who should hear of it.'),
+        'fl_ai_drafted_region' => lang('Drafted by the assistant'),
+        'fl_ai_drafted'       => lang('The assistant drafted this flow. Check every box before you publish it.'),
+        'fl_ai_drafted_hide'  => lang('Hide'),
         'fl_tpl_from_template' => lang('Start from a template'),
         'fl_tpl_back'         => lang('Back to the flow'),
         'fl_tpl_use'          => lang('Use'),
@@ -4964,8 +4962,8 @@ function ws_flow_js_strings()
         'fl_assist_overlap_queue' => lang('Queue this run'),
         'fl_assist_hours'        => lang('Hours changes may be applied'),
         'fl_assist_hours_days'   => lang('Days changes may be applied'),
-        'fl_assist_hours_from'   => lang('From'),
-        'fl_assist_hours_to'     => lang('To'),
+        'fl_assist_hours_from'   => lang('Start'),
+        'fl_assist_hours_to'     => lang('End'),
         'fl_assist_hours_help'   => lang('Outside these hours a change is not applied; it waits as a proposal. The same time twice is the whole day.'),
         'fl_assist_day_mon'      => lang('Mon'),
         'fl_assist_day_tue'      => lang('Tue'),
@@ -5251,7 +5249,7 @@ function ws_flow_js_config($viewer, $mode)
     // The ready-made flows the gallery offers to staff who build flows
     // (flow_templates.php), filled for the person: their texts go to them.
     // A role-3 member starts from an empty canvas: a template, a saved one
-    // or a draft of Pinegrap AI may hold boxes their own flows refuse.
+    // or a draft of an assistant may hold boxes their own flows refuse.
     $staff_build = $build && !$member['member'];
     $templates = array();
 
@@ -5283,10 +5281,9 @@ function ws_flow_js_config($viewer, $mode)
         // "Save as template" in the editor: builders, once the table of
         // saved templates is there (flow_templates_saved.php).
         'template_save' => $staff_build && function_exists('ws_flow_templates_saved_ready') && ws_flow_templates_saved_ready(),
-        // "Describe it to AI" in New flow: builders, while Pinegrap AI can
-        // be asked (its licence included, flow_draft.php).
-        'ai_sketch' => $staff_build && function_exists('ws_flow_ai_sketch_ready') && ws_flow_ai_sketch_ready($viewer),
-        'ai_sketch_max' => WS_FLOW_AI_SKETCH_MAX,
+        // New flow's card that opens the assistant: builders, dimmed with
+        // its reason while they may not ask one (flow_draft.php).
+        'ai_start' => $staff_build ? ws_flow_ai_start($viewer, array_keys((array) ($steps['events']['list'] ?? array()))) : null,
         // The decimal mark a typed number is read by on the canvas.
         'decimal'  => (function_exists('ws_calc_decimal_comma') && ws_calc_decimal_comma()) ? ',' : '.',
         'steps'    => $steps,

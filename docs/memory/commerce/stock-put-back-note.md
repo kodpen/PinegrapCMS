@@ -24,7 +24,7 @@ module: stock_put_back_note
 - Site log: "Order #N: …" for every cancel (`pg_order_stock_put_back()`) and for a line cancelled on a marketplace (`mp_order_line_drop()`): the marketplace's, the job's and the customer's cancel have nobody of the shop in front of them. The customer is not told.
 
 ## Which ways put no stock back at the order's location?
-- A customer's return puts nothing back (`erp/erp-stock-plan-returns.md`). ERP returns and cancelled invoices write to the default location, which is always on.
+- A customer's return goes where its screen says, or nowhere (`order-returns-goods-into-stock.md`). ERP returns and cancelled invoices write to the default location, which is always on.
 
 Tests: `tests/stock_put_back_note_test.php`.
 

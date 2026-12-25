@@ -1739,7 +1739,9 @@ function pg_submitted_form_list_kept_source($user)
             custom_form_pages.form_name,
             forms.reference_code,
             contacts.id as contact_id,
-            TRIM(CONCAT_WS(' ', contacts.first_name, contacts.last_name)) as contact_name,
+            contacts.first_name AS contact_first_name,
+            contacts.last_name AS contact_last_name,
+            contacts.business_country AS contact_country,
             submitted_user.user_username as submitted_username,
             form_editor_user.user_username as form_editor_username,
             forms.submitted_timestamp,
@@ -1828,6 +1830,7 @@ function pg_submitted_form_list_rows($user, $records, array $quick_edit = array(
     // edit_contact.php also wants a role-3 viewer's contact in one of their
     // contact groups, so each row asks for its own contact.
     foreach ($records as $record) {
+        $record['contact_name'] = pg_person_name($record['contact_first_name'], $record['contact_last_name'], $record['contact_country']);
         $row = pg_submitted_form_list_row($record, $contacts_access && pg_can_open_contact($user, $record['contact_id'], $contacts_access));
         $rows[] = $quick_edit ? pg_submitted_form_quick_cells($row, $record, $quick_edit) : $row;
     }

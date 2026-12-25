@@ -99,7 +99,7 @@ if ($erp_books_start_value['error'] !== '') {
 
 // The overdue reminder recipients: every address is checked, and a wrong one
 // is named rather than dropped without a word.
-foreach (explode(',', (string) post_value('erp_overdue_notify_recipients')) as $erp_overdue_address) {
+foreach (explode(',', pg_email_list_spelling(post_value('erp_overdue_notify_recipients'))) as $erp_overdue_address) {
     foreach (pg_email_field_errors(array('erp_overdue_notify_recipients' => trim($erp_overdue_address))) as $erp_overdue_error) {
         $liveform->mark_error('erp_overdue_notify_recipients', $erp_overdue_error);
         break 2;
@@ -345,7 +345,7 @@ if ($liveform->check_form_errors()) {
     if (waf_table_has_column('config', 'erp_overdue_notify_days')) {
         $erp_overdue_recipients = array();
 
-        foreach (explode(',', (string) post_value('erp_overdue_notify_recipients')) as $erp_overdue_address) {
+        foreach (explode(',', pg_email_list_spelling(post_value('erp_overdue_notify_recipients'))) as $erp_overdue_address) {
             $erp_overdue_address = trim($erp_overdue_address);
 
             if (($erp_overdue_address !== '') && filter_var($erp_overdue_address, FILTER_VALIDATE_EMAIL) && !in_array($erp_overdue_address, $erp_overdue_recipients, true)) {
@@ -387,6 +387,13 @@ if ($liveform->check_form_errors()) {
     // Orders placed before this day wait for no invoice.
     if ($erp_books_start_posted && !erp_books_start_save($erp_books_start_value['date'])) {
         $liveform->add_warning(h(lang('The day the books start could not be saved.')));
+    }
+
+    // What a counter sale past the limit does; no row is the warning.
+    if (in_array(post_value('erp_credit_counter_mode'), array('warn', 'block'), true)
+        && pg_schema_has('config_text')
+        && !pg_config_text_save('erp_credit_counter_mode', (post_value('erp_credit_counter_mode') === 'block') ? 'block' : '')) {
+        $liveform->add_warning(h(lang('What a counter sale past the credit limit does could not be saved.')));
     }
 
     $erp_settings_saved = erp_settings_cards_save($_POST, $erp_settings_cards);

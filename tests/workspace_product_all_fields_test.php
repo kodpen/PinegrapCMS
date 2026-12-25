@@ -29,7 +29,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_customs.php');
 function workspace_product_all_fields_names()
 {
 	return array('barcode', 'hs_code', 'origin_country', 'preorder_date', 'stock_by_location', 'shelf',
-		'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items', 'gives_tickets',
+		'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items', 'gives_tickets', 'access_when_paid',
 		'primary_weight_points', 'secondary_weight_points', 'container_required', 'preparation_time',
 		'selection_type', 'default_quantity', 'tax_class');
 }
@@ -52,8 +52,8 @@ function test_workspace_product_all_fields_are_in_the_catalogue()
 
 	// A column named "__" is filled by the record reader and kept out of the
 	// writer's column loop and of a bulk change.
-	pg_assert_same($written, ws_pf_field_names(), 'the fields written beside the columns');
-	pg_assert_same(workspace_product_all_fields_names(), ws_pf_all_names(), 'one list of the names');
+	pg_assert_same(array_merge($written, ws_ps_names()), ws_pf_field_names(), 'the fields written beside the columns');
+	pg_assert_same(array_merge(workspace_product_all_fields_names(), ws_ps_names()), ws_pf_all_names(), 'one list of the names');
 }
 
 function test_workspace_product_all_fields_tiers()
@@ -64,7 +64,7 @@ function test_workspace_product_all_fields_tiers()
 		pg_assert_same(2, ws_change_tier('product', 'update', array($name), $types), $name . ' is reversible');
 	}
 
-	foreach (array('barcode', 'preorder_date', 'stock_by_location', 'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items') as $name) {
+	foreach (array('barcode', 'preorder_date', 'access_when_paid', 'stock_by_location', 'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items') as $name) {
 		pg_assert_same(3, ws_change_tier('product', 'update', array($name), $types), $name . ' waits for a person');
 	}
 }

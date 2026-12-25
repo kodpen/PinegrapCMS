@@ -119,7 +119,7 @@ function get_form_list_view($properties) {
     // else use the current request without its own send_to, so item links
     // name one level back and repeated hops do not build ever longer addresses
     } else {
-        $send_to = pg_form_list_back_url(REQUEST_URL);
+        $send_to = pg_form_list_back_url(pg_market_link_strip(REQUEST_URL));
     }
     
     // add send to value to link to form item view, if one exists, so that we can output a back button on the form item view page
@@ -337,7 +337,7 @@ function get_form_list_view($properties) {
         $liveform->add_fields_to_session();
 
         // get current URL parts in order to deal with query string parameters
-        $url_parts = parse_url(REQUEST_URL);
+        $url_parts = parse_url(pg_market_link_strip(REQUEST_URL));
         $query_string_parameters = array();
         // put query string parameters into an array
         if(isset($url_parts['query'])){
@@ -3373,7 +3373,7 @@ function get_form_list_view($properties) {
                 // if the current URL was not already parsed above for the search feature, then parse the current URL in order to prepare pagination links
                 if (isset($url_parts) == FALSE) {
                     // get current URL parts in order to deal with query string parameters
-                    $url_parts = parse_url(REQUEST_URL);
+                    $url_parts = parse_url(pg_market_link_strip(REQUEST_URL));
                     
                     // put query string parameters into an array (an address without a query has none)
                     $query_string_parameters = array();
@@ -3481,13 +3481,13 @@ function get_form_list_view($properties) {
 
                 if ($page_number > 1) {
                     $previous_page_url = build_url(array(
-                        'url' => REQUEST_URL,
+                        'url' => pg_market_link_strip(REQUEST_URL),
                         'parameters' => array($pk_page_number => $page_number - 1)));
                 }
 
                 if ($page_number < $number_of_pages) {
                     $next_page_url = build_url(array(
-                        'url' => REQUEST_URL,
+                        'url' => pg_market_link_strip(REQUEST_URL),
                         'parameters' => array($pk_page_number => $page_number + 1)));
                 }
 

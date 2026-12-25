@@ -11,7 +11,7 @@ module: email_campaign_send
 ## How are the campaign's own lists read?
 - For a `contact` recipient, `pg_email_campaign_list_counts_query()` counts in the campaign's included groups (`contact_groups_email_campaigns_xref`): `opted_out`, subscription groups where a contact with the address has an `opt_in` row of 0, and `still_in`, groups it still takes mail from as the pick reads them (member, `contacts.opt_in = 1`, and for a subscription group a row of 1 or none).
 - `pg_email_campaign_left_lists()` (pure) drops the recipient only when `opted_out > 0` and `still_in = 0`. No refusal recorded (group deleted, member removed by staff) leaves it to the global opt-in.
-- The job's legacy path (no retry columns) locks the four tables read here `READ` beside its own.
+- The job's legacy path (no retry columns) locks no table ([[email-campaign-send-claims]]), so this query may name one twice.
 
 ## Is a "joined a contact group" mail read against its group?
 - Yes, for a `contact` recipient of an automatic campaign whose action is `contact_group_joined` (PR #16183): the stored contact's `opt_in` row of that group, as at creation (`core/auto-campaign-group-opt-out.md`).

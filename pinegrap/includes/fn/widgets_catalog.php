@@ -101,6 +101,58 @@ function pg_catalog_child_groups_sql($parent_id, $columns, $and = '')
         ORDER BY product_groups.sort_order ASC, product_groups.name ASC";
 }
 
+/**
+ * The query of the products in the trees under the listing's group cards, one
+ * row per group a product sits in. With the listing's filter conditions it
+ * reads the products that meet them, which is what the product list shows in
+ * those groups; without a filter it feeds the cards' price ranges alone and
+ * leaves out the donations, so the type is read only with a filter. The table
+ * is named `products`, as the conditions expect. Pure.
+ *
+ * @param array  $subtree    card's group id => ids of its tree (_pg_catalog_group_subtree_ids())
+ * @param string $filter_sql the product list's filters, ' AND …', or ''
+ * @return string SQL
+ */
+function pg_catalog_card_products_sql($subtree, $filter_sql = '')
+{
+    $group_ids = array();
+    foreach ((array)$subtree as $ids) {
+        foreach ((array)$ids as $id) $group_ids[(int)$id] = true;
+    }
+
+    return "SELECT xref.product_group AS gid, products.id AS pid, products.price AS price"
+        . (($filter_sql !== '') ? ', products.selection_type AS selection_type' : '') . "
+        FROM products_groups_xref xref
+        INNER JOIN products ON products.id = xref.product
+        WHERE xref.product_group IN (" . ($group_ids ? implode(',', array_keys($group_ids)) : '0') . ")
+          AND products.enabled = 1
+          " . (($filter_sql !== '') ? $filter_sql : "AND products.selection_type != 'donation'");
+}
+
+/**
+ * The cards whose tree holds at least one of the products read. Pure.
+ *
+ * @param array $subtree card's group id => ids of its tree
+ * @param array $rows    rows of pg_catalog_card_products_sql()
+ * @return int[]
+ */
+function pg_catalog_groups_with_match($subtree, $rows)
+{
+    $matched = array();
+    foreach ((array)$rows as $row) $matched[(int)$row['gid']] = true;
+
+    $kept = array();
+    foreach ((array)$subtree as $root => $ids) {
+        foreach ((array)$ids as $id) {
+            if (isset($matched[(int)$id])) {
+                $kept[] = (int)$root;
+                break;
+            }
+        }
+    }
+    return $kept;
+}
+
 // ============================================================================
 // Recursive helper: build a nested <ul>/<li> tree of product_groups starting
 // at $parent_id. Used by both the new `group_tree` binding section and the
@@ -1063,7 +1115,9 @@ function _pg_catalog_rating_values($rating_avg, $rating_count)
  *
  * @param bool   $is_bundle
  * @param array  $contents        the bundle's components (pg_bundle_contents_of())
- * @param int    $price_cents     the price the visitor pays, in minor units
+ * @param int    $price_cents     the price the visitor pays, in minor units;
+ *                                in a market its own (pg_product_price_shown()),
+ *                                as the components are then counted
  * @param string $currency_symbol
  * @param array  $visitor_prices  product_id => the price the visitor pays
  *                                (get_discounted_product_prices())
@@ -1071,11 +1125,18 @@ function _pg_catalog_rating_values($rating_avg, $rating_count)
  */
 function _pg_catalog_bundle_values($is_bundle, $contents, $price_cents, $currency_symbol, $visitor_prices = array())
 {
+    if ($is_bundle && $contents && pg_market_pricing()) {
+        $shown = pg_market_products_shown(array_column($contents, 'price', 'product_id'), $visitor_prices);
+        foreach ($contents as $i => $component) {
+            $contents[$i]['price'] = $shown[$component['product_id']]['list'];
+        }
+        $visitor_prices = array_column($shown, 'price', 'id');
+    }
     $saving = $is_bundle ? pg_bundle_saving($contents, $price_cents, $visitor_prices) : 0;
 
     return array(
         '__is_bundle'               => $is_bundle ? '1' : '0',
-        '__bundle_saving_formatted' => ($saving > 0) ? pg_visitor_money_text($saving / 100, $currency_symbol) : '',
+        '__bundle_saving_formatted' => ($saving > 0) ? pg_shown_money_text($saving, $currency_symbol) : '',
     );
 }
 
@@ -1629,6 +1690,119 @@ function _pg_catalog_listing_offer_prices()
 }
 
 /**
+ * pg_product_price_shown() for several products, their fixed prices read in
+ * one query.
+ *
+ * @param array $prices product id => products.price
+ * @param array $offers product id => minor units (get_discounted_product_prices())
+ * @return array  product id => id, list, price, market
+ */
+function pg_market_products_shown($prices, $offers = array())
+{
+    $shown = array();
+
+    pg_market_prices_read(array_keys((array) $prices));
+
+    foreach ((array) $prices as $id => $price) {
+        $shown[$id] = array('id' => (int) $id) + pg_product_price_shown($id, $price, $offers[$id] ?? null);
+    }
+
+    return $shown;
+}
+
+/**
+ * The price a product costs in a market as SQL, for a query on `products`
+ * that sorts or filters by it: what pg_market_product_price_for() works out,
+ * in the market's minor units. An offer's and a member's price are in no
+ * column, so those products are named; any other has its fixed price there,
+ * else its base price at the rate, rounded by the market's rule and to the
+ * currency's smallest unit. Pure.
+ *
+ * @param array $state pg_market_cart_state_for()
+ * @param array $named product id => minor units in the market's currency
+ * @return string
+ */
+function pg_market_price_sql($state, $named)
+{
+    $step = (int) ($state['step'] ?? 1);
+    $whole = function ($sql) use ($step) {
+        return ($step > 1) ? 'ROUND(' . $sql . ' / ' . $step . ') * ' . $step : $sql;
+    };
+    $rate = rtrim(rtrim(sprintf('%.8F', $state['rate']), '0'), '.');
+    $minor = ($rate === '1') ? 'products.price' : 'ROUND(products.price * ' . $rate . ')';
+
+    switch ($state['rounding']) {
+        case 'whole':
+            $minor = 'SIGN(' . $minor . ') * CEIL(ABS(' . $minor . ') / 100) * 100';
+            break;
+        case 'end99':
+            $minor = 'SIGN(' . $minor . ') * (CEIL((ABS(' . $minor . ') + 1) / 100) * 100 - 1)';
+            break;
+    }
+
+    if (($step > 1) && ($state['rounding'] !== 'none')) {
+        $minor = '(' . $minor . ')';
+    }
+
+    $list = pg_market_prices_ready()
+        ? 'COALESCE((SELECT ' . $whole('market_prices.price') . ' FROM market_prices WHERE market_prices.market_id = ' . (int) $state['market_id']
+            . ' AND market_prices.product_id = products.id), ' . $whole($minor) . ')'
+        : '(' . $whole($minor) . ')';
+    $whens = '';
+
+    foreach ((array) $named as $id => $price) {
+        if (((int) $id > 0) && is_numeric($price)) {
+            $whens .= ' WHEN ' . (int) $id . ' THEN ' . (int) round((float) $price);
+        }
+    }
+
+    return ($whens === '') ? $list : '(CASE products.id' . $whens . ' ELSE ' . $list . ' END)';
+}
+
+/**
+ * The price a page's listings sort and filter by, as SQL: the one their
+ * cards show and the cart charges. In a market it is the market's, in its
+ * minor units (pg_market_price_sql()), with the products an offer or the
+ * member's agreed price reaches named; worked out once a request. The page
+ * is then kept per country, though it may print no price.
+ *
+ * @return string
+ */
+function _pg_catalog_visitor_price_sql()
+{
+    static $sql = null;
+
+    if ($sql !== null) {
+        return $sql;
+    }
+
+    pg_market_cache_note();
+    $state = pg_market_visitor_state();
+
+    if ($state === null) {
+        return $sql = pg_catalog_listing_price_sql(_pg_catalog_listing_offer_prices());
+    }
+
+    $offers = _pg_catalog_listing_offer_prices();
+    $ids = array_filter(array_map('intval', array_keys($offers + pg_market_visitor_offers() + pg_erp_member_prices())));
+    $prices = $ids ? array_column((array) db_items("SELECT id, price FROM products WHERE id IN (" . implode(',', $ids) . ")"), 'price', 'id') : array();
+
+    return $sql = pg_market_price_sql($state, array_column(pg_market_products_shown($prices, $offers), 'price', 'id'));
+}
+
+/**
+ * The rate the price filter's typed amount is divided by before it is
+ * compared with that price: none in a market, whose prices are in the
+ * currency the visitor types.
+ *
+ * @return int|float
+ */
+function _pg_catalog_visitor_price_rate()
+{
+    return (pg_market_visitor_state() !== null) ? 1 : pg_visitor_amount(1);
+}
+
+/**
  * What a group's card says of its products' prices: the lowest and highest
  * they sell at, whether an offer reduces any, and the price before the
  * discount, given only when all of them cost the same before and cost the
@@ -1683,9 +1857,11 @@ function pg_catalog_group_card_price($prices, $discounted)
  * @param int $active_group_id 0 without a group
  * @param bool $spans_subtree the join covers the group's whole subtree
  * @param string $price_sql pg_catalog_listing_price_sql()
+ * @param string $name_collation pg_language_collation(): the alphabet the
+ *               names stand in; '' for the column's own
  * @return array|null array('sql' => …, 'xref' => bool); null for an unknown field
  */
-function pg_catalog_listing_sort_sql($field, $dir, $active_group_id, $spans_subtree, $price_sql = 'products.price')
+function pg_catalog_listing_sort_sql($field, $dir, $active_group_id, $spans_subtree, $price_sql = 'products.price', $name_collation = '')
 {
     $dir = (strtoupper((string) $dir) === 'ASC') ? 'ASC' : 'DESC';
 
@@ -1693,7 +1869,13 @@ function pg_catalog_listing_sort_sql($field, $dir, $active_group_id, $spans_subt
         case 'id':
             return array('sql' => 'products.id ' . $dir, 'xref' => false);
         case 'name':
-            return array('sql' => 'products.short_description ' . $dir, 'xref' => false);
+            $name_sql = 'products.short_description';
+
+            if ($name_collation !== '') {
+                $name_sql = 'CONVERT(' . $name_sql . ' USING ' . strtok($name_collation, '_') . ') COLLATE ' . $name_collation;
+            }
+
+            return array('sql' => $name_sql . ' ' . $dir, 'xref' => false);
         case 'price':
             return array('sql' => $price_sql . ' ' . $dir, 'xref' => false);
         case 'created_at':
@@ -2112,8 +2294,9 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                              || $stock_filter_active);
     $order_join_xref = false;
     $_resolve_order = function ($field, $dir) use (&$order_join_xref, $active_group_id, $_pg_spans_subtree) {
-        $price_sql = ($field === 'price') ? pg_catalog_listing_price_sql(_pg_catalog_listing_offer_prices()) : 'products.price';
-        $sort = pg_catalog_listing_sort_sql($field, $dir, $active_group_id, $_pg_spans_subtree, $price_sql);
+        $price_sql = ($field === 'price') ? _pg_catalog_visitor_price_sql() : 'products.price';
+        $sort = pg_catalog_listing_sort_sql($field, $dir, $active_group_id, $_pg_spans_subtree, $price_sql,
+            pg_language_collation(pg_tr_source_language(), pg_list_search_connection_charset()));
         if ($sort === null) return null;
         if ($sort['xref']) $order_join_xref = true;
         return $sort['sql'];
@@ -2147,7 +2330,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // The Preview's cases "Long" (the most text first) and "Sold out" (the
     // products that cannot be bought first).
     $order_by_sql  = pg_preview_as_order('long', "CHAR_LENGTH(COALESCE(products.name, '')) + CHAR_LENGTH(COALESCE(products.full_description, ''))")
-                   . pg_preview_as_order('sold_out', "products.inventory = 1 AND products.inventory_quantity <= 0 AND products.backorder = 0")
+                   . pg_preview_as_order('sold_out', "products.inventory = 1 AND " . pg_stock_web_sql() . " <= 0 AND products.backorder = 0")
                    . $order_by_sql;
 
     // ── Build the unified WHERE conditions array ─────────────────────────
@@ -2177,15 +2360,19 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         ), pg_product_search_columns('site'), pg_product_search_columns('options'));
         $extra_conditions .= ' AND ' . pg_list_search_filled(pg_product_search_where($search_query, $_pg_search_columns, $_pg_search_charset)) . ' ';
     }
+    // The text searched is kept apart: from here on $extra_conditions holds
+    // the filters alone, which the group cards ask too.
+    $_pg_search_where = $extra_conditions;
+    $extra_conditions = '';
     // While a text is typed the products that carry it in their name stand
     // first (pg_shop_search_ids()), unless the visitor chose a sort;
     // going back to "Default order" in the sort box is choosing none.
     $_pg_best_first = $search_active && in_array($sort_url_key, array('', 'sort_order'), true);
     if ($pmin_param !== null || $pmax_param !== null) {
         // The visitor types the range in the currency the prices are shown
-        // in; the stored prices are in the base currency.
-        $_pf_rate = pg_visitor_amount(1);
-        $_pf_price = pg_catalog_listing_price_sql(_pg_catalog_listing_offer_prices());
+        // in; the stored prices are in the base currency, a market's in its own.
+        $_pf_rate = _pg_catalog_visitor_price_rate();
+        $_pf_price = _pg_catalog_visitor_price_sql();
         if ($pmin_param !== null) {
             $extra_conditions .= " AND $_pf_price >= '" . pg_catalog_price_filter_minor($pmin_param, $_pf_rate, false) . "' ";
         }
@@ -2196,7 +2383,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     if ($stock_filter_active) {
         // "Only items in stock" — invert the out-of-stock derivation.
         $extra_conditions .= " AND NOT (products.inventory = 1
-                                    AND products.inventory_quantity <= 0
+                                    AND " . pg_stock_web_sql() . " <= 0
                                     AND products.backorder = 0) ";
     }
 
@@ -2214,8 +2401,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         }
     }
 
-    // Backwards-compat alias so the rest of the function keeps using $search_where
-    $search_where = $extra_conditions;
+    $search_where = $_pg_search_where . $extra_conditions;
     // The Preview's case "Empty": the listing as it is with no product.
     $search_where .= pg_preview_as_empty_where();
 
@@ -2416,7 +2602,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                  products.details,
                  products.price, products.image_name, products.timestamp,
                  products.selection_type,
-                 products.inventory, products.inventory_quantity, products.backorder,
+                 products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder,
                  products.out_of_stock_message,
                  products.mpn, products.gtin, products.brand, products.weight,
                  products.shippable, products.taxable, products.reward_points,
@@ -2553,14 +2739,21 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // discount visual.
     $_pg_disc_prices = _pg_catalog_listing_offer_prices();
 
+    // The fixed prices of the visitor's market for every card and every
+    // component of a bundle among them, in one query.
+    $_pg_priced = array_column($products, 'id');
+    foreach ($_pg_bundles as $_pg_components) $_pg_priced = array_merge($_pg_priced, array_column($_pg_components, 'product_id'));
+    pg_market_prices_read($_pg_priced);
+
     // The price before the discount of every card, read for the whole page
-    // at once (pg_price_reference_page()): the price each card shows and
-    // whether an offer reduces it.
+    // at once (pg_price_reference_page()): the base price each card shows,
+    // whether an offer reduces it, and the price before the offer, from
+    // which a market's price is worked out.
     $_pg_ref_items = array();
     foreach ($products as $p) {
         $_ref_pid = (int)$p['id'];
         $_ref_cents = isset($_pg_disc_prices[$_ref_pid]) ? (int)round($_pg_disc_prices[$_ref_pid]) : (int)$p['price'];
-        $_pg_ref_items[$_ref_pid] = array('price' => $_ref_cents, 'reduced' => $_ref_cents < (int)$p['price']);
+        $_pg_ref_items[$_ref_pid] = array('price' => $_ref_cents, 'reduced' => $_ref_cents < (int)$p['price'], 'list' => (int)$p['price']);
     }
     $_pg_references = pg_price_reference_page($_pg_ref_items);
 
@@ -2609,23 +2802,23 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         }
 
         // Price formatting: Pinegrap stores cents (int); display as "{symbol}{N.NN}".
-        // Effective price honors active offers via $_pg_disc_prices map.
+        // Effective price honors active offers via $_pg_disc_prices map; in
+        // a market both are its own, in its currency (pg_product_price_shown()).
         // `__price` / `__price_formatted` reflect the EFFECTIVE price; the
         // `__original_*` tokens keep the sticker for strike-through display.
-        $original_price_cents = (int)$p['price'];
-        // round(), not (int) — a percentage offer produces fractional cents
-        // (29995 * 0.9 = 26995.5) and truncating renders ₺269.95 where the
-        // legacy catalog renders ₺269.96, since prepare_price_for_output()
-        // hands the raw value to number_format() which rounds.
-        $price_cents          = isset($_pg_disc_prices[$pid]) ? (int)round($_pg_disc_prices[$pid]) : $original_price_cents;
+        // A percentage offer produces fractional cents (29995 * 0.9 =
+        // 26995.5): they are rounded, as the cart does.
+        $shown                = pg_product_price_shown($pid, $p['price'], $_pg_disc_prices[$pid] ?? null);
+        $original_price_cents = $shown['list'];
+        $price_cents          = $shown['price'];
         $price_decimal        = $price_cents / 100;
         $original_price_dec   = $original_price_cents / 100;
-        $price_formatted      = pg_visitor_money($price_decimal, $currency_symbol);
+        $price_formatted      = pg_shown_money($price_cents, $currency_symbol);
         $has_discount         = ($price_cents < $original_price_cents) ? 1 : 0;
         $disc_save_cents      = $original_price_cents - $price_cents;
         $disc_save_pct        = ($original_price_cents > 0 && $disc_save_cents > 0)
                                 ? (int)round(($disc_save_cents / $original_price_cents) * 100) : 0;
-        $price_block_html     = _pg_format_price_with_discount($original_price_cents, $price_cents, $currency_symbol);
+        $price_block_html     = pg_shown_price_block($original_price_cents, $price_cents, $currency_symbol);
 
         $ref_tokens = pg_price_reference_tokens(isset($_pg_references[$pid]) ? $_pg_references[$pid] : null, $currency_symbol);
 
@@ -2685,10 +2878,10 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             // discounted price both render. The two amounts are text,
             // escaped with the rest of the map below.
             '__original_price'           => $has_discount ? number_format($original_price_dec, 2, '.', '') : '',
-            '__original_price_formatted' => $has_discount ? pg_visitor_money_text($original_price_dec, $currency_symbol) : '',
+            '__original_price_formatted' => $has_discount ? pg_shown_money_text($original_price_cents, $currency_symbol) : '',
             '__has_discount'             => (string)$has_discount,
             '__discount_amount'          => $disc_save_cents > 0 ? number_format($disc_save_cents / 100, 2, '.', '') : '',
-            '__discount_amount_formatted'=> $disc_save_cents > 0 ? pg_visitor_money_text($disc_save_cents / 100, $currency_symbol) : '',
+            '__discount_amount_formatted'=> $disc_save_cents > 0 ? pg_shown_money_text($disc_save_cents, $currency_symbol) : '',
             '__discount_percent'         => $disc_save_pct > 0 ? (string)$disc_save_pct : '',
             // The price before the discount the shop's rule names
             // (Settings › Ecommerce › Reference Price); both empty when
@@ -3184,15 +3377,24 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         } else {
             $children = db_items(pg_catalog_child_groups_sql($_pg_parent_filter, $_pg_group_columns));
         }
+        // The products under every card, read once for all of them: which
+        // cards a filter keeps, and their price ranges. Subtree expansion is
+        // shared with the RSS/JSON-LD feed — see _pg_catalog_group_subtree_ids()
+        // for why it walks the table in PHP instead of a recursive SQL CTE.
+        $_pg_subtree = $children ? _pg_catalog_group_subtree_ids(array_column($children, 'id')) : array();
+        $_pg_pp_rows = $_pg_subtree ? db_items(pg_catalog_card_products_sql($_pg_subtree, $extra_conditions)) : array();
+        $_pg_pp_rows = is_array($_pg_pp_rows) ? $_pg_pp_rows : array();
+        if ($children && $extra_conditions !== '') {
+            // A filter is on (price, stock, attributes): a card stays when a
+            // product somewhere under it meets all of them, so it never leads
+            // to a list that is empty under the same filter.
+            $_pg_kept = array_flip(pg_catalog_groups_with_match($_pg_subtree, $_pg_pp_rows));
+            $children = array_values(array_filter($children, function ($cg) use ($_pg_kept) {
+                return isset($_pg_kept[(int)$cg['id']]);
+            }));
+        }
         if ($children && count($children) > 0) {
             $has_children = 1;
-            // Batch min/max price per child group from products_groups_xref
-            // → products. One query covers every child so we don't issue a
-            // sub-query per row. Result is a map keyed by group_id.
-            $_pg_grp_ids = array();
-            foreach ($children as $_cg) { $_pg_grp_ids[] = (int)$_cg['id']; }
-            $_pg_grp_ids = array_values(array_filter($_pg_grp_ids, function ($i) { return $i > 0; }));
-
             // Price range per child group.
             //
             // Three things a naive `MIN(price)/MAX(price) over direct xrefs`
@@ -3205,47 +3407,34 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             //      "₺269.96 - ₺299.95" where a raw-price query reads "₺299.95".
             //   3. Donations— excluded from ranges; a "pay what you want" row
             //      would otherwise drag every range down to its floor.
-            //
-            // Subtree expansion is shared with the RSS/JSON-LD feed — see
-            // _pg_catalog_group_subtree_ids() for why it walks the table in
-            // PHP instead of using a recursive SQL CTE.
+            // While a filter is on, the range is that of the matching products.
             $_pg_grp_price = array();   // gid => [min, max, count, discounted, original]
-            if ($_pg_grp_ids) {
-                $_pg_subtree = _pg_catalog_group_subtree_ids($_pg_grp_ids);
-                $_pg_all_ids = array();
-                foreach ($_pg_subtree as $_ids) {
-                    foreach ($_ids as $_i) $_pg_all_ids[$_i] = true;
-                }
-
-                // One query for every group in every subtree.
+            if ($_pg_subtree) {
                 $_pg_prod_by_group = array();   // gid => [pid => original price cents]
-                $_pg_all_id_list = implode(',', array_keys($_pg_all_ids));
-                if ($_pg_all_id_list !== '') {
-                    $_pg_pp_rows = db_items(
-                        "SELECT pgx.product_group AS gid, p.id AS pid, p.price AS price
-                         FROM products_groups_xref pgx
-                         INNER JOIN products p ON p.id = pgx.product
-                         WHERE pgx.product_group IN ($_pg_all_id_list)
-                           AND p.enabled = 1
-                           AND p.selection_type != 'donation'"
-                    );
-                    if (is_array($_pg_pp_rows)) {
-                        foreach ($_pg_pp_rows as $_pg_pp) {
-                            $_pg_prod_by_group[(int)$_pg_pp['gid']][(int)$_pg_pp['pid']] = (int)$_pg_pp['price'];
-                        }
-                    }
+                foreach ($_pg_pp_rows as $_pg_pp) {
+                    if (isset($_pg_pp['selection_type']) && $_pg_pp['selection_type'] === 'donation') continue;
+                    $_pg_prod_by_group[(int)$_pg_pp['gid']][(int)$_pg_pp['pid']] = (int)$_pg_pp['price'];
                 }
 
                 // Fold each subtree into one range, applying offer discounts.
                 // Keyed by product id so a product xref'd to several groups in
-                // the same subtree is only counted once.
+                // the same subtree is only counted once. In a market the
+                // products' own prices there are folded.
+                $_pg_grp_now = $_pg_disc_prices;
+                if (pg_market_pricing()) {
+                    $_pg_grp_shown = $_pg_prod_by_group ? pg_market_products_shown(array_replace(...array_values($_pg_prod_by_group)), $_pg_disc_prices) : array();
+                    $_pg_grp_now   = array_column($_pg_grp_shown, 'price', 'id');
+                    foreach ($_pg_prod_by_group as $_i => $_pg_grp_products) {
+                        foreach ($_pg_grp_products as $_pid => $_price) $_pg_prod_by_group[$_i][$_pid] = $_pg_grp_shown[$_pid]['list'];
+                    }
+                }
                 foreach ($_pg_subtree as $_root => $_ids) {
                     $_seen = array();
                     foreach ($_ids as $_i) {
                         if (!isset($_pg_prod_by_group[$_i])) continue;
                         foreach ($_pg_prod_by_group[$_i] as $_pid => $_price) $_seen[$_pid] = $_price;
                     }
-                    $_pg_folded = pg_catalog_group_card_price($_seen, $_pg_disc_prices);
+                    $_pg_folded = pg_catalog_group_card_price($_seen, $_pg_grp_now);
                     if ($_pg_folded !== null) $_pg_grp_price[(int)$_root] = $_pg_folded;
                 }
             }
@@ -3273,8 +3462,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                 $_pg_gp         = isset($_pg_grp_price[(int)$cg['id']]) ? $_pg_grp_price[(int)$cg['id']] : null;
                 $_pg_min_cents  = $_pg_gp ? (int)$_pg_gp['min'] : 0;
                 $_pg_max_cents  = $_pg_gp ? (int)$_pg_gp['max'] : 0;
-                $_pg_min_str    = pg_visitor_money($_pg_min_cents / 100, $currency_symbol);
-                $_pg_max_str    = pg_visitor_money($_pg_max_cents / 100, $currency_symbol);
+                $_pg_min_str    = pg_shown_money($_pg_min_cents, $currency_symbol);
+                $_pg_max_str    = pg_shown_money($_pg_max_cents, $currency_symbol);
                 $_pg_grp_disc   = $_pg_gp ? !empty($_pg_gp['discounted']) : false;
                 $_pg_grp_orig   = $_pg_gp ? (int)$_pg_gp['original'] : 0;
                 $_pg_range_str  = $_pg_gp
@@ -3285,7 +3474,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                 // "from X", and pairing it with one product's sticker price
                 // would be misleading.
                 $_pg_grp_block  = ($_pg_gp && $_pg_grp_disc && (int)$_pg_gp['count'] === 1 && $_pg_grp_orig > 0)
-                    ? _pg_format_price_with_discount($_pg_grp_orig, $_pg_min_cents, $currency_symbol)
+                    ? pg_shown_price_block($_pg_grp_orig, $_pg_min_cents, $currency_symbol)
                     : '';
                 $g_values = array(
                     '__row_type'          => 'group',
@@ -3318,7 +3507,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                     // designer's "indirim" markup works on group cards too.
                     '__has_discount'             => $_pg_grp_disc ? '1' : '0',
                     '__original_price'           => ($_pg_grp_disc && $_pg_grp_orig > 0) ? number_format($_pg_grp_orig / 100, 2, '.', '') : '',
-                    '__original_price_formatted' => ($_pg_grp_disc && $_pg_grp_orig > 0) ? pg_visitor_money_text($_pg_grp_orig / 100, $currency_symbol) : '',
+                    '__original_price_formatted' => ($_pg_grp_disc && $_pg_grp_orig > 0) ? pg_shown_money_text($_pg_grp_orig, $currency_symbol) : '',
                     '__has_variants'      => '1',
                     // Real product count in the subtree (was hard-coded 1/0).
                     '__variant_count'     => $_pg_gp ? (string)(int)$_pg_gp['count'] : '0',
@@ -4167,6 +4356,7 @@ function _pg_cart_item_form_blocks($order_item_id, $fields, $existing, $options_
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
     $order_item_id = (int)$order_item_id;
     $by_q = array();
     $given = array();   // every stored value: a field with several choices has a row for each
@@ -4204,6 +4394,7 @@ function _pg_cart_item_form_blocks($order_item_id, $fields, $existing, $options_
             $id   = 'pgCif_' . $order_item_id . '_q' . $q . '_f' . $fid;
             $kept = ($kind === 'file' && $row) ? pg_pfu_kept_file($row, defined('PATH') ? PATH : '/') : array();
             $required = !empty($f['required']) && $kind !== 'info';
+            $takes = ($kind === 'file') ? pg_file_box_for_rule($f['rules'] ?? null) : array();
             $field = array(
                 'kind'      => $kind,
                 'label'     => (string)$f['label'],
@@ -4228,6 +4419,9 @@ function _pg_cart_item_form_blocks($order_item_id, $fields, $existing, $options_
                 // The types the field takes: an iPhone turns a HEIC photo into
                 // a JPEG for a box that asks for one.
                 'accept'    => ($kind === 'file') ? pg_pfu_accept_attribute(pg_pfu_rule_clean($f['rules'] ?? null)) : '',
+                // The line beside the box and what the browser checks a chosen file by.
+                'file_takes' => $takes ? pg_file_box_line($takes) : '',
+                'file_box'   => $takes ? pg_file_box_data($takes) : '',
                 'file'      => $kept ? $kept['name'] : '',
                 'file_size' => $kept ? $kept['size'] : '',
                 'file_url'  => $kept ? $kept['url'] : '',
@@ -4323,7 +4517,10 @@ function _pg_render_cart_item_form_html($order_item_id, $blocks, $cart_form_id =
             } elseif ($kind === 'file') {
                 $out .= '<input type="file" name="' . h($f['name']) . '" id="' . h($f['id']) . '"'
                       . ' class="form-control"' . ((($f['accept'] ?? '') !== '') ? ' accept="' . h($f['accept']) . '"' : '')
-                      . $form_attr . $req_attr . '>';
+                      . ((($f['file_box'] ?? '') !== '') ? ' data-pg-file-box="' . h($f['file_box']) . '"' : '')
+                      . ((($f['file_takes'] ?? '') !== '') ? ' aria-describedby="' . h($f['id']) . '-takes"' : '')
+                      . $form_attr . $req_attr . '>'
+                      . ((($f['file_takes'] ?? '') !== '') ? '<div id="' . h($f['id']) . '-takes" class="form-text pg-file-box-line">' . h($f['file_takes']) . '</div>' : '');
             } else {
                 $out .= '<input type="' . $f['type'] . '" name="' . h($f['name']) . '" id="' . h($f['id']) . '"'
                       . ' class="form-control" value="' . h($f['value']) . '"'
@@ -4441,7 +4638,8 @@ function _pg_format_price_with_discount($original_cents, $effective_cents, $curr
  * ^^__price_range^^: the strike-through block while an offer lowers it
  * (_pg_format_price_with_discount()), else the amount. The variant
  * chooser's payload carries the same per variant, so a picked variant
- * shows what its own page shows.
+ * shows what its own page shows. The figures are the ones to print
+ * (pg_product_price_shown()): a market's are in its currency.
  *
  * @param int    $original_cents  Sticker price in cents.
  * @param int    $effective_cents Price after offers in cents.
@@ -4451,9 +4649,9 @@ function _pg_format_price_with_discount($original_cents, $effective_cents, $curr
 function _civ_price_shown($original_cents, $effective_cents, $currency_symbol)
 {
     if ((int)$effective_cents < (int)$original_cents) {
-        return _pg_format_price_with_discount($original_cents, $effective_cents, $currency_symbol);
+        return pg_shown_price_block($original_cents, $effective_cents, $currency_symbol);
     }
-    return pg_visitor_money(((int)$effective_cents) / 100, $currency_symbol);
+    return pg_shown_money((int)$effective_cents, $currency_symbol);
 }
 
 /**
@@ -4797,6 +4995,7 @@ function _civ_get_cross_sell_items($product_id, $catalog_detail_pid, $count = 4,
     if (empty($items)) {
         $rows = db_items(_civ_xsell_sibling_sql($product_id, $count, $in_cart));
         if (is_array($rows)) {
+            pg_market_prices_read($rows);
             foreach ($rows as $row) {
                 $items[] = _civ_normalize_xsell_item(array(
                     'id'                => (int)$row['id'],
@@ -5044,7 +5243,9 @@ function _civ_cross_sell_part_html($sid, $product_id, $detail_page_id)
 
 /**
  * Normalize a cross-sell item from either tier into a stable shape.
- * Resolves URL, image URL, and adds discount fields from $disc_prices.
+ * Resolves URL, image URL, and adds discount fields from $disc_prices. In a
+ * market the prices are its own, in its currency; the base ones stay beside
+ * them for the price before the discount (_civ_xsell_reference_items()).
  */
 function _civ_normalize_xsell_item($it, $url_prefix, $disc_prices)
 {
@@ -5062,10 +5263,13 @@ function _civ_normalize_xsell_item($it, $url_prefix, $disc_prices)
     $is_group = isset($it['type']) && $it['type'] === 'product group';
     if ($is_group) {
         $range      = isset($it['price_range']) && is_array($it['price_range']) ? $it['price_range'] : array();
-        $eff_cents  = (int)round((float)(isset($range['smallest_price']) ? $range['smallest_price'] : 0) * 100);
+        // A market's own range is in minor units already.
+        $range_unit = isset($range['market']) ? 1 : 100;
+        $range      = isset($range['market']) ? pg_price_range_shown($range) : $range;
+        $eff_cents  = (int)round((float)(isset($range['smallest_price']) ? $range['smallest_price'] : 0) * $range_unit);
         $orig_cents = $eff_cents;
         if (!empty($range['discounted_products_exist']) && isset($range['number_of_products']) && (int)$range['number_of_products'] === 1) {
-            $orig_cents = max($eff_cents, (int)round((float)(isset($range['original_price']) ? $range['original_price'] : 0) * 100));
+            $orig_cents = max($eff_cents, (int)round((float)(isset($range['original_price']) ? $range['original_price'] : 0) * $range_unit));
         }
     } elseif (isset($it['price_cents'])) {
         $orig_cents = (int)$it['price_cents'];
@@ -5074,10 +5278,16 @@ function _civ_normalize_xsell_item($it, $url_prefix, $disc_prices)
     } else {
         $orig_cents = 0;
     }
-    // round(), not (int): a percentage offer leaves half a minor unit, and
-    // the product page and the listing round it.
+    // A percentage offer leaves half a minor unit: it is rounded, as on the
+    // product page and the listing.
+    $base = array();
     if (!$is_group) {
-        $eff_cents = isset($disc_prices[$pid]) ? (int)round($disc_prices[$pid]) : $orig_cents;
+        $shown = pg_product_price_shown($pid, $orig_cents, $disc_prices[$pid] ?? null);
+        if ($shown['market']) {
+            $base = array('base_price_cents' => isset($disc_prices[$pid]) ? (int)round($disc_prices[$pid]) : $orig_cents, 'base_list_cents' => $orig_cents);
+        }
+        $orig_cents = $shown['list'];
+        $eff_cents  = $shown['price'];
     }
     $has_d     = ($eff_cents < $orig_cents) ? 1 : 0;
 
@@ -5098,27 +5308,28 @@ function _civ_normalize_xsell_item($it, $url_prefix, $disc_prices)
         'url'                      => $url,
         'price'                    => number_format($eff_cents / 100, 2, '.', ''),
         'price_cents'              => $eff_cents,
-        'price_formatted'          => pg_visitor_money($eff_cents / 100, $currency),
+        'price_formatted'          => pg_shown_money($eff_cents, $currency),
         'original_price'           => number_format($orig_cents / 100, 2, '.', ''),
         'original_price_cents'     => $orig_cents,
-        'original_price_formatted' => pg_visitor_money($orig_cents / 100, $currency),
+        'original_price_formatted' => pg_shown_money($orig_cents, $currency),
         'has_discount'             => (string)$has_d,
-        'discount_amount_formatted'=> $has_d ? pg_visitor_money(($orig_cents - $eff_cents) / 100, $currency) : '',
+        'discount_amount_formatted'=> $has_d ? pg_shown_money($orig_cents - $eff_cents, $currency) : '',
         'discount_percent'         => ($has_d && $orig_cents > 0) ? (string)((int)round((($orig_cents - $eff_cents) / $orig_cents) * 100)) : '',
-        'price_block_html'         => _pg_format_price_with_discount($orig_cents, $eff_cents, $currency),
+        'price_block_html'         => pg_shown_price_block($orig_cents, $eff_cents, $currency),
         // Set by _civ_xsell_with_references(): the price before the
         // discount as text, and its words; '' when there is none.
         'reference_price'          => '',
         'reference_label'          => '',
         'is_group'                 => $is_group ? '1' : '0',
-    );
+    ) + $base;
 }
 
 /**
  * The pg_price_reference_page() items of normalized cross-sell items
  * (_civ_normalize_xsell_item()): product id => the price shown and whether
- * an offer lowers it. A product group's card has none: its id is a
- * group's.
+ * an offer lowers it, both in the base currency, with the price before the
+ * offer in a market, whose own is worked out from it. A product group's card
+ * has none: its id is a group's.
  *
  * @param array $items normalized cross-sell items
  * @return array
@@ -5128,7 +5339,11 @@ function _civ_xsell_reference_items($items)
     $out = array();
     foreach (is_array($items) ? $items : array() as $it) {
         if (!is_array($it) || empty($it['id']) || !empty($it['is_group'])) continue;
-        $out[(int)$it['id']] = array(
+        $out[(int)$it['id']] = isset($it['base_list_cents']) ? array(
+            'price'   => (int)$it['base_price_cents'],
+            'reduced' => (int)$it['base_price_cents'] < (int)$it['base_list_cents'],
+            'list'    => (int)$it['base_list_cents'],
+        ) : array(
             'price'   => (int)$it['price_cents'],
             'reduced' => !empty($it['has_discount']),
         );
@@ -5232,6 +5447,71 @@ function pg_civ_product_lines_html(array $lines)
     return '<ul>' . $html . '</ul>';
 }
 
+// A list the server fills: the design's own <select> with its classes,
+// attributes and conditions, holding the options of value $token alone
+// (pg_cart_fill_section_box()). $set are the attributes the form is read by;
+// the design's own of these names, and one that would stop the list from
+// posting its one value, are left out.
+function _civ_fill_list(&$node, $token, array $set)
+{
+    $attrs = array();
+    foreach (isset($node['props']['_attrs']) && is_array($node['props']['_attrs']) ? $node['props']['_attrs'] : array() as $a) {
+        $name = (is_array($a) && isset($a['name'])) ? strtolower((string)$a['name']) : '';
+        if ($name === '' || isset($set[$name]) || in_array($name, array('name', 'required', 'disabled', 'multiple', 'form', 'value'), true)) continue;
+        $attrs[] = $a;
+    }
+    foreach ($set as $name => $value) $attrs[] = array('name' => $name, 'value' => $value);
+    $node['props']['_attrs'] = $attrs;
+    // The binding names the list; it is no value to write on the element.
+    unset($node['props']['_bindings']['value']);
+    pg_cart_fill_section_box($node, $token);
+}
+
+/**
+ * The options of the recipient list. The prompt at the top is disabled, so it
+ * is read in the open list and cannot be chosen; the first recipient is the
+ * one chosen. The entry for a new name says "+ Add new recipient" and keeps
+ * the value catalog_detail.php knows it by. Pure.
+ *
+ * @param array $options get_recipient_options()
+ * @return string '' without a recipient
+ */
+function pg_civ_recipient_options_html(array $options)
+{
+    $html = '';
+    $chosen = false;
+    foreach ($options as $value => $label) {
+        $value = (string)$value;
+        if ($value === '' && (string)$label === '') continue;
+        if ($value === lang('- add name below -')) {
+            $html .= '<option value="' . h($value) . '" data-pg-recipient-add="1">' . h(lang('+ Add new recipient')) . '</option>';
+            continue;
+        }
+        $html .= '<option value="' . h($value) . '"' . ($chosen ? '' : ' selected') . '>' . h((string)$label) . '</option>';
+        $chosen = true;
+    }
+    return ($html === '') ? '' : '<option value="" disabled>' . h(lang('Select recipient...')) . '</option>' . $html;
+}
+
+// The script that shows the box for a new recipient's name while the list's
+// "+ Add new recipient" is chosen, and empties it for any other. Once a page.
+function _civ_recipient_script()
+{
+    return '<script>(function(){'
+        . 'if(window.__pgRecipBind)return;window.__pgRecipBind=1;'
+        . 'document.addEventListener("change",function(e){'
+        .   'var t=e.target;'
+        .   'if(!t||t.getAttribute("data-pg-recipient-select")!=="1")return;'
+        .   'var f=t.form||t.closest("form");if(!f)return;'
+        .   'var inp=f.querySelector("[data-pg-recipient-input]");if(!inp)return;'
+        .   'var opt=t.options[t.selectedIndex];'
+        .   'var addPicked=opt&&opt.getAttribute("data-pg-recipient-add")==="1";'
+        .   'inp.style.display=addPicked?"":"none";'
+        .   'if(addPicked){try{inp.focus();}catch(_){}}else{inp.value="";}'
+        . '});'
+        . '})();</script>';
+}
+
 // The options of a group's product pick list: product id => its line as
 // plain text, $selected the product shown.
 function pg_civ_product_choice_options(array $choices, $selected)
@@ -5329,15 +5609,15 @@ function _civ_layout_values($p, array $products, array $cfg, $back_url, $currenc
     foreach ($products as $vp) {
         $out = ($vp['out_of_stock'] === '1') ? (string)$vp['out_of_stock_message'] : '';
         $lines[] = pg_civ_product_line($vp['short_description'], $vp['price_formatted'], $out, $vp['preorder_label'] ?? '');
-        $text = pg_civ_product_line($vp['short_description'], pg_visitor_money_text((int)$vp['price_cents'] / 100, $currency_symbol), $out, $vp['preorder_label'] ?? '');
+        $text = pg_civ_product_line($vp['short_description'], pg_shown_money_text((int)$vp['price_cents'], $currency_symbol), $out, $vp['preorder_label'] ?? '');
         $choices[(int)$vp['id']] = html_entity_decode(strip_tags($text), ENT_QUOTES, 'UTF-8');
     }
     $own = $lines ? $lines[0] : '';
     if (!$products) {
         $disc = function_exists('get_discounted_product_prices') ? (array)get_discounted_product_prices() : array();
-        $cents = isset($disc[(int)$p['id']]) ? (int)$disc[(int)$p['id']] : (int)$p['price'];
+        $shown = pg_product_price_shown((int)$p['id'], $p['price'], $disc[(int)$p['id']] ?? null);
         $out = (!empty($p['inventory']) && (int)$p['inventory_quantity'] <= 0 && empty($p['backorder'])) ? (string)$p['out_of_stock_message'] : '';
-        $own = pg_civ_product_line(pg_product_store_name($p['short_description'], $p['name'] ?? ''), _civ_price_shown((int)$p['price'], $cents, $currency_symbol), $out, pg_preorder_label($p, pg_preorder_today()));
+        $own = pg_civ_product_line(pg_product_store_name($p['short_description'], $p['name'] ?? ''), _civ_price_shown($shown['list'], $shown['price'], $currency_symbol), $out, pg_preorder_label($p, pg_preorder_today()));
         $lines = array($own);
     }
     $label = function ($key, $default) use ($cfg) {
@@ -5414,18 +5694,13 @@ function _apply_catalog_item_view_bindings(&$node, $context)
         $attrs[] = array('name' => 'form', 'value' => (string)$context['search_form_id']);
         $node['props']['_attrs'] = $attrs;
     }
-    // The pick list of a group's products keeps its "Show only when".
+    // The pick list of a group's products. Not `required`: one of its options
+    // is always chosen, and a node that holds a required control is drawn
+    // whatever its conditions say (pg_sw_cond_holds_required()).
     if (isset($node['type']) && $node['type'] === 'semantic'
         && isset($node['props']['tag']) && $node['props']['tag'] === 'select'
         && isset($bindings['value']) && $bindings['value'] === 'product_choice') {
-        $cls = isset($node['props']['cssClass']) ? (string)$node['props']['cssClass'] : '';
-        $id  = isset($node['props']['id']) ? (string)$node['props']['id'] : '';
-        $shown_if = isset($bindings['eo_visible_if']) ? array('_bindings' => array('eo_visible_if' => $bindings['eo_visible_if'])) : array();
-        $node['type']     = 'content';
-        $node['props']    = array('contentType' => 'custom_html', 'html' => '<select name="product_id" required'
-            . ($id !== '' ? ' id="' . h($id) . '"' : '') . ($cls !== '' ? ' class="' . h($cls) . '"' : '')
-            . '>^^__product_choice_options^^</select>') + $shown_if;
-        $node['children'] = array();
+        _civ_fill_list($node, '__product_choice_options', array('name' => 'product_id'));
         return;
     }
 
@@ -5473,7 +5748,7 @@ function _apply_catalog_item_view_bindings(&$node, $context)
     // ── Input: recipient_name (free-form new recipient) ─────────────────────
     // The new-recipient input is HIDDEN by default — only revealed when the
     // user picks "+ Yeni alıcı ekle" from the recipient_select dropdown. The
-    // companion JS (emitted with the select) toggles `display` based on the
+    // companion JS (_civ_recipient_script()) toggles `display` based on the
     // sibling select's value. Marker `data-pg-recipient-input` is the hookup
     // anchor; `style="display:none"` is the initial state so SSR matches the
     // first JS pass without flicker.
@@ -5517,92 +5792,20 @@ function _apply_catalog_item_view_bindings(&$node, $context)
     }
 
     // ── Semantic <select>: recipient_select (existing recipients dropdown) ──
-    // Replace the node IN PLACE with a custom_html content node carrying the
-    // full select markup. UX:
-    //   • Placeholder option ("Alıcı seçin...") sits at the top of the
-    //     dropdown but is `disabled` so the visitor can't fall back to it
-    //     after picking. It is NOT selected — the first real option
-    //     (typically "kendim") is the default. So the closed select shows
-    //     "kendim", and the dropdown opens with the prompt visible at top.
-    //   • Sentinel "- add name below -" relabeled to "+ Yeni alıcı ekle"
-    //     for clarity. The VALUE stays "- add name below -" so
-    //     catalog_detail.php's existing branch keeps recognizing it.
-    //   • Companion JS toggles the linked recipient_name input visibility
-    //     based on the chosen option (hidden by default; appears when "+ Yeni
-    //     alıcı ekle" is picked, and auto-focused for fast typing).
-    // Avoids having to teach _render_tree_node about <option> children with
-    // dynamic values.
+    // Filled with pg_civ_recipient_options_html(). Not `required`: the prompt
+    // is disabled, so the list always has a value. The caption above it is an
+    // element of the design's own, so the list carries its name: the one the
+    // design gives it, else "Recipient".
     if (isset($node['type']) && $node['type'] === 'semantic'
         && isset($node['props']['tag']) && $node['props']['tag'] === 'select'
         && isset($bindings['value']) && $bindings['value'] === 'recipient_select') {
-        $cls      = isset($node['props']['cssClass']) ? (string)$node['props']['cssClass'] : '';
-        $opts     = (isset($context['recipient_options']) && is_array($context['recipient_options']))
-                        ? $context['recipient_options'] : array();
-        // Sentinel value the catalog_detail.php redirect logic checks against.
-        $add_sentinel = lang('- add name below -');
-        // Disabled placeholder at top — visible only when the dropdown is
-        // open. Not `selected`, so the FIRST REAL option below it is the
-        // active default value when the page first paints.
-        $optsHtml = '<option value="" disabled>'
-                  . h(lang('Select recipient...')) . '</option>';
-        $is_first_real = true;
-        foreach ($opts as $val => $label) {
-            $val_s   = (string)$val;
-            $label_s = (string)$label;
-            if ($val_s === '' && $label_s === '') continue; // skip legacy blank
-            if ($val_s === $add_sentinel) {
-                $optsHtml .= '<option value="' . h($val_s) . '" data-pg-recipient-add="1">'
-                           . h(lang('+ Add new recipient')) . '</option>';
-            } else {
-                // `selected` on the first real entry so the dropdown opens
-                // with a sane default rather than the placeholder text.
-                $sel = $is_first_real ? ' selected' : '';
-                $optsHtml .= '<option value="' . h($val_s) . '"' . $sel . '>' . h($label_s) . '</option>';
-                $is_first_real = false;
-            }
-        }
-        // `required` left off — the placeholder is disabled, so the field
-        // always has a non-empty value (the first real option). `required`
-        // would only ever block the visitor needlessly.
-        // The caption above the list is an element of the design's own, so the
-        // list carries its name: the one the design gives it, else
-        // "Recipient".
-        $sel_name = ' aria-label="' . h(lang('Recipient')) . '"';
+        $named = false;
         foreach (isset($node['props']['_attrs']) && is_array($node['props']['_attrs']) ? $node['props']['_attrs'] : array() as $a) {
             if (is_array($a) && isset($a['name'], $a['value']) && in_array($a['name'], array('aria-label', 'aria-labelledby'), true)
-                && trim((string)$a['value']) !== '') {
-                $sel_name = ' ' . $a['name'] . '="' . h((string)$a['value']) . '"';
-            }
+                && trim((string)$a['value']) !== '') $named = true;
         }
-        $selectHtml = '<select name="ship_to" data-pg-recipient-select="1"' . $sel_name
-                    . ($cls !== '' ? ' class="' . h($cls) . '"' : '')
-                    . '>' . $optsHtml . '</select>';
-        // Companion JS (idempotent — safe to emit per render). Wires every
-        // [data-pg-recipient-select] in the page to the nearest
-        // [data-pg-recipient-input] inside the same form. Toggles `display`
-        // on change. Auto-focuses the input when "+ Yeni alıcı ekle" picked.
-        // The script uses a global init flag so multiple recipient widgets on
-        // one page only register the listener once.
-        $selectHtml .= '<script>(function(){'
-                     . 'if(window.__pgRecipBind)return;window.__pgRecipBind=1;'
-                     . 'document.addEventListener("change",function(e){'
-                     .   'var t=e.target;'
-                     .   'if(!t||t.getAttribute("data-pg-recipient-select")!=="1")return;'
-                     .   'var f=t.form||t.closest("form");if(!f)return;'
-                     .   'var inp=f.querySelector("[data-pg-recipient-input]");if(!inp)return;'
-                     .   'var opt=t.options[t.selectedIndex];'
-                     .   'var addPicked=opt&&opt.getAttribute("data-pg-recipient-add")==="1";'
-                     .   'inp.style.display=addPicked?"":"none";'
-                     .   'if(addPicked){try{inp.focus();}catch(_){}}else{inp.value="";}'
-                     . '});'
-                     . '})();</script>';
-        // Mutate the node into a custom_html content. _render_tree_node emits
-        // the html prop verbatim for this contentType, so the original CSS
-        // class etc. still apply.
-        $node['type']     = 'content';
-        $node['props']    = array('contentType' => 'custom_html', 'html' => $selectHtml);
-        $node['children'] = array();
-        // No recursion below — node is now a leaf.
+        _civ_fill_list($node, '__recipient_options_inner_html', array('name' => 'ship_to', 'data-pg-recipient-select' => '1')
+            + ($named ? array() : array('aria-label' => lang('Recipient'))));
         return;
     }
 
@@ -6230,7 +6433,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     $_civ_pre_p = null;
     if ($_civ_pre_addr !== '') {
         $_civ_pre_p = db_item(
-            "SELECT id, inventory, inventory_quantity, backorder, default_quantity, shippable
+            "SELECT id, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder, default_quantity, shippable
              FROM products WHERE enabled = 1 AND address_name = '" . e($_civ_pre_addr) . "' LIMIT 1"
         );
         // Select-group fallback — same logic as the main fetch below, but
@@ -6245,7 +6448,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             );
             if ($_civ_grp_id > 0) {
                 $_civ_pre_p = db_item(
-                    "SELECT products.id, products.inventory, products.inventory_quantity,
+                    "SELECT products.id, products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity,
                             products.backorder, products.default_quantity, products.shippable
                      FROM products
                      INNER JOIN products_groups_xref pgx ON pgx.product = products.id
@@ -6258,7 +6461,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         }
     } elseif ($_civ_pre_pid > 0) {
         $_civ_pre_p = db_item(
-            "SELECT id, inventory, inventory_quantity, backorder, default_quantity, shippable
+            "SELECT id, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder, default_quantity, shippable
              FROM products WHERE enabled = 1 AND id = '" . (int)$_civ_pre_pid . "' LIMIT 1"
         );
     }
@@ -6307,13 +6510,9 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             $_civ_path      = defined('OUTPUT_PATH') ? OUTPUT_PATH : '/';
             $_civ_main_img  = db_value("SELECT image_name FROM products WHERE id = '$_civ_pid' LIMIT 1");
             $_civ_gallery[] = pg_product_picture_url($_civ_main_img, $_civ_path);
-            $_civ_extra_imgs = db_items(
-                "SELECT file_name FROM products_images_xref
-                 WHERE product = '$_civ_pid' AND file_name != ''"
-            );
-            if (is_array($_civ_extra_imgs)) {
-                foreach ($_civ_extra_imgs as $_civ_row) {
-                    $_civ_gallery[] = pg_product_picture_url($_civ_row['file_name'], $_civ_path);
+            foreach (pg_product_more_images(array($_civ_pid)) as $_civ_extra_imgs) {
+                foreach ($_civ_extra_imgs as $_civ_extra_img) {
+                    $_civ_gallery[] = pg_product_picture_url($_civ_extra_img, $_civ_path);
                 }
             }
             $_civ_gallery = array_values(array_filter($_civ_gallery, 'strlen'));
@@ -6328,7 +6527,6 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             'default_quantity'       => $_civ_default,
             'max_quantity'           => $_civ_max,
             'multi_recipient_active' => $_civ_multi_recip,
-            'recipient_options'      => $_civ_recip_opts,
             'gallery'                => $_civ_gallery,
             // The favourite heart, as in the listing.
             'wishlist_ready'         => pg_wishlist_ready(),
@@ -6475,7 +6673,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                  products.short_description, products.full_description,
                  products.details, products.code,
                  products.price, products.image_name, products.timestamp,
-                 products.inventory, products.inventory_quantity, products.backorder,
+                 products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder,
                  products.out_of_stock_message,
                  products.mpn, products.gtin, products.brand, products.weight,
                  products.shippable, products.taxable, products.reward_points,
@@ -6545,7 +6743,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                          products.short_description, products.full_description,
                          products.details, products.code,
                          products.price, products.image_name, products.timestamp,
-                         products.inventory, products.inventory_quantity, products.backorder,
+                         products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder,
                          products.out_of_stock_message,
                          products.mpn, products.gtin, products.brand, products.weight,
                          products.shippable, products.taxable, products.reward_points,
@@ -6570,7 +6768,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                  products.short_description, products.full_description,
                  products.details, products.code,
                  products.price, products.image_name, products.timestamp,
-                 products.inventory, products.inventory_quantity, products.backorder,
+                 products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder,
                  products.out_of_stock_message,
                  products.mpn, products.gtin, products.brand, products.weight,
                  products.shippable, products.taxable, products.reward_points,
@@ -6647,8 +6845,9 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     if (!is_array($_civ_disc_prices)) $_civ_disc_prices = array();
     if ($is_select_group && $select_group_id > 0) {
         // Pull every enabled product in the group along with their
-        // attribute → option assignments. One JOIN-rich query keeps it to
-        // a single round-trip.
+        // attribute → option assignments, without the attributes a product
+        // can have several of: they are no choice. One JOIN-rich query keeps
+        // it to a single round-trip.
         $_civ_var_rating_cols = _pg_catalog_rating_columns(pg_reviews_ready(), 'product_');
         $_civ_preorder_today = pg_preorder_today();
         $_civ_var_rows = db_items(
@@ -6662,13 +6861,16 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                  products.price         AS product_price_cents,
                  products.image_name    AS product_image,
                  products.inventory     AS product_inv,
-                 products.inventory_quantity AS product_inv_qty,
+                 " . pg_stock_web_sql() . " AS product_inv_qty,
                  products.backorder     AS product_backorder,
                  products.out_of_stock_message AS product_oos_msg,
                  products.mpn           AS product_mpn,
                  products.gtin          AS product_gtin,
                  products.brand         AS product_brand,
                  products.weight        AS product_weight,
+                 products.length        AS product_length,
+                 products.width         AS product_width,
+                 products.height        AS product_height,
                  products.shippable     AS product_shippable,
                  products.custom_field_1 AS product_cf1,
                  products.custom_field_2 AS product_cf2,
@@ -6683,7 +6885,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                  pao.sort_order AS option_sort
              FROM products
              INNER JOIN products_groups_xref pgx ON pgx.product = products.id
-             LEFT JOIN products_attributes_xref pax ON pax.product_id = products.id
+             LEFT JOIN products_attributes_xref pax ON pax.product_id = products.id" . pg_product_attribute_several_sql('pax.attribute_id') . "
              LEFT JOIN product_attributes        pa  ON pa.id  = pax.attribute_id
              LEFT JOIN product_attribute_options pao ON pao.id = pax.option_id
              WHERE products.enabled = 1
@@ -6698,14 +6900,17 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $vattrs    = array();
         $_civ_option_sort = array();
         if (is_array($_civ_var_rows)) {
+            pg_market_prices_read(array_unique(array_column($_civ_var_rows, 'product_id')));
             foreach ($_civ_var_rows as $_vr) {
                 $_pid = (int)$_vr['product_id'];
                 if (!isset($vproducts[$_pid])) {
-                    $_p_orig_cents  = (int)$_vr['product_price_cents'];
                     // Apply offer-driven discount when this product has an
                     // active order-scope offer. $_civ_disc_prices is keyed
-                    // by product id; presence means a discount applies.
-                    $_p_disc_cents  = isset($_civ_disc_prices[$_pid]) ? (int)$_civ_disc_prices[$_pid] : $_p_orig_cents;
+                    // by product id; presence means a discount applies. In a
+                    // market both figures are its own, in its currency.
+                    $_p_shown       = pg_product_price_shown($_pid, $_vr['product_price_cents'], $_civ_disc_prices[$_pid] ?? null);
+                    $_p_orig_cents  = $_p_shown['list'];
+                    $_p_disc_cents  = $_p_shown['price'];
                     $_p_has_disc    = ($_p_disc_cents < $_p_orig_cents) ? 1 : 0;
                     $_p_save_cents  = $_p_orig_cents - $_p_disc_cents;
                     $_p_save_pct    = ($_p_orig_cents > 0 && $_p_save_cents > 0)
@@ -6751,16 +6956,16 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                         'price_cents'     => $_p_disc_cents,
                         'price_formatted' => _civ_price_shown($_p_orig_cents, $_p_disc_cents, $currency_symbol),
                         'price_range'     => _civ_price_shown($_p_orig_cents, $_p_disc_cents, $currency_symbol),
-                        'price_block_html' => _pg_format_price_with_discount($_p_orig_cents, $_p_disc_cents, $currency_symbol),
+                        'price_block_html' => pg_shown_price_block($_p_orig_cents, $_p_disc_cents, $currency_symbol),
                         // The price to pay as plain text, for the words said
                         // when the variant is picked.
-                        'price_text'      => pg_visitor_money_text($_p_disc_cents / 100, $currency_symbol),
+                        'price_text'      => pg_shown_money_text($_p_disc_cents, $currency_symbol),
                         'original_price'           => number_format($_p_orig_cents / 100, 2, '.', ''),
                         'original_price_cents'     => $_p_orig_cents,
-                        'original_price_formatted' => pg_visitor_money($_p_orig_cents / 100, $currency_symbol),
+                        'original_price_formatted' => pg_shown_money($_p_orig_cents, $currency_symbol),
                         'has_discount'             => (string)$_p_has_disc,
                         'discount_amount'          => $_p_save_cents > 0 ? number_format($_p_save_cents / 100, 2, '.', '') : '',
-                        'discount_amount_formatted' => $_p_save_cents > 0 ? pg_visitor_money($_p_save_cents / 100, $currency_symbol) : '',
+                        'discount_amount_formatted' => $_p_save_cents > 0 ? pg_shown_money($_p_save_cents, $currency_symbol) : '',
                         'discount_percent'         => $_p_save_pct > 0 ? (string)$_p_save_pct : '',
                         'image_url'       => $_p_image_url,
                         'image_alt'       => pg_product_store_name($_vr['product_short_desc'], $_vr['product_name']),
@@ -6768,8 +6973,6 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                         'mpn'             => (string)$_vr['product_mpn'],
                         'gtin'            => (string)$_vr['product_gtin'],
                         'brand'           => (string)$_vr['product_brand'],
-                        'weight'          => pg_sw_entity_measure($_vr['product_weight'], 'weight'),
-                        'weight_with_unit' => pg_sw_entity_measure($_vr['product_weight'], 'weight', true),
                         'shippable'       => !empty($_vr['product_shippable']) ? '1' : '0',
                         'custom_field_1'  => (string)$_vr['product_cf1'],
                         'custom_field_2'  => (string)$_vr['product_cf2'],
@@ -6796,13 +6999,21 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                         'rating_avg'      => $_p_rating['__rating_avg'],
                         'rating_count'    => $_p_rating['__rating_count'],
                         'attrs'           => array(),
+                    // This variant's weight and sizes, bare and with their unit.
+                    ) + pg_sw_entity_variant_measures(array(
+                        'weight' => $_vr['product_weight'],
+                        'length' => $_vr['product_length'],
+                        'width'  => $_vr['product_width'],
+                        'height' => $_vr['product_height'],
                     // This variant's pre-order note (preorder,
                     // preorder_date, preorder_label); empty while it ships
                     // now, so the note drawn for another variant clears.
-                    ) + pg_preorder_variant_fields(array(
+                    )) + pg_preorder_variant_fields(array(
                         'preorder'           => $_vr['preorder'],
                         'preorder_date'      => $_vr['preorder_date'],
                         'preorder_parts_date' => $_vr['preorder_parts_date'] ?? '',
+                        'preorder_limit'      => $_vr['preorder_limit'] ?? null,
+                        'preorder_product_id' => $_vr['preorder_product_id'] ?? 0,
                         'inventory'          => $_p_inv,
                         'inventory_quantity' => $_p_inv_qty,
                     ), $_civ_preorder_today);
@@ -6856,28 +7067,16 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             $vattrs = _civ_variant_attr_order($vattrs, $_civ_attr_sort, $_civ_option_sort);
         }
 
-        // Gallery URLs per product — one batched lookup so we don't issue
-        // a query per variant. Fed into the JS payload as `gallery: [url, …]`.
+        // Gallery URLs per product, in the order the shop saved — one batched
+        // lookup so we don't issue a query per variant. Fed into the JS payload
+        // as `gallery: [url, …]`.
         $variant_attr_count = count($vattrs);
         if ($vproducts) {
-            $_pids_csv = implode(',', array_map('intval', array_keys($vproducts)));
-            // products_images_xref has no `id` column — only (product,file_name).
-            // Order by product groups all images for one product together;
-            // file_name is a stable secondary so the gallery order is at
-            // least deterministic across requests.
-            $_gx_rows = db_items(
-                "SELECT product, file_name FROM products_images_xref
-                 WHERE product IN ($_pids_csv)
-                 ORDER BY product ASC, file_name ASC"
-            );
             foreach ($vproducts as &$_vp_ref) { $_vp_ref['gallery'] = array(); }
             unset($_vp_ref);
-            if (is_array($_gx_rows)) {
-                foreach ($_gx_rows as $_gx) {
-                    $_pid = (int)$_gx['product'];
-                    if (isset($vproducts[$_pid]) && !empty($_gx['file_name'])) {
-                        $vproducts[$_pid]['gallery'][] = pg_file_page_address((string)$_gx['file_name'], $base_path);
-                    }
+            foreach (pg_product_more_images(array_keys($vproducts)) as $_pid => $_gx_names) {
+                foreach ($_gx_names as $_gx_name) {
+                    $vproducts[$_pid]['gallery'][] = pg_file_page_address($_gx_name, $base_path);
                 }
             }
             // Prepend the main image to each product's gallery (so the
@@ -6942,9 +7141,12 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         // reference_price / reference_label with the rest. It writes the
         // payload's prices as HTML (innerHTML), so the token's text is
         // escaped for it; the label is written as text.
+        // The items are base figures, a market's price is worked out from
+        // the price before the offer.
         $_civ_ref_items = array();
-        foreach ($vproducts as $_pid => $_vp) {
-            $_civ_ref_items[$_pid] = array('price' => (int)$_vp['price_cents'], 'reduced' => (int)$_vp['price_cents'] < (int)$_vp['original_price_cents']);
+        foreach (array_column((array)$_civ_var_rows, 'product_price_cents', 'product_id') as $_pid => $_p_base) {
+            $_p_base_now = isset($_civ_disc_prices[$_pid]) ? (int)round($_civ_disc_prices[$_pid]) : (int)$_p_base;
+            $_civ_ref_items[$_pid] = array('price' => $_p_base_now, 'reduced' => $_p_base_now < (int)$_p_base, 'list' => (int)$_p_base);
         }
         $_civ_references = pg_price_reference_page($_civ_ref_items);
         foreach ($vproducts as $_pid => &$_vp_ref3) {
@@ -6978,6 +7180,10 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                 'image_of'           => lang(array('string' => 'Image {var:1} of {var:2}', 'vars' => array('{n}', '{total}'))),
             ),
         );
+        // The amounts are a market's: the server's answer for a variant
+        // picked (get_product) keeps its bare numbers in the base currency,
+        // so the script leaves the ones here.
+        if (pg_market_pricing()) $variant_data['market_prices'] = 1;
     }
 
     // ── Rating: its tokens and "Show only when" ──────────────────────────
@@ -6998,7 +7204,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     $_civ_bundle = _pg_catalog_bundle_values(
         isset($_civ_bundle_set[$_civ_pid]),
         isset($_civ_bundles[$_civ_pid]) ? $_civ_bundles[$_civ_pid] : array(),
-        $p ? (isset($_civ_disc_prices[$_civ_pid]) ? (int)round($_civ_disc_prices[$_civ_pid]) : (int)$p['price']) : 0,
+        $p ? pg_product_price_shown($_civ_pid, $p['price'], $_civ_disc_prices[$_civ_pid] ?? null)['price'] : 0,
         $currency_symbol,
         is_array($_civ_disc_prices) ? $_civ_disc_prices : array()
     );
@@ -7134,6 +7340,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             '__product_line'           => '',
             '__product_lines_html'     => '',
             '__product_choice_options' => '',
+            '__recipient_options_inner_html' => '',
             '__add_button_label'       => '',
             '__back_url'               => '',
             '__back_label'             => '',
@@ -7198,17 +7405,12 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             pg_sw_list_publish('crumbs', array('catalog.crumbs' => array(1 => _civ_breadcrumb_rows($p, (int)$select_group_id, (string)$select_group_name, $_civ_cat_pid, $_civ_cat_root, $_civ_root_label))));
         }
 
-        // Gallery images from products_images_xref (up to 5 named tokens + total count).
-        $gallery_rows = db_items(
-            "SELECT file_name FROM products_images_xref
-             WHERE product = '" . (int)$p_id . "'
-             ORDER BY file_name ASC
-             LIMIT 10"
-        );
+        // The first ten gallery images in the order the shop saved (up to 5
+        // named tokens + total count).
         $gallery_urls = array();
-        if (is_array($gallery_rows)) {
-            foreach ($gallery_rows as $gr) {
-                $_civ_gallery_url = pg_product_picture_url($gr['file_name'], $base_path);
+        foreach (pg_product_more_images(array($p_id)) as $_civ_gallery_names) {
+            foreach (array_slice($_civ_gallery_names, 0, 10) as $_civ_gallery_name) {
+                $_civ_gallery_url = pg_product_picture_url($_civ_gallery_name, $base_path);
                 if ($_civ_gallery_url !== '') $gallery_urls[] = $_civ_gallery_url;
             }
         }
@@ -7301,9 +7503,10 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         // order-scope offers); $original_* keep the sticker price for the
         // strike-through. `__has_discount` (1/0) toggles the designer's
         // "indirim" badge / strike-through visibility via hide-when-empty
-        // markup.
-        $original_price_cents     = (int)$p['price'];
-        $price_cents              = isset($_civ_disc_prices[$p_id]) ? (int)$_civ_disc_prices[$p_id] : $original_price_cents;
+        // markup. In a market both are its own, in its currency.
+        $_civ_shown               = pg_product_price_shown($p_id, $p['price'], $_civ_disc_prices[$p_id] ?? null);
+        $original_price_cents     = $_civ_shown['list'];
+        $price_cents              = $_civ_shown['price'];
         $price_decimal            = $price_cents / 100;
         $original_price_decimal   = $original_price_cents / 100;
         $has_discount             = ($price_cents < $original_price_cents) ? 1 : 0;
@@ -7311,7 +7514,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         // The variant read above already holds the product shown; a plain
         // product is read alone.
         if (!isset($_civ_ref_items[$p_id])) {
-            $_civ_references = pg_price_reference_page(array($p_id => array('price' => $price_cents, 'reduced' => (bool)$has_discount)));
+            $_civ_base_now   = isset($_civ_disc_prices[$p_id]) ? (int)round($_civ_disc_prices[$p_id]) : (int)$p['price'];
+            $_civ_references = pg_price_reference_page(array($p_id => array('price' => $_civ_base_now, 'reduced' => $_civ_base_now < (int)$p['price'], 'list' => (int)$p['price'])));
         }
         $_civ_ref_tokens = pg_price_reference_tokens(isset($_civ_references[$p_id]) ? $_civ_references[$p_id] : null, $currency_symbol);
         $discount_save_pct        = ($original_price_cents > 0 && $discount_save_cents > 0)
@@ -7378,10 +7582,10 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             // carry the original price for visible strike-through. The
             // amounts are text, escaped with the rest of the map.
             '__original_price'           => $has_discount ? number_format($original_price_decimal, 2, '.', '') : '',
-            '__original_price_formatted' => $has_discount ? pg_visitor_money_text($original_price_decimal, $currency_symbol) : '',
+            '__original_price_formatted' => $has_discount ? pg_shown_money_text($original_price_cents, $currency_symbol) : '',
             '__has_discount'             => (string)$has_discount,
             '__discount_amount'          => $discount_save_cents > 0 ? number_format($discount_save_cents / 100, 2, '.', '') : '',
-            '__discount_amount_formatted'=> $discount_save_cents > 0 ? pg_visitor_money_text($discount_save_cents / 100, $currency_symbol) : '',
+            '__discount_amount_formatted'=> $discount_save_cents > 0 ? pg_shown_money_text($discount_save_cents, $currency_symbol) : '',
             '__discount_percent'         => $discount_save_pct > 0 ? (string)$discount_save_pct : '',
             // The price before the discount the shop's rule names; the
             // variant payload carries the same per variant.
@@ -7391,7 +7595,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             // across catalog/cart/cross-sell/upsell. Drop this single
             // token in place of __price_formatted to get the discount
             // strike-through "for free" (red strike + green discounted).
-            '__price_block_html'         => _pg_format_price_with_discount($original_price_cents, $price_cents, $currency_symbol),
+            '__price_block_html'         => pg_shown_price_block($original_price_cents, $price_cents, $currency_symbol),
             '__has_variants'         => '0',
             '__variant_count'        => '0',
 
@@ -7488,6 +7692,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             // product.related list): set below from the rows read.
             '__has_related'          => '',
         ) + _civ_layout_values($p, $_civ_products, $cfg, $_civ_back_url, $currency_symbol) + array(
+            '__recipient_options_inner_html' => pg_civ_recipient_options_html(isset($_civ_recip_opts) ? $_civ_recip_opts : array()),
             // A classic layout's sidebar: the keywords as searches, the
             // catalog's group tree with the product's group marked.
             '__keywords_html'         => pg_civ_keywords_html(isset($p['keywords']) ? $p['keywords'] : '',
@@ -7698,7 +7903,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
 
     // A sold-out product with nothing else to pick: Add to Cart is drawn
     // disabled. While a variant can be bought the variant script switches it.
-    if (pg_civ_sold_out($p, $_civ_products, $_civ_variants_scripted || strpos($_civ_html, '<select name="product_id"') !== false)) {
+    if (pg_civ_sold_out($p, $_civ_products, $_civ_variants_scripted || preg_match('/<select\b[^>]*\sname="product_id"/', $_civ_html) === 1)) {
         $_civ_html = pg_civ_submits_disabled($_civ_html);
     }
 
@@ -7769,7 +7974,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $_civ_v_base = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/')
                      . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'software')
                      . '/assets/js/';
-        $_civ_v_v   = '21';  // bump on pg_civ_variants.js source changes
+        $_civ_v_v   = '22';  // bump on pg_civ_variants.js source changes
         $_civ_variant_script = pg_civ_variants_script($variant_data)
             . '<script src="' . h($_civ_v_base) . 'pg_civ_variants.js?v=' . $_civ_v_v . '" defer></script>';
     }
@@ -7810,6 +8015,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
          . $_civ_hidden
          . $_civ_html
          . $_civ_variant_script
+         . ((strpos($_civ_html, ' data-pg-recipient-select="1"') !== false) ? _civ_recipient_script() : '')
          . _pg_qty_stepper_inline_js()
          . '</form>'
          . $_civ_notify_html
@@ -8112,9 +8318,10 @@ function _pg_catalog_rss_product_columns()
     return "products.id, products.name, products.title, products.address_name,
             products.short_description, products.full_description,
             products.meta_description, products.price, products.image_name,
-            products.timestamp, products.inventory, products.inventory_quantity,
+            products.timestamp, products.inventory, " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity,
             products.backorder, products.mpn, products.gtin, products.brand,
-            products.google_product_category, products.selection_type";
+            products.google_product_category, products.selection_type"
+            . pg_preorder_select_sql('products', pg_product_preorder_ready());
 }
 
 // The feed's ORDER BY for the listing's own sort setting: 'created_at',
@@ -8443,7 +8650,10 @@ function _pg_build_product_rss_item($product, $detail_url, $extra = array())
             URL_SCHEME . HOSTNAME_SETTING . (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/')
         );
     }
+    // A pre-order goes out with its day, as in the shopping feeds.
+    $preorder_date = pg_preorder_active_date($product, pg_preorder_today());
     $availability = _pg_product_is_out_of_stock($product) ? 'out of stock' : 'in stock';
+    if ($preorder_date !== '') $availability = 'preorder';
     $category = '';
     if (!empty($product['google_product_category'])) {
         $category = '<g:google_product_category>' . h(trim($product['google_product_category'])) . '</g:google_product_category>';
@@ -8470,6 +8680,7 @@ function _pg_build_product_rss_item($product, $detail_url, $extra = array())
             ' . $mpn . '
             ' . $product_type . '
             <g:availability>' . $availability . '</g:availability>
+            ' . (($preorder_date !== '') ? '<g:availability_date>' . h(pg_preorder_moment($preorder_date)) . '</g:availability_date>' : '') . '
         </item>';
 }
 
@@ -8495,31 +8706,23 @@ function _pg_product_rss_additional_images_xml($image_name, $gallery, $base_url)
 }
 
 // The gallery of products $product_ids for their feed items: file names
-// from products_images_xref in file name order, as the product page, its
-// JSON-LD and the product feeds read it, only files every visitor opens
-// (pg_files_public_sql()) and pictures on another site. Product id => list
-// of names; none under the Structured data switch turned off.
+// in the order the shop saved (pg_product_more_images()), as the product page,
+// its JSON-LD and the product feeds give it, only files every visitor opens
+// (pg_product_pictures_open()) and pictures on another site. Product id =>
+// list of names; none under the Structured data switch turned off.
 function _pg_product_rss_galleries($product_ids)
 {
-    $ids = array();
-    foreach ((array)$product_ids as $id) {
-        if ((int)$id > 0) $ids[(int)$id] = (int)$id;
-    }
-    if (!$ids || !pg_feed_structured_data_on() || !function_exists('pg_files_public_sql')) {
+    if (!pg_feed_structured_data_on() || !function_exists('pg_files_public_sql')) {
         return array();
     }
+    $galleries = pg_product_more_images($product_ids);
+    if (!$galleries) return array();
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures.php');
-    $out = array();
-    foreach ((array)db_items(
-        "SELECT products_images_xref.product, products_images_xref.file_name
-         FROM products_images_xref
-         LEFT JOIN files ON files.name = products_images_xref.file_name
-         WHERE (products_images_xref.product IN (" . implode(', ', $ids) . "))
-             AND (products_images_xref.file_name != '')
-             AND (" . pg_product_picture_address_sql('products_images_xref.file_name') . " OR (" . pg_files_public_sql() . "))
-         ORDER BY products_images_xref.product ASC, products_images_xref.file_name ASC"
-    ) as $row) {
-        $out[(int)$row['product']][] = (string)$row['file_name'];
+    $open = pg_product_pictures_open(call_user_func_array('array_merge', array_values($galleries)));
+    $out  = array();
+    foreach ($galleries as $id => $names) {
+        $names = pg_product_pictures_keep_open($names, $open);
+        if ($names) $out[$id] = $names;
     }
     return $out;
 }
@@ -8695,7 +8898,6 @@ function _pg_build_catalog_item_rss_parts($page_id, $page_name, $widget)
 // the product's group is its category (pg_product_jsonld_category()).
 function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = false, $questions = array(), $category_root = 0)
 {
-    $currency_code = defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '';
     $description = pg_product_jsonld_description($product);
 
     $data = array(
@@ -8710,12 +8912,14 @@ function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = fals
     if (!empty($product['gtin']))   $data['gtin'] = $product['gtin'];
 
     // The offer price everybody gets is the price the page shows a visitor
-    // who is not signed in (get_discounted_product_prices(false)).
+    // who is not signed in (get_discounted_product_prices(false)); in a
+    // market it is the market's, in its currency.
     $offer_ends = array();
     $offer_prices = function_exists('get_discounted_product_prices') ? get_discounted_product_prices(false, $offer_ends) : array();
     $product_id = isset($product['id']) ? (int)$product['id'] : 0;
     $offer_price = (is_array($offer_prices) && isset($offer_prices[$product_id])) ? $offer_prices[$product_id] : null;
-    $price_cents = pg_product_jsonld_price_cents(isset($product['price']) ? $product['price'] : 0, $offer_price);
+    $price = pg_product_jsonld_price($product_id, isset($product['price']) ? $product['price'] : 0, $offer_price,
+        isset($offer_ends[$product_id]) ? $offer_ends[$product_id] : null, date('Y-m-d'));
 
     // A donation with an open amount has no price to name: no offer, rather
     // than one of 0.00.
@@ -8723,15 +8927,10 @@ function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = fals
         $data['offers'] = array(
             '@type'           => 'Offer',
             'url'             => $canonical_url,
-            'priceCurrency'   => $currency_code,
-            'price'           => sprintf('%01.2f', $price_cents / 100),
+            'priceCurrency'   => $price['currency'],
+            'price'           => sprintf('%01.2f', $price['cents'] / 100),
             'itemCondition'   => 'https://schema.org/NewCondition',
-            'availability'    => pg_product_jsonld_availability(
-                isset($product['inventory']) ? $product['inventory'] : 0,
-                isset($product['inventory_quantity']) ? $product['inventory_quantity'] : 0,
-                isset($product['backorder']) ? $product['backorder'] : 0
-            ),
-        );
+        ) + pg_product_jsonld_stock($product, date('Y-m-d'));
 
         // Google's merchant listing facts ride on the offer (shipping cost and
         // time, return policy). Site-wide values from Settings; nothing is added
@@ -8760,8 +8959,7 @@ function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = fals
     return pg_product_jsonld_apply_parts($data, array(
         'image'             => pg_product_jsonld_images($product_id, isset($product['image_name']) ? $product['image_name'] : ''),
         'category'          => pg_product_jsonld_category($product_id, $category_root),
-        'price_valid_until' => pg_product_jsonld_price_valid_until(isset($product['price']) ? $product['price'] : 0, $offer_price,
-            isset($offer_ends[$product_id]) ? $offer_ends[$product_id] : null, date('Y-m-d')),
+        'price_valid_until' => $price['valid_until'],
     ));
 }
 

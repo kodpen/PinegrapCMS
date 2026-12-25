@@ -18,6 +18,13 @@
  *                    again, and may still be said on a closed return
  *   action=label     a return label from the carrier label service of the
  *                    approval's carrier; its code becomes the return code
+ *   action=pieces    piece_<line>_<piece>: which pieces of a line come back
+ *                    (includes/fn/return_pieces.php)
+ *   action=received  the goods' stock as well: fit_<line>, fit_into_<line>,
+ *                    unfit_into_<line>, unfit_reason_<line>, a set's
+ *                    part_<line>_<product> (pg_return_stock_posted())
+ *   action=stock     the same fields of a return already received, with
+ *                    stock_seen (pg_return_stock_seen())
  *   action=refund    refund_amount, refund_method (driver, manual or credit),
  *                    refund_reference: the money back once the goods are here
  *
@@ -97,6 +104,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!pg_return_status_seen($shown, (string) $return['status'])) {
         $refuse('_error', lang('The return was changed in the meantime. Open it again.'));
+    }
+
+    // Where the goods of a received return went, said later or put right.
+    if ($action === 'stock') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+        $stocked = pg_return_stock_save($return_id, pg_return_stock_posted(pg_return_stock_lines($return), $_POST), (int) $user['id'],
+            array('seen' => is_string($_POST['stock_seen'] ?? null) ? $_POST['stock_seen'] : ''));
+
+        if (!$stocked['ok']) {
+            // What another person saved is shown, never this page's figures.
+            if ($stocked['code'] === 'changed') {
+                $liveform->mark_error('_error', h($stocked['error']));
+                go($here);
+            }
+
+            $refuse('_error', $stocked['error']);
+        }
+
+        $liveform->add_notice(h($stocked['texts'] ? implode(' ', $stocked['texts']) : lang('Saved. No stock had to be moved.')));
+        go($here);
     }
 
     // A return label for an approved request (pg_return_create_label()): the
@@ -198,6 +225,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         go($here);
     }
 
+    // Which pieces come back, said later or put right.
+    if ($action === 'pieces') {
+        $pieces_error = pg_return_pieces_save($return_id, $_POST, $shown);
+
+        if ($pieces_error !== '') {
+            $refuse('_error', $pieces_error);
+        }
+
+        $liveform->add_notice(h(lang('The pieces that come back were saved.')));
+        go($here);
+    }
+
     if (!isset($targets[$action])) {
         $refuse('_error', lang('Invalid request.'));
     }
@@ -243,6 +282,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
+    if ($to === 'received') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+        $options['stock'] = pg_return_stock_posted(pg_return_stock_lines($return), $_POST);
+    }
+
     $moved = pg_return_staff_move($return_id, $to, $options, (int) $user['id']);
 
     if (!$moved['ok']) {
@@ -264,13 +308,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $liveform->add_notice(h(lang('The parcel was recorded as sent back.')));
             break;
         case 'received':
-            $liveform->add_notice(h(lang('The goods were marked as received.')));
+            $liveform->add_notice(h(implode(' ', array_merge(array(lang('The goods were marked as received.')), $moved['stock']['texts']))));
             break;
         case 'closed':
             $liveform->add_notice(h(lang('The return was closed.')));
             break;
         case 'given_back':
-            $liveform->add_notice(h(lang('The goods were recorded as back with the customer. They can be returned again.')));
+            $liveform->add_notice(h(implode(' ', array_merge(array(lang('The goods were recorded as back with the customer. They can be returned again.')), $moved['stock']['texts']))));
             break;
     }
 
@@ -310,12 +354,22 @@ $form_keys = get_token_field() . '
 // The lines of the return, with what each one is in the order.
 $output_lines = '';
 
-foreach ($return['items'] as $item) {
+foreach (pg_return_pieces_lines($return['items']) as $item) {
+    $output_pieces = '';
+
+    foreach (pg_return_pieces_told($item) as $told) {
+        $output_pieces .= '<div class="small fg-secondary">' . h($told) . '</div>';
+    }
+
+    if (pg_return_pieces_unsaid($item)) {
+        $output_pieces .= '<div class="small fg-secondary">' . h(lang('Which of its pieces come back was not said.')) . '</div>';
+    }
+
     $line = isset($lines[(int) $item['order_item_id']]) ? $lines[(int) $item['order_item_id']] : null;
 
     $output_lines .= '
                             <tr>
-                                <td class="text-break" style="min-width:6.5rem">' . h((string) $item['name']) . (($line && ($line['code'] !== '')) ? '<div class="small fg-secondary">' . h($line['code']) . '</div>' : '') . '</td>
+                                <td class="text-break" style="min-width:6.5rem">' . h((string) $item['name']) . (($line && ($line['code'] !== '')) ? '<div class="small fg-secondary">' . h($line['code']) . '</div>' : '') . $output_pieces . '</td>
                                 <td class="text-end">' . ($line ? (int) $line['quantity'] : '') . '</td>
                                 <td class="text-end fw-semibold">' . (int) $item['quantity'] . '</td>
                                 <td class="text-end">' . ($line ? h(pg_return_money_text($line['price'], $order ? $order : null)) : '') . '</td>
@@ -347,6 +401,36 @@ $field_value = function ($field, $default) use ($liveform) {
 };
 
 $output_forms = '';
+
+// Where the goods go when they are back, or went (includes/fn/returns_stock.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock_form.php');
+$stock_open = pg_return_stock_open($return);
+$stock_lines = ($stock_open || in_array('received', $actions, true)) ? pg_return_stock_lines($return) : array();
+$stock_locations = pg_stock_has_locations() ? pg_stock_locations() : array();
+// The lines whose pieces carry their own texts and do not all come back.
+// A refused save shows the ticks as they were sent.
+$output_choose = '';
+$ticked_kept = $liveform->field_in_session('pieces_form');
+
+foreach (pg_return_pieces_choosable($return) as $choosable) {
+    $output_choose .= '
+                        <div class="mb-5"><div class="text-break">' . h((string) $choosable['name']) . ' × ' . (int) $choosable['quantity'] . '</div>'
+        . pg_return_pieces_form_html($choosable, $ticked_kept ? pg_return_pieces_kept($choosable, $liveform) : $choosable['pieces'], true) . '</div>';
+}
+
+$output_choose = ($output_choose !== '') ? '
+            <div class="card mb-7">
+                <div class="card-header bg-reset border-0 pg-title-section">' . h(lang('Pieces that come back')) . '</div>
+                <div class="card-body">
+                    <form method="post" action="view_return.php">
+                        ' . $form_keys . '
+                        <input type="hidden" name="pieces_form" value="1">
+                        ' . $output_choose . '
+                        <button type="submit" name="action" value="pieces" class="pg-button pg-button-quiet">' . h(lang('Save')) . '</button>
+                    </form>
+                </div>
+            </div>' : '';
 
 // Approve or reject a request.
 if (in_array('approved', $actions, true)) {
@@ -480,7 +564,8 @@ if (in_array('shipped', $actions, true) || in_array('received', $actions, true))
     $output_received = in_array('received', $actions, true) ? '
                     <form method="post" action="view_return.php">
                         ' . $form_keys . '
-                        <button type="submit" name="action" value="received" class="btn btn-solid theme-primary" data-confirm-content="' . h(lang('The goods of this return will be marked as received.')) . '"><i class="bi bi-box-seam me-1" aria-hidden="true"></i>' . h(lang('Mark the Goods Received')) . '</button>
+                        ' . pg_return_stock_fields_html($stock_lines, $stock_locations, $field_value) . '
+                        <button type="submit" name="action" value="received" class="btn btn-solid theme-primary text-wrap" data-confirm-content="' . h(lang('The goods of this return will be marked as received.')) . '"><i class="bi bi-box-seam me-1" aria-hidden="true"></i>' . h(lang('Mark the Goods Received')) . '</button>
                     </form>' : '';
 
     $output_forms .= '
@@ -493,6 +578,13 @@ if (in_array('shipped', $actions, true) || in_array('received', $actions, true))
                     ' . $output_received . '
                 </div>
             </div>';
+}
+
+if ($stock_open) {
+    $stock_refused = (bool) array_filter(array_keys($stock_lines), function ($id) use ($liveform) {
+        return $liveform->field_in_session('unfit_reason_' . $id);
+    });
+    $output_forms .= pg_return_stock_card_html($stock_lines, $stock_locations, $field_value, $form_keys, $stock_refused);
 }
 
 // The request's return labels, and the button that makes one: shown while a
@@ -955,6 +1047,7 @@ echo
                 </div>
             </div>
             ' . $output_subscriptions . '
+            ' . $output_choose . '
             ' . $output_forms . '
         </div>
         <div class="col-12 lg:col-4 2xl:col-3 order-2">

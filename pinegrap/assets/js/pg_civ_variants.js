@@ -710,6 +710,16 @@
                     if (String(productId) !== currentPid || asked !== refreshes) return;
                     if (!json || json.status !== 'success' || !json.product) return;
                     var p = json.product;
+                    // In a market the page's bare amounts are the market's,
+                    // the answer's stay in the base currency.
+                    if (data.market_prices) {
+                        (data.products || []).forEach(function (row) {
+                            if (String(row.id) !== String(productId)) return;
+                            ['price', 'price_cents', 'price_decimal', 'original_price', 'original_price_cents', 'discount_amount'].forEach(function (field) {
+                                if (field in row) p[field] = row[field]; else delete p[field];
+                            });
+                        });
+                    }
                     // out_of_stock_message is the raw rich-text column, sent
                     // whatever the stock; the element bound to it shows the
                     // notice, which is empty while the variant is in stock.

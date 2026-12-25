@@ -4,7 +4,7 @@ description: How a signed-in session is bound to its auth_tokens row (selector k
 ---
 
 ## What is the binding?
-- `pg_login_set_device_cookie()` mints the sign-in cookie's token (`platform/sign-in-cookie-per-install.md`) and calls `pg_session_bind_token($selector, $user_id)`: the selector and the account it was minted for are kept in `$_SESSION['software']['auth_selector']` / `auth_user_id`. The remember-me paths (`initialize_user()` in `includes/fn/auth.php` and in `get_file.php`) bind the selector they just verified.
+- `pg_login_set_device_cookie()` mints the sign-in cookie's token (`platform/sign-in-cookie-per-install.md`; no cookie for a form's own sign-in, `form-account-shared-device.md`) and calls `pg_session_bind_token($selector, $user_id)`: the selector and the account it was minted for are kept in `$_SESSION['software']['auth_selector']` / `auth_user_id`. The remember-me paths (`initialize_user()` in `includes/fn/auth.php` and in `get_file.php`) bind the selector they just verified.
 - Helpers live in `includes/authentication.php` because `get_file.php` shares them; tests in `tests/session_token_binding_test.php`.
 
 ## What ends a session on the server?

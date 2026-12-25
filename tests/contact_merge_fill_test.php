@@ -195,7 +195,7 @@ function test_contact_merge_deletes_last()
 		$last = (int) $at;
 	}
 
-	pg_assert_contains('pg_contact_merge_addressed(pg_contact_merge_reread($contacts))', pg_test_function_source('merge_contacts'), 'the rows are read again under the lock');
+	pg_assert_contains('$contacts = pg_contact_merge_reread($contacts);', pg_test_function_source('merge_contacts'), 'the rows are read again under the lock');
 }
 
 // A commission names its affiliate by the code, not by a contact id, so a

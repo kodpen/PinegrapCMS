@@ -571,6 +571,11 @@ function ws_flow_condition_value_holds($rule, $values, $graph = array(), $field 
         if ($same !== null) {
             $holds = ($op === 'eq') ? ($holds || $same) : (($op === 'neq') ? ($holds && !$same) : $holds);
         }
+
+        // One of a few values (where a record came from) is said by its label.
+        $labels = ws_flow_condition_value_labels((string) $rule['ref'], $graph);
+        $current = (string) ($labels[$current] ?? $current);
+        $shown = in_array($op, array('eq', 'neq'), true) ? (string) ($labels[$shown] ?? $shown) : $shown;
     }
 
     $said = trim(ws_flow_condition_value_name((string) $rule['ref'], $graph) . ' ' . (ws_scheduled_operators()[$op] ?? $op) . ' ' . $shown);
@@ -579,6 +584,35 @@ function ws_flow_condition_value_holds($rule, $values, $graph = array(), $field 
         : lang(array('string' => 'The condition did not hold: {var:1} (it was "{var:2}").', 'vars' => array($said, $current)));
 
     return array('holds' => $holds, 'text' => $text);
+}
+
+/**
+ * The labels of a value of the start that is one of a few (values of
+ * ws_flow_event_outputs()); none for any other value. Pure.
+ *
+ * @param string $ref   {{trigger.<field>}} or any other reference
+ * @param array  $graph
+ * @return array value => label
+ */
+function ws_flow_condition_value_labels($ref, $graph)
+{
+    if (!function_exists('ws_flow_event_outputs') || (preg_match('/^\{\{trigger\.([a-z_][a-z0-9_]{0,31})\}\}$/', trim((string) $ref), $match) !== 1)) {
+        return array();
+    }
+
+    foreach ((array) ($graph['nodes'] ?? array()) as $node) {
+        if ((string) ($node['kind'] ?? '') !== 'event') {
+            continue;
+        }
+
+        foreach ((array) (ws_flow_event_outputs()[(string) ($node['config']['event'] ?? '')] ?? array()) as $output) {
+            if ($output['key'] === $match[1]) {
+                return (array) ($output['values'] ?? array());
+            }
+        }
+    }
+
+    return array();
 }
 
 /**

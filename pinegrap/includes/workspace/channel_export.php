@@ -956,7 +956,7 @@ function ws_channel_export_print_message($message, $time_format)
         $html .= '<div class="thread"><div class="thread-title">' . h(lang(array('string' => 'Discussion: {var:1}', 'vars' => (string) $message['discussion']['title']))) . '</div>';
 
         foreach ($message['discussion']['messages'] as $reply) {
-            $html .= ws_channel_export_print_message($reply, 'd.m.Y H:i');
+            $html .= ws_channel_export_print_message($reply, 'd.m.Y ' . pg_time_format_code());
         }
 
         $html .= '</div>';

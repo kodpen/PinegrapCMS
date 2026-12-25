@@ -244,6 +244,29 @@ function pg_minimum_order_posted($value)
 }
 
 /**
+ * Why a minimum typed on the edit screen is refused, '' when it is taken: an
+ * amount the setting cannot hold, or a fraction in a shop whose currency has
+ * no decimals. A fraction stored before may be saved again. Plain text.
+ *
+ * @param int|null $minor  pg_minimum_order_posted()
+ * @param int      $stored the group's minimum now, minor units
+ * @return string
+ */
+function pg_minimum_order_refusal($minor, $stored = 0)
+{
+    $code = pg_shop_currency_code();
+
+    if ($minor === null) {
+        return lang(array(
+            'string' => 'Enter a minimum order value from {var:1} to {var:2}, or leave it empty for no minimum.',
+            'vars'   => array(pg_format_number(pg_shop_money_step() / 100, pg_currency_decimals($code)), pg_format_number(PG_MINIMUM_ORDER_MAX / 100, 0)),
+        ));
+    }
+
+    return pg_money_fraction_refusal(lang('Minimum order value'), $minor, $code, $stored);
+}
+
+/**
  * The map in the new base while or after the shop moves to it: an amount the
  * copy taken at the opening has is converted, another was saved since. Pure.
  *
@@ -504,7 +527,7 @@ function pg_minimum_order_card($liveform)
                                             <label for="minimum_order" class="form-label">' . lang('Minimum order value') . '</label>
                                             <div class="input-group">
                                                 <span class="input-group-text">' . BASE_CURRENCY_SYMBOL . '</span>
-                                                ' . $liveform->output_field(array('type' => 'text', 'name' => 'minimum_order', 'id' => 'minimum_order', 'inputmode' => 'decimal', 'class' => 'form-control', 'aria-describedby' => 'minimum_order_help') + pg_money_mask_attributes()) . '
+                                                ' . $liveform->output_field(array('type' => 'text', 'name' => 'minimum_order', 'id' => 'minimum_order', 'inputmode' => 'decimal', 'class' => 'form-control', 'aria-describedby' => 'minimum_order_help') + pg_money_box_mask(pg_shop_currency_code())) . '
                                             </div>
                                         </div>
                                         <div class="col-12">

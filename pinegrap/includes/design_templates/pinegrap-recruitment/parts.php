@@ -622,7 +622,7 @@ $salary_guide = function ($id, $words, $button, $href) use ($el, $heading, $para
         $fx($el('tbody', '', lang('Table Body'), $rows), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 500, 'stagger' => 90)),
     ));
     $note = function ($icon_name, $text) use ($el, $icon, $span) {
-        return $el('li', 'd-inline-flex align-items-center gap-2', lang('Item'), array($icon($icon_name, 'text-primary'), $span($text, '', lang('Text'))));
+        return $el('li', 'd-inline-flex align-items-center gap-2', lang('List Item'), array($icon($icon_name, 'text-primary'), $span($text, '', lang('Text'))));
     };
     return $el('section', 'py-5 bg-body-tertiary', lang('Recruitment Salary Guide'), array(
         $container(array(

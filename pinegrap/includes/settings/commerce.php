@@ -90,6 +90,18 @@ if (pg_schema_has('config_text')) {
     );
 }
 
+// What a customer may do with an order from their account
+// (includes/fn/customer_order_switches.php): two config_text rows, saved only
+// when drawn (customer_order_switches_card).
+$customer_order_rows = '';
+
+if (pg_schema_has('config_text')) {
+    $customer_order_rows = pg_commerce_settings_group(lang('Returns and cancellation')) . '
+                    <input type="hidden" name="customer_order_switches_card" value="1"/>'
+        . pg_commerce_settings_switch('customer_returns', pg_customer_returns_on(), lang('Customers can ask for a return from their account'), lang('The order page offers it once the goods have left, until the withdrawal period ends. You answer each request on Returns.'))
+        . pg_commerce_settings_switch('customer_order_cancel', pg_customer_cancel_on(), lang('Customers can cancel an order that has not shipped'), lang('The order page then shows a cancel form. You can cancel an order from the panel either way.'));
+}
+
 // The four labels a product may fill in, numbered as the product form shows
 // them.
 $store_custom_fields = '';
@@ -147,6 +159,7 @@ $commerce_parts['store'] = array('html' => '
                             <option value="UPC"'     . ($barcode_default_type === 'UPC'     ? ' selected' : '') . '>UPC-A</option>
                         </select>
                     </div>' . $store_custom_fields
+                    . $customer_order_rows
                     . (($pack_before_label_row !== '') ? pg_commerce_settings_group(lang('Labels')) . $pack_before_label_row : '') . '
                 </div>
             </div>
@@ -798,7 +811,7 @@ if ($product_feeds_markets) {
                     <div class="pg-f-md">
                         <label for="product_feed_market_id" class="form-label">' . lang('Prices in') . '</label>
                         <select name="product_feed_market_id" id="product_feed_market_id" class="form-control" aria-describedby="product_feed_market_id_help">' . $product_feeds_market_options . '</select>
-                        <div class="form-text" id="product_feed_market_id_help">' . lang('In a market, every feed gives its currency and the price the cart there charges: the fixed price, else the converted and rounded one.') . '</div>
+                        <div class="form-text" id="product_feed_market_id_help">' . lang('In a market, every feed gives its currency and the price the cart there charges: the fixed price, else the converted and rounded one.') . ' ' . lang('The links of such a feed open the page in that market\'s country, so it shows the same price.') . '</div>
                     </div>';
 }
 $product_feeds_in_dialog = !empty($pg_settings_in_dialog);

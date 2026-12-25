@@ -253,7 +253,7 @@ $visit_missing = lang('This visit request could not be found, or it is not yours
 // own page.
 $grade_link_nodes = array();
 foreach ($grade_titles as $title) {
-    $grade_link_nodes[] = $el('li', '', lang('Item'), array(
+    $grade_link_nodes[] = $el('li', '', lang('List Item'), array(
         $link($title, '{{page:visit_request}}?' . $query(array('grade' => $title)), 'link-primary fw-semibold text-decoration-none'),
     ));
 }

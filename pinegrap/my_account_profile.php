@@ -159,7 +159,7 @@ if (!$_POST) {
                         SUM(CASE WHEN " . pg_contact_refused_sql() . " THEN 1 ELSE 0 END) AS refused,
                         SUM(CASE WHEN opt_in = '1' THEN 1 ELSE 0 END) AS opted_in
                     FROM contacts
-                    WHERE email_address = '" . e($user_email) . "'")
+                    WHERE " . pg_email_address_sql('email_address', $user_email))
                 : array();
             $pg_opt_in = pg_my_account_profile_new_contact_opt_in($pg_address['refused'] ?? 0, $pg_address['opted_in'] ?? 0);
 

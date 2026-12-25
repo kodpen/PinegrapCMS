@@ -110,6 +110,45 @@ function erp_stock_count_line_made($moved, $product_id, $system, $diff)
 }
 
 /**
+ * What a count's line changes (open) or changed (applied): the count moved by
+ * what was sold or received since the line was counted, and on an applied
+ * count what the stock history says was written. The screen and the API read
+ * it here. Pure.
+ *
+ * @param array      $item     erp_stock_count_items() row
+ * @param bool       $applied  the count has been applied
+ * @param bool       $bundle   pg_bundle_ids_among() names the product
+ * @param array|null $moved    erp_stock_count_moved(), null on an open count
+ * @return array ['skip' (erp_stock_count_line_skip(), '' when the line counts),
+ *               'system' (the stock before the change), 'diff', 'note']
+ */
+function erp_stock_count_line_change($item, $applied, $bundle, $moved)
+{
+    $product_id = (int) $item['product_id'];
+    $system = $applied ? (int) $item['system_before'] : (int) $item['inventory_quantity'];
+
+    // A product that stopped tracking stock or became a bundle while the
+    // count was open is not applied: it has no difference to set. One the
+    // apply did change shows it, whatever became of it since.
+    $skip = isset($moved[$product_id]) ? '' : erp_stock_count_line_skip((string) $item['inventory'] === '1', $bundle);
+
+    if ($skip !== '') {
+        return array('skip' => $skip, 'system' => $system, 'diff' => 0, 'note' => '');
+    }
+
+    $scan_stock = erp_stock_count_line_scan_stock($item);
+    $diff = erp_stock_count_target((int) $item['counted'], $scan_stock, $system) - $system;
+    $note = '';
+
+    if ($applied) {
+        list($diff, $note) = erp_stock_count_line_made($moved, $product_id, $system, $diff);
+        $note = (($note === '') && ($scan_stock !== null)) ? erp_stock_count_applied_note((int) $item['counted'], $system + $diff) : $note;
+    }
+
+    return array('skip' => '', 'system' => $system, 'diff' => $diff, 'note' => $note);
+}
+
+/**
  * The corrections that would undo somebody else's read: a box the operator
  * changed whose line no longer holds the figure the box showed. Pure.
  *

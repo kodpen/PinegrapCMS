@@ -405,6 +405,7 @@ function ws_direct_action_classes()
         'ws_file_office'       => 'message',
         'ws_file_office_save'  => 'message',
         'ws_file_text'         => 'message',
+        'ws_file_text_save'    => 'message',
         'ws_file_history'      => 'message',
         'ws_channel_files'     => 'message',
         'ws_saved_replies'     => 'message',

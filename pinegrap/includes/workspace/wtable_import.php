@@ -724,32 +724,6 @@ function ws_wtable_import_filled($row, $map, $cells)
 }
 
 /**
- * A value read from a file as UTF-8: one that is not UTF-8 is taken to be
- * the Windows Turkish code page, which Turkish Excel writes its "CSV
- * (comma delimited)" in (ISO-8859-9 where mbstring lacks it; the two
- * differ only in 0x80-0x9F). Pure.
- *
- * @param mixed $value
- * @return string
- */
-function ws_wtable_import_utf8($value)
-{
-    $value = (string) $value;
-
-    if (mb_check_encoding($value, 'UTF-8')) {
-        return $value;
-    }
-
-    static $encoding = null;
-
-    if ($encoding === null) {
-        $encoding = in_array('windows-1254', array_map('strtolower', mb_list_encodings()), true) ? 'Windows-1254' : 'ISO-8859-9';
-    }
-
-    return (string) mb_convert_encoding($value, 'UTF-8', $encoding);
-}
-
-/**
  * A file's bytes as UTF-8 text when they start with a UTF-16 byte order
  * mark (FF FE little-endian, FE FF big-endian), the mark left out; null
  * for any other bytes. Pure.
@@ -776,9 +750,9 @@ function ws_wtable_import_utf16($bytes)
 /**
  * A CSV or spreadsheet file as a table of trimmed values, blank lines
  * dropped: a spreadsheet through the product import's reader, a CSV with
- * the separator its first line uses most, values not in UTF-8 read as the
- * Turkish code page (ws_wtable_import_utf8()). Reads one line more than
- * $max so that a longer file is told (more).
+ * the separator its first line uses most, a file not in UTF-8 read in the
+ * code page of the site's own language (pg_csv_utf8_handle()). Reads one line
+ * more than $max so that a longer file is told (more).
  *
  * The one reader of a table file: the bulk product drafts read through it
  * too (ws_bulk_file_table()), capped at a product card's rows.
@@ -843,18 +817,11 @@ function ws_wtable_import_file_table($path, $file_name, $max, $sheet = 0)
 
     $handle = @fopen($csv, 'rb');
 
-    // A CSV in the code page of Japan, China, Korea or Thailand, too: told
-    // from the whole file, as one value of it says nothing.
-    if ($handle && !$copy && (($country = pg_csv_handle_country_encoding($handle)) !== '')) {
-        $text = pg_csv_country_utf8((string) stream_get_contents($handle), $country);
-        fclose($handle);
-        $handle = @fopen('php://temp', 'w+');
-        $written = $handle && pg_stream_write_all($handle, $text);
-        $handle && rewind($handle);
-
-        if (!$written) {
-            return $fail(lang('The file could not be read.'));
-        }
+    // A CSV that is not UTF-8 is read in the code page its bytes and the
+    // site's own language say, told from the whole file, as one value of it
+    // says nothing.
+    if ($handle) {
+        $handle = pg_csv_utf8_handle($handle);
     }
 
     if (!$handle) {
@@ -888,7 +855,7 @@ function ws_wtable_import_file_table($path, $file_name, $max, $sheet = 0)
     $more = false;
 
     while (($row = fgetcsv($handle, 0, $separator, '"', '\\')) !== false) {
-        $row = array_map('trim', array_map('ws_wtable_import_utf8', (array) $row));
+        $row = array_map('trim', array_map('strval', (array) $row));
         // Off again is the apostrophe a CSV download puts before a heading or
         // text that starts like a formula, so +90 532... comes back as stored.
         $row = array_map('trim', array_map('pg_csv_formula_unguard', $row));

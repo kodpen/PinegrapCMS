@@ -9,7 +9,8 @@
  * key at the playhead (its fields, its ease, remove) or a button that adds
  * one; dragging a layer on the stage while the playhead stands away from 0
  * sets its place at that moment; a diamond per key on the layer's track
- * (a press seeks to it, a drag moves it, Delete removes it); the path the
+ * (a press seeks to it, a drag moves it, Delete removes it) and the curve
+ * of an eased span between two keys behind them; the path the
  * layer's centre takes, drawn over the stage; Attach to, first on one
  * layer's tab, naming the layer or group whose motion the layer takes
  * (M.attachTargets()), and with a group picked a line saying how a layer
@@ -42,6 +43,14 @@
     // panel's percentage label, is another function).
     function lanePos(ms, end) {
         return (100 * Math.max(0, Math.min(end, ms)) / end) + '%';
+    }
+
+    // A choice drawn as a select shows its first option when none is
+    // chosen, and choosing that one then says nothing: off, it stays empty.
+    function unpicked(choice, off) {
+        if (off && (choice.selectedIndex >= 0)) {
+            choice.selectedIndex = -1;
+        }
     }
 
     Editor.prototype.keyNow = function () {
@@ -150,6 +159,7 @@
                 self.seek(self.motionStart() + keys[n].t);
                 self.renderPanel();
             });
+            unpicked(list, i < 0);
             body.appendChild(X.part(t('keysList'), [list]));
         }
 
@@ -166,6 +176,10 @@
             links.push(this.keyFields(body, l, keys[i]));
         }
 
+        if (keys.length > 1) {
+            this.keysEaseAll(body, l, keys);
+        }
+
         if (keys.length) {
             links.push(el('button', { type: 'button', class: 'pgie-link', text: t('keysClear'), onclick: function () {
                 self.editKeys(l.id, function () { return []; });
@@ -176,6 +190,21 @@
         if (links.length) {
             body.appendChild(X.part(null, [el('div', { class: 'pgie-actions pgie-mstart' }, links)]));
         }
+    };
+
+    // One ease for every key of l (a layer or a picked group), one undo
+    // step; the one they share is chosen, none while they differ. The first
+    // key has nothing before it to ease from: it does not count there.
+    Editor.prototype.keysEaseAll = function (body, l, keys) {
+        var self = this, now = keys.slice(1).reduce(function (e, k) { return (e === k.ease) ? e : ''; }, keys[1].ease);
+        var pick = X.choice(t('keysEaseAll'), M.MOTION_EASES.map(function (ease) { return [ease, t('motionEase_' + ease)]; }), now, function (ease) {
+            self.editKeys(l.id, function (list) {
+                return list.map(function (k) { return Object.assign({}, k, { ease: ease }); });
+            });
+        });
+
+        unpicked(pick, !now);
+        body.appendChild(X.part(t('keysEaseAll'), [pick]));
     };
 
     // A picked group whose members move on keys of their own: one line
@@ -423,11 +452,55 @@
 
     // ---- diamonds on the tracks ----
 
-    Editor.prototype.keyDiamonds = function (lane, l, end, on) {
-        var self = this;
+    // The diamond at ms: how it is moved, and the ease of the span that
+    // ends at it, for the tooltip and a screen reader.
+    function diamondLabel(keys, ms) {
+        var span = M.keyEases(keys).filter(function (s) { return s.to === ms; })[0];
 
-        M.keyList(l).forEach(function (k) {
-            var label = t('keysDiamond').replace('{time}', seconds(k.t));
+        return t(span ? 'keysDiamondEased' : 'keysDiamond').replace('{time}', seconds(ms)).replace('{ease}', span ? t('motionEase_' + span.ease) : '');
+    }
+
+    // The eased spans of keys on a lane, each its ease's own curve from key
+    // to key (the diamonds name it); an even span has none.
+    function drawEases(lane, keys, end, on) {
+        (lane.pgEases || []).forEach(function (n) { n.remove(); });
+
+        lane.pgEases = M.keyEases(keys).map(function (s) {
+            var svg = document.createElementNS(SVGNS, 'svg'), at = [], i;
+
+            for (i = 0; i <= 40; i++) {
+                at.push((i / 40 * 100).toFixed(1) + ',' + (100 - 100 * M.easeAt(s.ease, i / 40)).toFixed(1));
+            }
+
+            svg.setAttribute('class', 'pgie-trease' + (on ? ' on' : ''));
+            svg.setAttribute('data-ease', s.ease);
+            svg.setAttribute('viewBox', '0 0 100 100');
+            svg.setAttribute('preserveAspectRatio', 'none');
+            svg.setAttribute('aria-hidden', 'true');
+            svg.style.left = lanePos(s.from, end);
+            svg.style.width = lanePos(s.to - s.from, end);
+
+            // The line on a wider one in the lane's ground: read over a bar.
+            ['pgie-trease-bg', 'pgie-trease-line'].forEach(function (c) {
+                var line = document.createElementNS(SVGNS, 'polyline');
+
+                line.setAttribute('class', c);
+                line.setAttribute('points', at.join(' '));
+                svg.appendChild(line);
+            });
+            lane.appendChild(svg);
+
+            return svg;
+        });
+    }
+
+    Editor.prototype.keyDiamonds = function (lane, l, end, on) {
+        var self = this, keys = M.keyList(l);
+
+        drawEases(lane, keys, end, on);
+
+        keys.forEach(function (k) {
+            var label = diamondLabel(keys, k.t);
             var d = el('button', { type: 'button', class: 'pgie-trkey' + (on ? ' on' : ''), style: 'left: ' + lanePos(k.t, end), title: label, 'aria-label': label });
 
             d.addEventListener('pointerdown', function (e) {
@@ -448,7 +521,7 @@
     // A press seeks to the key and selects its layer; a drag moves the key
     // in time, one change on release.
     Editor.prototype.diamondDown = function (e, d, l, k, end) {
-        var self = this, width = d.parentNode.getBoundingClientRect().width, x0 = e.clientX, to = k.t, moved = false;
+        var self = this, width = d.parentNode.getBoundingClientRect().width, x0 = e.clientX, to = k.t, moved = false, keys;
 
         if ((e.button > 0) || !(width > 0)) {
             return;
@@ -484,7 +557,9 @@
 
             to = Math.max(0, Math.min(end, Math.round((k.t + (ev.clientX - x0) / width * end) / step) * step));
             d.style.left = lanePos(to, end);
-            d.title = t('keysDiamond').replace('{time}', seconds(to));
+            keys = M.keyMove(M.keyList(l), k.t, to, end);
+            d.title = diamondLabel(keys, to);
+            drawEases(d.parentNode, keys, end, d.classList.contains('on'));
             self.seek(self.motionStart() + to);
         };
 
@@ -572,9 +647,10 @@
     // (renderSelection() draws them at rest, one per selected layer in
     // order): a CSS translate beside the box's own rotate. A moved box
     // hides its handles: they resize and turn the layer at rest, which
-    // would jump to the pointer; a press inside it sets a key.
+    // would jump to the pointer; a press inside it sets a key. A picked
+    // group's own box goes round its layers where they show.
     Editor.prototype.keySelShift = function () {
-        var self = this, boxes = this.selEl ? this.selEl.querySelectorAll('.pgie-selbox') : [], picked = this.selected(), end = this.motionEnd();
+        var self = this, boxes = this.selEl ? this.selEl.querySelectorAll('.pgie-selbox:not(.pgie-grpsel)') : [], picked = this.selected(), end = this.motionEnd();
 
         Array.prototype.forEach.call(boxes, function (b, i) {
             var l = picked[i], st = (l && (self.time !== null)) ? M.groupMotionAt(self.doc.layers, l, self.motionNow(), end) : null;
@@ -584,6 +660,30 @@
             b.style.translate = moved ? (st.x * self.view.k) + 'px ' + (st.y * self.view.k) + 'px' : '';
             b.classList.toggle('pgie-selmoved', moved);
         });
+
+        this.keyGroupBox(end);
+
+        // The bar over the object stands over the boxes where they are now;
+        // while playing it waits where it was.
+        if (!this.playing && this.actWrap && this.actWrap.classList.contains('pgie-actobj') && this.actWrap.classList.contains('on')) {
+            this.placeObjectBar();
+        }
+    };
+
+    Editor.prototype.keyGroupBox = function (end) {
+        var d = this.selEl ? this.selEl.querySelector('.pgie-grpsel') : null, gid = d ? M.groupPicked(this.doc.layers, this.sel) : '';
+        var at = (gid && (this.time !== null)) ? M.groupBoxAt(this.doc.layers, gid, this.motionNow(), end) : null;
+        var b = at || (gid ? M.groupBox(this.doc.layers, gid) : null), v = this.view, vr = this.viewRect();
+
+        if (!b) {
+            return;
+        }
+
+        d.style.left = (v.x + (b.x - vr.x) * v.k) + 'px';
+        d.style.top = (v.y + (b.y - vr.y) * v.k) + 'px';
+        d.style.width = (b.w * v.k) + 'px';
+        d.style.height = (b.h * v.k) + 'px';
+        d.classList.toggle('pgie-selmoved', !!at);
     };
 
     Editor.inits.push(function () {

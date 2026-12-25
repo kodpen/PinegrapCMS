@@ -90,6 +90,49 @@ function test_event_tickets_page_guest_name_from_the_product_form()
 	)), 'no name asked');
 }
 
+/** A unit's answers by variable name, mapped to no contact field: the panel offers that on site forms only. */
+function _event_tickets_page_answers(array $answers)
+{
+	$rows = array();
+
+	foreach ($answers as $name => $data) {
+		$rows[] = array('name' => $name, 'data' => $data, 'contact_field' => '');
+	}
+
+	return $rows;
+}
+
+function test_event_tickets_page_guest_name_from_two_name_fields()
+{
+	foreach (array(
+		array('first_name' => 'Anna', 'last_name' => 'Müller'),
+		array('last_name' => 'Müller', 'first_name' => 'Anna'),
+		array('First Name' => 'Anna', 'Last Name' => 'Müller'),
+		array('attendee-firstname' => 'Anna', 'attendee-surname' => 'Müller'),
+		array('vorname' => 'Anna', 'nachname' => 'Müller'),
+		array('nom' => 'Müller', 'prénom' => 'Anna'),
+		array('Adı' => 'Anna', 'Soyadı' => 'Müller'),
+		array('nombre' => 'Anna', 'apellidos' => 'Müller'),
+		array('ad' => 'Anna', 'soyad' => 'Müller'),
+	) as $answers) {
+		pg_assert_same('Anna Müller', pg_event_ticket_guest_name(_event_tickets_page_answers($answers)), implode(', ', array_keys($answers)));
+	}
+
+	pg_assert_same('Anna', pg_event_ticket_guest_name(_event_tickets_page_answers(array('first_name' => 'Anna', 'last_name' => ''))), 'one of the two answered');
+	pg_assert_same('Anna Müller', pg_event_ticket_guest_name(_event_tickets_page_answers(array('name_surname' => 'Anna Müller'))), 'both in one field');
+	pg_assert_same('Anna Müller', pg_event_ticket_guest_name(_event_tickets_page_answers(array('nombre_y_apellidos' => 'Anna Müller'))), 'both in one field, Spanish');
+}
+
+function test_event_tickets_page_guest_name_is_no_firm_and_no_other_answer()
+{
+	pg_assert_same('Anna Müller', pg_event_ticket_guest_name(_event_tickets_page_answers(array(
+		'company_name' => 'Ice Ltd', 'attendee_email' => 'anna@example.com', 'guest_diet' => 'Vegan', 'attendee_name' => 'Anna Müller',
+	))), 'the firm, the address and the diet asked before the name');
+	pg_assert_same('', pg_event_ticket_guest_name(_event_tickets_page_answers(array('company_name' => 'Ice Ltd', 'emergency_contact_name' => 'Tom'))), 'only names that are not the guest\'s');
+	pg_assert_same('Anna Müller', pg_event_ticket_guest_name(_event_tickets_page_answers(array('attendee' => 'Anna Müller'))), 'the field is the guest');
+	pg_assert_same('Anna Müller', pg_event_ticket_guest_name(_event_tickets_page_answers(array('guest_1' => 'Anna Müller'))), 'a numbered guest');
+}
+
 function test_event_tickets_page_when_in_the_site_date_format()
 {
 	$event = array('all_day' => '0', 'start_date_and_time' => '2026-12-04 20:00:00', 'end_date_and_time' => '2026-12-04 23:00:00',

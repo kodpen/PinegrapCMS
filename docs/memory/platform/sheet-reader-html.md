@@ -16,7 +16,7 @@ module: sheet_read
 - Dates and amounts stay text: the bank import reads them as it reads a CSV's (`erp/erp-bank-statements.md`), and cuts the title block as for every format.
 
 ## Which charset?
-- `pg_sheet_html_charset()` follows the incoming mail's order: the byte order mark (UTF-8, UTF-16LE/BE); then UTF-8 when the file holds an 8-bit byte and is wholly valid UTF-8; then a meta tag's `charset=` in the first 8 KB; else `pg_mail_charset_to_utf8($text, '')`: valid UTF-8 kept, anything else Windows-1254.
+- `pg_sheet_html_charset()` follows the incoming mail's order: the byte order mark (UTF-8, UTF-16LE/BE); then UTF-8 when the file holds an 8-bit byte and is wholly valid UTF-8; then a meta tag's `charset=` in the first 8 KB; else `pg_mail_charset_to_utf8($text, '')`: valid UTF-8 kept, anything else in the code page of the site's own language (`core/text-file-code-pages.md`).
 - A meta naming UTF-16/UTF-32 in a file without a mark is read as UTF-8 (the meta was readable as ASCII). Only a 7-bit file follows its meta whatever it says (UTF-7, ISO-2022-JP).
 - Why: Windows-1254 Turkish is in practice never valid UTF-8, while a file converted to UTF-8 often keeps its template's old `windows-1254` meta, which read "Açıklama" as mojibake. The decision: `sheet-reader-html-table.md`. The mail parser (`mail_parse.php`) writes the same rule; no shared function yet (#16445).
 - The UTF-8 text is handed to libxml with every non-ASCII character as a character reference and the meta tags' charset renamed, so libxml's own encoding guess cannot change a letter.

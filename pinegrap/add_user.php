@@ -275,7 +275,7 @@ if (!$_POST) {
     validate_token_field();
 
     $_POST['username'] = trim($_POST['username'] ?? '');
-    $_POST['email'] = trim($_POST['email'] ?? '');
+    $_POST['email'] = pg_email_address_pasted(trim($_POST['email'] ?? ''));
 
     // Only a whole number from 0 to 3 is a role: text such as 'abc' would
     // cast to 0 (administrator). A form that sends no role creates a user.

@@ -780,7 +780,7 @@ function pg_delivery_problem_days_text($days)
  */
 function pg_delivery_problem_recipient(array $row)
 {
-    $name = trim(trim((string) ($row['ship_to_first_name'] ?? '')) . ' ' . trim((string) ($row['ship_to_last_name'] ?? '')));
+    $name = pg_person_name($row['ship_to_first_name'] ?? '', $row['ship_to_last_name'] ?? '', $row['country'] ?? '');
 
     return ($name !== '') ? $name : trim((string) ($row['ship_to_name'] ?? ''));
 }
@@ -959,7 +959,7 @@ function pg_delivery_problem_drawer(array $problem, array $filters, $summary, $n
     };
 
     // The order's facts.
-    $customer = trim((string) ($problem['billing_first_name'] ?? '') . ' ' . (string) ($problem['billing_last_name'] ?? ''));
+    $customer = pg_person_name($problem['billing_first_name'] ?? '', $problem['billing_last_name'] ?? '', $problem['billing_country'] ?? '');
     $recipient = pg_delivery_problem_recipient($problem);
     $transit = ($parcel !== null) ? pg_delivery_problem_transit_days($problem, $now) : null;
     $usual = ($parcel !== null) ? pg_delivery_problem_usual_days($summary, ($view['carrier'] !== '') ? $view['carrier'] : $view['carrier_name'], (string) ($problem['state'] ?? ''), (string) ($problem['city'] ?? '')) : null;

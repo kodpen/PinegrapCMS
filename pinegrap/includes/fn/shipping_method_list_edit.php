@@ -376,7 +376,7 @@ function pg_shipping_method_quick_change($method, $field, $value, array $ready)
                 return $refuse(lang(array('string' => '{var:1} is too large.', 'vars' => array($label))));
             }
 
-            $refusal = pg_money_fraction_refusal($label, $cents, pg_shop_currency_code(), $method[$field] ?? null);
+            $refusal = pg_money_fraction_refusal($label, $cents, pg_shop_currency_code(), $method[$field] ?? null, $value);
 
             if ($refusal !== '') {
                 return $refuse($refusal);
@@ -697,6 +697,9 @@ function pg_shipping_method_quick_update($method_id, $field, $value, $user_id, a
         if (!db_q("UPDATE shipping_methods SET " . implode(', ', $assignments) . ", user = ?, timestamp = UNIX_TIMESTAMP() WHERE id = ?", $parameters)) {
             return array('ok' => false, 'code' => 'invalid', 'message' => lang('The value could not be saved.'));
         }
+
+        // Switched on or off, or made protected or public again.
+        pg_stock_web_places_changed();
 
         $label = $quick_edit[$field]['label'] ?? $field;
         $column = pg_shipping_method_quick_column_names()[$field];

@@ -135,7 +135,7 @@ function pg_sw_list_account_volunteering_rows($account_id, array $views)
                     '__volunteering_programme'   => (string) $view['programme']['name'],
                     '__volunteering_when'        => pg_volunteer_shift_when($shift),
                     '__volunteering_date'        => get_absolute_time(array('timestamp' => $start, 'type' => 'date', 'format' => 'plain_text')),
-                    '__volunteering_time'        => date('H:i', $start) . '–' . date('H:i', strtotime($shift['end'])),
+                    '__volunteering_time'        => pg_volunteer_shift_clock($shift),
                     '__volunteering_place'       => (string) $shift['place'],
                     '__volunteering_role'        => pg_volunteer_role_name($view['programme'], $signup['role']),
                     '__volunteering_state'       => pg_volunteer_signup_state($signup),

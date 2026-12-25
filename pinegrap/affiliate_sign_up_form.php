@@ -176,11 +176,9 @@ if (!isset($_POST['submit'])) {
     // The address becomes the account's e-mail, which signs in like a
     // username: it must not be another account's e-mail or username, or the
     // sign-in lookup could find either account for it.
-    $query = "SELECT user_id FROM user WHERE ((user_username = ?) OR (user_email = ?)) AND (user_id != ?)";
-    $result = db_q($query, array(
-        (string) $liveform->get_field_value('email_address'),
-        (string) $liveform->get_field_value('email_address'),
-        (string) (int) $user_id)) or output_error('Query failed.');
+    $new_email_address = $liveform->get_field_value('email_address');
+    $query = "SELECT user_id FROM user WHERE ((" . pg_email_address_sql('user_username', $new_email_address) . ") OR (" . pg_email_address_sql('user_email', $new_email_address) . ")) AND (user_id != ?)";
+    $result = db_q($query, array((string) (int) $user_id)) or output_error('Query failed.');
     if (mysqli_num_rows($result) > 0) {
         $liveform->mark_error('email_address', lang('That email address is already in use. Please enter a different email address.'));
         $liveform->assign_field_value('email_address', '');
@@ -479,16 +477,29 @@ if (!isset($_POST['submit'])) {
         $_SESSION['software']['affiliate_sign_up_confirmation']['affiliate_name'] = $liveform->get_field_value('affiliate_name');
         $_SESSION['software']['affiliate_sign_up_confirmation']['affiliate_website'] = $liveform->get_field_value('affiliate_website');
         
+        // Both e-mails to the affiliate are in their language: that of the
+        // page they wrote from, else the one the site knows them by.
+        require_once(dirname(__FILE__) . '/includes/fn/outside_mail_language.php');
+        $affiliate = array('contact_id' => $contact_id, 'user_id' => $user_id, 'email' => $liveform->get_field_value('email_address'), 'language' => pg_tr_language());
+        pg_auto_campaign_renderer_language();
+
         if (!$application_unchanged) {
             // prepare body for affiliate sign up confirmation e-mail
-            if ($next_page_id) {
-                require_once(dirname(__FILE__) . '/get_page_content.php');
-                $body = get_page_content($next_page_id, $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true);
-            } else {
-                $body = pg_consent_without_notice(function () {
-                    return get_affiliate_sign_up_confirmation_screen(true);
-                });
-            }
+            list($subject, $body) = pg_outside_mail_lang($affiliate, function () use ($next_page_id) {
+                if ($next_page_id) {
+                    require_once(dirname(__FILE__) . '/get_page_content.php');
+                    $body = get_page_content($next_page_id, $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true);
+                } else {
+                    $body = pg_consent_without_notice(function () {
+                        return get_affiliate_sign_up_confirmation_screen(true);
+                    });
+                    // The screen is drawn as a page, not as an e-mail, so its
+                    // language and direction are written here.
+                    $body = pg_tr_mail_html_lang($body, pg_tr_mail_language());
+                }
+
+                return array(lang('Affiliate Sign Up Confirmation'), pg_tr_email($body));
+            });
 
             // Queued, like the two below: the application is stored, so the
             // applicant does not wait on the mail server, and an e-mail it
@@ -498,7 +509,7 @@ if (!isset($_POST['submit'])) {
                 'bcc' => AFFILIATE_EMAIL_ADDRESS,
                 'from_name' => ORGANIZATION_NAME,
                 'from_email_address' => EMAIL_ADDRESS,
-                'subject' => lang('Affiliate Sign Up Confirmation'),
+                'subject' => $subject,
                 'format' => 'html',
                 'body' => $body,
                 'source' => 'account',
@@ -513,15 +524,19 @@ if (!isset($_POST['submit'])) {
         if ($second_mail === 'welcome') {
             // store values in session, so they are accessible on affiliate welcome screen
             $_SESSION['software']['affiliate_welcome']['affiliate_code'] = $liveform->get_field_value('affiliate_code');
-            
+
+            list($subject, $body) = pg_outside_mail_lang($affiliate, function () {
+                return array(lang('Welcome to the Affiliate Program'), pg_tr_email(get_affiliate_welcome_screen()));
+            });
+
             email(array(
                 'to' => $liveform->get_field_value('email_address'),
                 'bcc' => AFFILIATE_EMAIL_ADDRESS,
                 'from_name' => ORGANIZATION_NAME,
                 'from_email_address' => EMAIL_ADDRESS,
-                'subject' => lang('Welcome to the Affiliate Program'),
+                'subject' => $subject,
                 'format' => 'html',
-                'body' => get_affiliate_welcome_screen(),
+                'body' => $body,
                 'source' => 'account',
                 'queue' => true));
             

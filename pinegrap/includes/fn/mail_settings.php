@@ -471,7 +471,7 @@ function pg_mail_settings_dkim_generate(array $saved, $liveform)
         if (pg_file_write_whole(FILE_DIRECTORY_PATH . '/dkim.key', $pair['private'])) {
             // Owner-only: the private key must not be readable by other
             // accounts. A failure is ignored so Windows/IIS installs work.
-            @chmod(FILE_DIRECTORY_PATH . '/dkim.key', 0600);
+            function_exists('chmod') && @chmod(FILE_DIRECTORY_PATH . '/dkim.key', 0600);
             $saved_pair = true;
         } elseif ($old_pub !== false) {
             pg_file_write_whole(FILE_DIRECTORY_PATH . '/dkim.pub', $old_pub);

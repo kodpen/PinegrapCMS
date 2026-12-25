@@ -599,6 +599,7 @@ $price = function ($class) use ($el, $span, $bind) {
             $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
             $span(lang('$24.00'), '', lang('Price'), $bind('__reference_price')),
         )),
+        pg_sw_stock_note(),
     ));
 };
 
@@ -2513,6 +2514,7 @@ $widgets = array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The newsletter's own form, on its page: the address and the consent.
@@ -3447,6 +3449,7 @@ $widgets = array(
                                 $span(lang('Hardback Novel'), 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary', lang('Text')),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #e7e2d6')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span(lang('$24.00'), '', lang('Amount'), $bind('__item_total')),
@@ -3514,9 +3517,9 @@ $product = function ($sku, $image, $title, $description, $usd, $try, $flags = ar
 // the entity the setting may hold (&#8378;): the e-mail is plain text.
 $card_symbol = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8');
 $card_email = array(
-    'subject' => sprintf(lang('Your %s gift card for the bookshop'), $card_symbol . '^^amount^^'),
+    'subject' => sprintf(lang('Your %s gift card for the bookshop'), pg_money_placed('^^amount^^', $card_symbol)),
     'body'    => implode("\n\n", array(
-        sprintf(lang('Someone thought of you: a %s gift card for the bookshop.'), $card_symbol . '^^amount^^'),
+        sprintf(lang('Someone thought of you: a %s gift card for the bookshop.'), pg_money_placed('^^amount^^', $card_symbol)),
         lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
         lang('Your code') . ': ^^code^^',
         lang('Enter the code at the checkout of our online shop, or show it at the counter.'),
@@ -3694,7 +3697,7 @@ $bookshop_css = implode("\n", array(
 
 return array(
     'name'        => lang('Bookshop'),
-    'version'     => '1.7.3',
+    'version'     => '1.7.4',
     'framework'   => 'bootstrap5',
     'order'       => 40,
     'icon'        => 'bi-book-half',

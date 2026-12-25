@@ -1728,6 +1728,10 @@ function ws_task_time_invoice($viewer, $user, $channel, $data)
         return $fail(lang('Write the hourly rate.'), 'rate');
     }
 
+    if (($refusal = pg_money_thousandth_refusal(lang('Hourly rate'), $data['rate'] ?? '', erp_base_currency())) !== '') {
+        return $fail($refusal, 'rate');
+    }
+
     $typed_tax_rate = $data['tax_rate'] ?? '0';
 
     if (pg_tax_rate_problem($typed_tax_rate) !== '') {

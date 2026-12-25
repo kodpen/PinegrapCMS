@@ -1087,7 +1087,8 @@ function ws_message_parent_check($channel, $parent_id)
  *                        asked_place (in a talk with an assistant: where the
  *                        line was asked, ws_talk_place_for())
  * @return array ok, error, message_id, apps_unread (the tags of the applications
- *               it mentions that may not read the channel, for the writer)
+ *               it mentions that may not read the channel, for the writer),
+ *               apps_untold (the tags of those not told for another cause)
  */
 function ws_message_send($viewer, $channel, $body, $options = array())
 {
@@ -1245,10 +1246,10 @@ function ws_message_send($viewer, $channel, $body, $options = array())
     }
 
     // An application it mentions hears it through its own subscriptions,
-    // in any channel it may read; the writer alone learns which may not.
-    $apps = ($group === 0) ? ws_message_tell_apps($channel, $message_id, $tokens) : array('unread' => array());
+    // in any channel it may read; the writer alone learns which were not told.
+    $apps = ($group === 0) ? ws_message_tell_apps($channel, $message_id, $tokens) : array('unread' => array(), 'untold' => array());
 
-    return array('ok' => true, 'error' => '', 'message_id' => $message_id, 'apps_unread' => $apps['unread'], 'everyone_rung' => $everyone_rung);
+    return array('ok' => true, 'error' => '', 'message_id' => $message_id, 'apps_unread' => $apps['unread'], 'apps_untold' => $apps['untold'], 'everyone_rung' => $everyone_rung);
 }
 
 /**
@@ -2318,17 +2319,21 @@ function ws_app_mention_payload($message, $channel, $thread, $app_id, $text, $ed
  * @param array $channel    the channel or discussion the message is in
  * @param int   $message_id
  * @param array $tokens     ws_tokens() of the tags to tell about
- * The writer is told which applications were left out because they may
- * not read the channel (ws_app_mention_unread()): the line is theirs alone,
- * and the application learns nothing.
+ * The writer is told which applications were left out, because they may
+ * not read the channel (ws_app_mention_unread()) or for any other cause
+ * (ws_app_mention_untold()): the line is theirs alone, and the application
+ * learns nothing. An application counts as told when the queue took the
+ * event for a subscription of its own, the answer the @ list gives before
+ * (ws_app_mention_reached()).
  *
  * @param bool  $edited     an edit added them
- * @return array told: the applications an event was announced for;
- *               unread: the tags (@handle) of those that may not read the channel
+ * @return array told: the applications an event was queued for;
+ *               unread: the tags (@handle) of those that may not read the channel;
+ *               untold: the tags of those not told for another cause
  */
 function ws_message_tell_apps($channel, $message_id, $tokens, $edited = false)
 {
-    $none = array('told' => array(), 'unread' => array());
+    $none = array('told' => array(), 'unread' => array(), 'untold' => array());
 
     // Nearly every message mentions no application: settled without a query.
     if (empty(ws_mentioned_app_ids($tokens)) || !function_exists('pg_announce')) {
@@ -2377,9 +2382,11 @@ function ws_message_tell_apps($channel, $message_id, $tokens, $edited = false)
             continue;
         }
 
-        pg_announce('workspace.app.mentioned', ws_app_mention_payload($message, $channel, $thread, $app_id, ws_plain_text($reader, $message['body']), $edited));
-
-        $told[] = $app_id;
+        // Announced whether or not it is subscribed: the site's own
+        // listeners hear it too. The count is of the queued subscriptions.
+        if (pg_announce('workspace.app.mentioned', ws_app_mention_payload($message, $channel, $thread, $app_id, ws_plain_text($reader, $message['body']), $edited)) > 0) {
+            $told[] = $app_id;
+        }
     }
 
     // A registry agent the channel allows (in a discussion, the channel it
@@ -2390,19 +2397,19 @@ function ws_message_tell_apps($channel, $message_id, $tokens, $edited = false)
         : array();
     $unread = ws_app_mention_unread($ids, $hears, $reads, $allowed);
 
-    if (empty($unread)) {
-        return array('told' => $told, 'unread' => array());
+    $untold = ws_app_mention_untold($ids, $told, $unread, $allowed);
+
+    if (empty($unread) && empty($untold)) {
+        return array('told' => $told) + $none;
     }
 
     $taken = function_exists('ws_mcp_servers') ? array_column(ws_mcp_servers(), 'alias') : array();
     $agents = function_exists('ws_agent_tags') ? ws_agent_tags() : array();
-    $labels = array();
+    $label = function ($app_id) use ($apps, $taken, $agents) {
+        return ws_app_tag($app_id, $apps[$app_id] ?? null, 0, 0, $taken, $agents)['label'];
+    };
 
-    foreach ($unread as $app_id) {
-        $labels[] = ws_app_tag($app_id, $apps[$app_id], 0, 0, $taken, $agents)['label'];
-    }
-
-    return array('told' => $told, 'unread' => $labels);
+    return array('told' => $told, 'unread' => array_map($label, $unread), 'untold' => array_map($label, $untold));
 }
 
 /**
@@ -2410,7 +2417,7 @@ function ws_message_tell_apps($channel, $message_id, $tokens, $edited = false)
  * its channel, so the writer can be told they were not reached. An
  * application that does not hear mentions at all (switched off, no
  * workspace permission) is not listed - reading the channel would not
- * change that - and neither is a registry agent the channel allows, which
+ * change that, ws_app_mention_untold() has it - and neither is a registry agent the channel allows, which
  * is reached through the registry. Pure.
  *
  * @param int[]  $ids     the applications mentioned (ws_app_mention_audience())
@@ -2433,6 +2440,48 @@ function ws_app_mention_unread($ids, $hears, $reads, $allowed = array())
     }
 
     return $unread;
+}
+
+/**
+ * The applications a message mentions that were not told for any other
+ * cause than reading the channel: stopped, expired or deleted, a right
+ * that is gone, no subscription that hears mentions here. A registry agent
+ * the channel allows is reached through the registry. Pure.
+ *
+ * @param int[] $ids     the applications mentioned (ws_app_mention_audience())
+ * @param int[] $told    those an event was queued for
+ * @param int[] $unread  ws_app_mention_unread()
+ * @param int[] $allowed the registry agents' applications the channel allows
+ * @return int[] in the order mentioned
+ */
+function ws_app_mention_untold($ids, $told, $unread, $allowed = array())
+{
+    $settled = array_map('intval', array_merge((array) $told, (array) $unread, (array) $allowed));
+
+    return array_values(array_diff(array_unique(array_map('intval', (array) $ids)), $settled));
+}
+
+/**
+ * The line shown to the writer alone for the applications of
+ * ws_app_mention_untold(). It names no cause: why an application is not
+ * told is for whoever looks after Application Access. Empty for none.
+ *
+ * @param string[] $labels the applications' tags (@handle)
+ * @return string
+ */
+function ws_app_mention_untold_line($labels)
+{
+    $labels = array_values(array_filter(array_map('strval', (array) $labels), 'strlen'));
+
+    if (empty($labels)) {
+        return '';
+    }
+
+    if (count($labels) === 1) {
+        return lang(array('string' => '{var:1} was not told about your message: mentions in this channel do not reach it.', 'vars' => $labels[0]));
+    }
+
+    return lang(array('string' => 'These applications were not told about your message, as mentions in this channel do not reach them: {var:1}', 'vars' => implode(', ', $labels)));
 }
 
 /**
@@ -2461,17 +2510,23 @@ function ws_app_mention_unread_line($labels)
 
 /**
  * The line a send's or an edit's answer carries for its writer alone: the
- * applications that may not read the channel (ws_app_mention_unread_line())
- * and the assistants not asked while "May use assistants" is off
+ * applications that may not read the channel (ws_app_mention_unread_line()),
+ * those not told for another cause (ws_app_mention_untold_line()) and the
+ * assistants not asked while "May use assistants" is off
  * (ws_message_ask_assistants()'s off), one after the other. Pure.
  *
  * @param string[] $labels ws_message_send()'s apps_unread
  * @param array    $asked  ws_message_ask_assistants()
+ * @param string[] $untold ws_message_send()'s apps_untold
  * @return string
  */
-function ws_message_writer_notice($labels, $asked)
+function ws_message_writer_notice($labels, $asked, $untold = array())
 {
-    return trim(ws_app_mention_unread_line($labels) . ' ' . (is_array($asked) ? (string) ($asked['off'] ?? '') : ''));
+    return implode(' ', array_filter(array(
+        ws_app_mention_unread_line($labels),
+        ws_app_mention_untold_line($untold),
+        is_array($asked) ? trim((string) ($asked['off'] ?? '')) : '',
+    ), 'strlen'));
 }
 
 /**
@@ -2684,7 +2739,8 @@ function ws_message_edit_check($viewer, $message, $body, $as_app = 0)
  * @param string $body
  * @param int    $as_app an agent's application changing its own message, 0 for a person
  * @return array ok, error, apps_unread (the tags of the applications the edit
- *               newly mentions that may not read the channel, for the writer)
+ *               newly mentions that may not read the channel, for the writer),
+ *               apps_untold (the tags of those not told for another cause)
  */
 function ws_message_edit($viewer, $message, $body, $as_app = 0)
 {
@@ -2706,7 +2762,7 @@ function ws_message_edit($viewer, $message, $body, $as_app = 0)
             ws_edit_hold_release((int) $message['id'], false);
         }
 
-        return array('ok' => true, 'error' => '', 'apps_unread' => array());
+        return array('ok' => true, 'error' => '', 'apps_unread' => array(), 'apps_untold' => array());
     }
 
     // A line of a direct message tells the other person whatever it says
@@ -2788,7 +2844,7 @@ function ws_message_edit($viewer, $message, $body, $as_app = 0)
         ws_thread_copy_sync($message['id']);
     }
 
-    return array('ok' => true, 'error' => '', 'apps_unread' => $apps['unread']);
+    return array('ok' => true, 'error' => '', 'apps_unread' => $apps['unread'], 'apps_untold' => $apps['untold']);
 }
 
 /**

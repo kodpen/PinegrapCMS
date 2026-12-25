@@ -218,7 +218,7 @@ function mailchimp_sync_products() {
             image_name,
             address_name,
             inventory,
-            inventory_quantity,
+            " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity,
             backorder
         FROM products
         WHERE timestamp >= mailchimp_sync_timestamp");
@@ -289,7 +289,7 @@ function mailchimp_sync_products() {
                 products.image_name,
                 products.price,
                 products.inventory,
-                products.inventory_quantity,
+                " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity,
                 products.backorder
             FROM products_groups_xref
             LEFT JOIN products ON products.id = products_groups_xref.product
@@ -711,7 +711,7 @@ function mailchimp_sync_orders() {
                 id,
                 opt_in
             FROM contacts
-            WHERE email_address = '" . e($mailchimp_order['customer']['email_address']) . "'
+            WHERE " . pg_email_address_sql('email_address', $mailchimp_order['customer']['email_address']) . "
             ORDER BY timestamp DESC
             LIMIT 1");
 
@@ -732,11 +732,11 @@ function mailchimp_sync_orders() {
         // Otherwise there is no account, so look for orders by email address. A counter sale
         // keeps no address of its own: its contact's stands for it.
         } else {
-            $sql_filter = "billing_email_address = '" . e($order['billing_email_address']) . "'";
+            $sql_filter = pg_email_address_sql('billing_email_address', $order['billing_email_address']);
 
             if (pg_schema_has('orders', 'type')) {
                 $sql_filter = "(($sql_filter) OR ((orders.type = 'local') AND (orders.contact_id IN (
-                    SELECT id FROM contacts WHERE email_address = '" . e($order['billing_email_address']) . "'))))";
+                    SELECT id FROM contacts WHERE " . pg_email_address_sql('email_address', $order['billing_email_address']) . "))))";
             }
         }
 

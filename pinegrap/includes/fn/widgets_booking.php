@@ -484,13 +484,52 @@ function pg_booking_widget_rows($services)
 }
 
 /**
+ * The answers of the fields a design adds to the details form beside the
+ * widget's own five, as the lines the booking's notes begin with: "Animal's
+ * name: Rex". There is no column for them, and staff read the notes. A file
+ * does not go with the details: its line says so, so staff can ask for it. At
+ * most 30 answers, each label cut to 100 characters and each answer to 1000.
+ *
+ * @param mixed $answers list of array(label, value[, file])
+ * @return string[]
+ */
+function pg_booking_widget_answer_lines($answers)
+{
+    $lines = array();
+    $text = function ($value, $width) {
+        $value = trim((string) preg_replace('/[\s\x00-\x1F\x7F]+/u', ' ', is_scalar($value) ? (string) $value : ''));
+
+        // "<5 kg" is an answer, so nothing is stripped; a tag is broken instead.
+        return mb_substr((string) preg_replace('~<(?=[a-z/!?])~i', '< ', $value), 0, $width, 'UTF-8');
+    };
+
+    foreach (array_slice(is_array($answers) ? $answers : array(), 0, 30) as $answer) {
+        $label = $text($answer['label'] ?? '', 100);
+        $value = $text($answer['value'] ?? '', 1000);
+
+        if (!is_array($answer) || ($value === '')) {
+            continue;
+        }
+
+        if (!empty($answer['file'])) {
+            $value = lang(array('string' => '{var:1} (the file was not sent)', 'vars' => $value));
+        }
+
+        $lines[] = ($label !== '') ? $label . ': ' . $value : $value;
+    }
+
+    return $lines;
+}
+
+/**
  * The visitor's details from the widget's form, cleaned and checked: name
  * and e-mail are needed, the phone may hold digits, spaces, + ( ) . - only,
  * the notes keep their line ends. A consent value is checked only when the
  * form sent one (the page has the box): then it must be true. Each value is
- * cut to its column.
+ * cut to its column. The answers of fields a design adds to the form stand
+ * before the notes, a line each (pg_booking_widget_answer_lines()).
  *
- * @param array $input name, email, phone, notes, consent
+ * @param array $input name, email, phone, notes, consent, answers
  * @return array values (name, email, phone, notes), errors (field => sentence)
  */
 function pg_booking_widget_details_clean($input)
@@ -508,6 +547,12 @@ function pg_booking_widget_details_clean($input)
     $phone = pg_phone_number_pasted($text('phone'));
     $notes = str_replace(array("\r\n", "\r"), "\n", $text('notes'));
     $notes = $cut(trim((string) preg_replace('/[\x00-\x09\x0B-\x1F\x7F]/u', '', strip_tags($notes))), 1000);
+    $answers = pg_booking_widget_answer_lines($input['answers'] ?? null);
+
+    if ($answers) {
+        $notes = trim(implode("\n", $answers) . "\n\n" . $notes);
+    }
+
     $errors = array();
 
     if ($name === '') {
@@ -533,10 +578,12 @@ function pg_booking_widget_details_clean($input)
 }
 
 /**
- * Whether the customer's mail of a confirmed booking was made: with the
- * booking's id its own campaign, without it an enabled campaign profile that
- * makes one (pg_booking_message_send()). A design template with the widget
- * brings such a profile (pg_design_template_booking_mail_run()).
+ * Whether the customer's mail of a confirmed booking goes out now: with the
+ * booking's id its own campaign, due already, without it an enabled campaign
+ * profile that sends one to every customer at once (pg_booking_message_send()).
+ * One that waits, by a length or a time of day, is no mail to look for yet. A
+ * design template with the widget brings such a profile
+ * (pg_design_template_booking_mail_run()).
  *
  * @param int $id bookings.id, 0 when the caller does not know it
  * @return bool
@@ -548,10 +595,11 @@ function pg_booking_widget_mailed($id = 0)
     }
 
     if ((int) $id > 0) {
-        return (bool) db_value("SELECT id FROM email_campaigns WHERE action = 'booking_confirmed' AND action_item_id = '" . (int) $id . "' LIMIT 1");
+        return (bool) db_value("SELECT id FROM email_campaigns WHERE action = 'booking_confirmed' AND action_item_id = '" . (int) $id . "' AND start_time <= '" . date('Y-m-d H:i:s') . "' LIMIT 1");
     }
 
-    return (bool) db_value("SELECT id FROM email_campaign_profiles WHERE enabled = '1' AND action = 'booking_confirmed' AND action_item_id = '0' LIMIT 1");
+    return (bool) db_value("SELECT id FROM email_campaign_profiles WHERE enabled = '1' AND action = 'booking_confirmed' AND action_item_id = '0'
+        AND schedule_length = '0' AND schedule_time = '00:00:00' AND purpose = 'transactional' LIMIT 1");
 }
 
 /**
@@ -592,14 +640,19 @@ function pg_booking_widget_done_text($status, $texts, $id = 0)
  */
 function pg_booking_widget_manage($id, $now)
 {
-    $row = db_item("SELECT status, end_at, manage_token FROM bookings WHERE id = '" . (int) $id . "' LIMIT 1");
+    $row = db_item("SELECT id, status, start_at, end_at, manage_token FROM bookings WHERE id = '" . (int) $id . "' LIMIT 1");
 
     if (!is_array($row) || !in_array((string) $row['status'], array('requested', 'confirmed'), true)
-        || !pg_booking_manage_token_valid(pg_booking_manage_token((int) $id, (int) $row['end_at'], pg_booking_key()), (string) $row['manage_token'], (int) $row['end_at'], $now)) {
+        || ((int) $now > (int) $row['end_at'])) {
         return null;
     }
 
-    return array('url' => pg_booking_manage_url((int) $id, (int) $row['end_at']), 'label' => lang('Change or cancel your booking'));
+    $url = pg_booking_manage_url((int) $id, (string) $row['manage_token']);
+
+    return ($url !== '') ? array(
+        'url'   => $url,
+        'label' => pg_booking_change_closed($row, pg_booking_policy(), (int) $now) ? lang('View booking') : lang('Change or cancel your booking'),
+    ) : null;
 }
 
 /* ---------------------------------------------------------------------------

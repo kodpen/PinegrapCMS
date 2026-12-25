@@ -11,7 +11,7 @@ module: bundles
 - Before the step `pg_bundles_ready()` is false: all empty.
 
 ## How are stock and price derived?
-- `pg_bundle_stock()`: least `floor(stock / quantity)` over tracked components, negative = none; no tracked component = untracked; no contents = tracked with 0 (cannot sell). Back order: [[product-bundles-backorder]].
+- What is sold is `pg_bundle_stock_now()`: with stock locations the most ONE location can give ([[product-bundles-one-location]]). `pg_bundle_stock()`: least `floor(stock / quantity)` over tracked components, negative = none; no tracked component = untracked; no contents = tracked with 0 (cannot sell). Back order: [[product-bundles-backorder]].
 - `pg_bundle_price()`: 'fixed' keeps `products.price`; 'sum' = `round(sum(price × qty) × (10000 − bp) / 10000)`.
 - `pg_bundle_refresh($id)` writes what changed: stock through `pg_product_stock_changed(..., 'bundle')`, price with `pg_price_history_record()` and the marketplace queue.
 
@@ -20,9 +20,9 @@ module: bundles
 
 ## How is a bundle sold? (#2691)
 - Counter sale and POST /orders: `pg_local_order_line_errors()` counts a bundle line by its tracked components' units with the other lines (a bundle without back orders limited by each); before #16203 a bundle and its component on two lines were each checked alone and sold the component past its stock.
-- Counter sale (`pg_local_order_complete()`): a bundle line calls `pg_bundle_take_stock()`: one `order_item_components` row per component (unit_cost from `erp_product_costs.avg_cost`), each tracked component goes down; `$stock_left` is shared.
+- Counter sale (`pg_local_order_complete()`): a bundle line calls `pg_bundle_take_stock()`: one `order_item_components` row per component (unit_cost from `erp_product_costs.avg_cost`), each tracked component goes down.
 - Marketplace import (`mp_order_take_stock()`) the same, source `marketplace`; a cancel (`pg_order_stock_put_back()`) puts back what each took (`order-stock-taken.md`).
-- Checkout (#2826): `pg_order_complete_line_stock()` sends a line passing `pg_bundle_sale_takes_components()` (pure) to `pg_bundle_take_stock(..., 'checkout', $stock_left)` before the plain decrement.
+- Checkout (#2826): `pg_order_complete_line_stock()` sends a line passing `pg_bundle_sale_takes_components()` (pure) to `pg_bundle_take_stock(..., 'checkout')` before the plain take.
 - `check_inventory()`: a bundle cart goes to `pg_bundle_check_inventory()`: every line against one pool at the order's location (`pg_bundle_cart_allowance()`, id order). A bundle with `backorder` 0: every tracked component limits it (#10680).
 
 ## Where else is a bundle handled?

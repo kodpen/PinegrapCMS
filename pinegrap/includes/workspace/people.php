@@ -59,7 +59,7 @@ function ws_settings_candidates_condition($has_disabled = null)
  */
 function ws_display_name($row)
 {
-    $name = trim((string) ($row['first_name'] ?? '') . ' ' . (string) ($row['last_name'] ?? ''));
+    $name = pg_person_name($row['first_name'] ?? '', $row['last_name'] ?? '');
 
     return ($name !== '') ? $name : (string) ($row['username'] ?? '');
 }

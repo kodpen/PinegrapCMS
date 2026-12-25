@@ -115,7 +115,7 @@ $salon_ritual = function () use ($el, $heading, $para, $link, $span, $icon, $con
         ), '6', (string)$cols);
     };
     $fact = function ($icon_name, $text) use ($el, $icon, $span) {
-        return $el('li', 'd-flex align-items-start gap-2', lang('Item'), array($icon($icon_name, 'text-primary'), $span($text, '', lang('Text'))));
+        return $el('li', 'd-flex align-items-start gap-2', lang('List Item'), array($icon($icon_name, 'text-primary'), $span($text, '', lang('Text'))));
     };
     return $el('section', 'py-5 border-top', lang('Salon Treatment Timeline'), array(
         $container(array(
@@ -169,7 +169,7 @@ $salon_aftercare = function () use ($el, $heading, $para, $link, $span, $icon, $
         ));
     };
     $tick = function ($text) use ($el, $icon, $span) {
-        return $el('li', 'd-flex align-items-start gap-2', lang('Item'), array($icon('bi-check2'), $span($text, '', lang('Text'))));
+        return $el('li', 'd-flex align-items-start gap-2', lang('List Item'), array($icon('bi-check2'), $span($text, '', lang('Text'))));
     };
     $table = $el('table', 'table align-middle mb-0', lang('Aftercare Table'), array(
         $el('caption', 'visually-hidden', lang('Table Caption'), array($span(lang('How long each treatment lasts and when to come back'), '', lang('Text')))),

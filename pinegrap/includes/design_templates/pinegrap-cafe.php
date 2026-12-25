@@ -1961,7 +1961,7 @@ $pages[] = array(
                             $faq(1, lang('How far ahead should we order?'), lang('Two working days for up to fifty guests, a week for more. For tomorrow morning, call us; we often manage.'), lang('order ahead, notice, lead time, last minute')),
                             $faq(2, lang('Can you cater for allergies and diets?'), lang('Yes. Tell us how many guests are vegan, vegetarian or gluten free, and any allergies; every box is labelled.'), lang('allergy, vegan, vegetarian, gluten free, halal, diet')),
                             $faq(3, lang('Do you deliver outside the city centre?'), lang('Delivery in the city is free from 20 guests. Further out, we add the cost of the trip to the quote.'), lang('delivery, delivery cost, outside the city')),
-                            $faq(4, lang('How do we pay?'), lang('By bank transfer against an invoice, within 14 days. Companies that order every week can be invoiced once a month.'), lang('payment, invoice, bank transfer, monthly invoice')),
+                            $faq(4, lang('How do we pay?'), lang('The quote we send you says how and when to pay, before you confirm the order.'), lang('payment, invoice, bank transfer, monthly invoice')),
                         ), array('id' => 'cf-faq')),
                     ), '', '9'),
                 ), '', 'center'),
@@ -4997,7 +4997,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Café'),
-    'version'     => '1.5.6',
+    'version'     => '1.5.7',
     // Switched on at the first Publish where they are off: the forms the
     // booking, catering and contact pages are, the contact page's map and
     // the calendars the calendar page shows.

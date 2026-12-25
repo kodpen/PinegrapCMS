@@ -328,7 +328,7 @@ function test_local_order_complete_holds_the_stock_lock()
 
 	pg_assert_true(($taken !== false) && ($taken < $read), 'taken before the stock is read');
 	pg_assert_true(($stock !== false) && ($stock < $released), 'given back after the lines took theirs');
-	pg_assert_same(4, substr_count($code, 'SELECT RELEASE_LOCK('), 'given back on every way out before that');
+	pg_assert_same(5, substr_count($code, 'SELECT RELEASE_LOCK('), 'given back on every way out before that');
 }
 
 function test_local_order_stock_lock_held()

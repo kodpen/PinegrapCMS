@@ -113,7 +113,8 @@ function ws_change_bulk_values_said($type)
 
 /**
  * Whether a field's new value is shown to each reader as they may see it: a
- * new campaign's contact groups (ws_ai_cn_groups_show()). Pure.
+ * new campaign's contact groups and the one a product's buyers join
+ * (ws_ai_cn_groups_show()). Pure.
  *
  * @param string $type
  * @param string $name
@@ -121,6 +122,10 @@ function ws_change_bulk_values_said($type)
  */
 function ws_change_reader_field($type, $name)
 {
+    if (((string) $type === 'product') && ((string) $name === 'contact_group_id')) {
+        return true;
+    }
+
     return ((string) $type === 'campaign') && in_array((string) $name, array('contact_group_ids', 'excluded_contact_group_ids'), true);
 }
 

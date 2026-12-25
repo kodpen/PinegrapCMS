@@ -18,6 +18,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_order.php');
+
 /**
  * One account.
  *
@@ -53,7 +55,7 @@ function erp_accounts($filters = array())
 
     if (!empty($filters['search'])) {
         $search = escape($filters['search']);
-        $where[] = "(title LIKE '%" . $search . "%' OR tax_number LIKE '%" . $search . "%' OR email LIKE '%" . $search . "%'" . pg_phone_search_or_sql(array('phone'), $filters['search']) . ")";
+        $where[] = "(title LIKE '%" . $search . "%' OR tax_number LIKE '%" . $search . "%' OR email LIKE '%" . $search . "%'" . pg_email_search_or_sql(array('email'), $filters['search']) . pg_phone_search_or_sql(array('phone'), $filters['search']) . erp_tax_number_search_or_sql('tax_number', $filters['search']) . ")";
     }
 
     return (array) db_items("SELECT * FROM erp_accounts WHERE " . implode(' AND ', $where) . " ORDER BY title ASC, id ASC");
@@ -159,6 +161,17 @@ function erp_state_code($state, $country_code)
         WHERE c.code = '" . escape($country) . "' AND (s.code = '" . escape($state) . "' OR s.name = '" . escape($state) . "')
         LIMIT 1");
 
+    if ($code === '') {
+        // Either name of a state named in two scripts ("東京都 (Tokyo)").
+        foreach ((array) db_items("SELECT s.code, s.name FROM states s
+            INNER JOIN countries c ON c.id = s.country_id
+            WHERE c.code = '" . escape($country) . "' AND s.name LIKE '% (%)'") as $row) {
+            if (pg_state_name_is($row['name'], $state)) {
+                return (string) $row['code'];
+            }
+        }
+    }
+
     return $code;
 }
 
@@ -225,9 +238,11 @@ function erp_address_from_ship_to($city, $state, $country_code, $district)
 
 /**
  * The place line of an address, written the way its country writes it:
- * "34710 Kadıköy İstanbul" in Turkey, "Austin, TX 78701" in North America
- * Australia and India, "London SW1A 1AA" in Britain, "10115 Berlin" in most of
- * Europe. The country's name follows when it is not the store's own, in the
+ * "34710 Kadıköy İstanbul" in Turkey, "Austin, TX 78701" in the United
+ * States, "10115 Berlin" in most of Europe; a country with an order of its
+ * own (includes/geo/address_order.php) takes that one, "London SW1A 1AA".
+ * A paper that prints the street too asks erp_address_lines(). The country's
+ * name follows when it is not the store's own, in the
  * language lang() speaks at that moment: the one the labels beside it on the
  * screen or the document are written in.
  *
@@ -247,21 +262,21 @@ function erp_address_locality($parts, $country_code, $with_country = true)
         return implode($glue, array_filter(array_map('trim', $items), 'strlen'));
     };
 
-    switch ($country) {
+    $address = array('district' => $district, 'city' => $city, 'state' => $state, 'country' => $country);
+
+    switch (pg_address_order_differs($address) ? 'own order' : $country) {
+        case 'own order':
+            $line = implode(' ', pg_address_lines(array('zip_code' => $postcode, 'country_label' => '') + $address));
+            break;
+
         case 'TR':
             $line = $join(array($postcode, $district, $city, $state));
             break;
 
         case 'US':
-        case 'CA':
-        case 'AU':
-        case 'IN':
             $line = $join(array($join(array($district, $city), ', '), $join(array($state, $postcode))), ', ');
             break;
 
-        case 'GB':
-        case 'IE':
-        case 'NZ':
         case 'SG':
             $line = $join(array($district, $city, $state, $postcode));
             break;
@@ -278,10 +293,102 @@ function erp_address_locality($parts, $country_code, $with_country = true)
 }
 
 /**
+ * The lines of an address on a document: the street above
+ * erp_address_locality(), as every paper had it, or the lines of a country
+ * with an order of its own, its name the last one. Plain text; without such
+ * an order the place line is there even when it is empty.
+ *
+ * @param array  $parts        address (or address_1 and address_2), postcode,
+ *                             district, city, state
+ * @param string $country_code
+ * @param string $country      the country as it is printed, '' to leave it
+ *                             out; null to name one abroad
+ * @param string $glue         between the place and the country on one line
+ * @return string[]
+ */
+function erp_address_lines($parts, $country_code, $country = null, $glue = ', ')
+{
+    $code = erp_account_country($country_code);
+    $address = array('country' => $code);
+
+    foreach (array('address_1' => $parts['address'] ?? '', 'address_2' => '', 'district' => '', 'city' => '', 'state' => '') as $name => $other) {
+        $address[$name] = trim((string) ($parts[$name] ?? $other));
+    }
+
+    if ($country === null) {
+        $country = (($code === '') || ($code === erp_default_country_code())) ? '' : pg_geo_country_label_site($code);
+    }
+
+    if (pg_address_order_differs($address)) {
+        return pg_address_lines(array('zip_code' => trim((string) ($parts['postcode'] ?? '')), 'country_label' => $country) + $address);
+    }
+
+    $lines = array_values(array_filter(array($address['address_1'], $address['address_2']), 'strlen'));
+    $lines[] = implode($glue, array_filter(array(erp_address_locality($parts, $code, false), $country), 'strlen'));
+
+    return $lines;
+}
+
+/**
+ * Lines as a document's template repeats them: "text", and "next" on every
+ * line but the first.
+ *
+ * @param string[] $lines erp_address_lines() or erp_seller_lines()
+ * @return array[]
+ */
+function erp_template_text_rows(array $lines)
+{
+    $rows = array();
+
+    foreach (array_values($lines) as $i => $line) {
+        $rows[] = array('text' => $line, 'next' => ($i > 0));
+    }
+
+    return $rows;
+}
+
+/**
+ * The country the seller's address is written by: the one typed in the site
+ * settings, or the store's when that text names none.
+ *
+ * @param array $seller country
+ * @return string ISO code, '' for none
+ */
+function erp_seller_country($seller)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/sales_map.php');
+    $code = pg_address_country_code($seller['country'] ?? '');
+
+    return erp_account_country(isset(pg_sales_map_iso_countries()[$code]) ? $code : '');
+}
+
+/**
+ * The seller's address on a document, line by line, in the order of the
+ * seller's country and with its name as it was typed: one empty line for a
+ * seller with nothing but a country, which is no address.
+ *
+ * @param array $seller  address_1, address_2, zip_code, city, state, country
+ * @return string[]
+ */
+function erp_seller_lines($seller)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+    if (!pg_organization_address_given($seller)) {
+        return array('');
+    }
+
+    $code = erp_seller_country($seller);
+
+    return erp_address_lines(array('postcode' => $seller['zip_code'] ?? '') + $seller, $code, trim((string) ($seller['country'] ?? '')), ($code === 'TR') ? ' ' : ', ');
+}
+
+/**
  * The seller's place line on a document, from the organization's address in
  * the site settings. The settings hold the country as free text, so it is
- * printed as typed, after the place in the store country's own order; '' for
- * a seller with nothing but a country, which is no address.
+ * printed as typed, after the place in the seller country's own order; '' for
+ * a seller with nothing but a country, which is no address. A template that
+ * prints the street too repeats seller.address_lines (erp_seller_lines()).
  *
  * @param array $seller  address_1, address_2, zip_code, city, state, country
  * @return string
@@ -294,7 +401,7 @@ function erp_seller_locality($seller)
         return '';
     }
 
-    $store = erp_account_country('');
+    $store = erp_seller_country($seller);
     $line = erp_address_locality(array(
         'postcode' => (string) ($seller['zip_code'] ?? ''),
         'city' => (string) ($seller['city'] ?? ''),
@@ -392,6 +499,49 @@ function erp_tax_number_check($number, $country_code = '')
 function erp_account_tax_key_sql($column)
 {
     return "REPLACE(REPLACE(REPLACE(REPLACE(UPPER(" . $column . "), ' ', ''), '.', ''), '-', ''), '/', '')";
+}
+
+/**
+ * A search word as a tax number column is compared with it, separators aside
+ * (erp_account_tax_key_sql()): a number is written with its dots, dashes and
+ * slash on one paper and without them on another. '' for a word that is no
+ * tax number: another sign in it, under six characters, or no digit. Pure.
+ *
+ * @param mixed $text
+ * @return string  Letters and digits only, so safe in SQL as it is
+ */
+function erp_tax_number_search_key($text)
+{
+    $key = strtoupper((string) preg_replace('/[\s\x{00A0}\p{Cf}.\/-]+/u', '', (string) $text));
+
+    return (preg_match('/^[A-Z0-9]{6,32}$/D', $key) && preg_match('/[0-9]/', $key)) ? $key : '';
+}
+
+/**
+ * A tax number column for pg_list_search_where(), compared separators aside;
+ * a word that is no tax number skips it.
+ *
+ * @param string $column  A trusted column name
+ * @return array
+ */
+function erp_tax_number_search_column($column)
+{
+    return array('expr' => erp_account_tax_key_sql($column), 'term' => 'erp_tax_number_search_key');
+}
+
+/**
+ * The condition a LIKE search adds to find an account by its tax number,
+ * however either is written: " OR ...", or '' when the text is no tax number.
+ *
+ * @param string $column  A trusted column name
+ * @param mixed  $text    The search box
+ * @return string
+ */
+function erp_tax_number_search_or_sql($column, $text)
+{
+    $key = erp_tax_number_search_key($text);
+
+    return ($key === '') ? '' : (" OR " . erp_account_tax_key_sql($column) . " LIKE '%" . $key . "%'");
 }
 
 /**
@@ -691,7 +841,7 @@ function erp_account_save($data)
     // left out of $data, the account keeps what it has.
     if (function_exists('waf_table_has_column') && waf_table_has_column('erp_accounts', 'invoice_email')) {
         if (array_key_exists('invoice_email', $data)) {
-            $invoice_email = trim((string) $data['invoice_email']);
+            $invoice_email = pg_email_one_spelling(trim((string) $data['invoice_email']));
             $columns['invoice_email'] = (($invoice_email !== '') && filter_var($invoice_email, FILTER_VALIDATE_EMAIL)) ? mb_substr($invoice_email, 0, 255) : '';
         }
 
@@ -1338,7 +1488,7 @@ function erp_contact_search($query, $limit = 15, $scope = 'names')
             OR c.last_name LIKE '%" . $like . "%'
             OR CONCAT(c.first_name, ' ', c.last_name) LIKE '%" . $like . "%'
             OR c.company LIKE '%" . $like . "%'"
-            . ($all ? " OR c.email_address LIKE '%" . $like . "%'" . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $query) : "") . "
+            . ($all ? " OR c.email_address LIKE '%" . $like . "%'" . pg_email_search_or_sql(array('c.email_address'), $query) . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $query) : "") . "
         ORDER BY c.last_name ASC, c.first_name ASC, c.id ASC
         LIMIT " . $limit);
 

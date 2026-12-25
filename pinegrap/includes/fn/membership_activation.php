@@ -501,7 +501,7 @@ function pg_membership_activation_contact($number, $last_name, $email)
         WHERE contacts.member_id = '" . e($number) . "'
             AND contacts.last_name = '" . e($last_name) . "'
             AND user.user_id IS NULL
-        ORDER BY (contacts.email_address = '" . e($email) . "') DESC, contacts.id
+        ORDER BY (" . pg_email_address_sql('contacts.email_address', $email) . ") DESC, contacts.id
         LIMIT 1");
 
     return (is_array($contact) && $contact) ? $contact : null;
@@ -644,7 +644,7 @@ function pg_membership_activation_answer_out()
         session_write_close();
     }
 
-    ignore_user_abort(true);
+    pg_ignore_user_abort(true);
 
     if (function_exists('fastcgi_finish_request')) {
         fastcgi_finish_request();
@@ -772,7 +772,7 @@ function pg_membership_activation_password_ok($form, $optional)
  */
 function pg_membership_activation_address_used($email)
 {
-    return (int) db_value("SELECT COUNT(*) FROM user WHERE (user_email = '" . e($email) . "') OR (user_username = '" . e($email) . "')") > 0;
+    return (int) db_value("SELECT COUNT(*) FROM user WHERE (" . pg_email_address_sql('user_email', $email) . ") OR (" . pg_email_address_sql('user_username', $email) . ")") > 0;
 }
 
 /**
@@ -1023,6 +1023,7 @@ function pg_membership_activation_staff($contact_id, $confirmed)
         $before = pg_audit_fetch('contacts', $contact_id);
         db_q("UPDATE contacts SET " . implode(' = ?, ', array_keys($columns)) . " = ?, timestamp = UNIX_TIMESTAMP() WHERE id = ?", array_merge(array_values($columns), array($contact_id)));
         pg_audit_record('update', 'contacts', $contact_id, $before);
+        pg_contact_left_behind(array($contact_id => $before));
     }
 
     pg_membership_link_write($row['user_id'], array(

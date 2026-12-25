@@ -725,15 +725,17 @@ function erp_return_date_refusal($invoice, $issue_date)
  * @param array $invoice          grand_total, grand_total_base
  * @param int   $returned_total   What earlier returns gave back, in the invoice's currency
  * @param int   $returned_base    And in the home currency
+ * @param int|null $part         The value of a return that leaves goods out, when it was worked out
+ *                               beside the invoice's money (erp_home_allocation_read())
  * @return int  Kurus of the home currency
  */
-function erp_return_grand_total_base($grand_total, $exchange_rate, $invoice, $returned_total, $returned_base)
+function erp_return_grand_total_base($grand_total, $exchange_rate, $invoice, $returned_total, $returned_base, $part = null)
 {
     if (((int) $returned_total + (int) $grand_total) === (int) ($invoice['grand_total'] ?? 0)) {
         return (int) ($invoice['grand_total_base'] ?? 0) - (int) $returned_base;
     }
 
-    return erp_to_base((int) $grand_total, $exchange_rate);
+    return ($part !== null) ? (int) $part : erp_home_value((int) $grand_total, $exchange_rate, array((int) ($invoice['grand_total_base'] ?? 0)));
 }
 
 /**
@@ -851,7 +853,8 @@ function erp_invoice_return($data)
               AND doc_type = 'return'
               AND status <> 'cancelled'");
         $grand_total_base = erp_return_grand_total_base((int) $totals['grand_total'], $exchange_rate, $parent,
-            (int) ($earlier['total'] ?? 0), (int) ($earlier['base'] ?? 0));
+            (int) ($earlier['total'] ?? 0), (int) ($earlier['base'] ?? 0),
+            erp_home_allocation_read($parent_id, (int) $totals['grand_total'], $exchange_rate)['base']);
     }
 
     $ok = erp_query("INSERT INTO erp_invoices SET

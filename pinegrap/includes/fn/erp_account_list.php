@@ -36,14 +36,15 @@ function pg_erp_account_list_allowed($user)
 
 /**
  * The filter the list is narrowed to: 'edoc' (cards an e-document would be
- * refused for), 'over_limit' (past their credit limit) or '' for all.
+ * refused for), 'over_limit' (past their credit limit), 'address' (an
+ * e-mail address other than the linked contact's) or '' for all.
  *
  * @param mixed $filter
  * @return string
  */
 function pg_erp_account_list_filter($filter)
 {
-    return in_array($filter, array('edoc', 'over_limit'), true) ? $filter : '';
+    return in_array($filter, array('edoc', 'over_limit', 'address'), true) ? $filter : '';
 }
 
 /**
@@ -146,13 +147,17 @@ function pg_erp_account_list_amount_sql($amount, $symbol, $suffix, array $separa
 function pg_erp_account_list_search(array $context)
 {
     $separators = $context['separators'];
-    $symbol = pg_erp_account_list_text_sql($context['base']['symbol']);
-    $suffix = pg_erp_account_list_text_sql($context['base']['suffix']);
+    // What stands before and after a figure in a currency.
+    $around = function ($marks) {
+        return array_map('pg_erp_account_list_text_sql', explode('|', pg_money_placed('|', $marks['symbol'], $marks['suffix'])));
+    };
+    list($symbol, $suffix) = $around($context['base']);
     $sides = array('1' => lang('owes you'), '-1' => lang('you owe'));
 
     $columns = array(
         'erp_accounts.title',
         'erp_accounts.tax_number',
+        erp_tax_number_search_column('erp_accounts.tax_number'),
         'erp_accounts.city',
         'erp_accounts.email',
         'erp_accounts.phone',
@@ -181,8 +186,9 @@ function pg_erp_account_list_search(array $context)
         foreach ($context['foreign'] as $code => $marks) {
             $literal = pg_erp_account_list_text_sql($code);
             $codes[] = $literal;
-            $foreign_symbol .= ' WHEN ' . $literal . ' THEN ' . pg_erp_account_list_text_sql($marks['symbol']);
-            $foreign_suffix .= ' WHEN ' . $literal . ' THEN ' . pg_erp_account_list_text_sql($marks['suffix']);
+            list($before, $after) = $around($marks);
+            $foreign_symbol .= ' WHEN ' . $literal . ' THEN ' . $before;
+            $foreign_suffix .= ' WHEN ' . $literal . ' THEN ' . $after;
         }
 
         $shown = 'erp_accounts.currency IN (' . implode(', ', $codes) . ')';
@@ -277,15 +283,34 @@ function pg_erp_account_list_edoc_gaps()
 }
 
 /**
+ * The accounts whose e-mail address is not their contact's. Asked of the
+ * database once a request.
+ *
+ * @return int[]
+ */
+function pg_erp_account_list_address_ids()
+{
+    static $ids = null;
+
+    if ($ids === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_account_address.php');
+        $ids = array_keys(pg_erp_account_addresses());
+    }
+
+    return $ids;
+}
+
+/**
  * How many accounts each filter holds, of all accounts.
  *
- * @return array array('edoc' => int, 'over_limit' => int)
+ * @return array array('edoc' => int, 'over_limit' => int, 'address' => int)
  */
 function pg_erp_account_list_counts()
 {
     return array(
         'edoc' => array_sum(array_map('count', pg_erp_account_list_edoc_gaps())),
         'over_limit' => erp_credit_ready() ? (int) db_value('SELECT COUNT(*) FROM erp_accounts WHERE ' . pg_erp_account_list_over_sql(true)) : 0,
+        'address' => count(pg_erp_account_list_address_ids()),
     );
 }
 
@@ -482,6 +507,9 @@ function pg_erp_account_list_source($user, $params)
     } elseif ($filter === 'edoc') {
         $edoc_gaps = pg_erp_account_list_edoc_gaps();
         $where = $edoc_gaps ? 'erp_accounts.id IN (' . implode(',', array_merge(...array_values($edoc_gaps))) . ')' : '1 = 0';
+    } elseif ($filter === 'address') {
+        $address_ids = pg_erp_account_list_address_ids();
+        $where = $address_ids ? 'erp_accounts.id IN (' . implode(',', $address_ids) . ')' : '1 = 0';
     }
 
     $columns = pg_erp_account_list_columns($credit_ready, erp_tax_id_label());

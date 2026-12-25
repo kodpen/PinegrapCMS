@@ -7,7 +7,7 @@
  * prints its result and the writes it made. A process of its own, because
  * the test runner has the real db().
  * Usage: php form_answers_run.php <json: rows (id, name, label, type),
- * answers (field id => count), fields, word>
+ * answers (field id => count), fields, word, bodies (the stored e-mail bodies)>
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -44,7 +44,7 @@ function db($sql)
 
 function db_q($sql, $values = array()) { return false; }
 function db_values($sql) { return array(); }
-function db_item($sql) { return array('administrator_email_body' => '', 'submitter_email_body' => ''); }
+function db_item($sql) { return $GLOBALS['pg_fa_input']['bodies'] ?? array('administrator_email_body' => '', 'submitter_email_body' => ''); }
 
 function db_value($sql)
 {

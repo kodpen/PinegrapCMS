@@ -11,7 +11,7 @@ module: form_summary
 - No entry: an `information` row, an `office_use_only` (staff only) field. A hidden input still gets one.
 
 ## How is a field's shape chosen?
-- `pg_form_summary_shape(pg_cf_field_kind($field))`: rating and scale `number` (a value per number); pick list, radio group, check boxes, picture `choice`; `table`; `ranking`; text box, text area, e-mail `text`; the rest (date, time, file, signature) `count`.
+- Duration kind: `collection-duration.md`. `pg_form_summary_shape(pg_cf_field_kind($field))`: rating, scale `number`; pick list, radio, check box, picture `choice`; `table`; `ranking`; text box, text area, e-mail `text`; the rest (date, file, …) `count`.
 - A choice's bars: most first, the form's option order on a tie, a stored value that is no option (removed later) as its own bar after the options with the same count. With `rules.other` every "<label>" and "<label>: <text>" answer is one bar (`custom-form-other-reworded.md`).
 - A Reference, product or page answer is named by title (`pg_form_summary_reference_labels()`); `value` stays the code, behind a shared title.
 - A table's rows (kind `table`, one field each) are folded into one entry at the first row's place (`pg_form_summary_tables()`): title from "Table · Row" (`pg_form_summary_table_title()`, also from a label cut at 255), cut at 120, columns in the form's order, answers the submissions that answered any row.

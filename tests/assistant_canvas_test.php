@@ -654,7 +654,7 @@ function test_assistant_canvas_picture_words()
 	$row = array('id' => 57, 'ai_state' => ws_talk_canvas_state(ws_talk_canvas_check(assistant_canvas_test_outline(1))['outline']));
 	pg_assert_contains('only by the outline', implode("\n", ws_talk_canvas_parts($row)));
 	pg_assert_contains('only by the outline', implode("\n", ws_talk_canvas_parts($row, true)));
-	pg_assert_contains('ws_talk_canvas_picture_kept($row), true, ', pg_test_function_source('ws_talk_canvas_parts'), 'Claude reads pictures');
+	pg_assert_contains('ws_talk_canvas_picture_words($kept, true, ', pg_test_function_source('ws_talk_canvas_parts'), 'Claude reads pictures');
 
 	// Claude reads it with its own route, with the same mapping of boxes.
 	$claude = implode(' ', ws_talk_canvas_picture_words($meta, true, '/workspace/claude/requests/57/canvas-picture'));

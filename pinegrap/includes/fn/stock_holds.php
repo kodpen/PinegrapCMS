@@ -20,7 +20,9 @@
  * order, each under its own short GET_LOCK for the read and the write only,
  * never across a payment. A bundle line holds its tracked components, one
  * pool with the same product bought alone. Products that do not track stock
- * or take back orders are never held.
+ * or take back orders are never held for their stock. A pre-order with a limit
+ * (products.preorder_limit) claims its pieces the same way, in a row without
+ * a location, so two checkouts cannot both take the last one.
  *
  * Releasing: pg_stock_hold_release() (completion, a failed payment, the
  * return to the cart, a deleted order); a deleted product takes its rows
@@ -391,11 +393,40 @@ function pg_stock_hold_held_for(array $product_ids, $location_id, $order_id)
 }
 
 /**
+ * The rows an order's holds take, product id => (location id => units), in
+ * id order: its stock at the order's location, and a limited pre-order's
+ * pieces in the row without a location. Without locations both are the one
+ * row, which then holds the larger number. Pure.
+ *
+ * @param array $needs       pg_stock_hold_order_needs()
+ * @param int   $location_id
+ * @param array $preorder    pg_preorder_order_needs()
+ * @return array
+ */
+function pg_stock_hold_claims(array $needs, $location_id, array $preorder)
+{
+    $claims = array();
+
+    foreach ($preorder as $product_id => $units) {
+        $claims[(int) $product_id][0] = (int) $units;
+    }
+
+    foreach ($needs as $product_id => $units) {
+        $claims[(int) $product_id][(int) $location_id] = max((int) $units, $claims[(int) $product_id][(int) $location_id] ?? 0);
+    }
+
+    ksort($claims);
+
+    return $claims;
+}
+
+/**
  * Hold the units an order needs for PG_STOCK_HOLD_MINUTES. Each product is
  * taken in id order under its own lock, held for the read of its free units
  * and the write of the row only. When any product cannot be covered, or its
  * lock is not got in time, every hold of the order is removed and the
- * product is named. Rows of products the order no longer needs go.
+ * product is named. Rows of products the order no longer needs go. The pieces
+ * of a limited pre-order are counted and claimed under the same lock.
  *
  * Before the upgrade has run nothing is held and the answer is placed.
  *
@@ -414,12 +445,19 @@ function pg_stock_hold_place($order_id)
     $needs = pg_stock_hold_order_needs($lines, $stock);
     $location_id = pg_stock_hold_location(pg_stock_order_location($order_id));
 
-    $keep = $needs ? " AND ((location_id != '" . $location_id . "') OR (product_id NOT IN (" . implode(',', array_keys($needs)) . ")))" : '';
-    db("DELETE FROM stock_holds WHERE (order_id = '" . $order_id . "')" . $keep);
+    $preorder = pg_preorder_order_needs($order_id);
+    $claims = pg_stock_hold_claims($needs, $location_id, $preorder);
+    $kept = array();
+
+    foreach ($claims as $product_id => $rows) {
+        $kept[] = "((product_id = '" . (int) $product_id . "') AND (location_id IN (" . implode(',', array_keys($rows)) . ")))";
+    }
+
+    db("DELETE FROM stock_holds WHERE (order_id = '" . $order_id . "')" . ($kept ? " AND NOT (" . implode(' OR ', $kept) . ")" : ''));
 
     $database = defined('DB_DATABASE') ? (string) DB_DATABASE : (string) db_value("SELECT DATABASE()");
 
-    foreach ($needs as $product_id => $units) {
+    foreach ($claims as $product_id => $rows) {
         $lock = e(pg_stock_hold_lock_name($product_id, $database));
 
         if ((int) db_value("SELECT GET_LOCK('" . $lock . "', " . PG_STOCK_HOLD_LOCK_WAIT . ")") !== 1) {
@@ -428,21 +466,30 @@ function pg_stock_hold_place($order_id)
             return array('placed' => false, 'product_id' => $product_id);
         }
 
-        $total = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . (int) $product_id . "'");
-        $free = pg_stock_hold_free_now($product_id, $location_id, $total, $order_id);
+        $enough = true;
 
-        if ($free >= $units) {
+        if (isset($needs[$product_id])) {
+            $total = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . (int) $product_id . "'");
+            $enough = (pg_stock_hold_free_now($product_id, $location_id, $total, $order_id) >= $needs[$product_id]);
+        }
+
+        if ($enough && isset($preorder[$product_id])) {
+            $left = pg_preorder_left_now($product_id, $order_id);
+            $enough = (($left === null) || ($left >= $preorder[$product_id]));
+        }
+
+        foreach ($enough ? $rows : array() as $row_location => $units) {
             $now = time();
 
             db(
                 "INSERT INTO stock_holds (order_id, product_id, location_id, quantity, expires_at, created_at)
-                VALUES ('" . $order_id . "', '" . (int) $product_id . "', '" . $location_id . "', '" . (int) $units . "', '" . ($now + PG_STOCK_HOLD_MINUTES * 60) . "', '" . $now . "')
+                VALUES ('" . $order_id . "', '" . (int) $product_id . "', '" . (int) $row_location . "', '" . (int) $units . "', '" . ($now + PG_STOCK_HOLD_MINUTES * 60) . "', '" . $now . "')
                 ON DUPLICATE KEY UPDATE quantity = VALUES(quantity), expires_at = VALUES(expires_at), created_at = VALUES(created_at)");
         }
 
         db("SELECT RELEASE_LOCK('" . $lock . "')");
 
-        if ($free < $units) {
+        if (!$enough) {
             pg_stock_hold_release($order_id);
 
             return array('placed' => false, 'product_id' => $product_id);
@@ -563,6 +610,9 @@ function pg_stock_hold_taken($order_id, array &$held, array $line)
             $product_id = (int) $component['product_id'];
             $taken[$product_id] = (isset($taken[$product_id]) ? $taken[$product_id] : 0) + (int) $component['quantity'] * $quantity;
         }
+
+        // The bundle's own row, while its pre-order has a limit.
+        $taken[(int) $line['product_id']] = $quantity;
     } else {
         $taken[(int) $line['product_id']] = $quantity;
     }

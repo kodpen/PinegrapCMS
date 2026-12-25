@@ -23,7 +23,8 @@ module: sms_campaigns
 ## What does the dry run of an SMS campaign answer?
 - `pg_sms_campaign_rehearse()`: how many numbers would be written to, how many the checks refuse with the count of each reason, and the message as it is sent (footer included) with its encoding and parts. A GSM-7 text has 160 characters in one part and 153 in each of several, a Unicode one 70 and 67.
 - `reach` is how many of `numbers` leave before the queued messages expire, at the queue's pace (`sms-campaign-pace.md`). For a draft, SMS not set up and a demo site are refusals with their own reason, as is a country the provider does not serve. A cancel answers `waiting`, the messages it would stop.
-- A phone `pg_sms_number()` cannot read is in no count: a number without a country code is read as a Turkish mobile or left out, on the screen too (#19963).
+- `unreadable`: the contacts of the groups whose mobile number cannot be read, so that they get no message, from the screen's own `pg_sms_campaign_unreadable_pick()`; in no other count, 0 when there is none. A number only: who they are stands on the screen.
+- The answer of a create, a change and a release has it too, as `unreadable` of the campaign. It is null in the list, which would read every group's contacts for each row, and for a cancelled campaign, as the screen says nothing there.
 - It asks the same checks as `pg_sms_enqueue()`, for all numbers in batches, and writes nothing.
 
 ## Which country's rules apply to a recipient?

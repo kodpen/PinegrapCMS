@@ -92,12 +92,40 @@
  *                                               charge_renewal(), or none when the
  *                                               service has no such charge or it can
  *                                               no longer be taken
+ *   pg_payment_<key>_renewal_payment($subscription, $number)
+ *                                               the payment with that number at the
+ *                                               service, when it paid a renewal of
+ *                                               this subscription: paid with the
+ *                                               number as notify() names it. Asks
+ *                                               only. A failure says in raw.misfit
+ *                                               what does not fit (unknown, customer,
+ *                                               currency, amount, status, refunded),
+ *                                               with raw.found and raw.expected
+ *                                               (hundredths, currency) for a money
+ *                                               misfit; without raw.misfit the
+ *                                               service did not answer
  *   pg_payment_<key>_update_card($subscription) the service's hosted page where the
  *                                               customer replaces the stored card
  *   pg_payment_<key>_subscription_cancel($subscription)
  *                                               forget the stored card at the
  *                                               service; the subscription itself
  *                                               ends store-side
+ *   pg_payment_<key>_new_card($subscription)    the service's hosted page where the
+ *                                               customer enters a card for a
+ *                                               subscription another service charged
+ *                                               until now (card_ref is ''; order: the
+ *                                               first order; return_url). The card is
+ *                                               kept for charges without the customer,
+ *                                               nothing is charged. Answers redirect
+ *                                               with state.page, the name
+ *                                               new_card_result() asks by (at most 100
+ *                                               characters)
+ *   pg_payment_<key>_new_card_result($subscription, $page)
+ *                                               what became of that page, asked of the
+ *                                               service: saved with card_ref (and
+ *                                               card_last4), none while no card was
+ *                                               saved there, or a failure when the
+ *                                               service did not say
  *
  * One more operation of the store mode belongs to the checkout: an order that
  * charges nothing today but has a subscription to renew
@@ -227,9 +255,12 @@ function pg_payment_operations()
         // Store-run subscriptions (recurring mode 'store').
         'charge_renewal'      => 1,
         'renewal_result'      => 2,
+        'renewal_payment'     => 2,
         'update_card'         => 1,
         'subscription_cancel' => 1,
         'save_card'           => 2,
+        'new_card'            => 1,
+        'new_card_result'     => 2,
     );
 }
 
@@ -270,7 +301,8 @@ function pg_payment_capability_names()
  *   cancelled  cancel() voided the payment
  *   saved      nothing was charged; the card is kept for renewals (card_ref)
  *   none       earlier() found nothing left of an order's earlier payment, or
- *              renewal_result() of a renewal's: a new one may start
+ *              renewal_result() of a renewal's: a new one may start;
+ *              new_card_result(): no card was saved
  *
  * @return array
  */
@@ -302,6 +334,12 @@ function pg_payment_operation_statuses($operation)
         case 'save_card':
             return array('saved', 'redirect');
 
+        case 'new_card':
+            return array('redirect');
+
+        case 'new_card_result':
+            return array('saved', 'none');
+
         case 'capture':
             return array('paid');
 
@@ -310,6 +348,9 @@ function pg_payment_operation_statuses($operation)
 
         case 'renewal_result':
             return array('paid', 'pending', 'redirect', 'none');
+
+        case 'renewal_payment':
+            return array('paid');
 
         case 'update_card':
             return array('redirect');
@@ -828,6 +869,19 @@ function pg_payment_answer_charge($operation, $answer, $shape)
     $shape['unclear'] = ($shape['charge'] === 'unclear');
 
     return $shape;
+}
+
+/**
+ * A payment that does not pay the renewal it was named for (renewal_payment()).
+ *
+ * @param string $misfit   unknown, customer, currency, amount, status, refunded
+ * @param array  $found    hundredths, currency of the payment; empty for none
+ * @param array  $expected the same of the renewal
+ * @return array
+ */
+function pg_payment_renewal_misfit($misfit, $found = array(), $expected = array())
+{
+    return pg_payment_failure(lang('The payment was not accepted.'), array('misfit' => (string) $misfit, 'found' => $found, 'expected' => $expected));
 }
 
 /**

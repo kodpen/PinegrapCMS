@@ -68,10 +68,31 @@ function test_record_live_spans_of_a_day_turn_at_midnight()
 {
 	$midnight = strtotime('2026-12-23 00:00:00');
 
-	pg_assert_same(array('2026-12-22', '2026-12-23'), pg_record_live_spans($midnight - 30, $midnight + 30)['day']);
+	pg_assert_same(array('2026-12-21', '2026-12-23'), pg_record_live_spans($midnight - 30, $midnight + 30)['day']);
 	pg_assert_false(isset(pg_record_live_spans($midnight, $midnight + 60)['day']), 'the same day');
 	pg_assert_same(array(), pg_record_live_spans($midnight, $midnight), 'no time between');
 	pg_assert_same(array(), pg_record_live_spans($midnight + 60, $midnight), 'the clock was set back');
+}
+
+// A closing date is the last day a record is shown ("closing date is at least
+// the current date"): the record comes off when the day after begins, so the
+// day that ended is asked for beside the one that begins.
+function test_record_live_spans_hold_the_last_day_that_ended()
+{
+	$midnight = strtotime('2026-12-26 00:00:00');
+	$span = pg_record_live_spans($midnight - 30, $midnight + 30)['day'];
+	$holds = function ($value) use ($span) {
+		return (strcmp($value, $span[0]) > 0) && (strcmp($value, $span[1]) <= 0);
+	};
+
+	pg_assert_true($holds('2026-12-25'), 'closed when the 25th ended');
+	pg_assert_true($holds('2026-12-26'), 'begins on the 26th');
+	pg_assert_false($holds('2026-12-24'));
+	pg_assert_false($holds('2026-12-27'));
+
+	// The first of a month, and the day a clock change makes 23 hours long.
+	pg_assert_same('2026-12-30', pg_record_live_spans(strtotime('2026-12-31 23:59:30'), strtotime('2027-01-01 00:00:30'))['day'][0]);
+	pg_assert_same('2026-03-28', pg_record_live_spans(strtotime('2026-03-29 23:59:30'), strtotime('2026-03-30 00:00:30'))['day'][0]);
 }
 
 function _record_live_look($from, $fields, $found)

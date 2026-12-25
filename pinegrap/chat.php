@@ -737,7 +737,7 @@ function pg_chat_avatar_kind($image, $image_file_id, $image_file_name, $first_na
 
 function pg_chat_display_name($first_name, $last_name, $username)
 {
-    $name = trim($first_name . ' ' . $last_name);
+    $name = pg_person_name($first_name, $last_name);
 
     if ($name != '') {
         return $name;
@@ -2642,7 +2642,7 @@ function pg_chat_site_identity()
             $contact = db_item("SELECT first_name, last_name FROM contacts WHERE id = '" . e((int) USER_CONTACT_ID) . "'");
 
             if ($contact) {
-                $name = trim($contact['first_name'] . ' ' . $contact['last_name']);
+                $name = pg_person_name($contact['first_name'], $contact['last_name']);
             }
         }
 
@@ -3386,7 +3386,7 @@ function pg_chat_handle_site_action($action, $request)
             }
 
             $name = mb_substr(trim((string) (isset($request['name']) ? $request['name'] : '')), 0, 100);
-            $email_address = trim((string) (isset($request['email']) ? $request['email'] : ''));
+            $email_address = pg_email_address_pasted(trim((string) (isset($request['email']) ? $request['email'] : '')));
 
             if ($email_address != '' && !filter_var($email_address, FILTER_VALIDATE_EMAIL)) {
                 $email_address = '';

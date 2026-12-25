@@ -20,7 +20,7 @@ module: widgets_shipping_method
 - The chosen radio (`pg_sm_chosen_method()`): the posted method, else the stored one while offered, else the only one.
 
 ## How is the recipient's address printed?
-- `pg_sm_address_lines()`: company, address lines, "zip district city state" (`_pg_sw_list_order_city_line()`, district and state dropped when they repeat the city), the country by `pg_geo_country_label_site()` ("Türkiye").
+- `pg_sm_address_lines()`: company, address lines, "zip district city state" (district and state dropped when they repeat the city) or the order of the country (`commerce/address-in-country-order.md`), the country by `pg_geo_country_label_site()` ("Türkiye").
 
 ## Which flags does a method row see?
 - `pg_sm_row_flags()`: every widget flag plus the row's own `shipping_method_discounted`, so a block bound to a widget flag can sit inside the row.

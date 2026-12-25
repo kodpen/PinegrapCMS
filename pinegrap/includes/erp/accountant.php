@@ -92,7 +92,7 @@ function erp_accountant_save_settings($input)
         return array('success' => false, 'error' => lang('The accountant pack comes with the software update; run the update to use it.'));
     }
 
-    $email = trim((string) ($input['email'] ?? ''));
+    $email = pg_email_address_pasted(trim((string) ($input['email'] ?? '')));
 
     if (($email !== '') && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         return array('success' => false, 'error' => lang('Please enter a valid e-mail address for the accountant.'));
@@ -207,7 +207,7 @@ function erp_accountant_base($kurus, $invoice)
         return (int) $kurus;
     }
 
-    return erp_to_base((int) $kurus, (float) $invoice['exchange_rate']);
+    return erp_home_value((int) $kurus, (float) $invoice['exchange_rate'], array((int) ($invoice['grand_total_base'] ?? 0)));
 }
 
 /**
@@ -306,8 +306,9 @@ function erp_accountant_words()
 
 /**
  * One document's figures: net, VAT, second tax and withholding, in its own
- * currency and in the base currency. A return that completed a foreign
- * invoice takes the rounding rest with it (erp_vat_return_rest()).
+ * currency and in the base currency (erp_home_figures() where that has no
+ * decimals). A return that completed a foreign invoice takes the rounding
+ * rest with it (erp_vat_return_rest()).
  *
  * @param array $document
  * @param array $lines
@@ -334,6 +335,12 @@ function erp_accountant_document_figures($document, $lines)
     }
 
     $rest = $document['return_rest']['figures'] ?? array();
+    $home = erp_home_figures($document, $lines) ?? array(
+        'net' => erp_accountant_base($net, $document),
+        'vat' => erp_accountant_base($vat, $document),
+        'tax2' => erp_accountant_base($tax2, $document),
+        'withholding' => erp_accountant_base($withheld, $document),
+    );
 
     return array(
         'net' => $net,
@@ -341,12 +348,35 @@ function erp_accountant_document_figures($document, $lines)
         'tax2' => $tax2,
         'withholding' => $withheld,
         'total' => (int) $document['grand_total'],
-        'net_base' => erp_accountant_base($net, $document) + (int) ($rest['net_base'] ?? 0),
-        'vat_base' => erp_accountant_base($vat, $document) + (int) ($rest['vat_base'] ?? 0),
-        'tax2_base' => erp_accountant_base($tax2, $document) + (int) ($rest['tax2_base'] ?? 0),
-        'withholding_base' => erp_accountant_base($withheld, $document) + (int) ($rest['withholding_base'] ?? 0),
+        'net_base' => $home['net'] + (int) ($rest['net_base'] ?? 0),
+        'vat_base' => $home['vat'] + (int) ($rest['vat_base'] ?? 0),
+        'tax2_base' => $home['tax2'] + (int) ($rest['tax2_base'] ?? 0),
+        'withholding_base' => $home['withholding'] + (int) ($rest['withholding_base'] ?? 0),
         'total_base' => ((int) ($document['grand_total_base'] ?? 0) !== 0) ? (int) $document['grand_total_base'] : erp_accountant_base((int) $document['grand_total'], $document),
     );
+}
+
+/**
+ * The company at the end of a period, when its name or tax number was another
+ * one than today's: the package is filed under today's, its documents were
+ * issued by that one.
+ *
+ * @param string $to  YYYY-MM-DD
+ * @return array  Rows for the summary; none when it is the same
+ */
+function erp_accountant_business_then($to)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
+
+    $then = pg_company_at(pg_company_day_end($to));
+    $now = pg_company_at(0);
+
+    if (($then['name'] === $now['name']) && ($then['tax_number'] === $now['tax_number'])) {
+        return array();
+    }
+
+    return array(array(lang('Business at the end of the period'),
+        $then['name'] . (($then['tax_number'] !== '') ? ' (' . erp_tax_id_label() . ': ' . $then['tax_number'] . ')' : '')));
 }
 
 /**
@@ -601,7 +631,7 @@ function erp_accountant_collect($from, $to, $options = array())
     $sheets = array();
 
     $sheets['summary'] = array('title' => lang('Summary'), 'columns' => array(
-        array('label' => lang('Item'), 'type' => 'text', 'width' => 52),
+        array('label' => (lang(array('string' => 'Item (of a list)', 'if_known' => true)) ?? lang('Item')), 'type' => 'text', 'width' => 52),
         array('label' => lang('Value'), 'type' => 'text', 'width' => 22),
     ), 'rows' => array(), 'filter' => false);
 
@@ -804,14 +834,20 @@ function erp_accountant_collect($from, $to, $options = array())
     ), 'rows' => $balance_rows);
 
     $stock_value = 0;
+    $stock_closed = 0;
+    $closed_units = 0;
 
     if (function_exists('erp_stock_ready') && erp_stock_ready()) {
         $stock_rows = array();
 
-        foreach (erp_stock_costed_products() as $product) {
+        $costed = erp_stock_costed_products();
+        $closed_units = array_sum(array_column($costed, 'closed_quantity'));
+
+        foreach ($costed as $product) {
             $tracked = ((int) $product['inventory'] === 1);
-            $value = $tracked ? (int) round((int) $product['avg_cost'] * max(0, (int) $product['inventory_quantity'])) : 0;
-            $stock_value += $value;
+            $worth = erp_stock_worth($product);
+            $stock_value += $worth['total'];
+            $stock_closed += $worth['closed'];
 
             $stock_rows[] = array(
                 (trim((string) $product['product_name']) !== '') ? (string) $product['product_name'] : (string) $product['product_sku'],
@@ -820,8 +856,13 @@ function erp_accountant_collect($from, $to, $options = array())
                 (int) $product['avg_cost'],
                 (int) $product['last_cost'],
                 ((string) $product['last_cost_date'] > '0000-00-00') ? (string) $product['last_cost_date'] : '',
-                $tracked ? $value : '',
+                $tracked ? $worth['total'] : '',
             );
+
+            // Goods at a location closed to sale stand apart, when there are any.
+            if ($closed_units > 0) {
+                array_push($stock_rows[count($stock_rows) - 1], $tracked ? $worth['closed_units'] : '', $tracked ? $worth['sale'] : '', $tracked ? $worth['closed'] : '');
+            }
         }
 
         $sheets['stock'] = array('title' => lang('Stock value'), 'columns' => array(
@@ -833,6 +874,13 @@ function erp_accountant_collect($from, $to, $options = array())
             array('label' => lang('Last purchase date'), 'type' => 'date', 'width' => 12),
             array('label' => lang('Stock value'), 'type' => 'money', 'width' => 15),
         ), 'rows' => $stock_rows);
+
+        if ($closed_units > 0) {
+            array_push($sheets['stock']['columns'],
+                array('label' => lang('Units closed to sale'), 'type' => 'int', 'width' => 12),
+                array('label' => lang('Value for sale'), 'type' => 'money', 'width' => 15),
+                array('label' => lang('Value closed to sale'), 'type' => 'money', 'width' => 15));
+        }
     }
 
     $summary['collections'] = $collections;
@@ -861,6 +909,7 @@ function erp_accountant_collect($from, $to, $options = array())
         array(lang('Prepared'), date('Y-m-d H:i')),
         array(lang('Base currency'), $base),
     );
+    array_splice($summary_rows, 2, 0, erp_accountant_business_then($to));
     $moved = pg_base_move_erp_note($from, $base, pg_base_move_decode((string) pg_base_move_read()));
 
     if ($moved !== '') {
@@ -926,6 +975,11 @@ function erp_accountant_collect($from, $to, $options = array())
 
     if (isset($sheets['stock'])) {
         $summary_rows[] = array(lang('Stock value (when the pack was prepared)'), $money($stock_value));
+
+        if ($closed_units > 0) {
+            $summary_rows[] = array(lang('Value for sale'), $money($stock_value - $stock_closed));
+            $summary_rows[] = array(lang('Value closed to sale'), $money($stock_closed));
+        }
     }
 
     $summary_rows[] = array();
@@ -1429,7 +1483,7 @@ function erp_accountant_document_file($entry, $render, $user_id)
 function erp_accountant_more_time()
 {
     if (function_exists('set_time_limit')) {
-        @set_time_limit(300);
+        pg_time_limit(300);
     }
 }
 
@@ -1836,7 +1890,7 @@ function erp_accountant_count_download($id)
  */
 function erp_accountant_send($id, $to, $user_id = 0)
 {
-    $to = trim((string) $to);
+    $to = pg_email_address_pasted(trim((string) $to));
 
     if (($to === '') || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
         return array('success' => false, 'error' => lang('Please enter a valid e-mail address for the accountant.'));
@@ -2023,8 +2077,7 @@ function erp_accountant_access_holder($value)
         return null;
     }
 
-    $result = db_q("SELECT user_id, user_username FROM user WHERE (user_email = ?) OR (user_username = ?) ORDER BY user_id LIMIT 1",
-        array((string) $value, (string) $value));
+    $result = db_q("SELECT user_id, user_username FROM user WHERE (" . pg_email_address_sql('user_email', $value) . ") OR (" . pg_email_address_sql('user_username', $value) . ") ORDER BY user_id LIMIT 1");
     $row = $result ? mysqli_fetch_assoc($result) : null;
 
     return $row ? array('id' => (int) $row['user_id'], 'username' => (string) $row['user_username']) : null;
@@ -2063,7 +2116,7 @@ function erp_accountant_access_invite($name, $email, $editor_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
 
     $name = trim((string) $name);
-    $email = trim((string) $email);
+    $email = pg_email_address_pasted(trim((string) $email));
     $email_holder = erp_accountant_access_holder($email);
     $name_holder = erp_accountant_access_holder($name);
     $problem = erp_accountant_access_invite_problem($name, $email, (bool) validate_email_address($email), $email_holder, $name_holder);

@@ -7,7 +7,7 @@ module: email_campaign_recipients
 ## Who does a new campaign go to?
 - `add_email_campaign.php` builds each included group's query with `pg_email_campaign_recipient_query($purpose, $subscription_group)` (`includes/fn/email_campaign_recipients.php`).
 - Commercial: `contacts.opt_in = 1` and, for a subscription group, the group's `opt_in` row is 1 or missing. Transactional: every contact of the group with a non-empty address. Only an exact `transactional` skips opt-in; any other value is treated as commercial.
-- Excluded groups and the entered address are unchanged.
+- Excluded groups and the entered address are unchanged. A group filled by rules is picked again at the send, by the purpose the campaign has then (`core/email-campaign-pick-at-send.md`).
 
 ## Why?
 - Owner decision for #5441 (`workflow/decisions-made-product-20.md`): a relationship notice must reach every customer, as the purpose label and the automatic profiles (`includes/fn/mail.php`) already do. Before #6413 Create filtered on opt-in for every purpose.

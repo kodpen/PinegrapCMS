@@ -102,7 +102,7 @@ function erp_mail_invoice($invoice_id)
     // The language the order was placed in, for the text around the document.
     $has_language = pg_schema_has('orders', 'legal_acceptance');
 
-    $row = db_item("SELECT i.id, i.order_id, i.full_number, i.direction, i.doc_type, i.status, i.issue_date, i.due_date, i.currency,
+    $row = db_item("SELECT i.id, i.order_id, i.full_number, i.direction, i.doc_type, i.status, i.issue_date, i.due_date, i.currency, i.exchange_rate,
             i.grand_total, i.paid_total, i.account_id, i.account_title, i.edoc_provider, i.edoc_status, i.gib_number,
             a.title AS live_account_title, a.email AS account_email,
             (SELECT COALESCE(SUM(r.grand_total), 0) FROM erp_invoices r
@@ -191,7 +191,7 @@ function erp_mail_addresses($text)
 {
     $addresses = array();
 
-    foreach (preg_split('/[\s,;]+/', trim((string) $text)) as $address) {
+    foreach (preg_split('/[\s,;]+/', trim(pg_email_list_spelling($text))) as $address) {
         if ($address === '') {
             continue;
         }
@@ -362,6 +362,67 @@ function erp_mail_invoice_amount_due($invoice)
 }
 
 /**
+ * The rows of money in one currency. Pure.
+ *
+ * @param array  $rows      erp_held_money()
+ * @param string $currency  the invoice's: money in another one cannot close it
+ * @return array
+ */
+function erp_mail_invoice_held_rows($rows, $currency)
+{
+    return array_values(array_filter($rows, function ($row) use ($currency) {
+        return (string) $row['currency'] === (string) $currency;
+    }));
+}
+
+/**
+ * The money the account holds that no invoice has taken (a deposit paid
+ * before the work), as My Invoices counts it. Empty for an invoice that asks
+ * for nothing, and for one of a paid order: that money may be the order's own
+ * receipt.
+ *
+ * @param array $invoice  From erp_mail_invoice()
+ * @return array  erp_held_money() rows in the invoice's currency
+ */
+function erp_mail_invoice_held($invoice)
+{
+    if (((string) $invoice['doc_type'] !== 'invoice') || (erp_mail_invoice_amount_due($invoice) <= 0) || erp_storefront_paid_ids(array($invoice))) {
+        return array();
+    }
+
+    // An invoice dated ahead is among the open ones from its own day only.
+    $as_of = max(date('Y-m-d'), (string) $invoice['issue_date']);
+    $open_rows = erp_aging_invoices('', $as_of, array('account_id' => (int) $invoice['account_id']));
+    $paid = erp_storefront_paid_ids(array_filter($open_rows, function ($row) {
+        return (string) $row['direction'] === 'sales';
+    }));
+    $asked = array_values(array_filter($open_rows, function ($row) use ($paid) {
+        return !isset($paid[(int) $row['id']]);
+    }));
+    $currency = erp_fx_money_currency($invoice);
+
+    return erp_mail_invoice_held_rows(
+        erp_held_money((int) $invoice['account_id'], $as_of, 'sales', $asked),
+        ($currency === '') ? erp_base_currency() : $currency
+    );
+}
+
+/**
+ * The held money as the customer reads it under the amount due. Pure.
+ *
+ * @param array $invoice  From erp_mail_invoice(), with held from erp_mail_invoice_held()
+ * @return string  Plain text, '' when there is nothing to say
+ */
+function erp_mail_invoice_held_text($invoice)
+{
+    if (((string) $invoice['doc_type'] === 'return') || (erp_mail_invoice_amount_due($invoice) <= 0)) {
+        return '';
+    }
+
+    return implode(' ', erp_held_money_texts((array) ($invoice['held'] ?? array())));
+}
+
+/**
  * The e-mail itself: the covering text, and the document's figures so the
  * customer does not have to open the file to know what it is for.
  *
@@ -378,6 +439,7 @@ function erp_mail_invoice_html($invoice, $message)
     $title = (trim((string) $invoice['account_title']) !== '') ? (string) $invoice['account_title'] : (string) ($invoice['live_account_title'] ?? '');
     $open = erp_mail_invoice_amount_due($invoice);
     $date = 'erp_document_date';
+    $held_text = erp_mail_invoice_held_text($invoice);
 
     $rows = array(
         array(erp_mail_invoice_kind($invoice), (string) $invoice['full_number']),
@@ -417,7 +479,8 @@ function erp_mail_invoice_html($invoice, $message)
         <h2 style="font-size: 18px; margin: 0 0 16px 0;">' . h(ORGANIZATION_NAME) . ' &middot; ' . h(erp_mail_invoice_kind($invoice)) . ' ' . h((string) $invoice['full_number']) . '</h2>
         ' . (($title !== '') ? '<p style="' . $paragraph . '">' . h(lang(array('string' => 'Dear {var:1},', 'vars' => $title))) . '</p>' : '') . '
         <p style="' . $paragraph . '">' . nl2br(h(trim((string) $message))) . '</p>
-        <table style="border-collapse: collapse; margin: 8px 0 16px 0;">' . $output_rows . '</table>
+        <table style="border-collapse: collapse; margin: 8px 0 16px 0;">' . $output_rows . '</table>' . (($held_text !== '') ? '
+        <p style="' . $paragraph . '">' . h($held_text) . '</p>' : '') . '
         <p style="' . $paragraph . '">' . h(lang('If you have a question about this invoice, simply reply to this e-mail.')) . '</p>
         <p style="' . $paragraph . '">' . h(ORGANIZATION_NAME) . (($sender !== '') ? '<br>' . h($sender) : '') . '</p>
     </div>
@@ -533,6 +596,8 @@ function erp_mail_invoice_send($invoice_id, $to, $subject, $message, $user_id = 
     if ($attachment['error'] !== '') {
         return $fail($attachment['error']);
     }
+
+    $invoice['held'] = erp_mail_invoice_held($invoice);
 
     $body = erp_mail_invoice_lang($invoice, function () use ($invoice, $message) {
         return erp_mail_invoice_html($invoice, $message);

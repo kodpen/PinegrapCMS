@@ -6,6 +6,7 @@ module: bundles, order_view
 
 ## Which story did the hunt walk?
 - On a sandbox, by browser and by the shop's own functions: a gift basket of four products (one of them the size M of a shirt), priced as their sum less 10%, bought by two customers.
+- Parts in two stock locations (#19842): fixed as [[product-bundles-one-location]].
 - Quantities are whole numbers in a cart, an order and a bundle: nothing is sold by weight or in decimals.
 
 ## What was fixed?
@@ -24,7 +25,7 @@ module: bundles, order_view
 - The bundle deleted: Reorder says what was left out, the order can still be returned and invoiced.
 
 ## What stays open?
-- #19839 a part that gives membership days, tickets, a page or a form gives nothing; #19840 a part on pre-order; #19841 market and account prices of the parts in a summed price; #19842 parts in two stock locations; #19843 the buyer's papers do not name the contents.
+- #19839 a part that gives membership days, tickets, a page or a form gives nothing; #19840 a part on pre-order; #19841 market and account prices of the parts in a summed price; #19843 the buyer's papers do not name the contents.
 - A return names the bundle, never the broken part: staff write it in the note and type the amount.
 - Best sellers, Order Reports and Edit Product's Performance card count a bundle by its own line, as decided (`product-insights.md`).
 

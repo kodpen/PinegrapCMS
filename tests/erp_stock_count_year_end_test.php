@@ -58,8 +58,12 @@ function test_erp_stock_count_history_from_the_first_location()
 	pg_assert_false(erp_stock_count_has_moves(200, 0), 'no locations');
 	pg_assert_false(erp_stock_count_has_moves(0, 100), 'not applied');
 
-	pg_assert_contains('erp_stock_count_line_made(', erp_stock_count_year_end_screen(), 'the screen shows it');
-	pg_assert_contains("if (isset(\$moved[(int) \$item['product_id']])) {", erp_stock_count_year_end_screen(), 'a product that stopped tracking stock later keeps its line');
+	pg_assert_contains('erp_stock_count_line_change(', erp_stock_count_year_end_screen(), 'the screen shows it');
+
+	$untracked = array('product_id' => 7, 'counted' => 3, 'scan_stock' => 10, 'system_before' => 10, 'inventory' => '0', 'inventory_quantity' => 6);
+	pg_assert_same(-4, erp_stock_count_line_change($untracked, true, false, array(7 => -4))['diff'], 'a product that stopped tracking stock later keeps its line');
+	pg_assert_same('untracked', erp_stock_count_line_change($untracked, true, false, array())['skip'], 'one the apply left alone has none');
+	pg_assert_same(-7, erp_stock_count_line_change(array('inventory' => '1', 'inventory_quantity' => 10) + $untracked, false, false, null)['diff'], 'an open count: what the apply would change');
 }
 
 // Two people on one count: a line the other one scanned after this screen was

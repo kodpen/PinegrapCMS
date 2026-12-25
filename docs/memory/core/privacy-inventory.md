@@ -5,7 +5,7 @@ module: privacy_inventory
 ---
 
 ## What is it?
-- `pg_privacy_inventory()`: one line per table holding personal data: `categories`, `subjects` (customer, visitor, applicant, staff), `purpose` (English), suggested `ground`, `retention` (a key or a list), optional `person` (column, `int`|`text`) and `where`. Keys and English labels: `pg_privacy_inventory_categories()`, `_subjects()`, `_grounds()`, `_retentions()`. Pure; loaded by `functions.php`.
+- `pg_privacy_inventory()`: one line per table holding personal data: `categories`, `subjects` (customer, visitor, applicant, staff), `purpose` (English), suggested `ground`, `retention` (a key or a list), optional `person` (column, `int`|`text`), `where`, `note` (after the purpose). Keys and English labels: `pg_privacy_inventory_categories()`, `_subjects()`, `_grounds()`, `_retentions()`. Pure; loaded by `functions.php`.
 - Grounds and retentions are suggested defaults, not legal advice; the Privacy centre's screen (KV2) says so once.
 
 ## How is it kept live?
@@ -18,7 +18,7 @@ module: privacy_inventory
 
 ## How are the counts read?
 - `pg_privacy_inventory_counts()`: `COUNT(*) AS records` and, with a person column, `COUNT(DISTINCT NULLIF(col, 0 or ''))` as people; an `int` column counts only rows linked to somebody (`col > 0`). `files` counts only files of form submissions (`where`).
-- A missing table or column (`pg_schema_has()`) or a failed query (`db_q()` answers false) gives `null`: not known, never 0.
+- A missing table or column or a failed query (`db_q()` answers false) gives `null`: not known, never 0.
 
 ## What are the transfers?
 - Every registry row carries `country` (two letters, or `*` for a network with no one country) and `data` (category keys, or `array('none')`) from `pg_connections_transfer_fields()` in `includes/fn/connections_registry.php`; `pg_connections_row_problems()` names a row without them (`api/connections-registry.md`).

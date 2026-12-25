@@ -16,9 +16,9 @@ description: Decisions made, product part 304 (2026-12-23, architect): the check
 
 ## Whose orders does an offer count for "new customer" and for its limit per customer? (architect, 2026-12-23)
 - For a member: the account's orders and the guest orders placed with the account's e-mail.
-- For a guest: only guest orders placed with the cart's billing e-mail.
+- For a guest: every placed order whose billing e-mail is the cart's, whatever account it carries (architect, 2026-12-25, `decisions-made-product-343.md`).
 - Addresses are compared as `pg_referral_fold_email()` folds them. One pure function serves both the condition and the limit (`pg_offer_customer_conditions_met()`, `pg_offer_usage_counts()`). The cart never says why an offer does not apply.
-- A member who signs out and buys as a guest is left open on purpose. A stored folded address would be a schema question.
+- A stored folded address would be a schema question.
 
 ## What does the receipt of an order that sold a membership tell the buyer? (architect, 2026-12-23)
 - The receipt page, its plain text and the order e-mail name the member number and where the membership is opened. Only on a complete order, on no other page, from one pure function.

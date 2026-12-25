@@ -114,7 +114,7 @@ function pg_privacy_centre_rows(array $inventory, array $counts, array $transfer
         $rows[] = array(
             'table'      => (string) $table,
             'categories' => $labels($line['categories'], $categories),
-            'purpose'    => call_user_func($translate, (string) $line['purpose']),
+            'purpose'    => call_user_func($translate, (string) $line['purpose']) . (isset($line['note']) ? '. ' . call_user_func($translate, (string) $line['note']) : ''),
             'ground'     => $labels($line['ground'], $grounds),
             'subjects'   => $labels($line['subjects'], $subjects),
             'recipients' => implode(', ', $recipients),
@@ -307,7 +307,7 @@ function pg_privacy_centre_pdf_html(array $rows, array $transfers, array $record
         return ($value === null) ? '–' : (string) (int) $value;
     };
 
-    $html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' . $t('Personal data inventory') . '</title><style>'
+    $html = '<!DOCTYPE html><html' . pg_pdf_rtl_mirror_attr(lang(array('info' => ''))) . '><head><meta charset="utf-8"><title>' . $t('Personal data inventory') . '</title><style>'
         . '@page{margin:14mm 12mm}'
         . 'body{font-family:"DejaVu Sans",sans-serif;font-size:7.5pt;color:#222}'
         . 'h1{font-size:14pt;margin:0 0 4pt}'
@@ -324,7 +324,7 @@ function pg_privacy_centre_pdf_html(array $rows, array $transfers, array $record
     $html .= '<p class="muted">' . h(call_user_func($translate, array(
         'string' => 'Prepared on {var:1} by {var:2} for {var:3}.',
         'vars'   => array(
-            date('Y-m-d H:i', (int) ($meta['generated_at'] ?? time())),
+            date('Y-m-d ' . pg_time_format_code(), (int) ($meta['generated_at'] ?? time())),
             (string) ($meta['prepared_by'] ?? ''),
             (string) ($meta['site'] ?? ''),
         ),
@@ -385,7 +385,7 @@ function pg_privacy_centre_pdf_html(array $rows, array $transfers, array $record
         foreach ($records as $record) {
             $kind = ($record['kind'] === 'rule') ? call_user_func($translate, 'Retention rule') . (($record['label'] !== '') ? ': ' . $record['label'] : '') : call_user_func($translate, 'One person erased on request');
 
-            $html .= '<tr><td>' . h(date('Y-m-d H:i', (int) $record['created_at'])) . '</td>'
+            $html .= '<tr><td>' . h(date('Y-m-d ' . pg_time_format_code(), (int) $record['created_at'])) . '</td>'
                 . '<td>' . h($kind) . '</td>'
                 . '<td>' . h($record['username']) . '</td>'
                 . '<td class="num">' . (int) $record['deleted'] . '</td>'

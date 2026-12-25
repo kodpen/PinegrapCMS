@@ -27,6 +27,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
+
 /* ---------------------------------------------------------------------------
    The register
    ------------------------------------------------------------------------ */
@@ -281,11 +283,12 @@ function ws_ai_request_tools($row)
     $app = $asker ? ws_ai_app() : null;
 
     // An approval's request only decides.
-    if (!$app || (function_exists('ws_approval_agent_request_of') && ws_approval_agent_request_of($row))) {
-        return $tools;
+    if ($app && !(function_exists('ws_approval_agent_request_of') && ws_approval_agent_request_of($row))) {
+        $tools = ws_ai_permission_tools_with($tools, ws_ai_permission_reach($row, $asker), (array) $app['scopes']);
     }
 
-    return ws_ai_permission_tools_with($tools, ws_ai_permission_reach($row, $asker), (array) $app['scopes']);
+    // Last, what the window it was asked in lacks (assistant_windows.php).
+    return ws_assistant_window_tools($tools, ws_assistant_window_of($row));
 }
 
 /* ---------------------------------------------------------------------------

@@ -5,7 +5,7 @@ description: How variant prices are computed from attribute price rules (base, m
 
 ## How are variant prices computed? (2026.4.6)
 - When a set is built on the new-product screen, price can be derived from options. Per attribute: "Fiyatı belirler" (base), "Çarpan" (multiplier) or "Fark ekler" (+/- amount or +/- %).
-- Fixed order, independent of card order: `base x multipliers + amounts`, then percentages are applied ONE BY ONE as multiplications (not summed), finally rounded to kuruş, below 0 becomes 0.
+- Fixed order, independent of card order: `base x multipliers + amounts`, then percentages are applied ONE BY ONE as multiplications (not summed), finally rounded to kuruş (to a whole amount in a currency without decimals, `typed-whole-amounts.md`), below 0 becomes 0.
 - The result is written to each variant's `products.price`. Cart / order / API / marketplace read only that column and do not know the rule.
 
 ## What happens when a rule takes a price past the column?

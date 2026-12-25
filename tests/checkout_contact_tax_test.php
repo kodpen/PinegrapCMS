@@ -23,21 +23,21 @@ function test_checkout_contact_tax_fill_empty_card()
 
 	pg_assert_same(
 		array('tax_number' => '3130557669', 'tax_office' => 'Boğaziçi Kurumlar'),
-		pg_checkout_contact_tax_fill($empty, ' 313 055.76-69 ', ' Boğaziçi Kurumlar '),
+		pg_checkout_contact_tax_fill($empty, ' 313 055.76-69 ', ' Boğaziçi Kurumlar ', 'TR'),
 		'separators go, both fields written'
 	);
 	pg_assert_same(
 		array('tax_number' => '10000000146'),
-		pg_checkout_contact_tax_fill(array('tax_number' => '', 'tax_office' => 'Kadıköy'), '10000000146', ''),
+		pg_checkout_contact_tax_fill(array('tax_number' => '', 'tax_office' => 'Kadıköy'), '10000000146', '', 'TR'),
 		'no office typed: the card keeps its own'
 	);
-	pg_assert_same(20, mb_strlen(pg_checkout_contact_tax_fill($empty, str_repeat('7', 30), '')['tax_number']), 'cut to the column');
+	pg_assert_same(20, mb_strlen(pg_checkout_contact_tax_fill($empty, str_repeat('7', 30), '', 'TR')['tax_number']), 'cut to the column');
 }
 
 // A card that names a number keeps it, and nothing typed writes nothing.
 function test_checkout_contact_tax_fill_leaves_a_numbered_card()
 {
-	pg_assert_same(array(), pg_checkout_contact_tax_fill(array('tax_number' => '1234567890', 'tax_office' => 'Ankara'), '3130557669', 'Boğaziçi Kurumlar'), 'card has a number');
-	pg_assert_same(array(), pg_checkout_contact_tax_fill(array('tax_number' => '', 'tax_office' => ''), ' ', 'Boğaziçi Kurumlar'), 'nothing typed');
-	pg_assert_same(array(), pg_checkout_contact_tax_fill(array(), '', ''), 'no card fields, nothing typed');
+	pg_assert_same(array(), pg_checkout_contact_tax_fill(array('tax_number' => '1234567890', 'tax_office' => 'Ankara'), '3130557669', 'Boğaziçi Kurumlar', 'TR'), 'card has a number');
+	pg_assert_same(array(), pg_checkout_contact_tax_fill(array('tax_number' => '', 'tax_office' => ''), ' ', 'Boğaziçi Kurumlar', 'TR'), 'nothing typed');
+	pg_assert_same(array(), pg_checkout_contact_tax_fill(array(), '', '', 'TR'), 'no card fields, nothing typed');
 }

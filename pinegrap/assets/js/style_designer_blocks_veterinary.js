@@ -67,7 +67,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     };
     // A line with an icon in front.
     var fact = function (icon, text, cls) {
-        return kit.tag('li', 'd-flex align-items-start gap-2 ' + (cls || ''), _sdT('Item'), [
+        return kit.tag('li', 'd-flex align-items-start gap-2 ' + (cls || ''), _sdT('List Item'), [
             kit.icon(icon, 'text-primary'),
             kit.h('span', text)
         ]);

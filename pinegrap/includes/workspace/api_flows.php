@@ -1534,7 +1534,8 @@ function ws_api_flow_kinds_list($params)
 function ws_api_flow_choices_schema()
 {
     $pair = array(array('key' => 'string', 'label' => 'string'));
-    $value = array(array('key' => 'string', 'type' => 'string', 'label' => 'string'));
+    // values: the few a value is one of, empty when it may be anything.
+    $value = array(array('key' => 'string', 'type' => 'string', 'label' => 'string', 'values' => $pair));
     $fields = array(array('name' => 'string', 'kind' => 'string', 'label' => 'string', 'values' => $pair, 'column' => 'boolean'));
 
     return array(
@@ -1543,7 +1544,7 @@ function ws_api_flow_choices_schema()
         'workspace'       => 'boolean',
         'kinds'           => 'string[]',
         'events'          => array(array('event' => 'string', 'label' => 'string', 'filter' => 'string?', 'filter_label' => 'string?', 'options' => $pair,
-            'per_channel' => 'boolean', 'channel' => 'boolean', 'task_fields' => 'boolean', 'outputs' => $value)),
+            'per_channel' => 'boolean', 'channel' => 'boolean', 'untracked' => 'boolean', 'task_fields' => 'boolean', 'outputs' => $value)),
         'channels'        => array(array('id' => 'integer', 'name' => 'string', 'columns' => array(array('id' => 'integer', 'name' => 'string', 'status' => 'string')),
             'task_fields' => array(array('id' => 'integer', 'name' => 'string', 'type' => 'string', 'options' => 'object')))),
         'start_outputs'   => array(array('kind' => 'string', 'outputs' => $value)),

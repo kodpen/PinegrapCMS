@@ -1,0 +1,22 @@
+---
+name: event-ticket-guest-name
+description: Whose name a ticket, the check-in list and its file show when one buyer orders for many: which product form fields are read as first, last or whole name, by their Field Name
+module: event_tickets_page, event_check_in_list
+---
+
+## Which fields give the guest's name?
+- Each unit's own product form, by the field's variable name ("Field Name"): `pg_event_ticket_name_part()` answers `first`, `last`, `whole` or nothing. "Connect to Contact" is offered on site forms only, so no product form made in the panel has a mapped field; a mapped one still wins.
+- First: `first_name`, `given_name`, `vorname`, `prenom`, `nombre`, `ad`. Last: `last_name`, `surname`, `nachname`, `nom`, `apellidos`, `soyad`. Both are joined, first name first, in whatever order the form asks them.
+- Whole: `name`, `full_name`, `guest`, `attendee`, `participant` (alone or numbered), and one field for both (`ad_soyad`, `name_surname`, `nombre_y_apellidos`). It wins over a lone first or last name.
+- Never: a name with `company`, `firm`, `organisation`, `event`, `product`, `emergency`… in it, and `attendee_email` or `guest_diet`. No field found: the buyer's name.
+- Capitals, spaces and hyphens in the variable name do not matter; `é`, `ı` and `İ` read as plain letters.
+
+## What was wrong before (#20271)?
+- `first_name` and `last_name` unmapped gave the first name alone: ten colleagues on the door's list and on their tickets without a surname. `company_name` asked first put the firm in the name's place.
+
+## What must a change keep?
+- `PG_EVENT_TICKET_GUEST_FIELD_PATTERN` is the search's twin in SQL: it holds the three patterns, so whatever the name is read from is found at the door. It is wider (it finds a firm's name too). The patterns are read by PHP and MySQL alike: no `\b`, no look-ahead.
+
+Tests: `tests/event_tickets_page_test.php`, `tests/event_check_in_test.php`.
+
+Related: docs/memory/commerce/event-tickets-page.md, docs/memory/commerce/event-check-in-list.md

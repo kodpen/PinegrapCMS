@@ -364,7 +364,8 @@ function pg_booking_agenda_check($fields, $services, $staff)
  */
 function pg_booking_agenda_contact_error($email, $phone)
 {
-    $email = trim((string) $email);
+    // Kept in its one spelling by pg_booking_customer().
+    $email = pg_email_one_spelling(trim((string) $email));
     $phone = trim((string) $phone);
 
     if (($email !== '') && (filter_var($email, FILTER_VALIDATE_EMAIL) === false)) {
@@ -836,7 +837,8 @@ function pg_booking_agenda_ws_ranges($rows, $exceptions = '')
  * The free starts of a day for a staff-made booking: the slot engine over
  * the staff member's hours, their other bookings and their Workspace
  * calendar. Staff are not held to the visitors' lead time and horizon; a
- * start already past is not offered.
+ * start already past is not offered. The times the site offers a customer
+ * ("Times offered" in the booking rules) are among them.
  *
  * @param array  $service a booking_services row
  * @param array  $staff   pg_booking_agenda_staff()'s row
@@ -844,9 +846,10 @@ function pg_booking_agenda_ws_ranges($rows, $exceptions = '')
  * @param int    $now
  * @param int    $except  a booking whose own time is not busy (0: none): the
  *                        one being moved
+ * @param int[]  $also    unix starts asked for beside the steps
  * @return int[]
  */
-function pg_booking_agenda_free_slots($service, $staff, $day, $now, $except = 0)
+function pg_booking_agenda_free_slots($service, $staff, $day, $now, $except = 0, $also = array())
 {
     $zone = date_default_timezone_get();
 
@@ -872,7 +875,8 @@ function pg_booking_agenda_free_slots($service, $staff, $day, $now, $except = 0)
             AND bookings.id <> '" . (int) $except . "'
             AND bookings.status <> 'cancelled'");
 
-    return pg_booking_agenda_free_from_rows($service, $staff, $day, $rows, pg_booking_agenda_ws_busy($staff['user_id'], $window_from, $window_until, $staff['exceptions']), $now, $zone);
+    return pg_booking_agenda_free_from_rows($service, $staff, $day, $rows, pg_booking_agenda_ws_busy($staff['user_id'], $window_from, $window_until, $staff['exceptions']), $now, $zone,
+        (int) pg_booking_policy()['step_minutes'], $also);
 }
 
 /**
@@ -887,13 +891,24 @@ function pg_booking_agenda_free_slots($service, $staff, $day, $now, $except = 0)
  * @param array  $busy    [start, end] ranges
  * @param int    $now
  * @param string $zone
+ * @param int    $step    the site's distance between the times offered; its
+ *                        times are added to those one service length apart
+ *                        (0: the site offers those alone)
+ * @param int[]  $also    unix starts asked for beside the steps
  * @return int[]
  */
-function pg_booking_agenda_free_from_rows($service, $staff, $day, $rows, $busy, $now, $zone)
+function pg_booking_agenda_free_from_rows($service, $staff, $day, $rows, $busy, $now, $zone, $step = 0, $also = array())
 {
     $busy = array_merge(pg_booking_busy_from_rows((array) $rows, $now), (array) $busy);
 
-    return pg_booking_slots($service, $staff, $day, $busy, $now, array('zone' => $zone));
+    $slots = pg_booking_slots($service, $staff, $day, $busy, $now, array('zone' => $zone, 'starts' => $also));
+
+    if ((int) $step > 0) {
+        $slots = array_values(array_unique(array_merge($slots, pg_booking_slots($service, $staff, $day, $busy, $now, array('zone' => $zone, 'step_minutes' => (int) $step)))));
+        sort($slots);
+    }
+
+    return $slots;
 }
 
 /**
@@ -1124,7 +1139,9 @@ function pg_booking_agenda_status_sets($from, $to)
  * UPDATE (slot_at NULL); a confirmed request takes it again
  * (pg_booking_agenda_status_sets()), refused with 1062 when another booking
  * sits on the start. A hold becoming a request or a confirmed booking goes
- * through pg_booking_confirm() instead, which stores the manage token.
+ * through pg_booking_confirm() instead, which stores the manage token. A
+ * booking handed to another customer (pg_booking_customer_replaced()) gets a
+ * link of its own in the same UPDATE and leaves the account of the one before.
  *
  * @param array  $booking  the bookings row read before
  * @param string $status   the status it moves to (or keeps)
@@ -1134,13 +1151,34 @@ function pg_booking_agenda_status_sets($from, $to)
  */
 function pg_booking_agenda_status_write($booking, $status, $customer, $now)
 {
+    $sets = pg_booking_agenda_status_sets((string) $booking['status'], (string) $status);
+    $values = array((string) $status, $customer['name'], $customer['email'], $customer['phone'], $customer['notes'], (int) $now);
+
+    $replaced = pg_booking_customer_replaced($booking, $customer);
+
+    if ($replaced) {
+        $sets .= ', user_id = 0';
+
+        if ((string) ($booking['manage_token'] ?? '') !== '') {
+            $sets .= ', manage_token = ?';
+            $values[] = pg_booking_manage_stored($customer + $booking, pg_booking_key());
+        }
+    }
+
     $result = db_q(
         "UPDATE bookings
-        SET status = ?, name = ?, email = ?, phone = ?, notes = ?, updated_at = ?" . pg_booking_agenda_status_sets((string) $booking['status'], (string) $status) . "
+        SET status = ?, name = ?, email = ?, phone = ?, notes = ?, updated_at = ?" . $sets . "
         WHERE id = ? AND status = ?",
-        array((string) $status, $customer['name'], $customer['email'], $customer['phone'], $customer['notes'], (int) $now, (int) $booking['id'], (string) $booking['status']));
+        array_merge($values, array((int) $booking['id'], (string) $booking['status'])));
+    $written = $result && (mysqli_affected_rows(db::$con) === 1);
 
-    return $result && (mysqli_affected_rows(db::$con) === 1);
+    // What still waits is addressed to the customer before, and would be
+    // written again from the booking as it is now.
+    if ($written && $replaced) {
+        pg_booking_messages_withdraw((int) $booking['id'], 'cancelled');
+    }
+
+    return $written;
 }
 
 /**

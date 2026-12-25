@@ -4512,6 +4512,7 @@ CREATE TABLE `order_return_items` (
   `quantity` int(10) unsigned NOT NULL DEFAULT 0,
   `fit_quantity` int(10) unsigned DEFAULT NULL,
   `fit_location_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `pieces` text DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_return_item` (`return_id`,`order_item_id`),
   KEY `idx_order_item` (`order_item_id`)
@@ -4641,6 +4642,7 @@ CREATE TABLE `orders` (
   `erp_invoiced_outside` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `payment_driver` varchar(32) NOT NULL DEFAULT '',
   `notes` text DEFAULT NULL,
+  `prices_include_tax` tinyint(3) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `reference_code` (`reference_code`),
   KEY `order_date` (`order_date`),

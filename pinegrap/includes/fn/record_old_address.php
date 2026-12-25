@@ -294,6 +294,9 @@ function pg_record_address_redirect_location($address, array $get)
             unset($get[$key]);
         }
     }
-    if (!$get) return $address;
-    return $address . (($cut !== false) ? '&' : '?') . http_build_query($get);
+    // Empty also for a parameter that is null, as get_page.php leaves 'r'
+    // when no record has the asked name.
+    $query = http_build_query($get);
+    if ($query === '') return $address;
+    return $address . (($cut !== false) ? '&' : '?') . $query;
 }

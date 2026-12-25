@@ -11,6 +11,9 @@ module: submitted_form_list
 - The fixed status cell sets `forms.complete`: `pg_submitted_form_import_complete()` reads the status words of every panel language (`submitted-form-import-status-words.md`). Before, every imported record was complete.
 - One column fills a field: a later heading of an already mapped field is left out and named in a warning ("These columns name a field an earlier column already fills…").
 
+## What does a file do to records that exist?
+- "Add new records" (the default) adds a record a line, also for a re-imported export. "Correct existing records" changes the record a line names, after a preview: `record-import-screen.md`.
+
 ## How are date, date and time, and time cells stored?
 - `pg_submitted_form_import_value($value, $type)` (`includes/fn/submitted_form_import.php`) returns the stored form the add screen writes: `Y-m-d`, `Y-m-d H:i`, `H:i`. It reads the export's ISO form, the site's day/month order and the dotted Turkish date (`pg_date_input_iso()`), a 12- or 24-hour time (`validate_time()`).
 - A Time field keeps hours and minutes: seconds that are not 00 are left out and the line is named (`pg_submitted_form_import_seconds()`); a finish time or a duration belongs in a Text Box field.

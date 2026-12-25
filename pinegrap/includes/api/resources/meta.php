@@ -64,7 +64,7 @@ function api_meta_read($params) {
 				// Spelled out because it is the single most common way to get an
 				// integration wrong: 1999 is 19.99, not 1999.00. minor_units says how
 				// many decimals the currency is shown with; it does not scale amounts.
-				'money_format'  => 'Money is in minor units: hundredths, also in yen. 1999 is 19.99, and 500000 is 5000 yen.'
+				'money_format'  => 'Money is in minor units: hundredths, also in yen. 1999 is 19.99, 500000 is 5000 yen, and 1255 is 12.550 Kuwaiti dinars: a third decimal other than 0 cannot be sent.'
 			)
 		),
 		'order_statuses' => api_order_statuses(),
@@ -369,15 +369,13 @@ function api_currency_minor_units($code) {
 
 	$zero_decimal = array('JPY', 'KRW', 'VND', 'CLP', 'ISK', 'XAF', 'XOF', 'XPF', 'RWF', 'UGX', 'PYG', 'DJF', 'GNF', 'KMF', 'MGA', 'BIF', 'VUV');
 
-	$three_decimal = array('BHD', 'IQD', 'JOD', 'KWD', 'LYD', 'OMR', 'TND');
-
 	if (in_array($code, $zero_decimal, true)) {
 
 		return 0;
 
 	}
 
-	if (in_array($code, $three_decimal, true)) {
+	if (pg_currency_thousandths($code)) {
 
 		return 3;
 

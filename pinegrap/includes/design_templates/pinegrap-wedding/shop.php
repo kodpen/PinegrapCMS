@@ -200,6 +200,7 @@ $shop_card = function ($v) use ($el, $link, $span, $col, $bind, $icon_tile, $sho
                             $span(lang('Regular price'), 'me-1', lang('Label'), $bind('__reference_label')),
                             $span($money($v['price']), 'pg-field-value', lang('Value'), $bind('__reference_price')),
                         )),
+                        pg_sw_stock_note(),
                     )),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
@@ -334,6 +335,7 @@ $shop_widgets = array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The receipt: the order's number and date, what was bought, the
@@ -360,6 +362,7 @@ $shop_widgets = array(
                                 $span($sample_deposit_title, 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary', lang('Text')),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #dfe7e0')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span('$1,000.00', '', lang('Amount'), $bind('__item_total')),

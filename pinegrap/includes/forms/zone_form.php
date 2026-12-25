@@ -102,8 +102,8 @@ function pg_zone_form_rate_errors($values, $stored = array())
         if (($value !== '') && (preg_match('/^[0-9]+([.,][0-9]+)*$/', $value) !== 1)) {
             $errors[$rate] = lang(array('string' => '{var:1} takes an amount, such as {var:2}.', 'vars' => array($label, pg_format_number(12.5, 2))));
         } elseif (($value !== '') && (pg_zone_form_rate($value) > PG_ZONE_FORM_RATE_MAX)) {
-            $errors[$rate] = lang(array('string' => '{var:1} can be at most {var:2}.', 'vars' => array($label, pg_format_number(PG_ZONE_FORM_RATE_MAX / 100, 2))));
-        } elseif (($refusal = pg_money_fraction_refusal($label, pg_zone_form_rate($value), pg_shop_currency_code(), $stored[$rate] ?? null)) !== '') {
+            $errors[$rate] = lang(array('string' => '{var:1} can be at most {var:2}.', 'vars' => array($label, pg_format_number(PG_ZONE_FORM_RATE_MAX / 100, pg_money_decimals(PG_ZONE_FORM_RATE_MAX, pg_shop_currency_code())))));
+        } elseif (($refusal = pg_money_fraction_refusal($label, pg_zone_form_rate($value), pg_shop_currency_code(), $stored[$rate] ?? null, $values[$rate] ?? '')) !== '') {
             $errors[$rate] = $refusal;
         }
     }

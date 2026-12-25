@@ -90,7 +90,7 @@ function pg_explorer_access_user_search_rows($term, $limit = 20)
         FROM user
         LEFT JOIN contacts ON contacts.id = user.user_contact
         WHERE (user.user_role = '3')
-            AND ((user.user_username LIKE ?) OR (user.user_email LIKE ?) OR (contacts.first_name LIKE ?) OR (contacts.last_name LIKE ?))
+            AND ((user.user_username LIKE ?) OR (user.user_email LIKE ?) OR (contacts.first_name LIKE ?) OR (contacts.last_name LIKE ?)" . pg_email_search_or_sql(array('user.user_email'), $term) . ")
         ORDER BY user.user_username
         LIMIT " . max(1, min(50, (int) $limit)),
         array($pattern, $pattern, $pattern, $pattern));

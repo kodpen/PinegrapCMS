@@ -142,11 +142,12 @@ foreach ($lines as $line) {
                             </tr>';
 }
 
-$ship_to_line = erp_waybill_place_line(array(
-    'district' => (string) $waybill['ship_to_district'],
-    'city' => (string) $waybill['ship_to_city'],
-    'state' => (string) ($waybill['ship_to_state'] ?? ''),
-), (string) $waybill['ship_to_country']);
+$output_ship_to = '';
+
+foreach (erp_waybill_ship_to_lines($waybill) as $line) {
+    $output_ship_to .= '
+                    <div>' . h($line) . '</div>';
+}
 
 // Nothing left to do once the note is cancelled or its invoice stands. A
 // note whose invoice is only drafted can still be cancelled together with
@@ -185,6 +186,7 @@ pg_page_shell([
             ' . $liveform->output_errors() . '
             ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
+            ' . erp_pdf_letters_notice(erp_pdf_letters_of('waybill', $waybill_id), (string) $waybill['full_number'], 'get_erp_waybill_pdf.php?id=' . $waybill_id) . '
 
             <nav id="button_bar" class="pg-toolbar navigation" aria-label="' . lang('Button Bar') . '">
                         <a class="btn btn-sm btn-outline theme-secondary" href="get_erp_waybill_pdf.php?id=' . $waybill_id . '" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf me-1"></i>' . lang('PDF') . '</a>
@@ -204,9 +206,7 @@ pg_page_shell([
                     ' . lang('Delivered to') . '
                 </div>
                 <div class="card-body">
-                    <div class="fw-bold">' . h($waybill['ship_to_title']) . '</div>
-                    <div>' . h($waybill['ship_to_address']) . '</div>
-                    <div>' . h($ship_to_line) . '</div>
+                    <div class="fw-bold">' . h($waybill['ship_to_title']) . '</div>' . $output_ship_to . '
                 </div>
             </div>
 
@@ -216,7 +216,7 @@ pg_page_shell([
                 </div>
                 <div class="card-body">
                     <div>' . ((trim((string) $waybill['carrier_title']) !== '') ? h($waybill['carrier_title']) . ((trim((string) $waybill['carrier_vkn']) !== '') ? ' <span class="fg-secondary">' . h($waybill['carrier_vkn']) . '</span>' : '') : $empty) . '</div>
-                    <div>' . ((trim((string) $waybill['plate']) !== '') ? '<span class="fg-secondary">' . lang('Plate') . ':</span> ' . h($waybill['plate']) : '') . ((trim((string) $waybill['driver_name']) !== '') ? ' <span class="fg-secondary ms-3">' . lang('Driver') . ':</span> ' . h($waybill['driver_name']) . ((trim((string) $waybill['driver_tckn']) !== '') ? ' <span class="fg-secondary">' . h($waybill['driver_tckn']) . '</span>' : '') : '') . '</div>
+                    <div>' . ((trim((string) $waybill['plate']) !== '') ? '<span class="fg-secondary">' . (lang(array('string' => 'Plate (of a vehicle)', 'if_known' => true)) ?? lang('Plate')) . ':</span> ' . h($waybill['plate']) : '') . ((trim((string) $waybill['driver_name']) !== '') ? ' <span class="fg-secondary ms-3">' . lang('Driver') . ':</span> ' . h($waybill['driver_name']) . ((trim((string) $waybill['driver_tckn']) !== '') ? ' <span class="fg-secondary">' . h($waybill['driver_tckn']) . '</span>' : '') : '') . '</div>
                 </div>
             </div>
 
@@ -277,7 +277,7 @@ pg_page_shell([
                             </div>
                             <div class="col-6 sm:col-3 lg:col-12 my-3">
                                 <div class="form-label fg-secondary">' . lang('Shipment Date') . '</div>
-                                <div>' . h(prepare_form_data_for_output($waybill['ship_date'], 'date')) . (($ship_time !== '') ? ' <span class="fg-secondary">' . h($ship_time) . '</span>' : '') . '</div>
+                                <div>' . h(prepare_form_data_for_output($waybill['ship_date'], 'date')) . (($ship_time !== '') ? ' <span class="fg-secondary">' . h(pg_form_output_time($ship_time)) . '</span>' : '') . '</div>
                                 ' . (($ship_date_line !== '') ? '<div class="small fg-secondary">' . h($ship_date_line) . '</div>' : '') . '
                             </div>
                             <div class="col-6 sm:col-3 lg:col-12 my-3">

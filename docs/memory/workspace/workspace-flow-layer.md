@@ -16,7 +16,7 @@ description: flowLayer() in workspace.js: the whole Flows editor in a full-scree
 
 ## Add › New flow?
 - The composer's Add list (`fl_new`): `CFG.flows.nav && CFG.flows.scheduled` (staff who build, `ws_flows_scheduled()`), not in a thread or an old era, a public or private channel. `flowLayer(0, { home: channel.id })`: the editor starts at the ways to start (`showGallery(null)`, as New flow on the Flows screen); the bar's link is the Flows screen until a flow is made, then that flow's address.
-- `newHome()` in workspace_flow.js sends `channel_id` with the empty canvas, a template (`ws_flow_create`) and Pinegrap AI (`ws_flow_ai_sketch`, which checks the home with `ws_flow_save()`'s rule before asking the model); never for a role-3 member's own flow (`FL.member`).
+- `newHome()` in workspace_flow.js sends `channel_id` with the empty canvas and a template (`ws_flow_create`); never for a role-3 member's own flow (`FL.member`).
 - An editor opened with `home` drops its blank untouched flow on destroy (`dropUntouched()` in `unmount()`); one opened on a flow keeps it.
 
 ## What loads, what happens beneath?

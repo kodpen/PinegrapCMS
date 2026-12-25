@@ -15,7 +15,7 @@ module: form_reply
 - `api_form_submission_reply()` (`includes/api/resources/form_reply.php`): no device (an application key) is 403 forbidden "Only the person, signed in on a device or through a connection, can send a reply; …"; the submission and its form's folder (`api_form_submission_owned()`, 404); the Reply card's right (`api_form_reply_card_right()`: role below 3 or the forms right, else 403).
 - Then `pg_form_reply_check()`, the card's own checks and words: `message` empty or over 10000 characters 422 on `message`; no address 409 `no_address`; a conversation on the site 409 `conversation_on_site`.
 - `dry_run` answers `to` masked (`pg_comments_mask_email()`, j***@example.com) and `subject`, and sends nothing.
-- `pg_form_reply_send()` with the connection's person, the card's e-mail with its quote (`data/form-reply-mail-quote.md`; `dry_run` shows no body, so no quote): the mailer's refusal 502 `mail_not_sent` with its words; a row not kept after a sent mail 500 `server_error` saying it was sent. 201 with FormSubmissionReply {id, submission_id, message, user_id, name, sent_at}.
+- `pg_form_reply_send()` with the connection's person, the card's e-mail with its quote (`data/form-reply-mail-quote.md`; `dry_run` shows no body, so no quote), written into the support request too (`data/form-answer-both-places.md`): the mailer's refusal 502 `mail_not_sent` with its words; a row not kept after a sent mail 500 `server_error` saying it was sent. 201 with FormSubmissionReply {id, submission_id, message, user_id, name, sent_at}.
 
 ## What reads the replies?
 - `GET /forms/{id}/submissions/{submission_id}/replies` (`forms:read`): `pg_form_reply_rows()`, newest first, one page; `name` the account's name now, else the one kept on the row.

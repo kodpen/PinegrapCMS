@@ -9,11 +9,13 @@
  * for none. It is weighed against the balance - what the ledger says the
  * account owes today - plus the invoice about to be issued.
  *
- * What a sale past the limit does is the store's choice
- * (config.erp_credit_limit_mode): 'warn' issues it and says so, 'block'
- * refuses it before it takes a number. Only invoices typed in the ERP are
- * weighed (erp_invoice_issue()); an order's invoice records a sale that has
- * already happened, usually paid, and is never held back.
+ * What a sale past the limit does is the store's choice, one for the invoices
+ * typed in the ERP (config.erp_credit_limit_mode, erp_invoice_issue()):
+ * 'warn' issues it and says so, 'block' refuses it before it takes a number;
+ * and one for counter sales and POST /orders (erp_credit_counter_mode()),
+ * weighed on what the sale leaves owed before it is completed
+ * (pg_local_order_credit()). An order's invoice records a sale that has
+ * already happened and is never held back.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -99,6 +101,17 @@ function erp_credit_mode()
     }
 
     return $mode;
+}
+
+/**
+ * What a counter sale, or an order over the API, past the limit does:
+ * 'warn' (as on a site that never chose) or 'block'.
+ *
+ * @return string
+ */
+function erp_credit_counter_mode()
+{
+    return (pg_config_text('erp_credit_counter_mode') === 'block') ? 'block' : 'warn';
 }
 
 /**
@@ -345,7 +358,7 @@ function erp_credit_draft_adding($draft, $base, $recorded)
         ? (float) $draft['exchange_rate']
         : (is_array($recorded) ? (float) ($recorded['rate'] ?? 0) : 0.0);
 
-    return ($rate > 0) ? erp_to_base($total, $rate) : null;
+    return ($rate > 0) ? erp_home_value($total, $rate) : null;
 }
 
 /**

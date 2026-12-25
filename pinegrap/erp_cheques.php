@@ -41,7 +41,7 @@ if ($_POST) {
         return (($typed !== '') && validate_date($typed)) ? prepare_form_data_for_input($typed, 'date') : '';
     };
 
-    if (($refusal = pg_money_fraction_refusal(lang('Amount'), erp_kurus($liveform->get_field_value('amount')), erp_base_currency())) !== '') {
+    if (($refusal = pg_money_fraction_refusal(lang('Amount'), erp_kurus($liveform->get_field_value('amount')), erp_base_currency(), null, $liveform->get_field_value('amount'))) !== '') {
         $liveform->mark_error('amount', h($refusal));
         go($self . '#erp_cheque_new');
     }

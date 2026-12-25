@@ -69,8 +69,9 @@ function organization_address_test_readers($street, $city)
 	$code = 'define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . '); define("PG_API_ENTRY", true);'
 		. 'function lang($text) { return is_array($text) ? $text["string"] : $text; }'
 		. 'function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, "UTF-8"); }'
+		. 'function pg_transliterate_to_ascii($text) { return (string) $text; }'
 		. 'foreach (array("NAME" => "Acme", "ADDRESS_1" => ' . var_export($street, true) . ', "ADDRESS_2" => "", "CITY" => ' . var_export($city, true) . ', "STATE" => "", "ZIP_CODE" => "", "COUNTRY" => "Utopia") as $name => $value) { define("ORGANIZATION_" . $name, $value); }'
-		. 'foreach (array("organization_address", "legal_documents", "mail") as $module) { require_once(PG_FUNCTIONS_DIR . "/includes/fn/" . $module . ".php"); }'
+		. 'foreach (array("list_paging", "order_view", "address_order", "organization_address", "legal_documents", "mail") as $module) { require_once(PG_FUNCTIONS_DIR . "/includes/fn/" . $module . ".php"); }'
 		. 'echo "<<<" . json_encode(array("legal" => pg_legal_document_seller()["address"], "mail" => pg_mail_organization_line(pg_mail_organization()))) . ">>>";';
 	$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' 2>&1');
 	pg_assert_same(1, preg_match('/<<<(.*)>>>/s', $output, $match), $output);
@@ -113,13 +114,16 @@ function test_organization_address_html_of_the_print_views()
 	pg_assert_same('Avon BA1', pg_organization_address_html(array('state' => 'Avon', 'zip_code' => 'BA1'), ''), 'no comma before a state without a town');
 
 	foreach (array('print_packing_slip', 'print_order') as $view) {
-		pg_assert_contains('pg_organization_address_html(pg_organization_address(), h(pg_order_view_country(ORGANIZATION_COUNTRY)))', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $view . '.php'), $view);
+		pg_assert_contains("pg_organization_address_html(\$company, pg_order_view_country(\$company['country']))", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $view . '.php'), $view);
 	}
 }
 
 function test_organization_address_campaign_footers()
 {
-	$given = "pg_organization_address_given(pg_organization_address())";
-	pg_assert_contains("if (ORGANIZATION_COUNTRY != '' && " . $given . ") {", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/send_email_campaign.php'), 'the plain text campaign');
-	pg_assert_contains($given . " ? h(ORGANIZATION_COUNTRY) : ''", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php'), 'the HTML campaign\'s fixed footer');
+	// pg_mail_organization() leaves out a country that stands alone.
+	foreach (array('send_email_campaign.php', 'email_campaign_job.php') as $file) {
+		pg_assert_contains('$organization = pg_mail_organization_line(pg_mail_organization());', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), 'the plain text campaign');
+	}
+
+	pg_assert_contains("' . pg_mail_organization_html(pg_mail_organization(), \"", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php'), 'the HTML campaign\'s fixed footer');
 }

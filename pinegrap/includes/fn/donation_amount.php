@@ -71,6 +71,13 @@ function pg_donation_amount_refusal($typed, $minor, $held = 0)
         return lang('The amount must be greater than 0.');
     }
 
+    // Typed in the currency the visitor sees.
+    $fraction = pg_money_thousandth_refusal(lang('Amount'), $typed, defined('VISITOR_CURRENCY_CODE') ? VISITOR_CURRENCY_CODE : '');
+
+    if ($fraction !== '') {
+        return $fraction;
+    }
+
     if (($minor + max(0, (int) $held)) > pg_donation_amount_max()) {
         return lang('The amount is too large.');
     }

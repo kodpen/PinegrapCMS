@@ -16,8 +16,9 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-ini_set('max_execution_time', '9999');
 include('init.php');
+
+pg_ini_set('max_execution_time', '9999');
 $user = validate_user();
 validate_area_access($user, 'designer');
 

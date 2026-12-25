@@ -209,7 +209,7 @@ function pg_supplier_feed_item_buy($item, $product, $values, $context)
  * @param array $product price, inventory, inventory_quantity, enabled, tax_rate
  * @param array $values  buy (null when not read), stock, vat
  * @param array $context rule (null for none), rate, vat_included,
- *                       home_decimals, feed_decimals
+ *                       step (the home currency's smallest unit)
  * @return array price (int or null), stock (int or null), enable (0, 1 or
  *               null), item (columns to write), outcome ('', 'changed',
  *               'closed', 'reopened'), held (bool)
@@ -221,7 +221,7 @@ function pg_supplier_feed_plan_item($item, $product, $values, $context)
     $out = array('price' => null, 'stock' => null, 'enable' => null, 'item' => $kept['item'], 'outcome' => '', 'held' => $kept['held']);
 
     if (($buy !== null) && !$kept['held'] && !empty($item['follow_price']) && is_array($context['rule'])) {
-        $price = pg_supplier_feed_price($buy, $context['rule'], $context['rate'], $context['home_decimals'], $context['feed_decimals']);
+        $price = pg_supplier_feed_price($buy, $context['rule'], $context['rate'], $context['step']);
 
         if (($price > 0) && ($price !== (int) $product['price'])) {
             $out['price'] = $price;
@@ -517,7 +517,7 @@ function pg_supplier_feed_pull_start($feed, $kind, $drop_ok)
  * so no price is written before), the rate of the feed's currency.
  *
  * @param array $feed
- * @return array rules, rate, vat_included, home_decimals, feed_decimals, currency
+ * @return array rules, rate, vat_included, step, currency
  */
 function pg_supplier_feed_context($feed)
 {
@@ -537,8 +537,7 @@ function pg_supplier_feed_context($feed)
         'rule'          => null,
         'rate'          => $rate,
         'vat_included'  => !empty($feed['vat_included']),
-        'home_decimals' => 2,
-        'feed_decimals' => 2,
+        'step'          => pg_shop_money_step(),
         'currency'      => ($currency !== '') ? $currency : $home,
     );
 }
@@ -921,6 +920,7 @@ function pg_supplier_feed_apply_chunk($feed, $mapping, &$state, &$context, $reco
     }
 
     pg_supplier_feed_spool_add($feed['id'], $spool);
+    pg_supplier_feed_still_sold_keep($state);
 }
 
 /**
@@ -962,6 +962,8 @@ function pg_supplier_feed_close_chunk($feed, &$state, $context, &$lines)
         $state['after'] = (int) $item['id'];
         pg_supplier_feed_item_write($feed, $state, $context, $item, $products, $values[$key], $lines, false);
     }
+
+    pg_supplier_feed_still_sold_keep($state);
 
     return true;
 }
@@ -1042,8 +1044,10 @@ function pg_supplier_feed_item_write($feed, &$state, $context, $item, $products,
             }
         }
 
-        if ($plan['enable'] !== null) {
-            api_products_set_enabled($product_id, $plan['enable'], lang(array('string' => 'the supplier feed {var:1}', 'vars' => array($feed['name']))));
+        if (($plan['enable'] !== null)
+            && api_products_set_enabled($product_id, $plan['enable'], lang(array('string' => 'the supplier feed {var:1}', 'vars' => array($feed['name']))))
+            && !$plan['enable']) {
+            $state['taken_off'][] = $product_id;
         }
 
         if ($failed !== array()) {
@@ -1071,6 +1075,46 @@ function pg_supplier_feed_item_write($feed, &$state, $context, $item, $products,
     if (($set !== array()) && ((int) $item['id'] > 0)) {
         db("UPDATE supplier_feed_items SET " . implode(', ', $set) . " WHERE id = '" . (int) $item['id'] . "'");
     }
+}
+
+/**
+ * Of the products this step took off sale, those that go on being sold are
+ * kept in the pull's state for its report; the others are let go, so the
+ * state stays small on a large feed.
+ *
+ * @param array $state changed in place
+ * @return void
+ */
+function pg_supplier_feed_still_sold_keep(&$state)
+{
+    if (empty($state['taken_off'])) {
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+
+    $state['still_sold'] = array_values(array_unique(array_merge(
+        isset($state['still_sold']) ? (array) $state['still_sold'] : array(),
+        pg_product_off_sale_going_on($state['taken_off']))));
+    $state['taken_off'] = array();
+}
+
+/**
+ * What the run's report says of them: a product another record of the pull
+ * put back is left out.
+ *
+ * @param array $state
+ * @return array pg_product_off_sale_facts_kept(), empty for nothing to say
+ */
+function pg_supplier_feed_still_sold($state)
+{
+    if (empty($state['still_sold'])) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+
+    return pg_product_off_sale_facts_kept(pg_products_switched_off_facts_named($state['still_sold']));
 }
 
 /**
@@ -1118,8 +1162,10 @@ function pg_supplier_feed_run_write($state, $lines, $status, $reason = null)
         $set[] = "ended_at = '" . time() . "'";
     }
 
-    if (($lines !== array()) || ($reason !== null)) {
-        $set[] = "detail = '" . escape(pg_supplier_feed_detail_add((string) $run['detail'], $lines, PG_SUPPLIER_FEED_FAILED_LINES, $reason)) . "'";
+    $still_sold = ($status > 0) ? pg_supplier_feed_still_sold($state) : array();
+
+    if (($lines !== array()) || ($reason !== null) || ($still_sold !== array())) {
+        $set[] = "detail = '" . escape(pg_supplier_feed_detail_add((string) $run['detail'], $lines, PG_SUPPLIER_FEED_FAILED_LINES, $reason, $still_sold)) . "'";
     }
 
     db("UPDATE supplier_feed_runs SET " . implode(', ', $set) . " WHERE id = '" . (int) $state['run_id'] . "'");

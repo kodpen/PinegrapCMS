@@ -6,7 +6,7 @@ description: When Stock Planning calls a product dead stock (erp_stock_plan_dead
 ## When is a product dead stock?
 - In stock and more than the dead-stock days (90 by default) in stock with no sale. Value = stock × `erp_product_costs.avg_cost`, rounded; null without a cost.
 - Days counted = calendar days from the start to today minus the product's `erp_stock_days` rows at stock 0 from the start on (`erp_stock_plan_dead_records()`, one grouped read per 500 products in stock).
-- Start: the last sale (`erp_stock_plan.last_sale`). Never sold: its first day in `erp_stock_days` when that is after the record began (`erp_stock_plan_began` mark), else `erp_stock_plan_history_from()`.
+- Start: the last sale (`erp_stock_plan.last_sale`). Never sold: its first day in `erp_stock_days` when that is after the record began (`erp_stock_plan_began` mark), else `erp_stock_plan_history_from()`; never before the day the product was added (`products.created_timestamp`, 0 = not known), read by `erp_stock_plan_dead_records()` (#20276).
 - Worked out when read (screen, `GET /erp/stock-plan` `dead` / `dead_value`); no column, no schema change, the dead-stock days setting unchanged.
 - Architect (2026-12-01): only days in stock count; a new product or one back in stock starts from that night, not from the 420-day record's start; a restock does not reset the count (refused: a slow seller topped up now and then would never be dead, and a stock typed on the product form leaves no stock move). Issue #12713.
 
@@ -17,7 +17,7 @@ description: When Stock Planning calls a product dead stock (erp_stock_plan_dead
 
 ## What are the limits?
 - Days before the record began count as in stock (its stock then is not known).
-- A product added before PR #12757 with stock has no first-night row and counts from the record's first day until it sells.
+- A product whose day added is not known (older than `products.created_timestamp`) and that has no first-night row counts from the record's first day until it sells. Before #20276 every product held the night the record began did, so a shop that had just switched Accounting on read a piece added that day as dead stock.
 - A night the job did not run has no row: counted as in stock.
 - A never-sold product held when the record began and set to 0 by hand later counts from that first 0 night (fewer days, not more).
 

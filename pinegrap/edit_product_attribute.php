@@ -64,6 +64,11 @@ if (!$_POST) {
     // Delete confirmation read the same counts.
     $usage = pg_product_attribute_form_delete_counts($id);
 
+    // The mark as stored and, while it is off, the variant sets that would
+    // lose the attribute's selector with it.
+    $several_on = in_array($id, pg_product_attribute_several_ids(), true);
+    $several_losing = (pg_product_attribute_several_ready() && !$several_on) ? pg_product_attribute_several_sets($id, 'db_items', false) : array();
+
     echo
     pg_page_shell([
         'title'=> lang('Edit Product Attribute'),
@@ -86,7 +91,7 @@ if (!$_POST) {
                     ' . get_token_field() . '
                     ' . $liveform->output_field(array('type' => 'hidden', 'name' => 'id', 'value' => $id)) . '
                     ' . pg_product_attribute_form_layout(
-                        pg_product_attribute_form_cards($liveform, $usage, pg_product_attribute_form_option_products($id)),
+                        pg_product_attribute_form_cards($liveform, $usage, pg_product_attribute_form_option_products($id), $several_on, $several_losing),
                         '
                                         ' . pg_save_bar_return_button() . '
                                         <button type="submit" name="submit_delete" value="Delete" formnovalidate class="btn my-1  btn-solid theme-danger " data-confirm-content="' . h(implode(' ', array_map('lang', pg_product_attribute_form_delete_confirm(...$usage)))) . '"><span class="material-icons me-3">delete</span><span class="pg-btn-label" >' . lang(array('string'=>'Delete') ) . '</span></button>
@@ -134,6 +139,16 @@ if (!$_POST) {
         
         // If there is an error, forward user back to previous screen.
         if ($liveform->check_form_errors() == true) {
+            go($_SERVER['PHP_SELF'] . '?id=' . $id);
+        }
+
+        // The mark first: refused here (another person saved meanwhile),
+        // nothing else is written.
+        $several = pg_product_attribute_form_several_posted($liveform);
+        $several_refusal = ($several === null) ? '' : pg_product_attribute_several_save($id, $several);
+
+        if ($several_refusal !== '') {
+            $liveform->mark_error('several', h($several_refusal));
             go($_SERVER['PHP_SELF'] . '?id=' . $id);
         }
         

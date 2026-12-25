@@ -130,7 +130,7 @@ function account_blocks_test_bookings_as_development_printed($rows, $now)
 				. (((string) $row['staff_name'] !== '') ? ' · ' . h((string) $row['staff_name']) : '')
 				. (($deposit !== '') ? ' · ' . h($deposit) : '') . '</div>';
 
-			$url = ($part === 'upcoming') ? pg_booking_manage_url((int) $row['id'], (int) $row['end_at']) : '';
+			$url = ($part === 'upcoming') ? pg_booking_manage_url((int) $row['id'], (string) $row['manage_token']) : '';
 
 			if (($url !== '') && ((string) $row['manage_token'] !== '')) {
 				$rights = pg_booking_manage_rights($row, $policy, $now);
@@ -166,7 +166,7 @@ function account_blocks_test_bookings(&$now)
 	$now = 4000000000;
 	$b = function ($id, $service, $status, $start, $staff) {
 		return array('id' => $id, 'service_name' => $service, 'status' => $status, 'start_at' => $start, 'end_at' => $start + 2700,
-			'staff_name' => $staff, 'manage_token' => 'tok' . $id, 'deposit_amount' => 0, 'deposit_status' => '', 'order_id' => 0, 'paid_at' => 0);
+			'staff_name' => $staff, 'manage_token' => hash('sha256', 'tok' . $id), 'deposit_amount' => 0, 'deposit_status' => '', 'order_id' => 0, 'paid_at' => 0);
 	};
 	return array($b(1, 'Cut & Style', 'confirmed', $now + 86400, 'Ana'), $b(2, 'Colour', 'requested', $now + 3600, ''),
 		$b(3, 'Cut', 'done', $now - 86400, 'Ana'), $b(4, 'Massage', 'cancelled', $now + 7200, ''));
@@ -318,7 +318,7 @@ function account_blocks_test_credit_as_development_printed(array $view)
 			. '<label for="pg_sw_reward_points_convert" class="form-label">'
 			. h(lang(array('string' => 'Reward points: {var:1}', 'vars' => array(pg_format_number($convert['points'], 0))))) . '</label>'
 			. '<div class="input-group" style="max-width: 24rem">'
-			. '<input type="number" id="pg_sw_reward_points_convert" name="points" class="form-control" min="' . (int) $convert['minimum'] . '" max="' . (int) $convert['points'] . '" step="1" value="' . (int) $convert['points'] . '" required>'
+			. '<input type="text" inputmode="numeric" autocomplete="off" id="pg_sw_reward_points_convert" name="points" class="form-control" value="' . (int) $convert['points'] . '" required>'
 			. '<button type="submit" class="btn btn-outline-primary">' . h(lang('Convert to store credit')) . '</button>'
 			. '</div>'
 			. '<div class="form-text">' . h(lang(array('string' => 'All your points are worth {var:1}.', 'vars' => array(html_entity_decode($convert['value_info'], ENT_QUOTES, 'UTF-8'))))) . '</div>'

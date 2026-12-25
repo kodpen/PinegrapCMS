@@ -32,6 +32,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The most characters of an alert's detail (pg_ops_alert_clean_detail()).
+define('PG_OPS_ALERT_DETAIL_MAX', 250);
+
 /**
  * Every alert this software raises, keyed by the code stored with it.
  *
@@ -458,7 +461,7 @@ function pg_ops_alert_recipient_roles(array $addresses)
 
         // A disabled account cannot open the Backup Manager, so its role
         // does not earn the link.
-        $rows = db_q("SELECT user_role FROM user WHERE user_email = ?" . pg_user_enabled_sql(), array((string) $address));
+        $rows = db_q("SELECT user_role FROM user WHERE " . pg_email_address_sql('user_email', $address) . pg_user_enabled_sql());
 
         if (!($rows instanceof \mysqli_result)) {
             continue;
@@ -702,8 +705,8 @@ function pg_ops_alert_clean_detail($detail)
     $detail = pg_ops_alert_scrub($detail, pg_ops_alert_detail_roots());
     $detail = trim((string) preg_replace('/\s+/u', ' ', $detail));
 
-    if (mb_strlen($detail, 'UTF-8') > 250) {
-        $detail = rtrim(mb_substr($detail, 0, 249, 'UTF-8')) . '…';
+    if (mb_strlen($detail, 'UTF-8') > PG_OPS_ALERT_DETAIL_MAX) {
+        $detail = rtrim(mb_substr($detail, 0, PG_OPS_ALERT_DETAIL_MAX - 1, 'UTF-8')) . '…';
     }
 
     return $detail;
@@ -778,7 +781,9 @@ function pg_ops_alert_reader_url($code, $role, $hosted = null)
  * @param string          $code
  * @param int|string|null $role
  * @param int             $product_id     the row's product, or the account
- *                                        of connection_stopped; 0 for none
+ *                                        of connection_stopped, or the
+ *                                        subscription of renewals_waiting; 0
+ *                                        for none
  * @param bool            $product_exists whether that product's row is there
  * @param bool|null       $hosted         pg_hosted() when null
  * @return string
@@ -791,7 +796,7 @@ function pg_ops_alert_bell_url($code, $role, $product_id, $product_exists, $host
         return 'edit_product.php?id=' . (int) $product_id;
     }
 
-    if ($code === 'connection_stopped') {
+    if (in_array($code, array('connection_stopped', 'renewals_waiting'), true)) {
         return pg_ops_alert_code_url($code, $codes, $product_id);
     }
 
@@ -842,8 +847,8 @@ function pg_ops_alert_about_shop($code)
  *
  * @param string $code   a code of the catalogue
  * @param array  $codes  pg_ops_alert_codes()
- * @param int    $record the connected account of connection_stopped, 0 for
- *                       the list
+ * @param int    $record the connected account of connection_stopped, or the
+ *                       subscription of renewals_waiting, 0 for the list
  * @return string
  */
 function pg_ops_alert_code_url($code, array $codes, $record = 0)
@@ -862,6 +867,10 @@ function pg_ops_alert_code_url($code, array $codes, $record = 0)
         if ($place !== '') {
             return $place;
         }
+    }
+
+    if (($code === 'renewals_waiting') && ((int) $record > 0)) {
+        return 'view_subscriptions.php?id=' . (int) $record;
     }
 
     return $codes[$code]['url'];
@@ -1069,8 +1078,9 @@ function pg_ops_alert_reads_bell($state_read, $subject)
  * @param string $detail  what happened, in a sentence; plain text
  * @param string $subject what the alert is about, for the once-a-day rule
  * @param int    $product_id the product the bell row opens, or the connected
- *                           account of connection_stopped; 0 for the code's
- *                           own screen
+ *                           account of connection_stopped, or the
+ *                           subscription of renewals_waiting; 0 for the
+ *                           code's own screen
  * @return array array('sent' => bool, 'notification_id' => int, 'email' => bool)
  */
 function pg_ops_alert($code, $detail = '', $subject = '', $product_id = 0)

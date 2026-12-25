@@ -478,7 +478,7 @@ function pg_tr_job_run_server($job_id, $budget = 20)
     // A model call may take most of a minute on its own; the budget is
     // checked between batches, not inside one.
     if (function_exists('set_time_limit')) {
-        @set_time_limit(max(60, (int) $budget) + 90);
+        pg_time_limit(max(60, (int) $budget) + 90);
     }
 
     $started = microtime(true);
@@ -740,7 +740,7 @@ function pg_tr_update($language, $scope, $user_id = 0, $engine = '', $from = -1)
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(120);
+        pg_time_limit(120);
     }
 
     $extracted = ($from >= 0) ? pg_tr_scope_extract($scope, microtime(true) + 20, $from) : pg_tr_scope_extract($scope);
@@ -1232,7 +1232,7 @@ function pg_tr_csv_import($language, $csv, $user_id = 0, $as_machine = false)
  * "Unicode Text") is converted to UTF-8 first. The byte order mark is
  * stepped over, a file whose first line break is a lone CR has its CRs read
  * as line breaks, and
- * a line that is not UTF-8 is read as Windows-1254 (pg_csv_utf8_handle()),
+ * a file that is not UTF-8 in its country's code page (pg_csv_utf8_handle()),
  * as the other importers read a file Excel saved. Before, such a file wrote
  * each Turkish translation cut at its first letter outside ASCII, and a tab
  * or CR file was refused as having no hash column.

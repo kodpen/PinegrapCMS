@@ -22,6 +22,7 @@ include_once('includes/user_permissions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/user_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_records.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_ways_in.php');
 $liveform_view_users = new liveform('view_users');
 $liveform = new liveform('edit_user');
 $liveform_credit = new liveform('edit_user_store_credit');
@@ -260,6 +261,27 @@ if (isset($_POST['pg_mfa_reset'])) {
 
     header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY
         . '/edit_user.php?id=' . urlencode($_POST['id'] ?? '') . $mfa_reset_send_to);
+
+    exit();
+}
+
+// The button of the notice a save shows when it gave another person's account
+// a new e-mail address (pg_user_ways_in_notice()). Acts at once, like the
+// buttons above, and checks their rights again.
+if (isset($_POST['pg_remove_ways_in'])) {
+
+    validate_token_field();
+
+    $ways_in_result = pg_user_ways_in_press($id, $user, $_SESSION['sessionusername'] ?? '');
+
+    if ($ways_in_result['refusal'] !== '') {
+        output_error((($ways_in_result['message'] !== '') ? h($ways_in_result['message']) : lang('Access denied.'))
+            . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    }
+
+    $liveform->add_notice(h($ways_in_result['message']));
+
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_user.php?id=' . $id);
 
     exit();
 }
@@ -742,7 +764,7 @@ if (!$_POST) {
     // Who this account is, and the actions that act on the account rather than
     // on the form. They used to be a row of link buttons above the form with no
     // frame around them and no picture to anchor them.
-    $identity_name = trim($first_name . ' ' . $last_name);
+    $identity_name = pg_person_name($first_name, $last_name);
 
     if ($identity_name == '') {
         $identity_name = $username;
@@ -1449,7 +1471,7 @@ if (!$_POST) {
         }
 
         $_POST['username'] = trim($_POST['username'] ?? '');
-        $_POST['email'] = trim($_POST['email'] ?? '');
+        $_POST['email'] = pg_email_address_pasted(trim($_POST['email'] ?? ''));
 
         // The save writes every right anew, so it is refused when they are no
         // longer the ones the screen opened with. A form without the field
@@ -1498,6 +1520,7 @@ if (!$_POST) {
 
         $was_in_panel = pg_panel_entry_open($audit_user_id);
         $was_disabled = pg_user_id_is_disabled($audit_user_id);
+        $was_email = (string) db_value("SELECT user_email FROM user WHERE user_id = '" . $audit_user_id . "'");
 
         pg_user_update($audit_user_id, $_POST, array('id' => $user['id'], 'role' => $user['role']));
 
@@ -1521,17 +1544,26 @@ if (!$_POST) {
         // A save that disabled the account says in the same notice what stops
         // meanwhile and where its address still gets the site's e-mails.
         $disabled_text = '';
+        $disabled_link = '';
 
         if (!$was_disabled && pg_user_id_is_disabled($audit_user_id)) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_recipients.php');
             $disabled_text = pg_user_disabled_text(pg_user_left_behind($audit_user_id), pg_mail_recipients_left(array($_POST['email'])));
+            $disabled_link = pg_user_bookings_link($audit_user_id);
         }
+
+        // Another address on another person's account: the ways in it keeps.
+        $ways_in_notice = pg_user_ways_in_notice($audit_user_id, $user, $was_email, $_POST['email']);
 
         // What the save says, on the screen the person is sent to: the users
         // list, or the contact that Create Contact opens.
-        $say_saved = function ($screen) use ($disabled_text, $past_expiry_folders, $audit_user_id) {
-            $screen->add_notice(lang('The user has been saved.') . (($disabled_text !== '') ? ' ' . h($disabled_text) : ''));
+        $say_saved = function ($screen) use ($disabled_text, $disabled_link, $past_expiry_folders, $audit_user_id, $ways_in_notice) {
+            $screen->add_notice(lang('The user has been saved.') . (($disabled_text !== '') ? ' ' . h($disabled_text) : '') . (($disabled_link !== '') ? ' ' . $disabled_link : ''));
+
+            if ($ways_in_notice !== '') {
+                $screen->add_warning($ways_in_notice);
+            }
 
             if ($past_expiry_folders) {
                 $screen->add_warning(pg_user_form_past_expiry_warning($past_expiry_folders));

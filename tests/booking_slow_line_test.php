@@ -327,7 +327,10 @@ function test_booking_manage_link_is_of_an_open_booking()
 		. 'require PG_FUNCTIONS_DIR . "/includes/fn/bookings.php";'
 		. 'require PG_FUNCTIONS_DIR . "/includes/fn/booking_messages.php";'
 		. 'require PG_FUNCTIONS_DIR . "/includes/fn/widgets_booking.php";'
-		. '$token = pg_booking_manage_token(5, 900, "k"); $good = array("status" => "confirmed", "end_at" => "900", "manage_token" => hash("sha256", $token)); $out = array();'
+		. 'require PG_FUNCTIONS_DIR . "/includes/fn/booking_manage.php";'
+		. 'function pg_booking_deposit_view($row) { return array("state" => ""); }'
+		. 'function pg_booking_policy() { return array("cancel_hours" => 0, "reschedule" => true); }'
+		. '$good = array("status" => "confirmed", "start_at" => "800", "end_at" => "900", "manage_token" => str_repeat("a", 64)); $token = pg_booking_manage_token(5, $good["manage_token"], "k"); $out = array();'
 		. 'foreach (array($good, array("status" => "requested") + $good, array("status" => "held") + $good, array("status" => "cancelled") + $good, array("manage_token" => "") + $good, array("end_at" => "100") + $good, null) as $row) { $out[] = pg_booking_widget_manage(5, 500); }'
 		. 'echo json_encode(array($out, $token));';
 	$file = tempnam(sys_get_temp_dir(), 'pgbk');
@@ -367,6 +370,48 @@ function test_booking_closing_words_name_their_booking()
 	pg_assert_contains('pg_booking_widget_done_text((string) $bw_made[2], pg_booking_texts(), (int) $bw_made[0])', $link);
 
 	$pay = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposit_pay.php');
-	pg_assert_contains('SELECT id, status, order_id, paid_at FROM bookings', $pay);
+	pg_assert_contains('SELECT id, status, order_id, paid_at, start_at, hold_until FROM bookings', $pay);
 	pg_assert_contains("\$texts, (int) (\$row['id'] ?? 0))", $pay);
+}
+
+// After a deposit the last screen says the day and the hour with the words of
+// a booking without one; the server names no time the booking does not hold.
+function test_booking_a_paid_deposit_names_its_day_as_a_booking_without_one()
+{
+	$plain = booking_slow_line_run("
+		picker.onPick('2026-11-04'); await tick(); await answer(find('day'), two());
+		await press(parts.times.children[0]); await answer(find('hold'), held('09:00'));
+		root.on.submit({ target: parts.form, preventDefault: function () {} }); await tick();
+		await answer(find('confirm'), { ok: true, status: 'confirmed', message: 'booked' });
+		return [shown(), parts.done.textContent, parts.status.textContent];");
+
+	if ($plain === null) {
+		return;
+	}
+
+	$back = "root.pgBooking.resume(); await tick(); await answer(find('payment'), { ok: true, state: 'done', message: 'booked', when: %s });
+		return [shown(), parts.done.textContent, parts.status.textContent];";
+	pg_assert_contains('Wednesday, November 4, 2026 09:00', $plain[2]);
+	pg_assert_same($plain, booking_slow_line_run(sprintf($back, "{ day: '2026-11-04', label: '09:00' }")));
+	pg_assert_same(array('step_done', 'booked', 'booked'), booking_slow_line_run(sprintf($back, 'null')), 'a time that is not held');
+}
+
+// A payment that may still be confirmed asks for the page to be loaded again,
+// so the address keeps asking for it until the payment has ended.
+function test_booking_an_open_payment_is_shown_again_on_reload()
+{
+	$run = "var urls = []; window.history = { replaceState: function (a, b, url) { urls.push(url); } };
+		root.pgBooking.resume(); await tick(); await answer(find('payment'), { ok: true, state: '%s' });
+		return urls;";
+	$open = booking_slow_line_run('root.pgBooking.pay = function () {};' . sprintf($run, 'open'));
+
+	if ($open === null) {
+		return;
+	}
+
+	pg_assert_same(array(), $open);
+
+	foreach (array('done', 'expired', 'none') as $state) {
+		pg_assert_same(array('/book'), booking_slow_line_run(sprintf($run, $state)), $state);
+	}
 }

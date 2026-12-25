@@ -83,7 +83,7 @@ function test_market_invoice_writer_uses_the_order_currency()
 	pg_assert_contains("currency = '\" . escape(\$money['currency']) . \"'", $body, 'the invoice row\'s currency');
 	pg_assert_contains("escape(erp_rate_text(\$money['rate']))", $body, 'its rate');
 	pg_assert_contains("exchange_rate_source = '\" . escape(\$money['source']) . \"'", $body, 'its rate source');
-	pg_assert_contains("erp_to_base((int) \$totals['grand_total'], \$money['rate'])", $body, 'the base total at the order\'s rate');
+	pg_assert_contains("erp_home_value((int) \$totals['grand_total'], \$money['rate'])", $body, 'the base total at the order\'s rate');
 	pg_assert_true(substr_count($body, "'exchange_rate' => \$money['rate']") === 2, 'the ledger debit and the gift card credit convert alike');
 	pg_assert_true(strpos($body, "currency = '\" . escape(erp_base_currency()) . \"'") === false, 'no longer always the home currency');
 
@@ -98,7 +98,7 @@ function test_market_invoice_gift_card_currency()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/settlement.php');
 
-	pg_assert_contains("\$amount_base = \$foreign ? erp_to_base(\$amount, \$exchange_rate) : \$amount;", $source, 'the credit converts at the given rate');
+	pg_assert_contains("\$amount_base = \$foreign ? erp_home_allocation_read(\$invoice_id, \$amount, \$exchange_rate)['base'] : \$amount;", $source, 'the credit converts at the given rate');
 	pg_assert_contains("'amount_base' => (int) \$credit['left_base'],", $source, 'the reversal takes back what is left of the base value');
 	pg_assert_contains("\$credits[\$key]['left_base'] = (int) \$credit['amount_base'] - \$taken_base;", $source, 'all of it when no return gave any back');
 	pg_assert_contains("'currency' => (string) \$credit['currency'],", $source, 'in the same currency');

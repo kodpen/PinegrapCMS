@@ -29,9 +29,9 @@
 // products does not fit in a query string, and a download that changes nothing
 // still ought to be asked for with a token.
 
-ini_set('max_execution_time', '900');
-
 include('init.php');
+
+pg_ini_set('max_execution_time', '900');
 
 $user = validate_user();
 validate_ecommerce_access($user);

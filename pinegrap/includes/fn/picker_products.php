@@ -75,7 +75,8 @@ function pg_picker_commerce_rights($user)
 
 /**
  * The right a role 3 user needs for a kind (pg_picker_access_verdict()):
- * the commerce right for a commerce kind, otherwise edit rights to a folder.
+ * the commerce right for a commerce kind, the right to manage campaigns for
+ * the campaigns' kind, otherwise edit rights to a folder.
  *
  * @param string $kind_name
  * @param array  $user validate_user()
@@ -85,6 +86,12 @@ function pg_picker_role_rights($kind_name, $user)
 {
     if ((int) $user['role'] < 3) {
         return false;
+    }
+
+    $kinds = pg_picker_kinds();
+
+    if (is_string($kind_name) && !empty($kinds[$kind_name]['email'])) {
+        return in_array($user['manage_emails'] ?? false, array(true, 1, '1', 'yes'), true);
     }
 
     return pg_picker_commerce_kind($kind_name) ? pg_picker_commerce_rights($user) : (bool) no_acl_check($user['id']);

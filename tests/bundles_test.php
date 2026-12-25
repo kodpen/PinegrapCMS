@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Ids and quantities become whole numbers; the bundle itself, empty rows and
 // quantities below one are left out; a product named twice adds up.
 function test_bundle_items_normalize()
@@ -449,5 +451,5 @@ function test_bundle_refresh_writes_the_price_to_the_audit_trail()
 
 	pg_assert_true($branch !== false, 'inside the price branch');
 	pg_assert_same(1, substr_count($body, 'pg_audit('), 'and nowhere else');
-	pg_assert_contains('SELECT name, short_description, price,', $body, 'the label\'s columns are read');
+	pg_assert_contains('SELECT id, name, short_description, price,', pg_test_function_source('pg_bundle_rows_now'), 'the label\'s columns are read');
 }

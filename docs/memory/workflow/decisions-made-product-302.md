@@ -26,7 +26,7 @@ description: Decisions made, product part 302 (2026-12-23, owner): a changed tax
 ## What happens when a new subscription's first amount falls to 0? (owner, 2026-12-23, agent channel poll 376, message 5689)
 - With renewals run by the shop on iyzico and Stripe no payment means no saved card: the customer got the first term and the subscription never renewed, unknown to both (read in code, not tried). A "first month free" coupon and a gift card do this.
 - Owner (2026-12-23): "Ödeme almadan kart kaydı plana girsin": the card is saved without a payment and the subscription opens and renews, as a plan (the path #3310 left for later). A schema addition is asked on its own.
-- Until that lands: the order completes; the shop gets one bell, an order log line and a note on the order screen; the receipt page, its plain text and its e-mail tell the customer it will not renew by itself.
+- Built on iyzico and Stripe (`commerce/subscriptions-save-card.md`). Where the method cannot save a card: the order completes; the shop gets one bell, an order log line and a note on the order screen; the receipt page, its plain text and its e-mail tell the customer it will not renew by itself.
 - Not chosen: refusing the order.
 
 Related: docs/memory/erp/erp-recurring-documents.md, docs/memory/commerce/subscriptions-decisions.md

@@ -118,11 +118,11 @@ function test_store_credit_points_take_back_is_wired_to_cancel_and_refunds()
 	$root = dirname(__DIR__) . '/pinegrap/';
 	$ecommerce = file_get_contents($root . 'includes/fn/ecommerce.php');
 	$returns = file_get_contents($root . 'includes/fn/returns.php');
-	$view_order = file_get_contents($root . 'view_order.php');
+	$view_order = file_get_contents($root . 'includes/fn/order_refund.php');
 
 	pg_assert_true(strpos($ecommerce, 'pg_credit_points_order_cancelled($order);') !== false, 'the cancellation takes the points back');
 	pg_assert_true(strpos($returns, 'pg_credit_points_lines_refunded($return[\'order_id\'], $returned_quantities, array(\'id\' => (int) $return[\'id\'], \'amount\' => (int) $amount));') !== false, 'a return refund takes its lines back');
-	pg_assert_true(strpos($view_order, 'pg_credit_points_marker($refund_points[\'total\'])') !== false, 'a refund by lines notes what it took');
+	pg_assert_true(strpos($view_order, 'pg_credit_points_marker($points[\'total\'])') !== false, 'a refund by lines notes what it took');
 }
 
 function test_store_credit_points_units_taken_counts_each_unit_once()

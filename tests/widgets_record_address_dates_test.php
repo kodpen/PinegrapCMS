@@ -101,7 +101,20 @@ function test_widgets_account_dates_on_the_site_clock()
 	}
 }
 
+// A date and time without a format of its own takes the site's clock, not
+// the one a language file wrote beside the date.
+function test_widgets_default_date_and_time_follows_the_site_clock()
+{
+	$day = pg_sw_default_date_format('date');
+	pg_assert_same($day . ' H:i', pg_sw_default_date_format('date and time', 'twenty_four_hours'), '24 hours');
+	pg_assert_same($day . ' g:i A', pg_sw_default_date_format('date and time', 'twelve_hours'), '12 hours');
+	pg_assert_same($day . ' ' . pg_time_format_code(), pg_sw_default_date_format('date and time'), 'the site\'s setting');
+	pg_assert_same($day, pg_sw_default_date_format('date', 'twenty_four_hours'), 'a day has no clock');
+	pg_assert_same('', pg_sw_default_date_format('text'), 'not a date');
+}
+
 function test_widgets_long_date_order_of_a_format()
+
 {
 	foreach (array('j/n/Y' => 'day_month', 'j. n. Y' => 'day_month', 'd M Y' => 'day_month', 'n/j/Y' => 'month_day', 'F j, Y' => 'month_day',
 		'Y-m-d' => '', 'Y. n. j.' => '', '' => '', 'Y' => '', '\d\e n/j/Y' => 'month_day') as $format => $order) {

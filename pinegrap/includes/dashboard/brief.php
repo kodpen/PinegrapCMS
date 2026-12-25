@@ -162,6 +162,7 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
         'refunds_pending'   => null,
         'refunds_oldest'    => null,
         'low_stock'         => null,
+        'no_zone'           => null,
         'forms_today'       => null,
         'forms_week'        => null,
         'seo_critical'      => null,
@@ -192,6 +193,10 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
     if ((ECOMMERCE == true) && (($user['role'] < 3) || ($user['manage_ecommerce'] == true))) {
 
         $sig['out_of_stock'] = (int) db_value("SELECT COUNT(*) FROM products WHERE out_of_stock = '1'" . pg_catalog_bin_live_sql('products'));
+
+        // Products on sale that ship nowhere, by the products list's own rule.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
+        $sig['no_zone'] = pg_product_no_zone_on_sale();
 
         // Today against the same stretch of yesterday, which is what makes the
         // number mean something: eleven orders is good news or bad news depending
@@ -671,6 +676,10 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
         $greeting_options[] = array('tier' => 1, 'topic' => 'stock', 'text' => $greeting_stock_one
             ? lang(array('string' => 'There is {var:1} on the site, and that is a page that cannot sell.', 'vars' => $greeting_stock_there))
             : lang(array('string' => 'There are {var:1} on the site, and each one is a page that cannot sell.', 'vars' => $greeting_stock_there)));
+    }
+
+    foreach (pg_dashboard_brief_no_zone_advice($sig['no_zone']) as $greeting_zone_text) {
+        $greeting_options[] = array('tier' => 1, 'topic' => 'no_zone', 'text' => $greeting_zone_text);
     }
 
     if ($has_perf && pg_dashboard_brief_pages_slower($sig['perf_today'], $sig['perf_before'])) {
@@ -1991,6 +2000,49 @@ function pg_dashboard_brief_traffic_move($hits_today, $hits_before)
 function pg_dashboard_brief_pages_slower($perf_today, $perf_before)
 {
     return ((int) $perf_today > (int) $perf_before) && ((int) $perf_today > 500);
+}
+
+/**
+ * The greeting's advice about goods that ship nowhere, escaped: how many
+ * products on sale have no shipping zone, with the products list's view of
+ * them; for a store without a zone that has a country that nothing can be
+ * shipped, with Create Zone, or with its zones when it has some. Pure.
+ *
+ * @param array|null $no_zone pg_product_no_zone_on_sale()
+ * @return array one escaped sentence, or none
+ */
+function pg_dashboard_brief_no_zone_advice($no_zone)
+{
+    $count = (int) ($no_zone['products'] ?? 0);
+
+    if ($count < 1) {
+        return array();
+    }
+
+    $link = function ($target, $text) {
+        return '<a class="pg-brief-link" href="' . h($target) . '">' . h($text) . '</a>';
+    };
+
+    if (empty($no_zone['has_zone']) && !empty($no_zone['any_zone'])) {
+        return array(lang(array(
+            'string' => 'Nothing in the shop can be shipped until a shipping zone has a country: {var:1}.',
+            'vars' => $link('view_zones.php', lang('All Shipping Zones')))));
+    }
+
+    if (empty($no_zone['has_zone'])) {
+        return array(lang(array(
+            'string' => 'Nothing in the shop can be shipped until it has a shipping zone: {var:1}.',
+            'vars' => $link('add_zone.php', lang('Create a zone')))));
+    }
+
+    $products = $link('view_products.php?filter=no_zone_products', lang(array(
+        'string' => '{var:1} product{suffix:1} on sale',
+        'vars'   => pg_format_number($count, 0),
+        'suffix' => ($count === 1) ? '' : 's')));
+
+    return array(($count === 1)
+        ? lang(array('string' => '{var:1} cannot be shipped to any address until it is given a shipping zone with a country.', 'vars' => $products))
+        : lang(array('string' => '{var:1} cannot be shipped to any address until they are given a shipping zone with a country.', 'vars' => $products)));
 }
 
 /**

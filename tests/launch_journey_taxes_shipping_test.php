@@ -107,10 +107,10 @@ function test_taxes_shipping_step_in_the_go_live_check()
 function test_taxes_shipping_missing()
 {
 	$missing = function ($changes) {
-		return array_values(pg_launch_journey_taxes_shipping_missing(array_merge(array(
+		return array_slice(array_values(pg_launch_journey_taxes_shipping_missing(array_merge(array(
 			'tax_on' => true, 'tax_set' => false, 'shipping_on' => true, 'method_set' => false,
 			'on_sale' => 3, 'taxable' => 3, 'shippable' => 3,
-		), $changes)));
+		), $changes))), 0, 2);
 	};
 
 	pg_assert_same(array(true, true), $missing(array()), 'nothing set');
@@ -122,7 +122,7 @@ function test_taxes_shipping_missing()
 	pg_assert_same(array(true, false), $missing(array('shippable' => 0)), 'only downloads, tickets or bookings on sale');
 	pg_assert_same(array(false, true), $missing(array('taxable' => 0)), 'nothing on sale is taxed');
 	pg_assert_same(array(false, false), $missing(array('tax_on' => false, 'shippable' => 0)), 'finished with neither');
-	pg_assert_same(array('tax_zone_missing', 'shipping_method_missing'), array_keys(pg_launch_journey_taxes_shipping_missing(array())), 'the two facts');
+	pg_assert_same(array('tax_zone_missing', 'shipping_method_missing', 'zone_missing', 'zones_empty', 'products_no_zone'), array_keys(pg_launch_journey_taxes_shipping_missing(array())), 'the facts');
 }
 
 // Site Settings and the step ask the tables with the same two queries.

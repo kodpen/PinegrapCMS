@@ -1032,7 +1032,7 @@ function pg_mfa_revoke_other_sessions($user_id)
 {
     $keep = '';
 
-    $selector = pg_sign_in_cookie_selector();
+    $selector = pg_account_current_selector(pg_sign_in_cookie_selector());
 
     if (preg_match('/^[a-f0-9]{24}$/', $selector)
         && ((int) db_value("SELECT user_id FROM auth_tokens WHERE selector = '" . e($selector) . "'" . pg_auth_token_web_sql()) === (int) $user_id)) {

@@ -77,7 +77,7 @@ function pg_mail_text_links($html)
         }
 
         if ($address !== '') {
-            $text = (trim(strip_tags($text, '<img>'), " \n\t\x02") === '') ? '' : (trim($text) . ' (' . $address . ')');
+            $text = (trim(strip_tags($text, '<img>'), " \n\t\x02\x03") === '') ? '' : (trim($text, " \n\t\x03") . ' (' . $address . ')');
         }
 
         $output .= $text;
@@ -103,8 +103,10 @@ function convert_html_to_text($html)
     // mark holds its place until the empty lines are closed up below, and one
     // that is in the text already is taken out first. A tag name is matched
     // whole here and below: <i> is not <img> or <iframe>, <em> is not <embed>.
-    $content = str_replace("\x02", '', $content);
+    $content = str_replace(array("\x02", "\x03"), '', $content);
     $content = preg_replace('/<\/?h[1-6](?:\s[^>]*)?>/i', "\x02", $content);
+    // A block's edges are marked too, and become line ends below.
+    $content = preg_replace('/<\/?div(?:\s[^>]*)?>/i', "\x03", $content);
     $content = preg_replace('/<p[^>]*>/i', "\n\n", $content);
     $content = preg_replace('/<br[^>]*>/i', "\n", $content);
     $content = preg_replace('/<i(?:\s[^>]*)?>(.+?)<\/i>/i', '_\\1_', $content);
@@ -137,6 +139,12 @@ function convert_html_to_text($html)
     $content = preg_replace('/&bull;/i', '*', $content);
     // remove any remaining tags
     $content = strip_tags($content);
+    // A block starts a line of its own. At a line's start or end its edge
+    // writes nothing, so blocks inside each other, and one alone in a table
+    // cell, add no empty line.
+    $content = preg_replace('/ *\x03[ \x03]*(?=\n|$)/D', '', $content);
+    $content = preg_replace('/(^|[\n\t\x02]) *\x03[ \x03]*/', '$1', $content);
+    $content = preg_replace('/ *\x03[ \x03]*/', "\n", $content);
     // Every other entity, &lt; and &amp; among them, is decoded to its
     // character after the tags are gone and in one pass, so what somebody
     // typed ("<Şişli>", "&copy;") stays as text; one PHP does not know is
@@ -201,8 +209,8 @@ function initialize_recipients()
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_own_recipient.php');
 
         // get user id
-        $query = "SELECT user_id FROM user WHERE user_username = ?";
-        $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error(lang('Query failed.'));
+        $query = "SELECT user_id FROM user WHERE " . pg_email_address_sql('user_username', $_SESSION['sessionusername']);
+        $result = db_q($query, array()) or output_error(lang('Query failed.'));
         $row = mysqli_fetch_assoc($result);
         $user_id = $row['user_id'];
         // get all recipients in address book
@@ -339,7 +347,7 @@ function pg_email_preferences_signature($email_address, $contact_id = 0)
         return '';
     }
 
-    $address = strtolower(trim((string) $email_address));
+    $address = strtolower(pg_email_one_spelling(trim((string) $email_address)));
     $contact_id = (int) $contact_id;
 
     if ($contact_id <= 0) {
@@ -1485,16 +1493,47 @@ function pg_mail_organization()
 
 /**
  * The organization's name and address on one line, the parts that are not
- * empty joined by a space, as a plain text commercial mail ends. Pure.
+ * empty joined by a space, as a plain text commercial mail ends; in the order
+ * of a country that has its own. Pure.
  *
  * @param array $organization pg_mail_organization()
  * @return string
  */
 function pg_mail_organization_line($organization)
 {
-    return implode(' ', array_filter(array_map('strval', array_values((array) $organization)), function ($part) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+    $lines = pg_organization_address_footer_lines((array) $organization);
+    $parts = ($lines === null) ? array_values((array) $organization) : array_merge(array($organization['name'] ?? ''), $lines);
+
+    return implode(' ', array_filter(array_map('strval', $parts), function ($part) {
         return $part !== '';
     }));
+}
+
+/**
+ * The organization's name and address inside the fixed footer of an HTML
+ * mail, one part on a line of the source; in the order of a country that has
+ * its own. pg_company_renamed_body() finds it again in a stored campaign.
+ * Pure.
+ *
+ * @param array  $organization pg_mail_organization()
+ * @param string $between      the white space between two parts
+ * @return string HTML
+ */
+function pg_mail_organization_html($organization, $between = "\n")
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+    $organization = (array) $organization + array_fill_keys(array('name', 'address_1', 'address_2', 'city', 'state', 'zip_code', 'country'), '');
+    $lines = pg_organization_address_footer_lines($organization);
+
+    if ($lines !== null) {
+        return implode($between, array_map('h', array_merge(array($organization['name']), $lines)));
+    }
+
+    return h($organization['name']) . $between . h($organization['address_1']) . $between . h($organization['address_2']) . $between
+        . h($organization['city']) . ' ' . h($organization['state']) . ' ' . h($organization['zip_code']) . ' ' . h($organization['country']);
 }
 
 /**
@@ -1510,9 +1549,7 @@ function pg_mail_organization_line($organization)
  */
 function pg_mail_commercial_content_html($organization, $preferences_url)
 {
-    $organization = (array) $organization + array_fill_keys(array('name', 'address_1', 'address_2', 'city', 'state', 'zip_code', 'country'), '');
-    $html = h($organization['name']) . "\n" . h($organization['address_1']) . "\n" . h($organization['address_2']) . "\n"
-        . h($organization['city']) . ' ' . h($organization['state']) . ' ' . h($organization['zip_code']) . ' ' . h($organization['country']) . '<br>';
+    $html = pg_mail_organization_html($organization) . '<br>';
 
     if ((string) $preferences_url !== '') {
         $html .= '<a href="' . $preferences_url . '" style="color: #666666">' . lang('Update email preferences') . '</a>' . lang(' or ') . '<a href="' . $preferences_url . '" style="color: #666666">' . lang('unsubscribe') . '</a><br>';
@@ -1554,9 +1591,8 @@ function pg_mail_merge_contact_fields($contact)
         return trim((string) $contact[$key]);
     };
 
-    $name = ($part('nickname') !== '') ? $part('nickname') : trim($part('salutation')
-        . (($part('first_name') !== '') ? ' ' . $part('first_name') : '')
-        . (($part('last_name') !== '') ? ' ' . $part('last_name') : '')
+    $name = ($part('nickname') !== '') ? $part('nickname') : trim(pg_person_name($contact['first_name'], $contact['last_name'],
+        $contact['business_country'] ?? '', $contact['salutation'])
         . (($part('suffix') !== '') ? ', ' . $part('suffix') : ''));
 
     return array(
@@ -1625,6 +1661,7 @@ function pg_auto_campaign_unless_named($body, $format, array $fields, array $nam
 // use the data.
 // subject: A closure that is given a profile's subject and returns the one to fill in, for a
 // built-in subject that says more in this one mail (pg_booking_mail_subject()).
+// body: The same for a profile's plain-text body (pg_booking_mail_body()).
 // fields and data may each be a closure that returns the array: it runs in the language the
 // campaign is written in (pg_auto_campaign_lang()), so what it words speaks the reader's language.
 function create_auto_email_campaigns($properties)
@@ -1648,6 +1685,7 @@ function pg_auto_campaigns_write($properties)
         'action_item_id'                   => '',
         'campaign_item_id'                 => null,
         'subject'                          => null,
+        'body'                             => null,
         'calendar_event_recurrence_number' => '',
         'order_id'                         => '',
         'due_profile_id'                   => 0,
@@ -1780,7 +1818,7 @@ function pg_auto_campaigns_write($properties)
         // If plain text was selected for the format, then store body in variable
         // and clear page id so that we don't store it with the e-mail campaign.
         if ($email_campaign_profile['format'] == 'plain_text') {
-            $body = $email_campaign_profile['body'];
+            $body = $properties['body'] ? $properties['body']($email_campaign_profile['body']) : $email_campaign_profile['body'];
             $email_campaign_profile['page_id'] = '';
             // An HTML profile whose page row is gone (LEFT JOIN page gave no
             // name) would queue a body without the page content: skip it.

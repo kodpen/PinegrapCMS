@@ -841,7 +841,9 @@ function ws_bulk_new_value($spec, $field, $record)
             $number = ($spec['operation'] === 'percent') ? $number * (1 + $spec['value'] / 100) : $number + $spec['value'];
 
             if ($field[0] === 'money') {
-                $number = ($spec['round'] === 'whole') ? round($number / 100) * 100 : round($number);
+                // Never finer than the shop's currency goes.
+                $step = ($spec['round'] === 'whole') ? 100 : pg_shop_money_step();
+                $number = round($number / $step) * $step;
 
                 // A lowered amount of money that would end at or below zero
                 // keeps its value, as the panel's bulk price changes do
@@ -1185,7 +1187,7 @@ function ws_bulk_start($viewer, $change)
     $state['errors'] = array();
     $state['lines'] = array();
     $state['started_by'] = (int) $viewer['id'];
-    // The products on sale it switches off, for the sentence at its end.
+    // The products it takes off sale, for the sentence at its end.
     $state['on_sale'] = ws_off_sale_bulk_before($spec, $viewer, $match['ids']);
 
     db("UPDATE ws_ai_changes SET snapshot = '" . e(json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "',
@@ -1219,7 +1221,7 @@ function ws_bulk_step($change_id)
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(120);
+        pg_time_limit(120);
     }
 
     // Read again under the lock: another worker may have finished or failed
@@ -1384,6 +1386,14 @@ function ws_bulk_step($change_id)
 
         if (count($state['lines']) < 30) {
             $state['lines'][] = '<#' . $types[$type]['tag'] . ':' . (int) $id . '>';
+        }
+
+        // What the writer has to say beside a record's change, for the
+        // decision at the end (ws_bulk_finish()).
+        foreach (ws_change_notice_lines($done) as $said) {
+            if (count($state['said'] ?? array()) < 10) {
+                $state['said'][] = '<#' . $types[$type]['tag'] . ':' . (int) $id . '>: ' . $said;
+            }
         }
     }
 
@@ -1577,9 +1587,13 @@ function ws_bulk_finish($viewer, $change, $spec, $state)
         $body .= "\n" . implode(' ', $state['lines']) . (((int) $state['done'] > count($state['lines'])) ? ' …' : '');
     }
 
+    if (!empty($state['said'])) {
+        $body .= "\n" . implode("\n", $state['said']);
+    }
+
     // Kept as well for its card, which says it once it is applied.
     if (!empty($state['on_sale'])) {
-        $facts = pg_product_switched_off_facts($state['on_sale']);
+        $facts = ws_off_sale_bulk_after($spec, $state['on_sale']);
         $off_sale = ws_off_sale_said($facts);
 
         if ($off_sale !== '') {

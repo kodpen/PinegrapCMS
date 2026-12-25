@@ -16,7 +16,11 @@ module: company_renamed
 - The one it was issued by. The details in force before each change are kept in `config_text`, name `company_history`, each with the time it ended; `erp_invoice_seller_kept()` picks the set by the issue movement on the account (or the end of the invoice's own day, if later: Move to today). It matters where the invoice is drawn again: a cancelled one, one with no kept PDF. They used to print the new seller.
 - The e-mail and web address on it stay today's: they are contact details.
 - A change made before this version is not known, so an older invoice prints today's seller.
-- Quotes and purchase orders print today's details (`designer/signature-document-readings.md`).
+
+## Which other papers keep the old details, and which print today's?
+
+- A paper of a past day names the company of that day, for it says who sold or sent the goods then: the order's invoice sheet and the order printed from the panel (the order's day), the packing slip of an address sent in full (the day it left), the delivery note, the volunteer's certificate. Which reads what: `company-of-the-papers-day.md`.
+- A paper made now of what is known now prints today's: quotes and purchase orders (`designer/signature-document-readings.md`), statements, cash book sheets, reconciliation letters, a packing slip with something still to send. The accountant's package is filed under today's name and adds the one at the end of the period when it was another.
 
 ## What does the save say?
 

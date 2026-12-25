@@ -395,7 +395,7 @@ function erp_waybill_form_cards($liveform, $options = array())
                         (erp_account_country('') === 'TR') ? array('inputmode' => 'numeric') : array())) . '
                 </div>
                 <div class="col-12 md:col-4 my-3">
-                    <label for="plate" class="form-label">' . lang('Plate') . '</label>
+                    <label for="plate" class="form-label">' . (lang(array('string' => 'Plate (of a vehicle)', 'if_known' => true)) ?? lang('Plate')) . '</label>
                     ' . $liveform->output_field(array(
                         'type' => 'text', 'id' => 'plate', 'name' => 'plate',
                         'class' => 'form-control', 'maxlength' => '20', 'autocomplete' => 'off')) . '

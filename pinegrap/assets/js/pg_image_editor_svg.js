@@ -1345,6 +1345,17 @@
             n.removeAttribute('class');
         }
 
+        // A clipped drawing saved before holds moving groups inside it.
+        Array.prototype.forEach.call(n.querySelectorAll('[class]'), function (k) {
+            var kept = M.svgMotionClass(k.getAttribute('class'));
+
+            if (kept) {
+                k.setAttribute('class', kept);
+            } else {
+                k.removeAttribute('class');
+            }
+        });
+
         if ((l.opacity !== undefined) && (l.opacity < 1)) {
             var own = n.hasAttribute('opacity') ? Number(n.getAttribute('opacity')) : 1;
 
@@ -1385,15 +1396,20 @@
     // which the style the server writes from this.svgMotion (M.svgMotion())
     // animates.
     Editor.prototype.svgText = function () {
-        var self = this, a = this.doc.artboard, nodes = [], saved = [];
+        var self = this, a = this.doc.artboard, nodes = [], saved = [], apart = {}, masks = {};
 
         this.doc.layers.forEach(function (l) {
             // With its groups' opacity on its own (M.groupLook()); an svg
             // layer inside the masks clipping it, as layerNode() puts the
-            // others (clipNode()).
-            var n = l.hidden ? null : ((l.type === 'svg') ? svgSaveNode(M.groupLook(l)) : self.layerNode(M.groupLook(l)));
+            // others (clipNode()). Where a mask moves otherwise than the
+            // layer does (M.clipApart()) the masks go around the layer's
+            // moving group below.
+            var own = !l.hidden && !!self.clipNode && M.clipApart(self.doc, l);
+            var n = l.hidden ? null : ((l.type === 'svg') ? svgSaveNode(M.groupLook(l)) : self.layerNode(M.groupLook(l), own ? [] : undefined));
 
-            if (n && (l.type === 'svg') && self.clipNode) {
+            apart[l.id] = own;
+
+            if (n && (l.type === 'svg') && self.clipNode && !own) {
                 n = self.clipNode(l, n);
             }
 
@@ -1405,11 +1421,22 @@
 
         this.svgMotion = M.svgMotion(this.doc, saved);
         (this.svgMotion ? this.svgMotion.layers : []).forEach(function (m) {
-            var g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+            var g;
 
+            if (m.mask) {
+                masks[m.of + ' ' + m.mask] = 'pgm-' + m.n;
+                return;
+            }
+
+            g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
             g.setAttribute('class', 'pgm-' + m.n);
             g.appendChild(nodes[m.n]);
             nodes[m.n] = g;
+        });
+        saved.forEach(function (l, i) {
+            if (apart[l.id]) {
+                nodes[i] = self.clipNode(l, nodes[i], null, function (m) { return masks[l.id + ' ' + m.id] || ''; });
+            }
         });
 
         // Blend modes on the outermost node of each layer, a blended

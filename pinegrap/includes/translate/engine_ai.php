@@ -117,7 +117,7 @@ function pg_ai_state_read()
     $config = ws_ai_config(true);
 
     if ($config['hold_until'] > time()) {
-        return array('ready' => false, 'reason' => (($config['error'] !== '') ? $config['error'] . ' ' : '') . lang(array('string' => 'Pinegrap AI is paused until {var:1}.', 'vars' => date('H:i', $config['hold_until']))), 'retry' => true);
+        return array('ready' => false, 'reason' => (($config['error'] !== '') ? $config['error'] . ' ' : '') . lang(array('string' => 'Pinegrap AI is paused until {var:1}.', 'vars' => pg_short_time_text($config['hold_until'], 'time'))), 'retry' => true);
     }
 
     return array('ready' => true, 'reason' => '', 'retry' => false);

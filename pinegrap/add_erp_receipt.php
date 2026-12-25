@@ -226,12 +226,14 @@ if ($preset_refusal !== '') {
     }
 
     $till_options = array();
+    $till_methods = array();
     $till_count = 0;
     $till_options[lang('Choose a till or bank account')] = '';
 
-    foreach ((array) db_items("SELECT id, name, currency FROM erp_cash_accounts WHERE is_active = 1 ORDER BY sort_order ASC, name ASC") as $till) {
+    foreach ((array) db_items("SELECT id, name, currency, kind FROM erp_cash_accounts WHERE is_active = 1 ORDER BY sort_order ASC, name ASC") as $till) {
         // The till's currency on the label, since the money has to match it.
         $till_options[h(erp_till_option_label($till['name'], $till['currency'], erp_base_currency(), $show_till_currency))] = (string) (int) $till['id'];
+        $till_methods[(int) $till['id']] = erp_till_usual_method($till['kind']);
         $till_count++;
     }
 
@@ -353,6 +355,7 @@ if ($preset_refusal !== '') {
                                     'type' => 'select', 'id' => 'cash_account_id', 'name' => 'cash_account_id',
                                     'class' => 'form-control', 'options' => $till_options, 'required' => 'required'))
                                 . erp_no_till_hint($till_count) . '
+                                <script type="application/json" id="erp_receipt_till_methods">' . json_encode((object) $till_methods, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . '</script>
                             </div>
                             <div class="col-12 md:col-3 my-3">
                                 <label for="amount" class="form-label">' . lang('Amount') . '</label>
@@ -485,6 +488,27 @@ if ($preset_refusal !== '') {
         };
         method.addEventListener("change", swap);
         swap();
+    }
+
+    // The method follows the till: money into a card terminal is a card
+    // payment. A method the operator picked, or the form came with, stays.
+    var till = document.getElementById("cash_account_id");
+    var methods = document.getElementById("erp_receipt_till_methods");
+    if (till && method && methods) {
+        var usual = JSON.parse(methods.textContent || "{}");
+        var own = (method.value !== "cash");
+        var following = false;
+        method.addEventListener("change", function () {
+            own = own || !following;
+        });
+        till.addEventListener("change", function () {
+            if (!own && usual[till.value]) {
+                following = true;
+                method.value = usual[till.value];
+                method.dispatchEvent(new Event("change", { bubbles: true }));
+                following = false;
+            }
+        });
     }
 
     // The amount box names the currency the money is entered in.
@@ -637,19 +661,22 @@ if ($preset_refusal !== '') {
     if ($back_order_id <= 0) {
         $receipt_invoice_id = (int) ($preset_invoice_id ?: $liveform->get_field_value('invoice_id'));
         $receipt_invoice = ($preset_invoice !== null) ? $preset_invoice : (($receipt_invoice_id > 0) ? db_item("SELECT * FROM erp_invoices WHERE id = '" . $receipt_invoice_id . "'") : null);
-        $fraction = pg_money_fraction_refusal(lang('Amount'), erp_kurus($liveform->get_field_value('amount')), $currency, is_array($receipt_invoice) && $receipt_invoice ? erp_invoice_open_amount($receipt_invoice) : null);
+        $fraction = pg_money_fraction_refusal(lang('Amount'), erp_kurus($liveform->get_field_value('amount'), $currency), $currency, is_array($receipt_invoice) && $receipt_invoice ? erp_invoice_open_amount($receipt_invoice) : null, $liveform->get_field_value('amount'));
 
         if ($fraction !== '') {
             $liveform->mark_error('amount', h($fraction));
             go($back);
         }
+    } elseif (($fraction = pg_money_thousandth_refusal(lang('Amount'), $liveform->get_field_value('amount'), $currency)) !== '') {
+        $liveform->mark_error('amount', h($fraction));
+        go($back);
     }
 
     // erp_post_receipt() refuses these too; asked here so the reason sits on
     // the box to fix: a rate the column cannot store, or an amount too large
     // in the home currency at that rate.
     if (erp_fx_enabled() && ($currency !== erp_base_currency())) {
-        $receipt_amount = erp_kurus($liveform->get_field_value('amount'));
+        $receipt_amount = erp_kurus($liveform->get_field_value('amount'), $currency);
         $rate_field = erp_receipt_rate_refusal_field($receipt_amount, $exchange_rate);
 
         if ($rate_field !== '') {
@@ -667,10 +694,10 @@ if ($preset_refusal !== '') {
     // another invoice by now, the form asks once more before it is recorded.
     if (!$is_collection && ($back_order_id > 0)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
-        $refund_paid = erp_kurus($liveform->get_field_value('amount'));
+        $refund_paid = erp_kurus($liveform->get_field_value('amount'), $currency);
         $refund_elsewhere = pg_refund_elsewhere($back_order_id, $refund_paid, array(
             'currency' => $currency,
-            'amount_base' => ($currency === erp_base_currency()) ? $refund_paid : erp_to_base($refund_paid, $exchange_rate),
+            'amount_base' => ($currency === erp_base_currency()) ? $refund_paid : erp_home_value($refund_paid, $exchange_rate),
         ));
 
         if (pg_refund_elsewhere_asks($refund_elsewhere, pg_refund_elsewhere_posted($_POST))) {
@@ -687,7 +714,7 @@ if ($preset_refusal !== '') {
         'direction' => $direction,
         'account_id' => (int) $liveform->get_field_value('account_id'),
         'cash_account_id' => (int) $liveform->get_field_value('cash_account_id'),
-        'amount' => erp_kurus($liveform->get_field_value('amount')),
+        'amount' => erp_kurus($liveform->get_field_value('amount'), $currency),
         'doc_date' => $doc_date_sql,
         'currency' => $currency,
         'exchange_rate' => $exchange_rate,

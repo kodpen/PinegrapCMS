@@ -463,7 +463,7 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
                 }
             }
 
-            // Number of payments: digits only; the gateway sets the range.
+            // Number of payments: a whole number; the gateway sets the range.
             $_c = trim(is_string($_POST[$_n_payments] ?? null) ? $_POST[$_n_payments] : '');
             if ($_c === '') {
                 if ($_rec_cc && ($_rec_gateway === 'ClearCommerce' || $_rec_gateway === 'First Data Global Gateway')) {
@@ -472,16 +472,10 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
                 } else {
                     $_payments = 0;
                 }
-            } elseif (!ctype_digit($_c)) {
-                $lf->mark_error($_n_payments, lang('Number of Payments must be a whole number.'));
-                $_row_ok = false;
             } else {
-                $_payments = (int)$_c;
-                if ($_rec_cc && $_rec_gateway === 'ClearCommerce' && ($_payments < 2 || $_payments > 999)) {
-                    $lf->mark_error($_n_payments, lang('Number of Payments requires a value from 2-999.'));
-                    $_row_ok = false;
-                } elseif ($_rec_cc && $_rec_gateway === 'First Data Global Gateway' && ($_payments < 1 || $_payments > 99)) {
-                    $lf->mark_error($_n_payments, lang('Number of Payments requires a value from 1-99.'));
+                list($_payments, $_c_error) = pg_of_payments_check($_c, $_rec_cc, $_rec_gateway);
+                if ($_c_error !== '') {
+                    $lf->mark_error($_n_payments, $_c_error);
                     $_row_ok = false;
                 }
             }
@@ -644,7 +638,7 @@ if (!$add_held && !empty($_POST['quick_add']) && $oid > 0 && function_exists('ad
 
     $qa_product = $qa_pid > 0 ? db_item(
         "SELECT name, enabled, short_description, price, shippable, selection_type,
-                default_quantity, inventory, inventory_quantity, backorder
+                default_quantity, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder
          FROM products WHERE id = '" . e($qa_pid) . "' LIMIT 1") : null;
 
     if (!$qa_product) {

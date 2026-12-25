@@ -6,7 +6,7 @@
  * Order's "Download files". GET id=N, read only, so no CSRF token.
  *
  * Open to whoever may open View Order, and each file is asked about as
- * get_file.php asks (pg_pfu_access_verdict()), so nothing is handed out here
+ * get_file.php asks (pg_files_open()), so nothing is handed out here
  * that its own address would refuse.
  *
  * @author      Erdal Güral (Kodpen)
@@ -19,7 +19,6 @@ include('init.php');
 $user = validate_user();
 validate_ecommerce_access($user);
 
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_excel.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/http_range.php');
@@ -33,14 +32,11 @@ if (pg_order_files_offered($rows, $order_number, class_exists('ZipArchive')) ===
     output_error(lang('There are no files to download.') . $back, 404);
 }
 
-$viewer = pg_pfu_viewer($user, (int) ($_SESSION['ecommerce']['order_id'] ?? 0), (int) ($_SESSION['ecommerce']['completed_order_id'] ?? 0));
-$workspace_folders = pg_order_file_workspace_folders($rows);
+$opening = pg_order_files_opening($rows, $user);
 
 // Copying a large order's files takes longer than a page may, and the
 // person's other screens must not wait for it.
-if (function_exists('set_time_limit')) {
-    @set_time_limit(0);
-}
+pg_time_limit(0);
 
 if (session_status() === PHP_SESSION_ACTIVE) {
     session_write_close();
@@ -60,10 +56,8 @@ register_shutdown_function(function () use ($zip_path) {
     }
 });
 
-$zip = pg_order_files_zip(pg_order_files_named($rows, $order_number), $zip_path, function ($row) use ($viewer, $workspace_folders) {
-    return (pg_order_file_by_order($row, $workspace_folders) && pg_pfu_access_verdict(pg_pfu_file_lines($row['file_id']), $viewer))
-        ? pg_file_reader_path($row['file_name'])
-        : '';
+$zip = pg_order_files_zip(pg_order_files_named($rows, $order_number), $zip_path, function ($row) use ($opening) {
+    return isset($opening[$row['file_id']]) ? pg_file_reader_path($row['file_name']) : '';
 });
 
 $handle = $zip['ok'] ? @fopen($zip_path, 'rb') : false;

@@ -86,7 +86,7 @@ function pg_shipment_lookup_email($value)
         return '';
     }
 
-    $email = mb_strtolower(trim((string) $value), 'UTF-8');
+    $email = mb_strtolower(pg_email_one_spelling(trim((string) $value)), 'UTF-8');
     $at = strrpos($email, '@');
 
     if (($email === '') || (mb_strlen($email, 'UTF-8') > 100) || ($at === false) || ($at === 0) || ($at === strlen($email) - 1)) {

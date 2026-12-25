@@ -26,16 +26,22 @@ module: outside_mail_language
 | `email_a_friend.php` | visitor's friend | page's, else site's |
 | membership confirmed, expiry warning | member | theirs (was the request's, the job's) |
 | password reset, passkey code | account | staff: request's; others: page's, else site's |
-| orders, tickets, returns, stock notice, programmes, prototypes | buyer, applicant | right already |
+| event tickets (`pg_event_tickets_order_mail()`) | buyer | the order's, else the site's (was the panel's) |
+| `pg_order_complete()`'s other mails, a form's copy to its sender | buyer, sender | none held for the source language: built-in words in the panel's (#20179) |
+| cancellation, returns, stock notice, programmes, prototypes, feedback | buyer, applicant | right already |
+| accountant's pack, operator's notices, note code, mail test | staff's side | the panel's |
 | ERP invoice, quote, purchase order, reconciliation, overdue | account | right already |
 | campaigns, form replies | contact | somebody's own words |
-| `pg_referral_mail_reward()` | customer | wrong: the request's |
-| designed welcome and reset pages (`widgets_account.php`) | account | wrong: the request's |
-| `affiliate_sign_up_form.php` | affiliate | wrong: the request's |
-| `import_users.php` "New Account" | account | wrong: the panel's |
-| `pg_fs_send_confirmation()` | subscriber | wrong: the request's |
+| `pg_referral_mail_reward()` | customer | theirs (was the request's) |
+| designed welcome and reset pages (`widgets_account.php`) | account | staff: request's; others: page's, else site's (was the request's) |
+| `affiliate_sign_up_form.php` | affiliate | theirs, the page's first (was the request's) |
+| `import_users.php` "New Account" | account | staff: the panel's; others: site's; the file has no language column |
+| `pg_fs_send_confirmation()` | subscriber | theirs, the page's first (was the request's) |
+
+## Do the links of a mail in the site's own language get a language folder?
+- No. `pg_tr_active()` answers false while the source language is held, as on the site's own page. Before, its links began with `/de/`.
 
 ## How is a new call caught?
-- `tests/outside_mail_language_test.php` lists every function that calls `email()` and `lang()` without a language holder. A new one fails until it takes a holder or a line there says who reads it.
+- `tests/outside_mail_language_test.php` lists every function that calls `email()` and `lang()` without a language holder. A new one fails until it has a holder or a line there.
 
-Related: [[reader-language]], [[privacy-request-answer]], [[affiliate-welcome-mail-link]]
+Related: [[reader-language]], [[account-and-reward-mails-language]], [[privacy-request-answer]], [[affiliate-welcome-mail-link]]

@@ -9,6 +9,10 @@ module: order_status
 - Left out: `cancelled`, an order whose status was lost (`''`, the old single-L cancellation) and a cart (`incomplete`).
 - Before #9142 both took every status but `incomplete`, so a cancelled order was counted and downloaded with its address and items as an order to ship, and sent again when the cancellation moved its stamp.
 
+## Where is the buyer's note?
+- `<Note public="true">Buyer's note: …</Note>` in `<Notes>` of each recipient's order, after the payment warning; none without a note (`order-buyer-note.md`).
+- The feed's schema has no element of its own for it: `Notes` holds any number of `Note`, with `public` (default false) and `date`. "Public notes are printed on invoices, for customer comments and the like"; private ones are the staff's own. Source: "Module Development: ShipWorks Reference Guide" on support.shipworks.com, its XSD (article attachment 4407013092635).
+
 ## What does ShipWorks still not see?
 - `getmodule` declares `OnlineStatus supported="false"` and no `<Order>` carries a status. An order cancelled after ShipWorks downloaded it is no longer sent, but stays in ShipWorks as it was; the warehouse learns of the cancellation only from the store. Sending each order's status needs the ShipWorks module's status capability, untried against ShipWorks.
 

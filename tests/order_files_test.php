@@ -25,7 +25,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/http_range.php');
 function order_files_row($field, $file, $line = 1, $product = 'Business cards', array $more = array())
 {
 	return $more + array('file_id' => 1, 'file_name' => $file, 'stored' => true, 'attachment' => 1, 'folder_id' => 5,
-		'erp_doc_type' => '', 'field_name' => $field, 'product_name' => $product, 'line_number' => $line);
+		'field_name' => $field, 'product_name' => $product, 'line_number' => $line);
 }
 
 function order_files_names(array $rows, $number = '1042')
@@ -76,7 +76,7 @@ function test_order_files_header_carries_both_names()
 
 	$source = pg_test_read_source('pinegrap/get_file.php');
 	$asked = strpos($source, '$product_form_name = pg_order_file_download_name(');
-	pg_assert_true($asked > strpos($source, '$pfu_allowed = pg_pfu_access_verdict('), 'the name is read after the door has let the visitor in');
+	pg_assert_true(($asked > strpos($source, '$file_open = pg_file_open($file);')) && ($asked > strpos($source, "switch (\$file_open['reason'])")), 'the name is read after the door has let the visitor in');
 	pg_assert_same(1, substr_count($source, "\$file['download_name'] = (\$product_form_name !== '') ? \$product_form_name : \$file['name'];"), 'a file on the disk');
 	pg_assert_contains("pg_file_serve_disposition((\$product_form_name !== '') ? \$product_form_name : \$file['name']", $source, 'a file in the object store');
 }
@@ -133,18 +133,16 @@ function test_order_files_button_only_where_there_is_something()
 	pg_assert_same(0, pg_order_files_offered(array(), '1042', true));
 }
 
-function test_order_files_door_asks_what_the_file_door_asks()
+function test_order_files_door_asks_the_one_rule()
 {
-	pg_assert_true(pg_order_file_by_order(order_files_row('Front', 'a.pdf'), array()));
-	pg_assert_false(pg_order_file_by_order(order_files_row('Front', 'a.pdf'), array(5)), 'a Workspace folder has its own readers');
-	pg_assert_false(pg_order_file_by_order(order_files_row('Front', 'a.pdf', 1, '', array('attachment' => 0)), array()), 'no upload');
-	pg_assert_false(pg_order_file_by_order(order_files_row('Front', 'a.pdf', 1, '', array('erp_doc_type' => 'invoice')), array()), 'an ERP document');
-	pg_assert_false(pg_order_file_by_order(order_files_row('Front', 'a.pdf', 1, '', array('stored' => false)), array()));
+	pg_assert_same(array(), pg_order_files_opening(array(order_files_row('Front', 'a.pdf', 1, '', array('stored' => false)))), 'a file deleted from Files is not asked about');
 
 	$source = pg_test_read_source('pinegrap/order_files.php');
 	$gate = strpos($source, 'validate_ecommerce_access($user);');
 	pg_assert_true(($gate !== false) && ($gate < strpos($source, 'pg_order_file_rows(')), 'the order\'s own door comes first');
-	pg_assert_contains("pg_pfu_access_verdict(pg_pfu_file_lines(\$row['file_id']), \$viewer)", $source, 'each file is asked about');
+	pg_assert_contains('$opening = pg_order_files_opening($rows, $user);', $source);
+	pg_assert_contains("isset(\$opening[\$row['file_id']]) ? pg_file_reader_path(", $source, 'only a file the person may open is read');
+	pg_assert_contains('pg_files_open($files, $person)', pg_test_read_source('pinegrap/includes/fn/order_files.php'), 'the rule every door asks');
 	pg_assert_true(strpos($source, 'register_shutdown_function(') < strpos($source, 'pg_order_files_zip('), 'the temporary file goes however the request ends');
 }
 
@@ -152,16 +150,10 @@ function test_order_files_customers_own_name_stays_with_the_order()
 {
 	$file = array('id' => 0, 'attachment' => 1, 'description' => '見本.pdf');
 
-	pg_assert_same('見本.pdf', pg_order_file_description($file, array('role' => 2)), 'a manager reads it in Files');
-	pg_assert_same('見本.pdf', pg_order_file_description($file, array('role' => 3, 'manage_ecommerce' => true)), 'and so does who manages orders');
-	pg_assert_same('Our logo', pg_order_file_description(array('attachment' => 0, 'description' => 'Our logo') + $file, array('role' => 3, 'manage_ecommerce' => false)), 'any other file as before');
-
-	$explorer = pg_test_read_source('pinegrap/view_folder_and_files_f.php') . pg_test_read_source('pinegrap/includes/explorer/handle_files.php');
-	pg_assert_same(3, substr_count($explorer, 'pg_order_file_description($file, $user)'), 'the lists and both copies of Files');
-	pg_assert_same(0, preg_match("/'description'\s*=> \(string\) \\\$file\['description'\]/", $explorer));
-
-	pg_assert_contains("IF(files.attachment = 1, '', files.description)", pg_search_index_changed_files_sql(), 'the site search never indexes it');
-	pg_assert_contains('pg_search_index_file_description_sql()', pg_test_read_source('pinegrap/update_search_index.php'));
+	pg_assert_same('見本.pdf', pg_order_file_description($file, array('id' => 1, 'role' => 2)), 'a manager reads it in Files');
+	pg_assert_same('', pg_order_file_description($file, array('id' => 1, 'role' => 3)), 'a basic user who may not open the file does not');
+	pg_assert_same('Our logo', pg_order_file_description(array('attachment' => 0, 'description' => 'Our logo') + $file, array('id' => 1, 'role' => 3)), 'any other file as before');
+	pg_assert_contains("'description' => pg_order_file_description(\$file, \$user)", pg_test_read_source('pinegrap/view_folder_and_files_f.php'));
 }
 
 function test_order_files_customers_own_name_is_kept_and_shown()

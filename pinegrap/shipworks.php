@@ -60,8 +60,8 @@ $user = db_item(
     FROM user
     WHERE
         (
-            (user_username = '" . escape($shipworks_username) . "')
-            OR (user_email = '" . escape($shipworks_username) . "')
+            (" . pg_email_address_sql('user_username', $shipworks_username) . ")
+            OR (" . pg_email_address_sql('user_email', $shipworks_username) . ")
         )" . pg_user_enabled_sql() . "
     LIMIT 1");
 
@@ -233,6 +233,7 @@ switch ($_REQUEST['action'] ?? '') {
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/recipient_answers.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
 
         $output_orders = '';
         $sent_orders = array();
@@ -275,6 +276,15 @@ switch ($_REQUEST['action'] ?? '') {
                 // If the customer has a member id, then include that in a note.
                 if ($order['member_id'] != '') {
                     $output_member_id = '<Note>' . pg_product_feed_xml_text(MEMBER_ID_LABEL) . ': ' . pg_product_feed_xml_text($order['member_id']) . '</Note>';
+                }
+
+                // What the buyer wrote with the order. ShipWorks' schema calls a
+                // note public that is for "customer comments and the like"; a
+                // private one is the staff's own.
+                $output_buyer_note = pg_order_note($order['id']);
+
+                if ($output_buyer_note !== '') {
+                    $output_buyer_note = '<Note public="true">' . pg_product_feed_xml_text(lang('Buyer\'s note') . ': ' . $output_buyer_note) . '</Note>';
                 }
 
                 $count = 0;
@@ -349,6 +359,8 @@ switch ($_REQUEST['action'] ?? '') {
                     if (empty($order['payment_ready'])) {
                         $output_notes .= '<Note>Payment has not been received yet.</Note>';
                     }
+
+                    $output_notes .= $output_buyer_note;
 
                     // Loop through the form fields in order to output a note for each field.
                     foreach ($form_fields as $form_field) {
@@ -621,6 +633,7 @@ switch ($_REQUEST['action'] ?? '') {
         // to match the quantity ordered, less what was refunded before it
         // was sent.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_import.php');
         $sent_items = pg_shipping_full_items(pg_pack_items_refunded((array) db_items(
             "SELECT id, quantity, shipped_quantity FROM order_items WHERE ship_to_id = '$ship_to_id'"), $ship_to_id));
 
@@ -665,7 +678,7 @@ switch ($_REQUEST['action'] ?? '') {
                     'tracking_numbers' => array($recorded['number']),
                     'ship_date'        => null,
                     'parcels'          => pg_shipment_api_parcels((int) $ship_to_id, null, $recorded['number']),
-                ) + pg_shipment_event_values(pg_shipment_mail_fields(array((int) $ship_to_id))), array('listeners' => false));
+                ) + pg_shipment_event_values(pg_shipment_mail_fields(array((int) $ship_to_id))), array('listeners' => false, 'kept' => array('untold' => 1)));
             }
         }
 

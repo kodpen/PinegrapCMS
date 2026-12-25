@@ -3,8 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for the Taxable box of a gift card product
- * (includes/fn/gift_card_product_tax.php): what a new product starts with,
- * the product screen's switch run in node, which writers can make a gift
+ * (includes/fn/gift_card_product_tax.php): the product screen's switch run in node, which writers can make a gift
  * card product, and the Site health hint. No database.
  *
  * @author      Erdal Güral (Kodpen)
@@ -26,20 +25,12 @@ if (is_file(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_product_tax.php')) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_product_tax.php');
 }
 
-function test_gift_card_product_tax_new_product()
-{
-	pg_assert_same(true, pg_new_product_taxable(true, false), 'an ordinary product of a shop that charges tax');
-	pg_assert_same(false, pg_new_product_taxable(true, true), 'a gift card');
-	pg_assert_same(false, pg_new_product_taxable(false, false), 'a shop that charges no tax');
-	pg_assert_same(false, pg_new_product_taxable(false, true));
-}
-
 // Add Product's box asks the rule, and the sentence stands with the box.
 function test_gift_card_product_tax_form()
 {
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/product_builder.php');
 
-	pg_assert_contains("'taxable'   => pg_new_product_taxable(", $source);
+	pg_assert_contains('$new_defaults = pg_new_product_defaults(!empty($values[\'gift_card\']))', $source);
 	pg_assert_contains('Tax is taken when the card is spent. Tick this only if the card buys goods of one known rate', $source);
 }
 
@@ -102,8 +93,9 @@ function test_gift_card_product_tax_switch()
 	pg_assert_same(array(false, false), pg_test_gift_card_tax_steps(false, false, array($on, $off)), 'a saved untaxed product too');
 }
 
-// These writers cannot make a gift card product. One that learns to has to
-// ask pg_new_product_taxable() for the box it was sent no value for.
+// A writer that can make a gift card product has to ask
+// pg_new_product_defaults() for the box it was sent no value for. The
+// proposals ask it through ws_ps_new_taxable().
 function test_gift_card_product_tax_writers()
 {
 	foreach (array(
@@ -114,9 +106,14 @@ function test_gift_card_product_tax_writers()
 		'/includes/workspace/quick_edit.php',
 	) as $file) {
 		$source = pg_test_read_source(PG_FUNCTIONS_DIR . $file);
+
+		if (strpos($source, 'ws_ps_new_taxable(') !== false) {
+			$source .= pg_test_function_source('ws_ps_new_taxable');
+		}
+
 		$makes_cards = (bool) preg_match("/'gift_card'\s*(=>|\])/", $source);
 
-		pg_assert_true(!$makes_cards || (strpos($source, 'pg_new_product_taxable(') !== false), $file);
+		pg_assert_true(!$makes_cards || (strpos($source, 'pg_new_product_defaults(') !== false), $file);
 	}
 }
 

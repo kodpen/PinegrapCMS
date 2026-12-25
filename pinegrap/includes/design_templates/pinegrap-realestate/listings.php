@@ -206,17 +206,42 @@ $listing_photo = function ($field, $seed, $frame) use ($optional_image, $photo) 
     return $optional_image($field, 'title', 'rounded-3 object-fit-cover', 'ratio ratio-4x3 ' . $frame, $photo($seed, 1200, 900), lang('Photo'));
 };
 
+// The conditions on the listing's status: $open for a home still to be had,
+// $closed for one sold or rented, whose page stays open for its old links.
+$listing_open = array(
+    '_bindings'   => array('show_if' => 'status', 'show_if_2' => 'status'),
+    '_bindParams' => array(
+        'show_if'   => array('op' => 'neq', 'value' => $listing_statuses[2], 'join' => 'all'),
+        'show_if_2' => array('op' => 'neq', 'value' => $listing_statuses[3]),
+    ),
+);
+$listing_closed = array(
+    '_bindings'   => array('show_if' => 'status', 'show_if_2' => 'status'),
+    '_bindParams' => array(
+        'show_if'   => array('op' => 'eq', 'value' => $listing_statuses[2], 'join' => 'any'),
+        'show_if_2' => array('op' => 'eq', 'value' => $listing_statuses[3]),
+    ),
+);
+
 // The price card of the Real Estate: Key Facts beside the facts, sticky
 // from 992 px: the price as the record shows it, the two ways to see the
-// home, the office's phone and the agent the record names.
-$listing_aside = function ($sample) use ($el, $heading, $para, $link, $span, $icon, $bind, $page_link) {
+// home, the office's phone and the agent the record names. A home sold or
+// rented is not viewed: its card says so and leads to the listings.
+$listing_aside = function ($sample) use ($el, $heading, $para, $link, $span, $icon, $bind, $page_link, $listing_open, $listing_closed) {
     return $el('aside', 'pg-realestate-aside card border shadow-sm p-4', lang('Price Card'), array(
         $para(lang('Price'), 'small text-uppercase fw-semibold text-body-secondary mb-1'),
         $heading('h2', $sample['price_label'], 'pg-realestate-price display-6 fw-bold mb-4', $bind('price_label')),
-        $el('div', 'd-grid gap-2 mb-4', lang('Buttons'), array(
-            // Opens the viewing form with this home named (?listing=).
+        $el('div', 'd-grid gap-2 mb-2', lang('Viewing Buttons'), array(
+            // Both open with this home named: the form's field (?listing=),
+            // the booking's notes (?about=).
             $link(lang('Ask for a viewing'), '#', 'btn btn-primary', array(), $page_link('viewing', array('listing' => 'title'))),
-            $link(lang('Book a Viewing Online'), '{{page:book_online}}', 'btn btn-secondary'),
+            $link(lang('Book a Viewing Online'), '#', 'btn btn-secondary', array(), $page_link('book_online', array('about' => 'title'))),
+        ), $listing_open),
+        $el('div', 'd-grid gap-2 mb-2', lang('No Longer Available'), array(
+            $para(lang('This home is no longer available.'), 'fw-semibold mb-1'),
+            $link(lang('See the homes still available'), '{{page:listings}}', 'btn btn-primary'),
+        ), $listing_closed),
+        $el('div', 'd-grid gap-2 mb-4', lang('Buttons'), array(
             $link(lang('Call the office'), 'tel:+905550000000', 'btn btn-outline-secondary'),
         )),
         $el('div', 'pt-3 border-top', lang('Agent'), array(
@@ -225,7 +250,7 @@ $listing_aside = function ($sample) use ($el, $heading, $para, $link, $span, $ic
             $el('p', 'd-flex gap-2 small text-body-secondary mb-0', lang('Note'), array(
                 $icon('bi-info-circle', 'mt-1'),
                 $span(lang('Viewings are free and always with an agent. We confirm the time within a working day.'), '', lang('Text')),
-            )),
+            ), $listing_open),
         )),
     ));
 };

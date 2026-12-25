@@ -54,8 +54,12 @@
  * file), view (a list's line), source (its source), place ("workspace"
  * or "canvas" where no panel screen is behind the talk), placeId (the
  * record of the place's own kind, or a function answering it: the canvas's
- * file), extra (a function answering more fields for the line: the
- * canvas's outline; the panel's screen text), watched (a function
+ * file), extra (a function answering more fields for the line, told
+ * whether it is "Go on": the canvas's outline; the panel's screen text),
+ * adds (a function answering whether those fields are enough for a line
+ * with no words: the canvas's notes), stops (a function answering why the
+ * line cannot go now, "" when it can), own (a function answering a node
+ * for under a line of the person, or null: its notes), watched (a function
  * answering that text's length for the Context figure, 0 while it is not
  * sent), look (a function answering the screen's text as it is now, sent
  * with the sync after one whose answer says an assistant looks at the
@@ -291,6 +295,9 @@
         // (the first line's id), kept across redraws.
         var staged = null;
         var opened = {};
+        // What the talk opens with ({text, examples}, guide()), until a line
+        // is sent.
+        var guiding = null;
         var here = opts.here || "";
         var live = true;
         var timer = 0;
@@ -463,6 +470,15 @@
                 thought.appendChild(icon("bi-lightbulb"));
                 thought.appendChild(el("span", "", words.thought));
                 node.appendChild(thought);
+            }
+
+            // What the person's line went with from the holder's own place
+            // (the canvas: its notes).
+            if (opts.own && item.mine && !item.quiet) {
+                var went = opts.own(item);
+                if (went) {
+                    node.appendChild(went);
+                }
             }
 
             // Under an answer: its work list, its proposals' cards, its
@@ -1191,6 +1207,7 @@
                     if (answer.data.flow_url) {
                         after.go = answer.data.flow_url;
                         after.left = answer.data.left || [];
+                        after.flow = answer.data.flow_id ? {id: answer.data.flow_id, notes: answer.data.notes || []} : null;
                     }
 
                     lines.forEach(function (item) {
@@ -1219,6 +1236,37 @@
                 }).fail(function () {
                     reject("");
                 });
+            });
+        }
+
+        // The one new flow an answer that just came drafted goes on the Flows
+        // screen's canvas while nothing there waits. Of several none is
+        // chosen for the person, and a busy canvas is never written over:
+        // the draft stays on its card.
+        function openDrafted(fresh) {
+            var canvas = window.PGWsFlow ? window.PGWsFlow.drafts : null;
+            var waiting = [];
+
+            fresh.forEach(function (item) {
+                (item.cards || []).forEach(function (one) {
+                    if (one.status === "pending" && one.can_open && one.opens_here) {
+                        waiting.push(one);
+                    }
+                });
+            });
+            if (waiting.length !== 1 || document.hidden || !canvas || !canvas.free()) {
+                return;
+            }
+
+            decide(waiting[0].id, "open").then(function (after) {
+                draw(false);
+                // Something was begun on the canvas meanwhile: the flow is
+                // made, and its card opens it.
+                if (after.flow && canvas.free()) {
+                    canvas.show(after.flow.id, after.flow.notes).catch(function () {});
+                }
+            }, function () {
+                refresh(true);
             });
         }
 
@@ -1416,6 +1464,44 @@
             });
         }
 
+        // What the talk opens with when a screen sends the person here for
+        // one thing (guide()): a sentence and examples of what to write.
+        function guideRow() {
+            var box = el("div", "pg-assistant-guide");
+            var text = el("p", "", guiding.text);
+
+            text.id = field.id + "_guide";
+            box.setAttribute("role", "group");
+            box.setAttribute("aria-labelledby", text.id);
+            box.appendChild(text);
+            guiding.examples.forEach(function (example) {
+                var one = el("button", "pg-assistant-example no-popover", example);
+
+                one.type = "button";
+                one.addEventListener("click", function () {
+                    fillGuide(example);
+                });
+                box.appendChild(one);
+            });
+            log.appendChild(box);
+        }
+
+        // An example is put in the field to be changed and sent by the
+        // person. It takes the place of another untouched example; words of
+        // their own stay, the example under them.
+        function fillGuide(example) {
+            var now = field.value.trim();
+
+            if (!now || guiding.examples.indexOf(now) !== -1) {
+                field.value = example;
+            } else if (now.indexOf(example) === -1) {
+                field.value = field.value.replace(/\s+$/, "") + "\n" + example;
+            }
+            field.dispatchEvent(new Event("input"));
+            field.focus();
+            field.setSelectionRange(field.value.length, field.value.length);
+        }
+
         function draw(keepPlace) {
             var fromFoot = talkBox.scrollHeight - talkBox.scrollTop;
             // The edit box is drawn again as it stands, its caret kept.
@@ -1432,8 +1518,10 @@
             if (!lines.length && !running && !failed) {
                 var empty = el("div", "pg-assistant-empty");
                 empty.appendChild(picture(assistant, "pg-assistant-face pg-assistant-face-lg"));
-                empty.appendChild(el("p", "pg-title-status", words.empty));
-                empty.appendChild(el("p", "pg-text-2", words.empty_line));
+                if (!guiding) {
+                    empty.appendChild(el("p", "pg-title-status", words.empty));
+                    empty.appendChild(el("p", "pg-text-2", words.empty_line));
+                }
                 log.appendChild(empty);
             }
 
@@ -1516,6 +1604,10 @@
                 log.appendChild(trouble);
             }
 
+            if (guiding && !running) {
+                guideRow();
+            }
+
             // The newest line holds the Tab stop.
             var drawn = log.querySelectorAll(".pg-assistant-line");
             if (drawn.length) {
@@ -1590,7 +1682,7 @@
         // The assistant's picture and name; with two, the picker. The other
         // talk is drawn afresh: the box's words and file go with it.
         function picked(key) {
-            drafts[opts.id || ""] = {text: field.value, staged: staged};
+            drafts[opts.id || ""] = {text: field.value, staged: staged, guide: guiding};
             (opts.onPick || function () {})(key);
         }
         var who = cards ? cards.picker(data.assistants || [assistant], assistant, words, picture, picked) : el("span", "pg-assistant-who", assistant.name);
@@ -1944,6 +2036,7 @@
                 if (!running && fresh.length && !goesOn(goingOn(fresh))) {
                     refresh();
                 }
+                openDrafted(fresh);
             }).always(function () {
                 // The look waits: its text goes at once.
                 later(lookWanted);
@@ -2065,8 +2158,27 @@
             }
         }
 
+        // Whether there is something to send: words, a file, or what the
+        // holder adds (the canvas's notes).
+        function something(text) {
+            return !!(text || staged || (opts.adds && opts.adds()));
+        }
+
         // continues: the answered request "Go on" takes up.
         function ask(text, continues) {
+            // Why the holder's part of the line cannot go, said before
+            // anything is sent; the field and the holder keep what they hold.
+            var stopped = (!continues && opts.stops) ? opts.stops() : "";
+
+            if (stopped || (!continues && !something(text))) {
+                failed = !!stopped;
+                failedText = text;
+                failedContinues = 0;
+                failedSay = stopped;
+                draw(false);
+                return;
+            }
+
             var file = continues ? null : staged;
             var request = {action: file ? "assistant_talk_attach" : "assistant_talk_send", assistant: assistant.key, body: text, place_screen: screen};
 
@@ -2105,7 +2217,7 @@
 
             // What the holder sends beside the line (the canvas's outline).
             if (typeof opts.extra === "function") {
-                var extra = opts.extra() || {};
+                var extra = opts.extra(!!continues) || {};
                 Object.keys(extra).forEach(function (key) {
                     request[key] = extra[key];
                 });
@@ -2131,6 +2243,10 @@
                         item.leave = (item.leave && item.leave.state === "ask") ? null : item.leave;
                     }
                 });
+            }
+
+            if (!continues) {
+                guiding = null;
             }
 
             running = true;
@@ -2214,7 +2330,7 @@
                 return;
             }
 
-            if (text || staged) {
+            if (something(text)) {
                 failed = false;
                 failedText = "";
                 failedContinues = 0;
@@ -2266,6 +2382,7 @@
                 staged = draft.staged;
                 drawFile("");
             }
+            guiding = draft.guide || null;
         }
 
         drawAbout();
@@ -2275,6 +2392,12 @@
         return {
             focus: function () {
                 field.focus();
+            },
+            // {text, examples}: a sentence and examples under the talk, each
+            // of which only fills the field.
+            guide: function (guide) {
+                guiding = guide ? {text: String(guide.text || ""), examples: guide.examples || []} : null;
+                draw(false);
             },
             pause: function () {
                 live = false;

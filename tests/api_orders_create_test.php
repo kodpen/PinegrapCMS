@@ -56,7 +56,7 @@ function test_api_orders_create_route()
 	pg_assert_same('LocalSale', $route['returns']);
 
 	$names = array_column($route['params'], 'name');
-	pg_assert_same(array('items', 'contact_id', 'account_id', 'tax_exempt', 'payment_method', 'till_id', 'received', 'payment_parts'), $names);
+	pg_assert_same(array('items', 'contact_id', 'account_id', 'separate_account', 'tax_exempt', 'payment_method', 'till_id', 'received', 'payment_parts'), $names);
 
 	$methods = null;
 	foreach ($route['params'] as $param) {
@@ -173,7 +173,7 @@ function test_api_orders_create_present()
 
 	$out = api_local_sale_present($result, array('id' => 1));
 
-	pg_assert_same(array('order', 'cash_to_take', 'invoice', 'receipts', 'warnings'), array_keys($out));
+	pg_assert_same(array('order', 'cash_to_take', 'invoice', 'receipts', 'account', 'existing_account', 'warnings'), array_keys($out));
 	pg_assert_same(array_keys(api_local_sale_schema()), array_keys($out), 'the schema names what is answered');
 	pg_assert_same(array('id' => 5, 'number' => 'A-5'), $out['invoice']);
 	pg_assert_same(array(array('id' => 9, 'till' => 'Kasa', 'method' => 'card', 'amount' => 1200, 'cash_rounding' => 0)), $out['receipts']);

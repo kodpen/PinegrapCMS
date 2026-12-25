@@ -12,7 +12,7 @@
  * pg_session_install_open().
  *
  * Runs before the database, and in get_file.php and the installer too, so it
- * reads no setting and calls no other module.
+ * reads no setting and calls no other module but ini_set.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -23,6 +23,8 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/ini_set.php');
 
 /**
  * The key of $_SESSION that holds the mark of the install.
@@ -172,7 +174,7 @@ function pg_session_install_cookie()
     $path = pg_session_install_path($folder, isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '');
 
     if ($path !== '') {
-        ini_set('session.cookie_path', $path);
+        pg_ini_set('session.cookie_path', $path);
     }
 }
 
@@ -187,7 +189,7 @@ function pg_session_install_open()
 {
     pg_session_install_cookie();
 
-    if (!session_start()) {
+    if (!session_start(pg_ini_session_options())) {
         return false;
     }
 
@@ -198,7 +200,7 @@ function pg_session_install_open()
         $_SESSION = array();
         session_id(session_create_id());
 
-        if (!session_start()) {
+        if (!session_start(pg_ini_session_options())) {
             return false;
         }
     }

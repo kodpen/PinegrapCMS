@@ -464,7 +464,7 @@ function pg_catalog_copy_group($group_id, $target_id, $user, $depth = 0, &$creat
     // product_attribute_id this once guessed at -- that guess made the whole
     // copy fail on a group that had any attribute at all. The default option
     // is carried too, or the copy shows no option preselected.
-    foreach ((array) db_items("SELECT attribute_id, sort_order, default_option_id FROM product_groups_attributes_xref WHERE product_group_id = '" . e((int) $group_id) . "'") as $attribute) {
+    foreach ((array) db_items("SELECT attribute_id, sort_order, default_option_id FROM product_groups_attributes_xref WHERE (product_group_id = '" . e((int) $group_id) . "')" . pg_product_attribute_several_sql('attribute_id')) as $attribute) {
         db(
             "INSERT INTO product_groups_attributes_xref (product_group_id, attribute_id, sort_order, default_option_id)
             VALUES ('" . e($new_id) . "', '" . e((int) $attribute['attribute_id']) . "', '" . e((int) $attribute['sort_order']) . "', '" . e((int) $attribute['default_option_id']) . "')");

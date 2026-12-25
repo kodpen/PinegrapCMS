@@ -231,7 +231,10 @@ $shop_card = function ($group_key, $title, $summary, $price, $lg) use ($el, $lin
                 $el('div', 'pbs-card-text small text-body-secondary', lang('Description'), array(),
                     array('text' => $summary, '_bindings' => array('text' => '__description'))),
                 $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $span($price, 'pbs-price pg-bike-num fw-bold fs-5', lang('Price'), $bind('__price_formatted')),
+                    $el('div', '', lang('Price'), array(
+                        $span($price, 'pbs-price pg-bike-num fw-bold fs-5', lang('Price'), $bind('__price_formatted')),
+                        pg_sw_stock_note(),
+                    )),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
                 )),
@@ -382,6 +385,7 @@ $shop_widgets = array(
                         $el('p', 'small mb-0', lang('Price Row'), array(
                             $span($money($product_prices['tarmac']), 'pbs-price pg-bike-num fw-bold fs-5', lang('Price'), $bind('__price_formatted')),
                         )),
+                        pg_sw_stock_note(),
                     )),
                 )),
             )))),
@@ -473,6 +477,7 @@ $shop_widgets = array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The receipt: the order's number and date, its products, the totals
@@ -500,6 +505,7 @@ $shop_widgets = array(
                                 $span($products['chain']['title'], 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary', lang('Text')),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #d5dbe1')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span($money($product_prices['chain']), '', lang('Amount'), $bind('__item_total')),

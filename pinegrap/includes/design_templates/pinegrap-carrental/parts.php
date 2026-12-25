@@ -800,7 +800,7 @@ $car_card = function ($sample_key = 'lumo-five') use ($el, $para, $span, $link, 
 // A line with an icon in front (the hero's facts, a class card's seats and
 // bags, the cover lines).
 $tick = function ($icon_name, $text, $class = '') use ($el, $icon, $span) {
-    return $el('li', trim('d-flex align-items-center gap-2 ' . $class), lang('Item'), array(
+    return $el('li', trim('d-flex align-items-center gap-2 ' . $class), lang('List Item'), array(
         $icon($icon_name, 'text-primary'),
         $span($text, '', lang('Text')),
     ));

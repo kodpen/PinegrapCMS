@@ -68,7 +68,7 @@ function api_users_where($params, $owner) {
 
 	if (isset($params['email']) && (string)$params['email'] !== '') {
 
-		$where[] = "user.user_email = '" . escape(pg_email_address_from_query($params['email'])) . "'";
+		$where[] = pg_email_address_sql('user.user_email', pg_email_address_from_query($params['email']));
 
 	}
 
@@ -333,6 +333,16 @@ function api_user_created_schema() {
 
 	return api_user_schema() + array(
 		'invitation_sent' => 'boolean'
+	);
+
+}
+
+// What POST /users/{id} returns: the user, and what the Edit User screen says
+// when another e-mail address leaves the account its other ways in.
+function api_user_updated_schema() {
+
+	return api_user_schema() + array(
+		'warning' => 'string?'
 	);
 
 }
@@ -1044,9 +1054,17 @@ function api_user_created_present($user, $mail) {
 
 }
 
+// The answer of an update: the user, and pg_user_ways_in_text(), null when it
+// has nothing to say.
+function api_user_updated_present($user, $warning) {
+
+	return $user + array('warning' => ((string)$warning !== '') ? (string)$warning : null);
+
+}
+
 // The answer of a write: the account as GET /users/{id} shows it. A create
-// hands over what pg_user_new_account_mail() answered.
-function api_user_answer($id, $status = 200, $mail = null) {
+// hands over what pg_user_new_account_mail() answered, an update its warning.
+function api_user_answer($id, $status = 200, $mail = null, $warning = '') {
 
 	$row = api_row(api_users_select_sql(api_user_optional_columns()) . " WHERE user.user_id = '" . (int)$id . "' LIMIT 1");
 
@@ -1054,7 +1072,7 @@ function api_user_answer($id, $status = 200, $mail = null) {
 
 	$user = api_user_present($row, isset($two_step[(int)$id]) ? $two_step[(int)$id] : null);
 
-	api_ok(($mail === null) ? $user : api_user_created_present($user, $mail), $status);
+	api_ok(($mail === null) ? api_user_updated_present($user, $warning) : api_user_created_present($user, $mail), $status);
 
 }
 
@@ -1183,6 +1201,21 @@ function api_users_update($params) {
 
 		$fields['account_enabled'] = $params['disabled'] ? '' : '1';
 
+		// The bookings that stay with an account switched off now, in warnings.
+		if ($params['disabled'] && !pg_user_id_is_disabled($id)) {
+
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
+
+			$bookings = pg_user_disabled_bookings_told($id, $owner, api_current_scopes());
+
+			if ($bookings !== '') {
+
+				api_answer_warnings(array($bookings));
+
+			}
+
+		}
+
 	}
 
 	api_dry_run_stop('updated', 'user', array('id' => $id));
@@ -1209,7 +1242,9 @@ function api_users_update($params) {
 
 	pg_announce('user.updated', api_user_event_payload($id, $fields));
 
-	api_user_answer($id);
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_ways_in.php');
+
+	api_user_answer($id, 200, null, pg_user_ways_in_text($id, (int)$owner['id'], (string)$row['user_email'], (string)$fields['email']));
 
 }
 

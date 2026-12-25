@@ -253,6 +253,15 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
         'Network error.' => lang('Network error.'),
         'Please allow pop-up windows for this site to print barcodes.' => lang('Please allow pop-up windows for this site to print barcodes.'),
         'Barcode preview' => lang('Barcode preview'),
+        // The Label Designer's element kinds, fields and choices.
+        'Barcode' => lang('Barcode'),
+        'Rectangle' => lang('Rectangle'),
+        'Price' => lang('Price'),
+        'Left' => lang('Left'),
+        'Center' => lang('Center'),
+        'Right' => lang('Right'),
+        'Normal' => lang('Normal'),
+        'Bold' => lang('Bold'),
         'Image' => lang('Image'),
         'Add Text' => lang('Add Text'),
         'Add Rect' => lang('Add Rect'),
@@ -3747,7 +3756,7 @@ function pg_account_menu($user, $options = array())
     $first_name = trim((string) ($person['contact_first_name'] ?? ''));
     $last_name = trim((string) ($person['contact_last_name'] ?? ''));
     $named = (($first_name !== '') || ($last_name !== ''));
-    $display_name = $named ? trim($first_name . ' ' . $last_name) : $username;
+    $display_name = $named ? pg_person_name($first_name, $last_name) : $username;
 
     $picture = '';
 

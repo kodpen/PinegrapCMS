@@ -1279,7 +1279,7 @@ function get_catalog($properties) {
 
                 $form->set('currency_id', 'options', $currency_options);
                 $form->set('currency_id', VISITOR_CURRENCY_ID);
-                $form->set('send_to', REQUEST_URL);
+                $form->set('send_to', pg_market_link_strip(REQUEST_URL));
 
                 $currency_system =
                     get_token_field() . '
@@ -1314,7 +1314,7 @@ function get_catalog($properties) {
         $query = pg_catalog_search_term($page_id, 'custom');
 
         // get current URL parts in order to deal with query string parameters
-        $url_parts = parse_url(REQUEST_URL);
+        $url_parts = parse_url(pg_market_link_strip(REQUEST_URL));
         
         // put query string parameters into an array
         if (!empty($url_parts['query'])) {
@@ -1748,7 +1748,7 @@ function get_featured_and_new_items($parent_product_group_id, $items = array())
                 products.keywords,
                 products.price,
                 inventory,
-                inventory_quantity,
+                " . pg_stock_web_sql('products') . " AS inventory_quantity,
                 products.selection_type,
                 products.image_name,
                 products_groups_xref.featured,

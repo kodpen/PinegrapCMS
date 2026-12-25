@@ -187,7 +187,7 @@ if ($_POST) {
             $go_card('guest-link');
         }
 
-        $_SESSION['software']['erp_quote_guest_link'][$quote_id] = erp_quote_link_url($issued['token']);
+        $_SESSION['software']['erp_quote_guest_link'][$quote_id] = erp_quote_link_for_account(erp_quote_link_url($issued['token']), (int) $quote['account_id']);
         $go_card('guest-link');
     }
 
@@ -204,6 +204,7 @@ if ($_POST) {
         // drops the new link and leaves the customer's earlier link working.
         $link_url = '';
         $link_id = 0;
+        $had_link = false;
 
         // An e-mail that did not go gives back what was typed, the guest
         // link switch included: sent again without it, the customer would
@@ -218,6 +219,7 @@ if ($_POST) {
         };
 
         if (!empty($_POST['mail_guest_link'])) {
+            $had_link = (erp_quote_link_live($quote_id) !== null);
             $issued = erp_quote_link_issue($quote_id, (int) $user['id'], false);
 
             if (!$issued['success']) {
@@ -244,7 +246,7 @@ if ($_POST) {
         if ($link_id > 0) {
             erp_quote_link_revoke($quote_id, $link_id);
             erp_quote_link_log_issued((string) $quote['full_number']);
-            $liveform->add_notice(h(lang('The quote was e-mailed with a new guest link. The earlier guest link no longer works.')));
+            $liveform->add_notice(h($had_link ? lang('The quote was e-mailed with a new guest link. The earlier guest link no longer works.') : lang('The quote was e-mailed with a guest link.')));
             $go_card('mail');
         }
 
@@ -403,6 +405,10 @@ if ($editable) {
             </div>';
 }
 
+// What the PDF cannot draw, said before it is opened or sent.
+$pdf_letters = erp_pdf_letters_of('quote', $quote_id);
+$pdf_letters_url = 'get_erp_quote_pdf.php?id=' . $quote_id;
+
 // E-mail: the form and every e-mail the quote already went out in.
 $output_mail = '';
 $output_mail_button = '';
@@ -454,6 +460,7 @@ if (function_exists('erp_mail_ready') && erp_mail_ready()) {
                     <label class="form-label" for="mail_message">' . lang('Message') . '</label>
                     <textarea class="form-control" id="mail_message" name="mail_message" rows="3" maxlength="5000">' . h((string) $defaults['message']) . '</textarea>
                     <div class="form-text"><i class="bi bi-paperclip" aria-hidden="true"></i> ' . lang('The quote PDF is attached.') . '</div>
+                    ' . erp_pdf_letters_send_note($pdf_letters, $pdf_letters_url) . '
                 </div>
                 ' . ($can_link ? '
                 <div class="col-12">
@@ -703,6 +710,7 @@ pg_page_shell([
             ' . (($msg_card === '') ? $liveform->output_errors() : ($card_messages_shown ? '' : $card_messages)) . '
             ' . $liveform->get_warnings() . '
             ' . (($msg_card === '') ? $liveform->output_notices() : '') . '
+            ' . erp_pdf_letters_notice($pdf_letters, (string) $quote['full_number'], $pdf_letters_url) . '
 
             ' . $output_toolbar . '
         </div>

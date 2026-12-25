@@ -153,12 +153,6 @@ $qd_pills = function ($ticket) use ($qd_place, $qd_pill_words) {
 
     foreach (pg_waiting_desk_pills($ticket, $qd_place['settings']['priority']) as $pill) {
         $word = $qd_pill_words[$pill[0]];
-
-        // A booking shows its time: the order keeps it within the grace window.
-        if (($pill[0] === 'booked') && ((int) $ticket['booking_at'] > 0)) {
-            $pill[1] = date('H:i', (int) $ticket['booking_at']);
-        }
-
         $html .= '<span class="pg-pill ' . $word[1] . '">' . h(($pill[1] !== '') ? $word[0] . ' · ' . $pill[1] : $word[0]) . '</span>';
     }
 

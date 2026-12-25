@@ -669,7 +669,7 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
 
     $grand_total_base = ($header['currency'] === $base)
         ? $totals['grand_total']
-        : (($header['exchange_rate'] > 0) ? erp_to_base($totals['grand_total'], $header['exchange_rate']) : 0);
+        : (($header['exchange_rate'] > 0) ? erp_home_value($totals['grand_total'], $header['exchange_rate']) : 0);
 
     if (!erp_tx_begin()) {
         return $fail(erp_tx_error());
@@ -1060,7 +1060,7 @@ function erp_invoice_issue($invoice_id, $created_by = 0)
         return $fail(lang('The total is too large in the home currency.'));
     }
 
-    $grand_total_base = ($currency === $base) ? $totals['grand_total'] : erp_to_base($totals['grand_total'], $exchange_rate);
+    $grand_total_base = ($currency === $base) ? $totals['grand_total'] : erp_home_value($totals['grand_total'], $exchange_rate);
 
     $numbered = erp_next_number($series, ($direction === 'sales') ? 'sales_invoice' : 'purchase_invoice', $issue_date);
 

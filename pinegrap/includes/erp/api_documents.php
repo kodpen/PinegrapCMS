@@ -836,7 +836,7 @@ function erp_api_invoices_issue($params)
         api_fail_validation($refusal[0], $refusal[1]);
     }
 
-    $grand_total_base = ($currency === $base) ? (int) $built['totals']['grand_total'] : erp_to_base((int) $built['totals']['grand_total'], $rate);
+    $grand_total_base = ($currency === $base) ? (int) $built['totals']['grand_total'] : erp_home_value((int) $built['totals']['grand_total'], $rate);
 
     if (((string) $invoice['direction'] === 'sales') && function_exists('erp_credit_refusal')
         && (($refusal = erp_credit_refusal($account, (int) $grand_total_base)) !== '')) {
@@ -1107,6 +1107,9 @@ function erp_api_invoices_return($params)
         api_fail_validation($refusal, 'issue_date');
     }
 
+    // What comes back leaves less to pay: a part payment may cover the rest.
+    erp_api_invoice_cards_gate((int) $invoice['id'], 0, $built['is_full'] ? (int) $invoice['grand_total'] : (int) $built['totals']['grand_total'], 'id');
+
     api_dry_run_stop('created', 'erp_invoice_return', array(
         'invoice_id' => (int) $invoice['id'],
         'issue_date' => $issue_date,
@@ -1164,6 +1167,10 @@ function erp_api_invoices_email($params)
 
     $official = erp_mail_invoice_official($invoice);
 
+    if (!$official) {
+        erp_pdf_letters_api_warn('invoice', (int) $invoice['id'], (string) $invoice['full_number']);
+    }
+
     api_dry_run_stop('sent', 'erp_invoice_email', array(
         'invoice_id' => (int) $invoice['id'],
         'to' => $addresses['addresses'],
@@ -1201,7 +1208,8 @@ function erp_api_orders_invoice($params)
         api_fail(409, 'order_already_invoiced', lang('This order has already been invoiced.'));
     }
 
-    erp_api_order_invoice_check($order, 'order_id');
+    $total = erp_api_order_invoice_check($order, 'order_id');
+    erp_api_order_invoice_cards_gate((int) $order['id'], $total, 'order_id');
 
     api_dry_run_stop('created', 'erp_invoice', array('order_id' => (int) $order['id'], 'issue_date' => date('Y-m-d')));
 
@@ -1225,6 +1233,24 @@ function erp_api_orders_invoice($params)
 }
 
 /**
+ * Asks api_orders_payment_cards_gate() when the order's invoice would be paid
+ * as it is issued: the gift cards the order was paid with cover it, or it
+ * comes to nothing.
+ *
+ * @param int    $order_id
+ * @param int    $total  erp_api_order_invoice_check()
+ * @param string $field  The parameter named in the refusal
+ * @return void
+ */
+function erp_api_order_invoice_cards_gate($order_id, $total, $field)
+{
+    if (pg_order_gift_cards_caller_closed()
+        && ((int) db_value("SELECT " . pg_order_gift_card_redeemed_sql("'" . (int) $order_id . "'")) >= (int) $total)) {
+        api_orders_payment_cards_gate((int) $order_id, $field);
+    }
+}
+
+/**
  * What erp_invoice_from_order() refuses before it writes, asked first so a
  * rehearsal meets it too, and answered 422 at $field. The account itself is
  * only opened by the call, from the customer record, which has to be there.
@@ -1232,7 +1258,7 @@ function erp_api_orders_invoice($params)
  * @param array       $order  The orders row
  * @param string|null $field  The parameter the order came in, null when the
  *                            route named something else (a delivery note)
- * @return void
+ * @return int  The invoice's total, minor units
  */
 function erp_api_order_invoice_check($order, $field = null)
 {
@@ -1302,6 +1328,8 @@ function erp_api_order_invoice_check($order, $field = null)
     if (($refusal = erp_lock_refusal(date('Y-m-d'))) !== '') {
         api_fail(422, 'period_locked', $refusal, $field);
     }
+
+    return (int) $built['totals']['grand_total'];
 }
 
 /* ---------------------------------------------------------------------------
@@ -1622,6 +1650,8 @@ function erp_api_quotes_document($params)
         api_fail(503, 'service_unavailable', lang('The PDF library is not installed.'));
     }
 
+    erp_pdf_letters_api_warn('quote', (int) $quote['id'], (string) $quote['full_number']);
+
     api_ok(erp_api_document_present(erp_quote_file_name($quote) . '.pdf', 'application/pdf', $pdf));
 }
 
@@ -1799,6 +1829,8 @@ function erp_api_quotes_email($params)
     if (erp_reconciliation_sender() === '') {
         api_fail_validation(lang('The store has no e-mail address to send from. Set one under Settings.'));
     }
+
+    erp_pdf_letters_api_warn('quote', (int) $quote['id'], (string) $quote['full_number']);
 
     api_dry_run_stop('sent', 'erp_quote_email', array('quote_id' => (int) $quote['id'], 'to' => $addresses['addresses']));
 

@@ -22,6 +22,7 @@ if (!validate_erp_access($user)) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_account_address.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_reconciliation');
 
@@ -51,7 +52,19 @@ if ($_POST) {
 
     // The action and the address are one value each. One posted as an array
     // counts as not given: (string) read the address as "Array".
-    pg_request_single_values(array('erp_action', 'to'));
+    pg_request_single_values(array('erp_action', 'to', 'contact_address'));
+
+    if (($_POST['erp_action'] ?? '') === 'contact_address') {
+        $used = pg_erp_account_address_use($account_id, $user, $_POST['contact_address'] ?? '');
+
+        if ($used['success']) {
+            $liveform->add_notice(h($used['text']));
+        } else {
+            $liveform->mark_error('_error', h($used['text']));
+        }
+
+        go($self_url);
+    }
 
     if (($_POST['erp_action'] ?? '') === 'send') {
         $to = trim((string) ($_POST['to'] ?? ''));
@@ -103,6 +116,7 @@ foreach (array('sales', 'purchase') as $held_direction) {
 }
 
 $pdf_url = 'get_erp_reconciliation_pdf.php?' . h($query);
+$pdf_letters = erp_pdf_letters_of('reconciliation', $account_id, $options);
 
 // The late payment fee over the letter's period, beside the balance: on
 // screen only, the letter states what the books hold and a fee is not in
@@ -125,11 +139,21 @@ $output_send_note = ($sender !== '')
 // form: validate_erp_access() refuses their POST, so the button only led
 // to an error page.
 $output_send_card = '';
+$output_address = pg_erp_account_address_html(pg_erp_account_address($account_id), pg_erp_account_address_may_use($user), false, 'erp_contact_address_form');
 if (!(defined('USER_ERP_READONLY') && USER_ERP_READONLY)) {
     $output_send_card = '
                     <div class="card mb-7">
                         <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Send by e-mail') . '</h2>
                         <div class="card-body">
+                            ' . (($output_address !== '') ? '<div class="mb-5">' . $output_address . '</div>
+                            <form id="erp_contact_address_form" method="post" action="erp_reconciliation.php">
+                                ' . get_token_field() . '
+                                <input type="hidden" name="id" value="' . $account_id . '" />
+                                <input type="hidden" name="as_of" value="' . h($options['as_of']) . '" />
+                                <input type="hidden" name="from" value="' . h($options['from']) . '" />
+                                <input type="hidden" name="reply_days" value="' . (int) $options['reply_days'] . '" />
+                                <input type="hidden" name="erp_action" value="contact_address" />
+                            </form>' : '') . '
                             <form name="form" method="post" action="erp_reconciliation.php">
                                 ' . get_token_field() . '
                                 <input type="hidden" name="id" value="' . $account_id . '" />
@@ -141,6 +165,7 @@ if (!(defined('USER_ERP_READONLY') && USER_ERP_READONLY)) {
                                     <label for="to" class="form-label">' . lang('Recipient e-mail') . '</label>
                                     ' . $liveform->output_field(array('type' => 'email', 'id' => 'to', 'name' => 'to', 'class' => 'form-control', 'maxlength' => '255', 'autocomplete' => 'off')) . '
                                     <div class="form-text">' . h($output_send_note) . '</div>
+                                    ' . erp_pdf_letters_send_note($pdf_letters, 'get_erp_reconciliation_pdf.php?' . $query) . '
                                 </div>
                                 <button type="submit" name="submit_send" value="Send" class="btn btn-solid theme-success w-100"' . (($sender === '') ? ' disabled' : '') . ' data-confirm-content="' . h(lang('The letter shown in the preview will be e-mailed as a PDF to this address. Continue?')) . '"><i class="bi bi-envelope me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Send the letter') . '</span></button>
                             </form>
@@ -168,6 +193,7 @@ pg_page_shell([
             ' . $liveform->output_errors() . '
             ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
+            ' . erp_pdf_letters_notice($pdf_letters, lang('Reconciliation Letter'), 'get_erp_reconciliation_pdf.php?' . $query) . '
 
             <nav id="button_bar" class="pg-toolbar navigation" aria-label="' . lang('Button Bar') . '">
                 <a class="btn btn-sm btn-outline theme-secondary" href="' . $pdf_url . '" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>' . lang('PDF') . '</a>

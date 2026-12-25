@@ -260,7 +260,7 @@ function pg_application_reviewer_add(array $program, $user_id, $name, $email, $c
 {
     $user_id = (int) $user_id;
     $name = ($user_id > 0) ? '' : mb_substr(trim((string) $name), 0, 150);
-    $email = ($user_id > 0) ? '' : mb_strtolower(mb_substr(trim((string) $email), 0, 190));
+    $email = ($user_id > 0) ? '' : mb_strtolower(mb_substr(pg_email_one_spelling(trim((string) $email)), 0, 190));
     $json = ($categories === null) ? null : json_encode(array_values($categories), JSON_UNESCAPED_UNICODE);
 
     if (($user_id === 0) && (($name === '') || ($email === ''))) {
@@ -427,7 +427,7 @@ function pg_application_reviewer_input(array $post, array $choices)
 
     if ($text('reviewer_kind', 10) === 'juror') {
         $input['name'] = $text('reviewer_name', 150);
-        $input['email'] = $text('reviewer_email', 190);
+        $input['email'] = pg_email_address_pasted($text('reviewer_email', 190));
 
         if (($input['name'] === '') || !validate_email_address($input['email'])) {
             $input['error'] = lang('Give the outside juror a name and a valid e-mail address.');
@@ -442,7 +442,7 @@ function pg_application_reviewer_input(array $post, array $choices)
     if ($user_id > 0) {
         $user_id = (int) db_value("SELECT user_id FROM user WHERE user_id = '" . $user_id . "'" . pg_user_enabled_sql());
     } elseif ($username !== '') {
-        $user_id = (int) db_value("SELECT user_id FROM user WHERE user_username = '" . e($username) . "'" . pg_user_enabled_sql());
+        $user_id = (int) db_value("SELECT user_id FROM user WHERE " . pg_email_address_sql('user_username', $username) . pg_user_enabled_sql());
     }
 
     if ($user_id <= 0) {

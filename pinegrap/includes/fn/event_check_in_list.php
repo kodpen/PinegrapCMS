@@ -24,6 +24,13 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+/**
+ * The variable names of a product form's field that holds the guest's phone,
+ * read by PHP and MySQL alike on the name in lower case: the panel maps no
+ * product form field to a contact's phone.
+ */
+define('PG_CHECK_IN_PHONE_FIELD_PATTERN', '(^|[^a-z0-9])((mobile|cell|tele)?phone|mobile|gsm|handy|movil|telefon[ou]?|tel)($|[^a-z0-9])');
+
 /** The tickets a page of the list holds. */
 define('PG_CHECK_IN_LIST_PAGE', 50);
 
@@ -90,9 +97,9 @@ function pg_check_in_search_where($text, $turkish = null)
 
     if ($phone !== '') {
         $found[] = '(' . pg_sms_number_sql('orders.billing_phone_number') . ' LIKE ?)';
-        $found[] = $form . "(form_fields.contact_field IN ('mobile_phone', 'business_phone', 'home_phone'))
+        $found[] = $form . "((form_fields.contact_field IN ('mobile_phone', 'business_phone', 'home_phone')) OR (LOWER(form_data.name) REGEXP ?))
                         AND (" . pg_sms_number_sql('form_data.data') . ' LIKE ?))';
-        array_push($params, '%' . $phone . '%', '%' . $phone . '%');
+        array_push($params, '%' . $phone . '%', PG_CHECK_IN_PHONE_FIELD_PATTERN, '%' . $phone . '%');
     }
 
     return array('sql' => '(

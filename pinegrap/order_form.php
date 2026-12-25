@@ -103,7 +103,7 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                     products.payment_period,
                     products.shippable,
                     products.inventory,
-                    products.inventory_quantity,
+                    " . pg_stock_web_sql('products') . " AS inventory_quantity,
                     products.backorder
                 FROM products_groups_xref
                 LEFT JOIN products ON products.id = products_groups_xref.product
@@ -160,6 +160,10 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                             if (($available == TRUE) && (pg_cart_add_stock_refusal($product, pg_product_default_quantity($product['default_quantity'])) === 'short')) {
                                 $liveform->mark_error('product_' . $product['id'], lang(array('string' => 'Not enough stock. Available: {var:1}', 'vars' => array((int) $product['inventory_quantity']))));
 
+                            // A pre-order takes no more than its limit.
+                            } elseif (($available == TRUE) && (($preorder_refusal = pg_preorder_add_refusal($product['id'], pg_product_default_quantity($product['default_quantity']))) !== '')) {
+                                $liveform->mark_error('product_' . $product['id'], $preorder_refusal);
+
                             // if the product is available, then add product
                             } elseif ($available == TRUE) {
                                 $selected = true;
@@ -205,6 +209,10 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
 
                             } elseif (($available == TRUE) && (pg_cart_add_stock_refusal($product, (int) $liveform->get_field_value('product_' . $product['id'])) === 'short')) {
                                 $liveform->mark_error('product_' . $product['id'], lang(array('string' => 'Not enough stock. Available: {var:1}', 'vars' => array((int) $product['inventory_quantity']))));
+
+                            // A pre-order takes no more than its limit.
+                            } elseif (($available == TRUE) && (($preorder_refusal = pg_preorder_add_refusal($product['id'], (int) $liveform->get_field_value('product_' . $product['id']))) !== '')) {
+                                $liveform->mark_error('product_' . $product['id'], $preorder_refusal);
 
                             // if the product is available, then add quantity
                             } elseif ($available == TRUE) {
@@ -538,7 +546,7 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                     products.price,
                     products.default_quantity,
                     products.inventory,
-                    products.inventory_quantity,
+                    " . pg_stock_web_sql('products') . " AS inventory_quantity,
                     products.backorder
                 FROM products
                 INNER JOIN products_groups_xref ON products_groups_xref.product = products.id
@@ -634,6 +642,15 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                     // back orders is refused, as on the product page.
                     if (pg_cart_add_stock_refusal($product, (int) $quantity) === 'short') {
                         $liveform->mark_error('quantity', lang(array('string' => 'Not enough stock. Available: {var:1}', 'vars' => array((int) $product['inventory_quantity']))));
+                        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($liveform->get_field_value('page_id'))));
+                        exit();
+                    }
+
+                    // A pre-order takes no more than its limit.
+                    $preorder_refusal = pg_preorder_add_refusal($liveform->get_field_value('product_id'), (int) $quantity);
+
+                    if ($preorder_refusal !== '') {
+                        $liveform->mark_error('quantity', $preorder_refusal);
                         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($liveform->get_field_value('page_id'))));
                         exit();
                     }

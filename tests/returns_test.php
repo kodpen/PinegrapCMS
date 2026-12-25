@@ -351,7 +351,7 @@ function test_returns_form_html_one_delivery()
 	pg_assert_contains('value="/e?order_id=7&amp;x=&quot;1&quot;"', $html, 'send_to is escaped');
 	pg_assert_contains('Mug &lt;XL&gt;', $html, 'names are escaped');
 	pg_assert_contains('name="qty[11]"', $html, 'a box for a line with something left');
-	pg_assert_contains('max="2"', $html, 'at most what is left');
+	pg_assert_contains('name="qty[11]" value="0"', $html, 'a line that may go back has its box');
 	pg_assert_false(strpos($html, 'name="qty[12]"') !== false, 'no box for a line already asked for');
 	pg_assert_contains('2 November 2026', $html, 'deadline');
 	pg_assert_contains('value="damaged"', $html, 'reasons');

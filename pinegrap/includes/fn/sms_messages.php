@@ -114,14 +114,14 @@ function pg_sms_message_events()
             'kind'    => 'booking',
             'label'   => lang('Booking confirmed'),
             'text'    => lang('^^store^^: Your booking for ^^service^^ on ^^date^^ at ^^time^^ is confirmed. ^^manage_url^^'),
-            'fields'  => array('store', 'name', 'service', 'date', 'time', 'manage_url'),
+            'fields'  => array('store', 'name', 'service', 'date', 'time', 'manage_url', 'contact'),
             'booking' => true,
         ),
         'booking_reminder' => array(
             'kind'    => 'booking',
             'label'   => lang('Booking reminder'),
             'text'    => lang('^^store^^: A reminder of your booking for ^^service^^ on ^^date^^ at ^^time^^. ^^manage_url^^'),
-            'fields'  => array('store', 'name', 'service', 'date', 'time', 'manage_url'),
+            'fields'  => array('store', 'name', 'service', 'date', 'time', 'manage_url', 'contact'),
             'note'    => lang('Sent before a confirmed booking starts, at the reminder hours of the booking settings.'),
             'booking' => true,
         ),
@@ -129,14 +129,14 @@ function pg_sms_message_events()
             'kind'    => 'booking',
             'label'   => lang('Booking rescheduled'),
             'text'    => lang('^^store^^: Your booking for ^^service^^ has been moved to ^^date^^ at ^^time^^. ^^manage_url^^'),
-            'fields'  => array('store', 'name', 'service', 'date', 'time', 'manage_url'),
+            'fields'  => array('store', 'name', 'service', 'date', 'time', 'manage_url', 'contact'),
             'booking' => true,
         ),
         'booking_cancelled' => array(
             'kind'    => 'booking',
             'label'   => lang('Booking cancelled'),
             'text'    => lang('^^store^^: Your booking for ^^service^^ on ^^date^^ at ^^time^^ has been cancelled.'),
-            'fields'  => array('store', 'name', 'service', 'date', 'time'),
+            'fields'  => array('store', 'name', 'service', 'date', 'time', 'contact'),
             'booking' => true,
         ),
     );
@@ -663,7 +663,9 @@ function pg_sms_order_fields($order, $money)
     return array(
         'order_number' => (string) $order['order_number'],
         'name'         => (string) $order['billing_first_name'],
-        'total'        => pg_money_text(((int) $order['total']) / 100, (string) $money['symbol'], (string) $money['suffix'], $money['code'] ?? null),
+        // A plain space beside the sign ("12,50 €"): the no-break one would put
+        // the message into the alphabet of 70 places a part instead of 160.
+        'total'        => str_replace("\u{00A0}", ' ', pg_money_text(((int) $order['total']) / 100, (string) $money['symbol'], (string) $money['suffix'], $money['code'] ?? null)),
     );
 }
 

@@ -318,12 +318,9 @@ function test_ws_picture_line_change()
 	pg_assert_same(null, ws_picture_line_change('product', 'delete', 4, array('enabled' => true)));
 	pg_assert_same(null, ws_picture_line_change('product_group', 'create', 0, array('enabled' => true)), 'a group is no product');
 
-	$line = ws_picture_line_change('product', 'create', 0, array('name' => 'A', 'enabled' => true));
+	$line = ws_picture_line_change('product', 'create', 0, array('name' => 'A', 'enabled' => true, 'group_ids' => array(1)));
 	pg_assert_same(ws_picture_line_new_text(), $line['text']);
 	pg_assert_same('', $line['url'], 'no screen before it is made');
-
-	$line = ws_picture_line_change('product', 'update', 4, array('enabled' => true, 'images' => array()));
-	pg_assert_contains('edit_product.php?id=4#pg_pb_sec_images', $line['url'], 'the way to its Pictures card');
 
 	$line = ws_picture_line_change('variant_set', 'create', 0, array('enabled' => true, 'variants' => array(array(), array(), array())));
 	pg_assert_contains('3 of 3', $line['text'], 'the rows of a set take no pictures');

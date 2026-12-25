@@ -107,6 +107,46 @@ function test_product_jsonld_availability()
 	pg_assert_same('https://schema.org/BackOrder', pg_product_jsonld_availability(1, -1, 1));
 }
 
+// A product as the page's Product block, the shopping feed and the page's own
+// feed read it: a running pre-order and its day are the same in all three.
+function test_product_jsonld_preorder_as_the_feed_says_it()
+{
+	$today = pg_preorder_today();
+	$day = date('Y-m-d', strtotime($today . ' +20 days'));
+	$past = date('Y-m-d', strtotime($today . ' -1 day'));
+	$running = array('inventory' => '1', 'inventory_quantity' => '0', 'backorder' => '1', 'preorder' => '1', 'preorder_date' => $day);
+	$rows = array(
+		'tracked, none left' => array($running, 'PreOrder', $day),
+		'not tracked' => array(array('inventory' => '0') + $running, 'PreOrder', $day),
+		'stock in hand' => array(array('inventory_quantity' => '3') + $running, 'InStock', ''),
+		'its day has passed' => array(array('preorder_date' => $past) + $running, 'BackOrder', ''),
+		'its day is today' => array(array('preorder_date' => $today) + $running, 'BackOrder', ''),
+		'a bundle waiting for a product' => array(array('preorder' => '0', 'preorder_date' => null, 'preorder_parts_date' => $day) + $running, 'PreOrder', $day),
+		'a back order' => array(array('preorder' => '0') + $running, 'BackOrder', ''),
+		'before the upgrade' => array(array('inventory' => '1', 'inventory_quantity' => '0', 'backorder' => '0'), 'OutOfStock', ''),
+	);
+	$item = array('id' => '7', 'title' => 'Book', 'description' => 'Book', 'url' => 'https://example.com/book', 'image_urls' => array('https://example.com/a.jpg'),
+		'price' => 1000, 'sale_price' => null, 'sale_window' => null, 'currency' => 'USD', 'brand' => '', 'gtin' => '', 'mpn' => '', 'condition' => 'new',
+		'category_path' => '', 'google_product_category' => '', 'group_id' => '', 'choices' => array());
+
+	foreach ($rows as $case => $row) {
+		list($product, $says, $date) = $row;
+		$stock = pg_product_jsonld_stock($product, $today);
+		$feed = pg_product_feed_google_row($item + array('availability' => pg_product_feed_availability($product), 'preorder_date' => pg_product_feed_preorder_date($product, $today)));
+		$rss = _pg_build_product_rss_item($product + array('id' => 7, 'name' => 'BOOK', 'title' => 'Book', 'price' => 1000, 'selection_type' => 'checkbox'), 'https://example.com/book');
+
+		pg_assert_same('https://schema.org/' . $says, $stock['availability'], $case);
+		pg_assert_same($date !== '', $feed['availability'] === 'preorder', $case . ': the feed');
+		pg_assert_same($feed['availability_date'] ?? null, $stock['availabilityStarts'] ?? null, $case . ': the same day');
+		pg_assert_same($date !== '', strpos($rss, '<g:availability>preorder</g:availability>') !== false, $case . ': the page feed');
+		pg_assert_same($date !== '', strpos($rss, '<g:availability_date>' . ($feed['availability_date'] ?? '-') . '<') !== false, $case . ': the page feed\'s day');
+	}
+
+	// Both builders read the columns with the product.
+	pg_assert_contains("pg_preorder_select_sql('products'", pg_test_function_source('_pg_catalog_rss_product_columns'));
+	pg_assert_contains("pg_preorder_select_sql('products'", pg_test_function_source('get_catalog_item_from_url'));
+}
+
 function test_both_product_builders_use_the_offer_helpers()
 {
 	$page = file_get_contents(__DIR__ . '/../pinegrap/get_page_content.php');
@@ -114,7 +154,7 @@ function test_both_product_builders_use_the_offer_helpers()
 
 	foreach (array('get_page_content.php' => $page, 'widgets_catalog.php' => $widget) as $name => $src) {
 		pg_assert_true(preg_match('/pg_product_jsonld_price(_cents)?\(/', $src) === 1, $name . ' price');
-		pg_assert_true(strpos($src, 'pg_product_jsonld_availability(') !== false, $name . ' availability');
+		pg_assert_true(strpos($src, 'pg_product_jsonld_stock($') !== false, $name . ' availability');
 	}
 
 	pg_assert_true(strpos($page, 'https://schema.org/PreOrder') === false, 'no PreOrder for a back order');

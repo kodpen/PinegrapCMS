@@ -20,6 +20,8 @@ include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/iys/client.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_send.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_right.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_pick.php');
 
 // The window is drawn once and its script sends the next batches through the
 // JSON mode (?format=json), which answers {sent, total, done, error}. A JSON
@@ -141,6 +143,12 @@ if ($send_refusal !== '') {
 }
 $already_complete = ($status == 'complete');
 
+// Whoever presses Send Campaign is the one who sends it: it goes with their
+// right, asked at each batch.
+if (!$already_complete && ($type == 'manual') && (pg_email_campaign_sender_refusal($user['id'], array('id' => $id) + $email_campaign) !== '')) {
+    output_error_in_popup(h(pg_email_campaign_sender_refused_text()));
+}
+
 // A delivery email() refuses is stored as an attempt, as the campaign job
 // does, and the recipient waits out the mail backoff: the next batches skip
 // it, so a run never loops on an address the server cannot deliver to. An
@@ -156,6 +164,14 @@ $claim_token = null;
 
 if ($retry_ready && !$already_complete) {
     db(pg_email_campaign_stale_claim_query($id));
+
+    // The first batch of a campaign to a group filled by rules picks who
+    // meets the rules now, as the job does.
+    $pick_refusal = pg_email_campaign_pick_refusal(pg_email_campaign_pick_at_send($id, $_SESSION['sessionusername']));
+
+    if ($pick_refusal !== '') {
+        output_error_in_popup(h($pick_refusal));
+    }
 }
 
 // get next 10 e-mail recipients to send e-mail campaign to
@@ -382,74 +398,7 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
             // If this is a commercial email, then prepare organization and email preferences info.
             if ($purpose == 'commercial') {
 
-                $organization = '';
-
-                // if there is an organization name, then add it to the organization
-                if (ORGANIZATION_NAME != '') {
-                    $organization .= ORGANIZATION_NAME;
-                }
-
-                // if there is an organization address 1, then add it to the organization
-                if (ORGANIZATION_ADDRESS_1 != '') {
-                    // if the organization is not blank, then add a space for separation
-                    if ($organization != '') {
-                        $organization .= ' ';
-                    }
-
-                    $organization .= ORGANIZATION_ADDRESS_1;
-                }
-
-                // if there is an organization address 2, then add it to the organization
-                if (ORGANIZATION_ADDRESS_2 != '') {
-                    // if the organization is not blank, then add a space for separation
-                    if ($organization != '') {
-                        $organization .= ' ';
-                    }
-                    
-                    $organization .= ORGANIZATION_ADDRESS_2;
-                }
-
-                // if there is an organization city, then add it to the organization
-                if (ORGANIZATION_CITY != '') {
-                    // if the organization is not blank, then add a space for separation
-                    if ($organization != '') {
-                        $organization .= ' ';
-                    }
-                    
-                    $organization .= ORGANIZATION_CITY;
-                }
-
-                // if there is an organization state, then add it to the organization
-                if (ORGANIZATION_STATE != '') {
-                    // if the organization is not blank, then add a space for separation
-                    if ($organization != '') {
-                        $organization .= ' ';
-                    }
-                    
-                    $organization .= ORGANIZATION_STATE;
-                }
-
-                // if there is an organization zip code, then add it to the organization
-                if (ORGANIZATION_ZIP_CODE != '') {
-                    // if the organization is not blank, then add a space for separation
-                    if ($organization != '') {
-                        $organization .= ' ';
-                    }
-                    
-                    $organization .= ORGANIZATION_ZIP_CODE;
-                }
-
-                // The country alone is no address, so it follows only one
-                // that has another part.
-                require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
-                if (ORGANIZATION_COUNTRY != '' && pg_organization_address_given(pg_organization_address())) {
-                    // if the organization is not blank, then add a space for separation
-                    if ($organization != '') {
-                        $organization .= ' ';
-                    }
-                    
-                    $organization .= ORGANIZATION_COUNTRY;
-                }
+                $organization = pg_mail_organization_line(pg_mail_organization());
 
                 $body .=
                 "\n" .
@@ -709,9 +658,15 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
     // recipient may be tried again: without the job only another Send now
     // retries them, so the text names that instead of an automatic retry.
     $delivery_problem = pg_email_campaign_delivery_problem($id);
-    $next_attempt_text = ($delivery_problem['next_attempt_at'] > time()) ? date('H:i', $delivery_problem['next_attempt_at']) : '';
+    $next_attempt_text = ($delivery_problem['next_attempt_at'] > time()) ? pg_short_time_text($delivery_problem['next_attempt_at'], 'time') : '';
 
     $summary = pg_email_campaign_send_summary($number_of_email_recipients, $number_of_delivered_email_recipients, $number_of_failed_email_recipients, $number_of_waiting_email_recipients, $number_of_suppressed_email_recipients, email_campaign_job_enabled(), $next_attempt_text);
+
+    // Nobody left has another reason than an opt-out when rules pick them.
+    if (((int) $number_of_email_recipients === 0) && (pg_email_campaign_pick_time($id) === 'sent')) {
+        $summary['message'] = pg_email_campaign_nobody_text('complete', 0);
+    }
+
     $problem_line = $summary['all_sent'] ? '' : pg_email_campaign_problem_line($delivery_problem['error'], $delivery_problem['count']);
 
     // Site Settings › E-mail sending is where a refused delivery is usually

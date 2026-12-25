@@ -371,14 +371,7 @@ function get_billing_information($properties) {
         $billing_country_options[$label] = $country['code'];
     }
 
-    $states = db_items(
-        "SELECT
-            states.name,
-            states.code,
-            countries.code AS country_code
-        FROM states
-        LEFT JOIN countries ON countries.id = states.country_id
-        ORDER BY states.name");
+    $states = pg_state_rows();
 
     // Loop through the states in order to add them to countries.
     foreach ($states as $state) {
@@ -1141,7 +1134,7 @@ function get_billing_information($properties) {
             'submit_button_label' => $submit_button_label,
             'system' => $system));
 
-        $output = pg_checkout_opt_in_marker($form->prepare($output));
+        $output = pg_layout_opt_in_marker($form->prepare($output));
         $output = pg_checkout_update_contact_marker($output);
 
     }

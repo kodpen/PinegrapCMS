@@ -309,3 +309,33 @@ function pg_cf_files_again_message($fields, $files, $errors)
 
     return $names ? lang(array('string' => 'Please choose these files again, they were not kept: {var:1}', 'vars' => h(implode(', ', $names)))) : '';
 }
+
+/**
+ * A custom form's markup with its Save for Later button free of the browser's
+ * own checks. Saving for later asks for no answer (custom_form.php), but
+ * without formnovalidate the browser holds the form back at the first empty
+ * required field, and only a form that is already full could be saved. A
+ * site's stored layout holds the button as it was generated, so the attribute
+ * is added to the drawn markup. Pure.
+ *
+ * @param string $html
+ * @return string
+ */
+function pg_cf_save_button_unchecked($html)
+{
+    $done = preg_replace_callback(
+        '/<(?:button|input)\b(?:[^>"\']|"[^"]*"|\'[^\']*\')*>/i',
+        function ($tag) {
+            if (
+                !preg_match('/\sname\s*=\s*(["\']?)save_button\1(?=[\s\/>])/i', $tag[0])
+                || preg_match('/\sformnovalidate\b/i', $tag[0])
+            ) {
+                return $tag[0];
+            }
+
+            return preg_replace('/(\s*\/?)>$/', ' formnovalidate$1>', $tag[0]);
+        },
+        (string) $html);
+
+    return ($done === null) ? (string) $html : $done;
+}

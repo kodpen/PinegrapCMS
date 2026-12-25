@@ -248,7 +248,7 @@ function api_queue_ticket_or_fail($id, $scope) {
 
 	if (!$row || !pg_waiting_desk_scope_allows($scope, $row['place_id'])) {
 
-		api_fail_not_found(lang('Number'));
+		api_fail_not_found(lang('Queue number'));
 
 	}
 
@@ -263,7 +263,7 @@ function api_queue_ticket_answer($id, $status_code = 200) {
 
 	if (!$facts) {
 
-		api_fail_not_found(lang('Number'));
+		api_fail_not_found(lang('Queue number'));
 
 	}
 

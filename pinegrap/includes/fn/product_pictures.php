@@ -259,6 +259,41 @@ function pg_product_pictures_open($names)
 }
 
 /**
+ * Those of some file names that are in the File Manager but not open to every
+ * visitor: a visitor who is not signed in and the feeds do not get them. A
+ * deleted file and an address on another site are not among them.
+ *
+ * @param string[]   $names products.image_name and products_images_xref names
+ * @param array|null $here  lower-case name => true of the files that are there
+ * @param array|null $open  pg_product_pictures_open()
+ * @return array lower-case name => true
+ */
+function pg_product_pictures_closed($names, $here = null, $open = null)
+{
+    $names = array_filter((array) $names, function ($name) {
+        return (trim((string) $name) !== '') && !pg_product_picture_is_address($name);
+    });
+
+    if (!$names) {
+        return array();
+    }
+
+    $here = is_array($here) ? $here : pg_product_pictures_with_file($names, pg_product_picture_here_sql());
+    $open = is_array($open) ? $open : pg_product_pictures_open($names);
+    $closed = array();
+
+    foreach ($names as $name) {
+        $key = mb_strtolower(trim((string) $name), 'UTF-8');
+
+        if (isset($here[$key]) && !isset($open[$key])) {
+            $closed[$key] = true;
+        }
+    }
+
+    return $closed;
+}
+
+/**
  * The names among $names that are in $open, in their order, each once. A
  * picture on another site goes through: its address is public and is not
  * opened to be checked. Pure.

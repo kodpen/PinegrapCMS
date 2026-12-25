@@ -28,6 +28,7 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM orders WHERE id = '" . $i
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 include_once('liveform.class.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 $liveform = new liveform('view_order');
 
@@ -61,6 +62,9 @@ $row = mysqli_fetch_assoc($result);
 $status = $row['status'];
 $order_number = $row['order_number'] ?? '';
 $order_date = get_absolute_time(array('timestamp' => $row['order_date']));
+// The company the order was placed with, as it was on that day.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
+$company = pg_company_at((int) $row['order_date']);
 $subtotal = $row['subtotal'] / 100;
 $discount = $row['discount'] / 100;
 $tax = $row['tax'] / 100;
@@ -138,6 +142,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
 $order_note = $row['notes'] ?? '';
 $payment_method = pg_order_payment_method_shown(array('id' => $id) + $row);
 $ip_address = $row['ip_address'];
+$order_type = $row['type'];
+$order_invoice_id = (ERP_ENABLED && pg_schema_has('orders', 'erp_invoice_id')) ? (int) $row['erp_invoice_id'] : 0;
 $contact_tax_number = (string) ($row['contact_tax_number'] ?? '');
 // The reverse charge of a VAT id VIES confirmed at checkout ('' for none,
 // and for an order whose every line was delivered in the seller's country).
@@ -385,7 +391,7 @@ if ($gift_card_discount > 0) {
     $output_gift_card_discount_row =
     '<div class="row" >
         <span class="translateable col fg-secondary">' . lang(array('string'=>'Gift Card{suffix:1}','vars'=>array(),'suffix'=>array($output_gift_card_label_plural_suffix))) . ':</span>
-        <span class="col text-end">-' . $order_amount($gift_card_discount) . '</span>
+        <span class="col text-end">' . pg_rtl_isolate('-' . $order_amount($gift_card_discount)) . '</span>
     </div>';
 }
 $output_surcharge_row = '';
@@ -473,7 +479,7 @@ if ($payment_method != '') {
                        ' . ($refunded_amount_cents > 0 ?
                            '<div class="row" style="color:#dc3545">
                                <span class="translateable col fg-secondary">' . lang('Total Refunded') . ':</span>
-                               <span class="col text-end">-' . $order_amount($refunded_amount_cents / 100) . '</span>
+                               <span class="col text-end">' . pg_rtl_isolate('-' . $order_amount($refunded_amount_cents / 100)) . '</span>
                            </div>' : '') . '
                    </div>
             </div>';
@@ -483,7 +489,7 @@ $output_user_row = '';
 if ($username != '') {
     $output_user_row =
         '<div class="row" >
-            <span class="translateable col fg-secondary">' . lang('User') . ':</span>
+            <span class="translateable col fg-secondary">' . (((string) $order_type === 'local') ? lang('Sold by') : lang('User')) . ':</span>
             <span class="col text-end">' . (pg_can_open_user($user, $username_role) ? '<a class="pg-link-secondary" href="edit_user.php?id=' . $user_id . '">' . h($username) . '</a>' : h($username)) . '</span>
         </div>';
 }
@@ -536,8 +542,8 @@ if ($ip_address == '0.0.0.0') {
     $ip_address = '';
 }
 $output_ip_address_row = '';
-// If this order has an ip, then show ip.
-if ($ip_address != '') {
+// If this order has an ip, then show ip. A counter sale's is the till's.
+if (($ip_address != '') && ((string) $order_type !== 'local')) {
     $output_ip_address_row =
         '<div class="row" >
             <span class="translateable col fg-secondary">' . lang('IP Address') . ':</span>
@@ -597,7 +603,7 @@ if ($output_custom_billing_form != '') {
                 ' . lang('Custom Billing Information') . '
             </div>
             <div class="card-body">
-                <table>' . $output_custom_billing_form . '</table>
+                ' . $output_custom_billing_form . '
             </div>
         </div>';
 }
@@ -660,6 +666,7 @@ if ($ship_to_exists == true) {
             ship_to_id,
             data,
             name,
+            " . pg_form_data_label_sql() . " AS label,
             type
         FROM form_data
         WHERE
@@ -686,6 +693,7 @@ if ($ship_to_exists == true) {
         if ((isset($ship_tos_for_custom_fields[$field['ship_to_id']][$field['name']]) == FALSE) || ($ship_tos_for_custom_fields[$field['ship_to_id']][$field['name']]['data'] == '')) {
             $ship_tos_for_custom_fields[$field['ship_to_id']][$field['name']]['data'] = $field['data'];
             $ship_tos_for_custom_fields[$field['ship_to_id']][$field['name']]['type'] = $field['type'];
+            $ship_tos_for_custom_fields[$field['ship_to_id']][$field['name']]['label'] = $field['label'];
             
         // else there is already form data for this field, so this is probably a field that supports multiple values,
         // so just append this additional value
@@ -711,44 +719,10 @@ if ($ship_to_exists == true) {
                 $ship_tos[$key]['country'] = mb_strtoupper($ship_tos[$key]['country']);
             }
             
-            if ($ship_tos[$key]['salutation']) {
-                $name = $ship_tos[$key]['salutation'] . ' ' . $ship_tos[$key]['first_name'] . ' ' . $ship_tos[$key]['last_name'];
-            } else {
-                $name = $ship_tos[$key]['first_name'] . ' ' . $ship_tos[$key]['last_name'];
-            }
-            
-            $address = '';
-            
-            if ($ship_tos[$key]['address_1']) {
-                $address .= $ship_tos[$key]['address_1'] . ', ';
-            }
-            if ($ship_tos[$key]['address_2']) {
-                $address .= $ship_tos[$key]['address_2'] . ', ';
-            }
-
-            // The district, when it differs from the city, before the city.
-            $district = pg_order_view_district(isset($ship_tos[$key]['district']) ? $ship_tos[$key]['district'] : '', $ship_tos[$key]['city']);
-
-            if ($district !== '') {
-                $address .= $district . ', ';
-            }
-            
-            if ($ship_tos[$key]['city']) {
-                $address .= $ship_tos[$key]['city'] . ', ';
-            }
-            
-            if ($ship_tos[$key]['state']) {
-                $address .= $ship_tos[$key]['state'] . ', ';
-            }
-            
-            if ($ship_tos[$key]['zip_code']) {
-                $address .= $ship_tos[$key]['zip_code'] . ', ';
-            }
-            
-            // The country's name, not its code, ends the address line.
-            if ($ship_tos[$key]['country']) {
-                $address .= pg_order_view_country($ship_tos[$key]['country']);
-            }
+            $name = pg_person_name($ship_tos[$key]['first_name'], $ship_tos[$key]['last_name'], $ship_tos[$key]['country'], $ship_tos[$key]['salutation']);
+            $address = implode(', ', pg_address_lines(array(
+                'name' => '', 'company' => '', 'country_label' => pg_order_view_country($ship_tos[$key]['country']),
+            ) + $ship_tos[$key], 'parts'));
             
             $output_address_verified_check_mark = '';
 
@@ -792,13 +766,13 @@ if ($ship_to_exists == true) {
                 : $recipient['shipping_method_code'];
 
             $shipping_card_rows = array(
-                lang('Ship to Name')      => h($ship_tos[$key]['ship_to_name']),
-                lang('Full Name')         => pg_rtl_isolate(h(trim($name))),
+                lang('Ship to Name')      => pg_rtl_isolate(h($ship_tos[$key]['ship_to_name'])),
+                lang('Full Name')         => pg_rtl_isolate(h($name)),
                 lang('Company')           => pg_rtl_isolate(h($ship_tos[$key]['company'])),
-                lang('Address')           => pg_rtl_isolate(h(rtrim($address, ', '))),
+                lang('Address')           => pg_rtl_isolate(h($address)),
                 lang('Address Type')      => pg_order_view_address_type($ship_tos[$key]['address_type']),
                 lang('Address Verified')  => $output_address_verified_check_mark,
-                lang('Phone')             => h($ship_tos[$key]['phone_number']),
+                lang('Phone')             => pg_rtl_isolate(h($ship_tos[$key]['phone_number'])),
                 lang('Req. Arrival Date') => pg_order_view_arrival_text($output_arrival_date, $ship_tos[$key]['arrival_date_code'], $arrival_date_names),
                 lang('Ship Date')         => $output_ship_date,
                 lang('Delivery Date')     => $output_delivery_date,
@@ -817,7 +791,7 @@ if ($ship_to_exists == true) {
                 $field = $ship_tos_for_custom_fields[$ship_tos[$key]['ship_to_id']][$custom_field_name];
 
                 // An html field's data is already markup.
-                $shipping_card_rows[$custom_field_name] = prepare_form_data_for_output($field['data'], $field['type'], $field['type'] != 'html');
+                $shipping_card_rows = pg_print_order_answer_row($shipping_card_rows, $field['label'], $custom_field_name, prepare_form_data_for_output($field['data'], $field['type'], $field['type'] != 'html'));
             }
 
             $output_order_details .=
@@ -930,7 +904,7 @@ if ($ship_to_exists == true) {
             $show_shipped_quantity = $order_item['show_shipped_quantity'];
             $shipped_quantity = $order_item['shipped_quantity'];
             $product_id = $order_item['product_id'];
-            $short_description = h($order_item['short_description']);
+            $short_description = pg_rtl_isolate(h($order_item['short_description']));
             $output_contents = pg_order_view_contents($order_item_id, $order_item['quantity'], false);
 
             // What a bundle was sold with.
@@ -941,24 +915,24 @@ if ($ship_to_exists == true) {
             $output_image = '';
             // if a product was found, include link to product
             if ($product_id) {
-                $output_product_name = '<a href="edit_product.php?id=' . (int) $product_id . '" class="pg-link-body-emphasis text-decoration-none">' .  h($product_name) . '</a>';
+                $output_product_name = '<a href="edit_product.php?id=' . (int) $product_id . '" class="pg-link-body-emphasis text-decoration-none">' .  pg_rtl_isolate(h($product_name)) . '</a>';
             
             // else a product was not found, so do not include a link to product   
             } else {
-                $output_product_name = h($product_name);
+                $output_product_name = pg_rtl_isolate(h($product_name));
                 // if a product image_name found, output
                 if ($image_name) {
-                    $output_image = '<img class="rounded-9 card-img pg-print-none" style="top:52px;position:sticky;" src="' . h(pg_product_picture_url($image_name, PATH)) . '"/>';
+                    $output_image = '<img class="rounded-9 card-img pg-print-none" style="top:52px;position:sticky;" src="' . h(pg_file_page_address($image_name)) . '"/>';
                 } 
             }
             
             // if calendars is enabled and this order item is for a calendar event reservation, then add calendar event name and date and time range to short description
             if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
-                $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
+                $calendar_event = pg_calendar_event_order_line($calendar_event_id, $recurrence_number);
                 
                 $short_description .=
                     '<p>
-                        ' . h($calendar_event['name']) . '<br />
+                        ' . pg_rtl_isolate(h($calendar_event['name'])) . '<br />
                         ' . $calendar_event['date_and_time_range'] . '
                     </p>';
             }
@@ -1087,8 +1061,8 @@ if ($ship_to_exists == true) {
                         $output_code = '<a class="pg-link-secondary" href="edit_gift_card.php?id=' . $order_item_gift_card['id'] . '">' . output_gift_card_code($order_item_gift_card['code']) . '</a>';
                     }
                     $output_delivery_date = '';
-                    if ($order_item_gift_card['delivery_date'] == '0000-00-00') {
-                        $output_delivery_date = lang('Immediate');
+                    if (($delivery_word = pg_order_gift_card_delivery_word($order_item_id, $order_item_gift_card['delivery_date'])) !== '') {
+                        $output_delivery_date = $delivery_word;
                     } else {
                         $output_delivery_date = get_absolute_time(array('timestamp' => strtotime($order_item_gift_card['delivery_date']), 'type' => 'date'));
                     }
@@ -1320,7 +1294,7 @@ if ($ship_to_exists == true) {
         $calendar_event_id = $order_item['calendar_event_id'];
         $recurrence_number = $order_item['recurrence_number'];
         $product_id = $order_item['product_id'];
-        $short_description = h($order_item['short_description']);
+        $short_description = pg_rtl_isolate(h($order_item['short_description']));
         $output_contents = pg_order_view_contents($order_item_id, $order_item['quantity'], false);
 
         // What a bundle was sold with.
@@ -1331,28 +1305,28 @@ if ($ship_to_exists == true) {
         $output_image = '';
         // if a product was found, include link to product
         if ($product_id) {
-            $output_product_name = '<a href="edit_product.php?id=' . (int) $product_id . '" class="pg-link-body-emphasis text-decoration-none">' .  h($product_name) . '</a>';
+            $output_product_name = '<a href="edit_product.php?id=' . (int) $product_id . '" class="pg-link-body-emphasis text-decoration-none">' .  pg_rtl_isolate(h($product_name)) . '</a>';
             // if a product image_name found, output
             if ($image_name) {
-                $output_image = '<a href="edit_product.php?id=' . (int) $product_id . '" class="d-block pg-print-none" style="top:52px;position:sticky;" tabindex="-1" aria-hidden="true"><img class="rounded-9 card-img" src="' .  h(pg_product_picture_url($image_name, PATH)) . '" alt=""/></a>';
+                $output_image = '<a href="edit_product.php?id=' . (int) $product_id . '" class="d-block pg-print-none" style="top:52px;position:sticky;" tabindex="-1" aria-hidden="true"><img class="rounded-9 card-img" src="' .  h(pg_file_page_address($image_name)) . '" alt=""/></a>';
             } 
         
         // else a product was not found, so do not include a link to product   
         } else {
-            $output_product_name = h($product_name);
+            $output_product_name = pg_rtl_isolate(h($product_name));
             // if a product image_name found, output
             if ($image_name) {
-                $output_image = '<img  class="rounded-9 card-img pg-print-none" style="top:52px;position:sticky;" src="' . h(pg_product_picture_url($image_name, PATH)) . '"/>';
+                $output_image = '<img  class="rounded-9 card-img pg-print-none" style="top:52px;position:sticky;" src="' . h(pg_file_page_address($image_name)) . '"/>';
             } 
         }
         
         // if calendars is enabled and this order item is for a calendar event reservation, then add calendar event name and date and time range to short description
         if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
-            $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
+            $calendar_event = pg_calendar_event_order_line($calendar_event_id, $recurrence_number);
             
             $short_description .=
                 '<p>
-                    ' . h($calendar_event['name']) . '<br />
+                    ' . pg_rtl_isolate(h($calendar_event['name'])) . '<br />
                     ' . $calendar_event['date_and_time_range'] . '
                 </p>';
         }
@@ -1460,8 +1434,8 @@ if ($ship_to_exists == true) {
                     $output_code = '<a class="pg-link-secondary" href="edit_gift_card.php?id=' . $order_item_gift_card['id'] . '">' . output_gift_card_code($order_item_gift_card['code']) . '</a>';
                 }
                 $output_delivery_date = '';
-                if ($order_item_gift_card['delivery_date'] == '0000-00-00') {
-                    $output_delivery_date = lang('Immediate');
+                if (($delivery_word = pg_order_gift_card_delivery_word($order_item_id, $order_item_gift_card['delivery_date'])) !== '') {
+                    $output_delivery_date = $delivery_word;
                 } else {
                     $output_delivery_date = get_absolute_time(array('timestamp' => strtotime($order_item_gift_card['delivery_date']), 'type' => 'date'));
                 }
@@ -1634,20 +1608,13 @@ if (($gift_card_discount > 0)  && (count($applied_gift_cards) > 0)) {
             </div>';
 }
 // -- Display preparation --
-$billing_name_full = trim(
-    ($billing_salutation ? h($billing_salutation) . ' ' : '') .
-    h($billing_first_name) .
-    ($billing_last_name ? ' ' . h($billing_last_name) : '')
-);
-$_addr_parts = array();
-if ($billing_address_1) $_addr_parts[] = h($billing_address_1);
-if ($billing_address_2) $_addr_parts[] = h($billing_address_2);
-$_cs = trim(h($billing_city) . ($billing_state ? ' / ' . h($billing_state) : ''));
-if ($_cs) $_addr_parts[] = $_cs;
-if ($billing_zip_code) $_addr_parts[] = h($billing_zip_code);
-if ($billing_country)  $_addr_parts[] = h(pg_order_view_country($billing_country));
-$billing_address_inline = pg_rtl_isolate(implode(', ', $_addr_parts));
-unset($_addr_parts, $_cs);
+// The name and the company have lines of their own.
+$billing_name_full = pg_rtl_isolate(h(pg_person_name($billing_first_name, $billing_last_name, $billing_country, $billing_salutation)));
+// On one line, the whole address goes in the direction of its first letter.
+$billing_address_inline = pg_rtl_isolate(h(implode(', ', pg_address_lines(array(
+    'address_1' => $billing_address_1, 'address_2' => $billing_address_2, 'city' => $billing_city, 'state' => $billing_state,
+    'zip_code' => $billing_zip_code, 'country' => $billing_country, 'country_label' => pg_order_view_country($billing_country),
+), 'print'))));
 
 // The header's payment block: method, offer and reference codes, currency.
 // The codes print for a free order too, where the offer code made it free.
@@ -1657,25 +1624,41 @@ $output_print_payment =
     ($reference_code ? '<div>' . lang('Reference Code') . ': ' . h($reference_code) . '</div>' : '') .
     (((ECOMMERCE_MULTICURRENCY === true) || ($charged_code !== '')) && ($currency_code != '') ? '<div>' . lang('Currency') . ': ' . h(pg_currency_name_and_code(get_currency_name_from_code($currency_code), $currency_code)) . '</div>' : '');
 
+// A counter sale stores no payment method: its payment is what the order
+// screen reads, the receipts written against its invoice.
+if (((string) $order_type === 'local') && ($status != 'incomplete')) {
+    list($counter_receipts, $counter_rounding) = pg_order_view_counter_receipts($order_invoice_id);
+    $counter_payment = pg_order_view_counter_payment(array(
+        'erp' => (bool) ERP_ENABLED,
+        'rounding' => $counter_rounding,
+        'receipts' => $counter_receipts,
+        'total' => $total_cents,
+        'cancelled' => ($status == 'cancelled'),
+    ));
+    $output_print_payment = pg_order_print_counter_payment(
+        $counter_payment,
+        $counter_receipts,
+        $total_cents - (int) $counter_payment['paid'] - pg_order_erp_returned($id),
+        function ($cents) use ($order_amount) {
+            return $order_amount($cents / 100);
+        }
+    ) . $output_print_payment;
+}
+
 // Build print-friendly shipping section
 $output_print_shipping = '';
 if ($ship_to_exists) {
     foreach ($ship_tos as $key => $st) {
         if ($st['ship_to_id'] > 0) {
-            $st_name = trim(($st['salutation'] ? h($st['salutation']) . ' ' : '') . h($st['first_name']) . ' ' . h($st['last_name']));
-            $st_addr = '';
-            if ($st['address_1']) $st_addr .= pg_rtl_isolate(h($st['address_1'])) . '<br/>';
-            if ($st['address_2']) $st_addr .= pg_rtl_isolate(h($st['address_2'])) . '<br/>';
-            $st_district = pg_order_view_district(isset($st['district']) ? $st['district'] : '', $st['city']);
-            if ($st_district !== '') $st_addr .= h($st_district) . '<br/>';
-            $_st_cs = trim(h($st['city']) . ($st['state'] ? ', ' . h($st['state']) : '') . ' ' . h($st['zip_code']));
-            if ($_st_cs) $st_addr .= pg_rtl_isolate($_st_cs) . '<br/>';
-            if ($st['country']) $st_addr .= h(pg_order_view_country($st['country']));
+            $st_name = pg_rtl_isolate(h(pg_person_name($st['first_name'], $st['last_name'], $st['country'], $st['salutation'])));
+            $st_addr = pg_address_html(array(
+                'name' => '', 'company' => '', 'country_label' => pg_order_view_country($st['country']),
+            ) + $st, 'receipt', '<br/>');
             $st_method = $st['shipping_method_name'] ? $st['shipping_method_name'] : $st['shipping_method_code'];
             if ($st_name) $output_print_shipping .= '<div><strong>' . $st_name . '</strong></div>';
             if ($st['company']) $output_print_shipping .= '<div>' . pg_rtl_isolate(h($st['company'])) . '</div>';
             if ($st_addr) $output_print_shipping .= '<div style="margin-top:2px">' . $st_addr . '</div>';
-            if ($st['phone_number']) $output_print_shipping .= '<div>&#9990; ' . h($st['phone_number']) . '</div>';
+            if ($st['phone_number']) $output_print_shipping .= '<div>&#9990; ' . pg_rtl_isolate(h($st['phone_number'])) . '</div>';
             if ($st_method) $output_print_shipping .= '<div style="margin-top:3px">' . lang('Shipping Method') . ': ' . h($st_method) . '</div>';
         }
     }
@@ -1750,9 +1733,19 @@ table.order_details { width: 100%; }
 /* On a phone the figures and the payment columns are wider than the screen: the
    items scroll in their own box, and paper shows them whole. */
 @media screen { .print-order-items { overflow-x: auto; } }
+/* The shipping card stands in a cell across that table: it keeps to the width of
+   the box, less the padding of its cell, and stays in view while the figures scroll. */
+@media screen {
+    .print-order-items { container-type: inline-size; }
+    .print-order-shipping-card { position: sticky; inset-inline-start: 0; max-width: calc(100cqi - 8px); }
+    /* A label of the card is not broken inside a word by a long value beside it. */
+    .print-order-shipping-card .d-flex > .translateable { flex-shrink: 0; max-width: 50%; }
+}
 /* The address, shipping and customer columns stand under each other there. */
 @media screen and (max-width: 600px) {
     .print-order-info > tbody > tr > td { display: block; width: auto !important; padding: 0 0 1em !important; overflow-wrap: anywhere; }
+    /* The answers and gift cards of a line start at its second column. */
+    .print-order-answers > td > div { max-width: 62cqi; }
 }
 /* A SKU or a name without a space breaks inside its cell: at its full length it
    pushed the quantity, the prices and the name of the recipient off the paper. The
@@ -1764,7 +1757,13 @@ table.order_details { width: 100%; }
 legend { font-size: .9em; font-weight: bold; }
 .product_form table { width: auto !important; }
 .product_form td { border: none !important; }
-}</style>
+' . pg_rtl_paper_css('.product_form td', $output_order_details)
+    . (pg_tr_language_rtl(lang(array('info' => ''))) ? '
+/* Read from right to left: what the rules above place by a side is turned round. */
+td, th { text-align: right; }
+.text-end, #print-order-content td[style*="text-align:right"] { text-align: left !important; }
+.print-order-totals { margin-left: 0 !important; margin-right: auto; }
+' : '') . '}</style>
 <div id="print-order-content">
 
     <!-- HEADER: Order title | Organization -->
@@ -1776,8 +1775,8 @@ legend { font-size: .9em; font-weight: bold; }
                 <div>' . lang('Status') . ': ' . lang(ucwords($status)) . $output_status_note . '</div>
             </td>
             <td style="text-align:right;vertical-align:top">
-                <strong>' . h(ORGANIZATION_NAME) . '</strong>
-                <div>' . pg_organization_address_html(pg_organization_address(), h(pg_order_view_country(ORGANIZATION_COUNTRY))) . '</div>
+                <strong>' . pg_rtl_isolate(h($company['name'])) . '</strong>
+                <div>' . pg_organization_address_html($company, pg_order_view_country($company['country'])) . '</div>
             </td>
         </tr>
     </table>
@@ -1788,9 +1787,9 @@ legend { font-size: .9em; font-weight: bold; }
             <td style="width:' . ($ship_to_exists ? '33%' : '48%') . ';padding-right:1.5em;vertical-align:top">
                 <div class="ord-section-title">' . lang('Billing Information') . '</div>
                 ' . ($billing_name_full !== '' ? '<div><strong>' . $billing_name_full . '</strong></div>' : '') . '
-                ' . ($billing_company ? '<div>' . h($billing_company) . '</div>' : '') . '
+                ' . ($billing_company ? '<div>' . pg_rtl_isolate(h($billing_company)) . '</div>' : '') . '
                 ' . ($billing_address_inline ? '<div style="margin-top:3px">' . $billing_address_inline . '</div>' : '') . '
-                ' . ($billing_phone_number ? '<div>&#9990; ' . h($billing_phone_number) . '</div>' : '') . '
+                ' . ($billing_phone_number ? '<div>&#9990; ' . pg_rtl_isolate(h($billing_phone_number)) . '</div>' : '') . '
                 ' . ($billing_email_address ? '<div>@ ' . h($billing_email_address) . '</div>' : '') . '
                 ' . ($billing_fax_number ? '<div>' . lang('Fax') . ': ' . h($billing_fax_number) . '</div>' : '') . '
                 ' . ($po_number ? '<div style="margin-top:3px">' . lang('PO Number') . ': ' . h($po_number) . '</div>' : '') . '
@@ -1831,15 +1830,15 @@ legend { font-size: .9em; font-weight: bold; }
     <!-- TOTALS -->
     <table class="print-order-totals" style="margin-left:auto;margin-top:.5em;border-collapse:collapse">
         <tr><td style="padding:.15em .5em">' . lang('Subtotal') . '</td><td style="padding:.15em .5em;text-align:right">' . $order_amount($subtotal) . '</td></tr>
-        ' . ($discount > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Discount') . '</td><td style="padding:.15em .5em;text-align:right">-' . $order_amount($discount) . '</td></tr>' : '') . '
+        ' . ($discount > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Discount') . '</td><td style="padding:.15em .5em;text-align:right">' . pg_rtl_isolate('-' . $order_amount($discount)) . '</td></tr>' : '') . '
         ' . ($tax > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Tax') . '</td><td style="padding:.15em .5em;text-align:right">' . $order_amount($tax) . '</td></tr>' : '') . '
         ' . ($shipping > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Shipping') . '</td><td style="padding:.15em .5em;text-align:right">' . $order_amount($shipping) . '</td></tr>' : '') . '
-        ' . ($gift_card_discount > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Gift Card') . '</td><td style="padding:.15em .5em;text-align:right">-' . $order_amount($gift_card_discount) . '</td></tr>' : '') . '
+        ' . ($gift_card_discount > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Gift Card') . '</td><td style="padding:.15em .5em;text-align:right">' . pg_rtl_isolate('-' . $order_amount($gift_card_discount)) . '</td></tr>' : '') . '
         ' . ($surcharge > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Surcharge') . '</td><td style="padding:.15em .5em;text-align:right">' . $order_amount($surcharge) . '</td></tr>' : '') . '
         ' . ($installment_charges > 0 && $payment_installment >= 2 ? '<tr><td style="padding:.15em .5em">' . lang('Number of Installments') . '</td><td style="padding:.15em .5em;text-align:right">' . (int) $payment_installment . '</td></tr><tr><td style="padding:.15em .5em">' . lang('Installment Charge') . '</td><td style="padding:.15em .5em;text-align:right">' . $order_amount($installment_charges) . '</td></tr>' : '') . '
         <tr style="border-top:2px solid #333"><td style="padding:.2em .5em"><strong>' . lang('Total') . '</strong></td><td style="padding:.2em .5em;text-align:right"><strong>' . $order_amount($total) . '</strong></td></tr>
         ' . ($refunded_amount_cents > 0 ?
-            '<tr><td style="padding:.15em .5em;color:#dc3545">' . lang('Total Refunded') . '</td><td style="padding:.15em .5em;text-align:right;color:#dc3545">-' . $order_amount($refunded_amount_cents / 100) . '</td></tr>
+            '<tr><td style="padding:.15em .5em;color:#dc3545">' . lang('Total Refunded') . '</td><td style="padding:.15em .5em;text-align:right;color:#dc3545">' . pg_rtl_isolate('-' . $order_amount($refunded_amount_cents / 100)) . '</td></tr>
             <tr style="border-top:1px solid #333"><td style="padding:.2em .5em"><strong>' . lang('Net Total') . '</strong></td><td style="padding:.2em .5em;text-align:right"><strong>' . $order_amount(($total_cents - $refunded_amount_cents) / 100) . '</strong></td></tr>'
         : '') . $output_cash_rounding . '
     </table>

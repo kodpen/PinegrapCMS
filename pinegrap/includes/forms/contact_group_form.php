@@ -342,7 +342,7 @@ function pg_contact_group_rules_card($liveform, array $group, $may_edit, $review
     $output_review = '';
     // Such a rule matches nobody, whatever its operator says.
     $output_idle = pg_audience_bookings_idle($rules) ? '
-                                        <div class="alert theme-warning my-5" role="note">' . h(lang('This site takes no bookings: no service is switched on in Site Settings › Bookings. Until one is, a rule about bookings matches nobody.')) . '</div>' : '';
+                                        <div class="alert theme-warning my-5" role="note">' . h(lang('This site has no booking, and no service is switched on in Site Settings › Bookings. Until there is one of the two, a rule about bookings matches nobody.')) . '</div>' : '';
 
     // A static group about to be switched: its other rows stay unless the
     // switch is saved with one of the two actions.

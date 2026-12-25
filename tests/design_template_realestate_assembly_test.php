@@ -413,7 +413,7 @@ function test_realestate_assembly_pages_on_the_realestate_blocks()
 	pg_assert_same(array('deal', 'type', 'status', 'area', 'bedrooms', 'bathrooms', 'size', 'agent'), $tokens, 'eight facts read from the record');
 	$aside = json_encode(_test_re_asm_labelled($detail, lang('Price Card')), JSON_UNESCAPED_SLASHES);
 	pg_assert_contains('pg-realestate-aside', $aside, 'the sticky price card');
-	pg_assert_contains('{{page:book_online}}', $aside, 'the booking link');
+	pg_assert_contains('{{tab:book_online}}', $aside, 'the booking link');
 	pg_assert_contains('__page_link', $aside, 'the viewing request link');
 
 	$styles = json_decode($tpl['assets']['css'], true);

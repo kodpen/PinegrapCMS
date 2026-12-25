@@ -17,7 +17,7 @@ description: The flow box "Write a post" on the canvas (palette, form, problems,
 
 ## Who may turn "Publish without asking" on or off?
 - A person: on the canvas, or over the API from their own team devices session (`ws_api_flow_by_person()`). Why: such a post is read by nobody first, so the order is a person's (`workflow/decisions-made-product-310.md`).
-- `ws_step_post_box_switch_kept($graph, $before)` puts each switch back as the draft before had it on the same box id; a new box is off. Used by propose_flow and "Describe it to AI" (`ws_flow_ai_graph()`), a proposed flow and its opening, POST /workspace/flows, its change, and a version brought back.
+- `ws_step_post_box_switch_kept($graph, $before)` puts each switch back as the draft before had it on the same box id; a new box is off. Used by propose_flow (`ws_flow_ai_graph()`), a proposed flow and its opening, POST /workspace/flows, its change, and a version brought back.
 - A patch (`ws_flow_patch_apply()`, last argument true only for a person) drops `publish` from its changes; nothing but the switch is refused. A box removed and added again under its id is new: off.
 - Never silent: a card and the strip under a described flow say that the post is a draft and where the switch is, or that it stays on (`ws_step_post_box_draft_notes()`); an API answer and a dry run carry a warning `publish_kept`.
 - A new road by which an assistant writes a draft must call it too; `tests/workspace_flow_post_switch_test.php` lists the roads.

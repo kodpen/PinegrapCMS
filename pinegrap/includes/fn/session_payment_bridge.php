@@ -251,13 +251,13 @@ function pg_session_payment_read($old_name, $old_id)
 
     session_write_close();
 
-    ini_set('session.use_cookies', '0');
+    pg_ini_set('session.use_cookies', '0');
     session_name($old_name);
     session_id($old_id);
     $_SESSION = array();
-    $old = @session_start(array('read_and_close' => true)) ? $_SESSION : array();
+    $old = @session_start(array('read_and_close' => true) + pg_ini_session_options()) ? $_SESSION : array();
 
-    ini_set('session.use_cookies', (string) $cookies);
+    pg_ini_set('session.use_cookies', (string) $cookies);
     session_name($name);
     session_id($id);
     $_SESSION = array();

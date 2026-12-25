@@ -935,7 +935,7 @@ function erp_account_form_check_formats($liveform, $country_code = '', $stored_c
         // Twenty digits read as a float, which the save cast to a random
         // integer (a warning from PHP 8.5).
         $liveform->mark_error('credit_limit', lang('The amount is too large.'));
-    } elseif (($refusal = pg_money_fraction_refusal(lang('Credit limit'), erp_kurus($credit_limit), erp_base_currency(), $stored_credit_limit)) !== '') {
+    } elseif (($refusal = pg_money_fraction_refusal(lang('Credit limit'), erp_kurus($credit_limit), erp_base_currency(), $stored_credit_limit, $credit_limit)) !== '') {
         $liveform->mark_error('credit_limit', h($refusal));
     }
 

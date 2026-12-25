@@ -13,6 +13,7 @@
  *   table    the rows of one table question together: a count per column
  *            of each row
  *   ranking  the options by their average place
+ *   duration the "Duration" kind: the shortest, the longest, the average
  *   text     a text box, a text area, an e-mail: answers, five latest
  *   count    anything else (a date, a time, a file, a signature): answers
  *
@@ -249,6 +250,28 @@ function pg_form_summary_queries($filter, $page_ids, array $counted = array())
                 . $joined['sql'] . $field . " AND (form_data.data <> '')",
             'params' => $joined['params'],
         ),
+    );
+}
+
+/**
+ * The query of a duration field's figures, in seconds: how many answers are
+ * a length, the shortest, the longest and the average; a submission counts
+ * once. Pure.
+ *
+ * @param array     $filter   pg_submitted_form_list_filter()'s answer
+ * @param int|int[] $page_ids
+ * @param string    $unit     pg_duration_unit()
+ * @return array array('sql', 'params'), for pg_form_summary_for_fields()
+ */
+function pg_form_summary_duration_query($filter, $page_ids, $unit)
+{
+    $joined = pg_form_summary_base($filter, $page_ids, true);
+
+    return array(
+        'sql' => 'SELECT COUNT(seconds) AS lengths, MIN(seconds) AS shortest, MAX(seconds) AS longest, AVG(seconds) AS average FROM ('
+            . 'SELECT forms.id, MAX(' . pg_duration_seconds_sql('form_data.data', $unit) . ') AS seconds '
+            . $joined['sql'] . " AND (form_data.form_field_id = ?) AND (form_data.data <> '') GROUP BY forms.id) AS answers",
+        'params' => $joined['params'],
     );
 }
 
@@ -752,7 +775,8 @@ function pg_form_summary_like_start($text)
  *               id, ids, name, label, title, kind, shape, answers, and by
  *               shape values + average + scale + from + look (number), options
  *               (choice, with other_latest beside an "Other" bar), columns
- *               + rows (table), ranks (ranking), latest (text))
+ *               + rows (table), ranks (ranking), latest (text), lengths +
+ *               shortest + longest + average as stored values (duration))
  */
 function pg_form_summary($user, $page_ids, array $deps = array())
 {
@@ -767,7 +791,7 @@ function pg_form_summary($user, $page_ids, array $deps = array())
     }
 
     $fields = $run(
-        'SELECT id, page_id, name, label, type, multiple, office_use_only, ' . ($rules ? 'rules' : "'' AS rules")
+        'SELECT id, page_id, name, label, type, multiple, office_use_only, ' . (pg_coll_ready() ? 'collection_kind, ' : '') . ($rules ? 'rules' : "'' AS rules")
         . ' FROM form_fields WHERE ' . pg_form_summary_in_sql('page_id', count($pages)) . ' ORDER BY sort_order, id',
         array_map('strval', $pages));
     $fields = pg_form_summary_merge($pages, array_values(array_filter(is_array($fields) ? $fields : array(), 'pg_form_summary_field_listed')));
@@ -779,6 +803,13 @@ function pg_form_summary($user, $page_ids, array $deps = array())
     foreach ($fields as $i => $field) {
         $fields[$i]['_kind'] = pg_cf_field_kind($field);
         $fields[$i]['_shape'] = pg_form_summary_shape($fields[$i]['_kind']);
+        $unit = pg_duration_unit(pg_coll_field_kind($field['collection_kind'] ?? '', (string) ($field['type'] ?? '')));
+
+        if ($unit !== '') {
+            $fields[$i]['_kind'] = array('is' => 'duration', 'unit' => $unit);
+            $fields[$i]['_shape'] = 'duration';
+        }
+
         $by_values = in_array($fields[$i]['_shape'], array('number', 'choice', 'table', 'ranking'), true);
 
         if (!$by_values || pg_form_summary_multiple($field)) {
@@ -927,6 +958,24 @@ function pg_form_summary($user, $page_ids, array $deps = array())
             }
 
             $entry['ranks'] = pg_form_summary_ranking($kind['options'], $rows);
+        } elseif ($shape === 'duration') {
+            $rows = array();
+
+            if ($count) {
+                $query = pg_form_summary_for_fields(pg_form_summary_duration_query($filter, $pages, $kind['unit']), $ids);
+                $rows = $run($query['sql'], $query['params']);
+            }
+
+            $row = (is_array($rows) && isset($rows[0])) ? $rows[0] : array();
+            $entry['unit'] = $kind['unit'];
+            $entry['lengths'] = (int) ($row['lengths'] ?? 0);
+
+            foreach (array('shortest', 'longest', 'average') as $figure) {
+                // An extreme keeps every part stored; the average is
+                // rounded to the unit.
+                $entry[$figure] = $entry['lengths']
+                    ? pg_duration_of_seconds($row[$figure], ($figure === 'average') ? $kind['unit'] : 'milliseconds') : null;
+            }
         } elseif ($shape === 'text') {
             $entry['latest'] = array();
 
@@ -1144,6 +1193,26 @@ function pg_form_summary_card_body($entry, $list_url)
             }
 
             return $html . '</ol>';
+
+        case 'duration':
+            $figure = function ($name) use ($entry) {
+                return h(($entry[$name] === null) ? '–' : pg_duration_shown($entry[$name], $entry['unit']));
+            };
+            $html = '<p class="pg-figure-value">' . $figure('average') . ' <small class="pg-text-meta">' . h(lang('on average')) . '</small></p>'
+                . '<ul class="list-unstyled mb-0 pg-form-summary-bars">';
+
+            foreach (array('shortest' => lang('Shortest'), 'longest' => lang('Longest')) as $name => $label) {
+                $html .= '<li class="pg-form-summary-bar-line"><span class="pg-text-2">' . h($label) . '</span><span class="pg-text-meta pg-tabular">' . $figure($name) . '</span></li>';
+            }
+
+            $html .= '</ul>';
+
+            // Answers from before the field became a duration.
+            if ($entry['lengths'] < $answers) {
+                $html .= '<p class="pg-text-meta mt-3 mb-0">' . h(lang(array('string' => '{var:1} answer{suffix:1} left out: not written as a length of time.', 'vars' => $answers - $entry['lengths'], 'suffix' => 's'))) . '</p>';
+            }
+
+            return $html;
 
         case 'text':
             if (!$entry['latest']) {

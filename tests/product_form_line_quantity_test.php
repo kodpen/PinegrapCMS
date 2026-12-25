@@ -185,3 +185,60 @@ function test_every_door_checks_the_line_limits()
 		pg_assert_true(($forms !== false) && ($stock !== false) && ($forms < $stock), $file . ' names the forms before a larger stock');
 	}
 }
+
+/**
+ * The rows the designed order page draws for a line of cups, each of the
+ * answered pieces with its own text.
+ */
+function pg_test_form_line_designed_rows($quantity, $answered, array $item = array())
+{
+	$data = array();
+
+	for ($piece = 1; $piece <= $answered; $piece++) {
+		$data[] = array('form_field_id' => 41, 'name' => 'engraving', 'type' => 'standard', 'data' => 'Text ' . $piece, 'quantity_number' => $piece);
+	}
+
+	return pg_sw_list_order_item_form_rows(
+		$item + array('id' => 5, 'qty' => $quantity, 'form_name' => '', 'form_quantity_type' => 'One Form per Quantity'),
+		array(array('id' => 41, 'name' => 'engraving', 'label' => 'Engraving', 'type' => 'text box', 'information' => '', 'wysiwyg' => 0)), $data);
+}
+
+function test_the_designed_order_page_leaves_a_line_within_the_limit_as_it_was()
+{
+	$rows = pg_test_form_line_designed_rows(100, 100);
+
+	pg_assert_same(100, count($rows['order.item_forms'][5]), 'a form a piece');
+	pg_assert_same(1, count($rows['order.item_form_fields']['5100']), 'the last form holds its field alone');
+
+	$once = pg_test_form_line_designed_rows(130, 1, array('form_quantity_type' => 'One Form per Product'));
+	pg_assert_same(1, count($once['order.item_forms'][5]), 'one form speaks for the line');
+	pg_assert_same(1, count($once['order.item_form_fields']['5001']), 'and says nothing more');
+
+	pg_assert_same(array('order.item_forms' => array(), 'order.item_form_fields' => array()), pg_test_form_line_designed_rows(130, 0),
+		'an order that was asked nothing shows no form');
+}
+
+function test_the_designed_order_page_says_how_many_pieces_have_no_text()
+{
+	$each = 'One Form per Quantity';
+	$rows = pg_test_form_line_designed_rows(130, 100);
+	$last = end($rows['order.item_form_fields']['5100']);
+
+	pg_assert_same(100, count($rows['order.item_forms'][5]), 'no form for a piece nobody was asked about');
+	pg_assert_same('1', $last['__field_is_info'], 'an information field, which the item\'s form part draws');
+	pg_assert_same(pg_product_form_pieces_without_html($each, 130, 100), $last['__field_info_html'], 'the sentence of the other order pages');
+	pg_assert_same('', $last['__field_label'], 'without a label');
+	pg_assert_same(1, count($rows['order.item_form_fields']['5099']), 'on the last form only');
+
+	$few = pg_test_form_line_designed_rows(130, 2);
+	pg_assert_same($last, end($few['order.item_form_fields']['5100']), 'the last form drawn, whether or not it was answered');
+
+	$old = pg_test_form_line_designed_rows(130, 127);
+	pg_assert_same(pg_product_form_pieces_without_html($each, 130, 127), end($old['order.item_form_fields']['5127'])['__field_info_html'], 'the forms the older cart kept');
+
+	// Read through the item lists, with one piece answered and the product gone.
+	$items = array(array('id' => 5, 'product_id' => 7, 'qty' => 130, 'form_name' => '', 'form_quantity_type' => $each));
+	$data = array(array('form_field_id' => 41, 'name' => 'engraving', 'type' => 'standard', 'data' => 'ADA', 'quantity_number' => 1));
+	$parts = pg_sw_list_order_item_parts_rows($items, array(), array(5 => $data), array(), 'strval', 'strval');
+	pg_assert_same($last, end($parts['order.item_form_fields']['5100']), 'the sentence follows the answer that is left');
+}

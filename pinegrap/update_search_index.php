@@ -15,10 +15,6 @@
  *              2017–2026 Kodpen
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
-// This feature can take a long time to run for a large site,
-// so increase the allowed execution time for the PHP script.
-ini_set('max_execution_time', '9999');
-
 // This script is responsible for looping through necessary pages and files and storing the URL
 // and plain text content for each item in the database for full-text searching.
 
@@ -39,6 +35,10 @@ require_once(dirname(__FILE__) . '/includes/cron_start_wait.php');
 pg_cron_start_wait(dirname(__FILE__));
 
 include('init.php');
+
+// This feature can take a long time to run for a large site,
+// so increase the allowed execution time for the PHP script.
+pg_ini_set('max_execution_time', '9999');
 
 require_once(dirname(__FILE__) . '/get_page_content.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/document_text.php');
@@ -204,6 +204,10 @@ $search_index_carry = $search_index_state['carry'];
 // named for the pass's Site Log line.
 $index_failures = (int) ($search_index_carry['failures'] ?? 0);
 $index_failure_notes = (array) ($search_index_carry['failure_notes'] ?? array());
+
+// Files whose folder does not say who may open them leave the index first,
+// whatever this run then reads.
+pg_search_index_drop_beyond();
 
 // What the run is reading, for the Site Log line of a run that stops before
 // its end: a fatal error, an exit or redirect inside a page, a memory or time
@@ -1708,13 +1712,15 @@ $files = (($search_index_state['stage'] !== 'files') || $search_index_stopped ||
         files.id,
         files.name,
         files.folder AS folder_id,
-        " . pg_search_index_file_description_sql() . ",
+        files.attachment,
+        files.description,
         files.type,
         files.size
     FROM files
     LEFT JOIN folder ON files.folder = folder.folder_id
     WHERE
         (files.design = '0')
+        AND (files.attachment = '0')
         AND (folder.folder_archived = '0')
         AND (files.id > '" . (int) $search_index_state['after'] . "')
     ORDER BY files.id ASC");
@@ -1728,8 +1734,17 @@ if (($search_index_delta !== null) && !$search_index_stopped) {
     $files = db_items(pg_search_index_changed_files_sql());
 }
 
+$files = is_array($files) ? $files : array();
+$beyond_folder = pg_files_beyond_folder($files);
+
 // Loop through files in order to store content in database for searching.
 foreach ($files as $file) {
+    // A conversation's or a note's file, an ERP document: its folder does not
+    // say who may open it, so it is not in the index.
+    if (isset($beyond_folder[(int) $file['id']])) {
+        continue;
+    }
+
     $search_index_step = $search_index_item($file['id']);
 
     if ($search_index_step === 'stop') {

@@ -242,7 +242,13 @@ function pg_payment_stripe_cancel($order, $transaction_id)
 
 function pg_payment_stripe_notify($headers, $body)
 {
-    return pg_payment_stripe_notify_with($headers, $body, pg_payment_stripe_settings(), time());
+    // Stripe waits for the answer to its message: a read made for it is
+    // given up soon.
+    $http = function ($secret_key, $method, $path, $params, $idempotency_key) {
+        return pg_payment_stripe_request($secret_key, $method, $path, $params, $idempotency_key, 8);
+    };
+
+    return pg_payment_stripe_notify_with($headers, $body, pg_payment_stripe_settings(), time(), $http);
 }
 
 function pg_payment_stripe_charge_renewal($subscription)
@@ -255,9 +261,24 @@ function pg_payment_stripe_renewal_result($subscription, $sent)
     return pg_payment_stripe_renewal_result_with($subscription, $sent, pg_payment_stripe_settings(), 'pg_payment_stripe_request');
 }
 
+function pg_payment_stripe_renewal_payment($subscription, $number)
+{
+    return pg_payment_stripe_renewal_payment_with($subscription, $number, pg_payment_stripe_settings(), 'pg_payment_stripe_request');
+}
+
 function pg_payment_stripe_update_card($subscription)
 {
     return pg_payment_stripe_update_card_with($subscription, pg_payment_stripe_settings(), 'pg_payment_stripe_request', time());
+}
+
+function pg_payment_stripe_new_card($subscription)
+{
+    return pg_payment_stripe_new_card_with($subscription, pg_payment_stripe_settings(), 'pg_payment_stripe_request');
+}
+
+function pg_payment_stripe_new_card_result($subscription, $page)
+{
+    return pg_payment_stripe_new_card_result_with($subscription, $page, pg_payment_stripe_settings(), 'pg_payment_stripe_request');
 }
 
 function pg_payment_stripe_subscription_cancel($subscription)
@@ -789,16 +810,23 @@ function pg_payment_stripe_request_options($secret_key, $method, $path, $params,
  * @param string $path            /v1/...
  * @param array  $params
  * @param string $idempotency_key '' for none
+ * @param int    $timeout         seconds; 0 for the usual wait
  * @return array status (the HTTP status, 0 when Stripe was not reached),
  *               body (the decoded answer, null when it was not JSON),
  *               error (why Stripe was not reached), unsent (true when it was
  *               not reached and nothing had left the server)
  */
-function pg_payment_stripe_request($secret_key, $method, $path, $params, $idempotency_key)
+function pg_payment_stripe_request($secret_key, $method, $path, $params, $idempotency_key, $timeout = 0)
 {
     // pg_curl_run() adds the proxy, the user agent and the TLS settings;
     // Stripe's host is fixed, so no address check.
     $request = pg_payment_stripe_request_options($secret_key, $method, $path, $params, $idempotency_key);
+
+    if ($timeout > 0) {
+        $request['options']['timeout'] = $timeout;
+        $request['options']['connect_timeout'] = min($timeout, $request['options']['connect_timeout']);
+    }
+
     $call = pg_curl_run($request['method'], $request['url'], $request['options']);
 
     if (($call['status'] === 0) && ($call['error'] !== '')) {
@@ -2766,6 +2794,96 @@ function pg_payment_stripe_renewal_result_with($subscription, $sent, $settings, 
 }
 
 /**
+ * What does not fit when a PaymentIntent is named as a subscription's renewal.
+ * One the staff made on Stripe's screen names no subscription; one that names
+ * another subscription or an order is not this renewal's. Pure.
+ *
+ * @param array  $intent   payment_method and latest_charge expanded
+ * @param int    $id       the subscription's id
+ * @param string $customer the Customer the subscription is charged to
+ * @param int    $amount   hundredths
+ * @param string $currency lowercase
+ * @return array pg_payment_renewal_misfit()'s arguments; empty when it fits
+ */
+function pg_payment_stripe_renewal_misfit($intent, $id, $customer, $amount, $currency)
+{
+    $metadata = (isset($intent['metadata']) && is_array($intent['metadata'])) ? $intent['metadata'] : array();
+    $of = $intent['customer']['id'] ?? ($intent['customer'] ?? '');
+    $paid_in = strtolower(is_scalar($intent['currency'] ?? null) ? (string) $intent['currency'] : '');
+    $charge = (isset($intent['latest_charge']) && is_array($intent['latest_charge'])) ? $intent['latest_charge'] : array();
+
+    if (!is_string($of) || ($of !== $customer) || isset($metadata['order_id'])
+        || (isset($metadata['subscription_id']) && ((string) $metadata['subscription_id'] !== (string) $id))) {
+        return array('customer');
+    }
+
+    $money = array(
+        array((int) pg_payment_stripe_hundredths($intent['amount'] ?? 0, $paid_in), strtoupper($paid_in)),
+        array((int) $amount, strtoupper($currency)),
+    );
+
+    if ($paid_in !== $currency) {
+        return array('currency', $money[0], $money[1]);
+    }
+
+    if ((int) ($intent['amount'] ?? -1) !== pg_payment_stripe_amount($amount, $currency)) {
+        return array('amount', $money[0], $money[1]);
+    }
+
+    if (($intent['status'] ?? '') !== 'succeeded') {
+        return array('status');
+    }
+
+    return !empty($charge['amount_refunded']) ? array('refunded') : array();
+}
+
+/**
+ * The PaymentIntent with a number the staff read on Stripe's screen, when it
+ * paid a renewal of this subscription.
+ *
+ * @param array    $subscription pg_subscription_driver_row()
+ * @param string   $number       pi_...
+ * @param array    $settings
+ * @param callable $http
+ * @return array an answer: paid, a misfit (pg_payment_renewal_misfit()), or
+ *               unclear when Stripe did not answer
+ */
+function pg_payment_stripe_renewal_payment_with($subscription, $number, $settings, $http)
+{
+    $subscription = is_array($subscription) ? $subscription : array();
+    $card = pg_payment_stripe_card_ref_parts($subscription['card_ref'] ?? '');
+    $id = (int) ($subscription['id'] ?? 0);
+    $amount = (int) ($subscription['amount'] ?? 0);
+    $currency = strtolower(trim((string) ($subscription['currency'] ?? '')));
+    $currency = ($currency !== '') ? $currency : $settings['currency'];
+
+    if (($card === null) || ($settings['secret_key'] === '') || ($id <= 0)) {
+        return pg_payment_stripe_renewal_unclear($id, '', '');
+    }
+
+    if (preg_match('/^pi_[A-Za-z0-9]{1,80}$/D', (string) $number) !== 1) {
+        return pg_payment_renewal_misfit('unknown');
+    }
+
+    $call = pg_payment_stripe_call($http, $settings, 'GET', '/v1/payment_intents/' . $number, array('expand' => array('payment_method', 'latest_charge')));
+
+    if (!$call['ok']) {
+        return ($call['status'] === 404) ? pg_payment_renewal_misfit('unknown') : pg_payment_stripe_renewal_unclear($id, $call['message'], $call['code']);
+    }
+
+    $intent = $call['body'];
+    $misfit = pg_payment_stripe_renewal_misfit($intent, $id, $card[0], $amount, $currency);
+
+    if ($misfit !== array()) {
+        return pg_payment_renewal_misfit(...$misfit);
+    }
+
+    $intent['metadata'] = array('subscription_id' => (string) $id);
+
+    return pg_payment_stripe_renewal_intent_answer($intent, $id, pg_payment_stripe_amount($amount, $currency), $currency, $amount);
+}
+
+/**
  * A renewal the card holder must confirm: the intent Stripe refused off-session
  * is confirmed again with a return address, which gives the confirmation page.
  *
@@ -2863,6 +2981,121 @@ function pg_payment_stripe_update_card_with($subscription, $settings, $http, $no
     }
 
     return array('success' => true, 'status' => 'redirect', 'redirect_url' => $url);
+}
+
+/**
+ * Stripe's page where the customer enters a card for a subscription another
+ * service charged until now: a Customer is made, and Checkout in setup mode
+ * keeps the card for it. The SetupIntent of that mode is for off-session use,
+ * so the bank confirms the card now and Stripe shows the customer that later
+ * payments are taken without them.
+ *
+ * @param array    $subscription pg_subscription_driver_row(), order, return_url
+ * @param array    $settings
+ * @param callable $http
+ * @return array an answer: redirect to Stripe's page, state.page its session
+ */
+function pg_payment_stripe_new_card_with($subscription, $settings, $http)
+{
+    $subscription = is_array($subscription) ? $subscription : array();
+    $id = (int) ($subscription['id'] ?? 0);
+
+    if (($settings['secret_key'] === '') || ($id <= 0)) {
+        return pg_payment_failure(lang('This payment method is not available.'));
+    }
+
+    $order = (isset($subscription['order']) && is_array($subscription['order'])) ? $subscription['order'] : array();
+    $failed = function ($call) {
+        // Asking for a page charges nothing: never unclear.
+        return pg_payment_failure(($call['message'] !== '') ? $call['message'] : lang('The payment service could not be reached.'), array('message' => $call['message'], 'code' => $call['code']) + pg_payment_stripe_keys_raw($call));
+    };
+    $customer = array('metadata' => array('subscription_id' => (string) $id));
+    $user_id = (int) ($subscription['user_id'] ?? 0);
+
+    if ($user_id > 0) {
+        $customer['metadata']['user_id'] = (string) $user_id;
+    }
+
+    $email = pg_payment_stripe_order_value($order, 'billing_email_address');
+    $name = trim(pg_payment_stripe_order_value($order, 'billing_first_name') . ' ' . pg_payment_stripe_order_value($order, 'billing_last_name'));
+
+    if ($email !== '') {
+        $customer['email'] = $email;
+    }
+
+    if ($name !== '') {
+        $customer['name'] = $name;
+    }
+
+    // No idempotency key: each opening is a page of its own, as one that was
+    // used cannot be opened again.
+    $made = pg_payment_stripe_call($http, $settings, 'POST', '/v1/customers', $customer);
+    $customer_id = (isset($made['body']['id']) && is_string($made['body']['id'])) ? $made['body']['id'] : '';
+
+    if (!$made['ok'] || (preg_match('/^cus_[A-Za-z0-9]{1,100}$/', $customer_id) !== 1)) {
+        return $failed($made);
+    }
+
+    $return_url = pg_payment_stripe_subscription_return_url($subscription);
+    $metadata = array('subscription_id' => (string) $id, 'new_card' => '1');
+    $call = pg_payment_stripe_call($http, $settings, 'POST', '/v1/checkout/sessions', array(
+        'mode'                 => 'setup',
+        'customer'             => $customer_id,
+        'payment_method_types' => pg_payment_stripe_method_types((string) ($subscription['currency'] ?? ''), $settings, true),
+        'success_url'          => $return_url,
+        'cancel_url'           => $return_url,
+        'locale'               => pg_payment_stripe_checkout_locale($settings['locale']),
+        'metadata'             => $metadata,
+        'setup_intent_data'    => array('metadata' => $metadata),
+    ));
+    $url = (isset($call['body']['url']) && is_string($call['body']['url'])) ? $call['body']['url'] : '';
+    $page = (isset($call['body']['id']) && is_string($call['body']['id'])) ? $call['body']['id'] : '';
+
+    if (!$call['ok'] || (preg_match('#^https://[^\s/]+#i', $url) !== 1) || (preg_match('/^cs_[A-Za-z0-9_]{1,97}$/', $page) !== 1)) {
+        return $failed($call);
+    }
+
+    return array('success' => true, 'status' => 'redirect', 'redirect_url' => $url, 'state' => array('page' => $page));
+}
+
+/**
+ * What became of the page pg_payment_stripe_new_card_with() opened, read from
+ * Stripe: the session must be this subscription's and its SetupIntent must
+ * have kept a card for off-session charges.
+ *
+ * @param array    $subscription
+ * @param string   $page     the session's id
+ * @param array    $settings
+ * @param callable $http
+ * @return array an answer: saved with card_ref, none, or a failure when
+ *               Stripe did not say
+ */
+function pg_payment_stripe_new_card_result_with($subscription, $page, $settings, $http)
+{
+    if (preg_match('/^cs_[A-Za-z0-9_]{1,97}$/', (string) $page) !== 1) {
+        return array('success' => true, 'status' => 'none');
+    }
+
+    $call = pg_payment_stripe_call($http, $settings, 'GET', '/v1/checkout/sessions/' . $page, array('expand' => array('setup_intent.payment_method')));
+
+    if (!$call['ok']) {
+        // A session these keys do not know keeps no card for them.
+        return ($call['code'] === 'resource_missing')
+            ? array('success' => true, 'status' => 'none')
+            : pg_payment_failure(($call['message'] !== '') ? $call['message'] : lang('The payment service could not be reached.'), array('message' => $call['message'], 'code' => $call['code']));
+    }
+
+    $session = $call['body'];
+    $intent = (isset($session['setup_intent']) && is_array($session['setup_intent'])) ? $session['setup_intent'] : array();
+    $card_ref = pg_payment_stripe_setup_card_ref($intent);
+
+    if (($card_ref === '') || ((string) ($session['metadata']['subscription_id'] ?? '') !== (string) (int) ($subscription['id'] ?? 0))) {
+        return array('success' => true, 'status' => 'none');
+    }
+
+    $last4 = $intent['payment_method']['card']['last4'] ?? '';
+
+    return array('success' => true, 'status' => 'saved', 'card_ref' => $card_ref, 'card_last4' => is_string($last4) ? $last4 : '');
 }
 
 /**
@@ -3030,6 +3263,46 @@ function pg_payment_stripe_event_renewal($object)
 }
 
 /**
+ * What an order keeps of the card a setup_intent.succeeded message reports.
+ * The message names the payment method by its id alone, so it is read once;
+ * a read that fails leaves the card saved and gives a line for the log.
+ *
+ * @param array         $intent   the event's SetupIntent, which kept its card
+ * @param array         $settings pg_payment_stripe_settings()
+ * @param callable|null $http     null: nothing is read
+ * @return array details (pg_payment_stripe_card_details(), empty when not
+ *               known), log (lines)
+ */
+function pg_payment_stripe_saved_card_details($intent, $settings, $http)
+{
+    $method = $intent['payment_method'];
+
+    if (is_array($method)) {
+        return array('details' => pg_payment_stripe_card_details($intent), 'log' => array());
+    }
+
+    if ($http === null) {
+        return array('details' => array(), 'log' => array());
+    }
+
+    $reason = pg_payment_no_keys_message();
+
+    if ((string) ($settings['secret_key'] ?? '') !== '') {
+        $call = pg_payment_stripe_call($http, $settings, 'GET', '/v1/payment_methods/' . $method);
+
+        if ($call['ok'] && isset($call['body']['id']) && ($call['body']['id'] === $method)) {
+            return array('details' => pg_payment_stripe_card_details(array('payment_method' => $call['body'])), 'log' => array());
+        }
+
+        $reason = ($call['message'] !== '') ? $call['message'] : 'HTTP ' . $call['status'];
+    }
+
+    return array('details' => array(), 'log' => array(pg_log_lang(array(
+        'string' => 'The card was saved, but its last four digits could not be read from Stripe ({var:1}: {var:2}).',
+        'vars'   => array($method, $reason)))));
+}
+
+/**
  * A message Stripe sent to payment_callback.php?driver=stripe. Only a
  * message signed with the endpoint's secret is read. Five events are
  * answered; the callback decides what the store does with each
@@ -3073,11 +3346,13 @@ function pg_payment_stripe_event_renewal($object)
  * @param string $body     the raw body
  * @param array  $settings pg_payment_stripe_settings()
  * @param int    $now      unix time
+ * @param callable|null $http reads the digits of a saved card, which the
+ *                         message lacks; null leaves them out
  * @return array an answer; order_reference is the order id from the
  *               metadata, or the PaymentIntent's id the order keeps as its
  *               transaction id
  */
-function pg_payment_stripe_notify_with($headers, $body, $settings, $now)
+function pg_payment_stripe_notify_with($headers, $body, $settings, $now, $http = null)
 {
     $header = (is_array($headers) && isset($headers['stripe-signature']) && is_string($headers['stripe-signature'])) ? $headers['stripe-signature'] : '';
     $secret = isset($settings['webhook_secret']) ? (string) $settings['webhook_secret'] : '';
@@ -3199,6 +3474,22 @@ function pg_payment_stripe_notify_with($headers, $body, $settings, $now)
             );
 
         case 'setup_intent.succeeded':
+            $subscription_id = (isset($object['metadata']['subscription_id']) && is_scalar($object['metadata']['subscription_id'])) ? trim((string) $object['metadata']['subscription_id']) : '';
+
+            // A card entered to bring a subscription over from another
+            // service (pg_payment_stripe_new_card_with()): the store reads
+            // the page itself before it moves anything.
+            if (!empty($object['metadata']['new_card']) && (preg_match('/^[1-9][0-9]{0,9}$/', $subscription_id) === 1) && (pg_payment_stripe_setup_card_ref($object) !== '')) {
+                return array(
+                    'success'         => true,
+                    'status'          => 'saved',
+                    'transaction_id'  => $text('id'),
+                    'order_reference' => 'subscription-' . $subscription_id,
+                    'card_ref'        => pg_payment_stripe_setup_card_ref($object),
+                    'raw'             => $raw + array('new_card' => (int) $subscription_id),
+                );
+            }
+
             $metadata = array('order_id' => '', 'reference_code' => '', 'currency' => '');
 
             foreach ($metadata as $name => $value) {
@@ -3211,13 +3502,15 @@ function pg_payment_stripe_notify_with($headers, $body, $settings, $now)
                 return $ignored;
             }
 
-            return array(
+            $card = pg_payment_stripe_saved_card_details($object, $settings, $http);
+
+            return $card['details'] + array(
                 'success'         => true,
                 'status'          => 'saved',
                 'transaction_id'  => $text('id'),
                 'order_reference' => $metadata['order_id'],
                 'card_ref'        => $card_ref,
-                'log'             => array(pg_log_lang(array('string' => 'Stripe reports that a card was saved without a payment ({var:1})', 'vars' => array($text('id'))))),
+                'log'             => array_merge(array(pg_log_lang(array('string' => 'Stripe reports that a card was saved without a payment ({var:1})', 'vars' => array($text('id'))))), $card['log']),
                 'raw'             => array('currency' => strtoupper($metadata['currency']), 'reference_code' => $metadata['reference_code']) + $raw,
             );
 

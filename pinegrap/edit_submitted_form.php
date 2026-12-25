@@ -20,6 +20,13 @@ include('init.php');
 $user = validate_user();
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
 
+// A file over post_max_size arrives as an empty body, the record's id gone with
+// it. A site's record page has no screen of the panel to go back to: the
+// limit is named, and the browser's Back fills the form in again.
+if (!empty($_GET['form_item_view_page_id'])) {
+    pg_upload_refuse_discarded_body();
+}
+
 // Stop early when the screen is opened without an existing record (stale
 // link, hand-typed URL, row deleted meanwhile, an id sent as an array): a
 // "not found" screen instead of PHP notices from the unchecked row below or
@@ -118,6 +125,14 @@ if (
 ) {
     // remember that the user is not a submitted forms manager for this form (we will use this later)
     $submitted_forms_manager = FALSE;
+
+    // The finish pressed twice: the first press completed the record, whose
+    // sender may not edit it now, and opened the payment of its fee.
+    if (isset($_POST['complete_button']) && $complete && ((int) $submitter_id === (int) $user['id'])) {
+        validate_token_field();
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_finish.php');
+        pg_form_finish_pay_again($custom_form_page_id, $id, $reference_code);
+    }
     
     // If there is a form_item_view_page_id submitted in the post
     if (!empty($_POST['form_item_view_page_id'])) {
@@ -192,7 +207,9 @@ if (!$_POST) {
             form_editor_user.user_username as form_editor_username,
             contacts.member_id,
             contacts.id as contact_id,
-            TRIM(CONCAT_WS(' ', contacts.first_name, contacts.last_name)) as contact_name,
+            contacts.first_name AS contact_first_name,
+            contacts.last_name AS contact_last_name,
+            contacts.business_country AS contact_country,
             submitted_user.user_username as submitted_username,
             forms.submitted_timestamp,
             last_modified_user.user_username as last_modified_username,
@@ -227,7 +244,7 @@ if (!$_POST) {
     $form_editor_username = $row['form_editor_username'];
     $member_id = $row['member_id'];
     $contact_id = (int) $row['contact_id'];
-    $contact_name = (string) $row['contact_name'];
+    $contact_name = pg_person_name($row['contact_first_name'], $row['contact_last_name'], $row['contact_country']);
     $submitted_username = $row['submitted_username'];
     $submitted_timestamp = $row['submitted_timestamp'];
     $last_modified_username = $row['last_modified_username'];
@@ -464,6 +481,10 @@ if (!$_POST) {
     // e-mails did not go (pg_cf_address_limit_outcome()).
     $address_limit_note = $submitted_forms_manager ? pg_cf_address_limit_note($id, $reference_code) : '';
 
+    // The day a form finished in a second sitting was first saved.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_finish.php');
+    $first_saved = $submitted_forms_manager ? pg_form_finish_first_saved($id, $reference_code) : 0;
+
     // The submission's application programme entry: eligibility and the
     // note that lets a not eligible one in (includes/fn/application_programs.php).
     $output_application = $submitted_forms_manager ? pg_application_entry_card($id) : array('card' => '', 'form' => '');
@@ -588,6 +609,7 @@ if (!$_POST) {
                                 . $output_payment
                                 . (($address_limit_note !== '') ? pg_submitted_form_status_row(lang('Automatic e-mails'), h($address_limit_note)) : '')
                                 . pg_submitted_form_status_row(lang('Submitted Date'), get_relative_time(array('timestamp' => $submitted_timestamp)) . $submitted_username)
+                                . (($first_saved > 0) ? pg_submitted_form_status_row(lang('First Saved'), get_relative_time(array('timestamp' => $first_saved))) : '')
                                 . pg_submitted_form_status_row(lang('Last Modified Date'), get_relative_time(array('timestamp' => $last_modified_timestamp)) . $last_modified_username) . '
                                         </dl>'
                                 . (($output_summary_buttons !== '') ? '
@@ -776,6 +798,20 @@ if (!$_POST) {
             
             header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path(($_POST['form_list_view_send_to'] ?? '')));
             
+        // else somebody who does not manage the form deleted it on the site and
+        // the address named no list: the panel's list is closed to them, so
+        // they go to a list the record was opened from, else to the home page
+        } elseif (!$submitted_forms_manager) {
+            $liveform->remove_form();
+            $deleted_list = pg_submitted_form_deleted_list_page($_POST['form_item_view_page_id']);
+
+            if ($deleted_list['page_id'] > 0) {
+                $liveform_form_list_view = $deleted_list['classic'] ? new liveform('form_list_view', $deleted_list['page_id']) : new liveform('form_list_view');
+                $liveform_form_list_view->add_notice(lang('The submitted form has been deleted.'));
+            }
+
+            go(PATH . (($deleted_list['page_id'] > 0) ? encode_url_path(get_page_name($deleted_list['page_id'])) : ''));
+
         // else forward user to view submitted forms in backend
         } else {
             $liveform->remove_form();
@@ -816,8 +852,8 @@ if (!$_POST) {
             // if a username was entered, then validate username
             } elseif ($liveform->get_field_value('form_editor_username') != '') {
                 // try to find a user with the username that was entered for the form editor
-                $query = "SELECT user_id FROM user WHERE user_username = ?";
-                $result = db_q($query, array((string) $liveform->get_field_value('form_editor_username'))) or output_error('Query failed.');
+                $query = "SELECT user_id FROM user WHERE " . pg_email_address_sql('user_username', $liveform->get_field_value('form_editor_username'));
+                $result = db_q($query, array()) or output_error('Query failed.');
                 
                 // if a user was found, then prepare SQL for updating form editor
                 if (mysqli_num_rows($result) > 0) {
@@ -871,7 +907,6 @@ if (!$_POST) {
                 AND (type != 'information')
              ORDER BY sort_order");
 
-        $site_rule_kinds = pg_coll_field_kinds((int) $page_id);
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
 
@@ -897,6 +932,8 @@ if (!$_POST) {
         foreach (db_items("SELECT form_field_id, data FROM form_data WHERE form_id = '" . (int) $id . "' ORDER BY id") as $stored_row) {
             $stored_answers[(int) $stored_row['form_field_id']][] = (string) $stored_row['data'];
         }
+
+        $site_rule_kinds = $submitted_forms_manager ? array() : pg_reference_visitor_kinds(pg_coll_field_kinds((int) $page_id), $stored_answers);
 
         // Who the save loop below lets write an office use only field.
         $office_use_only_access = (
@@ -1007,6 +1044,8 @@ if (!$_POST) {
             // A visitor's edit from a form item view page is held to the site
             // form's maximum length, pattern and option list; the forms'
             // managers are not, as with the site form's visitor rules.
+            // A reference names a record the site shows them, or one the
+            // record holds already.
             if (!$submitted_forms_manager) {
                 pg_submitted_form_check_site_rules($liveform, $field, $site_rule_kinds,
                     pg_submitted_form_option_values($field['id']),
@@ -1021,7 +1060,7 @@ if (!$_POST) {
         $replaced_rows = pg_coll_rows_screen_keep($liveform, $page_id, $id, $office_use_only_access);
         pg_coll_rows_screen_check($liveform, $page_id, (string) $id,
             ($new_complete == 1) || ($pressed_button === 'save_button'),
-            $office_use_only_access);
+            $office_use_only_access, !$submitted_forms_manager);
 
         // If hooks are enabled and visitor is editing this form from a form item view page,
         // and there is hook code, then run it.
@@ -1049,6 +1088,17 @@ if (!$_POST) {
             if ($application_refusal !== '') {
                 $liveform->add_error(h($application_refusal));
             }
+        }
+
+        // The sender's own first finish of a draft (includes/fn/form_finish.php)
+        // is checked, gives and is charged as a form sent in one go.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_finish.php');
+        $finish = null;
+
+        if (!$complete && $new_complete && pg_form_finish_by_sender($submitted_forms_manager, $user['id'], $submitter_id)) {
+            $finish = pg_form_finish_check($liveform,
+                array('page_id' => $custom_form_page_id, 'id' => $id, 'reference_code' => $reference_code, 'user_id' => $submitter_id),
+                $fields, $untouched_answers, $rule_hidden);
         }
 
         // if an error does not exist
@@ -1079,6 +1129,11 @@ if (!$_POST) {
                     $replaced_changes[] = pg_submitted_form_replaced_item($field, array(pg_coll_rows_stored($id, $field['id'])), 'rows');
                 }
             }
+
+            // The folder the stored choice files the uploads in, and the files
+            // this save stores: they follow the choice once it is written.
+            $option_folder = pg_submitted_form_option_folder($id, $page_id);
+            $stored_uploads = array();
 
             // Whether this save is the one that completes the record.
             $completed_now = $new_complete && pg_submitted_form_take_complete($id);
@@ -1125,6 +1180,7 @@ if (!$_POST) {
                                     continue;
                                 }
 
+                                $stored_uploads[] = $file_id;
                                 $files_changed[] = $field['id'];
                                 $replaced_changes[] = pg_submitted_form_replaced_file($field, $liveform->get_field_value($field['id'] . '_opened'), pg_submitted_form_stored_file($id, $field['id']));
 
@@ -1193,6 +1249,8 @@ if (!$_POST) {
                 }
             }
 
+            pg_submitted_form_files_follow_option($id, $page_id, $option_folder, $stored_uploads);
+
             if ($restore_revision) {
                 pg_record_revision_restore_files($id, $page_id, $restore_revision, $files_changed);
             }
@@ -1219,9 +1277,25 @@ if (!$_POST) {
             if ($completed_now) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
 
-                pg_submitted_form_completed_actions($custom_form_page_id, $id, $contact_id);
+                $finish = ($finish !== null) ? pg_form_finish($custom_form_page_id, $id, $finish) : null;
+
+                if ($finish === null) {
+                    pg_form_status_keep($id, $reference_code, 0, 1);
+                }
+
+                pg_submitted_form_completed_actions($custom_form_page_id, $id, $contact_id, $finish);
+
+                // Finished by its sender: staff find it in the bell, as a
+                // form sent in one go.
+                if (!$submitted_forms_manager) {
+                    create_notification(array('action' => 'form_submited', 'type' => 'success', 'form_id' => $id, 'title' => $reference_code, 'user' => ''));
+                }
             }
             
+            if (!$new_complete) {
+                pg_form_status_keep($id, $reference_code, $complete, 0);
+            }
+
             log_activity(lang(array('string'=>'submitted form (form name: {var:1}, reference code: {var:2}) was modified','vars'=>array($form_name,$reference_code))), $_SESSION['sessionusername']);
 
             // Saved complete by someone who may edit the form's records: its
@@ -1230,6 +1304,24 @@ if (!$_POST) {
             // site's engine credit.
             if ($submitted_forms_manager && $new_complete) {
                 pg_tr_records_saved($custom_form_page_id, $user['id']);
+            }
+
+            // The sender pays the fee of the form next; what the save could
+            // not keep is said when they come back to the record.
+            if (!$submitted_forms_manager && ($finish !== null) && ($finish['fee'] !== null)) {
+                $liveform->remove_form();
+                $liveform_form_item_view = new liveform('form_item_view');
+
+                foreach ($save_warnings as $save_warning) {
+                    $liveform_form_item_view->add_warning($save_warning);
+                }
+
+                if ($completed_now) {
+                    pg_form_finish_pay($custom_form_page_id, $id, $reference_code, $finish);
+                }
+
+                // Finished on another screen meanwhile.
+                pg_form_finish_pay_again($custom_form_page_id, $id, $reference_code);
             }
 
             // The notice for the button that was clicked; a save posted with
@@ -1318,6 +1410,14 @@ if (!$_POST) {
             // errors where it was posted from; this screen shows them itself
             // and keeps the page to go back to.
             if (!empty($_POST['form_item_view_page_id']) && (isset($_POST['send_to']) == TRUE) && ($_POST['send_to'] != '')) {
+                // The files chosen on the form that goes back are lost with
+                // this request.
+                $files_again = pg_cf_files_again_message($fields, $_FILES, $liveform->field_error_texts());
+
+                if ($files_again !== '') {
+                    $liveform->add_warning($files_again);
+                }
+
                 header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path(($_POST['send_to'] ?? '')));
                 
             // else forward user to edit submitted form in backend

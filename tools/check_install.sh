@@ -16,8 +16,11 @@
 # every screen of the main menu once, and fails on a fatal error
 # (panel_smoke() below, tools/panel_smoke.php).
 #
+# With DESIGN_DATABASE set to a second, empty database of the same user it also
+# installs a new site with a design template there (design_install() below).
+#
 # CI runs it once per database server (.github/workflows/install-check.yml),
-# the panel smoke on one of them.
+# the panel smoke and the design template on one of them each.
 # Locally: start a server, create an empty database and a user for it, then
 #
 #   PANEL_SMOKE=1 DB_HOST=127.0.0.1 DB_USERNAME=pinegrap DB_PASSWORD=pinegrap \
@@ -77,9 +80,19 @@ echo "Database server: $SERVER_VERSION"
 echo "Starter site:    $STARTER"
 echo "Expected:        $EXPECTED"
 
+# The first value a query gives on the database being installed, '' when it fails.
+db_answer() {
+	php -r 'mysqli_report(MYSQLI_REPORT_OFF); $c = @mysqli_connect($argv[1], $argv[2], $argv[3], $argv[4]); $r = $c ? @mysqli_query($c, $argv[5]) : false; $row = $r ? mysqli_fetch_row($r) : null; echo $row ? $row[0] : "";' "$DB_HOST" "$DB_USERNAME" "$DB_PASSWORD" "$DATABASE" "$1"
+}
+
 token_from() {
 	grep -oE 'name="token" value="[^"]+"' "$1" | head -1 | sed -E 's/.*value="([^"]+)".*/\1/' || true
 }
+
+# What design_install() posts beside the fields of every installation, and the
+# database it installs into.
+EXTRA=()
+DATABASE="$DB_DATABASE"
 
 # One installation: the form is posted, and as long as the answer asks for the next step of
 # loading the starter site it is posted again with the id of that load.
@@ -92,7 +105,9 @@ install_once() {
 
 	# The installer only runs against a config file without connection details; the
 	# second run replaces the first one's tables, as a reinstallation does.
-	printf '<?php ?>' > "$WEB_ROOT/data/config.php"
+	if [ "$label" != "design" ]; then
+		printf '<?php ?>' > "$WEB_ROOT/data/config.php"
+	fi
 	rm -f "$WEB_ROOT/data/temp/upgrade_last.json" "$WEB_ROOT/data/temp/upgrade_running.json"
 
 	curl -fsS -c "$cookies" "$BASE_URL/pinegrap/install/" > "$form"
@@ -115,7 +130,7 @@ install_once() {
 			-d "db_host=$DB_HOST" \
 			-d "db_username=$DB_USERNAME" \
 			-d "db_password=$DB_PASSWORD" \
-			-d "db_database=$DB_DATABASE" \
+			-d "db_database=$DATABASE" \
 			-d "admin_username=admin" \
 			-d "admin_password=Check-Install-2026" \
 			-d "admin_confirm_password=Check-Install-2026" \
@@ -126,6 +141,7 @@ install_once() {
 			-d "send_email=false" \
 			-d "reinstall_software=1" \
 			${restore_id:+-d "restore_id=$restore_id"} \
+			"${EXTRA[@]}" \
 			"$BASE_URL/pinegrap/install/" > "$answer"
 
 		restore_id="$(grep -oE 'pg_install_stream_continue\("[^"]+"\)' "$answer" | head -1 | sed -E 's/.*\("([^"]+)"\).*/\1/' || true)"
@@ -147,7 +163,7 @@ install_once() {
 	grep -oE 'pg_install_stream_step\([^;]*' "$answer" | sed -E 's/^pg_install_stream_step\(//' > "$WORK/steps_$label.txt" || true
 
 	local version
-	version="$(php -r 'mysqli_report(MYSQLI_REPORT_OFF); $c = @mysqli_connect($argv[1], $argv[2], $argv[3], $argv[4]); $r = $c ? @mysqli_query($c, "SELECT version FROM config") : false; $row = $r ? mysqli_fetch_row($r) : null; echo $row ? $row[0] : "";' "$DB_HOST" "$DB_USERNAME" "$DB_PASSWORD" "$DB_DATABASE")"
+	version="$(db_answer "SELECT version FROM config")"
 
 	if grep -q '"error", [0-9]*)$' "$WORK/steps_$label.txt" || [ "$version" != "$EXPECTED" ] || ! grep -q 'The installation is complete' "$WORK/steps_$label.txt"; then
 		echo "FAIL ($label): the database is at '${version:-nothing}', expected $EXPECTED." >&2
@@ -166,13 +182,72 @@ install_once() {
 	# installer wrote but PHP cannot parse (a password with a quote in it) would still pass.
 	# The site only works when the file runs and names the database it was given.
 	if ! php -r 'include $argv[1]; exit(((DB_HOST === $argv[2]) && (DB_USERNAME === $argv[3]) && (DB_PASSWORD === $argv[4]) && (DB_DATABASE === $argv[5])) ? 0 : 1);' \
-		"$WEB_ROOT/data/config.php" "$DB_HOST" "$DB_USERNAME" "$DB_PASSWORD" "$DB_DATABASE" > /dev/null 2>&1; then
+		"$WEB_ROOT/data/config.php" "$DB_HOST" "$DB_USERNAME" "$DB_PASSWORD" "$DATABASE" > /dev/null 2>&1; then
 		echo "FAIL ($label): data/config.php does not run, or does not hold the database it was given." >&2
 		php -l "$WEB_ROOT/data/config.php" >&2 || true
 		return 1
 	fi
 
 	echo "OK ($label): $(wc -l < "$WORK/steps_$label.txt") steps, the database is at $version."
+}
+
+# A new site with the Online Store template, for a shop in Australia, while
+# data/config.php already names the database and the database is still empty:
+# the template is read before the first table is there. The browser builds the
+# layouts of the template's widgets; here each is a root with one text, of the
+# kinds the installation screen lists. The second request then writes the
+# design, and the site must speak its country's tax word and calling code.
+design_install() {
+	local starters key design
+	DATABASE="$DESIGN_DATABASE"
+
+	if [ "$(db_answer "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()")" != "0" ]; then
+		echo "FAIL (design): the database $DESIGN_DATABASE is not empty, or cannot be read." >&2
+		return 1
+	fi
+
+	php -r 'echo "<?php\n"; foreach (array("DB_HOST", "DB_USERNAME", "DB_PASSWORD", "DB_DATABASE") as $i => $name) { echo "define(" . var_export($name, true) . ", " . var_export($argv[$i + 1], true) . ");\n"; }' \
+		"$DB_HOST" "$DB_USERNAME" "$DB_PASSWORD" "$DATABASE" > "$WEB_ROOT/data/config.php"
+
+	# The built-in server's opcache keeps the last config.php for two seconds.
+	sleep 3
+
+	curl -fsS "$BASE_URL/pinegrap/install/" > "$WORK/design_form.html"
+	starters="$(php -r '
+		$html = (string) file_get_contents($argv[1]);
+		$card = preg_match("/<[^>]*data-design=\"pinegrap-store\"[^>]*>/", $html, $m) ? $m[0] : "";
+		$kinds = preg_match("/data-kinds=\"([^\"]*)\"/", $card, $m) ? json_decode(html_entity_decode($m[1], ENT_QUOTES), true) : null;
+		$trees = array();
+		foreach ((array) $kinds as $kind) {
+			$trees[$kind] = array("id" => "root", "type" => "root", "props" => new stdClass(), "children" => array(
+				array("id" => "n1", "type" => "semantic", "props" => array("tag" => "p", "text" => "VAT"), "children" => array())));
+		}
+		echo $trees ? json_encode($trees) : "";' "$WORK/design_form.html")"
+
+	if [ -z "$starters" ]; then
+		echo "FAIL (design): the installation screen lists no Online Store template with its widgets." >&2
+		return 1
+	fi
+
+	EXTRA=(-d "design_template=pinegrap-store" --data-urlencode "design_template_starters=$starters" -d "install_country=AU")
+	install_once design || return 1
+
+	key="$(grep -oE 'data-key=[\\]*"[a-f0-9]{32}' "$WORK/answer_design.html" | head -1 | grep -oE '[a-f0-9]{32}$' || true)"
+	design="$(curl -sS -m 300 -d "key=$key" "$BASE_URL/pinegrap/install/?install_action=design_template")"
+
+	if ! printf '%s' "$design" | grep -q '"ok":true'; then
+		echo "FAIL (design): the design template was not written: $(printf '%s' "$design" | head -c 500)" >&2
+		return 1
+	fi
+
+	if [ "$(db_answer "SELECT erp_tax_name FROM config")" != "GST" ] \
+		|| ! curl -fsS "$BASE_URL/" -o "$WORK/design_home.html" \
+		|| ! grep -q 'tel:+61' "$WORK/design_home.html"; then
+		echo "FAIL (design): the shop has no tax word or calling code of its country, or its home page does not open." >&2
+		return 1
+	fi
+
+	echo "OK (design): $(db_answer "SELECT COUNT(*) FROM page") pages from the Online Store template."
 }
 
 # The size of a file in bytes, 0 when it is not there.
@@ -259,4 +334,8 @@ install_once reinstall
 # would repeat the same PHP.
 if [ "${PANEL_SMOKE:-}" = "1" ]; then
 	panel_smoke
+fi
+
+if [ -n "${DESIGN_DATABASE:-}" ]; then
+	design_install
 fi

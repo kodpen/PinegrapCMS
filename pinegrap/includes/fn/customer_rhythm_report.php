@@ -370,13 +370,13 @@ function pg_customer_rhythm_may_read($user)
  */
 function pg_customer_rhythm_name($record)
 {
-    $contact = trim((string) ($record['contact_first_name'] ?? '') . ' ' . (string) ($record['contact_last_name'] ?? ''));
+    $contact = pg_person_name($record['contact_first_name'] ?? '', $record['contact_last_name'] ?? '');
 
     if ($contact !== '') {
         return $contact;
     }
 
-    $billing = trim((string) ($record['billing_first_name'] ?? '') . ' ' . (string) ($record['billing_last_name'] ?? ''));
+    $billing = pg_person_name($record['billing_first_name'] ?? '', $record['billing_last_name'] ?? '');
 
     return ($billing !== '') ? $billing : trim((string) ($record['billing_company'] ?? ''));
 }
@@ -1140,7 +1140,7 @@ function pg_customer_rhythm_customer_orders($row)
         return array();
     }
 
-    $orders = _pg_customer_rhythm_orders_read('billing_email_address = ?', array($address));
+    $orders = _pg_customer_rhythm_orders_read(pg_email_address_sql('billing_email_address', $address), array());
     $contacts = array();
     $known = 0;
 

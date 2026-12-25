@@ -189,6 +189,7 @@ function get_membership_entrance($properties = array()) {
                     <form class="data" action="' . $action_url . '" method="post" class="software" style="margin: 0em">
                         ' . get_token_field() . '
                         <input type="hidden" name="register" value="true">
+                        <input type="hidden" name="opt_in_displayed" value="true">
                         <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
                         <input type="hidden" name="require_cookies" value="true" />
                         <table style="margin-bottom: 1em">
@@ -267,6 +268,7 @@ function get_membership_entrance($properties = array()) {
                         <form class="data" action="' . $action_url . '" method="post" class="software" style="margin: 0em">
                             ' . get_token_field() . '
                             <input type="hidden" name="register" value="true">
+                            <input type="hidden" name="opt_in_displayed" value="true">
                             <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
                             <input type="hidden" name="require_cookies" value="true" />
                             <table style="margin-bottom: 1em">
@@ -366,6 +368,7 @@ function get_membership_entrance($properties = array()) {
         $register_system =
             get_token_field() . '
             <input type="hidden" name="register" value="true">
+            <input type="hidden" name="opt_in_displayed" value="true">
             <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '">
             <input type="hidden" name="require_cookies" value="true">';
 
@@ -394,5 +397,6 @@ function get_membership_entrance($properties = array()) {
 
     $form->remove_form();
 
-    return $output;
+    // Says whether the layout drew the e-mail box, for the handler.
+    return pg_layout_opt_in_marker($output);
 }

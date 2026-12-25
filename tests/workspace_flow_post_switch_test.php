@@ -130,7 +130,7 @@ function test_workspace_flow_post_switch_in_a_new_flow()
 	), ws_flow_ai_setting_keys(ws_flow_kind_catalogue()));
 
 	pg_assert_true($made['ok'], (string) $made['error']);
-	pg_assert_false(workspace_flow_post_switch_of($made['graph']), '"Describe it to AI" and propose_flow');
+	pg_assert_false(workspace_flow_post_switch_of($made['graph']), 'propose_flow');
 }
 
 // The person reads that the post is a draft and where the switch is, or that
@@ -148,9 +148,6 @@ function test_workspace_flow_post_switch_notes()
 
 	pg_assert_same(array(), ws_step_post_box_draft_notes(workspace_flow_post_switch_graph(null)));
 	pg_assert_same(array(), ws_step_post_box_draft_notes(workspace_flow_post_switch_graph(false), array('s')), 'a change that leaves the box alone says nothing of it');
-
-	$notes = ws_flow_ai_sketch_notes(array('left_out' => array(), 'reason' => 'Writes the news.', 'graph' => workspace_flow_post_switch_graph(false)));
-	pg_assert_same(array('Writes the news.', $off[0]), $notes);
 }
 
 // Every road an assistant or a connection writes a draft by.

@@ -41,7 +41,7 @@ define('WS_NOTE_HTML_MAX', 16777216);
 /**
  * The page's text as UTF-8: the character set its byte order mark or its
  * <meta> declares, else what ws_note_import_text() makes of it (UTF-8, else
- * the Turkish Windows code page). The declaration is rewritten to UTF-8, so
+ * the code page of the site's own language). The declaration is rewritten to UTF-8, so
  * the parser does not read the converted text in the old set again.
  *
  * @param string $bytes
@@ -62,7 +62,9 @@ function ws_note_html_decode($bytes)
 
         if (!in_array($declared, array('utf-8', 'utf8'), true)) {
             try {
-                $converted = @mb_convert_encoding($bytes, 'UTF-8', $declared);
+                // mbstring knows only some of the one-byte Windows pages.
+                $converted = (preg_match('/^windows-125[0-8]$/', $declared) && pg_text_page_letters($declared))
+                    ? pg_text_page_utf8($bytes, $declared) : @mb_convert_encoding($bytes, 'UTF-8', $declared);
             } catch (\Throwable $error) {
                 $converted = false;
             }

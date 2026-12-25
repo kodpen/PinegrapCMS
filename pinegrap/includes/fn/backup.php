@@ -2257,7 +2257,7 @@ function pg_backup_s3_fetch(array $row)
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(0);
+        pg_time_limit(0);
     }
 
     list(, $config) = pg_backup_remote_config();

@@ -29,9 +29,8 @@ module: product_off_sale
 - Subscriptions: active and past due, the ones the renewal charges; a paused one is not counted. The count and the list it links to (`view_subscriptions.php?renews=<product ids>`) read one condition, `pg_subscription_operator_where()`.
 
 ## What was left?
-- A product switched off with its group (`update_product_group_status()`) is not told: the group's switch counts the items alone.
-- Nor by the Recycle Bin, a scheduled change, an Undo that switches a product off again, the sales watch's price shield or a supplier feed.
 - A recurring payment kept by the payment service itself, without a row in `subscriptions`, is not counted.
+- A group, the price shield, a supplier feed, a scheduled change, an Undo and a delete: [[product-off-sale-other-doors]].
 
 Tests: `tests/product_off_sale_goes_on_test.php`, `tests/api_answer_warnings_test.php`.
 

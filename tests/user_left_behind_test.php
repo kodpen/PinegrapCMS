@@ -51,6 +51,22 @@ function test_user_left_behind_names_bookings_ahead()
 	pg_assert_contains("bookings.status IN ('requested', 'confirmed') AND bookings.end_at >", $source, 'only what is still to come');
 }
 
+// A customer visit on the plan goes on standing there with nobody going: the
+// question named the open tasks of a sales rep and none of their visits.
+function test_user_left_behind_names_customer_visits_ahead()
+{
+	pg_assert_same('What is left behind: customer visits ahead that lose this person: 2; open tasks given to the account: 1.', pg_user_left_behind_text(array('tasks' => 1, 'visits' => 2)));
+	pg_assert_same(
+		'Disable this account? Customer visits ahead with this person, which stay as they are: 2.',
+		pg_user_disable_question(array('visits' => 2), array('subscriptions' => array(), 'credit' => '', 'points' => 0)),
+		'a disabled person goes to none of them either'
+	);
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
+	pg_assert_contains("e.kind = 'visit' AND e.ends_at >", $source, 'only what is still to come');
+	pg_assert_contains("'visits'  => array('ws_event_people', 'user_id',", $source, 'counted where the plan is there');
+}
+
 // Deleting ends the credit and the points; a subscription goes on.
 function test_user_still_has_names_what_a_customer_keeps()
 {
@@ -122,7 +138,7 @@ function test_user_disabled_text_and_recipients_on_edit_user()
 	$told = strpos($edit, 'if (!$was_disabled && pg_user_id_is_disabled($audit_user_id))');
 
 	pg_assert_true(($was !== false) && ($told !== false) && ($was < $save) && ($save < $told), 'only the save that disabled it tells, once it is stored');
-	pg_assert_contains("lang('The user has been saved.') . ((\$disabled_text !== '') ? ' ' . h(\$disabled_text) : '')", $edit, 'in the one notice, escaped');
+	pg_assert_contains("lang('The user has been saved.') . ((\$disabled_text !== '') ? ' ' . h(\$disabled_text) : '') . ((\$disabled_link !== '') ? ' ' . \$disabled_link : '')", $edit, 'in the one notice, escaped');
 
 	pg_assert_contains("pg_mail_recipients_left(array(\$row['user_email'] ?? ''))", $edit, 'the Delete question names the recipients');
 	pg_assert_contains('pg_user_delete_question_button($output_delete_button, $left_text, $still_has)', $edit);
@@ -240,4 +256,19 @@ function test_user_save_notices_go_with_create_contact()
 	pg_assert_contains("\$say_saved(new liveform('edit_contact'));", substr($edit, $branch, $leaves - $branch), 'said before it leaves');
 	pg_assert_true(strpos($edit, '$disabled_text = pg_user_disabled_text(') < $branch, 'read before the branch');
 	pg_assert_same(1, substr_count($edit, '$say_saved($liveform_view_users);'), 'the ordinary Save says the same');
+}
+
+// Switched off through the API, the account's bookings ahead are told in
+// warnings, before a rehearsal ends; a key that may not read bookings hears
+// nothing, and the database is not asked.
+function test_user_disabled_bookings_told_to_the_api()
+{
+	pg_assert_same('', pg_user_disabled_bookings_told(5, array('id' => 1, 'role' => 0), array('users:write')));
+	pg_assert_same(array('Bookings ahead with this person, which stay as they are: 3.'), pg_user_disabled_sentences(array('bookings' => 3)));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/users.php');
+	$update = substr($source, strpos($source, 'function api_users_update('));
+	$told = strpos($update, 'pg_user_disabled_bookings_told($id, $owner, api_current_scopes())');
+
+	pg_assert_true(($told !== false) && ($told < strpos($update, "api_dry_run_stop('updated', 'user'")));
 }

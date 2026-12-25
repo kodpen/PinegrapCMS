@@ -306,20 +306,39 @@ function pg_order_cod_remainder($order)
 }
 
 /**
- * The money received on an order's ERP invoice, in minor units of the
- * order's currency (the invoice is in it): its settlements except the gift
- * card's own, which orders.total has off already. Pure.
+ * The money received on the ERP invoice of the query's orders row, in minor
+ * units of the order's currency (the invoice is in it): its settlements
+ * except the gift card's own, which orders.total has off already. Pure.
+ *
+ * @return string a scalar subquery
+ */
+function pg_order_erp_received_amount_sql()
+{
+    return "(SELECT COALESCE(SUM(erp_settlements.amount), 0)
+        FROM erp_settlements
+        INNER JOIN erp_account_transactions ON erp_account_transactions.id = erp_settlements.account_txn_id
+        WHERE (erp_settlements.invoice_id = orders.erp_invoice_id) AND (orders.erp_invoice_id > 0) AND (erp_account_transactions.doc_type <> 'gift_card'))";
+}
+
+/**
+ * pg_order_erp_received_amount_sql() of one order. Pure.
  *
  * @param int $order_id
  * @return string SQL
  */
 function pg_order_erp_received_sql($order_id)
 {
-    return "SELECT COALESCE(SUM(erp_settlements.amount), 0)
-        FROM orders
-        INNER JOIN erp_settlements ON erp_settlements.invoice_id = orders.erp_invoice_id
-        INNER JOIN erp_account_transactions ON erp_account_transactions.id = erp_settlements.account_txn_id
-        WHERE (orders.id = '" . (int) $order_id . "') AND (orders.erp_invoice_id > 0) AND (erp_account_transactions.doc_type <> 'gift_card')";
+    return "SELECT " . pg_order_erp_received_amount_sql() . " FROM orders WHERE orders.id = '" . (int) $order_id . "'";
+}
+
+/**
+ * Whether this site has the ERP's tables that say what was received.
+ *
+ * @return bool
+ */
+function pg_order_erp_received_ready()
+{
+    return pg_schema_has('orders', 'erp_invoice_id') && pg_schema_has('erp_settlements', 'account_txn_id') && pg_schema_has('erp_account_transactions', 'doc_type');
 }
 
 /**
@@ -330,7 +349,7 @@ function pg_order_erp_received_sql($order_id)
  */
 function pg_order_erp_received($order_id)
 {
-    if (!pg_schema_has('orders', 'erp_invoice_id') || !pg_schema_has('erp_settlements', 'account_txn_id') || !pg_schema_has('erp_account_transactions', 'doc_type')) {
+    if (!pg_order_erp_received_ready()) {
         return 0;
     }
 
@@ -338,20 +357,30 @@ function pg_order_erp_received($order_id)
 }
 
 /**
- * What went back on the return invoices of an order's ERP invoice, in minor
- * units of the order's currency; a cancelled return is left out. The invoice
- * asks for that much less (erp_invoice_returned_total()). Pure.
+ * What went back on the return invoices of the ERP invoice of the query's
+ * orders row, in minor units of the order's currency; a cancelled return is
+ * left out. The invoice asks for that much less
+ * (erp_invoice_returned_total()). Pure.
+ *
+ * @return string a scalar subquery
+ */
+function pg_order_erp_returned_amount_sql()
+{
+    return "(SELECT COALESCE(SUM(erp_invoices.grand_total), 0)
+        FROM erp_invoices
+        WHERE (erp_invoices.parent_invoice_id = orders.erp_invoice_id) AND (orders.erp_invoice_id > 0)
+            AND (erp_invoices.doc_type = 'return') AND (erp_invoices.status <> 'cancelled'))";
+}
+
+/**
+ * pg_order_erp_returned_amount_sql() of one order. Pure.
  *
  * @param int $order_id
  * @return string SQL
  */
 function pg_order_erp_returned_sql($order_id)
 {
-    return "SELECT COALESCE(SUM(erp_invoices.grand_total), 0)
-        FROM orders
-        INNER JOIN erp_invoices ON erp_invoices.parent_invoice_id = orders.erp_invoice_id
-        WHERE (orders.id = '" . (int) $order_id . "') AND (orders.erp_invoice_id > 0)
-            AND (erp_invoices.doc_type = 'return') AND (erp_invoices.status <> 'cancelled')";
+    return "SELECT " . pg_order_erp_returned_amount_sql() . " FROM orders WHERE orders.id = '" . (int) $order_id . "'";
 }
 
 /**

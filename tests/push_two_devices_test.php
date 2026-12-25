@@ -89,3 +89,15 @@ function test_push_two_devices_rows_are_claimed_before_the_send()
 	// Longer than one person's devices may keep a run: 10 s each.
 	pg_assert_true(defined('PG_PUSH_CLAIM') && (PG_PUSH_CLAIM >= 60));
 }
+
+// MySQL sets the columns of an UPDATE from left to right: after attempts the
+// CASE would read the raised count and never use its first step, a minute.
+function test_push_two_devices_first_wait_is_a_minute()
+{
+	$run = pg_test_function_source('pg_push_queue_run');
+	$case = strpos($run, 'WHEN attempts < 1 THEN 60');
+	$count = strpos($run, 'attempts = attempts + 1');
+
+	pg_assert_true($case !== false, 'the ladder begins with a minute');
+	pg_assert_true(($count !== false) && ($count > $case), 'the count is raised after the next time was read from it');
+}

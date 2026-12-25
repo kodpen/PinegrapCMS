@@ -45,7 +45,7 @@ function erp_account_quick_create($user, $data)
     $is_tr = (erp_account_country('') === 'TR');
     $tax = erp_tax_number_check(mb_substr((string) ($data['tax_number'] ?? ''), 0, 64));
     $tax_number = $tax['value'];
-    $email = trim(mb_substr((string) ($data['email'] ?? ''), 0, 255));
+    $email = mb_substr(pg_email_address_pasted(trim((string) ($data['email'] ?? ''))), 0, 255);
     $phone = trim(mb_substr((string) ($data['phone'] ?? ''), 0, 50));
     $errors = array();
 

@@ -40,6 +40,20 @@ function erp_cash_payment_methods()
 }
 
 /**
+ * The payment method money usually takes into a till of this kind, the other
+ * way round of the counter sale's choice (tillKinds in add_order.js). Pure.
+ *
+ * @param mixed $kind erp_cash_accounts.kind
+ * @return string one of erp_cash_payment_methods()
+ */
+function erp_till_usual_method($kind)
+{
+    $methods = array('pos' => 'card', 'credit_card' => 'card', 'bank' => 'transfer');
+
+    return $methods[(string) $kind] ?? 'cash';
+}
+
+/**
  * The line under a till picker that offers too few tills for its save: it says
  * what is missing and links to Open a Till. Tills are only opened by hand
  * (add_erp_till.php), so a fresh ERP has none, and the save's refusal ("Choose
@@ -102,7 +116,7 @@ function erp_cash_post($movement)
     $exchange_rate = ($currency === $base) ? 1.0 : (float) ($movement['exchange_rate'] ?? 1);
     $amount_base = isset($movement['amount_base'])
         ? (int) $movement['amount_base']
-        : (($currency === $base) ? $amount : erp_to_base($amount, $exchange_rate));
+        : (($currency === $base) ? $amount : erp_home_value($amount, $exchange_rate));
 
     // The till before its movement, as erp_account_post() locks the account.
     if (!erp_lock_rows('erp_cash_accounts', array($cash_account_id))) {
@@ -906,6 +920,7 @@ function erp_post_receipt($data)
         'exchange_rate' => $exchange_rate,
         'exchange_rate_date' => $money['exchange_rate_date'],
         'exchange_rate_source' => $money['exchange_rate_source'],
+        'amount_base' => erp_home_receipt_base($invoice_id, $account_id, $currency, $amount, (float) $exchange_rate, $is_collection ? 'credit' : 'debit'),
         'description' => $data['description'] ?? '',
         'created_by' => $data['created_by'] ?? 0,
     );
@@ -986,7 +1001,7 @@ function erp_post_receipt($data)
             'account_txn_id' => $ledger_id,
             'account_id' => $account_id,
             'amount' => $allocated,
-            'amount_base' => ($currency === $base) ? $allocated : erp_to_base($allocated, $exchange_rate),
+            'amount_base' => ($currency === $base) ? $allocated : erp_home_allocation_read($invoice_id, $allocated, (float) $exchange_rate, $ledger_id)['base'],
             'doc_date' => $shared['doc_date'],
             'created_by' => $shared['created_by'],
         ))) {
@@ -1046,7 +1061,7 @@ function erp_post_receipt($data)
 
     erp_event_receipt($cash_id, 'erp.receipt.created', $invoice_id);
 
-    return array('success' => true, 'cash_id' => $cash_id, 'account_id' => $ledger_id,
+    return array('success' => true, 'cash_id' => $cash_id, 'account_id' => $ledger_id, 'amount_base' => $shared['amount_base'],
         'settled' => $allocated, 'error' => '');
 }
 
@@ -1137,7 +1152,7 @@ function erp_transfer_sides($from_currency, $to_currency, $amount, $received, $b
         }
 
         $rows[$field] = array('amount' => $minor, 'currency' => $currency, 'exchange_rate' => $rate,
-            'exchange_rate_date' => $rate_date, 'exchange_rate_source' => $source, 'amount_base' => erp_to_base($minor, $rate));
+            'exchange_rate_date' => $rate_date, 'exchange_rate_source' => $source, 'amount_base' => erp_home_value($minor, $rate));
     }
 
     if (empty($rows)) {

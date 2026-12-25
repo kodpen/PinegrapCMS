@@ -256,13 +256,13 @@ function pg_chat_request_make($conversation_id, $box_id)
 
         $lines[] = array(
             'who'  => $who,
-            'when' => date('Y-m-d H:i', (int) $message['created_at']),
+            'when' => date('Y-m-d ' . pg_time_format_code(), (int) $message['created_at']),
             'text' => (string) $message['body'],
             'file' => (string) ($message['attachment_name'] ?? ''),
         );
     }
 
-    $intro = lang(array('string' => 'Live chat #{var:1}, started {var:2}.', 'vars' => array((int) $chat['id'], date('Y-m-d H:i', (int) $chat['created_at']))));
+    $intro = lang(array('string' => 'Live chat #{var:1}, started {var:2}.', 'vars' => array((int) $chat['id'], date('Y-m-d ' . pg_time_format_code(), (int) $chat['created_at']))));
 
     if (trim((string) $chat['page_url']) !== '') {
         $intro .= "\n" . lang('Page') . ': ' . trim((string) $chat['page_url']);

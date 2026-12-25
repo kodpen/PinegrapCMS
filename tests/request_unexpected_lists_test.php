@@ -175,7 +175,7 @@ function test_request_unexpected_lists_record_screens()
 	$named = pg_pb_list_fields();
 	$drawn = array();
 
-	foreach (array('product_builder.php', 'add_product.php', 'edit_product.php', 'includes/fn/product_bins.php') as $file) {
+	foreach (array('product_builder.php', 'add_product.php', 'edit_product.php', 'includes/fn/product_bins.php', 'includes/forms/product_several_form.php') as $file) {
 		$drawn = array_merge($drawn, request_unexpected_lists_test_drawn((string) file_get_contents($pinegrap . '/' . $file)));
 	}
 

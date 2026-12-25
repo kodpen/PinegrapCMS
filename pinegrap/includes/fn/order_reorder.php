@@ -33,13 +33,14 @@ function pg_order_reorder_lines($order_id)
             products.selection_type,
             products.short_description,
             products.inventory,
-            products.inventory_quantity,
+            " . pg_stock_web_sql('products') . " AS inventory_quantity,
             products.backorder,
             order_items.product_name,
             order_items.quantity,
             order_items.price AS old_price,
             order_items.calendar_event_id,
             order_items.recurrence_number,
+            order_items.id AS order_item_id,
             (SELECT COUNT(DISTINCT same.id)
                 FROM order_items AS same_line
                 INNER JOIN products AS same ON same.id = same_line.product_id

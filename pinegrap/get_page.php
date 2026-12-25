@@ -619,7 +619,7 @@ if (isset($_GET['pdf']) && $_GET['pdf'] == 'true')
 	{
 		$path = '"C:\program files\wkhtmltopdf\wkhtmltopdf.exe"';
 		// if wkhtmltopdf does not exist, then output error
-		if (file_exists(str_replace('"', '', $path)) == false)
+		if (!function_exists('proc_open') || !file_exists(str_replace('"', '', $path)))
 		{
 			output_error(lang('The page cannot be viewed as a PDF, because the PDF feature is not enabled for this website.'));
 		}
@@ -630,12 +630,12 @@ if (isset($_GET['pdf']) && $_GET['pdf'] == 'true')
 		// try to find wkhtmltopdf at /usr/bin/
 		$path = '/usr/bin/wkhtmltopdf';
 		// check to see if wkhtmltopdf exists there
-		$data = shell_exec($path . ' --version');
+		$data = (function_exists('shell_exec') && function_exists('proc_open')) ? shell_exec($path . ' --version') : '';
 		// if wkhtmltopdf was not found there, then check /usr/local/bin/
 		if ($data == '')
 		{
 			$path = '/usr/local/bin/wkhtmltopdf';
-			$data = shell_exec($path . ' --version');
+			$data = (function_exists('shell_exec') && function_exists('proc_open')) ? shell_exec($path . ' --version') : '';
 			// if it was not found there either, then output error
 			if ($data == '')
 			{
@@ -672,7 +672,7 @@ if (isset($_GET['pdf']) && $_GET['pdf'] == 'true')
 	stream_set_blocking($pipes[2], 0);
 	$error = stream_get_contents($pipes[2]);
 	fclose($pipes[2]);
-	proc_terminate($process);
+	function_exists('proc_terminate') && proc_terminate($process);
 	// remove white space from the beginning and the end in order to do checks on the error
 	$error = trim($error);
 	// if there is an error, then output error
@@ -2243,7 +2243,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 
                                 inventory,
 
-                                inventory_quantity,
+                                " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity,
 
                                 backorder
 
@@ -2535,6 +2535,14 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 		$output_channel_title = lang(array('string'=>'No feed is available for {var:1}','vars'=>h($page_name)));
 		$output_channel_description = lang(array('string'=>'The page ({var:1}) must be in a Public Folder, and it must be either a Form List View, Calendar View, Catalog, Catalog Detail, or Order Form before a feed can be created.','vars'=>h($page_name)));
 		set_response_code(404);
+	}
+	// While the site hides the mail links of its pages, a feed of records or
+	// events leaves the e-mail addresses out of its texts as well. A product
+	// feed is what the shop hands to a shopping service and stays as it is.
+	if ($output_google_declaration === '')
+	{
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_in_text.php');
+		$output_rss_items = pg_feed_items_without_email($output_rss_items, pg_email_protection_on(false, 'preview'));
 	}
 	// set content type header for XML
 	header('Content-type: application/rss+xml; charset=UTF-8');

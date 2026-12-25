@@ -26,6 +26,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_board.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_groups.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_motion.php');
 
 /**
  * The key operations of an edit.
@@ -45,6 +46,16 @@ function ws_canvas_key_ops()
 function ws_canvas_key_eases()
 {
     return array('linear', 'out', 'in', 'in-out', 'back', 'bounce');
+}
+
+/**
+ * The ease of a key that names none (M.KEY_EASE). Pure.
+ *
+ * @return string
+ */
+function ws_canvas_key_ease()
+{
+    return pg_picture_motion_lists()['key_ease'];
 }
 
 /**
@@ -278,7 +289,7 @@ function ws_canvas_key_clamp($n, $min, $max)
  */
 function ws_canvas_key_rest($t)
 {
-    return array('t' => $t, 'x' => 0, 'y' => 0, 'scale' => 1, 'rot' => 0, 'opacity' => 1, 'ease' => 'in-out');
+    return array('t' => $t, 'x' => 0, 'y' => 0, 'scale' => 1, 'rot' => 0, 'opacity' => 1, 'ease' => ws_canvas_key_ease());
 }
 
 /**
@@ -304,7 +315,7 @@ function ws_canvas_key_list($list)
             'scale'   => ws_canvas_key_clamp(ws_canvas_key_number(array_key_exists('scale', $k) ? $k['scale'] : 1, 1), 0.05, 10),
             'rot'     => ws_canvas_key_number($k['rot'] ?? null, 0),
             'opacity' => ws_canvas_key_clamp(ws_canvas_key_number(array_key_exists('opacity', $k) ? $k['opacity'] : 1, 1), 0, 1),
-            'ease'    => in_array($k['ease'] ?? null, ws_canvas_key_eases(), true) ? $k['ease'] : 'in-out',
+            'ease'    => in_array($k['ease'] ?? null, ws_canvas_key_eases(), true) ? $k['ease'] : ws_canvas_key_ease(),
         ));
     }
 
@@ -460,7 +471,7 @@ function ws_canvas_key_set($keys, $t, $patch, $end)
         $keys[$i] = array_merge($keys[$i], $patch, array('t' => $keys[$i]['t']));
     } else {
         $at = ws_canvas_key_at(ws_canvas_key_list($keys), $t);
-        $keys[] = array_merge($at ?: ws_canvas_key_rest($t), array('ease' => 'in-out'), $patch, array('t' => $t));
+        $keys[] = array_merge($at ?: ws_canvas_key_rest($t), array('ease' => ws_canvas_key_ease()), $patch, array('t' => $t));
     }
 
     return ws_canvas_key_list($keys);

@@ -83,7 +83,7 @@ function ws_wtable_starters()
             'name'        => lang('Checklist'),
             'description' => lang('Things to do, who does them and by when.'),
             'columns'     => array(
-                array('name' => lang('Item'), 'type' => 'text', 'options' => array()),
+                array('name' => (lang(array('string' => 'Item (of a list)', 'if_known' => true)) ?? lang('Item')), 'type' => 'text', 'options' => array()),
                 array('name' => lang('Done'), 'type' => 'checkbox', 'options' => array()),
                 array('name' => lang('Who'), 'type' => 'person', 'options' => array()),
                 array('name' => lang('Due'), 'type' => 'date', 'options' => array('time' => false)),

@@ -636,11 +636,25 @@ function pg_pick_pack_pill($status)
     return '<span class="pg-pill pg-tone-amber">' . h(lang('Waiting')) . '</span>';
 }
 
-// The name an address of ship_tos is told by: first and last name, else the
-// name it was given in the cart ("Ship to"), '' without one.
-function pg_pick_recipient_sql()
+// The columns pg_pick_recipient_name() reads.
+function pg_pick_recipient_columns()
 {
-    return "COALESCE(NULLIF(TRIM(CONCAT(ship_tos.first_name, ' ', ship_tos.last_name)), ''), ship_tos.ship_to_name, '')";
+    return 'ship_tos.first_name, ship_tos.last_name, ship_tos.country, ship_tos.ship_to_name';
+}
+
+/**
+ * The name an address of ship_tos is told by: the full name in the order of
+ * the address's country, else the name it was given in the cart ("Ship to"),
+ * '' without one. Pure but for the site's country.
+ *
+ * @param array $row pg_pick_recipient_columns()
+ * @return string
+ */
+function pg_pick_recipient_name(array $row)
+{
+    $name = pg_person_name($row['first_name'], $row['last_name'], $row['country']);
+
+    return ($name !== '') ? $name : (string) $row['ship_to_name'];
 }
 
 /**
@@ -656,12 +670,43 @@ function pg_pick_recipients($ship_to_ids)
     $names = array();
 
     if ($ids) {
-        foreach (db_items("SELECT ship_tos.id, " . pg_pick_recipient_sql() . " AS recipient FROM ship_tos WHERE ship_tos.id IN (" . implode(',', $ids) . ")") as $row) {
-            $names[(int) $row['id']] = (string) $row['recipient'];
+        foreach (db_items("SELECT ship_tos.id, " . pg_pick_recipient_columns() . " FROM ship_tos WHERE ship_tos.id IN (" . implode(',', $ids) . ")") as $row) {
+            $names[(int) $row['id']] = pg_pick_recipient_name($row);
         }
     }
 
     return $names;
+}
+
+/**
+ * A wave's addresses by the ship-by day of now. The day is kept when the wave
+ * is made; staff may move an address's ship date after that, and Pack and a
+ * new wave already read the new one. A closed wave and an address that left
+ * tell the day they had. Pure.
+ *
+ * @param array $rows ship_to_id, order_id, ship_by, removed_at, wave_status
+ * @param array $days ship_to_id => pg_pick_waiting_addresses()'s ship_by
+ * @return array the rows, by day; no day after the others, those that left last
+ */
+function pg_pick_wave_days_now(array $rows, array $days)
+{
+    foreach ($rows as $i => $row) {
+        $id = (int) $row['ship_to_id'];
+
+        if (isset($days[$id]) && ((int) $row['removed_at'] === 0) && ((int) $row['wave_status'] !== PG_WAVE_CLOSED)) {
+            $rows[$i]['ship_by'] = (int) $days[$id];
+        }
+    }
+
+    $place = function ($row) {
+        return array((int) $row['removed_at'] > 0, (int) $row['ship_by'] === 0, (int) $row['ship_by'], (int) $row['order_id'], (int) $row['ship_to_id']);
+    };
+
+    usort($rows, function ($a, $b) use ($place) {
+        return $place($a) <=> $place($b);
+    });
+
+    return $rows;
 }
 
 /**
@@ -684,7 +729,7 @@ function pg_pick_wave_addresses($wave_id)
             wave_row.ship_to_id, wave_row.order_id, wave_row.ship_by, wave_row.removed_at,
             COALESCE(orders.order_number, '') AS order_number, COALESCE(orders.status, '') AS order_status,
             (SELECT status FROM pick_waves WHERE pick_waves.id = wave_row.wave_id) AS wave_status,
-            " . pg_pick_recipient_sql() . " AS recipient,
+            " . pg_pick_recipient_columns() . ",
             (SELECT COALESCE(SUM(" . pg_pick_units_sql('order_items', pg_schema_has('order_item_components')) . "), 0) FROM order_items
                 WHERE order_items.ship_to_id = wave_row.ship_to_id" . pg_order_item_active_sql() . ") AS units,
             COALESCE(order_packs.status, -1) AS pack_status,
@@ -693,11 +738,20 @@ function pg_pick_wave_addresses($wave_id)
         LEFT JOIN orders ON orders.id = wave_row.order_id
         LEFT JOIN order_packs ON order_packs.ship_to_id = wave_row.ship_to_id
         LEFT JOIN ship_tos ON ship_tos.id = wave_row.ship_to_id
-        WHERE wave_row.wave_id = '" . (int) $wave_id . "'
-        ORDER BY (wave_row.removed_at > 0), (wave_row.ship_by = 0), wave_row.ship_by, wave_row.order_id, wave_row.ship_to_id");
+        WHERE wave_row.wave_id = '" . (int) $wave_id . "'");
+    $open = array();
+
+    foreach ($rows as $row) {
+        if (((int) $row['removed_at'] === 0) && ((int) $row['wave_status'] !== PG_WAVE_CLOSED)) {
+            $open[] = (int) $row['ship_to_id'];
+        }
+    }
+
+    $rows = pg_pick_wave_days_now($rows, $open ? array_column(pg_pick_waiting_addresses($open), 'ship_by', 'ship_to_id') : array());
     $units = pg_pack_addresses_units(array_column($rows, 'ship_to_id'));
 
     foreach ($rows as $i => $row) {
+        $rows[$i]['recipient'] = pg_pick_recipient_name($row);
         $of = $units[(int) $row['ship_to_id']] ?? null;
         $in_open = $of && ((int) $row['wave_status'] !== PG_WAVE_CLOSED) && ((int) $row['removed_at'] === 0);
         $rows[$i]['units'] = $in_open ? $of['want'] : (int) $row['units'];
@@ -835,15 +889,7 @@ function pg_pick_wave_lines($wave_id, &$refunded = null)
             }
         }
 
-        foreach (db_items(
-            "SELECT xref.product_id, product_attributes.label AS attribute, product_attributes.name, product_attribute_options.label AS choice
-            FROM products_attributes_xref AS xref
-            INNER JOIN product_attributes ON product_attributes.id = xref.attribute_id
-            INNER JOIN product_attribute_options ON product_attribute_options.id = xref.option_id
-            WHERE xref.product_id IN (" . $in . ") AND product_attribute_options.no_value = 0
-            ORDER BY xref.product_id, xref.sort_order") as $row) {
-            $options[(int) $row['product_id']][] = pg_product_attribute_choice_text($row['attribute'], $row['name'], $row['choice']);
-        }
+        $options = array_map('pg_product_option_texts', pg_product_several_rows(array_keys($product_ids)));
     }
 
     $images = array();
@@ -869,7 +915,7 @@ function pg_pick_wave_lines($wave_id, &$refunded = null)
             'options' => isset($options[$product_id]) ? $options[$product_id] : array(),
         );
         $images[$product_id] = (string) $item['image_name'];
-        $titles[$product_id] = ($name !== '') ? $name : (string) $item['product_name'];
+        $titles[$product_id] = $shown['name'];
     }
 
     $names = array();

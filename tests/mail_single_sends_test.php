@@ -69,7 +69,7 @@ function test_mail_single_sends_store_notices_go_through_the_queue()
 	pg_assert_contains("'source' => 'order:' . (int) \$order_id", $card, 'gift card: its source');
 	pg_assert_contains("'queue' => true", $card, 'gift card: queued');
 
-	$profile = mail_single_sends_call('submit_order.php', "'subject' => pg_log_lang(array('string' => 'Recurring profile error'))");
+	$profile = mail_single_sends_call('includes/fn/legacy_recurring_profile.php', "'subject' => pg_log_lang(array('string' => 'Recurring profile error'))");
 	pg_assert_contains("'source' => 'order:'", $profile, 'recurring profile: its source');
 	pg_assert_contains("'queue' => true", $profile, 'recurring profile: queued');
 }

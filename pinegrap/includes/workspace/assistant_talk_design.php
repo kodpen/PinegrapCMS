@@ -316,7 +316,10 @@ function ws_talk_design_reach($viewer, $file_id)
  */
 function ws_talk_document_pdf_html($title, $html)
 {
-    return '<meta charset="utf-8"><html><head><title>' . h($title) . '</title><style>'
+    // A document names no language of its own: its letters tell.
+    $mirror = pg_pdf_rtl_written($title . ' ' . strip_tags((string) $html)) ? pg_pdf_rtl_mirror_attr('ar') : '';
+
+    return '<meta charset="utf-8"><html' . $mirror . '><head><title>' . h($title) . '</title><style>'
         . 'body{font-family:"DejaVu Sans",sans-serif;font-size:11pt;line-height:1.5;color:#1d2433}'
         . 'h1{font-size:18pt;margin:0 0 12pt}h2{font-size:14pt}h3{font-size:12pt}'
         . 'table{border-collapse:collapse}td,th{border:1px solid #c9ced6;padding:3pt 6pt}'
@@ -349,25 +352,13 @@ function ws_talk_document_pdf($document)
         return false;
     }
 
-    $cache = PG_FUNCTIONS_DIR . '/data/cache/dompdf';
-
-    if (!is_dir($cache)) {
-        @mkdir($cache, 0755, true);
-    }
-
     $text = (string) ($document['text'] ?? '');
     $html = function_exists('ws_render_body') ? ws_render_body($text, array(), null, false, null, null, true) : nl2br(h($text));
-    $options = new \Dompdf\Options();
-    $options->setIsRemoteEnabled(false);
-    $options->setIsPhpEnabled(false);
-    $options->setDefaultFont('DejaVu Sans');
-    $options->setChroot(PG_FUNCTIONS_DIR);
-    $options->setFontCache($cache);
-    $options->setTempDir($cache);
-    $options->setLogOutputFile('');
 
-    $dompdf = new \Dompdf\Dompdf($options);
-    pg_pdf_rtl_prepare($dompdf, ($document['title'] ?? '') . $html);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pdf_options.php');
+
+    $dompdf = new \Dompdf\Dompdf(pg_pdf_options($html, $hold));
+    pg_pdf_rtl_prepare($dompdf, ws_talk_document_pdf_html((string) ($document['title'] ?? ''), $html));
     $dompdf->loadHtml(pg_pdf_drawable_text(ws_talk_document_pdf_html((string) ($document['title'] ?? ''), $html)), 'UTF-8');
     $dompdf->setPaper('A4', 'portrait');
     $dompdf->render();

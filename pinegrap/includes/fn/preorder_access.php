@@ -34,6 +34,20 @@ require_once __DIR__ . '/order_access_paid.php';
  */
 define('PG_ACCESS_WAITS_PAYMENT', '9999-12-31');
 
+/**
+ * The same for a line whose gift cards the store sent before the payment:
+ * its access alone still waits, and the payment makes no card, also when one
+ * was deleted since.
+ */
+define('PG_ACCESS_WAITS_PAYMENT_CARDS_SENT', '9999-12-30');
+
+/**
+ * The same for a line whose order an app connected by sign-in had paid: its
+ * gift cards are not made by that call, and wait for a person of the store
+ * (pg_order_paid_access_open()).
+ */
+define('PG_ACCESS_WAITS_PERSON', '9999-12-29');
+
 /** Orders one batch opens at most. */
 define('PG_PREORDER_OPEN_ORDERS', 200);
 
@@ -64,13 +78,21 @@ function pg_preorder_line_access_waits($stored)
 
 /**
  * The condition that a line waits for its order's payment, for a query on
- * order_items once the column is there.
+ * order_items once the column is there. The one place that knows every day
+ * of the mark.
  *
+ * @param bool|null $cards_sent true or false for only the lines whose gift
+ *                              cards the store sent, or did not, before the
+ *                              payment; null for every line that waits
  * @return string
  */
-function pg_order_paid_access_waits_sql()
+function pg_order_paid_access_waits_sql($cards_sent = null)
 {
-    return "(IFNULL(order_items.access_from, '') = '" . PG_ACCESS_WAITS_PAYMENT . "')";
+    $days = array_merge(
+        ($cards_sent === true) ? array() : array(PG_ACCESS_WAITS_PAYMENT, PG_ACCESS_WAITS_PERSON),
+        ($cards_sent === false) ? array() : array(PG_ACCESS_WAITS_PAYMENT_CARDS_SENT));
+
+    return "(IFNULL(order_items.access_from, '') IN ('" . implode("', '", $days) . "'))";
 }
 
 /**
@@ -184,7 +206,7 @@ function pg_preorder_open_orders_sql($today, $product_id, $after, $active)
             AND ((products.private_folder > 0) OR (products.send_to_page > 0))
             AND NOT ((products.preorder = 1)
                 AND (IFNULL(products.preorder_date, '1970-01-01') > '" . e($today) . "')
-                AND NOT ((products.inventory = 1) AND (products.inventory_quantity > 0)))
+                AND NOT ((products.inventory = 1) AND (" . pg_stock_web_sql('products', 'public') . " > 0)))
             AND (order_items.preorder_date IS NOT NULL)
             AND (order_items.access_from IS NULL)
             AND (order_items.order_id > '" . (int) $after . "')
@@ -569,7 +591,7 @@ function pg_preorder_receipt_messages($order_id)
             products.preorder,
             products.preorder_date,
             products.inventory,
-            products.inventory_quantity
+            " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity
         FROM order_items
         INNER JOIN products ON products.id = order_items.product_id
         INNER JOIN orders ON orders.id = order_items.order_id
@@ -623,7 +645,7 @@ function pg_preorder_bought_rows($user_id, $today)
             products.preorder,
             products.preorder_date,
             products.inventory,
-            products.inventory_quantity
+            " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity
         FROM orders
         INNER JOIN order_items ON order_items.order_id = orders.id
         INNER JOIN products ON products.id = order_items.product_id

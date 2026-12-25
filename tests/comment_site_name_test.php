@@ -87,3 +87,16 @@ function test_comment_name_placeholder_in_form()
 	pg_assert_same('^^pg_comment_form_name_hint^^', $draw(array('name_hint' => true))['placeholder'], 'staff in a conversation');
 	pg_assert_same('Own words', $draw(array())['placeholder'], 'the design\'s own placeholder stays elsewhere');
 }
+
+// A form staff filled in at the counter carries their own id: the conversation
+// is the customer's, and their answer is signed by the site.
+function test_comment_conversation_sender()
+{
+	pg_assert_same(7, pg_comment_conversation_sender(3, '7', 1), 'another sender needs no look');
+	pg_assert_same(0, pg_comment_conversation_sender(3, 0, 0), 'a guest\'s record');
+	pg_assert_contains('pg_comment_form_filled_for_other(', pg_test_function_source('pg_comment_conversation_sender'), 'the rule the e-mail asks');
+
+	foreach (array('add_comment.php', 'get_page_content.php', 'includes/fn/widgets_comments.php') as $file) {
+		pg_assert_contains('pg_comment_conversation_sender(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
+}

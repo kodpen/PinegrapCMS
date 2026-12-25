@@ -20,7 +20,9 @@ function test_email_check_letter_is_named()
 {
 	pg_assert_same('ı', pg_email_address_refused_letters('yıldız@example.com'), 'once, however often it stands there');
 	pg_assert_same('ş, ı', pg_email_address_refused_letters('ayşe.ışık@example.com'), 'each one, in the order typed');
-	pg_assert_same('ç', pg_email_address_refused_letters('info@çanta.example'), 'after the @ too');
+	// Letters in the domain are written its other way where intl is there.
+	pg_assert_same(pg_email_idn_ready() ? '' : 'ç', pg_email_address_refused_letters('info@çanta.example'), 'after the @');
+	pg_assert_same(pg_email_idn_ready() ? 'ı' : 'ı, ç', pg_email_address_refused_letters('ılgın@çanta.example'), 'before the @');
 	pg_assert_same("i\xCC\x87", pg_email_address_refused_letters("i\xCC\x87rem@example.com"), 'a letter with its mark');
 }
 

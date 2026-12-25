@@ -353,7 +353,7 @@ function pg_proto_link_plan_approval($plan, $input, $now)
     }
 
     $email = isset($input['approver_email']) ? $input['approver_email'] : '';
-    $email = is_string($email) ? trim($email) : null;
+    $email = is_string($email) ? pg_email_address_pasted(trim($email)) : null;
 
     if (($email === null) || (($email !== '') && ((strlen($email) > 255) || (filter_var($email, FILTER_VALIDATE_EMAIL) === false)))) {
         return $fail('approver_email', 'approver_email');

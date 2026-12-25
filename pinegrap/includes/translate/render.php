@@ -650,6 +650,14 @@ function pg_tr_path_is_file($rest)
  */
 function pg_tr_prefix_path($path, $prefix)
 {
+    // The source language, held for an e-mail (pg_site_lang()), has no
+    // directory: its pages stand at the root.
+    $code = pg_tr_prefix_map()[$prefix] ?? '';
+
+    if (strtolower(($code !== '') ? $code : (string) $prefix) === strtolower(pg_tr_source_language())) {
+        return $path;
+    }
+
     // A page answered at a short link's address keeps that address in the
     // other languages (the language switcher, the automatic redirect).
     $short_link = pg_lang_short_link_path($path, $prefix, (string) PATH,

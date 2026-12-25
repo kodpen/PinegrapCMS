@@ -480,7 +480,8 @@ function erp_api_waybills_invoice($params)
                 api_fail_validation(lang('Order not found.'), 'id');
             }
 
-            erp_api_order_invoice_check($order);
+            $total = erp_api_order_invoice_check($order);
+            erp_api_order_invoice_cards_gate($order_id, $total, 'id');
         }
     } elseif (!is_array(erp_account((int) $waybill['account_id']))) {
         api_fail_validation(lang('That account could not be found.'), 'id');
@@ -688,16 +689,17 @@ function erp_api_stock_counts_apply($params)
 
     // A line whose product stopped tracking stock or became a bundle is not
     // applied, so it is no change (erp_stock_count_line_skip()); the others
-    // change by erp_stock_count_target().
-    $lines = db_item("SELECT COUNT(*) AS line_count, SUM(p.inventory = '1' AND "
+    // change by erp_stock_count_target(). The line of a product deleted since
+    // is counted and changes nothing: its comparison is NULL.
+    $lines = db_item("SELECT COUNT(*) AS line_count, COUNT(p.id) AS product_count, SUM(p.inventory = '1' AND "
         . (pg_bundles_ready() ? "p.bundle <> '1' AND " : "") . (erp_stock_count_scan_stock_ready()
             ? "GREATEST(0, IF(i.scan_stock IS NULL, i.counted, CAST(i.counted AS SIGNED) + CAST(p.inventory_quantity AS SIGNED) - i.scan_stock)) <> p.inventory_quantity"
             : "i.counted <> p.inventory_quantity") . ") AS changes
         FROM erp_stock_count_items i
-        INNER JOIN products p ON p.id = i.product_id
+        LEFT JOIN products p ON p.id = i.product_id
         WHERE i.count_id = '" . (int) $count['id'] . "'");
 
-    if ((int) ($lines['line_count'] ?? 0) <= 0) {
+    if ((int) ($lines['product_count'] ?? 0) <= 0) {
         api_fail(409, 'stock_count_empty', lang('Nothing has been counted yet.'));
     }
 
@@ -824,12 +826,14 @@ function erp_api_stock_minimums_save($params)
 
     $levels = array();
 
-    foreach ((array) db_items("SELECT p.id, p.name AS product_sku, p.short_description AS product_name,
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
+
+    foreach (pg_stock_closed_attach((array) db_items("SELECT p.id, p.name AS product_sku, p.short_description AS product_name,
             p.inventory_quantity, p.enabled, COALESCE(m.min_quantity, 0) AS min_quantity
         FROM products p
         LEFT JOIN erp_stock_minimums m ON m.product_id = p.id
         WHERE p.id IN (" . implode(',', array_keys($values)) . ")" . pg_catalog_bin_live_sql('p') . "
-        ORDER BY p.id ASC") as $row) {
+        ORDER BY p.id ASC"), 'id') as $row) {
         $levels[] = erp_api_stock_level_present($row);
     }
 

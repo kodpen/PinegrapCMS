@@ -243,7 +243,7 @@ function erp_cash_forecast_to_base($amount, $currency, $today)
 
     $rate = erp_fx_rate_for($currency, $today);
 
-    return is_array($rate) ? erp_to_base((int) $amount, (float) $rate['rate']) : null;
+    return is_array($rate) ? erp_home_value((int) $amount, (float) $rate['rate']) : null;
 }
 
 /**

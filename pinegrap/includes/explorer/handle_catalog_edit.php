@@ -147,6 +147,14 @@ function pg_explorer_handle_catalog_quick_edit($type, $request, $user)
             respond(array('status' => 'error', 'message' => lang(array('string' => '{var:1} is too large.', 'vars' => array(lang('Price'))))));
         }
 
+        // A currency without decimals takes whole amounts; a fraction stored
+        // before may be saved as it is.
+        $quick_refusal = pg_money_fraction_refusal(lang('Price'), $quick_number, pg_shop_currency_code(), $quick_row['price']);
+
+        if ($quick_refusal !== '') {
+            respond(array('status' => 'error', 'message' => $quick_refusal));
+        }
+
         $quick_sql = "price = '" . e($quick_number) . "'";
         $quick_note = lang('price changed');
         $quick_target = 'price';

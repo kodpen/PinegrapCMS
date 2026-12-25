@@ -18,10 +18,12 @@ module: order_part_payment
 ## And a cancelled order?
 - The Payment card names only what came in; there is no payment pill and nothing is asked of the customer.
 
-## Where is it not said?
-- The order lists and the designer's Order View widget still read "Awaiting bank transfer" for such an order (issue #18944).
+## Do the order lists and the customer's order view say it?
+- Yes: the Payment pill of All Orders and of a contact's orders, the list's search and the status text of the designer's Order View widget and the printed order summary read "Partially paid" (#18944, PR #20247). Before, they read "Awaiting bank transfer" or "Awaiting Payment".
+- A list reads the receipts and returns of all its rows in one query (`pg_order_part_payments()`), never one a row. The search asks the same rule in SQL (`pg_order_part_payment_unmarked_sql()`): the two are changed together.
+- Left as they are, because still true: the second Status pill "Awaiting Payment" of the lists, the Awaiting Payment filter, and the REST API's `payment.awaiting_payment`.
 
 ## How is it checked?
-- `tests/order_part_payment_test.php`.
+- `tests/order_part_payment_test.php`, `tests/order_summary_sheet_test.php`.
 
 Related: docs/memory/erp/erp-awaiting-transfer-orders.md, docs/memory/commerce/counter-sale-order-screen.md, docs/memory/commerce/cash-on-delivery.md

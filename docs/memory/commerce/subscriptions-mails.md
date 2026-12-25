@@ -19,7 +19,7 @@ module: subscription_renewal
 
 ## What is the card update link?
 - `subscription_card.php?s=<id>&t=<time>&k=<hmac>`: `pg_subscription_card_token()` = HMAC-SHA256 of `subscription-card:<id>:<t>` with `ENCRYPTION_KEY` (no key → no link). Open 30 days (`pg_subscription_card_link_ttl()`, past the 1/3/7 ladder), for an active, past_due or paused row (`pg_subscription_card_link_state()`).
-- GET shows a button only (mail scanners open links); the POST with the form token calls the driver's `update_card` and redirects (303) to its https page. No sign-in: the link is the customer's; it only opens the PSP's page for that customer.
+- GET shows a button only (mail scanners open links); the POST with the form token opens the card page as My Account does (`subscriptions-card-moves-service.md`) and redirects (303) to it. No sign-in: the link is the customer's; it only opens the PSP's page for that customer.
 
 ## Why the step 11.0.129?
 - `create_auto_email_campaigns()` copies the profile's action into `email_campaigns.action`; 11.0.128 widened only `email_campaign_profiles.action`, so a campaign would be stored with action `''` (the 11.0.20 → 11.0.42 trap). `upgrade_2026_11_0_subscription_campaigns()` reads the enum, appends the missing values at the end, keeps the null rule and default, skips when all are there. A fresh install runs the steps, so it gets them the same way.

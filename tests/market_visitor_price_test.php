@@ -122,6 +122,41 @@ function test_market_visitor_jsonld_price()
 	pg_assert_same(array('cents' => 8008, 'currency' => 'USD', 'valid_until' => '2099-12-31'), pg_test_market_page($call, 0), 'outside a market as before');
 }
 
+// The Product block of a designed product page: the figures of the visitor's
+// market, the end of the offer that gives the price, the base price outside a
+// market, and no offer at all for a donation with an open amount.
+function test_market_visitor_designed_product_jsonld()
+{
+	$call = str_replace('get_discounted_product_prices', 'test_offer_prices', pg_test_function_source('_pg_build_product_jsonld')) . '
+function _pg_product_rss_title($product) { return "Chair"; }
+function pg_catalog_product_open_amount($product) { return $product["selection_type"] === "donation"; }
+function test_offer_prices($member, &$ends) { $ends = array(5 => "2099-12-31"); return array(5 => 8008); }
+$row = array("name" => "CHR", "price" => 10010, "selection_type" => "quantity", "image_name" => "");
+$shown = array();
+foreach (array("offer" => array("id" => 5), "plain" => array("id" => 6), "open" => array("id" => 5, "selection_type" => "donation")) as $key => $own) {
+	$block = _pg_build_product_jsonld($own + $row, "https://shop.example/chair");
+	$offer = isset($block["offers"]) ? $block["offers"] : array();
+	$shown[$key] = array($offer["priceCurrency"] ?? "", $offer["price"] ?? "", $offer["priceValidUntil"] ?? "");
+}
+echo json_encode($shown);';
+	$run = pg_test_market_page($call);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'offer' => array('EUR', '96.00', '2030-01-31'),
+		'plain' => array('EUR', '90.09', ''),
+		'open' => array('', '', ''),
+	), $run, 'in the euro market');
+	pg_assert_same(array(
+		'offer' => array('USD', '80.08', '2099-12-31'),
+		'plain' => array('USD', '100.10', ''),
+		'open' => array('', '', ''),
+	), pg_test_market_page($call, 0), 'in no market');
+}
+
 // Both site searches print the figures of the visitor's market: a printer
 // that converts would name the base price of a product with a fixed one.
 function test_market_visitor_site_search_prints_market_figures()
@@ -164,7 +199,7 @@ function db_value($sql) { return ""; }
 function pg_schema_has($table, $column = null) { return true; }
 ';
 
-	foreach (array('fn/order_currency.php', 'fn/markets.php', 'fn/ecommerce.php', 'fn/market_cart.php', 'fn/market_prices.php', 'fn/markets_site.php', 'fn/seo.php', 'erp/storefront.php') as $name) {
+	foreach (array('fn/order_currency.php', 'fn/markets.php', 'fn/ecommerce.php', 'fn/market_cart.php', 'fn/market_prices.php', 'fn/markets_site.php', 'fn/preorder.php', 'fn/seo.php', 'erp/storefront.php') as $name) {
 		$script .= 'require_once ' . var_export($base . $name, true) . ";\n";
 	}
 

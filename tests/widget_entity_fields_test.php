@@ -105,19 +105,43 @@ function test_widget_entity_fields_catalog_weight_goes_through_the_measure()
 	pg_assert_same(2, preg_match_all("/'__weight_with_unit'\s*=> pg_sw_entity_measure\(/", $source));
 }
 
-// A variant picked on the product page writes 'weight' into the element bound
-// to it, from the page's payload and then from the get_product answer: both
-// give what the page itself prints.
+// A variant picked on the product page writes its weight and sizes into the
+// elements bound to them, from the page's payload and then from the
+// get_product answer: both give what the page itself prints, '' for one that
+// is not set, so the figure of the variant shown before is cleared.
+function test_widget_entity_fields_variant_measures()
+{
+	pg_assert_same(array(
+		'weight' => '1,25', 'weight_with_unit' => '1,25 kg',
+		'length' => '30', 'length_with_unit' => '30 cm',
+		'width' => '', 'width_with_unit' => '',
+		'height' => '', 'height_with_unit' => '',
+	), pg_sw_entity_variant_measures(array('weight' => '2.7558', 'length' => '11.8110', 'width' => '0.0000'), true, ','));
+
+	$pounds = pg_sw_entity_variant_measures(array('weight' => '1.2500', 'height' => '4.0000'), false, '.');
+	pg_assert_same('1.25', $pounds['weight']);
+	pg_assert_same('4 ' . lang('in'), $pounds['height_with_unit']);
+
+	// The chooser finds a value by the binding's name without its underscores.
+	$tokens = array('__weight', '__weight_with_unit');
+	foreach (pg_sw_entity_fields('product') as $token => $spec) {
+		if ($spec[1] === 'measure') $tokens[] = $token;
+	}
+	$names = array_map(function ($token) { return ltrim($token, '_'); }, $tokens);
+	sort($names);
+	$keys = array_keys($pounds);
+	sort($keys);
+	pg_assert_same($names, $keys, 'every measure a page can bind is written');
+}
+
 function test_widget_entity_fields_variant_switch_keeps_the_sites_units()
 {
 	$payload = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
-	pg_assert_contains('\'weight\'          => pg_sw_entity_measure($_vr[\'product_weight\'], \'weight\'),', $payload);
-	pg_assert_contains('\'weight_with_unit\' => pg_sw_entity_measure($_vr[\'product_weight\'], \'weight\', true),', $payload);
+	pg_assert_same(1, preg_match('/pg_sw_entity_variant_measures\(array\(\s*\'weight\' => \$_vr\[\'product_weight\'\],\s*\'length\' => \$_vr\[\'product_length\'\],\s*\'width\'\s+=> \$_vr\[\'product_width\'\],\s*\'height\' => \$_vr\[\'product_height\'\],/', $payload), 'the page\'s payload');
 
 	$answer = file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/commerce.php');
 	$answer = substr($answer, strpos($answer, 'function pg_panel_get_product('));
-	pg_assert_contains('$product[\'weight_with_unit\'] = pg_sw_entity_measure($product[\'weight\'], \'weight\', true);', $answer);
-	pg_assert_contains('$product[\'weight\'] = pg_sw_entity_measure($product[\'weight\'], \'weight\');', $answer);
+	pg_assert_contains('$product = array_merge($product, pg_sw_entity_variant_measures($product));', $answer);
 }
 
 function test_widget_entity_fields_recurring_only()

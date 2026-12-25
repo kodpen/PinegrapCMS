@@ -294,8 +294,10 @@ function pg_sa_state_script($form_id, $states, $zip, $prefix = '')
         .   'x.querySelectorAll("span").forEach(function(y){if(y.textContent.trim()==="*")y.hidden=!on;});});}'
         . 'var cur=c.value,at=0;'
         . 'function fold(v){return String(v||"").replace(/[\u0130I\u0131]/g,"i").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();}'
+        // A state named in two scripts is found by either: pg_state_name_is().
+        . 'function named(n,v){var m=/^([^A-Za-z]+) \\((.+)\\)$/.exec(n);return fold(n)===fold(v)||(!!m&&(fold(m[1])===fold(v)||fold(m[2])===fold(v)));}'
         . 'function pick(v){var i,o=l.options;for(i=0;i<o.length;i++)if(o[i].value===v)return v;'
-        .   'for(i=0;i<o.length;i++)if(v&&(fold(o[i].text)===fold(v)||fold(o[i].value)===fold(v)))return o[i].value;return "";}'
+        .   'for(i=0;i<o.length;i++)if(v&&(named(o[i].text,v)||fold(o[i].value)===fold(v)))return o[i].value;return "";}'
         . 'function sync(first){var s=d.states[c.value],on=l&&l.name?l:t,v=on?on.value:"",'
         .   'keep=first?((l&&l.value)||(t?t.value:"")):(c.value===cur||(on===t&&(cur===""||Date.now()-at<1000))?v:"");cur=c.value;'
         .   'if(l&&s){l.innerHTML="";l.appendChild(new Option("",""));'
@@ -306,7 +308,8 @@ function pg_sa_state_script($form_id, $states, $zip, $prefix = '')
         .     'if(l){l.name="";l.hidden=true;l.required=false;l.removeAttribute("data-pg-eo-req");lab(l,t);}'
         .     'if(!s){t.required=false;t.removeAttribute("data-pg-eo-req");}}'
         .   'star(l&&l.name?l:t,!!s);'
-        .   'if(z)z.required=c.required&&d.zip.indexOf(c.value)!==-1;}'
+        // The zip code's star follows the country too, as the state's does.
+        .   'if(z){var q=d.zip.indexOf(c.value)!==-1;z.required=c.required&&q;star(z,q);if(!q)z.removeAttribute("data-pg-eo-req");}}'
         . 'if(t)["input","change"].forEach(function(y){t.addEventListener(y,function(){if(y==="input")at=Date.now();'
         .   'if(!l||!l.name||!t.value)return;var k=pick(t.value);if(k!==""&&k!==l.value){l.value=k;l.dispatchEvent(new Event("change",{bubbles:true}));}});});'
         . 'c.addEventListener("change",function(){sync(false);});sync(true);'
@@ -764,7 +767,9 @@ function _pg_sa_state_controls(&$tree, $value, $country_states, $name = 'state')
 {
     $use_list = !empty($country_states);
     $chosen = pg_sa_state_pick((string)$value, (array)$country_states);
-    _pg_member_edit_control($tree, $name, function (&$node) use ($value, $country_states, $use_list, $chosen, $name) {
+    $ids = array();
+    _pg_member_edit_control($tree, $name, function (&$node) use ($value, $country_states, $use_list, $chosen, $name, &$ids) {
+        $ids[] = _pg_sa_control_id($node);
         $is_list = strtolower((string)$node['props']['tag']) === 'select';
         _pg_member_set_attr($node, 'data-pg-sa-state', $is_list ? 'list' : 'text');
         _pg_member_set_attr($node, 'data-pg-sa-for', (string)$name);
@@ -790,12 +795,62 @@ function _pg_sa_state_controls(&$tree, $value, $country_states, $name = 'state')
             if (!$is_list) _pg_member_set_attr($node, 'required', null);
         }
     });
+    _pg_sa_label_star($tree, $ids, $use_list);
+}
+
+/**
+ * The zip code box as the address's country asks for it: where the country
+ * asks for none ("Zip Code Required" off) the box is not required and its
+ * label's star is hidden, so the page is right before pg_sa_state_script()
+ * runs, and without it. Pure.
+ *
+ * @param array  $tree
+ * @param bool   $asked whether the country the form starts with asks for one
+ * @param string $name  the box's name ('zip_code', 'billing_zip_code')
+ * @return bool whether the tree holds the box
+ */
+function _pg_sa_zip_control(&$tree, $asked, $name = 'zip_code')
+{
+    $ids = array();
+    _pg_member_edit_control($tree, $name, function (&$node) use ($asked, &$ids) {
+        $ids[] = _pg_sa_control_id($node);
+        if (!$asked) _pg_member_set_attr($node, 'required', null);
+    });
+    if (!$ids) return false;
+    _pg_sa_label_star($tree, $ids, $asked);
+    return true;
+}
+
+// The id a control is drawn with, '' without one.
+function _pg_sa_control_id($node)
+{
+    if (!empty($node['props']['id'])) return (string)$node['props']['id'];
+    $attrs = _pg_cf_node_attrs($node);
+    return isset($attrs['id']) ? (string)$attrs['id'] : '';
+}
+
+// Show or hide the star of the labels that point at a control of $ids, as
+// pg_sa_state_script()'s star() does: a <span> in the label that holds the
+// star alone. A star written into the label's own words is left as it is.
+function _pg_sa_label_star(&$tree, array $ids, $on, $in_label = false)
+{
+    if (!is_array($tree)) return;
+    $tag = strtolower((string)($tree['props']['tag'] ?? ''));
+    if ($tag === 'label') {
+        $attrs = _pg_cf_node_attrs($tree);
+        $in_label = isset($attrs['for']) && (string)$attrs['for'] !== '' && in_array((string)$attrs['for'], $ids, true);
+    } elseif ($in_label && $tag === 'span' && empty($tree['children']) && trim((string)($tree['props']['text'] ?? '')) === '*') {
+        _pg_member_set_attr($tree, 'hidden', $on ? null : '');
+    }
+    if (empty($tree['children']) || !is_array($tree['children'])) return;
+    foreach ($tree['children'] as &$c) _pg_sa_label_star($c, $ids, $on, $in_label);
+    unset($c);
 }
 
 /**
  * The state code the pick list chooses for a stored value: the code itself,
  * else the code of a state whose name matches (case and outer spacing
- * ignored), so a state typed into the text box before the form had a list
+ * ignored; either name of a state named in two scripts), so a state typed into the text box before the form had a list
  * ("İstanbul") is still chosen; '' when none matches.
  *
  * @param string $value          the stored or posted state
@@ -806,12 +861,11 @@ function pg_sa_state_pick($value, $country_states)
 {
     $value = trim((string)$value);
     if ($value === '') return '';
-    $lower = function ($s) { return function_exists('mb_strtolower') ? mb_strtolower($s, 'UTF-8') : strtolower($s); };
     foreach ((array)$country_states as $s) {
         if ((string)$s[0] === $value) return (string)$s[0];
     }
     foreach ((array)$country_states as $s) {
-        if ($lower(trim((string)$s[1])) === $lower($value)) return (string)$s[0];
+        if (pg_state_name_is($s[1], $value)) return (string)$s[0];
     }
     return '';
 }
@@ -994,8 +1048,7 @@ function _render_system_widget_shipping_address_and_arrival($tree_json, $widget_
     $zip = array();
     $countries = array();
     if ($has_recipient) {
-        foreach ((array)db_items("SELECT states.id, states.code, states.name, countries.code AS country_code FROM states
-            LEFT JOIN countries ON countries.id = states.country_id ORDER BY states.name") as $s) {
+        foreach (pg_state_rows() as $s) {
             $states[(string)$s['country_code']][] = array((string)$s['code'], (string)$s['name']);
             $verified_states[] = array((string)$s['id'], (string)$s['name'], (string)$s['country_code']);
         }
@@ -1014,6 +1067,7 @@ function _render_system_widget_shipping_address_and_arrival($tree_json, $widget_
             pg_ship_to_district_tree_mark($tree, $named('district'), 'country', pg_ship_to_district_tr_codes(), $district_asks);
         }
         _pg_sa_state_controls($tree, $values['state'], isset($states[$values['country']]) ? $states[$values['country']] : array());
+        _pg_sa_zip_control($tree, in_array((string)$values['country'], $zip, true));
         if ($type_on) {
             _pg_acct_check_value($tree, 'address_type', $values['address_type']);
             _pg_member_edit_control($tree, 'address_type', function (&$node) { _pg_member_set_attr($node, 'required', ''); });

@@ -106,6 +106,12 @@ if (!$_POST) {
             . ' <span class="fg-secondary">' . h(lang('The invoice goes to the note\'s account and takes its shipment date and carrier when the draft is issued.')) . '</span></span></div>';
     }
 
+    // Pieces sold since the draft, or the quote it came from, was written.
+    $draft_short = erp_stock_draft_short_warnings($invoice);
+    $output_stock_short = $draft_short
+        ? '<div class="alert theme-warning"><i class="bi bi-box-seam me-3" aria-hidden="true"></i>' . implode(' ', $draft_short) . '</div>'
+        : '';
+
     echo
     pg_page_shell([
         'title' => lang('Draft Invoice'),
@@ -126,6 +132,7 @@ if (!$_POST) {
     ' . ((function_exists('erp_credit_draft_warning') && (($output_credit_warning = erp_credit_draft_warning($invoice)) !== ''))
         ? '<div class="alert theme-warning"><i class="bi bi-speedometer2 me-3" aria-hidden="true"></i>' . h($output_credit_warning) . '</div>'
         : '') . '
+    ' . $output_stock_short . '
     ' . ((((string) $invoice['doc_type'] === 'invoice') && ((int) $invoice['order_id'] === 0) && !(defined('USER_ERP_READONLY') && USER_ERP_READONLY)) ? '
     <nav id="button_bar" class="pg-toolbar navigation" aria-label="' . lang('Button Bar') . '">
         <a class="btn btn-sm btn-outline theme-secondary" href="add_erp_manual_invoice.php?copy=' . $invoice_id . '"><i class="bi bi-files me-1" aria-hidden="true"></i>' . lang('Copy') . '</a>
@@ -270,7 +277,7 @@ if (!$_POST) {
             $liveform_document->add_warning(h($credit_warning));
         }
 
-        foreach (erp_stock_fraction_warnings($invoice_id) as $stock_warning) {
+        foreach (array_merge(erp_stock_sale_short_warnings($invoice_id), erp_stock_fraction_warnings($invoice_id)) as $stock_warning) {
             $liveform_document->add_warning($stock_warning);
         }
 

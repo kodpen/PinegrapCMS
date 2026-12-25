@@ -85,6 +85,8 @@ function test_preorder_classic_pages_ask_for_the_note()
 		'get_order_preview.php'             => array(1, "\$recipient['items'] = pg_preorder_label_rows(\$recipient['items'], 'product_id');"),
 		'get_order_receipt.php'             => array(1, "\$item['preorder_label'] = \$preorder_labels[\$item['id']] ?? '';"),
 		'get_view_order_screen_content.php' => array(1, "\$item['preorder_label'] = \$preorder_labels[\$item['id']] ?? '';"),
+		'get_shipping_method.php'           => array(1, "\$items = pg_preorder_label_rows(\$items, 'product_id');"),
+		'get_search_results.php'            => array(2, '$catalog_items = pg_preorder_label_rows($catalog_items);'),
 	);
 
 	foreach ($expected as $file => $what) {
@@ -111,7 +113,7 @@ function test_preorder_classic_pages_ask_for_the_note()
 
 function test_preorder_classic_starter_layouts()
 {
-	foreach (array('catalog' => 1, 'catalog_detail' => 1, 'order_form' => 1, 'shopping_cart' => 2, 'express_order' => 2, 'order_preview' => 2, 'order_receipt' => 2, 'view_order' => 2) as $type => $times) {
+	foreach (array('catalog' => 1, 'catalog_detail' => 1, 'order_form' => 1, 'shopping_cart' => 2, 'express_order' => 2, 'order_preview' => 2, 'order_receipt' => 2, 'view_order' => 2, 'shipping_method' => 1, 'search_results' => 1) as $type => $times) {
 		pg_assert_same($times, substr_count(preorder_classic_test_template($type), '<div class="preorder_label" style="font-weight: bold"><?=h('), $type);
 	}
 }
@@ -154,4 +156,33 @@ function test_preorder_classic_widget_values()
 
 	pg_assert_contains('<div class="small fw-semibold">Ships &lt;soon&gt;</div>', $html($item + array('preorder_label' => 'Ships <soon>')));
 	pg_assert_same($html($item), $html($item + array('preorder_label' => '')), 'a line that ships now is drawn as before');
+}
+
+// The editor's default layouts place the note, so a new page says it.
+function test_preorder_classic_default_layouts()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+
+	pg_assert_same(3, preg_match_all("/createNode\('content', \{ contentType: 'paragraph', text: _sdT\('Pre-order'\), cssClass: '[^']*',\s*_bindings: \{ text: '__(item_)?preorder_label' \} \}\)/", $js) - 1, 'order form, cart, order page; and the product page');
+	pg_assert_contains("_sdT('Pre-order'), { bindings: { text: '__item_preorder_label' } })", $js, 'express order');
+	pg_assert_contains("lang('Pre-order'), array('bindings' => array('text' => '__item_preorder_label'))", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_express_order.php'), 'and its twin');
+}
+
+// The sample site's own layout files say it on every page that lists products.
+function test_preorder_classic_sample_site()
+{
+	$files = glob(PG_FUNCTIONS_DIR . '/data/backups/english_default/layouts/*.php');
+	$asked = 0;
+
+	foreach ($files as $file) {
+		$source = (string) file_get_contents($file);
+		$lists = substr_count($source, "\$item['show_out_of_stock_message']): ?>") ?: preg_match('/foreach ?\(\$products as \$product\)/', $source);
+
+		if ($lists) {
+			$asked++;
+			pg_assert_same($lists, substr_count($source, 'class="preorder_label'), basename($file));
+		}
+	}
+
+	pg_assert_true($asked >= 15, 'the files are read (' . $asked . ')');
 }

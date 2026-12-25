@@ -178,15 +178,17 @@ function ws_mail_notice_answered($conversation)
 /**
  * The person opened the conversation on the Incoming e-mail screen or in an
  * app, or marked all e-mails read: its lines are read, as opening its channel
- * reads them. mail_unheld is about the card; mail_customer, the holder's, is
- * one a message and about the new mail.
+ * reads them. Nobody else's line changes. mail_customer, the holder's, is one
+ * a message and about the new mail; the others are about the card: nobody
+ * holds it, it was given to the person, a reminder came due.
  *
  * @param int $user_id
  * @param int $conversation_id 0 for every conversation
  */
 function ws_mail_notice_read($user_id, $conversation_id)
 {
-    $where = "user_id = '" . (int) $user_id . "' AND read_at = 0 AND kind IN ('mail_unheld', 'mail_customer')";
+    $card_kinds = "'mail_unheld', 'mail_assigned', 'mail_remind', 'mail_no_answer'";
+    $where = "user_id = '" . (int) $user_id . "' AND read_at = 0 AND kind IN ('mail_customer', " . $card_kinds . ")";
 
     // The person's unread lines are few, and most often there is none.
     if ((int) db_value("SELECT COUNT(*) FROM ws_inbox WHERE " . $where) === 0) {
@@ -195,7 +197,7 @@ function ws_mail_notice_read($user_id, $conversation_id)
 
     if ((int) $conversation_id > 0) {
         $where .= " AND ((kind = 'mail_customer' AND message_id IN (SELECT message_id FROM ws_mail_items WHERE conversation_id = '" . (int) $conversation_id . "'))
-            OR (kind = 'mail_unheld' AND message_id = '" . (int) db_value("SELECT message_id FROM ws_mail_conversations WHERE id = '" . (int) $conversation_id . "'") . "'))";
+            OR (kind IN (" . $card_kinds . ") AND message_id = '" . (int) db_value("SELECT message_id FROM ws_mail_conversations WHERE id = '" . (int) $conversation_id . "'") . "'))";
     }
 
     db("UPDATE ws_inbox SET read_at = '" . time() . "' WHERE " . $where);

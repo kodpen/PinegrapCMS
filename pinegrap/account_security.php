@@ -71,7 +71,7 @@ if ($action === 'logout_all') {
     pg_auth_token_revoke_user($user_id, true);
     // Only end THIS browser's session when its own token actually went; a
     // pinned browser stays signed in, which is what pinning means.
-    $current_selector = pg_sign_in_cookie_selector();
+    $current_selector = pg_account_current_selector(pg_sign_in_cookie_selector());
 
     log_activity(pg_log_lang(array('string' => 'user signed out of all devices')), $_SESSION['sessionusername'] ?? '');
 
@@ -130,7 +130,7 @@ if ($action === 'revoke_device') {
             pg_auth_token_revoke($selector);
             log_activity(pg_log_lang(array('string' => 'user signed out one device')), $_SESSION['sessionusername'] ?? '');
 
-            $current_selector = pg_sign_in_cookie_selector();
+            $current_selector = pg_account_current_selector(pg_sign_in_cookie_selector());
             if (($current_selector !== '') && hash_equals($selector, $current_selector)) {
                 pg_sign_in_cookie_clear();
                 session_unset();

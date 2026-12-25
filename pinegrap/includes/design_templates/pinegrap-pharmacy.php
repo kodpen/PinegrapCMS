@@ -222,7 +222,7 @@ $booking_price = function (array $prices) use ($base_currency) {
 
 return array(
     'name'        => lang('Pharmacy'),
-    'version'     => '2.2.8',
+    'version'     => '2.2.9',
     // Switched on at the first Publish where they are off: the forms the
     // requests, the pharmacists, the places and the contact page are, the
     // map of the getting here page, and the shop the health products and

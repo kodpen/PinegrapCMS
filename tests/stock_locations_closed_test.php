@@ -107,7 +107,7 @@ function test_stock_closed_what_may_lower_a_closed_location()
 	$may = array_values(array_filter(pg_stock_reasons(), 'pg_stock_reason_lowers_closed'));
 	sort($may);
 
-	pg_assert_same(array('bulk_edit', 'count', 'import', 'panel', 'transfer'), $may, 'no order, scan, sale, marketplace or program');
+	pg_assert_same(array('bulk_edit', 'count', 'import', 'panel', 'return', 'transfer'), $may, 'no order, scan, sale, marketplace or program');
 
 	$change = stock_closed_test_function('includes/fn/stock_locations.php', 'pg_stock_change');
 	$hold = strpos($change, '$closed = pg_stock_closed_hold();');
@@ -280,12 +280,18 @@ function test_stock_closed_source_pin_of_every_row_reader()
 		'includes/fn/stock_locations.php'        => true,
 		// What is at one location: the products to count again and to announce.
 		'includes/fn/stock_locations_closed.php' => true,
+		// The closed locations alone, for what the stock is worth.
+		'includes/fn/stock_closed_report.php'    => true,
 		// What is still at a location; the Transfer dialog's products.
 		'includes/fn/stock_moves.php'            => true,
 		// The export, one column a location.
 		'includes/fn/stock_location_screens.php' => true,
 		// Whether units put back are still at the location.
 		'includes/fn/stock_put_back_note.php'    => true,
+		// What one order can take, at the open places alone; the products kept
+		// at a location, for the marketplaces' queue.
+		'includes/fn/stock_web.php'              => true,
+		'includes/api/outbound/connectors/base.php' => true,
 		// GET /inventory, units by location beside the total.
 		'includes/api/resources/inventory.php'   => true,
 		// A deleted product's rows; the import's before and after picture.

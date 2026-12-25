@@ -30,7 +30,8 @@
  *   drawn ("Being applied… 40 of 120 done"). An MCP call's card names the
  *   account it runs with, or what is missing before it can run. A flow
  *   draft's card has "Open as a flow" (filled) and "Dismiss": opened, the
- *   new flow's editor opens, and the card's line reads "Opened as a flow ·
+ *   new flow's editor opens (on the Flows screen, its canvas, without a
+ *   reload: PGWsFlow.drafts), and the card's line reads "Opened as a flow ·
  *   15:24 · Open the flow".
  *   A task the answer proposed (built by ws_talk_task_card()) has its
  *   people, due day, priority and words as rows, then "Open the task"
@@ -419,26 +420,31 @@
             }
             node.appendChild(bare);
         }
-        // A product switched off goes on being sold: said before Apply and
-        // after it. Words and links in turn, the links to lists last.
-        if (data.off_sale) {
-            var goesOn = el("p", "pg-text-meta pg-assistant-card-warning");
+        // A product switched off goes on being sold, an account keeps its
+        // other ways in when its e-mail changes: said before Apply and after
+        // it. Words and links in turn, the links to lists last.
+        [data.off_sale, data.ways_in].forEach(function (said) {
+            if (!said) {
+                return;
+            }
+
+            var line = el("p", "pg-text-meta pg-assistant-card-warning");
             var lists = 0;
-            data.off_sale.pieces.forEach(function (piece) {
+            said.pieces.forEach(function (piece) {
                 if (piece.list) {
-                    goesOn.appendChild(document.createTextNode(lists ? " · " : " "));
+                    line.appendChild(document.createTextNode(lists ? " · " : " "));
                     lists += 1;
                 }
                 if (piece.url) {
                     var place = el("a", "", piece.text);
                     place.href = piece.url;
-                    goesOn.appendChild(place);
+                    line.appendChild(place);
                 } else {
-                    goesOn.appendChild(document.createTextNode(piece.text));
+                    line.appendChild(document.createTextNode(piece.text));
                 }
             });
-            node.appendChild(goesOn);
-        }
+            node.appendChild(line);
+        });
         // A leave stands for the job, and this one is asked all the same.
         if (data.asks && data.status === "pending") {
             node.appendChild(el("p", "pg-text-meta pg-assistant-card-asks", data.asks));
@@ -461,7 +467,35 @@
             });
             trouble.hidden = true;
 
-            decide(data.id, decision).then(function (after) {
+            // On the Flows screen a new flow is shown on the canvas there;
+            // what the canvas holds unsaved is asked about first, and a no
+            // makes no flow.
+            var canvas = (decision === "open" && data.opens_here && window.PGWsFlow) ? window.PGWsFlow.drafts : null;
+            canvas = (canvas && canvas.here()) ? canvas : null;
+
+            (canvas ? canvas.leave().then(function (go) {
+                if (go) {
+                    return decide(data.id, decision);
+                }
+                buttons.forEach(function (one) {
+                    one.disabled = false;
+                });
+                buttons[0].focus();
+
+                return null;
+            }) : decide(data.id, decision)).then(function (after) {
+                if (!after) {
+                    return;
+                }
+                if (canvas && after.flow) {
+                    if (node.parentNode) {
+                        node.parentNode.replaceChild(card(after, words, decide), node);
+                    }
+                    canvas.show(after.flow.id, after.flow.notes).catch(function () {
+                        window.location.href = after.go;
+                    });
+                    return;
+                }
                 // A flow draft opened as a flow: its editor, unless what the
                 // flow did not keep is to be read on the card first.
                 if (after && after.go && !(after.left && after.left.length)) {

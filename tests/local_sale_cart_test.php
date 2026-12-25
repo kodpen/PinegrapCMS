@@ -88,6 +88,7 @@ function lang($text)
 
 require $pg_dir . '/includes/fn/ecommerce.php';
 require $pg_dir . '/includes/fn/order_completion.php';
+require $pg_dir . '/includes/fn/preorder.php';
 require $pg_dir . '/includes/local_sale.php';
 
 $mug = array('id' => 7, 'name' => 'MUG-7', 'short_description' => 'Blue mug', 'enabled' => 1, 'inventory' => 0, 'inventory_quantity' => 0);

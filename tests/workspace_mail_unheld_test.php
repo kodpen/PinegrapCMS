@@ -76,7 +76,7 @@ function db($sql) {
 		if ($touched) { $inbox[$m[1]]['created_at'] = time(); }
 	} elseif (preg_match("/UPDATE ws_inbox SET read_at = '\d+' WHERE user_id (?:IN \(([\d,]+)\)|= '(\d+)').*message_id = '(\d+)'/s", $sql, $m)) {
 		$touched = 0;
-		foreach ($inbox as $id => $row) { if (in_array((string) $row['user_id'], explode(',', $m[1] . $m[2]), true) && (($row['kind'] === 'mail_unheld') ? ($row['message_id'] == $m[3]) : (($row['kind'] === 'mail_customer') && (strpos($sql, "kind = 'mail_customer' AND message_id IN (SELECT message_id FROM ws_mail_items WHERE conversation_id = '40')") !== false)))) { $inbox[$id]['read_at'] = time(); $touched++; } }
+		foreach ($inbox as $id => $row) { if (in_array((string) $row['user_id'], explode(',', $m[1] . $m[2]), true) && ((preg_match("/kind (?:= |IN \()([^)]*?)\)? AND message_id = '/", $sql, $of) && (strpos($of[1], "'" . $row['kind'] . "'") !== false)) ? ($row['message_id'] == $m[3]) : (($row['kind'] === 'mail_customer') && (strpos($sql, "kind = 'mail_customer' AND message_id IN (SELECT message_id FROM ws_mail_items WHERE conversation_id = '40')") !== false)))) { $inbox[$id]['read_at'] = time(); $touched++; } }
 	} elseif (preg_match("/INSERT INTO ws_inbox .*VALUES \('(\d+)', '(\w+)', '\d+', '(\d+)'/s", $sql, $m)) {
 		$inbox[$next] = array('id' => $next, 'user_id' => (int) $m[1], 'kind' => $m[2], 'message_id' => (int) $m[3], 'read_at' => 0, 'created_at' => time());
 		$next++;
@@ -207,6 +207,26 @@ function test_workspace_mail_unheld_silent()
 	pg_assert_same(array('stop' => true, 'no_text' => false), ws_mail_notice_phone_facts(array('text' => 'no more', 'kind' => 'text', 'stop' => true)), 'the provider took it as one');
 	pg_assert_same(array('stop' => false, 'no_text' => true), ws_mail_notice_phone_facts(array('text' => '+', 'kind' => 'reaction')), 'a reaction');
 	pg_assert_same(array('stop' => false, 'no_text' => false), ws_mail_notice_phone_facts(array('text' => 'STOP', 'kind' => 'image')), 'a picture\'s caption');
+}
+
+function test_workspace_mail_unheld_given_and_reminded()
+{
+	$run = workspace_mail_unheld_test_run(<<<'PHP'
+foreach (array(array(2, 'mail_assigned', 100), array(2, 'mail_remind', 100), array(2, 'mail_no_answer', 100), array(2, 'mail_assigned', 200), array(1, 'mail_assigned', 100), array(2, 'mail_unsent', 100)) as $line) {
+	ws_notify($line[0], $line[1], array('channel_id' => 3, 'message_id' => $line[2], 'actor_id' => 0));
+}
+ws_mail_notice_read(2, 40);
+$out['opened'] = lines();
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same('', (string) ($run['error'] ?? ''), 'runs');
+	pg_assert_same(array('2 mail_assigned 100 read', '2 mail_remind 100 read', '2 mail_no_answer 100 read', '2 mail_assigned 200', '1 mail_assigned 100', '2 mail_unsent 100'), $run['opened'] ?? null,
+		'given to the person, or a reminder of it: read once they open it, not another conversation\'s and nobody else\'s; a mail that was not sent stays');
 }
 
 function test_workspace_mail_unheld_wiring()

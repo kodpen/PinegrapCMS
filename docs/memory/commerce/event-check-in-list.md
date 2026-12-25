@@ -10,7 +10,7 @@ module: event_check_in, event_check_in_list
 - Same rights as the scan, for the list and its file. No schema change.
 
 ## What does the search find?
-- Each word in the buyer's or the unit's form names, the phone in any writing, or the order number with or without "#" (`pg_check_in_search_where()`), from 2 characters.
+- Each word in the buyer's or the unit's form names, the phone in any writing (the buyer's, or a form field named for one: `PG_CHECK_IN_PHONE_FIELD_PATTERN`), or the order number with or without "#" (`pg_check_in_search_where()`), from 2 characters.
 
 ## How do its pages work?
 - A page starts after the last ticket drawn (last name, first name, order line, unit), never at a row number: guests checked in at another door leave "Not checked in", and an OFFSET would step over as many who are still outside. 3,100 tickets: about 90 ms a page.

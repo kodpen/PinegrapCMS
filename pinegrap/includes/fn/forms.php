@@ -1815,7 +1815,8 @@ function pg_email_address_refused_letters($email_address)
         return '';
     }
 
-    $email_address = trim($email_address);
+    // Letters in the domain are written its other way, not refused.
+    $email_address = pg_email_one_spelling(trim($email_address));
 
     if (!preg_match('/^[^\s@]+@[^\s@]+$/uD', $email_address) || validate_email_address($email_address)) {
         return '';
@@ -1907,6 +1908,34 @@ function pg_product_form_answer_row(array $field, $order_id, $order_item_id, $qu
         'type' => (string) $type,
         'ship_to_id' => 0,
     );
+}
+
+/**
+ * SQL for the question a form_data answer was given to: the field's label,
+ * '' when the field is gone. The caller aliases it.
+ *
+ * @return string
+ */
+function pg_form_data_label_sql()
+{
+    return "COALESCE((SELECT form_fields.label FROM form_fields"
+        . " WHERE form_fields.id = form_data.form_field_id LIMIT 1), '')";
+}
+
+/**
+ * What an answer is headed with on the staff's screens and papers: the
+ * question as the customer read it, without a colon of its own; the field's
+ * name in words when the field is gone or has no label. Plain text.
+ *
+ * @param string|null $label pg_form_data_label_sql()
+ * @param string      $name  the stored name of the field
+ * @return string
+ */
+function pg_form_answer_question($label, $name)
+{
+    $label = rtrim(trim((string) $label), ": \t");
+
+    return ($label !== '') ? $label : ucfirst(str_replace('_', ' ', trim((string) $name)));
 }
 
 /**
@@ -3342,8 +3371,8 @@ function get_login_region_content($login_region_id)
         $login_region_footer = $row['logged_in_footer'];
         $output_badge = '';
         // Get badge info for user.
-        $query = "SELECT user_badge AS badge, user_badge_label AS badge_label FROM user WHERE user_username = ?";
-        $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error(lang('Query failed.'));
+        $query = "SELECT user_badge AS badge, user_badge_label AS badge_label FROM user WHERE " . pg_email_address_sql('user_username', $_SESSION['sessionusername']);
+        $result = db_q($query, array()) or output_error(lang('Query failed.'));
         $row = mysqli_fetch_assoc($result);
         $badge = $row['badge'];
         $badge_label = $row['badge_label'];
@@ -4693,7 +4722,7 @@ function pg_filter_viewer_account()
 {
     $account = array('id' => 0, 'email_address' => '');
     if (isset($_SESSION['sessionusername']) == true) {
-        $result = db_q("SELECT user_id, user_email FROM user WHERE user_username = ?", array((string) $_SESSION['sessionusername'])) or output_error(lang('Query failed.'));
+        $result = db_q("SELECT user_id, user_email FROM user WHERE " . pg_email_address_sql('user_username', $_SESSION['sessionusername'])) or output_error(lang('Query failed.'));
         $row = mysqli_fetch_assoc($result);
         if (is_array($row)) {
             $account = array('id' => (int) $row['user_id'], 'email_address' => (string) $row['user_email']);
@@ -5713,25 +5742,33 @@ function get_country_number($country_code)
             return '';
     }
 }
-// address type is either "po box" or "street address"
+/**
+ * Whether an address line is a post office box or a street address, which
+ * decides the shipping methods offered (Allow Street Address, Allow PO Box).
+ *
+ * A box is the words for one at the start of the line, with what names it
+ * behind them: "P.O. Box 12", "PO 12", "POB 12", the rural routes of the
+ * United States ("RR 2 Box 15", "HC 1", "Rt. 4"), and in Portuguese, Spanish
+ * and Arabic "Caixa Postal 12", "Apartado Postal 12" and "ص.ب 12". The same
+ * letters begin streets elsewhere: "P. de los Héroes 9250", "Route de Lyon 4",
+ * "Rr. Myslym Shyri", "Po Shan Road". Pure.
+ *
+ * @param string $address the first address line
+ * @return string 'po box' or 'street address'
+ */
 function get_address_type($address)
 {
-    // remove spaces from beginning and end of address
-    $address = trim($address);
-    // convert address to lowercase characters
-    $address = mb_strtolower($address);
-    // get first three characters of address
-    $first_three_characters = mb_substr($address, 0, 3);
-    // get first two characters of address
-    $first_two_characters = mb_substr($address, 0, 2);
-    // if the address is a po box, then prepare type
-    if ((mb_strpos($first_three_characters, 'po ') !== false) || (mb_strpos($first_three_characters, 'p.o') !== false) || (mb_strpos($first_three_characters, 'p,o') !== false) || (mb_strpos($first_three_characters, 'pob') !== false) || (mb_strpos($first_three_characters, 'p o') !== false) || (mb_strpos($first_three_characters, 'p. ') !== false) || (mb_strpos($first_three_characters, 'p b') !== false) || (mb_strpos($first_three_characters, 'rr ') !== false) || (mb_strpos($first_three_characters, 'hc ') !== false) || (mb_strpos($first_three_characters, 'rou') !== false) || (mb_strpos($first_two_characters, 'hc') !== false) || (mb_strpos($first_two_characters, 'rr') !== false) || (mb_strpos($first_two_characters, 'rt') !== false)) {
-        $address_type = 'po box';
-        // else the address is a street address, so prepare type
-    } else {
-        $address_type = 'street address';
-    }
-    return $address_type;
+    $address = mb_strtolower(trim((string) $address), 'UTF-8');
+    $box = preg_match('/^(?:'
+        . 'p[\s.,]*o[\s.,]*(?:b(?:ox|x)?\b|drawer\b|#|\d)'
+        . '|post(?:al)?\s+(?:office\s+)?box\b'
+        . '|p[\s.,]*b[\s.,]*(?:#|\d)'
+        . '|(?:rr|hc|rte?|route|rural\s+route)\b[\s.,]*(?:#|no\b\.?|box\b|\d)'
+        . '|(?:caixa|cx\.?)\s*postal\b|(?:apartado|apdo\.?)\s*(?:postal\b|\d)'
+        . '|ص\s*\.?\s*ب(?!\p{L})|صندوق\s+(?:ال)?بريد'
+        . ')/u', $address);
+
+    return ($box === 1) ? 'po box' : 'street address';
 }
 // The label of RSS role $role, from its capitalised key: ucwords() works
 // byte by byte and turns the Turkish "içerik" into "Içerik". '' for none.
@@ -6306,5 +6343,5 @@ function pg_viewer_email_match_sql($column_sql, $email_address)
         return '(TRUE = FALSE)';
     }
 
-    return "(($column_sql = '" . escape($email_address) . "') AND ($column_sql != ''))";
+    return '((' . pg_email_address_sql($column_sql, $email_address) . ") AND ($column_sql != ''))";
 }

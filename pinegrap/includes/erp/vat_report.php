@@ -57,13 +57,13 @@ function erp_vat_add_document(&$bucket, $key, $document, $lines)
     });
     $taxes = erp_vat_line_bases($document, $lines, function ($line) {
         return (int) $line['tax_total'] - (int) $line['tax2_amount'];
-    });
+    }, 'vat');
     $taxes2 = erp_vat_line_bases($document, $lines, function ($line) {
         return (int) $line['tax2_amount'];
-    });
+    }, 'tax2');
     $withheld = erp_vat_line_bases($document, $lines, function ($line) {
         return (int) $line['withholding_amount'];
-    });
+    }, 'withholding');
 
     foreach ($lines as $index => $line) {
         $net = $nets[$index];
@@ -206,7 +206,8 @@ function erp_vat_left_of_invoice($invoice, $returns, $lines, $in_base)
  * @param array $returns  Its returns, cancelled ones left out, in the order of their ids
  * @param array $lines    document id => erp_accountant_lines() rows
  * @return array  Empty, or ['id' => the return, 'documents' => the ids the rest was worked out from
- *                (the invoice, then its returns up to this one), 'vat' => rows, 'withholding' => rows,
+ *                (the invoice, then its returns up to this one), 'totals' => those documents'
+ *                grand_total, grand_total_base and withholding_total by id, 'vat' => rows, 'withholding' => rows,
  *                'figures' => net_base, vat_base, tax2_base, withholding_base], the figures to add to its own
  */
 function erp_vat_return_rest($invoice, $returns, $lines)
@@ -260,6 +261,9 @@ function erp_vat_return_rest($invoice, $returns, $lines)
         return array(
             'id' => (int) $return['id'],
             'documents' => array_map('intval', array_merge(array($invoice['id']), array_column($taken, 'id'))),
+            'totals' => array_column(array_map(function ($row) {
+                return array('id' => (int) $row['id'], 'totals' => array_intersect_key($row, array('grand_total' => 0, 'grand_total_base' => 0, 'withholding_total' => 0)));
+            }, array_merge(array($invoice), $taken)), 'totals', 'id'),
         ) + $rest;
     }
 
@@ -325,15 +329,23 @@ function erp_vat_with_return_rests($documents)
  * and the documents table print): each line rounded on its own drifted from
  * it by up to half a kurus a line, and the By rate table no longer added up
  * to the summary. The difference goes to the last line that carries the
- * figure.
+ * figure. Where the base currency has no decimals the lines of a rate make
+ * that rate's figure (erp_home_figures()).
  *
- * @param array    $document  erp_invoices row (currency, exchange_rate)
+ * @param array    $document  erp_invoices row (currency, exchange_rate, grand_total, grand_total_base)
  * @param array    $lines     Lines, keyed 0..n-1
  * @param callable $figure    line => kurus in the document's currency
+ * @param string   $name      the figure's name: net | vat | tax2 | withholding
  * @return array  index => base kurus
  */
-function erp_vat_line_bases($document, $lines, $figure)
+function erp_vat_line_bases($document, $lines, $figure, $name = 'net')
 {
+    $home = erp_home_figures($document, $lines);
+
+    if ($home !== null) {
+        return $home['lines'][$name];
+    }
+
     $bases = array();
     $sum = 0;
     $last = null;

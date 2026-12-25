@@ -22,7 +22,7 @@ module: returns
 - With the ERP on, the refund opens the return invoice with the same lines, and View Order's "Record the refund" then opens Record a Payment: the operator picks the till, the date starts as today. The sale's own till is not preselected.
 - Never more than the receipts on the sale's invoice (`pg_return_counter_received()`). A Collect later sale has none: the card says to enter 0, and the return invoice takes the goods off what is owed. ERP off or no invoice: the sale counts as paid.
 - Store credit goes to the buyer's account (`pg_return_customer_id()`), never to `orders.user_id`, who is the operator; a walk-in customer has none.
-- Stock is not touched, as on every return.
+- Stock moves only when the form says where the goods go (`order-returns-goods-into-stock.md`).
 
 ## Who cannot record one?
 - The customer: My Account does not offer it, `order_return.php` is refused. An app: `POST /orders/{id}/returns` still answers 409 `no_shipping_address`; the GET routes list such a return.

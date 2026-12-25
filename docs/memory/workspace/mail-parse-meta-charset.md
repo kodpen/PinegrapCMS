@@ -9,7 +9,7 @@ module: mail_parse
 - A leading byte order mark first: UTF-8, UTF-16 or UTF-32, the part read in that encoding (`mail-parse.md`).
 - A part holding at least one 8-bit byte that is valid UTF-8 as a whole is read as UTF-8; its `<meta>` is not asked.
 - Else the label its `<meta>` names. A meta naming UTF-16 or UTF-32 is read as UTF-8, as the WHATWG prescan reads it (issue #16387).
-- Else the parser's fallback: valid UTF-8 kept, otherwise windows-1254 (`mail-parse.md`).
+- Else the parser's fallback: valid UTF-8 kept, otherwise the code page of the site's own language (`mail-parse.md`).
 
 ## What must it not break?
 - A part of ASCII bytes alone follows its meta: ISO-2022-JP, UTF-7 and HZ are 7-bit and would pass as "valid UTF-8".

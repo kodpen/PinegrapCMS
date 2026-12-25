@@ -1339,7 +1339,8 @@ function erp_stock_plan_forecast(array $in, array $settings)
  * counting only days in stock. The count starts at the last sale; for a
  * product never sold, at the first night the record holds it when that came
  * after the record began, else at the first day the record holds (days
- * before the record began count as in stock). The days at stock 0 since the
+ * before the record began count as in stock), and never before the day the
+ * product was added, when that is known. The days at stock 0 since the
  * start are taken off. Its value is units times the average cost, in minor
  * units; null when no cost is known. Pure.
  *
@@ -1351,7 +1352,8 @@ function erp_stock_plan_forecast(array $in, array $settings)
  * @param int|null $avg_cost Minor units; null or 0 = not known.
  * @param array $record first: the product's first day in erp_stock_days,
  *                      out: its days at stock 0 since the start, began: the
- *                      day the record began (erp_stock_plan_dead_records())
+ *                      day the record began, added: the day the product was
+ *                      added, '' = not known (erp_stock_plan_dead_records())
  * @return array{dead:bool,value:int|null}
  */
 function erp_stock_plan_dead($stock, $last_sale, $history_from, $today, $dead_days, $avg_cost, array $record = array())
@@ -1365,6 +1367,12 @@ function erp_stock_plan_dead($stock, $last_sale, $history_from, $today, $dead_da
         $since = $first;
     } else {
         $since = (string) $history_from;
+    }
+
+    // A shop that keeps its books here since last night has products it added
+    // last week: they were on no shelf before.
+    if ((($last_sale === null) || ($last_sale === '')) && ($since !== '')) {
+        $since = max($since, (string) ($record['added'] ?? ''));
     }
 
     $stock = (int) $stock;
@@ -1409,8 +1417,9 @@ function erp_stock_plan_dead_records_sql(array $product_ids)
  *
  * @param array $product_ids
  * @param string $began The day the record began.
- * @return array<int,array{first:string,out:int,began:string}> product id =>
- *         record; a product without rows is left out
+ * @return array<int,array{first:string,out:int,began:string,added:string}>
+ *         product id => record; a product without rows, added on a day not
+ *         known, is left out
  */
 function erp_stock_plan_dead_records(array $product_ids, $began)
 {
@@ -1420,6 +1429,11 @@ function erp_stock_plan_dead_records(array $product_ids, $began)
 
         $sql = erp_stock_plan_dead_records_sql($chunk);
         $rows = ($sql === '') ? array() : erp_stock_plan_select($sql);
+
+        if (($sql !== '') && pg_product_day_added_ready()) {
+            $records += erp_stock_plan_dead_added_records(erp_stock_plan_select("SELECT id, created_timestamp FROM products
+                WHERE created_timestamp > 0 AND id IN (" . implode(',', $chunk) . ")"), $began);
+        }
 
         // A failed read leaves the products without a record: counted as
         // before, from the last sale or the record's first day.
@@ -1432,7 +1446,31 @@ function erp_stock_plan_dead_records(array $product_ids, $began)
                 'first' => (string) $row['first_day'],
                 'out'   => (int) $row['out_days'],
                 'began' => (string) $began,
+                'added' => (string) ($records[(int) $row['product_id']]['added'] ?? ''),
             );
+        }
+    }
+
+    return $records;
+}
+
+/**
+ * The records of products by the day each was added, before the daily record
+ * is read. Pure.
+ *
+ * @param mixed  $rows  products rows (id, created_timestamp), false on a failed read
+ * @param string $began The day the record began.
+ * @return array product id => record as erp_stock_plan_dead_records() gives it
+ */
+function erp_stock_plan_dead_added_records($rows, $began)
+{
+    $records = array();
+
+    foreach (is_array($rows) ? $rows : array() as $row) {
+        $added = pg_product_day_text($row['created_timestamp']);
+
+        if ($added !== '') {
+            $records[(int) $row['id']] = array('first' => '', 'out' => 0, 'began' => (string) $began, 'added' => $added);
         }
     }
 

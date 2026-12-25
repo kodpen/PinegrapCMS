@@ -26,6 +26,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/home_figures.php');
+
 /**
  * The store's base currency code, upper case.
  *
@@ -594,14 +596,16 @@ function erp_fx_rate_out($rate)
 function erp_fx_difference($collected, $collected_base, $total, $total_base, $returned, $returned_base, $rate)
 {
     $excess = max(0, (int) $collected - ((int) $total - (int) $returned));
-    $excess_base = ($excess === (int) $returned) ? (int) $returned_base : (int) erp_to_base($excess, (float) $rate);
+    $excess_base = ($excess === (int) $returned) ? (int) $returned_base : erp_home_value($excess, (float) $rate, array((int) $total_base, (int) $returned_base));
 
     return (int) $collected_base - ((int) $total_base - (int) $returned_base) - $excess_base;
 }
 
 /**
  * The exchange difference an invoice carries as it stands: its allocations
- * against its total less its returns (erp_fx_difference()).
+ * against its total less its returns (erp_fx_difference()). In a home currency
+ * without decimals the parts of an invoice can come to a unit more or less
+ * than the whole, so money that all came at the invoice's rate has none.
  *
  * @param int $invoice_id
  * @return int|false  false when a figure could not be read
@@ -622,6 +626,13 @@ function erp_fx_invoice_difference($invoice_id)
 
     if (!is_array($collected) || !is_array($returned) || !is_array($document)) {
         return false;
+    }
+
+    if ((erp_home_unit() > 1) && ((int) db_value("SELECT COUNT(*) FROM erp_settlements s
+        JOIN erp_account_transactions t ON t.id = s.account_txn_id
+        WHERE s.invoice_id = '" . $invoice_id . "'
+          AND ABS(t.exchange_rate - " . erp_rate_text($document['exchange_rate']) . ") >= 0.00000001") === 0)) {
+        return 0;
     }
 
     return erp_fx_difference((int) $collected['amount'], (int) $collected['base'], (int) $document['grand_total'],
@@ -1075,6 +1086,25 @@ function erp_fx_square_left($account, $currency = '')
 }
 
 /**
+ * What the line of a square account says. Less than one unit of a home
+ * currency without decimals is what money booked in fractions before whole
+ * units left, no rate's doing, and an accountant would look for one.
+ *
+ * @param string $currency  the one that is at zero
+ * @param int    $base      what is left in the home currency
+ * @return string
+ */
+function erp_fx_square_text($currency, $base)
+{
+    return lang(array(
+        'string' => (abs((int) $base) < erp_home_unit())
+            ? 'Remainder of amounts booked in fractions before whole units, the balance in {var:1} is zero'
+            : 'Exchange difference, the balance in {var:1} is zero',
+        'vars' => (string) $currency,
+    ));
+}
+
+/**
  * Write what a square account has left as an exchange difference.
  *
  * Keyed on the movement that brought the account to zero, so it can go when
@@ -1101,10 +1131,7 @@ function erp_fx_square_write($account_id, $currency, $position, $date, $created_
         'amount_base' => abs($position['base']),
         'doc_type' => 'fx_square',
         'doc_id' => $position['last_id'],
-        'description' => lang(array(
-            'string' => 'Exchange difference, the balance in {var:1} is zero',
-            'vars' => (string) $currency,
-        )),
+        'description' => erp_fx_square_text($currency, $position['base']),
         'created_by' => (int) $created_by,
     ));
 

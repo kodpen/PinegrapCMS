@@ -401,6 +401,8 @@ function erp_api_purchase_orders_document($params)
         api_fail(503, 'service_unavailable', lang('The PDF library is not installed.'));
     }
 
+    erp_pdf_letters_api_warn('purchase_order', (int) $order['id'], (string) $order['full_number']);
+
     api_ok(erp_api_document_present(erp_purchase_order_file_name($order) . '.pdf', 'application/pdf', $pdf));
 }
 
@@ -680,6 +682,8 @@ function erp_api_purchase_orders_email($params)
     if (erp_reconciliation_sender() === '') {
         api_fail_validation(lang('The store has no e-mail address to send from. Set one under Settings.'));
     }
+
+    erp_pdf_letters_api_warn('purchase_order', (int) $order['id'], (string) $order['full_number']);
 
     api_dry_run_stop('sent', 'erp_purchase_order_email', array('purchase_order_id' => (int) $order['id'], 'to' => $addresses['addresses']));
 

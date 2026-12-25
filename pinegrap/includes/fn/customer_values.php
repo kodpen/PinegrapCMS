@@ -895,7 +895,7 @@ function pg_customer_value_job_run($budget = PG_CUSTOMER_VALUE_TICK_SECONDS, $no
 
     // Written whole, then moved, so a run killed while writing leaves the
     // last good state and its place behind.
-    $temp = $path . '.' . getmypid();
+    $temp = $path . '.' . (function_exists('getmypid') ? getmypid() : uniqid());
 
     if (@file_put_contents($temp, pg_customer_value_state_encode($state)) !== false) {
         @rename($temp, $path);
@@ -1257,7 +1257,7 @@ function pg_customer_value_order_names_from_rows($rows)
             continue;
         }
 
-        $name = trim($row['billing_first_name'] . ' ' . $row['billing_last_name']);
+        $name = pg_person_name($row['billing_first_name'], $row['billing_last_name'], $row['billing_country'] ?? '');
         $names[$number] = array('id' => (int) $row['id'], 'name' => ($name !== '') ? $name : trim((string) $row['billing_company']));
     }
 

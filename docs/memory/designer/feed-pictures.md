@@ -16,7 +16,7 @@ module: widgets
 
 ## Which pictures does a catalog feed item carry?
 - `g:image_link` as before, then under the switch `g:additional_image_link` for the gallery, ten at most, never the picture itself, each address once (`_pg_product_rss_additional_images_xml()`, pure).
-- The gallery: `_pg_product_rss_galleries()`, `products_images_xref` in file name order (as the product page, its JSON-LD and `includes/fn/product_feeds.php` read it), only files every visitor opens (`pg_files_public_sql()`), one query per feed. Read by the list and item widget feeds and the classic catalog feed.
+- The gallery: `_pg_product_rss_galleries()`, `products_images_xref` through `pg_product_more_images()` in the shop's order (as the product page, its JSON-LD and `includes/fn/product_feeds.php` give it), then only the files every visitor opens (`pg_product_pictures_open()`), one read per feed. Read by the list and item widget feeds and the classic catalog feed.
 
 ## Can several fields hold the media role?
 - Yes. Title, description and category stay one per form (a later field's role is cleared on save, the designer moves it with a toast); media may sit on every picture field: `pg_cf_rss_role_single()` in `_pg_cf_controls()`, its twin `_cfRoleSingle()` in the designer, whose Fields summary lists every media field. The classic field screen never refused it.

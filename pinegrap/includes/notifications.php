@@ -267,13 +267,14 @@ function pg_notification_visible($notification, $rights)
 	// way back: for whoever manages the orders (includes/fn/returns.php).
 	// An order sold beyond the stock (pg_stock_oversold_warn()) reaches whoever
 	// the out_stock line reaches, and so does an order whose folder access
-	// or membership found no account to go to (pg_order_access_notify()).
-	if (($action == 'new_order') || ($action == 'out_stock') || ($action == 'oversold') || ($action == 'order_return') || ($action == 'access_waits') || ($action == 'subscription_no_card')) {
+	// or membership found no account to go to (pg_order_access_notify()), or
+	// whose gift cards a person has to send (pg_order_gift_cards_held_notify()).
+	if (($action == 'new_order') || ($action == 'out_stock') || ($action == 'oversold') || ($action == 'order_return') || ($action == 'access_waits') || ($action == 'gift_cards_wait') || ($action == 'subscription_no_card')) {
 
 		// An API caller's rights also say whether its scopes hold
 		// orders:read (api_notifications_rights()); the panel's and the
 		// push sender's carry no such key.
-		if ((($action == 'new_order') || ($action == 'order_return') || ($action == 'oversold') || ($action == 'access_waits') || ($action == 'subscription_no_card'))
+		if ((($action == 'new_order') || ($action == 'order_return') || ($action == 'oversold') || ($action == 'access_waits') || ($action == 'gift_cards_wait') || ($action == 'subscription_no_card'))
 			&& isset($rights['orders_read']) && !$rights['orders_read']) {
 			return false;
 		}
@@ -302,8 +303,8 @@ function pg_notification_visible($notification, $rights)
 		return pg_calendar_event_waits_visible($notification, $rights);
 	}
 
-	// A bulk campaign held because it was over a day late
-	// (includes/fn/campaign_hold.php): the shared line for whoever manages
+	// A bulk campaign held because it was over a day late, or for its
+	// scheduler's right (includes/fn/campaign_hold.php): the shared line for whoever manages
 	// every campaign, manager and above; its maker's own line for them.
 	if ($action == 'campaign_held') {
 		return (($target > 0) || ($rights['role'] < 3));
@@ -427,10 +428,10 @@ function pg_notification_visible($notification, $rights)
 		return ($rights['role'] < 3);
 	}
 
-	// An event subscription skipped for a scope its application lacks
-	// (api_webhook_scope_skip_note()): for the administrators, who give
-	// applications their permissions.
-	if ($action == 'webhook_scope') {
+	// An event subscription skipped for a scope its application lacks or the
+	// application's owner may not hand on (api_webhook_scope_skip_note()): for
+	// the administrators, who give applications and accounts their rights.
+	if (($action == 'webhook_scope') || ($action == 'webhook_owner')) {
 		return ((int) $rights['role'] === 0);
 	}
 
@@ -500,6 +501,14 @@ function pg_notification_visible($notification, $rights)
 	// as the order lines; an application needs orders:read.
 	if (($action == 'transfer_cancel_wait') || ($action == 'transfer_cancel_old')) {
 		return ((ECOMMERCE === true) && $rights['manage_ecommerce'] && (!isset($rights['orders_read']) || $rights['orders_read']));
+	}
+
+	// Orders that need only their card's last four digits
+	// (includes/fn/order_card_data.php): for the administrators, while one is
+	// left.
+	if ($action == 'order_card_data') {
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_card_data.php');
+		return pg_order_card_data_bell_open($rights, pg_order_card_data_left()['count'], pg_order_card_data_gateway());
 	}
 
 	// Anything else - a message written by the software itself - is for
@@ -1002,13 +1011,26 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['badge']   = 'assets/images/notification-order-badge.png';
 		$display['action']  = $action;
 
+	} elseif ($action == 'gift_cards_wait') {
+
+		// title is the order number (pg_order_gift_cards_held_notify()).
+		$number = h($notification['title']);
+		$display['title']   = lang('The order is paid. Its gift cards wait to be sent.');
+		$display['details'] = lang('Order Number') . ': #' . $number;
+		$display['short']   = lang(array('string' => 'Gift cards wait #{var:1}', 'vars' => array($number)));
+		$display['brief']   = lang('The order is paid. Its gift cards wait to be sent.');
+		$display['url']     = 'view_order.php?id=' . (int) $notification['order_id'];
+		$display['icon']    = 'assets/images/notification-order.png';
+		$display['badge']   = 'assets/images/notification-order-badge.png';
+		$display['action']  = $action;
+
 	} elseif ($action == 'subscription_no_card') {
 
 		// title is the order number (pg_order_receipt_no_renewal_notify()).
 		$number = h($notification['title']);
-		$display['title']   = lang('A subscription was sold with no card to renew it.');
+		$display['title']   = lang('A subscription was sold that will not renew by itself.');
 		$display['details'] = lang('Order Number') . ': #' . $number;
-		$display['short']   = lang(array('string' => 'No card #{var:1}', 'vars' => array($number)));
+		$display['short']   = lang(array('string' => 'No renewal #{var:1}', 'vars' => array($number)));
 		$display['brief']   = lang('The subscription will not renew');
 		$display['url']     = 'view_order.php?id=' . (int) $notification['order_id'];
 		$display['icon']    = 'assets/images/notification-order.png';
@@ -1601,6 +1623,22 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['badge']       = 'assets/images/notification-general-badge.png';
 		$display['action']      = $action;
 
+	} elseif ($action == 'webhook_owner') {
+
+		// The same columns; the scope is one the application's owner may not
+		// hand on (api_webhook_scope_skip_note()).
+		$app = db_item("SELECT api_apps.name, user.user_username
+			FROM api_apps LEFT JOIN user ON user.user_id = api_apps.owner_user_id
+			WHERE api_apps.id = '" . (int) ($notification['order_id'] ?? 0) . "' LIMIT 1");
+
+		$display['title']       = lang('Events are not delivered to an application');
+		$display['short']       = lang('Events not delivered');
+		$display['description'] = h(lang(array('string' => 'Events are not sent to {var:1}: the account that owns it ({var:3}) has no right to {var:2}. Give the account its role back, or create the application again from an account that has the right.', 'vars' => array((string) ($app['name'] ?? '#' . (int) ($notification['order_id'] ?? 0)), (string) ($notification['title'] ?? ''), (string) ($app['user_username'] ?? '')))));
+		$display['url']         = 'api_settings.php';
+		$display['icon']        = 'assets/images/notification-general.png';
+		$display['badge']       = 'assets/images/notification-general-badge.png';
+		$display['action']      = $action;
+
 	} elseif ($action == 'privacy_request') {
 
 		// title holds the request's id, order_total the days really
@@ -1686,6 +1724,20 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['icon']        = 'assets/images/notification-order.png';
 		$display['badge']       = 'assets/images/notification-order-badge.png';
 		$display['glyph']       = 'bi-bank';
+		$display['action']      = $action;
+
+	} elseif ($action == 'order_card_data') {
+
+		// The figures are those of the last count, not of the day it was told.
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_card_data.php');
+		$card_data_left = pg_order_card_data_left();
+
+		$display['title']       = lang('Card Data');
+		$display['description'] = h(pg_order_card_data_text($card_data_left['count']));
+		$display['url']         = pg_order_card_data_orders_url($card_data_left['oldest'], time());
+		$display['icon']        = 'assets/images/notification-order.png';
+		$display['badge']       = 'assets/images/notification-order-badge.png';
+		$display['glyph']       = 'bi-credit-card-2-front';
 		$display['action']      = $action;
 	}
 
@@ -2031,7 +2083,7 @@ function pg_notification_module($action)
 {
 	$action = (string) $action;
 
-	if (in_array($action, array('new_order', 'order_return', 'out_stock', 'oversold', 'access_waits', 'subscription_no_card', 'booking_refused', 'booking_customer', 'whatsapp_message'), true)) {
+	if (in_array($action, array('new_order', 'order_return', 'out_stock', 'oversold', 'access_waits', 'gift_cards_wait', 'subscription_no_card', 'booking_refused', 'booking_customer', 'whatsapp_message'), true)) {
 		return 'shop';
 	}
 
@@ -2053,8 +2105,8 @@ function pg_notification_module($action)
 	}
 
 	// Unpaid bank transfer orders held back from being cancelled, old ones
-	// that were.
-	if (($action === 'transfer_cancel_wait') || ($action === 'transfer_cancel_old')) {
+	// that were; orders that need only their card's last four digits.
+	if (($action === 'transfer_cancel_wait') || ($action === 'transfer_cancel_old') || ($action === 'order_card_data')) {
 		return 'shop';
 	}
 
