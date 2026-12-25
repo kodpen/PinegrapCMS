@@ -137,6 +137,40 @@ function pg_counter_sale_received(array $order_ids)
 }
 
 /**
+ * What came in of a cancelled counter sale, in minor units, as SQL over the
+ * current orders row. Its receipts leave the invoice when that is cancelled
+ * and stand on the order instead, so the invoice alone would say nothing
+ * came. Pure.
+ *
+ * @param bool $tied pg_order_cancel_received_ready(); false: the site cannot
+ *                   tie a receipt to an order, its invoice is all there is
+ * @return string
+ */
+function pg_counter_sale_cancel_received_sql($tied)
+{
+    return $tied ? 'COALESCE(' . pg_order_cancel_received_sql() . ', 0)' : pg_counter_sale_received_sql();
+}
+
+/**
+ * What came in of each cancelled counter sale among the given orders; the
+ * other orders, and every one while no payment is recorded, are left out.
+ *
+ * @param int[] $order_ids
+ * @return array order id => minor units
+ */
+function pg_counter_sale_cancel_received(array $order_ids)
+{
+    $ids = array_filter(array_map('intval', $order_ids));
+
+    if (!$ids || !pg_counter_sale_payment_recorded()) {
+        return array();
+    }
+
+    return array_map('intval', array_column((array) db_items("SELECT orders.id, " . pg_counter_sale_cancel_received_sql(pg_order_cancel_received_ready()) . " AS received
+        FROM orders WHERE orders.id IN (" . implode(', ', $ids) . ") AND orders.type = 'local' AND orders.status = 'cancelled'"), 'received', 'id'));
+}
+
+/**
  * The payment pill of a counter sale that is not paid in full, as its order
  * screen words it (pg_order_view_counter_payment()). Pure but for lang().
  *
