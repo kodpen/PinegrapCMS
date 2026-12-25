@@ -30,6 +30,6 @@ module: events, campaign_profile_flow, order_ship_mark
 - GET /workspace/flow-choices says `untracked` for the event; flow-kinds lists the setting, else a patch could not set it (`ws_flow_ai_setting_keys()`).
 
 ## Where does it differ from the campaign?
-- Open (#20315): a number recorded with the customer's e-mail kept back (`shipped` false) starts a converted flow, which mails; the profile did not.
+- A shipment recorded with the e-mail kept back: [[workspace/workspace-flows-shipment-untold]].
 - One event per address: two addresses shipped in one save give two e-mails; a profile sends one that names both.
 - Tests: `tests/workspace_flow_shipment_start_values_test.php`, `tests/workspace_flow_shipment_untracked_test.php`, `tests/order_ship_mark_test.php`.

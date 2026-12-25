@@ -2748,6 +2748,9 @@ function test_workspace_flows_parity_rule_reads_are_known()
 		pg_assert_same(array(), array_values(array_diff(workspace_flows_parity_reads($code, 'rule'), $input[$kind] ?? array())), 'ws_scheduled_rules_hold() reads of a ' . $kind . ' rule only what the form takes');
 	}
 
+	// Written by the conversion of an e-mail campaign profile, never by the form.
+	$input['event'][] = 'profile_id';
+
 	foreach (array('ws_scheduled_next_run' => 'at', 'ws_events_rule_matches' => 'event', 'ws_scheduled_joined' => 'join') as $function => $kind) {
 		pg_assert_same(array(), array_values(array_diff(workspace_flows_parity_reads(workspace_flows_parity_source($function), 'rule'), array_merge($input[$kind], array('type')))), $function . '() reads of a ' . $kind . ' rule only what the form takes');
 	}
