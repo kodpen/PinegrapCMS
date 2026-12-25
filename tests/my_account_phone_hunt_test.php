@@ -139,3 +139,13 @@ function test_my_account_phone_totals_line_crosses_the_row()
 	pg_assert_contains('tr.order_totals.data{display:flex;}', $css);
 	pg_assert_contains('tr.order_totals.data>td:first-child{flex:11auto;text-align:start!important;}', $css);
 }
+
+// A page read from right to left kept the classic order pages' cells in left
+// to right order.
+function test_my_account_phone_classic_lines_right_to_left()
+{
+	$css = (string) preg_replace('/\s+/', '', _test_maph_source('assets/css/pg_rtl.css'));
+	pg_assert_contains('.software_order_view.mobile_left', $css);
+	pg_assert_contains('.software_order_preview.mobile_left{float:right!important;}', $css);
+	pg_assert_contains('.software_order_preview.mobile_right{float:left!important;}', $css);
+}

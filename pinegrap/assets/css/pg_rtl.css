@@ -122,6 +122,23 @@ div#pg-chat-site.pinegrap-chat-view-conv .pinegrap-chat-header {
     overflow-wrap: anywhere;
 }
 
+/* ── The classic order pages on a phone ───────────────────────────────
+   A theme stacks a line's cells with .mobile_left and .mobile_right: the
+   line starts on the right here. */
+@media only screen and (max-width: 767px) {
+    .software_order_view .mobile_left,
+    .software_order_receipt .mobile_left,
+    .software_order_preview .mobile_left {
+        float: right !important;
+    }
+
+    .software_order_view .mobile_right,
+    .software_order_receipt .mobile_right,
+    .software_order_preview .mobile_right {
+        float: left !important;
+    }
+}
+
 /* ── Icons that point sideways ────────────────────────────────────────
    Mirrored where the text around them runs from right to left. The drawing
    (::before) is turned and not the element, whose own transform a design may
