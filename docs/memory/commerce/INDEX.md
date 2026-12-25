@@ -945,6 +945,7 @@
 - produce-wholesaler-hunt.md: Bug hunt of a fruit and vegetable wholesaler who sells by the box to restaurants and grocers (2026-12-25, #20422): nightly prices, repeat orders, buying, short picks, credits, the season's end [decision: decisions-made-product-351.md]
 - product-access-grants-hunt.md: Bug hunt of what a sold product opens for its buyer (2026-12-22): membership days, private folder access, contact group; the eight faults fixed, what read clean, what was left [decision: decisions-made-product-281.md, decisions-made-product-283.md, decisions-made-product-34.md]
 - product-attribute-kinds-model.md: The model of a product attribute's kind, use (choice, quality, view) and meaning: the functions of product_attribute_kinds.php, what is refused, an option's color, picture and amount
+- product-attribute-kinds-screens-panel.md: The panel screens of an attribute's kind and use: the Product Attributes list's columns, Create / Edit Product Attribute's cards, an option drawn small, the color field, what a save leaves alone
 - product-attribute-meaning-goes-out.md: An attribute's meaning (colour, size, gender) in the product data, the Google rows and push, a marketplace's first match and the importers; what Google takes, read at its pages
 - product-attribute-no-thanks.md: The 'No Thanks' option (no_value) on the product page: offered where a product of the group lacks the attribute, classic page and designer catalog detail widget
 - product-attribute-options-save.md: How the product attribute create/edit screens clean, check and save options, and what removing one resets
@@ -1004,7 +1005,7 @@
 - product-import-keywords-form-values.md: Import Products, Update Existing Products on: tag cloud keywords come back when the file puts a product on sale again; an sfc_ or sfu_ column writes only its own submit form value (#18824, #18825)
 - product-import-prices.md: Product import price cells (price, extra shipping, compare-at): one reader for spreadsheet numbers and typed figures; a row that is not an amount is named (#749, PR #1262)
 - product-import-row-refusals.md: Product import rows left out and why each list says so (too large, not whole, not a number, in the Recycle Bin); an update finds its product by id (PR #4917)
-- product-import-saved-numbers.md: Import Products and a GTIN, MPN or code a spreadsheet shortened (issue #18001): a product on file keeps its number, a new one is left empty (8,69053E+12); the result names both
+- product-import-saved-numbers.md: What Import Products does with values a spreadsheet changed: a shortened GTIN, MPN or code keeps the stored one, a changed product ID or a price made a date (Ara.50) leaves the row out
 - product-insights-bundle-pieces.md: Edit Product's Performance card says how many pieces of the product went out inside bundles ("Also sold in bundles: N"), beside its own sales; what N counts, when the line stands
 - product-insights-card.md: Edit Product's head and Performance card (#11138): the stored row behind the head, View on site's page, the card's period control, the body the product_insights action draws, the Figure grid recipe
 - product-insights-hunt.md: Bug hunt of Edit Product's Performance card and Carts and interest (2026-12-17): revenue in charged currencies, conversion over 100%, the till's open sale as a cart; what read clean, what is left
@@ -1165,6 +1166,7 @@
 - shipworks-order-feed.md: ShipWorks feed (getcount, getorders): which orders it sends (complete, exported, never cancelled), the exported mark's Audit trail line, no order status sent (#9138, #9142)
 - shop-closed-periods.md: Closed periods of a seasonal shop (config_text shop_closed_periods, #20703): how days are counted around them, what customer rhythm does in and after one, what Sales watch and Stock Planning can read [decision: decisions-made-product-374.md]
 - shop-closes-down-hunt.md: Bug hunt of a shop that closes for good (2026-12-25): what goes on after Commerce is switched off and where the switch says so, the card data sweep; what read clean, what was left
+- shop-country.md: The shop's country: Organization Country in General, taken by an empty "Merchant Country (2-letter code)" in SEO; the ERP's own (the Countries list's default) and the lines that name the difference [decision: here]
 - shop-off-automatic-messages.md: Shop off: Site Settings leaves the order, shipping, stock and cash on delivery events out of the SMS and WhatsApp messages cards and a save keeps their settings; the kept mark of WhatsApp
 - shop-off-campaign-profile-import.md: Shop off: Import Campaign Profiles takes a row whose profile keeps its stored order action (#18019); a new profile or a change to an order action is still refused
 - shop-off-classic-pages.md: Shop switched off: classic order pages draw nothing and their endpoints refuse (pg_shop_off()); what still works for a placed order or a started payment
