@@ -50,3 +50,65 @@ echo json_encode($out);
 
 	pg_assert_same(array('warnings' => array(), 'purpose' => 'transactional', 'id' => 5), $run, 'the purpose reaches the marks');
 }
+
+// A run that sends for longer than a claim is good for asks before each
+// message whether the recipient is still its own.
+function test_a_long_run_sends_only_what_it_still_holds()
+{
+	if (!_campaign_month_sqlite()) {
+		return;
+	}
+
+	$functions = '';
+
+	foreach (array('pg_email_campaign_stale_claim_query', 'pg_email_campaign_claim_query', 'pg_email_campaign_claim_renew') as $name) {
+		$functions .= pg_test_function_source($name) . "\n";
+	}
+
+	$run = pg_test_php_run('
+$pdo = new PDO("sqlite::memory:");
+$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$now = 10000;
+$pdo->sqliteCreateFunction("UNIX_TIMESTAMP", function () { return $GLOBALS["now"]; });
+$pdo->exec("CREATE TABLE email_campaigns (id INTEGER, status TEXT)");
+$pdo->exec("INSERT INTO email_campaigns VALUES (1, \'ready\')");
+$pdo->exec("CREATE TABLE email_recipients (id INTEGER, email_campaign_id INTEGER, complete INTEGER DEFAULT 0, claimed_at INTEGER DEFAULT 0, claim_token TEXT DEFAULT \'\', next_attempt_at INTEGER DEFAULT 0)");
+$pdo->exec("INSERT INTO email_recipients (id, email_campaign_id) VALUES (1, 1), (2, 1)");
+function e($value) { return $value; }
+function db($sql) { return $GLOBALS["pdo"]->exec($sql); }
+function db_q($sql, $params = array()) { $s = $GLOBALS["pdo"]->prepare($sql); $s->execute($params); return $s; }
+function db_value($sql) { return $GLOBALS["pdo"]->query($sql)->fetchColumn(); }
+' . $functions . '
+db(pg_email_campaign_claim_query(array(1, 2), "one"));
+$out = array("at once" => pg_email_campaign_claim_renew(1, "one"));
+$now += 800;
+$out["still held"] = pg_email_campaign_claim_renew(1, "one");
+$now += 200;
+// Another run frees what is over fifteen minutes old and takes it.
+db(pg_email_campaign_stale_claim_query());
+db(pg_email_campaign_claim_query(array(1, 2), "two"));
+$out["renewed one"] = pg_email_campaign_claim_renew(1, "one");
+$out["taken one"] = pg_email_campaign_claim_renew(2, "one");
+$out["the other run"] = pg_email_campaign_claim_renew(2, "two");
+$pdo->exec("UPDATE email_campaigns SET status = \'paused\'");
+$out["paused meanwhile"] = pg_email_campaign_claim_renew(1, "one");
+echo json_encode($out);
+');
+
+	pg_assert_same(array(
+		'at once'          => true,
+		'still held'       => true,
+		'renewed one'      => true,
+		'taken one'        => false,
+		'the other run'    => true,
+		'paused meanwhile' => false,
+	), $run, 'one run at a time, and none for a campaign that was stopped');
+
+	foreach (array('email_campaign_job.php', 'send_email_campaign.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$renew = strpos($source, 'pg_email_campaign_claim_renew(');
+
+		pg_assert_true($renew !== false, $file . ' asks before each message');
+		pg_assert_true(($renew !== false) && ($renew < strpos($source, 'pg_email_campaign_skip_suppressed(')), $file . ' asks first');
+	}
+}
