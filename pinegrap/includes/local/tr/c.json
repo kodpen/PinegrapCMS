@@ -6209,6 +6209,7 @@
     "custom_token_name": "ozel_token_adi",
     "customer": "müşteri",
     "customer account opened through an application ({var:1})": "bir uygulama üzerinden müşteri hesabı açıldı ({var:1})",
+    "customer changed their address book through an application ({var:1})": "müşteri adres defterini bir uygulama üzerinden değiştirdi ({var:1})",
     "customer sign-in through an application was refused (email or username: {var:1})": "bir uygulama üzerinden müşteri girişi reddedildi (e-posta veya kullanıcı adı: {var:1})",
     "customer signed in through an application ({var:1})": "müşteri bir uygulama üzerinden oturum açtı ({var:1})",
     "customer signed out through an application ({var:1})": "müşteri bir uygulama üzerinden oturumu kapattı ({var:1})",
