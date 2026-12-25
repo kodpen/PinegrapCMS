@@ -2248,6 +2248,7 @@
     "A new appointment request": "Yeni bir randevu talebi",
     "A new arrival is shown on the home page.": "Yeni gelenler ana sayfada gösterilir.",
     "A new article is waiting for review": "Yeni bir haber inceleme bekliyor",
+    "A new automatic backup began {var:1} and goes on at the next run; runs so far: {var:2}.": "Yeni bir otomatik yedek {var:1} başladı ve sonraki çalışmada sürecek; şimdiye kadarki çalışma sayısı: {var:2}.",
     "A new ballet about a frozen lake and the dancers who wake it, with a score played live.": "Donmuş bir göl ve onu uyandıran dansçılar üzerine, müziği canlı çalınan yeni bir bale.",
     "A new base currency converts no amount: product prices, shipping rates, offers, gift card balances and the orders already placed keep their figures and are read in this currency instead of {var:1}. Enter the new prices yourself.": "Yeni bir ana para birimi hiçbir tutarı çevirmez: ürün fiyatları, kargo ücretleri, teklifler, hediye kartı bakiyeleri ve verilmiş siparişler rakamlarını korur ve {var:1} yerine bu para biriminde okunur. Yeni fiyatları siz girin.",
     "A new base currency converts no amount: product prices, shipping rates, offers, gift card balances and the orders already placed keep their figures and are read in {var:1} instead of {var:2}. Enter the new prices yourself.": "Yeni bir ana para birimi hiçbir tutarı çevirmez: ürün fiyatları, kargo ücretleri, teklifler, hediye kartı bakiyeleri ve verilmiş siparişler rakamlarını korur ve {var:2} yerine {var:1} olarak okunur. Yeni fiyatları siz girin.",

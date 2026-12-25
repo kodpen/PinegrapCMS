@@ -19,7 +19,7 @@ module: backup
 ## Who reads the state?
 - The tile writes `state` into `data/temp/system_status_cache.json` (key `Last Backup`). Readers: `widget_2.php` (Backup button on warn/fail), `health_gauge.php` and `v2/page_status.php` (chips), `api/resources/system.php` (`GET /system/status`, also the MCP tool `system.status`), `dashboard/brief.php` (greeting).
 - The greeting picks its sentence in `pg_dashboard_brief_backup_advice()`: nothing on ok/info; `'fail'` says no backup was ever taken (never "old"); `'warn'` with `detail` rows is the remote copy (link to the backup settings), without them "more than a month old".
-- The operations alert `backup_stale` (`pg_ops_backup_stale()` → `'warn'` of the rule); never backed up and a switched-off schedule send nothing.
+- The operations alert `backup_stale` (`pg_ops_backup_gap()`, the month of the rule) is told once per gap: again only after a whole backup. A site whose first backup never finished is told a month after its first try; never tried, and a switched-off schedule (config.php, or out of the general job's list and not run for a month), send nothing.
 
 ## Where did agents get "3 days since the last backup"?
 - From `GET /system/status` (Site API or MCP) and the bell (`GET /notifications`): the tile was yellow after two days and red after a week, the alert fired after eight days. No agent prompt asks about backups; the daily summary (`ws_claude_summary_instruction()`) names orders, tasks, approvals, forms, comments and visitors. Under a month the check now reads `ok` and nothing raises an alert.

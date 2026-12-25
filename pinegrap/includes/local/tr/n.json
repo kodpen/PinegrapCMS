@@ -1569,6 +1569,7 @@
     "No audit logs found for this period.": "Bu dönem için denetim günlüğü bulunamadı.",
     "No automatic ban on {var:1} was found. It may have expired or been released already.": "{var:1} adresi için otomatik yasak bulunamadı. Süresi dolmuş ya da daha önce kaldırılmış olabilir.",
     "No backup": "Yedek yok",
+    "No backup has been finished yet.": "Henüz tamamlanmış bir yedek yok.",
     "No backup has ever been taken of this site.": "Bu sitenin hiç yedeği alınmamış.",
     "No backup is taken before the update (switched off in the settings). Files overwriting...": "Güncellemeden önce yedek alınmıyor (ayarlardan kapalı). Dosyalar yazılıyor...",
     "No backup of this site has been taken yet, and {var:1} is a five minute job.": "Bu sitenin henüz hiç yedeği alınmadı; {var:1} beş dakikalık bir iş.",

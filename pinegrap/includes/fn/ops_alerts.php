@@ -1629,14 +1629,14 @@ function pg_ops_cron_stalled_text(array $stalled, array $jobs, array $runs)
 }
 
 /**
- * Backups: a newest backup more than a month old.
+ * Backups: a newest backup more than a month old, told once until a whole
+ * backup ends the gap.
  *
  * A failed run and a failed remote copy are told by the backup itself, at the
  * moment they happen (auto_backup.php, pg_backup_remote_record()).
  *
  * @param int $now
- * @return string the code of the problem found, '' for none; pg_ops_alert()
- *                decides whether it is told again
+ * @return string the code of the problem found, '' for none
  */
 function pg_ops_alerts_check_backup($now)
 {

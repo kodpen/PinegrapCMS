@@ -20,7 +20,7 @@ description: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-d
 
 ## Where is each source checked?
 - `pg_ops_alerts_run()` from the general job every tick: checks at most every 10 min, a tick overlapping a pass skips (`data/temp/ops_alerts.lock`).
-- `backup_stale`: `pg_backup_age_state()` gives `'warn'` (a month, `backup-age-rule.md`); never backed up: no alert. `backup_failed`: `auto_backup.php` with `pg_backup_last_error()`, or no pdo_mysql. `backup_remote_failed`: `pg_backup_remote_record()`.
+- `backup_stale`: a month without a whole backup, once per gap (`backup-age-rule.md`). `backup_failed`: `auto_backup.php` with `pg_backup_last_error()`, or no pdo_mysql. `backup_remote_failed`: `pg_backup_remote_record()`.
 - `integrity`: `check_directory_file_integrity()`, cwd = software dir; not in development mode.
 - `error_spike`: last MB of `php_errors.log` (and `.1` when written within the hour), lines dated in the site zone; names the commonest message.
 - `disk_low`: `disk_free_space()` of `data/`. `mail_failures`: a day's unsent `mail_outbox` rows. `webhook_failing`: `api_webhooks.status` failing.
