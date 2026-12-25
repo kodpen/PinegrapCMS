@@ -6,7 +6,7 @@ module: reference_choices
 
 ## What is the rule?
 - A form's reference field offers a visitor the records the site shows them, and the send takes the same ones.
-- It holds where the form pointed into has a public record view: a record view component open to everyone on a public page (`pg_sw_form_widget_public()`), or a classic form item view in a public folder without submitter security. A form without one (branches, towns) offers every complete record.
+- It holds where the form pointed into has a record view of any kind. A form without one (branches, towns) offers every complete record.
 - A record counts when any view the visitor may open shows it, by that view's own filters (`pg_sw_record_filter_clause()`, strict). A view behind a sign-in counts for who may open it; a view for the submitter gives the visitor their own records. Pages in the bin, among the drafts or in an archived folder do not count.
 - The 500 newest are the 500 newest the visitor is shown. The views are one condition in the query (`pg_reference_shown_sql()`), not a question a record.
 
