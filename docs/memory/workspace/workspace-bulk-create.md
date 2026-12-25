@@ -7,7 +7,7 @@ description: Bulk product drafts (bulk.php action create, PR #2266): one 'bulk' 
 - A `ws_ai_changes` row with action `bulk` whose spec has `action` `create` and `rows`: one object of field => value per new product. Tasks and plan items go the same way with a card of their own (`assistant-bulk-work.md`). Proposed in the `bulk` object of the answer routes and `workspace.changes.propose`: `{type: "product", action: "bulk", bulk: {action: "create", rows: [...]}}`. No route of its own.
 
 ## How many rows?
-- At most 200 (`WS_BULK_CREATE_MAX`); more is refused with a pointer to `import_products.php`. Owner decision 2026-10-27 (`workflow/decisions-made-workspace.md`). Rows together under 4 MB (`WS_BULK_CREATE_BYTES`).
+- At most 200 products (`WS_BULK_CREATE_MAX`; variant products 20, `workspace-bulk-variant-sets.md`); more is refused with a pointer to `import_products.php`. Owner decision 2026-10-27 (`workflow/decisions-made-workspace.md`). Rows together under 4 MB (`WS_BULK_CREATE_BYTES`).
 
 ## What is checked, and when?
 - At proposal (`ws_bulk_create_input()`): `ws_bulk_create_rows()` (no database: fields the single create takes, `ws_change_value()` shapes, a name on each row, no name twice case-folded), then per row `ws_change_create_check()` (name not taken) and `ws_change_check(…, 'create', …)`, then the rows against each other (`ws_bulk_create_variants()`: the same options in a shared variant set). A refusal names the row (`rows[3]: …`).

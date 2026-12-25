@@ -736,6 +736,10 @@ function pg_form_payment_retry_html($page_id, array $pending, array $order)
  */
 function pg_form_payment_amount_message($error)
 {
+    if ($error === 'fraction') {
+        return pg_money_fraction_sentence(lang('Amount'), pg_shop_currency_code());
+    }
+
     $messages = array(
         'below_min' => lang('The amount is below the minimum.'),
         'above_max' => lang('The amount is above the maximum.'),
@@ -799,7 +803,7 @@ function pg_form_payment_check($liveform, $page_id, $fields, $hidden)
     }
 
     if (!$fee['ok']) {
-        $liveform->mark_error($ids[$settings['amount_field']] ?? 'payment_method', pg_form_payment_amount_message($fee['error']));
+        $liveform->mark_error($ids[$settings['amount_field']] ?? 'payment_method', h(pg_form_payment_amount_message($fee['error'])));
     }
 
     $method = (string) $liveform->get_field_value('payment_method');

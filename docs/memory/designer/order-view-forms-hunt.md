@@ -15,7 +15,7 @@ module: widgets_parts_forms
 - Tests: `tests/order_view_forms_hunt_test.php`.
 
 ## What read clean?
-- Who is offered the cancel form: the signed-in owner on the site, the setting on, a status the cancel may move, no tracking code while ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED is on (a partly shipped order too); the server's gate is the same `_order_has_shipped()`.
+- Who is offered the cancel form: the signed-in owner on the site, the setting on, a status the cancel may move, and nothing of the order handed over, used or begun (`pg_customer_order_cancel_answer()`, which the server's gate asks too; `commerce/customer-cancel-nothing-given.md`).
 - The cancel reason: empty is fine, 500 characters in the box and `mb_substr(…, 0, 500)` on the server, so Turkish letters are never cut in half. A second send answers `already`.
 - The return form's controls, limits, required reason, restored reason and buttons, label `for` and help line ids, send_to carets, the hidden fields per delivery and per return.
 - `order_return.php`: owner check, the hourly limit, the repeat of the same form, the answers through the widget's messages node.

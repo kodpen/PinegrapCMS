@@ -3010,7 +3010,7 @@ function pg_office_csv_text($bytes, $encoding)
     }
 
     // The set chosen is shown as it reads, a cell that would be UTF-8 too.
-    return (strpos($encoding, 'windows-') === 0) ? pg_text_page_utf8($bytes, $encoding) : pg_csv_country_utf8($bytes, $encoding);
+    return pg_text_set_utf8($bytes, $encoding);
 }
 
 /**
@@ -3203,7 +3203,7 @@ function pg_office_csv_delimiter($text, $name)
  * @param array  $choice delimiter (comma, semicolon, tab), encoding (utf-8 or one of pg_office_csv_sets()); others guessed
  * @return array ok, error, sheets, truncated, csv (delimiter, encoding: what the sheet was read with),
  *               csv_other (the set offered beside UTF-8, pg_office_csv_other_set()),
- *               csv_sets (every set beside UTF-8, pg_office_csv_sets(); none for a UTF-16 file, whose mark is followed)
+ *               csv_sets (every set beside UTF-8, pg_office_csv_sets(); none for a file with a byte order mark, which is followed)
  */
 function pg_office_csv_read($path, $name, $choice = array())
 {
@@ -3249,10 +3249,13 @@ function pg_office_csv_read($path, $name, $choice = array())
     $delimiters = pg_office_csv_delimiters();
     $encoding = isset($choice['encoding']) ? (string) $choice['encoding'] : '';
 
-    $guessed = ($utf16 !== '') ? 'utf-8' : pg_office_csv_encoding($bytes);
-    $sets = ($utf16 !== '') ? array() : pg_office_csv_sets();
+    // A byte order mark wins over the choice, as it does in an import
+    // (pg_csv_open()).
+    $marked = ($utf16 !== '') || (strncmp($bytes, "\xEF\xBB\xBF", 3) === 0);
+    $guessed = $marked ? 'utf-8' : pg_office_csv_encoding($bytes);
+    $sets = $marked ? array() : pg_office_csv_sets();
 
-    if (($utf16 !== '') || !in_array($encoding, array_merge(array('utf-8'), array_column($sets, 'encoding')), true)) {
+    if ($marked || !in_array($encoding, array_merge(array('utf-8'), array_column($sets, 'encoding')), true)) {
         $encoding = $guessed;
     }
 

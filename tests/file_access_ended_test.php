@@ -23,10 +23,11 @@ if (!defined('PG_TEST_RUNNER')) {
 // 'membership'. $site: 'date_format', 'until' (the ended row's day), 'order'
 // (the account bought it), 'pages' (the site has its order and account page),
 // 'designed' (its order page is a designed one: 'plain', or 'reorder' with the
-// reorder link), 'on_sale' (the bought product still is), 'shop' (the switch).
+// reorder link), 'on_sale' (the bought product still is), 'shop' (the switch),
+// 'locations' (two stock locations sell).
 function _file_access_ended_run($call, array $site = array())
 {
-	$site += array('date_format' => 'day_month', 'until' => '2026-12-20', 'order' => true, 'pages' => true, 'designed' => '', 'on_sale' => true, 'shop' => true);
+	$site += array('date_format' => 'day_month', 'until' => '2026-12-20', 'order' => true, 'pages' => true, 'designed' => '', 'on_sale' => true, 'shop' => true, 'locations' => false);
 
 	$script = <<<'PHP'
 <?php
@@ -47,9 +48,12 @@ if ($site['designed'] !== '') {
 	function pg_schema_has($table, $column = null) { return true; }
 }
 function escape($text) { return addslashes($text); }
-function pg_stock_web_sql($table) { return $table . '.inventory_quantity'; }
 function db_items($query) {
 	global $site;
+	if ($site['locations'] && (strpos($query, 'FROM stock_locations') !== false)) {
+		return array(array('id' => 1, 'enabled' => 1, 'is_default' => 1, 'closed_to_sale' => 0), array('id' => 2, 'enabled' => 1, 'is_default' => 0, 'closed_to_sale' => 0));
+	}
+	if ($site['locations'] && (strpos($query, 'FROM shipping_methods') !== false)) { return array(array('stock_location_id' => 2)); }
 	if ($site['designed'] === '') { return array(); }
 	$widgets = array('order_view' => 9, 'catalog_item_view' => 8);
 	if (strpos($query, 'FROM shared_components') !== false) {
@@ -62,6 +66,7 @@ function db_items($query) {
 		return $rows;
 	}
 	if (strpos($query, 'private_folder IN (5)') !== false) {
+		if ($site['locations'] !== (strpos($query, 'web_stock.location_id IN (1,2)') !== false)) { exit('ERROR other places'); }
 		return $site['on_sale'] ? array(array('id' => 3, 'name' => 'M', 'short_description' => 'One month', 'address_name' => 'one month', 'price' => '900', 'selection_type' => 'quantity')) : array();
 	}
 	if (strpos($query, 'FROM page') === false) { return array(); }
@@ -102,6 +107,7 @@ function db_value($query) {
 	if (strpos($query, 'page.page_id = ') !== false) {
 		return (strpos($query, "'21'") !== false) ? '{"type":"shared_ref","props":{"sharedId":9}}' : '{"type":"shared_ref","props":{"sharedId":8}}';
 	}
+	if (strpos($query, 'FROM stock_locations') !== false) { return $site['locations'] ? 2 : 0; }
 	return (strpos($query, 'folder_access_control_type') !== false) ? 'public' : 0;
 }
 require PG_FUNCTIONS_DIR . '/includes/authentication.php';
@@ -138,6 +144,7 @@ function test_file_access_ended_names_the_day_and_the_order()
 function test_file_access_refused_names_the_product()
 {
 	pg_assert_same('You need access to open this file. Get access: <a class="pg-error-link" href="/product%20page/one%20month">One month</a>', _file_access_ended_run('refused', array('designed' => 'plain')));
+	pg_assert_contains('One month</a>', _file_access_ended_run('refused', array('designed' => 'plain', 'locations' => true)), 'stock kept at two locations');
 	pg_assert_same('', _file_access_ended_run('refused', array('designed' => 'plain', 'on_sale' => false)), 'nothing on sale');
 	pg_assert_same('', _file_access_ended_run('refused', array('designed' => 'plain', 'shop' => false)), 'the shop is off');
 	pg_assert_same('', _file_access_ended_run('refused', array('designed' => '')), 'no product page');

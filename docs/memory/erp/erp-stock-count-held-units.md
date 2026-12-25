@@ -5,7 +5,7 @@ module: stock_count_held
 ---
 
 ## Which pieces does a count keep?
-- Pieces that left the stock at the sale and still stand on the shelf: `pg_stock_count_held()` (`includes/fn/stock_count_held.php`), over every stock location, in two kinds: `sending` (orders waiting to be sent) and `paying` (orders waiting for their payment, `pg_pick_payment_ready_sql()` not met: a bank transfer or payment slip, an order on account not paid, a card still to be charged, a part gift cards left unpaid).
+- Pieces that left the stock at the sale and still stand on the shelf: `pg_stock_count_held()` (`includes/fn/stock_count_held.php`), over every stock location, in two kinds: `sending` (orders waiting to be sent) and `paying` (orders waiting for their payment, `pg_pick_payment_ready_sql()` not met: a bank transfer or payment slip, a card still to be charged, a part gift cards left unpaid).
 - `scan_stock` is the stock plus both, at the scan and at a changed hand correction (`erp-stock-count-scan-stock.md`).
 - An order paid between the scan and the apply only moves from one kind to the other. One cancelled in between gives its pieces back to the stock, and the apply takes them once.
 

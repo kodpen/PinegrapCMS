@@ -86,7 +86,7 @@ function test_erp_audit_erase_fields_follow_the_account()
 	}
 
 	pg_assert_false(isset($fields['account']['contact_id']), 'the ids stay');
-	pg_assert_same(array('signer_name' => '{name}'), $fields['quote'], 'a quote names its signer');
+	pg_assert_same(array('signer_name' => '{name}', 'note' => ''), $fields['quote'], 'a quote names its signer and keeps what the customer wrote');
 }
 
 // The title goes where it stands whole, never as a part of a longer name.

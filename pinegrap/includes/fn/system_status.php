@@ -2459,6 +2459,7 @@ function get_system_status_checks()
         'Automatic E-mails'        => 'Auto E-mails',
         'Taxed Gift Cards'         => 'Gift cards',
         'Form Choices'             => 'Form choices',
+        'Return Period'            => 'Return period',
     );
 
     // The three checks that answer "can someone get in": files that have been
@@ -2511,6 +2512,7 @@ function get_system_status_checks()
         'Automatic E-mails',
         'Taxed Gift Cards',
         'Form Choices',
+        'Return Period',
     );
 
     // Records one check. Named $makeIcon still, and still called as
@@ -5407,6 +5409,24 @@ function get_system_status_checks()
             '',
             $form_choices['rows']
         );
+    }
+
+    // The return period (includes/fn/return_period.php)
+    //
+    // A tile only while the number search engines are told has not been saved
+    // in E-Commerce, so returns do not go by it. Reported, not scored.
+    if (defined('ECOMMERCE') && (ECOMMERCE === true)) {
+
+        if (pg_return_period_unsaved()) {
+            $output .= $makeIcon(
+                'bi-arrow-return-left',
+                'fg-warning',
+                'Return Period',
+                'The return period search engines are told, and who pays for sending goods back, have not been saved in their new place. So buyers still have 14 days and are told nothing of the cost. Check both in E-Commerce and save the screen: they count from then on.',
+                lang('Not saved'),
+                pg_settings_link('commerce', 'pgset-store')
+            );
+        }
     }
 
     // Notices that wait a day (includes/fn/campaign_profile_start.php)

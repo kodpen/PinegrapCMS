@@ -197,3 +197,70 @@ function pg_form_list_view_reader_lacks($name, $custom_fields, $reader_fields)
 
     return in_array($name, $names($custom_fields), true) && !in_array($name, $names($reader_fields), true);
 }
+
+/**
+ * The names a row of a classic Form List View prints whoever's record it is,
+ * as keys. A part between {if} and {endif} is left out, and of a [[...||...]]
+ * part only the name it asks for counts, as it is printed whenever it has a
+ * value. A link to the record counts as its code, unless the form's records
+ * have readable addresses. Read in the order the page draws a row. Pure.
+ *
+ * @param string $layout      the layout of a row
+ * @param bool   $pretty_urls check_if_pretty_urls_are_enabled() of the form
+ * @return array
+ */
+function pg_form_list_view_shown_names($layout, $pretty_urls)
+{
+    $layout = str_replace('^^form_item_view^^', $pretty_urls ? '' : '^^reference_code^^', (string) $layout);
+
+    // A name no field has stands in for the {if} part, so a [[...]] part
+    // around it is not taken to ask for the name that follows.
+    $layout = preg_replace('/\{if\s*(.*?\^\^(.*?)\^\^.*?)?(\s*(.*?)\s*)?(\'(.*?)\')?(\s*\}(.*?))?(\{\s*else\s*\}(.*?))?\{\s*endif\s*\}/si', '^^{if}^^', $layout);
+
+    if (!is_string($layout)) {
+        return array();
+    }
+
+    $layout = preg_replace_callback('/\[\[(.*?\^\^(.*?)\^\^.*?)(\|\|(.*?))?\]\]/si', function ($part) {
+        $name = mb_strtolower($part[2]);
+
+        // The page asks for the next name after the code, if there is one.
+        if (($name === 'reference_code') && preg_match('/\^\^reference_code\^\^.*?\^\^(.*?)\^\^/si', $part[1], $next)) {
+            $name = mb_strtolower($next[1]);
+        }
+
+        return '^^' . $name . '^^';
+    }, $layout);
+
+    return is_string($layout) ? pg_sw_template_tokens($layout) : array();
+}
+
+/**
+ * The record's own columns a classic Form List View searches and offers in
+ * its advanced search, by the rule of the designed lists
+ * (pg_sw_list_search_reads()): those its rows show, or all of them for
+ * whoever may edit the form's records. Pure.
+ *
+ * @param array  $standard_fields        get_standard_fields_for_view()
+ * @param array  $layout_standard_fields those the layout's names stand for
+ *                                       (pg_form_view_standard_fields())
+ * @param string $layout                 the layout of a row
+ * @param bool   $pretty_urls            check_if_pretty_urls_are_enabled()
+ * @param bool   $edits                  pg_sw_can_edit_submitted_forms()
+ * @return array rows of $standard_fields
+ */
+function pg_form_list_view_search_standard($standard_fields, $layout_standard_fields, $layout, $pretty_urls, $edits)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_list_search.php');
+
+    $shown = array_intersect_key(
+        pg_form_list_view_shown_names($layout, $pretty_urls),
+        array_flip(array_column($layout_standard_fields, 'value')));
+
+    // The names already hold the code a link carries.
+    $reads = pg_sw_list_search_reads(array_column($standard_fields, 'value'), array(), $shown, false, $edits);
+
+    return array_values(array_filter($standard_fields, function ($standard_field) use ($reads) {
+        return in_array($standard_field['value'], $reads['columns'], true);
+    }));
+}

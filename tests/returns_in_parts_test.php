@@ -105,7 +105,7 @@ function test_returns_in_parts_plan_reads_the_earlier_returns()
 {
 	$plan = pg_test_function_source('pg_return_refund_plan');
 
-	pg_assert_contains("(int) (\$order['tax'] ?? 0), pg_return_refunded_quantities((int) \$order['id'], (int) \$return['id']));", $plan);
+	pg_assert_contains("(int) (\$order['tax'] ?? 0), pg_return_refunded_quantities((int) \$order['id'], (int) \$return['id']), \$order['prices_include_tax'] ?? 0);", $plan);
 	pg_assert_contains('erp_order_refund_rest($source, $chosen)', $plan);
 }
 

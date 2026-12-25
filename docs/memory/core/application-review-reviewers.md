@@ -24,6 +24,7 @@ module: application_reviewers
 - The current round's entries (`round` = the programme's) that are eligible or let in (`eligible` 1, 3) get the round's "Reviewers per entry" from their category's pool (`pg_application_assignment_plan()` calls `pg_application_assign()` per category, categories in name order, a reviewer's load carried from one pool to the next).
 - Kept: started and sent reviews always; an unstarted one while its reviewer is still in the entry's pool. A reviewer of every category (`categories` NULL) counts as in the pool; until #11024 an `isset()` on the NULL dropped their unstarted reviews, so a re-run reshuffled them at random.
 - Dropped: unstarted ones of a removed reviewer or one whose categories no longer hold the entry. A second run changes nothing.
+- Nobody is given their own entry (`pg_application_own_entry_conflicts()`).
 - A conflict is never given again, in a later round either: the run reads the programme's conflicts of every round (until #14375 a shortlisted entry could go back to that reviewer in round 2).
 - One `audit_log` line `assign` on the programme with the counts; a notice says how many entries still lack reviewers.
 

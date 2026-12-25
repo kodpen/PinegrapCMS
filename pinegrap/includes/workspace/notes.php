@@ -3687,24 +3687,28 @@ function ws_note_claude_state($viewer, $note_id)
 }
 
 /**
- * An assistant's answer as it fits under the note: whole when the note has
+ * An assistant's answer as it fits under the note, its last line ($tail,
+ * the link to what it proposed) always whole: whole when the note has
  * room for it, shortened with an ellipsis to what is left otherwise, null
  * when fewer than 20 characters are left. The note itself is never cut.
  *
  * @param string $body    the note as it stands
  * @param string $heading the line the answer goes under
  * @param string $answer
+ * @param string $tail '' for none
  * @return string|null
  */
-function ws_note_answer_fit($body, $heading, $answer)
+function ws_note_answer_fit($body, $heading, $answer, $tail = '')
 {
-    $room = WS_NOTE_MAX - mb_strlen($body) - mb_strlen($heading) - 3;
+    // A line of its own, apart from a list the answer may end with.
+    $tail = ($tail !== '') ? "\n\n" . $tail : '';
+    $room = WS_NOTE_MAX - mb_strlen($body) - mb_strlen($heading) - 3 - mb_strlen($tail);
 
     if ($room < 20) {
         return null;
     }
 
-    return (mb_strlen($answer) > $room) ? rtrim(mb_substr($answer, 0, $room - 1)) . '…' : $answer;
+    return ((mb_strlen($answer) > $room) ? rtrim(mb_substr($answer, 0, $room - 1)) . '…' : $answer) . $tail;
 }
 
 /**
@@ -3745,7 +3749,7 @@ function ws_note_claude_deliver($viewer, $note, $request_id)
     // note has left is shortened instead, and when nothing fits the request
     // is set aside as failed, with the reason the screen shows, and the
     // note stays as it is.
-    $answer = ws_note_answer_fit($before, $heading, $answer);
+    $answer = ws_note_answer_fit($before, $heading, $answer, ws_ai_note_line($row));
 
     if ($answer === null) {
         db("UPDATE ws_ai_requests SET status = 'failed', note_done = 0, error = '" . e(lang('The note is full, so the answer could not be written under the line that asked.')) . "'

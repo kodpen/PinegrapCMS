@@ -534,7 +534,7 @@ if ($signature !== null) {
                 </div>
             </div>';
 } elseif (!$readonly && erp_signatures_ready() && in_array($state, array('open', 'expired', 'accepted'), true)) {
-    $signer_default = $_SESSION['software']['erp_quote_signer'][$quote_id] ?? (string) $quote['account_title'];
+    $signer_default = $_SESSION['software']['erp_quote_signer'][$quote_id] ?? erp_quote_signer_default($quote);
     unset($_SESSION['software']['erp_quote_signer'][$quote_id]);
 
     $output_signature = '
@@ -564,6 +564,9 @@ if ($signature !== null) {
                 </div>
             </div>' . pg_signature_includes();
 }
+
+// What the customer answered through a guest link beside signing.
+$customer_answers = erp_quote_answers(array($quote_id))[$quote_id] ?? array();
 
 // The guest link: made, shown once, revoked. An open quote only.
 $output_guest_link = '';
@@ -626,7 +629,7 @@ if (!$readonly && erp_quote_links_ready()) {
                 <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Guest link') . '</h2>
                 <div class="card-body">
                     ' . $card_slot('guest-link') . '
-                    <div class="form-text mt-0 mb-5">' . lang('The customer opens the quote with this link without an account, reads it and accepts it with a signature. It runs until the quote\'s valid until date.') . '</div>
+                    <div class="form-text mt-0 mb-5">' . lang('The customer opens the quote with this link without an account, reads it, and accepts it with a signature, declines it or asks for a change. It runs until the quote\'s valid until date.') . '</div>
                     ' . $guest_body . '
                     <div class="d-flex flex-wrap gap-1">' . $guest_buttons . '</div>
                 </div>
@@ -729,6 +732,7 @@ pg_page_shell([
         -->
         <div class="col-12 ' . /* From xl, not lg: beside it, a turned tablet hid the line totals. */ ($editable ? '' : 'xl:col-8 ') . '2xl:col-9 order-1">
             ' . $output_invoice . '
+            ' . erp_quote_answers_panel_html($customer_answers, true) . '
             ' . ((!$editable && ((string) $quote['status'] !== 'open') && !$readonly)
                 ? '<div class="form-text mb-3">' . (($state === 'invoiced')
                     ? lang('The quote was turned into an invoice; changes are made on the invoice.')
@@ -740,6 +744,7 @@ pg_page_shell([
             <div class="position-sticky">
             ' . $output_signature . '
             ' . $output_guest_link . '
+            ' . erp_quote_answers_panel_html($customer_answers, false) . '
             ' . $output_mail . '
             </div>
         </div>

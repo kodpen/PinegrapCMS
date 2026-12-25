@@ -21,7 +21,7 @@ module: pick_waves, pick_pack, order_list, store_lookups, legal_documents
 - A weekly charge keeps its weekday and hour over a clock change (`pg_subscription_next_charge_at()`).
 
 ## What was left?
-- Nothing on a placed order changes its address, card text (#19161) or Requested Arrival Date: staff move the ship and delivery dates, and the buyer's order page goes on naming the day first asked for.
+- Staff correct the card text (`order-line-answers-edit.md`). Nothing on a placed order changes its address or Requested Arrival Date: staff move the ship and delivery dates, and the buyer's order page goes on naming the day first asked for.
 - A Sunday can be asked for although the method does not ship on it: the goods go out the day before (`cake-shop-new-year-hunt.md`). No limit of deliveries a day.
 - An own delivery without a tracking number reads Shipped, never Delivered (`order-shipped-from-facts.md`).
 - All Orders has no filter by Requested Arrival Date; contact groups cannot ask who bought between two dates.
