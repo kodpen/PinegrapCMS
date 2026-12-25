@@ -845,6 +845,51 @@ function pg_ship_to_has_paid_line($ship_to_id, $except_item_id = 0)
 
         LIMIT 1");
 }
+// The lines without a price that would travel alone: no line with a price is in
+// their recipient. A gift and a free product need one beside them, the way the
+// checkout asks. A piece the shopper chose and "the cheapest item" freed
+// (pg_offer_action_target()) does not: the pieces that earned it are paid for,
+// and "3 for 2" sent to three addresses could not be ordered. $lines hold
+// ship_to_id, price, added_by_offer, discounted_by_offer and
+// discount_product_target. Pure.
+function pg_free_lines_alone($lines)
+{
+    $paid = array();
+    foreach ($lines as $line) {
+        if ((int) $line['price'] > 0) {
+            $paid[(int) $line['ship_to_id']] = true;
+        }
+    }
+    return array_values(array_filter($lines, function ($line) use ($paid) {
+        $freed = ((int) $line['added_by_offer'] === 0) && ((int) $line['discounted_by_offer'] === 1) && (pg_offer_action_target($line) === 'cheapest');
+        return ((int) $line['ship_to_id'] > 0) && ((int) $line['price'] <= 0) && !$freed && !isset($paid[(int) $line['ship_to_id']]);
+    }));
+}
+// pg_free_lines_alone() of an order's active lines, each with the product's
+// name (product_name, the item code) and short_description.
+function pg_cart_free_lines_alone($order_id)
+{
+    return pg_free_lines_alone((array) db_items("SELECT
+
+            order_items.id,
+            order_items.ship_to_id,
+            order_items.price,
+            order_items.added_by_offer,
+            order_items.discounted_by_offer,
+            order_items.product_name,
+            products.short_description,
+            offer_actions.discount_product_target
+
+        FROM order_items
+
+        LEFT JOIN products ON order_items.product_id = products.id
+
+        LEFT JOIN offer_actions ON order_items.offer_action_id = offer_actions.id
+
+        WHERE (order_items.order_id = '" . e($order_id) . "') AND (order_items.ship_to_id > 0)" . pg_order_item_active_sql() . "
+
+        ORDER BY order_items.id"));
+}
 // The recipient the cart gives every shippable product when the site ships
 // to one address: the buyer's own, the one create_or_get_ship_to('', '')
 // finds or opens. Looked up here without opening it, so a caller can ask

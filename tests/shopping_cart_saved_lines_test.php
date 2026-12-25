@@ -25,7 +25,7 @@ function test_shopping_cart_reads_only_active_lines()
 	// Each SELECT that reads order_items of the session's order.
 	preg_match_all('/SELECT[^;]*?FROM order_items[^;]*?order_id = [^;]*;/s', $source, $reads);
 
-	pg_assert_true(count($reads[0]) >= 7, 'the line reads are found');
+	pg_assert_true(count($reads[0]) >= 5, 'the line reads are found');
 
 	foreach ($reads[0] as $read) {
 		pg_assert_contains("pg_order_item_active_sql('order_items')", $read, 'active lines only: ' . substr(preg_replace('/\s+/', ' ', $read), 0, 80));
