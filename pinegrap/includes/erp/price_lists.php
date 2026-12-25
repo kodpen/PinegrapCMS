@@ -859,6 +859,8 @@ function erp_account_price_cells($row, $account_rate = 0)
  * What an account pays for a product of its price list, in kurus and in the
  * catalogue's basis: its own price, else the list price less the product's
  * discount or the account's discount on everything else, else the list price.
+ * An own price left above a lowered list price raises nothing: the store and
+ * a new line charge the list price then (erp_storefront_price()).
  *
  * @param array        $row          list_price, price and discount_rate
  * @param float|string $account_rate the account's discount on everything else
@@ -872,7 +874,7 @@ function erp_account_price_net($row, $account_rate)
     ), 0);
     $list_price = (int) ($row['list_price'] ?? 0);
 
-    return erp_storefront_account_price($list_price, $terms) ?? $list_price;
+    return (int) erp_storefront_price($list_price, $terms)['price'];
 }
 
 /**
