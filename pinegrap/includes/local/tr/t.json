@@ -1681,6 +1681,8 @@
     "That order is no longer in the imported orders.": "Bu sipariş artık aktarılan siparişler arasında değil.",
     "That pack is no longer there. Build it again.": "Bu paket artık yok. Yeniden hazırlayın.",
     "That page could not be found.": "Sayfa bulunamadı.",
+    "That page is in Drafts and still counts there; this ends when it is erased, made open or the product group is taken off it.": "Bu sayfa Taslaklarda ve orada da sayılmaya devam ediyor; silindiğinde, herkese açıldığında veya ürün grubu sayfadan kaldırıldığında bu durum biter.",
+    "That page is in the Recycle Bin and still counts there; this ends when it is erased, made open or the product group is taken off it.": "Bu sayfa Geri Dönüşüm Kutusunda ve orada da sayılmaya devam ediyor; silindiğinde, herkese açıldığında veya ürün grubu sayfadan kaldırıldığında bu durum biter.",
     "That page is in the Recycle Bin.": "Bu sayfa Geri Dönüşüm Kutusunda.",
     "That page is not there any more.": "O sayfa artık yok.",
     "That password is not right.": "Bu parola doğru değil.",
