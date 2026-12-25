@@ -24,7 +24,7 @@ module: drawing_3d_things
 - `drawing3d_things` { q, group, page }: 24 a page from the kept catalogue (`pg_drawing_3d_find()`), pictures as data: addresses, `groups`, `held`; 60 a minute a person. It asks the status when the kept one is older than ten minutes, a minute while nobody draws.
 - The search reads the names of every language, `words` and the group, without accents and with one i (`pg_drawing_3d_fold()`); a thing whose shown name holds it comes first.
 - Pictures not kept yet are asked for side by side (`pg_drawing_3d_things()` over `pg_curl_run_many()`); one that does not come shows the box icon and does not count the address as away when others came.
-- Group names: `pg_drawing_3d_group_name()`, a `lang()` text for each key it knows; any other shows the catalogue's words. A new group of the catalogue gets its line there.
+- Group names: `pg_drawing_3d_group_name()`, a `lang()` text for each of the catalogue's eighteen keys; an unknown one shows the catalogue's words. `tools` is "Hand tools" on screen ("Aletler"): "Tools" is translated "Araçlar" for the menus.
 - Tests: `tests/drawing_3d_things_test.php`.
 
 Related: docs/memory/ui/image-editor-drawing-3d.md, docs/memory/ui/image-editor-photos-mode.md, docs/memory/platform/drawing-3d-client.md

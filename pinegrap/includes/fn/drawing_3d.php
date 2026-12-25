@@ -948,22 +948,6 @@ function pg_drawing_3d_catalogue(array $context = array())
 }
 
 /**
- * The kept small picture of a ready thing or of an example; asks nobody.
- *
- * @param string $name
- * @param string $kind    things or examples
- * @param array  $context
- * @return string a WebP, '' for none
- */
-function pg_drawing_3d_thing_kept($name, $kind, array $context = array())
-{
-    $path = pg_drawing_3d_folder($context) . '/' . $kind . '/' . $name . '.webp';
-    $bytes = is_file($path) ? (string) @file_get_contents($path) : '';
-
-    return pg_drawing_3d_file_fits($bytes, 'image/webp') ? $bytes : '';
-}
-
-/**
  * The small picture of a ready thing or of an example, fetched when it is
  * first shown.
  *
@@ -985,9 +969,10 @@ function pg_drawing_3d_thing($name, $kind = 'things', array $context = array())
     }
 
     $file = $kind . '/' . $name . '.webp';
-    $bytes = pg_drawing_3d_thing_kept($name, $kind, $context);
+    $path = pg_drawing_3d_folder($context) . '/' . $file;
+    $bytes = is_file($path) ? (string) @file_get_contents($path) : '';
 
-    if ($bytes !== '') {
+    if (pg_drawing_3d_file_fits($bytes, 'image/webp')) {
         return array('result' => 'ok', 'bytes' => $bytes) + $told;
     }
 
@@ -1002,62 +987,6 @@ function pg_drawing_3d_thing($name, $kind = 'things', array $context = array())
     }
 
     return array_intersect_key($read, $told);
-}
-
-/**
- * The small pictures of several ready things: the kept ones, and those not
- * kept yet asked for side by side.
- *
- * @param string[] $names   the things' names in the catalogue
- * @param array    $context pg_drawing_3d_call()'s; many
- *                          (pg_curl_run_many()'s stand-in)
- * @return array name => a WebP's bytes, '' where none could be had
- */
-function pg_drawing_3d_things(array $names, array $context = array())
-{
-    $names = array_values(array_filter($names, function ($name) {
-        return is_string($name) && (preg_match('/\A[a-z0-9][a-z0-9-]{0,63}\z/', $name) === 1);
-    }));
-    $pictures = array_fill_keys($names, '');
-    $calls = array();
-    $base = (string) ($context['url'] ?? pg_vendor_api_base());
-
-    foreach ($names as $name) {
-        $pictures[$name] = pg_drawing_3d_thing_kept($name, 'things', $context);
-
-        if ($pictures[$name] === '') {
-            $calls[$name] = array('GET', $base . '/3d/things/' . $name . '.webp', pg_drawing_3d_options(pg_drawing_3d_key($context), pg_drawing_3d_site_mark($context),
-                (string) ($context['version'] ?? pg_vendor_api_version()), array('most' => PG_DRAWING_3D_CATALOGUE_BYTES)));
-        }
-    }
-
-    if (!$calls || ($base === '') || !pg_drawing_3d_offered($context) || (pg_drawing_3d_state($context)['away_until'] > (int) ($context['now'] ?? time()))) {
-        return $pictures;
-    }
-
-    $answers = call_user_func($context['many'] ?? 'pg_curl_run_many', $calls);
-
-    // Those that came first: a call without an answer holds the ones after
-    // it (pg_drawing_3d_call()), and theirs is here already.
-    uasort($answers, function ($a, $b) {
-        return (int) (($b['status'] ?? 0) === 200) - (int) (($a['status'] ?? 0) === 200);
-    });
-
-    $answered = (reset($answers)['status'] ?? 0) === 200;
-
-    foreach ($answers as $name => $answer) {
-        // One picture that did not come among others that did is no sign
-        // that the address is away.
-        if ($answered && ((int) ($answer['status'] ?? 0) === 0)) {
-            continue;
-        }
-
-        $pictures[$name] = pg_drawing_3d_thing((string) $name, 'things', array('transport' => function () use ($answer) {
-            return $answer;
-        }) + $context)['bytes'];
-    }
-
-    return $pictures;
 }
 
 // ── The Privacy centre ───────────────────────────────────────────────────────

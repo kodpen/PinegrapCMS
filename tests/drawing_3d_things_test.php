@@ -73,8 +73,11 @@ function test_drawing_3d_things_names()
 	pg_assert_same(array(array('key' => 'goods', 'label' => lang('Goods and toys')), array('key' => 'sea', 'label' => 'Boats and ships')), pg_drawing_3d_find(drawing_3d_things_test_catalogue(), 'iron', '', 'en')['groups'], 'all groups whatever is searched for');
 	pg_assert_same(array('things' => array(), 'groups' => array()), pg_drawing_3d_find(null, 'x', '', 'en'));
 
-	foreach (get_object_vars(drawing_3d_test_answers()->catalogue->groups) as $key => $words) {
-		pg_assert_same(lang(ucfirst($words)), pg_drawing_3d_group_name($key, $words), 'the software knows ' . $key);
+	$groups = get_object_vars(drawing_3d_test_answers()->catalogue->groups);
+	pg_assert_same(18, count($groups));
+
+	foreach ($groups as $key => $words) {
+		pg_assert_same(lang(($key === 'tools') ? 'Hand tools' : ucfirst($words)), pg_drawing_3d_group_name($key, 'x'), 'the software knows ' . $key);
 	}
 }
 

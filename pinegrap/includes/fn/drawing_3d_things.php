@@ -52,13 +52,26 @@ function pg_drawing_3d_fold($text)
  */
 function pg_drawing_3d_group_name($group, $words)
 {
+    // "Hand tools": "Tools" is the menu's word, translated as such.
     $names = array(
         'web'      => lang('Web pages and devices'),
+        'design'   => lang('Design and photo'),
         'shop'     => lang('Shop and parcels'),
         'goods'    => lang('Goods and toys'),
+        'money'    => lang('Money'),
+        'charts'   => lang('Charts'),
+        'time'     => lang('Time'),
+        'office'   => lang('Office and school'),
+        'mail'     => lang('Mail'),
+        'talk'     => lang('Talk and social media'),
+        'ai'       => lang('Artificial intelligence'),
+        'hosting'  => lang('Hosting and domains'),
         'security' => lang('Security'),
         'signs'    => lang('Signs and symbols'),
+        'travel'   => lang('Travel and vehicles'),
+        'home'     => lang('Home, plants, things to stand on'),
         'food'     => lang('Food and kitchen'),
+        'tools'    => lang('Hand tools'),
     );
 
     if (isset($names[$group])) {
@@ -167,6 +180,63 @@ function pg_drawing_3d_held(array $context = array())
     $read = ($used > $now) ? array('result' => 'used', 'wait' => $used - $now) : array('result' => 'away', 'wait' => $away - $now);
 
     return pg_drawing_3d_told($read + array('id' => '', 'body' => new stdClass(), 'fault' => ''), $context);
+}
+
+/**
+ * The small pictures of several ready things: the kept ones, and those not
+ * kept yet asked for side by side.
+ *
+ * @param string[] $names   the things' names in the catalogue
+ * @param array    $context pg_drawing_3d_call()'s; many
+ *                          (pg_curl_run_many()'s stand-in)
+ * @return array name => a WebP's bytes, '' where none could be had
+ */
+function pg_drawing_3d_things(array $names, array $context = array())
+{
+    $names = array_values(array_filter($names, function ($name) {
+        return is_string($name) && (preg_match('/\A[a-z0-9][a-z0-9-]{0,63}\z/', $name) === 1);
+    }));
+    $pictures = array_fill_keys($names, '');
+    $calls = array();
+    $base = (string) ($context['url'] ?? pg_vendor_api_base());
+
+    foreach ($names as $name) {
+        $bytes = (string) @file_get_contents(pg_drawing_3d_folder($context) . '/things/' . $name . '.webp');
+        $pictures[$name] = pg_drawing_3d_file_fits($bytes, 'image/webp') ? $bytes : '';
+
+        if ($pictures[$name] === '') {
+            $calls[$name] = array('GET', $base . '/3d/things/' . $name . '.webp', pg_drawing_3d_options(pg_drawing_3d_key($context), pg_drawing_3d_site_mark($context),
+                (string) ($context['version'] ?? pg_vendor_api_version()), array('most' => PG_DRAWING_3D_CATALOGUE_BYTES)));
+        }
+    }
+
+    if (!$calls || ($base === '') || !pg_drawing_3d_offered($context) || (pg_drawing_3d_state($context)['away_until'] > (int) ($context['now'] ?? time()))) {
+        return $pictures;
+    }
+
+    $answers = call_user_func($context['many'] ?? 'pg_curl_run_many', $calls);
+
+    // Those that came first: a call without an answer holds the ones after
+    // it (pg_drawing_3d_call()), and theirs is here already.
+    uasort($answers, function ($a, $b) {
+        return (int) (($b['status'] ?? 0) === 200) - (int) (($a['status'] ?? 0) === 200);
+    });
+
+    $answered = (reset($answers)['status'] ?? 0) === 200;
+
+    foreach ($answers as $name => $answer) {
+        // One picture that did not come among others that did is no sign
+        // that the address is away.
+        if ($answered && ((int) ($answer['status'] ?? 0) === 0)) {
+            continue;
+        }
+
+        $pictures[$name] = pg_drawing_3d_thing((string) $name, 'things', array('transport' => function () use ($answer) {
+            return $answer;
+        }) + $context)['bytes'];
+    }
+
+    return $pictures;
 }
 
 /**
