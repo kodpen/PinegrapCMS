@@ -7115,6 +7115,7 @@
     "Subscriptions": "Abonelikler",
     "Subscriptions (filled by the backend — the member's subscriptions with pause, resume, cancel and card update)": "Abonelikler (sunucu doldurur — üyenin abonelikleri; duraklatma, devam ettirme, iptal ve kart güncelleme ile)",
     "Subscriptions (shop sites; hidden when there are none)": "Abonelikler (mağaza siteleri; abonelik yoksa gizlenir)",
+    "Subscriptions and Returns open again once Commerce is on.": "Abonelikler ve İadeler, Ticaret yeniden açılınca açılır.",
     "Subscriptions are managed by the store: in your Apple ID settings on an iPhone, or under Payments and subscriptions in Google Play.": "Abonelikleri mağaza yönetir: iPhone'da Apple Kimliği ayarlarınızdan, Google Play'de Ödemeler ve abonelikler bölümünden.",
     "Subscriptions are not installed yet: the database has to be updated first.": "Abonelikler henüz kurulmadı: önce veritabanının güncellenmesi gerekiyor.",
     "Subscriptions cancelled: {var:1}.": "İptal edilen abonelik: {var:1}.",

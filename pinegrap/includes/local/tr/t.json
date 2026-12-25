@@ -12411,6 +12411,7 @@
     "This document was issued before stock was kept from documents; it moved nothing.": "Bu belge, stok belgelerden tutulmaya başlamadan önce kesildi; stoğu değiştirmedi.",
     "This does not look like a tracking number. It was saved anyway.": "Bu bir takip numarasına benzemiyor. Yine de kaydedildi.",
     "This does not look like a {var:1} tracking number. It was saved anyway.": "Bu bir {var:1} takip numarasına benzemiyor. Yine de kaydedildi.",
+    "This does not stop when Commerce is switched off.": "Ticaret kapatılınca bu durmaz.",
     "This dome show could not be found. It may have passed, or the page was renamed.": "Bu kubbe gösterisi bulunamadı. Tarihi geçmiş ya da sayfanın adı değişmiş olabilir.",
     "This draft cannot be deleted.": "Bu taslak silinemiyor.",
     "This draft cannot be opened.": "Bu taslak açılamıyor.",

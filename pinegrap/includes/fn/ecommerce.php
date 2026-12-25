@@ -2619,16 +2619,13 @@ function pg_order_card_data_sweep_where(): string
  * The general job's card data sweep, at most once an hour (a tick between
  * passes reads one small file under data/temp). The export and Remove Card
  * Data clear at once; this catches every other path that processes an order
- * (status edits in the list, the external API, Workspace, ShipWorks).
+ * (status edits in the list, the external API, Workspace, ShipWorks). It runs
+ * with the shop switched off too: its last orders are processed after that.
  *
  * @return int orders cleared
  */
 function pg_order_card_data_sweep(): int
 {
-    if (!defined('ECOMMERCE') || !ECOMMERCE) {
-        return 0;
-    }
-
     $path = PG_FUNCTIONS_DIR . '/data/temp/card_data_swept.txt';
     $last = is_file($path) ? (int) @file_get_contents($path) : 0;
     $now = time();
