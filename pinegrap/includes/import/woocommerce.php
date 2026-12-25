@@ -70,23 +70,6 @@ function pg_import_woocommerce_mapping($file = '')
 }
 
 /**
- * The next row of the file, false at the end. The exporter writes plain CSV:
- * a quote in a cell is doubled and a backslash means nothing, so "3\" ends
- * after the backslash. The NUL byte as escape character turns fgetcsv()'s
- * backslash escape off on every PHP version ('' only does from 7.4) and is
- * what WooCommerce writes and reads with. Every pass over the file reads
- * through here: the byte offsets of the variation rows hold for all of them.
- *
- * @param resource $handle
- * @param string   $separator
- * @return array|false
- */
-function pg_import_woocommerce_cells($handle, $separator)
-{
-    return fgetcsv($handle, 0, $separator, '"', "\0");
-}
-
-/**
  * The separator and the headings, in lower case, of an open file; the
  * handle is left at the first row. A full export in another language gets
  * the English headings (pg_import_woocommerce_layout()).
@@ -103,7 +86,7 @@ function pg_import_woocommerce_header($handle)
     $separator = pg_csv_read_separator($handle);
     $headings = array_map(function ($cell) {
         return trim((string) $cell);
-    }, (array) pg_import_woocommerce_cells($handle, $separator));
+    }, (array) pg_import_csv_cells($handle, $separator));
     $header = array_map('mb_strtolower', $headings);
 
     // A heading missing beside the units, which no English file spells alike.
@@ -282,7 +265,7 @@ function pg_import_woocommerce_layout_check($handle, $separator, $headings, $nam
     $base = count($names);
     $stats = array_fill_keys(array_keys(array_slice($headings, $base, null, true)), array('rows' => '', 'filled' => 0, 'flag' => true, 'address' => true));
 
-    for ($line = 1; ($cells = pg_import_woocommerce_cells($handle, $separator)) !== false; $line++) {
+    for ($line = 1; ($cells = pg_import_csv_cells($handle, $separator)) !== false; $line++) {
         if (trim(implode('', $cells)) === '') {
             continue;
         }
@@ -445,12 +428,12 @@ function pg_import_woocommerce_recognize($file)
     $separator = pg_csv_read_separator($handle);
     $headings = array_map(function ($cell) {
         return trim((string) $cell);
-    }, (array) pg_import_woocommerce_cells($handle, $separator));
+    }, (array) pg_import_csv_cells($handle, $separator));
     $start = (int) ftell($handle);
     $types = null;
 
     // The product types in the first rows; a file without them is not read on.
-    for ($line = 0; ($line < 200) && (($cells = pg_import_woocommerce_cells($handle, $separator)) !== false); $line++) {
+    for ($line = 0; ($line < 200) && (($cells = pg_import_csv_cells($handle, $separator)) !== false); $line++) {
         if (trim(implode('', $cells)) === '') {
             continue;
         }
@@ -500,7 +483,7 @@ function pg_import_woocommerce_open($file)
 
     while (true) {
         $at = (int) ftell($handle);
-        $cells = pg_import_woocommerce_cells($handle, $cursor['separator']);
+        $cells = pg_import_csv_cells($handle, $cursor['separator']);
 
         if ($cells === false) {
             break;
@@ -550,7 +533,7 @@ function pg_import_woocommerce_next(&$cursor)
     $item = null;
 
     while ($item === null) {
-        $cells = pg_import_woocommerce_cells($handle, $cursor['separator']);
+        $cells = pg_import_csv_cells($handle, $cursor['separator']);
 
         if ($cells === false) {
             $cursor['offset'] = -1;
@@ -587,7 +570,7 @@ function pg_import_woocommerce_next(&$cursor)
 
             foreach (array_unique($offsets) as $offset) {
                 fseek($handle, (int) $offset);
-                $children[] = pg_import_woocommerce_row($cursor['header'], (array) pg_import_woocommerce_cells($handle, $cursor['separator']));
+                $children[] = pg_import_woocommerce_row($cursor['header'], (array) pg_import_csv_cells($handle, $cursor['separator']));
             }
 
             fseek($handle, (int) $cursor['offset']);
@@ -815,7 +798,7 @@ function pg_import_woocommerce_stock($row)
 
 /**
  * What the report says of the stock counts that lost a part of a unit
- * (pg_import_woocommerce_stock()), '' when none did. Pure.
+ * (pg_import_woocommerce_stock()) or were below zero, '' when none did. Pure.
  *
  * @param array[] $rows the product's row, or its variations' that are kept
  * @return string
@@ -825,16 +808,16 @@ function pg_import_woocommerce_stock_note($rows)
     $cut = array();
 
     foreach ($rows as $row) {
-        if (preg_match('/^\d+[.,]0*[1-9]\d*$/D', (string) ($row['stock'] ?? '')) === 1) {
+        if (preg_match('/^(\d+[.,]0*[1-9]\d*|\'?-[\d.,]*[1-9][\d.,]*)$/D', (string) ($row['stock'] ?? '')) === 1) {
             $cut[] = $row;
         }
     }
 
     if (count($cut) > 1) {
-        return lang(array('string' => 'Stock is counted in whole units here: the counts of {var:1} variations are rounded down.', 'vars' => array(count($cut))));
+        return lang(array('string' => 'Stock is a whole number here, 0 or more: the counts of {var:1} variations were rounded down or set to 0.', 'vars' => array(count($cut))));
     }
 
-    return $cut ? lang(array('string' => 'Stock is counted in whole units here: {var:1} is rounded down to {var:2}.', 'vars' => array($cut[0]['stock'], pg_import_woocommerce_stock($cut[0])))) : '';
+    return $cut ? lang(array('string' => 'Stock is a whole number here, 0 or more: {var:1} became {var:2}.', 'vars' => array(ltrim($cut[0]['stock'], "'"), pg_import_woocommerce_stock($cut[0])))) : '';
 }
 
 /**

@@ -136,6 +136,12 @@ function test_import_woocommerce_cells_decimal_stock_note()
 	pg_assert_contains('2,5', $items['woo:product:1']['data']['notes'][0], 'the count of the file');
 	pg_assert_same(array(), $items['woo:product:2']['data']['notes'], 'a whole count says nothing');
 
+	foreach (array('0.5', '0,75', '-3', "'-3", '-2.5') as $cell) {
+		pg_assert_contains('0', pg_import_woocommerce_stock_note(array(array('stock' => $cell))), 'a product closed by ' . $cell . ' is named');
+	}
+
+	pg_assert_same('', pg_import_woocommerce_stock_note(array(array('stock' => '0'), array('stock' => ''), array('stock' => '-0'), array('stock' => 'parent'), array())), 'nothing to say');
+
 	$notes = $items['woo:product:3']['data']['notes'];
 	pg_assert_same(array(1, 7), array_column($items['woo:product:3']['data']['variants'], 'stock'), 'rounded down');
 	pg_assert_same(2, count($notes), 'the variation left out and the counts');

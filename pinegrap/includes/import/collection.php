@@ -85,7 +85,7 @@ function pg_import_collection_header($file)
     }
 
     $answer['separator'] = pg_csv_read_separator($handle);
-    $cells = fgetcsv($handle, 0, $answer['separator'], '"', '\\');
+    $cells = pg_import_csv_cells($handle, $answer['separator']);
 
     if (is_array($cells)) {
         $answer['header'] = array_map(function ($cell) {
@@ -202,7 +202,7 @@ function pg_import_collection_next(&$cursor)
     fseek($handle, (int) $cursor['offset']);
 
     while (true) {
-        $cells = fgetcsv($handle, 0, $cursor['separator'], '"', '\\');
+        $cells = pg_import_csv_cells($handle, $cursor['separator']);
 
         if ($cells === false) {
             $cursor['offset'] = -1;
