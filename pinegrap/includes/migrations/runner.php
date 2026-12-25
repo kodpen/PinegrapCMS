@@ -1958,7 +1958,11 @@ function install_heavy_tables() {
 		// visitors.ip_match and its index (11.0.375), and
 		// erp_stock_moves.stock_changed (11.0.376), one row per stock move,
 		// copy their tables where the server cannot add them in place.
-		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book', 'visitors', 'erp_stock_moves'),
+		// On a site installed or restored before the installer kept the
+		// columns' own character sets, the tables of pg_exact_columns() are
+		// copied once (11.0.NNN); those that grow with visits, searches,
+		// orders and messages are listed.
+		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book', 'visitors', 'erp_stock_moves', 'seo_search_daily', 'page_click_daily', 'lead_browsers', 'erp_order_profit', 'ws_reactions'),
 	);
 
 }

@@ -96,29 +96,51 @@ function exact_columns_test_steps()
 	return $found;
 }
 
+// Fails with one line that says what to do and the columns it is about.
+function exact_columns_test_none(array $columns, $what_to_do)
+{
+	$lines = array();
+
+	foreach ($columns as $column => $collation) {
+		$lines[] = $column . ' => ' . $collation;
+	}
+
+	pg_test_record(!$lines, '', $what_to_do . ': ' . implode(', ', $lines));
+}
+
 function test_exact_columns_are_those_of_the_baseline()
 {
 	$baseline = exact_columns_test_created((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/install/baseline.sql'));
-	ksort($baseline);
+	$list = exact_columns_test_list();
 
 	pg_assert_true(count($baseline) > 80, 'the baseline is read');
-	pg_assert_same($baseline, exact_columns_test_list(), 'pg_exact_columns() and baseline.sql name the same columns');
+	exact_columns_test_none(array_diff_assoc($baseline, $list), 'Add these columns to pg_exact_columns()');
+	exact_columns_test_none(array_diff_key($list, $baseline), 'Take these columns out of pg_exact_columns(), or add them to baseline.sql');
 }
 
 function test_exact_columns_hold_every_column_of_the_steps()
 {
-	$list = exact_columns_test_list();
 	$steps = exact_columns_test_steps();
-	$missing = array();
 
-	foreach ($steps as $column => $collation) {
-		if (!isset($list[$column]) || ($list[$column] !== $collation)) {
-			$missing[$column] = $collation;
+	pg_assert_true(count($steps) > 70, 'the steps are read');
+	exact_columns_test_none(array_diff_assoc($steps, exact_columns_test_list()), 'Add these columns to pg_exact_columns()');
+}
+
+// The TEXT columns among them, with the type the baseline gives them.
+function test_exact_columns_text_types_are_those_of_the_baseline()
+{
+	$types = array();
+	$table = '';
+
+	foreach (explode("\n", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/install/baseline.sql')) as $line) {
+		if (preg_match('/^CREATE TABLE `(\w+)`/', $line, $match) === 1) {
+			$table = $match[1];
+		} elseif ((preg_match('/^  `(\w+)` ((?:tiny|medium|long)?text)\b/', $line, $match) === 1) && isset(pg_exact_columns()[$table][$match[1]])) {
+			$types[$table][$match[1]] = $match[2];
 		}
 	}
 
-	pg_assert_true(count($steps) > 70, 'the steps are read');
-	pg_assert_same(array(), $missing, 'a step makes these columns exact: add them to pg_exact_columns()');
+	pg_assert_same($types, pg_exact_columns_text_types());
 }
 
 function test_exact_columns_wanted_collation()
@@ -171,4 +193,58 @@ function test_exact_columns_installer_converts_no_table_as_a_whole()
 
 	pg_assert_same(false, stripos($source, 'CONVERT TO CHARACTER SET'));
 	pg_assert_true(strpos($source, 'pg_exact_columns_convert(get_tables())') !== false);
+}
+
+function test_exact_columns_put_back_plan()
+{
+	$uni = 'utf8mb4_unicode_ci';
+	$wanted = array('name' => 'ascii_bin', 'label' => 'utf8mb4_bin', 'key' => 'ascii_general_ci');
+	$asked = array();
+	$ascii = function ($column) use (&$asked) {
+		$asked[] = $column;
+
+		return $column !== 'name';
+	};
+	$fits = function ($column, $bytes) {
+		return $bytes >= 70000;
+	};
+	$now = array('name' => array($uni, 'varchar'), 'label' => array($uni, 'varchar'), 'key' => array($uni, 'mediumtext'), 'other' => array($uni, 'text'));
+
+	$plan = pg_exact_columns_put_back_plan($wanted, array('key' => 'text'), $now, $ascii, $fits);
+	pg_assert_same(array('label' => array('utf8mb4_bin', ''), 'key' => array('ascii_general_ci', '')), $plan['changes'], 'a longer value keeps the larger type');
+	pg_assert_same(array('name'), $plan['left'], 'a value outside ASCII leaves its column as it is');
+	pg_assert_same(array('name', 'key'), $asked, 'only a column to become ASCII is looked through');
+
+	$fits = function () {
+		return true;
+	};
+	$plan = pg_exact_columns_put_back_plan($wanted, array('key' => 'text'), array('key' => array('ascii_general_ci', 'mediumtext')), $ascii, $fits);
+	pg_assert_same(array('key' => array('ascii_general_ci', 'text')), $plan['changes'], 'the type alone is put back');
+
+	$plan = pg_exact_columns_put_back_plan($wanted, array('key' => 'text'), array('name' => array('ascii_bin', 'varchar'), 'key' => array('ascii_general_ci', 'text')), $ascii, $fits);
+	pg_assert_same(array('changes' => array(), 'left' => array()), $plan, 'a right table, and a column that is missing, ask for nothing');
+}
+
+function test_exact_columns_put_back_statement()
+{
+	$create = "CREATE TABLE `t` (\n  `key` mediumtext COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'a, b',\n  `a` char(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  UNIQUE KEY `a` (`a`)\n) ENGINE=InnoDB";
+
+	pg_assert_same("ALTER TABLE `t` MODIFY `key` text CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL COMMENT 'a, b', MODIFY `a` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL",
+		pg_exact_columns_put_back_statement('t', array('key' => array('ascii_general_ci', 'text'), 'a' => array('ascii_bin', '')), $create));
+	pg_assert_same(null, pg_exact_columns_put_back_statement('t', array('gone' => array('ascii_bin', '')), $create));
+}
+
+// The step reads the list itself, so a column added to the list later is put
+// back too, and it runs after every step that creates or changes one.
+function test_exact_columns_step_reads_the_list_last()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+
+	$call = strpos($source, "\tupgrade_2026_11_0_exact_columns_put_back();");
+	pg_assert_true($call !== false, 'the step is called');
+	pg_assert_true($call > strpos($source, "\tupgrade_2026_11_0_address_columns_exact();"));
+
+	$step = (string) strstr($source, 'function upgrade_2026_11_0_exact_columns_put_back()');
+	pg_assert_true(strpos($step, 'pg_exact_columns() as') !== false);
+	pg_assert_true(strpos($step, 'STRICT_ALL_TABLES') !== false, 'a character that cannot be kept stops the statement');
 }
