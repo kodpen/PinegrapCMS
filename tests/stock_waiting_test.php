@@ -128,7 +128,8 @@ function test_stock_waiting_every_way_goods_come_in_asks_it()
 		'includes/fn/ecommerce.php'             => array('function pg_product_stock_changed(', 'pg_product_stock_events('),
 		'includes/api/resources/inventory.php'  => array('function api_inventory_apply(', "pg_announce('inventory.changed'"),
 		'includes/workspace/changes.php'        => array('function ws_change_write_stock(', "pg_announce('inventory.changed'"),
-		'import_products.php'                   => array('$stock_before = ', '$row_changed)'),
+		// Before the queue of the marketplaces, which the end of the file writes.
+		'includes/fn/product_import_run.php'    => array('function pg_product_run_give(', 'pg_marketplace_products_changed('),
 		'includes/fn/stock_moves.php'           => array('function pg_stock_transfer(', "return array('ok' => true"),
 		'includes/fn/stock_locations_closed.php' => array('function pg_stock_closed_announce(', 'pg_product_stock_changed('),
 	) as $file => $between) {

@@ -1,6 +1,7 @@
 ---
 name: list-import-products
 description: Import Products cut off goes on from the row reached: one transaction a row with its mark, no stock written twice, what Continue refuses, what Give Up still pays, the kept columns
+module: product_import_run
 ---
 
 ## What is the same as for the other lists?
