@@ -33,6 +33,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_post_pages.php');
 
 /** Homes find_post_homes lists at most. */

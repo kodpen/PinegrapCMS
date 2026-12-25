@@ -821,7 +821,7 @@
         b = this.d3hand.base.layer.drawing3d;
         bar = X.footBar({ reset: function () { self.drawing3dReset(); } });
         bar.querySelector('button').title = t('reset') + ': ' + t('drawing3dPart');
-        bar.querySelector('button').disabled = (b.scene === picked[0].drawing3d.scene) && ((b.change || '') === (picked[0].drawing3d.change || ''));
+        bar.querySelector('button').disabled = (b.scene === picked[0].drawing3d.scene) && ((b.change || '') === (picked[0].drawing3d.change || '')) && ((b.turn || {}).item === (picked[0].drawing3d.turn || {}).item);
         body.appendChild(bar);
     };
 

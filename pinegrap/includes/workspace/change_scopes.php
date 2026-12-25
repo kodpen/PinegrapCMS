@@ -197,6 +197,18 @@ function ws_change_names_kind($type, $name, $field = null)
 }
 
 /**
+ * The kind of record the filter of a start event offers to choose from
+ * (ws_events_catalog()), '' for one that offers fixed words. Pure.
+ *
+ * @param string $filter
+ * @return string a kind of ws_change_named_kinds()
+ */
+function ws_change_event_filter_kind($filter)
+{
+    return array('page' => 'form_page', 'group' => 'contact_group')[(string) $filter] ?? '';
+}
+
+/**
  * The scope the record a change is made on is read with: what the kind says
  * itself, else the scope of its tag. A proposal without it is refused
  * (ws_proposal_scopes()), and a change read later without it is shown with
@@ -321,6 +333,8 @@ function ws_change_named_numbers($name, $field, $value)
     $out = array();
 
     if ($name === 'lines') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
         foreach (ws_ai_store_cart_quote_lines($value) as $line) {
             $out[] = array((int) $line['product_id'], ' × ' . (int) $line['quantity']);
         }
@@ -600,7 +614,7 @@ function ws_change_scoped_flow($row, $items, $scopes)
         return $items;
     }
 
-    $kind = ((int) ($config['page_id'] ?? 0) > 0) ? 'form_page' : (((string) ($event['filter'] ?? '') === 'group') ? 'contact_group' : '');
+    $kind = ((int) ($config['page_id'] ?? 0) > 0) ? 'form_page' : ws_change_event_filter_kind($event['filter'] ?? '');
     $id = (int) (($kind === 'form_page') ? $config['page_id'] : ($config['status'] ?? 0));
 
     if (($kind === '') || ($id <= 0) || ws_change_kind_read($kind, $scopes)) {

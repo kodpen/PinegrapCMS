@@ -803,7 +803,7 @@ function _expand_shared_refs($html, $depth = 0, $ancestors = array())
     // Batch fetch — one query for every distinct shared id on the page
     // Also fetch system_region_config to detect system widgets.
     $ids_str = implode(',', $ids);
-    $rows    = db_items("SELECT id, tree_json, system_region_config FROM shared_components WHERE id IN ($ids_str)");
+    $rows    = db_page_items("SELECT id, tree_json, system_region_config FROM shared_components WHERE id IN ($ids_str)");
     $by_id   = array();
     if ($rows) {
         foreach ($rows as $r) {
@@ -11453,8 +11453,11 @@ function pg_design_template_install($template_id, $user, $opts = array())
         }
     }
 
-    // The new design's pages and records are in the site search after the
-    // next scheduled tick, not the next day's index run.
+    // The new design's pages and records are in the site search at once when
+    // the caller has the noted pages read (update_search_index.php for new
+    // pages, as the installer does), else after the next scheduled tick.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search_new_pages.php');
+    pg_search_new_pages_note($written_pages);
     if (function_exists('pg_search_index_refresh_soon')) pg_search_index_refresh_soon();
 
     // The template's blog form, for the dashboard's "Write a post": nothing

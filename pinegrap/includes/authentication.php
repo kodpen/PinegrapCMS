@@ -1029,11 +1029,16 @@ function pg_session_token_binding_broken()
 function pg_folder_access_tree()
 {
     static $tree = null;
+    static $read_at = 0;
 
-    if ($tree !== null) {
+    // Read anew after ws_person_ask_again() (workspace/access.php).
+    $asks = (int) ($GLOBALS['ws_person_asks'] ?? 0);
+
+    if (($tree !== null) && ($read_at === $asks)) {
         return $tree;
     }
 
+    $read_at = $asks;
     $rows = array();
     foreach ((array) db_items("SELECT folder_id, folder_parent, folder_access_control_type FROM folder") as $r) {
         $rows[$r['folder_id']] = $r;
@@ -1114,6 +1119,12 @@ function get_access_control_type($folder_id)
     // Per-request memoization. A file list asks once for every file row,
     // so the answer is kept per folder.
     static $resolved = array();
+    static $read_at = 0;
+
+    if ($read_at !== (int) ($GLOBALS['ws_person_asks'] ?? 0)) {
+        $read_at = (int) ($GLOBALS['ws_person_asks'] ?? 0);
+        $resolved = array();
+    }
 
     $folder_id = $folder_id ?? '';
 

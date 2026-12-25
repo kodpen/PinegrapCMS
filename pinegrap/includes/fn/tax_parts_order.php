@@ -185,73 +185,105 @@ function pg_order_charge_tax_parts(array $taxes, array $lines, $step = 1)
 
 /**
  * A placed order as its parts are asked of it: its row, and the lines charged
- * with it as the order discount left them, each with its parts as sold.
+ * with it as the order discount left them, each with its parts.
  *
  * @param int $order_id
- * @return array|null  'order', 'step', 'lines' => order_items id => ['amount' => without tax, 'rate',
- *                     'tax', 'quantity', 'parts'], 'charges' => the charges' parts;
- *                     null for an order whose tax has no names
+ * @return array|null  pg_orders_tax_parts_sales(); null for an order whose tax has no names
  */
 function pg_order_tax_parts_sale($order_id)
 {
-    $order_id = (int) $order_id;
-    $parts = array();
-    $charges = array();
+    return pg_orders_tax_parts_sales(array($order_id))[(int) $order_id] ?? null;
+}
 
-    foreach (pg_order_tax_parts($order_id) as $part) {
-        if ($part['order_item_id'] === null) {
-            $charges[] = $part;
-        } else {
-            $parts[$part['order_item_id']][] = $part;
+/**
+ * pg_order_tax_parts_sale() of several orders, in three queries however many
+ * they are, and in one when none of them has names.
+ *
+ * @param int[] $order_ids
+ * @param array $figures    order id => ['discount' => int, 'tax' => int] of an order that is not
+ *                          placed yet, whose row does not hold them
+ * @return array  order id => 'order', 'step', 'lines' => order_items id => ['amount' => without tax,
+ *                'rate', 'tax', 'quantity', 'parts'], 'charges' => the charges' parts, 'sold' =>
+ *                order_items id => every line's parts before the discount; the orders with names alone
+ */
+function pg_orders_tax_parts_sales(array $order_ids, array $figures = array())
+{
+    $sales = array();
+
+    foreach (pg_orders_tax_parts($order_ids) as $order_id => $order_parts) {
+        foreach ($order_parts as $part) {
+            if ($part['order_item_id'] === null) {
+                $sales[$order_id]['charges'][] = $part;
+            } else {
+                $sales[$order_id]['sold'][$part['order_item_id']][] = $part;
+            }
         }
     }
 
-    $order = $parts ? db_item("SELECT * FROM orders WHERE id = '" . $order_id . "'") : null;
+    $sales = array_filter($sales, function ($sale) {
+        return isset($sale['sold']);
+    });
 
-    if (!is_array($order)) {
-        return null;
+    if (!$sales) {
+        return array();
     }
 
+    $in = ' IN (' . implode(', ', array_keys($sales)) . ')';
     $with_rate = pg_schema_has('order_items', 'tax_rate');
     $clearcommerce = defined('ECOMMERCE_CREDIT_DEBIT_CARD') && ECOMMERCE_CREDIT_DEBIT_CARD
         && defined('ECOMMERCE_PAYMENT_GATEWAY') && (ECOMMERCE_PAYMENT_GATEWAY == 'ClearCommerce');
-    $day = date('Y-m-d', (int) $order['order_date']);
+    $orders = array_column((array) db_items("SELECT * FROM orders WHERE id" . $in), null, 'id');
     $lines = array();
 
-    foreach ((array) db_items("SELECT order_items.id, order_items.price, order_items.quantity, order_items.tax_total, " . ($with_rate ? "order_items.tax_rate, " : "") . "
+    foreach ((array) db_items("SELECT order_items.id, order_items.order_id, order_items.price, order_items.quantity, order_items.tax_total, " . ($with_rate ? "order_items.tax_rate, " : "") . "
             order_items.recurring_payment_period, order_items.recurring_start_date, products.start, products.selection_type
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
-        WHERE order_items.order_id = '" . $order_id . "'" . pg_order_item_active_sql('order_items') . "
+        WHERE order_items.order_id" . $in . pg_order_item_active_sql('order_items') . "
         ORDER BY order_items.id") as $row) {
+        $order_id = (int) $row['order_id'];
         $quantity = max(1, (int) $row['quantity']);
-        $lines[(int) $row['id']] = array(
-            'amount' => (int) $row['price'] * $quantity,
-            'rate' => $with_rate ? $row['tax_rate'] : null,
-            'tax' => (int) $row['tax_total'],
-            'alone' => !pg_order_line_charged_today(trim((string) $row['recurring_payment_period']) !== '', $row['recurring_start_date'], $row['start'], $day, $clearcommerce),
-            'donation' => ($row['selection_type'] === 'donation'),
-            'quantity' => $quantity,
-            'parts' => $parts[(int) $row['id']] ?? array(),
-        );
+        $day = isset($figures[$order_id]) ? date('Y-m-d') : date('Y-m-d', (int) ($orders[$order_id]['order_date'] ?? 0));
+
+        if (pg_order_line_charged_today(trim((string) $row['recurring_payment_period']) !== '', $row['recurring_start_date'], $row['start'], $day, $clearcommerce)) {
+            $lines[$order_id][(int) $row['id']] = array(
+                'amount' => (int) $row['price'] * $quantity,
+                'rate' => $with_rate ? $row['tax_rate'] : null,
+                'tax' => (int) $row['tax_total'],
+                'donation' => ($row['selection_type'] === 'donation'),
+                'quantity' => $quantity,
+                'parts' => $sales[$order_id]['sold'][(int) $row['id']] ?? array(),
+            );
+        }
     }
 
-    $step = pg_order_money_step($order_id);
-    $include = $order['prices_include_tax'] ?? 0;
-    $discount = max(0, (int) $order['discount']);
-    $lines = pg_order_discount_order_lines(array_filter($lines, function ($line) {
-        return !$line['alone'];
-    }), $order_id);
-    $taxes = pg_order_line_charged_taxes($lines, $discount, (int) $order['tax'], $step, $include);
-    $shares = pg_order_discount_shares($discount, $lines);
+    foreach ($sales as $order_id => $sale) {
+        if (!isset($orders[$order_id])) {
+            unset($sales[$order_id]);
+            continue;
+        }
 
-    foreach ($lines as $id => $line) {
-        $lines[$id]['parts'] = pg_tax_parts_share($line['parts'], $taxes[$id], $step);
-        $lines[$id]['tax'] = $taxes[$id];
-        $lines[$id]['amount'] = pg_line_amount_without_tax($include, $line['amount'] - $shares[$id], $taxes[$id]);
+        $order = $orders[$order_id];
+        $figure = $figures[$order_id] ?? $order;
+        // Read off the row in a list, where asking for each order costs a query.
+        $step = (count($order_ids) === 1) ? pg_order_money_step($order_id)
+            : pg_currency_minor_step(pg_order_amount_currency($order, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''));
+        $include = $order['prices_include_tax'] ?? 0;
+        $discount = max(0, (int) $figure['discount']);
+        $held = pg_order_discount_order_lines($lines[$order_id] ?? array(), $order_id);
+        $taxes = pg_order_line_charged_taxes($held, $discount, (int) $figure['tax'], $step, $include);
+        $shares = pg_order_discount_shares($discount, $held);
+
+        foreach ($held as $id => $line) {
+            $held[$id]['parts'] = pg_tax_parts_share($line['parts'], $taxes[$id], $step);
+            $held[$id]['tax'] = $taxes[$id];
+            $held[$id]['amount'] = pg_line_amount_without_tax($include, $line['amount'] - $shares[$id], $taxes[$id]);
+        }
+
+        $sales[$order_id] = array('order' => $order, 'step' => $step, 'lines' => $held, 'charges' => $sale['charges'] ?? array(), 'sold' => $sale['sold']);
     }
 
-    return array('order' => $order, 'step' => $step, 'lines' => $lines, 'charges' => $charges);
+    return $sales;
 }
 
 /**

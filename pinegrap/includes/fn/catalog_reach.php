@@ -116,13 +116,21 @@ function pg_catalog_reach_fresh($entry, $generation, $version, $now)
 /**
  * The pages that list a product group, read from the content.
  *
+ * @param array|null $groups null for every group; else only what lists one of
+ *                           these (group id => whether a page that lists the
+ *                           group alone counts too) or the whole catalog. The
+ *                           rows then end with the page's id, 'kind' is not
+ *                           looked up, and every draft is in 'drafts'
  * @return array on (the pages on the site), away (those in Drafts and the
  *               Recycle Bin, at the folder they came from) and drafts (those
  *               not known to have been in that folder): rows of group (0 for
  *               the whole catalog), folder, kind, deep; parents
  */
-function pg_catalog_reach_listers()
+function pg_catalog_reach_listers($groups = null)
 {
+    $wanted = function ($group_id, $deep) use ($groups) {
+        return ($groups === null) || ($group_id <= 0) || (isset($groups[$group_id]) && ($deep || $groups[$group_id]));
+    };
     $off_site = array_flip(array_map('intval', pg_page_off_site_folder_ids()));
     $variants = array();
 
@@ -141,7 +149,11 @@ function pg_catalog_reach_listers()
 
     $came_from = pg_catalog_reach_came_from();
     $listers = array('on' => array(), 'away' => array(), 'drafts' => array());
-    $add = function ($page_id, $folder_id, $group_id, $kind, $deep) use (&$listers, $off_site, $variants, $came_from) {
+    $add = function ($page_id, $folder_id, $group_id, $kind, $deep) use (&$listers, $off_site, $variants, $came_from, $groups, $wanted) {
+        if (!$wanted((int) $group_id, $deep)) {
+            return;
+        }
+
         $page_id = (int) $page_id;
         $folder_id = isset($variants[$page_id]) ? $variants[$page_id] : (int) $folder_id;
         $place = isset($off_site[$folder_id]) ? 'away' : 'on';
@@ -153,10 +165,15 @@ function pg_catalog_reach_listers()
 
         if (isset($off_site[$folder_id], $came_from['drafted'][$page_id])) {
             $folder_id = $came_from['drafted'][$page_id];
-            $place = pg_catalog_reach_was_in($page_id, $folder_id) ? 'away' : 'drafts';
+            $place = (($groups === null) && pg_catalog_reach_was_in($page_id, $folder_id)) ? 'away' : 'drafts';
         }
 
         $row = array((int) $group_id, $folder_id, $kind, $deep);
+
+        if ($groups !== null) {
+            $row[] = $page_id;
+        }
+
         $listers[$place][implode(':', $row)] = $row;
     };
     $answer = function () use (&$listers, $came_from) {
@@ -200,7 +217,8 @@ function pg_catalog_reach_listers()
             OR system_region_config LIKE '%quick\\_add\\_product\\_group\\_id%'") as $row) {
         $widget = pg_catalog_reach_widget(json_decode((string) $row['system_region_config'], true));
 
-        if ($widget !== null) {
+        // An order form without a group draws the one of its page.
+        if (($widget !== null) && ((($widget['type'] === 'order_form') && ($widget['group'] <= 0)) || $wanted($widget['group'], $widget['type'] === 'catalog_listing'))) {
             $widgets[(int) $row['id']] = $widget;
         }
     }
@@ -211,6 +229,7 @@ function pg_catalog_reach_listers()
 
     $index = pg_catalog_reach_with_binned(pg_sw_widget_page_index());
     $holders = pg_catalog_reach_holders(array_keys($widgets));
+    $form_groups = null;
 
     foreach ($widgets as $sid => $widget) {
         foreach (array_merge(array($sid), $holders[$sid]) as $placed) {
@@ -220,11 +239,15 @@ function pg_catalog_reach_listers()
                 $kind = 'other';
 
                 if ($widget['type'] === 'catalog_listing') {
-                    $first = ($placed === $sid) ? pg_sw_page_widget((int) $page['page_id'], 'catalog_listing') : null;
+                    $first = (($groups === null) && ($placed === $sid)) ? pg_sw_page_widget((int) $page['page_id'], 'catalog_listing') : null;
                     $kind = ($first && ((int) $first['id'] === $sid)) ? 'catalog' : 'other';
                 } elseif (($widget['type'] === 'order_form') && ($group_id <= 0)) {
                     // The widget draws the group of its page then.
-                    $group_id = (int) db_value("SELECT product_group_id FROM order_form_pages WHERE page_id = '" . (int) $page['page_id'] . "' LIMIT 1");
+                    if ($form_groups === null) {
+                        $form_groups = array_column((array) db_items('SELECT page_id, product_group_id FROM order_form_pages'), 'product_group_id', 'page_id');
+                    }
+
+                    $group_id = isset($form_groups[$page['page_id']]) ? (int) $form_groups[$page['page_id']] : 0;
                 }
 
                 if (($group_id > 0) || ($widget['type'] === 'catalog_listing')) {
@@ -289,9 +312,7 @@ function pg_catalog_reach_was_in($page_id, $folder_id)
         $kept[$key] = false;
 
         foreach (pg_page_revision_settings_kept($page_id) as $json) {
-            $settings = json_decode((string) $json, true);
-
-            if (is_array($settings) && isset($settings['page_folder']) && ((int) $settings['page_folder'] === (int) $folder_id)) {
+            if (pg_catalog_reach_saved_in($json, $folder_id)) {
                 $kept[$key] = true;
                 break;
             }
@@ -299,6 +320,20 @@ function pg_catalog_reach_was_in($page_id, $folder_id)
     }
 
     return $kept[$key];
+}
+
+/**
+ * Whether a revision's settings were saved in the folder. Pure.
+ *
+ * @param string $json      settings_json
+ * @param int    $folder_id
+ * @return bool
+ */
+function pg_catalog_reach_saved_in($json, $folder_id)
+{
+    $settings = json_decode((string) $json, true);
+
+    return is_array($settings) && isset($settings['page_folder']) && ((int) $settings['page_folder'] === (int) $folder_id);
 }
 
 /**
@@ -547,16 +582,16 @@ function pg_catalog_reach_state(array $map, $open)
 }
 
 /**
- * Whether the visitor may open the pages of a folder. One in the Recycle Bin
- * answers by the access it had where it hung: its own, or that of the folder
- * above it.
+ * Whether everyone may open the pages of a folder; one open to guests or to
+ * everyone who registers counts as that, as in the search. One in the Recycle
+ * Bin answers by the access it had where it hung: its own, or that of the
+ * folder above it.
  *
  * @param int   $folder_id
  * @param array $parents where the folders in the bin hung, folder => parent
- * @return bool|null null when everyone may; a folder open to guests or to
- *                   everyone who registers counts as that, as in the search
+ * @return bool
  */
-function pg_catalog_reach_open($folder_id, array $parents)
+function pg_catalog_reach_everyone($folder_id, array $parents)
 {
     $rows = pg_folder_access_tree()['rows'];
 
@@ -566,11 +601,19 @@ function pg_catalog_reach_open($folder_id, array $parents)
         }
     }
 
-    if (in_array(pg_folder_access_resolve($rows, $folder_id, 0), array('public', 'guest', 'registration'), true)) {
-        return null;
-    }
+    return in_array(pg_folder_access_resolve($rows, $folder_id, 0), array('public', 'guest', 'registration'), true);
+}
 
-    return (bool) check_view_access($folder_id, true);
+/**
+ * Whether the visitor may open the pages of a folder.
+ *
+ * @param int   $folder_id
+ * @param array $parents pg_catalog_reach_everyone()
+ * @return bool|null null when everyone may
+ */
+function pg_catalog_reach_open($folder_id, array $parents)
+{
+    return pg_catalog_reach_everyone($folder_id, $parents) ? null : (bool) check_view_access($folder_id, true);
 }
 
 /**
@@ -641,7 +684,7 @@ function pg_catalog_closed_products(array $product_ids)
     $open = array();
 
     foreach (array_chunk($product_ids, 1000) as $ids) {
-        foreach ((array) db_items(
+        foreach ((array) db_page_items(
             'SELECT product, product_group FROM products_groups_xref WHERE product IN (' . implode(',', $ids) . ')') as $row) {
             $group_id = (int) $row['product_group'];
 
@@ -759,4 +802,200 @@ function pg_catalog_open_below_sql($group_id)
         'groups' => $groups ? 'product_groups.id NOT IN (' . implode(',', $groups) . ')' : '',
         'products' => $products ? 'products.id NOT IN (' . implode(',', $products) . ')' : '',
     );
+}
+
+/**
+ * The pages that keep a product or a group closed to a visitor who is not
+ * signed in: whoever may open one of them sees it. For the panel: the pages
+ * are read afresh, and only when the record is closed.
+ *
+ * @param string $type 'product' or 'product group'
+ * @param int    $id
+ * @return array page id => whether the page is on the site; empty when the
+ *               record is open
+ */
+function pg_catalog_reach_closing_pages($type, $id)
+{
+    $map = pg_catalog_reach_map();
+    $state = pg_catalog_reach_state($map, function ($folder_id) use ($map) {
+        return pg_catalog_reach_everyone($folder_id, $map['parents']) ? null : false;
+    });
+
+    if (!$state['any']) {
+        return array();
+    }
+
+    $asked = array();
+
+    foreach (($type === 'product')
+        ? (array) db_values('SELECT DISTINCT product_group FROM products_groups_xref WHERE product = ' . (int) $id)
+        : array($id) as $group_id) {
+        if (!isset($state['groups'][(int) $group_id])) {
+            continue;
+        }
+
+        if ($state['groups'][(int) $group_id]) {
+            return array();
+        }
+
+        $asked[] = (int) $group_id;
+    }
+
+    // Closed by the pages that list the whole catalog alone.
+    if (!$asked) {
+        if (!$state['all']) {
+            return array();
+        }
+
+        $asked[] = 0;
+    }
+
+    // A group is listed by its own pages, and by those that list an enabled
+    // branch it hangs in.
+    $parents = array_column((array) db_items('SELECT id, parent_id FROM product_groups WHERE enabled = 1'), 'parent_id', 'id');
+    $chains = array();
+    $groups = array();
+
+    foreach ($asked as $group_id) {
+        $chains[$group_id] = array($group_id => true);
+        $above = $group_id;
+
+        while (isset($parents[$above]) && ((int) $parents[$above] > 0) && !isset($chains[$group_id][(int) $parents[$above]])) {
+            $above = (int) $parents[$above];
+            $chains[$group_id][$above] = false;
+        }
+
+        foreach ($chains[$group_id] as $above => $alone) {
+            $groups[$above] = $alone || !empty($groups[$above]);
+        }
+    }
+
+    $read = pg_catalog_reach_listers($groups);
+    $read = pg_catalog_reach_drafts_placed($read);
+    $pages = array();
+
+    foreach ($chains as $chain) {
+        $lists = function ($row) use ($chain) {
+            return ($row[0] <= 0) || (isset($chain[$row[0]]) && ($row[3] || $chain[$row[0]]));
+        };
+        $on = array_filter($read['on'], $lists);
+        $away = array_filter($read['away'], $lists);
+
+        // Drafts count only for what no other page lists, and only those
+        // meant for a folder not open to everyone.
+        if (!$on && !$away) {
+            $away = array_filter($read['drafts'], function ($row) use ($lists, $read) {
+                return $lists($row) && !pg_catalog_reach_everyone($row[1], $read['parents']);
+            });
+        }
+
+        foreach ($away as $row) {
+            $pages += array($row[4] => false);
+        }
+
+        foreach ($on as $row) {
+            $pages[$row[4]] = true;
+        }
+    }
+
+    return $pages;
+}
+
+/**
+ * The reading of some groups with its drafts told apart, in one query: those
+ * a revision shows in the folder they are meant for go to 'away'.
+ *
+ * @param array $read pg_catalog_reach_listers() of some groups
+ * @return array the same
+ */
+function pg_catalog_reach_drafts_placed(array $read)
+{
+    if (!$read['drafts'] || !pg_schema_has('page_revisions')) {
+        return $read;
+    }
+
+    $saved = array();
+
+    foreach ((array) db_items('SELECT page_id, settings_json FROM page_revisions
+        WHERE page_id IN (' . implode(',', array_unique(array_map('intval', array_column($read['drafts'], 4)))) . ')') as $row) {
+        $saved[(int) $row['page_id']][] = $row['settings_json'];
+    }
+
+    foreach ($read['drafts'] as $index => $row) {
+        foreach (isset($saved[$row[4]]) ? $saved[$row[4]] : array() as $json) {
+            if (pg_catalog_reach_saved_in($json, $row[1])) {
+                $read['away'][] = $row;
+                unset($read['drafts'][$index]);
+                break;
+            }
+        }
+    }
+
+    return $read;
+}
+
+/**
+ * The sentence Edit Product and the product group form show when the record is
+ * closed to a visitor who is not signed in: which page keeps it closed. Only
+ * pages whose folder the person may edit are named or counted. A record that
+ * is off, which nobody sees, has none; the screens do not ask for one in the
+ * Recycle Bin.
+ *
+ * @param string $type 'product' or 'product group'
+ * @param int    $id
+ * @param array  $user the person signed in (id, role)
+ * @return string HTML, '' for none
+ */
+function pg_catalog_reach_notice($type, $id, $user)
+{
+    $pages = pg_catalog_reach_closing_pages($type, $id);
+
+    if (!$pages || !(int) db_value('SELECT enabled FROM ' . (($type === 'product') ? 'products' : 'product_groups') . ' WHERE id = ' . (int) $id)) {
+        return '';
+    }
+
+    $rows = (array) db_items(
+        'SELECT page_id, page_name, page_folder, page_style, ' . (pg_multi_page_design_ready() ? "(page_tree_json <> '')" : '0') . ' AS has_tree
+        FROM page
+        WHERE page_id IN (' . implode(',', array_map('intval', array_keys($pages))) . ')
+        ORDER BY page_name, page_id');
+
+    if ((int) $user['role'] >= 3) {
+        $folders = array_flip(array_map('intval', get_folders_that_user_has_access_to($user['id'])));
+        $rows = array_filter($rows, function ($row) use ($folders) {
+            return isset($folders[(int) $row['page_folder']]);
+        });
+    }
+
+    if (!$rows) {
+        return '';
+    }
+
+    // A page on the site is named before one that was put away.
+    $on = array_filter($rows, function ($row) use ($pages) {
+        return $pages[(int) $row['page_id']];
+    });
+    $first = $on ? reset($on) : reset($rows);
+    $vars = array(
+        '<a class="text-break" href="' . h(pg_page_edit_url($first)) . '">' . h(pg_row_shown_name($first['page_name'], $first['page_id'], $first['page_folder'], pg_recycle_bin_folder_id())) . '</a>',
+        count($rows) - 1,
+    );
+
+    if ($type === 'product') {
+        $text = (count($rows) > 1)
+            ? lang(array('string' => 'Only people who may open the page {var:1} and {var:2} more see this product.', 'vars' => $vars))
+            : lang(array('string' => 'Only people who may open the page {var:1} see this product.', 'vars' => $vars));
+    } else {
+        $text = (count($rows) > 1)
+            ? lang(array('string' => 'Only people who may open the page {var:1} and {var:2} more see this product group.', 'vars' => $vars))
+            : lang(array('string' => 'Only people who may open the page {var:1} see this product group.', 'vars' => $vars));
+    }
+
+    if ($on) {
+        return $text;
+    }
+
+    return $text . ' ' . h(in_array((int) $first['page_folder'], array_map('intval', pg_recycle_bin_folder_ids()), true)
+        ? lang('That page is in the Recycle Bin and still counts there; this ends when it is erased, made open or the product group is taken off it.')
+        : lang('That page is in Drafts and still counts there; this ends when it is erased, made open or the product group is taken off it.'));
 }

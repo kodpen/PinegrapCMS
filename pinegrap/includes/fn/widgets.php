@@ -1479,13 +1479,14 @@ function pg_sw_record_view_seen($form_id = null, $page_id = null)
 
 // Whether a registered record view counts: a record and a page, a GET
 // (link checkers' HEAD and form posts are not reads) and a person, not an
-// automated client (pg_request_is_automated()).
+// automated client (pg_request_is_automated()) nor staff who act as a
+// customer.
 function pg_sw_should_count_record_view($seen, $method, $automated)
 {
     if (!is_array($seen) || empty($seen['form_id']) || empty($seen['page_id'])) return false;
     if ((int)$seen['form_id'] <= 0 || (int)$seen['page_id'] <= 0) return false;
     if (strtoupper((string)$method) !== 'GET') return false;
-    return !$automated;
+    return !$automated && !pg_consent_staff_session($_SESSION['software'] ?? null);
 }
 
 // Query parameter names a list filter may not read its value from: the
@@ -5173,6 +5174,9 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
     $extras    = _pg_my_account_extras($logged_in, $cfg);
     _pg_member_drop_empty_links($tree_decoded, $extras['links']);
     if ($extras['requests_note'] !== '') pg_support_request_account_unlink($tree_decoded, $extras['requests_note'], $extras['requests_confirm']);
+    foreach (array('orders' => 'order_history', 'subscriptions' => 'subscriptions', 'tickets' => 'tickets') as $kind => $section) {
+        if ($extras['notes']['__' . $kind . '_note'] !== '') $tree_decoded = pg_acct_newest_place($tree_decoded, $kind, $section);
+    }
     // Before the sections: an order history without rows leaves the tree.
     // The sample account of a Preview (id 0) bought nothing.
     if ($logged_in && $viewer['id'] > 0) {
@@ -5340,6 +5344,8 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
     ) + $link_values;
     // The member's store credit balance, as the store credit section prints it.
     $values['__store_credit_balance'] = h($extras['store_credit']['balance_info']);
+    // The sentences of the lists that hold only the newest rows.
+    foreach ($extras['notes'] as $k => $v) $values[$k] = h($v);
     // The site's word for the member number (a converted classic layout).
     $values['__member_id_label'] = h(defined('MEMBER_ID_LABEL') ? (string)MEMBER_ID_LABEL : '');
     // The member's own allow-listed account values (pg_sw_entity_fields('account')).
@@ -6326,7 +6332,7 @@ function pg_sw_page_widget($page_id, $type, $test = null)
 // type's components are asked for on each call.
 function pg_sw_widget_pages($type, $test = null)
 {
-    $rows = db_items(
+    $rows = db_page_items(
         "SELECT id, system_region_config FROM shared_components
          WHERE system_region_config LIKE '%\"regionType\":\"" . e($type) . "\"%'");
     $sids = array();
@@ -10151,17 +10157,15 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // Unicode glyph by the time it hits h(). ENT_QUOTES | ENT_HTML5 covers
     // numeric (&#8378;), hex (&#x20BA;), and named (&#nbsp;) entities.
     $currency_symbol = html_entity_decode((string)$currency_symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-    // An order kept in another currency than the base, a market's order, and
-    // any order a visitor in a market reads print as charged
-    // (pg_order_money()); any other in the visitor's currency.
+    // A placed order is a record: its amounts print in the currency the order
+    // is kept in, as on its printed summary, whatever currency the visitor
+    // picked. The widget's own symbol stands for the base currency's.
     $order_charged = pg_order_kept_in($order['id']);
-    $order_own_currency = pg_order_prints_as_kept($order_charged, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', pg_market_pricing());
-    $fmt_money = function ($cents) use ($currency_symbol, $order_charged, $order_own_currency) {
-        if ($order_own_currency) {
-            return pg_order_money($order_charged, (int)$cents);
-        }
-        // Shown in the visitor's currency like the legacy order screens.
-        return pg_visitor_money((int)$cents / 100, $currency_symbol);
+    $order_symbol = (!empty($cfg['currency_symbol']) && is_string($cfg['currency_symbol']))
+        ? $currency_symbol
+        : html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '', ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $fmt_money = function ($cents) use ($order_charged, $order_symbol) {
+        return pg_order_money($order_charged, (int)$cents, $order_symbol);
     };
 
     // 'YYYY-MM-DD' → display string, honouring cfg.date_format (including the
@@ -10295,6 +10299,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                     . ($_ov_prod_want ? pg_sw_entity_select('product', 'p') : '');
     $_ov_entity_ctx = array(
         'currency_symbol' => $currency_symbol,
+        'order_symbol'    => $order_symbol,
         'format_stamp'    => function ($ts) use ($fmt_gc_date) { return $fmt_gc_date(date('Y-m-d', $ts)); },
     );
     $_ov_line_preorder = pg_order_item_preorder_ready();
@@ -10644,7 +10649,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 WHERE order_id = '" . (int)$order['id'] . "' ORDER BY id"),
             $_ov_refunded_at ? (array)db_item("SELECT refund_status, refunded_at FROM orders WHERE id = '" . (int)$order['id'] . "'") : array(),
             function ($ts) use ($_fmt_ts) { return $_fmt_ts($ts, true); },
-            function ($minor) use ($order_charged) { return pg_order_money($order_charged, $minor); }
+            $fmt_money
         ));
     }
     // Drawn by the order.steps list of the timeline part (widgets_parts.php):
@@ -11037,11 +11042,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         '__order_no'         => h((string)$order['order_number']),
         '__order_date'       => h($order_date),
         '__order_status'     => h((string)$order['status']),
-        '__order_total'      => pg_order_total_with_charged(
-            $fmt_money((int)$order['total']),
-            pg_order_money($order_charged, (int)$order['total']),
-            !$order_own_currency && pg_order_display_converts()
-        ),
+        '__order_total'      => h($fmt_money((int)$order['total'])),
         '__shipping_address' => h($shipping_address),
         '__not_found_message'        => '',
 
@@ -11054,11 +11055,11 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         '__order_status_stage' => $status_stage,
 
         // ── Totals breakdown (raw + formatted) ────────────────────────
-        '__order_subtotal'   => $fmt_money((int)$order['subtotal']),
-        '__order_discount'   => $fmt_money((int)$order['discount']),
-        '__order_tax'        => pg_order_tax_words(pg_order_include_tax($order['id']), (int)$order['tax'], $fmt_money((int)$order['tax'])),
-        '__order_shipping'   => $fmt_money((int)$order['shipping']),
-        '__order_surcharge'  => $fmt_money((int)$order['surcharge']),
+        '__order_subtotal'   => h($fmt_money((int)$order['subtotal'])),
+        '__order_discount'   => h($fmt_money((int)$order['discount'])),
+        '__order_tax'        => h(pg_order_tax_words(pg_order_include_tax($order['id']), (int)$order['tax'], $fmt_money((int)$order['tax']))),
+        '__order_shipping'   => h($fmt_money((int)$order['shipping'])),
+        '__order_surcharge'  => h($fmt_money((int)$order['surcharge'])),
 
         // ── Counts ────────────────────────────────────────────────────
         '__order_item_count' => (string)$item_count,
@@ -11102,12 +11103,12 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         '__tracking_codes'        => $tracking_codes_html,
         // Installment info (Iyzipay 3DS only; PayPal/Offline always = 1).
         '__installment_count'     => (string)(int)$order['payment_installment'],
-        '__installment_charges'   => $fmt_money((int)$order['installment_charges']),
+        '__installment_charges'   => h($fmt_money((int)$order['installment_charges'])),
         // Per-month amount when paying in installments: total ÷ count (the
         // order total already carries the installment charge).
         // Renders empty for single-payment orders (avoids dividing by 1 noise).
         '__installment_per_month' => ((int)$order['payment_installment'] > 1
-            ? $fmt_money((int)round((int)$order['total'] / (int)$order['payment_installment']))
+            ? h($fmt_money((int)round((int)$order['total'] / (int)$order['payment_installment'])))
             : ''),
         // Notes/member_id resolved separately (legacy schema may lack them).
         '__order_notes'           => pg_order_note_html($order_notes),
@@ -11180,13 +11181,21 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         // whole order.
         '__ship_to_key'             => '0',
     ) + pg_order_view_told_values($_ov_told);
+    // The tax by name under its amount, read only where the page prints it.
+    if (strpos($_ov_tree_json, '__order_tax') !== false) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+        $static_values['__order_tax'] = pg_tax_lines_html(pg_order_tax_lines($order['id'], (int)$order['tax']), $static_values['__order_tax'], function ($cents) use ($fmt_money) {
+            // The amount is HTML or plain text by the order's currency.
+            return h(html_entity_decode($fmt_money($cents), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        });
+    }
     // The order's allow-listed values (pg_sw_entity_fields('order')), read
     // in one more query only when the tree names one; dates as the widget's
     // other dates read.
     if (pg_sw_entity_wanted('order', pg_sw_cond_tree_json($tree_decoded))) {
         $static_values += array_map('h', pg_sw_entity_values('order', pg_sw_entity_order_read((int)$order['id']), array(
-            'currency_symbol' => $currency_symbol,
-            'format_stamp'    => function ($ts) use ($_fmt_ts) { return $_fmt_ts($ts, false); },
+            'order_symbol' => $order_symbol,
+            'format_stamp' => function ($ts) use ($_fmt_ts) { return $_fmt_ts($ts, false); },
         )));
     }
     // The first recipient's allow-listed values (pg_sw_entity_fields(
@@ -11930,6 +11939,12 @@ function _pg_sw_calendar_event_values($event, $detail, $link_base, $date_format,
         '__event_is_all_day'     => $all_day ? '1' : '',
         // The event's series as an .ics file, from the event page.
         '__event_ical_url'       => ($link_base !== '') ? $link_base . '?id=' . (int)$event['id'] . '&icalendar=true' : '',
+        // The renderer fills these for a layout that asks for them
+        // (pg_sw_calendar_place_values()).
+        '__event_places_text'    => '',
+        '__event_is_full'        => '',
+        '__event_is_bookable'    => '',
+        '__event_began_earlier'  => '',
     );
 }
 
@@ -12031,19 +12046,22 @@ function pg_sw_calendar_empty_message($stored)
 }
 
 // Render a 'calendar_view' system widget: the events of the widget's
-// calendars, monthly, weekly or upcoming, one loop row per occurrence —
+// calendars, monthly, weekly, of one day or upcoming, one loop row per occurrence —
 // recurring events and their exceptions expanded exactly as the legacy
 // calendar view does (get_calendar()).
 //
 // cfg: calendar_ids (empty = every calendar), default_view ('monthly' |
-//   'weekly' | 'upcoming'; upcoming is fixed, the other two can be switched),
+//   'weekly' | 'daily' | 'upcoming'; a visitor switches between the first
+//   two, the other two are fixed),
 //   number_of_upcoming_events, week_start ('monday' | 'sunday'),
 //   event_page_id, date_format, empty_message.
 // URL (the legacy calendar's own): date (MM-DD-YYYY), view, calendar_id.
 // Static tokens: ^^__period_label^^, ^^__month_name^^, ^^__year^^,
 //   ^^__prev_url^^, ^^__next_url^^, ^^__today_url^^, ^^__event_count^^,
-//   ^^__view^^, ^^__empty_message^^.
+//   ^^__view^^, ^^__empty_message^^, ^^__next_entries^^.
 // Row tokens: see _pg_sw_calendar_event_values().
+// The daily view ("Day with times", widgets_calendar_day.php) shows one day:
+// its entries in the loop, the seven days of its week in calendar.days.
 // Sections: calendar_picker (calendar + view select), month_grid.
 // Visibility (eo_visible_if): has_navigation, has_events, no_events.
 function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = array())
@@ -12064,10 +12082,11 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
     $calendar_names = array();
     foreach ($calendars as $c) $calendar_names[(int)$c['id']] = (string)$c['name'];
 
-    $default_view = (isset($cfg['default_view']) && in_array($cfg['default_view'], array('monthly', 'weekly', 'upcoming'), true))
+    $default_view = (isset($cfg['default_view']) && in_array($cfg['default_view'], array('monthly', 'weekly', 'daily', 'upcoming'), true))
         ? $cfg['default_view'] : 'monthly';
     $view = $default_view;
-    if ($default_view !== 'upcoming' && isset($_GET['view']) && in_array($_GET['view'], array('monthly', 'weekly'), true)) {
+    $daily = ($default_view === 'daily');
+    if (!$daily && $default_view !== 'upcoming' && isset($_GET['view']) && in_array($_GET['view'], array('monthly', 'weekly'), true)) {
         $view = $_GET['view'];
     }
     $calendar_id = (isset($_GET['calendar_id']) && isset($calendar_names[(int)$_GET['calendar_id']])) ? (int)$_GET['calendar_id'] : 0;
@@ -12085,7 +12104,15 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
     }
 
     // The range the view covers.
-    if ($view === 'weekly') {
+    if ($daily) {
+        // The day asked for, else today or the next day with an entry left;
+        // its entries are read with it.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_calendar_day.php');
+        $asked = pg_calendar_view_date(isset($_GET['date']) ? $_GET['date'] : '');
+        $day   = pg_sw_calendar_day_read($calendar_id ? array($calendar_id) : array_keys($calendar_names),
+            ($asked !== '') ? date('Y-m-d', $focus) : '', time());
+        $focus = $range_start = $range_end = strtotime($day['day']);
+    } elseif ($view === 'weekly') {
         $offset      = ($week_start === 'sunday') ? (int)date('w', $focus) : ((int)date('N', $focus) - 1);
         $range_start = strtotime('-' . $offset . ' days', $focus);
         $range_end   = strtotime('+6 days', $range_start);
@@ -12101,7 +12128,9 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
     // joins when it runs into the range (pg_sw_calendar_view_occurrences()).
     $events = array();
     if ($calendars) {
-        if ($view === 'upcoming') {
+        if ($daily) {
+            $events = $day['events'];
+        } elseif ($view === 'upcoming') {
             $events = (array)get_calendar($calendar_id ?: '', $calendars, 'upcoming', 'published', '', '', '', $limit, 'array');
         } else {
             // Compared as dates: a week stepped back from a day that starts
@@ -12157,6 +12186,12 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
         $next_url  = $nav(strtotime('+7 days', $range_start));
         $today_url = $nav(null);
         $period    = _pg_sw_short_date($range_start, $date_format) . ' – ' . _pg_sw_short_date($range_end, $date_format);
+    } elseif ($daily) {
+        // A week back or on, the same day of it.
+        $prev_url  = $nav(strtotime(pg_sw_calendar_day_step($day['day'], -7)));
+        $next_url  = $nav(strtotime(pg_sw_calendar_day_step($day['day'], 7)));
+        $today_url = $nav(null);
+        $period    = _pg_sw_long_date($range_start);
     } else {
         $period = lang('Upcoming Events');
     }
@@ -12170,7 +12205,7 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
     // or when the month grid (the section or the grid lists) needs an
     // event's end to show it on every day it spans.
     $probe = json_encode($tree);
-    $has_grid = ($view !== 'upcoming') && (strpos($probe, '"section":"month_grid"') !== false);
+    $has_grid = !$daily && ($view !== 'upcoming') && (strpos($probe, '"section":"month_grid"') !== false);
     $has_grid_lists = ($view !== 'upcoming') && (strpos($probe, '"source":"calendar.') !== false);
     // The event's allow-listed values (widgets_entity_fields.php) come from
     // the details too, and two columns the details leave out from one query.
@@ -12182,12 +12217,23 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
         foreach ($events as $ev) $entity_ids[] = (int)$ev['id'];
         $entity_extra = pg_sw_entity_event_read($entity_ids);
     }
+    // The places left, and in the daily view every detail, are read for all
+    // the rows at once.
+    $has_places  = (bool)preg_match('/__event_(places_text|is_full|is_bookable)/', $probe);
+    $day_details = array();
+    if ($daily || $has_places) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_calendar_day.php');
+        $day_details = pg_sw_calendar_occurrence_details($events);
+    }
     $rows = array();
     $row_events = array();
     $by_day = array();
     foreach ($events as $ev) {
-        $detail = $needs_detail ? get_calendar_event($ev['id'], $ev['recurrence_number']) : null;
+        $day_detail = isset($day_details[(int)$ev['id'] . '-' . (int)$ev['recurrence_number']]) ? $day_details[(int)$ev['id'] . '-' . (int)$ev['recurrence_number']] : null;
+        $detail = $daily ? $day_detail : ($needs_detail ? get_calendar_event($ev['id'], $ev['recurrence_number']) : null);
         $vals = _pg_sw_calendar_event_values($ev, $detail, $link_base, $date_format, $calendar_names);
+        if ($has_places && $day_detail) $vals = array_merge($vals, pg_sw_calendar_place_values($day_detail, time()));
+        if ($view !== 'upcoming' && $ev['event_start_date'] < date('Y-m-d', $range_start)) $vals['__event_began_earlier'] = '1';
         // Main loop rows only: a grid list's event rows keep the loop's own tokens.
         $rows[] = $entity_wanted
             ? $vals + pg_sw_entity_values('calendar_event',
@@ -12200,8 +12246,8 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
         // An occurrence that started before the range is written from the
         // range's first day: the days before it are not drawn.
         $first  = max(strtotime($ev['event_start_date']), strtotime(date('Y-m-d', $range_start)));
-        foreach (pg_sw_calendar_grid_days($first, $last, 62) as $d) {
-            $by_day[date('Y-m-d', $d)][] = $vals;
+        foreach (pg_sw_calendar_grid_days($first, $last, $daily ? 1 : 62) as $d) {
+            $by_day[date('Y-m-d', $d)][] = array('__event_began_earlier' => (date('Y-m-d', $d) > $ev['event_start_date']) ? '1' : '') + $vals;
         }
     }
 
@@ -12210,9 +12256,15 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
     if ($default_view !== 'upcoming') {
         $picker = pg_sw_calendar_picker_html($path, _pg_sw_hidden_query_inputs(array('calendar_id', 'view')), $calendars, $calendar_id, $view);
     }
-    // The days the grid draws: a week, or a month padded to whole weeks.
+    // The days the grid draws: a week, or a month padded to whole weeks. The
+    // strip of the daily view is the week of its day.
     $grid_start  = $range_start;
     $grid_end    = $range_end;
+    if ($daily) {
+        $strip      = pg_sw_calendar_day_strip($day['day']);
+        $grid_start = strtotime($strip[0]);
+        $grid_end   = strtotime($strip[6]);
+    }
     $focus_month = null;
     if ($view === 'monthly') {
         $focus_month = (int)date('n', $range_start);
@@ -12222,10 +12274,13 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
         $grid_end   = strtotime('+' . $trail . ' days', $range_end);
     }
     $grid = '';
-    if ($view !== 'upcoming') {
+    if ($view !== 'upcoming' && !$daily) {
         $grid = _pg_sw_calendar_grid_html($grid_start, $grid_end, $focus_month, $by_day, $week_start, $link_base);
     }
     pg_cf_apply_section_bindings($tree, array('calendar_picker' => $picker, 'month_grid' => $grid));
+    // Each day and week is an address of its own, without an end: robots
+    // are not sent along them.
+    pg_sw_stamp_nofollow($tree, $daily ? array('__day_url', '__prev_url', '__next_url') : array('__day_url'));
     // Visibility bindings (eo_visible_if): the upcoming view has no period
     // to step through, so its navigation goes.
     _eo_apply_visibility_bindings($tree, array(
@@ -12247,7 +12302,7 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
     // The grid lists' rows (widgets_lists_calendar.php), filed once the
     // tree is drawn: only a widget that drew such a list keeps them.
     if ($has_grid_lists) {
-        pg_sw_list_publish('calendar', pg_sw_list_calendar_rows($grid_start, $grid_end, $focus_month, $by_day, $week_start, $date_format, date('Y-m-d')));
+        pg_sw_list_publish('calendar', pg_sw_list_calendar_rows($grid_start, $grid_end, $focus_month, $by_day, $week_start, $date_format, date('Y-m-d'), $nav, $daily ? $day['day'] : ''));
     }
 
     $loop_rendered = '';
@@ -12285,6 +12340,7 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
         '__event_count'   => (string)count($rows),
         '__view'          => $view,
         '__empty_message' => $rows ? '' : $empty_message,
+        '__next_entries'  => ($daily && $day['moved']) ? lang(array('string' => 'Next entries: {var:1}', 'vars' => $period)) : '',
         // The key the grid lists read outside a weeks list: the whole grid.
         '__week_key'      => '0',
     ));

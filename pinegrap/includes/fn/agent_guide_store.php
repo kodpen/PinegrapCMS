@@ -45,6 +45,7 @@ function pg_agent_guide_store_sections() {
 				'Stock: {tool:inventory.write} (op set or adjust), many at once {tool:inventory.bulk}; never through the product update. To offer a product read inventory.web_order_quantity, not quantity.',
 				'Groups and variants: {tool:product_groups.list}, {tool:product_groups.variant_sets_create} for one article in several forms.',
 				'Orders: {tool:orders.list} (modified_since for what changed), {tool:orders.get}; status and note {tool:orders.update}; tracking numbers {tool:orders.ship}; a text the customer typed wrong in a product\'s form {tool:orders.answers.update}; a return {tool:orders.returns.create}.',
+				'Proofs: {tool:orders.proofs.waiting}, {tool:orders.proofs.send} (ask first).',
 				'A variant set already made: {tool:product_groups.variant_sets_update} adds variants or options and takes variants out.',
 				'An order\'s money: {tool:orders.payment.record} records a payment that arrived (the customer is mailed), {tool:orders.payment.undo} takes a wrong record back, {tool:orders.refund.record} with manual records the refund a cancelled order still owes. Send the amount: another one than the awaited or owed one is refused.',
 				'Settings: {tool:store.shipping_methods}, {tool:store.zones}, {tool:store.tax_zones}, {tool:store.countries} (with their states), {tool:store.currencies}, {tool:store.markets} (the ids market_prices takes).',
