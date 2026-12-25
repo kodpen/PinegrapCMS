@@ -193,6 +193,7 @@ function pg_settings_categories()
                 'pgset-retention' => lang('How long we keep data'),
                 'pgset-cookies'   => lang('Cookie consent'),
                 'pgset-interest-score' => lang('Interest score'),
+                'pgset-location-database' => lang('Location database'),
                 'pgset-legal'     => lang('Legal documents'),
                 'pgset-kvkk'      => lang('KVKK notice'),
                 'pgset-a11y-statement' => lang('Accessibility statement'),
@@ -203,6 +204,7 @@ function pg_settings_categories()
                 'pgset-retention' => pg_settings_keywords(lang('retention, ip address, how long, keep, period, delete, visitor records, daily summary, log, audit trail, firewall log, api log')),
                 'pgset-cookies'   => pg_settings_keywords(lang('cookie, cookies, consent, gdpr, kvkk, privacy, cookie policy, banner, notice')),
                 'pgset-interest-score' => pg_settings_keywords(lang('interest score, lead score, hot contacts, lead, scoring, pricing page, half-life')),
+                'pgset-location-database' => pg_settings_keywords(lang('location database, location, country, geo, geolocation, geo ip, ip geolocation, db-ip, geoblocking, visitor location')),
                 'pgset-legal'     => pg_settings_keywords(lang('legal, contract, distance sales contract, pre-information form, terms, withdrawal, consumer')),
                 'pgset-kvkk'      => pg_settings_keywords(lang('kvkk, kvkk notice, personal data, explicit consent, consent sentence, privacy notice, gdpr')),
                 'pgset-a11y-statement' => pg_settings_keywords(lang('accessibility, statement, accessibility statement, wcag, en 301 549, european accessibility act, disability')),
@@ -1393,6 +1395,9 @@ function pg_settings_legacy_anchors()
         'visitor_retention_days' => array('privacy', 'pgset-retention'),
         'visitor_ip_days'  => array('privacy',    'pgset-retention'),
         'visitor_summary'  => array('privacy',    'pgset-retention'),
+        // The location database's button left Countries and Automatic
+        // Language Redirect for a row of its own.
+        'geo_db_refresh'   => array('privacy',    'pgset-location-database'),
         // The Google Cloud Translation key moved onto its page of
         // Connections; an old link to its field lands on the card that shows
         // the connection.

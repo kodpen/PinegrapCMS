@@ -251,6 +251,7 @@ function pg_site_banner_request($request, $user)
         pg_time_limit(ws_ai_call_timeout() + 30);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_guide.php');
     $reply = pg_ai_chat(pg_site_banner_messages($in, ws_canvas_guide_text()), array('temperature' => 0.6, 'max_tokens' => 8000));
 
     if (!$reply['ok']) {
@@ -287,12 +288,14 @@ function pg_site_banner_request($request, $user)
  */
 function pg_site_banner_keep($svg, $name, $user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_svg.php');
     $made = ws_canvas_from_svg($svg, '', false);
     $png = '';
 
     if ($made['error'] === '') {
         // Pinegrap AI as the maker, as ws_canvas_ai_by() names it.
         $made['doc']->by = (object) array('id' => 0, 'kind' => 'ai', 'handle' => 'ai');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw.php');
         $png = pg_image_draw_document($made['doc']);
     }
 

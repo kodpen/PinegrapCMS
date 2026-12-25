@@ -137,9 +137,10 @@ function pg_design_ai_talk_proposal_of($card_id)
  * @param bool   $revertible pg_design_ai_revertible()
  * @param string $decided    the time it was decided, as the talk writes it
  * @param string $open_url   the Studio on the proposal, '' for none
+ * @param bool   $may        the reader changes pages: without it no button
  * @return array
  */
-function pg_design_ai_talk_card($proposal, $revertible, $decided, $open_url)
+function pg_design_ai_talk_card($proposal, $revertible, $decided, $open_url, $may = true)
 {
     $status = (string) ($proposal['status'] ?? 'pending');
     $page = (string) ($proposal['page_name'] ?? '');
@@ -186,6 +187,8 @@ function pg_design_ai_talk_card($proposal, $revertible, $decided, $open_url)
     // are applied in the Studio alone (pg_design_ai_apply_plan()).
     $studio = $design || !empty($proposal['studio_only']) || ((int) ($proposal['component_id'] ?? 0) > 0);
     $open = in_array($status, array('pending', 'stale'), true);
+    // Deleted or in the Recycle Bin since: nothing to open or apply.
+    $gone = !empty($proposal['gone']);
     $line = '';
     $shown = $status;
 
@@ -203,6 +206,12 @@ function pg_design_ai_talk_card($proposal, $revertible, $decided, $open_url)
         $line = ((string) ($proposal['error'] ?? '') !== '') ? (string) $proposal['error'] : lang('It could not be applied.');
     }
 
+    $elsewhere = '';
+
+    if ($status === 'pending') {
+        $elsewhere = $gone ? lang('The page is not there any more: it was deleted or put in the Recycle Bin.') : ($studio ? lang('Open the page in the Page Design Studio to apply it.') : '');
+    }
+
     return array(
         'id'          => pg_design_ai_talk_card_id((int) ($proposal['id'] ?? 0)),
         'icon'        => 'bi-palette',
@@ -216,14 +225,14 @@ function pg_design_ai_talk_card($proposal, $revertible, $decided, $open_url)
         'warning'     => '',
         'status'      => $shown,
         'line'        => $line,
-        'can_apply'   => ($status === 'pending') && !$studio,
-        'can_dismiss' => $open,
-        'can_undo'    => ($status === 'applied') && ((string) ($proposal['applied_to'] ?? '') === 'page') && $revertible,
+        'can_apply'   => ($status === 'pending') && !$studio && !$gone && $may,
+        'can_dismiss' => $open && $may,
+        'can_undo'    => $may && ($status === 'applied') && ((string) ($proposal['applied_to'] ?? '') === 'page') && $revertible,
         'undo'        => lang('Take back'),
-        'no_right'    => '',
-        'elsewhere'   => (($status === 'pending') && $studio) ? lang('Open the page in the Page Design Studio to apply it.') : '',
+        'no_right'    => (!$may && ($status === 'pending')) ? lang('Only designers can apply a page change an assistant proposes.') : '',
+        'elsewhere'   => $elsewhere,
         'compare'     => array(),
-        'open_url'    => (string) $open_url,
+        'open_url'    => ($may && !$gone) ? (string) $open_url : '',
         'open'        => lang('Open in the Studio'),
     );
 }
@@ -233,9 +242,10 @@ function pg_design_ai_talk_card($proposal, $revertible, $decided, $open_url)
  * requests given: request id => cards, in the order they were made.
  *
  * @param int[] $request_ids design requests of the talk
+ * @param array $viewer
  * @return array request id => array[] pg_design_ai_talk_card()
  */
-function pg_design_ai_talk_cards($request_ids)
+function pg_design_ai_talk_cards($request_ids, $viewer)
 {
     $ids = array_values(array_filter(array_map('intval', (array) $request_ids)));
     $out = array();
@@ -244,17 +254,91 @@ function pg_design_ai_talk_cards($request_ids)
         return $out;
     }
 
-    $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
+    $rows = (array) db_items("SELECT * FROM design_proposals
+        WHERE request_id IN (" . implode(',', $ids) . ") AND " . PG_DESIGN_AI_ROWS . " ORDER BY id");
+    $pages = pg_design_ai_talk_pages($rows);
 
-    foreach ((array) db_items("SELECT * FROM design_proposals
-        WHERE request_id IN (" . implode(',', $ids) . ") AND " . PG_DESIGN_AI_ROWS . " ORDER BY id") as $row) {
-        $present = pg_design_ai_proposal_present($row);
-        // As the apply reads them (pg_design_ai_apply_plan()): the stored
-        // operations, not only the details the card can show.
-        $present['design_details'] = pg_design_ai_details_kinds(json_decode((string) $row['ops'], true))['design'];
-        $decided = ((int) $row['decided_at'] > 0) ? ws_time_label((int) $row['decided_at']) : '';
-        $url = ((string) $present['edit_url'] !== '') ? $base . (string) $present['edit_url'] : '';
-        $out[(int) $row['request_id']][] = pg_design_ai_talk_card($present, pg_design_ai_revertible($row), $decided, $url);
+    foreach ($rows as $row) {
+        $out[(int) $row['request_id']][] = pg_design_ai_talk_row_card($row, $viewer, $pages[(int) $row['page_id']] ?? array());
+    }
+
+    return $out;
+}
+
+/**
+ * The pages of a talk's proposals, read once for all of them.
+ *
+ * @param array[] $rows design_proposals
+ * @return array page id => page_id, page_name, gone (in the Recycle Bin)
+ */
+function pg_design_ai_talk_pages($rows)
+{
+    $ids = array_unique(array_filter(array_map('intval', array_column((array) $rows, 'page_id'))));
+    $out = array();
+
+    if (!$ids) {
+        return $out;
+    }
+
+    $binned = array_map('intval', pg_recycle_bin_folder_ids());
+
+    foreach ((array) db_items("SELECT page_id, page_name, page_folder FROM page WHERE page_id IN (" . implode(',', $ids) . ")") as $page) {
+        $out[(int) $page['page_id']] = array('page_id' => (int) $page['page_id'], 'page_name' => (string) $page['page_name'], 'gone' => in_array((int) $page['page_folder'], $binned, true));
+    }
+
+    return $out;
+}
+
+/**
+ * The card of one proposal of a talk.
+ *
+ * @param array $row    design_proposals
+ * @param array $viewer
+ * @param array $page   its entry of pg_design_ai_talk_pages(), empty when the
+ *                      page is deleted
+ * @return array pg_design_ai_talk_card()
+ */
+function pg_design_ai_talk_row_card($row, $viewer, $page)
+{
+    $present = pg_design_ai_proposal_present($row, false, $page);
+    // As the apply reads them (pg_design_ai_apply_plan()): the stored
+    // operations, not only the details the card can show.
+    $present['design_details'] = pg_design_ai_details_kinds(json_decode((string) $row['ops'], true))['design'];
+    $present['gone'] = ((int) $row['page_id'] > 0) && in_array((string) $row['status'], array('pending', 'applied', 'stale'), true) && (!$page || !empty($page['gone']));
+    $decided = ((int) $row['decided_at'] > 0) ? ws_time_label((int) $row['decided_at']) : '';
+    $url = ((string) $present['edit_url'] !== '') ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . (string) $present['edit_url'] : '';
+
+    return pg_design_ai_talk_card($present, pg_design_ai_revertible($row), $decided, $url, pg_design_ai_user_may($viewer));
+}
+
+/**
+ * The design proposals' cards of a talk's answers: those that stand under
+ * the answer itself (asked in the talk, on a task or in a note), and those
+ * of a page's request the answer closes, which stand under no message.
+ *
+ * @param int[] $answers  the answers' message ids
+ * @param array $requests answer id => the design request it closes
+ * @param array $viewer
+ * @return array answer id => array[] pg_design_ai_talk_card()
+ */
+function pg_design_ai_answer_cards($answers, $requests, $viewer)
+{
+    $ids = array_values(array_filter(array_map('intval', (array) $answers)));
+    $by_request = array_flip(array_filter(array_map('intval', (array) $requests)));
+    $out = array();
+
+    if (!$ids) {
+        return $out;
+    }
+
+    $rows = (array) db_items("SELECT * FROM design_proposals
+        WHERE (message_id IN (" . implode(',', $ids) . ")" . ($by_request ? " OR request_id IN (" . implode(',', array_keys($by_request)) . ")" : '') . ")
+            AND " . PG_DESIGN_AI_ROWS . " ORDER BY id");
+    $pages = pg_design_ai_talk_pages($rows);
+
+    foreach ($rows as $row) {
+        $answer = in_array((int) $row['message_id'], $ids, true) ? (int) $row['message_id'] : (int) ($by_request[(int) $row['request_id']] ?? 0);
+        $out[$answer][] = pg_design_ai_talk_row_card($row, $viewer, $pages[(int) $row['page_id']] ?? array());
     }
 
     return $out;
@@ -262,7 +346,7 @@ function pg_design_ai_talk_cards($request_ids)
 
 /**
  * Apply, Dismiss or Take back on a design card of the person's own talk:
- * the proposal must come from a request of that talk; then the Workspace
+ * the proposal must stand in that talk or come from a request of it; then the Workspace
  * card's own call decides it, with the person's rights. A page open in the
  * Studio is not written under anybody: the apply's refusal is the answer.
  *
@@ -275,10 +359,10 @@ function pg_design_ai_talk_cards($request_ids)
 function pg_design_ai_talk_decide($viewer, $talk, $proposal_id, $decision)
 {
     $actions = array('apply' => 'apply', 'dismiss' => 'dismiss', 'undo' => 'revert');
-    $row = ((int) $proposal_id > 0) ? db_item("SELECT p.request_id, r.channel_id FROM design_proposals p
+    $row = ((int) $proposal_id > 0) ? db_item("SELECT p.request_id, p.channel_id AS stands_in, r.channel_id FROM design_proposals p
         JOIN ws_ai_requests r ON r.id = p.request_id WHERE p.id = '" . (int) $proposal_id . "' LIMIT 1") : null;
 
-    if (!isset($actions[$decision]) || !is_array($row) || ((int) $row['channel_id'] !== (int) $talk['id'])) {
+    if (!isset($actions[$decision]) || !is_array($row) || !in_array((int) $talk['id'], array((int) $row['stands_in'], (int) $row['channel_id']), true)) {
         return array('ok' => false, 'error' => lang('That proposal could not be found.'), 'card' => null);
     }
 
@@ -290,7 +374,7 @@ function pg_design_ai_talk_decide($viewer, $talk, $proposal_id, $decision)
 
     $card = null;
 
-    foreach ((array) (pg_design_ai_talk_cards(array((int) $row['request_id']))[(int) $row['request_id']] ?? array()) as $one) {
+    foreach ((array) (pg_design_ai_talk_cards(array((int) $row['request_id']), $viewer)[(int) $row['request_id']] ?? array()) as $one) {
         if ($one['id'] === pg_design_ai_talk_card_id($proposal_id)) {
             $card = $one;
         }

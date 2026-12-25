@@ -180,13 +180,3 @@ function ws_canvas_data_write_error_text($error)
     }
 }
 
-/**
- * The text an agent reads about data layers in a canvas edit's
- * description.
- *
- * @return string
- */
-function ws_canvas_data_op_text()
-{
-    return 'add with type data (data: table, the id of a Workspace table you may read; show chart or table; kind bar, stacked_bar, line, area or donut; label, the column id of the labels; values, up to five column ids of numbers, a donut one; group none, sum, count or average; sort none, label or value with dir asc or desc; limit 0 to 50; title; format en or tr; colours, up to five #rrggbb; theme light or dark; legend true or false, legendAt top or bottom; size s, m or l; x, y, w, h, rot optional, 60 % of the board wide at 16:9 in the middle when left out) and data (layer, data: the fields of a data layer\'s description to change): a table shown as a chart or a plain table that follows its rows, drawn from the rows of whoever opens the canvas, never kept in it. When the numbers live in a Workspace table, add a data layer instead of drawing a chart: the canvas then follows the table.';
-}
