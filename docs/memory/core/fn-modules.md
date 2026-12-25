@@ -1067,7 +1067,7 @@ description: Generated from the module field of the memory files: each includes/
 - `widgets_lists_checkout`: [[shipping-method-items-open]], [[widget-currency-symbol-once]], [[widget-lists-cart-checkout-hunt]], [[widget-lists-checkout]]
 - `widgets_lists_data`: [[data-view-chart-open]], [[data-view-chart-open-hunt]]
 - `widgets_lists_menu`: [[menu-widget]]
-- `widgets_lists_order`: [[account-referral-open-blocks]], [[account-tickets-requests-open-blocks]], [[optician-hunt]], [[order-documents-address]], [[returned-parcel-no-estimate]], [[widget-lists-order]], [[widget-lists-order-hunt]]
+- `widgets_lists_order`: [[account-referral-open-blocks]], [[account-tickets-requests-open-blocks]], [[optician-hunt]], [[order-documents-address]], [[order-page-names-offers]], [[returned-parcel-no-estimate]], [[widget-lists-order]], [[widget-lists-order-hunt]]
 - `widgets_lists_paging`: [[widget-lists-paging]]
 - `widgets_lists_product`: [[widget-lists-product]], [[widget-lists-product-hunt]]
 - `widgets_lists_tree`: [[help-centre-grows-hunt]], [[record-tree-lists]], [[tree-list-records-found]]
