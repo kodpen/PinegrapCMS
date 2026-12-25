@@ -79,3 +79,19 @@ function test_search_index_draws_no_rows_of_the_record()
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	pg_assert_contains("UPDATE_SEARCH_INDEX === true && pg_coll_rows_lists_shown(", $source);
 }
+
+// A text in quotes is looked for whole, without them: no title holds the
+// marks. A phone writes the curly ones.
+function test_list_search_takes_the_quotes_off_a_phrase()
+{
+	foreach (array('"lentil soup"', ' "lentil soup" ', "\u{201C}lentil soup\u{201D}", "\u{201E}lentil soup\u{201C}", "\u{00AB}lentil soup\u{00BB}") as $typed) {
+		pg_assert_same('lentil soup', pg_list_search_phrase($typed), $typed);
+		pg_assert_same(array(), pg_product_search_words($typed), 'its words are not looked for one by one');
+		pg_assert_same('(lentil soup)', pg_sw_list_search_conditions($typed, function ($text) { return array($text); })['where']);
+		pg_assert_same(array('%lentil soup%'), pg_product_search_where($typed, array('name'), '')['params']);
+	}
+
+	foreach (array('12"', '"', '""', '" "', 'soup "lentil"', 'lentil soup', '') as $typed) {
+		pg_assert_same($typed, pg_list_search_phrase($typed), $typed);
+	}
+}

@@ -560,7 +560,7 @@ function pg_sw_list_search_conditions($query, $match, $format = '')
         return '(' . ($sql ? implode(' OR ', $sql) : '0 = 1') . ')';
     };
 
-    $whole = $any((string) $query);
+    $whole = $any(pg_list_search_phrase($query));
     $words = (pg_sw_list_search_day($query, $format) === '') ? pg_product_search_words($query) : array();
 
     if (!$words) {
