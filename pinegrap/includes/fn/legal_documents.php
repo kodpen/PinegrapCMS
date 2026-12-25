@@ -1323,9 +1323,8 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
         );
     }
 
-    // The buyer agrees to the day a pre-order is delivered from. The documents
-    // are made before the lines take stock, so the product still says it.
-    $preorder_days = pg_preorder_days_text(array_column($lines, 'product_id'));
+    // The same day apart from the note, for ^^preorder_delivery^^.
+    $preorder_days = $preorders ? pg_preorder_days_text(array_column($lines, 'product_id')) : array();
 
     foreach ($lines as $line_id => $line) {
         $lines[$line_id]['preorder_day'] = $preorder_days[$line['product_id']] ?? '';
