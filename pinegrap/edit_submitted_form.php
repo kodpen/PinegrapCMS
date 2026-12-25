@@ -422,7 +422,15 @@ if (!$_POST) {
             (int) $record_sender['user_id'],
             $sender_addresses,
             pg_record_sender_address_changes($sender_addresses, $sender_answers),
-            ($liveform->get_field_value('record_sender_leaves') == 1) && ((int) $liveform->get_field_value('record_sender') === (int) $record_sender['user_id']));
+            ($liveform->get_field_value('record_sender_leaves') == 1) && ((int) $liveform->get_field_value('record_sender') === (int) $record_sender['user_id']),
+            pg_record_sender_lines(pg_record_sender_effects($record_sender), null, (bool) $complete, array(
+                'orders'   => ($user['role'] < 3) || $user['manage_ecommerce'],
+                'may_open' => function ($channel_id) use ($user) {
+                    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+                    return ws_can_read_channel(ws_rights_for_id((int) $user['id']), ws_channel($channel_id));
+                },
+            )));
     }
 
     $form_markup = pg_submitted_form_fields_markup($liveform, $user, $custom_form_page_id, $office_use_only_access, (string) $id, 0, $below_fields);
@@ -1367,12 +1375,20 @@ if (!$_POST) {
 
             if ($sender_leaves > 0) {
                 $record_sender = pg_record_sender($id);
-                $sender_left = pg_record_sender_leave($id, $sender_leaves, $_SESSION['sessionusername']);
+                $sender_left = pg_record_sender_leave($id, $sender_leaves, $_SESSION['sessionusername'], (int) $user['id']);
                 $sender_texts = pg_record_sender_texts($sender_left, ($record_sender !== null) ? pg_record_sender_name($user, $record_sender) : '');
                 $sender_notice = h($sender_texts['notice']);
 
                 if ($sender_texts['warning'] !== '') {
                     $save_warnings[] = h($sender_texts['warning']);
+                }
+
+                foreach (pg_record_sender_fee_notices($sender_left, ($user['role'] < 3) || $user['manage_ecommerce']) as $fee_notice) {
+                    if ($fee_notice['warning']) {
+                        $save_warnings[] = $fee_notice['html'];
+                    } else {
+                        $sender_notice .= (($sender_notice !== '') ? ' ' : '') . $fee_notice['html'];
+                    }
                 }
 
                 if ($sender_left['state'] === 'moved') {
