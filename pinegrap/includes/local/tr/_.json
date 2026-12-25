@@ -1613,6 +1613,7 @@
     "{var:1} gave {var:2} a new one-time link": "{var:1}, {var:2} için tek seferlik yeni bir bağlantı verdi",
     "{var:1} gave {var:2} to {var:3}": "{var:1}, {var:2} görevini verdi: {var:3}",
     "{var:1} gift cards were created": "{var:1} hediye kartı oluşturuldu",
+    "{var:1} gives its rates in {var:2}, and the shop's currency is {var:3}. A rate in another currency is not shown, so the shipping methods with its rates are left out at checkout.": "{var:1} fiyatlarını {var:2} olarak verir, mağazanın para birimi ise {var:3}. Başka para birimindeki fiyat gösterilmez; bu yüzden fiyatını ondan alan gönderim yöntemleri ödeme adımında listelenmez.",
     "{var:1} gives up its own key and calls with the connection's key.": "{var:1} kendi anahtarını bırakır ve bağlantıdaki anahtarla çağırır.",
     "{var:1} goes into {var:2}": "{var:1}, {var:2} alanına gidiyor",
     "{var:1} good of {var:2} measured": "{var:2} ölçümün {var:1} kadarı iyi",
