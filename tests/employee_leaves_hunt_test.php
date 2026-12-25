@@ -96,3 +96,14 @@ function test_employee_leaves_timer_stops()
 	pg_assert_contains('ws_gone_timer_stop($user_id, false)', pg_test_function_source('ws_channels_user_left_team'), 'a disabled one or one out of the team');
 	pg_assert_contains('ws_task_time_close($row, null, !$deleted)', pg_test_function_source('ws_gone_timer_stop'), 'as a task that goes to the bin stops it');
 }
+
+// View Order names whoever sold at the counter or cancelled the order after
+// their account was deleted: the row is not left out.
+function test_employee_leaves_order_names_the_seller()
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php'));
+
+	pg_assert_true(strpos($source, '/includes/fn/user_picker.php') < strpos($source, 'pg_user_picker_label('), 'its module is loaded first');
+	pg_assert_contains('($order_is_local ? h(pg_user_picker_label($user_id)) : \'\')', $source, 'Sold by');
+	pg_assert_contains('?: pg_user_picker_label($order_cancelled_by)', $source, 'Cancelled');
+}
