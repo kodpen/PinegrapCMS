@@ -43,6 +43,22 @@ function pg_new_product_defaults($gift_card = false, $ships_nothing = false)
 }
 
 /**
+ * Whether a product of the Create Product form is shipped when the form did
+ * not ask, because Shipping is off in Site Settings: as through every other
+ * door, yes unless its kind ships nothing. Nothing is shipped while Shipping
+ * is off, but a product stored as not shippable would stay so, unsaid, once
+ * it is turned on: its buyers would be asked for no address. Pure.
+ *
+ * @param array $product the posted columns: gift_card, selection_type, grant_private_access
+ * @return bool
+ */
+function pg_new_product_unasked_shippable($product)
+{
+    return pg_new_product_defaults(!empty($product['gift_card']),
+        (strtolower((string) ($product['selection_type'] ?? '')) === 'donation') || !empty($product['grant_private_access']))['shippable'];
+}
+
+/**
  * The products row a maker without a form lays its own values over. The long
  * text columns are NOT NULL without a default, so each is named: a row that
  * inserts only because the sql_mode is loose stops the day it is not. Pure.

@@ -22,6 +22,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_area.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_pick.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_right.php');
 
 /**
  * The statuses each state shows, per channel. Active: still to send or
@@ -276,6 +277,9 @@ function pg_messages_campaign_email_rows(array $statuses, array $user)
 
         $subject = ((string) $campaign['subject'] !== '') ? h($campaign['subject']) : '[' . h(lang('No name')) . ']';
         $start = pg_messages_campaign_start_time($campaign['start_time']);
+        // One held for its scheduler's right says so in place of Paused.
+        $held = pg_email_campaign_held_reason($id, $campaign['status']);
+        $status = ($held !== '') ? pg_email_campaign_held_cell($held) : get_email_campaign_status_name($campaign['status']);
         $percentage = ($total > 0) ? $done / $total * 100 : 100;
         $result = pg_messages_progress_html(
             $done,
@@ -291,7 +295,7 @@ function pg_messages_campaign_email_rows(array $statuses, array $user)
                 'name' => pg_list_cell('<a href="edit_email_campaign.php?id=' . $id . '&amp;send_to=' . h($send_to) . '" data-pg-open>' . $subject . '</a>'),
                 'channel' => pg_list_cell(h(lang('E-mail'))),
                 'to' => pg_list_cell($to, 'align-middle', array('data-pg-sort-value' => $total)),
-                'status' => pg_list_cell(get_email_campaign_status_name($campaign['status'])),
+                'status' => pg_list_cell($status),
                 'send_time' => pg_list_cell_export(pg_list_cell($start ? get_relative_time(array('timestamp' => $start)) : pg_messages_campaign_no_time(), 'align-middle', array('data-pg-sort-value' => $start)), 'datetime', $start ? (int) $start : false),
                 'result' => pg_list_cell($result, 'align-middle', array('data-pg-sort-value' => round($percentage, 2))),
                 'last_modified' => pg_list_table_when_cell($campaign['last_modified_timestamp'], (string) $campaign['last_modified_username']),
@@ -345,6 +349,8 @@ function pg_messages_campaign_sms_rows(array $statuses, array $user)
         $text = (mb_strlen((string) $campaign['body']) > 80) ? mb_substr((string) $campaign['body'], 0, 80) . '…' : (string) $campaign['body'];
         $start_at = (int) $campaign['start_at'];
         $result = '';
+        // One held for its scheduler's right says so in place of Paused.
+        $held = pg_campaign_held_reason('sms', $id, $campaign['status']);
 
         // What the queue still knows, then the counts kept on the campaign.
         if (pg_sms_campaign_has_result($campaign)) {
@@ -378,7 +384,7 @@ function pg_messages_campaign_sms_rows(array $statuses, array $user)
                 'name' => pg_list_cell('<a href="edit_sms_campaign.php?id=' . $id . '" data-pg-open>' . h($name) . '</a><div class="small fg-secondary">' . h($text) . '</div>'),
                 'channel' => pg_list_cell(h(lang('SMS'))),
                 'to' => pg_list_cell(''),
-                'status' => pg_list_cell(h($names[$campaign['status']] ?? $campaign['status'])),
+                'status' => pg_list_cell(($held !== '') ? pg_email_campaign_held_cell($held) : h($names[$campaign['status']] ?? $campaign['status'])),
                 'send_time' => pg_list_cell_export(pg_list_cell($start_at > 0 ? get_relative_time(array('timestamp' => $start_at)) : pg_messages_campaign_no_time(), 'align-middle', array('data-pg-sort-value' => $start_at)), 'datetime', ($start_at > 0) ? (int) $start_at : false),
                 'result' => pg_list_cell($result, 'align-middle', array('data-pg-sort-value' => (int) $campaign['queued_count'])),
                 'last_modified' => pg_list_table_when_cell($campaign['updated_at'], (string) $campaign['updated_username']),

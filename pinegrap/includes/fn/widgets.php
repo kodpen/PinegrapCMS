@@ -740,6 +740,8 @@ function pg_sw_default_date_format($type, $time_format = null)
 // an empty element holding such a value, or that box, stays, marked hidden
 // and data-pg-empty-wait, for the picker to show when it fills it; an
 // element already so marked is left as it is.
+// A value element that carries the mark itself leaves a note where it stood,
+// so the row around it is judged by its value and not by its label.
 function pg_sw_hide_empty_fields($html, $mark = null, $wait = false)
 {
     if (!is_string($html) || strpos($html, 'pg-hide-if-empty') === false) return $html;
@@ -762,7 +764,7 @@ function pg_sw_hide_empty_fields($html, $mark = null, $wait = false)
             if ($mark !== '' || pg_sw_has_content($open)) continue;
             $html = ($wait && strpos($open, 'data-pg-bind=') !== false)
                 ? substr($html, 0, $start) . pg_sw_empty_wait_tag($open) . substr($html, $start + strlen($open))
-                : substr($html, 0, $start) . substr($html, $start + strlen($open));
+                : substr($html, 0, $start) . pg_sw_empty_value_note($open) . substr($html, $start + strlen($open));
             continue;
         }
 
@@ -777,10 +779,17 @@ function pg_sw_hide_empty_fields($html, $mark = null, $wait = false)
             $html = substr($html, 0, $start) . pg_sw_empty_wait_tag($open) . substr($html, $start + strlen($open));
             continue;
         }
-        $html = substr($html, 0, $start) . $mark . substr($html, $close[1]);
+        $html = substr($html, 0, $start) . pg_sw_empty_value_note($open) . $mark . substr($html, $close[1]);
     }
 
-    return $html;
+    return str_replace('<!--pg-empty-value-->', '', $html);
+}
+
+// The note pg_sw_hide_empty_fields() leaves in place of an empty element
+// that was the value of the row around it; '' for any other element.
+function pg_sw_empty_value_note($open)
+{
+    return preg_match('/\bclass="[^"]*\bpg-field-value\b/i', $open) ? '<!--pg-empty-value-->' : '';
 }
 
 // An opening tag marked as an empty element waiting for a variant to fill
@@ -825,11 +834,12 @@ function pg_sw_closing_tag($html, $tag, $from)
 
 // What a marked element's value is: the inside of its pg-field-value
 // element (the element itself when it has no closing tag, a picture, or is
-// a player), or the whole of $inner when it has none.
+// a player), or the whole of $inner when it has none; '' when that element
+// was dropped as empty (pg_sw_empty_value_note()).
 function pg_sw_field_value($inner)
 {
     if (!preg_match('#<([a-z][a-z0-9]*)\b[^>]*\bclass="[^"]*\bpg-field-value\b[^"]*"[^>]*>#i', $inner, $m, PREG_OFFSET_CAPTURE)) {
-        return $inner;
+        return (strpos($inner, '<!--pg-empty-value-->') !== false) ? '' : $inner;
     }
     if (pg_sw_is_void_tag($m[1][0])) return $m[0][0];
     $from  = $m[0][1] + strlen($m[0][0]);
@@ -1012,6 +1022,7 @@ function pg_sw_raw_token_keys()
         '__product_line',
         '__product_lines_html',
         '__product_choice_options',
+        '__recipient_options_inner_html',
         '__keywords_html',
         // Renderer-built blocks.
         '__variant_picker',
@@ -1043,8 +1054,10 @@ function pg_sw_raw_token_keys()
         '__schedule_period_options_html',
         // Cart: a product form's pick list choices, the value selected.
         '__field_options_html',
-        // Order view: a return request's reasons (the return form part).
+        // Order view: a return request's reasons (the return form part) and
+        // the ticks of a line's pieces (pg_return_pieces_form_html()).
         '__return_reason_options_html',
+        '__return_item_pieces_html',
         // Order preview: a recipient's shipping cost and custom form
         // answers, an item's description, prices, stock note and product
         // form answers, as the classic page prints them.
@@ -2585,6 +2598,8 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
             $sf_in  = implode(',', $search_field_ids);
             // A typed backslash, % or _ is a plain character, not a LIKE escape.
             $q_found = pg_list_search_text_sql('fd_q.data', $search_query);
+            // Dates are stored as 2027-03-04 and typed as the page prints them.
+            $q_found = pg_sw_list_search_found($q_found, 'fd_q.data', $search_query, pg_sw_default_date_format('date'));
             $search_or[] = "EXISTS (SELECT 1 FROM form_data fd_q
                           WHERE fd_q.form_id = forms.id
                             AND fd_q.form_field_id IN ($sf_in)
@@ -9705,7 +9720,7 @@ function pg_ov_layout_flags_named($tree_json)
 //     __returns                the order's return requests with their status (HTML)
 //     __return_form            the request form (HTML); '' when none may be made
 //     visibility flags: show_returns, can_request_return, has_returns
-//     Signed-in owner only; asking needs ECOMMERCE_ORDER_RETURNS_ALLOWED. A
+//     Signed-in owner only; asking needs pg_customer_returns_on(). A
 //     layout that places neither token gets both after the widget.
 //
 //   What the order brought beside its lines (includes/fn/widgets_order_told.php):
@@ -9783,7 +9798,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     $date_format_choice = (isset($cfg['date_format']) && in_array($cfg['date_format'], array('d.m.Y', 'Y-m-d', 'd M Y')))
                            ? $cfg['date_format'] : '';
     $date_format     = ($date_format_choice !== '') ? $date_format_choice : pg_sw_default_date_format('date');
-    $datetime_format = ($date_format_choice !== '') ? $date_format_choice . ' H:i' : pg_sw_default_date_format('date and time');
+    // The time beside a chosen format is the one the page's own format has.
+    $time_format     = substr(pg_sw_default_date_format('date and time'), strlen(pg_sw_default_date_format('date')));
+    $datetime_format = $date_format . $time_format;
     // 'd M Y' spells the month out; the name itself comes from lang() so it
     // follows the site language, not date()'s always-English output.
     $use_long_month  = ($date_format === 'd M Y');
@@ -9965,7 +9982,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 ship_tos.phone_number, ship_tos.address_1, ship_tos.address_2,
                 ship_tos.city, ship_tos.state, ship_tos.zip_code, ship_tos.country,
                 ship_tos.arrival_date" . (pg_ship_to_district_ready() ? ", ship_tos.district" : "") . pg_sw_entity_select('ship_to', 'ship_tos') . ",
-                shipping_methods.name AS shipping_method
+                ship_tos.shipping_method_id, shipping_methods.name AS shipping_method
          FROM ship_tos
          LEFT JOIN shipping_methods ON ship_tos.shipping_method_id = shipping_methods.id
          WHERE ship_tos.order_id = '$oid_esc' AND ship_tos.complete = 1
@@ -9980,6 +9997,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     $shipping_full_address = implode(', ', $shipping_full_parts);
     $shipping_address_html = implode('<br>', array_map('h', $shipping_full_parts));
     $has_shipping = !empty($ship_to);
+    if ($has_shipping) $ship_to['shipping_method'] = pg_ov_shipping_method_text($ship_to);
 
     // Legacy ^^__shipping_address^^ token: prefer the real shipping address
     // when a ship_to row exists; fall back to billing for digital orders.
@@ -10069,7 +10087,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 p.short_description, p.full_description,
                 p.form AS product_has_form, p.form_name, p.form_quantity_type,
                 p.gift_card AS product_is_gift_card,
-                p.inventory, p.inventory_quantity" . pg_preorder_select_sql('p', pg_product_preorder_ready()) . pg_preorder_line_select_sql('oi', $_ov_line_preorder) . $_ov_entity_sql . ",
+                p.inventory, " . pg_stock_web_sql('p', 'public') . " AS inventory_quantity" . pg_preorder_select_sql('p', pg_product_preorder_ready()) . pg_preorder_line_select_sql('oi', $_ov_line_preorder) . $_ov_entity_sql . ",
                 st.first_name AS st_first_name, st.last_name AS st_last_name,
                 st.address_1 AS st_address_1, st.city AS st_city,
                 st.state AS st_state, st.zip_code AS st_zip, st.country AS st_country" . (pg_ship_to_district_ready() ? ", st.district AS st_district" : "") . "
@@ -10317,14 +10335,14 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // for events that have a real time component (cancellation, order
     // creation). Pure-date columns (ship_date, delivery_date) skip the
     // time suffix since the DB only stores YYYY-MM-DD.
-    $_fmt_ts = function ($ts, $with_time) use ($use_long_month, $date_format, $datetime_format) {
+    $_fmt_ts = function ($ts, $with_time) use ($use_long_month, $date_format, $datetime_format, $time_format) {
         $ts = (int)$ts;
         if ($ts <= 0) return '';
         if (!$use_long_month) {
             return date($with_time ? $datetime_format : $date_format, $ts);
         }
         $s = date('d', $ts) . ' ' . pg_widget_month_name(date('n', $ts)) . ' ' . date('Y', $ts);
-        if ($with_time) $s .= ' ' . date('H:i', $ts);
+        if ($with_time) $s .= date($time_format, $ts);
         return $s;
     };
     $timeline_events = array();
@@ -10449,7 +10467,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     //   0. Reader: the signed-in owner on the site, as cancel_order.php
     //      refuses anybody else (not a guest who has just ordered, not
     //      the receipt e-mail).
-    //   1. Site setting: ECOMMERCE_ORDER_CANCEL_ALLOWED must be true
+    //   1. Site setting: pg_customer_cancel_on()
     //   2. Order status: must not already be cancelled, and must be one
     //      process_order_cancellation() may cancel (a basket, incomplete,
     //      is refused through pg_order_status_move()).
@@ -10458,7 +10476,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // Designer wires the cancel button under `eo_visible_if='can_cancel'`
     // so when the gate is closed the button + form vanish from the DOM
     // instead of being rendered then disabled.
-    $_ov_cancel_allowed = !$shop_off && defined('ECOMMERCE_ORDER_CANCEL_ALLOWED') && ECOMMERCE_ORDER_CANCEL_ALLOWED === true;
+    $_ov_cancel_allowed = !$shop_off && pg_customer_cancel_on();
     $_ov_already_cancelled = ($order['status'] === 'cancelled');
     $_ov_can_cancel = pg_sw_order_view_can_cancel($_ov_cancel_allowed, $order['status'], $is_owner, !empty($sw_ctx['email']));
     // This widget is the CUSTOMER's view, so the guard always applies here.
@@ -10479,7 +10497,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // just ordered and the receipt e-mail see none. The order.returns list
     // (the returns part) lists every request of the order, the rows built
     // here; __return_form shows while one may still be made
-    // (ECOMMERCE_ORDER_RETURNS_ALLOWED, the goods sent, the window open).
+    // (pg_customer_returns_on(), the goods sent, the window open).
     // Both post to order_return.php, whose answer comes back through this
     // widget's messages node (liveform 'order_receipt').
     $_ov_returns      = (!$shop_off && $is_owner && empty($sw_ctx['email'])) ? pg_return_customer_view($order_id, $fmt_gc_date) : null;
@@ -10610,6 +10628,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // the page, which only the buyer opens.
     $_ov_tree_told .= pg_order_note_mail_html($order_notes, json_encode($tree_decoded), '__order_notes', empty($sw_ctx['email']) ? lang('Your note') : '');
     pg_transfer_html_into_tree($tree_decoded, $_ov_tree_told);
+    // A gift card's line above the total, where the design has none.
+    pg_ov_add_gift_card_row($tree_decoded);
     // A converted classic layout's flags: the order's further columns and
     // the shipped quantities read only when the tree names one.
     $_ov_tree_json = json_encode($tree_decoded);
@@ -10671,7 +10691,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                         ship_tos.phone_number, ship_tos.address_1, ship_tos.address_2,
                         ship_tos.city, ship_tos.state, ship_tos.zip_code, ship_tos.country,
                         ship_tos.arrival_date" . (pg_ship_to_district_ready() ? ", ship_tos.district" : "") . pg_sw_entity_select('ship_to', 'ship_tos') . ",
-                        shipping_methods.name AS shipping_method
+                        ship_tos.shipping_method_id, shipping_methods.name AS shipping_method
                  FROM ship_tos
                  LEFT JOIN shipping_methods ON ship_tos.shipping_method_id = shipping_methods.id
                  WHERE ship_tos.order_id = '$oid_esc' AND ship_tos.complete = 1
@@ -10679,6 +10699,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             );
             foreach ((array)$_ov_st_rows as $_ov_st) {
                 $_ov_st['country_label'] = pg_geo_country_label_site($_ov_st['country']);
+                $_ov_st['shipping_method'] = pg_ov_shipping_method_text($_ov_st);
                 $_ov_st = pg_sw_order_recipient_days($_ov_st, $st_addresses[(int)$_ov_st['id']] ?? array());
                 $_ov_shipments[] = pg_sw_list_order_shipment_row($_ov_st, $fmt_gc_date);
             }
@@ -11255,7 +11276,11 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
                 $cf_field_map[$cf_sms_key]['_pg_cf_sms_dropped'] = 1;
             }
         }
+        $cf_field_map = pg_cf_reference_ask($cf_field_map, $cf_liveform, $cf_url_values);
         pg_cf_apply_field_bindings($tree_decoded, $cf_field_map, $cf_liveform, $cf_folder, $cf_staff, $cf_url_values);
+        // The types and the size beside every file box.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
+        pg_file_box_draw_form($tree_decoded, $cf_field_map);
         // A refused submission marks the controls it failed on (the
         // bindings renamed them to the field ids the errors are kept by).
         if ($cf_liveform) pg_form_mark_invalid_controls($tree_decoded, $cf_liveform->field_error_texts());
@@ -11495,6 +11520,24 @@ function _pg_sw_date_range($all_day, $start_ts, $end_ts)
         $range .= ', ' . _pg_sw_time_range(false, $start_ts, $end_ts);
     }
     return $range;
+}
+
+// The canvas's sample event, 23 September 2026 from 10:00 to 12:00, as a page
+// writes it: its day in the site's order, its hours on the site's clock.
+function pg_sw_event_date_samples()
+{
+    $from = strtotime('2026-09-23 10:00:00');
+    $to   = strtotime('2026-09-23 12:00:00');
+    return array(
+        '__event_date'       => pg_a11y_statement_date_text('2026-09-23'),
+        '__event_time'       => _pg_sw_time($from),
+        '__event_start_time' => _pg_sw_time($from),
+        '__event_end_time'   => _pg_sw_time($to),
+        '__event_time_range' => _pg_sw_time_range(false, $from, $to),
+        '__event_date_range' => _pg_sw_date_range(false, $from, $to),
+        '__event_start_date' => _pg_sw_long_date($from),
+        '__event_end_date'   => _pg_sw_long_date($to),
+    );
 }
 
 // A date in the widget's format; 'd M Y' spells the month out through lang().

@@ -37,7 +37,7 @@ function test_audiences_joined_event_form_door_counts_the_written_row()
 // its insert and only from the branch that inserts.
 function test_audiences_joined_event_form_door_announces_its_insert()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/custom_form.php');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/form_gives.php');
 	$loop = strpos($source, 'foreach ($contact_groups as $contact_group_id)');
 	pg_assert_true($loop !== false, 'the group loop is there');
 

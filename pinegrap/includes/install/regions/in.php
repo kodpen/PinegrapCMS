@@ -9,8 +9,7 @@
  *
  * Read by pg_install_region_data() (includes/fn/install_region.php), which
  * writes it into a database loaded from includes/install/baseline.sql; what
- * its parts mean is said in regions/tr.php. The United States' states are
- * those of regions/default.php, as on every site.
+ * its parts mean is said in regions/tr.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -72,7 +71,7 @@ foreach ($names as $name) {
 
 return array(
     'country' => 'IN',
-    'states' => array_merge(pg_install_region_data('default')['states'], $states),
+    'states' => $states,
     'currencies' => array(
         array('code' => 'INR', 'name' => array('string' => 'Indian Rupee'), 'symbol' => '&#8377;', 'exchange_rate' => '1.00000', 'base' => 1),
     ),

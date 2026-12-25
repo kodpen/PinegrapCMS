@@ -67,3 +67,14 @@ function test_shipworks_announces_only_a_new_parcel()
 		pg_assert_true(strpos($update, $call) === false, 'no ' . $call);
 	}
 }
+
+// The full quantities come from the import's module, which nothing else on
+// this path loads: without it every shipment update ended in a server error.
+function test_shipworks_loads_the_module_of_the_full_quantities()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/shipworks.php');
+	$load = strpos($source, "/includes/fn/shipping_import.php'");
+
+	pg_assert_true(($load !== false) && ($load < strpos($source, 'pg_shipping_full_items(')));
+	pg_assert_contains('function pg_shipping_full_items(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipping_import.php'));
+}

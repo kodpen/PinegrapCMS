@@ -160,3 +160,45 @@ function pg_sw_list_search_record_sql($columns, $query)
 
     return $sql;
 }
+
+/**
+ * A day typed the way the page prints its dates, as the answers store it:
+ * 4/3/2027 is 2027-03-04 where the day comes first and 2027-04-03 where the
+ * month does. A year typed first is always year, month, day. '' for text
+ * that is no whole day. Pure.
+ *
+ * @param string $text   the typed text
+ * @param string $format the page's date format (pg_sw_default_date_format())
+ * @return string
+ */
+function pg_sw_list_search_day($text, $format)
+{
+    $plain = _pg_sw_list_search_plain($text);
+    if (preg_match('/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})\.?$/D', $plain, $m)) {
+        list(, $year, $month, $day) = $m;
+    } elseif (preg_match('/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})\.?$/D', $plain, $m)) {
+        $year = $m[3];
+        list($day, $month) = (strcspn($format, 'nm') < strcspn($format, 'jd')) ? array($m[2], $m[1]) : array($m[1], $m[2]);
+    } else {
+        return '';
+    }
+
+    return checkdate((int)$month, (int)$day, (int)$year) ? sprintf('%04d-%02d-%02d', $year, $month, $day) : '';
+}
+
+/**
+ * The condition that finds an answer by the typed text, with the one that
+ * finds a date, or a date and time, by its day when the text is a day.
+ *
+ * @param string $found  the condition of the text as typed
+ * @param string $column the column that holds the answers
+ * @param string $query  the typed text
+ * @param string $format the page's date format
+ * @return string
+ */
+function pg_sw_list_search_found($found, $column, $query, $format)
+{
+    $day = pg_sw_list_search_day($query, $format);
+
+    return ($day === '') ? $found : "($found OR $column LIKE '$day%')";
+}

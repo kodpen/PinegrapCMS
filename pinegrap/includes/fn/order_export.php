@@ -48,7 +48,7 @@ function pg_order_export($kind, array $filter, array $user)
 
     $limit = (int) @ini_get('max_execution_time');
 
-    if (function_exists('set_time_limit') && @set_time_limit(0)) {
+    if (pg_time_limit(0)) {
         $limit = 0;
     }
 
@@ -70,7 +70,7 @@ function pg_order_export($kind, array $filter, array $user)
 
     // A closed browser window must not end the request before it is known
     // whether the file arrived.
-    ignore_user_abort(true);
+    pg_ignore_user_abort(true);
 
     if (pg_list_excel_capturing()) {
         // The workbook leaves at the end of the request

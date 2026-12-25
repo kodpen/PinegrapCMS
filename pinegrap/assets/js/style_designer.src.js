@@ -79,13 +79,19 @@ const StyleDesigner = (function () {
         return (typeof software_money_format !== 'undefined' && software_money_format && software_money_format.symbol)
             ? software_money_format.symbol : '$';
     }
-    function _sdMoney(amount) {
+    // As pg_money_placed() writes it. symbol: another one than the visitor's.
+    function _sdMoney(amount, symbol) {
         var f = (typeof software_money_format !== 'undefined' && software_money_format)
             ? software_money_format : { decimal: '.', thousands: ',', symbol: '$' };
         var n = Number(amount) || 0;
         var parts = Math.abs(n).toFixed(2).split('.');
         parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, f.thousands);
-        return (n < 0 ? '-' : '') + (f.symbol || '') + parts[0] + f.decimal + parts[1];
+        var sym = symbol || f.symbol || '';
+        var place = (sym && f.sign) || '-¤1';
+        if (place !== '-¤1') sym = sym.trim();
+        return place.replace(/[-¤1]/g, function (c) {
+            return c === '1' ? parts[0] + f.decimal + parts[1] : (c === '-' ? (n < 0 ? '-' : '') : sym);
+        });
     }
 
     // The site's Units choice (Settings > Commerce > "Units of measure"): the
@@ -2966,7 +2972,7 @@ const StyleDesigner = (function () {
                 // A deleted product stays only where the form already names
                 // it; the mark comes first, as the narrow select cuts the end.
                 if (pr.deleted && pr.id !== pay.product_id) return '';
-                var label = (pr.title ? pr.title + ' (' + pr.name + ')' : pr.name) + ' · ' + sym + _cfMinorToBox(pr.price || 0);
+                var label = (pr.title ? pr.title + ' (' + pr.name + ')' : pr.name) + ' · ' + (pr.price > 0 ? _sdMoney(pr.price / 100, sym) : sym);
                 if (pr.deleted) label = _sdT('(deleted)') + ' ' + label;
                 return opt(pr.id, label, pr.id === pay.product_id);
             }).join('') +
@@ -3171,7 +3177,8 @@ const StyleDesigner = (function () {
                           '<option value="0">' + esc(_sdT('— Choose a form —')) + '</option>' +
                           _swFormOptions(parseInt(rec.ref || 0, 10) || 0) +
                       '</select>' +
-                      _cfHint(esc(_sdT('The field holds the reference code or the address name of a record of that form; several are separated by commas.')))
+                      _cfHint(esc(_sdT('The field holds the reference code or the address name of a record of that form; several are separated by commas.'))) +
+                      _cfHint(esc(_sdT('A visitor is offered the records that a record view they may open shows; a form without a record view offers all its records. If the field is required and nothing is left to choose, the visitor cannot send the form.')))
                     : '') +
                 // A rows field keeps its rows as records of another
                 // collection, never of this form (pg_coll_rows_spec()).
@@ -5104,10 +5111,17 @@ const StyleDesigner = (function () {
                     return createNode('semantic', { tag: 'input', cssClass: '', customName: def.label,
                         _attrs: iAttrs.concat([{ name: 'value', value: '' }]) });
                 }
-                return wrap([
+                var parts = [
                     lbl(id, def.label),
                     createNode('semantic', { tag: 'input', cssClass: cls, id: id, _attrs: iAttrs })
-                ]);
+                ];
+                // The line the site fills with what the box takes
+                // (pg_file_box_draw_form()); these words are for the canvas.
+                if (def.type === 'file') {
+                    parts.push(createNode('semantic', { tag: 'div', cssClass: 'form-text pg-file-box-line', customName: _sdT('Accepted files'),
+                        text: _sdT('PDF, JPG or PNG, up to 10 MB'), _attrs: [{ name: 'data-pg-file-line', value: '' }] }));
+                }
+                return wrap(parts);
             }
         }
     }
@@ -17599,7 +17613,7 @@ const StyleDesigner = (function () {
         ],
         'order.return_delivery_lines': [
             { __return_item_id: '2', __return_item_name: _sdT('Ceramic Mug'), __return_item_ordered: '1', __return_item_left: '1', __return_item_gift_card: '',
-              __return_item_qty_label: _sdT('How many to return: {var:1}', _sdT('Ceramic Mug')), __return_item_qty: '0', __return_item_qty_invalid: '' }
+              __return_item_qty_label: _sdT('How many to return: {var:1}', _sdT('Ceramic Mug')), __return_item_qty: '0', __return_item_qty_invalid: '', __return_item_pieces_html: '' }
         ],
         // The rest of a week after the card's Monday: a month grid draws its
         // seven columns (buildRowListAreaEl()).
@@ -19811,6 +19825,11 @@ const StyleDesigner = (function () {
         '__comment_label': _sdT('Comment'),
         '__comment_excerpt': _sdT('Comment text')
     };
+    // The sample event's day and hours as a page writes them: the server hands
+    // them over in the site's order and clock (pg_sw_event_date_samples()).
+    if (typeof software_date_samples !== 'undefined' && software_date_samples) {
+        Object.assign(_SD_SHORT_LABEL_TOKENS, software_date_samples.event);
+    }
 
     // ── HTML-emit token previews ──────────────────────────────────────────
     // A handful of order-view tokens are substituted server-side with a whole
@@ -22013,7 +22032,7 @@ const StyleDesigner = (function () {
             __field_name: 'monogram', __field_id: 'monogram', __field_type: 'text box', __field_maxlength: '3',
             __field_rows: '', __field_cols: '', __field_multiple: '', __field_file: '',
             __field_file_size: '', __field_file_url: '', __field_file_image: '', __field_file_remove: '',
-            __field_accept: '', __field_control_required: '1', __field_error: '',
+            __field_accept: '', __field_file_takes: '', __field_file_box: '', __field_control_required: '1', __field_error: '',
             __option_label: _sdT('Navy'), __option_value: 'navy', __option_id: 'thread-navy', __option_name: 'thread',
             __option_type: 'radio', __option_checked: '1', __option_required: '',
             // A gift card of a line (order.item_gift_cards, cart.item_gift_cards).
@@ -22037,7 +22056,7 @@ const StyleDesigner = (function () {
             __return_delivery_id: '1', __return_delivery_label: _sdT('Delivery 1'), __return_delivery_several: '',
             __return_delivery_deadline: day, __return_item_id: '1', __return_item_name: _sdT('Linen Shirt'),
             __return_item_ordered: '2', __return_item_left: '2', __return_item_gift_card: '',
-            __return_item_qty_label: _sdT('How many to return: {var:1}', _sdT('Linen Shirt')), __return_item_qty: '0', __return_item_qty_invalid: '',
+            __return_item_qty_label: _sdT('How many to return: {var:1}', _sdT('Linen Shirt')), __return_item_qty: '0', __return_item_qty_invalid: '', __return_item_pieces_html: '',
             __return_delivery_note: ''
         };
         _sdOrderSampleMap = out;
@@ -22293,7 +22312,7 @@ const StyleDesigner = (function () {
         return {
             __month_name: _sdT('September'), __year: '2026', __view: 'monthly',
             __empty_message: _sdT('There are no events to show.'),
-            __event_date: '23 ' + _sdT('September') + ' 2026', __event_is_all_day: '',
+            __event_date: _SD_SHORT_LABEL_TOKENS.__event_date || '23 ' + _sdT('September') + ' 2026', __event_is_all_day: '',
             __event_excerpt: _sdT('Short talks in the morning, then a guided tour of the workshop.'),
             __event_description: _sdT('Short talks in the morning, then a guided tour of the workshop.'),
             __event_notes: _sdT('Please arrive ten minutes early.'),
@@ -51181,9 +51200,15 @@ const StyleDesigner = (function () {
                 var _mkLabel = function (forId, text, required) {
                     return createNode('semantic', {
                         tag: 'label', cssClass: 'form-label small fw-semibold',
-                        text: required ? (text + ' *') : text,
+                        text: text,
                         _attrs: [{ name: 'for', value: forId }]
-                    }, []);
+                    // The star is a node of its own, as in the default layout:
+                    // the page hides it where the country asks for no state or
+                    // zip code (pg_sa_state_script()).
+                    }, required ? [createNode('semantic', {
+                        tag: 'span', cssClass: 'text-danger ms-1', text: '*',
+                        _attrs: [{ name: 'aria-hidden', value: 'true' }]
+                    }, [])] : []);
                 };
                 var _mkField = function (col, label, eoField, type, ph, required) {
                     return createNode('semantic', { tag: 'div', cssClass: col }, [
@@ -52184,14 +52209,14 @@ const StyleDesigner = (function () {
     var SW_ATTR_MARKUP = [
         '__description', '__details', '__out_of_stock_message', '__price_formatted', '__price_block_html',
         '__price_range', '__active_cat_description', '__active_cat_code',
-        '__code', '__product_line', '__product_lines_html', '__product_choice_options', '__keywords_html', '__variant_picker',
+        '__code', '__product_line', '__product_lines_html', '__product_choice_options', '__recipient_options_inner_html', '__keywords_html', '__variant_picker',
         '__group_tree_html', '__group_tree_inner_html', '__attribute_filters_html', '__attribute_filters_inner_html',
         '__filters_button', '__filters_offcanvas', '__filters_offcanvas_inner_html', '__clear_filters_button',
         '__comment_message_html', '__comment_seller_reply_html',
         '__field_value_html', '__field_info_html', '__gift_card_message_html',
         '__return_customer_note_html', '__return_decision_note_html', '__return_actions_html',
         '__subscription_actions_html', '__schedule_period_options_html', '__field_options_html', '__return_reason_options_html',
-        '__ship_to_cost_html', '__ship_to_form_html', '__line_title_html', '__line_price_html', '__line_amount_html',
+        '__return_item_pieces_html', '__ship_to_cost_html', '__ship_to_form_html', '__line_title_html', '__line_price_html', '__line_amount_html',
         '__line_stock_html', '__line_forms_html',
         '__ad_content_html', '__ad_caption_html', '__series_mark_html'
     ];
@@ -58249,6 +58274,7 @@ const StyleDesigner = (function () {
                 _sdPartEl('span', 'text-danger', _sdT('Required mark'), star)
             ])
         ].concat(controls, [
+            _sdPartEl('div', 'form-text pg-file-box-line', _sdT('Accepted files'), _sdPartValue('__field_file_takes', _sdT('PDF, JPG or PNG, up to 10 MB'), 'not_empty')),
             _sdPartEl('div', 'invalid-feedback d-block', _sdT('Message'), _sdPartValue('__field_error', _sdT('Message'), 'not_empty')),
             _sdPartEl('div', 'form-text small pg-cart-item-file', _sdT('Current file'), _sdPartWhen('__field_file', 'not_empty'), [
                 _sdPartEl('img', 'pg-cart-item-file-preview d-block rounded border mb-1', _sdT('Preview'), preview),
@@ -77756,7 +77782,8 @@ const StyleDesigner = (function () {
                 ['__return_item_gift_card', _sdT('Gift card (1 or empty)')],
                 ['__return_item_qty_label', _sdT('Label of the quantity box')],
                 ['__return_item_qty',       _sdT('Quantity entered')],
-                ['__return_item_qty_invalid', _sdT('Error class of the quantity box')]
+                ['__return_item_qty_invalid', _sdT('Error class of the quantity box')],
+                ['__return_item_pieces_html', _sdT('Pieces that carry their own details, to tick (HTML)')]
             ]
         },
         'account.orders': {
@@ -78013,6 +78040,8 @@ const StyleDesigner = (function () {
                 ['__field_file_image',   _sdT('Preview of the current file (an image\'s address, or empty)')],
                 ['__field_file_remove',  _sdT('Name of the Remove check of the current file')],
                 ['__field_accept', _sdT('The file types an upload takes, for its accept attribute')],
+                ['__field_file_takes', _sdT('Types and largest size an upload takes, in words')],
+                ['__field_file_box', _sdT('What the browser checks a chosen file by')],
                 ['__field_control_required', _sdT('The control is required (1 or empty; not with a kept file)')],
                 ['__field_error',        _sdT('Message of the last save')]
             ]
@@ -82447,7 +82476,7 @@ const StyleDesigner = (function () {
                                 // ── Returns — the order's requests and the request
                                 // form. show_returns keeps the card off orders with
                                 // nothing to follow and nothing to ask for; the
-                                // form part needs ECOMMERCE_ORDER_RETURNS_ALLOWED,
+                                // form part needs the switch of Site Settings,
                                 // goods that left and an open withdrawal window.
                                 // Both slots are <div>s: the tokens expand to
                                 // forms, tables and lists.
@@ -82725,7 +82754,7 @@ const StyleDesigner = (function () {
 
                                 // ── Cancel Order card — only when policy allows ───────
                                 // Card is wrapped in eo_visible_if='can_cancel': site
-                                // must have ECOMMERCE_ORDER_CANCEL_ALLOWED=true AND the
+                                // must let customers cancel (Site Settings) AND the
                                 // order must not be already cancelled or shipped.
                                 // The form (reason, destructive submit, refund
                                 // warning on a gateway payment) is the cancel

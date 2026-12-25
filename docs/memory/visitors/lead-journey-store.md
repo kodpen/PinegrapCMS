@@ -25,7 +25,7 @@ module: lead_journey_store
 - `order`: `submit_order.php` after `pg_order_complete()` returned a number, with the order's contact (`ref_id` = order).
 - A deleted contact ties nobody: `no_contact` (#11806).
 - On `tie`/`move`: `lead_browsers.contact_id`, `tied_at`; untied visits since the consent and inside the keep period get the contact (`pg_lead_tie_back_ids()`); one `contact_journey` row, kind 1 (tie), `detail` = act, `ref_id` = group or user. On `move` the open visit is split first and the tie row names the new row (`lead-journey-rules.md`).
-- `form`: `custom_form.php` right after `UPDATE forms SET contact_id`, so a form's group yes without double opt-in ties with it (`ref_id` = form).
+- `form`: `pg_form_contact_part()` right after `UPDATE forms SET contact_id`, so a form's group yes without double opt-in ties with it (`ref_id` = form).
 - No booking tie (a booking holds no contact).
 
 ## What does a refusal do?

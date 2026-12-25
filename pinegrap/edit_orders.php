@@ -787,8 +787,8 @@ if (!empty($_POST['orders'])) {
 
             // Each order may issue an invoice: a closed window does not end
             // the run between two orders.
-            @set_time_limit(0);
-            ignore_user_abort(true);
+            pg_time_limit(0);
+            pg_ignore_user_abort(true);
 
             $payments_result = pg_order_payments_record($payments, $payments_options);
             $payments_texts = pg_order_payments_result_texts($payments_result);

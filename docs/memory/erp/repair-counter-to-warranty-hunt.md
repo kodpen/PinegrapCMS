@@ -12,7 +12,7 @@ description: Second bug hunt of a repair workshop with a shop (2026-12-24, #2025
 - The printed order of a counter sale named the till's IP address and the operator as "User", and nothing of the payment (`commerce/print-order-header-facts.md`).
 - Staff's answer on a request they typed in reached the customer as "Anonymous" (`designer/staff-answer-site-name.md`).
 - A quote's invoice in the customer's language ended with "Quote <number>" in the staff's (`erp-document-language.md`).
-- A design template's e-mails ended with a +90 number on a German site whose pages said +49: `pg_design_template_country_words()` changes the number that ends an "address · number" line too. A number inside a sentence stays, on purpose (`tests/country_words_test.php`).
+- A design template's e-mails ended with a +90 number on a German site whose pages said +49: `pg_design_template_country_words()` changes the number that ends an "address · number" line too. A number inside a sentence follows too since #20268 (`commerce/shipped-sample-phone-numbers.md`).
 
 ## What read clean?
 - Accounts, invoices, quotes and contacts are found by the serial number in the notes, the phone number in three spellings and the name with and without accents.

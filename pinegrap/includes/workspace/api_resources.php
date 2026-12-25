@@ -1197,6 +1197,43 @@ function ws_api_message_canvas_file_ids($rows)
 }
 
 /**
+ * What an assistant's answer made (assistant_channel_cards.php), as the
+ * external API tells it.
+ *
+ * @param array $viewer
+ * @param array $row    ws_messages
+ * @return array[] kind, file_id, name, url, title, text, pending
+ */
+function ws_api_message_made($viewer, $row)
+{
+    $made = (((string) $row['sender_kind'] === 'app') && ((int) $row['deleted_at'] <= 0)) && function_exists('ws_ai_made_map') ? (ws_ai_made_map($viewer, array($row['id']))[(int) $row['id']] ?? null) : null;
+    $out = array();
+
+    foreach (array('pictures' => 'picture', 'videos' => 'video') as $list => $kind) {
+        foreach ($made ? $made[$list] : array() as $card) {
+            $out[] = array('kind' => $kind, 'file_id' => (int) $card['file_id'], 'name' => (string) $card['name'],
+                'url' => URL_SCHEME . HOSTNAME_SETTING . $card['url'], 'text' => '', 'pending' => !empty($card['pending']));
+        }
+    }
+
+    foreach ($made ? $made['documents'] : array() as $card) {
+        $out[] = array('kind' => 'document', 'file_id' => null, 'name' => (string) $card['title'], 'url' => null, 'text' => (string) $card['text'], 'pending' => false);
+    }
+
+    return $out;
+}
+
+/**
+ * The fields of ws_api_message_made().
+ *
+ * @return array
+ */
+function ws_api_message_made_schema()
+{
+    return array('kind' => 'string', 'file_id' => 'integer?', 'name' => 'string', 'url' => 'string?', 'text' => 'string', 'pending' => 'boolean');
+}
+
+/**
  * file.canvas of a message: the newest version of the canvas its picture
  * was drawn from, and how that picture stands: pending (the file holds a
  * blank or the previous picture until a member's browser draws it), server
@@ -1418,6 +1455,9 @@ function ws_api_message_present($viewer, $row, $refs, $reactions = null, $acks =
         'highlights'        => $highlight ? $highlight['rows'] : array(),
         'highlight_text'    => $highlight ? $highlight['text'] : '',
         'can_highlight_all' => $highlight ? $highlight['can_all'] : false,
+        // The pictures, videos and documents an assistant's answer made
+        // (ws_api_message_made()).
+        'made'        => ws_api_message_made($viewer, $row),
         'created_at'  => api_time($row['created_at']),
     );
 }
@@ -1480,7 +1520,33 @@ function ws_api_note_changer($person, $app)
  */
 function ws_api_message_written_schema()
 {
-    return ws_api_message_schema() + array('everyone_notice' => 'string?');
+    return ws_api_message_saved_schema() + array('everyone_notice' => 'string?');
+}
+
+/**
+ * What a change of a message or a file's post answers: the message, and
+ * the notice for the applications it mentions that were not told
+ * (ws_api_mention_notice(), null when all were).
+ *
+ * @return array
+ */
+function ws_api_message_saved_schema()
+{
+    return ws_api_message_schema() + array('mention_notice' => 'string?');
+}
+
+/**
+ * The line the panel shows a writer whose mention did not reach an
+ * application (ws_message_writer_notice()), as the API answers it.
+ *
+ * @param array $sent ws_message_send()'s, ws_message_edit()'s or ws_poll_create()'s answer
+ * @return array mention_notice
+ */
+function ws_api_mention_notice($sent)
+{
+    $notice = ws_message_writer_notice($sent['apps_unread'] ?? array(), array(), $sent['apps_untold'] ?? array());
+
+    return array('mention_notice' => ($notice !== '') ? $notice : null);
 }
 
 /**
@@ -1546,6 +1612,7 @@ function ws_api_message_schema()
         'highlights'        => 'WorkspaceMessageHighlight[]',
         'highlight_text'    => 'string',
         'can_highlight_all' => 'boolean',
+        'made'        => 'WorkspaceMessageMade[]',
         'created_at'  => 'datetime',
     );
 }
@@ -2273,7 +2340,7 @@ function ws_api_messages_create($params)
     }
 
     api_ok(ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body'])))
-        + ws_api_everyone_notice($channel, $app_id, (string) $params['text'], $result), 201);
+        + ws_api_mention_notice($result) + ws_api_everyone_notice($channel, $app_id, (string) $params['text'], $result), 201);
 }
 
 /**
@@ -2699,7 +2766,7 @@ function ws_api_files_create($params)
 
     $row = ws_message($result['message_id']);
 
-    api_ok(ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body']))), 201);
+    api_ok(ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body']))) + ws_api_mention_notice($result), 201);
 }
 
 /**
@@ -3180,7 +3247,7 @@ function ws_api_messages_update($params)
     // wakes only the registry's agents it names.
     ws_api_assistants_carry_on(ws_message_ask_added($viewer, ws_channel($message['channel_id']), $message['id'], (string) $message['body'], (string) $row['body'], $as_app > 0));
 
-    api_ok(ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body']))));
+    api_ok(ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body']))) + ws_api_mention_notice($result));
 }
 
 function ws_api_messages_delete($params)
@@ -4857,7 +4924,7 @@ function ws_api_polls_create($params)
         api_fail_validation($result['error'], ($field !== '') ? $field : null);
     }
 
-    ws_api_poll_message_ok($viewer, ws_poll($result['poll_id']), 201, ws_api_everyone_notice($channel, $app_id, $data['question'], $result));
+    ws_api_poll_message_ok($viewer, ws_poll($result['poll_id']), 201, ws_api_mention_notice($result) + ws_api_everyone_notice($channel, $app_id, $data['question'], $result));
 }
 
 /**

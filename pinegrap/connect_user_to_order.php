@@ -57,7 +57,7 @@ function connect_user_to_order() {
             user_contact AS contact_id,
             user_email AS email
         FROM user
-        WHERE user_username = '" . e($_SESSION['sessionusername']) . "'");
+        WHERE " . pg_email_address_sql('user_username', $_SESSION['sessionusername']));
 
     if (!$user) {
         return;

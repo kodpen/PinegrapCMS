@@ -5254,9 +5254,9 @@ function who_is_online($check_time = 50)
             $username = (string) $_SESSION['sessionusername'];
             $query = "SELECT user_id, user_online_timestamp
                       FROM user
-                      WHERE user_username = ?
+                      WHERE " . pg_email_address_sql('user_username', $username) . "
                       LIMIT 1";
-            $result = db_q($query, array($username));
+            $result = db_q($query, array());
             if ($result && mysqli_num_rows($result) > 0) {
                 $row = mysqli_fetch_assoc($result);
                 $user_id = (int) $row['user_id'];
@@ -6056,7 +6056,7 @@ function pg_write_config_file($content, $path = null) {
         // created with the default umask.
         $mode = @fileperms($path);
         if ($mode !== false) {
-            @chmod($temp, $mode & 0777);
+            function_exists('chmod') && @chmod($temp, $mode & 0777);
         }
         if (@rename($temp, $path)) {
             pg_opcache_forget($path);

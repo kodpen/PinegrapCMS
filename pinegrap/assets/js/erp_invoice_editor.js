@@ -947,7 +947,17 @@
         }
 
         showThumb(row, product.image_url || '');
+        noteProduct(row, product);
 
+        askReplacement(row, true);
+        updateHint(row);
+        recalc();
+    }
+
+    // What the hint under a line says of its product, and the product itself
+    // for a change of currency (repriceForCurrency()).
+    function noteProduct(row, product) {
+        row.erpProduct = product;
         row.dataset.erpSku = product.sku || '';
         row.dataset.erpStock = (product.stock === null || product.stock === undefined) ? '' : String(product.stock);
         row.dataset.erpDisabled = (product.enabled === false) ? '1' : '0';
@@ -956,10 +966,6 @@
             : '';
         row.dataset.erpAvgCost = (product.cost && product.cost.avg > 0) ? product.cost.avg_text : '';
         row.dataset.erpZoneRate = (product.tax_rate_source === 'zone') ? '1' : '0';
-
-        askReplacement(row, true);
-        updateHint(row);
-        recalc();
     }
 
     // A line made from a purchase order that holds another product than the
@@ -1057,8 +1063,9 @@
         row.dataset.erpTerms = termsText;
 
         // The store's campaign is a discount on a sale; a purchase bill has
-        // none. The delivery note form has neither box, hence the checks.
-        if (parts.price) {
+        // none. The delivery note form has neither box, hence the checks. A
+        // change of currency writes the price alone.
+        if (parts.price && !parts.priceOnly) {
             var offer = (!isPurchase() && product.offer && !terms) ? product.offer : null;
             if (offerId) {
                 offerId.value = offer ? String(offer.id) : '0';
@@ -1067,6 +1074,8 @@
                 offerRate.value = offer ? trimNumber(Number(offer.rate).toFixed(3)) : '';
             }
             row.dataset.erpOffer = offer ? ('\u2212' + percentText(offer.rate)) : '';
+        }
+        if (parts.price) {
             row.dataset.erpPickPrice = unitPrice ? unitPrice.value.trim() : '';
         }
         if (parts.discount) {
@@ -1489,6 +1498,10 @@
                 var plan = repricePlan(lines);
                 rows().forEach(function (row, index) {
                     var parts = plan.lines[index];
+                    if (lineRows[index]) {
+                        // A later change of currency prices by these terms.
+                        row.erpProduct = lineRows[index];
+                    }
                     if (lineRows[index] && (parts.price || parts.discount)) {
                         applyPricing(row, lineRows[index], parts);
                         updateHint(row);
@@ -1503,6 +1516,91 @@
     if (accountSelect) {
         accountSelect.addEventListener('change', repriceForAccount);
     }
+
+    /* ----------------------------------------------- currency of the lines */
+
+    // Whether the unit price box holds what a pick wrote and nobody edited.
+    function pickedPriceStands(price, picked) {
+        return picked !== undefined && String(price).trim() === picked;
+    }
+
+    // A price a pick wrote is in the home currency: left standing after the
+    // currency changed, 599.58 liras became 599.58 dollars. It is written
+    // again for the new one, which leaves the box to be typed in another
+    // currency and names the price in the hint. A typed price stays.
+    function repriceForCurrency() {
+        rows().forEach(function (row) {
+            var idInput = row.querySelector('[data-erp-product-id]');
+            var unitPrice = field(row, 'unit_price');
+            var product = row.erpProduct;
+            if (!product || !idInput || !unitPrice || parseInt(idInput.value, 10) !== Number(product.id)
+                || !pickedPriceStands(unitPrice.value, row.dataset.erpPickPrice)) {
+                return;
+            }
+            applyPricing(row, product, { price: true, discount: false, priceOnly: true });
+            updateHint(row);
+        });
+    }
+
+    var currencyFollows = root.getAttribute('data-currency-follows') === '1';
+    var currencyRequest = 0;
+
+    // A new document takes the currency of the account picked, until somebody
+    // picks one by hand or types a price, which is in the currency shown.
+    function followAccountCurrency() {
+        var request = ++currencyRequest;
+        if (!currencyFollows || !fxOn || !currencySelect || !productsUrl) {
+            return;
+        }
+        fetch(productsUrl + '?zone_rate=1' + accountParam(), { credentials: 'same-origin' })
+            .then(function (response) {
+                return response.ok ? response.json() : null;
+            })
+            .then(function (data) {
+                if (request !== currencyRequest || !currencyFollows || !data || !data.currency || data.currency === currencySelect.value) {
+                    return;
+                }
+                var typed = rows().some(function (row) {
+                    var unitPrice = field(row, 'unit_price');
+                    return unitPrice && unitPrice.value.trim() !== '' && !pickedPriceStands(unitPrice.value, row.dataset.erpPickPrice);
+                });
+                var offered = Array.prototype.some.call(currencySelect.options, function (option) {
+                    return option.value === data.currency;
+                });
+                if (typed || !offered) {
+                    return;
+                }
+                currencySelect.value = data.currency;
+                currencyChanged();
+            })
+            .catch(function () {});
+    }
+
+    if (accountSelect) {
+        accountSelect.addEventListener('change', followAccountCurrency);
+    }
+
+    function currencyChanged() {
+        refreshRate();
+        repriceForCurrency();
+        recalc();
+    }
+
+    // Lines the server filled from products are products picked there.
+    rows().forEach(function (row) {
+        var picked = null;
+        try {
+            picked = JSON.parse(row.getAttribute('data-erp-picked') || 'null');
+        } catch (error) {
+            picked = null;
+        }
+        row.removeAttribute('data-erp-picked');
+        if (picked) {
+            noteProduct(row, picked);
+            row.dataset.erpPickPrice = field(row, 'unit_price') ? field(row, 'unit_price').value.trim() : '';
+            updateHint(row);
+        }
+    });
 
     /* ------------------------------------------------------ exchange rate */
 
@@ -1802,8 +1900,8 @@
 
     if (currencySelect) {
         currencySelect.addEventListener('change', function () {
-            refreshRate();
-            recalc();
+            currencyFollows = false;
+            currencyChanged();
         });
     }
 

@@ -2229,7 +2229,7 @@ function pg_shipment_label_bulk_create($order_ids, $user_id, $limit = 20)
         ORDER BY order_items.ship_to_id");
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(300);
+        pg_time_limit(300);
     }
 
     $marketplaces = array();

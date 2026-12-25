@@ -128,9 +128,9 @@ function test_workspace_my_calendar_draws_the_later_days_without_a_time()
 	$js = workspace_my_calendar_plan_days_script();
 	$week = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_my_calendar_week.js');
 
-	pg_assert_contains("(event.time && !event.continues ? event.time + ' ' : '') + event.title", $js, 'the chip');
-	pg_assert_contains("event.continues && event.time ? '' : (event.time || h.t('all_day'))", $js, 'the list\'s row');
-	pg_assert_contains("(event.continues ? '' : clock(place.start) + ' ')", $week, 'the block\'s tooltip');
+	pg_assert_contains("(event.time && !event.continues ? window.PGWsDates.clock(event.time) + ' ' : '') + event.title", $js, 'the chip');
+	pg_assert_contains("event.continues && event.time ? '' : (window.PGWsDates.clock(event.time) || h.t('all_day'))", $js, 'the list\'s row');
+	pg_assert_contains("(event.continues ? '' : window.PGWsDates.clock(clock(place.start)) + ' ')", $week, 'the block\'s tooltip');
 	pg_assert_contains('events: day.events.filter(function (event) {', $js, 'a plan of several days is listed on one day');
 	pg_assert_contains(": (h.cfg.event_kinds && h.cfg.event_kinds[event.kind]) || '')) + (planSpan(event) ? ' · ' + planSpan(event) : ''),", $js, 'a plan item\'s row names its days');
 	pg_assert_contains("(event.repeat_label ? ' · ' + event.repeat_label : '')", $js, 'the rule with its step');

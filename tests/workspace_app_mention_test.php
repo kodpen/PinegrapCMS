@@ -254,5 +254,5 @@ function test_workspace_app_mention_unread()
 	$tell = workspace_app_mention_test_source('ws_message_tell_apps');
 
 	pg_assert_true(strpos($tell, 'ws_app_mention_unread(') > strpos($tell, "pg_announce('workspace.app.mentioned'"), 'decided from what was asked before announcing');
-	pg_assert_contains("'unread' => \$labels", $tell, 'the tags as the message draws them');
+	pg_assert_contains("'unread' => array_map(\$label, \$unread)", $tell, 'the tags as the message draws them');
 }

@@ -180,8 +180,8 @@ function pg_order_paid_mail_url(array $order)
 }
 
 /**
- * When a counter sale was paid, from the receipts on its own ERP invoice: its
- * orders.paid_at stays 0, the till keeps the money there. 0 while the
+ * When a counter sale left owed was paid, from the receipts on its own ERP
+ * invoice: its orders.paid_at stays 0. 0 while the
  * receipts are short of the whole invoice, when goods brought back closed it,
  * when the sale was paid once before and its receipt undone, and when the
  * money was recorded more than a day ago and only allocated now:
@@ -334,7 +334,13 @@ function pg_order_paid_mail_send($order_id, $short = 0)
 
         $order = db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'");
 
-        if (is_array($order) && pg_order_is_counter_sale($order) && ((int) ($order['paid_at'] ?? 0) <= 0)) {
+        if (is_array($order) && pg_order_is_counter_sale($order)) {
+            // Paid at the till: the buyer waited for no word of it, however
+            // late the store records the money.
+            if ((int) ($order['paid_at'] ?? 0) > 0) {
+                return false;
+            }
+
             $order['paid_at'] = pg_order_paid_mail_counter_paid_at((int) $order_id);
         }
 

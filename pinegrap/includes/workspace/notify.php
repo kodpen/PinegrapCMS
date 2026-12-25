@@ -1212,7 +1212,7 @@ function ws_inbox_describe($viewer, $row)
             if (is_array($event) && ((int) $event['ends_at'] <= time())) {
                 return array(
                     'title' => lang(array('string' => 'This meeting is over: {var:1}', 'vars' => mb_substr((string) $event['title'], 0, 150))),
-                    'body'  => ws_day_label(date('Y-m-d', (int) $event['starts_at'])) . ' ' . date('H:i', (int) $event['starts_at']),
+                    'body'  => ws_day_label(date('Y-m-d', (int) $event['starts_at'])) . ' ' . pg_short_time_text((int) $event['starts_at'], 'time'),
                     'url'   => $base . 'workspace_calendar.php?month=' . date('Y-m', (int) $event['starts_at']) . '&event=' . (int) $event['id'],
                     'icon'  => 'bi-camera-video',
                     'join'  => '',
@@ -1221,7 +1221,7 @@ function ws_inbox_describe($viewer, $row)
 
             return array(
                 'title' => lang(array('string' => 'Starting soon: {var:1}', 'vars' => is_array($event) ? mb_substr((string) $event['title'], 0, 150) : '')),
-                'body'  => is_array($event) ? lang(array('string' => 'At {var:1}. Tap to join.', 'vars' => date('H:i', (int) $event['starts_at']))) : '',
+                'body'  => is_array($event) ? lang(array('string' => 'At {var:1}. Tap to join.', 'vars' => pg_short_time_text((int) $event['starts_at'], 'time'))) : '',
                 'url'   => $base . 'workspace_calendar.php' . (is_array($event) ? '?month=' . date('Y-m', (int) $event['starts_at']) . '&event=' . (int) $event['id'] : ''),
                 'icon'  => 'bi-camera-video',
                 'join'  => is_array($event) ? (string) $event['meeting_url'] : '',

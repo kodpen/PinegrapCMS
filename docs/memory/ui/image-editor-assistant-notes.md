@@ -21,6 +21,7 @@ module: image_editor
 - The talk's hooks (`pg_assistant_talk.js` opts): `adds` (notes are enough for a line with no words), `stops` (why it cannot go: said with "Try again", message and notes stay), `extra(goOn)`, `own` (the sent line's notes, read only). Other places' talks (panel, Workspace, Studio) show the line's words "3 notes on the canvas" without the list.
 - `noteStops()` refuses what the server would, and one more: a pin on a closed scene that shares its name with another, as scenes are told by name.
 - Once sent the notes that went leave the canvas; one changed while the line was under way stays.
+- Their numbers on the picture: `image-editor-assistant-notes-seen.md`.
 
 ## Why does a note never reach the design?
 - It lives in `editor.pins`, not in the document: no `change()`, so no undo step, version, save, export or thumbnail. The marks are DOM beside the frame.
@@ -32,4 +33,4 @@ module: image_editor
 ## Tests?
 - `tests/image_editor_notes_test.php`.
 
-Related: image-editor-assistant.md, image-editor-assistant-line-scene.md, workspace/assistant-talk-canvas-notes.md
+Related: image-editor-assistant-notes-seen.md, image-editor-assistant.md, image-editor-assistant-line-scene.md, workspace/assistant-talk-canvas-notes.md

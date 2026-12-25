@@ -161,12 +161,12 @@ function ws_mail_triage_flush()
     }
 
     if (function_exists('ignore_user_abort')) {
-        @ignore_user_abort(true);
+        pg_ignore_user_abort(true);
     }
 
     foreach ($ids as $id) {
         if (function_exists('set_time_limit')) {
-            @set_time_limit(ws_ai_call_timeout() + 30);
+            pg_time_limit(ws_ai_call_timeout() + 30);
         }
 
         // The request may be the customer's own answer on their page.

@@ -361,7 +361,8 @@ function generate_form_layout_content($properties) {
                 $content .=
                     $indent . '<div class="form-group">' . "\n" .
                     $indent . '    <label for="' . $name . '"><?=h(' . $array_name . '[\'' . $field['id'] . '\'][\'label\'])?></label>' . "\n" .
-                    $indent . '    <input type="file" name="' . $name . '" id="' . $name . '" class="form-control">' . "\n" .
+                    $indent . '    <input type="file" name="' . $name . '" id="' . $name . '" class="form-control"<?=(' . $array_name . '[\'' . $field['id'] . '\'][\'file_box\'] ?? \'\')?>>' . "\n" .
+                    $indent . '    <?=(' . $array_name . '[\'' . $field['id'] . '\'][\'file_line\'] ?? \'\')?>' . "\n" .
                     $indent . '</div>' . "\n";
 
                 break;

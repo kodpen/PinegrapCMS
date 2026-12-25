@@ -342,8 +342,7 @@ function _render_system_widget_billing_information($tree_json, $widget_id, $cfg 
     pg_bi_fit_tax_number($tree, function_exists('pg_erp_store_country') ? (string)pg_erp_store_country() : '');
 
     $states = array();
-    foreach ((array)db_items("SELECT states.code, states.name, countries.code AS country_code FROM states
-        LEFT JOIN countries ON countries.id = states.country_id ORDER BY states.name") as $s) {
+    foreach (pg_state_rows() as $s) {
         $states[(string)$s['country_code']][] = array((string)$s['code'], (string)$s['name']);
     }
     $zip = array();
@@ -360,6 +359,7 @@ function _render_system_widget_billing_information($tree_json, $widget_id, $cfg 
     _pg_acct_fill_values($tree, $fill, $selects);
     _pg_sa_state_controls($tree, $values['billing_state'],
         isset($states[$values['billing_country']]) ? $states[$values['billing_country']] : array(), 'billing_state');
+    _pg_sa_zip_control($tree, in_array((string)$values['billing_country'], $zip, true), 'billing_zip_code');
     foreach (array('opt_in', 'opt_in_sms', 'tax_exempt', 'update_contact') as $name) {
         _pg_member_fill_control($tree, $name, '1', $values[$name] === '1');
     }

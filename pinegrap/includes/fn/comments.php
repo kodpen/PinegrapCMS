@@ -2081,7 +2081,7 @@ function pg_comment_author_follow_sql($page_id, $form_page_id, $from, $to, $enab
             AND NOT EXISTS (
                 SELECT 1 FROM watchers w
                 WHERE (w.page_id = '" . $page_id . "') AND (w.item_type = 'submitted_form') AND (w.item_id = f.id)
-                    AND ((w.user_id = f.user_id) OR ((w.email_address != '') AND (w.email_address = u.user_email))))";
+                    AND ((w.user_id = f.user_id) OR ((w.email_address != '') AND " . pg_email_address_columns_sql('w.email_address', 'u.user_email') . ")))";
 }
 
 /**
@@ -2508,7 +2508,7 @@ function pg_comment_mail_accounts(array $user_ids, array $addresses)
     }
 
     if ($addresses) {
-        $where[] = "(user_email IN ('" . implode("', '", array_map('e', $addresses)) . "'))";
+        $where[] = pg_email_addresses_sql('user_email', $addresses);
     }
 
     if (!$where || !pg_user_has_disabled_at()) {

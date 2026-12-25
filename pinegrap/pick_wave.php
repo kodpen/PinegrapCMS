@@ -10,7 +10,7 @@
  * Addresses: each order's ship-by day, units and pack (a short one with its
  * missing lines and "Finish the pack"), those that left the wave as grey
  * rows; an order whose buyer wrote a note is marked, the notes stand under
- * the table. Manager and up, the orders right or the "Packing only"
+ * the table; a row's printer icon opens the packing slip. Manager and up, the orders right or the "Packing only"
  * right; the order number links to the order only for those who see orders.
  *
  * @author      Erdal Güral (Kodpen)
@@ -141,6 +141,12 @@ $pw_left = array(
     '' => lang('Taken out'),
 );
 
+// The rows whose packing slip this user prints; one that left the wave has
+// nothing to be packed here.
+$pw_slips = array_flip(($pw_view === 'addresses') ? pg_pack_slip_ids($user, array_column(array_filter($pw_addresses, function ($row) {
+    return (int) $row['removed_at'] === 0;
+}), 'ship_to_id')) : array());
+
 foreach ($pw_addresses as $row) {
     $gone = (int) $row['removed_at'] > 0;
     $number = h((string) $row['order_number']);
@@ -173,6 +179,9 @@ foreach ($pw_addresses as $row) {
                 : (((int) $row['pack_status'] === PG_PACK_SHORT) ? '' : pg_pick_pack_pill($row['pack_status']))
                     . (((int) $row['pack_status'] === PG_PACK_SHORT || $row['refunded'] > 0) ? pg_pack_short_notice((int) $row['ship_to_id']) : ''),
                 'align-middle', array('data-pg-sort-value' => $gone ? 9 : (int) $row['pack_status'])),
+            'slip' => pg_list_cell(isset($pw_slips[(int) $row['ship_to_id']])
+                ? pg_pack_slip_button((int) $row['ship_to_id'], lang(array('string' => 'Order {var:1}', 'vars' => array($row['order_number']))) . (((string) $row['recipient'] !== '') ? ' · ' . $row['recipient'] : ''))
+                : '', 'align-middle'),
         ),
     );
 }
@@ -184,6 +193,7 @@ $pw_addresses_list = pg_list_table_printed(array(
         'ship_by' => array('heading' => lang('Ship-by day')),
         'units' => array('heading' => lang('Units'), 'kind' => 'number'),
         'pack' => array('heading' => lang('Pack')),
+        'slip' => array('heading' => lang('Packing Slip'), 'kind' => 'actions'),
     ),
     'rows' => $pw_address_rows,
 ));

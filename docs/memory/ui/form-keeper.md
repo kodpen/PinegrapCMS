@@ -5,7 +5,7 @@ description: assets/js/pg_form_keeper.js, the one keeper of typed work in posted
 
 ## What does it do on every panel screen?
 - Leaving (menu link, search, Back, reload, closing the tab) asks with the browser's own question while a posted form differs from what it was before the person's first key or press. Values scripts filled in by then, search boxes, unnamed fields, the form token and a password nobody typed do not count.
-- After a refused save the form counts as unsaved, on the same screen with its error or on the way back from the error page; after a save nothing asks.
+- After a refused save the form that was sent, and no other (`form-keeper-refused-form.md`), counts as unsaved, on the same screen with its error or on the way back from the error page; after a save nothing asks.
 - "Refused" is read from an error box on the page that has text and is not put away (`tellsError()`, `form-keeper-saved-mark.md`).
 - Save of a changed form asks `session_state.php` first. Signed in: the form is posted. The same person signed in again: the form token is renewed (`pgPanelToken.renew()`) and the form is posted. Signed out, somebody else signed in, no connection, or a 503 (database away): nothing is sent, every field stays, and "Not saved yet" says why ("Sign in in a new tab" / "Try again" / "Back to the form"). No answer within 6 s: the form is posted.
 - A second Save of the same form is held for 30 s, not only the 3 s of `button-busy-state.md`: on a slow server a second press made a second record.
@@ -27,4 +27,4 @@ description: assets/js/pg_form_keeper.js, the one keeper of typed work in posted
 
 Tests: `tests/form_keeper_test.php`.
 
-Related: docs/memory/ui/unsaved-changes-guard.md, docs/memory/ui/panel-unsaved-work-hunt.md, docs/memory/ui/panel-bfcache.md
+Related: docs/memory/ui/form-keeper-refused-form.md, docs/memory/ui/unsaved-changes-guard.md, docs/memory/ui/panel-unsaved-work-hunt.md, docs/memory/ui/panel-bfcache.md

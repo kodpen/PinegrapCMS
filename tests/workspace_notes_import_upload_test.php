@@ -177,10 +177,7 @@ function test_workspace_notes_import_upload_session_let_go_before_staging()
 	pg_assert_true(($staged !== false) && ($limit < $staged), 'and the stage made with that token');
 
 	// set_time_limit is one of the functions hosts disable; PHP 8 throws then.
-	$calls = preg_match_all('/set_time_limit\(\d/', $source);
-	$guarded = preg_match_all("/if \\(function_exists\\('set_time_limit'\\)\\) \\{\\s*@set_time_limit\\(\\d/", $source);
-
-	pg_assert_true(($calls > 0) && ($calls === $guarded), 'never called unguarded');
+	pg_assert_same(4, preg_match_all('/\bpg_time_limit\(\d/', $source), 'asked through the helper');
 
 	$library = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/notes_import.php');
 

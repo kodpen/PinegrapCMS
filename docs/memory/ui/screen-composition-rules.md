@@ -14,7 +14,7 @@ description: How a settings pane, a form drawer and a connect row are put togeth
 
 ## How is a form in a drawer or dialog laid out?
 - By what the person came to do: more than about eight fields are split into tabs (the segmented control) or groups under a group label; what few people change sits folded under "Advanced". [Form drawer; Tabs with a state]
-- A new thing starts from ready starting points (cards with an icon and one line), not from an empty form of every field. [Starting-point sheet; Choice cards]
+- A new thing starts from ready starting points (cards with an icon and one line), not from an empty form of every field. [Starting-point window; Choice cards]
 - Steps a person follows somewhere else (another service's console) are numbered steps in their own drawer, opened by one button, never paragraphs inside the form. [Numbered steps drawer]
 - The foot: one filled button (Save), Cancel quiet. Whatever can be added can be removed there: `pg-button-danger` ("Remove", "Disconnect") with a confirm that says what goes with it. [Form drawer, its foot and confirm; Confirm with its effects]
 - A dialog's head and foot stay in reach: a tall body scrolls by one rule (`dialog-tall-content.md`).

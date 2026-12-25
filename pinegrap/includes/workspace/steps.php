@@ -3319,7 +3319,7 @@ function ws_step_mcp_do($owner, $action)
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(WS_MCP_SCREEN_TIMEOUT * 3 + 30);
+        pg_time_limit(WS_MCP_SCREEN_TIMEOUT * 3 + 30);
     }
 
     $call = ws_mcp_tool_call((int) $owner['id'], $server, (string) $action['tool'], $json, !empty($action['asks']));
