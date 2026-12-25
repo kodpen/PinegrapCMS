@@ -184,7 +184,8 @@ function pg_shipment_label_auto_ready_sql($preorder_from)
  * order not incomplete or cancelled, paid (or placed with nothing to pay,
  * pg_shipment_label_auto_payable_sql()) since $from with no part its gift
  * cards left unpaid (orders.gift_card_short), an active line on the
- * address, no outbound label row (a failed one included) and no tracking
+ * address with a unit not marked sent (an order on the ERP account is paid
+ * long after it went), no outbound label row (a failed one included) and no tracking
  * number. An address with nothing but advance orders waits for its
  * product's day, and counts as paid on that day.
  *
@@ -231,7 +232,8 @@ function pg_shipment_label_auto_candidates($from, $now, $limit, $after = null)
             AND (orders.status NOT IN ('incomplete', 'cancelled'))
             AND EXISTS (
                 SELECT 1 FROM order_items
-                WHERE (order_items.ship_to_id = ship_tos.id)" . pg_order_item_active_sql() . ")
+                WHERE (order_items.ship_to_id = ship_tos.id)
+                    AND (order_items.shipped_quantity < order_items.quantity)" . pg_order_item_active_sql() . ")
             AND NOT EXISTS (
                 SELECT 1 FROM shipment_labels
                 WHERE (shipment_labels.ship_to_id = ship_tos.id) AND (shipment_labels.is_return = '0'))

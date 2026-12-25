@@ -117,3 +117,27 @@ function test_erp_bank_statement_build_holds_till_while_matching()
 	pg_assert_true($lock !== false, 'till row locked');
 	pg_assert_true(($lock !== false) && ($lock < strpos($build, 'erp_bank_statement_rows(')), 'before any line is read or matched');
 }
+
+// An account that left keeps its name: its money went to the one still active
+// under the same name, even with the tax number of the one who left beside it.
+function test_erp_bank_line_account_passive_namesake()
+{
+	$accounts = array(
+		array('id' => 1, 'title' => 'Johann Huber', 'tax_number' => 'ATU12345675', 'status' => 'passive'),
+		array('id' => 2, 'title' => 'Johann Huber', 'tax_number' => '', 'status' => 'active'),
+		array('id' => 3, 'title' => 'Hof Winkler', 'tax_number' => 'ATU87654321', 'status' => 'active'),
+		array('id' => 4, 'title' => 'Alte Mühle', 'tax_number' => '', 'status' => 'passive'),
+	);
+	pg_assert_same(0, erp_bank_line_account('SEPA JOHANN HUBER NOVEMBER', $accounts)['account_id'], 'one of the two left');
+	pg_assert_same(0, erp_bank_line_account('JOHANN HUBER ATU12345675', $accounts)['account_id'], 'the number is that of the one who left');
+	pg_assert_same(0, erp_bank_line_account('ALTE MUHLE', $accounts)['account_id'], 'an account that left is not suggested itself');
+	pg_assert_same(3, erp_bank_line_account('HOF WINKLER', $accounts)['account_id'], 'a name of its own');
+
+	$pick = erp_bank_line_account('Abrechnung UID:atu87654321/11', $accounts);
+	pg_assert_same(3, $pick['account_id'], 'a tax number with letters, whole');
+	pg_assert_same('tax', $pick['by']);
+	pg_assert_same(0, erp_bank_line_account('REF XATU876543219', $accounts)['account_id'], 'not inside a longer run');
+
+	$import = erp_bank_statements_hunt_source('includes/erp/bank_import.php');
+	pg_assert_contains('db_items("SELECT id, title, tax_number, status FROM erp_accounts")', $import, 'the accounts that left are read too');
+}

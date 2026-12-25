@@ -18,10 +18,9 @@ module: widgets_booking
 - Symptom before (#18147): Confirm in the first tab booked the time picked in the second and said it was done.
 - The meeting link's page asks the same with `pg_booking_link_form_matches()`; that one reads a posted text and the start only, so the widget has its own.
 
-## What is left?
-- Back on the details step sends `release` without a time, so it gives back the hold of another tab as well; that tab's Confirm then says that the time ran out.
-- The deposit's payment form names no booking either: `pg_booking_pay_charge()` charges the session's open payment, the last one (read in the code, not run).
+## What do Back and Pay do with two tabs open?
+- They name their own time and booking too, and leave the other tab's alone (#18396): `docs/memory/commerce/booking-widget-two-tabs-back-pay.md`.
 
 Tests: `tests/booking_slow_line_test.php`.
 
-Related: docs/memory/designer/booking-widget-confirm.md, docs/memory/platform/visitor-blocks-cookies-hunt.md, docs/memory/commerce/booking-link-page.md
+Related: docs/memory/commerce/booking-widget-two-tabs-back-pay.md, docs/memory/designer/booking-widget-confirm.md, docs/memory/platform/visitor-blocks-cookies-hunt.md, docs/memory/commerce/booking-link-page.md

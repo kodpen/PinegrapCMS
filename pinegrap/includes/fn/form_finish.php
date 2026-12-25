@@ -224,7 +224,9 @@ function pg_form_finish_check($liveform, array $record, array $fields, array $ke
         $named[$field['name']] = $id;
     }
 
-    $check['fee'] = pg_form_finish_fee($liveform, $page_id, $values, $named);
+    $fee_settings = pg_form_payment_settings($page_id);
+    $check['fee'] = (($fee_settings !== null) && pg_form_fee_unasked($fee_settings, $fields, $values, $hidden))
+        ? null : pg_form_finish_fee($liveform, $page_id, $values, $named);
 
     if ($given) {
         return ($check['fee'] === null) ? null : $check + array('fee_email' => pg_cf_submitter_address_guess($fields, $values, (string) USER_EMAIL_ADDRESS));

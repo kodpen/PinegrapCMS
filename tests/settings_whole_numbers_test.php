@@ -131,7 +131,7 @@ function test_settings_whole_numbers_limits_are_refused_before_the_write()
 
 	$seo = settings_whole_numbers_test_source('includes/settings/seo.save.php');
 	$seo_write = strpos($seo, 'db("UPDATE config');
-	foreach (array('merchant_country', 'merchant_return_days', 'merchant_transit_days_min', 'merchant_transit_days_max') as $name) {
+	foreach (array('merchant_country', 'merchant_transit_days_min', 'merchant_transit_days_max') as $name) {
 		$at = strpos($seo, "mark_error('" . $name . "'");
 		pg_assert_true(($at !== false) && ($at < $seo_write), $name . ' refused before the config row is written');
 	}

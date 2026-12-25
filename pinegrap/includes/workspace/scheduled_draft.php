@@ -840,9 +840,9 @@ function ws_scheduled_draft_action($action, $lists, $joined = false)
 
 /**
  * Is propose_scheduled_action offered to Pinegrap AI for this request: one
- * written in a channel, by somebody who may schedule actions, on a site
- * where the draft can be made. Not from a note, a task or an MCP server's
- * alias, which have no channel to keep the card in.
+ * written in a channel, on a task or in a note, by somebody who may schedule
+ * actions, on a site where the draft can be made. Not to an MCP server's
+ * alias, which has its own tools.
  *
  * @param array      $row   the request (ws_ai_requests)
  * @param array|null $asker
@@ -851,9 +851,7 @@ function ws_scheduled_draft_action($action, $lists, $joined = false)
 function ws_scheduled_draft_ai_offered($row, $asker)
 {
     return is_array($asker)
-        && ((int) ($row['channel_id'] ?? 0) > 0)
-        && ((int) ($row['note_id'] ?? 0) === 0)
-        && ((int) ($row['task_id'] ?? 0) === 0)
+        && (((int) ($row['channel_id'] ?? 0) > 0) || ((int) ($row['task_id'] ?? 0) > 0) || ((int) ($row['note_id'] ?? 0) > 0))
         && ((int) ($row['mcp_server_id'] ?? 0) === 0)
         && ws_scheduled_draft_ready($asker);
 }
@@ -912,12 +910,13 @@ function ws_scheduled_draft_ai_step($row, $state, $steps)
 {
     $sentence = (string) array_shift($state['scheduled_todo']);
     $asker = ws_ai_viewer((int) $row['requested_by']);
+    $here = ws_ai_request_channel_id($row, $asker);
     $result = $asker
-        ? ws_scheduled_draft($asker, $sentence, (int) $row['channel_id'])
+        ? ws_scheduled_draft($asker, $sentence, $here)
         : array('ok' => false, 'error' => lang('The person who asked is no longer a member of the workspace.'), 'data' => null, 'notes' => array());
 
     if ($result['ok']) {
-        $made = ws_scheduled_draft_flow_row($asker, $result['data'], (int) $row['channel_id'], $result['notes']);
+        $made = ws_scheduled_draft_flow_row($asker, $result['data'], $here, $result['notes']);
 
         if (!$made['ok']) {
             $result = array('ok' => false, 'error' => $made['error']);
@@ -927,7 +926,7 @@ function ws_scheduled_draft_ai_step($row, $state, $steps)
     if ($result['ok']) {
         $state['proposals']['scheduled'][] = $made['row'];
 
-        $outline = ws_scheduled_draft_outline($asker, $result['data'], (int) $row['channel_id']);
+        $outline = ws_scheduled_draft_outline($asker, $result['data'], $here);
         $steps_said = array();
 
         foreach ($outline['lines'] as $line) {
@@ -1360,7 +1359,7 @@ function ws_scheduled_draft_flow_open($viewer, $change_id)
         return $fail(lang('This draft was already opened or dismissed.'));
     }
 
-    if (!ws_can_schedule($viewer) || !ws_can_post_channel($viewer, ws_channel($row['channel_id']))) {
+    if (!ws_can_schedule($viewer) || !ws_change_place_open($viewer, $row)) {
         return $fail(lang('Only staff in the team can build flows.'));
     }
 

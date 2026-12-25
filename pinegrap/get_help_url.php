@@ -275,6 +275,7 @@ function get_help_url($properties = array())
         // Commerce
         'view_orders'                        => 'commerce#orders',
         'view_order'                         => 'commerce#view-order',
+        'edit_order_answers'                 => 'commerce#view-order',
         'print_order'                        => 'commerce#view-order',
         'import_shipments'                   => 'commerce#import-tracking-numbers',
         'import_payments'                    => 'commerce#orders',

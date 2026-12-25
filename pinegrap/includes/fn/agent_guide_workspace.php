@@ -20,6 +20,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide_workspace_recipes.php');
+
 function pg_agent_guide_workspace_sections() {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/writing_rules.php');
@@ -50,7 +52,7 @@ function pg_agent_guide_workspace_sections() {
 				'Follow a channel: {tool:workspace.messages.list} with since_id the last id read.',
 				'Find anything: {tool:workspace.search}.',
 				'Write a message: {tool:workspace.messages.create}; a task: {tool:workspace.tasks.create}, a note on it: {tool:workspace.tasks.notes.create}, done: {tool:workspace.tasks.complete}.',
-				'Change a site record (product, stock, order, customer, page, task): {tool:workspace.changes.propose}, or {tool:workspace.tasks.changes.propose} on a task. Tasks out of a talk: one bulk card, refs naming each one\'s <#message:ID>.',
+				'Change a site record (product, stock, order, customer, page, task): {tool:workspace.changes.propose}, or {tool:workspace.tasks.changes.propose} on a task. Its recipes: workspace/<name>, listed in start.',
 				'Ask people to decide: {tool:workspace.approvals.create}.',
 				'E-mail: {tool:workspace.mail_messages.send}, or when refused a draft: {tool:workspace.mail_drafts.create}.',
 				'A row in a table: {tool:workspace.table_rows.create}; read the columns first with {tool:workspace.tables.get}.',

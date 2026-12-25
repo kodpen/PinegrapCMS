@@ -1043,7 +1043,13 @@ function ws_scheduled_js_config($viewer, $flows = false)
                 }
             }
 
-            $out[$name] = array(
+            // "1.250" is one and a quarter dinars in the box
+            // (ws_quick_edit_field_meta()).
+            $thousandths = (($field[0] === 'money') && pg_currency_thousandths(pg_shop_currency_code()))
+                ? array('thousandths' => array('decimal' => pg_number_separators()['decimal'], 'note' => pg_currency_thousandths_note()))
+                : array();
+
+            $out[$name] = $thousandths + array(
                 'kind'   => (string) $field[0],
                 // A bare weight or size of an action or a flow is in the unit
                 // the record keeps, so that one saved before keeps its meaning.
@@ -1330,6 +1336,24 @@ function ws_scheduled_count_number($typed, $money)
 }
 
 /**
+ * Why the sum a count of money is compared with is refused: a third decimal in
+ * a currency counted in thousandths. An int or a float is a number already
+ * read, so its point is the decimal mark whatever the site writes. Plain text.
+ *
+ * @param string $label
+ * @param mixed  $typed
+ * @return string  '' when it can be kept
+ */
+function ws_scheduled_money_refusal($label, $typed)
+{
+    if (is_float($typed)) {
+        $typed = str_replace('.', pg_number_separators()['decimal'], rtrim(rtrim(sprintf('%.8F', $typed), '0'), '.'));
+    }
+
+    return is_string($typed) ? pg_money_thousandth_refusal($label, $typed, pg_shop_currency_code()) : '';
+}
+
+/**
  * One rule.
  *
  * @param array $viewer
@@ -1581,6 +1605,13 @@ function ws_scheduled_rule_input($viewer, $rule)
             if ($value === null) {
                 return $fail(lang('The number the count is compared with is too large.'));
             }
+
+            $fraction = ($metric['kind'] === 'money') ? ws_scheduled_money_refusal($metric['label'], $rule['value'] ?? '') : '';
+
+            if ($fraction !== '') {
+                return $fail($fraction);
+            }
+
             $param = max(0, (int) ($rule['param'] ?? 0));
 
             if (($metric['scope'] === 'channel') && ($param > 0)) {

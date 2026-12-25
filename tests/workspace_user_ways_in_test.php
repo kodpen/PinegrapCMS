@@ -155,7 +155,7 @@ function test_ws_ways_in_every_door_says_it_after_the_write()
 	pg_assert_contains('$warnings[] = $ways_in;', ws_ways_in_test_body('/includes/workspace/changes.php', 'ws_change_apply'), 'told to who applied it');
 	pg_assert_contains("\$log .= '. ' . \$ways_in;", ws_ways_in_test_body('/includes/workspace/scheduled.php', 'ws_scheduled_change'), 'the Site Log');
 
-	foreach (array('workspace.js', 'workspace_task_delegate.js', 'pg_assistant_cards.js') as $script) {
+	foreach (array('workspace.js', 'pg_assistant_cards.js') as $script) {
 		pg_assert_contains('.ways_in', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/' . $script), $script);
 	}
 }

@@ -311,7 +311,8 @@ function test_workspace_variant_set_card_draws_the_matrix()
 	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_contains('if (field.matrix) {', $script, 'workspace.js draws the matrix');
-	pg_assert_contains('field.matrix.rows.forEach(', $script, 'a row per variant');
+	pg_assert_contains('self.variantMatrix(value, field.matrix, change.id);', $script, 'under its button');
+	pg_assert_contains('matrix.rows.forEach(', $script, 'a row per variant');
 }
 
 // Options and rules by word, a barcode, pictures and a "was" price of a
