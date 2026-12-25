@@ -70,7 +70,7 @@ if (!$_POST || $plan_fill || $products_fill) {
 
     erp_invoice_form_prefill($liveform, null, 'purchase');
 
-    $card_options = array('purchase_order' => true);
+    $card_options = array('purchase_order' => true, 'currency_follows' => $fresh || $plan_fill || $products_fill);
     // The document to copy and the account card the screen was opened from
     // are one value each: an array (?copy[]=x) cast to 1 and took the first.
     $copy_id = max(0, is_scalar($_GET['copy'] ?? null) ? (int) $_GET['copy'] : 0);
@@ -99,6 +99,13 @@ if (!$_POST || $plan_fill || $products_fill) {
         }
     }
 
+    // An order started from a supplier's card, or from Stock Planning,
+    // opens on that supplier and in the supplier's currency.
+    $card_source = $plan_fill ? $_POST : $_GET;
+    $card_account_id = is_scalar($card_source['account_id'] ?? null) ? (int) $card_source['account_id'] : 0;
+    $start_currency = erp_fx_account_currency($card_account_id);
+    $in_base = ($start_currency === erp_base_currency());
+
     // Products picked on the minimum stock screen, one line each. A form
     // sent back with an error keeps the ones that were left for the next
     // order in products_rest.
@@ -111,8 +118,10 @@ if (!$_POST || $plan_fill || $products_fill) {
         if (!empty($plan_quantities)) {
             $liveform->remove_form();
             erp_invoice_form_prefill($liveform, null, 'purchase');
-            $card_options['lines'] = erp_invoice_form_lines($liveform, erp_purchase_order_rows_for_products(array_keys($plan_quantities), $plan_quantities));
-            $liveform->add_notice(h(lang('The lines are the quantities Stock Planning suggests, at each product\'s last purchase price. Check them before saving.')));
+            $card_options['lines'] = erp_invoice_form_lines($liveform, erp_purchase_order_rows_for_products(array_keys($plan_quantities), $plan_quantities, $in_base));
+            $liveform->add_notice(h($in_base
+                ? lang('The lines are the quantities Stock Planning suggests, at each product\'s last purchase price. Check them before saving.')
+                : lang(array('string' => 'The lines are the quantities Stock Planning suggests. The supplier is kept in {var:1}: type each price in it.', 'vars' => $start_currency))));
         }
     } elseif (($copy_id === 0) && !empty($product_ids)) {
         // A press on the list asks for these products: they replace a form
@@ -129,7 +138,7 @@ if (!$_POST || $plan_fill || $products_fill) {
 
         // Goods that are still to come on another order are not asked for twice.
         $on_order = erp_stock_minimum_on_order($product_ids);
-        $card_options['lines'] = erp_invoice_form_lines($liveform, erp_purchase_order_rows_for_products($product_ids, $on_order));
+        $card_options['lines'] = erp_invoice_form_lines($liveform, erp_purchase_order_rows_for_products($product_ids, $on_order, $in_base));
 
         if ($fresh || $products_fill) {
             $liveform->add_notice(h(lang('The lines are what each product needs to get back to its minimum, at its last purchase price. Pick the supplier and check them.')));
@@ -143,12 +152,9 @@ if (!$_POST || $plan_fill || $products_fill) {
         }
     }
 
-    // An order started from a supplier's card, or from Stock Planning,
-    // opens on that supplier.
-    $card_source = $plan_fill ? $_POST : $_GET;
-    $card_account_id = is_scalar($card_source['account_id'] ?? null) ? (int) $card_source['account_id'] : 0;
     if (($card_account_id > 0) && ($plan_fill || !$liveform->field_in_session('account_id'))) {
         $liveform->assign_field_value('account_id', (string) $card_account_id);
+        $liveform->assign_field_value('currency', $start_currency);
     }
 
     // More products than one order holds: the others are one press away, in

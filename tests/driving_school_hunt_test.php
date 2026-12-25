@@ -107,7 +107,7 @@ function test_driving_school_moved_words_follow_the_message()
 	$mailed = 'Your booking has been moved. An e-mail with the new time is on its way.';
 
 	pg_assert_same(lang($mailed), pg_booking_manage_moved_text(true));
-	pg_assert_same(lang('Your booking has been moved. Keep the address of this page: an earlier link no longer opens the booking.'), pg_booking_manage_moved_text(false));
+	pg_assert_same(lang('Your booking has been moved. The link you have opens it as before.'), pg_booking_manage_moved_text(false));
 
 	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/booking_manage.php');
 	pg_assert_contains("pg_booking_manage_moved_text(pg_booking_message_mailed(\$bm_id, 'rescheduled', (int) \$bm_row['updated_at']))", $page);

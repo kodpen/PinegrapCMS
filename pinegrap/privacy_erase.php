@@ -42,7 +42,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
 include_once('liveform.class.php');
 $liveform = new liveform('privacy_erase');
 
-$privacy_erase_input = array('email' => '', 'user_id' => 0, 'contact_id' => 0, 'fediverse' => '', 'people' => null, 'address_only' => false);
+$privacy_erase_input = array('email' => '', 'user_id' => 0, 'contact_id' => 0, 'fediverse' => '', 'people' => null, 'address_only' => false, 'number_only' => false);
 $privacy_erase_apply = false;
 $privacy_erase_email_ok = true;
 
@@ -120,7 +120,7 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
     // not yet used is waited for. No Erase card here, the export stays.
     $privacy_erase_hidden = pg_privacy_people_hidden($privacy_erase_input);
 
-    foreach (array_diff_key($privacy_erase_input, array('people' => 1, 'address_only' => 1)) as $privacy_erase_key => $privacy_erase_value) {
+    foreach (array_diff_key($privacy_erase_input, array('people' => 1, 'address_only' => 1, 'number_only' => 1)) as $privacy_erase_key => $privacy_erase_value) {
         $privacy_erase_hidden .= '<input type="hidden" name="' . h($privacy_erase_key) . '" value="' . h((string) $privacy_erase_value) . '">';
     }
 
@@ -240,7 +240,7 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
 
     $privacy_erase_hidden = pg_privacy_people_hidden($privacy_erase_input);
 
-    foreach (array_diff_key($privacy_erase_input, array('people' => 1, 'address_only' => 1)) as $privacy_erase_key => $privacy_erase_value) {
+    foreach (array_diff_key($privacy_erase_input, array('people' => 1, 'address_only' => 1, 'number_only' => 1)) as $privacy_erase_key => $privacy_erase_value) {
         $privacy_erase_hidden .= '<input type="hidden" name="' . h($privacy_erase_key) . '" value="' . h((string) $privacy_erase_value) . '">';
     }
 
@@ -254,7 +254,7 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
                             </div>
                             <button type="submit" class="btn btn-sm btn-solid theme-danger rounded-pill px-5" data-confirm-content="' . h(lang('WARNING: This person\'s data will be erased for good.')) . '"><i class="bi bi-person-x me-1" aria-hidden="true"></i>' . h(lang('Erase')) . '</button>
                         </form>
-                        <p class="small fg-secondary mt-5 mb-0">' . h(lang('Orders and invoices are kept for the legal retention period without the person\'s name, address and contact details. The erasure is recorded in the audit trail without them.')) . ' ' . h(lang('When an erasure leaves records of a shared address out, the audit trail keeps a mark made from the address, not the address itself, so that later requests about it ask again who is meant.')) . '</p>
+                        <p class="small fg-secondary mt-5 mb-0">' . h(lang('Orders and invoices are kept for the legal retention period without the person\'s name, address and contact details. The erasure is recorded in the audit trail without them.')) . ' ' . h(lang('When records of a shared e-mail address or phone number stay behind, after an erasure or after a contact that had it is deleted, merged or changed, the audit trail keeps a mark made from it, not the address or number itself, so that later requests ask again whose they are.')) . '</p>
                         <form action="privacy_export.php" method="post" class="disable_shortcut mt-5">
                             ' . get_token_field() . $privacy_erase_hidden . '
                             <button type="submit" class="pg-button pg-button-quiet pg-button-sm"><i class="bi bi-download" aria-hidden="true"></i>' . h(lang('Export this person\'s data')) . '</button>

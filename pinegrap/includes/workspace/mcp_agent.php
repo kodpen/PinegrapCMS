@@ -1404,7 +1404,7 @@ function ws_mcp_agent_run($row, $timeout)
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit($timeout * 2 + 30);
+        pg_time_limit($timeout * 2 + 30);
     }
 
     $conn = ws_mcp_agent_connection($server, $timeout, (int) $asker['id']);
@@ -1624,7 +1624,7 @@ function ws_mcp_agent_approved($viewer, $change, $call, $server)
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(WS_MCP_AGENT_TIMEOUT * 2 + 30);
+        pg_time_limit(WS_MCP_AGENT_TIMEOUT * 2 + 30);
     }
 
     $conn = ws_mcp_agent_connection($server, WS_MCP_AGENT_TIMEOUT, (int) $viewer['id'], true);
@@ -1928,7 +1928,7 @@ function ws_mcp_agent_cancel($viewer, $request_id)
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(WS_MCP_AGENT_POLL_TIMEOUT * 2 + 30);
+        pg_time_limit(WS_MCP_AGENT_POLL_TIMEOUT * 2 + 30);
     }
 
     $reason = lang(array('string' => 'Stopped by {var:1}.', 'vars' => ws_person_name((int) $viewer['id'])));
@@ -2008,7 +2008,7 @@ function ws_mcp_agent_kick($budget = 1, $timeout = WS_MCP_AGENT_TIMEOUT)
     ws_mcp_agent_watchdog();
 
     if (function_exists('ignore_user_abort')) {
-        @ignore_user_abort(true);
+        pg_ignore_user_abort(true);
     }
 
     $started = time();

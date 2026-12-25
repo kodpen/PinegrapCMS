@@ -17,7 +17,7 @@
  */
 
 include('init.php');
-ini_set('memory_limit', '512M');
+pg_ini_set('memory_limit', '512M');
 $user = validate_user();
 validate_area_access($user, 'manager');
 
@@ -523,7 +523,7 @@ if (!$_POST) {
                     $deleted++;
                 }
             } else {
-                @chmod($candidate_real, 0666);
+                function_exists('chmod') && @chmod($candidate_real, 0666);
                 if (@unlink($candidate_real)) {
                     $deleted++;
                 }

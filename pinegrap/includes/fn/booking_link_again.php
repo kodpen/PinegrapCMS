@@ -97,8 +97,14 @@ function pg_booking_link_again_send($id, $now)
         return 'closed';
     }
 
-    if (!db_q("UPDATE bookings SET manage_token = ? WHERE id = ?", array(hash('sha256', pg_booking_manage_token($id, (int) $row['end_at'], $key)), $id))) {
-        return 'failed';
+    // The link the customer has goes on working; only a booking without one is
+    // given one here (made while the site had no key).
+    if (strlen((string) $row['manage_token']) !== 64) {
+        if (pg_booking_manage_give($id) === '') {
+            return 'failed';
+        }
+
+        $row = pg_booking_message_row($id);
     }
 
     $last = function () use ($id) {
@@ -109,7 +115,8 @@ function pg_booking_link_again_send($id, $now)
 
     // Everything the mail says, its dates and its link too, is worded inside.
     $build = function () use ($row) {
-        $values = pg_booking_message_values($row, pg_booking_message_context($row));
+        $context = pg_booking_message_context($row);
+        $values = pg_booking_message_values($row, $context);
         $values['service'] = pg_tr_data_text($values['service']);
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
@@ -120,6 +127,9 @@ function pg_booking_link_again_send($id, $now)
             'contact_id'          => pg_contact_of_person($row['email'], $row['name'] ?? '', (int) ($row['user_id'] ?? 0)),
             'email_address'       => trim((string) $row['email']),
             'email_address_first' => true,
+            'body'                => function ($body) use ($context) {
+                return pg_booking_mail_body($body, $context['closed'], $context['contact']);
+            },
             'fields'              => pg_booking_mail_fields($values),
             'data'                => array('booking' => $row),
         ));

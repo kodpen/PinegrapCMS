@@ -383,8 +383,14 @@ function test_form_quiz_what_the_form_gives_waits_for_the_result()
 	pg_assert_true($start > strpos($form, '$quiz_passed = pg_cf_quiz_passed('), 'after the result is known');
 	pg_assert_true($start > strpos($form, 'pg_form_sent_once_remember($url, \'\', true);'), 'a form saved for later ends before it');
 
-	foreach (array('INSERT INTO key_codes', '"member_id = \'"', 'pg_fs_hold_group(', 'INSERT INTO contacts_contact_groups_xref', 'INSERT INTO aclfolder', 'SET user_home') as $gives) {
+	foreach (array('pg_form_gives(') as $gives) {
 		pg_assert_true(strpos($form, $gives) > $start, $gives . ' comes after it');
+	}
+
+	$part = _test_quiz_source('includes/fn/form_gives.php');
+
+	foreach (array('INSERT INTO key_codes', 'INSERT INTO aclfolder', 'SET user_home', '"member_id = \'"', 'pg_fs_hold_group(', 'INSERT INTO contacts_contact_groups_xref') as $gives) {
+		pg_assert_contains($gives, $part);
 	}
 
 	pg_assert_contains("'offer'                                 => \$offer,", $form, 'the e-mails still go, without a key code');
@@ -409,4 +415,16 @@ function test_form_quiz_settings_say_when_no_question_has_a_correct_answer()
 	pg_assert_false(pg_cf_quiz_has_question(array(_test_quiz_field(1, ''), array('quiz_question' => '0') + _test_quiz_field(2, 'x'))));
 	pg_assert_false(pg_cf_quiz_has_question(array()));
 	pg_assert_contains('No question of this form has a correct answer yet', _test_quiz_source('includes/forms/page_form.php'));
+}
+
+// The office hears of a quiz that was not passed too: the bell's row stands
+// before the notice that ends the request.
+function test_form_quiz_not_passed_reaches_the_bell()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/custom_form.php');
+	$bell = strpos($source, "'action'=>'form_submited'");
+	$refused = strpos($source, 'however you did not pass the quiz');
+
+	pg_assert_true(($bell !== false) && ($refused !== false) && ($bell < $refused), 'the bell first');
+	pg_assert_same(1, substr_count($source, "'action'=>'form_submited'"), 'and once');
 }

@@ -119,7 +119,7 @@ if ($request !== null) {
             $liveform->add_notice(lang('The instance of the repeating event has been removed.'));
 
             pg_calendar_event_notice_show($liveform, pg_calendar_event_notice_words(
-                $places_reserved, true, $notify_reserved, pg_calendar_event_notice_send($reserved_before, $_SESSION['sessionusername'])));
+                $places_reserved, true, $notify_reserved, pg_calendar_event_notice_send($reserved_before, $_SESSION['sessionusername'])), $user);
 
             // Redirect back to calendars.php
             header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/calendars.php');
@@ -242,7 +242,7 @@ if ($request !== null) {
             }
 
             $found = pg_calendar_event_back_found($calendar_event_id, $recurrence_number);
-            $people = count($found['people']) + $found['unreachable'];
+            $people = pg_calendar_event_back_total($found);
 
             // A date others had reserved is put back only after the question
             // about them; its answer is posted back here.
@@ -284,7 +284,7 @@ if ($request !== null) {
                 pg_calendar_event_back_forget($calendar_event_id, $recurrence_number);
                 $notify_reserved = is_string($_POST['notify_reserved'] ?? null) && ($_POST['notify_reserved'] === '1');
                 pg_calendar_event_notice_show($liveform, pg_calendar_event_back_words(
-                    $people, $notify_reserved ? pg_calendar_event_back_send($calendar_event_id, $recurrence_number, $found, $_SESSION['sessionusername']) : null));
+                    $people, $notify_reserved ? pg_calendar_event_back_send($calendar_event_id, $recurrence_number, $found, $_SESSION['sessionusername']) : null), $user);
             }
 
             header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/calendars.php');

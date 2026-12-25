@@ -164,11 +164,11 @@ function test_volunteer_signed_link_holds_while_live()
 	pg_assert_contains('pg_volunteer_session_ids()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/volunteer_check_in.php'), 'the poster checks in live links only');
 	pg_assert_contains('pg_volunteer_session_ids()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/volunteer_certificate.php'), 'the certificate prints for live links only');
 
-	$file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_file.php');
+	$file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/file_open.php');
 	pg_assert_contains('v.link_issued_at, v.link_hash, v.state', $file, 'the document door reads the live link');
-	pg_assert_contains("pg_volunteer_session_live_ids(\$_SESSION['volunteer']['links']", $file, 'and opens files for live links only');
+	pg_assert_contains("pg_volunteer_session_live_ids(\$viewer['session'] ? (\$_SESSION['volunteer']['links']", $file, 'and opens files for live links only');
 
-	foreach (array('volunteer.php', 'volunteer_check_in.php', 'volunteer_certificate.php', 'get_file.php') as $name) {
+	foreach (array('volunteer.php', 'volunteer_check_in.php', 'volunteer_certificate.php', 'includes/fn/file_open.php') as $name) {
 		pg_assert_false(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $name), "['volunteer']['ids']") !== false, $name . ' no longer trusts a bare id list');
 	}
 }

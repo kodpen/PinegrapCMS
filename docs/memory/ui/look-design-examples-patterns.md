@@ -1,11 +1,11 @@
 ---
 name: look-design-examples-patterns
-description: The Patterns group of the Design examples screen: settings pane, connect row, empty list, starting-point sheet, numbered steps drawer, form drawer, Workspace parts, e-mail parts; their order and frame
+description: Patterns of the Design examples screen: settings pane, connect row, empty list, starting-point window, numbered steps drawer, form drawer, Workspace parts, e-mail parts; their order and frame
 module: look_examples
 ---
 
 ## Which patterns are drawn, in which order?
-- Patterns (`pg_look_examples_patterns()`, under the parts): the settings pane, the connect row, a list's empty state (DX1 #10859); the starting-point sheet in its three steps and the numbered steps drawer (DX2 #10885), each in the Drawer section's standing frame.
+- Patterns (`pg_look_examples_patterns()`, under the parts): the settings pane, the connect row, a list's empty state (DX1 #10859); the starting-point window in its three steps and the numbered steps drawer (DX2 #10885).
 - "Form drawer" (DX3 #11105, `pg_look_examples_form_drawer_pattern()`), after the numbered steps drawer: a form that stays in a drawer, drawn with an application's fields at 760 px; under it the danger row in its confirm state (Cancel, Yes, delete). After it "Form window" (`pg_look_examples_form_window_pattern()`): the same in a dialog of 980 px.
 - Then "Screen bar with filters" and "Empty screen" (#11104, `pg_look_examples_ws_screen_patterns()`, `workspace-screen-bar.md`).
 - Then, before the e-mail parts: the conversation timeline (#11047, `pg_look_examples_timeline_pattern()`), "Channel bar" (`workspace/workspace-channel-bar.md`), "Workspace list row" (#11079, `pg_look_examples_ws_list_row_pattern()`), "Record head" and "Copy button" (#11098, `pg_look_examples_record_patterns()`), "Tools dock" (#11101, `pg_look_examples_tools_dock_pattern()`) and "Flow box" (#11083, `pg_look_examples_flow_box_pattern()`, `workspace/workspace-flows-box-look.md`).
@@ -21,7 +21,7 @@ module: look_examples
 - It carries the test the parts have (`tests/look_examples_test.php`), and a part it draws leaves the top card's "Not drawn yet" list in the same PR.
 
 ## How is a drawer pattern framed?
-- The patterns' frame is no `.drawer`, which sets `--bs-drawer-padding-*`: its head and body take `p-5` (16 px, measured on the real `#api_new`; the sheet's head `p-5 pb-1`), as the Drawer section does since DX2. The sheet's cards are `.pg-start*`; the steps drawer draws Claude's own guide (`ws_claude_setup_guide()`) with its tile, line and Close.
+- The patterns' frame is no `.drawer`, which sets `--bs-drawer-padding-*`: its head and body take `p-5` (16 px), as the Drawer section does since DX2. The starting-point window stands in a dialog's frame, its cards are `.pg-start*`; the steps drawer draws Claude's own guide (`ws_claude_setup_guide()`) with its tile, line and Close.
 
 ## What do the form drawer and the form window copy?
 - The General tab of an application (`api_app_drawer_overview_html()`), shortened: the facts and the key row are left out. Both draw it with `pg_look_examples_form_body()`: Details, Summary (Advanced as a closed fold row), Danger last. The window has the unsaved dot on a tab and the count in the foot before Cancel and Save. Tests: `test_look_examples_form_drawer()`, `test_look_examples_form_window()`.

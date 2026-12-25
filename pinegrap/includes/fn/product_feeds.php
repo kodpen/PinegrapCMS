@@ -1410,7 +1410,7 @@ function pg_product_feed_products($options = array(), $each = null)
         $products = db_items(
             "SELECT id, name, title, short_description, full_description, meta_description,
                 price, image_name, address_name, selection_type, recurring,
-                inventory, inventory_quantity, backorder" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . ",
+                inventory, " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity, backorder" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . ",
                 gtin, brand, mpn, google_product_category
             FROM products
             WHERE (enabled = 1) AND (id > " . (int) $last_id . ")
@@ -1449,21 +1449,7 @@ function pg_product_feed_products($options = array(), $each = null)
 
         // The choices each variant stands for (Size: Large), by the label the
         // shop shows; the "nothing selected" option is no choice.
-        $choices = array();
-
-        foreach ((array) db_items("SELECT products_attributes_xref.product_id,
-                product_attributes.name AS attribute_name,
-                product_attributes.label AS attribute_label,
-                product_attribute_options.label AS option_label
-            FROM products_attributes_xref
-            INNER JOIN product_attributes ON product_attributes.id = products_attributes_xref.attribute_id
-            INNER JOIN product_attribute_options ON product_attribute_options.id = products_attributes_xref.option_id
-            WHERE (products_attributes_xref.product_id IN (" . $ids . "))
-                AND (product_attribute_options.no_value = 0)
-            ORDER BY products_attributes_xref.product_id ASC, products_attributes_xref.sort_order ASC") as $row) {
-            $label = pg_product_attribute_title($row['attribute_label'], $row['attribute_name']);
-            $choices[(int) $row['product_id']][$label] = (string) $row['option_label'];
-        }
+        $choices = array_map('pg_product_option_values', pg_product_several_rows(array_column($products, 'id')));
 
         // The fixed prices of the feed's market (market_prices).
         $fixed = array();
@@ -2140,7 +2126,7 @@ function pg_product_feed_refresh($only = null)
     // ("Save and build now", the job opened from the panel); a build cut off
     // there writes no status and keeps the old file.
     if (function_exists('set_time_limit')) {
-        @set_time_limit(600);
+        pg_time_limit(600);
     }
 
     pg_product_feed_sweep_work(dirname(pg_product_feed_path('openai_jsonl')), time());

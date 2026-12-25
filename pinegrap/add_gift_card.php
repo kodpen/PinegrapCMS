@@ -16,10 +16,11 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-// Increase execution time because this script can be used to create many gift cards.
-ini_set('max_execution_time', '9999');
-
 include('init.php');
+
+// Increase execution time because this script can be used to create many gift cards.
+pg_ini_set('max_execution_time', '9999');
+
 $user = validate_user();
 validate_ecommerce_access($user);
 

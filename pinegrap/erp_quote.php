@@ -103,7 +103,7 @@ if (($error !== '') && ($state === 'open')) {
 
 if ($state === 'open') {
     $money = function ($minor) use ($quote) {
-        return h(erp_money_out_currency((int) $minor, (string) $quote['currency']));
+        return pg_rtl_isolate(h(erp_money_out_currency((int) $minor, (string) $quote['currency'])));
     };
     $rows = '';
     $taxes = erp_quote_tax_split($quote);
@@ -123,7 +123,7 @@ if ($state === 'open') {
     foreach ($quote_lines as $line) {
         // The same figures the panel's quote prints for the line.
         $amounts = erp_quote_line_amounts($line);
-        $rows .= '<tr><td>' . h((string) $line['description']) . erp_line_code_html($codes[(int) ($line['product_id'] ?? 0)] ?? '', $line['description'], 'pg-cart-quote-code') . '</td>'
+        $rows .= '<tr><td>' . pg_rtl_isolate(h((string) $line['description'])) . erp_line_code_html($codes[(int) ($line['product_id'] ?? 0)] ?? '', $line['description'], 'pg-cart-quote-code') . '</td>'
             . '<td class="text-end" data-label="' . h($labels['quantity']) . '"><span>' . erp_quantity_unit_html($line['quantity'], (string) ($line['unit_code'] ?? '')) . '</span></td>'
             . '<td class="text-end" data-label="' . h($labels['price']) . '">' . $money($line['unit_price']) . '</td>'
             . '<td class="text-end" data-label="' . h($labels['discount']) . '">' . (($amounts['discount'] > 0) ? $money($amounts['discount']) : '') . '</td>'
@@ -132,11 +132,11 @@ if ($state === 'open') {
     }
 
     $total = function ($label, $value) {
-        return '<div class="d-flex justify-content-between py-1"><span>' . h($label) . '</span><b>' . $value . '</b></div>';
+        return '<div class="d-flex justify-content-between py-1"><span>' . h($label) . '</span><b>' . pg_rtl_isolate($value) . '</b></div>';
     };
 
     $card .= '<h1 class="pg-cart-quote-title">' . h(lang(array('string' => 'Quote {var:1}', 'vars' => (string) $quote['full_number']))) . '</h1>'
-        . '<p class="pg-cart-quote-meta">' . h((string) $quote['account_title']) . ' · '
+        . '<p class="pg-cart-quote-meta">' . pg_rtl_isolate(h((string) $quote['account_title'])) . ' · '
         . h(lang(array('string' => 'Valid until {var:1}', 'vars' => erp_quote_page_date((string) $quote['valid_until'])))) . '</p>'
         . '<div class="table-responsive"><table class="table pg-cart-quote-lines pg-cart-quote-stack"><thead><tr><th scope="col" style="min-width:10rem">' . h(lang('Description')) . '</th><th scope="col" class="text-end">' . h($labels['quantity'])
         . '</th><th scope="col" class="text-end">' . h($labels['price']) . '</th><th scope="col" class="text-end">' . h($labels['discount'])
@@ -150,7 +150,7 @@ if ($state === 'open') {
         . (((int) $quote['withholding_total'] !== 0) ? $total(lang('VAT withholding'), '&minus;' . $money($quote['withholding_total'])) : '')
         . '<div class="d-flex justify-content-between py-3 border-top h5 mb-0"><span>' . h(lang('Total')) . '</span><b>' . $money($quote['grand_total']) . '</b></div>'
         . '</div>'
-        . ((trim((string) $quote['notes']) !== '') ? '<p class="pg-cart-quote-meta">' . nl2br(h((string) $quote['notes'])) . '</p>' : '');
+        . ((trim((string) $quote['notes']) !== '') ? '<p class="pg-cart-quote-meta">' . pg_rtl_isolate(nl2br(h((string) $quote['notes']))) . '</p>' : '');
 
     if (erp_signatures_ready()) {
         $card .= '<form method="post" action="' . h(pg_tr_script_url($self)) . '" autocomplete="off" class="mt-5">'
@@ -196,7 +196,7 @@ echo '<!DOCTYPE html>
 </head>
 <body class="pg-cart-quote">
 <main class="pg-cart-quote-card">
-    <div class="pg-cart-quote-site"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>' . h(lang('Sales quote')) . (($site !== '') ? ' · ' . h($site) : '') . '</div>
+    <div class="pg-cart-quote-site"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>' . h(lang('Sales quote')) . (($site !== '') ? ' · ' . pg_rtl_isolate(h($site)) : '') . '</div>
     ' . $card . '
 </main>' . $scripts . '
 </body>

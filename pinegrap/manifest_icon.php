@@ -89,7 +89,7 @@ if (!is_dir($cache_directory)) {
 // request arriving while another draws the same size would otherwise find
 // the file half written and send it, cached for a week.
 // It ends in .png: Imagick picks the format from the name.
-$cache_temporary = substr($cache_file, 0, -4) . '.' . getmypid() . '-' . bin2hex(random_bytes(4)) . '.tmp.png';
+$cache_temporary = substr($cache_file, 0, -4) . '.' . (function_exists('getmypid') ? getmypid() : uniqid()) . '-' . bin2hex(random_bytes(4)) . '.tmp.png';
 
 if (pg_app_icon_render($source, $cache_temporary, $size, $maskable) && @rename($cache_temporary, $cache_file)) {
 	pg_app_icon_send($cache_file, 'image/png');

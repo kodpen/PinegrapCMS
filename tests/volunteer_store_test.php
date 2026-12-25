@@ -302,13 +302,13 @@ function test_volunteer_document_access_verdict()
 // the submitted-form attachment check, and never lets a cache keep it.
 function test_volunteer_document_get_file_door()
 {
-	$source = volunteer_store_test_source('get_file.php');
-	$door = strpos($source, 'FROM volunteer_documents d');
-	$folder = strpos($source, '$access_control_type = (');
+	$answer = pg_test_function_source('pg_file_open_answer');
+	$door = strpos($answer, 'pg_volunteer_document_access_verdict($holders');
+	$folder = strpos($answer, 'pg_file_open_folder_refusal(');
 
+	pg_assert_contains('FROM volunteer_documents d', pg_test_function_source('pg_file_open_facts'));
 	pg_assert_true(($door !== false) && ($folder !== false) && ($door < $folder), 'the door before the folder check');
-	pg_assert_contains('pg_volunteer_document_access_verdict($volunteer_holders', $source, 'the verdict');
-	pg_assert_contains('|| $volunteer_document) ? \'public\' : get_access_control_type(', $source, 'the folder check skipped once let through');
-	pg_assert_contains("(\$file['attachment'] == 1) && (\$product_form_upload === false) && (\$volunteer_document === false)", $source, 'the attachment check skipped');
-	pg_assert_contains('($erp_document || $chat_attachment || $volunteer_document) ? \'private, no-store\'', $source, 'no-store');
+	pg_assert_contains('$decided = $erp || $workspace || $lines || $holders;', $answer, 'the folder check skipped once let through');
+	pg_assert_contains('if ($attachment && !$lines && !$holders) {', $answer, 'the attachment check skipped');
+	pg_assert_contains('($erp_document || $chat_attachment || $volunteer_document) ? \'private, no-store\'', volunteer_store_test_source('get_file.php'), 'no-store');
 }

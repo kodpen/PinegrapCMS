@@ -13,6 +13,7 @@ description: What a file's values become in a workflow table import: CSVs in ano
 - When any value is written as a code (`ws_wtable_import_code_like()`): a leading `+`, a leading `0` before a digit, or digits grouped by spaces other than in thousands (`532 123 45 67`; `1 500` is a number). The column stays text, the values as written.
 - Symptom before PR #10370: `0532 123 45 67` was stored as 5321234567 and the postal code `06100` as 6100.
 - When any value is 10^15 or more (an order, card or package number of 16 digits): the number column refuses it (`out_of_range`) and a float would change its last digits. Before the table import hunt the column was guessed Number and every row was refused.
+- Three letters that are no currency (`3 PCS`, `823 ROW`) are no money: text.
 - Only the guess changes: a column the person makes Number still reads `ws_wtable_import_number()`.
 
 ## Which tick words are read?

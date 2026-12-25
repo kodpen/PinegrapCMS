@@ -262,11 +262,15 @@ function pg_dashboard_v2_card_ops($user, $period, $compare)
     }
 
     $stock = pg_dashboard_ops_stock_counts();
+    // What lies closed to sale is in neither count.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
+    $closed = (($stock['out'] > 0) || ($stock['low'] > 0)) ? pg_stock_closed_sum()['pieces'] : 0;
     $lanes[] = pg_dashboard_v2_ops_lane('stock', lang('Out of stock'), $stock['out'],
         pg_dashboard_v2_ops_stock_rows(pg_dashboard_ops_out_of_stock_list($limit)),
-        ($stock['low'] > 0)
+        (($stock['low'] > 0)
             ? lang(array('string' => '{var:1} running low', 'vars' => pg_format_number($stock['low'], 0)))
-            : (($stock['out'] > 0) ? lang('Not selling') : ''),
+            : (($stock['out'] > 0) ? lang('Not selling') : ''))
+            . (($closed > 0) ? ', ' . lang(array('string' => '{var:1} more closed to sale', 'vars' => pg_format_number($closed, 0))) : ''),
         'bad',
         lang(array('string' => '{var:1} more out of stock', 'vars' => pg_format_number(max(0, $stock['out'] - $limit), 0))),
         'view_products.php?filter=out_of_stock_products',

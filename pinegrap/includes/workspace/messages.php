@@ -307,6 +307,9 @@ function ws_message_payloads($viewer, $rows, $options = array())
         // A permission an answer's application lacked
         // (assistant_permission_card.php).
         'permission' => function_exists('ws_ai_permission_map') ? ws_ai_permission_map($viewer, $ids) : array(),
+        // The pictures, videos and documents an answer made
+        // (assistant_channel_cards.php).
+        'made'       => function_exists('ws_ai_made_map') ? ws_ai_made_map($viewer, $ids) : array(),
         // How many earlier versions of an edited file the viewer may list
         // (file_edits.php).
         // The open share link of a file or a channel's note in an agent
@@ -579,6 +582,7 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
         'assist'      => $deleted ? null : ($extra['assist'][$id] ?? null),
         'design'      => $deleted ? array() : ($extra['design'][$id] ?? array()),
         'permission'  => $deleted ? null : ($extra['permission'][$id] ?? null),
+        'made'        => $deleted ? null : ($extra['made'][$id] ?? null),
         // Mentioned, but not in the channel (see ws_message_mention_invite()).
         'invite'      => $deleted ? array() : ($extra['outside'][$id] ?? array()),
         'note_card'   => ($deleted || !isset($extra['note_cards'][$id])) ? null : $extra['note_cards'][$id] + array(

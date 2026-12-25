@@ -2950,7 +2950,8 @@ function pg_cf_match_option($value, array $option_values)
  * values: a consent box is never ticked from a link).
  *
  * A radio or check-box group keeps only a value one of its boxes carries
- * (pg_cf_match_option()). A pick list is matched later, in
+ * (pg_cf_match_option()); the boxes of a reference are drawn from the records
+ * later, so its value is matched there. A pick list is matched later, in
  * pg_cf_apply_field_bindings(), against the options it actually draws.
  *
  * @param array $controls _pg_cf_controls() of the widget tree, names as drawn
@@ -2988,7 +2989,8 @@ function pg_cf_url_prefill_values($controls, $map, $request)
             $option_value = (string)$option['value'];
             if ($option_value !== '' && !in_array($option_value, $options, true)) $options[] = $option_value;
         }
-        if (in_array('check box', $types, true) && count($options) < 2) continue;
+        $reference = pg_coll_field_kind(isset($row['collection_kind']) ? $row['collection_kind'] : '', $types[0]) === 'reference';
+        if (in_array('check box', $types, true) && count($options) < 2 && !$reference) continue;
 
         $max = 1000;
         $maxlength = isset($row['maxlength']) ? (int)$row['maxlength'] : 0;
@@ -2998,7 +3000,7 @@ function pg_cf_url_prefill_values($controls, $map, $request)
         $value = pg_cf_url_prefill_value($request, $name, $multiline, $max);
         if ($value === '') continue;
 
-        if (in_array('radio button', $types, true) || in_array('check box', $types, true)) {
+        if (!$reference && (in_array('radio button', $types, true) || in_array('check box', $types, true))) {
             $value = pg_cf_match_option($value, $options);
             if ($value === '') continue;
         }
@@ -3551,7 +3553,7 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
     }
 
     if (isset($tree['children']) && is_array($tree['children'])) {
-        $tree['children'] = pg_cf_reference_choice_nodes($tree['children'], $map);
+        $tree['children'] = pg_cf_reference_choice_nodes(pg_cf_reference_sign_in_nodes($tree['children'], $map), $map);
 
         // Office-use-only fields never appear on the public form. Dropping
         // just the input would leave its label and an empty Bootstrap block
@@ -3599,7 +3601,11 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
                 }
                 if (!$skip) $kept[] = $child;
             }
-            $tree['children'] = $kept;
+            // Its help text goes too; a rows editor drawn in the control's place
+            // keeps the one written for it.
+            $tree['children'] = pg_cf_drop_field_hints($kept, array_filter($drop_ids, function ($d) {
+                return $d['html'] === '';
+            }));
             if (empty($tree['children']) && isset($tree['type']) && $tree['type'] === 'semantic') {
                 $tree['props']['_pg_cf_empty'] = true;   // parent prunes it below
             }
@@ -3625,12 +3631,48 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
 }
 
 /**
+ * The children of an element whose controls were taken out, without the
+ * help texts of those controls: an element the control names in
+ * aria-describedby or whose id is the control's with "-help", and every
+ * Bootstrap help text (class form-text) once nothing else is left there.
+ * Pure.
+ *
+ * @param array $children what is left of the element's children
+ * @param array $dropped  the controls taken out: rows with `node` and `id`
+ * @return array
+ */
+function pg_cf_drop_field_hints($children, $dropped)
+{
+    if (!$dropped) return $children;
+    $ids = array();
+    foreach ($dropped as $d) {
+        $attrs = _pg_cf_node_attrs($d['node']);
+        $named = isset($attrs['aria-describedby']) ? (string)$attrs['aria-describedby'] : '';
+        foreach (preg_split('/\s+/', $named, -1, PREG_SPLIT_NO_EMPTY) as $id) $ids[$id] = true;
+        if ($d['id'] !== '') $ids[$d['id'] . '-help'] = true;
+    }
+    $kept = array();
+    $only_help = true;
+    foreach ($children as $child) {
+        $props = (is_array($child) && isset($child['props']) && is_array($child['props'])) ? $child['props'] : array();
+        $attrs = $props ? _pg_cf_node_attrs($child) : array();
+        $id = (string)(isset($props['id']) && $props['id'] !== '' ? $props['id'] : (isset($attrs['id']) ? $attrs['id'] : ''));
+        if ($id !== '' && isset($ids[$id])) continue;
+        $kept[] = $child;
+        $class = isset($props['cssClass']) ? ' ' . $props['cssClass'] . ' ' : '';
+        if (strpos($class, ' form-text ') === false) $only_help = false;
+    }
+    return $only_help ? array() : $kept;
+}
+
+/**
  * The choices a reference, product or page field's control offers
  * (pg_coll_kind_options()), or null when its choices stay the drawn ones:
  * the field has none of those kinds, or the form a reference points into
  * is gone. A reference offers the records the site shows the visitor
- * (pg_reference_visitor_options()). The row's reference_options, when given,
- * stand for that read.
+ * (pg_reference_visitor_options()), and the one the field starts with
+ * (reference_asked, pg_cf_reference_ask()). The row's reference_options, when
+ * given, stand for that read.
  *
  * @param array $row form_fields row (pg_cf_field_map())
  * @return array|null value => label
@@ -3640,8 +3682,73 @@ function pg_cf_reference_choices_for($row)
     $kind = pg_coll_field_kind(isset($row['collection_kind']) ? $row['collection_kind'] : '', isset($row['type']) ? (string)$row['type'] : '');
     $field = array('kind' => $kind, 'reference_page_id' => isset($row['reference_page_id']) ? (int)$row['reference_page_id'] : 0);
     if (isset($row['reference_options']) && is_array($row['reference_options'])) $field['options'] = $row['reference_options'];
-    elseif ($kind === 'reference' && $field['reference_page_id'] > 0) $field['options'] = pg_reference_visitor_options($field['reference_page_id']);
+    elseif ($kind === 'reference' && $field['reference_page_id'] > 0) $field['options'] = pg_reference_visitor_options($field['reference_page_id'], array(), isset($row['reference_asked']) ? $row['reference_asked'] : array());
     return pg_coll_kind_options($field);
+}
+
+/**
+ * $map with the value each reference field starts with (what was typed before
+ * a refusal, or an address gives) as reference_asked, so a record older than
+ * the list is drawn when the visitor may choose it.
+ *
+ * @param array       $map        pg_cf_field_map()
+ * @param object|null $lf         the form's liveform
+ * @param array       $url_values pg_cf_url_prefill_values()
+ * @return array
+ */
+function pg_cf_reference_ask($map, $lf, $url_values)
+{
+    foreach ((array)$map as $key => $row) {
+        if (pg_coll_field_kind(isset($row['collection_kind']) ? $row['collection_kind'] : '', isset($row['type']) ? (string)$row['type'] : '') !== 'reference') continue;
+        $map[$key]['reference_asked'] = pg_cf_field_initial_value($row, $lf, 0, isset($url_values[$key]) ? $url_values[$key] : '');
+    }
+    return $map;
+}
+
+/**
+ * The sign-in line of a reference field that has nothing to offer, as a list
+ * of one node, or an empty list (pg_reference_sign_in_hint()). A field for
+ * the office is not drawn for a visitor; choices given with the row name no
+ * site to sign in to.
+ *
+ * @param array $row     form_fields row (pg_cf_field_map())
+ * @param array $choices what the field offers
+ * @return array
+ */
+function pg_cf_reference_sign_in_node($row, $choices)
+{
+    $html = (!empty($row['office_use_only']) || isset($row['reference_options'])) ? '' : pg_reference_sign_in_hint((int)$row['reference_page_id'], $choices);
+    return ($html === '') ? array() : array(array('type' => 'content', 'children' => array(),
+        'props' => array('contentType' => 'custom_html', 'html' => $html)));
+}
+
+/**
+ * The children of one element with the sign-in line after each reference
+ * pick list or text box that has nothing to offer; a radio button or check
+ * box group gets it where its options would be
+ * (pg_cf_reference_choice_nodes()).
+ *
+ * @param array $children
+ * @param array $map pg_cf_field_map()
+ * @return array
+ */
+function pg_cf_reference_sign_in_nodes($children, $map)
+{
+    $out = array();
+    foreach ($children as $child) {
+        $out[] = $child;
+        $tag = (is_array($child) && isset($child['type']) && $child['type'] === 'semantic' && isset($child['props']['tag']))
+            ? strtolower((string)$child['props']['tag']) : '';
+        if ($tag !== 'select' && $tag !== 'input') continue;
+        $attrs = _pg_cf_node_attrs($child);
+        if (in_array(isset($attrs['type']) ? strtolower($attrs['type']) : '', array('radio', 'checkbox'), true)) continue;
+        $key = mb_strtolower(pg_cf_clean_field_name(isset($attrs['name']) ? $attrs['name'] : ''), 'UTF-8');
+        if ($key === '' || !isset($map[$key]['type']) || !in_array((string)$map[$key]['type'], array('pick list', 'text box'), true)
+            || empty($map[$key]['reference_page_id'])
+            || pg_coll_field_kind(isset($map[$key]['collection_kind']) ? $map[$key]['collection_kind'] : '', (string)$map[$key]['type']) !== 'reference') continue;
+        foreach (pg_cf_reference_sign_in_node($map[$key], (array)pg_cf_reference_choices_for($map[$key])) as $node) $out[] = $node;
+    }
+    return $out;
 }
 
 /**
@@ -3651,9 +3758,10 @@ function pg_cf_reference_choices_for($row)
  * the box and the label right after it) is repeated once per record, in
  * place of every option the designer drew; the box carries the record's
  * code, its label the record's label, and each box an id of its own the
- * label points at. A group whose form has no records keeps no option: a
+ * label points at. A group with nothing to offer keeps no option: a
  * drawn value is not a record and the server refuses it
- * (pg_coll_check_field()). Name, checked state and the rest are settled
+ * (pg_coll_check_field()); the sign-in line stands in its place where a
+ * sign-in could give one (pg_cf_reference_sign_in_node()). Name, checked state and the rest are settled
  * by pg_cf_apply_field_bindings() afterwards.
  *
  * @param array $children
@@ -3739,6 +3847,7 @@ function pg_cf_reference_choice_nodes($children, $map)
                 $new[] = $node;
             }
         }
+        if (!$choices) $new = pg_cf_reference_sign_in_node($map[$key], $choices);
         $replace[$first['from']] = $new;
         foreach ($found as $unit) {
             for ($j = $unit['from']; $j <= $unit['to']; $j++) $skip[$j] = true;
@@ -4617,28 +4726,36 @@ function pg_cf_rule_value($liveform, $row)
 /**
  * Checks a field's visitor rules on a site submission (custom_form.php),
  * after its type checks, and marks the error on the liveform: the field's own
- * message when it has one, otherwise the standard refusal. Staff paths (the
- * panel edit, the API, MCP) never call this: the rules are about what a
- * visitor may send, and staff may record a past booking.
+ * message when it has one, otherwise the standard refusal. A visitor's edit
+ * on a record page is held to them too
+ * (pg_submitted_form_check_visitor_rules()). Staff paths (the panel edit, the
+ * API, MCP) never call this: the rules are about what a visitor may send, and
+ * staff may record a past booking.
  *
  * @param object $liveform
  * @param array  $field    the field's row, with `rules`
  * @param array  $fields   every field row of the form
  * @param bool   $submit   false when the visitor saves for later
+ * @param callable|null $value_of a field row => its answer; null reads the
+ *                         post (pg_cf_rule_value())
  */
-function pg_cf_check_rules($liveform, $field, $fields, $submit)
+function pg_cf_check_rules($liveform, $field, $fields, $submit, $value_of = null)
 {
     $rules = pg_cf_rules_clean(isset($field['rules']) ? $field['rules'] : '', (string)$field['type']);
     if (empty($rules) || $liveform->check_field_error($field['id'])) return;
 
-    $value = pg_cf_rule_value($liveform, $field);
+    if ($value_of === null) {
+        $value_of = function ($row) use ($liveform) {
+            return pg_cf_rule_value($liveform, $row);
+        };
+    }
+
+    $value = call_user_func($value_of, $field);
     if ((string)$field['type'] === 'date' && is_string($value) && trim($value) !== '') {
         $value = prepare_form_data_for_input($value, 'date');
     }
     $other = isset($rules['required_when'])
-        ? pg_cf_rule_answers($rules['required_when'], $fields, function ($row) use ($liveform) {
-            return pg_cf_rule_value($liveform, $row);
-        })
+        ? pg_cf_rule_answers($rules['required_when'], $fields, $value_of)
         : null;
 
     $verdict = pg_cf_rule_verdict($rules, $value, $other, pg_cf_rules_today(), $submit);

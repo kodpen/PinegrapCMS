@@ -156,6 +156,68 @@ function test_preorder_limit_sold_counts_the_running_preorder()
 	pg_assert_same(1, $sold('2026-12-01'), 'and counts its own sales');
 }
 
+// After the day has come only what the buyer got leaves the count: access that
+// opened, or a parcel that was sent. An unpaid order holds a mark in the place
+// of the day, and a printed book takes the day too once its product is out,
+// though no access came with it.
+function test_preorder_limit_sold_keeps_what_was_not_handed_over()
+{
+	$db = new PDO('sqlite::memory:');
+	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$db->exec('CREATE TABLE orders (id INT, status TEXT)');
+	$db->exec('CREATE TABLE products (id INT, bundle INT, grant_private_access INT, private_folder INT, send_to_page INT)');
+	$db->exec('CREATE TABLE order_items (id INT, order_id INT, product_id INT, quantity INT, shipped_quantity INT, preorder_date TEXT, access_from TEXT, ship_to_id INT DEFAULT 0)');
+	$db->exec('CREATE TABLE order_item_components (order_item_id INT, product_id INT, quantity INT, stock_taken INT)');
+	$db->exec("INSERT INTO orders VALUES (1, 'complete'), (2, 'cancelled')");
+	// An e-book, a printed book, a bundle that opens a folder, a gift card and
+	// a printed book that opens a file.
+	$db->exec('INSERT INTO products VALUES (12, 0, 1, 104, 0), (13, 0, 0, 0, 0), (14, 1, 1, 104, 0), (15, 0, NULL, NULL, NULL), (16, 0, 1, 0, 7)');
+
+	$sold = function ($product, $lines) use ($db) {
+		$db->exec('DELETE FROM order_items');
+		$db->exec('DELETE FROM order_item_components');
+
+		foreach ($lines as $id => $line) {
+			$line += array('order' => 1, 'product' => $product, 'sent' => 0, 'day' => '2026-11-03', 'ship_to' => 0);
+			$db->prepare('INSERT INTO order_items VALUES (?, ?, ?, 1, ?, ?, ?, ?)')->execute(array(
+				$id + 1, $line['order'], $line['product'], $line['sent'], $line['day'], $line['access'], $line['ship_to']));
+
+			if ($line['product'] === 14) {
+				$db->exec('INSERT INTO order_item_components VALUES (' . ($id + 1) . ', 12, 2, 0)');
+			}
+		}
+
+		$units = 0;
+
+		foreach (pg_preorder_sold_sql($product, '2026-11-10', array('access' => true, 'parts' => true)) as $query) {
+			$units += (int) $db->query(str_replace('GREATEST(', 'MAX(', $query))->fetchColumn();
+		}
+
+		return $units;
+	};
+
+	$waits = array('access' => PG_ACCESS_WAITS_PAYMENT);
+	$cards_sent = array('access' => PG_ACCESS_WAITS_PAYMENT_CARDS_SENT);
+	$opened = array('access' => '2026-11-03');
+
+	pg_assert_same(1, $sold(12, array($waits)), 'waits for its payment');
+	pg_assert_same(1, $sold(15, array($waits)), 'a gift card that waits');
+	pg_assert_same(1, $sold(12, array($cards_sent)), 'its cards were sent, its access waits');
+	pg_assert_same(1, $sold(12, array(array('access' => null))), 'not opened yet');
+	pg_assert_same(0, $sold(12, array($opened)), 'opened: an earlier pre-order');
+	pg_assert_same(0, $sold(12, array($waits + array('order' => 2))), 'cancelled');
+	pg_assert_same(2, $sold(12, array($waits, $opened, $cards_sent, $waits + array('order' => 2))));
+
+	pg_assert_same(2, $sold(12, array($waits + array('product' => 14))), 'two in a bundle that waits for its payment');
+	pg_assert_same(0, $sold(12, array($opened + array('product' => 14))), 'and in one that opened');
+
+	pg_assert_same(1, $sold(13, array($opened + array('ship_to' => 5))), 'a printed book nobody sent');
+	pg_assert_same(0, $sold(13, array($opened + array('ship_to' => 5, 'sent' => 1))), 'sent');
+	pg_assert_same(0, $sold(13, array($opened)), 'no parcel to wait for: a counter sale');
+	pg_assert_same(0, $sold(16, array($opened + array('ship_to' => 5))), 'its file opened');
+	pg_assert_same(1, $sold(16, array($waits + array('ship_to' => 5))), 'neither opened nor sent');
+}
+
 // How many of a product may be had: a bundle is stopped by its own limit and
 // by those of its products, whole bundles only.
 function test_preorder_limit_most()

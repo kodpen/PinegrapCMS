@@ -118,26 +118,39 @@ function pg_country_invoice_title($country, $doc_type, $tax, $number)
 }
 
 /**
+ * The sample telephone numbers of the shipped design templates: Turkey's
+ * calling code before numbers nobody has (555 000 .. .., 555 111 11 11,
+ * 212 555 01 ..), with spaces or, in a link, without. The code is the first
+ * group, the rest the second.
+ *
+ * @return string a pattern
+ */
+function pg_design_template_sample_phone_pattern()
+{
+    return '/(?<![0-9+])\+(90)(( ?)(?:555\g{3}000\g{3}[0-9]{2}\g{3}[0-9]{2}|555\g{3}111\g{3}11\g{3}11|212\g{3}555\g{3}01\g{3}[0-9]{2}))(?![0-9])/';
+}
+
+/**
  * A shipped design template in the words of the store's country: the tax row
- * says $tax_word in place of VAT, and the sample telephone numbers, written
- * with Turkey's +90, take the country's calling code. Only a whole text or
- * link of its own is changed, and the number that ends an "address · number"
- * line (the e-mails' footer), never a word inside a sentence. Pure.
+ * says $tax_word in place of VAT, where that is the whole text, and the
+ * sample telephone numbers take the country's calling code wherever they
+ * stand: a text, a line of a mail, a link, a sample record. Any other number
+ * stays as it is. Pure.
  *
  * @param mixed  $node     the template, or a part of it
  * @param string $vat      the word the template was read with (lang('VAT'))
  * @param string $tax_word the store's word
  * @param string $code     calling code, digits; '' keeps the numbers
+ * @param bool   $worded   whether $node may be the tax row's text
  * @return mixed
  */
-function pg_design_template_country_words($node, $vat, $tax_word, $code)
+function pg_design_template_country_words($node, $vat, $tax_word, $code, $worded = true)
 {
     if (is_array($node)) {
         foreach ($node as $key => $value) {
             if (is_array($value) || is_string($value)) {
-                $node[$key] = (is_string($value) && !in_array($key, array('text', 'href', 'value', 'placeholder'), true) && !is_int($key))
-                    ? $value
-                    : pg_design_template_country_words($value, $vat, $tax_word, $code);
+                $node[$key] = pg_design_template_country_words($value, $vat, $tax_word, $code,
+                    is_int($key) || in_array($key, array('text', 'href', 'value', 'placeholder'), true));
             }
         }
 
@@ -148,18 +161,14 @@ function pg_design_template_country_words($node, $vat, $tax_word, $code)
         return $node;
     }
 
-    if ($node === $vat) {
+    if ($worded && ($node === $vat)) {
         return $tax_word;
     }
 
-    if (($code !== '') && ($code !== '90')) {
-        if (preg_match('/^(.* · )?\+90(( \d+)+)\z/su', $node, $match)) {
-            return $match[1] . '+' . $code . $match[2];
-        }
-
-        if (preg_match('/^tel:\+90(\d+)\z/', $node, $match)) {
-            return 'tel:+' . $code . $match[1];
-        }
+    if (($code !== '') && ($code !== '90') && (strpos($node, '+90') !== false)) {
+        return preg_replace_callback(pg_design_template_sample_phone_pattern(), function ($match) use ($code) {
+            return '+' . $code . $match[2];
+        }, $node);
     }
 
     return $node;

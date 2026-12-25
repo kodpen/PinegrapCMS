@@ -558,20 +558,21 @@ function pg_mail_bounce_set_sql(array $columns)
 function pg_mail_bounce_withdraw_consent($key)
 {
     // The contact may hold the address with its domain in either spelling.
-    $in = pg_mail_bounce_in_list(pg_mail_bounce_spellings($key));
+    $spellings = pg_mail_bounce_spellings($key);
 
-    if ($in === '') {
+    if (!$spellings) {
         return;
     }
 
+    $of_address = pg_email_addresses_sql('email_address', $spellings);
     $contacts = db_items(
         "SELECT id
         FROM contacts
         WHERE
-            (email_address IN (" . $in . "))
+            (" . $of_address . ")
             AND (opt_in = '1')");
 
-    pg_contact_answered("email_address IN (" . $in . ")");
+    pg_contact_answered($of_address);
 
     if (!$contacts) {
         return;
@@ -581,7 +582,7 @@ function pg_mail_bounce_withdraw_consent($key)
         "UPDATE contacts
         SET opt_in = '0'" . pg_contact_answered_sql() . "
         WHERE
-            (email_address IN (" . $in . "))
+            (" . $of_address . ")
             AND (opt_in = '1')");
 
     if (!function_exists('pg_consent_log_ready') || !pg_consent_log_ready()) {

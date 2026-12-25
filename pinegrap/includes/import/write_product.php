@@ -12,6 +12,9 @@
  * - Brand goes to the product's brand, a barcode to its barcode when the
  *   site uses barcodes; a cost is not kept: a product's cost is worked out
  *   by Accounting from purchase invoices (erp_product_costs).
+ * - Tax, shipping, gift card and back order are the file's own where the
+ *   reader says them, else what a new product starts with; a tax class this
+ *   site keeps no rate for is a note.
  * - Categories become browse product groups under the mapped group, found by
  *   name under their parent first; attributes and their options are found
  *   by name and made when missing.
@@ -140,10 +143,20 @@ function pg_import_write_product($item, $import)
     if (($data['type'] === 'variable') && (count($variants) === 1)) {
         $only = $variants[0];
         $data = array_merge($data, array('sku' => $only['sku'], 'price' => $only['price'], 'compare_at' => $only['compare_at'], 'stock' => $only['stock'], 'barcode' => (string) ($only['barcode'] ?? ''),
-            'weight' => $only['weight'], 'length' => $only['length'], 'width' => $only['width'], 'height' => $only['height']));
+            'weight' => $only['weight'], 'length' => $only['length'], 'width' => $only['width'], 'height' => $only['height']),
+            array_intersect_key($only, array_flip(array('taxable', 'tax_class', 'shippable', 'backorder'))));
         $images = array_merge(pg_import_product_images($import, $related, $only['images'], $notes), $images);
         $variants = array();
     }
+
+    $kept = pg_product_tax_class_drawn() ? array('reduced', 'zero') : array();
+    $notes = array_merge($notes, pg_import_product_kind_notes($data, $variants, $kept, defined('ECOMMERCE_GIFT_CARD') && ECOMMERCE_GIFT_CARD));
+
+    foreach ($variants as $index => $variant) {
+        $variants[$index]['tax_class'] = pg_import_product_tax_class($variant, $kept);
+    }
+
+    $data['tax_class'] = pg_import_product_tax_class($data, $kept);
 
     if (!$variants) {
         $row = pg_import_product_row($data, $user_id);
@@ -285,9 +298,8 @@ function pg_import_product_measure_cells($data)
 
 /**
  * The product columns of a simple product item, the starting row the
- * Workspace and the external API write, then the item's own; an item with
- * shippable false (a service) is not shipped. Pure but for the decimal cell
- * reader of the product import.
+ * Workspace and the external API write, then the item's own. Pure but for
+ * the decimal cell reader of the product import.
  *
  * @param array $data
  * @param int   $user_id
@@ -308,11 +320,94 @@ function pg_import_product_row($data, $user_id)
         'inventory' => $tracked ? '1' : '0', 'inventory_quantity' => $tracked ? (int) $data['stock'] : 0,
     );
 
-    if (array_key_exists('shippable', $data) && !$data['shippable']) {
-        $row['shippable'] = '0';
+    foreach (array('title' => 255, 'meta_description' => 255) as $column => $length) {
+        $row[$column] = mb_substr(trim(strip_tags((string) ($data[$column] ?? ''))), 0, $length);
     }
 
-    return array_merge(pg_new_product_row($user_id), $row);
+    $gift_card = !empty($data['gift_card']);
+
+    if ($gift_card) {
+        $defaults = pg_new_product_defaults(true);
+        $row['gift_card'] = '1';
+        $row['taxable'] = $defaults['taxable'] ? '1' : '0';
+        $row['shippable'] = $defaults['shippable'] ? '1' : '0';
+    }
+
+    return array_merge(pg_new_product_row($user_id), $row, pg_import_product_kind_cells($data));
+}
+
+/**
+ * The columns an item or one of its variations says for itself: taxable,
+ * shippable and backorder (true or false in the item; left out or null when
+ * the file does not say) and a tax class kept here. Pure.
+ *
+ * @param array $data
+ * @return array<string,string>
+ */
+function pg_import_product_kind_cells($data)
+{
+    $cells = array();
+
+    foreach (array('taxable', 'shippable', 'backorder') as $column) {
+        if (isset($data[$column])) {
+            $cells[$column] = $data[$column] ? '1' : '0';
+        }
+    }
+
+    if (in_array($data['tax_class'] ?? '', array('reduced', 'zero'), true)) {
+        $cells['tax_class'] = $data['tax_class'];
+    }
+
+    return $cells;
+}
+
+/**
+ * The rate class (products.tax_class) of an item's tax class as the old shop
+ * names it, '' for one this site does not keep: WooCommerce's own two extra
+ * classes are reduced-rate and zero-rate. Pure.
+ *
+ * @param array    $data
+ * @param string[] $kept the classes this site keeps, none while it has no Rate Class field
+ * @return string
+ */
+function pg_import_product_tax_class($data, $kept)
+{
+    $class = preg_replace('/-rate$/', '', str_replace(' ', '-', mb_strtolower(trim((string) ($data['tax_class'] ?? '')))));
+
+    return in_array($class, $kept, true) ? $class : '';
+}
+
+/**
+ * What the report says of a product's tax class and gift card. Pure.
+ *
+ * @param array    $data
+ * @param array[]  $variants      the variations written, none for a simple product
+ * @param string[] $kept          pg_import_product_tax_class()
+ * @param bool     $gift_cards_on Gift Cards are on in Site Settings
+ * @return string[]
+ */
+function pg_import_product_kind_notes($data, $variants, $kept, $gift_cards_on)
+{
+    $notes = array();
+    $lost = array();
+
+    foreach ($variants ?: array($data) as $row) {
+        $class = trim((string) ($row['tax_class'] ?? ''));
+
+        if (($class !== '') && (($row['taxable'] ?? true) !== false) && (pg_import_product_tax_class($row, $kept) === '')) {
+            $lost[$class] = $class;
+        }
+    }
+
+    if ($lost) {
+        $notes[] = lang(array('string' => 'Its tax class or tax code ({var:1}) is not carried over: check Tax Rate (%) on the product.', 'vars' => array(implode(', ', $lost))));
+    }
+
+    if (!empty($data['gift_card']) && !$gift_cards_on) {
+        $notes[] = lang('It is a gift card, and gift cards are turned off in Site Settings: turn them on before it is sold.');
+    }
+
+    return $notes;
 }
 
 /**
@@ -330,6 +425,8 @@ function pg_import_product_row($data, $user_id)
 function pg_import_product_variant_set($data, $variants, $pairs, $parent_id, $images, $user_id)
 {
     $common = pg_import_product_row($data, $user_id);
+    $common_title = $common['title'];
+    $common_description = $common['meta_description'];
 
     foreach (array('name', 'short_description', 'price', 'inventory', 'inventory_quantity', 'gtin', 'full_description', 'details', 'title', 'meta_description') as $own) {
         unset($common[$own]);
@@ -353,7 +450,7 @@ function pg_import_product_variant_set($data, $variants, $pairs, $parent_id, $im
             'recurring'          => array(),
             'gtin'               => '',
             'barcode'            => '',
-        ) + pg_import_product_measure_cells($variant);
+        ) + pg_import_product_measure_cells($variant) + pg_import_product_kind_cells($variant);
 
         foreach ($pairs[$index] as $pair) {
             $axes[$pair['attribute_id']] = array('id' => $pair['attribute_id'], 'default_option_id' => 0);
@@ -371,8 +468,8 @@ function pg_import_product_variant_set($data, $variants, $pairs, $parent_id, $im
         'enabled'           => !empty($data['enabled']),
         'keywords'          => (string) $data['keywords'],
         'images'            => array_values($images),
-        'title'             => '',
-        'meta_description'  => '',
+        'title'             => $common_title,
+        'meta_description'  => $common_description,
         'attribute_meta'    => array_values($axes),
         'common'            => $common,
         'zone_ids'          => array(),
@@ -550,7 +647,8 @@ function pg_import_product_option($axis, $value, $user_id)
 /**
  * The barcode of a made product, kept where the product screen keeps it
  * (product_barcodes) when this site uses barcodes; a code that does not fit
- * the site's barcode type or another product holds is a note.
+ * the site's barcode type or another product holds is a note. A site without
+ * barcodes keeps an EAN or UPC as the product's GTIN.
  *
  * @param int      $product_id
  * @param string   $barcode
@@ -560,7 +658,17 @@ function pg_import_product_barcode($product_id, $barcode, &$notes)
 {
     $barcode = trim((string) $barcode);
 
-    if (($barcode === '') || !defined('BARCODE_ENABLED') || !BARCODE_ENABLED) {
+    if ($barcode === '') {
+        return;
+    }
+
+    if (!defined('BARCODE_ENABLED') || !BARCODE_ENABLED) {
+        $gtin = pg_product_feed_gtin($barcode);
+
+        if ($gtin !== '') {
+            db("UPDATE products SET gtin = '" . e($gtin) . "' WHERE id = '" . (int) $product_id . "'");
+        }
+
         return;
     }
 

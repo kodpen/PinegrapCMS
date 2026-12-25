@@ -387,7 +387,8 @@ function erp_storefront_paid_ids($rows)
  * The ledger's position without what the invoices of paid orders still ask
  * for: the customer has paid that, only its receipt is not written yet. Money
  * the account holds unallocated may be that very receipt and is in the
- * position already, so in each currency it is set against them first. Pure.
+ * position already, so in each currency it is set against them first. The base
+ * currency part is the ledger's (open_ledger), as the position is. Pure.
  *
  * @param array $position  From erp_reconciliation_balance()
  * @param array $paid      erp_aging_invoices() rows of paid orders
@@ -401,7 +402,7 @@ function erp_storefront_paid_orders_off($position, $paid, $held)
     foreach ($paid as $row) {
         $code = erp_fx_money_currency($row);
         $open[$code]['amount'] = ($open[$code]['amount'] ?? 0) + (int) $row['open'];
-        $open[$code]['base'] = ($open[$code]['base'] ?? 0) + (int) $row['open_base'];
+        $open[$code]['base'] = ($open[$code]['base'] ?? 0) + (int) ($row['open_ledger'] ?? $row['open_base']);
     }
 
     foreach ($open as $code => $sum) {

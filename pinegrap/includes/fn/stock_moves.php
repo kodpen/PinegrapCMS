@@ -273,9 +273,9 @@ function pg_stock_transfer_ref($product_id, $from_id, $to_id, $now)
  * Move $quantity units of a product from one location to another: two
  * pg_stock_change() calls in one transaction, so both rows change or
  * neither does. The product's total is the same afterwards, so nothing is
- * announced and no marketplace is queued (they read the total); only the
- * bundles it is in are worked out again, whose stock is what one location
- * can give. Between a
+ * announced; what one location can give is another than before, so the
+ * bundles it is in, the marketplaces, the stored pages and a system that asks
+ * for products changed since are told (pg_stock_web_moved()). Between a
  * location closed to sale and an open one the total changes, and the change
  * is announced as any other. An order that waits at the receiving location
  * takes its units first; one announcement follows, with what is left.
@@ -377,7 +377,7 @@ function pg_stock_transfer($product_id, $from_id, $to_id, $quantity, $note = '',
             'quantity' => (int) $open['after'],
         ));
     } else {
-        pg_bundle_refresh_for($product_id);
+        pg_stock_web_moved($product_id);
     }
 
     return array('ok' => true, 'error' => '', 'ref' => $ref, 'from' => $taken, 'to' => $given);
@@ -1008,11 +1008,7 @@ function pg_stock_move_list_source($user, $params)
 
     $state = pg_list_state('view_stock_moves', pg_list_table_sort_columns(pg_list_table_columns($columns)), array('sort' => 'created', 'order' => 'desc'));
     $labels = pg_stock_move_reason_labels();
-    $names = array();
-
-    foreach ($locations as $location) {
-        $names[(int) $location['id']] = (string) $location['name'];
-    }
+    $names = pg_stock_move_location_names($locations);
 
     return pg_list_table_source(array(
         'list' => 'view_stock_moves',
@@ -1142,12 +1138,30 @@ function pg_stock_move_ref_cell($ref, array $refs)
 }
 
 /**
+ * The locations' names as the history writes them: one closed to sale says
+ * so, as its units are in no total. Pure but for the word.
+ *
+ * @param array $locations pg_stock_locations()
+ * @return array location id => plain text
+ */
+function pg_stock_move_location_names(array $locations)
+{
+    $names = array();
+
+    foreach ($locations as $location) {
+        $names[(int) $location['id']] = (string) $location['name'] . (pg_stock_location_is_closed($location) ? ' (' . lang('Closed to sale') . ')' : '');
+    }
+
+    return $names;
+}
+
+/**
  * One line of the history. The date, the change and the quantity after
  * carry their values for "Export this view to Excel".
  *
  * @param array $record a record of pg_stock_move_list_source()'s read
  * @param array $labels pg_stock_move_reason_labels()
- * @param array $names  location id => name
+ * @param array $names  pg_stock_move_location_names()
  * @param array $refs   pg_stock_move_refs()
  * @return array array('id', 'class', 'cells')
  */
@@ -1204,20 +1218,14 @@ function pg_stock_product_moves_card($product_id)
         return '';
     }
 
-    $names = array();
-    $labels_of = array();
-
-    foreach (pg_stock_locations() as $location) {
-        $names[(int) $location['id']] = (string) $location['name'];
-        $labels_of[(int) $location['id']] = (string) $location['name'] . (pg_stock_location_is_closed($location) ? ' (' . lang('Closed to sale') . ')' : '');
-    }
+    $names = pg_stock_move_location_names(pg_stock_locations());
 
     $labels = pg_stock_move_reason_labels();
     $rows = '';
     $stock = '';
 
     foreach (pg_stock_rows($product_id) as $location_id => $quantity) {
-        $stock .= '<li class="d-flex justify-content-between gap-3"><span class="text-break">' . h(isset($labels_of[$location_id]) ? $labels_of[$location_id] : '#' . $location_id) . '</span><span>' . (int) $quantity . '</span></li>';
+        $stock .= '<li class="d-flex justify-content-between gap-3"><span class="text-break">' . h(isset($names[$location_id]) ? $names[$location_id] : '#' . $location_id) . '</span><span>' . (int) $quantity . '</span></li>';
     }
 
     $moves = db_items(

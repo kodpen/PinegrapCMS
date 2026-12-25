@@ -465,6 +465,12 @@ $account_widgets = array(
                                 $link(lang('My Bookings'), '{{page:my_bookings}}', 'btn btn-outline-primary px-4'),
                                 $link(lang('My Room Bookings'), '{{page:my_room_bookings}}', 'btn btn-outline-primary px-4'),
                             )),
+                        // The free times booked online: they are bookings, not
+                        // requests, so the lists of the requests leave them out.
+                        $heading('h2', lang('My Booked Times'), 'h5 fw-semibold mb-3', $show_when('has_bookings')),
+                        $el('div', 'mb-4', lang('My Booked Times'), array(
+                            $el('div', '', lang('Appointments'), array(), array('_bindings' => array('section' => 'bookings'))),
+                        ), $show_when('has_bookings')),
                         // A volunteer's shifts, once a volunteer programme
                         // has taken them on.
                         $el('div', 'mb-4', lang('My Shifts'), array(

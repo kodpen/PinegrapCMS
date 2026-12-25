@@ -4945,9 +4945,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         if ($comments_file_field_on) {
                             // A review takes a photo only.
                             $file_label = $review_photo_thread ? lang('Add a Photo') : lang('Attach a File');
+                            require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
+                            $file_takes = pg_file_box_for_comment($review_photo_thread);
+                            $file_attributes = pg_file_box_attributes($file_takes, 'comment_file');
                             $output_file_attachment_field = $cm_bs
-                                ? '<div class="mb-3"><label class="file_upload_label form-label" for="comment_file">' . $file_label . '</label>' . $liveform->output_field(array('type'=>'file', 'name'=>'file', 'id'=>'comment_file', 'class'=>$cm_file)) . '</div>'
-                                : '<div style="margin-bottom: 1em"><label class="file_upload_label" for="comment_file" style="' . $comment_label_style . '">' . $file_label . ': </label>' . $liveform->output_field(array('type'=>'file', 'name'=>'file', 'id'=>'comment_file', 'class'=>'software_input_file')) . '</div>';
+                                ? '<div class="mb-3"><label class="file_upload_label form-label" for="comment_file">' . $file_label . '</label>' . $liveform->output_field(array('type'=>'file', 'name'=>'file', 'id'=>'comment_file', 'class'=>$cm_file) + $file_attributes) . pg_file_box_line_html($file_takes, 'comment_file') . '</div>'
+                                : '<div style="margin-bottom: 1em"><label class="file_upload_label" for="comment_file" style="' . $comment_label_style . '">' . $file_label . ': </label>' . $liveform->output_field(array('type'=>'file', 'name'=>'file', 'id'=>'comment_file', 'class'=>'software_input_file') + $file_attributes) . pg_file_box_line_html($file_takes, 'comment_file') . '</div>';
 						}
                         
                         $output_publish = '';
@@ -4980,7 +4983,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                     $month_and_day_format = 'j/n';
                                 }
 
-                                $liveform->assign_field_value('publish_date_and_time', date($month_and_day_format . '/Y g:i A', time() + 3600));
+                                $liveform->assign_field_value('publish_date_and_time', date($month_and_day_format . '/Y ' . pg_time_format_code(), time() + 3600));
 
                                 $liveform->assign_field_value('publish_cancel', '1');
                             }
@@ -5820,6 +5823,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // e-mail.
     if (!$email && function_exists('pg_site_datetime_inject')) {
         $content = pg_site_datetime_inject($content);
+    }
+
+    // The check of a chosen file at a file box, for a page that draws one.
+    if (!$email && (strpos($content, ' data-pg-file-box="') !== false)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
+        $content = pg_file_box_inject($content);
     }
 
     $item = array();
