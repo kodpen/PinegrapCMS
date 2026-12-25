@@ -1,6 +1,6 @@
 ---
 name: personal-data-erasure
-description: privacy_erase.php (#1706): erasing one person after a dry run; whose records are taken, what is deleted and what is kept with personal fields replaced, the checks, the audit lines
+description: privacy_erase.php (#1706): erasing one person after a dry run; whose records are taken, what is deleted, what stays with personal fields replaced, the checks, the audit line
 ---
 
 ## What is it?
