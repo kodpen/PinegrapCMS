@@ -551,6 +551,7 @@ function test_drawing_3d_layer_joined()
 	$parts = pg_image_editor_parts();
 
 	pg_assert_true(array_search('shadow', $parts, true) < array_search('drawing3d', $parts, true));
+	pg_assert_same(lang('Picture frame'), pg_image_editor_strings()['layer_frame'] ?? null, 'a cropped drawing\'s panel names what is selected');
 	pg_assert_contains("'fileName', 'drawing3d'];", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_model.js'), 'a slide keeps its picture a picture');
 	pg_assert_contains("['drawing3d']);", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_template_fill.php'), 'a template filled with another picture');
 }

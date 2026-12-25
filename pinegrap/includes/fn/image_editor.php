@@ -9639,6 +9639,8 @@ function pg_image_editor_strings_looks()
 function pg_image_editor_strings_frames()
 {
     return pg_image_editor_strings_layouts() + pg_image_editor_strings_devices() + array(
+        // The panel's title over a selected frame.
+        'layer_frame'       => lang('Picture frame'),
         'elementSet_frames' => lang('Picture frames'),
         'frameCircle'       => lang('Circle'),
         'frameRounded'      => lang('Rounded square'),
