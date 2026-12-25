@@ -1,6 +1,6 @@
 ---
 name: preorder-limit
-description: "How many may be pre-ordered" (products.preorder_limit): what counts as sold on pre-order, how the last piece goes to one buyer, who asks how many are left, what a full one says
+description: "How many may be pre-ordered" (products.preorder_limit): what counts as sold on pre-order (an unpaid order too), how the last piece goes to one buyer, who asks how many are left, what a full one says
 module: preorder
 ---
 
@@ -14,6 +14,10 @@ module: preorder
 - A cancelled order and a returned unit give their place back.
 - A line whose own day has passed AND that was sent (or whose access opened) belongs to an earlier pre-order: a date moved later keeps the unsent lines counted, and a second pre-order after everything was sent starts empty.
 - Left as it is: a second pre-order started before the first one's day still counts the sent lines; a line sent after its old day, while the date was moved, stops counting.
+
+## Does an order that is not paid yet keep its place?
+- Yes, also after its day: a line whose access or gift card waits for the payment (`access-opens-when-paid.md`) was not handed over. `order_items.access_from` holds a mark there, not a day, so "access opened" is asked with `pg_order_paid_access_waits_sql()`, never with `IS NOT NULL` alone.
+- Symptom: a shop that moved the day of a full pre-order on, on or after the day, saw "Pre-ordered so far" without the unpaid orders, and sold their pieces again.
 
 ## Who asks how many are left?
 - `pg_preorder_left_now($product_id, $order_id)`: limit less sold less what other checkouts are paying for; null is no limit.
