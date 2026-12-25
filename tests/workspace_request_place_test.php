@@ -170,9 +170,10 @@ function workspace_request_place_run($scenario)
 		'messages.php'       => array('ws_message', 'ws_item_of'),
 		'agent_wait.php'     => array('ws_agent_waited_of'),
 		'refs.php'           => array('ws_rows_as_read'),
+		'change_scopes.php'  => array('ws_change_kind_read', 'ws_change_named_kinds'),
 		'agent_shown.php'    => array('ws_agent_request_parse'),
 		'assistant_talk_told.php' => array('ws_talk_asker_reads'),
-		'ai.php'             => array('ws_ai_finish_fail'),
+		'ai.php'             => array('ws_ai_finish_fail', 'ws_ai_type_scope'),
 		'delegation.php'     => array('ws_task_delegation_told'),
 		'api_claude.php'     => array('ws_api_claude_request_present'),
 	) as $file => $names) {
