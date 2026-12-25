@@ -1479,13 +1479,14 @@ function pg_sw_record_view_seen($form_id = null, $page_id = null)
 
 // Whether a registered record view counts: a record and a page, a GET
 // (link checkers' HEAD and form posts are not reads) and a person, not an
-// automated client (pg_request_is_automated()).
+// automated client (pg_request_is_automated()) nor staff who act as a
+// customer.
 function pg_sw_should_count_record_view($seen, $method, $automated)
 {
     if (!is_array($seen) || empty($seen['form_id']) || empty($seen['page_id'])) return false;
     if ((int)$seen['form_id'] <= 0 || (int)$seen['page_id'] <= 0) return false;
     if (strtoupper((string)$method) !== 'GET') return false;
-    return !$automated;
+    return !$automated && !pg_consent_staff_session($_SESSION['software'] ?? null);
 }
 
 // Query parameter names a list filter may not read its value from: the

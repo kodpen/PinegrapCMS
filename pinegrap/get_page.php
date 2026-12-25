@@ -3381,7 +3381,8 @@ if (function_exists('pg_sw_record_staff_preview_inject') && $rendered_html_page)
 }
 
 // The real-user speed beacon (includes/fn/page_vitals.php): only on the page a
-// visitor sees, never to staff, the panel's preview or a background render.
+// visitor sees, never to staff (also while they act as a customer: the beacon
+// itself opens no session), the panel's preview or a background render.
 // Before the page cache, so the stored copy measures its visits too.
 if (function_exists('pg_vitals_beacon_inject')) {
 	$content = pg_vitals_beacon_inject($content, $page_id, array(
@@ -3389,7 +3390,8 @@ if (function_exists('pg_vitals_beacon_inject')) {
 		'toolbar' => $toolbar,
 		'panel_preview' => $pg_panel_preview,
 		'background' => pg_seo_rendering(),
-		'staff' => isset($user) && is_array($user) && ((int) $user['role'] < 3),
+		'staff' => (isset($user) && is_array($user) && ((int) $user['role'] < 3))
+			|| pg_consent_staff_session($_SESSION['software'] ?? null),
 	));
 }
 

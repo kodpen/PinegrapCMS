@@ -66,7 +66,7 @@ function test_staff_session_tags_no_marked_script()
 		foreach (array('staff', 'ghost') as $who) {
 			$scripts = staff_session_tags_ran($who, $notice)['marked_scripts'];
 
-			pg_assert_false($scripts['held'], $who . ': a held pixel is left out');
+			pg_assert_false($scripts['held'], $who . ': a held pixel never starts');
 			pg_assert_false($scripts['to_run'], $who . ': one marked but written to run too');
 		}
 
@@ -74,6 +74,14 @@ function test_staff_session_tags_no_marked_script()
 
 		pg_assert_true($scripts['held'] && $scripts['to_run'], 'a visitor gets both');
 	}
+}
+
+// Google tags the site pasted start as denied, whatever the browser stored.
+function test_staff_session_tags_google_default_is_denied()
+{
+	pg_assert_true(staff_session_tags_ran('staff')['marked_scripts']['denied'], 'staff');
+	pg_assert_false(staff_session_tags_ran('visitor')['marked_scripts']['denied'], 'a visitor who said yes');
+	pg_assert_false(staff_session_tags_ran('staff', false)['marked_scripts']['mark'], 'nothing of the mark is left without the notice');
 }
 
 function test_staff_session_tags_page_and_notice_stay()

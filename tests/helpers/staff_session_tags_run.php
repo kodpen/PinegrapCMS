@@ -7,7 +7,7 @@
  * and prints as JSON what each did. A process of its own, because the test
  * runner has the real db_*() and the constants are the session's.
  *
- * Usage:  php staff_session_tags_run.php visitor|member|staff|ghost|panel [notice off: 0]
+ * Usage:  php staff_session_tags_run.php visitor|member|staff|ghost|panel [0 for the notice off]
  *
  * Not a test file.
  *
@@ -205,8 +205,10 @@ $pasted = str_replace('<p>Text</p>', '<p>Text</p>'
 	. '<iframe data-pg-consent="marketing" data-pg-consent-name="Player" src="https://player.example/1"></iframe>', $whole);
 $finished = pg_consent_finish(pg_consent_inject($pasted));
 $out['marked_scripts'] = array(
-	'held'    => strpos($finished, 'held_pixel()') !== false,
+	'held'    => preg_match('/<script[^>]*data-pg-consent="marketing"[^>]*>held_pixel/', $finished) === 1,
 	'to_run'  => strpos($finished, 'counter.example') !== false,
+	'denied'  => (strpos($finished, '"analytics_storage":"denied"') !== false) && (strpos($finished, '"granted"') === false),
+	'mark'    => strpos($finished, '<!--pg-consent-') !== false,
 	'listed'  => (strpos($finished, 'Held Pixel</') !== false) && (strpos($finished, 'Live Counter</') !== false),
 	'notice'  => strpos($finished, 'id="pg-cc"') !== false,
 	'unmarked' => strpos($finished, '<script>chat_box();</script>') !== false,
