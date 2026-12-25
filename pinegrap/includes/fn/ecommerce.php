@@ -11022,44 +11022,7 @@ function pg_visitor_money_text($base_amount, $symbol = null)
  */
 function pg_parse_amount($value)
 {
-    $value = trim(str_replace(array("\u{00A0}", ' '), '', (string) $value));
-    $negative = (strpos($value, '-') === 0);
-    $value = preg_replace('/[^0-9.,]/', '', $value);
-    if ($value === '') return 0.0;
-
-    $last_dot   = strrpos($value, '.');
-    $last_comma = strrpos($value, ',');
-
-    if (($last_dot !== false) && ($last_comma !== false)) {
-        $decimal = ($last_dot > $last_comma) ? '.' : ',';
-    } else {
-        $sep = ($last_dot !== false) ? '.' : (($last_comma !== false) ? ',' : '');
-        if ($sep === '') {
-            $decimal = '';
-        } elseif (substr_count($value, $sep) > 1) {
-            $decimal = '';
-        } else {
-            $after = strlen($value) - strrpos($value, $sep) - 1;
-            $before = substr($value, 0, strrpos($value, $sep));
-            if (($after === 3) && preg_match('/^[1-9][0-9]{0,2}$/', $before)) {
-                $s = pg_number_separators();
-                $decimal = ($s['decimal'] === $sep) ? $sep : '';
-            } else {
-                $decimal = $sep;
-            }
-        }
-    }
-
-    if ($decimal === '') {
-        $number = str_replace(array('.', ','), '', $value);
-    } else {
-        $pos = strrpos($value, $decimal);
-        $number = str_replace(array('.', ','), '', substr($value, 0, $pos)) . '.'
-                . str_replace(array('.', ','), '', substr($value, $pos + 1));
-    }
-
-    $number = (float) $number;
-    return $negative ? -$number : $number;
+    return (float) pg_amount_typed_figure($value);
 }
 
 /**
@@ -11163,7 +11126,7 @@ function pg_normalize_amount($value)
 /**
  * What the storefront scripts need to write money the same way: a data
  * attribute value (JSON) with the separators, the visitor's symbol and how
- * many decimals a whole amount prints with (pg_currency_decimals()) in the
+ * many decimals a whole amount prints with (pg_currency_written_decimals()) in the
  * visitor's currency and in the base one. "whole" is true when a converted
  * amount is shown in whole units (pg_money_converted()).
  *
@@ -11184,12 +11147,12 @@ function pg_money_format_json()
         'symbol'    => $symbol,
         'suffix'    => defined('VISITOR_CURRENCY_CODE_FOR_OUTPUT') ? VISITOR_CURRENCY_CODE_FOR_OUTPUT : '',
         'rate'      => pg_visitor_amount(1),
-        'decimals'  => pg_currency_decimals($code),
+        'decimals'  => pg_currency_written_decimals($code),
         'whole'     => (pg_currency_decimals($code) === 0) && pg_money_converts(),
         'base'      => array(
             'symbol'   => pg_plain_text_currency_symbol(defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : ''),
             'code'     => $base,
-            'decimals' => pg_currency_decimals($base),
+            'decimals' => pg_currency_written_decimals($base),
         ),
     ), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
 }

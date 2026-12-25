@@ -3380,6 +3380,7 @@
     "{var:1}. The renewal order was written.": "{var:1}. Yenileme siparişi oluşturuldu.",
     "{var:1}. The subscription no longer waits for this payment and no renewal order holds it: nothing was written. Check the payment on {var:2}'s own screen and refund it if it is not owed.": "{var:1}. Abonelik artık bu ödemeyi beklemiyor ve onu tutan bir yenileme siparişi yok: hiçbir şey yazılmadı. Ödemeyi {var:2} ekranında kontrol edin, borç değilse iade edin.",
     "{var:1}: New": "{var:1}: Yeni",
+    "{var:1}: Pinegrap keeps {var:2} amounts to two decimals: enter {var:3}, not {var:4}.": "{var:1}: Pinegrap {var:2} tutarlarını iki ondalık basamakla tutar: {var:4} değil, {var:3} girin.",
     "{var:1}: a buyer of this bundle does not get what the product gives when it is sold alone ({var:2}). Give it to them yourself.": "{var:1}: ürün tek başına satıldığında verilen {var:2}, bu paketi alan müşteriye kendiliğinden verilmez. Müşteriye siz verin.",
     "{var:1}: a value of its own for each of {var:2} records ({var:3})": "{var:1}: {var:2} kaydın her birine kendi değeri ({var:3})",
     "{var:1}: a visitor fills in": "{var:1}: ziyaretçi doldurur",

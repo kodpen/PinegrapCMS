@@ -2326,9 +2326,8 @@ function _pg_privacy_export_order_currency($row, $base)
 function _pg_privacy_export_money($amount, $currency)
 {
     $amount = round((float) $amount);
-    $decimals = (fmod($amount, 100) == 0) ? pg_currency_decimals($currency) : 2;
 
-    return trim(pg_format_number($amount / 100, $decimals) . ' ' . $currency);
+    return trim(pg_format_number($amount / 100, pg_money_decimals($amount / 100, $currency)) . ' ' . $currency);
 }
 
 /**

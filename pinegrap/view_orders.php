@@ -1111,7 +1111,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
         'totals'   => array_values($spark_totals),
         // The tooltip draws on the canvas, which shows an entity as it is.
         'currency' => html_entity_decode(BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
-        'decimals' => pg_currency_decimals(BASE_CURRENCY_CODE),
+        'decimals' => pg_currency_written_decimals(BASE_CURRENCY_CODE),
     );
 
     // One figure of the strip: its label, the value and, at its right, the
@@ -1476,7 +1476,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                 return getComputedStyle(probe).color || fallback;
             };
             var locale = document.documentElement.lang || undefined;
-            var money = function (value) { var decimals = (data.decimals === 0 && Number(value) % 1 === 0) ? 0 : 2; return data.currency + Number(value).toLocaleString(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }); };
+            var money = function (value) { var decimals = (data.decimals === 0 && Number(value) % 1 !== 0) ? 2 : data.decimals; return data.currency + Number(value).toLocaleString(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }); };
             var count = function (value) { return Number(value).toLocaleString(locale); };
             var primary = color("--pg-primary", "#0d6efd");
             var spark = function (id, type, values, format) {

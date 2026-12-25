@@ -35384,7 +35384,10 @@
     // other one groups thousands; a lone mark with three digits after it
     // groups them in an amount or a whole number, as /price and /stock read
     // it, and is the decimal mark of a measure (0,125). Pure.
-    function typedNumber(text, kind) {
+    // thousandths: of an amount in a currency written with three decimals, the
+    // site's decimal mark, which tells "1.250" from a thousand and more; the
+    // third decimal must be 0 (pg_amount_typed_figure()).
+    function typedNumber(text, kind, thousandths) {
         text = String(text === null || text === undefined ? '' : text).trim();
 
         if (text === '') {
@@ -35393,6 +35396,19 @@
 
         if (!/^\d[\d.,]*$/.test(text)) {
             return null;
+        }
+
+        if (kind === 'money' && thousandths && /[.,]\d{3}$/.test(text)) {
+            var sign = text.charAt(text.length - 4);
+            var before = text.slice(0, -4);
+
+            if (before.indexOf(sign) === -1 && (sign === thousandths.decimal || !/^[1-9]\d{0,2}$/.test(before))) {
+                if (text.slice(-1) !== '0') {
+                    return null;
+                }
+
+                text = text.slice(0, -1);
+            }
         }
 
         var at = Math.max(text.lastIndexOf(','), text.lastIndexOf('.'));
@@ -35439,7 +35455,7 @@
 
         inputs[name].focus();
 
-        return t('qe_unread', metas[name].label);
+        return t('qe_unread', metas[name].label) + (metas[name].thousandths ? ' ' + metas[name].thousandths.note : '');
     }
 
     // A value of a field, by the kind of value the field holds.
@@ -35521,7 +35537,7 @@
         input.classList.add('ws-sa-value');
         input.read = function () {
             if (meta.kind === 'money') {
-                var units = typedNumber(input.value, 'money');
+                var units = typedNumber(input.value, 'money', meta.thousandths);
                 return units ? Math.round(parseFloat(units) * 100) : '';
             }
 
@@ -35545,7 +35561,7 @@
         // no number, a date typed half? Its value would read as empty.
         input.unread = function () {
             if (meta.kind === 'int' || meta.kind === 'money' || meta.kind === 'decimal') {
-                return typedNumber(input.value, meta.kind) === null;
+                return typedNumber(input.value, meta.kind, meta.thousandths) === null;
             }
 
             return !!(input.validity && input.validity.badInput);

@@ -369,7 +369,7 @@ function erp_settings_remainder_fields()
                         <div class="row g-5">
                             <div class="col-12 sm:col-6">
                                 <label class="form-label" for="erp_remainder_limit">' . h(lang(array('string' => 'Largest remainder that may be closed ({var:1})', 'vars' => $currency))) . '</label>
-                                <input type="text" class="form-control text-end" id="erp_remainder_limit" name="erp_remainder_limit" value="' . (($limit > 0) ? h(erp_remainder_limit_text($limit, $currency, erp_number_separators())) : '') . '" inputmode="' . ((erp_remainder_decimals($currency) === 0) ? 'numeric' : 'decimal') . '" placeholder="0" autocomplete="off" aria-describedby="erp_remainder_limit_help" />
+                                <input type="text" class="form-control text-end" id="erp_remainder_limit" name="erp_remainder_limit" value="' . (($limit > 0) ? h(erp_remainder_limit_text($limit, $currency, erp_number_separators())) : '') . '" inputmode="' . ((pg_currency_written_decimals($currency) === 0) ? 'numeric' : 'decimal') . '" placeholder="0" autocomplete="off" aria-describedby="erp_remainder_limit_help" />
                                 <div class="form-text" id="erp_remainder_limit_help">' . lang('Empty or 0: the button is not shown.') . '</div>
                             </div>
                         </div>';

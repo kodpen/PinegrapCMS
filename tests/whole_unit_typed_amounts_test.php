@@ -283,8 +283,9 @@ $out = array(
 	pg_assert_same(array('prices' => array('price' => 1999, 'extra_shipping_cost' => 2000), 'refused' => false, 'too_large' => false, 'rounded' => false), $got['import']);
 }
 
-// A currency with three decimals is kept in hundredths like the others: it is
-// refused nothing for its decimals.
+// A currency with three decimals is kept in hundredths like the others: two
+// decimals are taken and the box shows three
+// (three_decimal_currencies_test.php).
 function test_whole_typed_three_decimals_are_not_refused()
 {
 	$got = whole_typed_test_shop('KWD', 'require_once PG_FUNCTIONS_DIR . "/product_builder.php";
@@ -298,7 +299,7 @@ $out = array(
 		return;
 	}
 
-	pg_assert_same(array('cents' => '', 'typed' => '', 'box' => '1.25'), str_replace(',', '.', $got));
+	pg_assert_same(array('cents' => '', 'typed' => '', 'box' => '1.250'), str_replace(',', '.', $got));
 }
 
 function test_whole_typed_refund_screens_ask_in_the_order_currency()
