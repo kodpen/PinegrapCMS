@@ -328,7 +328,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $order = db_item(
     "SELECT id, order_number, status, payment_method, order_date, user_id, contact_id,
         billing_first_name, billing_last_name, billing_company, billing_email_address, billing_phone_number"
-        . (pg_order_charged_ready() ? ', charged_currency' : '') . "
+        . (pg_order_charged_ready() ? ', charged_currency' : '')
+        . (pg_schema_has('orders', 'erp_on_account') ? ', erp_on_account' : '') . ", refunded_amount
     FROM orders
     WHERE id = '" . (int) $return['order_id'] . "'");
 
@@ -829,7 +830,9 @@ if (((int) $return['refunded_at'] > 0) && array_key_exists('refund_method', $ret
     if (($refund_method === 'manual') && ((int) $return['refund_amount'] === 0)) {
         $output_refund = '
                         <div class="mt-5 small">
-                            <p class="mb-1">' . h(lang('Marked as refunded: the money went back from the order screen.')) . '</p>
+                            <p class="mb-1">' . h(pg_return_without_money($return, $order ? $order : array())
+                                ? lang('No money was given back: the order stands on the customer\'s account, and the return invoice takes the goods off it.')
+                                : lang('Marked as refunded: the money went back from the order screen.')) . '</p>
                             ' . (($refund_reference !== '') ? '<div class="row">
                                 <span class="col fg-secondary">' . h(lang('Refund reference')) . ':</span>
                                 <span class="col text-end text-break">' . h($refund_reference) . '</span>

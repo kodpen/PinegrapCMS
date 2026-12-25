@@ -1280,6 +1280,7 @@ function api_openapi_objects()
         'Notification'   => 'api_notification_schema',
         'Calendar'           => 'api_calendar_schema',
         'CalendarEvent'      => 'api_calendar_event_schema',
+        'CalendarReservedTold' => 'api_calendar_reserved_told_schema',
         'CalendarRecurrence' => 'api_calendar_recurrence_schema',
         'CalendarLocation'   => 'api_calendar_location_schema',
         'CalendarReservation' => 'api_calendar_reservation_schema',

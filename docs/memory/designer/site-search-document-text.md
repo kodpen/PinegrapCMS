@@ -6,6 +6,7 @@ module: document_text, site_search
 
 ## Which files are in the index?
 - A file a drawn page links to (`pg_search_linked_item_name()`: "guide.pdf#page=4" and "guide.pdf?v=2" are guide.pdf; before, such a link counted for nothing) and a file listed by a folder view page that is in the site search (`pg_fv_listed_file_names()`), #19541.
+- Never a comment's or form's upload, nor a conversation's, note's or ERP file (`platform/file-copy-chat-attachments.md`).
 - The second is asked by folder: pages are drawn as for a visitor who is not signed in, so a file of a member or private folder was never among the links and members could not find it. The row is filed under the file's folder, which decides who finds it.
 
 ## How does a document's row follow its file?

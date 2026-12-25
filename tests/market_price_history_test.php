@@ -281,3 +281,195 @@ function test_market_price_offer_pass_reads_the_guests_offers()
 	pg_assert_true(strpos($source, 'pg_market_visitor_offers(false)') !== false);
 	pg_assert_true(strpos(file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php'), "    }\n    pg_market_visitor_offers(\$for_member, \$product_offers);") !== false, 'kept outside a market too');
 }
+
+// Runs the upgrade's first rows (upgrade_2026_11_0_market_price_history())
+// over $db, a SQLite database, as one request: the step is read into a
+// namespace of its own with the runner's functions stood in for, so its
+// place begins at the start again. $seconds is the time each pass has spent,
+// $passes how many the request may take. Returns the notes.
+function pg_test_market_price_first_rows($db, $seconds = 0, $passes = 20)
+{
+	static $run = 0;
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$start = strpos($source, "\nfunction upgrade_2026_11_0_market_price_history(");
+
+	pg_assert_true($start !== false, 'the step is there');
+
+	$step = substr($source, $start, strpos($source, "\n}", $start) + 2 - $start);
+	$space = 'PgTestFirstRows' . (++$run);
+
+	eval('namespace ' . $space . ';
+class db { public static $con; public static $seconds; public static $notes = array(); public static $missing = ""; }
+class Pause extends \Exception {}
+function db($sql) { if (!db::$con->exec($sql)) { throw new \Exception($sql); } }
+function db_items($sql) { $rows = array(); $result = db::$con->query($sql); while ($row = $result->fetchArray(SQLITE3_ASSOC)) { $rows[] = $row; } return $rows; }
+function db_value($sql) { return (string) db::$con->querySingle($sql); }
+function mysqli_affected_rows($con) { return $con->changes(); }
+function pg_price_history_currency() { return "GBP"; }
+function install_table_exists($table) { return (bool) db::$con->querySingle("SELECT 1 FROM sqlite_master WHERE name = \'" . $table . "\'"); }
+function install_pass_seconds() { return db::$seconds; }
+function install_pause_budget() { return 30; }
+function install_pause($note) { db::$notes[] = "pause " . $note; throw new Pause(); }
+function install_ran($note) { db::$notes[] = "ran " . $note; }
+function install_skipped($note) { db::$notes[] = "skipped " . $note; }
+function install_note($note) { db::$notes[] = "note " . $note; }
+' . $step . '
+function run($con, $seconds, $passes) {
+	db::$con = $con;
+	db::$seconds = $seconds;
+	while ($passes-- > 0) {
+		try { upgrade_2026_11_0_market_price_history(); break; } catch (Pause $pause) {}
+	}
+	return db::$notes;
+}');
+
+	return call_user_func($space . '\run', $db, $seconds, $passes);
+}
+
+// A shop in London: Germany in euro, the United States in dollars, Japan in
+// yen, Kuwait in dinars and a market that names no currency.
+function pg_test_market_price_shop()
+{
+	$db = new SQLite3(':memory:');
+
+	$db->exec("CREATE TABLE products (id INTEGER PRIMARY KEY, deleted_at INT);
+CREATE TABLE markets (id INTEGER PRIMARY KEY, currency_code TEXT);
+CREATE TABLE market_prices (market_id INT, product_id INT, price INT, PRIMARY KEY (market_id, product_id));
+CREATE TABLE product_price_history (id INTEGER PRIMARY KEY, product_id INT, channel TEXT, price INT, currency TEXT, changed_at INT, source TEXT);
+INSERT INTO products VALUES (1, NULL), (2, NULL), (3, 1700000000);
+INSERT INTO markets VALUES (2, 'EUR'), (3, 'USD'), (5, 'JPY'), (6, 'KWD'), (8, '');");
+
+	return $db;
+}
+
+function pg_test_market_price_shop_rows($db)
+{
+	$rows = array();
+	$result = $db->query('SELECT channel, product_id, price, currency, source FROM product_price_history ORDER BY id');
+
+	while ($row = $result->fetchArray(SQLITE3_NUM)) {
+		$rows[] = implode(' ', $row);
+	}
+
+	return $rows;
+}
+
+// One row for each fixed price that has none, as the queue would write it.
+function test_market_price_first_rows_at_the_upgrade()
+{
+	if (!class_exists('SQLite3')) {
+		return;
+	}
+
+	$db = pg_test_market_price_shop();
+	$db->exec("INSERT INTO market_prices VALUES (2, 1, 9500), (2, 2, 4000), (2, 3, 1200), (2, 77, 500), (3, 1, 9900), (3, 2, 0),
+		(4, 1, 100), (5, 1, 890049), (5, 2, 890050), (6, 1, 1250), (8, 1, 8000);
+INSERT INTO product_price_history VALUES (1, 1, 'web', 8000, 'GBP', 900, 'initial'), (2, 2, 'market:2', 4500, 'EUR', 900, 'initial'), (3, 2, 'market:2', 4000, 'EUR', 950, 'panel');");
+
+	$before = time();
+	$notes = pg_test_market_price_first_rows($db);
+
+	$expected = array(
+		'web 1 8000 GBP initial',
+		'market:2 2 4500 EUR initial',
+		'market:2 2 4000 EUR panel',
+		'market:2 1 9500 EUR initial',
+		'market:2 3 1200 EUR initial',
+		'market:3 1 9900 USD initial',
+		'market:5 1 890000 JPY initial',
+		'market:5 2 890100 JPY initial',
+		'market:6 1 1250 KWD initial',
+		'market:8 1 8000 GBP initial',
+	);
+
+	pg_assert_same($expected, pg_test_market_price_shop_rows($db), 'none for a deleted market or product or a price of 0');
+	pg_assert_true($db->querySingle('SELECT MIN(changed_at) FROM product_price_history WHERE id > 3') >= $before, 'the time of the upgrade');
+	pg_assert_contains('ran product_price_history: 7 fixed price(s)', $notes[0]);
+
+	// The queue rounds as the step's SQL does.
+	pg_assert_same(890000, (int) pg_round_to_step(890049, pg_currency_minor_step('JPY')));
+	pg_assert_same(890100, (int) pg_round_to_step(890050, pg_currency_minor_step('JPY')));
+
+	$again = pg_test_market_price_first_rows($db);
+
+	pg_assert_same($expected, pg_test_market_price_shop_rows($db), 'a rerun adds nothing');
+	pg_assert_contains('skipped ', $again[0]);
+}
+
+function test_market_price_first_rows_without_a_market()
+{
+	if (!class_exists('SQLite3')) {
+		return;
+	}
+
+	$db = pg_test_market_price_shop();
+	$db->exec('DELETE FROM markets');
+
+	pg_assert_same(1, count(pg_test_market_price_first_rows($db)));
+
+	$db->exec('DROP TABLE market_prices');
+
+	pg_assert_contains('no market_prices table', pg_test_market_price_first_rows($db)[0]);
+	pg_assert_same(array(), pg_test_market_price_shop_rows($db));
+}
+
+// 12,000 fixed prices in two markets, the time spent in every pass: each pass
+// writes a slice and says where it stands. A request cut after two passes is
+// gone on with by the next one, and no price gets two rows.
+function test_market_price_first_rows_pause_and_go_on()
+{
+	if (!class_exists('SQLite3')) {
+		return;
+	}
+
+	$db = pg_test_market_price_shop();
+	$db->exec("WITH RECURSIVE n(i) AS (SELECT 10 UNION ALL SELECT i + 1 FROM n WHERE i < 6009) INSERT INTO products SELECT i, NULL FROM n;
+INSERT INTO market_prices SELECT markets.id, products.id, 1000 + products.id FROM markets, products WHERE markets.id IN (2, 3) AND products.id >= 10;");
+
+	$notes = pg_test_market_price_first_rows($db, 31, 2);
+
+	pg_assert_same(2, count($notes));
+	pg_assert_contains('pause ', $notes[0]);
+	pg_assert_contains('5009', $notes[0], 'the last product of the first slice');
+	pg_assert_same(6000, $db->querySingle('SELECT COUNT(*) FROM product_price_history'), 'the first market is finished by the second pass');
+
+	pg_test_market_price_first_rows($db, 31);
+
+	pg_assert_same(12000, $db->querySingle('SELECT COUNT(*) FROM product_price_history'));
+	pg_assert_same(12000, $db->querySingle('SELECT COUNT(DISTINCT channel || product_id) FROM product_price_history'));
+}
+
+// The upgrade on day 0 in a market in euro, pounds and dollars, 20% off from
+// the day given: the thirty days before the offer are covered on day 30, not
+// on day 29, when the current price stands there labelled as such.
+function test_market_price_first_row_covers_after_thirty_days()
+{
+	foreach (array('EUR', 'GBP', 'USD') as $currency) {
+		$reference = function ($day) use ($currency) {
+			$from = 1767225600;
+			$rows = pg_price_history_since_initial(array(
+				array('id' => 1, 'changed_at' => $from, 'price' => 9500, 'currency' => $currency, 'source' => 'initial'),
+				array('id' => 2, 'changed_at' => $from + $day * 86400, 'price' => 7600, 'currency' => $currency, 'source' => 'offer'),
+			));
+
+			return pg_price_history_reference($rows, 7600, 'lowest_30d', pg_price_history_reference_window_end($rows, $from + $day * 86400 + 60, 7600, $currency), null, $currency);
+		};
+
+		pg_assert_same(array('price' => 7600, 'kind' => 'current', 'days' => 30), $reference(29), $currency);
+		pg_assert_same(array('price' => 9500, 'kind' => 'lowest', 'days' => 30), $reference(30), $currency);
+	}
+}
+
+// Called once, after the steps that make its tables, and no schema change.
+function test_market_price_first_rows_step_is_called()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$call = strpos($source, "\tupgrade_2026_11_0_market_price_history();");
+
+	pg_assert_same(1, preg_match_all('/^\tupgrade_2026_11_0_market_price_history\(\);\s+\/\/ 11\.0\.\d+\r?$/m', $source));
+
+	foreach (array('price_history', 'markets', 'market_prices') as $step) {
+		pg_assert_true(strpos($source, "\tupgrade_2026_11_0_" . $step . '();') < $call, $step);
+	}
+}

@@ -79,13 +79,19 @@ const StyleDesigner = (function () {
         return (typeof software_money_format !== 'undefined' && software_money_format && software_money_format.symbol)
             ? software_money_format.symbol : '$';
     }
-    function _sdMoney(amount) {
+    // As pg_money_placed() writes it. symbol: another one than the visitor's.
+    function _sdMoney(amount, symbol) {
         var f = (typeof software_money_format !== 'undefined' && software_money_format)
             ? software_money_format : { decimal: '.', thousands: ',', symbol: '$' };
         var n = Number(amount) || 0;
         var parts = Math.abs(n).toFixed(2).split('.');
         parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, f.thousands);
-        return (n < 0 ? '-' : '') + (f.symbol || '') + parts[0] + f.decimal + parts[1];
+        var sym = symbol || f.symbol || '';
+        var place = (sym && f.sign) || '-¤1';
+        if (place !== '-¤1') sym = sym.trim();
+        return place.replace(/[-¤1]/g, function (c) {
+            return c === '1' ? parts[0] + f.decimal + parts[1] : (c === '-' ? (n < 0 ? '-' : '') : sym);
+        });
     }
 
     // The site's Units choice (Settings > Commerce > "Units of measure"): the
@@ -2966,7 +2972,7 @@ const StyleDesigner = (function () {
                 // A deleted product stays only where the form already names
                 // it; the mark comes first, as the narrow select cuts the end.
                 if (pr.deleted && pr.id !== pay.product_id) return '';
-                var label = (pr.title ? pr.title + ' (' + pr.name + ')' : pr.name) + ' · ' + sym + _cfMinorToBox(pr.price || 0);
+                var label = (pr.title ? pr.title + ' (' + pr.name + ')' : pr.name) + ' · ' + (pr.price > 0 ? _sdMoney(pr.price / 100, sym) : sym);
                 if (pr.deleted) label = _sdT('(deleted)') + ' ' + label;
                 return opt(pr.id, label, pr.id === pay.product_id);
             }).join('') +
@@ -3171,7 +3177,8 @@ const StyleDesigner = (function () {
                           '<option value="0">' + esc(_sdT('— Choose a form —')) + '</option>' +
                           _swFormOptions(parseInt(rec.ref || 0, 10) || 0) +
                       '</select>' +
-                      _cfHint(esc(_sdT('The field holds the reference code or the address name of a record of that form; several are separated by commas.')))
+                      _cfHint(esc(_sdT('The field holds the reference code or the address name of a record of that form; several are separated by commas.'))) +
+                      _cfHint(esc(_sdT('A visitor is offered the records that a record view they may open shows; a form without a record view offers all its records. If the field is required and nothing is left to choose, the visitor cannot send the form.')))
                     : '') +
                 // A rows field keeps its rows as records of another
                 // collection, never of this form (pg_coll_rows_spec()).
@@ -51191,9 +51198,15 @@ const StyleDesigner = (function () {
                 var _mkLabel = function (forId, text, required) {
                     return createNode('semantic', {
                         tag: 'label', cssClass: 'form-label small fw-semibold',
-                        text: required ? (text + ' *') : text,
+                        text: text,
                         _attrs: [{ name: 'for', value: forId }]
-                    }, []);
+                    // The star is a node of its own, as in the default layout:
+                    // the page hides it where the country asks for no state or
+                    // zip code (pg_sa_state_script()).
+                    }, required ? [createNode('semantic', {
+                        tag: 'span', cssClass: 'text-danger ms-1', text: '*',
+                        _attrs: [{ name: 'aria-hidden', value: 'true' }]
+                    }, [])] : []);
                 };
                 var _mkField = function (col, label, eoField, type, ph, required) {
                     return createNode('semantic', { tag: 'div', cssClass: col }, [
@@ -52194,7 +52207,7 @@ const StyleDesigner = (function () {
     var SW_ATTR_MARKUP = [
         '__description', '__details', '__out_of_stock_message', '__price_formatted', '__price_block_html',
         '__price_range', '__active_cat_description', '__active_cat_code',
-        '__code', '__product_line', '__product_lines_html', '__product_choice_options', '__keywords_html', '__variant_picker',
+        '__code', '__product_line', '__product_lines_html', '__product_choice_options', '__recipient_options_inner_html', '__keywords_html', '__variant_picker',
         '__group_tree_html', '__group_tree_inner_html', '__attribute_filters_html', '__attribute_filters_inner_html',
         '__filters_button', '__filters_offcanvas', '__filters_offcanvas_inner_html', '__clear_filters_button',
         '__comment_message_html', '__comment_seller_reply_html',
@@ -57137,15 +57150,21 @@ const StyleDesigner = (function () {
         }).join('') + '</div>';
     }
 
-    // pg_support_request_account_html(); rows in account.requests' shape.
+    // pg_support_request_account_html(); rows in account.requests' shape. A
+    // row without a page address, under the sentence note, is one of an
+    // account whose e-mail address is not proven.
     /* @pg-site-output */
-    function _sdAccountRequestsHtml(rows) {
-        return '<div class="list-group pg-sw-requests">' + (rows || []).map(function (r) {
+    function _sdAccountRequestsHtml(rows, note) {
+        return '<div class="list-group pg-sw-requests">'
+            + (note ? '<div class="list-group-item small text-body-secondary">' + esc(note) + '</div>' : '')
+            + (rows || []).map(function (r) {
+            var linked = r.__request_url !== '';
             var answer = r.__request_last_answer !== '' ? _sdT('Last answer {var:1}').replace('{var:1}', r.__request_last_answer) : _sdT('Not answered yet');
-            return '<a href="' + esc(r.__request_url) + '" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2">'
+            if (!linked && r.__request_last_answer !== '') answer += ' · ' + _sdT('Answered by e-mail');
+            return (linked ? '<a href="' + esc(r.__request_url) + '" class="list-group-item list-group-item-action' : '<div class="list-group-item') + ' d-flex justify-content-between align-items-center gap-2">'
                 + '<span><span class="fw-semibold">' + esc(r.__request_subject) + '</span>'
                 + '<span class="d-block small text-body-secondary">' + esc(r.__request_number) + ' · ' + esc(answer) + '</span></span>'
-                + '<span class="badge text-bg-' + esc(r.__request_tone) + '">' + esc(r.__request_state_label) + '</span></a>';
+                + '<span class="badge text-bg-' + esc(r.__request_tone) + '">' + esc(r.__request_state_label) + '</span>' + (linked ? '</a>' : '</div>');
         }).join('') + '</div>';
     }
 

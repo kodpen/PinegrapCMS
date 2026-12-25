@@ -130,6 +130,7 @@ function api_schema() {
 			'path'    => '/products',
 			'scope'   => 'products:read',
 			'handler' => 'api_products_list',
+			'details' => 'Offer inventory.web_order_quantity, not inventory.quantity: it is what one order of the web shop can take. With several stock locations an order takes its units from one of them, so it is the most one holds of those the public\'s shipping methods sell from, and inventory.quantity is their total. Without locations the two are the same.',
 			'returns' => array('list' => 'Product'),
 			'summary' => 'List products',
 			'description' => 'Cursor paged. Pass updated_since to fetch only what changed, which is how a marketplace keeps itself in step without reading the whole catalogue every time. A product moved to the Recycle Bin leaves this list, and GET /changes/deleted does not name it, as it can come back: the webhook product.deleted tells you, with recycled true. weight is in weight_unit, length, width and height are in dimension_unit, null for none.',
@@ -155,6 +156,7 @@ function api_schema() {
 			'path'    => '/products/{id}',
 			'scope'   => 'products:read',
 			'handler' => 'api_products_get',
+			'details' => 'Offer inventory.web_order_quantity, not inventory.quantity: it is what one order of the web shop can take. With several stock locations an order takes its units from one of them, so it is the most one holds of those the public\'s shipping methods sell from, and inventory.quantity is their total. Without locations the two are the same.',
 			'returns' => 'Product',
 			'summary' => 'One product',
 			'description' => 'weight is in weight_unit, length, width and height are in dimension_unit, null for none.',
@@ -604,7 +606,7 @@ function api_schema() {
 			'handler' => 'api_inventory_list',
 			'returns' => array('list' => 'StockLevel'),
 			'summary' => 'Stock levels per location',
-			'description' => 'The products that track stock, by id, cursor paged, left out while in the Recycle Bin as GET /products leaves them out, with quantity (the total, the figure GET /products shows and marketplaces receive) and locations: the units at each location, 0 where the product holds none. A product that has not been changed since the first location was added holds its whole quantity at the default location. On a site without locations, locations is empty.',
+			'description' => 'The products that track stock, by id, cursor paged, left out while in the Recycle Bin as GET /products leaves them out, with quantity (the total, inventory.quantity in GET /products; a marketplace is sent the units at the default location, where its orders are taken from) and locations: the units at each location, 0 where the product holds none. A product that has not been changed since the first location was added holds its whole quantity at the default location. On a site without locations, locations is empty.',
 			'params'  => array(
 				array('name' => 'location',      'in' => 'query', 'type' => 'int', 'min' => 0, 'description' => 'Only this location\'s units in locations (0 or left out: every location). An id that is not a location is refused with 422 location.'),
 				array('name' => 'product_id',    'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only this product.'),
@@ -645,7 +647,7 @@ function api_schema() {
 			'returns' => 'StockTransfer',
 			'summary' => 'Move stock between locations',
 			'description' => 'Moves units of one product from one location to another: both locations change or neither does. The product\'s quantity changes only when one of them is closed to sale. Refusals: 422 location (from or to not a location), 422 validation_failed (the same one), 409 location_disabled (to is off), 409 not_enough (from holds fewer than quantity), 409 not_tracked, 409 bundle, 409 already_recycled (the product is in the Recycle Bin), 409 no_locations, 409 refused (to cannot hold that many). Send an Idempotency-Key so a retry moves nothing twice.',
-			'details' => 'Works as the Transfer dialog of the stock history does. Units moved to a location closed to sale leave the product\'s quantity, units moved from it to an open one join it again. Units an order already waits for at the receiving location are taken there first. While the quantity stays the same, no inventory.changed is announced and no marketplace is told; when it changes, both are. Both moves carry the same ref in the stock history. not_enough takes nothing from another location. not_tracked is a product that does not track stock, bundle a bundle, no_locations a site without locations.',
+			'details' => 'Works as the Transfer dialog of the stock history does. Units moved to a location closed to sale leave the product\'s quantity, units moved from it to an open one join it again. Units an order already waits for at the receiving location are taken there first. No inventory.changed is announced while the quantity stays the same; the marketplaces are told either way, as they are sent the units of the default location. Both moves carry the same ref in the stock history. not_enough takes nothing from another location. not_tracked is a product that does not track stock, bundle a bundle, no_locations a site without locations.',
 			'params'  => array(
 				array('name' => 'product_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'from',       'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The location the units leave (GET /inventory/locations).'),
@@ -1171,11 +1173,11 @@ function api_schema() {
 			'returns' => 'LocalSale',
 			'summary' => 'Record a counter sale',
 			'description' => 'A local sale (type local, no shipping address), as Add Local Order completes it: the products at the customer\'s price with their VAT, or without tax (tax_exempt). A product switched off, or more units than a stock-tracked product has, is refused with 422 and nothing is written. The order is numbered and the stock goes down; with the ERP module on, the invoice is issued and the payment recorded when the owner holds the ERP cash right. A failed invoice or payment comes back in warnings, with the order. Send an Idempotency-Key so a retry does not sell twice.',
-			'details' => 'The sale is rung up by the application\'s owner. The lines are checked the way the till checks its cart: lines of one product are counted together, and the 422 names the product. A line takes the catalogue price, or with the ERP module on the price agreed with the customer\'s account when that is lower. order.created is announced; walk-in sales are invoiced to the walk-in account, and the money goes to the till or bank account given. Once the order exists it stays complete. A field a line does not take, such as price, is not read and is named in warnings. A retried call with the same Idempotency-Key answers the first sale. A 503 service_unavailable means the sale could not be made right now: no order number could be taken, another sale is still being completed, or the shop is changing its base currency (then with Retry-After). Nothing is left written and the stock is untouched, so send the call again with the same Idempotency-Key. A contact with no account of its own is billed to the one active customer account that has the tax number of its card, at that account\'s prices and term: existing_account is then true, and account names the account to a key with erp:read. What a sale leaves owed (later, split) is weighed against the account\'s credit limit: past it the sale is refused with 422 credit_limit, or made with a warning, as the ERP settings say. A dry run makes every check and answers the line count, units, total, customer, account and warnings.',
+			'details' => 'The sale is rung up by the application\'s owner. The lines are checked the way the till checks its cart: lines of one product are counted together, and the 422 names the product. A line takes the catalogue price, or with the ERP module on the price agreed with the customer\'s account when that is lower. order.created is announced; walk-in sales are invoiced to the walk-in account, and the money goes to the till or bank account given. Once the order exists it stays complete. A field a line does not take, such as price, is not read and is named in warnings. A retried call with the same Idempotency-Key answers the first sale. A 503 service_unavailable means the sale could not be made right now: no order number could be taken, another sale is still being completed, or the shop is changing its base currency (then with Retry-After). Nothing is left written and the stock is untouched, so send the call again with the same Idempotency-Key. A contact with no account of its own is billed to the one active customer account that has the tax number of its card, at that account\'s prices and term: existing_account is then true, and account names the account to a key with erp:read (payment_days is null where the account\'s own contact is not one of the owner\'s). What a sale leaves owed (later, split) is weighed against the account\'s credit limit: past it the sale is refused with 422 credit_limit, or made with a warning, as the ERP settings say. A dry run makes every check and answers the line count, units, total, customer, account and warnings.',
 			'params'  => array(
 				array('name' => 'items',          'in' => 'body', 'type' => 'list', 'of' => array('product_id' => 'integer', 'quantity' => 'integer'), 'max_items' => 100, 'required' => true, 'description' => 'Objects of {product_id, quantity}: quantity a whole number from 1 to 9999. A product named twice is one line of both quantities.'),
-				array('name' => 'contact_id',     'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The customer (GET /customers). Left out with account_id, the sale is a walk-in sale.'),
-				array('name' => 'account_id',     'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'An ERP account to bill instead of a contact; only with the ERP module on.'),
+				array('name' => 'contact_id',     'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The customer (GET /customers): for an owner with the user role, one of its contact groups (422 otherwise). Left out with account_id, the sale is a walk-in sale.'),
+				array('name' => 'account_id',     'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'An ERP account to bill instead of a contact; only with the ERP module on. An account linked to a contact follows the rule of contact_id.'),
 				array('name' => 'separate_account', 'in' => 'body', 'type' => 'bool', 'description' => 'With contact_id: true opens the contact\'s own account even when another account already has the same tax number (a VAT group). Left out or false, a contact with no account is sold to the one active customer account of that number. Needs erp:write.'),
 				array('name' => 'tax_exempt',     'in' => 'body', 'type' => 'bool', 'description' => 'true sells without tax to a buyer who is exempt, as the Tax-Exempt switch of the till: every line at 0 and the order marked tax_exempt. Left out or false, tax is taken. true is refused with 422 while Allow tax-exempt is off in the Commerce settings.'),
 				array('name' => 'payment_method', 'in' => 'body', 'type' => 'enum', 'values' => array('cash', 'card', 'transfer', 'cheque', 'other', 'later', 'split'), 'description' => 'How the customer paid; later (the default) records no money. With the ERP module off it is not recorded anywhere.'),
@@ -1738,6 +1740,7 @@ function api_schema() {
 			'params'  => array(
 				array('name' => 'search',        'in' => 'query', 'type' => 'string', 'max_length' => 190, 'description' => 'Every word has to be found in the name, the email address or the member number, as the contact list searches; "quoted words" are one word.'),
 				array('name' => 'email',         'in' => 'query', 'type' => 'string', 'max_length' => 190),
+				array('name' => 'phone',         'in' => 'query', 'type' => 'string', 'max_length' => 40, 'description' => 'Only the customers one of whose phone numbers (mobile, business or home) is this one, however either is written: +44 20 7946 0958 finds 020 7946 0958. At least seven digits, else 422 validation_failed.'),
 				array('name' => 'affiliate',     'in' => 'query', 'type' => 'enum', 'values' => array('approved', 'not_approved'), 'description' => 'Only the affiliates (approved), or only the contacts with an affiliate record that is not approved: those who applied and wait, and those a person switched off, which the record does not tell apart. 409 affiliate_program_off while the affiliate program is off.'),
 				array('name' => 'limit',         'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
 				array('name' => 'cursor',        'in' => 'query', 'type' => 'string', 'max_length' => 200),
@@ -1940,7 +1943,7 @@ function api_schema() {
 			'handler' => 'api_store_zones_list',
 			'returns' => array('list' => 'StoreZone'),
 			'summary' => 'Shipping zones',
-			'description' => 'The areas shipping methods ship to (zone_ids on a method), each with the countries (ISO codes) and states it covers and the rates it adds to the method\'s own. One page.',
+			'description' => 'The areas shipping methods ship to (zone_ids on a method), each with the countries (ISO codes) and states it covers and the rates it adds to the method\'s own. served is false while no shipping method that is enabled, has not ended and is not protected (staff alone can choose those) ships to the zone: the checkout then refuses a shopper\'s address that only this zone covers. One page.',
 			'params'  => array()
 		),
 
@@ -2237,6 +2240,22 @@ function api_schema() {
 			'summary' => 'Markets with their currency and countries',
 			'description' => 'The shop\'s markets, in the order of the Markets screen: the countries that share a currency and prices of their own. id is the market id market_prices on a product takes. rounding (none, whole or end99) is how a converted price ends. A market that is off (enabled false) is listed too: its countries buy at the shop\'s own prices. Empty when the shop has no market. One page. Markets are made and changed in the panel.',
 			'params'  => array()
+		),
+
+		array(
+			'id'      => 'store.countries.add_states',
+			'method'  => 'POST',
+			'path'    => '/store/countries/{id}/states',
+			'scope'   => 'store:write',
+			'handler' => 'api_store_countries_add_states',
+			'dry_run' => true,
+			'returns' => array('country_id' => 'integer', 'country_code' => 'string', 'added' => 'integer', 'states' => array(array('code' => 'string', 'name' => 'string')), 'zones' => array('shipping' => array(array('id' => 'integer', 'name' => 'string', 'reach' => 'string')), 'tax' => array(array('id' => 'integer', 'name' => 'string', 'reach' => 'string')))),
+			'summary' => 'Add the states of a country from the ready list',
+			'description' => 'Adds the states, provinces or prefectures the site lacks of the country, from the list that comes with the software. added is 0 when there is no such list or nothing is missing. The state then becomes required at the checkout for that country. Send a dry run first: it answers the same without writing.',
+			'details' => 'zones says what each shipping and tax zone that lists the country does: whole covers the whole country, all took the new states along, some holds only some states and stays as it is. Saved addresses and orders are not changed.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
 		),
 
 		array(
@@ -3016,8 +3035,8 @@ function api_schema() {
 			'handler' => 'api_campaigns_sms_list',
 			'returns' => array('list' => 'SmsCampaign'),
 			'summary' => 'SMS campaigns',
-			'description' => 'The texts sent to the mobile numbers of chosen contact groups, as My SMS Campaigns lists them, newest first, cursor paged. status: draft (kept, never sent), ready (waiting for send_at), paused (more than 24 hours late, waiting for a person), queued (handed to the SMS queue) or cancelled. queued counts the messages the queue took, refused the numbers the SMS checks turned away; outbox is what the queue still holds of a queued campaign (sent, waiting, failed; null before). A user-role account sees only the campaigns it created.',
-			'details' => 'queued_at is when the campaign was handed to the SMS queue. The SMS checks turn a number away for no consent, a refusal by IYS, no sender identity or SMS not set up. unreadable, the contacts of the groups whose mobile number cannot be read, is counted in the answer of a create, a change or a release, and null in this list. Sent rows leave the queue after 7 days, failed ones after 30. contact_group_ids are the groups it goes to, excluded_contact_group_ids the groups whose members are left out. campaign.sent is announced when a campaign is queued. The user-role limit applies to an account with the e-mail right. 503 service_unavailable until the database update has created the table.',
+			'description' => 'The texts sent to the mobile numbers of chosen contact groups, as My SMS Campaigns lists them, newest first, cursor paged. status: draft (kept, never sent), ready (waiting for send_at), paused (on hold, waiting for a person), queued (handed to the SMS queue) or cancelled. queued counts the messages the queue took, refused the numbers the SMS checks turned away; outbox is what the queue still holds of a queued campaign (sent, waiting, failed; null before). A user-role account sees only the campaigns it created.',
+			'details' => 'A campaign is sent with the right of the person who scheduled it (through the API: the application\'s owner); without it the campaign is paused and held_reason says why: deleted or disabled (their account) or no_right. held_reason is null for one paused because it was more than 24 hours late. Neither is sent until somebody with the right releases it. queued_at is when the campaign was handed to the SMS queue. The SMS checks turn a number away for no consent, a refusal by IYS, no sender identity or SMS not set up. unreadable, the contacts of the groups whose mobile number cannot be read, is counted in the answer of a create, a change or a release, and null in this list. Sent rows leave the queue after 7 days, failed ones after 30. contact_group_ids are the groups it goes to, excluded_contact_group_ids the groups whose members are left out. campaign.sent is announced when a campaign is queued. The user-role limit applies to an account with the e-mail right. 503 service_unavailable until the database update has created the table.',
 			'params'  => array(
 				array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('draft', 'ready', 'paused', 'queued', 'cancelled')),
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
@@ -3146,7 +3165,7 @@ function api_schema() {
 				array('name' => 'schedule_length', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 999999999, 'description' => 'How many days or hours after (or before) the base; for access_ending, before the last day of the access. Left out: 0 for a notice, else 1 day.'),
 				array('name' => 'schedule_unit',   'in' => 'body', 'type' => 'enum', 'values' => array('days', 'hours')),
 				array('name' => 'schedule_period', 'in' => 'body', 'type' => 'enum', 'values' => array('before', 'after'), 'description' => 'calendar_event_reserved only; every other action sends after the action, access_ending before the last day of the access whatever is sent here.'),
-				array('name' => 'schedule_base',   'in' => 'body', 'type' => 'enum', 'values' => array('action', 'calendar_event_start_time'), 'description' => 'calendar_event_reserved only: counted from the reservation or from the event\'s start. before with action is refused.'),
+				array('name' => 'schedule_base',   'in' => 'body', 'type' => 'enum', 'values' => array_keys(pg_email_campaign_profile_schedule_bases()), 'description' => 'calendar_event_reserved only: the reservation, or the event\'s start or end. before goes only with the start.'),
 				array('name' => 'purpose',         'in' => 'body', 'type' => 'enum', 'values' => array('commercial', 'transactional'), 'description' => 'commercial goes only to contacts who opted in, transactional to every customer. Left out: by the action.')
 			)
 		),
@@ -3180,7 +3199,7 @@ function api_schema() {
 				array('name' => 'schedule_length', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 999999999, 'description' => 'How many days or hours after (or before) the base; for access_ending, before the last day of the access.'),
 				array('name' => 'schedule_unit',   'in' => 'body', 'type' => 'enum', 'values' => array('days', 'hours')),
 				array('name' => 'schedule_period', 'in' => 'body', 'type' => 'enum', 'values' => array('before', 'after'), 'description' => 'calendar_event_reserved only; every other action sends after the action, access_ending before the last day of the access whatever is sent here.'),
-				array('name' => 'schedule_base',   'in' => 'body', 'type' => 'enum', 'values' => array('action', 'calendar_event_start_time'), 'description' => 'calendar_event_reserved only: counted from the reservation or from the event\'s start. before with action is refused.'),
+				array('name' => 'schedule_base',   'in' => 'body', 'type' => 'enum', 'values' => array_keys(pg_email_campaign_profile_schedule_bases()), 'description' => 'calendar_event_reserved only: the reservation, or the event\'s start or end. before goes only with the start.'),
 				array('name' => 'purpose',         'in' => 'body', 'type' => 'enum', 'values' => array('commercial', 'transactional'), 'description' => 'commercial goes only to contacts who opted in, transactional to every customer.')
 			)
 		),
@@ -3803,7 +3822,7 @@ function api_schema() {
 				array('name' => 'show_end_time',     'in' => 'body', 'type' => 'bool'),
 				array('name' => 'published',         'in' => 'body', 'type' => 'bool'),
 				array('name' => 'unpublish_days',    'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 65535),
-				array('name' => 'notify_reserved',   'in' => 'body', 'type' => 'bool', 'description' => 'true e-mails the people who reserved a date still to come what changed: the old and new time and place of an event that moved, or that the date will not take place. A change of anything else mails nobody. false when not sent: nobody is told.')
+				array('name' => 'notify_reserved',   'in' => 'body', 'type' => 'bool', 'description' => 'true tells the people who reserved a date still to come what changed, by e-mail, or by text message where their order has no e-mail address and the site texts its order notices: the old and new time and place of an event that moved, or that the date will not take place. A change of anything else tells nobody. The answer counts them in reserved_told. false when not sent: nobody is told.')
 			)
 		),
 
@@ -3814,12 +3833,12 @@ function api_schema() {
 			'scope'   => 'calendars:write',
 			'handler' => 'api_calendar_events_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'reserved_told' => 'CalendarReservedTold'),
 			'summary' => 'Remove an event',
 			'description' => 'With every repeat, its place on every calendar, the rooms it booked and the reservation spots left, as on the event screen. Reservations already sold stay with their orders.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'notify_reserved', 'in' => 'query', 'type' => 'bool', 'description' => 'true e-mails the people who reserved a date still to come what changed: the old and new time and place of an event that moved, or that the date will not take place. A change of anything else mails nobody. false when not sent: nobody is told.')
+				array('name' => 'notify_reserved', 'in' => 'query', 'type' => 'bool', 'description' => 'true tells the people who reserved a date still to come what changed, by e-mail, or by text message where their order has no e-mail address and the site texts its order notices: the old and new time and place of an event that moved, or that the date will not take place. A change of anything else tells nobody. The answer counts them in reserved_told. false when not sent: nobody is told.')
 			)
 		),
 
@@ -3830,12 +3849,12 @@ function api_schema() {
 			'scope'   => 'calendars:write',
 			'handler' => 'api_calendar_events_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'reserved_told' => 'CalendarReservedTold'),
 			'summary' => 'Remove an event, addressed as a POST',
 			'description' => 'The same removal as DELETE /calendars/events/{id}, for clients that cannot send DELETE.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'notify_reserved', 'in' => 'body', 'type' => 'bool', 'description' => 'true e-mails the people who reserved a date still to come what changed: the old and new time and place of an event that moved, or that the date will not take place. A change of anything else mails nobody. false when not sent: nobody is told.')
+				array('name' => 'notify_reserved', 'in' => 'body', 'type' => 'bool', 'description' => 'true tells the people who reserved a date still to come what changed, by e-mail, or by text message where their order has no e-mail address and the site texts its order notices: the old and new time and place of an event that moved, or that the date will not take place. A change of anything else tells nobody. The answer counts them in reserved_told. false when not sent: nobody is told.')
 			)
 		),
 
@@ -4667,10 +4686,10 @@ function api_schema() {
 			'scope'   => 'users:write',
 			'handler' => 'api_users_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'running_subscriptions' => 'integer[]'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'running_subscriptions' => 'integer[]', 'shown_records' => 'integer?'),
 			'summary' => 'Delete a panel user',
 			'description' => 'Closes an account as the users screen does: its sign-in tokens, passkeys, linked identities, access records and address book go with it. It cannot be undone; switch the account off with disabled to keep it. An administrator\'s account and the owner\'s own are refused with 403. Running subscriptions do not stop it: they go on being charged, and running_subscriptions names their ids, in the dry run too; cancel_subscriptions cancels them first.',
-			'details' => 'When a subscription cannot be cancelled the answer is 409 subscription_move_refused and the account stays. The second factor and the favourites go with the account; the customer record it was linked to stays. Sends user.deleted. POST /users/{id}/delete does the same for servers that refuse DELETE.',
+			'details' => 'When a subscription cannot be cancelled the answer is 409 subscription_move_refused and the account stays. The person\'s submitted form records stay on the site: shown_records says how many a visitor can still open, in the dry run too; null when the key has no forms:read or they could not be counted. The second factor and the favourites go with the account; the customer record it was linked to stays. Sends user.deleted. POST /users/{id}/delete does the same for servers that refuse DELETE.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'cancel_subscriptions', 'in' => 'query', 'type' => 'bool', 'description' => 'true cancels the running subscriptions before the account is deleted; the key then also needs customers:write. false when not sent.')
@@ -4684,7 +4703,7 @@ function api_schema() {
 			'scope'   => 'users:write',
 			'handler' => 'api_users_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'running_subscriptions' => 'integer[]'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'running_subscriptions' => 'integer[]', 'shown_records' => 'integer?'),
 			'summary' => 'Delete a panel user, addressed as a POST',
 			'description' => 'The same deletion as DELETE /users/{id}, for clients and servers that cannot send DELETE.',
 			'params'  => array(
@@ -5266,13 +5285,14 @@ function api_schema() {
 			'returns' => 'FormSubmissionWritten',
 			'summary' => 'Mark a submission complete, or change its answers',
 			'description' => 'Staff edits. Every field the create writes, with its checks: text, e-mail, choices, dates YYYY-MM-DD, times HH:MM, uploads (file_id); a signature is refused. A form in a folder the owner may not edit is 404.',
-			'details' => 'What the Edit Submitted Form screen lets staff change, for the system that handles enquiries outside the panel: a help desk closing one, a CRM writing the outcome into the office-use fields the visitor never sees. Each field sent has its answer replaced: a check box group or multiple pick list repeats its name per choice and keeps only the choices sent, an empty value clears a field. A rich text answer is reduced to html_allowed and stored as the create stores it; removed names, per field, the tags and attributes taken out (counted) and the images from another host, also on a dry run (in detail). A rows field keeps its own codes; a row taken off the list is not deleted. Two editors of one record: send values_was, the values as they were read, and replaced names each field somebody else had changed in between, with the values it held, who gave them and the revision_no that holds them (read it through /revisions/{revision_no}); the update is written all the same.',
+			'details' => 'What the Edit Submitted Form screen lets staff change, for the system that handles enquiries outside the panel: a help desk closing one, a CRM writing the outcome into the office-use fields the visitor never sees. Each field sent has its answer replaced: a check box group or multiple pick list repeats its name per choice and keeps only the choices sent, an empty value clears a field. A rich text answer is reduced to html_allowed and stored as the create stores it; removed names, per field, the tags and attributes taken out (counted) and the images from another host, also on a dry run (in detail). A rows field keeps its own codes; a row taken off the list is not deleted. Two editors of one record: send values_was, the values as they were read, and replaced names each field somebody else had changed in between, with the values it held, who gave them and the revision_no that holds them (read it through /revisions/{revision_no}); the update is written all the same. sender_removed says whether remove_sender took the account off the record: false when the new address is that account\'s own.',
 			'params'  => array(
 				array('name' => 'id',            'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The form id, which is the page id.'),
 				array('name' => 'submission_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'complete',      'in' => 'body', 'type' => 'bool'),
 				array('name' => 'values',        'in' => 'body', 'type' => 'list', 'of' => array('name' => 'string', 'value' => 'string', 'file_id' => 'integer?'), 'max_items' => 50, 'description' => 'Objects of {name, value}: the field name and its new answer. Up to 10000 characters each, or the max_length of a rich text field; an empty value clears it. A rows field takes up to 100 comma-separated reference codes of its child form\'s records that no other record keeps. A file upload field takes {name, file_id}: a file POST /files filed with form_id and field; it replaces the file the record had, which is deleted, and file_id null removes it from an optional field.'),
-				array('name' => 'values_was',    'in' => 'body', 'type' => 'list', 'of' => array('name' => 'string', 'value' => 'string', 'file_id' => 'integer?'), 'max_items' => 200, 'description' => 'The values of the fields sent as you read them, in the shape of values. With it, replaced in the answer lists the fields changed by somebody else since.')
+				array('name' => 'values_was',    'in' => 'body', 'type' => 'list', 'of' => array('name' => 'string', 'value' => 'string', 'file_id' => 'integer?'), 'max_items' => 200, 'description' => 'The values of the fields sent as you read them, in the shape of values. With it, replaced in the answer lists the fields changed by somebody else since.'),
+				array('name' => 'remove_sender', 'in' => 'body', 'type' => 'bool',  'description' => 'Only with a new e-mail address of the record in values. True: the account that sent the record no longer sees it; it goes to the account whose confirmed address is the new one, or to none. Left out: that account goes on seeing it, so ask the person which they want.')
 			)
 		),
 
@@ -5334,12 +5354,14 @@ function api_schema() {
 			'scope'   => 'forms:write',
 			'handler' => 'api_form_submission_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'fee_order' => 'object?'),
 			'summary' => 'Delete a submission',
-			'description' => 'As the submitted form screens delete one, which cannot be undone: its answers, its uploaded files, its signatures, its comments and their attachments go with it, and its e-mails still waiting in the queue are not sent. The contact it was filed under stays. Announces form.submission.deleted. A submission made on another form, or on a form in a folder the owner may not edit, is answered 404. A default IIS install answers DELETE itself before PHP is reached: POST /forms/{id}/submissions/{submission_id}/delete does the same thing and always arrives.',
+			'description' => 'As the submitted form screens delete one, which cannot be undone: its answers, its uploaded files, its signatures, its comments and their attachments go with it, and its e-mails still waiting in the queue are not sent. The contact it was filed under stays. Its unpaid fee order goes with it (fee_order). Announces form.submission.deleted. A submission made on another form, or on a form in a folder the owner may not edit, is answered 404. POST /forms/{id}/submissions/{submission_id}/delete does the same, for clients that cannot send DELETE.',
+			'details' => 'A default IIS install answers DELETE itself before PHP is reached; the POST always arrives. The unpaid fee order is cancelled with the submission, an open one never placed is deleted, and one that is paid, partly paid or being paid stays. fee_order is null for a submission without a fee order, or whose order was cancelled before. Its outcome is cancelled, deleted (an open order, never placed), paid (it stays: paid in whole or in part), paying (it stays: its payment was started or is on its way) or failed (it could not be ended: look at the order). Its id is null for a key without orders:read. A started payment is asked about at its service first, so a dry run may say paying where the call then deletes the order.',
 			'params'  => array(
 				array('name' => 'id',            'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The form id, which is the page id.'),
-				array('name' => 'submission_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+				array('name' => 'submission_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'notify_customer', 'in' => 'query', 'type' => 'bool', 'description' => 'true e-mails the customer that the unpaid fee order was cancelled, as a cancel on the order screen does. Off by default.')
 			)
 		),
 
@@ -5350,12 +5372,13 @@ function api_schema() {
 			'scope'   => 'forms:write',
 			'handler' => 'api_form_submission_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'fee_order' => 'object?'),
 			'summary' => 'Delete a submission, addressed as a POST',
 			'description' => 'The same deletion as DELETE /forms/{id}/submissions/{submission_id}, for clients that cannot send DELETE.',
 			'params'  => array(
 				array('name' => 'id',            'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The form id, which is the page id.'),
-				array('name' => 'submission_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+				array('name' => 'submission_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'notify_customer', 'in' => 'body', 'type' => 'bool', 'description' => 'true e-mails the customer that the unpaid fee order was cancelled, as a cancel on the order screen does. Off by default.')
 			)
 		),
 
@@ -6283,7 +6306,7 @@ function api_schema() {
 			'returns' => 'Offer',
 			'summary' => 'One offer, with its conditions and results',
 			'description' => 'Adds the conditions the cart has to meet and what the offer then does, each flattened into readable objects: products and groups are named, amounts are minor units, percentages are 0-100, and an open-ended offer reports end_date null.',
-			'details' => 'conditions, each type at most once: subtotal {amount}; products {quantity, products}; product_group {quantity, groups}; cart_quantity {quantity}; usage_limit {total_limit, customer_limit, null for no limit}; new_customer {mode: no_orders, registered or both; days, null with no_orders}; contact_group {contact_group_id}. actions: discount_order {amount or percentage, the other null; tiers [{min_subtotal, percentage}]}; discount_product {target: product, group or cheapest; product or group, null when the target does not name one; amount or percentage}; add_product {product, quantity, amount or percentage off it}; discount_shipping {percentage, shipping_methods}. A product is {id, name, title, recycled}, a group {id, name, recycled}, a shipping method {id, name, code}; recycled means it is in the Recycle Bin, and a deleted one has its names null.',
+			'details' => 'conditions, each type at most once: subtotal {amount}; products {quantity, products}; product_group {quantity, groups}; cart_quantity {quantity}; usage_limit {total_limit, customer_limit, null for no limit}; new_customer {mode: no_orders, registered or both; days, null with no_orders}; contact_group {contact_group_id}. actions: discount_order {amount or percentage, the other null; tiers [{min_subtotal, percentage}]}; discount_product {target: product, group or cheapest; product or group, null when the target does not name one; repeat and from_condition, for cheapest: one item for every full quantity the conditions ask, and only among the products the conditions name; amount or percentage}; add_product {product, quantity, amount or percentage off it}; discount_shipping {percentage, shipping_methods}. A product is {id, name, title, recycled}, a group {id, name, recycled}, a shipping method {id, name, code}; recycled means it is in the Recycle Bin, and a deleted one has its names null.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -6300,20 +6323,20 @@ function api_schema() {
 			'returns' => 'Offer',
 			'summary' => 'Create an offer with its conditions and results',
 			'description' => 'Builds an offer, in the shape GET /offers/{id} answers: conditions the cart has to meet and actions (results) it then gets. Only code is required; a new offer is enabled, starts today, has no end and applies only the best offer. Amounts are minor units, percentages whole numbers 0-100; a field a type does not take is refused. An offer with no condition or no result is saved and reported incomplete. 409 code_used_by_key_code when a key code already has the code. Send an Idempotency-Key: a retry without one creates a second offer.',
-			'details' => 'Built as the offer editor saves one, with the editor\'s defaults. Counts are whole numbers. Offers may share a code; a key code\'s code is refused because checkout would apply the offer and the key code would stop working. Announces offer.created.',
+			'details' => 'Built as the offer editor saves one, with the editor\'s defaults. Counts are whole numbers. With target cheapest, repeat true discounts one item for every full quantity the conditions ask (a condition of 6: twelve pieces give two) and from_condition true picks among the products the conditions name, not the whole cart; both are false when left out. Offers may share a code; a key code\'s code is refused because checkout would apply the offer and the key code would stop working. Announces offer.created.',
 			'params'  => array(
-				array('name' => 'code',                  'in' => 'body', 'type' => 'string', 'max_length' => 50, 'required' => true, 'description' => 'What the shopper types, or the name the offer is known by when require_code is false.'),
+				array('name' => 'code',                  'in' => 'body', 'type' => 'string', 'max_length' => 50, 'required' => true, 'description' => 'What the shopper types, or the offer\'s name when require_code is false.'),
 				array('name' => 'description',           'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'The message the offer shows.'),
 				array('name' => 'enabled',               'in' => 'body', 'type' => 'bool', 'description' => 'true when left out.'),
-				array('name' => 'require_code',          'in' => 'body', 'type' => 'bool', 'description' => 'Applies only when the shopper types the code (or one of its key codes). false when left out.'),
+				array('name' => 'require_code',          'in' => 'body', 'type' => 'bool', 'description' => 'Applies only when the shopper types the code or a key code of it. false when left out.'),
 				array('name' => 'start_date',            'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'YYYY-MM-DD; today when left out.'),
-				array('name' => 'end_date',              'in' => 'body', 'type' => 'string', 'max_length' => 10, 'nullable' => true, 'description' => 'YYYY-MM-DD, not before start_date; empty, null or left out for an offer with no end.'),
+				array('name' => 'end_date',              'in' => 'body', 'type' => 'string', 'max_length' => 10, 'nullable' => true, 'description' => 'YYYY-MM-DD, not before start_date; empty, null or left out: no end.'),
 				array('name' => 'scope',                 'in' => 'body', 'type' => 'enum', 'values' => array('order', 'recipient'), 'description' => 'Whether the conditions are met by the whole order or by each recipient\'s items. order when left out.'),
 				array('name' => 'multiple_recipients',   'in' => 'body', 'type' => 'bool', 'description' => 'With scope recipient: the offer may apply to more than one recipient.'),
 				array('name' => 'only_apply_best_offer', 'in' => 'body', 'type' => 'bool', 'description' => 'true when left out.'),
 				array('name' => 'upsell',                'in' => 'body', 'type' => 'object', 'description' => '{enabled, message (255), trigger_subtotal (minor units), trigger_quantity, button_label (50)}: the nudge shown to a shopper close to the offer. Kept off unless a subtotal, products, product_group or cart_quantity condition gives it something to count down.'),
 				array('name' => 'conditions',            'in' => 'body', 'type' => 'list', 'of' => array('type' => 'string', 'amount' => 'integer', 'quantity' => 'integer', 'product_ids' => 'integer[]', 'group_ids' => 'integer[]', 'total_limit' => 'integer', 'customer_limit' => 'integer', 'mode' => 'string', 'days' => 'integer', 'contact_group_id' => 'integer'), 'max_items' => 7, 'description' => 'Each type once: subtotal {amount}, products {product_ids, quantity}, product_group {group_ids, quantity}, cart_quantity {quantity}, usage_limit {total_limit, customer_limit}, new_customer {mode: no_orders, registered or both; days}, contact_group {contact_group_id}: only a signed-in customer whose contact is in the group.'),
-				array('name' => 'actions',               'in' => 'body', 'type' => 'list', 'of' => array('type' => 'string', 'amount' => 'integer', 'percentage' => 'integer', 'tiers' => array(array('min_subtotal' => 'integer', 'percentage' => 'integer')), 'target' => 'string', 'product_id' => 'integer', 'group_id' => 'integer', 'quantity' => 'integer', 'shipping_method_ids' => 'integer[]'), 'max_items' => 20, 'description' => 'discount_order {amount or percentage, tiers [{min_subtotal, percentage}]}, discount_product {target: product, group or cheapest; product_id or group_id; amount or percentage}, add_product {product_id, quantity, amount or percentage; both left out: the gift at full price}, discount_shipping {percentage, shipping_method_ids}.')
+				array('name' => 'actions',               'in' => 'body', 'type' => 'list', 'of' => array('type' => 'string', 'amount' => 'integer', 'percentage' => 'integer', 'tiers' => array(array('min_subtotal' => 'integer', 'percentage' => 'integer')), 'target' => 'string', 'product_id' => 'integer', 'group_id' => 'integer', 'repeat' => 'boolean', 'from_condition' => 'boolean', 'quantity' => 'integer', 'shipping_method_ids' => 'integer[]'), 'max_items' => 20, 'description' => 'discount_order {amount or percentage, tiers [{min_subtotal, percentage}]}, discount_product {target: product, group or cheapest; product_id or group_id; cheapest takes repeat (one per full quantity) and from_condition (only products a condition names); amount or percentage}, add_product {product_id, quantity, amount or percentage; both left out: the gift at full price}, discount_shipping {percentage, shipping_method_ids}.')
 			)
 		),
 

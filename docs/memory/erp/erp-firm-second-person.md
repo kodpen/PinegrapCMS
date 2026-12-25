@@ -4,7 +4,7 @@ description: A sale staff make to a second person of a firm goes to the firm's e
 ---
 
 ## Which account does a sale to a firm's second person go to?
-- Where staff pick the customer (Create Order, `POST /orders`), a contact with no account of its own whose card's tax number is on exactly one active customer account is sold to that account: its prices, term, discount, credit limit and balance (`pg_local_order_customer()`, `erp_account_match_for_contact()` in `includes/erp/account_match.php`).
+- Where staff pick the customer (Create Order, `POST /orders`), a contact with no account of its own whose card's tax number is on exactly one active customer account is sold to that account: its prices, term, discount, credit limit and balance (`pg_local_order_customer_read()`, `erp_account_match_for_contact()` in `includes/erp/account_match.php`).
 - No link is written: the order keeps its contact and completion writes the account to `orders.erp_account_id`, which the invoice, the delivery note and the receipt read first. `erp_account_for_contact()` itself never matches.
 - An empty number and 11111111111 match nothing. The walk-in account, passive and supplier-only accounts do not count; with two accounts of one number the sale opens its own, as before.
 - The comparison is letters and digits only, upper case (an EU VAT number, a VKN, an EIN alike). A country prefix on one side only is another number.
@@ -18,6 +18,7 @@ description: A sale staff make to a second person of a firm goes to the firm's e
 ## Who sees what?
 - Without the ERP right: "The sale is billed to the firm's existing account.", no name, term, due date or figure, and no choice.
 - API: `existing_account` for every key, `account` (id, title, payment_days) with `erp:read` only, in the answer and the dry run.
+- An account whose own contact the seller may not open shows its title only: `commerce/counter-sale-contact-rule.md`.
 
 ## What does a web order do?
 - It is never matched (a visitor may type another firm's number). The invoice step of its documents card (`erp_order_shared_number_note()`) and the account's screen (`erp_account_shared_number_html()`) name the other active accounts of the number, with links. Nothing is merged.

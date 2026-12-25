@@ -187,7 +187,9 @@ function api_local_sale_priced_rows($rows, $terms) {
 
 // The account a sale is billed to as the answer names it: null for none, and
 // for a key that may not read accounts, which learns only existing_account.
-function api_local_sale_account($account_id, $may_read) {
+// The term is null for an account that is not open to the application's owner
+// (pg_local_order_account_open()).
+function api_local_sale_account($user, $account_id, $may_read) {
 
 	if (!$may_read || ((int)$account_id <= 0) || !local_sale_erp_on()) {
 
@@ -197,7 +199,7 @@ function api_local_sale_account($account_id, $may_read) {
 
 	$account = db_item("SELECT id, title, payment_days FROM erp_accounts WHERE id = '" . (int)$account_id . "' LIMIT 1");
 
-	return is_array($account) ? array('id' => (int)$account['id'], 'title' => (string)$account['title'], 'payment_days' => (int)$account['payment_days']) : null;
+	return is_array($account) ? array('id' => (int)$account['id'], 'title' => (string)$account['title'], 'payment_days' => pg_local_order_account_open($user, (int)$account['id']) ? (int)$account['payment_days'] : null) : null;
 
 }
 
@@ -293,7 +295,7 @@ function api_orders_create($params) {
 
 	if (($contact_id > 0) || ($account_id > 0)) {
 
-		$customer = pg_local_order_customer($contact_id, $account_id, $separate);
+		$customer = pg_local_order_customer($user, $contact_id, $account_id, $separate);
 
 		if ($customer === null) {
 
@@ -368,7 +370,7 @@ function api_orders_create($params) {
 		// A warning is answered with the sale; the rehearsal says it first.
 		'billing_account_id' => ($customer === null) ? 0 : (int)$customer['account_id'],
 		'credit_seen'      => true,
-		'credit_figures'   => $reads_accounts
+		'credit_figures'   => $reads_accounts && pg_local_order_account_open($user, ($customer === null) ? 0 : (int)$customer['account_id'])
 	);
 
 	$lines = pg_local_order_lines($rows, pg_local_order_tax_exempt(($customer === null) ? 0 : (int)$customer['contact_id'], $tax_exempt));
@@ -389,7 +391,7 @@ function api_orders_create($params) {
 		'total'    => api_money($totals['gross']),
 		'cash_to_take' => ($method === 'cash') ? api_money(pg_cash_rounding($totals['gross'])) : null,
 		'customer' => ($customer === null) ? null : $customer['label'],
-		'account'  => api_local_sale_account(($customer === null) ? 0 : $customer['account_id'], $reads_accounts),
+		'account'  => api_local_sale_account($user, ($customer === null) ? 0 : $customer['account_id'], $reads_accounts),
 		'existing_account' => $existing,
 		'invoice'  => local_sale_erp_on(),
 		'warnings' => ($checked['credit'] === '') ? array() : array($checked['credit'])
@@ -428,7 +430,7 @@ function api_orders_create($params) {
 	}
 
 	$result['account'] = $reads_accounts && local_sale_erp_on()
-		? api_local_sale_account((int)db_value("SELECT erp_account_id FROM orders WHERE id = '" . (int)$order_id . "' LIMIT 1"), true)
+		? api_local_sale_account($user, (int)db_value("SELECT erp_account_id FROM orders WHERE id = '" . (int)$order_id . "' LIMIT 1"), true)
 		: null;
 	$result['existing_account'] = $existing;
 
@@ -504,7 +506,7 @@ function api_local_sale_account_schema() {
 	return array(
 		'id'     => 'integer',
 		'title'  => 'string',
-		'payment_days' => 'integer'
+		'payment_days' => 'integer?'
 	);
 
 }

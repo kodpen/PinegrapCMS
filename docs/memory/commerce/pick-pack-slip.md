@@ -15,6 +15,9 @@ module: pack
 - What the Pack screen leaves out, through the same functions: the order's note by `pg_pack_order_note()`, the shipping form's and the product form's answers by `pg_pack_rows_shown()` (`pick-pack-notes.md`): no e-mail address, a file is its name without a link.
 - The slip holds no price, total or link into the order for anybody. The delivery address and phone stay: they are the parcel's.
 
+## What does the slip of a box closed short say?
+- "Missing from this parcel: Strawberries × 1" in a box above the lines (`pg_pack_slip_missing()`, #20422); the lines keep the units still to send. Before, the customer read two and found one. Gone once the pack is finished or the missing units are refunded.
+
 ## Where is the button?
 - "Print Packing Slip" (`pg_pack_slip_button()`), quiet, above an open address on Pack, outside `#pack`, which the last scan empties; a printer icon on a wave's Addresses rows still in the wave. Only where the rule says yes, for who sees orders too. It opens the slip in a window of its own, as the order screen's button.
 

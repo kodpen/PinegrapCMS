@@ -97,6 +97,10 @@ echo
         .units { text-align: right; white-space: nowrap; }
         .options { color: #333333; font-size: .9em; }
         .orders { display: flex; flex-wrap: wrap; gap: 1em 2em; }
+        /* A person and a firm under the bars: a long name wraps, or it would
+           push the next code off its row. */
+        .order { max-width: 100%; }
+        .order > .options { max-width: 22em; overflow-wrap: anywhere; }
         .order-code { height: 60px; }
         /* On a line of its own: a mark beside the bars takes the blank margin a
            scanner needs. */

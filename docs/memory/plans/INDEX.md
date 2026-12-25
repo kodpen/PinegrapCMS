@@ -123,7 +123,6 @@
 - mobile-api-shelved.md: Team-device API work for the closed-source Pinegrap Mobile app (restarted 2026-10-24 outside this repo): what exists (M1–M7), M8 given out beside the other plans, decisions, how its needs arrive
 - named-tax-parts-india.md: NT7 of plans/named-tax-parts.md, India: the paper's title follows the reason for a zero tax (Bill of Supply, an export's invoice, Invoice-cum-Bill of Supply)
 - named-tax-parts.md: Plan (owner 2026-12-24, poll 477): a tax zone holds any number of named taxes (GST + QST, CGST + SGST), an order keeps each one's amount, every paper and report names them; steps NT1-NT8
-- open-version-final-shape.md: Plan (owner 2026-12-24): 2026.11.0 creates each of its tables in its last shape; the 28 tables its own later steps change are folded into their creating steps, a check keeps it so; steps FS1-FS3
 - open-version-schema-census.md: Plan (owner 2026-12-15): before the launch, every table, column, index and row that only 2026.11.0's migration adds and nothing uses any more leaves the step that adds it
 - order-exchanges-rules.md: Plan order-exchanges, the rules every step keeps: the wish on a return line, the exchange order's price, shipping and payment, an order sent again, what counts these orders, what is stored
 - order-exchanges.md: Plan (owner 2026-12-25, polls 490 and 496): the buyer asks for another size or colour on a return, a linked order the return pays, an order sent again at no price; steps EX1-EX5
@@ -181,6 +180,9 @@
 - template-second-round-templates-2.md: Review behind plan template-second-round, templates campsite to planetarium: buttons with a fixed corner, share of home colours that follow the palette, feature candidates of each
 - template-second-round.md: Plan (2026-12-08): the shipped design templates follow the chosen look (fonts, button corners, palette colours), then get the 2026.11.0 features they still lack; two arms, the rules of each
 - template-shop-parts.md: Plan (2026-12-22): parts the templates lacked: featured flag on a listing card, bundles in the catalog key, reference line in starters, sample ad region and queue place, two options; SP1-SP7
+- timed-entry-tickets-rules.md: Plan timed-entry-tickets, the rules every step keeps: an event's kinds and the shared count, tickets, a moved date, the door's day, a closed day, staff's reservation, the report
+- timed-entry-tickets-screens.md: Plan timed-entry-tickets, how each screen is put together: Ticket kinds on Edit Event, the reserve form, moving a date, the door's day, Close this day, Day with times, Create Order, the report
+- timed-entry-tickets.md: Plan (owner 2026-12-25, poll 503): timed entry for a museum, an exhibition, a tour or a venue: kinds of ticket sharing an event's places, a moved date, the door's day, a closed day; steps TT1-TT10
 - user-docs-2026-11-modules.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which module page of pinegrap.com (designer, SEO, commerce, ERP, Workspace, API, security), with the memory to write it from
 - user-docs-2026-11-new-pages.md: Plan user-docs-2026-11: the new pinegrap.com documentation pages (/templates, /visual-page-editor-cont, /artifact-canvas), what each holds, and where the other planned pages went instead
 - user-docs-2026-11-pages.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which existing pinegrap.com page, with the memory to write it from

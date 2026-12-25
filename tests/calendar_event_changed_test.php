@@ -99,6 +99,38 @@ function test_calendar_event_changed_message_moves_with_the_event()
 	pg_assert_same(0, pg_calendar_event_message_moved_start(0, $was, $now, calendar_event_changed_test_profile()), 'one with no time keeps none');
 }
 
+function test_calendar_event_changed_end_of_a_date()
+{
+	$end = function ($event) {
+		return date('Y-m-d H:i:s', pg_calendar_event_base_time($event + array('all_day' => '0', 'start_date_and_time' => '2027-03-10 09:00:00'), 'calendar_event_end_time'));
+	};
+
+	pg_assert_same('2027-03-14 17:00:00', $end(array('end_date_and_time' => '2027-03-14 17:00:00')), 'the last of five days');
+	pg_assert_same('2027-03-14 23:59:59', $end(array('all_day' => '1', 'end_date_and_time' => '2027-03-14 23:59:00')), 'an all-day event ends with its last day');
+	pg_assert_same('2027-03-10 23:59:59', $end(array('all_day' => '1', 'end_date_and_time' => '0000-00-00 00:00:00')), 'its only day');
+
+	foreach (array('0000-00-00 00:00:00', '', '2027-03-09 08:00:00') as $none) {
+		pg_assert_same('2027-03-10 09:00:00', $end(array('end_date_and_time' => $none)), 'no end: as it starts, ' . $none);
+	}
+
+	$event = array('all_day' => '1', 'start_date_and_time' => '2027-03-10 09:00:00', 'end_date_and_time' => '2027-03-14 17:00:00');
+	pg_assert_same(strtotime('2027-03-10 09:00:00'), pg_calendar_event_base_time($event, 'calendar_event_start_time'), 'the start stays the start');
+	pg_assert_same(0, pg_calendar_event_base_time(false, 'calendar_event_end_time'), 'the event is gone');
+}
+
+function test_calendar_event_changed_message_follows_the_end()
+{
+	$was = strtotime('2027-03-14 17:00:00');
+	$profile = calendar_event_changed_test_profile(array('schedule_period' => 'after', 'schedule_time' => '18:00:00'));
+	$move = function ($stored, $to) use ($was, $profile) {
+		return date('Y-m-d H:i:s', pg_calendar_event_message_moved_start(strtotime($stored), $was, strtotime($to), $profile));
+	};
+
+	pg_assert_same('2027-03-17 18:00:00', $move('2027-03-15 18:00:00', '2027-03-16 17:00:00'), 'two days longer');
+	pg_assert_same('2027-03-13 18:00:00', $move('2027-03-15 18:00:00', '2027-03-12 17:00:00'), 'two days shorter');
+	pg_assert_same('2027-03-19 09:00:00', $move('2027-03-17 09:00:00', '2027-03-16 17:00:00'), 'one a person timed moves by the same days');
+}
+
 function test_calendar_event_changed_is_asked_where_events_are_saved()
 {
 	$job = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/email_campaign_job.php');
@@ -237,12 +269,17 @@ function test_calendar_event_changed_flow_wait_moves_with_the_event()
 	$start = mktime(19, 0, 0, 5, 15, 2026);
 	$box = array('mode' => 'until', 'at' => '{{trigger.start_at}}', 'amount' => 1, 'unit' => 'days', 'time' => '', 'passed' => 'end');
 
-	pg_assert_same(mktime(19, 0, 0, 5, 14, 2026), pg_calendar_event_flow_wait_moved($box, $start, $now), 'a day before the new start');
-	pg_assert_same(mktime(19, 0, 0, 5, 15, 2026), pg_calendar_event_flow_wait_moved(array('amount' => 0) + $box, $start, $now), 'the start itself');
-	pg_assert_same($now, pg_calendar_event_flow_wait_moved($box, $now + 3600, $now), 'moved nearer than the day before: at once');
-	pg_assert_same(null, pg_calendar_event_flow_wait_moved($box, $now - 3600, $now), 'the new start has passed');
-	pg_assert_same(null, pg_calendar_event_flow_wait_moved(array('at' => '2026-05-10') + $box, $start, $now), 'a written date is its own');
-	pg_assert_same(null, pg_calendar_event_flow_wait_moved(array('mode' => 'for') + $box, $start, $now), 'a time to wait counts from the reservation');
+	pg_assert_same(mktime(19, 0, 0, 5, 14, 2026), pg_calendar_event_flow_wait_moved($box, array('start_at' => $start), $now), 'a day before the new start');
+	pg_assert_same(mktime(19, 0, 0, 5, 15, 2026), pg_calendar_event_flow_wait_moved(array('amount' => 0) + $box, array('start_at' => $start), $now), 'the start itself');
+	pg_assert_same($now, pg_calendar_event_flow_wait_moved($box, array('start_at' => $now + 3600), $now), 'moved nearer than the day before: at once');
+	pg_assert_same(null, pg_calendar_event_flow_wait_moved($box, array('start_at' => $now - 3600), $now), 'the new start has passed');
+	pg_assert_same(null, pg_calendar_event_flow_wait_moved(array('at' => '2026-05-10') + $box, array('start_at' => $start), $now), 'a written date is its own');
+	pg_assert_same(null, pg_calendar_event_flow_wait_moved(array('mode' => 'for') + $box, array('start_at' => $start), $now), 'a time to wait counts from the reservation');
+
+	$end = array('at' => '{{trigger.end_at}}', 'amount' => 0) + $box;
+	pg_assert_same($start + 7200, pg_calendar_event_flow_wait_moved($end, array('end_at' => $start + 7200), $now), 'the new end');
+	pg_assert_same(null, pg_calendar_event_flow_wait_moved($end, array('start_at' => $start), $now), 'only the start moved: a wait for the end stays');
+	pg_assert_same(null, pg_calendar_event_flow_wait_moved($box, array('end_at' => $start), $now), 'only the end moved: a wait for the start stays');
 }
 
 function test_calendar_event_changed_flow_boxes_ask_whether_the_reservation_stands()

@@ -333,6 +333,8 @@ function ws_record_kinds()
                 'names'  => array('custom_form_pages.form_name'),
                 'exact'  => array('forms.reference_code'),
                 'people' => array(),
+                // The title of a collection's record: a book, a listing.
+                'by'     => 'ws_form_title_search_sql',
                 'number' => false,
                 'sort'   => 'forms.id DESC',
             ),
@@ -2389,7 +2391,8 @@ function ws_refs_resolve($viewer, $tokens)
     }
 
     if (!empty($ids['form'])) {
-        $rows = (array) db_items("SELECT f.id, f.reference_code, f.submitted_timestamp, f.complete, p.page_folder, c.form_name
+        $rows = (array) db_items("SELECT f.id, f.reference_code, f.submitted_timestamp, f.complete, p.page_folder, c.form_name,
+                (SELECT title_data.data " . ws_form_title_from_sql('f.id') . " LIMIT 1) AS title
             FROM forms f
             LEFT JOIN page p ON p.page_id = f.page_id
             LEFT JOIN custom_form_pages c ON c.page_id = f.page_id
@@ -2401,8 +2404,10 @@ function ws_refs_resolve($viewer, $tokens)
             if ($viewer['forms'] && $folder_open($row['page_folder'])) {
                 $name = ((string) $row['form_name'] !== '') ? $row['form_name'] : lang('Form');
 
-                $put('form', $row['id'], trim($name . ' ' . $row['reference_code']), ws_record_address('form', $row['id'], $base),
-                    $date_out($row['submitted_timestamp']), ((int) $row['complete'] === 1) ? '' : lang('Incomplete'), true, 'bi-ui-checks');
+                list($label, $code) = ws_form_ref_name($name, $row['reference_code'], $row['title']);
+
+                $put('form', $row['id'], $label, ws_record_address('form', $row['id'], $base),
+                    trim($code . ' · ' . $date_out($row['submitted_timestamp']), ' ·'), ((int) $row['complete'] === 1) ? '' : lang('Incomplete'), true, 'bi-ui-checks');
                 $opened[] = (int) $row['id'];
             } else {
                 $put('form', $row['id'], lang('Form'), '', '', '', false, 'bi-ui-checks');
@@ -2703,6 +2708,53 @@ function ws_ref_search_like_sql($query, $text, $exact = array(), $charset = null
     }
 
     return '(' . implode(' OR ', $parts) . ')';
+}
+
+/**
+ * The rows of the Title field of a submitted form: a collection's record is
+ * known by its title, as its form's lists and mails name it. Pure.
+ *
+ * @param string $form_id the SQL expression of the form's id
+ * @return string FROM … WHERE …, the title in title_data.data
+ */
+function ws_form_title_from_sql($form_id)
+{
+    return "FROM form_data AS title_data
+        INNER JOIN form_fields AS title_field ON (title_field.id = title_data.form_field_id) AND (title_field.rss_field = 'title') AND (title_field.office_use_only = 0)
+        WHERE (title_data.form_id = " . $form_id . ")";
+}
+
+/**
+ * The condition that finds a submitted form by its title.
+ *
+ * @param string $query
+ * @return string
+ */
+function ws_form_title_search_sql($query)
+{
+    return 'EXISTS (SELECT 1 ' . ws_form_title_from_sql('forms.id') . ' AND ' . pg_list_search_text_sql('title_data.data', $query) . ')';
+}
+
+/**
+ * How a submitted form is named where it is linked: by its title with the
+ * form and the code beside it, by the form and the code when it has none.
+ * Pure.
+ *
+ * @param string $form_name
+ * @param string $code
+ * @param string $title
+ * @return array the name, and what stands beside it ('' for nothing)
+ */
+function ws_form_ref_name($form_name, $code, $title)
+{
+    $known = trim($form_name . ' ' . $code);
+    $title = trim((string) preg_replace('/\s+/u', ' ', (string) $title));
+
+    if ($title === '') {
+        return array($known, '');
+    }
+
+    return array((mb_strlen($title) > 120) ? rtrim(mb_substr($title, 0, 119)) . '…' : $title, $known);
 }
 
 /**

@@ -420,6 +420,7 @@
     "kilogram": "kilogram",
     "kind": "tür",
     "kind:id, such as contact:12": "tür:no, örneğin contact:12",
+    "kind:id, such as {var:1}": "tür:no, örneğin {var:1}",
     "kindergarten": "anaokulu",
     "kit, boots, shin pads, what to bring": "forma, krampon, tekmelik, ne getirmeli",
     "kit-shop": "forma-magazasi",

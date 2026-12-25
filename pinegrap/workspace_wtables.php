@@ -1676,7 +1676,7 @@ if (!$table) {
                             : null;
                         $input = str_replace(' id="' . $field_id . '"', ' id="' . $field_id . '" data-ws-wt-pick="' . (int) $column_id . '" data-ws-wt-pick-label="'
                             . h(($pick_ref && !empty($pick_ref['known']) && empty($pick_ref['gone'])) ? (string) $pick_ref['label'] : '') . '"', $input);
-                        $hint = lang('kind:id, such as contact:12');
+                        $hint = ws_wtable_link_hint($options);
                     }
             }
 

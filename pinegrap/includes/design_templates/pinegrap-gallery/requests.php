@@ -781,7 +781,7 @@ $request_widgets = array(
         lang('No messages yet. The gallery confirms the time here.'), lang('Write to us')),
 
     'my_viewings_list' => $request_list('my_viewings', 'viewing', 'viewing_view', $viewing_row, array(), '',
-        lang('No private viewings yet. Book one and see the works with someone from the gallery.')),
+        lang('No viewing requests yet. Ask for one and see the works with someone from the gallery.')),
 
     'staff_viewings_list' => $request_list('staff_viewings', 'viewing', 'viewing_view', $viewing_row,
         array('first_name', 'last_name', 'email', 'exhibition', 'party', 'status'),

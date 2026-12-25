@@ -18,4 +18,4 @@ module: backup
 - Open: whether the download archive should stay inside the backup folder at all (it moves the folder's time and adds to its size, #5957).
 
 ## Which fault did this fix?
-- "Create or Update Backup" under the same name, and the weekly automatic folder (`pg_backup_run_folder()`), rewrote the dump, files and layouts but left the archive (a finished backup is swapped whole since #18221, `disk-full-backup-hunt.md`). Before #5130 the download kept handing out the earlier backup after such an update, with no warning.
+- "Create or Update Backup" under the same name, and the weekly automatic folder (`pg_backup_run_copy()`), rewrote the dump, files and layouts but left the archive (a finished backup is swapped whole since #18221, `disk-full-backup-hunt.md`). Before #5130 the download kept handing out the earlier backup after such an update, with no warning.

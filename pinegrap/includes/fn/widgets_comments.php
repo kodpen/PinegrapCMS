@@ -4220,6 +4220,11 @@ function pg_comments_widget_draw($tree, $data)
     }
 
     pg_comments_apply_form_bindings($tree, $form);
+
+    // What the attachment box takes, under it (includes/fn/file_box.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
+    pg_file_box_draw($tree, isset($form['file_takes']) ? array('file' => $form['file_takes']) : array());
+
     pg_comments_apply_control_bindings($tree, $controls);
     pg_cf_link_labels($tree);
     // The page links are known to be wanted only once the tree is drawn (a
@@ -6411,6 +6416,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         ));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
     $form = array(
         'can_comment' => $can_comment,
         'action_url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/add_comment.php',
@@ -6419,6 +6425,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
             ? pg_comments_form_hidden_html($token, get_request_uri(), $page_id, $post_type, $post_id, ($reply_parent !== null) ? (int) $reply_parent['id'] : 0, $questions ? 'question' : '')
             : '',
         'multipart' => $settings['attachments'],
+        'file_takes' => $settings['attachments'] ? pg_file_box_for_comment(!empty($read['review'])) : null,
         'label_slot' => 'pg_comment_form_label',
         'name_hint' => $name_hint,
         'watcher_checked' => !$lf || !$lf->field_in_session('page_id') || ($field('watcher') === '1'),

@@ -102,7 +102,7 @@ $sub_fx = function ($node, $effect, $delay = 0) {
 $sub_price = function ($key) use ($sub_plans) {
     $cur = (defined('BASE_CURRENCY_CODE') && strtoupper((string)BASE_CURRENCY_CODE) === 'TRY') ? 'TRY' : 'USD';
     $amount = $sub_plans[$key]['price'][$cur];
-    return $cur === 'TRY' ? '₺' . number_format($amount, 0, ',', '.') : '$' . number_format($amount, 2);
+    return $cur === 'TRY' ? pg_money_placed(number_format($amount, 0, ',', '.'), '₺') : pg_money_placed(number_format($amount, 2), '$');
 };
 
 // ── The Subscribe page ──────────────────────────────────────────────────
