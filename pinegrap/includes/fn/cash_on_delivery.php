@@ -399,10 +399,47 @@ function pg_order_erp_returned($order_id)
 }
 
 /**
+ * Whether an order is the deposit of a booking, as a SQL condition over an
+ * orders row; '' where no booking takes a deposit. Pure when $ready is given.
+ *
+ * @param bool|null $ready pg_booking_deposit_ready(), read when null
+ * @return string
+ */
+function pg_order_booking_deposit_sql($ready = null)
+{
+    $ready = ($ready === null) ? (function_exists('pg_booking_deposit_ready') && pg_booking_deposit_ready()) : (bool) $ready;
+
+    return $ready ? 'EXISTS (SELECT 1 FROM bookings WHERE bookings.order_id = orders.id)' : '';
+}
+
+/**
+ * Whether an unpaid Offline Payment order is a booking's deposit, which is
+ * paid at the counter on arrival. Asked of the database only when the row
+ * does not say it itself ('booking_deposit').
+ *
+ * @param array $order id, payment_method, erp_on_account; booking_deposit
+ * @return bool
+ */
+function pg_order_paid_on_arrival($order)
+{
+    if (((string) ($order['payment_method'] ?? '') !== 'Offline Payment') || !empty($order['erp_on_account'])) {
+        return false;
+    }
+
+    if (isset($order['booking_deposit'])) {
+        return (bool) (int) $order['booking_deposit'];
+    }
+
+    $sql = ((int) ($order['id'] ?? 0) > 0) ? pg_order_booking_deposit_sql() : '';
+
+    return ($sql !== '') && ((int) db_value("SELECT COUNT(*) FROM orders WHERE (orders.id = '" . (int) $order['id'] . "') AND " . $sql) > 0);
+}
+
+/**
  * The status label of an unpaid Offline Payment order, as the order screen
- * and the printed order both show it: "Payment on delivery" for a
- * cash-on-delivery order, "Awaiting bank transfer" for any other. Payment
- * is still awaited either way; only the words differ.
+ * and the printed order both show it: "Payment on arrival" for a booking's
+ * deposit, "Payment on delivery" for a cash-on-delivery order, "Awaiting bank
+ * transfer" for any other. Payment is still awaited; only the words differ.
  *
  * @param array     $order    as pg_order_row_is_cod() takes it
  * @param bool|null $event_on pg_cod_event_on(), read when null
@@ -410,6 +447,10 @@ function pg_order_erp_returned($order_id)
  */
 function pg_order_offline_unpaid_label($order, $event_on = null)
 {
+    if (pg_order_paid_on_arrival($order)) {
+        return lang('Payment on arrival');
+    }
+
     return pg_order_row_is_cod($order, $event_on)
         ? lang('Payment on delivery')
         : lang('Awaiting bank transfer');
