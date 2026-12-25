@@ -12823,6 +12823,7 @@
     "This order is a counter sale: its buyer is not written to by SMS or WhatsApp.": "Bu sipariş bir tezgâh satışı: alıcısına SMS veya WhatsApp ile yazılmaz.",
     "This order is being cancelled or restored at this moment, so nothing was changed. Wait a moment and try again.": "Bu sipariş şu anda iptal ediliyor ya da geri alınıyor, bu yüzden hiçbir şey değiştirilmedi. Biraz bekleyip yeniden deneyin.",
     "This order is being invoiced right now. Look at it again in a moment.": "Bu sipariş şu anda faturalanıyor. Birazdan yeniden bakın.",
+    "This order is being paid for right now, so its billing details cannot be changed. Please try again later.": "Bu siparişin ödemesi şu anda yapılıyor, bu yüzden fatura bilgileri değiştirilemiyor. Lütfen daha sonra tekrar deneyin.",
     "This order is being shipped by somebody else at this moment. Import its row again.": "Bu siparişi şu anda bir başkası gönderiyor. Satırını yeniden içe aktarın.",
     "This order is being shipped by somebody else at this moment. Nothing was saved, press Save again.": "Bu sipariş şu anda başka biri tarafından gönderiliyor. Hiçbir şey kaydedilmedi, yeniden Kaydet'e basın.",
     "This order is marked as invoiced outside Pinegrap. Issue its invoice from the Invoice and delivery documents card of the order, which asks first.": "Bu siparişin faturası Pinegrap dışında kesilmiş olarak işaretli. Faturasını siparişin Fatura ve sevk belgeleri kartından kesin; kart önce sorar.",

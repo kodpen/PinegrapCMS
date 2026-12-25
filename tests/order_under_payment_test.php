@@ -348,6 +348,37 @@ function test_order_under_payment_note_is_said_once()
 	$_SESSION = $session;
 }
 
+// A page being drawn is no form: it writes the billing details of an order
+// somebody else is paying only once nothing can come of the payment.
+function test_order_under_payment_billing_of_a_drawn_page()
+{
+	$session = $_SESSION ?? array();
+	$_SESSION = array();
+	$bill = function ($look) {
+		$did = array();
+		$wrote = pg_order_under_payment_bill(42, function () use (&$did) {
+			$did[] = 'write';
+		}, array(
+			'lock'   => function () use (&$did) { $did[] = 'lock'; return true; },
+			'unlock' => function () use (&$did) { $did[] = 'unlock'; },
+			'order'  => function () { return array('id' => '42', 'status' => 'incomplete', 'order_number' => null, 'transaction_id' => 'pi_3Abc', 'payment_method' => 'Credit/Debit Card', 'total' => '4714'); },
+			'look'   => function () use ($look) { return pg_payment_answer('look', $look); },
+			'kept'   => function () { return ''; },
+			'keep'   => function () { return true; },
+		));
+
+		return array($wrote, $did);
+	};
+
+	pg_assert_same(array(false, array('lock', 'unlock')), $bill(array('success' => true, 'status' => 'waiting')));
+	pg_assert_same(array(false, array('lock', 'unlock')), $bill(array('success' => false)), 'no answer');
+	pg_assert_same(array(true, array('lock', 'write', 'unlock')), $bill(array('success' => true, 'status' => 'none')));
+
+	pg_order_payment_started_here(42);
+	pg_assert_same(array(true, array('write')), $bill(array('success' => true, 'status' => 'waiting')), 'the visit that pays');
+	$_SESSION = $session;
+}
+
 function test_order_under_payment_every_door_asks()
 {
 	$read = function ($file, $from = '') {
@@ -364,6 +395,9 @@ function test_order_under_payment_every_door_asks()
 		array('order_history_retrieve_order.php', '', 'pg_order_under_payment_door(', 'UPDATE ship_tos'),
 		array('connect_user_to_order.php', '', 'pg_order_under_payment_may_bind(', '"UPDATE orders'),
 		array('includes/fn/ecommerce.php', 'function initialize_order()', 'pg_order_under_payment_may_bind(', 'UPDATE orders SET user_id'),
+		array('includes/fn/widgets_cart.php', 'function pg_express_order_tax_pass(', 'pg_order_under_payment_bill(', 'UPDATE orders SET billing_country'),
+		array('includes/fn/vat_checkout.php', 'function pg_vat_order_recheck(', 'pg_order_under_payment_bill(', 'pg_vat_order_write('),
+		array('includes/workspace/changes.php', 'function ws_change_write_order(', 'pg_order_under_payment(', "'po_number', 'custom_field_1', 'custom_field_2') as"),
 	) as $door) {
 		$code = $read($door[0], $door[1]);
 		$ask = strpos($code, $door[2]);

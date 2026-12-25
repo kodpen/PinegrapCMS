@@ -11,6 +11,7 @@ module: order_under_payment, payment_earlier, cart_link_owner
 ## Who asks, and what?
 - `pg_order_under_payment($order_id)` (`includes/fn/order_under_payment.php`) answers `free` (the payment lock is held for the caller's write, `pg_payment_order_unlock()` after it), `open` or `taken`. Every place that writes the customer or the billing details of an unfinished order asks it first; a new one must too.
 - A visit that opens a cart asks `pg_order_under_payment_door()`; `own` is the visit that started the payment: it gets its cart back and nothing is written. A sign-in asks `pg_order_under_payment_may_bind()`; refused, the account is put on the cart once the payment is settled. `init.php` asks for a form sent by a visit whose cart somebody else is paying.
+- A page being drawn writes through `pg_order_under_payment_bill()`: the designed express order's tax address and the VAT id asked about again on the order preview. The Workspace refuses a change of the PO number or the custom fields of such an order.
 - An order without a started payment asks nobody. An answer is kept for 60 seconds (`data/cache/order_payment`), so a link opened often sends one question a minute.
 
 ## Why a question of its own for each driver?

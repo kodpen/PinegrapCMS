@@ -442,6 +442,37 @@ function pg_order_under_payment_may_bind($order_id)
 }
 
 /**
+ * Writes a billing detail of an unfinished order while a page is drawn, which
+ * is no form of the visit's. The visit that started the payment writes its
+ * own; any other one only while nothing can come of the payment, and then
+ * under the order's payment lock.
+ *
+ * @param int      $order_id
+ * @param callable $write
+ * @param array    $io pg_order_under_payment()
+ * @return bool false when nothing was written
+ */
+function pg_order_under_payment_bill($order_id, $write, $io = array())
+{
+    if (pg_order_payment_is_ours($order_id, $_SESSION['ecommerce'] ?? array())) {
+        $write();
+
+        return true;
+    }
+
+    $io += pg_order_under_payment_io();
+
+    if (pg_order_under_payment($order_id, $io) !== 'free') {
+        return false;
+    }
+
+    $write();
+    $io['unlock']((int) $order_id);
+
+    return true;
+}
+
+/**
  * What a form sent by a visit does with the visit's cart, before the page's
  * own script runs. A visit that did not start the cart's payment cannot write
  * to it: the cart leaves that visit. The visit that did, and signed in
