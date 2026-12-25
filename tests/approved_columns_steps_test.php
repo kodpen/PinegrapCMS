@@ -36,6 +36,12 @@ function approved_columns_test_steps()
 		'upgrade_2026_11_0_currency_keep_rate' => array('currencies' => array('keep_rate' => 'tinyint(3) unsigned NOT NULL DEFAULT 0')),
 		'upgrade_2026_11_0_product_preorder_limit' => array('products' => array('preorder_limit' => 'int(10) unsigned DEFAULT NULL')),
 		'upgrade_2026_11_0_erp_account_language' => array('erp_accounts' => array('language' => "varchar(16) NOT NULL DEFAULT ''")),
+		'upgrade_2026_11_0_erp_fine_prices' => array(
+			'erp_invoice_items' => array('unit_price_fine' => 'bigint(20) NOT NULL DEFAULT 0'),
+			'erp_account_prices' => array('price_fine' => 'bigint(20) NOT NULL DEFAULT 0'),
+			'erp_product_costs' => array('avg_cost_fine' => 'bigint(20) NOT NULL DEFAULT 0', 'last_cost_fine' => 'bigint(20) NOT NULL DEFAULT 0'),
+			'erp_stock_moves' => array('unit_cost_fine' => 'bigint(20) NOT NULL DEFAULT 0'),
+		),
 		'upgrade_2026_11_0_erp_payment_account_copy' => array('erp_cash_transactions' => $copy, 'erp_cheques' => $copy),
 		'upgrade_2026_11_0_erp_waybill_account_copy' => array('erp_waybills' => $copy + array(
 			'account_tax_office' => "varchar(100) NOT NULL DEFAULT ''",
@@ -173,7 +179,7 @@ PHP;
 // A definition as one server or the other writes it.
 function approved_columns_test_plain($definition)
 {
-	return str_replace(array('int(10)', 'tinyint(3)', ' null default null', ' default null', ' after base'), array('int', 'tinyint', '', '', ''), strtolower($definition));
+	return str_replace(array('bigint(20)', 'int(10)', 'tinyint(3)', ' null default null', ' default null', ' after base'), array('bigint', 'int', 'tinyint', '', '', ''), strtolower($definition));
 }
 
 function test_approved_columns_steps_have_a_label_of_their_own()

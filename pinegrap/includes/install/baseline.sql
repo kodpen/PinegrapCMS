@@ -2237,6 +2237,7 @@ CREATE TABLE `erp_account_prices` (
   `discount_rate` decimal(6,3) NOT NULL DEFAULT 0.000,
   `updated_by` int(10) unsigned NOT NULL DEFAULT 0,
   `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `price_fine` bigint(20) NOT NULL DEFAULT 0,
   PRIMARY KEY (`account_id`,`product_id`),
   KEY `idx_product` (`product_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -2742,6 +2743,7 @@ CREATE TABLE `erp_invoice_items` (
   `offer_discount_rate` decimal(6,3) NOT NULL DEFAULT 0.000,
   `withholding_amount` bigint(20) NOT NULL DEFAULT 0,
   `source_line` varchar(16) NOT NULL DEFAULT '',
+  `unit_price_fine` bigint(20) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_invoice` (`invoice_id`,`line_no`),
   KEY `idx_product` (`product_id`),
@@ -2901,6 +2903,8 @@ CREATE TABLE `erp_product_costs` (
   `last_cost_date` date NOT NULL DEFAULT '0000-00-00',
   `last_move_id` bigint(20) unsigned NOT NULL DEFAULT 0,
   `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `avg_cost_fine` bigint(20) NOT NULL DEFAULT 0,
+  `last_cost_fine` bigint(20) NOT NULL DEFAULT 0,
   PRIMARY KEY (`product_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `erp_purchase_orders` (
@@ -3095,6 +3099,7 @@ CREATE TABLE `erp_stock_moves` (
   `created_by` int(10) unsigned NOT NULL DEFAULT 0,
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   `stock_changed` int(11) DEFAULT NULL,
+  `unit_cost_fine` bigint(20) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_line_product` (`kind`,`line_id`,`product_id`),
   KEY `idx_product` (`product_id`,`id`),

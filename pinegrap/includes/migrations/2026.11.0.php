@@ -371,6 +371,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_market_price_history();   // 11.0.382
 	upgrade_2026_11_0_campaign_base_text();     // 11.0.383
 	upgrade_2026_11_0_contact_tax_exemptions(); // 11.0.384
+	upgrade_2026_11_0_erp_fine_prices();        // 11.0.385
 
 }
 
@@ -13280,5 +13281,50 @@ function upgrade_2026_11_0_contact_tax_exemptions() {
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_note(lang('Contacts: a tax exemption certificate has a place of its own, with the country and state it holds for and its last day. Nobody becomes exempt by the update.'));
+
+}
+
+// 11.0.385 - ERP unit prices and stock costs finer than a hundredth:
+// erp_invoice_items.unit_price_fine, erp_account_prices.price_fine,
+// erp_product_costs.avg_cost_fine and last_cost_fine and
+// erp_stock_moves.unit_cost_fine. Each holds the whole price in millionths
+// when it is finer than a hundredth, else 0; the column beside it keeps the
+// price rounded to hundredths (erp_price_pair(), includes/erp/money.php). No
+// row is filled: 0 reads as the price there was. The columns go in place
+// where the server can, else each copies its table, as 11.0.380 does.
+function upgrade_2026_11_0_erp_fine_prices() {
+
+	$definition = "BIGINT NOT NULL DEFAULT 0";
+
+	$tables = array(
+		'erp_invoice_items' => array('unit_price_fine'),
+		'erp_account_prices' => array('price_fine'),
+		'erp_product_costs' => array('avg_cost_fine', 'last_cost_fine'),
+		'erp_stock_moves' => array('unit_cost_fine'),
+	);
+
+	foreach ($tables as $table => $columns) {
+
+		if (install_add_columns_instant($table, array_fill_keys($columns, $definition))) {
+
+			continue;
+
+		}
+
+		foreach ($columns as $column) {
+
+			if (install_pass_spent() && !install_column_exists($table, $column)) {
+
+				install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => $table . '.' . $column)));
+
+			}
+
+			install_add_column($table, $column, $definition);
+
+		}
+
+	}
+
+	install_note(lang('ERP: unit prices and stock costs have room for more than two decimals. The prices already there are not changed.'));
 
 }

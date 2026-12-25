@@ -12,10 +12,11 @@ description: The ERP unit price and stock cost finer than a hundredth (0.085, 0.
 - The exact price is a decimal text: "0.085", "1250", "-0.005", "0"; a point, no grouping, no zeros at the end. Not millionths: a line may cost up to ERP_MAX_LINE_AMOUNT, which is past an integer in millionths, and a text needs no float and no 64-bit integer.
 
 ## Which function does what? (`includes/erp/money.php`)
-- `ERP_PRICE_DECIMALS`: the most decimals a person types (4). `ERP_MAX_FINE_PRICE`: the largest price that can have more than two.
+- `ERP_PRICE_DECIMALS`: the most decimals a person types (4). `ERP_MAX_FINE_PRICE`: a price with more than two stays below it, or the fine column overflows.
 - `erp_price_typed($typed)`: the typed box as an exact price; null when it is no figure or has too many decimals. Never rounds.
+- `erp_price_decimal($value)`: the same for a machine's figure (the API, JSON, a file), where "1.085" is never 1085.
 - `erp_price_decimals_refusal(…, ERP_PRICE_DECIMALS)`: the sentence for a fifth decimal; without the last argument the limit is two, as before.
-- `erp_price_pair($price)`: `[hundredths, millionths or 0]`, what the two columns get.
+- `erp_price_pair($price)`: `array('price' => hundredths, 'fine' => millionths or 0)`, what the two columns get. Six decimals at most, so a worked-out cost is rounded to six first (FP4).
 - `erp_price_exact($row, 'unit_price')`: a row's exact price. No other code reads the pair.
 - `erp_price_line_total($price, $quantity)`: hundredths, rounded once; the caller still takes it to the currency's step (`pg_round_to_step()`), as for `erp_line_total()`.
 - `erp_price_fits($price, $quantity)`: `erp_line_amount_fits()` for an exact price; ask it before the pair is stored.
@@ -31,6 +32,6 @@ description: The ERP unit price and stock cost finer than a hundredth (0.085, 0.
 - A currency without decimals still refuses a fraction (`pg_money_fraction_refusal()`): the caller asks it, the model does not.
 - The columns are missing until a site's update has run: a row without the fine key reads as its old column; a writer asks `pg_schema_has()` first.
 
-Test: `tests/erp_fine_price_test.php`, `tests/erp_fine_price_schema_test.php`.
+Tests: `tests/erp_fine_price_test.php`; the step in `tests/approved_columns_steps_test.php`.
 
 Related: docs/memory/erp/erp-price-more-than-two-decimals.md, docs/memory/erp/erp-money-and-currency.md, docs/memory/workflow/decisions-made-schema-114.md

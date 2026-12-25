@@ -1957,8 +1957,10 @@ function install_heavy_tables() {
 		// and address_book, one row per saved address, once each.
 		// visitors.ip_match and its index (11.0.375), and
 		// erp_stock_moves.stock_changed (11.0.376), one row per stock move,
-		// copy their tables where the server cannot add them in place.
-		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book', 'visitors', 'erp_stock_moves'),
+		// copy their tables where the server cannot add them in place, and so
+		// do erp_invoice_items.unit_price_fine and
+		// erp_stock_moves.unit_cost_fine (11.0.385), one row per invoice line.
+		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book', 'visitors', 'erp_stock_moves', 'erp_invoice_items'),
 	);
 
 }

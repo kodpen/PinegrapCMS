@@ -21,6 +21,9 @@ description: A price such as 0.085 a word in the ERP: refused by name at the lin
 - `/price` in the Workspace reads 0.085 as 85.00 and shows it before it writes; `tests/three_decimal_currencies_test.php` holds that reading.
 - A product's Unit Price box (`pg_pb_price_to_cents()`) still reads 0.085 as 85.00. The API takes whole minor units.
 
+## Will the ERP take 0.085 as a price?
+- The columns and functions for it are there, no screen uses them yet: `erp-fine-unit-price-model.md`.
+
 Tests: `tests/erp_unit_price_decimals_test.php`.
 
 Related: docs/memory/erp/erp-number-input-and-display.md, docs/memory/commerce/three-decimal-currencies.md
