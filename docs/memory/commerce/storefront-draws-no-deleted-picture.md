@@ -19,7 +19,7 @@ module: shop_pictures, product_own_picture
 
 ## Which pages ask?
 - Classic: catalog (items, featured and new, the group's Code box), product page and its variants, site search, order form, cart, Express Order, shipping method, order preview, order receipt (page and e-mail), My Account's order view, cross-sell (`get_cross_sell_items()` asks once for all items).
-- Designed: catalog listing and its groups, product page with variants and gallery, bought together, bundle contents, cart, cart link, checkout, order view, search results, order form, wishlist, a form's product reference, the cart held for a visitor who signed out.
+- Designed: catalog listing and its groups, product page with variants and gallery, bought together, bundle contents, cart, cart link, checkout, order view, search results, order form, wishlist, a form's product reference, an account's cart shown before the sign-in.
 - Beside the pages: `get_product` of `api.php`, Open Graph picture, `?rss=true`, the external API's `images` of products and `image` / `images` of product groups, MailChimp's products. JSON-LD and the shopping feeds were right before: they give public files only.
 - E-mails of abandoned carts, back in stock and review requests carry no product picture; there is no compare or recently viewed page.
 
