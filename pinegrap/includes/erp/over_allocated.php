@@ -485,7 +485,7 @@ function erp_allocation_lower($invoice, $row, $created_by)
         'account_txn_id' => (int) $row['account_txn_id'],
         'account_id' => (int) $invoice['account_id'],
         'amount' => $left,
-        'amount_base' => (erp_fx_money_currency($row) === erp_base_currency()) ? $left : erp_to_base($left, (float) $row['exchange_rate']),
+        'amount_base' => (erp_fx_money_currency($row) === erp_base_currency()) ? $left : erp_home_allocation_read((int) $invoice['id'], $left, (float) $row['exchange_rate'], (int) $row['account_txn_id'])['base'],
         'doc_date' => (string) $row['doc_date'],
         'created_by' => (int) $created_by,
     ));

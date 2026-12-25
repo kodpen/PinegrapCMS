@@ -356,19 +356,21 @@ if (!$_POST) {
         $liveform->mark_error('iban', $refusal);
     }
 
+    // In the currency the till is saved with.
+    $opening_currency = erp_fx_enabled() ? trim((string) $liveform->get_field_value('currency')) : '';
+    $opening_currency = ($opening_currency !== '') ? $opening_currency : (string) db_value("SELECT currency FROM erp_cash_accounts WHERE id = '" . $till_id . "' LIMIT 1");
+
     // Every balance of the till's book rests on the opening figure: while the
     // period lock covers a movement of the till, another figure is refused.
     // The same figure passes, so the rest of the form can still be saved.
     $first_movement_date = (string) db_value("SELECT MIN(doc_date) FROM erp_cash_transactions WHERE cash_account_id = '" . $till_id . "'");
     $stored_opening = (int) db_value("SELECT opening_balance FROM erp_cash_accounts WHERE id = '" . $till_id . "' LIMIT 1");
-    if (($refusal = erp_till_opening_lock_refusal(erp_lock_date(), $first_movement_date, $stored_opening, erp_kurus($liveform->get_field_value('opening_balance')))) !== '') {
+    if (($refusal = erp_till_opening_lock_refusal(erp_lock_date(), $first_movement_date, $stored_opening, erp_kurus($liveform->get_field_value('opening_balance'), $opening_currency))) !== '') {
         $liveform->mark_error('opening_balance', $refusal);
     }
 
-    // In the currency the till is saved with; a stored fraction stays.
-    $opening_currency = erp_fx_enabled() ? trim((string) $liveform->get_field_value('currency')) : '';
-    $opening_currency = ($opening_currency !== '') ? $opening_currency : (string) db_value("SELECT currency FROM erp_cash_accounts WHERE id = '" . $till_id . "' LIMIT 1");
-    if (($refusal = pg_money_fraction_refusal(lang('Opening Balance'), erp_kurus($liveform->get_field_value('opening_balance')), $opening_currency, $stored_opening)) !== '') {
+    // A stored fraction stays.
+    if (($refusal = pg_money_fraction_refusal(lang('Opening Balance'), erp_kurus($liveform->get_field_value('opening_balance'), $opening_currency), $opening_currency, $stored_opening, $liveform->get_field_value('opening_balance'))) !== '') {
         $liveform->mark_error('opening_balance', h($refusal));
     }
 
@@ -382,7 +384,7 @@ if (!$_POST) {
     if (($kind === 'cash') && ($stored_kind !== 'cash')) {
         $movement_sum = (int) db_value("SELECT COALESCE(SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END), 0)
             FROM erp_cash_transactions WHERE cash_account_id = '" . $till_id . "'");
-        if (($refusal = erp_till_kind_refusal($stored_kind, $kind, erp_kurus($liveform->get_field_value('opening_balance')) + $movement_sum)) !== '') {
+        if (($refusal = erp_till_kind_refusal($stored_kind, $kind, erp_kurus($liveform->get_field_value('opening_balance'), $opening_currency) + $movement_sum)) !== '') {
             $liveform->mark_error('kind', $refusal);
         }
     }
@@ -392,7 +394,7 @@ if (!$_POST) {
     // movement.
     if ($liveform->get_field_value('is_active') === '0') {
         $stored_active = (int) db_value("SELECT is_active FROM erp_cash_accounts WHERE id = '" . $till_id . "' LIMIT 1");
-        $passive_balance = erp_kurus($liveform->get_field_value('opening_balance')) + (int) db_value("SELECT COALESCE(SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END), 0)
+        $passive_balance = erp_kurus($liveform->get_field_value('opening_balance'), $opening_currency) + (int) db_value("SELECT COALESCE(SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END), 0)
             FROM erp_cash_transactions WHERE cash_account_id = '" . $till_id . "'");
         if (($refusal = erp_till_passive_refusal($stored_active, '0', $passive_balance)) !== '') {
             $liveform->mark_error('is_active', $refusal);
@@ -434,7 +436,7 @@ if (!$_POST) {
         " . $sql_currency . "
         iban = '" . escape(erp_till_iban_normalise($liveform->get_field_value('iban'))) . "',
         bank_name = '" . escape(trim((string) $liveform->get_field_value('bank_name'))) . "',
-        opening_balance = '" . erp_kurus($liveform->get_field_value('opening_balance')) . "',
+        opening_balance = '" . erp_kurus($liveform->get_field_value('opening_balance'), $opening_currency) . "',
         is_active = '" . (($liveform->get_field_value('is_active') === '0') ? 0 : 1) . "',
         updated_at = '" . time() . "'
         WHERE id = '" . $till_id . "'");

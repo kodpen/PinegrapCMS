@@ -5,7 +5,7 @@ module: markets_site
 ---
 
 ## How is the visitor's market chosen?
-- `pg_market_visitor()` (`includes/fn/markets_site.php`, loaded by `markets.php`): the country chosen in the country list (`$_SESSION['ecommerce']['market_country']`, '' = "Other countries"), else `pg_geo_country_code()` (T1, Tor, is no country). The enabled market holding that country (`pg_market_site_markets()`, one query a request) is the market; a country in no market sees the base currency.
+- `pg_market_visitor()` (`includes/fn/markets_site.php`, loaded by `markets.php`): the country chosen in the country list (`$_SESSION['ecommerce']['market_country']`, '' = "Other countries") or by a link (`market-country-link.md`), else `pg_geo_country_code()` (T1, Tor, is no country). The enabled market holding that country (`pg_market_site_markets()`, one query a request) is the market; a country in no market sees the base currency.
 - Only enabled markets count. A site with none (`pg_markets_on()` false) is exactly as before: the currency picker, `update_currency.php` and the session's `currency_id` work as they did.
 
 ## What does init.php define?

@@ -254,7 +254,7 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
                             </div>
                             <button type="submit" class="btn btn-sm btn-solid theme-danger rounded-pill px-5" data-confirm-content="' . h(lang('WARNING: This person\'s data will be erased for good.')) . '"><i class="bi bi-person-x me-1" aria-hidden="true"></i>' . h(lang('Erase')) . '</button>
                         </form>
-                        <p class="small fg-secondary mt-5 mb-0">' . h(lang('Orders and invoices are kept for the legal retention period without the person\'s name, address and contact details. The erasure is recorded in the audit trail without them.')) . '</p>
+                        <p class="small fg-secondary mt-5 mb-0">' . h(lang('Orders and invoices are kept for the legal retention period without the person\'s name, address and contact details. The erasure is recorded in the audit trail without them.')) . ' ' . h(lang('When an erasure leaves records of a shared address out, the audit trail keeps a mark made from the address, not the address itself, so that later requests about it ask again who is meant.')) . '</p>
                         <form action="privacy_export.php" method="post" class="disable_shortcut mt-5">
                             ' . get_token_field() . $privacy_erase_hidden . '
                             <button type="submit" class="pg-button pg-button-quiet pg-button-sm"><i class="bi bi-download" aria-hidden="true"></i>' . h(lang('Export this person\'s data')) . '</button>

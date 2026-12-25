@@ -26,8 +26,8 @@ module: vat_checkout
 - The starter site's checkouts (layouts 179, 256, 497, 1076) had no box, so no reverse charge was possible: they ask it in a Turkish or EU store (`pg_vat_tax_boxes_offered()`). A running site's own layout is not touched.
 
 ## What was left as issues?
-- #19878 renewals of a ticked tax-exempt box stay exempt for ever (a VAT id is asked again: `subscriptions-renewal-vat-id.md`); #19879 no certificate behind the box; #19881 the tax inside the shipping charge; #19883 the Order View widget has no reverse charge note.
-- Built since: a sale without tax at the counter (`counter-sale-tax-exempt.md`), the reason on an order outside the tax area (`no-tax-outside-the-tax-area.md`).
+- #19878 renewals of a ticked tax-exempt box stay exempt for ever (a VAT id is asked again: `subscriptions-renewal-vat-id.md`); #19879 no certificate behind the box; #19883 the Order View widget has no reverse charge note.
+- Built since: a sale without tax at the counter (`counter-sale-tax-exempt.md`), the reason on an order outside the tax area (`no-tax-outside-the-tax-area.md`), the shipping without the tax inside it (`charges-of-an-untaxed-buyer.md`).
 
 Tests: `tests/buyer_pays_no_tax_test.php`.
 

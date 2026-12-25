@@ -73,7 +73,7 @@ function test_affiliate_waiting_handler_mails_nobody_for_an_unchanged_send()
 	$guard = strpos($source, 'if (!$application_unchanged) {');
 
 	pg_assert_true($asked !== false && $asked < strpos($source, 'UPDATE contacts'));
-	pg_assert_true($guard !== false && $guard < strpos($source, "'subject' => lang('Affiliate Sign Up Confirmation')"));
+	pg_assert_true($guard !== false && $guard < strpos($source, "lang('Affiliate Sign Up Confirmation')"));
 	pg_assert_contains("\$second_mail = \$application_unchanged ? '' : pg_aff_sign_up_mail(", $source);
 }
 

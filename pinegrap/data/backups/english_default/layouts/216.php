@@ -111,6 +111,9 @@
                     <?php if ($item['price_info']): ?>
                         <div class="text-center"><?=$item['price_info']?></div>
                     <?php endif ?>
+                    <?php if ($item['preorder_label']): ?>
+                    <div class="preorder_label text-center" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
+                    <?php endif ?>
                     
                 </div>
 

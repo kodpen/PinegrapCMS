@@ -564,7 +564,7 @@ function pg_privacy_export_summary_html(array $document)
 
     $names = array_values(array_unique(array_filter($names, 'strlen')));
 
-    $html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' . h(lang('Personal data summary')) . '</title><style>'
+    $html = '<!DOCTYPE html><html' . pg_pdf_rtl_mirror_attr(lang(array('info' => ''))) . '><head><meta charset="utf-8"><title>' . h(lang('Personal data summary')) . '</title><style>'
         . '@page{margin:18mm 16mm}'
         . 'body{font-family:"DejaVu Sans",sans-serif;font-size:9pt;color:#222}'
         . 'h1{font-size:15pt;margin:0 0 4pt}'
@@ -867,16 +867,20 @@ function pg_privacy_export_find(array $input)
     );
 
     // Everybody who has one of the addresses, also when the person was opened
-    // by id: with different names among them staff tick who is meant.
+    // by id: with different names among them, or once an erasure has found
+    // the address shared, staff tick who is meant.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
     pg_privacy_address_left(null, array(), true);
+    pg_privacy_address_left_by(null, true);
     $where = _pg_privacy_export_in('email_address', $found['person']['emails']);
 
     foreach (($where !== '') ? (array) db_items("SELECT * FROM contacts WHERE " . $where . " ORDER BY id LIMIT 500") : array() as $row) {
         $contacts[(int) $row['id']] = $row;
     }
 
-    if (!pg_privacy_people_shared($contacts)) {
+    $kept = pg_privacy_address_kept($found['person']['emails']);
+
+    if (($kept === null) && !pg_privacy_people_shared($contacts)) {
         return $found;
     }
 
@@ -885,7 +889,7 @@ function pg_privacy_export_find(array $input)
         _pg_privacy_export_in('user_email', $found['person']['emails']),
     )));
 
-    return pg_privacy_people_narrow(array('person' => $found['person'], 'users' => $users, 'contacts' => $contacts), pg_privacy_export_seed($input), $input);
+    return pg_privacy_people_narrow(array('person' => $found['person'], 'users' => $users, 'contacts' => $contacts), pg_privacy_export_seed($input), $input, $kept);
 }
 
 /**
@@ -2326,9 +2330,8 @@ function _pg_privacy_export_order_currency($row, $base)
 function _pg_privacy_export_money($amount, $currency)
 {
     $amount = round((float) $amount);
-    $decimals = (fmod($amount, 100) == 0) ? pg_currency_decimals($currency) : 2;
 
-    return trim(pg_format_number($amount / 100, $decimals) . ' ' . $currency);
+    return trim(pg_format_number($amount / 100, pg_money_decimals($amount / 100, $currency)) . ' ' . $currency);
 }
 
 /**

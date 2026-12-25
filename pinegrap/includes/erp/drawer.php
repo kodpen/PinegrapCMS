@@ -375,7 +375,9 @@ function erp_drawer_invoice($invoice_id)
         ' . ($can_record_receipt && !$is_draft && ($open > 0) && ((int) $invoice['account_id'] > 0)
             ? '<a class="pg-button pg-button-quiet pg-button-sm" href="add_erp_receipt.php?direction=' . (((string) $invoice['direction'] === 'purchase') ? 'payment' : 'collection') . '&amp;invoice_id=' . $invoice_id . '"><i class="bi bi-cash-coin" aria-hidden="true"></i>' . h(erp_record_receipt_label((string) $invoice['direction'])) . '</a>'
             : '') . '
-    </div>';
+    </div>' . ((!$is_draft && erp_archive_keeps_rendering((string) $invoice['direction']))
+        ? erp_pdf_letters_notice(erp_pdf_letters_of('invoice', $invoice_id), (string) $invoice['full_number'], 'get_erp_invoice_pdf.php?id=' . $invoice_id, 'mb-7')
+        : '');
 
     return array(
         'title' => $is_draft ? lang('Draft') : (string) $invoice['full_number'],
@@ -423,7 +425,7 @@ function erp_drawer_waybill($waybill_id)
         lang('Date') => h(prepare_form_data_for_output((string) $waybill['issue_date'], 'date')),
         lang('Shipment Date') => ((string) $waybill['ship_date'] > '0000-00-00') ? h(prepare_form_data_for_output((string) $waybill['ship_date'], 'date')) : '',
         lang('Carrier') => h(trim((string) $waybill['carrier_title'] . (((string) $waybill['carrier_vkn'] !== '') ? ' · ' . $waybill['carrier_vkn'] : ''))),
-        lang('Plate') => h((string) $waybill['plate']),
+        (lang(array('string' => 'Plate (of a vehicle)', 'if_known' => true)) ?? lang('Plate')) => h((string) $waybill['plate']),
         lang('Order') => erp_order_link_html($waybill['order_id'], $waybill['order_number'], $waybill['order_exists'] !== null, 'pg-link-body-emphasis'),
         lang('Invoice') => ($invoice_url !== '') ? '<a href="' . h($invoice_url) . '" class="pg-link-body-emphasis">' . (($invoice_state === 'draft') ? lang('Draft invoice') : h((string) ($waybill['invoice_number'] ?: ('#' . (int) $waybill['invoice_id'])))) . '</a>' : '',
     ));
@@ -444,7 +446,7 @@ function erp_drawer_waybill($waybill_id)
     $output_actions = '
     <div class="d-flex flex-wrap gap-3 mb-7">
         <a class="pg-button pg-button-quiet pg-button-sm" href="get_erp_waybill_pdf.php?id=' . $waybill_id . '" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>' . lang('PDF') . '</a>
-    </div>';
+    </div>' . erp_pdf_letters_notice(erp_pdf_letters_of('waybill', $waybill_id), (string) $waybill['full_number'], 'get_erp_waybill_pdf.php?id=' . $waybill_id, 'mb-7');
 
     return array(
         'title' => (string) $waybill['full_number'],

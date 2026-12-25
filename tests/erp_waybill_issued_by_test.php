@@ -57,7 +57,7 @@ $contact = array('id' => '5', 'first_name' => 'Ada', 'last_name' => 'Byron', 'co
 $GLOBALS['written'] = array();
 
 function pg_tr_held_language() { return ''; }
-function lang($text) { return isset($text['info']) ? 'en' : (is_array($text) ? str_replace(array('{var:1}', '{var:2}'), array_pad((array) $text['vars'], 2, ''), $text['string']) : (string) $text); }
+function lang($text) { return isset($text['info']) ? 'en' : (is_array($text) ? str_replace(array('{var:1}', '{var:2}'), array_pad((array) ($text['vars'] ?? array()), 2, ''), $text['string']) : (string) $text); }
 function escape($value) { return addslashes((string) $value); }
 function log_activity($text, $user = '') {}
 function prepare_form_data_for_output($value) { return $value; }

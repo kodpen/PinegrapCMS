@@ -69,13 +69,15 @@
     }
     // Cents to the site's money format (prepare_amount(): symbol, the site
     // language's separators, two decimals; none for a whole amount in a
-    // currency without a smaller unit).
+    // currency without a smaller unit, and a third that is always 0 in one
+    // counted in thousandths).
     function money(cents) {
         var n = (parseInt(cents, 10) || 0) / 100;
         var neg = n < 0; if (neg) { n = -n; }
         var seps = C.money_separators || { decimal: '.', thousands: ',' };
         var parts = n.toFixed(((C.money_decimals === 0) && (n % 1 === 0)) ? 0 : 2).split('.');
         parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, seps.thousands);
+        if (C.money_decimals === 3) { parts[1] += '0'; }
         return (neg ? '-' : '') + C.currency + parts.join(seps.decimal);
     }
     // An amount for an input box: the site's decimal separator, no grouping,
@@ -88,7 +90,10 @@
     // A typed amount → cents, read as the server reads one
     // (pg_typed_amount.js).
     function inputToCents(text) {
-        return Math.round((window.pgTypedAmount(text, C.money_separators) || 0) * 100);
+        var amount = window.pgTypedAmount(text, C.money_separators) || 0;
+        // A third decimal goes to the server as part of a cent, which refuses
+        // it by name; rounding it here would save another amount.
+        return (C.money_decimals === 3) ? Math.round(amount * 1000) / 10 : Math.round(amount * 100);
     }
     // A typed count, 0 for an empty or unreadable box. "1.500" is 1500 where
     // the site groups thousands with a point; a fraction is kept so that
@@ -111,7 +116,7 @@
     var MAX_NUMBER = 2147483647;
     // An empty amount box shows zero in the site's own decimal separator, a
     // bare one in a currency without a smaller unit.
-    function decimalPlaceholder() { return (C.money_decimals === 0) ? '0' : '0' + (C.money_separators || { decimal: '.' }).decimal + '00'; }
+    function decimalPlaceholder() { return (C.money_decimals === 0) ? '0' : '0' + (C.money_separators || { decimal: '.' }).decimal + ((C.money_decimals === 3) ? '000' : '00'); }
     function amountMax() { return fmt(L.amountMax, [money(MAX_NUMBER)]); }
     function numberMax() { return fmt(L.numberMax, [MAX_NUMBER]); }
     function productLabel(id) {

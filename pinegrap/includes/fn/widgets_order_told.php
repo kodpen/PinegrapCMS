@@ -33,13 +33,13 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
  * @return array account_email, account_url, account_mine (bool),
  *               account_link_mailed (bool), waiting,
  *               no_renewal, members (order item id => HTML), contents
- *               (pg_bundle_order_contents()), bookings (order item id => plain
- *               text), return_url
+ *               (pg_bundle_order_contents()), bookings and events (order
+ *               item id => plain text), return_url
  */
 function pg_order_view_told(array $order, $just_completed, $is_mail)
 {
     $order_id = (int) $order['id'];
-    $told = array('account_email' => '', 'account_url' => '', 'account_mine' => false, 'waiting' => '', 'no_renewal' => '', 'members' => array(), 'contents' => array(), 'bookings' => array(), 'return_url' => '');
+    $told = array('account_email' => '', 'account_url' => '', 'account_mine' => false, 'waiting' => '', 'no_renewal' => '', 'members' => array(), 'contents' => array(), 'bookings' => array(), 'events' => pg_order_view_told_events($order_id), 'return_url' => '');
 
     // The account is told on the receipt alone, and only for the order that
     // opened it: the session keeps the account of its last order.
@@ -82,6 +82,55 @@ function pg_order_view_told(array $order, $just_completed, $is_mail)
     }
 
     return $told;
+}
+
+/**
+ * The calendar event dates an order reserved, in words. An order that
+ * reserved none costs one query; nothing is said while the calendars are
+ * off, nor of an event deleted since.
+ *
+ * @param int $order_id
+ * @return array order item id => plain text
+ */
+function pg_order_view_told_events($order_id)
+{
+    $events = array();
+
+    if (!defined('CALENDARS') || (CALENDARS != true)) {
+        return $events;
+    }
+
+    foreach ((array) db_items(
+        "SELECT id, calendar_event_id, recurrence_number
+        FROM order_items
+        WHERE (order_id = '" . (int) $order_id . "') AND (calendar_event_id > 0)" . pg_order_item_active_sql() . "
+        ORDER BY id") as $line) {
+        $words = pg_order_view_told_event_words(get_calendar_event((int) $line['calendar_event_id'], (int) $line['recurrence_number']));
+
+        if ($words !== '') {
+            $events[(int) $line['id']] = $words;
+        }
+    }
+
+    return $events;
+}
+
+/**
+ * One reserved date: the event's name, its day and hour as its page writes
+ * them, and its place. Pure.
+ *
+ * @param array|false $event get_calendar_event()
+ * @return string plain text, '' for an event that is gone
+ */
+function pg_order_view_told_event_words($event)
+{
+    if (!is_array($event)) {
+        return '';
+    }
+
+    $details = array_filter(array(trim((string) $event['date_and_time_range']), trim((string) $event['location'])), 'strlen');
+
+    return $event['name'] . ($details ? ': ' . implode(', ', $details) : '');
 }
 
 /**
@@ -165,6 +214,10 @@ function pg_order_view_told_html(array $told, $tree_json)
 
     if (($told['bookings'] !== array()) && !$placed(array('__item_booking'))) {
         $lines[] = h(reset($told['bookings']));
+    }
+
+    if (!empty($told['events']) && !$placed(array('__item_event_name', '__item_event_date'))) {
+        $lines[] = implode('<br>', array_map('h', $told['events']));
     }
 
     if (($told['no_renewal'] !== '') && !$placed(array('__no_renewal_text', 'has_no_renewal'))) {

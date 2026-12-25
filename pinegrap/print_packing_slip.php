@@ -42,6 +42,8 @@ $query =
         ship_tos.zip_code,
         ship_tos.country,
         ship_tos.phone_number,
+        ship_tos.arrival_date,
+        ship_tos.delivery_date,
         ship_tos.shipping_method_code,
         shipping_methods.name AS shipping_method_name
     FROM ship_tos
@@ -87,6 +89,14 @@ if ($ship_to['shipping_method_name'] != '') {
 
 } else {
     $output_shipping_method = pg_rtl_isolate(h($ship_to['shipping_method_code']));
+}
+
+// The day the goods are awaited: whoever packs or drives reads it here.
+$output_slip_days = '';
+
+foreach (pg_pick_slip_days($ship_to['arrival_date'], $ship_to['delivery_date']) as $slip_day => $slip_date) {
+    $output_slip_days .= '<p>' . h(($slip_day === 'requested') ? lang('Requested Arrival Date') : lang('Delivery Date')) . ': <strong>'
+        . h(get_absolute_time(array('timestamp' => strtotime($slip_date), 'type' => 'date', 'format' => 'plain_text'))) . '</strong></p>';
 }
 
 // What the buyer answered on the shipping form for this recipient: a gift
@@ -174,6 +184,11 @@ $bundle_components = pg_pick_pack_bundle_components(array_column($order_items, '
 // already sent shows what was sent.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
 $slip_units = pg_pack_addresses_units(array((int) $ship_to['id']))[(int) $ship_to['id']] ?? null;
+
+// The sender: today's company while something is still to send, the one of the
+// day the address's goods left once all of it was sent.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
+$company = pg_company_at(($slip_units && $slip_units['sent_off']) ? pg_company_shipped_moment((int) $ship_to['order_id'], (int) $ship_to['id']) : 0);
 
 $output_order_item_rows = '';
 
@@ -455,9 +470,9 @@ foreach ($order_items as $order_item) {
                        <div><svg class="order-code" data-pg-order-code="' . h($order['order_number']) . '" role="img" aria-label="' . h(lang('Order code')) . ' ' . h($order['order_number']) . '"></svg></div>
                     </td>
                     <td>
-                        <h2>' . pg_rtl_isolate(h(ORGANIZATION_NAME)) . '</h2>
+                        <h2>' . pg_rtl_isolate(h($company['name'])) . '</h2>
                         <div>
-                            ' . pg_organization_address_html(pg_organization_address(), pg_order_view_country(ORGANIZATION_COUNTRY)) . '
+                            ' . pg_organization_address_html($company, pg_order_view_country($company['country'])) . '
                         </div>
                     </td>
                 </tr>
@@ -471,6 +486,7 @@ foreach ($order_items as $order_item) {
                     </td>
                     <td>
                         <p style="margin-top: 3.5em"><div class="text" style="display:inline">' . lang('Shipping Method') . ': </div>' . $output_shipping_method . '</p>
+                        ' . $output_slip_days . '
                     </td>
                 </tr>
             </table>

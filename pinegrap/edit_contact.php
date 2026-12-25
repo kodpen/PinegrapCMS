@@ -278,6 +278,7 @@ if (!$_POST) {
 <main id="content" class="container-fluid">
                 ' . $output_orders_button . '
                 ' . $liveform_edit_contact->output_errors() . '
+                ' . $liveform_edit_contact->get_warnings() . '
                 ' . $liveform_edit_contact->output_notices() . '
                 <form name="form" action="edit_contact.php" method="post">
                     ' . get_token_field() . '

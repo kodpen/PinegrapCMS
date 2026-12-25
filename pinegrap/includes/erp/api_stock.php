@@ -688,16 +688,17 @@ function erp_api_stock_counts_apply($params)
 
     // A line whose product stopped tracking stock or became a bundle is not
     // applied, so it is no change (erp_stock_count_line_skip()); the others
-    // change by erp_stock_count_target().
-    $lines = db_item("SELECT COUNT(*) AS line_count, SUM(p.inventory = '1' AND "
+    // change by erp_stock_count_target(). The line of a product deleted since
+    // is counted and changes nothing: its comparison is NULL.
+    $lines = db_item("SELECT COUNT(*) AS line_count, COUNT(p.id) AS product_count, SUM(p.inventory = '1' AND "
         . (pg_bundles_ready() ? "p.bundle <> '1' AND " : "") . (erp_stock_count_scan_stock_ready()
             ? "GREATEST(0, IF(i.scan_stock IS NULL, i.counted, CAST(i.counted AS SIGNED) + CAST(p.inventory_quantity AS SIGNED) - i.scan_stock)) <> p.inventory_quantity"
             : "i.counted <> p.inventory_quantity") . ") AS changes
         FROM erp_stock_count_items i
-        INNER JOIN products p ON p.id = i.product_id
+        LEFT JOIN products p ON p.id = i.product_id
         WHERE i.count_id = '" . (int) $count['id'] . "'");
 
-    if ((int) ($lines['line_count'] ?? 0) <= 0) {
+    if ((int) ($lines['product_count'] ?? 0) <= 0) {
         api_fail(409, 'stock_count_empty', lang('Nothing has been counted yet.'));
     }
 

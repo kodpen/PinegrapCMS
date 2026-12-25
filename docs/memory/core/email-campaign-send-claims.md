@@ -13,6 +13,7 @@ module: email_campaign_send
 ## What frees a claim a run left behind?
 - `pg_email_campaign_stale_claim_query($campaign_id)` after 15 minutes. The job frees every campaign; Send now frees its own campaign first, so a claim of a closed or crashed window does not hold a recipient forever while the job is off.
 - Rows a job run holds count as waiting in the Send now summary; the campaign stays open until they finish.
+- An unclaimed row whose `claim_token` starts with `pick` waits for the pick at the send and cannot be claimed (`core/email-campaign-pick-at-send.md`).
 
 ## Who queues the follow-ups of an automatic campaign?
 - Only the run whose `UPDATE email_campaigns SET status = 'complete'` changed the row (`mysqli_affected_rows() === 1`), in both paths, as with the `campaign.sent` announcement. Before #7057, a job run that found the campaign already finished by another run still called `create_auto_email_campaigns()`, queuing the follow-up campaigns twice.

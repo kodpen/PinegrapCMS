@@ -161,6 +161,7 @@ function api_webhook_event_payloads() {
 		'order_id'        => array('integer?', 'The renewal order, null for none.'),
 		'amount'          => array('integer', 'The amount of one period, in minor units (cents).'),
 		'currency'        => array('string', 'The currency code of the amount.'),
+		'payment_service' => array('string', 'The payment service that charges it: iyzico, stripe or an add-on\'s key. It changes when the customer\'s new card is saved with the service the store uses now.'),
 		'next_charge_at'  => array('string?', 'The next charge (UTC), null for none. For a cancelled subscription the day it runs until; for a paused one the date it had, on which nothing is charged.'),
 		'retry_count'     => array('integer', 'How many renewal attempts failed in a row.'),
 		'product_name'    => array('string', 'The product\'s name.'),
@@ -171,7 +172,7 @@ function api_webhook_event_payloads() {
 	);
 
 	$subscription_sample = function ($status, $before, $kind, $order_id, $order_number, $next, $retries) {
-		return array('id' => 56, 'customer_id' => 884, 'product_id' => 120, 'status' => $status, 'previous_status' => $before, 'kind' => $kind, 'order_id' => $order_id, 'amount' => 14900, 'currency' => 'TRY', 'next_charge_at' => $next, 'retry_count' => $retries, 'product_name' => 'Coffee club, monthly', 'order_number' => $order_number, 'new_amount' => null, 'new_amount_date' => null, 'new_amount_reason' => null);
+		return array('id' => 56, 'customer_id' => 884, 'product_id' => 120, 'status' => $status, 'previous_status' => $before, 'kind' => $kind, 'order_id' => $order_id, 'amount' => 14900, 'currency' => 'TRY', 'payment_service' => 'stripe', 'next_charge_at' => $next, 'retry_count' => $retries, 'product_name' => 'Coffee club, monthly', 'order_number' => $order_number, 'new_amount' => null, 'new_amount_date' => null, 'new_amount_reason' => null);
 	};
 
 	$credit = array(

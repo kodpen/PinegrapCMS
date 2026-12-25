@@ -11,7 +11,7 @@ module: seo
 - `pg_product_jsonld_description()`: the meta description, else the full description as text, in both builders; none: no `description`. Before, the classic page skipped the full description and both wrote the words "No Description".
 
 ## What is the image?
-- `pg_product_jsonld_images()`: the product's picture, then its gallery (`products_images_xref`, file name order, as the product feeds read it), each address once, only files every visitor opens (`pg_files_public_sql()`). One address stays a string, several a list; none: no `image`.
+- `pg_product_jsonld_images()`: the product's picture, then its gallery (`products_images_xref`, read with `pg_product_more_images()` in the shop's order, `data/products-images-xref-columns.md`), each address once, only files every visitor opens. One address stays a string, several a list; none: no `image`.
 
 ## Where does category come from?
 - `pg_product_jsonld_category()`: the group trail of `_pg_catalog_product_group_paths()` from the page's group: the widget's `product_group_id`, else the root group of the list page below. No group holding the product under it: no `category`.
