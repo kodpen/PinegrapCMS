@@ -57,7 +57,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `shop-off-*`: 6 files.
 - `stock-locations-*`: 11 files; start at `stock-locations-overview.md`.
 - `store-credit-*`: 9 files.
-- `supplier-feed-*`: 12 files; start at `supplier-feed.md`.
+- `supplier-feed-*`: 13 files; start at `supplier-feed.md`.
 - `tiktok-shop-*`: 9 files.
 - `variant-set-*`: 9 files.
 - `walk-in-*`: 19 files; start at `walk-in-overview.md`.
