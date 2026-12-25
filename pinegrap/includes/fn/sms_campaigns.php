@@ -181,8 +181,10 @@ function pg_sms_campaign_body_limit($marketing)
  * (ready from $start_at, which must lie ahead). A draft may lack a text or a
  * group; a campaign that will be sent needs both. A text longer than
  * $limit (pg_sms_campaign_body_limit()) is refused, a draft's too: the layer
- * would refuse every message of it. A group the user may not pick is
- * dropped, as the e-mail campaign screen drops it.
+ * would refuse every message of it. A posted group the user may not pick is
+ * dropped, as the e-mail campaign screen drops it; one the campaign was saved
+ * with ($kept) stays as it is, or a save would write to the people an
+ * excluded group leaves out.
  *
  * @param array    $post      name, body, send, contact_group_<id>
  * @param array    $groups    ids of the groups the user may pick
@@ -190,10 +192,11 @@ function pg_sms_campaign_body_limit($marketing)
  * @param int|null $start_at  the posted time as a timestamp, null when it
  *                            could not be read
  * @param int|null $limit     the longest text, null for no check
+ * @param array    $kept      the saved groups (pg_sms_campaign_saved_groups())
  * @return array errors (list of messages), values (name, body, status,
  *               start_at, included, excluded)
  */
-function pg_sms_campaign_decide($post, $groups, $now, $start_at, $limit = null)
+function pg_sms_campaign_decide($post, $groups, $now, $start_at, $limit = null, $kept = array())
 {
     $errors = array();
 
@@ -221,6 +224,20 @@ function pg_sms_campaign_decide($post, $groups, $now, $start_at, $limit = null)
             $included[] = (int) $group_id;
         } elseif ($choice === 'excluded') {
             $excluded[] = (int) $group_id;
+        }
+    }
+
+    foreach ($kept as $group) {
+        $group_id = (int) $group['contact_group_id'];
+
+        if (in_array($group_id, array_map('intval', $groups), true)) {
+            continue;
+        }
+
+        if ($group['type'] === 'included') {
+            $included[] = $group_id;
+        } else {
+            $excluded[] = $group_id;
         }
     }
 
@@ -642,8 +659,18 @@ function pg_sms_campaigns_run_due($now = null)
 
     $now = ($now === null) ? time() : (int) $now;
 
-    // After a standstill: one more than a day late waits for a person.
+    // A campaign goes with the right of the person who scheduled it; without
+    // it the campaign waits for a person. While a right cannot be read nothing
+    // is queued, and the next run asks again.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
+    pg_campaign_held_reasons_prune('sms');
+
+    if (!pg_sms_campaigns_hold_without_right($now, 'UNKNOWN')) {
+        error_log('sms_campaigns: the right of a campaign\'s scheduler could not be read; the next run tries again');
+        return 0;
+    }
+
+    // After a standstill: one more than a day late waits for a person.
     pg_sms_campaigns_hold_late($now, 'UNKNOWN');
 
     $result = db_q(
@@ -929,7 +956,7 @@ function pg_sms_campaign_save($id, $values, $user_id, $read_as = '')
 
     // A held campaign was answered by this save.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
-    pg_campaign_held_bell_clear('sms', (int) $id);
+    pg_campaign_held_clear('sms', (int) $id);
 
     $written = (db_q("DELETE FROM contact_groups_sms_campaigns_xref WHERE sms_campaign_id = ?", array((string) (int) $id)) !== false);
 
@@ -986,7 +1013,7 @@ function pg_sms_campaigns_delete(array $ids, array $user)
         db_q("DELETE FROM sms_campaigns WHERE id = ?", array((string) $id)) or output_error('Query failed.');
         db_q("DELETE FROM contact_groups_sms_campaigns_xref WHERE sms_campaign_id = ?", array((string) $id)) or output_error('Query failed.');
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
-        pg_campaign_held_bell_clear('sms', $id);
+        pg_campaign_held_clear('sms', $id);
         $deleted++;
     }
 

@@ -119,7 +119,9 @@ if ($_POST && !$readonly) {
         $held_answer = is_string($_POST['held_answer']) ? $_POST['held_answer'] : '';
         $liveform = new liveform('view_email_campaigns');
 
-        if (!pg_sms_campaign_held_answer($id, $held_answer, $user['id'], time())) {
+        if (($held_answer === 'send') && (pg_sms_campaign_sender_refusal($user['id'], array('id' => $id, 'created_user_id' => $campaign['created_by'])) !== '')) {
+            $liveform->add_error(h(pg_email_campaign_sender_refused_text('sms')));
+        } elseif (!pg_sms_campaign_held_answer($id, $held_answer, $user['id'], time())) {
             $liveform->add_error(lang('Nothing was changed: the campaign is no longer paused.'));
         } elseif ($held_answer === 'send') {
             log_activity(lang(array('string' => 'SMS campaign released to be sent now: {var:1}', 'vars' => array($campaign['name']))), $_SESSION['sessionusername']);
@@ -140,7 +142,7 @@ if ($_POST && !$readonly) {
     $start_at = preg_match('/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/', $parsed, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1])
         && ((int) $m[4] < 24) && ((int) $m[5] < 60) ? strtotime($parsed . ':00') : null;
 
-    $decision = pg_sms_campaign_decide($_POST, array_keys($groups), time(), ($start_at === false) ? null : $start_at, $body_limit);
+    $decision = pg_sms_campaign_decide($_POST, array_keys($groups), time(), ($start_at === false) ? null : $start_at, $body_limit, $id ? pg_sms_campaign_saved_groups($id) : array());
     $errors = $decision['errors'];
 
     if (!$errors) {
@@ -163,9 +165,20 @@ if ($_POST && !$readonly) {
         log_activity(lang(array('string' => 'SMS campaign saved: {var:1}', 'vars' => array($decision['values']['name']))), $_SESSION['sessionusername']);
 
         $liveform = new liveform('view_email_campaigns');
-        $liveform->add_notice(($decision['values']['status'] === 'ready')
-            ? lang('The SMS campaign was scheduled. The scheduled job queues it at its time.')
-            : lang('The SMS campaign was saved as a draft.'));
+        // Scheduled by somebody who may not send it: said now, not first at
+        // its send time.
+        $refused_text = pg_campaign_save_refused_text(
+            pg_sms_campaign_sender_refusal($user['id'], array('id' => $saved, 'created_user_id' => $campaign['created_by'])),
+            $decision['values']['status'], 'sms');
+
+        if ($refused_text !== '') {
+            $liveform->add_notice(lang('The campaign has been saved.'));
+            $liveform->add_warning(h($refused_text));
+        } else {
+            $liveform->add_notice(($decision['values']['status'] === 'ready')
+                ? lang('The SMS campaign was scheduled. The scheduled job queues it at its time.')
+                : lang('The SMS campaign was saved as a draft.'));
+        }
 
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_email_campaigns.php?channel=sms');
         exit;
@@ -367,9 +380,11 @@ if ($errors) {
     $output_errors = '<div class="alert theme-danger" role="alert"><p class="mb-0">' . implode('<br>', array_map('h', $errors)) . '</p></div>';
 }
 
-// A campaign held for being more than a day late asks what to do with it.
+// A campaign held for its scheduler's right, or for being more than a day
+// late, asks what to do with it.
 $held = pg_sms_campaign_held($campaign, time());
-$output_held = ($held === null) ? '' : pg_campaign_held_card('edit_sms_campaign.php', $id, $held);
+$output_held = ($held === null) ? '' : pg_campaign_held_card('edit_sms_campaign.php', $id, $held,
+    pg_sms_campaign_sender_refusal($user['id'], array('id' => $id, 'created_user_id' => $campaign['created_by'])) === '', 'sms');
 
 $output_buttons = '';
 
