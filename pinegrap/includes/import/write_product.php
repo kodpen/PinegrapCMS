@@ -34,6 +34,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds_write.php');
+
 /**
  * Why the writer will not make a product item, '' when it will: the store
  * is off, the row has an error, the type is not simple or variable, or the
@@ -639,6 +641,10 @@ function pg_import_product_option($axis, $value, $user_id)
         db("INSERT INTO product_attribute_options (product_attribute_id, label, no_value, sort_order)
             VALUES ('" . $attribute_id . "', '" . e($value) . "', '0', '" . $sort_order . "')");
         $option_id = (int) mysqli_insert_id(db::$con);
+
+        // A label the attribute's kind does not read is kept as the source
+        // has it: the option is drawn by its label.
+        pg_product_attribute_option_fields_write($option_id, array('label' => $value), pg_product_attribute_setting($attribute_id)['kind']);
     }
 
     return array('attribute_id' => $attribute_id, 'option_id' => $option_id);

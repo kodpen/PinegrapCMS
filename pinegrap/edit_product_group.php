@@ -488,6 +488,14 @@ if (!$_POST) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
     pg_assistant_panel_subject('product_group', $id);
 
+    // Closed to a visitor who is not signed in: which page keeps it closed.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+    $reach_notice = $group_binned ? '' : pg_catalog_reach_notice('product group', $id, $user);
+
+    if ($reach_notice !== '') {
+        $liveform->add_warning($reach_notice);
+    }
+
     echo
     pg_page_shell([
         'title'=> lang('Edit Product Group'),
