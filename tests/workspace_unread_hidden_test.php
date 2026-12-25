@@ -44,7 +44,7 @@ function test_workspace_unread_counts_leave_out_hidden_messages()
 		'ws_channels_for'        => "ws_unread_hidden_sql(\$me, 'msg')",
 		'ws_directs_for'         => "ws_unread_hidden_sql(\$me, 'msg')",
 		'ws_direct_unread_count' => "ws_unread_hidden_sql(\$user_id, 'msg')",
-		'ws_threads_for'         => 'ws_unread_hidden_sql($me)',
+		'ws_threads_unread'      => 'ws_unread_hidden_sql($user_id)',
 		'ws_thread_present'      => "ws_unread_hidden_sql(\$viewer['id'])",
 		'ws_channel_new_since'   => 'ws_unread_hidden_sql((int) $user_id)',
 	);

@@ -156,11 +156,11 @@ function legacy_refunds_cancel_outcome($order_id, $order, $cancel, $exception_me
 	} elseif ($cancel->getStatus() == 'success') {
 		$refund_status_outcome = 'refunded';
 		$refund_reference      = (string) ($cancel->getPaymentId() ?: $order['transaction_id']);
-		$log[] = 'Auto-refund SUCCESS via Iyzipay — order #' . $order_id . ' (payment ' . $refund_reference . ').';
+		$log[] = 'Auto-refund SUCCESS via iyzico — order #' . $order_id . ' (payment ' . $refund_reference . ').';
 	} else {
 		$err_msg = method_exists($cancel, 'getErrorMessage') ? (string) $cancel->getErrorMessage() : '';
 		$log[] =
-			'Auto-refund FAILED via Iyzipay — order #' . $order_id .
+			'Auto-refund FAILED via iyzico — order #' . $order_id .
 			'. MANUAL REFUND REQUIRED. Gateway message: ' . ($err_msg !== '' ? $err_msg : '(no message)');
 		$refund_status_outcome = 'manual_required';
 	}
@@ -228,8 +228,8 @@ function test_payment_refunds_cancel_driver_is_the_orders()
 
 function test_payment_refunds_log_name()
 {
-	pg_assert_same('Iyzipay', pg_payment_log_name('iyzico'));
-	pg_assert_same('Iyzipay', pg_payment_log_name('pay_with_iyzico'), 'the same service, as the log has always named it');
+	pg_assert_same('iyzico', pg_payment_log_name('iyzico'));
+	pg_assert_same('iyzico', pg_payment_log_name('pay_with_iyzico'), 'the same service');
 	pg_assert_same('', pg_payment_log_name('nosuchdriver'));
 
 	$plain = pg_payment_driver_definition_normalize('examplepay', array('label' => 'Example Pay', 'kind' => 'card', 'gateway' => 'Example Pay', 'file' => '/srv/example.php'), '');

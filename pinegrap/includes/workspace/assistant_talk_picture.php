@@ -65,6 +65,7 @@ function ws_ai_cards_load()
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_channel_cards.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_task_cards.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_note_cards.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_page_proposals.php');
 }
 
 /**

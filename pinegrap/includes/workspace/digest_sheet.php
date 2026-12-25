@@ -20,6 +20,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_claude.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/runs_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_sheet_ahead.php');
 
 /** The records of one kind a row names, the oldest first; the rest are counted. */

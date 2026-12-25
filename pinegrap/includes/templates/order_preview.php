@@ -618,7 +618,7 @@ if (!defined('PG_INIT_LOADED')) {
                         <?php endif ?>
 
                         <?php if ($pay_with_iyzico): ?>
-                            data-iyzico-label="<?=h(lang('Continue to Iyzico'))?>"
+                            data-iyzico-label="<?=h(lang('Continue to iyzico'))?>"
                         <?php endif ?>
                     >
                         <?=h($purchase_now_button_label)?>
@@ -1406,7 +1406,7 @@ if (!defined('PG_INIT_LOADED')) {
                     // If this is the only payment method, then just show the Iyzico image.
                     if ($number_of_payment_methods == 1):
                 ?>
-                    <h3><img src="<?=h($pay_with_iyzico_image_url)?>" alt="<?=h(lang('Pay with Iyzico'))?>"></h3>
+                    <h3><img src="<?=h($pay_with_iyzico_image_url)?>" alt="<?=h(lang('Pay with iyzico'))?>"></h3>
 
                 <?php
                     // Otherwise there are multiple payment methods, so show radio button.
@@ -1415,7 +1415,7 @@ if (!defined('PG_INIT_LOADED')) {
                     <div class="radio">
                         <label>
                             <input type="radio" name="payment_method" value="Pay With Iyzico">
-                            <img src="<?=h($pay_with_iyzico_image_url)?>" alt="<?=h(lang('Pay with Iyzico'))?>">
+                            <img src="<?=h($pay_with_iyzico_image_url)?>" alt="<?=h(lang('Pay with iyzico'))?>">
                         </label>
                     </div>
                 <?php endif ?>
@@ -1505,7 +1505,7 @@ if (!defined('PG_INIT_LOADED')) {
                     <?php endif ?>
 
                     <?php if ($pay_with_iyzico): ?>
-                        data-iyzico-label="<?=h(lang('Continue to Iyzico'))?>"
+                        data-iyzico-label="<?=h(lang('Continue to iyzico'))?>"
                     <?php endif ?>
                 >
                     <?=h($purchase_now_button_label)?>

@@ -139,7 +139,7 @@ function test_older_page_comments_widget_of_a_product_switched_off()
 	pg_assert_true($from !== false, 'the widget reads the switch');
 	$part = substr($source, (int) $from, 4200);
 
-	pg_assert_contains('$item_off = (pg_comment_catalog_item_state($post_type, $post_id) !== \'\');', $part, 'asks for the item');
+	pg_assert_contains('$item_off = (pg_comment_catalog_item_state($post_type, $post_id, \'db_page_items\') !== \'\');', $part, 'asks for the item');
 	pg_assert_contains('$takes_new = $allow_new && !$item_off;', $part, 'closed for an item that is off');
 	pg_assert_contains('if (!$questions && $takes_new &&', $part, 'no review question for it');
 	pg_assert_contains('$watching_on = ($settings[\'watcher_email_page_id\'] > 0) && !$item_off;', $part, 'nothing to watch');

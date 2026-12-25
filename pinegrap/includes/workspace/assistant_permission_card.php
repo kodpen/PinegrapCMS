@@ -35,7 +35,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_permission.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_permission_needs.php');
 
 /** A permission card's id: this and its request's. */
 if (!defined('WS_AI_PERMISSION_CARD')) {

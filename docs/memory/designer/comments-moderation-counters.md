@@ -9,11 +9,12 @@ module: comments
 - Never decide from `page.page_type`: a page built in the visual designer that shows a record (a `form_item_view` widget) is 'standard'.
 
 ## What symptom did this fix?
-- On a designed record page, approving, holding, scheduling or deleting a comment in Comments > Edit Comment or through the API left the list's comment count at 0 or too high, the newest comment and last activity stale, and the piece's author was never mailed on approval. Both paths keyed on page type 'form item view'.
+- On a designed record page, approving, holding, scheduling or deleting a comment in Comments > Edit Comment or through the API left the list's comment count at 0 or too high, the newest comment and last activity stale, and the piece's author was never mailed on approval.
 - A scheduled publish set `newest_comment_id` to the comment it published, and a staff-scheduled comment by the submitter mailed them (#8552).
 
 ## What does moderation rebuild?
-- `pg_comment_refresh_record_info($page_id, $item_type, $item_id)` rebuilds the (record, page) row of `submitted_form_info`: `number_of_comments` (published comments of that thread), `newest_comment_id` (created_timestamp DESC, id DESC; 0 when none), `number_of_views` kept with `MAX()`. Duplicate rows collapse into one; every value is an integer.
+- `pg_comment_refresh_record_info($page_id, $item_type, $item_id)` rebuilds the (record, page) row of `submitted_form_info`: `number_of_comments` (published comments of that thread), `newest_comment_id` (created_timestamp DESC, id DESC; 0 when none), Duplicate rows collapse into one; every value is an integer.
+- The row is changed in place, `number_of_views` never written (#20900; DELETE + INSERT lost the views when cut between the two). A missing or doubled row takes the view counter's lock `pg_sfi_<form>_<page>`: one row added, or the lowest duplicates deleted one by one. Lock timed out and no row: false.
 - Not a record comment: no query at all. A failed query is logged (`error_log()` behind `function_exists`) and answers false; a failed read writes nothing. It never calls `db()`, whose error screen would break the API and MCP.
 - `comment_attachments` is a live subquery, not a stored counter; it only needs the row to exist.
 
@@ -29,7 +30,6 @@ module: comments
 ## Who is mailed on a first publish?
 - The record's submitter when `pg_comment_submitter_mail_due()` is true: a record comment, the page's `comments_submitter_email_page_id` > 0, and the writer (`comments.created_user_id`) is not the submitter (`forms.user_id`) or filled the form in for somebody else ([[comment-mail-says-who-reads]]). 0 is anonymous and never matches, as on `add_comment.php`.
 - Watchers (watcher e-mail page set), the writer excepted ([[comments-watcher-mail]]). Both once a comment (`pg_comment_announce()`, [[comment-announced-once]]); the API dry run's `emails` flag asks the same.
-- Changed on classic pages: approving the submitter's own held comment no longer mails them; a comment with item type '' writes no counter row.
 
 ## Who fixes the counters that went wrong before?
 - Upgrade step 11.0.33 counts every record pair of a designed page again once ([[comment-counters-recount]]).
