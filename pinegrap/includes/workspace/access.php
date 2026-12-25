@@ -126,7 +126,7 @@ function ws_rights($user)
 
     // A profile can take a staff account out of the team - an agency designer
     // who only ever touches the page styles has no business in its channels.
-    $excluded = ((int) db_value("SELECT excluded FROM ws_profiles WHERE user_id = '" . $id . "'") === 1);
+    $excluded = ((int) ($user['workspace_excluded'] ?? db_value("SELECT excluded FROM ws_profiles WHERE user_id = '" . $id . "'")) === 1);
 
     if ($role < 3) {
         $member = ws_rights_is_member($role, 0, $excluded);
@@ -251,6 +251,40 @@ function ws_rights_for_id($user_id)
     }
 
     return ws_rights($row);
+}
+
+/**
+ * ws_rights_for_id() for several accounts, in one query: ws_rights() is
+ * handed what it would read for each and decides as ever.
+ *
+ * @param int[] $user_ids
+ * @return array user id => rights; an account that is not there has none
+ */
+function ws_rights_for_ids($user_ids)
+{
+    $out = array();
+
+    foreach ((array) $user_ids as $user_id) {
+        if ((int) $user_id > 0) {
+            $out[(int) $user_id] = null;
+        }
+    }
+
+    if ($out && ws_ready()) {
+        foreach ((array) db_items("SELECT u.user_id AS id, u.user_role AS role, u.manage_workspace, u.manage_workspace_assign, u.manage_workspace_board,
+                u.manage_workspace_settings" . (ws_team_replies_column() ? ', u.manage_workspace_replies' : '') . ", COALESCE(p.excluded, 0) AS workspace_excluded
+            FROM user u
+            LEFT JOIN ws_profiles p ON p.user_id = u.user_id
+            WHERE u.user_id IN (" . implode(',', array_keys($out)) . ")") as $row) {
+            $out[(int) $row['id']] = ws_rights($row);
+        }
+    }
+
+    foreach ($out as $user_id => $rights) {
+        $out[$user_id] = $rights ?? ws_rights(array('id' => 0));
+    }
+
+    return $out;
 }
 
 /**

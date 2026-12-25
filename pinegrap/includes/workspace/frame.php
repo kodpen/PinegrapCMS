@@ -1018,6 +1018,31 @@ function ws_mail_remind_read($user_id, $conversation_id)
         . (((int) $conversation_id > 0) ? " AND conversation_id = '" . (int) $conversation_id . "'" : ''));
 }
 
+/**
+ * ws_mail_remind_read() for several conversations. Most often none of them
+ * has such a reminder, and then nothing is written.
+ *
+ * @param int   $user_id
+ * @param int[] $conversation_ids
+ * @return void
+ */
+function ws_mail_reminds_read($user_id, $conversation_ids)
+{
+    $conversation_ids = array_filter(array_map('intval', (array) $conversation_ids));
+
+    if (((int) $user_id <= 0) || !$conversation_ids || !ws_mail_remind_ready()) {
+        return;
+    }
+
+    $ids = array_map('intval', (array) db_values("SELECT id FROM ws_mail_reminders WHERE user_id = '" . (int) $user_id . "' AND kind = '" . WS_MAIL_REMIND_LATER . "' AND woken_at > 0
+        AND conversation_id IN (" . implode(',', $conversation_ids) . ")"));
+
+    // woken_at is asked again: one set anew meanwhile is waiting, not done.
+    if ($ids) {
+        db("DELETE FROM ws_mail_reminders WHERE id IN (" . implode(',', $ids) . ") AND woken_at > 0");
+    }
+}
+
 // ── From mail_drafts.php ───────────────────────────────────────────
 
 /** The send_state of a draft. */

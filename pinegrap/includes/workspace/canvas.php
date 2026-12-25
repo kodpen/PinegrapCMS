@@ -438,36 +438,58 @@ function ws_canvas_picture_url($url, $newest)
  */
 function ws_canvas_message_state($file_id)
 {
-    if (((int) $file_id <= 0) || !pg_file_versions_ready()) {
-        return null;
+    return ws_canvas_card_states(array($file_id))[(int) $file_id] ?? null;
+}
+
+/**
+ * ws_canvas_message_state() for a page of messages, in one query.
+ *
+ * @param int[] $file_ids
+ * @return array file_id => state; a picture with no kept document is left out
+ */
+function ws_canvas_card_states($file_ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $file_ids), function ($id) {
+        return $id > 0;
+    })));
+    $states = array();
+
+    if (empty($ids) || !pg_file_versions_ready()) {
+        return $states;
     }
 
     // An agent's version carries the agent as the document's last member
     // ("by", api_canvas.php): only that tail is read, never the whole
     // document. Whether an earlier version is there tells an edit from
     // the version the agent made the canvas with.
-    $row = db_item("SELECT version_no, source, doc_json <> '' AS has_doc, doc_json LIKE '%\"picture\":\"pending\"%' AS marked,
-            doc_json LIKE '%\"picture\":\"server\"%' AS served, doc_json LIKE '%\"type\":\"data\"%' AS charted,
-            doc_json LIKE '%\"scenes\":[{%' AS scened,
-            IF(source = 'agent', SUBSTRING(doc_json, LOCATE('\"by\":{', doc_json), 300), '') AS by_part,
-            (SELECT COUNT(*) FROM file_versions AS older WHERE older.file_id = file_versions.file_id AND older.version_no < file_versions.version_no) AS earlier
-        FROM file_versions WHERE file_id = '" . (int) $file_id . "' ORDER BY version_no DESC LIMIT 1");
+    $rows = db_items("SELECT v.file_id, v.version_no, v.source, v.doc_json <> '' AS has_doc, v.doc_json LIKE '%\"picture\":\"pending\"%' AS marked,
+            v.doc_json LIKE '%\"picture\":\"server\"%' AS served, v.doc_json LIKE '%\"type\":\"data\"%' AS charted,
+            v.doc_json LIKE '%\"scenes\":[{%' AS scened,
+            IF(v.source = 'agent', SUBSTRING(v.doc_json, LOCATE('\"by\":{', v.doc_json), 300), '') AS by_part, m.earlier
+        FROM file_versions AS v
+        INNER JOIN (SELECT file_id, MAX(version_no) AS newest, COUNT(*) - 1 AS earlier FROM file_versions
+                WHERE file_id IN (" . implode(',', $ids) . ") GROUP BY file_id) AS m
+            ON m.file_id = v.file_id AND m.newest = v.version_no");
 
-    $state = ws_canvas_version_state($row);
+    foreach ((array) $rows as $row) {
+        $state = ws_canvas_version_state($row);
 
-    if ($state === null) {
-        return null;
+        if ($state === null) {
+            continue;
+        }
+
+        $states[(int) $row['file_id']] = $state + array(
+            // A data layer in it: the card draws it again from the reader's
+            // rows (workspace_canvas_picture.js, follow()).
+            'data'      => !empty($row['charted']),
+            // A list of scenes in it: the card reads the document once in view
+            // and, from two scenes on, shows the first with Present.
+            'scenes'    => !empty($row['scened']),
+            'edited_by' => (((string) $row['source'] === 'agent') && ((int) $row['earlier'] > 0)) ? ws_canvas_by_handle((string) $row['by_part']) : '',
+        );
     }
 
-    return $state + array(
-        // A data layer in it: the card draws it again from the reader's
-        // rows (workspace_canvas_picture.js, follow()).
-        'data'      => !empty($row['charted']),
-        // A list of scenes in it: the card reads the document once in view
-        // and, from two scenes on, shows the first with Present.
-        'scenes'    => !empty($row['scened']),
-        'edited_by' => (((string) $row['source'] === 'agent') && ((int) $row['earlier'] > 0)) ? ws_canvas_by_handle((string) $row['by_part']) : '',
-    );
+    return $states;
 }
 
 /**

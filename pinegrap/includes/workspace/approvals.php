@@ -593,9 +593,11 @@ function ws_approvals_map($message_ids, $viewer)
     $people = ws_people($user_ids);
     $refs = empty($tokens) ? array() : ws_refs_resolve($viewer, $tokens);
     // What Approve asks for, of the open requests a flow's box waits on.
+    $waited = array();
     $asked = ws_approval_answers_asked(array_map(function ($row) {
         return ((int) $row['closed_at'] === 0) ? (int) $row['id'] : 0;
-    }, $rows));
+    }, $rows), $waited);
+    $channels = ws_channels_by_ids(array_column($rows, 'channel_id'));
     $guest = ((int) ($viewer['guest_id'] ?? 0) > 0);
     $staff = !$guest && !empty($viewer['member']) && ((int) ($viewer['role'] ?? 3) <= 2);
     $rules = ws_approval_rules();
@@ -607,7 +609,7 @@ function ws_approvals_map($message_ids, $viewer)
         // Its deadline came and the clock has not settled it yet: no answer,
         // Take back or Close is offered, as none would be taken.
         $answerable = $open && !ws_approval_due($row, time());
-        $channel = ws_channel($row['channel_id']);
+        $channel = $channels[(int) $row['channel_id']] ?? null;
         $can_post = !$guest && $channel && ws_can_post_channel($viewer, $channel)
             && !ws_message_in_past(array('id' => (int) $row['message_id'], 'channel_id' => (int) $row['channel_id']));
         $list = array();
@@ -709,7 +711,7 @@ function ws_approvals_map($message_ids, $viewer)
             'answer'      => (string) ($asked[$approval_id]['answer'] ?? 'none'),
             'answer_label' => (string) ($asked[$approval_id]['label'] ?? ''),
             // The change of their own flow, whole: for its owner alone.
-            'change'      => ($open && !$guest && function_exists('ws_step_change_asked_whole')) ? ws_step_change_asked_whole($viewer, $row) : '',
+            'change'      => ($open && !$guest && isset($waited[$approval_id]) && function_exists('ws_step_change_asked_whole')) ? ws_step_change_asked_whole($viewer, $row) : '',
         );
     }
 
@@ -819,11 +821,14 @@ function ws_approval_answer_values($people)
  * person, a scheduled action or another box asks for none.
  *
  * @param int[] $approval_ids
+ * @param array $waited       filled with approval id => true, those any box
+ *                            of a flow waits on
  * @return array approval id => array(answer, label), only the ones that ask
  */
-function ws_approval_answers_asked($approval_ids)
+function ws_approval_answers_asked($approval_ids, &$waited = array())
 {
     $keys = array();
+    $waited = array();
 
     foreach ((array) $approval_ids as $approval_id) {
         if ((int) $approval_id > 0) {
@@ -840,6 +845,7 @@ function ws_approval_answers_asked($approval_ids)
     $out = array();
 
     foreach (is_array($rows) ? $rows : array() as $row) {
+        $waited[(int) substr((string) $row['wait_key'], 9)] = true;
         $run = ws_flow_run($row['run_id']);
         $node = $run ? ws_flow_graph_node(ws_flow_run_graph($run), $row['node_id']) : null;
 

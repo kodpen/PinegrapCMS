@@ -329,8 +329,9 @@ function ws_question_ring_pick($mentioned, $owners, $reads = null)
 }
 
 /**
- * The members of the departments these questions mention, read in one query
- * into $held, for a caller that asks about several questions.
+ * The members of the departments these questions mention, and the rights of
+ * the people they mention, read in a query each into $held, for a caller
+ * that asks about several questions.
  *
  * @param array[] $rows rows with body
  * @param array   $held see ws_question_asked_ids()
@@ -353,6 +354,15 @@ function ws_question_departments_hold($rows, &$held)
             $held['departments'][(int) $row['department_id']][] = (int) $row['user_id'];
         }
     }
+
+    // The rights of everybody they mention, which ws_question_reads() asks.
+    $people = array();
+
+    foreach ((array) $rows as $row) {
+        $people = array_merge($people, ws_question_mentioned_ids(ws_tokens($row['body']), $held));
+    }
+
+    $held['rights'] = ($held['rights'] ?? array()) + ws_rights_for_ids(array_diff($people, array_keys($held['rights'] ?? array())));
 }
 
 /**
@@ -440,7 +450,11 @@ function ws_question_reads($user_id, $channel_id, &$held)
     $key = (int) $channel_id . ':' . (int) $user_id;
 
     if (!isset($held['reads'][$key])) {
-        $held['reads'][$key] = ws_is_team_member($user_id) && ws_can_read_channel(ws_rights_for_id($user_id), ws_question_place($channel_id, $held));
+        if (!isset($held['rights'][(int) $user_id])) {
+            $held['rights'][(int) $user_id] = ws_rights_for_id($user_id);
+        }
+
+        $held['reads'][$key] = ws_is_team_member($user_id) && ws_can_read_channel($held['rights'][(int) $user_id], ws_question_place($channel_id, $held));
     }
 
     return $held['reads'][$key];
@@ -1275,6 +1289,11 @@ function ws_polls_map($message_ids, $viewer)
     }
 
     $people = ws_people($user_ids);
+    // The application behind each poll in the reader's own name, where
+    // nothing above read it: only there does it say whose question it is.
+    $asker_apps = ws_message_app_ids(array_map(function ($poll) use ($viewer) {
+        return (!isset($poll['asker_app']) && ((int) $poll['created_by'] === (int) $viewer['id'])) ? (int) $poll['message_id'] : 0;
+    }, $polls));
     $out = array();
 
     foreach ($polls as $poll) {
@@ -1344,7 +1363,7 @@ function ws_polls_map($message_ids, $viewer)
         // The person who asked, with the question their own message; an
         // application's poll is changed and taken back through its key, never
         // by its owner (ws_poll_is_asker()).
-        $own_question = ws_poll_person_asked($poll, $viewer['id'], (int) ($poll['asker_app'] ?? ws_message_app_id($poll['message_id'])));
+        $own_question = ws_poll_person_asked($poll, $viewer['id'], (int) ($poll['asker_app'] ?? ($asker_apps[(int) $poll['message_id']] ?? 0)));
 
         if (!isset($held['can_post'][(int) $poll['channel_id']])) {
             $held['can_post'][(int) $poll['channel_id']] = ws_can_post_channel($viewer, $channel);
