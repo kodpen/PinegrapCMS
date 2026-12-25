@@ -412,6 +412,7 @@ description: Generated from the module field of the memory files: each includes/
 - `form_list_links`: [[starter-keyboard-stops]]
 - `form_mails`: [[custom-form-mails]], [[customer-other-language-after-order-hunt]], [[mail-encoded-merge-fields]], [[order-completion-mails-language]], [[translation-plain-text-mails]]
 - `form_one_answer`: [[form-one-answer]]
+- `form_opened_values`: [[form-left-open-hunt]]
 - `form_option_names`: [[form-option-renamed]]
 - `form_payment_step`: [[custom-form-payment-step]], [[form-payment-step-hunt]], [[town-hall-winter-hunt]]
 - `form_payments`: [[custom-form-fee-ended]], [[custom-form-payment]], [[custom-form-payment-staff]], [[form-payments-hunt]], [[order-completion-mails-language]], [[recycled-product-pickers-tag-cloud]], [[three-decimal-typed-doors]], [[town-hall-winter-hunt]], [[typed-price-one-reading]]
