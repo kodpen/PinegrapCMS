@@ -635,6 +635,7 @@
     "Cancelled at the provider": "Sağlayıcıda iptal edildi",
     "Cancelled automatically: bank transfer not received within {var:1} days.": "Otomatik iptal: havale {var:1} gün içinde alınmadı.",
     "Cancelled before its time; not sent.": "Zamanı gelmeden iptal edildi; gönderilmedi.",
+    "Cancelled booking e-mail": "İptal edilen randevu e-postası",
     "Cancelled bookings": "İptal edilen randevular",
     "Cancelled documents (listed, not counted)": "İptal edilen belgeler (listede var, toplama girmez)",
     "Cancelled if it rains": "Yağmur yağarsa iptal",

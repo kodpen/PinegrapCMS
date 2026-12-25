@@ -2139,6 +2139,7 @@
     "Move-out Cleaning": "Taşınma Temizliği",
     "Moved": "Ertelendi",
     "Moved before page content went into the pages: its page content sits in one shared part.": "Sayfa içeriği sayfalara geçmeden önce taşındı: sayfa içeriği tek bir ortak parçada duruyor.",
+    "Moved booking e-mail": "Taşınan randevu e-postası",
     "Moved into the element's own class, it looks the same and the markup stays clean.": "Öğenin kendi sınıfına taşındığında aynı görünür ve işaretleme temiz kalır.",
     "Moved into the element's own class, it looks the same. One declaration stays in the style: a rule of the design would override the class there.": "Öğenin kendi sınıfına taşındığında aynı görünür. Bir bildirim style içinde kalır: tasarımın bir kuralı orada sınıfı geçersiz kılardı.",
     "Moved into the element's own class, it looks the same. {var:1} declarations stay in the style: a rule of the design would override the class there.": "Öğenin kendi sınıfına taşındığında aynı görünür. {var:1} bildirim style içinde kalır: tasarımın bir kuralı orada sınıfı geçersiz kılardı.",

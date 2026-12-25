@@ -118,8 +118,8 @@ function test_booking_message_person_built_in_subject_only()
 
 	pg_assert_same('See you: ^^booking_service^^', pg_booking_mail_subject('See you: ^^booking_service^^', 'Ali'), 'the site\'s own subject');
 
-	$profile = pg_design_template_booking_mail_profile('Clinic', 'clinic@example.com');
-	pg_assert_contains('(Ali)', pg_booking_mail_subject($profile['subject'], 'Ali'), 'the subject Publish stores is the one known here');
+	$profile = pg_booking_mail_profile('booking_confirmed', 'Clinic', 'clinic@example.com');
+	pg_assert_contains('(Ali)', pg_booking_mail_subject($profile['subject'], 'Ali'), 'the subject a site is given is the one known here');
 	pg_assert_contains('^^booking_name^^', $profile['body'], 'the built-in mail greets the person');
 }
 

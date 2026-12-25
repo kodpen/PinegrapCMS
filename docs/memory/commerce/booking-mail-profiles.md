@@ -1,19 +1,20 @@
 ---
 name: booking-mail-profiles
 description: The four booking e-mails (confirmed, reminder, moved, cancelled) a site is given once: when each profile is made, how it is remembered, the language of its words, how the screens name what goes
-module: booking_messages, design_template_booking, booking_settings
+module: booking_mail_profiles, booking_messages, design_template_booking, booking_settings
 ---
 
 ## Which booking e-mails is a site given, and when?
 - `pg_booking_mail_profile_ensure($action)` makes the campaign profile of one booking action: on, Transactional, plain text, at once, from the site's name and address, in the site's own language (#20197, Direction 2).
 - Publish of a template with the booking widget: all four actions.
 - A running site: "Booking Rescheduled" and "Booking Cancelled" just before the first such message to a customer with an address (`pg_booking_message_send()`), so that first message goes too. Before, such a site told nobody.
-- The reminder never by itself on a running site: Settings › Bookings › Messages has "Make the reminder e-mail" while Reminders holds hours and no reminder profile exists.
+- The reminder never by itself on a running site: Settings › Bookings › Messages has the button "Save and make the reminder e-mail" while Reminders holds hours and no reminder profile exists.
 
 ## When is none made?
 - The site has a profile of the action, on or off, or once had one: a profile that is made or deleted is remembered in `config_text` `booking_mail_profiles` (a comma list of actions). Off or deleted is the site's choice; only the reminder's button makes one again.
-- A live flow mails the person of the event (`pg_event_flow_mails()`): a profile would be a second mail.
-- Two saves at one moment: a `GET_LOCK` of the action; the second waits, then finds the first one's profile and sends by it.
+- A live flow mails the person of the event (`pg_booking_flow_mails()`): a profile would be a second mail.
+- The site has no e-mail address in its settings: nothing could send it.
+- Two saves at one moment: one `GET_LOCK` for all four actions; the second waits, then finds the first one's profile and sends by it.
 
 ## In which language does the customer read it?
 - The built-in words follow the reader: `pg_booking_mail_words_read()` gives the words of the language spoken now while the stored text is still the built-in one of the site's language or English. A text the site wrote stays as written ([[translation-automatic-mails]]).
