@@ -27,7 +27,7 @@ module: shop_switch
 - The customer's own cancellation of an order (`cancel_order.php`); staff can cancel.
 - Automatic shipping labels, the delivery tower (Delivery problems) and the Workspace's order cards and store changes.
 
-Owner (2026-12-25, poll 522): two states of the switch, no third; what is owed stays reachable. #20623, PR #20689; renewals, marketplaces and the line beside the switch are the other half.
+Owner (2026-12-25, poll 522): two states of the switch, no third; what is owed stays reachable. #20623, PR #20689; renewals, marketplaces and the line beside the switch: #20700.
 
 Tests: `tests/shop_owed_test.php`, `tests/shop_off_classic_pages_test.php`.
 
