@@ -40,7 +40,7 @@ function pg_agent_guide_store_sections() {
 			'lines'   => array(
 				'Catalogue: {tool:products.list} (updated_since for what changed), {tool:products.get}, {tool:products.create}, {tool:products.update}; many prices in one call: {tool:products.prices}.',
 				'Stock: {tool:inventory.write} (op set or adjust), many at once {tool:inventory.bulk}; never through the product update.',
-				'Groups and variants: {tool:product_groups.list}, {tool:product_groups.variant_sets_create} for one article in several forms.',
+				'Groups and variants: {tool:product_groups.list}, {tool:product_groups.variant_sets_create} for one article in several forms, {tool:product_groups.variant_sets_update} to add or take out variants later.',
 				'Orders: {tool:orders.list} (modified_since for what changed), {tool:orders.get}; status and note {tool:orders.update}; tracking numbers {tool:orders.ship}; a return {tool:orders.returns.create}.',
 				'An order\'s money: {tool:orders.payment.record} records a payment that arrived (the customer is mailed), {tool:orders.payment.undo} takes a wrong record back, {tool:orders.refund.record} records the refund a cancelled order still owes. Send the amount: another one than the awaited or owed one is refused.',
 				'Settings: {tool:store.shipping_methods}, {tool:store.zones}, {tool:store.tax_zones}, {tool:store.countries} (with their states), {tool:store.currencies}, {tool:store.markets} (the ids market_prices takes).',
