@@ -277,7 +277,7 @@ function pack_refunded_card(array $pack)
         return '';
     }
 
-    $names = pg_pack_product_names(array_merge(array_keys($left_out), array_keys($pack['over'])));
+    $names = pg_pack_product_names(array_merge(array_keys($left_out), array_keys($pack['over'])), $pack['lines']);
     $rows = '';
 
     foreach (array(array(lang('Take out of the box: {var:1}'), $pack['over']), array(lang('Not packed: {var:1}'), $left_out)) as $part) {

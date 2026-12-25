@@ -69,7 +69,7 @@ function pg_order_lines_sql()
             products.gives_tickets," : "") . (pg_schema_has('products', 'access_when_paid') ? "
             products.access_when_paid," : "") . "
             products.enabled,
-            products.short_description,
+            " . pg_order_line_title_sql() . " AS short_description,
             products.price AS product_price,
             products.recurring,
             products.sage_group_id,
@@ -1221,6 +1221,12 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
     // The placed order holds what was charged: lines saved for later come off
     // it before the receipt and the e-mails read it.
     pg_order_drop_saved_lines($order_id);
+
+    // Each line keeps the product's name as the buyer saw it, in the language
+    // of the checkout, before a paper or an e-mail reads the lines.
+    pg_tr_in_language(pg_order_complete_customer_language($context), function () use ($order_id) {
+        pg_order_line_titles_keep($order_id);
+    });
 
     // lock table, so no one can read table, so we can get the order number
     mysqli_query(db::$con, "LOCK TABLES next_order_number WRITE") or output_error('Query failed.');

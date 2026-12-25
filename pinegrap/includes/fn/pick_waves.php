@@ -849,7 +849,7 @@ function pg_pick_wave_lines($wave_id, &$refunded = null)
         "SELECT
             order_items.id AS item_id, order_items.product_id, order_items.ship_to_id, order_items.quantity,
             order_items.product_name, orders.stock_location_id,
-            products.id AS catalog_id, products.name AS code, products.short_description, products.image_name
+            products.id AS catalog_id, products.name AS code, " . pg_order_line_title_sql() . " AS short_description, products.image_name
         FROM pick_wave_orders AS wave_row
         INNER JOIN order_items ON order_items.ship_to_id = wave_row.ship_to_id" . pg_order_item_active_sql() . "
         INNER JOIN orders ON orders.id = order_items.order_id

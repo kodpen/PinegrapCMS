@@ -126,7 +126,7 @@ function pg_gift_card_sales($orders_sql)
         $in = implode(',', $chunk);
         $items = array();
 
-        foreach (erp_profit_mark_gift_cards(db_items("SELECT order_items.*, products.short_description, products.tax_rate AS product_tax_rate,
+        foreach (erp_profit_mark_gift_cards(db_items("SELECT order_items.*, " . pg_order_line_title_sql() . " AS short_description, products.tax_rate AS product_tax_rate,
                 products.start AS product_start, products.selection_type AS product_selection_type
             FROM order_items
             LEFT JOIN products ON products.id = order_items.product_id

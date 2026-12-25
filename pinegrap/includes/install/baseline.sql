@@ -4406,6 +4406,7 @@ CREATE TABLE `order_items` (
   `preorder_date` date DEFAULT NULL,
   `places_taken` int(10) unsigned DEFAULT NULL,
   `access_from` date DEFAULT NULL,
+  `product_title` varchar(255) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   KEY `order_id` (`order_id`),
   KEY `ship_to_id` (`ship_to_id`),

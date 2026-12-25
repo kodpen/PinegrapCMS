@@ -1178,7 +1178,7 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
         "SELECT
             order_items.id,
             order_items.product_name,
-            products.short_description,
+            " . pg_order_line_title_sql() . " AS short_description,
             order_items.quantity,
             order_items.price,
             order_items.tax_total,

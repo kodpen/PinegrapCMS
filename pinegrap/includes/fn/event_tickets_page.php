@@ -109,7 +109,7 @@ function pg_event_tickets_page_rows($order_id)
             event_tickets.code_hash,
             event_tickets.state,
             event_tickets.used_at,
-            COALESCE(NULLIF(products.short_description, ''), order_items.product_name, '') AS product_title
+            COALESCE(NULLIF(" . pg_order_line_title_sql() . ", ''), order_items.product_name, '') AS product_title
         FROM event_tickets
         LEFT JOIN order_items ON order_items.id = event_tickets.order_item_id
         LEFT JOIN products ON products.id = event_tickets.product_id

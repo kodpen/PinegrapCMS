@@ -333,7 +333,8 @@ function api_orders_create($params) {
 
 	foreach ($rows as $row) {
 
-		$items[$row['product_id']] = array('quantity' => $row['quantity'], 'name' => (string)$row['name'], 'price' => $row['price']);
+		$items[$row['product_id']] = array('quantity' => $row['quantity'], 'name' => (string)$row['name'], 'price' => $row['price'],
+			'title' => isset($read['titles'][$row['product_id']]) ? $read['titles'][$row['product_id']] : '');
 
 	}
 

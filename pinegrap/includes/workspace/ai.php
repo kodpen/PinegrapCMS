@@ -6615,11 +6615,15 @@ function ws_ai_record_present($asker, $type, $id)
         // The lines are kept in the order's currency, as its total is.
         $order = pg_order_charged_ready() ? (array) db_item("SELECT charged_currency FROM orders WHERE id = '" . (int) $id . "'") : array();
 
-        foreach ((array) db_items("SELECT product_id, product_name, quantity, price, tax_total FROM order_items
-            WHERE order_id = '" . (int) $id . "' ORDER BY id LIMIT 100") as $item) {
+        foreach ((array) db_items("SELECT order_items.product_id, order_items.product_name, " . pg_order_line_name_sql() . " AS line_name,
+                order_items.quantity, order_items.price, order_items.tax_total
+            FROM order_items
+            LEFT JOIN products ON products.id = order_items.product_id
+            WHERE order_items.order_id = '" . (int) $id . "' ORDER BY order_items.id LIMIT 100") as $item) {
             $lines[] = array(
                 'product'   => ((int) $item['product_id'] > 0) ? '<#product:' . (int) $item['product_id'] . '>' : null,
-                'name'      => (string) $item['product_name'],
+                'name'      => pg_product_title_text($item['line_name']),
+                'code'      => (string) $item['product_name'],
                 'quantity'  => (int) $item['quantity'],
                 'unit_price' => ws_order_money_out($order, (int) $item['price']),
                 'line_tax'  => ws_order_money_out($order, (int) $item['tax_total']),

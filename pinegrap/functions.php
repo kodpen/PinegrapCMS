@@ -275,6 +275,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/charges_untaxed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/country_words.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/carrier_labels.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_labels.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pdf_merge.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pdf_rtl.php');

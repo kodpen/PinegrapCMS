@@ -307,7 +307,7 @@ function pg_order_access_quantity_line($order_id)
         "SELECT
             order_items.quantity,
             products.name,
-            products.short_description,
+            " . pg_order_line_title_sql() . " AS short_description,
             products.grant_private_access,
             products.private_folder,
             products.private_days,

@@ -177,7 +177,7 @@ $query =
     "SELECT
         order_items.id,
         order_items.product_name AS name,
-        products.short_description,
+        " . pg_order_line_title_sql() . " AS short_description,
         order_items.quantity,
         products.custom_field_1,
         products.custom_field_2,

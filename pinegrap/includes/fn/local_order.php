@@ -439,10 +439,12 @@ function pg_local_order_credit($account_id, $owed, $figures, $mode)
  * The lines an API call asks for: a list of {product_id, quantity}, each a
  * whole number (quantity 1 to 9999, as a cart line's own box takes it). A
  * product named twice becomes one line of both quantities, the way the
- * counter's cart adds a second scan to the line already there.
+ * counter's cart adds a second scan to the line already there, under the
+ * first name given.
  *
  * @param mixed $raw
- * @return array  items (product_id => quantity), error ('' | shape |
+ * @return array  items (product_id => quantity), titles (product_id =>
+ *                product_title, cut to the column), error ('' | shape |
  *                quantity), index (the item at fault, 0-based; -1 none)
  */
 function pg_local_order_items_input($raw)
@@ -456,29 +458,37 @@ function pg_local_order_items_input($raw)
     };
 
     $items = array();
+    $titles = array();
 
     if (!is_array($raw) || empty($raw)) {
-        return array('items' => array(), 'error' => 'shape', 'index' => -1);
+        return array('items' => array(), 'titles' => array(), 'error' => 'shape', 'index' => -1);
     }
 
     foreach (array_values($raw) as $index => $item) {
         $product_id = is_array($item) ? $whole($item['product_id'] ?? null) : null;
         $quantity = is_array($item) ? $whole($item['quantity'] ?? null) : null;
 
-        if (($product_id === null) || ($product_id < 1) || ($quantity === null)) {
-            return array('items' => array(), 'error' => 'shape', 'index' => $index);
+        $title = is_array($item) ? ($item['product_title'] ?? '') : '';
+
+        if (($product_id === null) || ($product_id < 1) || ($quantity === null) || !is_string($title)) {
+            return array('items' => array(), 'titles' => array(), 'error' => 'shape', 'index' => $index);
         }
 
         $total = ($items[$product_id] ?? 0) + $quantity;
 
         if (($quantity < 1) || ($total > 9999)) {
-            return array('items' => array(), 'error' => 'quantity', 'index' => $index);
+            return array('items' => array(), 'titles' => array(), 'error' => 'quantity', 'index' => $index);
         }
 
         $items[$product_id] = $total;
+        $title = pg_order_line_title_cut($title);
+
+        if (($title !== '') && !isset($titles[$product_id])) {
+            $titles[$product_id] = $title;
+        }
     }
 
-    return array('items' => $items, 'error' => '', 'index' => -1);
+    return array('items' => $items, 'titles' => $titles, 'error' => '', 'index' => -1);
 }
 
 /**
@@ -488,7 +498,8 @@ function pg_local_order_items_input($raw)
  * sale is handed over at the till), the store's base currency.
  *
  * @param int   $user_id
- * @param array $items  product_id => [quantity, name (the SKU), price]
+ * @param array $items  product_id => [quantity, name (the SKU), price, title
+ *                      (the line's name, '' for the product's own)]
  * @return int  the order id, 0 when it could not be written
  */
 function pg_local_order_open($user_id, $items)
@@ -507,6 +518,8 @@ function pg_local_order_open($user_id, $items)
         return 0;
     }
 
+    $title = pg_order_line_title_ready();
+
     foreach ($items as $product_id => $item) {
         db("INSERT INTO order_items SET
                 order_id = '" . $order_id . "',
@@ -514,7 +527,8 @@ function pg_local_order_open($user_id, $items)
                 product_id = '" . (int) $product_id . "',
                 product_name = '" . escape((string) $item['name']) . "',
                 quantity = '" . (int) $item['quantity'] . "',
-                price = '" . (int) $item['price'] . "'");
+                price = '" . (int) $item['price'] . "'"
+            . (($title && ((string) ($item['title'] ?? '') !== '')) ? ", product_title = '" . escape((string) $item['title']) . "'" : ''));
     }
 
     return $order_id;
@@ -998,6 +1012,10 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
         db_value("SELECT RELEASE_LOCK(" . $lock . ")");
         return local_sale_fail(lang('The order number could not be taken. Try again.'), array('code' => 'order_number'));
     }
+
+    // Each line keeps the product's name of this moment, unless it was
+    // written with one.
+    pg_order_line_titles_keep($order_id);
 
     // 4. The figures. tax_total is the line's VAT; tax stays 0 (see
     // update_order_item_taxes()); tax_rate the rate it was taken at (11.0.59).

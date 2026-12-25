@@ -269,7 +269,7 @@ function pg_access_ending_sale($user_id, $folder_id)
             orders.order_date,
             orders.legal_acceptance,
             order_items.product_id,
-            products.short_description,
+            " . pg_order_line_title_sql() . " AS short_description,
             products.enabled,
             products.selection_type,
             products.inventory,

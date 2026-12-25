@@ -784,7 +784,7 @@ function pg_order_list_customer_text($first_name, $last_name, $company, $contact
 /**
  * The query that reads the first line of each order and how many lines it
  * has (order_id, product_name, line_count). product_name is the name people
- * know (products.short_description), as Summary reads it: order_items keeps
+ * know (pg_order_line_name_sql()), as Summary reads it: order_items keeps
  * the SKU there, which a deleted product falls back to. Lines saved for
  * later are left out, as the cart and the order leave them out.
  *
@@ -802,7 +802,7 @@ function pg_order_list_items_sql($order_ids, $active_sql = '')
 
     return "SELECT
             first_line.order_id,
-            COALESCE(NULLIF(products.short_description, ''), order_items.product_name) AS product_name,
+            " . pg_order_line_name_sql() . " AS product_name,
             first_line.line_count
         FROM (
             SELECT

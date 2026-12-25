@@ -1485,7 +1485,7 @@ function erp_waybill_order_address($order_id, $ship_to_id = 0)
     $order_id = (int) $order_id;
 
     $items = (array) db_items("SELECT order_items.product_id, order_items.product_name, order_items.quantity, order_items.ship_to_id,
-            products.short_description, products.selection_type AS product_selection_type
+            " . pg_order_line_title_sql() . " AS short_description, products.selection_type AS product_selection_type
         FROM order_items
         LEFT JOIN products ON order_items.product_id = products.id
         WHERE order_items.order_id = '" . $order_id . "' AND order_items.saved_for_later = 0

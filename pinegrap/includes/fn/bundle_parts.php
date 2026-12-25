@@ -472,7 +472,7 @@ function pg_bundle_order_contents($order_id)
     $contents = array();
 
     foreach ((array) db_items(
-        "SELECT order_items.id, order_items.product_id, order_items.product_name, order_items.quantity, products.short_description, products.bundle
+        "SELECT order_items.id, order_items.product_id, order_items.product_name, order_items.quantity, " . pg_order_line_title_sql() . " AS short_description, products.bundle
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE (order_items.order_id = '" . $order_id . "')" . pg_order_item_active_sql() . "

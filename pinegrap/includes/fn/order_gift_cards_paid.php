@@ -284,7 +284,7 @@ function pg_order_gift_card_waiting_lines($order_id)
             order_items.id AS order_item_id,
             order_items.quantity,
             order_items.product_id,
-            products.short_description AS name,
+            " . pg_order_line_title_sql() . " AS name,
             " . pg_order_paid_access_waits_sql(true) . " AS cards_sent
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id

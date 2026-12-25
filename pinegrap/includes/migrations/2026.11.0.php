@@ -369,6 +369,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_order_prices_with_tax();  // 11.0.380
 	upgrade_2026_11_0_returns_choices();        // 11.0.381
 	upgrade_2026_11_0_market_price_history();   // 11.0.382
+	upgrade_2026_11_0_order_line_title();       // 11.0.383
 
 }
 
@@ -13220,5 +13221,30 @@ function upgrade_2026_11_0_market_price_history() {
 	install_ran('product_price_history: ' . $started . ' fixed price(s) of the markets recorded as the start of their history');
 
 	install_note(lang('Markets: the price history of the fixed prices starts today. The lowest price of the last days is shown for them once those days have passed.'));
+
+}
+
+// 11.0.383 - The product's name as the buyer saw it on an order line:
+// order_items.product_title (includes/fn/order_line_title.php), written when
+// an order is placed. A line already there stays empty and shows the
+// product's name of today, so nothing is filled. The column goes in place
+// where the server can, else it copies the table, as 11.0.380 does.
+function upgrade_2026_11_0_order_line_title() {
+
+	$definition = "VARCHAR(255) NOT NULL DEFAULT ''";
+
+	if (!install_add_columns_instant('order_items', array('product_title' => $definition))) {
+
+		if (install_pass_spent() && !install_column_exists('order_items', 'product_title')) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'order_items.product_title')));
+
+		}
+
+		install_add_column('order_items', 'product_title', $definition);
+
+	}
+
+	install_note(lang('Orders: an order placed from now on keeps the name each product had when it was sold. Earlier orders show the name of today, as before.'));
 
 }
