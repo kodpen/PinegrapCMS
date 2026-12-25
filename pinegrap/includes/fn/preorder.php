@@ -491,6 +491,44 @@ function pg_preorder_order_earliest_arrival($order_id, $ship_to_id = 0)
 }
 
 /**
+ * The days the goods of an address are there, from its lines' products: the
+ * first and the last of them. '' stands for now, so an address with one line
+ * that ships now has no first day. Pure.
+ *
+ * @param  array  $products pg_preorder_address_days() rows
+ * @param  string $today
+ * @return array first, last: YYYY-MM-DD or ''
+ */
+function pg_preorder_days_of(array $products, $today)
+{
+    $days = array_map(function ($product) use ($today) {
+        return pg_preorder_active_date($product, $today);
+    }, $products);
+
+    return $days ? array('first' => min($days), 'last' => max($days)) : array('first' => '', 'last' => '');
+}
+
+/**
+ * pg_preorder_days_of() for an address of a cart, or of an order being placed
+ * (its lines have not taken stock yet).
+ *
+ * @param  int $ship_to_id
+ * @return array first, last: YYYY-MM-DD or ''
+ */
+function pg_preorder_address_days($ship_to_id)
+{
+    if (((int) $ship_to_id <= 0) || !pg_product_preorder_ready()) {
+        return pg_preorder_days_of(array(), '');
+    }
+
+    return pg_preorder_days_of((array) db_items(
+        "SELECT products.inventory, " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity" . pg_preorder_select_sql('products', true) . "
+        FROM order_items
+        INNER JOIN products ON products.id = order_items.product_id
+        WHERE order_items.ship_to_id = '" . (int) $ship_to_id . "'" . pg_order_item_active_sql()), pg_preorder_today());
+}
+
+/**
  * The note the arrival date check answers when a requested date falls
  * before the order's pre-order date, or '' when the date can be used.
  *

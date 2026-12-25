@@ -158,3 +158,50 @@ function test_garden_centre_a_line_that_has_its_goods_does_not_wait()
 	pg_assert_same(array(2, 3, 4, 6), $waiting(true), 'a part, nothing recorded, an untracked product and a set short of one still wait');
 	pg_assert_same(array(1, 2, 3, 4, 5, 6), $waiting(false), 'before the upgrade the day alone');
 }
+
+// The days an address's goods are there: a plant for April beside secateurs
+// leaves in two parts, the first today.
+function test_garden_centre_days_of_an_address()
+{
+	$plant = array('preorder' => 1, 'preorder_date' => '2027-04-10', 'inventory' => 1, 'inventory_quantity' => 0);
+	$rose = array('preorder_date' => '2027-05-01') + $plant;
+	$tool = array('preorder' => 0, 'preorder_date' => null, 'inventory' => 1, 'inventory_quantity' => 9);
+
+	pg_assert_same(array('first' => '2027-04-10', 'last' => '2027-04-10'), pg_preorder_days_of(array($plant), '2027-02-12'));
+	pg_assert_same(array('first' => '2027-04-10', 'last' => '2027-05-01'), pg_preorder_days_of(array($rose, $plant), '2027-02-12'));
+	pg_assert_same(array('first' => '', 'last' => '2027-04-10'), pg_preorder_days_of(array($plant, $tool), '2027-02-12'), 'the tool leaves now');
+	pg_assert_same(array('first' => '', 'last' => ''), pg_preorder_days_of(array($plant), '2027-04-10'), 'out on its day');
+	pg_assert_same(array('first' => '', 'last' => ''), pg_preorder_days_of(array(), '2027-02-12'));
+}
+
+// Handling starts when the goods are there: Saturday 10 April, one handling
+// day from Monday to Friday, shipped the day after it.
+function test_garden_centre_ship_date_counts_from_the_day()
+{
+	require_once(PG_FUNCTIONS_DIR . '/shipping.php');
+
+	$method = array('id' => 1, 'handle_days' => 1, 'end_of_day' => '16:00:00');
+
+	foreach (array('mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun') as $day) {
+		$method['handle_' . $day] = $method['ship_' . $day] = in_array($day, array('sat', 'sun'), true) ? 0 : 1;
+	}
+
+	$year = (int) date('Y') + 1;
+	$saturday = date('Y-m-d', strtotime('second saturday of april ' . $year));
+	$ship = function ($from, $days = 1) use ($method) {
+		return get_ship_date(array('preparation_time' => 0, 'shipping_method' => array('handle_days' => $days) + $method, 'excluded_transit_dates' => array(), 'from' => $from))['ship_date'];
+	};
+
+	pg_assert_same(date('Y-m-d', strtotime($saturday . ' +3 days')), $ship($saturday), 'handled on Monday, shipped on Tuesday');
+	pg_assert_same(date('Y-m-d', strtotime($saturday . ' +2 days')), $ship($saturday, 0), 'no handling: the first shipping day');
+	pg_assert_same($ship(''), $ship('2020-01-01'), 'a day that has passed changes nothing');
+}
+
+function test_garden_centre_dates_read_the_pre_order()
+{
+	$source = pg_test_function_source('pg_order_complete_ship_dates');
+
+	pg_assert_contains('pg_preorder_address_days(', $source, 'a new order\'s two dates');
+	pg_assert_contains("'from' => \$preorder_days['last']", $source, 'the delivery is over when the last goods came');
+	pg_assert_contains('pg_preorder_address_days(', pg_test_function_source('get_delivery_date'), 'the day a method is checked against');
+}
