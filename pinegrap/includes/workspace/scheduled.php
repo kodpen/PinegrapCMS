@@ -5747,10 +5747,12 @@ function ws_scheduled_start_text($name, $delay, $due)
  * @param string     $action_name the scheduled action's name
  * @param string     $label       ws_assist_up_record_label()
  * @param bool       $named       ws_change_decision_named()
+ * @param bool       $own         whether the channel is the person's own talk
+ *                                (ws_ai_pk_own_talk())
  * @return array body (the channel's message), text (the run's sentence, which
  *               is read as plain text too: a tag goes by its number)
  */
-function ws_scheduled_change_said($types, $type, $action, $fields, $values, $record, $record_id, $done, $action_name, $label, $named)
+function ws_scheduled_change_said($types, $type, $action, $fields, $values, $record, $record_id, $done, $action_name, $label, $named, $own = false)
 {
     $kind = $types[$type];
     $numbered = $kind['label'] . ' #' . (int) $record_id;
@@ -5767,7 +5769,7 @@ function ws_scheduled_change_said($types, $type, $action, $fields, $values, $rec
 
     if ($named) {
         $name = ws_change_decision_name($kind, $type, ws_change_name_after($kind, $type, $values, $record, true), $record_id, $label);
-        $lines = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, true)['lines'];
+        $lines = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, true, $own)['lines'];
     } else {
         // A name the change gives is a value too.
         $name = ws_change_decision_name($kind, $type, '', $record_id);
@@ -5885,7 +5887,8 @@ function ws_scheduled_change($viewer, $row, $action)
     // flow's box, which has no channel (ws_step_result_shown()).
     if ((int) $row['channel_id'] > 0) {
         $label = (($types[$type]['tag'] === '') && ($change['action'] !== 'delete') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, (int) $action['id']) : '';
-        $said = ws_scheduled_change_said($types, $type, $change['action'], $change['fields'], $values, $record, (int) $action['id'], $done, (string) $row['name'], $label, ws_change_decision_named($viewer, $type, $record, $channel));
+        $said = ws_scheduled_change_said($types, $type, $change['action'], $change['fields'], $values, $record, (int) $action['id'], $done, (string) $row['name'], $label, ws_change_decision_named($viewer, $type, $record, $channel),
+            ws_ai_pk_own_talk($channel, (int) $viewer['id']));
         $said['body'] = implode("\n", array_merge(array($said['body']), $notice));
         $text = $said['text'];
         $text .= $beside;
