@@ -350,12 +350,12 @@ function pg_explorer_unsafe_archive_name($name)
 
 // Add a manager folder's files to an open archive, recursing into
 // sub-folders. Pages are database records with no file of their own, so they
-// cannot go in - the caller reports how many were left out. Team chat
-// attachments this person may not open stay out (get_file.php's rule);
+// cannot go in - the caller reports how many were left out. Files this
+// person may not open stay out (pg_file_open()) and are counted in $left_out;
 // $holds_attachment turns true when a submitted-form or comment upload goes
 // in, so the caller keeps the archive one too. Each file left out for the
 // person's rights is named in $errors, as the folder copy names it.
-function pg_explorer_zip_add_folder($zip, $folder_id, $prefix, $user, &$skipped_pages, $depth = 0, &$holds_attachment = false, &$errors = array())
+function pg_explorer_zip_add_folder($zip, $folder_id, $prefix, $user, &$skipped_pages, $depth = 0, &$holds_attachment = false, &$errors = array(), &$left_out = 0)
 {
     if ($depth > 20) {
         return 0;
@@ -366,18 +366,22 @@ function pg_explorer_zip_add_folder($zip, $folder_id, $prefix, $user, &$skipped_
     $files = db_items("SELECT id, name, design, attachment FROM files WHERE folder = '" . e($folder_id) . "' ORDER BY name");
 
     if ($files) {
-        $chat_refused = pg_chat_attachment_refused_ids(array_column($files, 'id'), $user);
+        $refused = array_flip(pg_files_refused_ids(array_column($files, 'id'), $user));
 
         foreach ($files as $file) {
 
             // Design files stay designer-only and the archive is served like
             // any other file, so the signing key stays out of it.
             if (
-                in_array((int) $file['id'], $chat_refused, true)
-                || (($file['design'] == 1) && ($user['role'] > 1))
+                (($file['design'] == 1) && ($user['role'] > 1))
                 || pg_file_withheld($file['name'])
             ) {
                 $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => $file['name']));
+                continue;
+            }
+
+            if (isset($refused[(int) $file['id']])) {
+                $left_out++;
                 continue;
             }
 
@@ -418,7 +422,8 @@ function pg_explorer_zip_add_folder($zip, $folder_id, $prefix, $user, &$skipped_
                 $skipped_pages,
                 $depth + 1,
                 $holds_attachment,
-                $errors);
+                $errors,
+                $left_out);
         }
     }
 

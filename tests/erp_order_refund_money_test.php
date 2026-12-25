@@ -84,7 +84,9 @@ function test_erp_order_refund_money_script_uses_the_panel_separators()
 		return;
 	}
 
-	$script = 'var marks = {"symbol":"₺","suffix":""}; var separators = {"decimal":",","thousands":"."};' . "\n" . $match[0] . "\n"
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	pg_assert_true((bool) preg_match('/window\.pgMoneyPlaced = (function .*?\n\});?/s', $panel, $placed), 'pgMoneyPlaced() found');
+	$script = 'var pgMoneyPlaced = ' . $placed[1] . '; var sign = "-¤1"; var marks = {"symbol":"₺","suffix":""}; var separators = {"decimal":",","thousands":"."};' . "\n" . $match[0] . "\n"
 		. 'console.log(JSON.stringify([money(123450), money(0), money(-1500), money(12345678901)]));';
 	$file = tempnam(sys_get_temp_dir(), 'pgref') . '.js';
 	file_put_contents($file, $script);
@@ -118,7 +120,8 @@ function test_erp_order_refund_money_in_the_order_currency()
 
 	pg_assert_contains('var marks = ' . json_encode(erp_currency_marks($code), JSON_HEX_TAG | JSON_HEX_AMP) . ';', $html);
 	pg_assert_true(strpos($html, 'var symbol = ') === false, 'no home symbol given to the script');
-	pg_assert_contains('separators.decimal + parts[1] + (marks.decimals === 3 ? "0" : "") + marks.suffix;', $html);
+	pg_assert_contains('pgMoneyPlaced(sign, figure, marks.symbol, marks.suffix, kurus < 0);', $html);
+	pg_assert_contains('figure += separators.decimal + parts[1] + (marks.decimals === 3 ? "0" : "");', $html);
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
 	pg_assert_true(strpos($source, 'h(erp_money_out(') === false, 'every figure in the order currency');

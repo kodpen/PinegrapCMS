@@ -72,7 +72,7 @@ function test_campaign_profile_flow_starts()
 
 	$form = pg_profile_flow_start(array('action' => 'custom_form_submitted', 'action_item_id' => 12));
 
-	pg_assert_same(array('event' => 'form.submitted', 'page_id' => 12, 'status' => '', 'channel_id' => 0), $form['start']);
+	pg_assert_same(array('event' => 'form.submitted', 'page_id' => 12, 'status' => '', 'channel_id' => 0, 'tell' => 'failures'), $form['start']);
 	pg_assert_same('7', pg_profile_flow_start(array('action' => 'contact_group_joined', 'action_item_id' => 7))['start']['status'], 'the group as the filter');
 
 	$calendar = pg_profile_flow_start(array('action' => 'calendar_event_reserved', 'action_item_id' => 5));

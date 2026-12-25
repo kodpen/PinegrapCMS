@@ -111,7 +111,7 @@ function test_submitted_form_contacts_delete_all_names_them()
 
 	pg_assert_contains("pg_submitted_form_contacts_question((int) (\$mass_contacts_row['contacts'] ?? 0), array(), false)['stay']", $list);
 	pg_assert_contains('COUNT(DISTINCT contacts.id)', $list, 'a contact deleted before is not counted');
-	pg_assert_contains("data-confirm-content=\"' . h(\$mass_question) . '\"", $list);
+	pg_assert_contains("pg_form_fee_delete_confirm(trim(\$mass_question . ' ' . \$mass_fee['text']), \$mass_fee['check'])", $list);
 }
 
 // The delete screen: nothing goes unasked, the right is asked again, and the
@@ -121,8 +121,8 @@ function test_submitted_form_contacts_delete_screen()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/delete_submitted_forms.php');
 
 	pg_assert_contains("!empty(\$_POST['delete_contacts']) && (validate_contacts_access(\$user, true) == true)", $source);
-	pg_assert_true(strpos($source, '$form_contacts = pg_submitted_form_contacts_read(') < strpos($source, 'pg_submitted_form_delete($form_id)'), 'read before');
-	pg_assert_true(strpos($source, 'pg_submitted_form_delete($form_id)') < strpos($source, 'pg_submitted_form_contacts_delete('), 'deleted after');
+	pg_assert_true(strpos($source, '$form_contacts = pg_submitted_form_contacts_read(') < strpos($source, 'pg_submitted_form_delete($form_id, '), 'read before');
+	pg_assert_true(strpos($source, 'pg_submitted_form_delete($form_id, ') < strpos($source, 'pg_submitted_form_contacts_delete('), 'deleted after');
 	pg_assert_contains('pg_submitted_form_contacts_kept($contacts, array(), $user, $unused)', pg_test_function_source('pg_submitted_form_contacts_delete'), 'asked again at the delete');
 
 	foreach (array('edit_submitted_form.php', 'includes/api/resources/forms.php', 'includes/fn/submitted_form_writes.php') as $door) {

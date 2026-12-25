@@ -782,7 +782,7 @@ function get_express_order_content($properties) {
                     products.selection_type,
                     products.default_quantity,
                     products.inventory,
-                    products.inventory_quantity,
+                    " . pg_stock_web_sql('products') . " AS inventory_quantity,
                     products.backorder,
                     products.out_of_stock_message
                 FROM products_groups_xref
@@ -1176,7 +1176,7 @@ function get_express_order_content($properties) {
                         products.short_description,
                         products.full_description,
                         products.inventory,
-                        products.inventory_quantity,
+                        " . pg_stock_web_sql('products') . " AS inventory_quantity,
                         products.out_of_stock_message,
                         products.price as product_price,
                         products.recurring,
@@ -4061,7 +4061,7 @@ function get_express_order_content($properties) {
                     products.selection_type,
                     products.default_quantity,
                     products.inventory,
-                    products.inventory_quantity,
+                    " . pg_stock_web_sql('products') . " AS inventory_quantity,
                     products.backorder,
                     products.out_of_stock_message
                 FROM products_groups_xref
@@ -4434,7 +4434,7 @@ function get_express_order_content($properties) {
                         products.short_description,
                         products.full_description,
                         products.inventory,
-                        products.inventory_quantity,
+                        " . pg_stock_web_sql('products') . " AS inventory_quantity,
                         products.out_of_stock_message,
                         products.price / 100 AS product_price,
                         products.recurring,

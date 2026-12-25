@@ -710,6 +710,11 @@ function pg_explorer_handle_rename($type, $request, $user)
                 respond(array('status' => 'success', 'request' => $type, 'name' => $name));
             }
 
+            // What closes it to this person may go by its name.
+            if (pg_files_held_ids(array($item_id), $user)) {
+                respond(array('status' => 'error', 'message' => pg_file_held_message($file['name'])));
+            }
+
             // A redirect from the file's own old address, or one another
             // file's rename left, does not hold the name.
             if (pg_file_name_available($name, $item_id) == false) {
@@ -853,6 +858,7 @@ function pg_explorer_handle_move($type, $request, $user)
     // What really moved, kind, id and whether it came out of the bin: only
     // these may leave it.
     $moved_items = array();
+    $held = pg_explorer_refused_files($items, $user, true);
 
     foreach ($items as $item) {
 
@@ -879,6 +885,12 @@ function pg_explorer_handle_move($type, $request, $user)
                     || (($file['design'] == 1) && ($user['role'] > 1))
                 ) {
                     $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => pg_explorer_own_name($file['name'], $item_id)));
+                    break;
+                }
+
+                // Closed by the folder it lies in, it would open in another.
+                if (in_array((int) $file['id'], $held, true)) {
+                    $errors[] = pg_file_held_message(pg_explorer_own_name($file['name'], $item_id));
                     break;
                 }
 

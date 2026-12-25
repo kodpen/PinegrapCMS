@@ -238,6 +238,7 @@ echo
                     ' . ($stock_has_filter ? '<a class="btn btn-sm btn-text theme-secondary" href="view_stock_moves.php">' . lang('Clear filters') . '</a>' : '') . '
                 </div>
             </form>
+            ' . ($stock_product_filter ? pg_stock_web_unsold_note(pg_stock_rows((int) $stock_product_filter['id'])) : '') . '
             ' . pg_list_table_html($list_source, $list_page, lang('Stock history')) . '
         </div>
     </div>

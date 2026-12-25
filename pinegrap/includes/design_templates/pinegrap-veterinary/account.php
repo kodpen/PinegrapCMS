@@ -395,8 +395,8 @@ $account_widgets = array(
     ),
 
     // My Account: the owner's card and menu beside the appointment and
-    // health plan cards and the orders (drawn only for an owner who
-    // has any).
+    // health plan cards, the times booked online and the orders (each drawn
+    // only for an owner who has any).
     'my_account' => array(
         'page'   => 'my_account',
         'slug'   => lang('my-account'),
@@ -424,6 +424,12 @@ $account_widgets = array(
                                 $link(lang('My Appointments'), '{{page:my_appointments}}', 'btn btn-primary px-4'),
                                 $link(lang('Book Online'), '{{page:book_online}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
+                        // The free times booked online: they are bookings, not
+                        // requests, so My Appointments does not list them.
+                        $heading('h2', lang('My Bookings'), 'h5 fw-semibold mb-3', $show_when('has_bookings')),
+                        $el('div', 'mb-4', lang('My Bookings'), array(
+                            $el('div', '', lang('Appointments'), array(), array('_bindings' => array('section' => 'bookings'))),
+                        ), $show_when('has_bookings')),
                         $request_card(lang('Health Plan Card'), 'bi-card-checklist', lang('Health plans'),
                             lang('Spread the cost of your pet\'s preventive care over the year, with ten per cent off other treatments.'), array(
                                 $link(lang('Join a Health Plan'), '{{page:plan_join}}', 'btn btn-primary px-4'),

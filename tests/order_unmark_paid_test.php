@@ -205,6 +205,19 @@ function test_order_unmark_paid_leaves_the_others_alone()
 	}
 }
 
+// A counter sale paid at the till by a cheque that bounces is owed again: its
+// buyer is reminded as before orders.paid_at was written for it.
+function test_order_unmark_paid_counter_sale()
+{
+	order_unmark_paid_test_check('
+		function pg_order_paid_mail_counter_undone($order_id, $set = null) { return true; }
+		$pdo->exec("UPDATE orders SET type = \'local\', payment_method = \'\', order_date = 1000");
+		$out["named"] = array_column(erp_txn_orders_to_wait(71), "id");
+		erp_txn_unsettle_all(71, 1);
+		$out["after"] = array(invoice_status(), paid_at());
+	', array('named' => array(9), 'after' => array('partially_paid', 0)), 'a counter sale');
+}
+
 function test_order_unmark_paid_status_rule()
 {
 	pg_assert_same('issued', erp_invoice_paid_status(0, 100));
@@ -227,6 +240,7 @@ function test_order_unmark_paid_waiting_text()
 	pg_assert_same('Order 1009 is marked paid and will wait for its payment again.', erp_orders_waiting_text($one, false, true), 'the question carries no link');
 	pg_assert_same('Order <a href="view_order.php?id=9">1009</a> waits for its payment again.', erp_orders_waiting_text($one, true, true));
 	pg_assert_same('Order 1009 waits for its payment again.', erp_orders_waiting_text($one, true, false), 'no link without the orders right');
+	pg_assert_same('Order 1009 is marked paid and will wait for its payment again. Its buyer can be sent overdue reminders again.', erp_orders_waiting_text(array(array('counter_sale' => true) + $one[0]), false), 'a counter sale');
 	pg_assert_same('Orders 1009, 1012 wait for their payment again.', erp_orders_waiting_text($two, true, false));
 }
 
@@ -316,4 +330,24 @@ function test_order_marked_on_a_part_payment_is_not_marked_twice()
 	$leaves = strpos($source, 'return false;', (int) $guard);
 	$steps = strpos($source, 'pg_order_paid_steps(');
 	pg_assert_true(($guard !== false) && ($leaves !== false) && ($leaves < $steps), 'an order already paid leaves before its steps');
+}
+
+// "The money was not taken": the sale's own way back, as it has no receipt to
+// cancel. Everything is asked again in the write, under the invoice's lock.
+function test_order_unmark_paid_money_not_taken()
+{
+	require_once(__DIR__ . '/helpers/source_reader.php');
+	$code = pg_test_function_source('erp_counter_payment_not_taken');
+
+	pg_assert_true(strpos($code, "erp_lock_rows('erp_invoices'") < strpos($code, 'UPDATE orders SET paid_at = 0'), 'locked first');
+	pg_assert_contains("type = 'local' AND paid_at > 0", $code, 'a second press changes nothing');
+	pg_assert_contains("i.status = 'issued'", $code, 'only an open invoice');
+	pg_assert_contains('NOT EXISTS (SELECT 1 FROM erp_settlements s', $code, 'no money stands on it');
+	pg_assert_contains("pg_audit_record('update', 'orders'", $code, 'who and when');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_invoices.php');
+	$from = strpos($screen, "=== 'counter_not_taken')) {");
+	$gate = strpos($screen, 'validate_token_field();', (int) $from);
+	pg_assert_true(($from !== false) && ($gate !== false) && ($gate < strpos($screen, 'erp_counter_payment_not_taken(')), 'behind the token');
+	pg_assert_contains('$can_record_counter = erp_can_record_receipt();', $screen, 'the right that records the payment');
 }

@@ -92,7 +92,7 @@ function test_audit_retention_delete_query_keeps_destruction_records()
 	pg_assert_contains("(created_at < '1700000000')", $query, 'older than the cutoff');
 	pg_assert_contains("(created_at < '1600000000')", $query, 'records past three years');
 	pg_assert_contains("(entity_type = 'privacy_rule')", $query, 'rule runs kept');
-	pg_assert_contains("((entity_type = 'person') AND (action = 'erase'))", $query, 'erasures kept');
+	pg_assert_contains("((entity_type = 'person') AND (action IN ('erase', 'leave')))", $query, 'erasures and marks kept');
 	pg_assert_contains('LIMIT 1000', $query, 'batch');
 	pg_assert_same(3, pg_privacy_retention_limits()['record_years'], 'three years');
 

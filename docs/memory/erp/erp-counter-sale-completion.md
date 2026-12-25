@@ -18,7 +18,8 @@ module: local_order
 
 ## How is the money recorded?
 - `cash`, `card`, `transfer`, `cheque`, `other` post one receipt for the invoice's total into the chosen till (`erp_post_receipt()` with `invoice_id`); `later` records nothing and the amount stays owed on the account; `split` posts up to two parts (`local_sale_split_parts()`, checked before the sale is claimed), each closing its share, the rest stays open.
-- Recording money needs the cash right: `local_sale_can_cash()` = the ERP right without the read-only right (`local_sale_can_erp()`) plus `manage_erp_cash` (role < 3 always). Without it the payment card says the ERP manager records the payment, and the server answers with a warning; a split needs it too. No till set up: the invoice stays open.
+- Recording money needs the cash right: `local_sale_can_cash()` = the ERP right without the read-only right (`local_sale_can_erp()`) plus `manage_erp_cash` (role < 3 always).
+- Without it, or with no till set up, the payment card offers two choices (`local_sale_can_record()`, `local_sale_pay_choices()`): "Paid now" (sent as `cash`, chosen at the start) and "Collect later", weighed and holding paid access as for anybody. Before PR #20359 such a sale always went in as cash. A sale paid now stamps `orders.paid_at`: `erp-counter-paid-at.md`.
 - The method and till are remembered for the next sale in `$_SESSION['ecommerce']['local_sale_payment']`; a split and Collect later fall back to cash (`local_sale_next_method()`, and `nextSaleMethod()` on the done card), since the next sale starts with no customer. Before PR #12722 Collect later stuck: a walk-in buyer's cash went unrecorded, owed by the walk-in account.
 - The amount received only works out the change; it is never stored.
 

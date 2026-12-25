@@ -49,6 +49,7 @@ function explorer_bin_gone_run($items)
 		function pg_recycle_folder_id($make) { return 90; }
 		function pg_recycle_is_inside($id) { return in_array((int) $id, array(90, 91), true); }
 		function check_edit_access($id) { return true; }
+		function pg_explorer_refused_files($items, $user, $held) { return array(); }
 		function pg_explorer_folder_map() { return array(); }
 		function pg_explorer_own_name($name, $id) { return $name; }
 		function pg_audit_fetch($table, $id) { return array(); }

@@ -113,7 +113,8 @@ function pg_privacy_rule_record_cutoff($now)
 /**
  * The DELETE of one batch of audit lines past the cutoff, the destruction
  * records (an erasure: action erase on a person; a rule run: privacy_rule)
- * only once they are past their own keep as well. Pure.
+ * and the marks of a shared address or number (action leave on a person) only
+ * once they are past their own keep as well. Pure.
  *
  * @param int $cutoff  from the Security screen's years
  * @param int $keep    pg_privacy_rule_record_cutoff()
@@ -126,7 +127,7 @@ function pg_audit_retention_delete_query($cutoff, $keep, $batch)
         WHERE (created_at < '" . (int) $cutoff . "')
         AND (
             (created_at < '" . (int) $keep . "')
-            OR NOT ((entity_type = 'privacy_rule') OR ((entity_type = 'person') AND (action = 'erase')))
+            OR NOT ((entity_type = 'privacy_rule') OR ((entity_type = 'person') AND (action IN ('erase', 'leave'))))
         )
         LIMIT " . max(1, (int) $batch);
 }
@@ -1553,8 +1554,14 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply)
     }
 
     $scope = ($key === 'contacts') ? $person : _pg_privacy_rule_scope($lists);
+    $tables = pg_privacy_erase_run($scope, $apply, pg_privacy_rule_entries($key));
 
-    return array('skip' => '', 'tables' => pg_privacy_erase_run($scope, $apply, pg_privacy_rule_entries($key)), 'wtables' => $scope['wtable_form_rows']);
+    // Nobody was asked whose the records of a shared address or number are.
+    if ($apply && ($key === 'contacts')) {
+        pg_contact_left_behind($found['contacts']);
+    }
+
+    return array('skip' => '', 'tables' => $tables, 'wtables' => $scope['wtable_form_rows']);
 }
 
 /**
@@ -1717,6 +1724,8 @@ function pg_privacy_rules_run($seconds = 5, $now = null)
     $done = array();
     $wtables = array();
 
+    pg_contact_left_behind_batch(true);
+
     foreach (pg_privacy_rules_catalogue() as $key => $spec) {
         $rule = $rules[$key];
         $st = $state[$key];
@@ -1769,6 +1778,8 @@ function pg_privacy_rules_run($seconds = 5, $now = null)
         $state[$key] = $st;
         pg_config_text_save('privacy_rules_state', json_encode($state));
     }
+
+    pg_contact_left_behind_batch(false);
 
     if ($wtables) {
         log_activity(pg_privacy_rule_wtables_line($wtables), 'UNKNOWN');
