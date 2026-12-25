@@ -5736,6 +5736,8 @@ function ws_ai_tools($row)
     // Pins, emoji, the assistant's own messages, the summary and the topic
     // of the request's channel, each as its words ask (ai_channel_tools.php).
     $tools = array_merge($tools, ws_ai_channel_tools($row, $tool));
+    // How the everyday jobs are done whole (ai_job_recipes.php).
+    $tools = ws_ai_job_recipes_told($tools, $asker);
 
     // The daily digest reads and writes its lines, nothing more
     // (digest_ai.php).
@@ -7553,6 +7555,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/search_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_ws_kinds.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_note_kinds.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_plan_kinds.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_job_recipes.php');
 
 // A flow's last runs and what waits for a person (tools of ws_ai_step()).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/runs_ai.php');
