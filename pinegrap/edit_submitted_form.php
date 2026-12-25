@@ -1010,12 +1010,23 @@ if (!$_POST) {
         // A visitor's save writes the fields the page offers. Any other one
         // reads as it is stored, for the checks and the page's hook code.
         $not_offered = array();
+        $refused_changes = array();
         $page_layouts = $submitted_forms_manager ? null : pg_submitted_form_page_layouts($_POST['form_item_view_page_id']);
 
         if ($page_layouts !== null) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_page_own_form.php');
+            $own_form_fields = pg_own_form_page_fields($_POST['form_item_view_page_id']);
+
             foreach ($fields as $field) {
-                if (pg_submitted_form_page_offers($field, $page_layouts)) {
+                if (pg_submitted_form_page_offers($field, $page_layouts, $own_form_fields)) {
                     continue;
+                }
+
+                if (
+                    (($field['office_use_only'] == 0) || $office_use_only_access)
+                    && pg_submitted_form_sends_change($liveform, $field, $stored_answers[(int) $field['id']] ?? array(), $page_id, $id)
+                ) {
+                    $refused_changes[] = $field;
                 }
 
                 $not_offered[] = $field['id'];
@@ -1058,6 +1069,10 @@ if (!$_POST) {
         // What the form's visitor rules compare an edit from a record page with.
         $rule_stored = $office_use_only_access ? array() : pg_submitted_form_rule_stored($id, $fields);
 
+        // The fields staff are not asked for, id => whether nobody was ever
+        // asked: the rows fields' own check below reads them.
+        $spared_fields = array();
+
         // Loop through fields in order to validate them.
         foreach ($fields as $field) {
             if (in_array($field['id'], $not_offered, true)) {
@@ -1073,6 +1088,15 @@ if (!$_POST) {
                 if ($not_asked || pg_submitted_form_answer_untouched($field, $liveform->get_field_value($field['id']), $stored_answer)) {
                     $untouched_answers[] = $field['id'];
                 }
+            } else if ($field['type'] == 'file upload') {
+                // A field the sender left empty has a row without a file.
+                $not_asked = !isset($stored_answers[(int) $field['id']]);
+            }
+
+            $spared = isset($rule_hidden[(string) $field['id']]) || ($not_asked && $complete && $submitted_forms_manager);
+
+            if ($spared && $submitted_forms_manager) {
+                $spared_fields[(int) $field['id']] = $not_asked;
             }
 
             // If field is required and the visitor clicked complete button
@@ -1083,8 +1107,7 @@ if (!$_POST) {
             // answer to a question its sender never saw.
             if (
                 $field['required']
-                and !isset($rule_hidden[(string) $field['id']])
-                and !($not_asked and $complete and $submitted_forms_manager)
+                and !$spared
                 and
                 (
                     $liveform->field_in_session('complete_button')
@@ -1173,7 +1196,7 @@ if (!$_POST) {
         $replaced_rows = pg_coll_rows_screen_keep($liveform, $page_id, $id, $office_use_only_access);
         pg_coll_rows_screen_check($liveform, $page_id, (string) $id,
             ($new_complete == 1) || ($pressed_button === 'save_button'),
-            $office_use_only_access, !$submitted_forms_manager);
+            $office_use_only_access, !$submitted_forms_manager, $not_offered, $spared_fields);
 
         // If hooks are enabled and visitor is editing this form from a form item view page,
         // and there is hook code, then run it.
@@ -1460,6 +1483,18 @@ if (!$_POST) {
 
             log_activity(lang(array('string'=>'submitted form (form name: {var:1}, reference code: {var:2}) was modified','vars'=>array($form_name,$reference_code))), $_SESSION['sessionusername']);
 
+            if ($refused_changes) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_refused_answers.php');
+                $save_warnings[] = pg_form_refused_sentence();
+                $refused_to_log = pg_form_refused_to_log((int) $_POST['form_item_view_page_id'], $refused_changes);
+
+                if ($refused_to_log) {
+                    log_activity(
+                        pg_submitted_form_refused_line($refused_to_log, get_page_name((int) $_POST['form_item_view_page_id']), $form_name, $reference_code),
+                        $_SESSION['sessionusername']);
+                }
+            }
+
             // Saved complete by someone who may edit the form's records: its
             // texts go to the languages that translate on save. A submitter
             // or form editor editing their own record does not spend the
@@ -1518,6 +1553,13 @@ if (!$_POST) {
                     WHERE forms.id = '" . e($id) . "'"));
             }
 
+            // A visitor whose form names no page to go to (a script's post, for
+            // one) reads the answer on the record's page: the panel's list
+            // would refuse them.
+            if (!$submitted_forms_manager && (($_POST['send_to'] ?? '') == '')) {
+                $_POST['send_to'] = PATH . encode_url_path(get_page_name((int) $_POST['form_item_view_page_id'])) . '?r=' . urlencode($reference_code);
+            }
+
             // if there is a send to, then forward user to send to
             if ((isset($_POST['send_to']) == TRUE) && ($_POST['send_to'] != '')) {
                 $liveform->remove_form();
@@ -1532,26 +1574,19 @@ if (!$_POST) {
 
                 $send_to = $_POST['send_to'];
 
-                // If the visitor is not at an ugly URL and pretty URLs are enabled,
-                // and the address name has changed, then replace old address name in send to,
-                // with new address name, so that we don't forward the visitor to an invalid address.
+                // If pretty URLs are enabled and the address name has changed, then the record's
+                // own address follows the new name, so that we don't forward the visitor to an
+                // invalid address. Any other page to go to stays as it was given.
                 // A record without a name now keeps the old address, which leads on to it.
                 if (
-                    (mb_strpos(mb_strtolower($send_to), 'r=') === false)
-                    && ($pretty_urls == true)
+                    ($pretty_urls == true)
                     && ($new_address_name != '')
                     && ($new_address_name != $old_address_name)
                 ) {
-                    $send_to_parts = parse_url($send_to);
-
-                    // A send-to address without a query string has no 'query' part.
-                    $path_without_address_name = mb_substr($send_to_parts['path'] ?? '', 0, mb_strrpos($send_to_parts['path'] ?? '', '/') + 1);
-
-                    $send_to = $path_without_address_name . $new_address_name;
-
-                    if (($send_to_parts['query'] ?? '') != '') {
-                        $send_to .= '?' . $send_to_parts['query'];
-                    }
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_destination.php');
+                    $send_to = pg_submitted_form_renamed_send_to($send_to, $old_address_name, $new_address_name, PATH, null, function ($page_name) use ($custom_form_page_id) {
+                        return pg_submitted_form_page_names_records($page_name, $custom_form_page_id);
+                    });
                 }
                 
                 // remove edit submitted form name and value from send to query string, because we don't want to send the user to edit the submitted form

@@ -376,10 +376,11 @@ function pg_coll_ref_load_products($ids)
     $prefix = ($detail !== '') ? $base . encode_url_path($detail) . '/' : '';
     $binned = pg_schema_has('products', 'recycled') ? "AND recycled = '0'" : '';
     pg_market_prices_read($ids);
-    foreach ((array)db_items(
+    // No picture whose file was deleted, asked once for all of them.
+    foreach (pg_shop_rows_pictures(db_items(
         "SELECT id, name, short_description, address_name, price, image_name
          FROM products
-         WHERE id IN (" . implode(',', $ids) . ") AND enabled = '1' $binned") as $row) {
+         WHERE id IN (" . implode(',', $ids) . ") AND enabled = '1' $binned")) as $row) {
         $id = (int)$row['id'];
         $out['codes'][(string)$id] = $id;
         $out['rows'][$id] = pg_coll_ref_product_fields($row, $prefix, $base);

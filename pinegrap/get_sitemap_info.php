@@ -927,7 +927,11 @@ function get_sitemap_info(&$records = null) {
                         continue;
                     }
 
-                    $record_lists[] = array('page_id' => $detail_page_id, 'form' => $form_page_id, 'list' => $cfg, 'view' => $record_view['cfg']);
+                    // A list that shows each submitter's newest record hands
+                    // out no address of an older one; another list may.
+                    $newest_sql = pg_sw_form_list_one_per_submitter_sql($cfg);
+
+                    $record_lists[] = array('page_id' => $detail_page_id, 'form' => $form_page_id, 'list' => $cfg, 'view' => $record_view['cfg'], 'where' => $newest_sql);
                     $filter_sql = pg_sw_list_record_filter_clause($form_page_id, $cfg, $record_view['cfg'], $detail_page_id);
                     $filter_join = $filter_sql['join'];
 
@@ -949,7 +953,7 @@ function get_sitemap_info(&$records = null) {
                         WHERE
                             (forms.page_id = '" . (int) $form_page_id . "')
                             AND (forms.complete = 1)
-                            " . $filter_sql['where'] . "
+                            " . $filter_sql['where'] . $newest_sql . "
                         ORDER BY forms.last_modified_timestamp DESC") as $record) {
                         $add_url(URL_SCHEME . HOSTNAME_SETTING . h(pg_sw_record_url($detail_page_name, $record['reference_code'], $record['address_name'], $pretty)), ($live_field_id > 0)
                             ? pg_record_modified_after($record['last_modified_timestamp'], pg_record_published($record['submitted_timestamp'], (string) $record['pg_feed_live_value'], $view_filters))

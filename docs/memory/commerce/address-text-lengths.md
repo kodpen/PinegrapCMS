@@ -10,7 +10,7 @@ module: address_lengths
 
 ## Who checks it?
 - The box: the classic screens write `maxlength` themselves and read `pg_address_line_length()` for an address line; a designed form gets it from `pg_address_lengths_tree_stamp()`, called for the express order in `_eo_apply_field_bindings()` and for billing, shipping, address book, profile and affiliate sign-up in `pg_sa_address_labels()`. A shorter length the design set is kept, but for 50 on an address line: the ready-made cards wrote it into every saved design.
-- The save: `pg_address_liveform_lengths()` in `express_order.php`, `billing_information.php`, `shipping_address_and_arrival.php`, `update_address_book.php` and `my_account_profile.php` marks the field ("{var:1} can be at most {var:2} characters long.") and the page comes back with what was typed.
+- The save: `pg_address_liveform_lengths()` in `express_order.php`, `billing_information.php`, `shipping_address_and_arrival.php`, `pg_address_book_check()` (`includes/fn/address_book.php`, for the address book screen and the storefront API) and `my_account_profile.php` marks the field ("{var:1} can be at most {var:2} characters long.") and the page comes back with what was typed.
 - Never on the way back from a payment gateway (`$is_gateway_return`): the payment may be taken already.
 - `pg_address_book_writable()` copies no address into the address book whose text would be cut.
 

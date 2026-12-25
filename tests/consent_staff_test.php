@@ -104,6 +104,7 @@ function test_consent_staff_every_writer_is_kept()
 
 	foreach (array(
 		array('includes/forms/contact_form.php', 'pg_contact_form_sync_opt_in', 'pg_consent_log_staff('),
+		array('includes/forms/contact_form.php', 'pg_contact_form_new_opt_in_pass_on', 'pg_contact_form_sync_opt_in('),
 		array('includes/forms/contact_form.php', 'pg_contact_bulk_set_opt_in', 'pg_consent_log_staff_many('),
 		array('includes/fn/contact_list_edit.php', 'pg_contact_quick_update', 'pg_contact_form_sync_opt_in('),
 		array('includes/fn/email_address_moved.php', 'pg_email_keep_opt_out', 'pg_consent_log_staff('),
@@ -117,8 +118,8 @@ function test_consent_staff_every_writer_is_kept()
 		pg_assert_contains($writer[2], $source($writer[0], $writer[1]), $writer[1]);
 	}
 
-	foreach (array('add_contact.php', 'edit_contact.php') as $file) {
-		pg_assert_contains('pg_contact_form_sync_opt_in(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	foreach (array('add_contact.php' => 'pg_contact_form_new_opt_in_pass_on(', 'edit_contact.php' => 'pg_contact_form_sync_opt_in(') as $file => $writer) {
+		pg_assert_contains($writer, (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
 	}
 
 	// A new contact's consent event follows its own.

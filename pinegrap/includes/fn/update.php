@@ -310,6 +310,48 @@ function pg_curl_run_take(&$taken, $chunk)
 }
 
 /**
+ * What a call of pg_curl_run() takes from this installation.
+ *
+ * @return array pg_curl_run_options()'s $env, no address pinned
+ */
+function pg_curl_run_env()
+{
+    return array(
+        'user_agent' => function_exists('pinegrap_user_agent') ? pinegrap_user_agent() : 'Pinegrap',
+        'proxy'      => (defined('PROXY_ADDRESS') && PROXY_ADDRESS != '') ? (string) PROXY_ADDRESS : '',
+        'resolve'    => '',
+    );
+}
+
+/**
+ * A cURL handle with a call's options and this installation's trust store.
+ *
+ * @return resource|CurlHandle
+ */
+function pg_curl_run_handle($method, $url, $options, $env)
+{
+    $ch = curl_init();
+
+    foreach (pg_curl_run_options($method, $url, $options, $env) as $name => $value) {
+        if (in_array($name, array('CURLOPT_PROTOCOLS', 'CURLOPT_REDIR_PROTOCOLS', 'CURLOPT_PROXYTYPE', 'CURLOPT_HTTP_VERSION'), true)) {
+            $bits = 0;
+
+            foreach (explode('|', $value) as $constant) {
+                $bits |= constant($constant);
+            }
+
+            $value = $bits;
+        }
+
+        curl_setopt($ch, constant($name), $value);
+    }
+
+    pg_curl_tls($ch);
+
+    return $ch;
+}
+
+/**
  * One request to a fixed vendor host (update server, CA bundle source,
  * Cloudflare, GitHub): this installation's User-Agent, pg_curl_tls(), the
  * proxy when PROXY_ADDRESS is set, no redirect unless 'follow' asks for one.
@@ -372,11 +414,7 @@ function pg_curl_run($method, $url, $options = array())
         return $result;
     }
 
-    $env = array(
-        'user_agent' => function_exists('pinegrap_user_agent') ? pinegrap_user_agent() : 'Pinegrap',
-        'proxy'      => (defined('PROXY_ADDRESS') && PROXY_ADDRESS != '') ? (string) PROXY_ADDRESS : '',
-        'resolve'    => '',
-    );
+    $env = pg_curl_run_env();
 
     if (!empty($options['check_address'])) {
         if (!function_exists('api_http_check_url')) {
@@ -394,23 +432,7 @@ function pg_curl_run($method, $url, $options = array())
         $env['resolve'] = pg_curl_run_pin($url, $check['ip']);
     }
 
-    $ch = curl_init();
-
-    foreach (pg_curl_run_options($method, $url, $options, $env) as $name => $value) {
-        if (in_array($name, array('CURLOPT_PROTOCOLS', 'CURLOPT_REDIR_PROTOCOLS', 'CURLOPT_PROXYTYPE', 'CURLOPT_HTTP_VERSION'), true)) {
-            $bits = 0;
-
-            foreach (explode('|', $value) as $constant) {
-                $bits |= constant($constant);
-            }
-
-            $value = $bits;
-        }
-
-        curl_setopt($ch, constant($name), $value);
-    }
-
-    pg_curl_tls($ch);
+    $ch = pg_curl_run_handle($method, $url, $options, $env);
 
     $taken = array(
         'cap'          => !empty($options['cap']) ? (int) $options['cap'] : 0,
@@ -469,6 +491,69 @@ function pg_curl_run($method, $url, $options = array())
     unset($ch);
 
     return $result;
+}
+
+/**
+ * Several small calls on the wire at once, each as pg_curl_run() makes one
+ * alone. cap, sink, upload and check_address belong to one call at a time
+ * and are not taken here. Where curl_multi is missing the calls go one after
+ * another.
+ *
+ * @param array $calls any key => array(method, url, options)
+ * @return array the same keys => pg_curl_run()'s ok, status, body, errno,
+ *               error, request_size, content_type and, asked for, headers
+ */
+function pg_curl_run_many(array $calls)
+{
+    if (!function_exists('curl_multi_init')) {
+        return array_map(function ($call) {
+            return pg_curl_run($call[0], $call[1], $call[2]);
+        }, $calls);
+    }
+
+    $multi = curl_multi_init();
+    $handles = array();
+    $errors = array();
+    $results = array();
+
+    foreach ($calls as $key => $call) {
+        $handles[$key] = pg_curl_run_handle($call[0], $call[1], $call[2], pg_curl_run_env());
+        curl_multi_add_handle($multi, $handles[$key]);
+    }
+
+    // Every handle has its own timeout, so the loop ends within the longest.
+    do {
+        $state = curl_multi_exec($multi, $running);
+
+        if (($running > 0) && (curl_multi_select($multi, 1.0) === -1)) {
+            usleep(10000);
+        }
+    } while (($running > 0) && (($state === CURLM_OK) || ($state === CURLM_CALL_MULTI_PERFORM)));
+
+    // A transfer's own error is told by the multi handle alone.
+    while ($info = curl_multi_info_read($multi)) {
+        $errors[array_search($info['handle'], $handles, true)] = (int) $info['result'];
+    }
+
+    foreach ($handles as $key => $ch) {
+        $errno = $errors[$key] ?? 0;
+        $raw = ($errno === 0) ? (string) curl_multi_getcontent($ch) : '';
+        $status = ($errno === 0) ? (int) curl_getinfo($ch, CURLINFO_HTTP_CODE) : 0;
+        $results[$key] = array('ok' => ($status >= 200) && ($status < 300), 'status' => $status, 'body' => $raw, 'errno' => $errno, 'error' => ($errno === 0) ? '' : (string) curl_strerror($errno),
+            'request_size' => (int) curl_getinfo($ch, CURLINFO_REQUEST_SIZE), 'content_type' => ($errno === 0) ? (string) curl_getinfo($ch, CURLINFO_CONTENT_TYPE) : '');
+
+        if (!empty($calls[$key][2]['response_headers'])) {
+            list($results[$key]['headers'], $results[$key]['body']) = pg_curl_run_split($raw, curl_getinfo($ch, CURLINFO_HEADER_SIZE));
+        }
+
+        curl_multi_remove_handle($multi, $ch);
+    }
+
+    // PHP 8.5 deprecates closing them; they are freed with their last
+    // references.
+    unset($handles, $multi);
+
+    return $results;
 }
 
 /**

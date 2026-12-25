@@ -1660,6 +1660,53 @@ function pg_csv_open_message($error, $read = null)
         : lang('The server could not write a temporary file.');
 }
 
+// What a form says about the character set of the file chosen on it: the set
+// it was read as, or why it cannot be read; '' for a workbook ($read null) and
+// a file that leaves nothing to tell. Not escaped.
+function pg_csv_set_told($read)
+{
+    if (!is_array($read)) {
+        return '';
+    }
+
+    return ($read['error'] !== '') ? pg_csv_open_message($read['error'], $read) : pg_csv_read_text($read);
+}
+
+// The "Character set" choice of an import form, posted as "encoding": the one
+// select every importer of a CSV file draws under its file box. The first
+// option is no pick, so the set is found from the file (pg_csv_open()).
+// $picked is the option chosen, as a refused form comes back with it; $told
+// adds the line a screen's script fills with the answer about the chosen file
+// (pg_csv_set_told()); $small is the field of a drawer.
+function pg_csv_set_field($picked = '', $told = false, $small = false)
+{
+    $picked = is_string($picked) ? strtolower($picked) : '';
+    $sets = array_merge(array(array('encoding' => 'utf-8', 'label' => 'UTF-8')), pg_office_csv_sets());
+    $options = '<option value="">' . h(lang('Find it from the file')) . '</option>';
+
+    foreach ($sets as $set) {
+        $options .= '<option value="' . h($set['encoding']) . '"' . (($set['encoding'] === $picked) ? ' selected' : '') . '>' . h($set['label']) . '</option>';
+    }
+
+    return '<div class="my-3">
+        <label class="pg-field-label" for="csv_set">' . h(lang('Character set')) . '</label>
+        <select class="pg-input' . ($small ? ' pg-input-sm' : '') . '" id="csv_set" name="encoding" aria-describedby="csv_set_help">' . $options . '</select>
+        <div class="pg-field-help" id="csv_set_help">' . h(lang('For a CSV file whose letters come out wrong: choose the set it was saved in. A workbook needs no choice.')) . '</div>'
+        . ($told ? '
+        <div class="pg-field-help" id="csv_set_told" role="status"></div>' : '') . '
+    </div>';
+}
+
+// The pick of pg_csv_set_field() in this request, for pg_csv_open(), which
+// refuses a name it does not know: '' for no pick, and for a workbook, whose
+// rows pg_sheet_import_upload() wrote to the file as UTF-8.
+function pg_csv_set_posted($field = 'file')
+{
+    $picked = $_POST['encoding'] ?? '';
+
+    return (is_string($picked) && empty($_FILES[$field]['from_workbook'])) ? $picked : '';
+}
+
 // Ends the copy of a CSV file into a temporary stream: the copy at its start,
 // or false when a part of it is missing, so a cut-off file is never read as a
 // whole one. Past 2 MB php://temp moves what it held in memory to a file in

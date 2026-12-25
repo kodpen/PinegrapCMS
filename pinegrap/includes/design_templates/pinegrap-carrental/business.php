@@ -451,6 +451,8 @@ $business_widgets = array(
                                         $detail(lang('Nearest desk'), 'pg-hide-if-empty', lang('Nearest desk'), $bound($location_titles[1], 'location')),
                                         $detail(lang('Contact person'), '', lang('Contact person'), $renter_name(), true),
                                         $detail(lang('Best way to reach you'), '', lang('Contact by'), $bound(lang('E-mail'), 'contact_method')),
+                                        $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                                        $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                                         $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
                                     )),
                                 )),

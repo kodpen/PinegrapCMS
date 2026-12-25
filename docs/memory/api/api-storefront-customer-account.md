@@ -31,4 +31,6 @@ module: member_profile
 ## Tests?
 - `tests/api_storefront_account_test.php`, `tests/member_profile_test.php`.
 
+Addresses and returns: docs/memory/api/api-storefront-customer-addresses-returns.md
+
 Related: docs/memory/api/api-storefront-customer-token.md, docs/memory/plans/storefront-api-routes-customer.md

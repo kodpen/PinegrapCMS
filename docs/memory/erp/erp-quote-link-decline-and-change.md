@@ -5,7 +5,7 @@ description: The quote guest page's "Decline the quote" and "Ask for a change" (
 
 ## What may a customer do on a quote's page besides signing? (#20556)
 - "Ask for a change" (a note is required): the quote stays open, the link alive. "Decline the quote" (a note is optional): the quote goes to rejected, the link is used up. Before, the page only took a signature, and a customer who did not want the quote left no word.
-- A line at the page's foot gives the e-mail address quotes are sent from (`erp_reconciliation_sender()`); a revoked or unknown link shows none. The ERP settings hold no company phone; the one in Settings › Bookings is for bookings.
+- A line at the page's foot gives the e-mail address quotes are sent from (`erp_reconciliation_sender()`) and the organization's phone as a link that dials (`platform/organization-phone.md`); a revoked or unknown link shows none. The phone in Settings › Bookings is for bookings.
 - Code: `includes/erp/quote_answers.php`; `erp_quote.php` posts `act` (`decline`, `change`), `note`, `t`, `d` and the form token. A GET changes nothing.
 
 ## What guards an answer?

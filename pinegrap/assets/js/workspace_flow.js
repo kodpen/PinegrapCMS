@@ -1026,7 +1026,8 @@
         }
 
         if (node.kind === 'delay') {
-            return delayText(config);
+            // Its date by the value's name, as its chip reads.
+            return delayText(Object.assign({}, config, { at: valueLabel(node, String(config.at || '').trim()) }));
         }
 
         if ((node.kind === 'for_each') && (config.mode === 'count')) {
@@ -11595,7 +11596,7 @@
     }
 
     // How long a delay box waits, in words: "2 hours", or that none is set;
-    // in until mode "until <date>", with the time before it; a time of day
+    // in until mode "until <date>", with the time before or after it; a time of day
     // follows as ", at 09:00", alone as "until the next 09:00".
     function delayText(config) {
         var amount = parseInt(config.amount, 10);
@@ -11615,7 +11616,7 @@
             var at = String(config.at || '').trim();
             var until = at ? t('fl_delay_until', at) : t('fl_delay_none');
 
-            return (at && (amount > 0)) ? t('fl_delay_until_before', delayText({ amount: amount, unit: config.unit }), at) : until;
+            return (at && (amount > 0)) ? t((config.side === 'after') ? 'fl_delay_until_after' : 'fl_delay_until_before', delayText({ amount: amount, unit: config.unit }), at) : until;
         }
 
         var words = {
@@ -11632,7 +11633,7 @@
     }
 
     // A delay box: for a time, how long it waits and the unit counted in;
-    // until a date, the date (a value) and how long before it. At most 90
+    // until a date, the date (a value) and how long before or after it. At most 90
     // days (WS_FLOW_DELAY_MAX minutes).
     function delayFields(box, node) {
         var config = node.config;
@@ -11657,13 +11658,24 @@
                 config.at = value;
                 refreshNode(node);
             }, false, t('fl_delay_at_help')));
+
+            // Which side of the date its time lies on; before, as in boxes
+            // drawn before the choice.
+            var side = K.select([['before', t('fl_delay_side_before')], ['after', t('fl_delay_side_after')]], (config.side === 'after') ? 'after' : 'before');
+
+            side.addEventListener('change', function () {
+                config.side = side.value;
+                refreshNode(node);
+                redrawAmount();
+            });
+            box.appendChild(field(t('fl_delay_side'), side));
         }
 
         // The amount's field: with a time of day it may be 0, as its help says.
         var amountField = function () {
             amount.min = (until || config.time) ? '0' : '1';
 
-            return field(t(until ? 'fl_delay_before' : 'fl_delay_amount'), amount, until ? '' : t(config.time ? 'fl_delay_help_time' : 'fl_delay_help'));
+            return field(t(!until ? 'fl_delay_amount' : ((config.side === 'after') ? 'fl_delay_after' : 'fl_delay_before')), amount, until ? '' : t(config.time ? 'fl_delay_help_time' : 'fl_delay_help'));
         };
 
         amount.type = 'number';
@@ -11679,6 +11691,12 @@
         });
 
         var amountShown = box.appendChild(amountField());
+        var redrawAmount = function () {
+            var before = amountShown;
+
+            amountShown = before.parentNode.insertBefore(amountField(), before);
+            before.remove();
+        };
 
         box.appendChild(field(t('fl_delay_unit'), unit));
 
@@ -11694,10 +11712,7 @@
             refreshNode(node);
 
             if (was !== !!config.time) {
-                var before = amountShown;
-
-                amountShown = before.parentNode.insertBefore(amountField(), before);
-                before.remove();
+                redrawAmount();
             }
         });
 

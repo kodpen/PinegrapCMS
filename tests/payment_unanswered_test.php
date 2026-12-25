@@ -326,7 +326,7 @@ function test_payment_silent_second_payment_of_an_order_is_told_to_the_staff()
 	pg_assert_same('unknown_order', pg_payment_notify_outcome('stripe', payment_silent_test_stripe_message('payment_intent.succeeded', array('metadata' => array('order_id' => '438'))), $complete, 'TRY')['status']);
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/payments/callback.php');
-	pg_assert_contains('"id, status, transaction_id, reference_code, payment_method, total, "', $source, 'the receiver reads the code');
+	pg_assert_contains('"id, order_number, status, transaction_id, reference_code, payment_method, total, "', $source, 'the receiver reads the code');
 }
 
 /* ---------------------------------------------------------------------------
@@ -426,8 +426,10 @@ function payment_silent_test_iyzico_unclear($answer, $label, $payment_id = '-')
 	pg_assert_contains('#438', $answer['log'][0], $label);
 	pg_assert_contains('payment ' . $payment_id . ',', $answer['log'][0], $label);
 
+	// The conversation id is nine random digits: the card's digits may stand
+	// inside it, so they are looked for as numbers of their own.
 	foreach (array('5528', '0008', 'TypeError', 'must be') as $text) {
-		pg_assert_false(strpos($answer['log'][0], $text), $label . ': ' . $text);
+		pg_assert_same(0, preg_match('/(?<![0-9])' . $text . '(?![0-9])/', $answer['log'][0]), $label . ': ' . $text);
 	}
 }
 

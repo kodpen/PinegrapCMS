@@ -15,7 +15,8 @@
 //
 // A product list repeats what one product holds: its images, its attribute
 // values, the products bought with it, the contents of a bundle, its
-// quantity prices (the detail view only). The catalog detail and listing
+// quantity prices, lines and keywords (the last three in the detail view
+// only). The catalog detail and listing
 // renderers read the rows of the sources their tree lists
 // (pg_sw_list_wanted()) for the products they show and publish them
 // (pg_sw_list_publish('product', …)); the finish pass draws each span from
@@ -100,6 +101,33 @@ function pg_sw_list_product_sources()
                 array('__qty_break_quantity', lang('Smallest quantity')),
                 array('__qty_break_price', lang('Price of one piece')),
                 array('__qty_break_label', lang('Quantity and price')),
+            ),
+        ),
+        // The catalog detail's opened parts (pg_civ_part()); the renderer
+        // files their rows from what it has read, not
+        // pg_sw_list_product_read().
+        'product.lines' => array(
+            'family'       => 'product',
+            'key'          => '__id',
+            'label'        => lang('Product lines'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__product_line_name', lang('Product name (shown in the store)')),
+                array('__product_line_price_html', lang('Price (HTML)')),
+                array('__product_line_stock', lang('Out of stock message')),
+                array('__product_line_preorder', lang('Pre-order note')),
+            ),
+        ),
+        'product.keywords' => array(
+            'family'       => 'product',
+            'key'          => '__id',
+            'label'        => lang('Keywords of the product'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__keyword_text', lang('Keyword')),
+                array('__keyword_url', lang('Address of its search')),
             ),
         ),
     );
@@ -257,8 +285,13 @@ function pg_sw_list_product_read($products, $sources, $detail_page_id = 0, $bund
 
     if (isset($sources['product.images'])) {
         $by = pg_product_more_images(array_keys($main));
-        foreach ($main as $pid => $image) {
-            $out['product.images'][$pid] = array_slice(pg_sw_list_product_image_rows($image, isset($by[$pid]) ? $by[$pid] : array()), 0, 100);
+        // No picture whose file was deleted, asked once for the products.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+        $covers = array();
+        foreach ($main as $pid => $image) $covers[$pid] = array('id' => $pid, 'image_name' => $image);
+        $covers = pg_product_rows_pictures_shown($covers, 'image_name', $by);
+        foreach ($covers as $pid => $cover) {
+            $out['product.images'][$pid] = array_slice(pg_sw_list_product_image_rows($cover['image_name'], isset($by[$pid]) ? $by[$pid] : array()), 0, 100);
         }
     }
     if (isset($sources['product.attributes'])) {
@@ -285,6 +318,14 @@ function pg_sw_list_product_read($products, $sources, $detail_page_id = 0, $bund
     }
     if (isset($sources['product.bundle_items'])) {
         if ($bundles === null) $bundles = pg_bundle_contents_of(array_keys(pg_bundle_ids_among(array_keys($main))));
+        // The contents of all the bundles as one list, so their pictures are
+        // asked once: none whose file was deleted.
+        $parts = array();
+        foreach ((array)$bundles as $pid => $rows) {
+            foreach ((array)$rows as $row) $parts[] = array('bundle_of' => $pid) + (array)$row;
+        }
+        $bundles = array();
+        foreach (pg_shop_rows_pictures($parts, 'product_id') as $row) $bundles[$row['bundle_of']][] = $row;
         $page   = $bundles ? pg_sw_catalog_detail_page_name((int)$detail_page_id) : '';
         $prefix = ($page !== '') ? (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path($page) . '/' : '';
         foreach (array_keys($main) as $pid) {

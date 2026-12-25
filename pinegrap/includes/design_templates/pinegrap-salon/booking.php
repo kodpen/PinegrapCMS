@@ -418,6 +418,9 @@ $booking_widgets = array(
                                             $span(' ', '', lang('Text')),
                                             $span(lang('Cooper'), '', lang('Last Name'), $bind('last_name')),
                                         ), true),
+                                        $detail(lang('Been to us before'), '', lang('Been to us before'), array_merge(array('text' => lang('First time with us')), $bind('first_visit'))),
+                                        $detail(lang('Email'), 'text-break', lang('Email'), array_merge(array('text' => 'jane.cooper@example.com'), $bind('email'))),
+                                        $detail(lang('Phone'), '', lang('Phone'), array_merge(array('text' => '+90 555 000 00 00'), $bind('phone'))),
                                         $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), array_merge(array('text' => 'ABC123'), $bind('reference_code')))
                                     )),
                                 )),

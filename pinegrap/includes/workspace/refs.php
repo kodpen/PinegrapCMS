@@ -121,7 +121,8 @@ function ws_record_kinds()
                 'names'  => array('orders.billing_company'),
                 'exact'  => array('orders.order_number', 'contacts.email_address'),
                 'people' => array(array('orders.billing_first_name', 'orders.billing_last_name'), array('contacts.first_name', 'contacts.last_name')),
-                // The address, the phones and the parcels the order carries.
+                // The address, the phones, the parcels and the payment's
+                // number the order carries.
                 'by'     => 'pg_order_search_own_sql',
                 'number' => true,
                 'sort'   => 'orders.id DESC',
@@ -1915,7 +1916,7 @@ function ws_erp_quotes_readable()
  * The billing columns are NULL on an order whose billing form left them out,
  * and a NULL company is no company: the person is named. Pure.
  *
- * @param array $row orders row (billing_company, billing_first_name, billing_last_name)
+ * @param array $row orders row (billing_company, billing_first_name, billing_last_name, billing_country)
  * @return string '' when nobody is named
  */
 function ws_order_ref_customer($row)
@@ -2102,7 +2103,7 @@ function ws_refs_resolve($viewer, $tokens)
 
     if (!empty($ids['order'])) {
         $rows = (defined('ECOMMERCE') && ECOMMERCE === true)
-            ? (array) db_items("SELECT id, order_number, status, total, billing_first_name, billing_last_name, billing_company"
+            ? (array) db_items("SELECT id, order_number, status, total, billing_first_name, billing_last_name, billing_company, billing_country"
                 . (pg_order_charged_ready() ? ", charged_currency" : "") . "
                 FROM orders WHERE id IN (" . $in('order') . ")")
             : array();

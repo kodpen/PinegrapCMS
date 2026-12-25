@@ -896,6 +896,8 @@ function erp_export_rows_parasut_invoices($invoices, $profile)
 
         $first = true;
         foreach ($lines as $line) {
+            // The sheet has no line total: Paraşüt multiplies the two.
+            $line = erp_line_at_its_price($line);
             $goods = array(
                 (string) $line['description'],
                 '',

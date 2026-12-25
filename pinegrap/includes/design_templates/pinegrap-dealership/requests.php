@@ -462,7 +462,7 @@ $file_link = function ($field, $sample) use ($link, $span, $bind) {
     return array(
         $span($sample, 'pg-field-value d-none', lang('Value'), $bind($field)),
         $link($sample, '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-            '_bindings' => array('href' => $field, 'text' => $field))),
+            '_bindings' => array('href' => $field, 'text' => $field . '__file_name'))),
     );
 };
 
@@ -638,7 +638,7 @@ $mail_test_drive = function () use ($mail_box, $mail_line, $span, $bind, $sample
         $mail_line(lang('Contact by'), array($span(lang('Phone'), '', lang('Contact by'), $bind('contact_method')))),
     ), lang('Test Drive'));
 };
-$mail_tradein = function () use ($mail_box, $mail_line, $span, $bind, $sample_tradein, $tradein_conditions, $service_history_choices, $sample_wanted_vehicle) {
+$mail_tradein = function () use ($mail_box, $mail_line, $span, $bind, $sample_tradein, $tradein_conditions, $service_history_choices, $sample_wanted_vehicle, $fuel_titles, $transmission_titles) {
     return $mail_box(array(
         $mail_line(lang('Your car'), array(
             $span($sample_tradein['make'], '', lang('Make'), $bind('make')),
@@ -647,9 +647,13 @@ $mail_tradein = function () use ($mail_box, $mail_line, $span, $bind, $sample_tr
         )),
         $mail_line(lang('Year'), array($span($sample_tradein['year'], '', lang('Year'), $bind('year')))),
         $mail_line(lang('Mileage (km)'), array($span($sample_tradein['mileage'], '', lang('Mileage'), $bind('mileage')))),
+        $mail_line(lang('Fuel'), array($span($fuel_titles[0], '', lang('Fuel'), $bind('fuel')))),
+        $mail_line(lang('Gearbox'), array($span($transmission_titles[0], '', lang('Gearbox'), $bind('transmission')))),
         $mail_line(lang('Car condition'), array($span($tradein_conditions[1][1], '', lang('Car condition'), $bind('condition')))),
         $mail_line(lang('Service history'), array($span($service_history_choices[0], '', lang('Service history'), $bind('service_history')))),
         $mail_line(lang('Car you want'), array($span($sample_wanted_vehicle, '', lang('Vehicle'), $bind('vehicle')))),
+        $mail_line(lang('Best way to reach you'), array($span(lang('Phone'), '', lang('Best way to reach you'), $bind('contact_method')))),
+        $mail_line(lang('Photos of the car'), array($span('car-front.jpg', '', lang('Value'), $bind('photos__file_name')))),
     ), lang('Trade-in'));
 };
 $sample_drive_note = lang('Could we try the motorway too? My partner will come along.');
@@ -753,6 +757,8 @@ $request_widgets = array(
                             $detail(lang('Time of day'), '', lang('Time'), $bound($time_windows[0], 'preferred_time')),
                             $detail(lang('Best way to reach you'), '', lang('Contact by'), $bound(lang('Phone'), 'contact_method')),
                             $detail(lang('Customer'), '', lang('Customer'), $person_name(), true),
+                            $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                            $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                             $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
                         )),
                     )),
@@ -831,6 +837,9 @@ $request_widgets = array(
                             $detail(lang('Car you want'), '', lang('Vehicle'), $bound($sample_wanted_vehicle, 'vehicle')),
                             $detail(lang('Customer'), '', lang('Customer'), $person_name(), true),
                             $detail(lang('Photos of the car'), 'text-break', lang('Photos'), $file_link('photos', 'car-front.jpg'), true),
+                            $detail(lang('Best way to reach you'), '', lang('Contact by'), $bound(lang('Phone'), 'contact_method')),
+                            $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                            $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                             $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
                         )),
                     )),

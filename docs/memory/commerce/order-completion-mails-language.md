@@ -16,7 +16,7 @@ module: order_completion, form_mails, form_payments
 
 ## Which language does a form's copy to its sender speak?
 - At submit the page's, else the source language. Sent by the payment of the form's fee (card, payment message, staff recording it): that order's (`pg_order_mail_lang()`, the `order` key of `pg_cf_form_mails_send()`).
-- The order of a form's fee or a booking's deposit keeps the page's language when it is written (`pg_form_payment_order_language()`, no document noted as accepted). Before (#20476) its row had none, and the payment recorded at the desk sent a French sender the confirmation in the site's own language.
+- The order of a form's fee or a booking's deposit keeps the page's language when it is written (`pg_form_payment_order_language()`, with "no document shown" in every language). Before (#20476) its row had none, and the payment recorded at the desk sent a French sender the confirmation in the site's own language.
 
 ## Why does a link drawn in the source language stay at the root?
 - While a language is held `pg_tr_active()` is true for the source language too, so links went to `/de/…`, an address that does not exist. `pg_tr_prefix_path()` leaves a path as it is for the source language's prefix.

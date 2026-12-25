@@ -186,7 +186,8 @@ function payment_refunds_test_cancel($order, $gateway = 'Iyzipay')
 	$key = pg_payment_cancel_driver($order['payment_method'], $gateway);
 	$answer = pg_payment_call($key, 'cancel', array($order, (string) $order['transaction_id']));
 
-	return pg_payment_cancel_outcome((int) $order['id'], (string) $order['transaction_id'], $answer, pg_payment_log_name($key));
+	// The service's words for the panel are later than the log compared here.
+	return array_diff_key(pg_payment_cancel_outcome((int) $order['id'], (string) $order['transaction_id'], $answer, pg_payment_log_name($key)), array('refusal' => ''));
 }
 
 /* ---------------------------------------------------------------------------
@@ -379,4 +380,28 @@ function test_payment_refunds_cancel_outcome_names_the_order_number()
 
 	$failed = pg_payment_cancel_outcome('PG-1188', 'tx-9', pg_payment_answer('cancel', array('success' => false, 'raw' => array('message' => 'refused'))), 'ExamplePay');
 	pg_assert_same(array('Auto-refund FAILED via ExamplePay — order #PG-1188. MANUAL REFUND REQUIRED. Gateway message: refused'), $failed['log']);
+}
+
+// A payment the buyer's bank has taken back is refused by the service: the
+// panel shows its words after the cancel, not only the site log.
+function test_payment_refunds_cancel_refusal_reaches_the_panel()
+{
+	$words = 'Charge ch_1 has been charged back; cannot issue a refund.';
+	$refused = pg_payment_cancel_outcome('1535', 'pi_1', pg_payment_failure($words, array('message' => $words)), 'Stripe');
+
+	pg_assert_same('manual_required', $refused['refund_status']);
+	pg_assert_same($words, $refused['refusal']);
+	pg_assert_same('', pg_payment_cancel_outcome('1535', 'pi_1', pg_payment_answer('cancel', array('success' => true, 'status' => 'cancelled')), 'Stripe')['refusal']);
+	pg_assert_same('', pg_payment_cancel_outcome('1535', 'pi_1', pg_payment_failure('', array('message' => 'PHP text', 'exception' => true)), 'Stripe')['refusal'], 'an exception\'s text stays in the log');
+
+	pg_assert_contains($words, pg_order_refund_refusal_text('Stripe', $words));
+	pg_assert_contains('a &lt;b&gt;', pg_order_refund_refusal_text('Stripe', 'a <b>'), 'the service\'s words are escaped');
+	pg_assert_same('', pg_order_refund_refusal_text('Stripe', ' '));
+
+	pg_assert_contains('do not refund it as well', pg_order_refund_taken_back_text('Credit/Debit Card'));
+	pg_assert_same('', pg_order_refund_taken_back_text('Offline Payment'), 'a bank transfer has no chargeback');
+
+	foreach (array('view_order.php' => '$response', 'cancel_order.php' => '$result') as $file => $answer) {
+		pg_assert_contains($answer . "['refund_refusal']", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file . ' shows them');
+	}
 }

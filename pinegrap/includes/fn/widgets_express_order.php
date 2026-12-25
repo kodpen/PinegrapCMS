@@ -216,10 +216,9 @@ function pg_express_order_quantity_written($order_item_id, $was, $now)
  *
  * @param int   $page_id the checkout page
  * @param array $cfg     the express order widget's settings
- * @param int   $offline 1 when the store allows offline payment
  * @return bool true when a row was added
  */
-function pg_express_order_page_row_add($page_id, $cfg = array(), $offline = 0)
+function pg_express_order_page_row_add($page_id, $cfg = array())
 {
     $page_id = (int) $page_id;
 
@@ -230,8 +229,11 @@ function pg_express_order_page_row_add($page_id, $cfg = array(), $offline = 0)
     $cart = (isset($cfg['cart_section_label']) && (string) $cfg['cart_section_label'] !== '') ? (string) $cfg['cart_section_label'] : (string) lang('cart');
     $offer = (isset($cfg['special_offer_code_label']) && (string) $cfg['special_offer_code_label'] !== '') ? (string) $cfg['special_offer_code_label'] : (string) lang('Special Offer Code');
 
+    $offline = pg_offline_payment_widget_choice($cfg);
+    $offline = ($offline !== null) ? $offline : pg_offline_payment_first_flag();
+
     return db("INSERT INTO express_order_pages (page_id, shopping_cart_label, special_offer_code_label, shipping_form, form, offline_payment_always_allowed)
-         VALUES ('" . $page_id . "', '" . e($cart) . "', '" . e($offer) . "', 0, 0, '" . ((int) $offline ? 1 : 0) . "')") !== false;
+         VALUES ('" . $page_id . "', '" . e($cart) . "', '" . e($offer) . "', 0, 0, '" . $offline . "')") !== false;
 }
 
 /**
@@ -1307,17 +1309,15 @@ function _eo_fit_district_field(&$tree, $ship_rid = 0)
 // digits, a pattern the browser enforces). A store elsewhere takes an EU VAT
 // id with its prefix, which the pattern would refuse: the box loses the
 // pattern, widens to the column, and the digits hint beside it becomes the
-// VAT id hint (pg_vat_tax_number_attrs_fit(), pg_vat_tax_number_hint()).
+// store's (pg_vat_tax_number_attrs_fit(), pg_vat_tax_number_box_hint()).
 function _eo_fit_tax_number_field(&$tree, $store_country = null)
 {
     if (!is_array($tree)) return;
     if ($store_country === null) {
         $store_country = function_exists('pg_erp_store_country') ? (string) pg_erp_store_country() : '';
     }
-    $hint = pg_vat_tax_number_hint($store_country);
+    $hint = pg_vat_tax_number_box_hint($store_country);
     if ($hint === '') return;
-    // A VAT id says nothing to a buyer of a store outside the EU.
-    if (!pg_vat_tax_boxes_offered($store_country)) $hint = lang('Your tax number, printed on the invoice.');
     $source = '11 digits for a person, 10 for a company.';
     $digits_hints = array($source, lang($source));
     $walk = function (&$node) use (&$walk, $store_country, $hint, $digits_hints) {
@@ -3445,12 +3445,12 @@ function _eo_transfer_box_html($methods)
 // — kept as separate small functions so the designer can place each piece
 // independently (radios in one section, card fields as real <input>s in
 // another, installment selector in a third).
-function _eo_render_payment_methods_only($lf, $hosted_card_html = '')
+function _eo_render_payment_methods_only($lf, $hosted_card_html = '', $offline_offered = true)
 {
     $recurring = pg_payment_order_recurring((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
-    $methods = _eo_payment_methods_offered($recurring, pg_erp_open_account_option());
+    $methods = _eo_payment_methods_offered($recurring, pg_erp_open_account_option(), $offline_offered);
     if (empty($methods)) {
-        return _eo_payment_box_html(_eo_no_payment_method_html($recurring));
+        return _eo_payment_box_html(_eo_no_payment_method_html($recurring || !$offline_offered));
     }
     $sel = $lf ? (string)$lf->get_field_value('payment_method') : '';
     if (!in_array($sel, $methods, true)) $sel = $methods[0];
@@ -3482,15 +3482,16 @@ function _eo_render_payment_methods_only($lf, $hosted_card_html = '')
  * whose ERP account has a credit limit. An order with a recurring line gets
  * no redirect method and not the account: neither can be charged again.
  *
- * @param bool       $recurring   the order has a recurring line with a price
- * @param array|null $on_account  pg_erp_open_account_option()
+ * @param bool       $recurring       the order has a recurring line with a price
+ * @param array|null $on_account      pg_erp_open_account_option()
+ * @param bool       $offline_offered pg_express_order_offline_offered()
  * @return array methods
  */
-function _eo_payment_methods_offered($recurring, $on_account)
+function _eo_payment_methods_offered($recurring, $on_account, $offline_offered = true)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_on_account.php');
 
-    $methods = pg_payment_checkout_methods(array('card_brands' => true, 'recurring' => (bool) $recurring));
+    $methods = pg_payment_checkout_methods(array('card_brands' => true, 'recurring' => (bool) $recurring, 'offline_allowed' => (bool) $offline_offered));
 
     if (pg_checkout_on_account_choice($on_account, (bool) $recurring, null) !== null) {
         $methods[] = 'On Account';
@@ -3501,16 +3502,16 @@ function _eo_payment_methods_offered($recurring, $on_account)
 
 /**
  * What stands in the place of the methods when the order is offered none: a
- * recurring order can be left without one in a store that has methods for
- * other orders.
+ * recurring order, or one that may not be paid offline, can be left without
+ * one in a store that has methods for other orders.
  *
- * @param bool $recurring the order has a recurring line with a price
+ * @param bool $left_out a method of the store may not be used for this order
  * @return string
  */
-function _eo_no_payment_method_html($recurring)
+function _eo_no_payment_method_html($left_out)
 {
     return '<div class="alert alert-warning mb-0">'
-         . h($recurring
+         . h($left_out
              ? lang('Sorry, this order may not be submitted, because there is not an available payment method. Please contact the administrator of this website.')
              : lang('No payment methods are configured. Please contact the site administrator.'))
          . '</div>';
@@ -4273,13 +4274,13 @@ function _eo_render_installment_box($lf)
     return $html;
 }
 
-function _eo_render_payment_methods($lf, $cfg, $hosted_card_html = '')
+function _eo_render_payment_methods($lf, $cfg, $hosted_card_html = '', $offline_offered = true)
 {
     $recurring = pg_payment_order_recurring((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
-    $methods = _eo_payment_methods_offered($recurring, pg_erp_open_account_option());
+    $methods = _eo_payment_methods_offered($recurring, pg_erp_open_account_option(), $offline_offered);
 
     if (empty($methods)) {
-        return _eo_payment_box_html(_eo_no_payment_method_html($recurring));
+        return _eo_payment_box_html(_eo_no_payment_method_html($recurring || !$offline_offered));
     }
 
     // Pre-selection: persisted from previous submit, else the first available.

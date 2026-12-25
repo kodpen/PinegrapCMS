@@ -75,6 +75,7 @@ if (!$_POST) {
                                     ' . $liveform->output_field(array('type'=>'file', 'id'=>'file', 'name'=>'file', 'accept'=>'.csv,text/csv,' . PG_SHEET_IMPORT_ACCEPT, 'class'=>'form-control', 'required'=>'required')) . '
                                     ' . pg_sheet_import_hint() . pg_upload_limit_hint() . '
                                 </div>
+                                ' . pg_csv_set_field($liveform->get_field_value('encoding')) . '
                             </div>
                         </div>
                         <div class="card mb-7">
@@ -140,6 +141,9 @@ if (!$_POST) {
 
     validate_token_field();
 
+    // A refused file brings the form back with its choice.
+    $liveform->add_fields_to_session();
+
     // A workbook comes in as the CSV file of its chosen sheet.
     $sheet_refusal = pg_sheet_import_upload('file', lang('Import Campaign Profiles'));
 
@@ -163,10 +167,10 @@ if (!$_POST) {
     }
 
     // Get file handle for uploaded CSV file.
-    $handle = pg_csv_open($_FILES['file']['tmp_name'], $open_error);
+    $handle = pg_csv_open($_FILES['file']['tmp_name'], $open_error, pg_csv_set_posted(), $csv_read);
 
     if (!$handle) {
-        $liveform->mark_error('file', h(pg_csv_open_message($open_error)));
+        $liveform->mark_error('file', h(pg_csv_open_message($open_error, $csv_read)));
         go($_SERVER['PHP_SELF']);
     }
 
@@ -558,6 +562,12 @@ if (!$_POST) {
     }
 
     $liveform_view_email_campaign_profiles->add_notice($message);
+
+    if (pg_csv_read_text($csv_read) !== '') {
+        $liveform_view_email_campaign_profiles->add_notice(h(pg_csv_read_text($csv_read)));
+    }
+
+    $liveform->remove_form();
 
     // The first rows not written, each with its line and reason.
     if ($problems) {

@@ -596,11 +596,11 @@ $pd_detail = function ($label, $value, $token = '', $class = '') use ($el, $bind
     );
 };
 // A file or an address the request holds, as a link in a new window.
-$pd_detail_link = function ($label, $sample, $token) use ($pd_detail, $link, $span, $bind) {
+$pd_detail_link = function ($label, $sample, $token, $words = '') use ($pd_detail, $link, $span, $bind) {
     return $pd_detail($label, array(
         $span($sample, 'pg-field-value d-none', lang('Value'), $bind($token)),
         $link($sample, '#', 'link-primary', array(), array('target' => '_blank', 'rel' => 'noopener nofollow',
-            '_bindings' => array('href' => $token, 'text' => $token))),
+            '_bindings' => array('href' => $token, 'text' => $words !== '' ? $words : $token))),
     ), '', 'text-break');
 };
 
@@ -738,6 +738,7 @@ $pd_mail_sender = function ($words_label, $words_sample, $words_token) use ($mai
         $mail_line(lang('Phone'), array($span('+90 555 000 00 00', '', lang('Phone'), $bind('phone')))),
         $mail_line(lang('Contact by'), array($span($contact_choices[0][1], '', lang('Contact by'), $bind('contact_by')))),
         $mail_line($words_label, array($span($words_sample, '', $words_label, $bind($words_token)))),
+        $mail_line(lang('Attachment'), array($span('media-kit.pdf', '', lang('Value'), $bind('attachment__file_name')))),
     ), lang('Sent by'));
 };
 // Lines of a request for its e-mails: each array(label, sample, field).
@@ -836,7 +837,9 @@ $sponsor_widgets = array(
                 $pd_detail(lang('Sent by'), $pd_sender_name()),
                 $pd_detail_link(lang('Website'), 'https://example.com', 'website'),
                 $pd_detail(lang('Contact by'), $contact_choices[0][1], 'contact_by'),
-                $pd_detail_link(lang('Attachment'), 'media-kit.pdf', 'attachment'),
+                $pd_detail_link(lang('Attachment'), 'media-kit.pdf', 'attachment', 'attachment__file_name'),
+                $pd_detail(lang('Email'), 'jane.cooper@example.com', 'email', 'text-break'),
+                $pd_detail(lang('Phone'), '+90 555 000 00 00', 'phone'),
                 $pd_detail(lang('Reference Code'), 'ABC123', 'reference_code', 'mb-0 font-monospace')
             ),
             'words'           => array(array(lang('About your brand'), $sp_sample_details, 'details')),
@@ -889,7 +892,9 @@ $sponsor_widgets = array(
                 $pd_detail(lang('Who is the guest?'), $gp_who_choices[1][1], 'who'),
                 $pd_detail(lang('Sent by'), $pd_sender_name()),
                 $pd_detail(lang('Contact by'), $contact_choices[0][1], 'contact_by'),
-                $pd_detail_link(lang('Attachment'), 'bio.pdf', 'attachment'),
+                $pd_detail_link(lang('Attachment'), 'bio.pdf', 'attachment', 'attachment__file_name'),
+                $pd_detail(lang('Email'), 'jane.cooper@example.com', 'email', 'text-break'),
+                $pd_detail(lang('Phone'), '+90 555 000 00 00', 'phone'),
                 $pd_detail(lang('Reference Code'), 'ABC123', 'reference_code', 'mb-0 font-monospace')
             ),
             'words'           => array(

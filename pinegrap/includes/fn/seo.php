@@ -2643,14 +2643,15 @@ function pg_organization_jsonld_id($home_url)
  * its logo (pg_resolve_config_image(): url, width, height). The @id
  * (pg_organization_jsonld_id()) is what the WebSite block names as its
  * publisher. The logo is an ImageObject; width and height only when the file
- * row knows them.
+ * row knows them. The phone number is written as the site types it.
  *
  * @param string     $name
  * @param string     $home_url
  * @param array|null $logo
+ * @param string     $phone  '' leaves telephone out
  * @return array
  */
-function pg_organization_jsonld($name, $home_url, $logo = null)
+function pg_organization_jsonld($name, $home_url, $logo = null, $phone = '')
 {
     $data = array(
         '@context' => 'https://schema.org',
@@ -2669,6 +2670,10 @@ function pg_organization_jsonld($name, $home_url, $logo = null)
         }
 
         $data['logo'] = $image;
+    }
+
+    if ((string) $phone !== '') {
+        $data['telephone'] = (string) $phone;
     }
 
     return $data;
@@ -2715,7 +2720,9 @@ function pg_build_organization_jsonld()
     $site = pg_home_jsonld_identity();
     $logo = defined('ORGANIZATION_LOGO') ? pg_resolve_config_image(ORGANIZATION_LOGO) : null;
 
-    return pg_organization_jsonld($site['name'], $site['url'], $logo);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+    return pg_organization_jsonld($site['name'], $site['url'], $logo, pg_organization_phone());
 }
 
 /**

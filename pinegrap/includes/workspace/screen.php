@@ -751,6 +751,7 @@ function ws_js_strings()
         'pp_search'              => lang('Search people'),
         'pp_selected'            => ws_js_template('{var:1} selected', 1),
         'pp_take_out'            => ws_js_template('Take out {var:1}', 1),
+        'person_left'            => lang('Not in the team'),
         'person_figures'         => ws_js_template('{var:1} done · {var:2} open · {var:3} late · {var:4}', 4),
         'pin'                    => lang('Pin to the top'),
         'pinned'                 => lang('Pinned'),
@@ -1090,6 +1091,11 @@ function ws_screen_ai_rewrite($mode, $viewer)
  */
 function ws_screen_config($viewer, $mode, $extra = array())
 {
+    // Whether a note can be brought in from Notion or OneNote: two files that
+    // bootstrap.php leaves to the screens that ask.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes_notion.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes_onenote.php');
+
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
 
     // The estimate hint quotes the default the board counts for a task

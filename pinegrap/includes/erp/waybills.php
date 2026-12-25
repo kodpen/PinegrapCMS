@@ -2000,6 +2000,8 @@ function erp_waybill_document_data($waybill_id)
     // changed its details (a cancelled one, one without a kept copy) names
     // the company it was issued by.
     $seller = (array) erp_document_seller_kept((int) $waybill['created_at']) + $seller;
+    // The organization's phone number is no field of a delivery note.
+    unset($seller['phone']);
     $seller['locality'] = erp_seller_locality($seller);
     $seller['address_lines'] = erp_template_text_rows(erp_seller_lines($seller));
 

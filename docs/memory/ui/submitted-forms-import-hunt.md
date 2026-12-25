@@ -22,6 +22,6 @@ module: submitted_form_import
 
 ## What is left?
 - "Add new records" makes new records of a re-imported export too: the reference code column names a record only under "Correct existing records" (`ui/record-import-engine.md`). The same file sent again after Back is imported once (`form_saved_once.php`).
-- A pick list or radio value outside the field's options is stored as given; the add screen refuses it.
+- A value outside a field's options is stored as given, its line named (`submitted-form-import-options.md`); the add screen refuses it.
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/core/csv-import-headings.md, docs/memory/ui/form-names-distinct.md
