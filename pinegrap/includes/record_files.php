@@ -518,8 +518,24 @@ function pg_record_file_filter_sql($filters, $fields, $strict = false, $page = n
             }
         }
 
+        // A renamed option finds the answers under every value it had, as the
+        // list does it, so the list and its files open for the same records.
+        $option = null;
+        if ($own === null && $reference === null && $value !== '' && !empty($row['rules'])
+            && ($operator === 'is equal to' || $operator === 'is not equal to')
+            && in_array($type, array('pick list', 'radio button', 'check box'), true)) {
+            require_once(dirname(__FILE__) . '/fn/form_option_answers.php');
+            $option = pg_cf_option_answers(array('rules' => $row['rules']), array_column(pg_record_file_rows(
+                "SELECT value FROM form_field_options WHERE form_field_id = '" . $field_id . "'"), 'value'), $value);
+        }
+
         if ($own !== null) {
             $operand_1 = $own['sql'];
+        } elseif ($option !== null) {
+            $operand_1 = pg_cf_option_answers_sql($option, $field_id, 'escape');
+            $operator  = ($operator === 'is equal to') ? 'is greater than' : 'is equal to';
+            $value     = '0';
+            $dynamic   = '';
         } elseif (($type === 'pick list' && $multiple === 1) || $type === 'check box') {
             if ($operator === 'is equal to' || $operator === 'is not equal to') {
                 $operand_1 = "(SELECT COUNT(*) FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '$field_id') AND (form_data.data = '" . escape($value) . "'))";
@@ -1188,6 +1204,7 @@ function pg_record_file_form_fields($form_page_id)
     $fields = array();
     $kinds  = (pg_auth_column_exists('form_fields', 'collection_kind') && pg_auth_column_exists('form_fields', 'reference_page_id'))
         ? ', collection_kind, reference_page_id' : '';
+    if (pg_auth_column_exists('form_fields', 'rules')) $kinds .= ", IF(rules LIKE '%\"earlier\"%', rules, '') AS rules";
     foreach (pg_record_file_rows(
         "SELECT id, name, type, multiple" . $kinds . " FROM form_fields
          WHERE page_id = '" . (int)$form_page_id . "'

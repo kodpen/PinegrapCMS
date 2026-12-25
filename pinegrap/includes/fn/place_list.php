@@ -584,7 +584,7 @@ function pg_place_list_order($form_page_id, $cfg, $lookup = null, $stats_ready =
         }
 
         return pg_sw_form_list_field_order($alias, (int) $row['id'], (string) $row['type'], $row['multiple'], (string) $row['collection_kind'], $direction,
-            pg_sw_list_sort_reference($form_page_id, (int) $row['id'], $row['collection_kind']));
+            pg_sw_list_sort_reference($form_page_id, (int) $row['id'], $row['collection_kind']), pg_sw_list_sort_earlier($form_page_id, (int) $row['id']));
     };
 
     $direction = (isset($cfg['order_by_direction']) && (strtoupper((string) $cfg['order_by_direction']) === 'ASC')) ? 'ASC' : 'DESC';

@@ -2461,7 +2461,7 @@ function pg_record_schema_sections($form_page_id, $submitted_form_id)
     $kinds = pg_coll_field_kinds($form_page_id);
     $spec = isset($kinds[$field_id]) ? $kinds[$field_id] : array();
 
-    return pg_sw_feed_categories(array_column((array) $values, 'data'), $spec['kind'] ?? '', function ($code) use ($spec) {
+    return pg_sw_feed_categories(pg_sw_category_values_today($form_page_id, $field_id, array_column((array) $values, 'data')), $spec['kind'] ?? '', function ($code) use ($spec) {
         return pg_reference_told_label($spec, $code);
     });
 }

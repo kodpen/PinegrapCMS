@@ -289,6 +289,13 @@ function _pg_sw_tree_reach_open(&$reach, $conds, $item)
     }
 
     $fields = isset($reach['values'][$item['id']]) ? $reach['values'][$item['id']] : array();
+    $options = _pg_sw_tree_reach_options($reach, $record['form']);
+
+    foreach ($options ? $conds : array() as $c => $cond) {
+        foreach ($cond['conds'] as $t => $test) {
+            $conds[$c]['conds'][$t]['operand'] = pg_cf_option_operand_today($options, $test['token'], $test['operand']);
+        }
+    }
 
     return pg_sw_tree_reach_holds($conds, function ($token, $op) use ($fields) {
         if (isset($fields[$token])) {
@@ -302,6 +309,25 @@ function _pg_sw_tree_reach_open(&$reach, $conds, $item)
         // known here.
         return (strpos($token, '__') === 0 || isset(pg_sw_standard_fields()[$token])) ? null : '';
     });
+}
+
+/**
+ * The renamed options of a form (pg_cf_option_tokens()), read once.
+ *
+ * @param array $reach pg_sw_tree_reach()'s state
+ * @param int   $form
+ * @return array
+ */
+function _pg_sw_tree_reach_options(&$reach, $form)
+{
+    if (!isset($reach['options'][$form])) {
+        require_once PG_FUNCTIONS_DIR . '/includes/fn/form_option_answers.php';
+        $reach['options'][$form] = pg_cf_option_tokens(array_filter(pg_sw_filter_form_fields($form), function ($field) {
+            return !empty($field['rules']);
+        }));
+    }
+
+    return $reach['options'][$form];
 }
 
 /**
@@ -322,15 +348,17 @@ function _pg_sw_tree_reach_values(&$reach, $lists, $ids)
 
     foreach ($wanted ? array_chunk(array_diff($ids, array_keys($reach['values'])), 500) : array() as $chunk) {
         $reach['values'] += array_fill_keys($chunk, array());
-        $reach['values'] = pg_sw_index_form_data(db_items(
+        require_once PG_FUNCTIONS_DIR . '/includes/fn/form_option_answers.php';
+        $reach['values'] = pg_sw_index_form_data(pg_cf_option_rows_today(db_items(
             "SELECT form_data.form_id, form_data.data, form_data.name AS data_name, form_fields.name AS field_name,
-                    form_fields.label AS field_label, form_fields.type AS field_type, form_fields.wysiwyg AS field_wysiwyg,
+                    form_fields.label AS field_label, form_fields.type AS field_type, form_fields.wysiwyg AS field_wysiwyg,"
+                    . (pg_schema_has('form_fields', 'rules') ? " form_fields.rules AS field_rules," : "") . "
                     files.name AS file_name
              FROM form_data
              LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
              LEFT JOIN files ON form_data.file_id = files.id
              WHERE form_data.form_id IN (" . implode(', ', $chunk) . ")
-             ORDER BY form_data.id")) + $reach['values'];
+             ORDER BY form_data.id"))) + $reach['values'];
     }
 }
 

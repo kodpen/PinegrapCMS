@@ -302,6 +302,7 @@ function pg_coll_ref_load($page_id, $codes)
                     form_fields.type    AS field_type,
                     form_fields.wysiwyg AS field_wysiwyg,"
                     . (pg_coll_ready() ? " form_fields.collection_kind AS field_coll_kind," : "")
+                    . (pg_schema_has('form_fields', 'rules') ? " form_fields.rules AS field_rules," : "")
                     . (pg_schema_has('form_fields', 'translate_values') ? " form_fields.translate_values AS field_translate," : "") . "
                     files.name          AS file_name
                  FROM form_data
@@ -310,7 +311,8 @@ function pg_coll_ref_load($page_id, $codes)
                  WHERE form_data.form_id IN (" . implode(',', $ids) . ")
                    AND form_fields.office_use_only = 0"
             );
-            $have['records'] = pg_sw_index_form_data($data_rows) + $have['records'];
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_option_answers.php');
+            $have['records'] = pg_sw_index_form_data(pg_cf_option_rows_today($data_rows)) + $have['records'];
         }
     }
 
