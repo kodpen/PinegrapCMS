@@ -694,6 +694,7 @@
 - order-legal-preorder-delivery.md: What the shipped contract and pre-information form say about the delivery of a pre-order, the field ^^preorder_delivery^^, and the one-time note a shop with its own text gets [decision: decisions-made-product-362.md]
 - order-line-answers-edit.md: "Edit the answers" on View Order: staff correct a typing mistake in a line's product form (the engraved name) after the order, until that piece has left; what may be changed, by whom, the trail [decision: decisions-made-product-350.md]
 - order-line-empty-period-and-name.md: What an order prints for a recurring product without a Payment Period and for a product with only a SKU or only a name: no PHP warning, no lonely dash
+- order-line-proofs-buyer.md: The buyer's side of an order line's proofs: the page proof.php and its signed link, who opens a proof's file, the block "Proofs" of the classic order view, the mails and who calls them
 - order-line-proofs-model.md: An order line's proofs (order_item_proofs, products.proof_required): versions, states, when a line or an order waits, the signed link, the switch "Needs a proof before it is made" [decision: here]
 - order-line-proofs-panel.md: Proofs of order lines in the panel: the block "Proof" of View Order, the orders list badge and filter, what each shipping door does with a line that waits, the bell
 - order-list-product-filter.md: All Orders' exact product filter (product_id=) beside the Product Name search; what Edit Product's Performance card links open (#13145)

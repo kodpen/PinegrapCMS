@@ -1375,6 +1375,7 @@
 - no-form-in-form.md: No form inside a form in the designer: semantic forms at any depth, widgets the server wraps in a form (_SD_FORM_WIDGET_TYPES), blocks, widgets and components that bring one.
 - no-image-placeholder.md: assets/images/no-image.svg, the fallback for a missing or failed image on the page and the canvas (#9199): an icon without words; its address in data-pg-fallback, never in the onerror code
 - node-text-and-whitespace.md: Designer node props.text: innerHTML (content nodes) vs plain text (semantic nodes); whitespace-sensitive tags pre/textarea/code and inline text runs in generateHTML() and _render_tree_node().
+- number-field-figure.md: A text bound to a Number field can be written with the page language's marks (Number format, the figure filter in _bindFormats.text); as stored is the default
 - options-panel-census-bss.md: Options panel census, part 4, as built: what Bootstrap Studio has beside the Page Design Studio, all of it now in ours, with where each lives (DO19 to DO26, Check for issues, component options) [decision: here]
 - options-panel-census-layout.md: Options panel census, part 2, as built: grid tracks and areas, position presets, per size values, hide and sticky by size, scroll snap, aspect ratio, object fit
 - options-panel-census-look.md: Options panel census, part 3, as built: states, transition, easing curve, background layers, filters, transform, text effects, clip shape and mask, cursor
