@@ -6015,6 +6015,15 @@ else {
 
 					last_modified_timestamp = UNIX_TIMESTAMP()");
 
+			// the starter's sample records belong to the administrator, not to visitors
+			$install_samples_owner_sql = pg_install_samples_owner_sql($install_new_site_language, $user_id);
+
+			if ($install_samples_owner_sql !== '') {
+
+				db($install_samples_owner_sql);
+
+			}
+
 			$query = "UPDATE key_codes SET timestamp = UNIX_TIMESTAMP()";
 
 			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
