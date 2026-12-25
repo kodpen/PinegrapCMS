@@ -466,18 +466,6 @@ function ws_agent_wake_system_line($viewer, $channel, $agent, $values)
    --------------------------------------------------------------------------- */
 
 /**
- * Is a scheduled wake due? One small read, for the general job's tick.
- *
- * @return bool
- */
-function ws_agent_wakes_due()
-{
-    return ws_agents_ready() && ws_ai_schema_ready()
-        && (bool) db_value("SELECT id FROM ws_agents
-            WHERE kind = 'app' AND status = 'active' AND wake_next_at > 0 AND wake_next_at <= '" . time() . "' LIMIT 1");
-}
-
-/**
  * Makes the wake requests whose time has come: each agent's schedule is
  * moved on first, by a conditional UPDATE, so two ticks that overlap make
  * one request. A wake of the agent still waiting to be claimed makes none,

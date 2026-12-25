@@ -1084,6 +1084,12 @@ function ws_mail_plain_box_ids()
 // ── From mail_send.php ─────────────────────────────────────────────
 
 /**
+ * Days back ws_mail_send_orphans_run() looks for a waiting mail whose queue
+ * row is gone; under the seven days the queue keeps a sent row.
+ */
+define('WS_MAIL_SEND_ORPHAN_DAYS', 6);
+
+/**
  * Whether the send state is kept: the columns of 11.0.185. Before that
  * step has run nothing is sent or changed from here.
  *

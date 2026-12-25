@@ -4,7 +4,7 @@ description: includes/workspace/parts.php: the parts of the Workspace module a s
 ---
 
 ## What is a part?
-- The Workspace's `bootstrap.php` is about 300 files, 50 MB without OPcache. A screen outside the module that asks one thing calls `ws_part('<name>')`, which loads only the files of that part (`ws_parts()`): `member` (is the person in it), `library` (folder list), `dashboard` (greeting, figures, card gates), `assistant` (can Pinegrap AI or Claude work here), `connections`, `flows_card`. 0.3 to 12 MB each (PR #20025).
+- The Workspace's `bootstrap.php` is about 300 files, 50 MB without OPcache. A screen outside the module that asks one thing calls `ws_part('<name>')`, which loads only the files of that part (`ws_parts()`): `member` (is the person in it), `library` (folder list), `dashboard` (greeting, figures, card gates), `assistant` (can Pinegrap AI or Claude work here), `connections`, `flows_card`, and `job` for the general job (`workspace-part-job.md`). 0.3 to 12 MB each (PR #20025).
 - A part names its doors, the functions a caller may use. Both a part and the whole module can be loaded in one request, in either order.
 - The panel's frame has its own file (`frame-file.md`); a screen that does Workspace work loads `bootstrap.php`.
 

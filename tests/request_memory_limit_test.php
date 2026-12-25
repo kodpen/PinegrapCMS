@@ -69,7 +69,7 @@ function request_memory_limit_test_loads()
 	return array(
 		"a visitor's page" => array(100, '128M', ''),
 		'a panel screen' => array(100, '128M', 'require_once(PG_FUNCTIONS_DIR . "/includes/workspace/parts.php"); ws_part("dashboard");'),
-		'the general job' => array(142, '256M', 'require_once(PG_FUNCTIONS_DIR . "/includes/workspace/bootstrap.php");'),
+		'the general job' => array(100, '256M', 'require_once(PG_FUNCTIONS_DIR . "/includes/workspace/parts.php"); ws_part("job");'),
 		'a Site API call' => array(172, '256M', 'define("PG_API_ENTRY", true); define("PG_INIT_LOADED", true); require_once(PG_FUNCTIONS_DIR . "/includes/api/bootstrap.php"); require_once(PG_FUNCTIONS_DIR . "/includes/workspace/api.php");'),
 	);
 }

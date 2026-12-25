@@ -37,12 +37,6 @@ define('WS_MAIL_SEND_FILES_BYTES', 20971520);
 /** The queue's handler name of a Workspace mail (pg_mail_outcome_handlers()). */
 define('WS_MAIL_SEND_HANDLER', 'workspace_mail');
 
-/**
- * Days back ws_mail_send_orphans_run() looks for a waiting mail whose queue
- * row is gone; under the seven days the queue keeps a sent row.
- */
-define('WS_MAIL_SEND_ORPHAN_DAYS', 6);
-
 /** The most recipient domains looked up in DNS before one mail leaves. */
 define('WS_MAIL_DOMAIN_LOOKUPS', 5);
 
