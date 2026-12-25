@@ -579,7 +579,21 @@ function pg_pfu_file_lines($file_id)
 {
     $file_id = (int) $file_id;
 
-    if ($file_id <= 0) {
+    return pg_pfu_files_lines(array($file_id))[$file_id] ?? array();
+}
+
+/**
+ * pg_pfu_file_lines() of many files, read with one query.
+ *
+ * @param int[] $file_ids
+ * @return array file id => its lines; a file no product form answer holds is
+ *               left out
+ */
+function pg_pfu_files_lines($file_ids)
+{
+    $file_ids = array_filter(array_map('intval', (array) $file_ids), function ($file_id) { return $file_id > 0; });
+
+    if (!$file_ids) {
         return array();
     }
 
@@ -587,8 +601,9 @@ function pg_pfu_file_lines($file_id)
 
     $type = ((string) db_value("SHOW COLUMNS FROM orders LIKE 'type'") !== '') ? 'orders.type' : "''";
 
-    $lines = (array) db_items(
+    $rows = (array) db_items(
         "SELECT
+            form_data.file_id,
             form_data.order_id,
             orders.user_id,
             orders.contact_id,
@@ -597,12 +612,22 @@ function pg_pfu_file_lines($file_id)
         FROM form_data
         LEFT JOIN orders ON orders.id = form_data.order_id
         WHERE
-            (form_data.file_id = '" . $file_id . "')
+            (form_data.file_id IN (" . implode(',', $file_ids) . "))
             AND (form_data.form_id = '0')
             AND (form_data.order_item_id > 0)");
 
-    foreach ($lines as $key => $line) {
-        $lines[$key]['order_user_id'] = pg_order_rights_user_id($line);
+    $lines = array();
+    $accounts = array();
+
+    foreach ($rows as $row) {
+        $order_id = (int) $row['order_id'];
+
+        // The files of one order ask its account once.
+        if (!isset($accounts[$order_id])) {
+            $accounts[$order_id] = pg_order_rights_user_id($row);
+        }
+
+        $lines[(int) $row['file_id']][] = $row + array('order_user_id' => $accounts[$order_id]);
     }
 
     return $lines;

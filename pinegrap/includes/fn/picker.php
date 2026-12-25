@@ -1216,14 +1216,13 @@ function pg_picker_file_details($kind, $items, $paths = false, $granted = null, 
         $items[$index] = $item;
     }
 
-    // A team chat attachment this person may not open is listed marked: its
-    // channel copy would open for every member, so ws_library_file() refuses
-    // it (includes/fn/file_copy_gate.php).
-    if (!empty($kind['channel']) && is_array($user) && function_exists('pg_chat_attachment_refused_ids')) {
-        $items = pg_chat_attachment_mark_refused(
+    // A file this person may not open is listed marked: its channel copy
+    // would open for every member, so ws_library_file() refuses it.
+    if (!empty($kind['channel']) && is_array($user) && function_exists('pg_files_refused_ids')) {
+        $items = pg_files_mark_refused(
             $items,
-            pg_chat_attachment_refused_ids(array_column($items, 'id'), $user),
-            lang('A team chat conversation you are not part of carries this file.'));
+            pg_files_refused_ids(array_column($items, 'id'), $user),
+            lang('You may not open this file.'));
     }
 
     return $items;

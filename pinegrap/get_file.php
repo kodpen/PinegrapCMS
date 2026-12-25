@@ -197,306 +197,39 @@ $file['size'] = isset($row['size']) ? (int) $row['size'] : 0;
 $file['stored'] = isset($row['storage']) && ($row['storage'] === 's3') && !empty($row['storage_key']);
 $file['storage_key'] = $file['stored'] ? (string) $row['storage_key'] : '';
 
-// The DKIM signing key lives in the file directory so the mailer can read it,
-// and older installations registered it in a public folder. It must never
-// leave the server, whatever folder its record sits in.
-if (mb_strtolower($file['name']) === 'dkim.key') {
+// Whether this visitor may open the file is answered in one place for every
+// door that hands a file on (includes/fn/file_open.php); what a refused
+// visitor is told, and what is kept of the answer, is decided here.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_open.php');
+$file_open = pg_file_open($file);
+
+$erp_document = in_array('erp', $file_open['doors'], true);
+$workspace_file = in_array('workspace', $file_open['doors'], true);
+$chat_attachment = in_array('chat', $file_open['doors'], true);
+$product_form_upload = in_array('product_form', $file_open['doors'], true);
+$volunteer_document = in_array('volunteer', $file_open['doors'], true);
+$access_control_type = $file_open['access'];
+
+// Set when a page built in the visual editor opened a submitted form's file.
+$designed_attachment = $file_open['designed'];
+
+// To whoever may not open these, the file does not exist.
+if (in_array($file_open['reason'], array('withheld', 'erp', 'workspace', 'note', 'note_lock'), true)) {
+    if (!in_array($file_open['reason'], array('withheld', 'erp'), true)) {
+        header('Cache-Control: no-store');
+    }
+
     output_error(get_file_text('Sorry, the file that you requested does not exist. It might have recently been deleted or the address might be incorrect.'), 404);
 }
 
-// A document the ERP keeps (an issued invoice, a delivery note, an e-document,
-// a reconciliation letter) sits in the file directory with no folder, and a
-// file with no folder is otherwise public. It is personal data, so it is only
-// served to a signed-in user with the ERP right, and to anyone else it does
-// not exist. Every such file is named "erp-..." (includes/erp/archive.php), so
-// the column is only asked about for those; before 4.65 the query fails and
-// nothing is an ERP file.
-$erp_document = false;
-
-if (strncasecmp($file['name'], 'erp-', 4) === 0) {
-    $erp_result = mysqli_query(db::$con, "SELECT erp_doc_type FROM files WHERE id = '" . (int) $file['id'] . "'");
-    $erp_row = ($erp_result !== false) ? mysqli_fetch_assoc($erp_result) : null;
-
-    if (is_array($erp_row) && ((string) $erp_row['erp_doc_type'] !== '')) {
-        $erp_document = true;
-
-        if (defined('USER_LOGGED_IN') == false) {
-            initialize_user();
-        }
-
-        $erp_user = (USER_LOGGED_IN == true) ? pg_load_user_row((int) USER_ID) : null;
-
-        if (!is_array($erp_user) || ((int) $erp_user['role'] >= 3 && empty($erp_user['manage_erp']))) {
-            output_error(get_file_text('Sorry, the file that you requested does not exist. It might have recently been deleted or the address might be incorrect.'), 404);
-        }
-    }
-}
-
-// A file posted into a workspace channel. Since 4.82 it sits in the channel's
-// folder under the private "Workspace" folder, and the folder's own private
-// access decides (staff, and the channel's basic-user members, who are given
-// it); what that cannot say is that anyone in the team may open the files of
-// a public channel, so that is allowed here. The same goes for the folder of
-// a personal note (4.110) that is shared in a public channel: its channel's
-// readers may read the note, so they may open its files. An attachment from
-// before, with no folder and named "ws-<channel>-<time>-<random>", is served
-// to the channel's readers only (and staff who opened it for inspection), and
-// not at all once its message was deleted. Before 4.80 the queries fail and
-// nothing is a workspace file.
-$workspace_file = false;
-
-// Set when a page built in the visual editor opened a submitted form's file.
-$designed_attachment = false;
-
-if ($erp_document === false) {
-    $ws_row = null;
-    $ws_legacy = false;
-
-    if ((int) $file['folder_id'] > 0) {
-        $ws_result = @mysqli_query(db::$con, "SELECT id AS channel_id, kind, 0 AS deleted_at FROM ws_channels
-            WHERE folder_id = '" . (int) $file['folder_id'] . "' AND folder_id > 0 LIMIT 1");
-        $ws_row = ($ws_result !== false) ? mysqli_fetch_assoc($ws_result) : null;
-
-        // A channel's own note is read by whoever reads its channel, and no
-        // share of it counts (ws_note_access_of()). Before the channel notes
-        // step there is no owner_channel_id and the query fails.
-        if (!is_array($ws_row)) {
-            $ws_result = @mysqli_query(db::$con, "SELECT c.id AS channel_id, c.kind, 0 AS deleted_at
-                FROM ws_notes n
-                INNER JOIN ws_channels c ON c.id = n.owner_channel_id
-                WHERE n.folder_id = '" . (int) $file['folder_id'] . "' AND n.folder_id > 0 AND n.owner_channel_id > 0
-                LIMIT 1");
-            $ws_row = ($ws_result !== false) ? mysqli_fetch_assoc($ws_result) : null;
-        }
-
-        if (!is_array($ws_row)) {
-            $ws_result = @mysqli_query(db::$con, "SELECT c.id AS channel_id, c.kind, 0 AS deleted_at
-                FROM ws_notes n
-                INNER JOIN ws_note_shares s ON s.note_id = n.id AND s.channel_id > 0
-                INNER JOIN ws_channels c ON c.id = s.channel_id AND c.kind = 'public'
-                WHERE n.folder_id = '" . (int) $file['folder_id'] . "' AND n.folder_id > 0
-                LIMIT 1");
-            $ws_row = ($ws_result !== false) ? mysqli_fetch_assoc($ws_result) : null;
-        }
-    } elseif (preg_match('/^ws-[0-9]+-[0-9]+-[0-9a-f]+\./i', $file['name'])) {
-        $ws_legacy = true;
-        $ws_result = @mysqli_query(db::$con, "SELECT m.channel_id, m.deleted_at, c.kind
-            FROM files f
-            LEFT JOIN ws_messages m ON m.file_id = f.id
-            LEFT JOIN ws_channels c ON c.id = m.channel_id
-            WHERE f.id = '" . (int) $file['id'] . "'
-            ORDER BY m.id
-            LIMIT 1");
-        $ws_row = ($ws_result !== false) ? mysqli_fetch_assoc($ws_result) : null;
+if ($file_open['reason'] === 'chat') {
+    if (!$file_open['signed_in']) {
+        get_file_sign_in_redirect('index.php');
     }
 
-    if (is_array($ws_row)) {
-        if (defined('USER_LOGGED_IN') == false) {
-            initialize_user();
-        }
-
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/workspace_file_gate.php');
-
-        $ws_user = (USER_LOGGED_IN == true) ? pg_load_user_row((int) USER_ID) : null;
-        $ws_member = false;
-        $ws_role = 3;
-
-        if (is_array($ws_user)) {
-            $ws_role = (int) $ws_user['role'];
-            $ws_profile = mysqli_query(db::$con, "SELECT excluded FROM ws_profiles WHERE user_id = '" . (int) $ws_user['id'] . "'");
-            $ws_profile_row = ($ws_profile !== false) ? mysqli_fetch_assoc($ws_profile) : null;
-            $ws_excluded = is_array($ws_profile_row) && ((int) $ws_profile_row['excluded'] === 1);
-            $ws_member = pg_ws_file_team($ws_role, $ws_excluded, !empty($ws_user['manage_workspace']));
-        }
-
-        if (!$ws_legacy) {
-            // A channel's readers open its file (a public channel's: the
-            // whole team). Anyone else is left to the folder's private
-            // access, which staff pass for every folder: they are refused.
-            // Membership is asked out of the team too: a user whose
-            // Workspace right was taken keeps the channel's folder right.
-            $ws_channel_id = (int) $ws_row['channel_id'];
-            $ws_in = false;
-            $ws_audit = false;
-
-            if (is_array($ws_user) && ((string) $ws_row['kind'] !== 'public')) {
-                $ws_in_result = mysqli_query(db::$con, "SELECT 1 FROM ws_channel_members
-                    WHERE channel_id = '" . $ws_channel_id . "' AND user_id = '" . (int) $ws_user['id'] . "'");
-                $ws_in = ($ws_in_result !== false) && (mysqli_num_rows($ws_in_result) > 0);
-
-                if ($ws_member && !$ws_in && ($ws_role < 3) && !empty($_SESSION['software']['ws_audit'][$ws_channel_id])) {
-                    $ws_staff = mysqli_query(db::$con, "SELECT 1 FROM ws_channel_members m
-                        JOIN user u ON u.user_id = m.user_id
-                        WHERE m.channel_id = '" . $ws_channel_id . "' AND u.user_role < 3 LIMIT 1");
-
-                    $ws_audit = ($ws_staff !== false) && (mysqli_num_rows($ws_staff) === 0);
-                }
-            }
-
-            $ws_verdict = pg_ws_channel_file_verdict((string) $ws_row['kind'], $ws_role, $ws_member, $ws_in, $ws_audit);
-
-            if ($ws_verdict === 'open') {
-                $workspace_file = true;
-            } elseif ($ws_verdict === 'refuse') {
-                header('Cache-Control: no-store');
-                output_error(get_file_text('Sorry, the file that you requested does not exist. It might have recently been deleted or the address might be incorrect.'), 404);
-            }
-        } else {
-            $workspace_file = true;
-            $ws_allowed = false;
-            $ws_channel_id = (int) $ws_row['channel_id'];
-
-            if ($ws_member && ((string) $ws_row['kind'] !== '') && ((int) $ws_row['deleted_at'] === 0)) {
-                if ($ws_row['kind'] === 'public') {
-                    $ws_allowed = true;
-                } else {
-                    $ws_in = mysqli_query(db::$con, "SELECT 1 FROM ws_channel_members
-                        WHERE channel_id = '" . $ws_channel_id . "' AND user_id = '" . (int) $ws_user['id'] . "'");
-
-                    $ws_allowed = (($ws_in !== false) && (mysqli_num_rows($ws_in) > 0));
-
-                    // Opened for inspection, and no member of staff in it:
-                    // staff do not inspect each other's private channels.
-                    if (!$ws_allowed && ($ws_role < 3) && !empty($_SESSION['software']['ws_audit'][$ws_channel_id])) {
-                        $ws_staff = mysqli_query(db::$con, "SELECT 1 FROM ws_channel_members m
-                            JOIN user u ON u.user_id = m.user_id
-                            WHERE m.channel_id = '" . $ws_channel_id . "' AND u.user_role < 3 LIMIT 1");
-
-                        $ws_allowed = ($ws_staff !== false) && (mysqli_num_rows($ws_staff) === 0);
-                    }
-                }
-            }
-
-            if (!$ws_allowed) {
-                header('Cache-Control: no-store');
-                output_error(get_file_text('Sorry, the file that you requested does not exist. It might have recently been deleted or the address might be incorrect.'), 404);
-            }
-        }
-    }
-}
-
-// A file of a note's folder that no public channel opened to the team: the
-// folder's private access follows the note's readers (notes.php), but staff
-// pass every private folder, and a note gives them nothing by rank. Staff
-// get it only while they read the note: its owner, a person it is shared
-// with, a member of a channel it is shared in, or for a channel's own note
-// a member of that channel. Out of the team nobody reads a note. Before
-// the notes tables the query fails and nothing changes.
-if (($erp_document === false) && ($workspace_file === false) && ((int) $file['folder_id'] > 0)) {
-    $ws_note_result = @mysqli_query(db::$con, "SELECT id, user_id, owner_channel_id FROM ws_notes
-        WHERE folder_id = '" . (int) $file['folder_id'] . "' AND folder_id > 0 LIMIT 1");
-
-    // Before the channel notes step there is no owner_channel_id.
-    if ($ws_note_result === false) {
-        $ws_note_result = @mysqli_query(db::$con, "SELECT id, user_id, 0 AS owner_channel_id FROM ws_notes
-            WHERE folder_id = '" . (int) $file['folder_id'] . "' AND folder_id > 0 LIMIT 1");
-    }
-
-    $ws_note = ($ws_note_result !== false) ? mysqli_fetch_assoc($ws_note_result) : null;
-
-    if (is_array($ws_note)) {
-        if (defined('USER_LOGGED_IN') == false) {
-            initialize_user();
-        }
-
-        // A user is asked too: out of the team they keep the view right the
-        // note's readers were given on its folder.
-        $ws_note_user = (USER_LOGGED_IN == true) ? pg_load_user_row((int) USER_ID) : null;
-
-        if (is_array($ws_note_user)) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/workspace_file_gate.php');
-
-            $ws_me = (int) USER_ID;
-            $ws_note_role = (int) $ws_note_user['role'];
-            $ws_note_profile = mysqli_query(db::$con, "SELECT excluded FROM ws_profiles WHERE user_id = '" . $ws_me . "'");
-            $ws_note_profile_row = ($ws_note_profile !== false) ? mysqli_fetch_assoc($ws_note_profile) : null;
-            $ws_note_team = pg_ws_file_team($ws_note_role, is_array($ws_note_profile_row) && ((int) $ws_note_profile_row['excluded'] === 1), !empty($ws_note_user['manage_workspace']));
-            $ws_note_id = (int) $ws_note['id'];
-            $ws_owner_channel = (int) $ws_note['owner_channel_id'];
-
-            if ($ws_owner_channel > 0) {
-                $ws_reader_result = mysqli_query(db::$con, "SELECT 1 FROM ws_channel_members
-                    WHERE channel_id = '" . $ws_owner_channel . "' AND user_id = '" . $ws_me . "' LIMIT 1");
-            } else {
-                $ws_reader_result = ((int) $ws_note['user_id'] === $ws_me) ? true : mysqli_query(db::$con, "SELECT 1 FROM ws_note_shares s
-                    LEFT JOIN ws_channel_members m ON m.channel_id = s.channel_id AND s.channel_id > 0 AND m.user_id = '" . $ws_me . "'
-                    WHERE s.note_id = '" . $ws_note_id . "' AND (s.user_id = '" . $ws_me . "' OR m.user_id IS NOT NULL)
-                    LIMIT 1");
-            }
-
-            $ws_reader = ($ws_reader_result === true) || (($ws_reader_result !== false) && (mysqli_num_rows($ws_reader_result) > 0));
-
-            if (pg_ws_note_file_verdict($ws_note_role, $ws_reader, $ws_note_team) === 'refuse') {
-                header('Cache-Control: no-store');
-                output_error(get_file_text('Sorry, the file that you requested does not exist. It might have recently been deleted or the address might be incorrect.'), 404);
-            }
-        }
-    }
-}
-
-// A file of a note behind its reader's closed notes lock is not served,
-// whatever the folder allows (includes/workspace/note_lock.php). Only a
-// file in a note's folder loads the workspace; before the notes lock the
-// query fails and nothing changes.
-if ((int) $file['folder_id'] > 0) {
-    $ws_lock_result = @mysqli_query(db::$con, "SELECT n.id FROM ws_notes n
-        WHERE n.folder_id = '" . (int) $file['folder_id'] . "' AND EXISTS (SELECT 1 FROM ws_note_locks l LIMIT 1)
-        LIMIT 1");
-
-    if (($ws_lock_result !== false) && (mysqli_num_rows($ws_lock_result) > 0)) {
-        if (defined('USER_LOGGED_IN') == false) {
-            initialize_user();
-        }
-
-        if (USER_LOGGED_IN == true) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
-
-            if (ws_note_lock_folder_closed((int) $file['folder_id'], (int) USER_ID)) {
-                header('Cache-Control: no-store');
-                output_error(get_file_text('Sorry, the file that you requested does not exist. It might have recently been deleted or the address might be incorrect.'), 404);
-            }
-        }
-    }
-}
-
-// A file a team chat message carries opens only for a side of that
-// conversation or a role-0 administrator, whatever its folder allows: staff
-// conversations may carry personal data. Before the chat tables or the
-// attachment column exist the query fails and nothing is a chat attachment.
-$chat_attachment = false;
-
-if ($erp_document === false) {
-    $chat_result = @mysqli_query(db::$con, "SELECT c.initiator_user_id, c.target_user_id
-        FROM chat_messages m
-        INNER JOIN chat_conversations c ON c.id = m.conversation_id AND c.channel = 'backend'
-        WHERE m.attachment_file_id = '" . (int) $file['id'] . "' AND m.attachment_file_id > 0");
-    $chat_conversations = array();
-
-    while (($chat_result !== false) && ($chat_row = mysqli_fetch_assoc($chat_result))) {
-        $chat_conversations[] = $chat_row;
-    }
-
-    if ($chat_conversations) {
-        $chat_attachment = true;
-
-        if (defined('USER_LOGGED_IN') == false) {
-            initialize_user();
-        }
-
-        if (USER_LOGGED_IN == false) {
-            get_file_sign_in_redirect('index.php');
-        }
-
-        $chat_user = pg_load_user_row((int) USER_ID);
-        $chat_allowed = is_array($chat_user)
-            && pg_chat_attachment_access_verdict((int) $chat_user['id'], (int) $chat_user['role'], $chat_conversations);
-
-        if (!$chat_allowed) {
-            log_activity(pg_log_lang(array('string' => 'access denied to file attachment ({var:1})', 'vars' => array($file['name']))), $_SESSION['sessionusername']);
-            header('Cache-Control: no-store');
-            output_error(get_file_text('Sorry, you do not have access to view this file attachment.'), 403);
-        }
-    }
+    log_activity(pg_log_lang(array('string' => 'access denied to file attachment ({var:1})', 'vars' => array($file['name']))), $_SESSION['sessionusername']);
+    header('Cache-Control: no-store');
+    output_error(get_file_text('Sorry, you do not have access to view this file attachment.'), 403);
 }
 
 // If a file directory path is not set, then set it to the default which is a path
@@ -516,659 +249,72 @@ if (!$file['local'] && !$file['stored']) {
     output_error(get_file_text('Sorry, a record of the file exists in the database, but the actual file does not exist on the file system.  The administrator should restore the file on the file system or delete the file in the control panel and re-upload the file.'), 404);
 }
 
-// A file a shopper uploaded with a product form answer (form_data.form_id is
-// 0, the answer belongs to a cart line) opens for the visitor whose cart
-// holds the line or who has just placed its order (the receipt page links
-// it), the signed-in buyer of the order, and staff who manage
-// orders, whatever its folder allows; anyone else is answered as a private
-// file answers a visitor without access. Decided here, before the folder's
-// own check and the submitted-form attachment check, neither of which knows
-// a cart line.
-$product_form_upload = false;
+// The other refusals, each answered as it always was: a visitor who is not
+// signed in is sent to the screen that may open the file to them.
+switch ($file_open['reason']) {
+    case '':
+        break;
 
-if (($erp_document === false) && ($workspace_file === false) && ($chat_attachment === false) && ($file['attachment'] == 1)) {
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
+    case 'product_form':
+    case 'volunteer':
+        header('Cache-Control: no-store');
 
-    $pfu_lines = pg_pfu_file_lines((int) $file['id']);
-
-    if ($pfu_lines) {
-        $product_form_upload = true;
-
-        if (defined('USER_LOGGED_IN') == false) {
-            initialize_user();
+        if (!$file_open['signed_in']) {
+            get_file_sign_in_redirect('index.php');
         }
 
-        $pfu_user = (USER_LOGGED_IN == true) ? pg_load_user_row((int) USER_ID) : null;
-        $pfu_allowed = pg_pfu_access_verdict($pfu_lines, pg_pfu_viewer(
-            $pfu_user,
-            (int) ($_SESSION['ecommerce']['order_id'] ?? 0),
-            (int) ($_SESSION['ecommerce']['completed_order_id'] ?? 0)));
-
-        if (!$pfu_allowed) {
-            header('Cache-Control: no-store');
-
-            if (USER_LOGGED_IN == false) {
-                get_file_sign_in_redirect('index.php');
-            }
-
-            log_activity(pg_log_lang(array('string' => 'access denied to private file ({var:1})', 'vars' => array($file['name']))), $_SESSION['sessionusername']);
-            output_error(get_file_text('Sorry, you do not have access to view this file.'), 403);
-        }
-    }
-}
-
-// A volunteer document's file (an attachment a volunteer_documents row holds)
-// opens only for roles 0 to 2, the coordinators of the volunteer's programme,
-// the volunteer signed in and the volunteer whose signed link opened this
-// session, whatever its folder allows; never a public copy in a cache.
-// Before the volunteer tables exist the query fails and nothing is one.
-$volunteer_document = false;
-
-if (($erp_document === false) && ($workspace_file === false) && ($chat_attachment === false) && ($product_form_upload === false) && ($file['attachment'] == 1)) {
-    $volunteer_result = @mysqli_query(db::$con, "SELECT d.volunteer_id, v.contact_id, v.link_issued_at, v.link_hash, v.state, p.coordinators
-        FROM volunteer_documents d
-        INNER JOIN volunteers v ON v.id = d.volunteer_id
-        LEFT JOIN volunteer_programmes p ON p.id = v.programme_id
-        WHERE d.file_id = '" . (int) $file['id'] . "' AND d.file_id > 0");
-    $volunteer_holders = array();
-
-    while (($volunteer_result !== false) && ($volunteer_row = mysqli_fetch_assoc($volunteer_result))) {
-        $volunteer_holders[] = $volunteer_row;
-    }
-
-    if ($volunteer_holders) {
-        $volunteer_document = true;
-
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_shifts.php');
-
-        if (defined('USER_LOGGED_IN') == false) {
-            initialize_user();
-        }
-
-        $volunteer_user = (USER_LOGGED_IN == true) ? pg_load_user_row((int) USER_ID) : null;
-
-        // A signed link holds only while it is the volunteer's live link: a
-        // new "Send sign-up link" ends what the old one opened.
-        $volunteer_rows = array();
-
-        foreach ($volunteer_holders as $volunteer_holder) {
-            $volunteer_rows[] = array('id' => $volunteer_holder['volunteer_id'], 'link_issued_at' => $volunteer_holder['link_issued_at'], 'link_hash' => $volunteer_holder['link_hash'], 'state' => $volunteer_holder['state']);
-        }
-
-        $volunteer_links = pg_volunteer_session_live_ids($_SESSION['volunteer']['links'] ?? array(), $volunteer_rows);
-        $volunteer_allowed = pg_volunteer_document_access_verdict($volunteer_holders, array(
-            'user_id' => is_array($volunteer_user) ? (int) $volunteer_user['id'] : 0,
-            'role' => is_array($volunteer_user) ? (int) $volunteer_user['role'] : 3,
-            'contact_id' => is_array($volunteer_user) ? (int) $volunteer_user['contact_id'] : 0,
-            'link_volunteer_ids' => $volunteer_links,
-        ));
-
-        if (!$volunteer_allowed) {
-            header('Cache-Control: no-store');
-
-            if (USER_LOGGED_IN == false) {
-                get_file_sign_in_redirect('index.php');
-            }
-
+        if ($file_open['reason'] === 'volunteer') {
             log_activity(pg_log_lang(array('string' => 'access denied to file attachment ({var:1})', 'vars' => array($file['name']))), $_SESSION['sessionusername']);
             output_error(get_file_text('Sorry, you do not have access to view this file attachment.'), 403);
         }
-    }
-}
 
-// An ERP document or a workspace file has no folder and was checked above;
-// the folder walk would read a folder row that is not there. A product form
-// answer's and a volunteer document's file were let through above.
-$access_control_type = ($erp_document || $workspace_file || $product_form_upload || $volunteer_document) ? 'public' : get_access_control_type($file['folder_id']);
+        log_activity(pg_log_lang(array('string' => 'access denied to private file ({var:1})', 'vars' => array($file['name']))), $_SESSION['sessionusername']);
+        output_error(get_file_text('Sorry, you do not have access to view this file.'), 403);
+        break;
 
-// Whether the private folder check let the file through because the visitor
-// sent it with their own record.
-$own_record_file = false;
+    // The visitor's private access to the folder has ended.
+    case 'private_ended':
+        log_activity(pg_log_lang(array('string' => 'access denied to private file ({var:1}) because user\'s access had expired', 'vars' => array($file['name']))), $_SESSION['sessionusername']);
+        output_error(get_file_ended_message('access', $file['folder_id'], 'Sorry, you do not have access to view this file because your access has expired.'), 403);
+        break;
 
-// if the access control type is not public, then do access control checks
-if (
-    ($access_control_type !== 'public')
-    && ($access_control_type !== '')
-) {
-    // The ERP, workspace and chat checks above may have initialized the user.
-    if (defined('USER_LOGGED_IN') == false) {
-        initialize_user();
-    }
-
-    // do different things depending on access control type of file
-    switch ($access_control_type) {
-        case 'private':
-            // if the user is logged in, then check if the user has access to this private file
-            if (USER_LOGGED_IN == TRUE) {
-                $access_check = check_private_access($file['folder_id']);
-
-                // The user who sent the file with a record of theirs opens
-                // it where a page shows them that record.
-                if (($access_check['expired'] == true) || ($access_check['access'] == false)) {
-                    $own_record_file = get_file_own_record($file['id']);
-
-                    if ($own_record_file) {
-                        break;
-                    }
-                }
-
-                // If the user's private access to this folder has expired, then log activity and output error.
-                if ($access_check['expired'] == true) {
-                    log_activity(pg_log_lang(array('string' => 'access denied to private file ({var:1}) because user\'s access had expired', 'vars' => array($file['name']))), $_SESSION['sessionusername']);
-
-                    output_error(get_file_ended_message('access', $file['folder_id'], 'Sorry, you do not have access to view this file because your access has expired.'), 403);
-
-                // Otherwise if the user just doesn't have private access to this folder, then log activity and output error.
-                } else if ($access_check['access'] == false) {
-                    log_activity(pg_log_lang(array('string' => 'access denied to private file ({var:1})', 'vars' => array($file['name']))), $_SESSION['sessionusername']);
-
-                    output_error(get_file_ended_message('refused', $file['folder_id'], 'Sorry, you do not have access to view this file.'), 403);
-                }
-
-            // else the user is not logged in, so forward user to login screen
-            } else {
-                get_file_sign_in_redirect('index.php');
-            }
-
-            break;
-
-        case 'guest':
-            // if the user is not logged in and the user has not selected to be a guest,
-            // then forward user to registration entrance screen with guest option
-            if (
-                (USER_LOGGED_IN == FALSE)
-                && (($_SESSION['software']['guest'] ?? false) !== TRUE)
-            ) {
-                get_file_sign_in_redirect('registration_entrance.php?allow_guest=true');
-            }
-
-            break;
-
-        case 'registration':
-            // if the user is not logged in, then forward user to registration entrance screen
-            if (USER_LOGGED_IN == FALSE) {
-                get_file_sign_in_redirect('registration_entrance.php');
-            }
-
-            break;
-
-        case 'membership':
-            // if the user is not logged in, the forward user to membership entrance screen
-            if (USER_LOGGED_IN == FALSE) {
-                get_file_sign_in_redirect('membership_entrance.php');
-            }
-
-            // if the user does not have edit rights to this file's folder,
-            // then validate membership
-            if (check_edit_access($file['folder_id']) == false) {
-                // if the user is not a member, then output error
-                if (USER_MEMBER_ID == '') {
-                    // get member ID label for error message
-                    $query = "SELECT member_id_label FROM config";
-                    $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-                    $row = mysqli_fetch_assoc($result);
-                    $member_id_label = $row['member_id_label'];
-
-                    output_error(get_file_text(array('string' => 'Sorry, the file that you requested requires membership. Your {var:1} could not be found. You can view your membership status in your account area. Please contact us for more information.', 'vars' => array($member_id_label))), 403);
-                }
-
-                $expiration_date = USER_EXPIRATION_DATE;
-
-                // if expiration date is blank, then set the expiration date to the highest possible value for lifetime membership
-                if (
-                    ($expiration_date == '')
-                    || ($expiration_date == '0000-00-00')
-                ) {
-                    $expiration_date = '9999-99-99';
-                }
-
-                initialize_timezone();
-
-                // if the user's membership has expired, then output error
-                if ($expiration_date < date('Y-m-d')) {
-                    output_error(get_file_ended_message('membership', $file['folder_id'], 'Sorry, the file that you requested requires membership. Your membership could not be verified.  You can view your membership status in your account area. Please contact us for more information.'), 403);
-                }
-            }
-            
-            break;
-    }
-}
-
-// If the file is a comment or submitted form attachment
-// then check if visitor has access to attachment.
-if (($file['attachment'] == 1) && ($product_form_upload === false) && ($volunteer_document === false)) {
-    // Assume that visitor does not have access to attachment
-    // until we find out otherwise.
-    $attachment_access = false;
-
-    // If the user has not already been initialized in access control check above, then init user.
-    if (defined('USER_LOGGED_IN') == false) {
-        initialize_user();
-    }
-
-    // If the visitor has edit access to the attachment's folder, or the folder
-    // check above found that they sent it, then grant access.
-    if ($own_record_file || (check_edit_access($file['folder_id']) == true)) {
-        $attachment_access = true;
-
-    // Otherwise we need to check if visitor has access to
-    // the item that the attachment is attached to.
-    } else {
-        // If the file is a comment attachment, then check access in a certain way.
-        // An attachment can belong to multiple comments if a page is duplicated.
-        if (
-            $comments = db_items(
-                "SELECT
-                    comments.page_id,
-                    comments.item_id,
-                    comments.item_type,
-                    comments.published,
-                    page.page_folder AS folder_id,
-                    page.page_type AS page_type,
-                    page.comments AS page_comments
-                FROM comments
-                LEFT JOIN page ON comments.page_id = page.page_id
-                WHERE comments.file_id = '" . $file['id'] . "'")
-        ) {
-            // Loop through the comments to see if visitor has access to any of them.
-            // We only require that visitor have access to view one of the comments
-            // for this attachment.  Visitor does not have to have access to view
-            // all comments on various pages for this attachment.
-            foreach ($comments as $comment) {
-                // If the visitor has edit access to the comment, then grant access,
-                // and break out of loop because we now know the visitor has access,
-                // so we don't need to check the other comments.
-                if (check_edit_access($comment['folder_id']) == true) {
-                    $attachment_access = true;
-                    break;
-
-                // Otherwise the visitor does not have edit access to the comment,
-                // so check if visitor has view access.
-                } else {
-                    // If comments are still enabled for the page,
-                    // and the comment is published,
-                    // and the user has view access to this page,
-                    // then continue to check if user has access.
-                    if (
-                        ($comment['page_comments'] == 1)
-                        && ($comment['published'] == 1)
-                        && (check_view_access($comment['folder_id']) == true)
-                    ) {
-                        // If the page is a form item view,
-                        // and the comment is for a specific submitted form,
-                        // then determine if we need to check submitter security,
-                        // in order to determine if visitor has view access.
-                        if (
-                            ($comment['page_type'] == 'form item view')
-                            && ($comment['item_type'] == 'submitted_form')
-                        ) {
-                            // Get various info for form item view.
-                            $form_item_view = db_item(
-                                "SELECT
-                                    custom_form_page_id,
-                                    submitter_security
-                                FROM form_item_view_pages
-                                WHERE
-                                    (page_id = '" . $comment['page_id'] . "')
-                                    AND (collection = 'a')");
-
-                            // If submitter security is enabled for the form item view,
-                            // then check if the viewer is authorized to view the
-                            // submitted form that this comment belongs to.
-                            if (is_array($form_item_view) && ($form_item_view['submitter_security'] == 1)) {
-                                // If this visitor is logged in, then continue to check if visitor has view access.
-                                if (USER_LOGGED_IN == true) {
-                                    // Get various info for the submitted form.
-                                    $submitted_form = db_item(
-                                        "SELECT
-                                            forms.id,
-                                            forms.form_editor_user_id,
-                                            forms.user_id AS submitter_user_id,
-                                            page.page_folder AS custom_form_folder_id
-                                        FROM forms
-                                        LEFT JOIN page ON forms.page_id = page.page_id
-                                        WHERE forms.id = '" . $comment['item_id'] . "'");
-
-                                    // The record the comment stood on may be gone: it is
-                                    // read as one nobody sent.
-                                    if (!is_array($submitted_form)) {
-                                        $submitted_form = array('id' => 0, 'form_editor_user_id' => null, 'submitter_user_id' => null, 'custom_form_folder_id' => null);
-                                    }
-
-                                    // If this user has edit access to the custom form,
-                                    // or is the form editor for this submitted form,
-                                    // or is the submitter by direct user id connection,
-                                    // then the user has view access.
-                                    if (
-                                        (check_edit_access($submitted_form['custom_form_folder_id']) == true)
-                                        || (USER_ID == $submitted_form['form_editor_user_id'])
-                                        || (USER_ID == $submitted_form['submitter_user_id'])
-                                    ) {
-                                        $attachment_access = true;
-                                        break;
-
-                                    // Otherwise this user does not have access through those ways
-                                    // so check if user has access in other ways.
-                                    } else {
-                                        $submitter_email_address = db_value(
-                                            "SELECT form_data.data
-                                            FROM form_data
-                                            LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
-                                            WHERE
-                                                (form_data.form_id = '" . $submitted_form['id'] . "')
-                                                AND (form_fields.contact_field = 'email_address')");
-
-                                        // If this user has the same e-mail address as the connect-to-contact e-mail address
-                                        // field value for this submitted form, then the user has view access.
-                                        if (pg_email_address_matches(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS), $submitter_email_address)) {
-                                            $attachment_access = true;
-                                            break;
-
-                                        // Otherwise this user is not the submitter, but if they are a watcher,
-                                        // then grant access and break out of loop.
-                                        } else if (
-                                            db_value(
-                                                "SELECT COUNT(*)
-                                                FROM watchers
-                                                WHERE
-                                                    (
-                                                        (user_id = '" . USER_ID . "')
-                                                        OR ((email_address = '" . escape(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . "') AND (email_address != ''))
-                                                    )
-                                                    AND (page_id = '" . $comment['page_id'] . "')
-                                                    AND (item_id = '" . $submitted_form['id'] . "')
-                                                    AND (item_type = 'submitted_form')")
-                                            > 0
-                                        ) {
-                                            $attachment_access = true;
-                                            break;
-                                        }
-                                    }
-                                }
-
-                            // Otherwise submitter security is disabled,
-                            // so that means the visitor has access,
-                            // so break out of loop through comments.
-                            } else {
-                                $attachment_access = true;
-                                break;
-                            }
-
-                        // Otherwise the page is not a form item view,
-                        // so we know the visitor has view access, so grant access,
-                        // and break out of loop through comments.
-                        } else {
-                            $attachment_access = true;
-                            break;
-                        }
-                    }
-                }
-            }
-
-        // Otherwise if the file is a submitted form attachment
-        // (which it should always be if it is not a comment attachment),
-        // then check access in a different way.  Unlike comment attachments,
-        // submitted form attachments only belong to one submitted form.
-        } else if (
-            $submitted_form = db_item(
-                "SELECT
-                    page.page_id AS custom_form_page_id,
-                    page.page_folder AS custom_form_folder_id,
-                    form_fields.name AS attachment_field_name,
-                    form_fields.rss_field AS attachment_field_rss_field,
-                    forms.id,
-                    forms.user_id AS submitter_user_id,
-                    forms.form_editor_user_id
-                FROM form_data
-                LEFT JOIN forms ON form_data.form_id = forms.id
-                LEFT JOIN page ON forms.page_id = page.page_id
-                LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
-                WHERE form_data.file_id = '" . $file['id'] . "'")
-        ) {
-            // If the user has access to edit the submitted form, via the forms tab,
-            // then grant access to visitor to view attachment.
-            if (
-                (USER_LOGGED_IN == true)
-                && (USER_MANAGE_FORMS == true)
-                && (check_edit_access($submitted_form['custom_form_folder_id']) == true)
-            ) {
-                $attachment_access = true;
-
-            // Otherwise the user does not have access to edit submitted form,
-            // so check if the user has view access to a form list view or form item view,
-            // that shows the attachment.
-            } else {
-                // The form's RSS media field counts as printed by every view of the
-                // record: the software publishes that field's address as the record's
-                // picture (og:image, the feed's enclosure) wherever the record is shown.
-                $attachment_field_media = ((string) $submitted_form['attachment_field_rss_field'] === 'media');
-
-                // Get all form list views that might show the attachment.
-                $form_list_views = db_items(
-                    "SELECT
-                        page.page_id,
-                        form_list_view_pages.layout,
-                        form_list_view_pages.form_item_view_page_id,
-                        form_list_view_pages.viewer_filter,
-                        form_list_view_pages.viewer_filter_submitter,
-                        form_list_view_pages.viewer_filter_watcher,
-                        form_list_view_pages.viewer_filter_editor,
-                        page.page_folder AS folder_id
-                    FROM page
-                    LEFT JOIN form_list_view_pages ON page.page_id = form_list_view_pages.page_id
-                    WHERE
-                        (page.page_type = 'form list view')
-                        AND (form_list_view_pages.custom_form_page_id = '" . $submitted_form['custom_form_page_id'] . "')");
-
-                // Loop through the form list views in order to determine
-                // if they show the attachment.
-                foreach ($form_list_views as $form_list_view) {
-                    // Whether the list prints the attachment on a page the visitor
-                    // may view, and whether its viewer filter lets the visitor in.
-                    $list_prints = (
-                        ($attachment_field_media || (preg_match('/\^\^' . preg_quote($submitted_form['attachment_field_name'], '/') . '\^\^/i', $form_list_view['layout']) != 0))
-                        && (check_view_access($form_list_view['folder_id']) == true)
-                    );
-                    $list_viewer = false;
-
-                    if ($list_prints) {
-                        // If there is a viewer filter for the form list view
-                        // then determine if visitor has access to the submitted form
-                        // that the attachment belongs to.
-                        if ($form_list_view['viewer_filter'] == 1) {
-                            // If the visitor is logged in, then continue to check if he/she has access.
-                            if (USER_LOGGED_IN == true) {
-                                // If the editor filter is enabled, then check if visitor is the form editor.
-                                if (
-                                    ($form_list_view['viewer_filter_editor'] == 1)
-                                    && (USER_ID == $submitted_form['form_editor_user_id'])
-                                ) {
-                                    $list_viewer = true;
-                                }
-
-                                // If the submitter filter is enabled, then check if visitor is the submitter.
-                                if (($list_viewer == false) && ($form_list_view['viewer_filter_submitter'] == 1)) {
-                                    // If the visitor is the direct submitter of the form, then the list is for them.
-                                    if (USER_ID == $submitted_form['submitter_user_id']) {
-                                        $list_viewer = true;
-                                    } else {
-                                        $submitter_email_address = db_value(
-                                            "SELECT form_data.data
-                                            FROM form_data
-                                            LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
-                                            WHERE
-                                                (form_data.form_id = '" . $submitted_form['id'] . "')
-                                                AND (form_fields.contact_field = 'email_address')");
-
-                                        // If this user has the same e-mail address as the connect-to-contact e-mail address
-                                        // field value for this submitted form, then the list is for them.
-                                        if (pg_email_address_matches(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS), $submitter_email_address)) {
-                                            $list_viewer = true;
-                                        }
-                                    }
-                                }
-
-                                // If the watcher filter is enabled, then check if visitor is a watcher.
-                                if (($list_viewer == false) && ($form_list_view['viewer_filter_watcher'] == 1)) {
-                                    if (
-                                        db_value(
-                                            "SELECT COUNT(*)
-                                            FROM watchers
-                                            WHERE
-                                                (
-                                                    (user_id = '" . USER_ID . "')
-                                                    OR ((email_address = '" . escape(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . "') AND (email_address != ''))
-                                                )
-                                                AND (page_id = '" . $form_list_view['form_item_view_page_id'] . "')
-                                                AND (item_id = '" . $submitted_form['id'] . "')
-                                                AND (item_type = 'submitted_form')")
-                                        > 0
-                                    ) {
-                                        $list_viewer = true;
-                                    }
-                                }
-                            }
-
-                        // Otherwise there is no viewer filter, so the list is for every visitor.
-                        } else {
-                            $list_viewer = true;
-                        }
-
-                        // A record's file opens through the list when the list
-                        // shows the record.
-                        if ($list_viewer && get_file_classic_list_shows($form_list_view, $submitted_form)) {
-                            $attachment_access = true;
-                            break;
-                        }
-                    }
-
-                    // The form item view the list names shows a record by its
-                    // own rule. It is asked unless the list's viewer filter
-                    // kept the visitor out.
-                    if ((!$list_prints || $list_viewer) && $form_list_view['form_item_view_page_id']) {
-                        // Get various info for form item view.
-                        $form_item_view = db_item(
-                            "SELECT
-                                form_item_view_pages.page_id,
-                                form_item_view_pages.layout,
-                                form_item_view_pages.submitter_security,
-                                page.page_folder AS folder_id
-                            FROM form_item_view_pages
-                            LEFT JOIN page ON form_item_view_pages.page_id = page.page_id
-                            WHERE
-                                (form_item_view_pages.page_id = '" . $form_list_view['form_item_view_page_id'] . "')
-                                AND (form_item_view_pages.collection = 'a')");
-
-                        // If the item view page still exists (form_item_view_page_id
-                        // is not cleared when the page is deleted, and a missing
-                        // folder would read as public), and the layout contains a
-                        // variable for the attachment field, and the visitor has
-                        // view access to the form item view, then continue to check
-                        // if the visitor should have access to view attachment.
-                        if (
-                            is_array($form_item_view)
-                            && ($form_item_view['folder_id'] !== null)
-                            && ($attachment_field_media || (preg_match('/\^\^' . preg_quote($submitted_form['attachment_field_name'], '/') . '\^\^/i', $form_item_view['layout']) != 0))
-                            && (check_view_access($form_item_view['folder_id']) == true)
-                        ) {
-                            // If submitter security is enabled for the form item view,
-                            // then check if the viewer is authorized to view the
-                            // submitted form for the attachment.
-                            if ($form_item_view['submitter_security'] == 1) {
-                                // If this visitor is logged in, then continue to check if visitor has view access.
-                                if (USER_LOGGED_IN == true) {
-                                    // If the user is the form editor for this submitted form,
-                                    // or is the submitter by direct user id connection,
-                                    // then the user has view access.
-                                    if (
-                                        (USER_ID == $submitted_form['form_editor_user_id'])
-                                        || (USER_ID == $submitted_form['submitter_user_id'])
-                                    ) {
-                                        $attachment_access = true;
-                                        break;
-
-                                    // Otherwise this user does not have access through those ways
-                                    // so check if user has access in other ways.
-                                    } else {
-                                        $submitter_email_address = db_value(
-                                            "SELECT form_data.data
-                                            FROM form_data
-                                            LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
-                                            WHERE
-                                                (form_data.form_id = '" . $submitted_form['id'] . "')
-                                                AND (form_fields.contact_field = 'email_address')");
-
-                                        // If this user has the same e-mail address as the connect-to-contact e-mail address
-                                        // field value for this submitted form, then the user has view access.
-                                        if (pg_email_address_matches(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS), $submitter_email_address)) {
-                                            $attachment_access = true;
-                                            break;
-
-                                        // Otherwise this user is not the submitter, but if they are a watcher,
-                                        // then grant access and break out of loop.
-                                        } else if (
-                                            db_value(
-                                                "SELECT COUNT(*)
-                                                FROM watchers
-                                                WHERE
-                                                    (
-                                                        (user_id = '" . USER_ID . "')
-                                                        OR ((email_address = '" . escape(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . "') AND (email_address != ''))
-                                                    )
-                                                    AND (page_id = '" . $form_item_view['page_id'] . "')
-                                                    AND (item_id = '" . $submitted_form['id'] . "')
-                                                    AND (item_type = 'submitted_form')")
-                                            > 0
-                                        ) {
-                                            $attachment_access = true;
-                                            break;
-                                        }
-                                    }
-                                }
-
-                            // Otherwise submitter security is disabled,
-                            // so that means the visitor has access,
-                            // so break out of loop through form list views.
-                            } else {
-                                $attachment_access = true;
-                                break;
-                            }
-                        }
-                    }
-                }
-
-                // A page built in the visual editor shows a record through a
-                // form widget, which the classic pages above know nothing
-                // of: a public record view or list printing this field, on a
-                // page the visitor may view, for a record its filters let
-                // through. Loaded only here, where the file would otherwise
-                // be refused.
-                if ($attachment_access == false) {
-                    if (!defined('PG_GET_FILE')) {
-                        define('PG_GET_FILE', true);
-                    }
-
-                    require_once(dirname(__FILE__) . '/includes/record_files.php');
-
-                    $attachment_access = pg_record_file_designed_access(
-                        $submitted_form['custom_form_page_id'],
-                        $submitted_form['id'],
-                        $submitted_form['attachment_field_name']
-                    );
-
-                    $designed_attachment = $attachment_access;
-                }
-            }
+    case 'private':
+        if (!$file_open['signed_in']) {
+            get_file_sign_in_redirect('index.php');
         }
-    }
 
-    // A page may show the record to its sender alone.
-    if (($attachment_access == false) && (USER_LOGGED_IN == true) && get_file_own_record($file['id'])) {
-        $attachment_access = true;
-    }
+        log_activity(pg_log_lang(array('string' => 'access denied to private file ({var:1})', 'vars' => array($file['name']))), $_SESSION['sessionusername']);
+        output_error(get_file_ended_message('refused', $file['folder_id'], 'Sorry, you do not have access to view this file.'), 403);
+        break;
 
-    // If the visitor does not have access to the attachment, then deal with that.
-    if ($attachment_access == false) {
+    // The registration entrance, with the guest option.
+    case 'guest':
+        get_file_sign_in_redirect('registration_entrance.php?allow_guest=true');
+        break;
+
+    case 'registration':
+        get_file_sign_in_redirect('registration_entrance.php');
+        break;
+
+    case 'membership':
+        get_file_sign_in_redirect('membership_entrance.php');
+        break;
+
+    case 'membership_none':
+        // get member ID label for error message
+        $query = "SELECT member_id_label FROM config";
+        $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
+        $row = mysqli_fetch_assoc($result);
+        $member_id_label = $row['member_id_label'];
+
+        output_error(get_file_text(array('string' => 'Sorry, the file that you requested requires membership. Your {var:1} could not be found. You can view your membership status in your account area. Please contact us for more information.', 'vars' => array($member_id_label))), 403);
+        break;
+
+    case 'membership_ended':
+        output_error(get_file_ended_message('membership', $file['folder_id'], 'Sorry, the file that you requested requires membership. Your membership could not be verified.  You can view your membership status in your account area. Please contact us for more information.'), 403);
+        break;
+
+    default:
         // A picture the record no longer shows, which only its History holds:
         // the visitor is sent on to the one it shows now, if everyone may
         // open that one. Temporary, as it may be replaced again.
@@ -1189,17 +335,12 @@ if (($file['attachment'] == 1) && ($product_form_upload === false) && ($voluntee
         }
 
         // If the visitor is not logged in, then forward visitor to login/register screen.
-        if (USER_LOGGED_IN == false) {
+        if (!$file_open['signed_in']) {
             get_file_sign_in_redirect('registration_entrance.php');
-
-        // Otherwise the visitor is logged in, so we know the visitor
-        // should not have access, so log activity and output error.
-        } else {
-            log_activity(pg_log_lang(array('string' => 'access denied to file attachment ({var:1})', 'vars' => array($file['name']))), $_SESSION['sessionusername']);
-
-            output_error(get_file_text('Sorry, you do not have access to view this file attachment.'), 403);
         }
-    }
+
+        log_activity(pg_log_lang(array('string' => 'access denied to file attachment ({var:1})', 'vars' => array($file['name']))), $_SESSION['sessionusername']);
+        output_error(get_file_text('Sorry, you do not have access to view this file attachment.'), 403);
 }
 
 // The visitor may open the file: a short link that led here counts the visit,
@@ -2169,43 +1310,6 @@ function initialize_user()
         define('USER_LOGGED_IN', FALSE);
         define('USER_ID', '');
     }
-}
-
-// Whether the signed-in visitor sent this file with a record of theirs that a
-// page shows them (pg_record_file_own_access()). Asked only where the file
-// would otherwise be refused, so the rule is loaded only there.
-function get_file_own_record($file_id)
-{
-    if (!defined('PG_GET_FILE')) {
-        define('PG_GET_FILE', true);
-    }
-
-    require_once(dirname(__FILE__) . '/includes/record_files.php');
-
-    return pg_record_file_own_access($file_id, (int) USER_ID);
-}
-
-// Whether a classic form list view shows the record a file was sent with to
-// this visitor (pg_record_file_classic_list_shows()); its viewer filter is
-// checked by the caller.
-function get_file_classic_list_shows($form_list_view, $submitted_form)
-{
-    if (!defined('PG_GET_FILE')) {
-        define('PG_GET_FILE', true);
-    }
-
-    require_once(dirname(__FILE__) . '/includes/record_files.php');
-
-    $viewer = array();
-
-    if (USER_LOGGED_IN == true) {
-        $viewer = array(
-            'username' => (string) ($_SESSION['sessionusername'] ?? ''),
-            'email_address' => pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS),
-        );
-    }
-
-    return pg_record_file_classic_list_shows($form_list_view, $submitted_form['custom_form_page_id'], $submitted_form['id'], $viewer);
 }
 
 /**

@@ -171,7 +171,7 @@ function pg_design_ai_attach_file_line($file)
 
 /**
  * The files among picker items a request may carry: not the signing key,
- * not a team chat attachment the person may not open (get_file.php's rule).
+ * none the person may not open (pg_file_open()).
  *
  * @param array[] $items picker items
  * @param array   $user
@@ -179,8 +179,8 @@ function pg_design_ai_attach_file_line($file)
  */
 function pg_design_ai_attach_allowed_items($items, $user)
 {
-    $refused = function_exists('pg_chat_attachment_refused_ids')
-        ? pg_chat_attachment_refused_ids(array_map(function ($item) { return (int) ($item['id'] ?? 0); }, (array) $items), $user)
+    $refused = function_exists('pg_files_refused_ids')
+        ? pg_files_refused_ids(array_map(function ($item) { return (int) ($item['id'] ?? 0); }, (array) $items), $user)
         : array();
 
     return array_values(array_filter((array) $items, function ($item) use ($refused) {

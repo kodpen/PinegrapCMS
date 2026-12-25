@@ -152,6 +152,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/custom_form_steps.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/custom_form_outputs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/signature.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/files.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_open.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_copy_gate.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/explorer_side.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/cron.php');

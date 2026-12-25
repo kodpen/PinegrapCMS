@@ -655,10 +655,10 @@ function pg_rec_edit_picture_refusal($value)
         return lang('Please choose an image (JPG, PNG, GIF or WebP).');
     }
 
-    $file = db_item("SELECT name, folder, attachment, design FROM files WHERE id = '" . (int) $value . "' LIMIT 1");
+    $file = db_item("SELECT id, name, folder, attachment, design FROM files WHERE id = '" . (int) $value . "' LIMIT 1");
 
     if (
-        !pg_rec_edit_picture_file_ok($file, $file && pg_folder_binned((int) $file['folder']), $file && (pg_file_chat_conversations((int) $value) !== array()))
+        !pg_rec_edit_picture_file_ok($file, $file && pg_folder_binned((int) $file['folder']), $file && (pg_files_beyond_folder(array($file)) !== array()))
         || !check_view_access((int) $file['folder'])
     ) {
         return lang('Please choose an image (JPG, PNG, GIF or WebP).');
@@ -671,16 +671,17 @@ function pg_rec_edit_picture_refusal($value)
  * Whether a files row may be a record's picture, by the pickers' rule
  * (pg_picker_files_where()): an image name, in a folder, not an attachment
  * (another record's form upload, a volunteer document), not a design file,
- * not in the Recycle Bin (purged with it) and not a team chat attachment.
+ * not in the Recycle Bin (purged with it) and not one that belongs to
+ * something beside its folder, as a team chat's does.
  * A file id can be sent by hand, so the save asks what "Choose a
  * picture…" would offer. Pure.
  *
  * @param array|null $file    files row: name, folder, attachment, design
  * @param bool       $binned  its folder is in the Recycle Bin
- * @param bool       $chat    a panel team chat message carries it
+ * @param bool       $beyond  pg_files_beyond_folder() names it
  * @return bool
  */
-function pg_rec_edit_picture_file_ok($file, $binned, $chat)
+function pg_rec_edit_picture_file_ok($file, $binned, $beyond)
 {
     return is_array($file)
         && pg_coll_image_name_ok((string) ($file['name'] ?? ''))
@@ -688,7 +689,7 @@ function pg_rec_edit_picture_file_ok($file, $binned, $chat)
         && empty($file['attachment'])
         && empty($file['design'])
         && !$binned
-        && !$chat;
+        && !$beyond;
 }
 
 /**
