@@ -816,6 +816,7 @@ function ws_fold($text)
  * "yanit" missed "yanıt". The plain LIKE stays (it keeps the collation's ş/s
  * folding); a word with an i letter adds the column with İ and ı replaced by
  * i (REPLACE is case-sensitive, I already equals i) against the folded word.
+ * A word with ß or ss is looked for in both spellings.
  * The scan is the same, a '%…%' pattern uses no index either way.
  *
  * @param string      $column  a column name the caller wrote, never input
@@ -832,13 +833,17 @@ function ws_text_like_sql($column, $query, $charset = null)
         $charset = function_exists('pg_list_search_connection_charset') ? pg_list_search_connection_charset() : '';
     }
 
-    $sql = $column . " LIKE '%" . e(escape_like($query)) . "%'";
+    $any = array();
 
-    if (in_array($charset, array('utf8', 'utf8mb4'), true) && preg_match('/[iIıİ]/u', $query)) {
-        $sql .= " OR REPLACE(REPLACE(CONVERT(" . $column . ' USING ' . $charset . "), 'İ', 'i'), 'ı', 'i') LIKE '%" . e(escape_like(ws_fold($query))) . "%'";
+    foreach (pg_list_search_spellings($query) as $spelling) {
+        $any[] = $column . " LIKE '%" . e(escape_like($spelling)) . "%'";
+
+        if (in_array($charset, array('utf8', 'utf8mb4'), true) && preg_match('/[iIıİ]/u', $spelling)) {
+            $any[] = "REPLACE(REPLACE(CONVERT(" . $column . ' USING ' . $charset . "), 'İ', 'i'), 'ı', 'i') LIKE '%" . e(escape_like(ws_fold($spelling))) . "%'";
+        }
     }
 
-    return '(' . $sql . ')';
+    return '(' . implode(' OR ', $any) . ')';
 }
 
 /**
@@ -1093,6 +1098,26 @@ function ws_weekday_number($word)
     );
 
     return $days[$word] ?? 0;
+}
+
+/**
+ * The day "next Monday" (gelecek / önümüzdeki pazartesi) names, for the word
+ * after "next": the first such weekday after today, never today itself, as a
+ * weekday alone is. Pure.
+ *
+ * @param string $word  the word after "next"
+ * @param string $today Y-m-d
+ * @return string Y-m-d, or '' when the word is no weekday
+ */
+function ws_parse_next_weekday($word, $today)
+{
+    $bare = (string) preg_replace('/[\'’]\p{L}{1,4}$/u', '', rtrim((string) $word, '.,;'));
+
+    if ((ws_weekday_number(ws_lower($bare)) === 0) && (ws_weekday_number(mb_strtolower($bare, 'UTF-8')) === 0)) {
+        return '';
+    }
+
+    return ws_parse_date_word($word, date('Y-m-d', strtotime($today . ' 12:00:00 +1 day')));
 }
 
 /**
@@ -1484,6 +1509,15 @@ function ws_command_parse_task($text, $today = null)
         // like "haftaya".
         if (($next !== '') && in_array($folded, array('next', 'gelecek', 'onumuzdeki'), true) && in_array(ws_command_fold(rtrim($next, '.,;')), array('week', 'hafta'), true)) {
             $dates[] = ws_parse_date_word('haftaya', $today);
+            $i++;
+            continue;
+        }
+
+        // "next Monday", "gelecek pazartesi": the coming one, not today.
+        $next_weekday = (($next !== '') && in_array($folded, array('next', 'gelecek', 'onumuzdeki'), true)) ? ws_parse_next_weekday($next, $today) : '';
+
+        if ($next_weekday !== '') {
+            $dates[] = $next_weekday;
             $i++;
             continue;
         }
@@ -2074,8 +2108,8 @@ function ws_command_run_postpone($viewer, $channel, $rest)
 /**
  * The new due date /postpone reads: the first day in the text, "+2d" from
  * the old due date (from today without one), any other day word from
- * today, and "next week" (gelecek / önümüzdeki hafta) as seven days on, as
- * /task reads it. Pure.
+ * today, "next week" (gelecek / önümüzdeki hafta) as seven days on and "next
+ * Monday" as the coming one, as /task reads them. Pure.
  *
  * @param string $text  the line after the task
  * @param string $due   the task's due date as Y-m-d, '' for none
@@ -2093,6 +2127,12 @@ function ws_command_postpone_due($text, $due, $today)
 
         if (in_array(ws_command_fold($word), array('next', 'gelecek', 'onumuzdeki'), true) && in_array($next, array('week', 'hafta'), true)) {
             return ws_parse_date_word('haftaya', $today);
+        }
+
+        $next_weekday = in_array(ws_command_fold($word), array('next', 'gelecek', 'onumuzdeki'), true) ? ws_parse_next_weekday($words[$i + 1] ?? '', $today) : '';
+
+        if ($next_weekday !== '') {
+            return $next_weekday;
         }
 
         // A relative day moves the old due date; an absolute one is read

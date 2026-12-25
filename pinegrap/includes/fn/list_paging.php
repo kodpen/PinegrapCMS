@@ -286,6 +286,21 @@ function pg_list_search_fold($text)
 }
 
 /**
+ * A search word as it may be written: with ß as ss and with ss as ß. The
+ * collation holds ß = ss for two whole values, but LIKE compares letter by
+ * letter, so "WEISSGERBER" never found "Weißgerber". Pure.
+ *
+ * @param string $term
+ * @return string[] the word as typed first
+ */
+function pg_list_search_spellings($term)
+{
+    $term = (string) $term;
+
+    return array_values(array_unique(array($term, str_replace(array('ß', 'ẞ'), 'ss', $term), (string) preg_replace('/ẞ|ss/iu', 'ß', $term))));
+}
+
+/**
  * Text with its marks stripped for a list search's label match: Ş is S, é
  * is e, İ is I (ı has no mark and stays). The columns are searched under the
  * connection's accent-insensitive collation and a list printed whole strips
@@ -776,8 +791,10 @@ function pg_list_search_where($terms, $columns, $labels = array(), $turkish = nu
             // "Yıldız". The plain LIKE stays: turkish_ci alone loses the ş/s and
             // ç/c folding and finds "iPhone" for "IPHONE" no more. CONVERT, not
             // COLLATE alone, so a numeric or utf8 (mb3) expression takes it too.
-            $alternatives[] = $column . ' LIKE ?';
-            $params[] = pg_list_like_pattern($column_term);
+            foreach ($plain ? pg_list_search_spellings($column_term) : array($column_term) as $spelling) {
+                $alternatives[] = $column . ' LIKE ?';
+                $params[] = pg_list_like_pattern($spelling);
+            }
 
             if ($plain && ($address !== '') && ((strpos($address, '@') !== false) || (stripos($column, 'mail') !== false))) {
                 $alternatives[] = $column . ' LIKE ?';

@@ -3257,6 +3257,7 @@
     "{var:1} was edited successfully": "{var:1} başarıyla düzenlendi",
     "{var:1} was emptied by somebody else while this form was open. Save again to put your text there.": "{var:1}, bu form açıkken başkası tarafından boşaltıldı. Metninizi yazmak için yeniden kaydedin.",
     "{var:1} was given back to the buyer another way, so it was not taken out of a till automatically. Record which till or bank it left.": "{var:1} alıcıya başka bir yolla geri verildi, bu yüzden kasadan otomatik olarak çıkılmadı. Paranın hangi kasa veya bankadan çıktığını kaydedin.",
+    "{var:1} was given back with a return invoice: {var:2}": "İade faturasıyla geri alınan süre: {var:1} ({var:2})",
     "{var:1} was given the job; the box waits for it.": "İş {var:1} asistanına verildi; kutu işi bekliyor.",
     "{var:1} was left as it is: {var:2}": "{var:1} olduğu gibi bırakıldı: {var:2}",
     "{var:1} was left on MyISAM: {var:2}": "{var:1} MyISAM'da bırakıldı: {var:2}",
