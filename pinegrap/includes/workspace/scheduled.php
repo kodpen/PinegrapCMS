@@ -2641,6 +2641,14 @@ function ws_scheduled_rule_text($viewer, $rule)
                 return lang('When something happens that this site no longer tells');
             }
 
+            // The form or the contact group it waits for is named to an
+            // application by the scope that reads it, as in the choices.
+            $kind = ((int) ($rule['page_id'] ?? 0) > 0) ? 'form_page' : (((string) ($rule['status'] ?? '') !== '') ? ws_change_event_filter_kind($info['filter']) : '');
+
+            if (($kind !== '') && !ws_change_kind_read($kind, $viewer['record_scopes'] ?? null)) {
+                return lang(array('string' => '{var:1}: {var:2}', 'vars' => array((string) $info['when'], lang('A record'))));
+            }
+
             if ((int) ($rule['page_id'] ?? 0) > 0) {
                 $forms = ws_events_forms();
 

@@ -2,10 +2,12 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The two answers of tests/workspace_answers_record_names_test.php that are
- * read from the database: a request (ws_api_claude_request_present()) and an
- * assistant's job (ws_assist_api_job_answer()), each for a person and for
- * each set of scopes asked. Loaded by app_record_names_run.php, which has
+ * The answers of tests/workspace_answers_record_names_test.php that are read
+ * from the database: a request (ws_api_claude_request_present()) and its
+ * brief (ws_agent_brief(), ws_ai_briefing()), an assistant's job
+ * (ws_assist_api_job_answer()), its record in the run view, its work card and
+ * its log lines, and how a flow starts (ws_flow_start_text()), each for a
+ * person and for each set of scopes asked. Loaded by app_record_names_run.php, which has
  * the database and the tags.
  *
  * @author      Erdal Güral (Kodpen)
@@ -83,6 +85,11 @@ function pg_folder_edit_access($folder, $user_id, $role)
 	return ($role < 3) || (bool) db_value("SELECT aclfolder_folder FROM aclfolder WHERE aclfolder_user = " . (int) $user_id . " AND aclfolder_folder = " . (int) $folder);
 }
 
+function pg_folder_access_tree()
+{
+	return array('rows' => array(3 => array('folder_parent' => 0)));
+}
+
 function ws_person_name($id)
 {
 	return 'Ada';
@@ -129,7 +136,7 @@ function ws_change_viewer_for_id($id)
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ws_task_bin.php');
 
-foreach (array('api_resources', 'api_claude', 'api_assist_jobs', 'assist_jobs', 'assist_record', 'assist_card', 'delegation', 'tasks', 'task_work', 'claude', 'personal_plan_mail', 'agent_tiers') as $file) {
+foreach (array('flow_assist_box', 'assist_site', 'assist_areas', 'assist_list', 'assist_outside', 'api_resources', 'api_claude', 'api_assist_jobs', 'assist_jobs', 'assist_record', 'assist_card', 'assist_deciders', 'assist_answers', 'assist_second', 'assist_notes', 'assist_diff', 'delegation', 'tasks', 'task_work', 'claude', 'personal_plan_mail', 'agent_tiers') as $file) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php');
 }
 
@@ -147,9 +154,207 @@ define('PG_DESIGN_AI_SITE', '*site');
 define('PATH', '/');
 define('SOFTWARE_DIRECTORY', 'pinegrap');
 
+// What the briefs say beside the task, which no test here reads.
+foreach (array('ws_ai_moment_line' => 'now', 'ws_ai_team_text' => 'people', 'ws_claude_task_made_told' => '', 'ws_ai_request_language' => 'English',
+	'ws_agent_instructions_brief_line_for' => '', 'ws_agent_report_brief_line' => '') as $function => $said) {
+	if (!function_exists($function)) {
+		eval('function ' . $function . '() { return ' . var_export($said, true) . '; }');
+	}
+}
+
+foreach (array('ws_ai_briefing_people_parts', 'ws_ai_memory_parts', 'ws_brief_people_parts', 'ws_ai_task_files_told', 'ws_ai_briefing_head', 'ws_agent_brief_tool_lines',
+	'ws_agent_waited_messages', 'ws_file_group_brief_lines', 'ws_agent_loop_guard_lines', 'ws_assist_job_settings', 'ws_ai_briefing_rules') as $function) {
+	if (!function_exists($function)) {
+		eval('function ' . $function . '() { return array(); }');
+	}
+}
+
+// The starts a flow is read with here.
+function ws_events_catalog()
+{
+	return array(
+		'form.submitted'       => array('label' => 'A form is submitted', 'when' => 'When a form is submitted', 'filter' => 'page'),
+		'contact_group.joined' => array('label' => 'A contact joins a contact group', 'when' => 'When a contact joins a contact group', 'filter' => 'group'),
+	);
+}
+
+function ws_events_forms()
+{
+	return array(4 => 'Complaints');
+}
+
+function ws_flow_event_takes_untracked()
+{
+	return false;
+}
+
+function ws_flow_anchor_kinds()
+{
+	return array('event' => array('label' => 'When something happens'));
+}
+
+function ws_flow_anchor_normalize($kind, $config)
+{
+	return $config;
+}
+
+function ws_flow_anchor_rule($kind, $config)
+{
+	return array('type' => $kind) + $config;
+}
+
+function ws_ai_cards_load()
+{
+}
+
+function ws_ai_channel_context()
+{
+	return '';
+}
+
+function ws_ai_agent_place($kind, $name, $number = '')
+{
+	return 'Asked on the ' . $kind . ' ' . $number;
+}
+
+function ws_ai_briefing_text($parts, $language)
+{
+	return implode("\n", $parts);
+}
+
+function pg_ai_data_block($name, $text)
+{
+	return $text;
+}
+
+function ws_agent_wake_of($row)
+{
+	return null;
+}
+
+function ws_agent_waited_row($row)
+{
+	return $row;
+}
+
+function ws_agents_shown()
+{
+	return array_column(db_items('SELECT * FROM ws_agents'), null, 'id');
+}
+
+function ws_agent_assistants()
+{
+	return array('agent:3' => array('key' => 'agent:3', 'name' => 'Helper', 'handle' => '@helper', 'agent_id' => 3, 'delegate' => false));
+}
+
+function ws_agent_reach_row($channel, $agent_id)
+{
+	return ((int) $channel['id'] === 1) ? array('allowed' => 1) : null;
+}
+
+function ws_agent_reach_rows($channel)
+{
+	return array();
+}
+
+function ws_agent_request_value($agent)
+{
+	return 'agent:' . (int) $agent['id'];
+}
+
+function ws_channel_agent_row()
+{
+	return null;
+}
+
+function ws_agent_request_asker_app()
+{
+	return null;
+}
+
+foreach (array('ws_agent_brief', 'ws_agent_brief_task_lines', 'ws_agent_brief_who_wakes_lines', 'ws_agent_brief_followed', 'ws_agent_brief_assistants') as $function) {
+	preg_match('/^function ' . $function . '\(.*?^}$/ms', file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/agent_queue.php'), $code);
+	eval($code[0]);
+}
+
+foreach (array('ai' => array('ws_ai_briefing'), 'api_agent_requests' => array('ws_api_agent_request_or_404'), 'flow_runs' => array('ws_flow_run_steps', 'ws_flow_trigger_node'),
+	'flows' => array('ws_flow_start_text', 'ws_flow_start_rule'), 'scheduled' => array('ws_scheduled_rule_text')) as $file => $functions) {
+	foreach ($functions as $function) {
+		if (!function_exists($function)) {
+			preg_match('/^function ' . $function . '\(.*?^}$/ms', file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php'), $code);
+			eval($code[0]);
+		}
+	}
+}
+
+// Taken one by one from files that bring more than a read needs.
+foreach (array(
+	'ws_flow_run_access' => 'workspace/flow_runs',
+	'ws_flow_run_for' => 'workspace/flow_runs',
+	'ws_agent_everyone_wakes_no_agent_line' => 'workspace/agent_queue',
+	'ws_flow_kinds' => 'workspace/flows',
+	'ws_flow_run' => 'workspace/flow_runs',
+	'ws_flows_ready' => 'workspace/flows',
+	'ws_flow' => 'workspace/flows',
+	'ws_flow_text' => 'workspace/flows',
+	'ws_flow_lines' => 'workspace/flows',
+) as $function => $file) {
+	if (!function_exists($function)) {
+		preg_match('/^function ' . $function . '\(.*?^}$/ms', file_get_contents(PG_FUNCTIONS_DIR . '/includes/' . $file . '.php'), $code);
+		eval($code[0]);
+	}
+}
+
+define('URL_SCHEME', 'https://');
+define('HOSTNAME_SETTING', 'example.com');
+
+// The brief of a request, as its assistant is given it; '' when refused.
+function answers_record_names_brief($row, $scopes)
+{
+	if ((string) $row['agent'] === 'claude') {
+		return ws_ai_briefing($row, ws_api_reader(ws_ai_viewer((int) $row['requested_by'])), 'claude')['text'];
+	}
+
+	return ws_agent_brief(array('id' => 3, 'name' => 'Helper', 'handle' => 'helper'), $row, (array) $scopes);
+}
+
 function answers_record_names_run($ask)
 {
 	$out = array();
+	$run = array('id' => 1, 'flow_id' => 1, 'access' => 'edit');
+	$graph = array('nodes' => array(array('id' => 'job', 'kind' => 'assist', 'config' => array())));
+
+	// What the panel draws of the job, how a flow starts, and the briefs.
+	foreach ($ask['readers'] as $name => $reader) {
+		answers_record_names_caller($reader['scopes']);
+		$viewer = ws_api_reader($reader['viewer']);
+		$before = count(db::$asked);
+		$out[$name]['run_view'] = ws_assist_records_of_run($viewer, $run, $graph)[0]['record']['lines'];
+		$out[$name]['run_view_queries'] = count(db::$asked) - $before;
+		$before = count(db::$asked);
+		$out[$name]['card'] = ws_assist_cards_map($viewer, array(1), array())[1]['html'];
+		$out[$name]['card_queries'] = count(db::$asked) - $before;
+		$out[$name]['looked'] = ws_assist_diff_looked(ws_assist_lines_as_read($viewer, ws_assist_log_lines((string) ws_assist_job(1)['log'])), 1, array());
+
+		foreach ($ask['starts'] as $start => $config) {
+			$out[$name]['starts'][$start] = ws_flow_start_text($viewer, array('nodes' => array(array('id' => 'start', 'kind' => 'event', 'config' => $config)), 'edges' => array()), function () {
+				return true;
+			});
+		}
+
+		foreach (db_items('SELECT * FROM ws_ai_requests WHERE task_id > 0 ORDER BY id') as $row) {
+			$out[$name]['briefs'][(int) $row['id']] = answers_record_names_brief($row, $reader['scopes']);
+		}
+	}
+
+	// A request is its own assistant's to read.
+	foreach (array(3, 4) as $agent_id) {
+		try {
+			$out['of_agent'][$agent_id] = (int) ws_api_agent_request_or_404(array('id' => $agent_id), 21)['id'];
+		} catch (AnswersRecordNamesAnswer $given) {
+			$out['of_agent'][$agent_id] = $given->data;
+		}
+	}
 
 	// With the job's own token last: a call carries it to its end.
 	foreach (array('requests', 'jobs', 'own') as $answer) {

@@ -656,6 +656,49 @@ function ws_task_run_may_read($is_agent, $agent_problem, $has_channel, $channel_
 }
 
 /**
+ * The task a request gives the assistant it is addressed to: what the task
+ * block of the request and its brief both read. Handing the task over, or
+ * asking on it, is the permission, for that task and that assistant alone,
+ * whatever the scopes of its application. It is given while the request is
+ * open, the person who asked sees the task, and the task is in no channel or
+ * in one that still lets the assistant be asked (ws_task_run_may_read()).
+ * Whose request it is, is the caller's to know: each reads only its own.
+ *
+ * @param array|null $asker
+ * @param array      $row   ws_ai_requests, with task_id
+ * @return array context (ws_task_delegation_context(), null when nothing is
+ *               given), error (why, '' when it is given)
+ */
+function ws_task_run_given($asker, $row)
+{
+    $none = function ($error) {
+        return array('context' => null, 'error' => $error);
+    };
+
+    if (!ws_delegation_status_open($row['status'] ?? '')) {
+        return $none(lang('This request is already closed.'));
+    }
+
+    $context = is_array($asker) ? ws_task_delegation_context($asker, $row) : null;
+
+    if (!$context) {
+        return $none(lang('The task could not be found, or the person who asked may no longer see it.'));
+    }
+
+    $task = $context['task'];
+    $agent = (string) ($row['agent'] ?? '');
+    $is_agent = ws_assistant_is_agent($agent);
+    $channel = ((int) $task['channel_id'] > 0) ? ws_channel($task['channel_id']) : null;
+    $problem = $is_agent ? ws_agent_task_problem($agent, $task) : '';
+
+    if (!ws_task_run_may_read($is_agent, $problem, (bool) $channel, !$is_agent && $channel && ws_claude_channel_allowed($channel))) {
+        return $none($is_agent ? $problem : lang('Claude may not be asked in the channel of this task.'));
+    }
+
+    return array('context' => $context, 'error' => '');
+}
+
+/**
  * An instruction as it is kept: one block of text, tags as tokens, cut to
  * the length a run takes.
  *

@@ -163,7 +163,7 @@ function form_reply_test_classes()
 		'includes/migrations/2026.11.0.php'              => 'recount',
 		'includes/notifications.php'                     => 'by_id',
 		'includes/record_files.php'                      => 'attachments',
-		'includes/workspace/api_assist_jobs.php'         => 'by_id',
+		'includes/workspace/assist_names.php'            => 'by_id',
 		'includes/workspace/assist_upkeep.php'           => 'leaves_out',
 		'includes/workspace/change_open.php'             => 'by_id',
 		'includes/workspace/scheduled.php'               => 'waiting',
