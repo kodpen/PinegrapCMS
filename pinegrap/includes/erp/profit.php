@@ -425,13 +425,18 @@ function erp_profit_blank()
 }
 
 /**
- * Work out the derived figures of one set.
+ * Work out the derived figures of one set. The cost of the goods, a unit cost
+ * times a quantity, is added up exact and rounded here once: a currency
+ * without decimals shows none.
  *
  * @param array $figures
+ * @param int   $unit     the base currency's smallest unit (erp_home_unit())
  * @return array
  */
-function erp_profit_finish($figures)
+function erp_profit_finish($figures, $unit = 1)
 {
+    $figures['cogs'] = pg_round_to_step($figures['cogs'], $unit);
+    $figures['cogs_estimated'] = pg_round_to_step($figures['cogs_estimated'], $unit);
     $figures['revenue'] = $figures['sales'] + $figures['order_sales'] - $figures['returns'];
     $figures['gross'] = $figures['revenue'] - $figures['cogs'] - $figures['goods_lost'];
     $figures['net'] = $figures['gross'] - $figures['purchase_costs'] - $figures['expenses'] - $figures['given_up']
@@ -1228,11 +1233,13 @@ function erp_profit_report($from, $to, $options = array())
         }
     }
 
+    $unit = erp_home_unit();
+
     foreach ($months as $key => $figures) {
-        $months[$key] = erp_profit_finish($figures);
+        $months[$key] = erp_profit_finish($figures, $unit);
     }
 
-    $totals = erp_profit_finish($totals);
+    $totals = erp_profit_finish($totals, $unit);
 
     // Names of the products.
     $names = array();
@@ -1247,7 +1254,8 @@ function erp_profit_report($from, $to, $options = array())
         $products[$key]['name'] = ($key === 0)
             ? lang('Lines without a product (services, shipping)')
             : (isset($names[$key]) ? (((string) $names[$key]['short_description'] !== '') ? (string) $names[$key]['short_description'] : (string) $names[$key]['name']) : ('#' . $key));
-        $products[$key]['profit'] = $product['revenue'] - $product['cost'];
+        $products[$key]['cost'] = pg_round_to_step($product['cost'], $unit);
+        $products[$key]['profit'] = $product['revenue'] - $products[$key]['cost'];
         $products[$key]['margin'] = erp_profit_margin($products[$key]['profit'], $product['revenue']);
     }
 
@@ -1262,7 +1270,8 @@ function erp_profit_report($from, $to, $options = array())
 
     foreach ($accounts as $key => $account) {
         $accounts[$key]['documents'] = count($account['documents']);
-        $accounts[$key]['profit'] = $account['revenue'] - $account['cost'];
+        $accounts[$key]['cost'] = pg_round_to_step($account['cost'], $unit);
+        $accounts[$key]['profit'] = $account['revenue'] - $accounts[$key]['cost'];
         $accounts[$key]['margin'] = erp_profit_margin($accounts[$key]['profit'], $account['revenue']);
 
         if ($accounts[$key]['title'] === '') {

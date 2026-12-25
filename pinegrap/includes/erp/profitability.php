@@ -298,6 +298,22 @@ function erp_profitability_totals($groups)
 }
 
 /**
+ * Each row's figures as they are printed (erp_order_profit_whole()). Pure.
+ *
+ * @param array[] $rows  groups, or the totals by channel
+ * @param int     $unit
+ * @return array[]
+ */
+function erp_profitability_whole($rows, $unit)
+{
+    foreach ((array) $rows as $key => $row) {
+        $rows[$key] = erp_order_profit_whole($row, $unit);
+    }
+
+    return $rows;
+}
+
+/**
  * A channel's name: the web store, or a marketplace account by its name.
  *
  * @param string $channel   web, or marketplace:<account id>
@@ -726,12 +742,15 @@ function erp_profitability_settings_save($post, $user_id)
  *
  * @param string $from     Y-m-d
  * @param string $to       Y-m-d
- * @param string $channel  '' for all, web or marketplace:<id>
+ * @param string   $channel  '' for all, web or marketplace:<id>
+ * @param int|null $unit     what the figures are rounded to, 1 for exact ones;
+ *                           the base currency's smallest unit when null
  * @return array ['groups', 'totals', 'orders', 'capped', 'products' => id => [title, sku],
  *                'uncomputed' => finished orders of the period with no profit row yet]
  */
-function erp_profitability_report($from, $to, $channel = '')
+function erp_profitability_report($from, $to, $channel = '', $unit = null)
 {
+    $unit = ($unit === null) ? erp_home_unit() : (int) $unit;
     $start = (int) strtotime($from . ' 00:00:00');
     $end = (int) strtotime($to . ' 00:00:00 +1 day');
 
@@ -804,6 +823,7 @@ function erp_profitability_report($from, $to, $channel = '')
     }
 
     $groups = erp_profitability_group($rows);
+    $totals = erp_profitability_totals($groups);
     unset($rows);
 
     $products = array();
@@ -827,8 +847,11 @@ function erp_profitability_report($from, $to, $channel = '')
         'from' => $from,
         'to' => $to,
         'channel' => $channel,
-        'groups' => $groups,
-        'totals' => erp_profitability_totals($groups),
+        'groups' => erp_profitability_whole($groups, $unit),
+        'totals' => array(
+            'channels' => erp_profitability_whole($totals['channels'], $unit),
+            'all' => erp_order_profit_whole($totals['all'], $unit),
+        ),
         'orders' => $order_count,
         'capped' => $capped,
         'products' => $products,
@@ -1098,7 +1121,7 @@ function erp_profitability_for_product($report, $product_id)
  */
 function erp_profitability_break_evens($today, $target)
 {
-    $report = erp_profitability_report(date('Y-m-d', strtotime($today . ' -89 days')), $today);
+    $report = erp_profitability_report(date('Y-m-d', strtotime($today . ' -89 days')), $today, '', 1);
     $evens = array();
 
     foreach ($report['groups'] as $group) {
@@ -1108,7 +1131,7 @@ function erp_profitability_break_evens($today, $target)
             continue;
         }
 
-        $evens[erp_profitability_key($group['product_id'], $group['channel'])] = erp_order_profit_break_even($group, $target);
+        $evens[erp_profitability_key($group['product_id'], $group['channel'])] = erp_order_profit_break_even($group, $target, erp_home_unit());
     }
 
     return $evens;
