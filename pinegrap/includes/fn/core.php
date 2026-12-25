@@ -5705,10 +5705,13 @@ function who_is_online($check_time = 50)
         // Prefer session user id if available
         if (isset($_SESSION['sessionuserid']) && $_SESSION['sessionuserid'] !== '') {
             $user_id = (int) $_SESSION['sessionuserid'];
+            // A time ahead of the database's clock is written over too; the
+            // difference of the two would fail the query below zero, as the
+            // column is unsigned.
             $query = "UPDATE user
                       SET user_online_timestamp = UNIX_TIMESTAMP()
                       WHERE user_id = ?
-                        AND (UNIX_TIMESTAMP() - user_online_timestamp) > ?";
+                        AND user_online_timestamp NOT BETWEEN UNIX_TIMESTAMP() - ? AND UNIX_TIMESTAMP()";
             db_q($query, array((string) $user_id, (int) $ct));
             return;
         }
