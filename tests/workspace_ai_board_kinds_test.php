@@ -298,7 +298,7 @@ function test_ws_ai_bk_decision()
 	pg_assert_true(ws_change_decision_named($viewer, 'board_statuses', array('id' => 8), array('id' => 8, 'kind' => 'private')));
 	pg_assert_same(array(), ws_change_decision_left_out('board_field', true));
 	pg_assert_contains('name', ws_change_decision_left_out('board_import'));
-	pg_assert_contains('ws_change_decision_left_out($type, $named)', pg_test_function_source('ws_change_decision_text'));
+	pg_assert_contains('ws_change_decision_left_out($type, $named)', pg_test_function_source('ws_change_decision_says'));
 	pg_assert_contains('is_array($record) ? $record : $values', pg_test_function_source('ws_change_apply'), 'a new one is told by its channel');
 	pg_assert_same('channel', ws_change_points_to('board_field', 'channel_id'));
 	pg_assert_true(ws_ai_bk_sees($viewer, 'board_import', array('record_type' => 'board_import', 'requested_by' => 5, 'fields' => '[]')), 'the person who asked');

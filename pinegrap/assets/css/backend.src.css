@@ -37253,6 +37253,11 @@ a.ws-tag-card-head:focus-visible span {
   font-size: .72rem;
   color: var(--pg-fg-2);
 }
+.ws-approval-change {
+  margin-bottom: .45rem;
+  font-size: var(--pg-text-base);
+  overflow-wrap: anywhere;
+}
 .ws-approval-people {
   display: grid;
   gap: .25rem;

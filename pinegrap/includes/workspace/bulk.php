@@ -1025,7 +1025,7 @@ function ws_bulk_summary($spec, $count, $values = false)
 
     $what = implode(', ', $labels);
 
-    if (!$values && !ws_change_bulk_values_said($spec['type'])) {
+    if (!$values && !ws_change_bulk_values_said($spec['type'], ($spec['action'] === 'update') ? (array) ($spec['fields'] ?: array($spec['field'])) : array())) {
         return ($spec['action'] === 'delete')
             ? lang(array('string' => 'Delete {var:1} records ({var:2})', 'vars' => array($count, $type['label'])))
             : lang(array('string' => '{var:1}: changed on {var:2} records ({var:3})', 'vars' => array($what, $count, $type['label'])));
