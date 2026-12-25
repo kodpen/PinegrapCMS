@@ -489,7 +489,7 @@ function test_legal_documents_for_order_names_lines_by_short_description()
 {
 	$section = legal_documents_test_function_source((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php'), 'pg_legal_documents_for_order');
 
-	pg_assert_contains('products.short_description', $section, 'the short description is read');
+	pg_assert_contains('pg_order_line_title_sql() . " AS short_description', $section, 'the line\'s own name, else the short description, is read');
 	pg_assert_contains('LEFT JOIN products ON products.id = order_items.product_id', $section, 'a deleted product keeps the line');
 	pg_assert_contains("pg_legal_document_item_name(\$item['short_description'], \$item['product_name'])", $section, 'each line is named by it');
 }

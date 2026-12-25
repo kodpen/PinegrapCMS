@@ -44,6 +44,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_order.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/fiscal_year.php');
 

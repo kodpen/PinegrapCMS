@@ -21,6 +21,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 /**
  * The products whose order lines are gift cards, deleted ones included: the
  * products switched to gift card now, and those gone since that a card was
