@@ -1,6 +1,6 @@
 ---
 name: speed-census-record-button
-description: What the Workspace button costs a record's screen (ws_record_button(): 29 queries, half the CPU, 360 KB) and what can wait until its drawer opens; the customer card's journey asks the folder right once a form
+description: The Workspace button costs a record's screen 29 queries, half the CPU and 360 KB; what can wait until its drawer opens; the customer card's journey asks the folder right once a form
 ---
 
 Measured as [[speed-census-workspace]]; the other causes are in [[speed-census-workspace-cuts]].
