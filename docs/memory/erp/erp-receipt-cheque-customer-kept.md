@@ -8,9 +8,9 @@ description: Whose name and tax number a receipt, payment, cheque or note shows 
 - Owner (2026-12-24): the row keeps its own copy, as the invoice does (`docs/memory/workflow/decisions-made-schema-97.md`, poll 434).
 
 ## When is the copy taken, and by which code?
-- In the row's own INSERT, by `erp_account_copy($table, $account_id)`: `erp_cash_post()` for every till movement, `erp_cheque_create()` for the cheque. No code changes a saved row's account, so nothing rewrites the copy.
+- In the row's own INSERT, by `erp_account_copy($table, $account_id)` (`includes/erp/account_copy.php`): `erp_cash_post()` for every till movement, `erp_cheque_create()` for the cheque. No code changes a saved row's account, so nothing rewrites the copy.
 - A row without an account (a transfer between tills, an expense, whose supplier is in its description) keeps both empty.
-- A cancellation of a receipt and the bounce of a cheque carry the copy of the row they take back, an empty one too: both rows then read the account alike.
+- A cancellation of a receipt and the bounce of a cheque carry the copy of the row they take back (`erp_account_copy_held()`, handed over as the movement's `account_copy`), an empty one too: both rows then read the account alike.
 - A cheque passed on is a payment to the second account and copies that one. The cheque's columns are of the account that gave or received it; `endorsed_title` is the second account's name today.
 
 ## What does a row from before the update show?

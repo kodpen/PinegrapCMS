@@ -980,6 +980,16 @@ function pg_privacy_erase_tables()
             'account_state'      => '',
             'account_postcode'   => '',
         )),
+        // The copy of the name and tax number. The amount, the till, the date
+        // and the account stay: they are the books.
+        'erp_cash_transactions' => array('find' => array('account_id' => 'account_ids'), 'action' => 'anonymise', 'fields' => array(
+            'account_title'      => '{name}',
+            'account_tax_number' => '',
+        )),
+        'erp_cheques' => array('find' => array('account_id' => 'account_ids'), 'action' => 'anonymise', 'fields' => array(
+            'account_title'      => '{name}',
+            'account_tax_number' => '',
+        )),
         // The log of the e-mails a document went out in: the address and the
         // covering text that greets the person. A company's document sent to
         // the person too loses only their address
@@ -1393,6 +1403,8 @@ function pg_privacy_erase_labels()
         'erp_invoices'                 => lang('Invoices'),
         'erp_quotes'                   => lang('Quotes'),
         'erp_waybills'                 => lang('Waybills'),
+        'erp_cash_transactions'        => lang('Receipts and payments'),
+        'erp_cheques'                  => lang('Cheques and notes'),
         'erp_document_mails'           => lang('E-mails sent with accounting documents'),
         'comments'                     => lang('Comments and reviews'),
         'prototype_comments'           => lang('Prototype comment answers'),

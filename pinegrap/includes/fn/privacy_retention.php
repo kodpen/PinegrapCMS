@@ -376,7 +376,7 @@ function pg_privacy_rules_interval_limits()
  */
 function pg_privacy_rules_never_entries()
 {
-    return array('erp_audit_log', 'erp_accounts', 'erp_invoices', 'erp_quotes', 'erp_waybills', 'erp_document_mails', 'order_documents');
+    return array('erp_audit_log', 'erp_accounts', 'erp_invoices', 'erp_quotes', 'erp_waybills', 'erp_cash_transactions', 'erp_cheques', 'erp_document_mails', 'order_documents');
 }
 
 /**

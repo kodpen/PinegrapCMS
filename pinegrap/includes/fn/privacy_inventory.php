@@ -258,6 +258,10 @@ function pg_privacy_inventory()
             'purpose' => 'Quotes', 'ground' => 'contract', 'retention' => 'until_erased', 'person' => $account),
         'erp_waybills' => array('categories' => array('identity', 'address'), 'subjects' => array('customer'),
             'purpose' => 'Waybills', 'ground' => 'legal_obligation', 'retention' => 'until_erased', 'person' => $account),
+        'erp_cash_transactions' => array('categories' => array('identity'), 'subjects' => array('customer'),
+            'purpose' => 'Receipts and payments', 'ground' => 'legal_obligation', 'retention' => 'until_erased', 'person' => $account),
+        'erp_cheques' => array('categories' => array('identity'), 'subjects' => array('customer'),
+            'purpose' => 'Cheques and notes', 'ground' => 'legal_obligation', 'retention' => 'until_erased', 'person' => $account),
         'erp_document_mails' => array('categories' => array('identity', 'contact', 'messages'), 'subjects' => array('customer'),
             'purpose' => 'E-mails sent with accounting documents', 'ground' => 'legal_obligation', 'retention' => 'until_erased', 'person' => array('to_address', 'text')),
 

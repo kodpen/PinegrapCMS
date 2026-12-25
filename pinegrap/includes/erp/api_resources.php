@@ -1325,7 +1325,7 @@ function erp_api_invoices_document($params)
 
 function erp_api_receipt_select()
 {
-    return "SELECT c.*, c.id AS _sort, t.name AS cash_account_name, a.title AS account_title,
+    return "SELECT c.*, c.id AS _sort, t.name AS cash_account_name, " . erp_account_copy_select('erp_cash_transactions', 'c', 'a') . ",
             (SELECT l.id FROM erp_account_transactions l WHERE l.doc_type = c.doc_type AND l.doc_id = c.id LIMIT 1) AS ledger_id,
             (SELECT r.id FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = c.id LIMIT 1) AS reversal_id,
             (SELECT COALESCE(SUM(IF((l.direction = 'credit') = (c.direction = 'in'), l.amount, -l.amount)), 0)
@@ -3089,7 +3089,7 @@ function erp_api_cheques_ready()
  */
 function erp_api_cheque_select()
 {
-    return "SELECT c.*, c.updated_at AS _sort, a.title AS account_title, e.title AS endorsed_title,
+    return "SELECT c.*, c.updated_at AS _sort, " . erp_account_copy_select('erp_cheques', 'c', 'a') . ", e.title AS endorsed_title,
             p.name AS portfolio_name, b.name AS bank_till_name
         FROM erp_cheques c
         LEFT JOIN erp_accounts a ON a.id = c.account_id

@@ -315,7 +315,7 @@ if ($can_see_cash) {
     $today_flow = erp_cashflow_report(erp_cashflow_options(array('from' => $today, 'to' => $today, 'group' => 'day')));
 
     $recent = (array) db_items("SELECT c.id, c.doc_date, c.direction, c.amount, c.currency, c.doc_type, c.doc_id, c.description,
-            c.cash_account_id, t.name AS till_name, a.title AS account_title, c.account_id,
+            c.cash_account_id, t.name AS till_name, " . erp_account_copy_select('erp_cash_transactions', 'c', 'a') . ", c.account_id,
             (SELECT r.id FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = c.id LIMIT 1) AS reversal_id,
             o.doc_type AS cancelled_type, o.doc_id AS cancelled_doc_id
         FROM erp_cash_transactions c

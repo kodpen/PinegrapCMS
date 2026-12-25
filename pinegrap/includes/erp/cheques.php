@@ -34,6 +34,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_copy.php');
+
 /**
  * Whether the 4.101 table is there.
  *
@@ -89,7 +91,7 @@ function erp_cheque($id)
         return null;
     }
 
-    $row = db_item("SELECT c.*, a.title AS account_title, e.title AS endorsed_title,
+    $row = db_item("SELECT c.*, " . erp_account_copy_select('erp_cheques', 'c', 'a') . ", e.title AS endorsed_title,
             p.name AS portfolio_name, b.name AS bank_till_name
         FROM erp_cheques c
         LEFT JOIN erp_accounts a ON a.id = c.account_id
@@ -212,7 +214,8 @@ function erp_cheque_where_sql($filters)
     $search = trim((string) ($filters['search'] ?? ''));
     if ($search !== '') {
         $like = "'%" . escape(addcslashes($search, '%_\\')) . "%'";
-        $where[] = "(c.serial_no LIKE " . $like . " OR c.drawer LIKE " . $like . " OR c.bank_name LIKE " . $like . " OR a.title LIKE " . $like . ")";
+        $columns = array_merge(array('c.serial_no', 'c.drawer', 'c.bank_name'), erp_account_copy_search_columns('erp_cheques', 'c', 'a'));
+        $where[] = '(' . implode(" LIKE " . $like . " OR ", $columns) . " LIKE " . $like . ")";
     }
 
     return implode(' AND ', $where);
@@ -244,7 +247,7 @@ function erp_cheque_rows($filters = array())
         return array();
     }
 
-    return (array) db_items("SELECT c.*, a.title AS account_title
+    return (array) db_items("SELECT c.*, " . erp_account_copy_select('erp_cheques', 'c', 'a') . "
         FROM erp_cheques c
         LEFT JOIN erp_accounts a ON a.id = c.account_id
         WHERE " . erp_cheque_where_sql($filters) . "
@@ -556,10 +559,15 @@ function erp_cheque_create($data, $user_id)
         return $fail((string) $posted['error']);
     }
 
+    $copy = erp_account_copy('erp_cheques', (int) $data['account_id']);
+
     $ok = erp_query("INSERT INTO erp_cheques SET
             kind = '" . $kind . "',
             direction = '" . $direction . "',
-            account_id = '" . (int) $data['account_id'] . "',
+            account_id = '" . (int) $data['account_id'] . "',"
+            . ($copy ? "
+            account_title = '" . escape($copy['account_title']) . "',
+            account_tax_number = '" . escape($copy['account_tax_number']) . "'," : '') . "
             amount = '" . $amount . "',
             currency = '" . escape($rate['currency']) . "',
             amount_base = '" . (int) $posted['amount_base'] . "',
@@ -982,6 +990,9 @@ function erp_cheque_step($id, $step, $options, $user_id)
             // A cheque keeps the dates written on it and its steps.
             'allow_future_date' => true,
             'allow_inactive_till' => true,
+            // A bounce goes to the name the cheque was taken from; a pass-on
+            // is a new paper to another account, with the name it has now.
+            'account_copy' => ($step === 'bounce') ? erp_account_copy_held('erp_cheques', (int) $cheque['id']) : null,
         ));
 
         if (empty($posted['success'])) {

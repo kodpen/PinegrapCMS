@@ -4,9 +4,8 @@
  *
  * Tests for the 2026.11.0 steps that add the columns their readers wait for
  * (11.0.357 to 11.0.365): each adds its columns and nothing else, a second
- * run changes nothing, a new installation's baseline holds the same columns
- * in the same order, and the readers that show an account's live title keep
- * showing it beside the new copy. For the step that makes the action of the
+ * run changes nothing, and a new installation's baseline holds the same columns
+ * in the same order. For the step that makes the action of the
  * campaign profiles and campaigns plain text (11.0.366): the values stay, and
  * no earlier step makes it a list again. And for the step of the channels whose owner is gone (11.0.332): it does not load the
  * Workspace while there is no channel. The steps run in a child process on
@@ -375,56 +374,6 @@ class approved_columns_test_form
 			$this->missing[] = $field;
 		}
 	}
-}
-
-// PHP keeps the last column of a name in an associative row, so a read of
-// c.* shows the live title only where the alias stands after it.
-function test_approved_columns_readers_show_the_live_title()
-{
-	$found = array();
-
-	foreach (approved_columns_test_sources() as $file => $source) {
-		// To the statement's end: a query may be put together of several strings.
-		preg_match_all('/"SELECT [^;]*;/', $source, $reads);
-
-		foreach ($reads[0] as $read) {
-			// A subquery may name one of the tables before the read's own FROM.
-			preg_match_all('/\bFROM (erp_cash_transactions|erp_cheques|erp_waybills) (\w+)\b/', $read, $aliases, PREG_SET_ORDER);
-
-			foreach ($aliases as $alias) {
-				$star = strpos($read, $alias[2] . '.*');
-				$title = strpos($read, ' AS account_title');
-
-				if (($star === false) || ($title === false)) {
-					continue;
-				}
-
-				$found[$alias[1]] = true;
-				pg_assert_true($title > $star, $file . ': the account\'s title stands after ' . $alias[2] . '.*');
-			}
-		}
-	}
-
-	ksort($found);
-	pg_assert_same(array('erp_cash_transactions', 'erp_cheques'), array_keys($found));
-}
-
-function approved_columns_test_sources()
-{
-	$sources = array();
-	$files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR, FilesystemIterator::SKIP_DOTS));
-
-	foreach ($files as $file) {
-		$path = str_replace('\\', '/', substr($file->getPathname(), strlen(PG_FUNCTIONS_DIR) + 1));
-
-		if ((substr($path, -4) !== '.php') || (strpos($path, 'includes/migrations/') === 0) || (strpos($path, 'includes/local/') === 0) || (strpos($path, 'data/') === 0)) {
-			continue;
-		}
-
-		$sources[$path] = (string) file_get_contents($file->getPathname());
-	}
-
-	return $sources;
 }
 
 // Without a channel the step has nothing to pass on, so it answers before it

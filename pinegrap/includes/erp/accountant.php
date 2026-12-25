@@ -693,7 +693,7 @@ function erp_accountant_collect($from, $to, $options = array())
     if ($with_cash) {
         $cash_rows = array();
 
-        foreach ((array) db_items("SELECT c.*, a.title AS account_title, a.tax_number AS account_tax_number, t.name AS till_name, x.doc_type AS cancelled_doc_type
+        foreach ((array) db_items("SELECT c.*, " . erp_account_copy_select('erp_cash_transactions', 'c', 'a') . ", t.name AS till_name, x.doc_type AS cancelled_doc_type
             FROM erp_cash_transactions c
             LEFT JOIN erp_cash_transactions x ON c.doc_type = 'cancel' AND x.id = c.doc_id
             LEFT JOIN erp_accounts a ON a.id = c.account_id

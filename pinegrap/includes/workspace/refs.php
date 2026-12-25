@@ -1678,6 +1678,49 @@ function ws_erp_money_out($minor, $currency)
 }
 
 /**
+ * Load the ERP's file that reads the name a receipt was written to; the rest
+ * of the ERP is not needed for it.
+ */
+function ws_erp_account_copy_load()
+{
+    if (!defined('PG_ERP_ENTRY')) {
+        define('PG_ERP_ENTRY', true);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_copy.php');
+}
+
+/**
+ * erp_account_copy_select(), with its file loaded.
+ *
+ * @param string $table
+ * @param string $row
+ * @param string $account
+ * @return string
+ */
+function ws_erp_account_copy_select($table, $row, $account)
+{
+    ws_erp_account_copy_load();
+
+    return erp_account_copy_select($table, $row, $account);
+}
+
+/**
+ * erp_account_copy_search_columns(), with its file loaded.
+ *
+ * @param string $table
+ * @param string $row
+ * @param string $account
+ * @return string[]
+ */
+function ws_erp_account_copy_search_columns($table, $row, $account)
+{
+    ws_erp_account_copy_load();
+
+    return erp_account_copy_search_columns($table, $row, $account);
+}
+
+/**
  * Which files the file tag's search may offer: those in a folder, less
  * every folder of the Workspace folder's branch, whose files are a
  * channel's attachments and the notes' files (staff may edit every folder,
@@ -2293,7 +2336,7 @@ function ws_refs_resolve($viewer, $tokens)
 
     if (!empty($ids['receipt'])) {
         $rows = (defined('ERP_ENABLED') && ERP_ENABLED)
-            ? (array) db_items("SELECT c.id, c.doc_type, c.doc_date, c.amount, c.currency, a.title AS account_title
+            ? (array) db_items("SELECT c.id, c.doc_type, c.doc_date, c.amount, c.currency, " . ws_erp_account_copy_select('erp_cash_transactions', 'c', 'a') . "
                 FROM erp_cash_transactions c LEFT JOIN erp_accounts a ON a.id = c.account_id
                 WHERE c.id IN (" . $in('receipt') . ") AND c.doc_type IN ('collection', 'payment')")
             : array();
@@ -2867,7 +2910,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
         case 'receipt':
             $where = ($number !== '')
                 ? "c.id = '" . (int) $number . "'"
-                : ws_ref_search_like_sql($query, array('a.title', 'c.description'));
+                : ws_ref_search_like_sql($query, array_merge(ws_erp_account_copy_search_columns('erp_cash_transactions', 'c', 'a'), array('c.description')));
 
             $found = db_values("SELECT c.id FROM erp_cash_transactions c LEFT JOIN erp_accounts a ON a.id = c.account_id
                 WHERE c.doc_type IN ('collection', 'payment') AND " . $where . "
