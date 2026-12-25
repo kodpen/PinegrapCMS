@@ -31,9 +31,9 @@ module: order_proofs
 
 ## What do the later steps find open?
 - A line the marketplace reports as shipped later still waits: PF2 ends that.
-- `pg_file_open()` does not know the proofs' files yet, nor does Files' "Where is this used?".
+- Files' "Where is this used?" does not name the proofs' files yet.
 - The erasure, the export and the privacy inventory do not name the table yet; `answer_name`, `answer_note` and `note` are personal.
 - Neither writer moves `orders.last_modified_timestamp` (`pg_order_touch_sql()`): needed once `GET /orders/{id}` shows the proofs.
 - `delete_order()` removes the rows and files. A marketplace line dropped alone leaves its rows until then; no reader lists them.
 
-Related: docs/memory/plans/order-line-proofs-rules.md, docs/memory/commerce/product-form-uploads.md
+Related: docs/memory/commerce/order-line-proofs-buyer.md, docs/memory/plans/order-line-proofs-rules.md, docs/memory/commerce/product-form-uploads.md

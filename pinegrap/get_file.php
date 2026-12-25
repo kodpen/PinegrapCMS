@@ -258,6 +258,7 @@ switch ($file_open['reason']) {
         break;
 
     case 'product_form':
+    case 'order_proof':
     case 'volunteer':
         header('Cache-Control: no-store');
 
