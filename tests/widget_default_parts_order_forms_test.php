@@ -124,9 +124,10 @@ function test_widget_parts_order_forms_cancel_matches_the_old_form()
 {
 	$_SERVER['REQUEST_URI'] = '/order?id=9&x=1';
 	$tree = _pof_node('root', array(), array(_pof_node('semantic', array('tag' => 'div', '_bindings' => array('text' => '__cancel_form')))));
-	foreach (array('paid through a provider' => array('Stripe', true), 'offline' => array('Offline Payment', false)) as $case => $c) {
-		$old = '<div>' . _eo_render_cancel_order_form(9, $c[0], 1000) . '</div>';
-		$new = _pof_render($tree, array('cancel_needs_refund' => $c[1]));
+	foreach (array('staff refund it' => true, 'nothing for staff to refund' => false) as $case => $refund) {
+		$old = '<div>' . _eo_render_cancel_order_form(9, $refund) . '</div>';
+		$new = _pof_render($tree, array('cancel_needs_refund' => $refund));
+		pg_assert_same($refund, strpos(_pof_visible($old), 'Payment refunds are processed manually.') !== false, $case . ': the sentence');
 		pg_assert_same(_pof_visible($old), _pof_visible($new), $case . ': same words');
 		pg_assert_same(_pof_classes($old), _pof_classes($new), $case . ': same classes in the same order');
 		pg_assert_same(_pof_controls($old), _pof_controls($new), $case . ': same form and controls');

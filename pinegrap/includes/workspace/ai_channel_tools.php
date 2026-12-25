@@ -22,8 +22,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_channel_cards.php');
-
 /**
  * The tools Pinegrap AI is given here, by the action each does. Pure.
  *
@@ -455,6 +453,8 @@ function ws_ai_channel_tools($row, $tool)
             $tools[] = $tool($name, $defs[$name][0], $defs[$name][1], $defs[$name][2]);
         }
     }
+
+    ws_ai_cards_load();
 
     return array_merge($tools, ws_ai_made_tools($tool));
 }

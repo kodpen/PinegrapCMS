@@ -135,13 +135,14 @@ function db_q_small_front_test_files()
 {
 	return array(
 		'get_email_preferences.php' => 1,
-		'update_address_book.php' => 4,
+		'update_address_book.php' => 1,
+		'includes/fn/address_book.php' => 4,
 		'get_update_address_book.php' => 1,
 		'get_form_list_view.php' => 3,
 		'get_custom_form_confirmation_screen_content.php' => 4,
 		'get_catalog_detail.php' => 2,
 		'order_form.php' => 4,
-		'remove_recipient.php' => 3,
+		'remove_recipient.php' => 2,
 		'reserve_calendar_event.php' => 3,
 		'print_packing_slip.php' => 3,
 		'approve_affiliate.php' => 1,

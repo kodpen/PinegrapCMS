@@ -4632,6 +4632,8 @@ function ws_ai_system_prompt($row, $asker, $readable)
         $lines[] = '- You cannot create, change or delete anything yourself. Never write that something was created, changed or deleted: write that you propose it.';
         $lines[] = '- What should change - this task\'s status, priority, dates or description, a note on it, a note of the workspace, or another record - propose with propose_change, once for each field; another task with propose_task. It waits on the task until ' . $name . ' applies it with one click or sets it aside. A note on this task is type task_note with field text (the task is this one when task_id is left out); a note of the workspace is type note with title and body. Find any other record first with search_records or read_record; never guess an id. When propose_change answers with an error, fix the call and call it again.';
         $lines[] = '- Finish with answer: what you did and found, what you propose, and what you need from ' . $name . ' to go on. Your answer is shown on the task, to ' . $name . '; write to them.';
+        ws_ai_cards_load();
+        $lines[] = ws_ai_task_made_rule($name);
     } else {
         $lines[] = '- You cannot create, change or delete anything yourself. Never write that something was created, changed or deleted: write that you propose it.';
         $lines[] = '- When the request asks for one or two tasks, call propose_task for each (assignees are user ids from the list of people); three or more, a week\'s plan or a team\'s work go into one propose_bulk_change, type task, action create, a row each. Each whole in that call: its steps in checklist, its labels, column, times and the rest where the request names them. A task written only in the text cannot be opened. A proposed task is opened with one click.';
@@ -4988,7 +4990,8 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         }
 
         $tries = (int) ($row['ai_attempts'] ?? 0);
-        $present = ws_ai_task_present($asker, $task);
+        ws_ai_cards_load();
+        $present = ws_ai_task_present($asker, $task) + array_filter(array('files' => ws_ai_task_files_told($asker, $task)));
 
         $parts[] = $context['delegated']
             ? 'The task, handed to you. The people on it stay responsible for it:'
@@ -5031,6 +5034,12 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         $parts[] = ws_ai_moment_line();
         $parts[] = '';
         $moment_told = true;
+
+        if ($claude) {
+            $parts[] = ws_claude_task_made_told((int) $row['id']);
+            $parts[] = '';
+        }
+
         $parts[] = 'The instruction of ' . ws_person_name($asker['id']) . ':';
         $parts[] = ($request_text !== '') ? pg_ai_data_block('request', $request_text) : '(none: work on the task as its title, description and notes say)';
 
@@ -5719,7 +5728,9 @@ function ws_ai_tools($row)
 
             $tools = array_merge($tools, $design);
         }
+    }
 
+    if (!$note) {
         // Canvases drawn as SVG and edited in place (canvas_ai.php).
         if (ws_canvas_ai_offered($row, $asker)) {
             $tools = array_merge($tools, ws_canvas_ai_tools($tool));
@@ -5730,6 +5741,15 @@ function ws_ai_tools($row)
         // Live pages made and edited as whole documents (page_ai.php).
         if (ws_page_ai_offered($row, $asker)) {
             $tools = array_merge($tools, ws_page_ai_tools($tool));
+        }
+    }
+
+    // A picture, a video and a document of a task (assistant_task_cards.php).
+    if ($task) {
+        ws_ai_cards_load();
+
+        if (ws_ai_made_window($row) === 'task') {
+            $tools = array_merge($tools, ws_ai_made_tools($tool, 'task'));
         }
     }
 
@@ -6201,23 +6221,22 @@ function ws_ai_tool_run($row, &$state, $name, $args)
         return $found;
     }
 
-    // make_video in a talk or a channel starts a video drawn in the
-    // background (assistant_talk_pieces.php).
-    if (($name === 'make_video') && ((int) ($row['channel_id'] ?? 0) > 0)) {
+    // make_video in a talk, a channel or on a task starts a video drawn in
+    // the background (assistant_talk_pieces.php).
+    if (($name === 'make_video') && ((int) ($row['note_id'] ?? 0) === 0)) {
         return ws_talk_video_make($asker, $row, (array) $args);
     }
 
-    // write_document in a talk or a channel keeps the document for the
-    // answer's card
-    // (assistant_talk_results.php).
-    if (($name === 'write_document') && ((int) ($row['channel_id'] ?? 0) > 0)) {
+    // write_document in a talk, a channel or on a task keeps the document
+    // for the answer's card (assistant_talk_results.php).
+    if (($name === 'write_document') && ((int) ($row['note_id'] ?? 0) === 0)) {
         return ws_talk_document_write($row, (array) $args);
     }
 
-    // draw_picture asked in a talk or a channel, not for a Studio page,
-    // draws into its own folder (assistant_talk_picture.php).
+    // draw_picture asked in a talk, a channel or on a task, not for a Studio
+    // page, draws into its own folder (assistant_talk_picture.php).
     if (($name === 'draw_picture') && !(((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row))
-        && ((int) ($row['channel_id'] ?? 0) > 0)) {
+        && ((int) ($row['note_id'] ?? 0) === 0)) {
         return ws_talk_picture_draw($asker, $row, (array) $args);
     }
 

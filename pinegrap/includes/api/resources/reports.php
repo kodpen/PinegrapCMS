@@ -587,8 +587,10 @@ function api_reports_sales_group_rows($group, $rest) {
 // it is placed: its subtotal and tax come from its active lines, its
 // shipping from its recipients (api_reports_sales_cart_joins()), its
 // discount when it was sent to pay; gift card and charges are settled at
-// placing. Pure.
-function api_reports_sales_figures($carts) {
+// placing. The subtotal is without tax: where an order's prices hold it, the
+// tax comes off, by the order's own mark ($marked: orders.prices_include_tax
+// exists). Pure when $marked is given.
+function api_reports_sales_figures($carts, $marked = null) {
 
 	if (!$carts) {
 
@@ -600,13 +602,15 @@ function api_reports_sales_figures($carts) {
 
 		}
 
+		$figures['subtotal'] = pg_line_amount_without_tax_sql($figures['subtotal'], $figures['tax'], 'orders', $marked);
+
 		return $figures;
 
 	}
 
-	$subtotal = 'COALESCE(cart_lines.subtotal, 0)';
-
 	$tax = 'COALESCE(cart_lines.tax, 0)';
+
+	$subtotal = pg_line_amount_without_tax_sql('COALESCE(cart_lines.subtotal, 0)', $tax, 'orders', $marked);
 
 	$shipping = 'COALESCE(cart_ships.shipping, 0)';
 

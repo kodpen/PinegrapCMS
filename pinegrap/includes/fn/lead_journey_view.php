@@ -371,9 +371,9 @@ function pg_lead_journey_read($contact_id, array $rights)
     }
 
     if (!empty($rights['orders'])) {
-        foreach ((array) db_items("SELECT id, order_number, order_date, total FROM orders
+        foreach ((array) db_items("SELECT id, order_number, order_date, status, total" . pg_order_card_rate_select_sql() . " FROM orders
             WHERE contact_id = '" . $contact_id . "' AND status IN ('complete', 'exported') ORDER BY order_date DESC LIMIT " . $limit) as $order) {
-            $rows[] = array('kind' => 'order', 'id' => (int) $order['id'], 'at' => (int) $order['order_date'], 'name' => (string) $order['order_number'], 'url' => 'view_order.php?id=' . (int) $order['id'], 'amount' => (int) $order['total']);
+            $rows[] = array('kind' => 'order', 'id' => (int) $order['id'], 'at' => (int) $order['order_date'], 'name' => (string) $order['order_number'], 'url' => 'view_order.php?id=' . (int) $order['id'], 'amount' => (int) $order['total'], 'amount_text' => pg_order_money($order, (int) $order['total']));
         }
     }
 
@@ -453,7 +453,7 @@ function pg_lead_journey_view(array $journey, $base)
                 'day'         => $day['day'],
                 'day_text'    => $day_text,
                 'url'         => isset($row['url']) ? $base . $row['url'] : '',
-                'amount_text' => isset($row['amount']) ? pg_money_text($row['amount'] / 100, defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : '') : '',
+                'amount_text' => (string) ($row['amount_text'] ?? ''),
                 'pages'       => $pages,
             );
         }

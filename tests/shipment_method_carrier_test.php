@@ -61,7 +61,7 @@ function shipment_method_test_run($steps)
 		'pg_email_idn_ready', 'pg_email_domain_ascii', 'pg_email_one_spelling',
 		'pg_transliterate_ascii_table', 'pg_transliterate_to_ascii', 'pg_shipping_carriers', 'pg_shipping_carrier_exists', 'pg_shipping_carrier', 'pg_shipping_method_carrier',
 		'pg_shipping_carrier_text', 'pg_shipping_carrier_names', 'pg_shipping_default_carrier', 'pg_shipment_tracking_url_clean',
-		'pg_shipment_statuses', 'pg_shipment_rows', 'pg_shipment_method', 'pg_shipment_methods', 'pg_shipment_view', 'pg_shipment_api_parcel',
+		'pg_shipment_statuses', 'pg_shipment_rows', 'pg_shipment_rows_told', 'pg_shipment_method', 'pg_shipment_methods', 'pg_shipment_view', 'pg_shipment_api_parcel',
 		'pg_shipment_api_parcels', 'pg_shipment_merge_fields', 'pg_shipment_mail_fields', 'pg_sms_order_shipped_fields',
 		'pg_shipment_lookup', 'pg_shipment_lookup_pick_order', 'pg_shipment_lookup_matches', 'pg_shipment_lookup_email', 'pg_shipment_lookup_parcels',
 		'pg_order_payments_carrier', 'pg_sw_order_parcels', 'pg_order_page_parcels',

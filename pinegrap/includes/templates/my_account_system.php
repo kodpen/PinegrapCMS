@@ -218,7 +218,7 @@ if (!defined('PG_INIT_LOADED')) {
 						</td>
 						<td><?=h($commission['status_label'])?></td>
 						<td style="text-align: right">
-							<?=pg_format_money($commission['amount'], BASE_CURRENCY_SYMBOL)?>
+							<?=$commission['amount_info']?>
 						</td>
 					</tr>
 					<?php endforeach ?>
@@ -322,38 +322,8 @@ if (!defined('PG_INIT_LOADED')) {
 		</div>
 		<?php endif ?>
 		<?php if ($canceled_orders): ?>
-		<div class="canceled_orders">
-			<div class="heading" style="margin-bottom: 7px"><?=h(lang('Cancelled Orders'))?></div>
-			<div class="data" style="padding-left: 20px; margin-bottom: 15px; overflow-x: auto">
-				<table style="width: 100%">
-					<tr>
-						<th style="text-align: left"><?=h(lang('Order Number'))?></th>
-						<th style="text-align: left"><?=h(lang('Date & Time'))?></th>
-						<th style="text-align: right"><?=h(lang('Total'))?></th>
-						<th style="text-align: left">&nbsp;</th>
-					</tr>
-					<?php foreach($canceled_orders as $key => $order): ?>
-					<tr class="row_<?=($key + 1) % 2?>">
-						<td style="vertical-align: top"><?=h($order['order_number'])?></td>
-						<td style="vertical-align: top">
-							<?=get_relative_time(array(
-								'timestamp' => $order['order_date']))?>
-						</td>
-						<td style="text-align: right; vertical-align: top">
-							<?=$order['total_info']?>
-						</td>
-						<td style="text-align: center; vertical-align: top">
-							<?php if ($order['view_url']): ?>
-							<a href="<?=h($order['view_url'])?>" class="software_button_small_secondary" style="margin: 0 .5em .5em 0">
-							<?=h(lang('View'))?>
-							</a>
-							<?php endif ?>
-						</td>
-					</tr>
-					<?php endforeach ?>
-				</table>
-			</div>
-		</div>
+		<?php require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_orders.php') ?>
+		<?=pg_my_account_cancelled_block($canceled_orders)?>
 		<?php endif ?>
 		<?php if ($incomplete_orders): ?>
 		<div class="incomplete_orders">

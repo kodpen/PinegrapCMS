@@ -1239,6 +1239,7 @@ function ws_task_delegation_detail($viewer, $task)
     $runs = array();
     $open = false;
     $waiting = 0;
+    $drawing = false;
 
     foreach ($rows as $row) {
         $agent = (string) ($row['agent'] ?? 'claude');
@@ -1252,6 +1253,10 @@ function ws_task_delegation_detail($viewer, $task)
         foreach ($proposed as $change) {
             $waiting += ($change['status'] === 'pending') ? 1 : 0;
         }
+
+        ws_ai_cards_load();
+        $made = ws_ai_made_of($viewer, $row);
+        $drawing = $drawing || !empty($made['waiting']);
 
         $runs[] = array(
             'id'          => (int) $row['id'],
@@ -1273,6 +1278,8 @@ function ws_task_delegation_detail($viewer, $task)
             'changes'     => $proposed,
             // A permission its application lacked (assistant_permission_card.php).
             'permission'  => ws_ai_permission_card_seen($row, $viewer),
+            // What it drew and wrote (assistant_task_cards.php).
+            'made'        => $made,
         );
     }
 
@@ -1302,6 +1309,8 @@ function ws_task_delegation_detail($viewer, $task)
         'assistants' => $assistants,
         'runs'       => $runs,
         'open'       => $open,
+        // Something of a run is still being drawn.
+        'drawing'    => $drawing,
         'open_agent' => $carried ? (string) $first['agent'] : '',
         'can_hand'   => $can_edit && ws_task_is_open($task['status']) && !empty($assistants),
         'can_stop'   => $open && ($can_edit || ($first && ((int) $first['requested_by'] === (int) $viewer['id']))),

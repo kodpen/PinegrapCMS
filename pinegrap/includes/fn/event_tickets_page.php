@@ -62,7 +62,7 @@ function pg_event_tickets_page_throttled()
  *
  * @param mixed $order_id ?o=
  * @param mixed $token    ?t=
- * @return array|null id, order_number, order_date, status, billing_first_name, billing_last_name
+ * @return array|null id, order_number, order_date, status, billing_first_name, billing_last_name, billing_country
  */
 function pg_event_tickets_page_find($order_id, $token)
 {
@@ -81,7 +81,7 @@ function pg_event_tickets_page_find($order_id, $token)
     }
 
     $order = db_item(
-        "SELECT id, order_number, order_date, status, billing_first_name, billing_last_name
+        "SELECT id, order_number, order_date, status, billing_first_name, billing_last_name, billing_country
         FROM orders
         WHERE (id = '" . (int) $order_id . "')
             AND EXISTS (SELECT 1 FROM event_tickets WHERE event_tickets.order_id = orders.id)");
@@ -167,16 +167,49 @@ function pg_event_ticket_name_part($name)
 }
 
 /**
+ * The names of somebody who answers for the guest: a child's parent, the
+ * doctor, the contact. Read by PHP alone, on the name in lower case.
+ */
+define('PG_EVENT_TICKET_RELATION_NAME_PATTERN', '(^|[^a-z0-9])(parents?|guardians?|mothers?|fathers?|mum|mom|dad|carer|caregiver|doctors?|physician|contact|buyer|payer|veli|velisi|anne|baba|doktor|hekim|eltern|elternteil|mutter|vater|arzt|padres?|madre|tutor|medico|mere|pere|medecin)($|[^a-z0-9])');
+
+/**
+ * Whether a product form field asks for the name of somebody who answers
+ * for the guest ("parent_name", "doctor_name"), by its variable name. Pure.
+ *
+ * @param string $name
+ * @return bool
+ */
+function pg_event_ticket_name_of_relation($name)
+{
+    $name = strtolower(strtr((string) $name, array('é' => 'e', 'è' => 'e')));
+
+    return preg_match('/' . PG_EVENT_TICKET_RELATION_NAME_PATTERN . '/', $name) === 1;
+}
+
+/**
  * The guest's name a product form answer gives: the first and last name
  * fields mapped to the contact, else those whose variable names say so (the
  * panel maps no product form field to a contact), else a field that holds
- * the whole name. Pure.
+ * the whole name. A parent's, a doctor's or a contact's name is read only
+ * when the form gives no other. Pure.
  *
  * @param array $fields rows of name (the variable name), data, contact_field
  * @return string '' when the form asked for no name
  */
 function pg_event_ticket_guest_name(array $fields)
 {
+    $own = array_filter($fields, function ($field) {
+        return !pg_event_ticket_name_of_relation($field['name'] ?? '');
+    });
+
+    if (count($own) < count($fields)) {
+        $name = pg_event_ticket_guest_name($own);
+
+        if ($name !== '') {
+            return $name;
+        }
+    }
+
     $mapped = array('first' => '', 'last' => '');
     $named = array('first' => '', 'last' => '', 'whole' => '');
 

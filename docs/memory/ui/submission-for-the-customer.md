@@ -28,7 +28,7 @@ module: submission_customer
 - The fee order names no contact: My Account lists orders by the contact, without asking for the proof.
 
 ## What was left?
-- `POST /forms/{id}/submissions`, the assistant, the record import and the Page Design Studio write no contact, as before.
+- The API and an assistant's proposal name a customer under the same rule: `api/api-submission-for-the-customer.md`. The record import and the Page Design Studio write no contact, as before.
 - With the e-mail field not connected the record is tied, but My Account does not list it: every reader of a record by address asks the connected field.
 
 Tests: `tests/submission_customer_test.php`.

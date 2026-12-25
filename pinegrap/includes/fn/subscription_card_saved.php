@@ -123,6 +123,8 @@ function pg_subscription_card_saved_lines($order_id)
             p.number_of_payments,
             p.start AS start_days,
             p.selection_type,
+            p.taxable,
+            p.tax_rate AS product_tax_rate" . pg_shop_tax_class_sql('p.') . ",
             p.price AS product_price,
             " . pg_subscription_product_name_sql() . " AS product
         FROM order_items AS oi
@@ -173,8 +175,9 @@ function pg_subscription_card_saved_scheduled($lines, $express, $today)
  */
 function pg_subscription_card_saved_renewals($order_id, $lines, $rows, $now)
 {
-    $order = db_item("SELECT id" . (pg_order_charged_ready() ? ', charged_currency' : '') . " FROM orders WHERE id = '" . (int) $order_id . "'");
+    $order = db_item("SELECT id" . (pg_order_charged_ready() ? ', charged_currency' : '') . (pg_schema_has('orders', 'prices_include_tax') ? ', prices_include_tax' : '') . " FROM orders WHERE id = '" . (int) $order_id . "'");
     $written = ($rows !== array());
+    $lines = pg_subscription_lines_by_rule($lines, is_array($order) ? ($order['prices_include_tax'] ?? 0) : 0);
 
     if (!$written) {
         $rows = pg_subscription_card_saved_rows($lines, pg_subscription_order_currency(is_array($order) ? $order : array()), $now);
@@ -189,7 +192,10 @@ function pg_subscription_card_saved_renewals($order_id, $lines, $rows, $now)
             continue;
         }
 
-        $line['today'] = $written ? pg_subscription_price_today($row) : array(
+        $line['today'] = $written ? pg_subscription_price_today($row) : array_filter(array(
+            'include_tax' => $line['include_tax'],
+            'own_rate'    => $line['include_tax'] ? pg_subscription_own_rate(array('tax_rate' => $line['product_tax_rate']) + $line) : 0,
+        )) + array(
             'price' => (string) $line['product_price'],
             'rate'  => (float) ($line['tax_rate'] ?? 0),
             'step'  => max(pg_order_money_step((int) $order_id), pg_currency_minor_step((string) $row['currency'])),

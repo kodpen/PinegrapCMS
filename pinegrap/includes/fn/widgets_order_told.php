@@ -57,13 +57,7 @@ function pg_order_view_told(array $order, $just_completed, $is_mail)
     if ((string) $order['status'] !== 'cancelled') {
         $access = pg_order_access_receipt_messages($order_id);
         $told['messages'] = ((string) $order['status'] === 'incomplete') ? array() : pg_order_view_told_messages($order_id, $access);
-
-        foreach ($access as $message) {
-            if ($message !== '') {
-                $told['waiting'] = trim(html_entity_decode(strip_tags($message), ENT_QUOTES, 'UTF-8'));
-                break;
-            }
-        }
+        $told['waiting'] = pg_order_view_told_waiting($access);
     }
 
     $notes = pg_order_receipt_notes($order_id);
@@ -87,6 +81,28 @@ function pg_order_view_told(array $order, $just_completed, $is_mail)
     }
 
     return $told;
+}
+
+/**
+ * What an order's products wait for, a line each: two products may wait for
+ * different things, and what is not named reads as given. Pure.
+ *
+ * @param array $messages pg_order_access_receipt_messages(), product id => HTML
+ * @return string plain text, lines parted by "\n"
+ */
+function pg_order_view_told_waiting(array $messages)
+{
+    $texts = array();
+
+    foreach ($messages as $message) {
+        $text = trim(html_entity_decode(strip_tags((string) $message), ENT_QUOTES, 'UTF-8'));
+
+        if (($text !== '') && !in_array($text, $texts, true)) {
+            $texts[] = $text;
+        }
+    }
+
+    return implode("\n", $texts);
 }
 
 /**
@@ -171,6 +187,17 @@ function pg_order_view_told_event_words($event)
 }
 
 /**
+ * Those lines, escaped. Pure but for h().
+ *
+ * @param string $waiting pg_order_view_told_waiting()
+ * @return string HTML
+ */
+function pg_order_view_told_waiting_html($waiting)
+{
+    return str_replace("\n", '<br>', h($waiting));
+}
+
+/**
  * The widget's visibility flags. Pure.
  *
  * @param array $told pg_order_view_told()
@@ -198,7 +225,7 @@ function pg_order_view_told_values(array $told)
     return array(
         '__new_account_email' => h($told['account_email']),
         '__new_account_set_password_url' => h($told['account_url']),
-        '__access_waiting_text' => h($told['waiting']),
+        '__access_waiting_text' => pg_order_view_told_waiting_html($told['waiting']),
         '__no_renewal_text' => h($told['no_renewal']),
         '__access_return_url' => h($told['return_url']),
     );
@@ -231,7 +258,7 @@ function pg_order_view_told_html(array $told, $tree_json)
     }
 
     if (($told['waiting'] !== '') && !$placed(array('__access_waiting_text', 'has_access_waiting'))) {
-        $lines[] = h($told['waiting']);
+        $lines[] = pg_order_view_told_waiting_html($told['waiting']);
     }
 
     if (($told['account_email'] !== '') && !$placed(array('__new_account_email', '__new_account_set_password_url', 'has_new_account', 'has_set_password_link'))) {

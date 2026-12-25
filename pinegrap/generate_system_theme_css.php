@@ -2595,6 +2595,7 @@ function generate_system_theme_css_build($css_properties)
         '}' . "\r\n" .
         // my account page adjustments for mobile
         '.one_column_mobile .complete_orders .data,' . "\r\n" .
+        '.one_column_mobile .canceled_orders .data,' . "\r\n" .
         '.one_column_mobile .incomplete_orders .data' . "\r\n" .
         '{' . "\r\n" .
         '    padding-left: 0 !important;' . "\r\n" .

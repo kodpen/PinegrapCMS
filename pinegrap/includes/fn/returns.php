@@ -820,10 +820,11 @@ function pg_return_refund_deadline($shipped_date, $received_date)
 
 /**
  * Have the goods of a delivery left the shop? Any of the signs the order
- * screens read says so: a tracking number, a quantity marked shipped, or a
- * ship date that has come.
+ * screens read says so: a parcel that left (pg_shipment_left_shop(): a bought
+ * label alone did not), a quantity marked shipped, or a ship date that has
+ * come.
  *
- * @param bool   $has_tracking     a non-empty tracking number on the delivery
+ * @param bool   $has_tracking     a parcel of the delivery left the shop
  * @param int    $shipped_quantity the delivery's lines' shipped quantities
  * @param string $ship_date        Y-m-d
  * @param string $today            Y-m-d
@@ -1367,6 +1368,8 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
     $sent_at = 0;
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_later.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+    $has_left = (bool) array_filter($rows, 'pg_shipment_left_shop');
     $sale = pg_shipment_later_sale((count($rows) > 1) ? pg_shipment_later_parcels($ship_to_id) : array(), (string) $ship_to['delivery_date']);
 
     foreach ($rows as $row) {
@@ -1420,7 +1423,7 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
             'method_code'   => $method_code,
         ),
         'parcels'    => $parcels,
-        'goods_left' => pg_return_goods_left(!empty($parcels), $shipped_quantity, (string) $ship_to['ship_date'], $today),
+        'goods_left' => pg_return_goods_left($has_left, $shipped_quantity, (string) $ship_to['ship_date'], $today),
         'window'     => $window,
     );
 }
@@ -1723,6 +1726,11 @@ function pg_return_create_check($order_id, $ship_to_id, $quantities, $reason, $n
         $breach = pg_return_rule_breach($state);
 
         if ($breach === 'not_sent') {
+            // A bought label closes the customer's cancel too.
+            if ($state['parcels']) {
+                return $refuse(lang('This delivery has not been sent yet. Please contact the shop.'), 'not_sent');
+            }
+
             return $refuse(lang('This delivery has not been sent yet. The order can be cancelled instead.'), 'not_sent');
         }
 
@@ -2170,19 +2178,47 @@ function pg_return_panel_badge_class($status)
 }
 
 /**
- * Whether a return marked as refunded gave no money back: its order was put
- * on the customer's account, a refund of 0 was recorded and none was made on
- * the order screen. The return invoice is its credit. Pure.
+ * Whether a return marked as refunded gave no money back: a refund of 0 was
+ * recorded, none was made on the order screen, and the order was put on the
+ * customer's account (the return invoice is its credit) or its payment had
+ * not arrived when the return was closed. Pure.
  *
  * @param array $return order_returns row
- * @param array $order  orders row: erp_on_account, refunded_amount
+ * @param array $order  orders row: erp_on_account, refunded_amount, total,
+ *                      status, payment_method, transaction_id, paid_at
  * @return bool
  */
 function pg_return_without_money($return, $order)
 {
-    return ((string) ($return['status'] ?? '') === 'refunded')
-        && ((string) ($return['refund_method'] ?? '') === 'manual') && ((int) ($return['refund_amount'] ?? 0) === 0)
-        && ((int) ($order['erp_on_account'] ?? 0) === 1) && ((int) ($order['refunded_amount'] ?? 0) === 0);
+    if (((string) ($return['status'] ?? '') !== 'refunded')
+        || ((string) ($return['refund_method'] ?? '') !== 'manual') || ((int) ($return['refund_amount'] ?? 0) !== 0)
+        || ((int) ($order['refunded_amount'] ?? 0) !== 0)
+    ) {
+        return false;
+    }
+
+    return ((int) ($order['erp_on_account'] ?? 0) === 1) || pg_return_closed_before_payment($return, $order);
+}
+
+/**
+ * Whether an order's payment had not arrived when its return was closed. One
+ * paid or cancelled since does not change what the return gave back. Pure.
+ *
+ * @param array $return order_returns row: refunded_at
+ * @param array $order  orders row, as pg_return_without_money()'s
+ * @return bool
+ */
+function pg_return_closed_before_payment($return, $order)
+{
+    if (!isset($order['paid_at'], $order['total'])) {
+        return false;
+    }
+
+    if ((int) $order['paid_at'] > 0) {
+        return ((int) ($return['refunded_at'] ?? 0) > 0) && ((int) $order['paid_at'] > (int) $return['refunded_at']);
+    }
+
+    return pg_return_refund_payment_waiting(array('status' => 'complete') + $order);
 }
 
 /**
@@ -3041,7 +3077,7 @@ function pg_return_mail_context($return_id)
     }
 
     $order = db_item(
-        "SELECT id, order_number, user_id, billing_first_name, billing_last_name"
+        "SELECT id, order_number, user_id, billing_first_name, billing_last_name, billing_country"
         . (pg_order_charged_ready() ? ', charged_currency' : '')
         . (pg_schema_has('orders', 'legal_acceptance') ? ', legal_acceptance' : '') . "
         FROM orders
@@ -3215,7 +3251,7 @@ function pg_return_status_counts()
  * The customer of a return as the panel names it: the billing person and the
  * company, as the order screen writes them. Pure.
  *
- * @param mixed $order billing_first_name, billing_last_name, billing_company
+ * @param mixed $order billing_first_name, billing_last_name, billing_company, billing_country
  * @return string '' for an order deleted since
  */
 function pg_return_customer_name($order)
@@ -3261,6 +3297,7 @@ function pg_returns_panel_rows($statuses, $limit = PG_RETURN_PANEL_LIMIT)
             orders.billing_first_name,
             orders.billing_last_name,
             orders.billing_company,
+            orders.billing_country,
             orders.billing_email_address
         FROM order_returns
         LEFT JOIN orders ON orders.id = order_returns.order_id

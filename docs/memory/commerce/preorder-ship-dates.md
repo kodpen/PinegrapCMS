@@ -19,7 +19,7 @@ module: preorder, order_completion
 - Left: a day moved more than 90 days after the sale's own is not followed by the line's day.
 
 ## What do the legal documents say?
-- The product's line carries "Pre-order, ships from …" (`pg_legal_documents_for_order()`).
+- The product's line carries "Pre-order, ships from …" (`pg_legal_documents_for_order()`). The delivery paragraph: [[order-legal-preorder-delivery]].
 
 Tests: `tests/garden_centre_spring_hunt_test.php`, `tests/preorder_address_wait_test.php`.
 

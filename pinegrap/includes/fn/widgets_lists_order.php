@@ -843,6 +843,39 @@ function pg_sw_order_returned_step($name, $date)
     );
 }
 
+// The timeline steps of the money that went back, one for each refund kept
+// in order_refunds ($rows: amount_cents, at as a unix time), its amount as
+// the note. A cancellation's refund may leave only its time on the order
+// ($order: refund_status, refunded_at). Of the kind "paid", for the icon a
+// saved timeline has. $date and $money print a time and minor units. Pure.
+function pg_sw_order_refund_steps($rows, array $order, $date, $money)
+{
+    $steps = array();
+    $step = function ($ts, $note) use ($date) {
+        return array('label' => lang('Refunded'), 'ts' => $date((int)$ts), 'kind' => 'paid', 'note' => $note);
+    };
+    foreach ((array)$rows as $row) {
+        if ((int)$row['amount_cents'] > 0) $steps[] = $step($row['at'], $money((int)$row['amount_cents']));
+    }
+    if (!$steps && (string)($order['refund_status'] ?? '') === 'refunded' && (int)($order['refunded_at'] ?? 0) > 0) {
+        $steps[] = $step($order['refunded_at'], '');
+    }
+    return $steps;
+}
+
+// The timeline with its refund steps: before the first day still to come,
+// else at the end. Pure.
+function pg_sw_order_steps_with_refunds(array $events, array $refunds)
+{
+    foreach ($events as $i => $e) {
+        if (!empty($e['estimate']) && empty($e['returned'])) {
+            array_splice($events, $i, 0, $refunds);
+            return $events;
+        }
+    }
+    return array_merge($events, $refunds);
+}
+
 // A recipient's ship_tos row with the days that are true now. While something
 // is on its way or left to ship ($address, as pg_shipment_timeline_steps()
 // takes one) arrival_date stays, "Estimated delivery date"; after that no

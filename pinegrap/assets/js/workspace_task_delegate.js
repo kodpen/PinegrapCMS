@@ -14,7 +14,11 @@
  * one (includes/workspace/delegation.php). What a run proposes waits under
  * its answer on the channel's own cards (changeCards() of
  * assets/js/workspace.js), for the person who asked to apply or set aside
- * (includes/workspace/changes.php); so does the card "Permission needed". While a run is
+ * (includes/workspace/changes.php); so does the card "Permission needed". What it
+ * drew and wrote stands there on the Assistant's own cards
+ * (pg_assistant_cards.js, made()), a live page on the channel's
+ * (workspace_page_card.js); while something is still being drawn the part is
+ * read again, and only the cards that changed are drawn anew. While a run is
  * under way the part reads it again every few seconds; a run of Pinegrap AI
  * is carried on by the screens waiting for it (ws_ai_kick), one call at a
  * time and not more often than every few seconds, as the channel screen does.
@@ -87,6 +91,21 @@
         return img;
     }
 
+    // The instruction being written, by task: the page is drawn again when a
+    // file joins the task, and the words stay.
+    var drafts = {};
+
+    // How many files the runs attached, as they stand. Pure.
+    function filesMade(delegation) {
+        return ((delegation && delegation.runs) || []).reduce(function (count, item) {
+            var made = item.made || {};
+
+            return count + ['pictures', 'videos', 'designs', 'pages'].reduce(function (sum, kind) {
+                return sum + (made[kind] || []).length;
+            }, 0);
+        }, 0);
+    }
+
     // ── The drawer ─────────────────────────────────────────────────────
 
     function drawer(task, h, onChange) {
@@ -96,6 +115,8 @@
         var busy = false;
         // The channel's cards, made with the first proposal drawn.
         var cards = null;
+        // What each run made, by the run's id.
+        var madeBoxes = {};
         // Where Stop stands when the place that draws the part has a heading
         // of its own (underHeading()); null: the part draws its own head.
         var bar = null;
@@ -114,7 +135,7 @@
                 timer = null;
             }
 
-            if (!state || !state.open) {
+            if (!state || (!state.open && !state.drawing)) {
                 return;
             }
 
@@ -132,8 +153,26 @@
                     return h.api('ws_task_delegation', { task_id: task.id });
                 }).then(function (data) {
                     var was = state.open;
+                    var files = filesMade(state);
 
-                    update(data.delegation);
+                    // Nothing new: an open live page or a playing video of
+                    // an earlier run goes on.
+                    if (JSON.stringify(data.delegation) === JSON.stringify(state)) {
+                        schedule();
+                        return;
+                    }
+
+                    // Nothing runs, a drawing goes on: the box to write in
+                    // stays as it is.
+                    if (!was && !data.delegation.open) {
+                        remade(data.delegation);
+                    } else {
+                        update(data.delegation);
+                    }
+
+                    if (filesMade(state) > files) {
+                        h.freshTask(task.id);
+                    }
 
                     if (was && !state.open && onChange) {
                         onChange();
@@ -170,7 +209,7 @@
             update(data.task.delegation);
         }
 
-        function act(action, payload, control, message) {
+        function act(action, payload, control, message, sent) {
             if (busy) {
                 return Promise.resolve();
             }
@@ -185,6 +224,11 @@
 
             return h.api(action, payload).then(function (data) {
                 busy = false;
+
+                if (sent) {
+                    sent();
+                }
+
                 done(data, message);
             }).catch(function (error) {
                 busy = false;
@@ -195,6 +239,66 @@
 
                 h.fail(error);
             });
+        }
+
+        // What a run made, in a holder of its own so it is drawn anew alone.
+        function madeBox(item) {
+            var as = JSON.stringify(item.made || null);
+
+            if (madeBoxes[item.id] && (madeBoxes[item.id].madeAs === as)) {
+                return madeBoxes[item.id];
+            }
+
+            var box = h.el('div', 'ws-task-delegate-made');
+
+            box.madeAs = as;
+
+            if (item.made && window.pgAssistantCards) {
+                box.appendChild(window.pgAssistantCards.made(item.made, {
+                    done: reread,
+                    again: reread
+                }));
+                (item.made.pages || []).forEach(function (page) {
+                    if (page.file && page.file.page && window.PGWsPageCard) {
+                        box.appendChild(h.pageCard(page));
+                    }
+                });
+            }
+
+            return box;
+        }
+
+        // The runs' cards that changed, in place; the rest is not touched.
+        function remade(delegation) {
+            state = delegation;
+            task.delegation = delegation;
+            state.runs.forEach(function (item) {
+                var old = madeBoxes[item.id];
+                var now = old ? madeBox(item) : null;
+
+                if (now && (now !== old)) {
+                    madeBoxes[item.id] = now;
+                    old.replaceWith(now);
+                }
+            });
+            schedule();
+        }
+
+        // Read at once: a piece was finished, or a new run started.
+        function reread() {
+            var files = filesMade(state);
+
+            h.api('ws_task_delegation', { task_id: task.id }).then(function (data) {
+                if (!state.open && !data.delegation.open) {
+                    remade(data.delegation);
+                } else {
+                    update(data.delegation);
+                }
+
+                if (visible() && (filesMade(state) > files)) {
+                    h.freshTask(task.id);
+                }
+            }).catch(function () {});
         }
 
         // What the task's own proposals stood at when they were last drawn:
@@ -288,6 +392,9 @@
                 main.appendChild(html(h.el('div', 'ws-msg-body ws-task-delegate-answer'), item.answer));
             }
 
+            madeBoxes[item.id] = madeBox(item);
+            main.appendChild(madeBoxes[item.id]);
+
             if (item.changes && item.changes.length) {
                 cards = cards || h.changeCards({ task_id: task.id, sync: decided, told: told });
 
@@ -355,6 +462,8 @@
             text.maxLength = state.max;
             text.placeholder = (withKey === '') ? h.t('dg_instruction') : h.t('dg_follow_hint');
             text.setAttribute('aria-label', (withKey === '') ? h.t('dg_hand') : h.t('dg_follow'));
+            text.value = drafts[task.id] || '';
+            text.addEventListener('input', function () { drafts[task.id] = text.value; });
             form.appendChild(text);
 
             var send = lookButton(h, 'pg-button pg-button-quiet pg-button-sm', (withKey === '') ? h.t('dg_hand') : h.t('dg_send'), (withKey === '') ? 'bi-stars' : 'bi-send');
@@ -387,7 +496,9 @@
                     return;
                 }
 
-                act('ws_task_delegate', { agent: agent, text: text.value }, send, (withKey === '') ? h.t('dg_started') : h.t('dg_sent'));
+                act('ws_task_delegate', { agent: agent, text: text.value }, send, (withKey === '') ? h.t('dg_started') : h.t('dg_sent'), function () {
+                    delete drafts[task.id];
+                });
             });
 
             connect.addEventListener('click', function () {

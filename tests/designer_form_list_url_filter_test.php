@@ -134,6 +134,9 @@ function test_url_filter_request_none_in_email_or_seo()
 	$seo = pg_seo_rendering();
 	pg_seo_rendering(true);
 	pg_assert_same(array(), pg_sw_filter_request());
+	// The record the render draws stays: the page's record view reads it too.
+	$_GET['r'] = 'ABCDEFGHI1';
+	pg_assert_same(array('r' => 'ABCDEFGHI1'), pg_sw_filter_request());
 	pg_seo_rendering($seo);
 
 	$_GET = $saved_get;
@@ -147,7 +150,7 @@ function test_url_filter_request_none_in_search_index()
 {
 	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	pg_assert_true((bool) preg_match('/function pg_sw_filter_request\(\)\s*\{(.*?)\n\}/s', $src, $m), 'pg_sw_filter_request() is found');
-	pg_assert_true(strpos($m[1], "if (defined('UPDATE_SEARCH_INDEX') && UPDATE_SEARCH_INDEX === true) return array();") !== false, 'the indexer gets no address');
+	pg_assert_true(strpos($m[1], "if (defined('UPDATE_SEARCH_INDEX') && UPDATE_SEARCH_INDEX === true) return array_intersect_key(\$get, array('r' => true));") !== false, 'the indexer gets the record it draws and no address');
 }
 
 // -- the SQL -------------------------------------------------------------------
