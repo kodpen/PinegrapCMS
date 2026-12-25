@@ -44,7 +44,7 @@ function h($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8
 function db_items($sql) { return array(); }
 function db_values($sql) { return array('100-0001', '1051'); }
 function db_value($sql) { return (strpos($sql, 'default_selected') !== false) ? $GLOBALS['store'] : ''; }
-foreach (array('lang_files', 'lang', 'translate', 'content', 'geo', 'list_paging', 'order_view', 'address_order', 'text_direction', 'pdf_rtl') as $module) {
+foreach (array('lang_files', 'lang', 'translate', 'content', 'geo', 'list_paging', 'order_view', 'country_states', 'address_order', 'text_direction', 'pdf_rtl') as $module) {
 	require $pg_dir . '/includes/fn/' . $module . '.php';
 }
 require $pg_dir . '/includes/sales_map.php';
