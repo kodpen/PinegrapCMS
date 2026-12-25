@@ -1,7 +1,7 @@
 ---
 name: shop-off-renewals-wait
 description: Commerce switched off: renewals wait (a passed date moves on, nothing missed is charged), the counter sale closes, a marketplace gets no stock and its orders are named to staff
-module: shop_switch, subscription_renewal
+module: shop_switch, subscription_renewal, subscription_renewal_shop_off
 ---
 
 ## What happens to subscriptions while Commerce is off?

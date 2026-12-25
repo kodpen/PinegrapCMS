@@ -3574,6 +3574,8 @@
     "Not changed, skipped": "Değişmemiş, atlandı",
     "Not changed: at most {1} cells change at once.": "Değiştirilmedi: bir kerede en çok {1} hücre değişir.",
     "Not changed: too many changes are waiting for one save. Save them first, then go on.": "Değiştirilmedi: tek kayda sığmayacak kadar çok değişiklik bekliyor. Önce bunları kaydedin, sonra devam edin.",
+    "Not charged: Commerce was switched off": "Çekilmedi: Ticaret kapalıydı",
+    "Not charged: the shop was closed": "Çekilmedi: mağaza kapalıydı",
     "Not checked": "Kontrol edilmedi",
     "Not checked in": "Giriş yapılmadı",
     "Not checked recently": "Yakın zamanda denetlenmedi",
