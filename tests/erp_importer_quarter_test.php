@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/aging.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/storefront.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/fx.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/expenses.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/over_allocated.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_form.php');
 
@@ -164,4 +165,16 @@ function test_erp_importer_opening_debt_is_nobodys_deposit()
 	pg_assert_same(836573, erp_over_allocated_account_held('supplier', false, 836573, 0), 'an advance to a supplier');
 	pg_assert_same(5000, erp_over_allocated_account_held('customer', true, 5000, 0), 'an opening credit of a customer');
 	pg_assert_same(5000, erp_over_allocated_account_held('both', true, 5000, 0), 'an account that is both');
+}
+
+// The refusal of a tax that does not fit names it in the expense's currency:
+// 3.00 dollars, not 3.00 liras. Another currency's sign is read from the
+// store's list, so only the call is looked at for it.
+function test_erp_importer_expense_tax_refusal_in_the_expenses_currency()
+{
+	pg_assert_contains(erp_money_out(1255, false), erp_expense_figures(7533, true, 20, 5000)['error'], 'the home currency when none is named');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/expenses.php');
+
+	pg_assert_true(preg_match('/erp_expense_figures\(\s*\(int\).*?pg_currency_minor_step\(\$currency\),\s*\$currency\s*\);/s', $source) === 1, 'the save names the expense\'s currency');
 }
