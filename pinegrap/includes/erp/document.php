@@ -959,21 +959,9 @@ function erp_invoice_pdf($html)
         return false;
     }
 
-    $cache_directory = PG_FUNCTIONS_DIR . '/data/cache/dompdf';
-    if (!is_dir($cache_directory)) {
-        @mkdir($cache_directory, 0755, true);
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pdf_options.php');
 
-    $options = new \Dompdf\Options();
-    $options->setIsRemoteEnabled(false);
-    $options->setIsPhpEnabled(false);
-    $options->setDefaultFont('DejaVu Sans');
-    $options->setChroot(PG_FUNCTIONS_DIR);
-    $options->setFontCache($cache_directory);
-    $options->setTempDir($cache_directory);
-    $options->setLogOutputFile('');
-
-    $dompdf = new \Dompdf\Dompdf($options);
+    $dompdf = new \Dompdf\Dompdf(pg_pdf_options($html, $hold));
     $html = erp_invoice_pdf_prepare_html((string) $html);
     pg_pdf_rtl_prepare($dompdf, $html);
     $dompdf->loadHtml($html, 'UTF-8');
