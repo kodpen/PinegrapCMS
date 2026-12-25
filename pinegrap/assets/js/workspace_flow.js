@@ -52,6 +52,11 @@
  * element (one flow alone with options.single, for a layer over a channel)
  * and gives { destroy(), flush() }; start() is mount() on the address.
  *
+ * window.PGWsFlow.drafts lets the Assistant column show a flow it drafted on
+ * the Flows screen's canvas: here() (this is that screen), free() (nothing
+ * on it waits to be saved or read), leave() (saves, asking when it cannot)
+ * and show(id, notes).
+ *
  * assets/js/workspace.js starts it (window.PGWsFlow.start()) with the team
  * it has loaded and lends it its helpers through window.PGWsKit. Every text
  * comes from the #ws-config block (ws_flow_js_strings()); names and texts
@@ -446,7 +451,7 @@
         // { change, boxes: { id: 'added' | 'changed' }, order: [id] }, null
         // when none or the viewer hid its marks.
         marks: null,
-        // A flow Pinegrap AI just drafted from a sentence (sketchCard()):
+        // A flow an assistant just drafted in its talk (draftShow()):
         // { flow, notes }, null once hidden or another flow is shown.
         sketch: null,
         // An editor mounted on this page (mount(), start()); while it runs no
@@ -1195,6 +1200,9 @@
     //            its name is changed (the layer's title)
     //   home     with single and no flow: the channel a new flow is made
     //            with as its home (Add › Flow in a channel's composer)
+    //   onAssistant  called with { text, examples } by New flow's card that
+    //            opens the assistant: the screen beneath the layer opens
+    //            the talk with that guide
     // Returns { destroy(), flush() }, null without the Workspace kit:
     // destroy() stops the run's looks and the timers, saves what is unsaved
     // and empties root, giving the save's promise; flush() saves what is
@@ -1245,7 +1253,7 @@
         });
         mountState();
         state.screen = true;
-        state.mounted = { root: root, single: !!options.single, onClose: (typeof options.onClose === 'function') ? options.onClose : null, onShow: (typeof options.onShow === 'function') ? options.onShow : null, home: options.single ? (parseInt(options.home, 10) || 0) : 0, instance: instance, ready: !!FL.ready };
+        state.mounted = { root: root, single: !!options.single, onClose: (typeof options.onClose === 'function') ? options.onClose : null, onShow: (typeof options.onShow === 'function') ? options.onShow : null, onAssistant: (typeof options.onAssistant === 'function') ? options.onAssistant : null, home: options.single ? (parseInt(options.home, 10) || 0) : 0, instance: instance, ready: !!FL.ready };
         K.clear(root);
 
         if (!FL.ready) {
@@ -1499,11 +1507,11 @@
         ui.marksBox = el('div', 'wsf-ai-marks d-none');
         ui.marksBox.setAttribute('role', 'region');
         ui.marksBox.setAttribute('aria-label', t('fl_ai_title'));
-        // A flow Pinegrap AI drafted from a sentence: check it before
-        // publishing, and the model's notes.
+        // A flow an assistant drafted: check it before publishing, and what
+        // the assistant said of it.
         ui.sketchBox = el('div', 'wsf-ai-marks wsf-ai-sketch d-none');
         ui.sketchBox.setAttribute('role', 'region');
-        ui.sketchBox.setAttribute('aria-label', t('fl_ai_sketch_region'));
+        ui.sketchBox.setAttribute('aria-label', t('fl_ai_drafted_region'));
         ui.conflictBox = el('div', 'alert theme-warning d-flex flex-wrap align-items-center gap-3 py-3 d-none');
         // While a run is shown: which, and the way back to the flow.
         ui.runBox = el('div', 'wsf-run-bar d-none');
@@ -1526,7 +1534,7 @@
         ui.addPop.addEventListener('keydown', addKey);
         // On a phone, in both views: the one button that opens the left panel
         // as a sheet of the full height (foldPalette()).
-        ui.addBox = K.button('pg-button pg-button-quiet pg-button-sm wsf-add-box md:d-none', t('fl_palette'), 'bi-plus-lg');
+        ui.addBox = K.button('pg-button pg-button-quiet pg-button-sm wsf-add-box md:d-none d-none', t('fl_palette'), 'bi-plus-lg');
         ui.addBox.setAttribute('aria-controls', 'wsf-palette-panel');
         ui.addBox.addEventListener('click', function () { foldPalette(true, true); });
         ui.main.appendChild(ui.addBox);
@@ -2458,6 +2466,7 @@
         ui.sketchBox.classList.add('d-none');
         ui.app.classList.add('wsf-nothing');
         ui.app.classList.add('wsf-no-palette');
+        ui.addBox.classList.add('d-none');
         K.clear(ui.side);
         K.clear(ui.boxes);
         drawEdges();
@@ -2475,9 +2484,18 @@
     // screen) are left behind only when the person says so.
     // next: the flow opened instead (the same one is not left behind).
     function leaveFlow(next) {
+        return leaveAsked().then(function (go) {
+            if (go) {
+                dropUntouched(next);
+            }
+
+            return go;
+        });
+    }
+
+    function leaveAsked() {
         return flush().then(function () {
             if (!state.flow || !drafting() || !(state.dirty || state.saveError || state.conflict)) {
-                dropUntouched(next);
                 return true;
             }
 
@@ -2552,8 +2570,8 @@
                 empty.addEventListener('click', createFlow);
                 starts.appendChild(empty);
 
-                if (FL.ai_sketch) {
-                    starts.appendChild(sketchCard());
+                if (FL.ai_start) {
+                    starts.appendChild(aiStartCard());
                 }
 
                 ui.gallery.appendChild(starts);
@@ -2581,89 +2599,95 @@
         }).catch(K.fail);
     }
 
-    // "Describe it to AI": one sentence, and Pinegrap AI drafts a new flow
-    // of the person (ws_flow_ai_sketch) that opens on the canvas with what
-    // is left to fix and the model's notes. Never published here: that
-    // stays the person's, on the canvas.
-    function sketchCard() {
-        var card = el('form', 'wsf-start-card wsf-start-ai');
-        var id = 'wsf-f' + (++uid);
-        var label = el('label', 'wsf-start-title', t('fl_ai_sketch'));
-        var help = el('span', 'wsf-start-help', t('fl_ai_sketch_help'));
-        var input = el('input', 'pg-input pg-input-sm');
-        var go = K.lookButton('pg-button pg-button-fill pg-button-sm align-self-start', t('fl_ai_sketch_go'), 'bi-stars');
-        var status = el('div', 'wsf-start-help');
+    // The card that opens the assistant: its talk gets the guide of a new
+    // flow and three examples that fill its field (pgAssistantPanel.guide());
+    // in a layer over a channel the screen beneath opens the talk
+    // (mount()'s onAssistant). Whoever may not ask an assistant, and a site
+    // with none, see the card dimmed with the reason in place of the button.
+    // The card holds no field: a flow is asked for in one place.
+    function aiStartCard() {
+        var start = FL.ai_start;
+        // Dimmed, it wears a template card's classes, whose dimmed look is
+        // the gallery's.
+        var card = el('div', 'wsf-start-card wsf-start-ai' + (start.ready ? '' : ' wsf-tpl-card is-off'));
+        var mark = el('span', 'wsf-tpl-icons');
 
-        card.noValidate = true;
-        card.appendChild(K.icon('bi-stars'));
-        label.htmlFor = id;
-        input.id = id;
-        input.type = 'text';
-        input.maxLength = FL.ai_sketch_max || 600;
-        input.placeholder = t('fl_ai_sketch_example');
-        input.autocomplete = 'off';
-        input.setAttribute('data-refocus', 'tpl-ai');
-        help.id = id + '-help';
-        status.id = id + '-status';
-        status.setAttribute('role', 'status');
-        input.setAttribute('aria-describedby', help.id + ' ' + status.id);
-        go.type = 'submit';
+        mark.appendChild(K.icon('bi-stars'));
+        card.setAttribute('role', 'group');
+        card.setAttribute('aria-label', t('fl_ai_start'));
+        card.appendChild(start.ready ? K.icon('bi-stars') : mark);
+        card.appendChild(el('span', 'wsf-start-title wsf-tpl-name', t('fl_ai_start')));
+        card.appendChild(el('span', 'wsf-start-help wsf-tpl-help', t('fl_ai_start_help')));
 
-        var say = function (text, wrong) {
-            status.className = 'wsf-start-help' + (wrong ? ' fg-danger' : '');
-            status.textContent = text;
+        if (!start.ready) {
+            card.setAttribute('aria-disabled', 'true');
+            card.appendChild(el('p', 'wsf-tpl-off mb-0', start.why));
 
-            if (wrong) {
-                input.setAttribute('aria-invalid', 'true');
-            } else {
-                input.removeAttribute('aria-invalid');
+            return card;
+        }
+
+        var go = K.lookButton('pg-button pg-button-fill pg-button-sm align-self-start', t('fl_ai_start_go'), 'bi-stars');
+
+        go.setAttribute('data-refocus', 'tpl-ai');
+        go.addEventListener('click', function () {
+            var guide = { text: t('fl_ai_start_guide'), examples: start.examples || [] };
+
+            if (state.mounted && state.mounted.onAssistant) {
+                state.mounted.onAssistant(guide);
+            } else if (window.pgAssistantPanel) {
+                window.pgAssistantPanel.guide(guide, go);
             }
-        };
-
-        card.addEventListener('submit', function (event) {
-            event.preventDefault();
-
-            var sentence = input.value.trim();
-
-            if (go.disabled) {
-                return;
-            }
-
-            if (!sentence) {
-                say(t('fl_ai_sketch_empty'), true);
-                input.focus();
-                return;
-            }
-
-            go.disabled = true;
-            input.readOnly = true;
-            card.setAttribute('aria-busy', 'true');
-            say(t('fl_ai_sketch_working'), false);
-
-            K.api('ws_flow_ai_sketch', Object.assign({ sentence: sentence }, newHome())).then(function (data) {
-                state.sketch = { flow: data.flow.id, notes: data.notes || [] };
-                state.refocus = 'ai-sketch';
-                show(data.flow);
-
-                // What is left to fix is in sight at once: nothing is
-                // chosen, so the right panel lists it.
-                refocus();
-            }).catch(function (error) {
-                go.disabled = false;
-                input.readOnly = false;
-                card.removeAttribute('aria-busy');
-                say((error && error.message) || t('error_generic'), true);
-                input.focus();
-            });
         });
-
-        card.appendChild(label);
-        card.appendChild(help);
-        card.appendChild(input);
         card.appendChild(go);
-        card.appendChild(status);
 
         return card;
+    }
+
+    // ── A flow the assistant drafted, shown on this canvas ─────────────
+
+    // The Flows screen itself, by a person who builds flows: a layer over
+    // another screen keeps its one flow.
+    function draftHere() {
+        return !!(state.mounted && !state.mounted.single && FL.build && ui.root && ui.root.isConnected);
+    }
+
+    // Nothing on the canvas would be written over or taken from sight: no
+    // unsaved change, no run read or tried, no dialog open.
+    function draftFree() {
+        return draftHere() && !(state.dirty || state.saving || state.saveError || state.conflict || state.run || state.trial || state.starting)
+            && !document.querySelector('dialog[open]');
+    }
+
+    // Before a drafted flow is made at the person's word: what is unsaved is
+    // saved, and what cannot be is left only when they say so. Resolves
+    // false when they stay.
+    function draftLeave() {
+        return leaveAsked();
+    }
+
+    // The flow made of a draft on the canvas, with the strip that asks for
+    // every box to be checked and what the assistant said of it (notes). A
+    // column that lies over the canvas gives way; the focus goes to the
+    // strip unless the person is writing to the assistant.
+    function draftShow(id, notes) {
+        return K.api('ws_flow_get', { flow_id: id }).then(function (data) {
+            dropUntouched(id);
+            state.sketch = { flow: data.flow.id, notes: notes || [] };
+            show(data.flow);
+
+            if (window.pgAssistantPanel && window.pgAssistantPanel.aside) {
+                window.pgAssistantPanel.aside();
+            }
+
+            var focused = document.activeElement;
+
+            if (!(focused && focused.closest && focused.closest('#assistant_panel') && focused.matches('textarea, input'))) {
+                state.refocus = 'ai-drafted';
+                refocus();
+            }
+
+            return true;
+        });
     }
 
     function templateCard(template, into) {
@@ -3827,10 +3851,10 @@
         return wrap;
     }
 
-    // New flow: with templates or Pinegrap AI to offer, the ways to start
+    // New flow: with templates or the assistant to offer, the ways to start
     // come first.
     function newFlow() {
-        if ((FL.templates || []).length || FL.ai_sketch) {
+        if ((FL.templates || []).length || FL.ai_start) {
             showGallery(null);
         } else {
             createFlow();
@@ -6685,12 +6709,12 @@
         }
 
         var text = el('p', 'wsf-ai-marks-text mb-0');
-        var hide = K.lookButton('pg-button pg-button-ghost pg-button-sm ms-auto', t('fl_ai_sketch_hide'), '');
+        var hide = K.lookButton('pg-button pg-button-ghost pg-button-sm ms-auto', t('fl_ai_drafted_hide'), '');
 
         text.tabIndex = -1;
-        text.setAttribute('data-refocus', 'ai-sketch');
+        text.setAttribute('data-refocus', 'ai-drafted');
         text.appendChild(K.icon('bi-stars', 'me-1'));
-        text.appendChild(document.createTextNode(t('fl_ai_sketch_drafted')));
+        text.appendChild(document.createTextNode(t('fl_ai_drafted')));
         ui.sketchBox.appendChild(text);
         hide.addEventListener('click', function () {
             state.sketch = null;
@@ -22030,5 +22054,5 @@
         });
     }
 
-    window.PGWsFlow = { start: start, mount: mount, showAction: showAction, runFlag: runFlag, embed: embed, boxForm: boxForm, boxKind: boxKind, boxConfig: boxConfig, boxOffered: boxOffered, boxMeta: boxMeta };
+    window.PGWsFlow = { start: start, mount: mount, showAction: showAction, runFlag: runFlag, embed: embed, boxForm: boxForm, boxKind: boxKind, boxConfig: boxConfig, boxOffered: boxOffered, boxMeta: boxMeta, drafts: { here: draftHere, free: draftFree, leave: draftLeave, show: draftShow } };
 })();

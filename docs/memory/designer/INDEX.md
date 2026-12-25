@@ -20,7 +20,7 @@
 - affiliate-sign-up-widget-hunt.md: Bug hunt of the Affiliate Sign Up Form widget and affiliate_sign_up_form.php (2026-12-19, #17013): what was fixed, what read clean, what was left
 - affiliate-sign-up-widget-signed-out.md: The Affiliate Sign Up Form widget for a visitor who is not signed in: sign in first and come back, the starter's signed-out part, old trees fitted per request, its settings (#14132)
 - affiliate-sign-up-widget.md: The Affiliate Sign Up Form widget (classic "affiliate sign up form" page type): handler and page row, controls by name, prefill, terms, confirmation, what is left out.
-- ai-answer-cut.md: An AI answer cut at its length: pg_ai_chat()'s cut key; what "Describe it", the Sketch tool, "Sort it for me" and a flow say instead of "could not be made"
+- ai-answer-cut.md: An AI answer cut at its length: pg_ai_chat()'s cut key; what "Describe it", the Sketch tool and "Sort it for me" say instead of "could not be made"
 - assistant-add-capability.md: The Studio Assistant's add_capability (SC8b, #17420): a forum, listings, jobs, rentals, booking, events or courses added to the design, cut from its template as the site kit is
 - assistant-bind-list-apply.md: How the Studio applies the Assistant's bind_list (#15724): the list becomes a form list widget at Apply; why the operation's guide line is the sub-topic designer/bind-list
 - assistant-bind-list-checks.md: What bind_list (#15724) lets a filter and an order name, the detail page it hands a record link, and why a proposal binds a list once

@@ -9664,8 +9664,9 @@ function pg_ov_layout_flags_named($tree_json)
 //                       has_access_waiting, has_no_renewal, has_access_return
 //     A layout that places none of them gets one block above the order; so
 //     does the membership's line without ^^__item_member_line^^ in the row,
-//     and a bundle's contents without ^^__item_contents^^, and a deposit's
-//     booking without ^^__item_booking^^.
+//     and a bundle's contents without ^^__item_contents^^, a deposit's
+//     booking without ^^__item_booking^^, and the reserved events without
+//     ^^__item_event_name^^ or ^^__item_event_date^^.
 //
 //   Legacy (kept for backward compat):
 //     __shipping_address — same as __shipping_full_address (or billing fallback)

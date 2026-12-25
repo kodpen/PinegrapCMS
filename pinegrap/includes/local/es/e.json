@@ -1556,6 +1556,7 @@
     "Event form and page": "Formulario y página del evento",
     "Event hall": "Salón de eventos",
     "Event is full": "El evento está completo",
+    "Event is over": "El evento ha terminado",
     "Event kind": "Tipo de evento",
     "Event location": "Ubicación del evento",
     "Event location ({var:1}) was changed through the API by the application {var:2} (key {var:3}).": "La ubicación de evento ({var:1}) fue cambiada mediante la API por la aplicación {var:2} (clave {var:3}).",

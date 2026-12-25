@@ -18759,24 +18759,30 @@
     // (id, kind, name, box, text cut to ASSIST_TEXT, fill, and locked or
     // hidden only on a layer that is), at most
     // ASSIST_LAYERS with the count of the rest. Never a picture's bytes.
-    // opts: name, scope, sel, size ({w, h}, else the document's),
-    // layerName(l).
+    // opts: name, scope, sel, size ({w, h}, else the document's; x, y its
+    // top left, of a cropped photo), layerName(l), notes (the notes pinned
+    // on the canvas, scene the index of their scene: their layers are
+    // named first when there are more than ASSIST_LAYERS).
     function assistOutline(doc, opts) {
         var scope = assistScope(opts.scope, opts.sel), sel = opts.sel || [], size = opts.size || docSize(doc);
         var layers = (doc.layers || []).filter(function (l) {
             return (scope === 'canvas') || (sel.indexOf(l.id) >= 0);
         });
         var scenes = (doc.scenes && (doc.scenes.length > 1)) ? doc.scenes : [];
-        var open = scenes.filter(function (s) { return s.id === doc.scene; })[0];
+        var open = scenes.filter(function (s) { return s.id === doc.scene; })[0], notes = opts.notes || [], all = layers.length, out;
 
-        return {
+        if (all > ASSIST_LAYERS) {
+            layers = assistNoted(layers, notes);
+        }
+
+        out = {
             name: assistWords(opts.name, 120),
             size: { w: Math.max(1, Math.round(size.w)), h: Math.max(1, Math.round(size.h)) },
             scenes: scenes.map(function (s, i) { return assistWords(s.name, 80) || String(i + 1); }),
             scene: open ? assistWords(open.name, 80) : '',
             scope: scope,
             chosen: (scope === 'selection') ? layers.length : 0,
-            layers: layers.slice(0, ASSIST_LAYERS).map(function (l) {
+            layers: layers.map(function (l) {
                 var b = bounds([l]) || { x: l.x || 0, y: l.y || 0, w: l.w || 0, h: l.h || 0 };
                 var fill = ((typeof l.fill === 'string') && (l.fill !== 'none') && l.fill) ? l.fill : ((typeof l.color === 'string') ? l.color : '');
 
@@ -18798,10 +18804,35 @@
 
                 return told;
             }),
-            left_out: Math.max(0, layers.length - ASSIST_LAYERS),
+            left_out: Math.max(0, all - ASSIST_LAYERS),
             // A photo has no board: no background, scene, size or look.
             photo: !doc.artboard
         };
+
+        // Where the canvas starts among the layers' boxes, when not at 0.
+        if (Math.round(size.x || 0) || Math.round(size.y || 0)) {
+            out.origin = [Math.round(size.x || 0), Math.round(size.y || 0)];
+        }
+
+        if (notes.length) {
+            out.notes = notes.map(function (note) {
+                var other = scenes[note.scene] && (scenes[note.scene] !== open);
+
+                return Object.assign({}, note, { scene: other ? out.scenes[note.scene] : out.scene });
+            });
+        }
+
+        return out;
+    }
+
+    // ASSIST_LAYERS of the layers, in their order: those a note stands on,
+    // then the lowest others.
+    function assistNoted(layers, notes) {
+        var noted = notes.reduce(function (ids, note) { return ids.concat(note.layers || note.layer || []); }, []);
+        var on = layers.filter(function (l) { return noted.indexOf(l.id) >= 0; });
+        var told = on.concat(layers.filter(function (l) { return noted.indexOf(l.id) < 0; })).slice(0, ASSIST_LAYERS);
+
+        return layers.filter(function (l) { return told.indexOf(l) >= 0; });
     }
 
     // Whether an operation of the assistant may run in the scope the
