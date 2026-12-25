@@ -13,6 +13,7 @@ module: translate
 
 ## How is a table not made yet told from a fault?
 - Only while `pg_schema_upgrade_pending()` (`config.version` behind the code), and only for MySQL error 1146 (no such table), a failed read means no languages. Nothing asks first whether the table is there: the failed read is the answer, one a request.
+- A `DO 0` after it clears the connection's last error, which `output_error()` reads: without it a missing address in the gap answered a bare line about a database error in place of the site's own 404 page.
 - Any other error in the gap, and every failed read once the steps have run, ends in "Query failed" and the error log as before.
 
 Test: `tests/translate_languages_before_upgrade_test.php`. Related: docs/memory/release/upgrade-bridge-rule.md, docs/memory/platform/failed-query-answer.md
