@@ -152,6 +152,98 @@ function test_address_exact_no_query_joins_two_columns_itself()
 }
 
 /**
+ * The subqueries of a source that compare an address with one of the query
+ * around them and do not name that outer row's id: MariaDB gives a look-alike
+ * the answer it remembers for the other address.
+ *
+ * @param string $source
+ * @return string[]
+ */
+function address_exact_test_outer($source)
+{
+	$found = array();
+	$offset = 0;
+
+	while (preg_match('/\(\s*SELECT\b/', $source, $match, PREG_OFFSET_CAPTURE, $offset)) {
+		$start = $match[0][1];
+		$offset = $start + 1;
+
+		// Up to the bracket that closes it.
+		for ($end = $start, $depth = 0; $end < strlen($source); $end++) {
+			$depth += ($source[$end] === '(') ? 1 : (($source[$end] === ')') ? -1 : 0);
+
+			if ($depth === 0) {
+				break;
+			}
+		}
+
+		$query = substr($source, $start, $end - $start + 1);
+		preg_match_all('/\b(?:FROM|JOIN)\s+`?([a-z_0-9]+)`?(?:\s+(?:AS\s+)?(?!ON\b|WHERE\b|INNER\b|LEFT\b|JOIN\b|AS\b)([a-z_0-9]+))?/', $query, $tables);
+		$inside = array_merge($tables[1], array_filter($tables[2], 'strlen'));
+
+		// The helper's two columns, then two compared by hand.
+		preg_match_all('/pg_email_address_columns_sql\(\s*\'([a-z_0-9]+)\.\w+\'\s*,\s*\'([a-z_0-9]+)\.\w+\'/', $query, $pairs, PREG_SET_ORDER);
+		preg_match_all('/\b([a-z_0-9]+)\.(?:[a-z_0-9]*_)?(?:email|email_address|username|address|recipient)\)*\s*=\s*(?:\w+\()*([a-z_0-9]+)\.(?:[a-z_0-9]*_)?(?:email|email_address|username)\b/', $query, $plain, PREG_SET_ORDER);
+
+		foreach (array_merge($pairs, $plain) as $pair) {
+			foreach (array($pair[1], $pair[2]) as $table) {
+				if (!in_array($table, $inside, true) && !preg_match('/\b' . $table . '\.(?:id|user_id)\b/', $query)) {
+					$found[] = preg_replace('/\s+/', ' ', $query);
+				}
+			}
+		}
+	}
+
+	return $found;
+}
+
+function test_address_exact_scan_sees_an_outer_address()
+{
+	foreach (array(
+		"EXISTS (SELECT 1 FROM bookings WHERE \" . pg_email_address_columns_sql('bookings.email', 'contacts.email_address') . \" AND x = 1)",
+		"(SELECT kind FROM mail_bounces WHERE mail_bounces.address = LOWER(contacts.email_address) LIMIT 1)",
+		"NOT EXISTS (\nSELECT 1 FROM contacts AS i WHERE i.email_address = o.email_address)",
+	) as $query) {
+		pg_assert_same(1, count(address_exact_test_outer($query)), $query);
+	}
+
+	foreach (array(
+		"EXISTS (SELECT 1 FROM bookings WHERE \" . pg_email_address_outer_sql('bookings.email', 'contacts.email_address', 'contacts.id') . \")",
+		"(SELECT 1 FROM bookings LEFT JOIN contacts AS named ON \" . pg_email_address_columns_sql('named.email_address', 'bookings.email') . \")",
+		'(SELECT 1 FROM mail_bounces WHERE mail_bounces.address = contacts.email_address AND contacts.id > 0)',
+		'x IN (SELECT mail_bounces.address FROM mail_bounces)',
+	) as $query) {
+		pg_assert_same(array(), address_exact_test_outer($query), $query);
+	}
+}
+
+function test_address_exact_no_subquery_names_an_outer_address_alone()
+{
+	// u is the account of the record f, whose id the subquery names.
+	$left = array('includes/fn/comments.php' => 1);
+	$found = array();
+	$files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR, FilesystemIterator::SKIP_DOTS));
+
+	foreach ($files as $file) {
+		$path = str_replace('\\', '/', substr($file->getPathname(), strlen(PG_FUNCTIONS_DIR) + 1));
+
+		if ((substr($path, -4) !== '.php') || preg_match('~^(data|includes/(phpmailer|migrations|templates|local|vendor))/~', $path)) {
+			continue;
+		}
+
+		$source = (string) file_get_contents($file->getPathname());
+		$queries = (stripos($source, 'email') !== false) ? address_exact_test_outer($source) : array();
+
+		if ($queries) {
+			$found[$path] = count($queries);
+		}
+	}
+
+	pg_assert_same($left, $found, 'pg_email_address_outer_sql() compares with an address of the outer query');
+	pg_assert_same('(' . pg_email_address_columns_sql('a.email', 'b.email') . ' AND b.id > 0)', pg_email_address_outer_sql('a.email', 'b.email', 'b.id'));
+}
+
+/**
  * A SQLite database whose address columns fold case and accents, as the
  * site's do.
  *
