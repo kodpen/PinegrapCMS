@@ -260,18 +260,23 @@ function erp_stock_count_gone_row($item, $status, $moved)
  * Why a code read on the count is refused before it is looked up, or '': a
  * barcode of one product that is also the product code of another would be
  * counted for the first without a word. The barcode screens' rule
- * (pg_barcode_scan_product()).
+ * (pg_barcode_scan_product()). A GTIN or MPN several products carry is
+ * refused with the barcodes switched off too.
  *
  * @param string $code
  * @return string
  */
 function erp_stock_count_code_refusal($code)
 {
-    if ((trim((string) $code) === '') || !defined('BARCODE_ENABLED') || !BARCODE_ENABLED) {
+    if (trim((string) $code) === '') {
         return '';
     }
 
-    $found = pg_barcode_scan_product($code);
+    if (defined('BARCODE_ENABLED') && BARCODE_ENABLED) {
+        $found = pg_barcode_scan_product($code);
+    } else {
+        $found = is_array(erp_product_by_barcode($code)) ? array('refusal' => '') : pg_whole_code_product($code);
+    }
 
     return (string) $found['refusal'];
 }

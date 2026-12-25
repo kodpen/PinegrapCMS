@@ -686,6 +686,33 @@ function pg_order_view_contact_text($contact_id, $first_name, $last_name, $compa
 }
 
 /**
+ * Who an order without a contact was sold to, on the order screen: the
+ * person and the firm a counter sale's bill names (an ERP account picked at
+ * the till need not have a contact), else "Walk-in customer"; any other
+ * order says that its contact is missing. Plain text.
+ *
+ * @param bool   $counter    a counter sale without a contact
+ * @param string $first_name the billing name
+ * @param string $last_name
+ * @param string $company
+ * @param string $country    the billing country, for the order of the names
+ * @return string
+ */
+function pg_order_view_no_contact_text($counter, $first_name, $last_name, $company, $country = '')
+{
+    if (!$counter) {
+        return lang('No contact');
+    }
+
+    $name = implode(' · ', array_filter(array(
+        pg_person_name(trim((string) $first_name), trim((string) $last_name), (string) $country),
+        trim((string) $company),
+    ), 'strlen'));
+
+    return ($name !== '') ? $name : lang('Walk-in customer');
+}
+
+/**
  * The printed order's shipping card (print_order.php): a recipient's rows
  * under the "Shipping Information" heading, in the print view's section
  * look. A row without a value is left out; a card with no value at all
