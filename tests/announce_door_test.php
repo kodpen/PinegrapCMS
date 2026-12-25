@@ -107,7 +107,8 @@ function test_announce_door_quiet_callers_keep_their_behaviour()
 		$quiet = array();
 
 		foreach (announce_door_test_statements($source) as $statement) {
-			if (strpos($statement, "array('listeners' => false)") === false) {
+			// The option may stand beside others (kept).
+			if (!preg_match("/array\\(\\s*'listeners'\\s*=>\\s*false\\s*[,)]/", $statement)) {
 				continue;
 			}
 
