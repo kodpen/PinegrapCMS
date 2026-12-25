@@ -72,6 +72,13 @@ function api_webhook_core_events() {
 		'order.return.approved'  => 'A return request was approved, one event per request a bulk approval takes (a rejection is not announced)',
 		'order.return.received'  => 'The goods of a return arrived back at the shop (the customer saying the parcel left is not announced)',
 		'order.return.refunded'  => 'A received return, or one approved without the goods, was refunded through the payment service, recorded as refunded another way, or given as store credit (refund_method credit); unclear: true when the service gave no clear answer and the refund is booked unconfirmed (closing a return is not announced)',
+		// A proof of an order line (includes/fn/order_proofs.php). id is the
+		// order's. Announced by the model as a version is sent or answered,
+		// so from View Order, the buyer's page and the API alike; a reminder
+		// and a version replaced by the next one are not.
+		'order.proof.sent'       => 'A version of an order line\'s proof was sent to the buyer, by staff or through the API (a reminder is not announced)',
+		'order.proof.approved'   => 'The newest version of a proof was approved: by the buyer, or by staff for them (answered_by says which)',
+		'order.proof.changes_requested' => 'The buyer asked for changes to a proof; the shop sends the next version',
 		// A marketplace package (includes/api/outbound/orders.php, sync.php).
 		// id is the order's, as in every order.* event; the account, the
 		// provider and the marketplace's own order and package ids follow.
@@ -380,6 +387,9 @@ function api_webhook_core_event_scopes() {
 		'order.return.approved'          => 'orders:read',
 		'order.return.received'          => 'orders:read',
 		'order.return.refunded'          => 'orders:read',
+		'order.proof.sent'               => 'orders:read',
+		'order.proof.approved'           => 'orders:read',
+		'order.proof.changes_requested'  => 'orders:read',
 		'marketplace.order.imported'     => 'orders:read',
 		'marketplace.order.cancelled'    => 'orders:read',
 		'marketplace.order.shipped'      => 'orders:read',

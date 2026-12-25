@@ -87,6 +87,7 @@ function ws_notice_tool_kinds($scheduled_on_flows = true)
         // A task's page (workspace_tasks.php?task=…).
         'assigned'           => 'tasks',
         'task_taken'         => 'tasks',
+        'work_handed'        => 'tasks',
         'completed'          => 'tasks',
         'note'               => 'tasks',
         'unblocked'          => 'tasks',
