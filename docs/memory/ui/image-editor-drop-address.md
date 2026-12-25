@@ -12,7 +12,7 @@ module: image_editor, image_editor_drop
 
 ## What does the action site_file do?
 - `includes/fn/image_editor_drop.php`: `{ path }` -> `{ file: { id, name, url, kind, size, width, height, svg } }`. `pg_image_editor_site_file_name()` takes one segment after `PATH`, decoded; a whole address, `//host`, a deeper path, a dot name or a control character is no name. The kind is the extension (`pg_image_editor_site_file_kind()`).
-- The gates of Import's lists: `pg_image_editor_sticker_where()` (pictures and SVG, with `pg_picture_tr_hidden_sql()`) or `pg_image_editor_sound_where()` (videos, sounds), the closed folders, a role-3 user's folders, then `pg_image_editor_workspace_closed()` and `pg_chat_attachment_files_refused()`.
+- The gates of Import's lists: `pg_image_editor_sticker_where()` (pictures and SVG, with `pg_picture_tr_hidden_sql()`) or `pg_image_editor_sound_where()` (videos, sounds), the closed folders, a role-3 user's folders, then `pg_file_refused()` (`platform/file-copy-chat-attachments.md`).
 - Every refusal is "Sorry, we could not find the file.": a missing file and one the person may not read read the same. Nothing is fetched by the server.
 
 ## What becomes of the item?

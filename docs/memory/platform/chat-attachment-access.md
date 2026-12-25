@@ -8,11 +8,7 @@ description: Panel team chat attachments open only for the conversation's sides 
 - The folder's own setting does not decide: the attachment usually sits in the top folder, which is public (`pg_default_upload_folder('chat_upload_folder_id')`; a chosen folder in the Recycle Bin: `upload-folder-in-recycle-bin.md`). Same principle as submitted-form files (#1989, `workflow/decisions-made-files.md`).
 
 ## Which other doors ask it?
-- The Artifact Canvas (`image_editor_api.php`): before any action, the files a request names (`file_id`, `to`, `target`, `file_name`; `pg_image_editor_request_files()`) are looked up with `pg_chat_attachment_conversations_by_file()` and refused with a JSON 403 by `pg_chat_attachment_files_refused()` (all three in `includes/authentication.php`).
-- Symptom fixed: a manager or designer, who passes the folder edit check everywhere, opened a staff conversation's picture in the editor and saved a copy, a plain file in the public upload folder that anyone could fetch. Test: `tests/image_editor_chat_attachment_test.php`.
-
-## Do the file manager's readers ask it too?
-- Yes (#7038): `explorer_office_preview` and the file window's text (`explorer_file_get`) ask `pg_file_panel_content_verdict()` (`includes/fn/files.php`, conversations from `pg_file_chat_conversations()`), which also keeps a form attachment to edit rights on its folder (#1989). Before, the Office preview gave both to anyone who could view the folder, the file window a chat attachment's text to any manager. Tests: `tests/file_panel_content_test.php`.
+- Every door that hands a file on, through `pg_file_open()` (`platform/file-copy-chat-attachments.md`), which asks this verdict for a file a team chat carries. The Artifact Canvas asks it before any action, for the files a request names (`pg_image_editor_request_files()`, `pg_image_editor_files_refused()`).
 
 ## What does a refused request get?
 - Not signed in: `get_file_sign_in_redirect('index.php')`, so a sub-resource fetch gets 403 and a page opening the panel sign-in. Signed in but no side: a logged 403 with `Cache-Control: no-store`.
