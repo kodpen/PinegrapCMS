@@ -1015,12 +1015,9 @@ foreach ($order_items as $order_item) {
         // if required product is not in cart, add product to cart and add notice, so user knows that required product was added to cart
         if (mysqli_num_rows($result) == 0) {
             // get information about required product
-            // products.name is the item code; the shopper knows the product by
-            // its short description, which is what the cart lists as well.
             $query = "SELECT name, short_description FROM products WHERE id = ?";
             $result = db_q($query, array((string) $order_item['required_product'])) or output_error('Query failed.');
-            $row = mysqli_fetch_assoc($result);
-            $required_product_name = ($row['short_description'] != '') ? $row['short_description'] : $row['name'];
+            $required_product = (array) mysqli_fetch_assoc($result);
 
             // add required product to cart, unless it cannot be bought now
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php');
@@ -1029,9 +1026,7 @@ foreach ($order_items as $order_item) {
                 continue;
             }
 
-            $liveform->add_notice(lang(array(
-                'string' => '{var:1} requires {var:2}, so {var:2} has been added to your order.',
-                'vars'   => array(h(($order_item['short_description'] != '') ? $order_item['short_description'] : $order_item['name']), h($required_product_name)))));
+            $liveform->add_notice(pg_required_product_notice($order_item, $required_product));
         }
     }
 }

@@ -158,6 +158,29 @@ function pg_required_product_add($product_id)
 }
 
 /**
+ * Tells the shopper that a required product was put in the cart. Both are
+ * named as the cart lists them; the item code only where a product has no
+ * short description. HTML. Pure.
+ *
+ * @param array $product  the line that requires it: short_description, and
+ *                        name or product_name
+ * @param array $required short_description, name
+ * @return string
+ */
+function pg_required_product_notice($product, $required)
+{
+    $names = array();
+
+    foreach (array($product, $required) as $item) {
+        $names[] = h(pg_product_store_name(trim((string) ($item['short_description'] ?? '')), (string) ($item['name'] ?? $item['product_name'] ?? '')));
+    }
+
+    return lang(array(
+        'string' => '{var:1} requires {var:2}, so {var:2} has been added to your order.',
+        'vars'   => $names));
+}
+
+/**
  * Why a product whose required product cannot be bought holds the order. HTML.
  *
  * @param string $name the product in the cart
