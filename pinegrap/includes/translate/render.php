@@ -601,6 +601,20 @@ function pg_tr_page_names()
 }
 
 /**
+ * What pg_tr_path_is_file() knows of the files table: 'answers' (path => bool)
+ * and 'asked', the paths collected while a page's links are gone through
+ * ahead (pg_tr_files_read_ahead()), null outside that.
+ *
+ * @return array
+ */
+function &pg_tr_files_known()
+{
+    static $known = array('answers' => array(), 'asked' => null);
+
+    return $known;
+}
+
+/**
  * Whether a path below PATH is a file: a row of the files table, a physical
  * file or directory under the web root, or the software directory. Files
  * keep their one address; the prefix is for pages only.
@@ -609,10 +623,10 @@ function pg_tr_page_names()
  */
 function pg_tr_path_is_file($rest)
 {
-    static $cache = array();
+    $known = &pg_tr_files_known();
 
-    if (isset($cache[$rest])) {
-        return $cache[$rest];
+    if (isset($known['answers'][$rest])) {
+        return $known['answers'][$rest];
     }
 
     $is_file = false;
@@ -630,13 +644,99 @@ function pg_tr_path_is_file($rest)
     } elseif ((strpos($rest, '..') === false) && (strpos($rest, "\0") === false)
         && (file_exists(dirname(PG_FUNCTIONS_DIR) . '/' . $rest))) {
         $is_file = true;
+    } elseif ($known['asked'] !== null) {
+        $known['asked'][$rest] = true;
+
+        return false;
     } elseif (db_value("SELECT COUNT(*) FROM files WHERE name = '" . e($rest) . "'") > 0) {
         $is_file = true;
     }
 
-    $cache[$rest] = $is_file;
+    $known['answers'][$rest] = $is_file;
 
     return $is_file;
+}
+
+/**
+ * Goes through a page's links once without keeping the result, and reads the
+ * files table together for every path $walk asks pg_tr_path_is_file() about.
+ *
+ * @param callable $walk asks for the paths; its answers count for nothing
+ */
+function pg_tr_files_read_ahead($walk)
+{
+    $known = &pg_tr_files_known();
+
+    if ($known['asked'] !== null) {
+        return;
+    }
+
+    $known['asked'] = array();
+
+    try {
+        call_user_func($walk);
+        $asked = array_map('strval', array_keys($known['asked']));
+    } finally {
+        $known['asked'] = null;
+    }
+
+    // Broken bytes in one address must not spoil the others' answers: such a
+    // path is asked by itself.
+    $known['answers'] += pg_tr_files_among(array_filter($asked, function ($rest) {
+        return mb_check_encoding($rest, 'UTF-8');
+    }));
+}
+
+/**
+ * Which of some paths are names in the files table, told as the database
+ * compares them (letter case, accents, a space at the end). Two queries for
+ * each 500: the first finds the names written alike, the second is about the
+ * rest and finds no row where they are pages.
+ *
+ * @param string[] $paths
+ * @return array path => bool
+ */
+function pg_tr_files_among(array $paths)
+{
+    $answers = array();
+
+    foreach (array_chunk($paths, 500) as $chunk) {
+        $found = array();
+
+        foreach ((array) db_values('SELECT name FROM files WHERE name IN (' . pg_tr_files_quoted($chunk) . ')') as $name) {
+            $found[$name] = true;
+        }
+
+        $others = array();
+
+        foreach ($chunk as $path) {
+            $answers[$path] = isset($found[$path]);
+
+            if (!$answers[$path]) {
+                $others[] = $path;
+            }
+        }
+
+        if (!$found || !$others) {
+            continue;
+        }
+
+        $alike = db_item('SELECT ' . implode(', ', array_map(function ($path, $at) {
+            return 'MAX(name = ' . pg_tr_files_quoted(array($path)) . ') AS f' . $at;
+        }, $others, array_keys($others))) . ' FROM files WHERE name IN (' . pg_tr_files_quoted($others) . ')');
+
+        foreach ($others as $at => $path) {
+            $answers[$path] = !empty($alike['f' . $at]);
+        }
+    }
+
+    return $answers;
+}
+
+/** Texts as a list of SQL strings. */
+function pg_tr_files_quoted(array $texts)
+{
+    return "'" . implode("', '", array_map('e', $texts)) . "'";
 }
 
 /**
@@ -883,6 +983,23 @@ function pg_tr_encode_path_fields($path)
  * @return string
  */
 function pg_tr_rewrite_links($content, $prefix)
+{
+    // The files among the addresses, asked together.
+    pg_tr_files_read_ahead(function () use ($content, $prefix) {
+        pg_tr_rewrite_links_pass($content, $prefix);
+    });
+
+    return pg_tr_rewrite_links_pass($content, $prefix);
+}
+
+/**
+ * One pass of pg_tr_rewrite_links() over the tags.
+ *
+ * @param string $content
+ * @param string $prefix
+ * @return string
+ */
+function pg_tr_rewrite_links_pass($content, $prefix)
 {
     return preg_replace_callback(
         '~<(a|area|link|form|img|source|video|audio|iframe|track|embed|object)\b([^>]*)>~i',
