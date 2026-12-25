@@ -56,6 +56,7 @@ function pg_list_table_definitions()
         'view_orders' => array('file' => 'includes/fn/order_page_list.php', 'source' => 'pg_order_page_list_source'),
         'view_gift_cards' => array('file' => 'includes/fn/gift_card_list.php', 'source' => 'pg_gift_card_list_source'),
         'view_key_codes' => array('file' => 'includes/fn/key_code_list.php', 'source' => 'pg_key_code_list_source'),
+        'view_short_links' => array('file' => 'includes/fn/short_link_list.php', 'source' => 'pg_short_link_list_source'),
         'view_log' => array('file' => 'includes/fn/site_log_list.php', 'source' => 'pg_site_log_list_source'),
         'view_audit_log' => array('file' => 'includes/fn/audit_list.php', 'source' => 'pg_audit_list_source'),
         'view_waf_log' => array('file' => 'includes/fn/waf_log_list.php', 'source' => 'pg_waf_log_list_source'),
@@ -1619,7 +1620,7 @@ function pg_list_table_selected_ids(array $source, array $selection, $limit = PG
 function pg_list_table_printed_lists()
 {
     return array(
-        'view_menus', 'view_short_links',
+        'view_menus',
         'view_shipping_methods',
         'view_styles', 'view_themes', 'view_design_files', 'view_containers', 'view_comments',
         'view_regions_all_ad_regions', 'view_regions_all_login_regions', 'view_regions_all_dynamic_regions',
