@@ -9,15 +9,13 @@ description: The stack of open agent questions above the message box (AQS2): who
 - `questionHolder()`, `drawQuestions()`, `questionCardNode()`, `fitQuestions()`, `answerLineNode()` in `workspace.js`; `.ws-qs-*`, `.ws-answered-*`. Pure: `questionStackRoom()`, `questionStackNext()`, `questionStackKey()`, `openItemsBesideStack()`.
 
 ## How is it answered?
-- By the box's rules: one answer and no "Other" is the press itself; several answers or "Other" tick, then Send (architect, 2026-12-24: the box's rule, though the drawing answered on the press). The foot says the box's sentence. After the answer the next question takes the front, the last one gives the focus to the message box.
+- By the box's rules: one answer and no "Other" is the press itself; several answers or "Other" tick, then Send (architect, 2026-12-24). The foot says the box's sentence. After the answer the next question takes the front, the last one gives the focus to the message box.
 - One press answers once: the card is off while its answer is on its way, and for 400 ms after the front changed no press or figure key counts (the second press of a double click meets the next card).
-- A refusal, or a question that left while words were written in it, says so in an amber line of the stack; the words stand there with "Put my words in the message box".
+- A refusal, or a question that left while words were written, is said in an amber line; the words stand there with "Put my words in the message box".
 - Ticks and words not sent are kept by question (`questionDrafts`) over a look, a fold, another tab and another channel, until the page is left.
 
-## How wide is it?
-- 38rem at most (`.ws-qs-host`), never wider than the message box. A poll in the conversation keeps 34rem (`--ws-flow-col`). It was a poll's width until the owner, trying it on a live site, wished the card a little wider (#20872).
-
-## How high is it, and when is it folded?
+## How large is it, and when is it folded?
+- At most 38rem wide (`.ws-qs-host`), a poll 34rem: at 34 the owner found it narrow (#20872).
 - At most half the conversation's height, never leaving it under 160 px; the question and the rows scroll. Room = pane + stack, so folding never changes the rule's answer.
 - What is said about a question that left stands over the folded line too; folding takes a word without the reader's own away.
 - Under about 472 px of room it starts folded. The reader's own choice is kept for the channel in `sessionStorage` and wins.
