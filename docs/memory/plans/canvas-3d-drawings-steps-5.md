@@ -12,8 +12,9 @@ description: TH12-TH14 of plans/canvas-3d-drawings.md: the page component that t
 - Screen check: canvas, Preview and page with the mouse, a finger and keys; 1440 and 390 px.
 
 ## What does TH13a build?
-- The fold "Movement" in the drawing's panel: a select a thing (None, Float, Spin, Sway, Swing, Pulse, Hop: `move`), "Length" 2 to 8 seconds, the row button "Make the loop" with "Takes one to four minutes." as its small line. The state line counts the answer's `step`; the tab may be closed, `want` is settled at the next opening.
-- With a ground: an MP4 as a video layer (`ui/image-editor-clip.md`) under the words, so an exported video has them and its languages. Without: the canvas keeps the still, since a video layer has no transparency, and Save lays the animated WebP beside it as a file whose name ends in `-loop`, for a page's picture.
+- As built: `ui/image-editor-drawing-3d-loop.md`.
+- The fold "Movement" in the drawing's panel: a select a thing (None, Floating, Spin, Sway, Swing, Pulse, Hop: `move`), "Length" 2 to 8 seconds, the row button "Make the loop" with "Takes one to four minutes." as its small line. The state line counts the answer's `step`; the tab may be closed once the canvas is saved, `want` is settled at the next opening.
+- With a ground: an MP4 as a video layer (`ui/image-editor-clip.md`) over the drawing, which stays as its still, and under the words. Without: the canvas keeps the still, since a video layer has no transparency, and Save lays the animated WebP beside it as a file whose name ends in `-loop`, its still in `-loop-still`, for a page's picture.
 - No sound. On a page the still shows under reduced motion.
 
 ## What does TH13b build?
