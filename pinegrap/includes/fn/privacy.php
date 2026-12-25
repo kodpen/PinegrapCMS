@@ -3301,6 +3301,19 @@ function _pg_privacy_erase_apply_comments($where, array $fields, array $scope, $
 }
 
 /**
+ * An order keeps its row without its buyer; so does the bell row that told
+ * the staff of it, whose user column holds the buyer's name and address.
+ */
+function _pg_privacy_erase_apply_orders($where, array $fields, array $scope, $name)
+{
+    foreach (array_chunk((array) db_values("SELECT id FROM orders WHERE " . $where), 500) as $chunk) {
+        db("UPDATE notifications SET user = '' WHERE (action = 'new_order') AND " . _pg_privacy_export_in('order_id', array_map('strval', $chunk)));
+    }
+
+    _pg_privacy_erase_write('orders', $where, $fields, $name);
+}
+
+/**
  * A juror's link stops working and their place in the programme is ended
  * first, while the address still finds the row; then the name and the
  * address go. The token hash is set to NULL, not '', as the column is
