@@ -33,6 +33,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_parity_claude.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 /**
@@ -50,7 +51,7 @@ function assistant_windows_load()
 		'ws_report_ai_offered', 'ws_canvas_ai_offered', 'ws_page_ai_offered', 'pg_design_ai_tools_allowed', 'ws_flow_ai_offered', 'ws_scheduled_draft_ai_offered',
 		'ws_ai_channel_of_request', 'ws_ai_channel_tools', 'ws_ai_allowance_offered', 'ws_ai_allowance_tools', 'ws_ai_feedback_tools',
 		'ws_ai_own_plans_offered', 'ws_ai_own_plans_tools', 'ws_ai_screen_offered', 'ws_ai_screen_tools', 'ws_ai_request_channel',
-		'ws_assistant_window_of', 'ws_ai_tool_run');
+		'ws_assistant_window_of', 'ws_ai_tool_run', 'ws_canvas_ai_drawing_tools');
 
 	$answers = array(
 		'ws_channel'                   => 'return $GLOBALS["awt_channels"][(int) func_get_arg(0)] ?? null;',
@@ -67,6 +68,7 @@ function assistant_windows_load()
 		'ws_bulk_guide'                => 'return "";',
 		'ws_record_ai_kinds'           => 'return array();',
 		'ws_ai_channel_request_words'  => 'return "";',
+		'ws_canvas_ai_drawing_closed'  => 'return "";',
 	);
 
 	foreach (array('ws_ai_request_proposes', 'ws_mail_ready', 'ws_mail_ai_scope_held', 'ws_search_ai_scope_held', 'ws_runs_ai_scope_held', 'ws_flows_ready', 'ws_can_schedule', 'ws_changes_ready',
@@ -392,12 +394,15 @@ function test_assistant_windows_claude()
 		pg_assert_true(($route['ability'] === '') || isset($abilities[$route['ability']]), $id . ' names an ability');
 		pg_assert_same(array(), array_diff($route['kinds'], array_keys(ws_assistant_window_kinds())), $id . ' names known kinds');
 
-		// ws_api_claude_talk_request() refuses the Studio, a note and a task.
+		// ws_api_claude_talk_request() refuses the Studio and a note.
 		if (strpos($sources[$id], 'ws_api_claude_talk_request(') !== false) {
 			$open_canvas = strpos($sources[$id], "'not_canvas'") !== false;
-			// Its last argument lets a channel's request through.
-			$in_talk = (preg_match("/ws_api_claude_talk_request\\([^;]*, true\\);/", $sources[$id]) === 1) ? array('talk', 'canvas', 'channel') : array('talk', 'canvas');
-			pg_assert_same($open_canvas ? array('canvas') : $in_talk, $route['kinds'], $id . ' is served in these windows');
+			// Its last argument names the windows, a talk alone when left out.
+			$named = preg_match("/ws_api_claude_talk_request\\(.*, array\\(([^)]*)\\)\\);/", $sources[$id], $match) ? array_map(function ($window) {
+				return trim($window, " '");
+			}, explode(',', $match[1])) : array('talk');
+			$in = array_merge(in_array('talk', $named, true) ? array('talk', 'canvas') : array(), array_values(array_diff($named, array('talk'))));
+			pg_assert_same($open_canvas ? array('canvas') : $in, $route['kinds'], $id . ' is served in these windows');
 		}
 	}
 }

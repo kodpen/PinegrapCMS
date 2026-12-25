@@ -561,7 +561,7 @@ function ws_search_places($text, $query)
         $number = $term['phrase'] ? null : ws_search_number($term['text']);
         $places = array();
 
-        foreach (($number !== null) ? $number['forms'] : array($term['text']) as $form) {
+        foreach (($number !== null) ? $number['forms'] : pg_list_search_spellings($term['text']) as $form) {
             $needle = ws_search_fold(ws_search_composed($form));
             $at = mb_strpos($folded, $needle, 0, 'UTF-8');
 
@@ -613,7 +613,7 @@ function ws_search_marks($query)
             continue;
         }
 
-        $marks = array_merge($marks, array($term['text']), ($number !== null) ? $number['forms'] : array());
+        $marks = array_merge($marks, pg_list_search_spellings($term['text']), ($number !== null) ? $number['forms'] : array());
     }
 
     return array_values(array_unique($marks));

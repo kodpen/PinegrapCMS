@@ -164,6 +164,8 @@ function erp_api_profit_report_present($report, $limit)
         'goods_lost_parts' => array(
             'returns' => api_money($report['goods_lost']['returns']['amount']),
             'returns_in_cogs' => api_money($report['goods_lost']['returns']['held']),
+            'without_goods' => api_money($report['goods_lost']['not_back']['amount']),
+            'without_goods_in_cogs' => api_money($report['goods_lost']['not_back']['held']),
             'stock_counts' => api_money($report['goods_lost']['counts']['amount']),
             'short_picks' => api_money($report['goods_lost']['picks']['amount']),
         ),
@@ -228,6 +230,8 @@ function erp_api_profit_report_schema()
         'goods_lost_parts' => array(
             'returns' => 'integer',
             'returns_in_cogs' => 'integer',
+            'without_goods' => 'integer',
+            'without_goods_in_cogs' => 'integer',
             'stock_counts' => 'integer',
             'short_picks' => 'integer',
         ),
@@ -945,6 +949,7 @@ function erp_api_dashboard_present($data)
             'net_margin' => erp_profit_margin($month['totals']['net'], $month['totals']['revenue']),
             'expenses' => api_money($month['expenses']['total']['total'] ?? 0),
             'expense_count' => (int) ($month['expenses']['total']['count'] ?? 0),
+            'uncosted_lines' => (int) $month['uncosted_lines'],
             'uninvoiced_orders_included' => !empty($month['orders']['included']),
         ),
         'expenses_to_pay' => array(
@@ -987,6 +992,7 @@ function erp_api_dashboard_schema()
             'net_margin' => 'number?',
             'expenses' => 'integer',
             'expense_count' => 'integer',
+            'uncosted_lines' => 'integer',
             'uninvoiced_orders_included' => 'boolean',
         ),
         'expenses_to_pay' => array(

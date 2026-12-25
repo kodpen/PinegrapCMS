@@ -1362,6 +1362,8 @@ function ws_screen_config($viewer, $mode, $extra = array())
             'files' => ws_note_import_files_max(),
             'types' => ws_note_import_extensions(),
             'limit' => WS_NOTE_LIMIT,
+            // The "Character set" choice of every import form, as HTML.
+            'set_field' => pg_csv_set_field('', false, true, lang('For a text file or web page whose letters come out wrong: choose the set it was saved in. A file in UTF-8 is read as it is.')),
         ) : null,
         // "From a Trello board" in the New channel window
         // (workspace_board_import.php): a member's, once columns and labels
@@ -1478,6 +1480,7 @@ function ws_screen_assets($viewer, $mode, $extra = array())
     // script builds. A record's screen fetches it with the script, unless the
     // screen has its own.
     if ($mode === 'record') {
+        ws_ai_cards_load();
         $output .= ws_ai_made_script();
 
         // "Convert to text" under a voice message (pg_voice_text.js), small
@@ -1505,6 +1508,7 @@ function ws_screen_assets($viewer, $mode, $extra = array())
 
     // The cards under an assistant's answer, for every reader: in a channel
     // and on a task, whose drawer opens on every screen.
+    ws_ai_cards_load();
     $output .= ws_ai_made_script();
 
     // "Convert to text" under a voice message (pg_voice_text.js), which the

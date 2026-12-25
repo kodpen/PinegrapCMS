@@ -5756,6 +5756,30 @@ var software = {
         // Waits for the visitor to stop typing, or to ask again after a lost connection.
         var update_timer;
 
+        // Sets what this recipient's shipping adds to the totals.
+        function set_shipping_cost(cost) {
+
+            // If there is a gift card discount or surcharge, then we don't need to do
+            // anything because we don't currently support dynamically updating
+            // totals for those two features.
+            if (software.gift_card_discount || software.surcharge) {
+                return;
+            }
+
+            software.recipients = software.recipients || {};
+            software.recipients[ship_to_id] = software.recipients[ship_to_id] || {};
+            software.recipients[ship_to_id].shipping_cost = cost;
+
+            update_totals();
+        }
+
+        // With no method ticked, takes the shipping of the earlier one out of the totals.
+        function clear_shipping_cost() {
+            if (selected_method_id > 0 || (software.recipients && software.recipients[ship_to_id])) {
+                set_shipping_cost(0);
+            }
+        }
+
         // The address on the page is not complete: no request belongs to it.
         function forget_request() {
             old_request = '';
@@ -5820,7 +5844,7 @@ var software = {
             }
 
             // Prepare data for API request.
-            var request = JSON.stringify({
+            var request = {
                 action: 'get_shipping_methods',
                 ship_to_id: ship_to_id,
                 address_1: address_1,
@@ -5828,14 +5852,15 @@ var software = {
                 zip_code: zip_code,
                 country: country,
                 arrival_date_id: arrival_date_id,
-                arrival_date: arrival_date});
+                arrival_date: arrival_date};
 
             // If the new request is the same as the old request, then we don't need to do anything.
-            if (request === old_request) {
+            if (JSON.stringify(request) === old_request) {
                 return;
             }
 
-            old_request = request;
+            old_request = JSON.stringify(request);
+            request.chosen_method_id = selected_method_id;
             request_number++;
 
             var this_request_number = request_number;
@@ -5844,7 +5869,7 @@ var software = {
             var get_shipping_methods = software_$.ajax({
                 contentType: 'application/json',
                 url: software_path + software_directory + '/api.php',
-                data: request,
+                data: JSON.stringify(request),
                 type: 'POST'});
 
             // When the methods cannot be read (e.g. the connection is gone), then take the methods
@@ -5896,6 +5921,7 @@ var software = {
                     if (response.status == 'error') {
                         message.html(software.h(response.message));
                         message.fadeIn();
+                        clear_shipping_cost();
                         return;
                     }
 
@@ -5910,14 +5936,11 @@ var software = {
                         radio_button.prop('name', prefix + 'method');
                         radio_button.prop('value', shipping_method.id);
 
-                        // If this should be the selected method or there is only one method,
-                        // then select this method.
-                        if (
-                            shipping_method.id == selected_method_id
-                            || shipping_methods.length == 1
-                        ) {
+                        // The server says which method is ticked: the visitor's own or a
+                        // single one that sends the goods (pg_shipping_method_choice()).
+                        if (shipping_method.id == response.choice.chosen) {
                             radio_button.prop('checked', true);
-                            select_method(shipping_method.id);
+                            set_shipping_cost(shipping_method.cost);
                         }
 
                         radio_button.prop('required', true);
@@ -5985,34 +6008,26 @@ var software = {
 
                     // When the visitor selects a shipping method, then remember that method
                     // for the future, so if the methods are updated, the selected method
-                    // from the past can be auto-selected for the visitor.
-                    software_$('[name=' + prefix + 'method]').change(function () {
+                    // from the past can be auto-selected for the visitor. A click on the method
+                    // the page has ticked already is a choice too, and sends no change.
+                    software_$('[name=' + prefix + 'method]').on('change click', function () {
                         selected_method_id = software_$('[name=' + prefix + 'method]:checked').val();
-                        select_method(selected_method_id);
+                        message.fadeOut();
+                        set_shipping_cost(software.find(shipping_methods, 'id', selected_method_id).cost);
                     });
+
+                    // The visitor's method is gone: the page says so.
+                    if (response.choice.notice) {
+                        message.html(software.h(response.choice.notice));
+                        message.fadeIn();
+                    }
+
+                    if (!response.choice.chosen) {
+                        clear_shipping_cost();
+                    }
 
                     heading.fadeIn();
                     methods.fadeIn();
-
-                    // Update shipping cost for recipient and then update totals.
-
-                    function select_method(id) {
-
-                        // If there is a gift card discount or surcharge, then we don't need to do
-                        // anything because we don't currently support dynamically updating
-                        // totals for those two features.
-                        if (software.gift_card_discount || software.surcharge) {
-                            return;
-                        }
-
-                        var method = software.find(shipping_methods, 'id', id);
-
-                        software.recipients = software.recipients || {};
-                        software.recipients[ship_to_id] = software.recipients[ship_to_id] || {};
-                        software.recipients[ship_to_id].shipping_cost = method.cost;
-
-                        update_totals();
-                    }
                 });
             });
         }

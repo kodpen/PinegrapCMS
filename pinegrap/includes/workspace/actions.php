@@ -4957,7 +4957,14 @@ function ws_handle_action($action, $request)
 
             $result = ws_channel_leave($viewer, $channel, (int) ($request['user_id'] ?? 0));
 
-            return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
+            if (!$result['ok']) {
+                return ws_action_error($result['error']);
+            }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_channel.php');
+
+            // The open tasks of a private channel they stay assigned to.
+            return ws_action_ok(array('stays_on' => ws_channel_left_tasks($viewer, $channel, (int) ($request['user_id'] ?? 0) ?: (int) $viewer['id'])));
 
         // "Make the owner" in Channel settings' People and agents: the
         // channel handed to one of its members (ws_channel_make_owner()).
@@ -4992,7 +4999,13 @@ function ws_handle_action($action, $request)
 
             $result = ws_channel_leave($viewer, $channel);
 
-            return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
+            if (!$result['ok']) {
+                return ws_action_error($result['error']);
+            }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_channel.php');
+
+            return ws_action_ok(array('stays_on' => ws_channel_left_tasks($viewer, $channel, (int) $viewer['id'])));
 
         case 'ws_channel_make_public':
             $channel = ws_action_channel($viewer, $request);
@@ -6131,6 +6144,11 @@ function ws_handle_action($action, $request)
                 'title'            => (string) ($fields['title'] ?? ''),
             );
 
+            // A repeat gives a task with no date its day.
+            if (isset($request['recurrence']) && function_exists('ws_recurrence_task_after')) {
+                $task = ws_recurrence_task_after($task, $request['recurrence'], ($task['id'] > 0) ? ws_task($task['id']) : null);
+            }
+
             return ws_action_ok(array('check' => ws_task_handover($viewer, $task, $fields['assignees'] ?? array())));
 
         case 'ws_task_save':
@@ -6198,6 +6216,12 @@ function ws_handle_action($action, $request)
                 'title'            => (string) ($fields['title'] ?? ($current['title'] ?? '')),
                 'status'           => (string) ($fields['status'] ?? ($current['status'] ?? 'todo')),
             );
+
+            // A repeat gives a task with no date its day.
+            if ($recurrence !== null) {
+                $after = ws_recurrence_task_after($after, $recurrence, $current);
+            }
+
             $people = array_key_exists('assignees', $fields) ? $fields['assignees'] : ($current ? ws_task_assignee_ids($task_id) : array());
             $check = ws_task_handover($viewer, $after, $people);
 
@@ -6666,6 +6690,8 @@ function ws_handle_action($action, $request)
                 'made_by'        => ws_task_made_by_mode($request['made_by'] ?? ''),
                 // The "Label" of Filter: one of the team's labels, or -1 for none.
                 'label'          => (int) ($request['label'] ?? 0),
+                // The "Team member" of Filter: whose tasks, 0 for anybody's.
+                'people'         => array(max(0, (int) ($request['person'] ?? 0))),
                 // As many as a channel's Board reads, the most a list gives
                 // at once; the rest follow it (my_tasks_over_limit.php).
                 'limit'          => WS_CHANNEL_BOARD_READ_LIMIT,

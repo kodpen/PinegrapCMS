@@ -12105,6 +12105,8 @@ function pgConfirmFocusAction(variant) {
      * button's data-confirm-link-href and data-confirm-link-text)
      * look: 'a' draws look A's buttons: "Cancel" quiet, the main button
      * the soft rose one for danger, the filled one otherwise
+     * links: optional list of [words, href]: where the message holds the
+     * words they are a link, opened in a new tab so the question stays
      * check: optional {label, message, on}, a switch under a message, off
      * at the start unless on; message is what the line reads while it is
      * on, and
@@ -12134,6 +12136,10 @@ function pgConfirmFocusAction(variant) {
         var linkHtml = (opts.link && opts.link.href && opts.link.text)
             ? ' <a href="' + escapeHtml(String(opts.link.href)) + '">' + escapeHtml(String(opts.link.text)) + '</a>'
             : '';
+
+        var messageHtml = function (text) {
+            return pgConfirmLinked(text, opts.links, escapeHtml);
+        };
 
         var check = (opts.check && opts.check.label && (message !== '')) ? opts.check : null;
         var checkHtml = check
@@ -12165,7 +12171,7 @@ function pgConfirmFocusAction(variant) {
                         '</div>' +
                         // A question asked in its title alone ("You have
                         // unsaved changes.") draws no empty band under it.
-                        ((message !== '' || linkHtml !== '') ? '<div class="dialog-body pg-confirm-body">' + escapeHtml((check && check.on && check.message) ? String(check.message) : message) + linkHtml + checkHtml + '</div>' : '') +
+                        ((message !== '' || linkHtml !== '') ? '<div class="dialog-body pg-confirm-body"><span data-pg-confirm-text>' + messageHtml((check && check.on && check.message) ? String(check.message) : message) + '</span>' + linkHtml + checkHtml + '</div>' : '') +
                         '<div class="dialog-footer">' +
                             '<button type="button" class="' + cancelClass + '" data-pg-action="cancel" data-bs-dismiss="dialog">' + escapeHtml(cancelText) + '</button>' +
                             '<button type="button" class="' + confirmClass + '" data-pg-action="confirm">' + escapeHtml(confirmText) + '</button>' +
@@ -12179,13 +12185,7 @@ function pgConfirmFocusAction(variant) {
                 check.checked = !!check.on;
                 modalEl.querySelector('[data-pg-confirm-check]').addEventListener('change', function () {
                     check.checked = this.checked;
-                    // The message is the body's first text, before the link
-                    // and the switch, with the space that parts it from the
-                    // link.
-                    var text = modalEl.querySelector('.pg-confirm-body').firstChild;
-                    if (text && (text.nodeType === 3)) {
-                        text.nodeValue = ((this.checked && check.message) ? String(check.message) : message) + (linkHtml !== '' ? ' ' : '');
-                    }
+                    modalEl.querySelector('[data-pg-confirm-text]').innerHTML = messageHtml((this.checked && check.message) ? String(check.message) : message);
                 });
             }
 
@@ -17221,6 +17221,55 @@ function pgConfirmQuestionParts(question, label) {
 }
 
 /**
+ * A question's message as markup, the words that lead somewhere as links.
+ * Each stands once; words the message does not hold are left out.
+ *
+ * @param {string} message plain text
+ * @param {?Array<Array<string>>} links [words, href] pairs
+ * @param {function(string): string} escape
+ * @return {string}
+ */
+function pgConfirmLinked(message, links, escape) {
+
+    var html = '';
+    var rest = String(message);
+
+    (Array.isArray(links) ? links : []).map(function (link) {
+        return { words: String(link[0]), href: String(link[1]), at: rest.indexOf(String(link[0])) };
+    }).filter(function (link) {
+        return (link.at !== -1) && (link.words !== '');
+    }).sort(function (a, b) {
+        return a.at - b.at;
+    }).forEach(function (link) {
+        var at = rest.indexOf(link.words);
+
+        if (at === -1) {
+            return;
+        }
+
+        html += escape(rest.substring(0, at)) + '<a href="' + escape(link.href) + '" target="_blank" rel="noopener">' + escape(link.words) + '</a>';
+        rest = rest.substring(at + link.words.length);
+    });
+
+    return html + escape(rest);
+}
+
+/**
+ * The pairs in a button's data-confirm-links, none when it has no list.
+ *
+ * @param {Element} el
+ * @return {Array<Array<string>>}
+ */
+function pgConfirmLinks(el) {
+
+    try {
+        return JSON.parse(el.getAttribute('data-confirm-links') || '[]');
+    } catch (error) {
+        return [];
+    }
+}
+
+/**
  * Whether this click is the one a yes in pgConfirmClick() sent again. The
  * mark lasts for that one click: every handler it reaches sees it, then it is
  * gone, so nothing stays answered for a later Return or Ctrl+S.
@@ -17308,6 +17357,7 @@ window.pgConfirmClick = function (el, event) {
         title: parts.title,
         message: parts.message,
         link: linkHref ? { href: linkHref, text: el.getAttribute('data-confirm-link-text') || '' } : null,
+        links: pgConfirmLinks(el),
         check: check,
         confirmText: label || lang('Confirm'),
         variant: pgConfirmButtonDeletes(el.className, el.getAttribute('name'), el.getAttribute('value')) ? 'danger' : 'primary',

@@ -303,6 +303,29 @@ function pg_rec_new_address_text($title, $typed, $slug)
 }
 
 /**
+ * The Title value an address is made from: the first one filled of the
+ * fields visitors may read (pg_coll_address_field()), '' when there is none.
+ * Pure.
+ *
+ * @param array $fields  rows: id, rss_field, office_use_only
+ * @param array $values  field id => value
+ * @return string
+ */
+function pg_rec_new_address_title($fields, $values)
+{
+    $rows = array();
+
+    foreach ((array) $fields as $field) {
+        $rows[] = array(
+            'data' => $values[(int) $field['id']] ?? '',
+            'rss' => $field['rss_field'] ?? '',
+            'office_use_only' => $field['office_use_only'] ?? '');
+    }
+
+    return pg_coll_address_source($rows);
+}
+
+/**
  * Whether another record of the form holds that address
  * (pg_record_address_taken()), asked through the io's `taken`.
  *
@@ -438,7 +461,10 @@ function pg_rec_new_address($user, $req, $io)
         return array('status' => $got['status'], 'message' => $got['message']);
     }
 
-    $text = pg_rec_new_address_text(pg_rec_new_scalar($req['title'] ?? ''), pg_rec_new_scalar($req['address'] ?? ''), (int) $got['form']['slug'] > 0);
+    // The window sends the Title it asks.
+    $set = pg_rec_new_asked($got['fields'], array());
+    $title = pg_rec_new_address_title($got['fields'], array($set['title'] => pg_rec_new_scalar($req['title'] ?? '')));
+    $text = pg_rec_new_address_text($title, pg_rec_new_scalar($req['address'] ?? ''), (int) $got['form']['slug'] > 0);
 
     return array('status' => 'ok', 'address' => create_address_name($text), 'taken' => pg_rec_new_address_taken($text, (int) $req['form'], $io));
 }
@@ -482,7 +508,7 @@ function pg_rec_new_create($user, $req, $io)
         + pg_rec_new_number_refusals($set['asked'], $req['values'] ?? array());
 
     if (!$errors && !empty($got['form']['pretty'])) {
-        if (pg_rec_new_address_taken(pg_rec_new_address_text($values[$set['title']] ?? '', $address, $slug > 0), $form, $io)) {
+        if (pg_rec_new_address_taken(pg_rec_new_address_text(pg_rec_new_address_title($got['fields'], $values), $address, $slug > 0), $form, $io)) {
             $errors[($address !== '') ? 'address' : $set['title']] = lang('Another record has this address. Change the title or the address.');
         }
     }
@@ -615,12 +641,13 @@ function pg_rec_new_fields($form)
         WHERE page.page_id = '" . $form . "' LIMIT 1");
     $fields = array();
 
-    foreach ((array) db_items(
+    foreach (pg_cf_asked_fields((array) db_items(
         "SELECT id, name, label, type, wysiwyg, multiple, required, maxlength, rss_field, office_use_only,
-            contact_field, upload_folder_id, default_value, use_folder_name_for_default_value
+            contact_field, upload_folder_id, default_value, use_folder_name_for_default_value"
+            . (pg_schema_has('form_fields', 'rules') ? ', rules' : '') . "
         FROM form_fields
         WHERE page_id = '" . $form . "' AND type != 'information'
-        ORDER BY sort_order ASC, id ASC") as $field
+        ORDER BY sort_order ASC, id ASC"), $form) as $field
     ) {
         $field['kind'] = $kinds[(int) $field['id']]['kind'] ?? '';
         $field['control'] = pg_rec_new_control($field, $field['kind']);

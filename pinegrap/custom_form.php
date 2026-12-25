@@ -21,6 +21,7 @@ define('PG_CUSTOM_FORM_ENTRY', true);
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_finish.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_account_mails.php');
 
 // The visitor is back from a payment service's 3-D Secure or hosted page for
 // a form's fee: the service's request carries no form token
@@ -231,6 +232,10 @@ if (!$enabled) {
     output_error(pg_cf_late_refusal_html($drawn_on));
 }
 
+// Two devices of one member are asked one after the other.
+require_once(dirname(__FILE__) . '/includes/fn/form_one_answer.php');
+pg_form_one_answer_hold((int) $_POST['page_id'], $return_settings, (int) $user_id);
+
 // A signed-in visitor who already sent the form is not shown it again ("If User
 // has already submitted form in the past, then show"), so a second answer is not
 // stored either: the visitor goes to the page or the message the form shows. Staff
@@ -314,6 +319,9 @@ $fields = array();
 while ($row = mysqli_fetch_assoc($result)) {
     $fields[] = $row;
 }
+
+// A question taken off the page with its answers kept is not asked here.
+$fields = array_values(pg_cf_asked_fields($fields, is_string($_POST['page_id'] ?? null) ? (int) $_POST['page_id'] : 0));
 
 // The hidden fields the form carries, the CAPTCHA answer, and every field but a
 // check box group or a multi-select post a single value. The CAPTCHA honeypot
@@ -620,7 +628,8 @@ foreach ($fields as $field_key => $field) {
                     'id' => $row['id'],
                     'data' => is_scalar($liveform->get_field_value($row['id'])) ? (string) $liveform->get_field_value($row['id']) : '',
                     'kind' => $collection_kinds[(int) $row['id']]['kind'] ?? '',
-                    'rss' => $row['rss_field']);
+                    'rss' => $row['rss_field'],
+                    'office_use_only' => $row['office_use_only']);
             }, $fields)))
             && ((string) $address_field['id'] === (string) $field['id'])
         ) {
@@ -1513,6 +1522,28 @@ if ($liveform->check_form_errors() == false) {
     // An account opened in kiosk mode is handed over by e-mail alone.
     if (!empty($_SESSION['software']['custom_form_auto_registration'][$form_id]['kiosk'])) {
         $_SESSION['software']['custom_form_auto_registration'][$form_id] = pg_form_account_kiosk_mail($_SESSION['software']['custom_form_auto_registration'][$form_id]);
+
+    // Elsewhere the link gets an e-mail of its own when neither the copy nor
+    // the page that follows brings it.
+    } else if (isset($_SESSION['software']['custom_form_auto_registration'][$form_id])) {
+        $_SESSION['software']['custom_form_auto_registration'][$form_id] = pg_form_account_tell_new(
+            $_SESSION['software']['custom_form_auto_registration'][$form_id],
+            (!$quiz_passed || pg_cf_confirmation_shows_message($confirmation_type, $confirmation_page_id)) ? 0 : (int) $confirmation_page_id,
+            (int) $_POST['page_id']);
+    }
+
+    // A signed-out visitor whose address has an account got nothing that goes
+    // to an account, and only that address is told why. Not when a fee is
+    // owed: sending the form again would owe it again
+    // (pg_form_account_tell_paid() tells the payer).
+    if ($auto_registration_existing_user_found && !USER_LOGGED_IN && ($form_fee === null)) {
+        pg_form_account_tell_known((int) $existing_user_id, $submitter_email_address, array(
+            'page_id'           => (int) $_POST['page_id'],
+            'private'           => $private,
+            'private_folder_id' => $private_folder_id,
+            'private_days'      => $private_days,
+            'membership'        => (($membership == 1) && ($membership_days > 0) && ($connect_to_contact != 'false')),
+        ));
     }
     
     // If the user is allowed to select to be a watcher

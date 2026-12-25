@@ -457,24 +457,26 @@ function ws_note_export_vault($viewer, $zip_path)
 define('WS_NOTE_IMPORT_TEXT_MAX', 1048576);
 
 /**
- * The words of a file, whatever program saved it: UTF-8 without its byte
- * order mark, UTF-16 converted, anything else read in the code page of the
- * site's own language (pg_text_file_encoding()); line breaks as LF, control
- * characters other than the tab gone.
+ * The words of a file, whatever program saved it (pg_csv_bytes_utf8()):
+ * UTF-8 without its byte order mark, UTF-16 converted, anything else read in
+ * the set picked or in the code page of the site's own language; line breaks
+ * as LF, control characters other than the tab gone.
  *
- * @param string $bytes
- * @return string
+ * One pick goes for every file of an upload, and an upload holds files of
+ * more than one program: a file that is valid UTF-8 stays UTF-8.
+ *
+ * @param string     $bytes
+ * @param string     $encoding the character set a person picked, '' for none
+ * @param array|null $read     set to what was read (pg_csv_read_state())
+ * @return string|null null when the file cannot be in the set picked
  */
-function ws_note_import_text($bytes)
+function ws_note_import_text($bytes, $encoding = '', &$read = null)
 {
     $bytes = (string) $bytes;
+    $bytes = pg_csv_bytes_utf8($bytes, mb_check_encoding($bytes, 'UTF-8') ? '' : $encoding, $read);
 
-    if (strncmp($bytes, "\xEF\xBB\xBF", 3) === 0) {
-        $bytes = substr($bytes, 3);
-    } elseif ((strncmp($bytes, "\xFF\xFE", 2) === 0) || (strncmp($bytes, "\xFE\xFF", 2) === 0)) {
-        $bytes = (string) @mb_convert_encoding(substr($bytes, 2), 'UTF-8', ($bytes[0] === "\xFF") ? 'UTF-16LE' : 'UTF-16BE');
-    } elseif (!mb_check_encoding($bytes, 'UTF-8')) {
-        $bytes = pg_text_file_utf8($bytes, pg_text_file_encoding($bytes));
+    if ($bytes === null) {
+        return null;
     }
 
     // Whatever is still not UTF-8 becomes a question mark rather than a

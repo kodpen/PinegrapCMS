@@ -80,7 +80,7 @@ if (function_exists('erp_profit_report')) {
             lang(array('string' => 'Gross profit {var:1}', 'vars' => erp_money_out((int) $month_report['totals']['gross']))),
             'bi-bar-chart', 'erp_profit.php?range=month&month=' . substr($month_from, 0, 7), '', 'teal');
     $cards_month[] = $card(lang('Net profit this month'), erp_money_out($month_net),
-            lang(array('string' => 'Margin {var:1}', 'vars' => erp_profit_margin_text($month_margin))),
+            erp_profit_month_note($month_margin, $month_report['uncosted_lines']),
             'bi-graph-up', 'erp_profit.php?range=month&month=' . substr($month_from, 0, 7),
             ($month_net < 0) ? 'fg-danger' : '', 'violet');
 
@@ -443,7 +443,7 @@ echo pg_page_shell(array(
     // A counter sale is where most of the ERP's invoices start, so the screen
     // that opens it sits at the head of the dashboard - for an operator who
     // may use it (validate_ecommerce_access), while the shop is on.
-    . ((!pg_shop_off() && (((int) $user['role'] < 3) || !empty($user['manage_ecommerce']))) ? '
+    . (((((int) $user['role'] < 3) || !empty($user['manage_ecommerce'])) && pg_shop_part_open('counter')) ? '
     <div class="pg-toolbar" id="button_bar">
         <a class="pg-button pg-button-fill" href="add_order.php"><i class="bi bi-cart-plus" aria-hidden="true"></i>' . lang('Add Local Order') . '</a>
     </div>' : '') . '

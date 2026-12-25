@@ -2236,10 +2236,12 @@ function pg_order_quick_edit_columns()
 /**
  * The order list's status cell, drawn the one way the list and the answer to
  * a quick edit both use: the status pill, "Awaiting Payment" for a bank
- * transfer whose money has not arrived, and the Parasut mark.
+ * transfer whose money has not arrived, "Waiting for proof approval", and the
+ * Parasut mark.
  *
  * @param array $order      status, payment_method, paid_at, parasut_exported
- *                          and parasut_invoice_id of an order
+ *                          and parasut_invoice_id of an order, proof_waits
+ *                          (pg_order_proofs_waiting())
  * @param bool  $paid_known whether orders.paid_at exists (the 2026.4.4
  *                          upgrade); without it nothing is known to be unpaid
  * @return string
@@ -2261,6 +2263,10 @@ function pg_order_list_status_html($order, $paid_known)
     // here because a person may hide the Payment column.
     if ($paid_known && pg_order_awaiting_payment($order)) {
         $html .= ' ' . pg_pill(lang('Awaiting Payment'), 'amber');
+    }
+
+    if (!empty($order['proof_waits'])) {
+        $html .= ' ' . pg_pill(lang('Waiting for proof approval'), 'amber');
     }
 
     // parasut_exported is set by two different things: the spreadsheet export
@@ -2362,6 +2368,9 @@ function pg_order_quick_update($order_id, $field, $value)
             'previous'     => $previous,
         ));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+    $order['proof_waits'] = isset(pg_order_proofs_waiting(array($order_id))[$order_id]);
 
     return array(
         'ok'    => true,
@@ -3341,7 +3350,8 @@ function pg_product_stock_threshold()
  * threshold: what the dashboard's "Running low" counts and the products
  * list's "Running low" view shows. Products on backorder never run out, and
  * ones that do not track stock have no level to run low on; a product at 0
- * is out of stock, not low. Pure.
+ * is out of stock, not low. A product off sale is left out, as the low-stock
+ * bell leaves it out. Pure.
  *
  * @param int $threshold the low-stock line, pg_product_stock_threshold()
  * @return string SQL over products, or ''
@@ -3354,7 +3364,7 @@ function pg_product_low_stock_where($threshold)
         return '';
     }
 
-    return "(products.inventory = '1' AND products.backorder != '1'"
+    return "(products.enabled = '1' AND products.inventory = '1' AND products.backorder != '1'"
         . " AND products.inventory_quantity BETWEEN 1 AND " . $threshold . ')';
 }
 
@@ -14700,8 +14710,8 @@ function get_protected_shipping_method_filter()
  *                                 explicitly confirmed "void the payment".
  *                                 Pass FALSE to suppress it.
  * @param bool|null $put_stock_back NULL (default) puts back what the sale
- *                                 took unless the order has a tracking
- *                                 number (pg_order_cancel_puts_stock_back());
+ *                                 took unless a parcel of the order left
+ *                                 (pg_order_cancel_puts_stock_back());
  *                                 TRUE / FALSE force it. A marketplace's own
  *                                 cancel passes TRUE.
  * @param bool|null $cancel_subscriptions NULL (default) or TRUE cancels the
@@ -14824,22 +14834,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         return pg_order_cancel_reason_text($mail_reason);
     });
 
-    // Minimal selection — enough for cancel gating + email + refund.
-    // refunded_amount: what the order screen or a return gave back already,
-    // which the cancellation must not return a second time. paid_at tells a
-    // bank transfer or pending payment that arrived from one that did not.
-    $order = db_item(
-        "SELECT id, status, user_id, payment_method, transaction_id, total,
-                " . (pg_schema_has('orders', 'refunded_amount') ? 'refunded_amount' : '0 AS refunded_amount') . ",
-                " . (pg_schema_has('orders', 'paid_at') ? 'paid_at' : 'NULL AS paid_at') . ",
-                billing_first_name, billing_last_name, billing_email_address,
-                order_number, order_date,
-                " . (pg_schema_has('orders', 'type') ? 'type' : "'' AS type") . ",
-                " . (pg_schema_has('orders', 'charged_currency') ? 'charged_currency' : "'' AS charged_currency") . pg_payment_provider_select('') . "
-         FROM orders
-         WHERE id = '" . e($order_id) . "'
-         LIMIT 1"
-    );
+    $order = pg_order_cancel_row($order_id);
 
     if (!$order) {
         return array('status' => 'not_found', 'message' => lang('Order not found.'), 'refund_status' => '', 'order_id' => $order_id);
@@ -14878,55 +14873,16 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         $refund_unread = $answer['unread'];
     }
 
-    // $attempt_refund overrides the config define when the caller is explicit
-    // (admin detail screen: the operator confirmed a modal that says the
-    // payment will be voided, so honour that regardless of the site default).
-    if ($attempt_refund === null) {
-        $auto_refund = defined('ECOMMERCE_ORDER_CANCEL_AUTO_REFUND') && ECOMMERCE_ORDER_CANCEL_AUTO_REFUND === true;
-    } else {
-        $auto_refund = (bool) $attempt_refund;
-    }
-    // The money left on the order decides (pg_order_cancel_payment_plan()):
-    // an order refunded in full is not voided and not flagged, and one partly
-    // refunded is not voided either (a void reverses the whole payment); its
-    // remaining amount is flagged. The cancel window asks the same.
-    $cancel_driver = pg_payment_cancel_driver($order);
-    $payment_plan  = pg_order_cancel_payment_plan(
-        $order['total'],
-        $order['refunded_amount'],
-        $order['payment_method'],
-        (string) ($order['transaction_id'] ?? ''),
-        $cancel_driver,
-        $auto_refund,
-        ($order['paid_at'] === null) ? null : (int) $order['paid_at'],
-        pg_order_card_uncharged($order)
-    );
+    // Who gives the payment back; the customer's order page says the same
+    // beforehand (pg_order_cancel_leaves_refund()).
+    $payment_plan  = pg_order_cancel_settle($order, $refund_unread, $attempt_refund, $money_elsewhere);
+    $cancel_driver = $payment_plan['driver'];
+    $refund_unread = $payment_plan['unread'];
+    $elsewhere     = $payment_plan['elsewhere'];
 
-    // A customer's cancel that rests on something deleted since never gives
-    // the money back by itself, whoever asked for it: staff look first.
-    $refund_unread = $refund_unread && ($payment_plan['action'] === 'void');
-
-    if ($refund_unread) {
-        $payment_plan['action'] = 'manual';
-    }
-
-    // A void gives the whole payment back. Part of that money can pay another
-    // invoice by now (freed from this order's after a return): a person is
-    // asked before anything is written, and with nobody to ask the payment is
-    // left to the operator, as one no service can void.
-    $elsewhere = array('amount' => 0);
-
-    if ($payment_plan['action'] === 'void') {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
-        $elsewhere = pg_refund_elsewhere($order_id, $payment_plan['remaining']);
-
-        if (pg_refund_elsewhere_asks($elsewhere, $money_elsewhere)) {
-            if ($money_elsewhere !== null) {
-                return array('status' => 'money_elsewhere', 'message' => pg_refund_elsewhere_text($elsewhere), 'refund_status' => '', 'order_id' => $order_id, 'elsewhere' => $elsewhere);
-            }
-
-            $payment_plan['action'] = 'manual';
-        }
+    // A person who can answer is asked before anything is written.
+    if ($payment_plan['asks'] && ($money_elsewhere !== null)) {
+        return array('status' => 'money_elsewhere', 'message' => pg_refund_elsewhere_text($elsewhere), 'refund_status' => '', 'order_id' => $order_id, 'elsewhere' => $elsewhere);
     }
 
     $reason_clean = trim(mb_substr((string) $reason, 0, 500));
@@ -15086,7 +15042,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     // Only what the sale took, once: the guarded status write above lets one
     // request through, and the put-back records the units on the line
     // (stock_returned), which a restore takes again. Without a caller's
-    // choice an order with a tracking number keeps its stock: its goods left.
+    // choice an order with a parcel that left keeps its stock.
     $stock_put_back = 0;
     if (pg_order_cancel_puts_stock_back($put_stock_back, _order_has_shipped($order_id))) {
         // A marketplace's own cancel (no user) keeps its source, so the
@@ -15544,6 +15500,97 @@ function pg_order_cancel_payment_plan($total_cents, $refunded_cents, $payment_me
     }
 
     return $plan;
+}
+
+// The orders row a cancellation decides on: its gates, the refund and the
+// e-mail. refunded_amount: what the order screen or a return gave back
+// already, which the cancellation must not return a second time. paid_at tells
+// a bank transfer or pending payment that arrived from one that did not.
+// Null when there is no such order.
+function pg_order_cancel_row($order_id)
+{
+    $order = db_item(
+        "SELECT id, status, user_id, payment_method, transaction_id, total,
+                " . (pg_schema_has('orders', 'refunded_amount') ? 'refunded_amount' : '0 AS refunded_amount') . ",
+                " . (pg_schema_has('orders', 'paid_at') ? 'paid_at' : 'NULL AS paid_at') . ",
+                billing_first_name, billing_last_name, billing_email_address,
+                order_number, order_date,
+                " . (pg_schema_has('orders', 'type') ? 'type' : "'' AS type") . ",
+                " . (pg_schema_has('orders', 'charged_currency') ? 'charged_currency' : "'' AS charged_currency") . pg_payment_provider_select('') . "
+         FROM orders
+         WHERE id = '" . (int) $order_id . "'
+         LIMIT 1"
+    );
+
+    return (is_array($order) && $order) ? $order : null;
+}
+
+// Who gives the payment of $order (pg_order_cancel_row()) back once it is
+// cancelled: pg_order_cancel_payment_plan() with the site's settings, and
+// what turns its 'void' into 'manual'. It writes nothing and asks no payment
+// service. $unread is pg_customer_order_cancel_answer()'s, false for staff.
+// $attempt_refund overrides the site's auto refund when the caller is
+// explicit (the order screen's window says that the payment is voided), null
+// follows it. $money_elsewhere is process_order_cancellation()'s. Beside the
+// plan's own keys the answer has:
+//  'driver'    the driver that cancels the payment, '' for none;
+//  'unread'    the refund is staff's only because of $unread;
+//  'elsewhere' pg_refund_elsewhere(), amount 0 when nothing was looked for;
+//  'asks'      the refund is staff's unless somebody confirms that amount.
+function pg_order_cancel_settle(array $order, $unread = false, $attempt_refund = null, $money_elsewhere = null)
+{
+    $auto_refund = ($attempt_refund === null)
+        ? (defined('ECOMMERCE_ORDER_CANCEL_AUTO_REFUND') && ECOMMERCE_ORDER_CANCEL_AUTO_REFUND === true)
+        : (bool) $attempt_refund;
+    $driver = pg_payment_cancel_driver($order);
+
+    $plan = pg_order_cancel_payment_plan(
+        $order['total'],
+        $order['refunded_amount'],
+        $order['payment_method'],
+        (string) ($order['transaction_id'] ?? ''),
+        $driver,
+        $auto_refund,
+        ($order['paid_at'] === null) ? null : (int) $order['paid_at'],
+        pg_order_card_uncharged($order)
+    ) + array('driver' => $driver, 'unread' => false, 'elsewhere' => array('amount' => 0), 'asks' => false);
+
+    if ($plan['action'] !== 'void') {
+        return $plan;
+    }
+
+    // A customer's cancel that rests on something deleted since never gives
+    // the money back by itself, whoever asked for it: staff look first.
+    if ($unread) {
+        $plan['action'] = 'manual';
+        $plan['unread'] = true;
+
+        return $plan;
+    }
+
+    // A void gives the whole payment back. Part of that money can pay another
+    // invoice by now (freed from this order's after a return): with nobody to
+    // confirm it the payment is left to the operator, as one no service can
+    // void.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
+    $plan['elsewhere'] = pg_refund_elsewhere((int) $order['id'], $plan['remaining']);
+
+    if (pg_refund_elsewhere_asks($plan['elsewhere'], $money_elsewhere)) {
+        $plan['action'] = 'manual';
+        $plan['asks'] = true;
+    }
+
+    return $plan;
+}
+
+// Whether the customer's own cancel of the order would leave payment money
+// for staff to give back, for the sentence above the cancel button. $unread
+// is pg_customer_order_cancel_answer()'s.
+function pg_order_cancel_leaves_refund($order_id, $unread)
+{
+    $order = pg_order_cancel_row($order_id);
+
+    return ($order !== null) && (pg_order_cancel_settle($order, $unread)['action'] === 'manual');
 }
 
 // The site log line that tells the operator what a cancelled order took off
@@ -16155,7 +16202,8 @@ function pg_gift_card_expiration_before_cancel($notes, $order_number, $templates
  *
  * The operator's workflow is the source of truth here: an order counts as
  * shipped the moment a TRACKING NUMBER is recorded — not when a ship_date is
- * filled in. ship_tos.ship_date is a *planned* dispatch date that gets set at
+ * filled in — and with a label bought here once its parcel moved or was
+ * marked as shipped (pg_order_parcels_left()). ship_tos.ship_date is a *planned* dispatch date that gets set at
  * order time on many configurations, so gating on it blocked cancellation of
  * orders that had not left the building yet. It is deliberately ignored.
  *
@@ -16171,8 +16219,9 @@ function pg_gift_card_expiration_before_cancel($notes, $order_number, $templates
  * placed, and the customer was told "already shipped" when they tried to
  * cancel it.
  *
- * Only the CUSTOMER-facing cancel path consults this. Admins cancel regardless
- * (see process_order_cancellation()).
+ * What a cancel does with the stock asks this
+ * (pg_order_cancel_puts_stock_back()); it blocks no cancel. What a customer
+ * may cancel is pg_customer_order_cancel_answer().
  *
  * @param  int  $order_id
  * @return bool
@@ -16182,22 +16231,17 @@ function _order_has_shipped($order_id)
     $order_id = (int) $order_id;
     if ($order_id <= 0) return false;
 
-    // Blank rows don't count as shipped.
-    $parcels = (int) db_value(
-        "SELECT COUNT(*) FROM shipping_tracking_numbers
-         WHERE order_id = '" . e($order_id) . "'
-           AND TRIM(number) != ''"
-    );
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
 
-    return $parcels > 0;
+    return pg_order_parcels_left($order_id)['left'] !== array();
 }
 
 /**
  * The query of the unpaid bank transfer sweep (job.php): complete Offline
  * Payment orders not paid, placed before the threshold, without an ERP
  * invoice and, with the column, not put on the customer's account; the
- * oldest first. A shipped order (a parcel with a number, as
- * _order_has_shipped() reads it, or a line marked shipped without one) is
+ * oldest first. A shipped order (a parcel with a number, a bought label's
+ * too, or a line marked shipped without one) is
  * left out here, not after the batch is read: the sweep never cancels one,
  * so fifty of them at the front of the list kept every later order from
  * being cancelled. A cash-on-delivery order (pg_order_is_cod_sql()) is left

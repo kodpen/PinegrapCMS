@@ -5989,42 +5989,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         // If a submitted form was found, then continue to get title and description.
         // Neither branch above runs when there is no form id and no reference code.
         if (!empty($submitted_form['id'])) {
-            // Get title values for this submitted form.  The title field is the one where the RSS title
-            // setting is enabled for the field.  There can be multiple title fields (e.g. first name, last name).
-            $titles = db_items(
-                "SELECT
-                    form_data.data,
-                    form_data.type
-                FROM form_data
-                LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
-                WHERE
-                    (form_data.form_id = '" . escape($submitted_form['id']) . "')
-                    AND (form_fields.rss_field = 'title')
-                ORDER BY form_fields.sort_order ASC");
-
-            $combined_title = '';
-
-            // Loop through the title values, in order to prepare the combined title.
-            foreach ($titles as $title) {
-                // If the title contains HTML, from a rich-text editor field,
-                // and the title is not blank, then convert HTML to plain-text,
-                // because HTML is not supported in the title tag.  It was necessary
-                // to do this because some systems, like Facebook, will show the HTML tags
-                // as plain text (e.g. <bold>example</bold>).
-                if (($title['type'] == 'html') && ($title['data'] != '')) {
-                    $title['data'] = trim(convert_html_to_text($title['data']));
-                }
-
-                // If the title is not blank, then add it to combined title.
-                if ($title['data'] != '') {
-                    // If this is not the first title then add a space for separation.
-                    if ($combined_title != '') {
-                        $combined_title .= ' ';
-                    }
-
-                    $combined_title .= $title['data'];
-                }
-            }
+            // The record's title and description as plain text: those of the
+            // form's fields with these RSS elements that visitors may read.
+            // There can be several title fields (e.g. first name, last name).
+            $pg_record_text = pg_sw_submitted_form_rss_text($submitted_form['id']);
+            $combined_title = $pg_record_text['title'];
 
             // A designed page names the record with the widget's own title
             // settings: the field it picks (else the RSS title fields above)
@@ -6036,12 +6005,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 if (!empty($pg_sw_title_cfg['title_field'])) {
                     $pg_sw_title_values['reference_code'] = (string) $pg_sw_form_item['reference_code'];
                     $pg_sw_title_rows = db_items(
-                        "SELECT form_fields.name, form_data.data, form_data.type
+                        "SELECT form_fields.name, form_data.data, form_data.type, form_fields.office_use_only
                         FROM form_data
                         LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
                         WHERE form_data.form_id = '" . escape($submitted_form['id']) . "'
                         ORDER BY form_data.id ASC");
-                    foreach ((array) $pg_sw_title_rows as $pg_sw_title_row) {
+                    foreach (pg_form_list_view_search_fields((array) $pg_sw_title_rows, false) as $pg_sw_title_row) {
                         $pg_sw_title_name = strtolower((string) $pg_sw_title_row['name']);
                         if ($pg_sw_title_name === '') {
                             continue;
@@ -6071,26 +6040,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             // The description and the article facts are left out of a staff
             // view of a record that is not live: its head says no more than a
             // hidden record's.
-            $description = $pg_sw_form_item_staff ? null : db_item(
-                "SELECT
-                    form_data.data,
-                    form_data.type
-                FROM form_data
-                LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
-                WHERE
-                    (form_data.form_id = '" . escape($submitted_form['id']) . "')
-                    AND (form_fields.rss_field = 'description')");
-
-            // If the description contains HTML, from a rich-text editor field,
-            // and the description is not blank, then convert HTML to plain-text,
-            // because HTML is not supported in the meta description tag.  It was necessary
-            // to do this because some systems, like Facebook, will show the HTML tags
-            // as plain text (e.g. <bold>example</bold>).
-            if ((($description['type'] ?? '') == 'html') && (($description['data'] ?? '') != '')) {
-                $description['data'] = trim(convert_html_to_text($description['data']));
-            }
-
-            $pg_record_description = pg_head_text_without_email($description['data'] ?? '', $pg_hide_email);
+            $pg_record_description = pg_head_text_without_email($pg_sw_form_item_staff ? '' : $pg_record_text['description'], $pg_hide_email);
 
             // If submitted form description was found then override page's meta description.
             if ($pg_record_description != '') {

@@ -63,13 +63,14 @@ echo "peak:" . (memory_get_peak_usage(true) / 1048576);', $limit);
 // Each load, its ceiling in MB and the limit it is read under. The first two
 // have to leave a request its own 16 MB and 12 more under PHP's default; the
 // others do not fit it, live by the raise (pg_memory_limit_raise()) and may
-// only not grow.
+// only not grow. The general job loads its part of the Workspace; a tick with
+// something due loads the whole module, which the Site API line holds and guards.
 function request_memory_limit_test_loads()
 {
 	return array(
 		"a visitor's page" => array(100, '128M', ''),
 		'a panel screen' => array(100, '128M', 'require_once(PG_FUNCTIONS_DIR . "/includes/workspace/parts.php"); ws_part("dashboard");'),
-		'the general job' => array(142, '256M', 'require_once(PG_FUNCTIONS_DIR . "/includes/workspace/bootstrap.php");'),
+		'the general job, nothing due' => array(100, '256M', 'require_once(PG_FUNCTIONS_DIR . "/includes/workspace/parts.php"); ws_part("job");'),
 		'a Site API call' => array(172, '256M', 'define("PG_API_ENTRY", true); define("PG_INIT_LOADED", true); require_once(PG_FUNCTIONS_DIR . "/includes/api/bootstrap.php"); require_once(PG_FUNCTIONS_DIR . "/includes/workspace/api.php");'),
 	);
 }
@@ -86,6 +87,23 @@ function test_request_memory_limit_each_load_keeps_its_budget()
 		fwrite(STDOUT, sprintf("%s, bare load in Turkish: %.1f MB of its %d on PHP %s\n", $name, $peak, $load[0], PHP_VERSION));
 
 		pg_assert_true($peak <= $load[0], sprintf('the bare load of %s stays within %d MB, it takes %.1f: run php tools/measure_load.php and see which file grew or came in that only one screen, one driver or one job needs (docs/memory/platform/request-memory-limit.md)', $name, $load[0], $peak));
+	}
+}
+
+// Files of one screen or one step, loaded where they are used: neither
+// functions.php nor a file it loads brings them.
+function test_request_memory_limit_files_loaded_where_used()
+{
+	list($exit, $output) = request_memory_limit_test_run('define("ECOMMERCE", true); require_once(PG_FUNCTIONS_DIR . "/functions.php"); echo "loaded:" . implode(",", array_map("basename", get_included_files()));', '256M');
+
+	pg_assert_true(($exit === 0) && (strpos($output, 'loaded:') !== false), 'functions.php is read: ' . substr($output, 0, 300));
+
+	$loaded = explode(',', substr($output, (int) strpos($output, 'loaded:') + 7));
+
+	pg_assert_true(in_array('form_account.php', $loaded, true), 'the list holds what every request loads');
+
+	foreach (array('form_account_mails.php', 'form_gives.php', 'form_finish.php') as $file) {
+		pg_assert_true(is_file(PG_FUNCTIONS_DIR . '/includes/fn/' . $file) && !in_array($file, $loaded, true), $file . ' is not part of every request');
 	}
 }
 

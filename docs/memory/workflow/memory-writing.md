@@ -25,7 +25,8 @@ description: How a memory file is written so the next task finds it: labels as o
 - The plan that grows a cluster keeps its overview current in its close-out step.
 
 ## How far is memory trusted?
-- Rely on what memory says; check in the code only what the change depends on. A trial answered right by its fourth call, then spent 15 more checking in code what memory had said.
+- A decision or a rule in memory is followed. What an agent wrote about how the software runs (a limit, a figure, "this is safe") is tried before a change rests on it, and its count raised: [[memory-finding-confirmed]].
+- Check in the code only what the change depends on. A trial answered right by its fourth call, then spent 15 more checking in code what memory had said.
 - When memory and code disagree, the code wins and the memory line is corrected in the same PR.
 
 ## How is memory tried?

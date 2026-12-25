@@ -288,3 +288,14 @@ function test_coworking_assembly_signature_pages_on_blocks()
 	}
 	pg_assert_same(array('home', 'plans', 'amenities'), $seen, 'the three pages are in the template');
 }
+
+// One staff member takes the sample services, so a service that lasts the
+// day would close the rooms: a day is sold as a product, the day pass.
+function test_coworking_assembly_no_sample_service_lasts_a_day()
+{
+	$tpl = include(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-coworking.php');
+	$minutes = array();
+	foreach ($tpl['booking']['services'] as $service) $minutes[] = $service['minutes'];
+	pg_assert_same(array(60, 60), $minutes, 'the two rooms, by the hour');
+	pg_assert_contains('CW-DAYPASS', json_encode($tpl['catalog']), 'the day pass is a product');
+}

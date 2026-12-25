@@ -170,6 +170,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
     $liveform = new liveform('view_order');
 
+    // Goods whose proof is not approved go only with a reason, which the
+    // order screen's shipment card asks for.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_ship.php');
+    $proof_lines = array();
+
+    if (in_array($match[1], array('create', 'marketplace'), true)) {
+        pg_order_proof_ship_release((int) $match[2], is_scalar($_POST['proof_reason'] ?? null) ? (string) $_POST['proof_reason'] : '');
+        $proof_lines = pg_order_proof_ship_lines($order_id, (int) $match[2]);
+    }
+
     if ($match[1] === 'cancel') {
         $result = pg_shipment_label_cancel((int) $match[2]);
         $notice = lang('The shipping label was cancelled.');
@@ -208,6 +218,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     }
 
     if ($result['ok']) {
+        if (empty($result['existing'])) {
+            pg_order_proof_ship_log($order_id, $proof_lines);
+        }
+
         $liveform->add_notice($notice);
     } elseif (!empty($result['pending'])) {
         $liveform->add_notice(h($result['error']));

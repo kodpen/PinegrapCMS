@@ -34,7 +34,7 @@ function test_returns_staff_moves()
 {
 	$allowed = array(
 		'requested' => array('approved', 'rejected', 'closed'),
-		'approved'  => array('shipped', 'received', 'closed'),
+		'approved'  => array('shipped', 'received', 'refunded', 'closed'),
 		'shipped'   => array('received', 'closed'),
 		'received'  => array('refunded', 'closed', 'given_back'),
 		'refunded'  => array('closed'),
@@ -576,7 +576,7 @@ function test_returns_classic_block_source()
 	pg_assert_true(($start !== false) && ($end !== false), 'the function is there');
 	$body = substr($source, (int) $start, (int) $end - (int) $start);
 
-	pg_assert_contains("if (!defined('ECOMMERCE') || (ECOMMERCE !== true)) {\n        return '';\n    }", $body, 'e-commerce gate');
+	pg_assert_contains("if (!pg_shop_part_open('orders')) {\n        return '';\n    }", $body, 'e-commerce gate');
 	pg_assert_contains("pg_return_customer_view(\$order_id, 'pg_return_classic_date')", $body, 'plain-text dates');
 	pg_assert_contains("'action'   => PATH . SOFTWARE_DIRECTORY . '/order_return.php',", $body, 'raw endpoint path');
 	pg_assert_false(strpos($body, 'OUTPUT_') !== false, 'no escaped path constant, escaped twice by the builders');

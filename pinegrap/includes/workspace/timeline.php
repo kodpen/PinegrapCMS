@@ -326,7 +326,8 @@ function ws_timeline_claude_changes($message_ids)
     $agent = (function_exists('ws_ai_schema_ready') && ws_ai_schema_ready());
     $server = $agent && function_exists('ws_mcp_ready') && ws_mcp_ready();
 
-    foreach ((array) db_items("SELECT c.decision_message_id, c.channel_id, c.record_type, c.action, c.record_id" . ($agent ? ", r.agent" : '') . ($server ? ", r.mcp_server_id" : '') . " FROM ws_ai_changes c
+    foreach ((array) db_items("SELECT c.decision_message_id, c.channel_id, c.record_type, c.action, c.record_id,
+            IF(c.record_type IN ('" . implode("','", ws_change_decision_kinds_alone()) . "'), c.fields, '') AS fields" . ($agent ? ", r.agent" : '') . ($server ? ", r.mcp_server_id" : '') . " FROM ws_ai_changes c
         " . ($agent ? "LEFT JOIN ws_ai_requests r ON r.id = c.request_id" : '') . "
         WHERE c.decision_message_id IN (" . implode(',', $message_ids) . ") AND c.status = 'applied'") as $row) {
 
@@ -334,7 +335,7 @@ function ws_timeline_claude_changes($message_ids)
             'type'       => (string) $row['record_type'],
             'type_label' => (string) ($types[$row['record_type']]['label'] ?? $row['record_type']),
             'action'     => (string) ($row['action'] ?? 'update'),
-            'record_id'  => (((int) $row['record_id'] > 0) && ws_change_decision_number_told($row['record_type'], (int) $row['record_id'], (int) $row['channel_id'])) ? (int) $row['record_id'] : null,
+            'record_id'  => (((int) $row['record_id'] > 0) && ws_change_decision_number_told($row['record_type'], (int) $row['record_id'], (int) $row['channel_id'], array_column((array) json_decode((string) $row['fields'], true), 'to', 'name'))) ? (int) $row['record_id'] : null,
             'agent'      => ((string) ($row['agent'] ?? '') === 'ai') ? 'ai' : 'claude',
             'agent_key'  => function_exists('ws_change_agent_key') ? ws_change_agent_key((string) ($row['agent'] ?? '')) : 'claude',
             // An application's proposal (proposals.php) is named by the

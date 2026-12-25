@@ -486,6 +486,14 @@ if (!$_POST) {
 
         $output_payment = pg_submitted_form_status_row(lang('Payment'), $payment_value);
 
+        // Paid, sent signed out, and the typed address has an account.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_account_mails.php');
+        $waits_line = pg_form_account_staff_line((int) $id);
+
+        if ($waits_line !== '') {
+            $output_payment .= pg_submitted_form_status_row(lang('Access'), h($waits_line));
+        }
+
         // The button sits under the Summary's lines, inside the screen's form, so
         // it posts this separate form through its form attribute: a form
         // inside a form is dropped by the browser.
@@ -1223,6 +1231,17 @@ if (!$_POST) {
 
             if ($application_refusal !== '') {
                 $liveform->add_error(h($application_refusal));
+            }
+        }
+
+        // Nor is a draft completed into a form switched off since it was saved,
+        // or into a second answer to a form that takes one of each member.
+        if (!$office_use_only_access && !$complete && $new_complete) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_one_answer.php');
+            $draft_refusal = pg_form_draft_refusal($custom_form_page_id, $id, $reference_code, $submitter_id);
+
+            if ($draft_refusal !== '') {
+                $liveform->add_error(h($draft_refusal));
             }
         }
 

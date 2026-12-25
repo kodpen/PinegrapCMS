@@ -85,7 +85,7 @@ function test_stock_closed_report_changes_nothing_without_them()
 	$stock = pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_stock.php');
 	pg_assert_contains("if (\$closed_units > 0) {\n    \$columns = array(", $stock);
 	pg_assert_contains("(\$closed_units > 0) ? \$worth : array()", $stock);
-	pg_assert_contains("if (\$goods['came'] <= 0) {\n        return '';", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/returns_goods_report.php'));
+	pg_assert_contains("if ((\$goods['came'] <= 0) && (\$goods['not_back']['units'] <= 0)) {\n        return '';", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/returns_goods_report.php'));
 
 	$window = array('period' => '30d', 'unit' => 'day');
 	$sales = array('units' => 1, 'revenue' => 1, 'orders' => 1, 'before' => null, 'chart' => array());

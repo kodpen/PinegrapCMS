@@ -111,8 +111,9 @@ function pg_whatsapp_media_refusal($mime, $size)
 }
 
 /**
- * Whether received files can be fetched here: the Workspace's phone
- * conversations and the WhatsApp inbox exist.
+ * Whether received files can be fetched here: the Workspace is on, its phone
+ * conversations (ws_mail_phone_ready()) and the WhatsApp inbox exist. Asked
+ * without the module, as every tick of the general job asks it.
  *
  * @return bool
  */
@@ -123,9 +124,8 @@ function pg_whatsapp_media_ready()
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_webhook.php');
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
-    return pg_whatsapp_inbox_ready() && function_exists('ws_mail_phone_ready') && ws_enabled() && ws_mail_phone_ready();
+    return pg_whatsapp_inbox_ready() && ws_mail_on() && pg_schema_has('ws_mail_conversations', 'customer_phone');
 }
 
 /**
@@ -198,6 +198,17 @@ function pg_whatsapp_media_run($limit = 5, $seconds = 20)
             AND NOT EXISTS (SELECT 1 FROM ws_messages m WHERE m.sender_kind = 'mail' AND m.sender_id = i.id AND m.file_id > 0)
         ORDER BY i.id
         LIMIT " . (int) $limit);
+
+    if (empty($rows)) {
+        return $result;
+    }
+
+    // The whole module is loaded only for a file to fetch.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+    if (!ws_enabled()) {
+        return $result;
+    }
 
     $app = pg_whatsapp_app();
     $deadline = microtime(true) + $seconds;

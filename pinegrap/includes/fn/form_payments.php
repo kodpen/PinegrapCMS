@@ -502,6 +502,8 @@ function pg_form_payment_mark_paid($order_id, $now = null)
         pg_announce('form.paid', pg_form_paid_event_payload($row));
 
         pg_cf_form_mails_send_for_record($row);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_account_mails.php');
+        pg_form_account_tell_paid($row);
     }
 
     return true;

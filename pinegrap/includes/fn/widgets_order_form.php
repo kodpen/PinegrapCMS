@@ -776,7 +776,7 @@ function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array()
         _pg_member_fill_control($tree, 'quantity', $qty);
     }
     if ($of_flags['has_recipient_choice']) {
-        _pg_acct_select_options($tree, 'ship_to', _pg_acct_pairs(get_recipient_options()), (string)$lf->get_field_value('ship_to'));
+        _pg_acct_select_options($tree, 'ship_to', _pg_acct_pairs(get_recipient_options(false)), (string)$lf->get_field_value('ship_to'));
         _pg_member_fill_control($tree, 'add_name', (string)$lf->get_field_value('add_name'));
     }
     _pg_member_edit_control($tree, 'submit_add', function (&$node) use ($add_label) {

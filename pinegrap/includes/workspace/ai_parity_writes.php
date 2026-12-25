@@ -224,6 +224,7 @@ function ws_ai_parity_writes()
         'page' => array(
             'workspace.channels.pages.create' => 'make_live_page',
             'workspace.messages.page.edit'    => 'edit_live_page',
+            'workspace.claude.requests.page'  => 'make_live_page',
         ),
         'voice' => array(
             'workspace.messages.voice' => 'send_voice_message',

@@ -759,10 +759,13 @@ if ($translations_form_action === 'glossary_save') {
 // to the screen with the counts ──
 
 // A refused import keeps its tick for the dialog: sent again without it, the
-// file's machine translations would be written as reviewed.
+// file's machine translations would be written as reviewed. It keeps the
+// character set too, and the screen opens the dialog again for either.
 $import_refused = function ($field, $message) use ($liveform, $back) {
     $liveform->mark_error($field, $message);
     $liveform->assign_field_value('as_machine', empty($_POST['as_machine']) ? '0' : '1');
+    $liveform->assign_field_value('encoding', pg_csv_set_posted('csv'));
+    $liveform->assign_field_value('import_refused', $message);
     go($back);
 };
 
@@ -786,7 +789,7 @@ if (empty($_FILES['csv']) || !pg_sheet_import_file($_FILES['csv'])) {
 }
 
 $csv = (string) file_get_contents($_FILES['csv']['tmp_name']);
-$summary = pg_tr_csv_import($language, $csv, (int) $user['id'], !empty($_POST['as_machine']));
+$summary = pg_tr_csv_import($language, $csv, (int) $user['id'], !empty($_POST['as_machine']), pg_csv_set_posted('csv'));
 
 if ($summary['error'] !== '') {
     $import_refused('csv', h($summary['error']));
@@ -797,6 +800,10 @@ log_activity(lang(array('string' => 'translations were imported from a CSV file 
 $liveform->add_notice(lang(array(
     'string' => 'CSV import: {var:1} translation(s) written, {var:2} unchanged, {var:3} empty row(s) skipped, {var:4} row(s) whose text has since changed, {var:5} row(s) rejected.',
     'vars'   => array($summary['written'], $summary['unchanged'], $summary['skipped'], $summary['stale'], $summary['rejected']))));
+
+if (pg_csv_read_text($summary['read']) !== '') {
+    $liveform->add_notice(h(pg_csv_read_text($summary['read'])));
+}
 
 // The first rejected rows, each with its file line and reason.
 if ($summary['problems']) {

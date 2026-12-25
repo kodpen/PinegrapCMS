@@ -522,7 +522,8 @@ $output_booking_staff = '
                     <div class="col-12">' . (($output_booking_staff !== '')
                         ? '
                         <div data-pg-booking-members>' . $output_booking_staff . '
-                        </div>'
+                        </div>
+                        <div class="pg-text-meta mt-2">' . h(lang('The services of one staff member share that person\'s time: while one is booked, the others are not offered for the same hours.')) . '</div>'
                         : '
                         <div class="pg-text-meta">' . h($booking_candidates
                             ? lang('Nobody takes bookings yet. Add a staff member, then choose their services and hours.')

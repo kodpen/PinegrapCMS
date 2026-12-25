@@ -1541,14 +1541,18 @@ function pg_sw_url_param_value($request, $name)
 // The query parameters a list's URL filters read: the visitor's address,
 // except when the page is drawn as an e-mail body, inside another request
 // (the SEO pass, the editor's preview) or by the search indexer, where no
-// address belongs to the page and every URL filter is left out.
+// address belongs to the page and every URL filter is left out. The record
+// such a render draws (?r=, a reserved name no URL filter reads) stays, as
+// the page's record view reads it there too: a list "of the shown record"
+// then lists what a visitor of that record's page sees.
 function pg_sw_filter_request()
 {
     $ctx = pg_sw_render_context();
     if (!empty($ctx['email'])) return array();
-    if (function_exists('pg_seo_rendering') && pg_seo_rendering()) return array();
-    if (defined('UPDATE_SEARCH_INDEX') && UPDATE_SEARCH_INDEX === true) return array();
-    return is_array($_GET) ? $_GET : array();
+    $get = is_array($_GET) ? $_GET : array();
+    if (function_exists('pg_seo_rendering') && pg_seo_rendering()) return array_intersect_key($get, array('r' => true));
+    if (defined('UPDATE_SEARCH_INDEX') && UPDATE_SEARCH_INDEX === true) return array_intersect_key($get, array('r' => true));
+    return $get;
 }
 
 // The page title of a list page whose URL filters found records: the
@@ -2410,6 +2414,10 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     $requested_page = isset($_GET[$page_param]) ? $_GET[$page_param] : null;
     // The parameters the URL filters read; none in an e-mail or a preview.
     $request      = pg_sw_filter_request();
+    // A record's rows are no part of its text in the site search. Nothing is
+    // drawn there: the list's own words for "no rows" would be stored for,
+    // and found on, every record.
+    if (defined('UPDATE_SEARCH_INDEX') && UPDATE_SEARCH_INDEX === true && pg_coll_rows_lists_shown(isset($cfg['filters']) ? $cfg['filters'] : array())) return '';
     $search_query = ($search_enabled && isset($_GET[$query_param]) && is_scalar($_GET[$query_param])) ? trim((string)$_GET[$query_param]) : '';
     if (mb_strlen($search_query, 'UTF-8') > 100) $search_query = mb_substr($search_query, 0, 100, 'UTF-8');
 
@@ -2666,10 +2674,12 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     if ($search_active) {
         $search_day_format = pg_sw_default_date_format('date');
         $search_references = pg_sw_list_search_visitor_references($custom_form_page_id, $search_field_ids);
-        $search_found = pg_sw_list_search_conditions($search_query, function ($text) use ($search_field_ids, $search_columns, $search_references, $custom_form_page_id, $cfg, $search_day_format) {
+        $search_rows = pg_sw_list_search_rows_fields($search_field_ids, pg_coll_field_kinds($custom_form_page_id), 'pg_sw_list_search_title_field');
+        $search_text_ids = pg_sw_list_search_text_ids($search_field_ids, pg_coll_field_kinds($custom_form_page_id));
+        $search_found = pg_sw_list_search_conditions($search_query, function ($text) use ($search_field_ids, $search_text_ids, $search_columns, $search_references, $search_rows, $custom_form_page_id, $cfg, $search_day_format) {
             $search_or = array();
             if ($search_field_ids) {
-                $sf_in  = implode(',', $search_field_ids);
+                $sf_in  = implode(',', $search_text_ids);
                 // A typed backslash, % or _ is a plain character, not a LIKE escape.
                 $q_found = pg_list_search_text_sql('fd_q.data', $text);
                 // Dates are stored as 2027-03-04 and typed as the page prints them.
@@ -2690,6 +2700,15 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
             $title_sql = $search_references
                 ? pg_sw_list_search_reference_sql($search_references, pg_list_search_text_sql('title_q.data', $text))
                 : array();
+            if ($search_rows) {
+                $title_sql = array_merge($title_sql, pg_sw_list_search_rows_sql(
+                    $search_rows,
+                    pg_list_search_text_sql('title_q.data', $text),
+                    empty($cfg['translate_records']) ? null : function ($field) use ($text) {
+                        return pg_tr_search_list_records($field['form'], array($field['title']), $text);
+                    }
+                ));
+            }
             if (($record_or || $title_sql) && $search_field_ids) {
                 $record_or = array_merge($record_or, array_slice($search_or, 1));
                 $search_or = array(pg_sw_list_search_union_sql($custom_form_page_id, $sf_in, $q_found, $record_or, $title_sql));
@@ -6637,23 +6656,26 @@ function pg_sw_form_list_jsonld($page_id)
 // The RSS title and description of one record, from the form's fields whose
 // RSS element is "title" (every one, in field order, joined by a space, as
 // the page title does) and "description" (the first). Rich-text values are
-// flattened: neither tag takes markup.
+// flattened: neither tag takes markup. $figures names the fields
+// (pg_sw_feed_figure_tokens()) written with the marks of the page's language;
+// without it a number stays as stored, as structured data reads it.
 // Returns array('title' => string, 'description' => string).
-function pg_sw_submitted_form_rss_text($form_id)
+function pg_sw_submitted_form_rss_text($form_id, $figures = array())
 {
     return pg_sw_rss_text_of_rows(db_items(
-        "SELECT form_data.data, form_data.type, form_fields.rss_field, form_fields.office_use_only
+        "SELECT form_data.data, form_data.type, form_fields.rss_field, form_fields.office_use_only, form_fields.id AS field_id, form_fields.name AS field_name
          FROM form_data
          INNER JOIN form_fields ON form_data.form_field_id = form_fields.id
          WHERE form_data.form_id = '" . (int)$form_id . "'
            AND form_fields.rss_field IN ('title', 'description')
          ORDER BY form_fields.sort_order ASC, form_data.id ASC"
-    ));
+    ), $figures);
 }
 
 // pg_sw_submitted_form_rss_text() of the values read, those of the fields
-// everybody may read (pg_form_list_view_search_fields()). Pure.
-function pg_sw_rss_text_of_rows($rows)
+// everybody may read (pg_form_list_view_search_fields()), a number of the
+// fields $figures names as a figure.
+function pg_sw_rss_text_of_rows($rows, $figures = array())
 {
     $out = array('title' => '', 'description' => '');
     foreach (pg_form_list_view_search_fields((array)$rows, false) as $row) {
@@ -6661,6 +6683,10 @@ function pg_sw_rss_text_of_rows($rows)
         if ($row['type'] == 'html' && $text != '') $text = trim(convert_html_to_text($text));
         $text = trim($text);
         if ($text === '') continue;
+        if ($figures) {
+            $name = trim((string)$row['field_name']);
+            if (in_array(($name !== '') ? mb_strtolower($name, 'UTF-8') : 'field_' . (int)$row['field_id'], $figures, true)) $text = pg_sw_fill_figure($text);
+        }
         if ($row['rss_field'] == 'title') {
             $out['title'] .= ($out['title'] !== '' ? ' ' : '') . $text;
         } elseif ($out['description'] === '') {
@@ -7480,10 +7506,13 @@ function pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_des
     $first_names = $detail_pretty ? pg_record_first_address_names(array_column((array)$records, 'id')) : array();
     $item_name   = trim((string)$page_title) !== '' ? (string)$page_title : (string)$page_name;
 
+    // The numbers the list itself writes with the marks of the page's language.
+    $figures = pg_sw_feed_figure_tokens(isset($feed['widget']['id']) ? $feed['widget']['id'] : 0);
+
     $items = '';
     foreach ((array)$records as $record) {
         $form_id = (int)$record['id'];
-        $text    = pg_sw_submitted_form_rss_text($form_id);
+        $text    = pg_sw_submitted_form_rss_text($form_id, $figures);
         $permalink = ($detail_page_name !== '')
             ? $site . pg_sw_record_url($detail_page_name, $record['reference_code'], $record['address_name'], $detail_pretty, $base_path)
             : '';
@@ -9857,9 +9886,9 @@ function pg_ov_layout_flags_named($tree_json)
 //   ^^__item_contents^^         "Contents: 2 × …", what a bundle held when it was sold
 //   ^^__item_booking^^          the booking a deposit holds: service, day, hour, person, status
 //
-// Note: while the shop is off (ECOMMERCE) only the order this session has just
-// completed is drawn, without the parts whose endpoints refuse then (cancel,
-// invoice, returns); anything else returns empty. With no order id, no such
+// Note: while the shop is off (ECOMMERCE) an order is drawn without Cancel,
+// whose endpoint refuses then; a shop that holds no placed order returns empty
+// (pg_shop_off_order_drawn()). With no order id, no such
 // order, or an order that is not the visitor's, the widget draws the not-found
 // message with a My Account link and the page answers 404 with noindex
 // (pg_sw_item_missing()).
@@ -9925,6 +9954,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     }
 
     $shop_off = pg_shop_off();
+    $shop_orders = pg_shop_part_open('orders');
     // The checkout sends the receipt e-mail before the session names the order
     // as completed, so the e-mail counts as asking for its own order.
     if (!pg_shop_off_order_drawn($order_id, ($email_order_id > 0) ? $email_order_id : ($_SESSION['ecommerce']['completed_order_id'] ?? 0))) return '';
@@ -10333,7 +10363,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // (ECOMMERCE_DEFAULT_TRACKING_PROVIDER), and failing that from the number's
     // own shape (pg_sw_order_parcels(), pg_shipment_view()).
     $tracking_columns = pg_shipment_rows_ready()
-        ? ', shipping_tracking_numbers.carrier, shipping_tracking_numbers.tracking_url, shipping_tracking_numbers.status, shipping_tracking_numbers.status_at, shipping_tracking_numbers.shipped_at, shipping_tracking_numbers.delivered_at'
+        ? ', shipping_tracking_numbers.carrier, shipping_tracking_numbers.tracking_url, shipping_tracking_numbers.status, shipping_tracking_numbers.status_at, shipping_tracking_numbers.shipped_at, shipping_tracking_numbers.delivered_at, shipping_tracking_numbers.source'
         : '';
 
     $tracking_rows = db_items("SELECT shipping_tracking_numbers.number,
@@ -10383,7 +10413,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         }
     }
     // A step says Shipped or Delivered only when a record backs it: a
-    // numbered parcel or a shipped quantity for Shipped, every parcel's
+    // numbered parcel that left the shop (pg_shipment_left_shop(): a bought
+    // label alone did not) or a shipped quantity for Shipped, every parcel's
     // delivered_at for Delivered (pg_shipment_timeline_steps()). Without one
     // the checkout estimate stays an estimate, even after its day has passed.
     // A multi-recipient order is shipped when the first address goes out and
@@ -10404,12 +10435,14 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         $st_lines[(int)$_sq['ship_to_id']][] = $_sq;
     }
     $st_parcels = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
     foreach ((is_array($tracking_rows) ? $tracking_rows : array()) as $_tr) {
         $st_parcels[(int)$_tr['ship_to_id']][] = array(
             'shipped_at'   => isset($_tr['shipped_at']) ? (int)$_tr['shipped_at'] : 0,
             'delivered_at' => isset($_tr['delivered_at']) ? (int)$_tr['delivered_at'] : 0,
             'status'       => isset($_tr['status']) ? (string)$_tr['status'] : '',
             'status_at'    => isset($_tr['status_at']) ? (int)$_tr['status_at'] : 0,
+            'left'         => pg_shipment_left_shop($_tr),
         );
     }
     $st_addresses = array();
@@ -10512,6 +10545,18 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         );
     }
     $timeline_events = pg_sw_order_steps_settled($timeline_events);
+    // Refunded: in the currency the money went back in, as the refund's
+    // e-mail names it.
+    if (pg_schema_has('order_refunds')) {
+        $_ov_refunded_at = pg_schema_has('orders', 'refunded_at');
+        $timeline_events = pg_sw_order_steps_with_refunds($timeline_events, pg_sw_order_refund_steps(
+            db_items("SELECT amount_cents, UNIX_TIMESTAMP(created_at) AS at FROM order_refunds
+                WHERE order_id = '" . (int)$order['id'] . "' ORDER BY id"),
+            $_ov_refunded_at ? (array)db_item("SELECT refund_status, refunded_at FROM orders WHERE id = '" . (int)$order['id'] . "'") : array(),
+            function ($ts) use ($_fmt_ts) { return $_fmt_ts($ts, true); },
+            function ($minor) use ($order_charged) { return pg_order_money($order_charged, $minor); }
+        ));
+    }
     // Drawn by the order.steps list of the timeline part (widgets_parts.php):
     // a step without a date is never listed.
     $has_timeline = false;
@@ -10526,10 +10571,10 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // re-checks ownership server-side). For guest orders the URL still
     // surfaces but the endpoint will refuse access.
     $invoice_print_url = '';
-    if (!$shop_off && defined('OUTPUT_PATH') && (int)$order['id'] > 0) {
+    if ($shop_orders && defined('OUTPUT_PATH') && (int)$order['id'] > 0) {
         $invoice_print_url = OUTPUT_PATH . SOFTWARE_DIRECTORY . '/order_invoice_print.php?order_id=' . (int)$order['id'];
     }
-    $can_print_invoice = (!$shop_off && $current_user_id > 0 && $current_user_id === (int)$order['user_id']);
+    $can_print_invoice = ($shop_orders && $current_user_id > 0 && $current_user_id === (int)$order['user_id']);
 
     // ── Legal documents ───────────────────────────────────────────────
     // The pre-information form, the distance sales contract and the KVKK
@@ -10582,11 +10627,13 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // This widget is the CUSTOMER's view, so it asks what the cancellation
     // asks: the page never offers what the post would refuse, and says why.
     $_ov_cancel_closed = '';
+    $_ov_cancel_refund = false;
     if ($_ov_can_cancel) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_order_cancel.php');
         $_ov_cancel_answer = pg_customer_order_cancel_answer($order_id);
         $_ov_can_cancel = $_ov_cancel_answer['can'];
         $_ov_cancel_closed = pg_customer_order_cancel_block($_ov_cancel_answer);
+        $_ov_cancel_refund = $_ov_can_cancel && pg_order_cancel_leaves_refund($order_id, $_ov_cancel_answer['unread']);
     }
 
     // URL query flag set by cancel_order.php redirect — drives the
@@ -10602,7 +10649,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // (pg_customer_returns_on(), the goods sent, the window open).
     // Both post to order_return.php, whose answer comes back through this
     // widget's messages node (liveform 'order_receipt').
-    $_ov_returns      = (!$shop_off && $is_owner && empty($sw_ctx['email'])) ? pg_return_customer_view($order_id, $fmt_gc_date) : null;
+    $_ov_returns      = ($shop_orders && $is_owner && empty($sw_ctx['email'])) ? pg_return_customer_view($order_id, $fmt_gc_date) : null;
     $_ov_return_form  = '';
     $_ov_return_rows  = array('order.returns' => array(), 'order.return_lines' => array(),
                               'order.return_deliveries' => array(), 'order.return_delivery_lines' => array());
@@ -10656,10 +10703,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         'has_surcharge'            => (int)$order['surcharge'] > 0,
         // Cancellation gates
         'can_cancel'               => $_ov_can_cancel,
-        // The cancel form's refund warning: paid through a payment
-        // provider, so the money comes back by hand.
-        'cancel_needs_refund'      => (int)$order['total'] > 0 && (string)$order['payment_method'] !== ''
-                                      && (string)$order['payment_method'] !== 'Offline Payment',
+        // The cancel form's refund warning: the cancel would leave the
+        // payment for staff to give back.
+        'cancel_needs_refund'      => $_ov_cancel_refund,
         'is_cancelled'             => $_ov_already_cancelled,
         // Flash-style notice from cancel_order.php redirect
         'cancel_flash_success'     => $_ov_cancel_flash === '1',
@@ -10884,7 +10930,11 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         '__order_no'         => h((string)$order['order_number']),
         '__order_date'       => h($order_date),
         '__order_status'     => h((string)$order['status']),
-        '__order_total'      => $fmt_money((int)$order['total']),
+        '__order_total'      => pg_order_total_with_charged(
+            $fmt_money((int)$order['total']),
+            pg_order_money($order_charged, (int)$order['total']),
+            !$order_own_currency && pg_order_display_converts()
+        ),
         '__shipping_address' => h($shipping_address),
         '__not_found_message'        => '',
 
@@ -10921,8 +10971,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         // inside a longer text that no can_cancel binding hides.
         '__cancel_form'           => $_ov_can_cancel ? _eo_render_cancel_order_form(
             (int)$order['id'],
-            (string)$order['payment_method'],
-            (int)$order['total']
+            $_ov_cancel_refund
         ) : '',
         '__cancel_status'         => _eo_render_cancel_status_alert($_ov_cancel_flash, $_ov_cancel_closed),
 
@@ -11005,7 +11054,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         '__order_invoice_pdf_url'   => h($invoice_print_url),
         // The classic page's buttons: order again (the handler checks the
         // owner and the token) and back to My Account. None in an e-mail.
-        '__reorder_url'             => empty($sw_ctx['email']) && defined('OUTPUT_PATH') && strpos($_ov_tree_json, '__reorder_url') !== false
+        '__reorder_url'             => !$shop_off && empty($sw_ctx['email']) && defined('OUTPUT_PATH') && strpos($_ov_tree_json, '__reorder_url') !== false
             ? OUTPUT_PATH . SOFTWARE_DIRECTORY . '/order_history_reorder.php?id=' . (int)$order['id'] . get_token_query_string_field() : '',
         '__my_account_url'          => (empty($sw_ctx['email']) && strpos($_ov_tree_json, '__my_account_url') !== false && function_exists('_pg_acct_page_url')) ? h(_pg_acct_page_url(0, 'my account')) : '',
 
@@ -12199,6 +12248,13 @@ function _render_system_widget_calendar_event_view($tree_json, $widget_id, $cfg 
     if (!$shown) {
         $values['__not_found_message'] = (!empty($cfg['not_found_message']) && is_string($cfg['not_found_message']))
             ? $cfg['not_found_message'] : lang('The requested calendar event could not be found.');
+        // An address that names an event or a date that is not there is a 404,
+        // as a record's is; the bare page only stays out of the index.
+        if (isset($_GET['id']) && is_scalar($_GET['id']) && trim((string)$_GET['id']) !== '') {
+            pg_sw_item_missing(true);
+        } else {
+            pg_sw_item_view_bare(true);
+        }
     } else {
         $start_ts = strtotime($event['start_date_and_time']);
         $end_ts   = strtotime($event['end_date_and_time']);

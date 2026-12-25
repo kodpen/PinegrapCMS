@@ -243,6 +243,9 @@ if (!defined('PG_INIT_LOADED')) {
 		</form>
 		<p><?=h(lang(array('string' => 'All your points are worth {var:1}.', 'vars' => array(html_entity_decode($store_credit['convert']['value_info'], ENT_QUOTES, 'UTF-8')))))?></p>
 		<?php endif ?>
+		<?php if (!empty($store_credit['convert']['closed_info'])): ?>
+		<p><?=h($store_credit['convert']['closed_info'])?></p>
+		<?php endif ?>
 		<?php if ($store_credit['cards']): ?>
 		<div style="overflow-x: auto">
 		<table style="width: 100%">
@@ -311,9 +314,11 @@ if (!defined('PG_INIT_LOADED')) {
 							<?=h(lang('View'))?>
 							</a>
 							<?php endif ?>
+							<?php if (!pg_shop_off()): ?>
 							<a href="<?=h($order['reorder_url'])?>" class="software_button_small_secondary" style="margin: 0 .5em .5em 0">
 							<?=h(lang('Reorder'))?>
 							</a>
+							<?php endif ?>
 						</td>
 					</tr>
 					<?php endforeach ?>

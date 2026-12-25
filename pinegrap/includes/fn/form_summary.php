@@ -350,6 +350,11 @@ function pg_form_summary_merge($page_ids, $fields)
             if (($key !== '') && isset($names[$key])) {
                 $out[$names[$key]]['ids'][] = (int) $field['id'];
                 $out[$names[$key]]['earlier'] += pg_cf_option_earlier($field);
+
+                if (empty($field['retired'])) {
+                    unset($out[$names[$key]]['retired']);
+                }
+
                 continue;
             }
 
@@ -794,7 +799,9 @@ function pg_form_summary($user, $page_ids, array $deps = array())
         'SELECT id, page_id, name, label, type, multiple, office_use_only, ' . (pg_coll_ready() ? 'collection_kind, ' : '') . ($rules ? 'rules' : "'' AS rules")
         . ' FROM form_fields WHERE ' . pg_form_summary_in_sql('page_id', count($pages)) . ' ORDER BY sort_order, id',
         array_map('strval', $pages));
-    $fields = pg_form_summary_merge($pages, array_values(array_filter(is_array($fields) ? $fields : array(), 'pg_form_summary_field_listed')));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
+    $fields = pg_form_answers_flagged(is_array($fields) ? $fields : array());
+    $fields = pg_form_summary_merge($pages, array_values(array_filter($fields, 'pg_form_summary_field_listed')));
 
     // A field with one answer a submission is counted by its values; the
     // others in one query together.
@@ -869,7 +876,7 @@ function pg_form_summary($user, $page_ids, array $deps = array())
             'id' => $id,
             'ids' => $ids,
             'name' => (string) ($field['name'] ?? ''),
-            'label' => $label['text'],
+            'label' => pg_form_answers_label($label['text'], !empty($field['retired'])),
             'title' => $label['title'],
             'kind' => $kind['is'],
             'shape' => $shape,
