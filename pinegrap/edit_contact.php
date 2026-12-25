@@ -458,6 +458,10 @@ if (!$_POST) {
         pg_audit_record('update', 'contacts', (int) $contact_id, $audit_before);
         pg_contact_left_behind(array((int) $contact_id => $audit_before));
 
+        // The account's carts and coming bookings take the new details.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_details_moved.php');
+        pg_contact_details_moved((int) $contact_id, $audit_before);
+
         pg_email_move_waiting_mail($stored_contact['email_address'] ?? '', $_POST['email_address']);
 
         pg_contact_form_save_groups($user, $contact_id, pg_contact_form_all_groups(), $_POST);

@@ -1729,6 +1729,10 @@ function api_customers_update($params) {
 
 	}
 
+	// The account's carts and coming bookings take the new details.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_details_moved.php');
+	pg_contact_details_moved($id, $audit_before);
+
 	$email = (string)api_value("SELECT email_address FROM contacts WHERE id = '" . $id . "' LIMIT 1");
 
 	api_customer_sync_opt_in($id, $email, api_customer_opt_in_sent($params));

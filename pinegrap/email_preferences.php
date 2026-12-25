@@ -266,8 +266,8 @@ if (!$_POST) {
             pg_audience_door_join($contact_id, (int) REGISTRATION_CONTACT_GROUP_ID);
         }
         
-        // if e-mail address has changed and user's current e-mail address is the same as the user's current username,
-        if (($liveform->get_field_value('email_address') != $current_email_address) && ($current_email_address == $current_username)) {
+        // if e-mail address has changed and the current username is the current e-mail address, in any letter case,
+        if (($liveform->get_field_value('email_address') != $current_email_address) && pg_email_address_matches($current_email_address, $current_username)) {
             // prepare sql to update user's username
             $sql_update_username = "user_username = ?, ";
             $sql_update_username_values = array((string) $liveform->get_field_value('email_address'));
@@ -282,13 +282,18 @@ if (!$_POST) {
         // stored address, so it comes before user_email in the SET.
         $sql_clear_reset_link = pg_user_reset_link_clear_sql((string) $liveform->get_field_value('email_address'));
 
+        $user_before = pg_audit_fetch('user', (int) $user_id);
+
         // update user
         $query = "UPDATE user SET $sql_clear_reset_link user_email = ?,$sql_update_username user_contact = ? WHERE user_id = ?";
         $result = db_q($query, array_merge(
             array((string) $liveform->get_field_value('email_address')),
             $sql_update_username_values,
             array((string) $contact_id, (string) $user_id))) or output_error('Query failed.');
-        
+
+        // Staff see on the account that its address changed, and by whom.
+        pg_audit_site_record('update', 'user', (int) $user_id, $user_before);
+
         pg_email_move_bookings((int) $user_id, $current_email_address, $liveform->get_field_value('email_address'));
         pg_account_address_changed((int) $user_id, $current_email_address, $liveform->get_field_value('email_address'), $address_proven);
 

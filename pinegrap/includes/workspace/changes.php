@@ -7036,6 +7036,10 @@ function ws_change_write_contact($viewer, $action, $record, $values)
     db("UPDATE contacts SET " . implode(', ', $set) . " WHERE id = '" . (int) $record['id'] . "' LIMIT 1");
     pg_contact_left_behind($left_before);
 
+    // The account's carts and coming bookings take the new details.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_details_moved.php');
+    pg_contact_details_moved((int) $record['id'], $left_before[(int) $record['id']] ?? array());
+
     // A later end date on an ended membership brings the contact back into the
     // membership group, as the contact form's save does.
     pg_membership_restart_join((int) $record['id'], $record, array_merge($record, $values));
