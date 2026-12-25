@@ -2882,7 +2882,8 @@ function pg_return_needs_address($code)
 
 /**
  * The words that name the address after the sentence on how the goods go
- * back, with the space before them, as plain text. Pure.
+ * back, with the space before them and a full stop after it (none added to
+ * one the address ends with), as plain text: a sentence may follow. Pure.
  *
  * @param string $code
  * @param string $send_address pg_return_send_address()
@@ -2894,7 +2895,7 @@ function pg_return_address_text($code, $send_address)
         return '';
     }
 
-    return ' ' . lang(array('string' => 'Send it to: {var:1}', 'vars' => array((string) $send_address)));
+    return ' ' . rtrim(lang(array('string' => 'Send it to: {var:1}', 'vars' => array(trim((string) $send_address)))), '.') . '.';
 }
 
 /**

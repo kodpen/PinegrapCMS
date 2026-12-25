@@ -103,7 +103,8 @@ function pg_stock_pickup_place(array $location)
 }
 
 /**
- * A shipping method's description with the pickup place added after it.
+ * A shipping method's description with the pickup place added after it: "; "
+ * between the two, a space alone after a description that ends its sentence.
  *
  * @param string $description the method's description (HTML when $html)
  * @param string $place       pg_stock_pickup_place(), '' for no pickup
@@ -125,7 +126,15 @@ function pg_stock_pickup_description($description, $place, $html = false)
         $text = h($text);
     }
 
-    return ($description === '') ? $text : $description . '; ' . $text;
+    if ($description === '') {
+        return $text;
+    }
+
+    // What the buyer reads last, past a closing tag or an entity of a blank.
+    $read = html_entity_decode(strip_tags($description), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $ended = preg_match('/[.!?:;…。！？]["\'”’»)]*[\s\x{00A0}]*$/u', $read) === 1;
+
+    return $description . ($ended ? ' ' : '; ') . $text;
 }
 
 /**
