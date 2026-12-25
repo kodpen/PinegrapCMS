@@ -39,14 +39,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
 
-// The looks of one person that may wait at once, how long a fill waits for
-// the person and how long a look's file is kept, seconds.
+// The looks of one person that may wait at once and how long a look's file is
+// kept, seconds; how long a fill waits for the person is
+// WS_AI_OUTSIDE_FILL_TTL (ai_list.php).
 if (!defined('WS_AI_OUTSIDE_LOOKS')) {
     define('WS_AI_OUTSIDE_LOOKS', 5);
-}
-
-if (!defined('WS_AI_OUTSIDE_FILL_TTL')) {
-    define('WS_AI_OUTSIDE_FILL_TTL', 600);
 }
 
 if (!defined('WS_AI_OUTSIDE_KEEP')) {

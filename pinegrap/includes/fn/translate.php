@@ -327,6 +327,11 @@ function pg_tr_effective_source_language($stored, $panel_language)
 /**
  * The site_languages rows, enabled ones by default, in display order.
  *
+ * Between the new files and the finished upgrade steps the table may not be
+ * there yet, and pg_tr_ready() does not say so: init.php gives the config keys
+ * an older row lacks null. The site has no languages then. Any other failed
+ * read, and every one after the steps have run, ends the request.
+ *
  * @param bool $enabled_only
  * @return array code => row
  */
@@ -340,7 +345,27 @@ function pg_tr_languages($enabled_only = true, $recheck = false)
 
     if (($all === null) || $recheck) {
         $all = array();
-        $rows = db_items("SELECT * FROM site_languages ORDER BY sort_order, code");
+        $sql = "SELECT * FROM site_languages ORDER BY sort_order, code";
+
+        if (function_exists('pg_schema_upgrade_pending') && pg_schema_upgrade_pending()) {
+            $rows = array();
+            $result = db_q($sql);
+
+            if ($result) {
+                while ($row = mysqli_fetch_assoc($result)) {
+                    $rows[] = $row;
+                }
+            } elseif (mysqli_errno(db::$con) === 1146) {
+                // No such table. A connection keeps its last error until the
+                // next statement, and output_error() reads one as a failed
+                // database: a missing page would lose the site's error page.
+                db_q("DO 0");
+            } else {
+                pg_db_failed();
+            }
+        } else {
+            $rows = db_items($sql);
+        }
 
         if (is_array($rows)) {
             foreach ($rows as $row) {

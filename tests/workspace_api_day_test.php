@@ -31,6 +31,7 @@ if (!defined('PG_INIT_LOADED')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
 // A timed item whose end comes before its start on the same day is refused on
 // its times: the end time is the field to change, not the end date.

@@ -208,6 +208,10 @@ $idt_mail = pg_install_order_shipped_mail($idt_language, (int)$idt_user['id']);
 
 @unlink($idt_path . '.running');
 
+// The screen asks with this key for the search lines of the new pages.
+require_once(dirname(__FILE__) . '/install_search_index_note.php');
+$idt_search_key = pg_isi_note_write(pg_isi_note_path(), $idt_language, time());
+
 $idt_home_name = ($idt_result['home_page_id'] > 0)
     ? (string)db_value("SELECT page_name FROM page WHERE page_id = '" . (int)$idt_result['home_page_id'] . "' LIMIT 1")
     : '';
@@ -226,5 +230,6 @@ pg_idt_answer(array(
     'home'     => $idt_home_name,
     'removed'  => $idt_removed,
     'mail'     => in_array($idt_mail, array('enable', 'add'), true),
+    'search'   => $idt_search_key,
     'warnings' => array_values(array_unique($idt_result['warnings'])),
 ));

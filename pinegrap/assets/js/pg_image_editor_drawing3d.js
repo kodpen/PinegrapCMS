@@ -4,15 +4,18 @@
  * Image editor: a 3D drawing as a picture layer. Its pixels are a free
  * photo's; the layer's field drawing3d keeps what they were made from:
  *
- *   { scene, kind, id, name, size, names, items, free, beside, want, change }
+ *   { scene, kind, id, name, size, names, items, free, beside, want, change,
+ *     turn }
  *
  * scene is the recipe's JSON text, kind the size shown (draft or final), id
  * the drawing shown, name its first thing's name by language, size its
  * picture's in pixels, names the things' words are laid on, items, free
  * and beside where its things and its empty sides are, want the id of a
  * full size still to come, change what a person changed in the recipe and is
- * not drawn yet (pg_image_editor_drawing3dhand.js). A draft is drawn at once; the full size is
- * ordered when the drawing is left (another layer chosen, the panel closed,
+ * not drawn yet (pg_image_editor_drawing3dhand.js), turn the thing drawn from
+ * all sides, only where a person asked for it
+ * (pg_image_editor_drawing3dturning.js). A draft is drawn at once; the full
+ * size is ordered when the drawing is left (another layer chosen, the panel closed,
  * the canvas saved or exported) and takes the draft's place in the same
  * layer and the same undo step.
  *
@@ -122,13 +125,17 @@
     }
 
     // A layer with a drawing's new pixels, no file of the site yet, and
-    // their field; its place, turn and looks stay.
+    // their field; its place, turn and looks stay, and its turning object.
     function drawing3dLaid(l, made) {
-        var loop = l.drawing3d && l.drawing3d.loop;
+        var turn = l.drawing3d && l.drawing3d.turn, loop = l.drawing3d && l.drawing3d.loop;
 
         l.src = made.src;
         l.drawing3d = M.clone(made.field);
         delete l.fileId;
+
+        if (turn && !l.drawing3d.turn) {
+            l.drawing3d.turn = turn;
+        }
 
         // Its movements (pg_image_editor_drawing3dloop.js).
         if (loop) {

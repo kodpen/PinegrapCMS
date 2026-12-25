@@ -1295,7 +1295,7 @@ function pg_page_tree_json($page_id)
 {
     $page_id = (int)$page_id;
     if ($page_id <= 0) return '';
-    $tree = db_value(
+    $tree = db_page_value(
         "SELECT " . pg_page_tree_sql_expr() . "
          FROM page
          INNER JOIN style ON page.page_style = style.style_id
@@ -5407,8 +5407,9 @@ function init_tracking()
 		return;
 	}
 
-	// A HEAD request asks for the headers alone: nobody saw a page.
-	if (pg_request_is_head($_SERVER)) {
+	// A HEAD request asks for the headers alone: nobody saw a page. Staff who
+	// act as the customer are no visit of the customer's.
+	if (pg_request_is_head($_SERVER) || pg_consent_staff_session($_SESSION['software'] ?? null)) {
 		return;
 	}
 
@@ -5969,7 +5970,7 @@ function update_visitor_page_data($page_name, $page_id = 0)
         return;
     }
 
-    if (pg_request_is_head($_SERVER)) {
+    if (pg_request_is_head($_SERVER) || pg_consent_staff_session($_SESSION['software'] ?? null)) {
         return;
     }
 

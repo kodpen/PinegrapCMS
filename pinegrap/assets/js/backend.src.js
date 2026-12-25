@@ -13877,7 +13877,7 @@ var pgSettingsFill = (function () {
      */
     function latch(control) {
 
-        if (!textField(control) || control.readOnly || control.disabled) {
+        if (!textField(control) || control.readOnly || control.matches(':disabled')) {
             return;
         }
 
@@ -16301,10 +16301,10 @@ window.pgCodeEditorReady = function (markup, done) {
             // Read the pane back rather than trust the form: a save normalises
             // what it was given -- a list becomes comma separated, a limit of
             // zero becomes one -- and the operator should see what was stored.
-            // A warning is read at the top of the pane, as before, with the
-            // confirmation under it.
+            // A warning is read at the top of the pane, with the confirmation
+            // under it; the folded row the save came from stays open below.
             if (caution) {
-                load(pane).always(function () {
+                load(pane, { scroll: 0, folds: place.folds, drawer: '', drawerScroll: 0 }).always(function () {
                     notice(said, false, caution);
                 });
                 return;
@@ -16670,14 +16670,14 @@ window.pgCodeEditorReady = function (markup, done) {
             section = section || shift[1] || '';
         }
 
-        // A field that moved to another category: an address naming the old
-        // one opens the new. A card's own id is left alone, its old category
-        // may still hold a row that leads on.
-        var went = (key && section && !/^(?:pg(?:set|sub)|ws)-/.test(String(section)) && anchors[String(section)])
-            ? String(anchors[String(section)]).split('|') : null;
+        // A card or a field that moved to another category opens there, for a
+        // reader who may open that one. A field keeps its own id, so jump()
+        // lands on it, or on the card when the field itself is gone.
+        var gone = (section && anchors[String(section)]) ? String(anchors[String(section)]).split('|') : null;
 
-        if (went && known(went[0])) {
-            key = went[0];
+        if (gone && (gone[0] !== String(key || '')) && known(gone[0])) {
+            key = gone[0];
+            section = /^(?:pg(?:set|sub)|ws)-/.test(String(section)) ? (gone[1] || '') : section;
         }
 
         if (section) {

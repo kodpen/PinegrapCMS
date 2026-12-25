@@ -233,6 +233,25 @@ function test_market_price_reference_of_a_reduced_price()
 	pg_assert_same(array($rows[1]), pg_price_history_since_initial(array($rows[1])), 'a product made with its price');
 }
 
+// A market's channel begins with its newest 'initial' row; a 0 before the
+// first price is left out there too.
+function test_market_price_reference_before_the_first_price()
+{
+	$day = 86400;
+	$row = function ($id, $at, $price, $source) use ($day) {
+		return array('id' => $id, 'changed_at' => $at * $day, 'price' => $price, 'currency' => 'EUR', 'source' => $source);
+	};
+	$reference = function ($rows) use ($day) {
+		$rows = pg_price_history_mark_unpriced(pg_price_history_since_initial($rows), false);
+
+		return pg_price_history_reference($rows, 7120, 'lowest_30d', pg_price_history_reference_window_end($rows, 65 * $day, 7120, 'EUR'), null, 'EUR');
+	};
+
+	pg_assert_same(array('price' => 8900, 'kind' => 'lowest', 'days' => 30), $reference(array($row(1, 0, 0, 'initial'), $row(2, 40, 8900, 'panel'), $row(3, 60, 7120, 'offer'))));
+	pg_assert_same('current', $reference(array($row(1, 50, 0, 'initial'), $row(2, 55, 8900, 'panel'), $row(3, 60, 7120, 'offer')))['kind']);
+	pg_assert_same(array('price' => 8900, 'kind' => 'lowest', 'days' => 30), $reference(array($row(1, 0, 8900, 'initial'), $row(2, 60, 7120, 'offer'))));
+}
+
 // The offer pass writes the price an offer leaves on the fixed one, after the
 // fixed price itself where the channel has no row, and the offer's end.
 function test_market_price_offer_rows()

@@ -481,7 +481,7 @@ if (!empty($waf_country_ready)) {
                         <div class="row mt-5">' . $output_waf_country_exemptions . '
                         </div>
                     </div>' . $output_waf_country_check . '
-                    <div class="col-12">' . pg_geo_settings_note() . '
+                    <div class="col-12">' . pg_geo_settings_lead(lang('The restriction finds the country of a visitor through Cloudflare or the location database.')) . '
                     </div>';
 }
 

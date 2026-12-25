@@ -681,16 +681,18 @@ function ws_mail_box_channels($viewer)
 }
 
 /**
- * What the card says after an .eml was brought in.
+ * What the card says after an .eml was brought in. Pure.
  *
- * @param array $result ws_mail_ingest()
+ * @param array      $result ws_mail_ingest()
+ * @param array|null $box    the mailbox it went to: one kept in no channel
+ *                           has none to look in
  * @return array notice (bool), text
  */
-function ws_mail_ingest_message($result)
+function ws_mail_ingest_message($result, $box = null)
 {
     switch ((string) $result['status']) {
         case 'stored':
-            return array('notice' => true, 'text' => lang('The e-mail was brought into its channel.'));
+            return array('notice' => true, 'text' => (ws_mail_box_kept_in($box) === 'mailbox') ? lang('The e-mail was brought into the mailbox.') : lang('The e-mail was brought into its channel.'));
 
         case 'duplicate':
             return array('notice' => true, 'text' => lang('This e-mail is already in the mailbox.'));
@@ -911,7 +913,7 @@ function ws_mail_settings_post($viewer, $action, $liveform, $input = null, $file
         }
 
         $result = ws_mail_ingest((string) file_get_contents((string) $file['tmp_name']), $box);
-        $said = ws_mail_ingest_message($result);
+        $said = ws_mail_ingest_message($result, $box);
 
         if ($said['notice']) {
             $liveform->add_notice($said['text']);

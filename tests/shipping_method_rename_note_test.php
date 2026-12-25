@@ -51,7 +51,8 @@ function test_shipping_method_rename_note_screens()
 	pg_assert_false(array_key_exists('has_orders', pg_shipping_method_form_new_values()), 'nor carries it');
 	pg_assert_true(strpos($edit, 'pg_shipping_method_save(') < strpos($edit, 'pg_shipping_method_rename_unsaid('), 'the notice comes after the save, never instead of it');
 
-	$query = substr($form, (int) strpos($form, 'function pg_shipping_method_has_orders('), 900);
+	$rename = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/shipping_method_rename.php');
+	$query = substr($rename, (int) strpos($rename, 'function pg_shipping_method_has_orders('), 900);
 	pg_assert_contains('LIMIT 1', $query, 'the question stops at the first order');
 	pg_assert_false(stripos($query, 'COUNT(') !== false, 'and counts nothing');
 	pg_assert_contains("orders.status != 'incomplete'", $query, 'an open cart is no order');

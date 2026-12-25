@@ -5117,6 +5117,12 @@ function ws_scheduled_notice($inbox_id)
         return null;
     }
 
+    $ahead = ws_row_ahead('notice', $inbox_id);
+
+    if ($ahead !== false) {
+        return $ahead;
+    }
+
     $row = db_item("SELECT n.text, a.name, a.channel_id, a.message_id
         FROM ws_scheduled_notices n
         LEFT JOIN ws_scheduled_actions a ON a.id = n.action_id

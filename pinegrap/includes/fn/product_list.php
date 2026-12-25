@@ -243,15 +243,16 @@ function pg_product_list_filters($ships = null)
             'where' => pg_product_off_sale_part_bundles_where());
     }
 
-    // Offered only while the site runs a low-stock line: with none, nothing
-    // runs low (the dashboard's "Running low" reads the same condition).
-    $threshold = pg_product_stock_threshold();
+    // Offered only while the site has a threshold or a product with a minimum
+    // of its own: with neither, nothing runs low (the dashboard's "Running
+    // low" reads the same condition).
+    $low_where = pg_product_low_stock_site_where();
 
-    if ($threshold > 0) {
+    if ($low_where !== '') {
         $filters['low_stock_products'] = array(
             'label' => lang('Running low'),
-            'description' => lang(array('string' => 'Products on sale that track stock and have {var:1} or fewer left.', 'vars' => pg_format_number($threshold, 0))),
-            'where' => pg_product_low_stock_where($threshold));
+            'description' => pg_product_list_low_description(pg_product_stock_threshold(), pg_product_stock_minimums_used()),
+            'where' => $low_where);
     }
 
     // seo.php is not loaded by functions.php.
@@ -293,17 +294,18 @@ function pg_product_list_filter_offered($view, $count, $shown)
 /**
  * The price change methods of the Mass Change window (edit_products.php),
  * label => value. Each label shows a sample written the way the panel writes
- * an amount (pg_format_money()) and a percent ("{var:1}%"), so the sample
- * follows the site's separators and currency symbol.
+ * an amount (pg_money_text()) and a percent ("{var:1}%"), so the sample
+ * follows the site's separators and currency symbol. The labels are plain
+ * text: whoever prints them escapes them.
  *
- * @param string $symbol The base currency symbol as stored (HTML-safe; an
- *                       entity such as &#8378; is printed as it is)
+ * @param string $symbol The base currency symbol as stored (an entity such
+ *                       as &#8378; comes out as its character)
  * @return array label => '' (prompt), '2' increase, '1' decrease,
  *               '4' increase by percent, '3' decrease by percent
  */
 function pg_product_mass_price_method_options($symbol)
 {
-    $amount = pg_format_money(30, (string) $symbol);
+    $amount = pg_money_text(30, (string) $symbol);
     $percent = lang(array('string' => '{var:1}%', 'vars' => array(pg_format_number(30, 0))));
 
     return array(
@@ -802,6 +804,26 @@ function pg_product_list_selection_types()
 }
 
 /**
+ * What the "Running low" view lists, in words. Pure but for lang().
+ *
+ * @param int  $threshold the shop's threshold, 0 for none
+ * @param bool $minimums  whether products have a minimum of their own
+ * @return string
+ */
+function pg_product_list_low_description($threshold, $minimums)
+{
+    $left = pg_format_number((int) $threshold, 0);
+
+    if (!$minimums) {
+        return lang(array('string' => 'Products on sale that track stock and have {var:1} or fewer left.', 'vars' => $left));
+    }
+
+    return ((int) $threshold > 0)
+        ? lang(array('string' => 'Products on sale at or under their minimum in the ERP, and those without a minimum that have {var:1} or fewer left.', 'vars' => $left))
+        : lang('Products on sale at or under their minimum in the ERP.');
+}
+
+/**
  * A search word as the digits of a stored amount: an amount is shown with
  * two decimals and stored in minor units, so the shown digits are the stored
  * ones. '' for a word that is not an amount.
@@ -928,6 +950,7 @@ function pg_product_list_select($view)
         : '0';
 
     return 'products.id, products.name, products.enabled, products.image_name, products.inventory, products.inventory_quantity,
+        ' . pg_product_stock_minimum_sql() . ' AS min_quantity,
         products.short_description, products.price, ' . ($view['compare_at'] ? 'products.compare_at_price, ' : '') . '
         products.taxable, products.form_name, products.seo_score,
         ' . (pg_seo_schema_ready() ? 'products.seo_flags, products.seo_checked_at,' : "'0' AS seo_flags, '0' AS seo_checked_at,") . '

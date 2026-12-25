@@ -260,13 +260,20 @@ function pg_menu_item_link_note(array $item, $offline)
  * Whether the pages of a folder are offline: the Recycle Bin or below it,
  * or the drafts folder.
  *
- * @param int $folder_id
+ * @param int      $folder_id
+ * @param int|null $draft_folder_id  pg_page_draft_folder_id(), for a caller
+ *                                   that asks for many items: on a site with
+ *                                   no drafts folder each call reads it again
  * @return bool
  */
-function pg_menu_page_offline($folder_id)
+function pg_menu_page_offline($folder_id, $draft_folder_id = null)
 {
     if (function_exists('pg_folder_binned') && pg_folder_binned($folder_id)) {
         return true;
+    }
+
+    if ($draft_folder_id !== null) {
+        return ($draft_folder_id > 0) && ((int) $folder_id === (int) $draft_folder_id);
     }
 
     return function_exists('pg_page_is_draft') && pg_page_is_draft($folder_id);
@@ -831,71 +838,57 @@ function get_menu_content($menu_id, $parent_id = 0, $current_menu_item_id = 0, $
     $output .= '</ul>';
     return $output;
 }
-// get options for parent menu item liveform pick list
+/**
+ * The options of the parent pick list of a menu item: "-None-", then the
+ * items of the menu in printing order, indented by level. The item edited and
+ * everything under it is left out: it cannot be its own parent. Drawn from
+ * pg_menu_tree(), so a menu of any size takes the same two queries; for a
+ * screen that draws the form, not for a save path.
+ *
+ * @param int $menu_id
+ * @param int $exception_menu_item_id  the item edited, 0 for a new one
+ * @param int $parent_id               the item whose sub-items are listed
+ * @param int $level                   1 = top
+ * @param int $selected_id             the item preselected
+ * @return string  option tags
+ */
 function get_menu_item_options($menu_id, $exception_menu_item_id = 0, $parent_id = 0, $level = 1, $selected_id = 0)
 {
-    $options = '';
-    // if this is the first level, then add -None- option
-    if ($level == 1) {
-        $options .= '<option value="0">-' . lang('None') . '-</option>';
-    }
-    // get menu items
-    $query = "SELECT
+    $tree = pg_menu_tree($menu_id);
 
-            id,
+    return pg_menu_item_options_from_tree($tree['children'], $exception_menu_item_id, $parent_id, $level, $selected_id);
+}
 
-            name
+/**
+ * get_menu_item_options() over the rows already read. Pure.
+ *
+ * @param array $children  parent id => its items in printing order (pg_menu_tree())
+ * @param int   $exception_menu_item_id
+ * @param int   $parent_id
+ * @param int   $level
+ * @param int   $selected_id
+ * @return string  option tags
+ */
+function pg_menu_item_options_from_tree(array $children, $exception_menu_item_id = 0, $parent_id = 0, $level = 1, $selected_id = 0)
+{
+    // The first level starts with the -None- option.
+    $options = ($level == 1) ? '<option value="0">-' . lang('None') . '-</option>' : '';
+    $indent = str_repeat('&nbsp;&nbsp;&nbsp;&nbsp;', max(0, $level - 1));
+    $items = isset($children[(int) $parent_id]) ? $children[(int) $parent_id] : array();
 
-        FROM menu_items
-
-        WHERE
-
-            (menu_id = ?)
-
-            AND (id != ?)
-
-            AND (parent_id = ?)
-
-        ORDER BY sort_order, id";
-    $result = db_q($query, array((string) $menu_id, (string) $exception_menu_item_id, (string) $parent_id)) or output_error(lang('Query failed.'));
-    $menu_items = array();
-    // loop through menu items in order to build array
-    while ($row = mysqli_fetch_assoc($result)) {
-        $menu_items[] = $row;
-    }
-    // loop through menu items in order to get options
-    foreach ($menu_items as $menu_item) {
-        $indent = '';
-        // create indent
-        for ($i = 2; $i <= $level; $i++) {
-            $indent .= '&nbsp;&nbsp;&nbsp;&nbsp;';
+    foreach ($items as $item) {
+        if ((int) $item['id'] === (int) $exception_menu_item_id) {
+            continue;
         }
-        if ($selected_id == $menu_item['id']) {
-            $selected = ' selected="selected"';
-        } else {
-            $selected = '';
-        }
-        $options .= '<option value="' . $menu_item['id'] . '"' . $selected . '>' . $indent . h($menu_item['name']) . '</option>';
-        // determine if there is a sub menu to display
-        $query = "SELECT COUNT(*)
 
-            FROM menu_items
+        $selected = ($selected_id == $item['id']) ? ' selected="selected"' : '';
+        $options .= '<option value="' . $item['id'] . '"' . $selected . '>' . $indent . h($item['name']) . '</option>';
 
-            WHERE
-
-                (parent_id = ?)
-
-                AND (id != ?)";
-        $result = db_q($query, array((string) $menu_item['id'], (string) $exception_menu_item_id)) or output_error(lang('Query failed.'));
-        $row = mysqli_fetch_row($result);
-        // if there is a sub menu, then get options for sub menu
-        if ($row[0] > 0) {
-            // get options for sub menu
-            $sub_options = get_menu_item_options($menu_id, $exception_menu_item_id, $menu_item['id'], $level + 1, $selected_id);
-            // add sub menu options to options
-            $options .= $sub_options;
+        if (!empty($children[(int) $item['id']])) {
+            $options .= pg_menu_item_options_from_tree($children, $exception_menu_item_id, $item['id'], $level + 1, $selected_id);
         }
     }
+
     return $options;
 }
 // get page options for liveform pick list

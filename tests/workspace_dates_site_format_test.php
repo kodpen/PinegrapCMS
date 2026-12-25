@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
 // Draws the lines in a fresh PHP (DATE_FORMAT and TIME_FORMAT are constants a
 // test run cannot define twice); null when PHP cannot be started again.
@@ -44,6 +45,7 @@ date_default_timezone_set($pg_zone);
 class db { public static $con = null; }
 require $pg_dir . '/functions.php';
 require $pg_dir . '/includes/workspace/bootstrap.php';
+require_once $pg_dir . '/includes/workspace/ai_kind_files.php';
 require_once $pg_dir . '/includes/workspace/assistants_fold.php';
 require_once $pg_dir . '/includes/fn/mail_sending_rows.php';
 require_once $pg_dir . '/includes/install/run.php';

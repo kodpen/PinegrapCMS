@@ -998,6 +998,8 @@ function ws_change_types()
         $types += ws_assist_pn_kinds();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
     // A return request moved, a gift card issued, a commission's status, a
     // cart quote (ai_store_kinds.php).
     if (function_exists('ws_ai_store_kinds')) {
@@ -2561,6 +2563,8 @@ function ws_change_record($type, $id)
         $row = ws_assist_pn_record_of($type, $row);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
     // A table row's cells by column name, whether a flow is switched on.
     if (function_exists('ws_ai_wk_record_of')) {
         $row = ws_ai_wk_record_of($type, $row);
@@ -2602,14 +2606,15 @@ function ws_change_person($user_id)
     static $cache = array();
 
     $user_id = (int) $user_id;
+    $key = ws_person_key($user_id);
 
-    if (!isset($cache[$user_id])) {
+    if (!isset($cache[$key])) {
         $row = db_item("SELECT user_role, user_username, user_delete_pages, user_publish_calendar_events FROM user WHERE user_id = '" . $user_id . "'");
         $yes = function ($value) {
             return in_array($value, array(1, '1', 'yes', true), true);
         };
 
-        $cache[$user_id] = array(
+        $cache[$key] = array(
             'role'           => is_array($row) ? (int) $row['user_role'] : 3,
             'username'       => is_array($row) ? (string) $row['user_username'] : '',
             'delete_pages'   => is_array($row) && $yes($row['user_delete_pages']),
@@ -2617,7 +2622,7 @@ function ws_change_person($user_id)
         );
     }
 
-    return $cache[$user_id];
+    return $cache[$key];
 }
 
 /**
@@ -2988,6 +2993,8 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
             LIMIT 1");
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
     // An e-mail conversation: whoever reads its channel and may answer there.
     if ($type === 'mail_state') {
         return ws_ai_mk_allowed($viewer, $record_id);
@@ -3063,6 +3070,8 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
  */
 function ws_change_check($viewer, $type, $action, $record, $values)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
     switch ($type) {
 
         // Fields of the named list, all of one card.
@@ -3858,6 +3867,8 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             return $refuse(lang(array('string' => 'type is one of {var:1}.', 'vars' => implode(', ', array_keys($types)))));
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
         // A person's own status, quiet hours and plans, only in their own talk
         // with an assistant: in a channel they would read as somebody else's.
         if (in_array($type, ws_ai_pk_own_kinds(), true)) {
@@ -4447,6 +4458,8 @@ function ws_change_enum_label($type, $value)
             'ready' => lang('Ready to Send'), 'paused' => lang('Paused')) + $labels;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
     // An attribute's kind, use and meaning in the words of its screens; the
     // plain color, size and off read alike in each.
     if ($type === 'product_attribute') {
@@ -4486,6 +4499,8 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
     if ($page !== null) {
         return $page;
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
     // A base rate's tiers as money, a setting's zone or country by its name.
     $setting = function_exists('ws_ai_setting_show') ? ws_ai_setting_show($type, $name, $value, $record_id) : null;
@@ -4730,6 +4745,8 @@ function ws_change_ids_tokens($field, $ids)
     }
 
     if ($field[1] === 'contact_group') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
         return ws_ai_cn_groups_hidden();
     }
 
@@ -4862,6 +4879,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $out[(int) $row[$by]][] = ws_flow_draft_change_entry($viewer, $row, $people, !empty($can_post[$place]), $proposer);
             continue;
         }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
         // Many records at once (bulk.php): the rule in words, how many it
         // reaches, a few of them before and after, and how far it has got.
@@ -5155,6 +5174,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $warning = lang('The product goes on sale in the shop as soon as this is applied.');
         } elseif ($sees && $pending && ($type === 'variant_set') && ($action === 'update')) {
             $warning = ws_change_vs_warning((int) $row['record_id'], $values);
+        } elseif ($sees && $pending && ($action === 'update') && (($renamed = ws_ai_setting_renamed($type, (int) $row['record_id'], (string) (array_column($fields, 'from', 'name')['name'] ?? ''), $values)) !== '')) {
+            $warning = $renamed;
         } elseif ($sees && $pending && (ws_ai_tw_warning($type) !== '')) {
             $warning = ws_ai_tw_warning($type);
         } elseif ($sees && ($board['warning'] !== '')) {
@@ -6082,6 +6103,9 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
             $before = pg_audit_fetch($may['table'], $id);
         }
 
+        // The writer is called by a name put together here: its file is loaded.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
         $done = call_user_func('ws_change_write_' . $type, $viewer, $action, $record, $values);
 
         // The page cache keeps no copy of what this changed on the site.
@@ -6714,9 +6738,9 @@ function ws_change_write_stock($viewer, $action, $record, $values)
     ));
 
     // Crossing the low-stock line, announced once.
-    $threshold = (defined('ECOMMERCE_LOW_STOCK_THRESHOLD') && ((int) ECOMMERCE_LOW_STOCK_THRESHOLD > 0)) ? (int) ECOMMERCE_LOW_STOCK_THRESHOLD : 0;
+    $threshold = pg_product_stock_low_line_of((int) $record['id']);
 
-    if (($threshold > 0) && ($quantity <= $threshold) && (((int) $record['inventory'] !== 1) || ((int) $record['inventory_quantity'] > $threshold))) {
+    if (pg_product_stock_low_crossed($threshold, ((int) $record['inventory'] === 1) ? (int) $record['inventory_quantity'] : null, $quantity)) {
         pg_announce('stock.low', array(
             'product_id' => (int) $record['id'],
             'name'       => (string) $record['name'],
@@ -7916,6 +7940,8 @@ function ws_change_write_form($viewer, $action, $record, $values)
 {
     // A new submission and a deletion (ai_agenda_kinds.php).
     if (($action === 'create') || ($action === 'delete')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
         return ws_ai_agenda_form_write($viewer, $action, $record, $values);
     }
 
@@ -8177,6 +8203,8 @@ function ws_change_write_file($viewer, $action, $record, $values)
 function ws_change_write_offer($viewer, $action, $record, $values)
 {
     if ($action === 'create') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
         return ws_ai_store_offer_create($viewer, (array) $values);
     }
 

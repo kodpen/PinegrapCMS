@@ -488,6 +488,8 @@ function erp_aging_unallocated_fold($open_rows, $direction, $moves, $base, $fx_o
     }
 
     $result = array();
+    // An average rate leaves a part of a yen; the base has none.
+    $step = pg_currency_minor_step($base);
 
     foreach ($sums as $account_id => $currencies) {
         foreach ($currencies as $code => $sum) {
@@ -504,7 +506,7 @@ function erp_aging_unallocated_fold($open_rows, $direction, $moves, $base, $fx_o
 
             $result[$account_id][$code] = array(
                 'amount' => $amount,
-                'amount_base' => (($code === $base) || ($of[0] <= 0)) ? $amount : (int) round($amount * $of[1] / $of[0]),
+                'amount_base' => (($code === $base) || ($of[0] <= 0)) ? $amount : erp_to_step($amount, $of[1] / $of[0], $step),
             );
         }
     }

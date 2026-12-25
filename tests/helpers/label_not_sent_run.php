@@ -50,6 +50,7 @@ require PG_FUNCTIONS_DIR . '/includes/fn/shipping.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/shipment_lookup.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/return_period.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/returns.php';
+require PG_FUNCTIONS_DIR . '/includes/fn/store_credit_points.php';
 
 $pdo->exec("CREATE TABLE orders (id INTEGER, type TEXT, order_date INTEGER)");
 $pdo->exec("CREATE TABLE shipping_methods (id INTEGER, carrier TEXT)");
