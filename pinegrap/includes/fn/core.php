@@ -3804,7 +3804,7 @@ function get_absolute_time($properties)
     $absolute_time = strtr($absolute_time, $names);
 
     // The long date and time: the translated date, then the time, joined in
-    // the language's words ("Saturday, 31 October, 2026 at 16:12 +03"). The
+    // the language's words ("Saturday, 31 October 2026 at 16:12 +03"). The
     // time is kept out of the name table, so a zone abbreviation is never
     // read as a day name.
     if ($long_time !== null) {
