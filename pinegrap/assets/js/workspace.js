@@ -2321,8 +2321,11 @@
     // table there): the Data tables' import (workspace_wtables.php,
     // import_read with message and sheet) reads the sheet shown into a new
     // table of the channel or rows of a table the person may write, and its
-    // screen confirms the columns first. The file stays as it is.
-    function previewTableButton(file, offer, box) {
+    // screen confirms the columns first. The file stays as it is. opened: the
+    // character set a .csv was first read in ('' for another file); the one
+    // its sheet is shown in goes with the read when it is another, so the
+    // import reads what the person sees.
+    function previewTableButton(file, offer, box, opened) {
         var open = lookButton('pg-button pg-button-quiet pg-button-sm', t('file_table_save'), 'bi-table');
 
         open.addEventListener('click', function () {
@@ -2362,10 +2365,16 @@
                 }
 
                 var post = el('form', 'd-none');
+                var shown = box.getAttribute('data-csv-read') || '';
+                var fields = [['token', CFG.token], ['wt_action', 'import_read'], ['wt_table', into.value], ['message', String(file.message_id)], ['sheet', String(previewSheetShown(box))]];
+
+                if (opened && shown && (shown !== opened)) {
+                    fields.push(['encoding', shown]);
+                }
 
                 post.method = 'post';
                 post.action = offer.url;
-                [['token', CFG.token], ['wt_action', 'import_read'], ['wt_table', into.value], ['message', String(file.message_id)], ['sheet', String(previewSheetShown(box))]].forEach(function (pair) {
+                fields.forEach(function (pair) {
                     var input = el('input');
 
                     input.type = 'hidden';
@@ -2708,7 +2717,7 @@
 
                 // "Save as data" stands in the head's slot.
                 if (data.table_import) {
-                    now.slot = previewTableButton(file, data.table_import, box);
+                    now.slot = previewTableButton(file, data.table_import, box, (data.office && data.office.csv) ? data.office.csv.encoding : '');
                     drawPreviewHead();
                 }
 

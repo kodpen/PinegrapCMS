@@ -113,6 +113,20 @@ function pg_sw_list_search_row_tokens($template, $links)
 }
 
 /**
+ * Whether the visitor of this request may edit the form's records, for what a
+ * list lets them search by. The visitor a preview draws for may not.
+ *
+ * @param int $custom_form_page_id the list's form
+ * @return bool
+ */
+function pg_sw_list_visitor_edits($custom_form_page_id)
+{
+    $viewer = pg_preview_as_viewer();
+
+    return $viewer['signed_in'] && !$viewer['preview'] && pg_sw_can_edit_submitted_forms($custom_form_page_id);
+}
+
+/**
  * pg_sw_list_search_reads() for the visitor of this request.
  *
  * @param string[] $columns             pg_sw_list_search_columns()'s answer
@@ -125,8 +139,7 @@ function pg_sw_list_search_row_tokens($template, $links)
  */
 function pg_sw_list_search_visitor_reads($columns, $fields, $template, $links, $detail_page_id, $custom_form_page_id)
 {
-    $viewer = pg_preview_as_viewer();
-    $edits  = $viewer['signed_in'] && !$viewer['preview'] && pg_sw_list_viewer_edits($custom_form_page_id);
+    $edits  = pg_sw_list_visitor_edits($custom_form_page_id);
     $shown  = array();
     $target = array('page_name' => '', 'pretty' => false);
     if ($columns && !$edits) {

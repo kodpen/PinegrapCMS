@@ -1047,6 +1047,14 @@ function pg_sw_raw_token_keys()
         '__return_customer_note_html',
         '__return_decision_note_html',
         '__return_actions_html',
+        // My account: a volunteer's buttons and forms, with the form token
+        // (widgets_volunteering.php).
+        '__volunteer_shift_actions_html',
+        '__volunteer_offer_actions_html',
+        '__volunteer_hours_form_html',
+        '__volunteer_document_form_html',
+        '__volunteer_calls_form_html',
+        '__volunteer_moves_html',
         // My account: a subscription's action forms, built by
         // subscriptions_account.php with the form token.
         '__subscription_actions_html',
@@ -5207,7 +5215,8 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
             + pg_sw_list_account_subscription_rows($values['account_id'], $extras['subscriptions'])
             + pg_sw_list_account_credit_rows($values['account_id'], $extras['store_credit']['cards'])
             + pg_sw_list_account_ticket_rows($values['account_id'], $extras['tickets'])
-            + pg_sw_list_account_volunteering_rows($values['account_id'], $extras['volunteering']));
+            + pg_sw_list_account_volunteering_rows($values['account_id'], $extras['volunteering'])
+            + pg_sw_list_account_volunteer_rows($values['account_id'], $extras['volunteer_programmes']));
     }
 
     // ── No loop_area — render entire tree once with account tokens ─────────
@@ -9666,7 +9675,7 @@ function pg_ov_layout_flags_named($tree_json)
 //   ^^__order_total^^           formatted with currency symbol
 //   ^^__order_subtotal^^        formatted
 //   ^^__order_discount^^        formatted
-//   ^^__order_tax^^             formatted
+//   ^^__order_tax^^             formatted; "... included" where the prices hold it
 //   ^^__order_shipping^^        formatted (shipping cost)
 //   ^^__order_surcharge^^       formatted (card surcharge)
 //   ^^__order_item_count^^      # of distinct line items
@@ -10485,7 +10494,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // Order Notes cards (etc.) vanish on orders that don\'t have
     // shipping or notes, instead of rendering as empty stubs.
     // ── Cancellation policy resolution ─────────────────────────────────
-    // Three gates control whether the cancel UI surfaces on this order:
+    // These gates control whether the cancel UI surfaces on this order:
     //   0. Reader: the signed-in owner on the site, as cancel_order.php
     //      refuses anybody else (not a guest who has just ordered, not
     //      the receipt e-mail).
@@ -10493,25 +10502,27 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     //   2. Order status: must not already be cancelled, and must be one
     //      process_order_cancellation() may cancel (a basket, incomplete,
     //      is refused through pg_order_status_move()).
-    //   3. (optional) Pre-shipment: when ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED
-    //      is true (default), a recorded tracking code locks it.
+    //   3. Nothing of it was handed over, used or begun
+    //      (pg_customer_order_cancel_answer()).
     // Designer wires the cancel button under `eo_visible_if='can_cancel'`
     // so when the gate is closed the button + form vanish from the DOM
     // instead of being rendered then disabled.
     $_ov_cancel_allowed = !$shop_off && pg_customer_cancel_on();
     $_ov_already_cancelled = ($order['status'] === 'cancelled');
     $_ov_can_cancel = pg_sw_order_view_can_cancel($_ov_cancel_allowed, $order['status'], $is_owner, !empty($sw_ctx['email']));
-    // This widget is the CUSTOMER's view, so the guard always applies here.
-    // Must stay in lockstep with process_order_cancellation()'s guard — the
-    // shared _order_has_shipped() helper is what keeps the button's visibility
-    // and the endpoint's answer from disagreeing.
-    if ($_ov_can_cancel && (!defined('ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED') || ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED !== false)) {
-        if (_order_has_shipped($order_id)) $_ov_can_cancel = false;
+    // This widget is the CUSTOMER's view, so it asks what the cancellation
+    // asks: the page never offers what the post would refuse, and says why.
+    $_ov_cancel_closed = '';
+    if ($_ov_can_cancel) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_order_cancel.php');
+        $_ov_cancel_answer = pg_customer_order_cancel_answer($order_id);
+        $_ov_can_cancel = $_ov_cancel_answer['can'];
+        $_ov_cancel_closed = pg_customer_order_cancel_block($_ov_cancel_answer);
     }
 
     // URL query flag set by cancel_order.php redirect — drives the
     // success/failure notice token. Values: '1' (success), 'already',
-    // 'shipped'. Missing = nothing to show.
+    // 'shipped', 'closed'. Missing = nothing to show.
     $_ov_cancel_flash = (isset($_GET['cancelled']) && is_scalar($_GET['cancelled'])) ? (string)$_GET['cancelled'] : '';
 
     // ── Returns (includes/fn/returns.php) ──────────────────────────────
@@ -10681,6 +10692,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         'send_to'  => pg_sw_order_view_send_to(isset($_SERVER['REQUEST_URI']) ? (string)$_SERVER['REQUEST_URI'] : (defined('PATH') ? PATH : '/')),
     );
     $_ov_sw_path = (defined('PATH') ? PATH : '/') . (defined('SOFTWARE_DIRECTORY') ? SOFTWARE_DIRECTORY : 'software');
+    if (!$_ov_can_cancel) pg_sw_order_cancel_drop($tree_decoded);
     pg_sw_order_cancel_wire($tree_decoded, $_ov_form_ctx + array('action' => $_ov_sw_path . '/cancel_order.php'));
     pg_sw_order_return_form_wire($tree_decoded, array_merge($_ov_form_ctx, array(
         'action'  => $_ov_sw_path . '/order_return.php',
@@ -10814,7 +10826,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         // ── Totals breakdown (raw + formatted) ────────────────────────
         '__order_subtotal'   => $fmt_money((int)$order['subtotal']),
         '__order_discount'   => $fmt_money((int)$order['discount']),
-        '__order_tax'        => $fmt_money((int)$order['tax']),
+        '__order_tax'        => pg_order_tax_words(pg_order_include_tax($order['id']), (int)$order['tax'], $fmt_money((int)$order['tax'])),
         '__order_shipping'   => $fmt_money((int)$order['shipping']),
         '__order_surcharge'  => $fmt_money((int)$order['surcharge']),
 
@@ -10829,9 +10841,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         //   ^^__cancel_form^^ wherever they want the form. Wrapped in
         //   visibility binding (eo_visible_if='can_cancel') so the form
         //   element disappears when policy disallows cancel.
-        // __cancel_status: pre-built alert block shown after the redirect
-        //   from cancel_order.php (?cancelled=1 success / =shipped error /
-        //   =already info). Empty string when no flash present.
+        // __cancel_status: pre-built alert block: why the order may not be
+        //   cancelled any more, or the notice after the redirect from
+        //   cancel_order.php (?cancelled=1 success / =already info / …).
         // Empty while the order may not be cancelled here, for a token
         // inside a longer text that no can_cancel binding hides.
         '__cancel_form'           => $_ov_can_cancel ? _eo_render_cancel_order_form(
@@ -10839,7 +10851,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             (string)$order['payment_method'],
             (int)$order['total']
         ) : '',
-        '__cancel_status'         => _eo_render_cancel_status_alert($_ov_cancel_flash),
+        '__cancel_status'         => _eo_render_cancel_status_alert($_ov_cancel_flash, $_ov_cancel_closed),
 
         // ── Returns ───────────────────────────────────────────────────
         // __return_form: the request form, one per delivery that still has
@@ -10962,6 +10974,13 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // The timeline part's look; an e-mail carries it inline (widgets_parts.php).
     $_ov_css = (empty($sw_ctx['email']) && strpos($static_html . $loop_template, 'pg-ov-timeline') !== false)
         ? _pg_widget_layout_css_once() : '';
+
+    // A layout with a cancel form but no place for its notices (a design
+    // older than __cancel_status) says why the form is gone above itself.
+    if (($_ov_cancel_closed !== '') && strpos(($static_html !== '') ? $static_html : $loop_template, '^^__cancel_status^^') === false
+        && (($_ov_cancel_flash !== '') || (preg_match('/can_cancel|__cancel_form|order_cancel_submit/', $_ov_tree_cond) === 1))) {
+        $_ov_css .= '<div class="container pt-3">' . $_ov_cancel_closed . '</div>';
+    }
 
     // The order this session just completed carries its purchase's event id
     // for a browser pixel pasted on the site (includes/fn/ad_conversions.php);

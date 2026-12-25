@@ -446,15 +446,16 @@ function pg_record_import_records($ids)
 /**
  * What a cell means for a field that holds $stored. A cell that reads as the
  * export writes the stored answer changes nothing, whatever the answer is;
- * so does an empty one unless $empty is given. Pure but for lang().
+ * so does an empty one unless $empty is given. Pure but for lang() and $code_of.
  *
  * @param string $cell
  * @param array  $field  type, wysiwyg, multiple, kind, options, name, label
  * @param array  $stored the stored values, strings
  * @param bool   $empty  an empty cell empties the field
+ * @param callable|null $code_of pg_submitted_form_import_values()
  * @return array 'state' => 'same' | 'new' | 'refused', 'values' => list, 'reason'
  */
-function pg_record_import_cell($cell, $field, $stored, $empty)
+function pg_record_import_cell($cell, $field, $stored, $empty, $code_of = null)
 {
     $plain = function ($text) {
         return trim(str_replace(array("\r\n", "\r"), "\n", (string) $text));
@@ -473,7 +474,7 @@ function pg_record_import_cell($cell, $field, $stored, $empty)
         return array('state' => 'new', 'values' => array(''), 'reason' => '');
     }
 
-    $read = pg_submitted_form_import_values($text, $field);
+    $read = pg_submitted_form_import_values($text, $field, $code_of);
 
     if ($read['problem'] === '') {
         $values = array_values(array_filter(array_map($plain, $read['values']), 'strlen'));
@@ -582,7 +583,7 @@ function pg_record_import_check($form, $fields, $record, $new, $required)
         // Looked up one by one: the screen's list of choices ends at 500.
         if (in_array($field['kind'], array('reference', 'product', 'page'), true)) {
             foreach (array_filter(array_map('trim', explode(',', implode(',', $values))), 'strlen') as $code) {
-                if (!pg_submitted_form_import_choice_exists($field, $code)) {
+                if (pg_submitted_form_import_choice_code($field, $code) === null) {
                     $liveform->mark_error($id, h(pg_record_import_value_reason($field, $code, 'choice')));
                     break;
                 }
@@ -920,7 +921,12 @@ function pg_record_import_plan_line($context, $item, $record)
         }
 
         $stored = array_column($record['values'][$id] ?? array(), 0);
-        $cell = pg_record_import_cell($item['row'][$column], $context['fields'][$id], $stored, $context['empty']);
+        $field = $context['fields'][$id];
+        // A code that names nothing goes on as written: the check below
+        // refuses it by name.
+        $cell = pg_record_import_cell($item['row'][$column], $field, $stored, $context['empty'], function ($code) use ($field) {
+            return pg_submitted_form_import_choice_code($field, $code) ?? $code;
+        });
 
         if ($cell['state'] === 'refused') {
             return array('left', array('reason' => $cell['reason']));

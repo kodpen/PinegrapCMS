@@ -795,7 +795,7 @@ function _eo_compute_item_tokens($item, $widget_id, $form_id, $fmt, $lf, $gc_dat
         // The accessible name of the row's quantity box, or of its amount
         // box on a donation (_eo_control_fallback_name()).
         '^^__item_qty_label^^'            => h((($item['selection_type'] ?? '') === 'donation') ? pg_sw_amount_label($title) : pg_sw_quantity_label($title)),
-        '^^__item_price^^'      => $fmt($price),
+        '^^__item_price^^'      => $fmt($price) . pg_tax_note_cart_html((int)($_SESSION['ecommerce']['order_id'] ?? 0), $iid, (int)($item['product_id'] ?? 0)),
         '^^__item_total^^' => $fmt($line),
         '^^__item_image^^'                => h($img_url),
         '^^__item_url^^'           => h($detail_url),
@@ -3170,6 +3170,7 @@ function _eo_render_cart_summary($items, $widget_id, $form_id, $fmt, $lf = null,
           .   '</td>'
           .   '<td class="text-start text-lg-end d-block d-lg-table-cell">'
           .     '<span class="d-lg-none text-muted small me-2">' . h(lang('Price')) . '</span>' . $fmt($price)
+          .     pg_tax_note_cart_html((int)($_SESSION['ecommerce']['order_id'] ?? 0), $iid, (int)($it['product_id'] ?? 0))
           .   '</td>'
           .   '<td class="text-start text-lg-end fw-semibold d-block d-lg-table-cell">'
           .     '<span class="d-lg-none text-muted small fw-normal me-2">' . h(lang('Amount')) . '</span>' . $fmt($line)
@@ -4069,9 +4070,13 @@ function _eo_render_cancel_order_form($order_id, $payment_method, $total_cents)
 // ── Cancellation status alert (order_view __cancel_status token) ─────────
 // Translates the ?cancelled=X query flag into an appropriate alert. Returns
 // empty string when no flag → no alert renders. Designer drops
-// ^^__cancel_status^^ at the top of the layout.
-function _eo_render_cancel_status_alert($flash)
+// ^^__cancel_status^^ at the top of the layout. $closed is the block that says
+// why the order may not be cancelled any more
+// (pg_customer_order_cancel_block()): it stands without a flag, and in place
+// of a refusal's notice, which would say the same twice.
+function _eo_render_cancel_status_alert($flash, $closed = '')
 {
+    if (($closed !== '') && !in_array((string)$flash, array('1', 'already'), true)) return $closed;
     if ($flash === '' || $flash === null) return '';
     switch ((string)$flash) {
         case '1':
@@ -4093,6 +4098,7 @@ function _eo_render_cancel_status_alert($flash)
                  .   '<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="' . h(lang('Close')) . '"></button>'
                  . '</div>';
         case 'err':
+        case 'closed':
         case 'notfound':
             // cancel_order.php could not cancel it: said, not left silent.
             return '<div class="alert alert-danger alert-dismissible fade show" role="alert">'

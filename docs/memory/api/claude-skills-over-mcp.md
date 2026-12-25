@@ -20,7 +20,7 @@ description: Skills over MCP in Claude (beta since 2026-11-24, read 2026-12-10):
 - A server can change a skill at any time and a skill can tell Claude to run code, so Claude's pages tell people to add only servers they trust.
 
 ## What does a server need?
-- MCP revision 2026-07-28 or newer over HTTP; `mcp.php` speaks it (`api-mcp-server.md`). What the extension asks and the nine skills a site serves from 2026.11.0: `mcp-skills.md`.
+- MCP revision 2026-07-28 or newer over HTTP; `mcp.php` speaks it (`api-mcp-server.md`). What the extension asks and the ten skills a site serves from 2026.11.0: `mcp-skills.md`.
 
 ## What is not known?
 - Whether Claude Code lists and loads the skills of a custom connector: on 2026-12-11 a Code tab session did not get the connector at all (`claude-skills-trial.md`).

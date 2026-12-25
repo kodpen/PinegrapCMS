@@ -249,5 +249,6 @@ function test_record_page_classic_list_view_reads_the_forms_own_field()
 	$code = _test_rpof_source('get_form_list_view.php');
 	pg_assert_true(strpos($code, '$layout_standard_fields = pg_form_view_standard_fields($standard_fields, $custom_fields, true);') !== false, 'the list is made');
 	pg_assert_same(5, substr_count($code, 'foreach ($layout_standard_fields as $standard_field)'), 'search field, columns, {if}, [[...]] and ^^name^^');
-	pg_assert_same(6, substr_count($code, 'foreach ($standard_fields as $standard_field)'), 'two filters, the search, three sort orders');
+	pg_assert_same(5, substr_count($code, 'foreach ($standard_fields as $standard_field)'), 'two filters, three sort orders');
+	pg_assert_same(1, substr_count($code, 'foreach ($reader_standard_fields as $standard_field)'), 'the search reads the columns this reader may search');
 }

@@ -1630,43 +1630,15 @@ function submit_order($type) {
     
     // products.short_description is the name the shopper sees; order_items.product_name
     // carries the item code, which means nothing to them in a warning.
-    $query =
-        "SELECT
-            order_items.ship_to_id,
-            order_items.product_name,
-            products.short_description
-        FROM order_items
-        LEFT JOIN products ON order_items.product_id = products.id
-        WHERE
-            (order_items.order_id = ?)" . pg_order_item_active_sql() . "
-            AND (order_items.ship_to_id > 0)
-            AND (order_items.price <= 0)";
-    $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error('Query failed.');
-    
-    $free_order_items = array();
-    
-    while ($row = mysqli_fetch_assoc($result)) {
-        $free_order_items[] = $row;
-    }
-    
-    // loop through all free order items to see if they are alone in ship to
-    foreach ($free_order_items as $free_order_item) {
-        // try to get a non-free order item in the same ship to as the free order item
-        $query =
-            "SELECT id
-            FROM order_items
-            WHERE
-                (order_id = ?)" . pg_order_item_active_sql() . "
-                AND (ship_to_id = ?)
-                AND (price > 0)";
-        $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''), (string) $free_order_item['ship_to_id'])) or output_error('Query failed.');
-        
-        // if a non-free order item could not be found, add error
-        if (mysqli_num_rows($result) == 0) {
-            $liveform->mark_error('free_order_item_error', lang(array('string' => '{var:1} is a free item that you have requested to ship with no non-free items. Free items must be shipped with at least one non-free item. You may update your order so that the item is shipped with at least one non-free item or you may remove the item.', 'vars' => array(h($free_order_item['short_description'] != '' ? $free_order_item['short_description'] : $free_order_item['product_name'])))));
+    foreach (pg_cart_free_lines_alone($_SESSION['ecommerce']['order_id'] ?? '') as $free_line) {
+        // a recipient that collects the goods has no carriage to pay
+        if (pg_stock_pickup_free_lines_alone($free_line['ship_to_id'])) {
+            continue;
         }
+        $liveform->mark_error('free_order_item_error', lang(array('string' => '{var:1} is a free item that you have requested to ship with no non-free items. Free items must be shipped with at least one non-free item. You may update your order so that the item is shipped with at least one non-free item or you may remove the item.', 'vars' => array(h($free_line['short_description'] != '' ? $free_line['short_description'] : $free_line['product_name'])))));
+        break;
     }
-    
+
     /* end: check that there are no free order items alone in a ship to */
     
     // If this is not a PayPal return and there is not already an error or notice and the total is

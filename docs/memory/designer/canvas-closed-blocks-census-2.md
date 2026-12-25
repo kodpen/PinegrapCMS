@@ -16,8 +16,7 @@ description: Second census (2026-12-21) of system widget parts the canvas draws 
 - Staff line (`pg_data_view_staff_line()`) is a `p` the server adds; "On the site: …" (`pg_data_view_audience_line()`) is canvas only. "Only JSON" draws no layout.
 
 ## Which My Account parts have no rule keeping them?
-No converter; each is a per-member list, as the opened `order_history` is.
-- `volunteering` (`pg_volunteer_page_html()`), a card a programme: name, state note, My next shifts, Shifts for you, hours, My documents, call settings, pause and leave. `account.volunteering` lists only the next shifts; every button is a form with its token, kept by rule. Several steps.
+None any more: every section is a tree or has a converter ([[canvas-closed-blocks-widgets]]).
 
 ## Which shop parts have no rule keeping them?
 - Catalog Detail, no converter: `product_lines` (a `ul` of name and price) and `keywords` (links), small each; `group_tree`, the catalog's nested tree, whose twin in Catalog is kept as request output: open both or neither.

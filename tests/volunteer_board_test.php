@@ -128,20 +128,40 @@ function test_volunteer_board_days_and_places()
 
 function test_volunteer_shift_people_told()
 {
-	pg_assert_same(array(4, 6), pg_volunteer_shift_people_told(array(
-		array('volunteer_id' => 4, 'state' => 'signed'),
-		array('volunteer_id' => 5, 'state' => 'cancelled'),
-		array('volunteer_id' => 6, 'state' => 'waiting'),
-		array('volunteer_id' => 4, 'state' => 'signed'),
-	)));
+	$signups = array(
+		array('volunteer_id' => 4, 'state' => 'signed', 'name' => 'Ann', 'email_address' => 'ann@example.test'),
+		array('volunteer_id' => 5, 'state' => 'cancelled', 'name' => 'Eve', 'email_address' => 'eve@example.test'),
+		array('volunteer_id' => 6, 'state' => 'waiting', 'name' => 'Cat', 'email_address' => 'cat@example.test'),
+		array('volunteer_id' => 4, 'state' => 'signed', 'name' => 'Ann', 'email_address' => 'ann@example.test'),
+		array('volunteer_id' => 7, 'state' => 'signed', 'name' => 'Bob', 'email_address' => ''),
+		array('volunteer_id' => 8, 'state' => 'waiting', 'name' => 'Dan', 'email_address' => null),
+		array('volunteer_id' => 7, 'state' => 'signed', 'name' => 'Bob', 'email_address' => ''),
+		array('volunteer_id' => 9, 'state' => 'cancelled', 'name' => 'Fay', 'email_address' => ''),
+	);
+
+	pg_assert_same(array(4, 6), pg_volunteer_shift_people_told($signups), 'only those an e-mail reaches are told');
+	pg_assert_same(array('Bob', 'Dan'), pg_volunteer_shift_people_missed($signups), 'the others are named once, so somebody can phone them');
+}
+
+function test_volunteer_shift_remove_says_who_is_not_told()
+{
+	$ann = array('volunteer_id' => 4, 'state' => 'signed', 'name' => 'Ann', 'email_address' => 'ann@example.test');
+	$bob = array('volunteer_id' => 7, 'state' => 'signed', 'name' => 'Bob', 'email_address' => '');
+
+	pg_assert_same(lang('The shift is removed. Nobody signed up for it.'), pg_volunteer_shift_remove_words(array()));
+	pg_assert_same(lang(array('string' => 'The shift is removed. {var:1} volunteers who signed up or wait are told by e-mail.', 'vars' => array(1))), pg_volunteer_shift_remove_words(array($ann)));
+	pg_assert_same(
+		lang(array('string' => 'The shift is removed. {var:1} volunteers who signed up or wait are told by e-mail.', 'vars' => array(1))) . ' ' . lang(array('string' => 'No e-mail address, please tell them yourself: {var:1}.', 'vars' => array('Bob'))),
+		pg_volunteer_shift_remove_words(array($ann, $bob))
+	);
 }
 
 function test_volunteer_shift_call_skips_a_removed_role()
 {
-	$programme = array('roles' => array('r1' => array('name' => 'Driver', 'skills' => array('Driving'))), 'call_days' => 3);
+	$programme = array('roles' => array('r1' => array('name' => 'Driver', 'skills' => array('Driving'))), 'call_days' => 3, 'call_channels' => array('email'));
 	$shift = array('id' => 7, 'start' => '2026-12-03 09:00:00', 'end' => '2026-12-03 12:00:00', 'roles' => array('r1' => 1, 'r9' => 2), 'filled' => array(), 'signups' => array());
 	$person = function ($id, array $skills) {
-		return array('id' => $id, 'state' => 'active', 'skills' => $skills, 'trainings' => array(), 'documents' => array(), 'hours' => array(), 'shifts' => array(), 'calls' => true, 'called' => false);
+		return array('id' => $id, 'state' => 'active', 'skills' => $skills, 'trainings' => array(), 'documents' => array(), 'hours' => array(), 'shifts' => array(), 'calls' => true, 'called' => false, 'email_address' => 'v' . $id . '@example.test');
 	};
 	$people = array(1 => $person(1, array('Driving')), 2 => $person(2, array()));
 
@@ -152,12 +172,27 @@ function test_volunteer_shift_call_asks_nobody_for_a_paused_programme()
 {
 	// A paused programme takes no sign-ups: a call would ask volunteers for
 	// a place their page never offers.
-	$programme = array('state' => 'paused', 'roles' => array('r1' => array('name' => 'Driver')), 'call_days' => 3);
+	$programme = array('state' => 'paused', 'roles' => array('r1' => array('name' => 'Driver')), 'call_days' => 3, 'call_channels' => array('email'));
 	$shift = array('id' => 7, 'start' => '2026-12-03 09:00:00', 'end' => '2026-12-03 12:00:00', 'roles' => array('r1' => 1), 'filled' => array(), 'signups' => array());
-	$people = array(1 => array('id' => 1, 'state' => 'active', 'skills' => array(), 'trainings' => array(), 'documents' => array(), 'hours' => array(), 'shifts' => array(), 'calls' => true, 'called' => false));
+	$people = array(1 => array('id' => 1, 'state' => 'active', 'skills' => array(), 'trainings' => array(), 'documents' => array(), 'hours' => array(), 'shifts' => array(), 'calls' => true, 'called' => false, 'email_address' => 'ann@example.test'));
 
 	pg_assert_same(array(), pg_volunteer_shift_call_ids($programme, $shift, $people, '2026-12-01 10:00:00'), 'nobody is called while the programme is paused');
 	pg_assert_same(array(1), pg_volunteer_shift_call_ids(array('state' => 'open') + $programme, $shift, $people, '2026-12-01 10:00:00'), 'an open programme calls who fits');
+}
+
+function test_volunteer_shift_call_asks_only_whom_a_channel_reaches()
+{
+	$programme = array('state' => 'open', 'roles' => array('r1' => array('name' => 'Sorting')), 'call_days' => 3, 'call_channels' => array('email'));
+	$shift = array('id' => 7, 'start' => '2026-12-03 09:00:00', 'end' => '2026-12-03 12:00:00', 'roles' => array('r1' => 3), 'filled' => array(), 'signups' => array());
+	$base = array('state' => 'active', 'skills' => array(), 'trainings' => array(), 'documents' => array(), 'hours' => array(), 'shifts' => array(), 'calls' => true, 'called' => false, 'home_country' => 'GB');
+	$people = array(
+		1 => array('id' => 1, 'email_address' => 'ann@example.test', 'mobile_phone' => '') + $base,
+		2 => array('id' => 2, 'email_address' => '', 'mobile_phone' => '+447700900123') + $base,
+		3 => array('id' => 3, 'email_address' => null, 'mobile_phone' => null) + $base,
+	);
+
+	pg_assert_same(array(1), pg_volunteer_shift_call_ids($programme, $shift, $people, '2026-12-01 10:00:00'), 'calls by e-mail ask who has an address: the others are neither counted nor marked called');
+	pg_assert_same(array(1, 2), pg_volunteer_shift_call_ids(array('call_channels' => array('email', 'sms')) + $programme, $shift, $people, '2026-12-01 10:00:00'), 'with SMS the mobile number counts too');
 }
 
 function test_volunteer_board_place_filter_stays_while_chosen()
