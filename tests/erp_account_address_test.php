@@ -145,3 +145,24 @@ function test_erp_account_address_in_the_api()
 	pg_assert_contains("user_id = '7'", erp_api_account_contact_email_sql(array('customers:read', 'erp:read'), array('id' => 7, 'role' => 3)), 'a user only those of their groups');
 	pg_assert_same('string?', erp_api_account_schema()['contact_email']);
 }
+
+// The assistant reads without an application: it gives the person who asked.
+function test_erp_account_address_for_the_asker()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/auth.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/api.php');
+
+	$before = api_current_scopes();
+	api_current_scopes(array('customers:read', 'erp:read'));
+	$manager = erp_api_account_select(array('id' => 1, 'role' => 1));
+	$clerk = erp_api_account_select(array('id' => 7, 'role' => 3));
+	api_current_scopes($before);
+
+	pg_assert_false(strpos($manager, 'users_contact_groups_xref'), 'a manager reads every contact');
+	pg_assert_contains("user_id = '7'", $clerk, 'a clerk those of their own groups');
+
+	foreach (array('erp_api_accounts_list', 'erp_api_accounts_get') as $handler) {
+		pg_assert_same($handler . '_for', ws_report_ai_runner($handler), $handler);
+	}
+}

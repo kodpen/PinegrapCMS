@@ -162,18 +162,23 @@ function erp_api_log($what)
    Accounts
    --------------------------------------------------------------------------- */
 
-function erp_api_account_select()
+/**
+ * @param array $owner  whose contacts may be read: the calling application's
+ *                      owner, or the person who asked the assistant
+ * @return string
+ */
+function erp_api_account_select($owner)
 {
-    return "SELECT a.*, " . erp_api_account_contact_email_sql((array) api_current_scopes(), (array) (api_current_app()['owner'] ?? array())) . " AS contact_email, a.updated_at AS _sort FROM erp_accounts a";
+    return "SELECT a.*, " . erp_api_account_contact_email_sql((array) api_current_scopes(), (array) $owner) . " AS contact_email, a.updated_at AS _sort FROM erp_accounts a";
 }
 
 /**
  * The linked contact's e-mail address, for a key that could read it as a
- * customer: customers:read, and a contact the key's owner may open
+ * customer: customers:read, and a contact the owner may open
  * (api_customer_owner_filter()). NULL otherwise and without a contact. Pure.
  *
  * @param array $scopes  api_current_scopes()
- * @param array $owner   the application's owner: id, role
+ * @param array $owner   id, role
  * @return string  SQL over erp_accounts a
  */
 function erp_api_account_contact_email_sql(array $scopes, array $owner)
@@ -313,6 +318,12 @@ function erp_api_account_schema()
 
 function erp_api_accounts_list($params)
 {
+    erp_api_accounts_list_for((array) (api_current_app()['owner'] ?? array()), $params);
+}
+
+// The list for $owner; the assistant passes the person who asked.
+function erp_api_accounts_list_for($owner, $params)
+{
     $where = array();
 
     if (isset($params['search']) && ($params['search'] !== '')) {
@@ -346,7 +357,7 @@ function erp_api_accounts_list($params)
         $where[] = "a.updated_at >= '" . (int) $params['updated_since'] . "'";
     }
 
-    $page = erp_api_page(erp_api_account_select(), $where, 'a.updated_at', 'a.id', $params, "FROM erp_accounts a");
+    $page = erp_api_page(erp_api_account_select($owner), $where, 'a.updated_at', 'a.id', $params, "FROM erp_accounts a");
 
     $out = array();
 
@@ -359,7 +370,13 @@ function erp_api_accounts_list($params)
 
 function erp_api_accounts_get($params)
 {
-    $row = db_item(erp_api_account_select() . " WHERE a.id = '" . (int) $params['id'] . "' LIMIT 1");
+    erp_api_accounts_get_for((array) (api_current_app()['owner'] ?? array()), $params);
+}
+
+// One account for $owner; the assistant passes the person who asked.
+function erp_api_accounts_get_for($owner, $params)
+{
+    $row = db_item(erp_api_account_select($owner) . " WHERE a.id = '" . (int) $params['id'] . "' LIMIT 1");
 
     if (!is_array($row)) {
         api_fail_not_found(lang('Account'));
@@ -615,7 +632,7 @@ function erp_api_accounts_create($params)
         'vars' => array($account_id, $data['title']),
     )));
 
-    $row = db_item(erp_api_account_select() . " WHERE a.id = '" . $account_id . "' LIMIT 1");
+    $row = db_item(erp_api_account_select((array) (api_current_app()['owner'] ?? array())) . " WHERE a.id = '" . $account_id . "' LIMIT 1");
 
     api_ok(erp_api_account_present($row), 201);
 }
@@ -868,7 +885,7 @@ function erp_api_accounts_update($params)
         'vars' => array($account_id, $data['title'], implode(', ', $changed)),
     )));
 
-    $row = db_item(erp_api_account_select() . " WHERE a.id = '" . $account_id . "' LIMIT 1");
+    $row = db_item(erp_api_account_select((array) (api_current_app()['owner'] ?? array())) . " WHERE a.id = '" . $account_id . "' LIMIT 1");
 
     api_ok(erp_api_account_present($row));
 }

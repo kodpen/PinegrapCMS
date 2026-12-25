@@ -29,7 +29,7 @@ module: erp_account_address
 - Written only when the e-mail went. With the digest's e-mail off, or without the audit trail's table, none is named and none is marked: the filter shows them.
 
 ## What does the API answer?
-- `contact_email` beside `email` on `/erp/accounts` and in MCP: null without `customers:read`, for a contact the key's owner may not open (`pg_contact_owner_sql()`) and without a contact; '' for a contact without an address. A contact's change does not move the account's `updated_at`.
+- `contact_email` beside `email` on `/erp/accounts` and in MCP: null without `customers:read`, for a contact the key's owner may not open (`pg_contact_owner_sql()`) and without a contact; '' for a contact without an address. Pinegrap AI reads for the person who asked (`erp_api_accounts_list_for()`, `…_get_for()`). A contact's change does not move the account's `updated_at`.
 
 Tests: `tests/erp_account_address_test.php`.
 
