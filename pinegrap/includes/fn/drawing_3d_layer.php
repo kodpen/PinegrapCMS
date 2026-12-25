@@ -33,8 +33,28 @@ if (!defined('PG_DRAWING_3D_SCENE_BYTES')) {
 // ── The layer's field ────────────────────────────────────────────────────────
 
 /**
- * The drawing's name by language: its first thing the catalogue knows, by
- * names where the catalogue carries them, else its en and tr. Pure.
+ * A thing's names by language: its names where the catalogue carries them,
+ * else its en and tr. Pure.
+ *
+ * @param stdClass $thing an entry of the catalogue's things
+ * @return array language code => name
+ */
+function pg_drawing_3d_thing_names(stdClass $thing)
+{
+    $names = array();
+
+    foreach (get_object_vars((($thing->names ?? null) instanceof stdClass) ? $thing->names : (object) array('en' => $thing->en ?? null, 'tr' => $thing->tr ?? null)) as $code => $name) {
+        if (is_string($name) && ($name !== '') && (preg_match('/\A[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?\z/', (string) $code) === 1)) {
+            $names[$code] = mb_substr($name, 0, 80);
+        }
+    }
+
+    return $names;
+}
+
+/**
+ * The drawing's name by language: its first thing the catalogue knows
+ * (pg_drawing_3d_thing_names()). Pure.
  *
  * @param mixed         $scene     the recipe, decoded as objects
  * @param stdClass|null $catalogue
@@ -46,40 +66,21 @@ function pg_drawing_3d_name($scene, $catalogue)
     $items = $scene->items ?? null;
 
     foreach (is_array($items) ? $items : array() as $item) {
-        $names = pg_drawing_3d_thing_names($item, $things);
+        $object = $item->object ?? null;
+        $thing = (($things instanceof stdClass) && is_string($object) && ($object !== '')) ? ($things->{$object} ?? null) : null;
 
-        if ($names !== null) {
-            return $names;
+        if (!($thing instanceof stdClass)) {
+            continue;
+        }
+
+        $names = pg_drawing_3d_thing_names($thing);
+
+        if ($names) {
+            return (object) $names;
         }
     }
 
     return null;
-}
-
-/**
- * One thing's name by language. Pure.
- *
- * @param mixed $item   of a recipe
- * @param mixed $things the catalogue's
- * @return stdClass|null language code => name; null for one it does not know
- */
-function pg_drawing_3d_thing_names($item, $things)
-{
-    $object = $item->object ?? null;
-    $thing = (($things instanceof stdClass) && is_string($object) && ($object !== '')) ? ($things->{$object} ?? null) : null;
-    $names = array();
-
-    if (!($thing instanceof stdClass)) {
-        return null;
-    }
-
-    foreach (get_object_vars((($thing->names ?? null) instanceof stdClass) ? $thing->names : (object) array('en' => $thing->en ?? null, 'tr' => $thing->tr ?? null)) as $code => $name) {
-        if (is_string($name) && ($name !== '') && (preg_match('/\A[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?\z/', (string) $code) === 1)) {
-            $names[$code] = mb_substr($name, 0, 80);
-        }
-    }
-
-    return $names ? (object) $names : null;
 }
 
 /**
@@ -369,10 +370,12 @@ function pg_drawing_3d_words_field($result, $catalogue)
         }
 
         $places++;
-        $name = pg_drawing_3d_thing_names($item, $catalogue->things ?? null);
+        $object = $item->object ?? null;
+        $thing = is_string($object) && ($object !== '') ? ($catalogue->things->{$object} ?? null) : null;
+        $name = ($thing instanceof stdClass) ? pg_drawing_3d_thing_names($thing) : array();
 
-        if ($name !== null) {
-            $names[$id] = $name;
+        if ($name) {
+            $names[$id] = (object) $name;
         }
     }
 
@@ -979,6 +982,8 @@ function pg_image_editor_strings_drawing3d()
 {
     return array(
         'drawing3dPart'    => lang('3D drawing'),
+        'drawing3dWrite'   => lang('Write on it'),
+        'drawing3dWriteNamed' => lang('{name}: write on it'),
         'drawing3dDraft'   => lang('Draft'),
         'drawing3dDrawing' => lang('Drawing…'),
         'drawing3dFinal'   => lang('Drawing in full size…'),
@@ -987,8 +992,6 @@ function pg_image_editor_strings_drawing3d()
         'drawing3dAgain'   => lang('Draw again'),
         'drawing3dAway'    => lang('3D drawings cannot be made for now. Try again later.'),
         'drawing3dFailed'  => lang('The drawing was not finished.'),
-        'drawing3dWrite'   => lang('Write on it'),
-        'drawing3dWriteNamed' => lang('{name}: write on it'),
     );
 }
 
