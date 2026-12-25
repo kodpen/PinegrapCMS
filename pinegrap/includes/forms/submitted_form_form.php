@@ -822,6 +822,11 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
         $coll_choices = in_array($field['type'], array('pick list', 'radio button', 'check box'), true) ? pg_coll_kind_options($coll_kind) : null;
 
         if ($coll_choices !== null) {
+            // The list is cut at the most recent: the stored record stays a
+            // choice, or the save would empty the field.
+            $coll_choices = pg_coll_choices_with_held($coll_choices, $liveform->get_field_value($field['id']), function ($code) use ($coll_kind) {
+                return pg_coll_choice_label($coll_kind, $code);
+            });
             $options = ($field['type'] == 'pick list')
                 ? array(array('id' => $field['id'] . '_ref', 'label' => '', 'value' => '', 'default_selected' => 0))
                 : array();
@@ -1411,6 +1416,95 @@ function pg_submitted_form_item_view_sees_record($page_id, $submitter_security, 
     }
 
     return pg_submitted_form_item_view_record_visible($submitter_security, $facts);
+}
+
+/**
+ * The page that lists the records of a form somebody just deleted one of
+ * from a form item view page: a list of the reader's own records first, then
+ * any other they may open. Pure.
+ *
+ * @param array $pages rows: page_id, opens (the reader may open it), own (a
+ *                     list of the reader's own records)
+ * @return int 0 when there is none
+ */
+function pg_submitted_form_deleted_list_pick(array $pages)
+{
+    $page_id = 0;
+
+    foreach ($pages as $page) {
+        if (!$page['opens']) {
+            continue;
+        }
+
+        if ($page['own']) {
+            return (int) $page['page_id'];
+        }
+
+        if ($page_id === 0) {
+            $page_id = (int) $page['page_id'];
+        }
+    }
+
+    return $page_id;
+}
+
+/**
+ * pg_submitted_form_deleted_list_pick() over the site's lists whose records
+ * open on a form item view page: the designed ones by their detail page, the
+ * classic ones by their form item view page. A designed list's links carry
+ * no send_to, so the page is looked for when a record is deleted.
+ *
+ * @param int $view_page_id the form item view page
+ * @return array page_id (0 when there is none), classic (bool)
+ */
+function pg_submitted_form_deleted_list_page($view_page_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_moved_address.php');
+    // pg_ap_tree_names_sql(), which pg_record_moved_live_pages() asks with.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_outbox.php');
+
+    $view_page_id = (int) $view_page_id;
+    $lists = array();
+    $pages = array();
+
+    foreach ((array) db_items(
+        "SELECT id, system_region_config FROM shared_components
+         WHERE system_region_config LIKE '%\"detail_page_id\"%'") as $row) {
+        $cfg = json_decode((string) $row['system_region_config'], true);
+
+        if (is_array($cfg) && in_array($cfg['regionType'] ?? '', pg_sw_form_list_types(), true) && ((int) ($cfg['detail_page_id'] ?? 0) === $view_page_id)) {
+            $lists[(int) $row['id']] = !empty($cfg['viewer_filter']);
+        }
+    }
+
+    foreach ($lists ? pg_record_moved_live_pages(array_keys($lists)) : array() as $page) {
+        foreach (pg_sw_page_widgets((int) $page['page_id']) as $widget) {
+            if (isset($lists[(int) $widget['id']])) {
+                $pages[] = array('page_id' => (int) $page['page_id'], 'opens' => check_view_access($page['page_folder']), 'own' => $lists[(int) $widget['id']]);
+            }
+        }
+    }
+
+    $designed = pg_submitted_form_deleted_list_pick($pages);
+
+    if ($designed > 0) {
+        return array('page_id' => $designed, 'classic' => false);
+    }
+
+    $pages = array();
+
+    foreach ((array) db_items(
+        "SELECT form_list_view_pages.page_id, form_list_view_pages.viewer_filter, page.page_folder
+         FROM form_list_view_pages
+         INNER JOIN page ON page.page_id = form_list_view_pages.page_id
+         WHERE (form_list_view_pages.form_item_view_page_id = '" . $view_page_id . "')
+             AND (form_list_view_pages.collection = 'a')
+             AND (page.page_type = 'form list view')
+         ORDER BY page.page_id") as $page) {
+        $pages[] = array('page_id' => (int) $page['page_id'], 'opens' => check_view_access($page['page_folder']), 'own' => !empty($page['viewer_filter']));
+    }
+
+    return array('page_id' => pg_submitted_form_deleted_list_pick($pages), 'classic' => true);
 }
 
 /**
