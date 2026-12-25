@@ -4806,6 +4806,7 @@
     "The e-mail address is invalid. <a href=\"javascript:history.go(-1);\">Go back</a>.": "E-posta adresi geçersiz. <a href=\"javascript:history.go(-1);\">Geri git</a>.",
     "The e-mail address is not valid.": "E-posta adresi geçerli değil.",
     "The e-mail address of submitted forms was changed. The accounts that sent them go on seeing them; that is changed on the submitted form itself, together with its address.": "Gönderilen formların e-posta adresi değiştirildi. Bu formları gönderen hesaplar onları görmeye devam eder; bunu formun kendi ekranında, adresiyle birlikte değiştirebilirsiniz.",
+    "The e-mail address of that customer is not the one in {var:1}.": "Bu müşterinin e-posta adresi {var:1} alanındaki adres değil.",
     "The e-mail address of these accounts is not the one their contact has now. Reminders go to the account's address; open the account to use the contact's. Each is named here once.": "Bu carilerin e-posta adresi, kişilerinin şimdiki adresi değil. Hatırlatmalar carinin adresine gider; kişinin adresini kullanmak için cariyi açın. Her biri burada bir kez anılır.",
     "The e-mail address of user ({var:1}) was changed in the Workspace, on Claude's proposal.": "Kullanıcının ({var:1}) e-posta adresi Çalışma Alanında, Claude'un önerisiyle değiştirildi.",
     "The e-mail address of {var:1} was changed, and the account keeps its other ways in: {var:2}.": "{var:1} hesabının e-posta adresi değişti; hesabın diğer giriş yolları duruyor: {var:2}.",
