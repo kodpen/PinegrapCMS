@@ -458,6 +458,77 @@ function api_schema() {
 		),
 
 		array(
+			'id'      => 'products.sale_settings',
+			'method'  => 'GET',
+			'path'    => '/products/{id}/sale-settings',
+			'scope'   => 'products:read',
+			'handler' => 'api_products_sale_settings_get',
+			'returns' => 'ProductSaleSettings',
+			'summary' => 'Read a product\'s sale settings',
+			'description' => 'What the product screen settles about a sale beside the price: the recurring payment and its free trial, Email Gift Card, the required product, the affiliate commission, the e-mails and the contact group after the order, Submit Form, Add Comment and the product form.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'products.sale_settings_update',
+			'method'  => 'PATCH',
+			'also_accepts' => array('POST'),
+			'path'    => '/products/{id}/sale-settings',
+			'scope'   => 'products:write',
+			'handler' => 'api_products_sale_settings_update',
+			'dry_run' => true,
+			'mcp_brief' => array(
+				'recurring_schedule_editable_by_customer' => '',
+				'submit_form_update_fields' => '',
+				'email_bcc' => ''
+			),
+			'returns' => 'ProductSaleSettings',
+			'summary' => 'Change a product\'s sale settings',
+			'description' => 'Only the settings sent are written: subscription with free trial, gift card, required product, commission, e-mails and contact group after the order, Submit Form, Add Comment, product form. For a new product: create it first, then this. Prices stay in the shop\'s base currency. 422 names the setting the product screen would not save or does not show on this site. Use POST, not PATCH, on IIS.',
+			'details' => 'A value the product already has always passes, so what GET answered can be sent back. An id of 0 or null takes the page, product or group off. When another custom form is chosen, send the field lists of that form with it. gift_card settings need gift cards on, the commission settings the affiliate programme on, in the commerce settings. The tax of a product made a gift card stays as it was; tax is taken when the card is spent, so send taxable false to PATCH /products/{id} too. A product that a bundle holds is refused gift_card and recurring. Private access and the image code are set on the product screen only.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'recurring', 'in' => 'body', 'type' => 'bool', 'description' => 'Recurring Payment: a subscription. Needs payment_period.'),
+				array('name' => 'recurring_schedule_editable_by_customer', 'in' => 'body', 'type' => 'bool', 'description' => 'The customer may choose the schedule.'),
+				array('name' => 'start_days', 'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => 'Days until the first payment: the free trial.'),
+				array('name' => 'number_of_payments', 'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => '0: until it is cancelled.'),
+				array('name' => 'payment_period', 'in' => 'body', 'type' => 'enum', 'values' => array('Monthly', 'Weekly', 'Every Two Weeks', 'Twice every Month', 'Every Four Weeks', 'Quarterly', 'Twice every Year', 'Yearly')),
+				array('name' => 'gift_card', 'in' => 'body', 'type' => 'bool', 'description' => 'Email Gift Card: worth the price paid.'),
+				array('name' => 'gift_card_email_subject', 'in' => 'body', 'type' => 'string', 'max_length' => 255),
+				array('name' => 'gift_card_email_format', 'in' => 'body', 'type' => 'enum', 'values' => array('plain_text', 'html')),
+				array('name' => 'gift_card_email_body', 'in' => 'body', 'type' => 'string', 'max_length' => 60000, 'description' => 'For plain_text.'),
+				array('name' => 'gift_card_email_page_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'The page sent, for html.'),
+				array('name' => 'required_product_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'A product the buyer must have in the cart.'),
+				array('name' => 'commissionable', 'in' => 'body', 'type' => 'bool'),
+				array('name' => 'commission_rate_limit', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 999.99, 'description' => 'Percent of the price, no amount; 0: no limit.'),
+				array('name' => 'order_receipt_bcc_email_address', 'in' => 'body', 'type' => 'string', 'max_length' => 100),
+				array('name' => 'email_page_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'A page e-mailed to the customer after the order.'),
+				array('name' => 'email_bcc', 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'A blind copy of that page.'),
+				array('name' => 'contact_group_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'The group a buyer joins.'),
+				array('name' => 'submit_form', 'in' => 'body', 'type' => 'bool'),
+				array('name' => 'submit_form_custom_form_page_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'The custom form page a purchase writes to.'),
+				array('name' => 'submit_form_create', 'in' => 'body', 'type' => 'bool'),
+				array('name' => 'submit_form_create_fields', 'in' => 'body', 'type' => 'list', 'of' => array('form_field_id' => 'integer', 'value' => 'string'), 'max_items' => 100, 'description' => 'The whole list.'),
+				array('name' => 'submit_form_update', 'in' => 'body', 'type' => 'bool'),
+				array('name' => 'submit_form_update_fields', 'in' => 'body', 'type' => 'list', 'of' => array('form_field_id' => 'integer', 'value' => 'string'), 'max_items' => 100, 'description' => 'The whole list.'),
+				array('name' => 'submit_form_update_where_field', 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'Which submitted form: reference_code or a form field id.'),
+				array('name' => 'submit_form_update_where_value', 'in' => 'body', 'type' => 'string', 'max_length' => 255),
+				array('name' => 'submit_form_quantity_type', 'in' => 'body', 'type' => 'enum', 'values' => array('One Form per Quantity', 'One Form per Product')),
+				array('name' => 'add_comment', 'in' => 'body', 'type' => 'bool'),
+				array('name' => 'add_comment_page_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true),
+				array('name' => 'add_comment_name', 'in' => 'body', 'type' => 'string', 'max_length' => 100),
+				array('name' => 'add_comment_message', 'in' => 'body', 'type' => 'string', 'max_length' => 60000),
+				array('name' => 'add_comment_only_for_submit_form_update', 'in' => 'body', 'type' => 'bool'),
+				array('name' => 'product_form', 'in' => 'body', 'type' => 'bool', 'description' => 'Enable Product Form; its questions are drawn on the product screen.'),
+				array('name' => 'form_name', 'in' => 'body', 'type' => 'string', 'max_length' => 100),
+				array('name' => 'form_label_column_width', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 100, 'description' => 'Percent; 0: automatic.'),
+				array('name' => 'form_quantity_type', 'in' => 'body', 'type' => 'enum', 'values' => array('One Form per Quantity', 'One Form per Product'))
+			)
+		),
+
+		array(
 			'id'      => 'products.shelf',
 			'method'  => 'POST',
 			'also_accepts' => array('PUT'),

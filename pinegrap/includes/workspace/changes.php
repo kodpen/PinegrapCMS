@@ -231,6 +231,7 @@ function ws_change_types()
                 'bundle_discount_bp'      => array('int', array(0, 10000), lang('Discount on the Sum (%)'), '__bundle_discount_bp'),
                 'bundle_items'            => array('bundle_items', 50, lang('Products in the bundle'), '__bundle_items'),
                 'gives_tickets'           => array('bool', 0, lang('Gives tickets'), 'gives_tickets'),
+                'access_when_paid'        => array('bool', 0, lang('Open when the order is paid'), 'access_when_paid'),
                 'primary_weight_points'   => array('int', array(0, 4294967295), lang('Primary Weight Points'), 'primary_weight_points'),
                 'secondary_weight_points' => array('int', array(0, 4294967295), lang('Secondary Weight Points'), 'secondary_weight_points'),
                 'container_required'      => array('bool', 0, lang('Container Required'), 'container_required'),
@@ -238,10 +239,51 @@ function ws_change_types()
                 'selection_type'          => array('enum', array('checkbox', 'quantity', 'donation', 'autoselect'), lang('Selection Type'), 'selection_type'),
                 'default_quantity'        => array('int', array(1, 4294967295), lang('Default Quantity'), 'default_quantity'),
                 'tax_class'               => array('enum', array('standard', 'reduced', 'zero'), lang('Rate Class'), 'tax_class'),
+                // The sale settings of product_sale_fields.php, by the names of
+                // PATCH /products/{id}/sale-settings.
+                'recurring'                               => array('bool', 0, lang('Recurring Payment'), '__sale_recurring'),
+                'recurring_schedule_editable_by_customer' => array('bool', 0, lang('Allow customer to set schedule'), '__sale_recurring_schedule_editable_by_customer'),
+                'start_days'                              => array('int', array(0, 4294967295), lang('Start (days)'), '__sale_start_days'),
+                'number_of_payments'                      => array('int', array(0, 4294967295), lang('Number of Payments'), '__sale_number_of_payments'),
+                'payment_period'                          => array('enum', array('Monthly', 'Weekly', 'Every Two Weeks', 'Twice every Month', 'Every Four Weeks', 'Quarterly', 'Twice every Year', 'Yearly'), lang('Payment Period'), '__sale_payment_period'),
+                'gift_card'                               => array('bool', 0, lang('Email Gift Card'), '__sale_gift_card'),
+                'gift_card_email_subject'                 => array('text', 255, lang('Email Gift Card') . ' › ' . lang('Subject'), '__sale_gift_card_email_subject', 'whole'),
+                'gift_card_email_format'                  => array('enum', array('plain_text', 'html'), lang('Email Gift Card') . ' › ' . lang('Format'), '__sale_gift_card_email_format'),
+                'gift_card_email_body'                    => array('long', 60001, lang('Email Gift Card') . ' › ' . lang('Body'), '__sale_gift_card_email_body', 'whole'),
+                'gift_card_email_page_id'                 => array('int', array(0, 4294967295), lang('Email Gift Card') . ' › ' . lang('Page'), '__sale_gift_card_email_page_id'),
+                'required_product_id'                     => array('int', array(0, 4294967295), lang('Requires Product'), '__sale_required_product_id'),
+                'commissionable'                          => array('bool', 0, lang('Commissionable'), '__sale_commissionable'),
+                'commission_rate_limit'                   => array('decimal', array(0, 999.99, 2, false), lang('Commission Rate Limit'), '__sale_commission_rate_limit'),
+                'order_receipt_bcc_email_address'         => array('email', 100, lang('Order Receipt BCC E-mail Address'), '__sale_order_receipt_bcc_email_address', 'whole'),
+                'email_page_id'                           => array('int', array(0, 4294967295), lang('E-mail Additional Page to Customer'), '__sale_email_page_id'),
+                'email_bcc'                               => array('email', 100, lang('BCC E-mail Address'), '__sale_email_bcc', 'whole'),
+                'contact_group_id'                        => array('int', array(0, 4294967295), lang('Add to Contact Group'), '__sale_contact_group_id'),
+                'submit_form'                             => array('bool', 0, lang('Submit Form'), '__sale_submit_form'),
+                'submit_form_custom_form_page_id'         => array('int', array(0, 4294967295), lang('Custom Form'), '__sale_submit_form_custom_form_page_id'),
+                'submit_form_create'                      => array('bool', 0, lang('Create Submitted Form'), '__sale_submit_form_create'),
+                'submit_form_create_fields'               => array('sale_values', 100, lang('Create Submitted Form') . ' › ' . lang('Fields'), '__sale_submit_form_create_fields'),
+                'submit_form_update'                      => array('bool', 0, lang('Update Submitted Form'), '__sale_submit_form_update'),
+                'submit_form_update_fields'               => array('sale_values', 100, lang('Update Submitted Form') . ' › ' . lang('Fields'), '__sale_submit_form_update_fields'),
+                'submit_form_update_where_field'          => array('text', 100, lang('Update Submitted Form') . ' › ' . lang('Where:'), '__sale_submit_form_update_where_field', 'whole'),
+                'submit_form_update_where_value'          => array('text', 255, lang('Update Submitted Form') . ' › ' . lang('is equal to:'), '__sale_submit_form_update_where_value', 'whole'),
+                'submit_form_quantity_type'               => array('enum', array('One Form per Quantity', 'One Form per Product'), lang('Submit Form') . ' › ' . lang('Quantity'), '__sale_submit_form_quantity_type'),
+                'add_comment'                             => array('bool', 0, lang('Add Comment'), '__sale_add_comment'),
+                'add_comment_page_id'                     => array('int', array(0, 4294967295), lang('Add Comment') . ' › ' . lang('Page'), '__sale_add_comment_page_id'),
+                'add_comment_name'                        => array('text', 100, lang('Add Comment') . ' › ' . lang('Name'), '__sale_add_comment_name', 'whole'),
+                'add_comment_message'                     => array('long', 60001, lang('Add Comment') . ' › ' . lang('Message'), '__sale_add_comment_message', 'whole'),
+                'add_comment_only_for_submit_form_update' => array('bool', 0, lang('Add Comment') . ' › ' . lang('Only when a submitted form is updated'), '__sale_add_comment_only_for_submit_form_update'),
+                'product_form'                            => array('bool', 0, lang('Enable Product Form'), '__sale_product_form'),
+                'form_name'                               => array('text', 100, lang('Form Title for Display'), '__sale_form_name', 'whole'),
+                'form_label_column_width'                 => array('int', array(0, 100), lang('Label Column Width'), '__sale_form_label_column_width'),
+                'form_quantity_type'                      => array('enum', array('One Form per Quantity', 'One Form per Product'), lang('Product Form') . ' › ' . lang('Quantity'), '__sale_form_quantity_type'),
             ),
-            // A code on a label, stock, the date promised to customers and
-            // what a bundle holds or costs wait for a person.
-            'tier3'    => array('barcode', 'preorder_date', 'stock_by_location', 'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items'),
+            // A code on a label, stock, the date promised to customers, what a
+            // bundle holds or costs, what a purchase charges again, gives or
+            // pays, and who hears of it wait for a person.
+            'tier3'    => array('barcode', 'preorder_date', 'access_when_paid', 'stock_by_location', 'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items',
+                'recurring', 'recurring_schedule_editable_by_customer', 'start_days', 'number_of_payments', 'payment_period', 'gift_card',
+                'required_product_id', 'commissionable', 'commission_rate_limit', 'contact_group_id', 'order_receipt_bcc_email_address', 'email_bcc'),
+            'guide'    => 'What a sale does beside its price: recurring needs payment_period (Monthly, Weekly, Every Two Weeks, Twice every Month, Every Four Weeks, Quarterly, Twice every Year or Yearly); start_days are the days before its first payment, a free trial; gift_card makes it a gift card worth the price paid: a new one starts without tax, and on a product already there give taxable false with it, since tax is taken when the card is spent; commission_rate_limit is a percentage; ids are 0 for none; submit_form_create_fields and submit_form_update_fields are the whole list of {form_field_id, value} for the custom form submit_form_custom_form_page_id, submit_form_update_where_field one of its field ids or reference_code. Private access, membership days and the image code are set on the product screen alone',
             'create'   => array(
                 'quantity'  => array('int', array(0, 1000000), lang('Quantity in stock'), ''),
                 'group_ids' => array('ids', 'product_group', lang('Product Groups'), ''),
@@ -1313,6 +1355,7 @@ function ws_change_value($field, $value)
         case 'stock_places':
         case 'shelves':
         case 'bundle_items':
+        case 'sale_values':
             return ws_pf_value($field, $value);
         // A page's address, cleaned as the page screen cleans a name
         // (change_page.php).
@@ -2242,6 +2285,7 @@ function ws_change_current_value($field, $row)
         case 'stock_places':
         case 'shelves':
         case 'bundle_items':
+        case 'sale_values':
             return is_array($raw) ? $raw : array();
 
         default:
@@ -2954,7 +2998,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
             $refusal = ws_pf_bundle_refusal($action, $record, (array) $values);
             $refusal = ($refusal !== '') ? $refusal : ws_pr_check($viewer, $action, $record, (array) $values);
 
-            return ($refusal !== '') ? $refusal : ws_pf_check($action, $record, (array) $values, ws_change_types()['product']['fields']);
+            return ($refusal !== '') ? $refusal : ws_pf_check($action, $record, (array) $values, ws_change_types()['product']['fields'], $viewer);
 
         case 'user':
             if ((int) $viewer['role'] !== 0) {
@@ -4896,6 +4940,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
 
             if (ws_change_reader_field($type, $name)) {
                 $entry['to'] = ws_ai_cn_groups_show($viewer, $item['to'] ?? array());
+                $entry['from'] = ($entry['from'] !== '') ? ws_ai_cn_groups_show($viewer, $item['from'] ?? array()) : '';
             }
 
             $items[] = $entry;
@@ -6232,9 +6277,14 @@ function ws_change_write_product($viewer, $action, $record, $values)
         }
 
         // The same starting row the external API's create writes: not on sale
-        // unless the proposal says so, taxable, shippable, no stock tracking.
+        // unless the proposal says so, taxable (ws_ps_new_taxable()),
+        // shippable unless it is a gift card, no stock tracking.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_product_defaults.php');
-        $product = array_merge(pg_new_product_row((int) $viewer['id']), array('name' => $values['name']));
+        $product = array_merge(pg_new_product_row((int) $viewer['id']), array(
+            'name' => $values['name'],
+            'taxable' => ws_ps_new_taxable($values) ? '1' : '0',
+            'shippable' => pg_new_product_defaults(!empty($values['gift_card']))['shippable'] ? '1' : '0',
+        ));
 
         foreach ($values as $name => $value) {
             if (!isset($fields[$name]) || in_array($name, array_merge(ws_pr_field_names(), ws_pf_field_names()), true)) {

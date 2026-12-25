@@ -1229,6 +1229,8 @@ function api_openapi_objects()
         'OrderPackLine'  => 'api_order_pack_line_schema',
         'OrderPackMissing' => 'api_order_pack_missing_schema',
         'ProductShelf'   => 'api_product_shelf_schema',
+        'ProductSaleSettings' => 'api_product_sale_schema',
+        'ProductFormValue' => 'api_product_form_value_schema',
         'QueuePlace'     => 'api_queue_place_schema',
         'QueueTicket'    => 'api_queue_ticket_schema',
         'QueueTicketJoined' => 'api_queue_ticket_joined_schema',

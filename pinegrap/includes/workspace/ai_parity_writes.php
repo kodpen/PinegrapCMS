@@ -295,6 +295,7 @@ function ws_ai_parity_writes()
             'products.update'                    => 'propose_change:product',
             'products.delete'                    => 'propose_change:product',
             'products.prices'                    => 'propose_bulk_change',
+            'products.sale_settings_update'      => 'propose_change:product',
             'products.shelf'                     => 'propose_change:product',
             'inventory.write'                    => 'propose_change:stock',
             'inventory.bulk'                     => 'propose_bulk_change',
