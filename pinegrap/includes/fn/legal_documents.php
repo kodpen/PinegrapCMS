@@ -1291,6 +1291,7 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
             order_items.price,
             order_items.tax_total,
             order_items.recurring_start_date,
+            order_items.product_id,
             products.recurring,
             products.selection_type,
             products.start" . (pg_schema_has('order_items', 'tax_rate') ? ",

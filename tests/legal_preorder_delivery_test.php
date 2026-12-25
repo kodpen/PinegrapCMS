@@ -109,6 +109,7 @@ function test_legal_preorder_day_comes_with_the_order()
 	$source = pg_test_function_source('pg_legal_documents_for_order');
 
 	pg_assert_contains('pg_preorder_days_text(array_column($lines, \'product_id\'))', $source, 'the running pre-orders of its products are read');
+	pg_assert_contains('order_items.product_id,', $source, 'the read brings the product');
 	pg_assert_contains('pg_preorder_active_date(', pg_test_function_source('pg_preorder_days_text'), 'by the rule of the note');
 	pg_assert_same(array(), pg_preorder_days_text(array(0, '')), 'no product');
 }
