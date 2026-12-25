@@ -10,17 +10,22 @@ module: returns
 - Before, nothing could be given back until Payment Received was pressed, and after it the whole value of the goods, more than had come in.
 
 ## What counts as received, and as owed?
-- Received: the receipts on the order's invoice, what gift cards gave and store credit, less what earlier refunds of the order gave back.
-- Owed for the goods kept: the order's total less the lines of this return and of the refunded returns before it, with their tax. Shipping comes off only when a return invoice gives it back.
+- Received (`pg_return_received()`): the receipts on the order's invoice, what gift cards and store credit gave, less what earlier refunds of the order gave back. Money a return freed and staff put on another invoice since still counts; a remainder the shop closed does not, and is not asked for either.
+- Owed for the goods kept: the order's total less the lines of this return and of the refunded returns before it, with their tax (`erp_order_refund_value()`). A piece a return invoice carries is counted once. Shipping comes off only when a return invoice gives it back.
+- Payment money goes back first, then the gift card part.
 
 ## Which orders does it hold for?
 - An Offline Payment order with a receipt on its invoice that does not cover the total, and a counter sale paid in part or not at all.
 - Not an order paid in full, an order on the customer's account (`order-return-on-account.md`), or any order while the ERP is off: no receipt is known there.
 
 ## Who asks for the figure?
-- One function gives it to `pg_return_refund_plan()`; the Payment Refund card, the save under its lock and the API's check all read the plan. The save works it out again and takes nothing from the form.
+- `pg_return_refund_most()` (pure) gives it to `pg_return_refund_plan()`, whose `part` is null for every other order; the Payment Refund card, the save under its lock and the API's check all read the plan. The save works it out again and takes nothing from the form.
 - The card names both amounts and links to Record a Receipt when the rest did arrive.
 - A refund of 0.00 is still recorded: its return invoice takes the goods off what is owed.
+- Goods kept leave the order's commission alone (`pg_return_refund_completes_order()`).
+
+## What do the order's screens say after such a refund?
+- Money went back only beyond the goods kept, so nothing is still to be paid: `pg_order_part_payment()` gives `left` 0. View Order and the orders list still read "Partially paid", and no sum is asked for on the panel, in print or on My Account.
 
 Tests: `tests/return_refund_part_paid_test.php`.
 

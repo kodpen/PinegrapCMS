@@ -451,6 +451,7 @@
     "If the parcel of a closed return has arrived, or was never sent, open that return and record it: {var:1}.": "Kapatılmış bir iadenin kolisi geldiyse ya da hiç gönderilmediyse o iadeyi açıp bunu kaydedin: {var:1}.",
     "If the post breaks the guidelines, the moderator edits or hides it, or writes to the member who posted it.": "Gönderi yönergelere uymuyorsa moderatör onu düzenler ya da gizler veya gönderiyi yazan üyeye yazar.",
     "If the printed invoice has not reached the customer, cancel it; if it has, issue a return invoice instead.": "Basılı fatura müşteriye ulaşmadıysa iptal edin; ulaştıysa bunun yerine iade faturası kesin.",
+    "If the rest of the payment has arrived, record its receipt first.": "Ödemenin kalanı geldiyse önce tahsilatını kaydedin.",
     "If the results hold, they said, the design could also make batteries for electric bikes lighter.": "Araştırmacılara göre sonuçlar doğrulanırsa tasarım elektrikli bisiklet bataryalarını da hafifletebilir.",
     "If the server does not have ssl, think twice before using it.": "Sunucuda ssl yoksa, kullanmadan önce iki kez düşünün.",
     "If the shop moves to {var:1}": "Mağaza {var:1} para birimine geçerse",

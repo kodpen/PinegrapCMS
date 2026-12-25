@@ -33,7 +33,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * @return array|null 'state' waiting (the rest is still to be paid), marked
  *                    (Payment Received was pressed: the rest is only open on
  *                    the invoice) or cancelled; 'received' and 'left', minor
- *                    units (left is 0 on a cancelled order)
+ *                    units (left is 0 on a cancelled order and once a
+ *                    return gave money back)
  */
 function pg_order_part_payment(array $order, $received)
 {
@@ -52,6 +53,15 @@ function pg_order_part_payment(array $order, $received)
 
     if (!in_array($status, array('complete', 'exported'), true)) {
         return null;
+    }
+
+    // A return gives money back only beyond what the goods kept come to
+    // (pg_return_refund_most()), so nothing is owed on them after it. The
+    // payment itself stays unmarked.
+    $refunded = max(0, (int) ($order['refunded_amount'] ?? 0));
+
+    if (($refunded > 0) && ($refunded <= $received)) {
+        return $marked ? null : array('state' => 'waiting', 'received' => $received, 'left' => 0);
     }
 
     $left = $marked
@@ -147,8 +157,9 @@ function pg_order_part_payment_unmarked_sql($returned = true)
     $received = pg_order_erp_received_amount_sql();
 
     return "(orders.payment_method = 'Offline Payment' AND orders.paid_at = 0 AND " . $received . " > 0"
-        . " AND (orders.status = 'cancelled' OR (orders.status IN ('complete', 'exported') AND orders.total > " . $received
-        . ($returned ? " + " . pg_order_erp_returned_amount_sql() : '') . ")))";
+        . " AND (orders.status = 'cancelled' OR (orders.status IN ('complete', 'exported')"
+        . " AND ((orders.refunded_amount > 0 AND orders.refunded_amount <= " . $received . ") OR orders.total > " . $received
+        . ($returned ? " + " . pg_order_erp_returned_amount_sql() : '') . "))))";
 }
 
 /**
@@ -241,7 +252,7 @@ function pg_order_part_payment_question(array $order, $part, $cod_on = null)
         ));
     }
 
-    if (!is_array($part) || ($part['state'] !== 'waiting')) {
+    if (!is_array($part) || ($part['state'] !== 'waiting') || ($part['left'] <= 0)) {
         return '';
     }
 
@@ -264,7 +275,7 @@ function pg_order_part_payment_question(array $order, $part, $cod_on = null)
  */
 function pg_order_part_payment_notice($part, $money = null)
 {
-    if (!is_array($part) || ($part['state'] !== 'waiting')) {
+    if (!is_array($part) || ($part['state'] !== 'waiting') || ($part['left'] <= 0)) {
         return '';
     }
 

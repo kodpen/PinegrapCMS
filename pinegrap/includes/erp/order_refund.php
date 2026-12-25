@@ -601,6 +601,57 @@ function erp_order_refund_rest($source, $quantities)
 }
 
 /**
+ * What pieces of an order come to on its issued invoice, with everything its
+ * return invoices took off already. A piece a return invoice carries is not
+ * counted again; shipping counts only where one gives it back.
+ *
+ * @param array|null $source from erp_order_refund_lines()
+ * @param array|null $map    order item id => invoice line id (pg_return_erp_line_map())
+ * @param array      $pieces order item id => quantity given back in all
+ * @return int|null  minor units; null when the lines are not known
+ */
+function erp_order_refund_value($source, $map, array $pieces)
+{
+    if (!is_array($source) || ($source['source'] !== 'invoice') || ($map === null)) {
+        return null;
+    }
+
+    $given = array_column($source['lines'], 'returned_qty', 'id');
+    $wanted = array();
+
+    foreach ($pieces as $item_id => $count) {
+        if (!isset($map[$item_id])) {
+            return null;
+        }
+
+        $wanted[(int) $map[$item_id]] = (float) $count;
+    }
+
+    $lines = erp_returnable_lines((int) $source['invoice_id']);
+    $rest = array();
+
+    foreach ($lines as $line) {
+        $id = (int) $line['id'];
+        // What a refund by lines noted counts as back too.
+        $back = min((float) $line['quantity'], max($wanted[$id] ?? 0, (float) ($given[$id] ?? 0)));
+
+        if ($back > (float) $line['returned_qty'] + 0.00001) {
+            $rest[$id] = $back - (float) $line['returned_qty'];
+        }
+    }
+
+    $returned = erp_invoice_returned_total((int) $source['invoice_id']);
+
+    if (!$rest) {
+        return $returned;
+    }
+
+    $built = erp_order_refund_amount(array('lines' => $lines) + $source, $rest);
+
+    return ($built['error'] === '') ? $returned + (int) $built['amount'] : null;
+}
+
+/**
  * The body of the card refund dialog: the lines, a quantity box on each, and
  * the total as the boxes change - each line priced alone at once
  * (erp_order_refund_line_prices()), then the server's figures for the whole
