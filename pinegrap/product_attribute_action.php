@@ -275,7 +275,7 @@ switch ($action) {
             'label'   => $label,
             'options' => $output_options,
             'html'    => pg_pb_render_attribute_card(
-                array('id' => $attribute_id, 'name' => $name, 'options' => $output_options),
+                array('id' => $attribute_id, 'name' => $name, 'label' => $label, 'options' => $output_options),
                 $selected_ids,
                 0),
         ));

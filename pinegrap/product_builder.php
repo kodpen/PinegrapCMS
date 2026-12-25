@@ -3168,8 +3168,8 @@ function pg_pb_render_preview($show_summary = TRUE)
  * the operator's actual question here is "which of these does this product come
  * in", which reads better as a set of pills that light up.
  *
- * The JS reads data-attr-id / data-attr-name off the rows and the value /
- * data-label off each input; the markup around them is free to change.
+ * The JS reads data-attr-id / data-attr-name / data-attr-title off the rows and
+ * the value / data-label off each input; the markup around them is free to change.
  *
  * @param array $selected_option_ids option ids to tick
  * @param array $default_option_ids  attribute_id => option_id
@@ -3249,7 +3249,7 @@ function pg_pb_render_option_chip($option, $checked = FALSE)
  * a newly created attribute rather than asking the browser to rebuild this
  * markup from JSON.
  *
- * @param array $attribute          id, name, options[]
+ * @param array $attribute          id, name (the panel's), label (the shoppers'), options[]
  * @param array $selected_option_ids
  * @param int   $default_option_id
  * @return string
@@ -3270,7 +3270,7 @@ function pg_pb_render_attribute_card($attribute, $selected_option_ids = array(),
     }
 
     return
-        '<div class="pg-pb-attribute card mb-3" data-attr-id="' . h($attribute['id']) . '" data-attr-name="' . h($attribute['name']) . '">
+        '<div class="pg-pb-attribute card mb-3" data-attr-id="' . h($attribute['id']) . '" data-attr-name="' . h($attribute['name']) . '" data-attr-title="' . h(pg_product_attribute_title($attribute['label'] ?? '', $attribute['name'])) . '">
             <div class="card-body py-3 px-5">
 
                 <div class="d-flex align-items-center gap-3 mb-3">

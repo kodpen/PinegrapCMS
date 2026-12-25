@@ -975,17 +975,26 @@ function pg_return_stock_texts(array $done, $written = true)
 
 /**
  * Where a line's units stand, in words, for the screen and the audit trail.
- * Plain text, '' while nobody has said.
+ * Plain text, '' while nobody has said. The reason stands beside the units
+ * that are not fit for sale, never beside a set's part that is.
  *
- * @param array $line pg_return_stock_lines()
+ * @param array  $line   pg_return_stock_lines()
+ * @param string $reason the reason of units that went nowhere, which no
+ *                       stock move carries
  * @return string
  */
-function pg_return_stock_line_text(array $line)
+function pg_return_stock_line_text(array $line, $reason = '')
 {
     if ($line['fit_quantity'] === null) {
         return '';
     }
 
+    if ($line['unfit_location_id']) {
+        $reason = $line['reason'];
+    }
+
+    $beside = ((string) $reason !== '') ? ' (' . $reason . ')' : '';
+    $told = false;
     $texts = array();
 
     foreach ($line['parts'] as $part) {
@@ -1006,13 +1015,15 @@ function pg_return_stock_line_text(array $line)
                 } elseif ($kind === 'fit') {
                     $words[] = lang(array('string' => '{var:1} for sale at {var:2}', 'vars' => $vars));
                 } else {
-                    $words[] = lang(array('string' => '{var:1} not for sale at {var:2}', 'vars' => $vars));
+                    $words[] = lang(array('string' => '{var:1} not for sale at {var:2}', 'vars' => $vars)) . $beside;
+                    $told = true;
                 }
             }
         }
 
         if (($in < $part['units']) && ($line['state'] !== 'final')) {
-            $words[] = lang(array('string' => '{var:1} not fit for sale, in no stock', 'vars' => array($part['units'] - $in)));
+            $words[] = lang(array('string' => '{var:1} not fit for sale, in no stock', 'vars' => array($part['units'] - $in))) . $beside;
+            $told = true;
         }
 
         if ($words) {
@@ -1022,9 +1033,10 @@ function pg_return_stock_line_text(array $line)
 
     if ($line['state'] === 'final') {
         $texts = array(lang(array('string' => '{var:1} of {var:2} sets complete and for sale', 'vars' => array($line['fit_quantity'], $line['quantity']))));
+        $told = false;
     }
 
-    return implode('; ', $texts) . (($line['reason'] !== '') && $line['unfit_location_id'] ? ' (' . $line['reason'] . ')' : '');
+    return implode('; ', $texts) . ($told ? '' : $beside);
 }
 
 /**
@@ -1040,11 +1052,11 @@ function pg_return_stock_audit(array $lines, array $targets = array())
     $texts = array();
 
     foreach ($lines as $id => $line) {
-        $text = pg_return_stock_line_text($line);
-        $reason = isset($targets[$id]['reason']) ? $targets[$id]['reason'] : '';
+        $reason = (isset($targets[$id]['reason']) && ($line['fit_quantity'] < $line['quantity'])) ? $targets[$id]['reason'] : '';
+        $text = pg_return_stock_line_text($line, $reason);
 
         if ($text !== '') {
-            $texts[$id] = $text . ((($reason !== '') && !$line['unfit_location_id'] && ($line['fit_quantity'] < $line['quantity'])) ? ' (' . $reason . ')' : '');
+            $texts[$id] = $text;
         }
     }
 
