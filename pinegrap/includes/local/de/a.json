@@ -7391,7 +7391,6 @@
     "An agent": "Ein Agent",
     "An agent added here is woken by this discussion's messages as you choose. The channel's agents answer here only when named.": "Ein hier hinzugefügter Agent wird von den Nachrichten dieser Diskussion nach Ihrer Wahl geweckt. Die Agenten des Kanals antworten hier nur, wenn sie genannt werden.",
     "An agent added here is woken in this channel by the rule you choose. Adding it changes only when it wakes, never what it may read.": "Ein hier hinzugefügter Agent wird in diesem Kanal nach der von Ihnen gewählten Regel geweckt. Das Hinzufügen ändert nur, wann er aufwacht, nie, was er lesen darf.",
-    "An agent answers as itself in Workspace channels when its @handle is called. It signs in with this application's key and secret.": "Ein Agent antwortet in Arbeitsbereich-Kanälen als er selbst, wenn sein @handle aufgerufen wird. Er meldet sich mit dem Schlüssel und Secret dieser Anwendung an.",
     "An agent answers in Workspace channels: switch the Workspace on first.": "Ein Agent antwortet in Arbeitsbereich-Kanälen: Schalten Sie zuerst den Arbeitsbereich ein.",
     "An agent answers in the channels it is added to when someone writes its @handle.": "Ein Agent antwortet in den Kanälen, denen er hinzugefügt ist, wenn jemand sein @handle schreibt.",
     "An agent calls you to arrange the visit, then measures and photographs the rooms.": "Ein Makler ruft Sie an, um den Besuch zu vereinbaren, und vermisst und fotografiert dann die Räume.",

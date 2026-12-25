@@ -421,7 +421,6 @@
     "Give it as store credit, with a {var:1}% bonus": "Als Shop-Guthaben gewähren, mit {var:1}% Bonus",
     "Give it as store credit: the customer's account gets {var:1}": "Als Shop-Guthaben gewähren: Das Konto des Kunden erhält {var:1}",
     "Give it at least two values.": "Geben Sie mindestens zwei Werte an.",
-    "Give it to the AI session with PINEGRAP_KEY and PINEGRAP_SECRET; it reads its instructions from the site.": "Geben Sie es der KI-Sitzung mit PINEGRAP_KEY und PINEGRAP_SECRET; sie liest ihre Anweisungen von der Website.",
     "Give it to {var:1}": "An {var:1} geben",
     "Give it to: {var:1}": "Geben an: {var:1}",
     "Give medicines and keep the records": "Medikamente verabreichen und die Aufzeichnungen führen",

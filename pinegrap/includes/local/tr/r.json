@@ -1835,6 +1835,7 @@
     "Reports nobody has dealt with yet, the oldest first.": "Henüz kimsenin ilgilenmediği şikâyetler, en eskiler önce.",
     "Reports on cities and people around the world.": "Dünyanın dört bir yanındaki şehirlerden ve insanlardan haber yapıyor.",
     "Reports that write themselves": "Kendi kendini yazan raporlar",
+    "Repositories": "Depolar",
     "Repositories, issues and pull requests on GitHub, with a personal access token.": "Kişisel erişim jetonuyla GitHub'daki depolar, iş kayıtları ve çekme istekleri.",
     "Repository": "Depo",
     "Repository events into a channel": "Depo olayları bir kanala",
