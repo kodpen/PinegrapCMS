@@ -531,8 +531,10 @@ $brief_widgets = array(
                                         $brief_detail_line(lang('Files'), 'text-break', lang('Files'), array(
                                             $span('brief.pdf', 'pg-field-value d-none', lang('Value'), $bind('files')),
                                             $link('brief.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-                                                '_bindings' => array('href' => 'files', 'text' => 'files'))),
+                                                '_bindings' => array('href' => 'files', 'text' => 'files__file_name'))),
                                         ), true),
+                                        $brief_detail_line(lang('Email'), 'text-break', lang('Email'), $brief_bound('jane.cooper@example.com', 'email')),
+                                        $brief_detail_line(lang('Phone'), '', lang('Phone'), $brief_bound('+90 555 000 00 00', 'phone')),
                                         $brief_detail_line(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $brief_bound('ABC123', 'reference_code'))
                                     )),
                                 )),
@@ -599,6 +601,7 @@ $brief_widgets = array(
                 $mail_line(lang('Phone'), array($span('+90 555 000 00 00', '', lang('Phone'), $bind('phone')))),
                 $mail_line(lang('What should the new site do?'), array($span($sample_goals, '', lang('Text'), $bind('goals')))),
                 $mail_line(lang('Sites you like'), array($span($sample_references, '', lang('Text'), $bind('reference_sites')))),
+                $mail_line(lang('Files'), array($span('brief.pdf', '', lang('Value'), $bind('files__file_name')))),
             ), lang('Client')),
             $mail_button(lang('Open the brief'), '{{page:brief_view}}?r=^^reference_code^^'),
             $el('p', 'small text-body-secondary mt-4 mb-0', lang('Reference'), array(

@@ -797,6 +797,7 @@ function bs6_site_functions()
 		'includes/fn/booking_deposit_pay.php' => array('pg_booking_pay_html'),
 		'includes/fn/completed_order_line.php' => array('pg_completed_order_line_html'),
 		'includes/fn/customer_order_cancel.php' => array('pg_customer_order_cancel_block', 'pg_customer_order_cancel_html'),
+		'includes/fn/confirm_address.php' => array('pg_confirm_address_block'),
 		'includes/fn/custom_form.php' => array('pg_cf_validation_script', 'pg_cf_article_suggest_script'),
 		'includes/fn/custom_form_steps.php' => array('_pg_cf_steps_progress_html', '_pg_cf_steps_nav_html', 'pg_cf_steps_script'),
 		'includes/fn/design_themes.php' => array('pg_design_looks'),

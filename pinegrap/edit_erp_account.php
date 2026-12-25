@@ -286,6 +286,15 @@ if (!$_POST) {
     </form>';
     }
 
+    // The same for a person's postal address; its button only fills the form.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_account_postal.php');
+    $output_postal = pg_erp_account_postal_html(pg_erp_account_postal($account_id), pg_erp_account_address_may_use($user), 'erp_account_form');
+
+    if ($output_postal !== '') {
+        $output_address .= '
+    <div class="' . (($output_address !== '') ? 'mt-5' : 'mt-7') . '">' . $output_postal . '</div>';
+    }
+
     // The record this screen shows, named to the top bar's "Ask the assistant".
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
     pg_assistant_panel_subject('erp_account', $account_id);

@@ -91,6 +91,9 @@ foreach ($page['entries'] as $entry) {
             . '<span class="text-break">' . $link . '</span>'
             . (((int) $row['amount'] !== 0) ? '<span class="fg-secondary">' . h(erp_money_out_currency((int) $row['amount'], (string) $row['currency'])) . '</span>' : '')
             . '</div>';
+
+        $note = erp_audit_event_note($row);
+        $records .= ($note !== '') ? '<div class="text-break" dir="auto">' . nl2br(h($note)) . '</div>' : '';
     }
 
     $kind = erp_audit_actor_kind($first);

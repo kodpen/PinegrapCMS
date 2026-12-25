@@ -254,6 +254,12 @@ if ((int) $report['uncosted_lines'] > 0) {
         'vars' => (int) $report['uncosted_lines'],
     ))) . ' <a href="erp_stock.php">' . lang('Stock and cost') . '</a>';
 }
+if ((int) $report['zero_cost_lines'] > 0) {
+    $notes[] = h(lang(array(
+        'string' => 'Services and digital products without a cost count as costing 0: {var:1} line(s) in this period.',
+        'vars' => (int) $report['zero_cost_lines'],
+    )));
+}
 if ($report['orders']['included'] && ((int) $report['orders']['count'] > 0)) {
     $notes[] = h(lang(array(
         'string' => '{var:1} completed order(s) without an invoice are counted as sales, by their order date; their goods are costed at the average cost today.',

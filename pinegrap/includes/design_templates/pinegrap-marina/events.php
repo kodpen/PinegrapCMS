@@ -518,6 +518,8 @@ $event_widgets = array(
                 $mn_detail(lang('Sail number or class'), '', lang('Sail number or class'), $mn_bound('TUR 1234', 'sail_number')),
                 $mn_detail(lang('Crew'), '', lang('Crew'), $mn_bound('4', 'crew')),
                 $mn_detail(lang('Skipper'), '', lang('Skipper'), $mn_person(), true),
+                $mn_detail(lang('Email'), 'text-break', lang('Email'), $mn_bound('jane.cooper@example.com', 'email')),
+                $mn_detail(lang('Phone'), '', lang('Phone'), $mn_bound('+90 555 000 00 00', 'phone')),
                 $mn_detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $mn_bound('ABC123', 'reference_code'))
             ),
             'words_label'     => lang('Notes'),

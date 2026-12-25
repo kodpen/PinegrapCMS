@@ -213,6 +213,9 @@ function test_product_insights_margin_fold()
 	// No product cost known, or no revenue: left out.
 	pg_assert_same(null, pg_product_insights_margin_fold(array(array('revenue' => 1000, 'net' => 1000, 'cost_product' => 0, 'state' => 'incomplete'))));
 	pg_assert_same(null, pg_product_insights_margin_fold(array()));
+
+	// A service without a cost: 0 is its cost.
+	pg_assert_same(array('margin' => 97.0, 'state' => 'final'), pg_product_insights_margin_fold(array(array('revenue' => 1000, 'net' => 970, 'cost_product' => 0, 'state' => 'final'))));
 }
 
 function test_product_insights_figures()

@@ -223,12 +223,13 @@ $mail_new_account = function () use ($el, $span, $link, $bind, $show_when, $mail
     ), array_merge($mail_style('border-top:1px solid #e5e7eb;padding-top:16px'), $show_when('has_new_account')));
 };
 // The sender's lines of the staff e-mail.
-$mail_sender = function () use ($mail_box, $mail_line, $span, $bind, $visitor_name, $sample_school, $sample_access, $sample_visit_notes) {
+$mail_sender = function () use ($mail_box, $mail_line, $span, $bind, $visitor_name, $sample_school, $sample_access, $sample_visit_notes, $contact_choices) {
     return $mail_box(array(
         $mail_line(lang('Name'), $visitor_name()),
         $mail_line(lang('School or group'), array($span($sample_school, '', lang('School or group'), $bind('organisation')))),
         $mail_line(lang('Email'), array($span('jane.cooper@example.com', '', lang('Email'), $bind('email')))),
         $mail_line(lang('Phone'), array($span('+90 555 000 00 00', '', lang('Phone'), $bind('phone')))),
+        $mail_line(lang('Reply by'), array($span($contact_choices[0][1], '', lang('Reply by'), $bind('reply_by')))),
         $mail_line(lang('Accessibility needs'), array($span($sample_access, '', lang('Accessibility needs'), $bind('accessibility')))),
         $mail_line(lang('Notes'), array($span($sample_visit_notes, '', lang('Notes'), $bind('notes')))),
     ), lang('Sender'));
@@ -514,6 +515,9 @@ $visit_widgets = array(
                                         $detail(lang('Show wanted'), 'pg-hide-if-empty', lang('Show wanted'), $bound($sample_show, 'show_wanted')),
                                         $detail(lang('School or group'), 'pg-hide-if-empty', lang('School or group'), $bound($sample_school, 'organisation')),
                                         $detail(lang('Name'), '', lang('Name'), $visitor_name(), true),
+                                        $detail(lang('Reply by'), '', lang('Reply by'), $bound($contact_choices[0][1], 'reply_by')),
+                                        $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                                        $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                                         $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
                                     )),
                                 )),
