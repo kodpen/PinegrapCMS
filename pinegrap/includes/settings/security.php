@@ -376,8 +376,7 @@ $security_parts['deletion'] = array('html' => $security_card('pgset-deletion', l
                     <input type="hidden" name="mass_deletion_card" value="1">' . ($deletion_assistants ? '
                     <input type="hidden" name="ws_bulk_card" value="1">' : '')
     . $security_switch('mass_deletion', 'mass_deletion', $mass_deletion_checked !== '', lang('Delete everything a filter matches'),
-        lang('On, Contacts and Submitted Forms can delete everything their filters match, and whoever opens the Site Log, the Performance Log, the Firewall Log or the 404 Log can clear it.') . ' '
-        . lang('Off, the rows ticked in a list can still be deleted together, administrators can still clear the last three logs, and nobody can clear the Site Log.'))
+        lang('On, Contacts and Submitted Forms have a button that deletes everything their filters match, and everyone who can open the Site, Performance, Firewall or 404 Log can empty it. Off, contacts and forms are deleted one by one or by selecting them. The Performance, Firewall and 404 logs can then be emptied by administrators only, and the Site Log by nobody.'))
     . ($deletion_assistants
         ? $security_switch('ws_bulk_delete', 'ws_bulk_delete', $deletion_bulk, lang('The assistants may propose deleting records in bulk'),
             lang('On, Pinegrap AI and Claude may propose one change that deletes many records; the person who asked applies it with their own rights.') . ' '

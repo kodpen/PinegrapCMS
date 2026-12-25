@@ -266,8 +266,7 @@ function test_settings_deletion_gates_help_follows_the_readers()
 {
 	$pane = settings_deletion_gates_test_source('includes/settings/security.php');
 
-	pg_assert_contains("lang('On, Contacts and Submitted Forms can delete everything their filters match, and whoever opens the Site Log, the Performance Log, the Firewall Log or the 404 Log can clear it.')", $pane, 'on');
-	pg_assert_contains("lang('Off, the rows ticked in a list can still be deleted together, administrators can still clear the last three logs, and nobody can clear the Site Log.')", $pane, 'off');
+	pg_assert_contains("lang('On, Contacts and Submitted Forms have a button that deletes everything their filters match, and everyone who can open the Site, Performance, Firewall or 404 Log can empty it. Off, contacts and forms are deleted one by one or by selecting them. The Performance, Firewall and 404 logs can then be emptied by administrators only, and the Site Log by nobody.')", $pane, 'on and off');
 	pg_assert_true(pg_log_clear_allowed(false, 0), 'administrators clear the three logs with the switch off');
 	pg_assert_contains("isset(\$_POST['delete_all_site_logs']) && (MASS_DELETION === true)", settings_deletion_gates_test_source('view_log.php'), 'the Site Log asks for the switch alone');
 

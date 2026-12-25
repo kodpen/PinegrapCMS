@@ -16,7 +16,7 @@ module: security_settings_fold
 
 ## What does "Delete everything a filter matches" open, and what does it not stop?
 - On: Contacts and Submitted Forms delete everything their filters match, and whoever opens the Site Log, the Performance Log, the Firewall Log or the 404 Log can clear it.
-- Off: rows ticked in a list are still deleted together; administrators still clear the last three logs (`pg_log_clear_allowed()`); nobody clears the Site Log, which reads `MASS_DELETION` itself.
+- Off: rows ticked in a list are still deleted together, and one by one; administrators still clear the last three logs (`pg_log_clear_allowed()`); nobody clears the Site Log, which reads `MASS_DELETION` itself. (confirmed 2, 2026-12-25)
 
 ## What does the row's line say?
 - Off: "Only selected items in lists", short because the line has 140 to 194 px at 390 px.
