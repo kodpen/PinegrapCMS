@@ -1746,6 +1746,7 @@ function pg_privacy_erase_scope(array $found)
     // the shared walk-in account of counter sales.
     if (pg_schema_has('erp_accounts', 'is_person')) {
         $linked = _pg_privacy_export_column(array_values($found['contacts']), 'erp_account_id');
+        $mine = pg_privacy_erase_where(array('contact_id' => 'contact_ids', 'billing_email_address' => 'emails'), $scope, 'orders');
 
         if ($scope['order_ids'] && ($mine !== '') && pg_schema_has('orders', 'erp_account_id')) {
             $linked = array_merge($linked, db_values("SELECT DISTINCT erp_account_id FROM orders WHERE " . _pg_privacy_export_in('id', $scope['order_ids']) . " AND " . $mine));
