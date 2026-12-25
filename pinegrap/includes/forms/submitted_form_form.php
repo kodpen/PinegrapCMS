@@ -866,10 +866,15 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                     break;
                 }
 
+                // How a length of time is written, under its box.
+                $duration_unit = pg_duration_unit($coll_kind['kind']);
+                $duration_hint = ($duration_unit !== '') ? '<div class="form-text" id="' . h($field['id']) . '_hint">' . h(pg_duration_hint($duration_unit)) . '</div>' : '';
+
                 $output_fields .=
                     '<div class="col-12 md:col-6 lg:col-4 my-3 ' . $row_class . '">
                         ' . pg_ai_write_label_row('<label class="form-label" for="' . h($field['id']) . '">' . h($field['label']) . '</label>', pg_ai_write_form_button($user, $page_id, $field['id'])) . '
-                        ' . $liveform->output_field(array_merge(array('type'=>'text', 'name'=>$field['id'], 'id'=>$field['id'], 'value'=>$start_value, 'size'=>$field['size'], 'class'=>'form-control', 'maxlength'=>$field['maxlength']), pg_submitted_form_email_attrs($field['type']), pg_coll_input_attrs($coll_kind['kind'], $field['type']))) . '
+                        ' . $liveform->output_field(array_merge(array('type'=>'text', 'name'=>$field['id'], 'id'=>$field['id'], 'value'=>$start_value, 'size'=>$field['size'], 'class'=>'form-control', 'maxlength'=>$field['maxlength']), pg_submitted_form_email_attrs($field['type']), pg_coll_input_attrs($coll_kind['kind'], $field['type']), $duration_hint ? array('aria-describedby' => $field['id'] . '_hint') : array())) . '
+                        ' . $duration_hint . '
                         ' . $field_required . '
                     </div>';
                 break;
@@ -1559,7 +1564,8 @@ function pg_submitted_form_check_field($liveform, $field, $page_id, $pretty_urls
  * @param object $liveform
  * @param array $field  form_fields row: id, label, type, wysiwyg, maxlength,
  *                      validation_regex, validation_message
- * @param array $kinds  pg_coll_field_kinds() of the custom form's page
+ * @param array $kinds  pg_coll_field_kinds() of the custom form's page, a
+ *                      reference with its choices (pg_reference_visitor_kinds())
  * @param array $option_values  the field's form_field_options values
  * @param array $stored  the field's stored form_data values, in order
  */
@@ -1584,8 +1590,13 @@ function pg_submitted_form_check_site_rules($liveform, $field, $kinds, $option_v
     }
 
     // A field whose choices are records, products or pages is held by
-    // pg_coll_check_field() instead, as on the site.
+    // pg_coll_check_field() instead, as on the site: a reference to the
+    // choices its kind carries.
     $kind = isset($kinds[(int) $field['id']]) ? $kinds[(int) $field['id']]['kind'] : '';
+
+    if (($error === null) && isset($kinds[(int) $field['id']]['options'])) {
+        pg_coll_check_field($liveform, $field, $kinds);
+    }
 
     if (($error === null) && ($option_values !== array()) && !in_array($kind, array('reference', 'product', 'page'), true)) {
         $error = pg_cf_option_value_error($field, $value, array_merge($option_values, $kept));

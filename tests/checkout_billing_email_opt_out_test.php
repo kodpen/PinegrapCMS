@@ -88,7 +88,7 @@ function test_checkout_refusal_is_the_addresss()
 function test_checkout_layout_draws_the_opt_in_box()
 {
 	$draws = function ($html) {
-		return function_exists('pg_checkout_layout_asks_opt_in') ? pg_checkout_layout_asks_opt_in($html) : null;
+		return function_exists('pg_layout_asks_opt_in') ? pg_layout_asks_opt_in($html) : null;
 	};
 
 	pg_assert_same(true, $draws('<label><input type="checkbox" name="opt_in" value="1"> News</label>'), 'the shipped box');
@@ -107,7 +107,7 @@ function test_checkout_opt_in_marker_follows_the_layout()
 {
 	$marker = '<input type="hidden" name="opt_in_displayed" value="true">';
 	$mark = function ($html) {
-		return function_exists('pg_checkout_opt_in_marker') ? pg_checkout_opt_in_marker($html) : null;
+		return function_exists('pg_layout_opt_in_marker') ? pg_layout_opt_in_marker($html) : null;
 	};
 
 	pg_assert_same('<form><input type="checkbox" name="opt_in">' . $marker . '</form>', $mark('<form><input type="checkbox" name="opt_in">' . $marker . '</form>'), 'drawn');
@@ -117,6 +117,6 @@ function test_checkout_opt_in_marker_follows_the_layout()
 	// After the form's values are filled in: they hold the last post's marker.
 	foreach (array('get_billing_information.php' => '$output', 'get_express_order.php' => '$content') as $file => $name) {
 		$source = (string) preg_replace('/\s+/', ' ', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file));
-		pg_assert_contains($name . ' = pg_checkout_opt_in_marker($form->prepare(' . $name . '));', $source, $file);
+		pg_assert_contains($name . ' = pg_layout_opt_in_marker($form->prepare(' . $name . '));', $source, $file);
 	}
 }

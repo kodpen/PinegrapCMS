@@ -263,6 +263,7 @@ function pg_sw_list_order_sources()
                 array('__return_item_gift_card', lang('Gift card (1 or empty)')),
                 array('__return_item_qty_label', lang('Label of the quantity box')),
                 array('__return_item_qty', lang('Quantity entered')),
+                array('__return_item_qty_invalid', lang('Error class of the quantity box')),
             ),
         ),
         'account.orders' => array(
@@ -460,17 +461,6 @@ function pg_sw_list_order_sources()
     );
 }
 
-// "zip city state" of an address row, a state named like its city written
-// once, as the order view writes it.
-function _pg_sw_list_order_city_line($zip, $city, $state, $district = '')
-{
-    $state = pg_order_view_same_place($state, $city) ? '' : trim((string)$state);
-    // The district before the city, left out when it repeats the city, as
-    // the panel's order screen prints it.
-    $district = pg_order_view_district($district, $city);
-    return implode(' ', array_filter(array(trim((string)$zip), $district, trim((string)$city), $state)));
-}
-
 // The allow-listed values (pg_sw_entity_fields($entity)) a row of the
 // order's lists carries beside its own tokens, as array(token, label), a
 // yes/no value with 'cond' after (a condition reads it, never a text
@@ -541,12 +531,8 @@ function pg_sw_list_order_entity_tokens($entity)
 function pg_sw_list_order_shipment_row($st, $arrival)
 {
     $g = function ($k) use ($st) { return isset($st[$k]) ? (string)$st[$k] : ''; };
-    $name = implode(' ', array_filter(array(trim($g('first_name')), trim($g('last_name')))));
-    $full = implode(', ', array_filter(array(
-        $name, $g('company'), $g('address_1'), $g('address_2'),
-        _pg_sw_list_order_city_line($g('zip_code'), $g('city'), $g('state'), $g('district')),
-        isset($st['country_label']) ? (string)$st['country_label'] : $g('country'),
-    )));
+    $name = pg_person_name($g('first_name'), $g('last_name'), $g('country'));
+    $full = implode(', ', pg_address_lines(array('name' => $name) + $st));
     $date = $g('arrival_date');
     return array(
         '__ship_to_key'           => (string)(isset($st['id']) ? (int)$st['id'] : 0),
@@ -570,20 +556,18 @@ function pg_sw_list_order_shipment_row($st, $arrival)
     ));
 }
 
-// An item's shipping address on one line (__item_ship_to): name, first
-// address line, the city line as the recipient's address writes it, the
-// country. $r: the order view's item query row (st_first_name, st_last_name,
+// An item's shipping address on one line (__item_ship_to), in the order of
+// its country, without the second address line and the company. $r: the order view's item query row (st_first_name, st_last_name,
 // st_address_1, st_city, st_state, st_zip, st_district, st_country and
 // st_country_label, the name the caller gave it). '' without a recipient.
 function pg_sw_list_order_item_ship_to($r)
 {
     $g = function ($k) use ($r) { return isset($r[$k]) ? (string)$r[$k] : ''; };
-    return implode(', ', array_filter(array(
-        trim($g('st_first_name') . ' ' . $g('st_last_name')),
-        trim($g('st_address_1')),
-        _pg_sw_list_order_city_line($g('st_zip'), $g('st_city'), $g('st_state'), $g('st_district')),
-        isset($r['st_country_label']) ? trim((string)$r['st_country_label']) : trim($g('st_country')),
-    ), 'strlen'));
+    return implode(', ', pg_address_lines(array(
+        'first_name' => $g('st_first_name'), 'last_name' => $g('st_last_name'), 'address_1' => $g('st_address_1'),
+        'district' => $g('st_district'), 'city' => $g('st_city'), 'state' => $g('st_state'), 'zip_code' => $g('st_zip'),
+        'country' => $g('st_country'), 'country_label' => $r['st_country_label'] ?? $g('st_country'),
+    )));
 }
 
 // One item's row from the order view's item (its $items entry), raw: the
@@ -675,13 +659,17 @@ function pg_sw_order_returned_step($name, $date)
     );
 }
 
-// A recipient's ship_tos row whose parcels all come back: without the days
-// it was to arrive, which the order view would name as a delivery to come.
-// Pure.
-function pg_sw_order_returned_recipient($ship_to)
+// A recipient's ship_tos row with the days that are true now. While something
+// is on its way or left to ship ($address, as pg_shipment_timeline_steps()
+// takes one) arrival_date stays, "Estimated delivery date"; after that no
+// estimate is left. delivery_date, stored as the checkout's estimate, becomes
+// the day the last parcel arrived, "Delivered date", or ''. Pure.
+function pg_sw_order_recipient_days($ship_to, $address)
 {
-    foreach (array('arrival_date', 'delivery_date') as $column) {
-        if (isset($ship_to[$column])) $ship_to[$column] = '';
+    $progress = pg_shipment_address_progress($address);
+    if (isset($ship_to['arrival_date']) && !$progress['waits']) $ship_to['arrival_date'] = '';
+    if (isset($ship_to['delivery_date'])) {
+        $ship_to['delivery_date'] = (!$progress['waits'] && $progress['last'] > 0) ? date('Y-m-d', $progress['last']) : '';
     }
     return $ship_to;
 }
@@ -924,7 +912,9 @@ function pg_sw_list_account_credit_rows($account_id, $cards)
 // values of one field joined with ", ", rich text filtered, the rest
 // prepared for HTML; an information field gives its label and text (an
 // empty one nothing). A File Upload answer's row may carry file_html
-// (pg_pfu_order_answer_html()), drawn in place of its text.
+// (pg_pfu_order_answer_html()), drawn in place of its text. A line of more
+// pieces than forms says so in an information field of the last form, as a
+// custom layout does (pg_product_form_reviews_with_pieces_without()).
 function pg_sw_list_order_item_form_rows($item, $fields, $data)
 {
     $out = array('order.item_forms' => array(), 'order.item_form_fields' => array());
@@ -972,6 +962,8 @@ function pg_sw_list_order_item_form_rows($item, $fields, $data)
                 : prepare_form_data_for_output($value, $type, true));
             $rows[] = array('__field_label' => $label, '__field_value_html' => (string)$html, '__field_info_html' => '', '__field_is_info' => '');
         }
+        $without = ($q === $count) ? pg_product_form_pieces_without_html($item['form_quantity_type'] ?? '', $item['qty'] ?? 1, $count) : '';
+        if ($without !== '') $rows[] = array('__field_label' => '', '__field_value_html' => '', '__field_info_html' => $without, '__field_is_info' => '1');
         if ($rows) $out['order.item_form_fields'][$key] = $rows;
     }
     return $out;
@@ -983,7 +975,8 @@ function pg_sw_list_order_item_form_rows($item, $fields, $data)
 // recipient_email_address, message, delivery_date); $amount: one card's
 // amount as the order view prints it; $fmt_date formats a Y-m-d date. One
 // row per card filled in, numbered among the item's quantity (at most
-// 100); a card without a delivery date is delivered at once ("Immediate").
+// 100); a card without a delivery date is delivered at once ("Immediate"),
+// or as its delivery_word (pg_order_gift_card_delivery_word()) says.
 function pg_sw_list_order_item_gift_card_rows($item, $cards, $amount, $fmt_date)
 {
     $id  = isset($item['id']) ? (int)$item['id'] : 0;
@@ -998,6 +991,7 @@ function pg_sw_list_order_item_gift_card_rows($item, $cards, $amount, $fmt_date)
         if (!isset($by_q[$q])) continue;
         $c    = $by_q[$q];
         $date = isset($c['delivery_date']) ? (string)$c['delivery_date'] : '';
+        $word = (string)($c['delivery_word'] ?? (($date === '' || $date === '0000-00-00') ? lang('Immediate') : ''));
         $rows[] = array(
             '__gift_card_number'       => (string)$q,
             '__gift_card_count'        => (string)$count,
@@ -1005,7 +999,7 @@ function pg_sw_list_order_item_gift_card_rows($item, $cards, $amount, $fmt_date)
             '__gift_card_email'        => isset($c['recipient_email_address']) ? (string)$c['recipient_email_address'] : '',
             '__gift_card_from_name'    => isset($c['from_name']) ? (string)$c['from_name'] : '',
             '__gift_card_message_html' => nl2br(h(isset($c['message']) ? (string)$c['message'] : '')),
-            '__gift_card_delivery'     => ($date === '' || $date === '0000-00-00') ? lang('Immediate') : (string)call_user_func($fmt_date, $date),
+            '__gift_card_delivery'     => $word !== '' ? $word : (string)call_user_func($fmt_date, $date),
         );
     }
     return array('order.item_gift_cards' => $rows ? array($id => $rows) : array());
@@ -1060,6 +1054,7 @@ function pg_sw_list_order_item_parts_read(&$items, $wanted, $fmt_money, $fmt_dat
              WHERE order_item_id IN (" . implode(',', array_keys($card_items)) . ")
              ORDER BY quantity_number ASC"
         ) as $c) {
+            $c['delivery_word'] = pg_order_gift_card_delivery_word($c['order_item_id'], $c['delivery_date']);
             $gift_cards[(int)$c['order_item_id']][] = $c;
         }
     }
@@ -1132,6 +1127,7 @@ function pg_sw_list_order_return_form_rows($deliveries, $sent = array())
         foreach ((array)$delivery['lines'] as $line) {
             $left = max(0, (int)$line['returnable']);
             if ($left > 0) $any = true;
+            $box = pg_return_quantity_box(($mine && isset($sent['qty'][(int)$line['id']])) ? (string)$sent['qty'][(int)$line['id']] : null, $left);
             $lines[] = array(
                 '__return_item_id'        => (string)(int)$line['id'],
                 '__return_item_name'      => (string)$line['name'],
@@ -1139,7 +1135,8 @@ function pg_sw_list_order_return_form_rows($deliveries, $sent = array())
                 '__return_item_left'      => (string)$left,
                 '__return_item_gift_card' => !empty($line['gift_card']) ? '1' : '',
                 '__return_item_qty_label' => lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string)$line['name']))),
-                '__return_item_qty'       => ($mine && isset($sent['qty'][(int)$line['id']])) ? (string)$sent['qty'][(int)$line['id']] : '0',
+                '__return_item_qty'       => $box['value'],
+                '__return_item_qty_invalid' => $box['invalid'] ? 'is-invalid' : '',
             );
         }
         if (!$any) continue;

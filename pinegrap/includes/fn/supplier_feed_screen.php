@@ -1098,7 +1098,8 @@ function pg_supplier_feed_held_html($items, $feed_code)
 
 /**
  * The pull history drawer: the feed's last runs, each with its state, kind,
- * counts, the brake's or failure's reason and its first failed lines.
+ * counts, the brake's or failure's reason, where the products it took off sale
+ * go on being sold and its first failed lines.
  *
  * @param array $runs kind, status, started_at, records, changed, closed,
  *                    reopened, held, failed, detail
@@ -1121,6 +1122,7 @@ function pg_supplier_feed_runs_drawer_html($runs)
         )));
         $detail = json_decode((string) $run['detail'], true);
         $reason = pg_supplier_feed_detail_reason($run['detail']);
+        $still_sold = pg_supplier_feed_detail_still_sold($run['detail']);
         $lines = '';
 
         foreach (array_slice((is_array($detail) && isset($detail['failed']) && is_array($detail['failed'])) ? $detail['failed'] : array(), 0, 5) as $line) {
@@ -1132,6 +1134,7 @@ function pg_supplier_feed_runs_drawer_html($runs)
             . '<span class="pg-pill pg-tone-' . $state[0] . '">' . h($state[1]) . '</span></div>'
             . '<div class="pg-list-row-text">' . h(((int) $run['kind'] === 1) ? lang('By hand') : lang('Scheduled')) . ' · ' . h($counts) . '</div>'
             . (($reason !== '') ? '<div class="pg-list-row-text">' . h($reason) . '</div>' : '')
+            . (($still_sold !== '') ? '<div class="pg-list-row-text d-block">' . $still_sold . '</div>' : '')
             . (($lines !== '') ? '<div class="pg-gather">' . $lines . '</div>' : '')
             . '</div></div>';
     }

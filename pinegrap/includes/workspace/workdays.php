@@ -1471,6 +1471,16 @@ function ws_holidays_settings_post($viewer, $action, $liveform, $input, $after_s
 
             log_activity(lang(array('string' => 'workspace holiday ({var:1}) was added', 'vars' => trim((string) ($input['name'] ?? '')))), $username);
             $liveform->add_notice(lang(array('string' => 'The holiday was added: {var:1}.', 'vars' => h(trim((string) ($input['name'] ?? ''))))));
+
+            // Bookings already made on those days, when the person may see them.
+            // The sentence alone: the settings dialog draws a message as text.
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/leave_bookings.php');
+            $bookings = ws_leave_bookings_saved((int) $added['event_id'], $viewer);
+
+            if ($bookings !== null) {
+                $liveform->add_warning(h($bookings['text']));
+            }
+
             return;
 
         case 'holiday_remove':

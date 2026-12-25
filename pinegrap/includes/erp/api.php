@@ -157,7 +157,7 @@ function erp_webhook_events()
         'erp.quote.signed' => 'An ERP sales quote was signed by the customer on the screen (an ordinary electronic signature); it is accepted from then on. Also carries signer_name and signed_at',
         'erp.quote_template.saved' => 'An ERP sales quote template was saved, new or written over one of the same name. Carries id, name and scope (personal or site)',
         'erp.quote_template.deleted' => 'An ERP sales quote template was deleted. Carries id, name and scope (personal or site)',
-        'erp.stock_count.applied' => 'An ERP stock count was applied: the store\'s stock of every product on it was set to what was counted. Carries line_count and changed (the products whose stock moved)',
+        'erp.stock_count.applied' => 'An ERP stock count was applied: the store\'s stock of the products on it was set to what was counted, keeping what orders hold and what was sold or received after each product was counted. Carries line_count and changed (the products whose stock moved)',
         'erp.purchase_order.created' => 'An ERP purchase order to a supplier was written and took its number',
         'erp.purchase_order.changed' => 'An open or sent ERP purchase order was changed: its supplier, dates, lines, prices or total',
         'erp.purchase_order.sent' => 'An ERP purchase order went to the supplier (e-mailed, or marked sent by hand); only the first time',
@@ -496,7 +496,7 @@ function erp_api_routes()
             'handler' => 'erp_api_accounts_reconciliation',
             'returns' => 'ErpDocument',
             'summary' => 'A reconciliation letter as a PDF',
-            'description' => 'The account reconciliation letter (cari mutabakat mektubu) the panel produces: the balance as of a day, the movements of the period, the agree / disagree boxes. Nothing is written or sent; the letter is the ledger\'s reading on that day, base64 encoded in the answer for an integration that mails or files it. The panel\'s own screen can e-mail it directly.',
+            'description' => 'The account reconciliation letter (cari mutabakat mektubu) the panel produces: the balance as of a day, the movements of the period, the agree / disagree boxes. Nothing is written or sent; the letter is the ledger\'s reading on that day, base64 encoded in the answer for an integration that mails or files it. The panel\'s own screen can e-mail it directly. warnings names the parts whose letters (Japanese, Thai) the PDF shows as empty boxes.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'as_of', 'in' => 'query', 'type' => 'datetime', 'description' => 'The day the balance is stated for. Today when left out; a future day is not a statement and falls back to today.'),
@@ -591,7 +591,7 @@ function erp_api_routes()
             'handler' => 'erp_api_invoices_document',
             'returns' => 'ErpDocument',
             'summary' => 'The invoice as a PDF',
-            'description' => 'The printed document, the same file the panel downloads, base64 encoded inside the JSON answer. For an integration that mails the invoice to the customer or files it in a document store. It is the copy kept when the invoice was issued; a cancelled invoice prints with its cancellation mark. A draft has no document until it is issued and answers 404, and so does a purchase invoice: its document is the supplier\'s.',
+            'description' => 'The printed document, the same file the panel downloads, base64 encoded inside the JSON answer. For an integration that mails the invoice to the customer or files it in a document store. It is the copy kept when the invoice was issued; a cancelled invoice prints with its cancellation mark. A draft has no document until it is issued and answers 404, and so does a purchase invoice: its document is the supplier\'s. warnings names the parts whose letters (Japanese, Thai) the PDF shows as empty boxes.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -789,7 +789,7 @@ function erp_api_routes()
             'dry_run' => true,
             'returns' => array('invoice_id' => 'integer', 'to' => 'string[]', 'official' => 'boolean'),
             'summary' => 'E-mail an invoice',
-            'description' => 'Sends an issued sales invoice or return to the customer with its PDF attached - the official copy once GİB has accepted the e-document - from the store\'s address, and records it with the invoice the way the panel does. An e-mail cannot be called back: try it with X-Dry-Run first. A draft, a cancelled document or a purchase invoice answers 409 invoice_not_sendable. A send the mail server refuses answers 503 and is recorded as failed.',
+            'description' => 'Sends an issued sales invoice or return to the customer with its PDF attached - the official copy once GİB has accepted the e-document - from the store\'s address, and records it with the invoice the way the panel does. An e-mail cannot be called back: try it with X-Dry-Run first. A draft, a cancelled document or a purchase invoice answers 409 invoice_not_sendable. A send the mail server refuses answers 503 and is recorded as failed. warnings names the parts whose letters (Japanese, Thai) the PDF shows as empty boxes.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'to', 'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'Addresses, separated by commas. The account\'s invoice address, or its main address, when left out.'),
@@ -1066,7 +1066,7 @@ function erp_api_routes()
             'handler' => 'erp_api_waybills_document',
             'returns' => 'ErpDocument',
             'summary' => 'The delivery note as a PDF',
-            'description' => 'The printed note, the same file the panel downloads, base64 encoded inside the JSON answer. A cancelled note prints with its cancellation mark.',
+            'description' => 'The printed note, the same file the panel downloads, base64 encoded inside the JSON answer. A cancelled note prints with its cancellation mark. warnings names the parts whose letters (Japanese, Thai) the PDF shows as empty boxes.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -1368,7 +1368,7 @@ function erp_api_routes()
             'handler' => 'erp_api_quotes_document',
             'returns' => 'ErpDocument',
             'summary' => 'The quote as a PDF',
-            'description' => 'The printed quote in the store\'s invoice template, the same file the panel downloads and e-mails, base64 encoded inside the JSON answer. A signed quote carries its signature block.',
+            'description' => 'The printed quote in the store\'s invoice template, the same file the panel downloads and e-mails, base64 encoded inside the JSON answer. A signed quote carries its signature block. warnings names the parts whose letters (Japanese, Thai) the PDF shows as empty boxes.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -1461,7 +1461,7 @@ function erp_api_routes()
             'dry_run' => true,
             'returns' => array('quote_id' => 'integer', 'to' => 'string[]'),
             'summary' => 'E-mail a quote',
-            'description' => 'Sends the quote to the customer with its PDF attached, from the store\'s address, and records it with the quote the way the panel does. A rejected or cancelled quote answers 409 quote_not_sendable. An e-mail cannot be called back: try it with X-Dry-Run first. A send the mail server refuses answers 503 and is recorded as failed.',
+            'description' => 'Sends the quote to the customer with its PDF attached, from the store\'s address, and records it with the quote the way the panel does. A rejected or cancelled quote answers 409 quote_not_sendable. An e-mail cannot be called back: try it with X-Dry-Run first. A send the mail server refuses answers 503 and is recorded as failed. warnings names the parts whose letters (Japanese, Thai) the PDF shows as empty boxes.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'to', 'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'Addresses, separated by commas. The account\'s invoice address, or its main address, when left out.'),
@@ -1593,7 +1593,7 @@ function erp_api_routes()
             'handler' => 'erp_api_purchase_orders_document',
             'returns' => 'ErpDocument',
             'summary' => 'The purchase order as a PDF',
-            'description' => 'The printed order in the store\'s purchase order template, the same file the panel downloads and e-mails, base64 encoded inside the JSON answer.',
+            'description' => 'The printed order in the store\'s purchase order template, the same file the panel downloads and e-mails, base64 encoded inside the JSON answer. warnings names the parts whose letters (Japanese, Thai) the PDF shows as empty boxes.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -1687,7 +1687,7 @@ function erp_api_routes()
             'dry_run' => true,
             'returns' => array('purchase_order_id' => 'integer', 'to' => 'string[]'),
             'summary' => 'E-mail a purchase order',
-            'description' => 'Sends the order to the supplier with its PDF attached, from the store\'s address, records it with the order the way the panel does and marks the order sent. A cancelled order answers 409 purchase_order_not_sendable. An e-mail cannot be called back: try it with X-Dry-Run first. A send the mail server refuses answers 503 and is recorded as failed.',
+            'description' => 'Sends the order to the supplier with its PDF attached, from the store\'s address, records it with the order the way the panel does and marks the order sent. A cancelled order answers 409 purchase_order_not_sendable. An e-mail cannot be called back: try it with X-Dry-Run first. A send the mail server refuses answers 503 and is recorded as failed. warnings names the parts whose letters (Japanese, Thai) the PDF shows as empty boxes.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'to', 'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'Addresses, separated by commas. The account\'s invoice address, or its main address, when left out.'),
@@ -1859,7 +1859,7 @@ function erp_api_routes()
             'handler' => 'erp_api_stock_counts_list',
             'returns' => array('list' => 'ErpStockCount'),
             'summary' => 'List stock counts',
-            'description' => 'The shelf counts taken in the ERP: open while counting, applied once the store\'s stock was set to what was counted, or cancelled. items is null in the list, which carries line_count; read one count for its lines. Cursor paged by the moment the record last changed.',
+            'description' => 'The shelf counts taken in the ERP: open while counting, applied once the store\'s stock was set from what was counted, or cancelled. items is null in the list, which carries line_count; read one count for its lines. Cursor paged by the moment the record last changed.',
             'params' => array_merge(array(
                 array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('open', 'applied', 'cancelled')),
                 array('name' => 'updated_since', 'in' => 'query', 'type' => 'datetime', 'description' => 'Only counts changed at or after this moment.'),
@@ -1874,7 +1874,8 @@ function erp_api_routes()
             'handler' => 'erp_api_stock_counts_get',
             'returns' => 'ErpStockCount',
             'summary' => 'One stock count with its lines',
-            'description' => 'The count and every product on it. stock_before is what the store had when the count was applied and difference is counted less that; both are null until the count is applied. stock_now is the product\'s count today.',
+            'description' => 'The count and every product on it. stock_before is what the store had when the count was applied, difference the change the apply made and difference_value its value at today\'s average cost, in minor units of currency; all null until the count is applied. On an open count kept_for_orders is how many pieces orders hold, which applying keeps for them. stock_now is the product\'s stock today.',
+            'details' => 'difference is counted less stock_before only when nothing was held by orders, sold or received around the count: applying keeps those pieces. It is null for a product that no longer tracks stock or became a bundle, when no record of its change was kept. difference_value is null when the product has no known cost. kept_for_orders is null once the count is applied or cancelled, and for a product whose stock at the count was not kept. A product deleted since keeps its line, at the end, with sku, name and stock_now null; applying leaves it out.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -1926,7 +1927,7 @@ function erp_api_routes()
             'dry_run' => true,
             'returns' => 'ErpStockCount',
             'summary' => 'Apply a stock count',
-            'description' => 'Sets the store\'s stock of every product on the count to what was counted, at once; products not on the count are left as they are. It cannot be undone: what each product had before is kept on the count as stock_before, and the count can no longer change. A product counted at 0 goes out of stock. A rehearsal with X-Dry-Run tells how many products would change. A count with nothing on it answers 409 stock_count_empty, one already applied or cancelled 409 stock_count_not_open. Announced as erp.stock_count.applied.',
+            'description' => 'Sets the store\'s stock of the products on the count to what was counted, keeping what orders hold and what was sold or received after each was counted; other products are left as they are. It cannot be undone: stock_before keeps what each product had, and the count can no longer change. A product left at 0 goes out of stock. A rehearsal with X-Dry-Run tells how many products would change. A count with nothing on it answers 409 stock_count_empty, one already applied or cancelled 409 stock_count_not_open. Announced as erp.stock_count.applied.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),

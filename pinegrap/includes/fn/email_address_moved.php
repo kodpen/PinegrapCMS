@@ -78,7 +78,7 @@ function pg_email_keep_opt_out($contact_id, $email, $site = false, $own_counts =
         return false;
     }
 
-    $refused = (int) db_value("SELECT COUNT(*) FROM contacts WHERE (email_address = '" . e($email) . "') AND " . pg_contact_refused_sql()
+    $refused = (int) db_value("SELECT COUNT(*) FROM contacts WHERE (" . pg_email_address_sql('email_address', $email) . ") AND " . pg_contact_refused_sql()
         . ($own_counts ? '' : " AND (id != '" . (int) $contact_id . "')"));
 
     if ($refused === 0) {
@@ -88,7 +88,7 @@ function pg_email_keep_opt_out($contact_id, $email, $site = false, $own_counts =
     $audit_before = pg_audit_fetch_by('contacts', 'email_address', $email);
     unset($audit_before[(int) $contact_id]);
 
-    db("UPDATE contacts SET opt_in = '0'" . pg_contact_answered_sql() . " WHERE (email_address = '" . e($email) . "') AND (opt_in = '1')");
+    db("UPDATE contacts SET opt_in = '0'" . pg_contact_answered_sql() . " WHERE (" . pg_email_address_sql('email_address', $email) . ") AND (opt_in = '1')");
     pg_contact_answered('email_address = ?', array($email));
 
     if ($site) {
@@ -149,7 +149,7 @@ function pg_email_unsubscribe_addresses($email)
 {
     $email = (string) $email;
 
-    if (((int) db_value("SELECT COUNT(*) FROM contacts WHERE email_address = '" . e($email) . "'") > 0) || !pg_audit_ready()) {
+    if (((int) db_value("SELECT COUNT(*) FROM contacts WHERE " . pg_email_address_sql('email_address', $email)) > 0) || !pg_audit_ready()) {
         return array($email);
     }
 
@@ -252,7 +252,7 @@ function pg_email_unsubscribe($email)
         db(
             "UPDATE contacts
             SET opt_in = '0'" . pg_contact_answered_sql() . ", timestamp = UNIX_TIMESTAMP()
-            WHERE email_address = '" . e($target) . "'");
+            WHERE " . pg_email_address_sql('email_address', $target));
         pg_audit_site_record_many('update', 'contacts', $audit_same_address);
 
         // The person behind the address: the account that uses it and that
@@ -265,7 +265,7 @@ function pg_email_unsubscribe($email)
         $person = db_item(
             "SELECT user_id, user_contact AS contact_id
             FROM user
-            WHERE user_email = '" . e($target) . "'
+            WHERE " . pg_email_address_sql('user_email', $target) . "
             ORDER BY user_id
             LIMIT 1");
 
@@ -356,7 +356,7 @@ function pg_email_link_contact($email, $signature, $since = 0)
     $contact_id = pg_email_preferences_signature_contact(trim((string) $signature));
 
     if ($contact_id > 0) {
-        return (int) db_value("SELECT id FROM contacts WHERE (id = '" . $contact_id . "') AND (email_address = '" . e((string) $email) . "')");
+        return (int) db_value("SELECT id FROM contacts WHERE (id = '" . $contact_id . "') AND (" . pg_email_address_sql('email_address', (string) $email) . ")");
     }
 
     $contact_id = pg_contact_of_address($email);
@@ -501,9 +501,10 @@ function pg_email_move_waiting_mail($old, $new)
         return;
     }
 
-    // The rows of the update below, so it comes before it.
-    db("INSERT INTO email_recipients (email_campaign_id, type, email_address, contact_id)
-        SELECT email_recipients.email_campaign_id, email_recipients.type, '" . e($old) . "', MIN(others.id)
+    // The rows of the update below, so it comes before it. The new row waits
+    // for the pick at the send when the first one does (its claim_token).
+    db("INSERT INTO email_recipients (email_campaign_id, type, email_address, contact_id, claim_token)
+        SELECT email_recipients.email_campaign_id, email_recipients.type, '" . e($old) . "', MIN(others.id), email_recipients.claim_token
         FROM email_recipients
         INNER JOIN contacts ON contacts.id = email_recipients.contact_id
         INNER JOIN email_campaigns ON email_campaigns.id = email_recipients.email_campaign_id
@@ -520,7 +521,7 @@ function pg_email_move_waiting_mail($old, $new)
             AND (email_recipients.claimed_at = 0)
             AND (twin.id IS NULL)
             AND ((email_campaigns.purpose = 'transactional') OR (others.opt_in = '1'))
-        GROUP BY email_recipients.id, email_recipients.email_campaign_id, email_recipients.type");
+        GROUP BY email_recipients.id, email_recipients.email_campaign_id, email_recipients.type, email_recipients.claim_token");
 
     db("UPDATE email_recipients
         INNER JOIN contacts ON contacts.id = email_recipients.contact_id

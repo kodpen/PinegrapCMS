@@ -743,7 +743,7 @@ function ws_templates_builtin()
                         array(lang('Agree on a date with the customer'), lang('Prepare the agenda'), lang('Share the meeting notes in the channel'))),
                     $task(lang('List of needs'), lang('Write down what the customer needs, in their own words.'), 'normal', 1, 5, 120, 'creator',
                         array(lang('Goals and scope'), lang('Deadlines'), lang('Budget'), lang('Who decides')), array(0)),
-                    $task(lang('Offer'), lang('Prepare the offer and send it.'), 'high', 5, 9, 120, 'department_lead',
+                    $task((lang(array('string' => 'Offer (to a customer)', 'if_known' => true)) ?? lang('Offer')), lang('Prepare the offer and send it.'), 'high', 5, 9, 120, 'department_lead',
                         array(lang('Work out the prices'), lang('Send the offer'), lang('Follow it up')), array(1)),
                     $task(lang('Contract'), lang('Agree on the contract and have it signed.'), 'normal', 9, 14, 60, 'creator',
                         array(lang('Send the draft'), lang('Receive the signed copy')), array(2)),
@@ -777,7 +777,7 @@ function ws_templates_builtin()
                         array(lang('Show the panel'), lang('Hand the accounts over safely')), array(3)),
                 ),
                 'notes' => array(
-                    array('title' => lang('Launch notes'), 'body' => ws_template_note_table(lang('Launch'), array(lang('Item'), lang('Status'), lang('Note')))),
+                    array('title' => lang('Launch notes'), 'body' => ws_template_note_table(lang('Launch'), array((lang(array('string' => 'Item (of a list)', 'if_known' => true)) ?? lang('Item')), lang('Status'), lang('Note')))),
                 ),
             ),
         ),
@@ -799,7 +799,7 @@ function ws_templates_builtin()
                         array(lang('Income and expenses'), lang('Collections'), lang('Open balances')), array(0, 1)),
                 ),
                 'notes' => array(
-                    array('title' => lang('Figures of the month'), 'body' => ws_template_note_table(lang('Figures'), array(lang('Item'), lang('Amount')), array(lang('Income'), lang('Expenses'), lang('Collections')))),
+                    array('title' => lang('Figures of the month'), 'body' => ws_template_note_table(lang('Figures'), array((lang(array('string' => 'Item (of a list)', 'if_known' => true)) ?? lang('Item')), lang('Amount')), array(lang('Income'), lang('Expenses'), lang('Collections')))),
                 ),
             ),
         ),

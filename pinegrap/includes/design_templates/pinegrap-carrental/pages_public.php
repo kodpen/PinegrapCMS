@@ -177,7 +177,7 @@ $lineup = function () use ($el, $heading, $para, $link, $attr, $container, $fx, 
 $cover_band = function ($more = false, $extra = array()) use ($el, $heading, $para, $link, $span, $icon, $attr, $container, $fx, $eyebrow, $fade_in, $tick, $day_rate, $covers, $money) {
     $line = function ($text, $covered) use ($el, $span, $icon, $tick) {
         if ($covered) return $tick('bi-check-circle-fill', $text, 'mb-2');
-        return $el('li', 'd-flex align-items-center gap-2 mb-2 text-body-secondary', lang('Item'), array(
+        return $el('li', 'd-flex align-items-center gap-2 mb-2 text-body-secondary', lang('List Item'), array(
             $icon('bi-dash-circle'),
             $span(lang('Not covered:'), 'visually-hidden', lang('Text')),
             $span($text, 'text-decoration-line-through', lang('Text')),

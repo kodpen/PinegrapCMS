@@ -431,10 +431,11 @@ function pg_sw_order_return_form_wire(&$node, $ctx)
             }
         }
     } elseif ($sem && $tag === 'input' && $value === 'return_qty') {
-        $add = array('type' => 'number', 'name' => 'qty[^^__return_item_id^^]', 'min' => '0', 'max' => '^^__return_item_left^^',
-                     'step' => '1', 'value' => '^^__return_item_qty^^', 'inputmode' => 'numeric');
+        $add = array('type' => 'text', 'name' => 'qty[^^__return_item_id^^]', 'value' => '^^__return_item_qty^^',
+                     'inputmode' => 'numeric', 'autocomplete' => 'off');
         if (pg_sw_form_attr($node, 'aria-label') === null) $add['aria-label'] = '^^__return_item_qty_label^^';
-        pg_sw_form_set_attrs($node, array_fill_keys(array('type', 'name', 'min', 'max', 'step', 'value', 'inputmode', 'id'), 1), $add);
+        pg_sw_form_set_attrs($node, array_fill_keys(array('type', 'name', 'min', 'max', 'step', 'value', 'inputmode', 'autocomplete', 'id'), 1), $add);
+        $node['props']['cssClass'] = trim((isset($node['props']['cssClass']) ? (string)$node['props']['cssClass'] : '') . ' ^^__return_item_qty_invalid^^');
         $node['props']['id'] = 'pg-ov-return-qty-^^__return_item_id^^';
     } elseif ($sem && $tag === 'select' && $value === 'return_reason') {
         pg_sw_form_set_attrs($node, array('name' => 1, 'required' => 1, 'id' => 1), array('name' => 'reason', 'required' => ''));

@@ -1021,8 +1021,9 @@ function pg_system_status_chips($reading_checks, $role, $detail_prefix = 'system
             }
 
             // An opening chip shows no popover, so these say under their rows
-            // what the rows are: a record of what was sent, products to look at.
-            if (in_array($check_key, array('Operations Alerts', 'Taxed Gift Cards'), true) && $check_detail) {
+            // what the rows are: a record of what was sent, products or profiles
+            // to look at.
+            if (in_array($check_key, array('Operations Alerts', 'Late Notices', 'Taxed Gift Cards'), true) && $check_detail) {
                 $check_rows .= '
                     <p class="pg-job-panel-note fg-secondary">' . h($health_check['message']) . '</p>';
             }

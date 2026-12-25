@@ -13,7 +13,7 @@ module: record_live_time
 
 ## Which fields are watched?
 - Date and date-and-time fields a list or record page filters by size (less, at most, greater, at least) against "current date and time" or "current date": designer widgets (`shared_components.system_region_config`) and classic lists (`form_list_view_filters`). A filter with a fixed value reads no clock.
-- "Current date" fields are looked at once the date changes, because the filter compares the stored text with `Y-m-d`.
+- "Current date" fields are looked at once the date changes, because the filter compares the stored text with `Y-m-d`. The day of the last look is asked for too: a closing date ("is greater than or equal to") takes its record off when that day has ended; before #20220 `sitemap.xml` kept it for up to an hour.
 - No such filter on the site: nothing is read from the records and nothing is written.
 
 ## What is not covered?

@@ -384,7 +384,7 @@ function pg_base_move_go_on()
 function pg_base_move_example(array $change, $minor)
 {
     $text = function ($minor, $code) {
-        return pg_format_number($minor / 100, (pg_currency_minor_step($code) === 100) ? 0 : 2) . ' ' . $code;
+        return pg_format_number($minor / 100, pg_currency_written_decimals($code)) . ' ' . $code;
     };
 
     return array($text($minor, $change['old']), $text(pg_base_move_amount($minor, $change['rate'], $change['new']), $change['new']));

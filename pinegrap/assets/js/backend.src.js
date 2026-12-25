@@ -210,14 +210,18 @@ window.pgLicenseKeyMask = function () {
     };
 };
 
-// Folds text for the panel's live filters: lowercase, then the dot that
-// toLowerCase() leaves on a capital İ (i + U+0307) removed and ı, ğ, ü, ş, ö,
-// ç folded to their plain letters, so "ist" finds "İstanbul" and "cerez"
-// finds "Çerez". String() first: a stray number must not stop a filter.
+// Folds text for the panel's live filters: lowercase, the marks of every
+// alphabet off (with the dot that toLowerCase() leaves on a capital İ, i +
+// U+0307), so "ist" finds "İstanbul", "cerez" finds "Çerez", "reznik" finds
+// "Řezník" and "αννα" finds "Άννα". String() first: a stray number must not stop a filter.
 window.pgFoldTR = function (s) {
-    return String(s).toLowerCase().replace(/\u0307/g, '')
-        .replace(/\u011f/g, 'g').replace(/\u00fc/g, 'u').replace(/\u015f/g, 's')
-        .replace(/\u0131/g, 'i').replace(/\u00f6/g, 'o').replace(/\u00e7/g, 'c');
+    s = String(s).toLowerCase();
+    // The marks off (NFD), then composed again so that a Korean syllable,
+    // which NFD takes apart, is one letter as before.
+    s = s.normalize ? s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC') : s;
+
+    // The dotless i is no letter with a mark.
+    return s.replace(/\u0131/g, 'i');
 };
 
 // The line a search box shows when a request fails (assets/js/
@@ -5021,6 +5025,7 @@ function get_notifications(keep_place) {
 
         // Four skeleton rows under a heading stand where the list will be.
         pgBellState = 'loading';
+        pgBellOpening = true;
         pg_bell_filter_apply();
         notifications_body.prepend(pg_bell_skeleton());
     }
@@ -5123,6 +5128,12 @@ function get_notifications(keep_place) {
                     restore_place();
                 } else {
                     scroll_area.scrollTop(0);
+                }
+                // The unread poll can redraw the list while the opening's
+                // own load is on its way, and only the later one is drawn.
+                if (pgBellOpening) {
+                    pgBellOpening = false;
+                    pg_bell_chip_in_sight();
                 }
             } else {
                 // No row at all: pg_bell_filter_apply() shows the empty state.
@@ -5397,6 +5408,9 @@ var pgBellFilters = ['all', 'shop', 'erp', 'content', 'team', 'system'];
 var pgBellViews = ['all', 'unread', 'ask'];
 pg_bell_kept_upgrade();
 var pgBellFilter = pg_bell_filter_kept();
+// A list the reader opened is not drawn yet; its chosen chip is then put in
+// sight (pg_bell_chip_in_sight()).
+var pgBellOpening = false;
 var pgBellView = pg_bell_view_kept();
 var pgBellSearch = '';
 // The folded runs the reader opened, kept across the unread poll's redraw.
@@ -5468,6 +5482,29 @@ function pg_bell_view_kept() {
     var kept = String(pg_bell_store_get('pg-bell-view') || 'all');
 
     return (pgBellViews.indexOf(kept) > -1) ? kept : 'all';
+}
+
+// How far a line that scrolls sideways has to be scrolled for one of its
+// items to stand whole in it: 0 while it does, the start of an item wider
+// than the line first. Pure; the edges are those of the screen, so it holds
+// for a line that runs from right to left too.
+function pg_bell_scroll_by(line, item) {
+    if (item.left < line.left) {
+        return Math.floor(item.left - line.left);
+    }
+
+    return (item.right > line.right) ? Math.ceil(Math.min(item.right - line.right, item.left - line.left)) : 0;
+}
+
+// The chosen module chip stands in sight when the drawer opens: a chip kept
+// from the last visit can be past the end of the line on a phone.
+function pg_bell_chip_in_sight() {
+    var line = document.querySelector('#notifications .pg-bell-chips');
+    var chip = line ? line.querySelector('[data-pg-bell-filter][aria-pressed="true"]') : null;
+
+    if (chip) {
+        line.scrollLeft += pg_bell_scroll_by(line.getBoundingClientRect(), chip.getBoundingClientRect());
+    }
 }
 
 // Text made comparable for the search: lower case, with the dotted and
@@ -7492,6 +7529,80 @@ function change_email_campaign_profile_action() {
             break;
     }
 }
+
+/* What Create Campaign Profile starts with follows the action: a notice goes
+   at once and to every customer, a follow-up a day later and to opted-in
+   contacts (pg_campaign_profile_starts(), in the form's data attribute; Edit
+   Campaign Profile carries none, so nothing moves there). The delay and the
+   purpose each follow until a person sets them. A form that comes back from
+   a refused save, or from the browser's Back, holds what was sent: a value
+   that is not its action's start was set by a person. */
+var pg_campaign_profile_starts = {
+
+    // The start of an action, with a reservation counted from its event or not.
+    of: function (starts, action, from_event) {
+        var start = starts[action] || starts[''];
+
+        return { length: from_event ? start.event_length : start.length, unit: start.unit, purpose: start.purpose };
+    },
+
+    // The boxes to fill for the start now asked for: those nobody has set.
+    moves: function (start, touched) {
+        var moves = {};
+
+        if (!touched.delay) {
+            moves.schedule_length = start.length;
+            moves.schedule_unit = start.unit;
+        }
+
+        if (!touched.purpose) {
+            moves.purpose = start.purpose;
+        }
+
+        return moves;
+    },
+
+    bind: function (form) {
+        var self = this;
+        var starts = JSON.parse(form.getAttribute('data-pg-profile-starts'));
+        var fields = form.elements;
+
+        var asked = function () {
+            var from_event = (fields.action.value === 'calendar_event_reserved')
+                && ((fields.schedule_period.value === 'before') || (fields.schedule_base.value === 'calendar_event_start_time'));
+
+            return self.of(starts, fields.action.value, from_event);
+        };
+
+        var start = asked();
+        var touched = {
+            delay: (fields.schedule_length.value !== start.length) || (fields.schedule_unit.value !== start.unit),
+            purpose: fields.purpose.value !== start.purpose
+        };
+
+        $(form).on('input change', '[name="schedule_length"], [name="schedule_unit"]', function () {
+            touched.delay = true;
+        });
+
+        $(form).on('change', '[name="purpose"]', function () {
+            touched.purpose = true;
+        });
+
+        $(form).on('change', '[name="action"], [name="schedule_period"], [name="schedule_base"]', function () {
+            $.each(self.moves(asked(), touched), function (name, value) {
+                if (fields[name].value !== value) {
+                    fields[name].value = value;
+                }
+            });
+        });
+    }
+};
+
+$(function () {
+    $('form[data-pg-profile-starts]').each(function () {
+        pg_campaign_profile_starts.bind(this);
+    });
+});
 
 /* The expiration date that hangs off a private-folder grant. Shown when the
    folder is ticked, hidden when it is not - derived from the checkbox rather

@@ -434,11 +434,15 @@ function api_form_field_present($row, $options = array()) {
 	$field['max_length']   = $rich ? api_form_html_max_length() : null;
 
 	// A collection field's kind (pg_coll_kinds(): number, image, reference,
-	// product, page, slug, rows), null on a plain field; a rows field names
-	// the collection its rows are records of.
+	// product, page, slug, rows, duration), null on a plain field; a rows
+	// field names the collection its rows are records of, a duration its unit.
 	$kind = isset($row['kind']) ? (string)$row['kind'] : '';
+	$unit = pg_duration_unit($kind);
+
+	if ($unit !== '') { $kind = 'duration'; }
 
 	$field['kind']          = ($kind !== '') ? $kind : null;
+	$field['duration_unit'] = ($unit !== '') ? $unit : null;
 	$field['child_form_id'] = (($kind === 'rows') && !empty($row['child_form_id'])) ? (int)$row['child_form_id'] : null;
 
 	// What an answer looks like and where it goes: the text format the
@@ -459,7 +463,8 @@ function api_form_field_present($row, $options = array()) {
 // The text format a field's answer is checked against, as
 // api_form_answer_format_refusal() checks it, or as a collection's number
 // field stores it (pg_coll_number_value(): a plain decimal with a point, no
-// thousands separator). null for a field that takes any text. Pure.
+// thousands separator) or its duration field (pg_duration_read(): the last
+// part may be left out at zero). null for a field that takes any text. Pure.
 function api_form_field_format($row) {
 
 	switch ((string)$row['type']) {
@@ -471,7 +476,11 @@ function api_form_field_format($row) {
 
 	}
 
-	return ((isset($row['kind']) ? (string)$row['kind'] : '') === 'number') ? 'decimal' : null;
+	$formats = array('minutes' => 'HH:MM:SS', 'seconds' => 'HH:MM:SS', 'milliseconds' => 'HH:MM:SS.mmm');
+
+	$kind = isset($row['kind']) ? (string)$row['kind'] : '';
+
+	return ($kind === 'number') ? 'decimal' : ($formats[pg_duration_unit($kind)] ?? null);
 
 }
 
@@ -1270,6 +1279,8 @@ function api_form_submission_values($ids) {
 // any other field), and rows, the rows themselves as api_form_row_present()
 // gives them where $rows (field id => rows) carries the field, else an empty
 // list. A list read gives the codes; a single record's read the rows too.
+// seconds is the length a duration field's value says, null on any other
+// field and for a text that is no length.
 //
 // $kinds  pg_coll_field_kinds() of the record's form
 function api_form_values_rows($values, $kinds, $rows = null) {
@@ -1280,6 +1291,8 @@ function api_form_values_rows($values, $kinds, $rows = null) {
 
 		$is_rows = pg_coll_is_rows_field($field_id, $kinds);
 
+		$values[$i]['seconds'] = api_form_value_seconds($value['value'], isset($kinds[$field_id]['kind']) ? $kinds[$field_id]['kind'] : '');
+
 		$values[$i]['codes'] = $is_rows ? pg_coll_rows_codes($value['value']) : null;
 
 		$values[$i]['rows'] = ($is_rows && is_array($rows) && isset($rows[$field_id])) ? array_values($rows[$field_id]) : array();
@@ -1287,6 +1300,18 @@ function api_form_values_rows($values, $kinds, $rows = null) {
 	}
 
 	return $values;
+
+}
+
+// The seconds of a stored value whose field is of kind $kind, null when it is
+// no duration (pg_duration_seconds()). Pure.
+function api_form_value_seconds($value, $kind) {
+
+	$unit = pg_duration_unit($kind);
+
+	$seconds = ($unit === '') ? null : pg_duration_seconds($value, $unit);
+
+	return ($seconds === null) ? null : $seconds + 0;
 
 }
 
@@ -1318,7 +1343,8 @@ function api_form_row_present($row, $child_fields) {
 				'name'     => (string)$field['name'],
 				'label'    => (string)$field['label'],
 				'type'     => (string)$field['type'],
-				'value'    => api_form_value_out($one)
+				'value'    => api_form_value_out($one),
+				'seconds'  => api_form_value_seconds($one, isset($field['collection_kind']) ? $field['collection_kind'] : '')
 			);
 
 		}
@@ -2588,8 +2614,8 @@ function api_form_kind_choices($choices, $fields, $kinds, $options_of) {
 
 // The answers of an update held to what a collection field's kind takes, as
 // the Edit Submitted Form screen holds them (pg_coll_check_field()): a
-// number is stored as pg_coll_number_value() writes it, a reference, product
-// or page names one of what its kind offers ($options_of($kind), null when
+// number is stored as pg_coll_number_value() writes it, a duration as
+// pg_duration_read() does, a reference, product or page names one of what its kind offers ($options_of($kind), null when
 // its form is gone: not checked), in a text box too. An empty answer passes.
 // Returns the answers, or the refusal as a string. The create holds them in
 // the same check through its live form. Pure: $kinds is pg_coll_field_kinds(),
@@ -2621,6 +2647,18 @@ function api_form_kind_answers($answers, $fields, $kinds, $options_of) {
 			}
 
 			$answers[$key] = $number;
+
+		} elseif (pg_duration_unit($kind) !== '') {
+
+			$refusal = pg_duration_answer_refusal($kinds, $key, $answers[$key], $label);
+
+			if ($refusal !== '') {
+
+				return $refusal;
+
+			}
+
+			$answers[$key] = pg_duration_answer($kinds, $key, $answers[$key]);
 
 		} elseif (in_array($kind, array('reference', 'product', 'page'), true)) {
 
@@ -2888,6 +2926,12 @@ function api_form_answer_check($field, $value, $choices, $site = null, &$removed
 	$name = (string)$field['name'];
 
 	$value = trim(str_replace("\r\n", "\n", (string)$value));
+
+	if ($field['type'] === 'email address') {
+
+		$value = pg_email_one_spelling($value);
+
+	}
 
 	$max = api_form_answer_max_length($field);
 
@@ -3682,6 +3726,7 @@ function api_form_field_schema() {
 		'html_allowed'    => 'FormHtmlAllowed?',
 		'max_length'      => 'integer?',
 		'kind'            => 'string?',
+		'duration_unit'   => 'string?',
 		'child_form_id'   => 'integer?',
 		'format'          => 'string?',
 		'kind_target'     => 'FormFieldKindTarget?',
@@ -3766,6 +3811,7 @@ function api_form_submission_schema() {
 			'value'    => 'string',
 			'file_id'  => 'integer?',
 			'url'      => 'string?',
+			'seconds'  => 'number?',
 			'codes'    => 'string[]?',
 			'rows'     => array(array(
 				'id'             => 'integer',
@@ -3775,7 +3821,8 @@ function api_form_submission_schema() {
 					'name'     => 'string',
 					'label'    => 'string',
 					'type'     => 'string',
-					'value'    => 'string'
+					'value'    => 'string',
+					'seconds'  => 'number?'
 				))
 			))
 		))

@@ -7,7 +7,7 @@ module: subscription_card_saved, order_receipt_notes
 ## What does the checkout do with an order that charges nothing today and sells a subscription?
 - It saves the card with the driver's `save_card()`, completes the order and makes its subscription rows; a card that cannot be saved is a failed payment (PR #20000). Before, the first completed without a card and never renewed, a later-start order was refused.
 - `submit_order.php` asks `pg_subscription_checkout_card_step()`; the same rule decides on the pages (`pg_subscription_checkout_saves_card()`). A later start is refused only where the driver has no `save_card`.
-- The order keeps the last four digits only: `saved` counts as taken by the gateway, though there is no transaction number.
+- What the order keeps of the card: `card-kept-by-order.md`. There is no transaction number.
 
 ## How does the way back know that it finishes a saved card?
 - The session's `payment_state.<driver>` carries `save_card`. A return without it, on an order that fell to 0 meanwhile, belongs to a payment: that is settled by `pg_payment_earlier()` and the customer enters the card once more.
@@ -29,7 +29,7 @@ module: subscription_card_saved, order_receipt_notes
 - Stripe's fields for a payment cannot save a card and the other way round. The box carries both configurations (`client.other`, `per_hundred`); `payment_hosted.js` draws the fields again when the total reaches or leaves 0.
 
 ## Known limits
-- Stripe's message names no card digits: an order it completed says "Your card was saved." without them.
+- An order Stripe's message completed says "Your card was saved." without the digits when they could not be read (`card-kept-by-order.md`).
 
 ## Tested?
 - `tests/subscription_card_saved_test.php`, `tests/order_receipt_notes_test.php`, `tests/subscriptions_test.php`; on a sandbox with stand-ins for Stripe and iyzico, never the real services.
