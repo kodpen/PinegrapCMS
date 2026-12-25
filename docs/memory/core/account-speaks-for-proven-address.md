@@ -5,7 +5,7 @@ module: privacy_request_form, support_requests
 ---
 
 ## When does an account count as the owner of its address?
-- Architect (2026-12-25, PR #20335): an account speaks for an address only once the address is proven. `pg_proven_email_address($user_id, $email)` (`includes/authentication.php`) is the one question to ask; '' matches nothing. An account from before the upgrade (1) and a site without the column count as proven. What the column holds and who writes it: [[account-email-proven]].
+- Architect (2026-12-25, PR #20335): an account speaks for an address only once the address is proven. `pg_proven_email_address($user_id, $email)` (`includes/authentication.php`) is the one question to ask; '' matches nothing. An account from before the upgrade (1) and a site without the column count as proven. What the column holds and who writes it: [[account-email-proven]]; how a member proves it from My Account: [[confirm-my-address]].
 
 ## What does a privacy request from My Account do?
 - Proven: open at once, as before. Not proven: `unproven` with source `account` and the account's id, the 48-hour proof link and the 7-day sweep of a visitor's request; the page says before and after the send that a link goes to the account's address.

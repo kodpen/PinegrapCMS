@@ -50,16 +50,17 @@ function pg_support_request_account_note($address, array $rows)
  *
  * @param array  $view pg_support_request_account_view()
  * @param string $note pg_support_request_account_note(), '' for none
+ * @param string $confirm pg_confirm_address_block(), '' for none
  * @return string HTML, '' without requests
  */
-function pg_support_request_account_html(array $view, $note = '')
+function pg_support_request_account_html(array $view, $note = '', $confirm = '')
 {
     if (!$view) {
         return '';
     }
 
     $html = '<div class="list-group pg-sw-requests">'
-        . (($note !== '') ? '<div class="list-group-item small text-body-secondary">' . h($note) . '</div>' : '');
+        . (($note !== '') ? '<div class="list-group-item small text-body-secondary">' . h($note) . $confirm . '</div>' : '');
 
     foreach ($view as $row) {
         $answer = ($row['last_answer'] !== '') ? lang(array('string' => 'Last answer {var:1}', 'vars' => array($row['last_answer']))) : lang('Not answered yet');
@@ -129,7 +130,8 @@ function pg_support_request_account_shown($user_id, $view = null)
  *
  * @param int $user_id
  * @return array view, section, has, note ('' while the rows have their
- *               links; else the sentence of an address not proven)
+ *               links; else the sentence of an address not proven),
+ *               confirm (the button under that sentence)
  */
 function pg_support_request_account($user_id)
 {
@@ -140,7 +142,10 @@ function pg_support_request_account($user_id)
     $note = $proven ? '' : pg_support_request_account_note((string) db_value("SELECT user_email FROM user WHERE user_id = '" . (int) $user_id . "'"), $rows);
     pg_support_request_account_shown($user_id, $view);
 
-    return array('view' => $view, 'section' => pg_support_request_account_html($view, $note), 'has' => !empty($view), 'note' => $note);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/confirm_address.php');
+    $confirm = $proven ? '' : pg_confirm_address_block((int) $user_id, 'requests', '', 'site', '');
+
+    return array('view' => $view, 'section' => pg_support_request_account_html($view, $note, $confirm), 'has' => !empty($view), 'note' => $note, 'confirm' => $confirm);
 }
 
 /**
@@ -152,8 +157,9 @@ function pg_support_request_account($user_id)
  *
  * @param array  $tree changed in place
  * @param string $note pg_support_request_account_note()
+ * @param string $confirm pg_confirm_address_block(), under the sentence
  */
-function pg_support_request_account_unlink(&$tree, $note)
+function pg_support_request_account_unlink(&$tree, $note, $confirm = '')
 {
     if (!is_array($tree) || empty($tree['children']) || !is_array($tree['children'])) {
         return;
@@ -165,6 +171,11 @@ function pg_support_request_account_unlink(&$tree, $note)
     foreach ($tree['children'] as $child) {
         if ($box && (($child['type'] ?? '') === 'loop_area') && (($child['props']['source'] ?? '') === 'account.requests')) {
             $kept[] = pg_sw_part_el('div', 'list-group-item small text-body-secondary', '', array('text' => $note));
+
+            if ($confirm !== '') {
+                $kept[] = pg_sw_part_el('div', 'list-group-item', '', array(), array(
+                    array('type' => 'content', 'props' => array('contentType' => 'custom_html', 'html' => $confirm), 'children' => array())));
+            }
         }
 
         if (($child['props']['_bindings']['href'] ?? '') === '__request_url') {
@@ -177,7 +188,7 @@ function pg_support_request_account_unlink(&$tree, $note)
             unset($child['props']['_bindings']['href'], $child['props']['href'], $child['props']['target'], $child['props']['rel']);
         }
 
-        pg_support_request_account_unlink($child, $note);
+        pg_support_request_account_unlink($child, $note, $confirm);
         $kept[] = $child;
 
         if (!empty($child['props']['_sentence']) && (($child['children'][0]['props']['_bindings']['text'] ?? '') === '__request_last_answer')) {
