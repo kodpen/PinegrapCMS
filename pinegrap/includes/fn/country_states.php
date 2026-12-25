@@ -68,7 +68,8 @@ function pg_state_name_parts($name)
 /**
  * Whether a text names a state: its whole name or either of its two, case,
  * accents and outer spacing ignored. The twin in the browser is pick() of
- * pg_sa_state_script() and of pg_addr_suggest_script(). Pure.
+ * pg_sa_state_script() and of pg_addr_suggest_script(), and state_option() of
+ * frontend.src.js. Pure.
  *
  * @param mixed $name states.name
  * @param mixed $text

@@ -3062,7 +3062,8 @@ var software = {
     },
 
     // The value of the state pick list's option that a filled state names, by its
-    // code or its name (case and accents ignored), or '' when none does.
+    // code or its name (case and accents ignored; either name of a state named in
+    // two scripts, as pg_state_name_is() finds it), or '' when none does.
 
     state_option: function(list, state) {
 
@@ -3070,12 +3071,18 @@ var software = {
             return String(text || '').replace(/[\u0130I\u0131]/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
         };
 
+        var named = function(text) {
+            var names = /^([^A-Za-z]+) \((.+)\)$/.exec(text) || [];
+
+            return [text, names[1], names[2]].map(fold).indexOf(fold(state)) !== -1;
+        };
+
         var options = software_$.makeArray(list.options);
 
         var found = software_$.grep(options, function(option) {
             return option.value === state;
         })[0] || software_$.grep(options, function(option) {
-            return state && (fold(option.text) === fold(state) || fold(option.value) === fold(state));
+            return state && (named(option.text) || fold(option.value) === fold(state));
         })[0];
 
         return found ? found.value : '';
