@@ -21,6 +21,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
 /**
  * Whether an order is a counter sale. Pure.
  *
@@ -111,10 +113,9 @@ function pg_counter_sale_payment_recorded()
  */
 function pg_counter_sale_received_sql()
 {
-    return "(SELECT COALESCE(SUM(settled.amount), 0) FROM erp_settlements AS settled"
-        . " INNER JOIN erp_account_transactions AS entry ON entry.id = settled.account_txn_id AND entry.doc_type IN ('collection', 'cash_rounding')"
-        . " WHERE settled.invoice_id = orders.erp_invoice_id AND orders.erp_invoice_id > 0"
-        . " AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions AS undone WHERE undone.doc_type = 'cancel' AND undone.doc_id = entry.doc_id))";
+    return pg_erp_settled_sql("e.invoice_id = orders.erp_invoice_id AND orders.erp_invoice_id > 0"
+        . " AND EXISTS (SELECT 1 FROM erp_account_transactions AS entry WHERE entry.id = e.account_txn_id AND entry.doc_type IN ('collection', 'cash_rounding')"
+        . " AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions AS undone WHERE undone.doc_type = 'cancel' AND undone.doc_id = entry.doc_id))");
 }
 
 /**

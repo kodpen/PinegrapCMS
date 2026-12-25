@@ -272,18 +272,20 @@ $output_header = '
 // in the questions below.
 $orders_to_wait = (!$readonly && !$is_cancelled) ? erp_txn_orders_to_wait($ledger_id) : array();
 
-// The allocations, and what is left over. Inside the locked books they stay:
-// the buttons are disabled with the reason under the table.
+// The allocations, and what is left over. One of the closed period keeps its
+// row as it was filed, with what changed since under it.
 $output_allocation_rows = '';
-$output_remove_locked = '';
+$settlement_changes = erp_settlement_changes("e.account_txn_id = '" . (int) $ledger_id . "'");
 
-foreach ($settlements as $settlement) {
+foreach (erp_txn_settlements($ledger_id, true) as $settlement) {
     $invoice_id = (int) $settlement['invoice_id'];
 
     $output_remove = '';
-    $remove_locked = erp_lock_refusal((string) $settlement['doc_date']);
-    if (!$readonly && !$is_cancelled && ((string) $settlement['invoice_status'] !== 'cancelled')) {
-        $remove_orders = erp_orders_waiting_text(array_intersect_key($orders_to_wait, array((int) $settlement['id'] => true)), false);
+    // No allocation is held back; the button below still asks.
+    $remove_locked = '';
+    if (!$readonly && !$is_cancelled && ((int) $settlement['amount'] !== 0) && ((string) $settlement['invoice_status'] !== 'cancelled')) {
+        $remove_orders = trim(h(erp_settlement_closed_note((string) $settlement['doc_date'])) . ' '
+            . erp_orders_waiting_text(array_intersect_key($orders_to_wait, array((int) $settlement['id'] => true)), false));
         $output_remove = '<form method="post" action="erp_receipt.php" class="d-inline">
                                         ' . get_token_field() . '
                                         <input type="hidden" name="id" value="' . $cash_id . '" />
@@ -294,17 +296,13 @@ foreach ($settlements as $settlement) {
                                             ? ' disabled aria-describedby="erp_unsettle_locked"'
                                             : ' data-confirm-content="' . h(lang('Remove this allocation? The money stays on the account; the invoice will ask for it again.')) . (($remove_orders !== '') ? ' ' . $remove_orders : '') . '"') . '><i class="bi bi-x-circle me-1"></i>' . lang('Remove') . '</button>
                                     </form>';
-
-        if ($remove_locked !== '') {
-            $output_remove_locked = '
-                    <p class="small fg-secondary mt-3 mb-0" id="erp_unsettle_locked">' . h($remove_locked) . '</p>';
-        }
     }
 
     $output_allocation_rows .= '
                                 <tr>
                                     <td class="text-nowrap" data-sort="' . h(str_replace('-', '', (string) $settlement['doc_date'])) . '">' . h(prepare_form_data_for_output($settlement['doc_date'], 'date')) . '</td>
-                                    <td><a href="edit_erp_invoice.php?id=' . $invoice_id . '" class="pg-link-body-emphasis">' . h($settlement['full_number']) . '</a></td>
+                                    <td><a href="edit_erp_invoice.php?id=' . $invoice_id . '" class="pg-link-body-emphasis">' . h($settlement['full_number']) . '</a>'
+                                        . erp_settlement_changes_html($settlement_changes[(int) $settlement['id']] ?? array(), $money) . '</td>
                                     <td>' . h(erp_invoice_status_label((string) $settlement['invoice_status'])) . '</td>
                                     <td class="text-end" data-sort="' . (int) $settlement['amount'] . '">' . $money((int) $settlement['amount'])
                                         . ($is_foreign ? ' <span class="fg-secondary small">' . h(erp_money_out((int) $settlement['amount_base'])) . '</span>' : '') . '</td>
@@ -351,7 +349,7 @@ $output_allocations = '
                             <tbody>' . $output_allocation_rows . '
                             </tbody>
                         </table>
-                    </div>' . $output_remove_locked . $output_over . '
+                    </div>' . $output_over . '
                 </div>
             </div>';
 
@@ -436,10 +434,11 @@ if (!$readonly && !$no_allocation && ($unallocated > 0)) {
 // A cheque's or note's movement is not cancelled here: the screen shows
 // why and leads to the cheque, whose steps change it.
 $output_cancel = '';
-// The cheque's note is read with the allocations, not pinned in the save bar.
+// The note of a cheque or of the locked books is read with the allocations,
+// not pinned in the save bar.
 $output_cheque_note = '';
 // A receipt dated inside the locked books cannot be cancelled: the button
-// stays visible but disabled, with the reason under it.
+// stays visible but disabled, with the reason above it.
 $cancel_locked = ($receipt_cheque === null && !$is_cancelled) ? erp_lock_refusal((string) $receipt['doc_date']) : '';
 
 if ($receipt_cheque !== null) {
@@ -459,8 +458,10 @@ if ($receipt_cheque !== null) {
                         <button type="button" class="btn my-1 btn-outline theme-warning" disabled aria-describedby="erp_receipt_cancel_note"><i class="bi bi-arrow-counterclockwise me-3" aria-hidden="true"></i>' . ($is_collection ? lang('Cancel the Receipt') : lang('Cancel the Payment')) . '</button>
                     </div>
                 </div>
-            </nav>
-            <p class="small fg-secondary text-center mx-auto mb-7" style="max-width:40rem" id="erp_receipt_cancel_note">' . h($cancel_locked) . '</p>';
+            </nav>';
+    // Read with the allocations: in the save bar it covered them on a phone.
+    $output_cheque_note = '
+            <p class="small fg-secondary my-7" id="erp_receipt_cancel_note">' . h($cancel_locked) . '</p>';
 } elseif (!$is_cancelled) {
     $cancel_orders = erp_orders_waiting_text($orders_to_wait, false);
     $output_cancel = '

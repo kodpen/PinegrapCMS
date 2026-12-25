@@ -21,6 +21,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
 /**
  * The money one account holds on a day beside what its open documents ask
  * for, a row per currency that holds any. Pure.
@@ -277,8 +279,8 @@ function erp_held_money_history($account_id, $as_of)
         AND i.status NOT IN ('draft', 'cancelled') AND i.issue_date <= '" . $day . "'";
 
     $credits = array_merge(
-        (array) db_items("SELECT s.invoice_id, s.doc_date AS day, SUM(s.amount) AS amount FROM erp_settlements s
-            WHERE s.doc_date <= '" . $day . "' AND s.invoice_id IN (SELECT i.id " . $docs . ")
+        (array) db_items("SELECT s.invoice_id, s.doc_date AS day, SUM(s.amount) AS amount FROM "
+            . pg_erp_settlement_days_sql("e.doc_date <= '" . $day . "' AND e.invoice_id IN (SELECT i.id " . $docs . ")") . " s
             GROUP BY s.invoice_id, s.doc_date"),
         (array) db_items("SELECT r.parent_invoice_id AS invoice_id, r.issue_date AS day, SUM(r.grand_total) AS amount FROM erp_invoices r
             WHERE r.doc_type = 'return' AND r.status <> 'cancelled' AND r.issue_date <= '" . $day . "'

@@ -21,6 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
 
 /**
@@ -249,7 +250,7 @@ function pg_cash_rounding_order($order_id)
     }
 
     $receipts = array_column((array) db_items("SELECT DISTINCT c.id, c.amount FROM orders o
-        INNER JOIN erp_settlements s ON s.invoice_id = o.erp_invoice_id
+        INNER JOIN " . pg_erp_settlements_sql("e.invoice_id IN (SELECT own.erp_invoice_id FROM orders own WHERE own.id = '" . (int) $order_id . "' AND own.erp_invoice_id > 0)") . " s ON s.invoice_id = o.erp_invoice_id
         INNER JOIN erp_account_transactions t ON t.id = s.account_txn_id AND t.doc_type = 'collection'
         INNER JOIN erp_cash_transactions c ON c.id = t.doc_id AND c.payment_method = 'cash'
         WHERE o.id = '" . (int) $order_id . "' AND o.erp_invoice_id > 0"), 'amount', 'id');

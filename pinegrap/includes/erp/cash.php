@@ -1553,11 +1553,7 @@ function erp_txn_unsettle_all($ledger_id, $created_by = 0, $left = '')
     foreach ($settlements as $settlement) {
         $invoice_id = (int) $settlement['invoice_id'];
 
-        if (erp_query("DELETE FROM erp_settlements WHERE id = '" . (int) $settlement['id'] . "'") === false) {
-            return false;
-        }
-
-        if (!erp_invoice_refresh_paid($invoice_id)
+        if (!erp_unsettle((int) $settlement['id'], (int) $created_by)
             || !erp_settlement_after_reopen($invoice_id, (string) $settlement['invoice_currency'], (int) $created_by, $left)) {
             return false;
         }

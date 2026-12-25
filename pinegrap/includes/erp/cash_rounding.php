@@ -25,6 +25,7 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_rounding.php');
 
 /**
@@ -148,17 +149,16 @@ function erp_cash_rounding_take_back($cash_id, $created_by = 0, $invoice_id = 0)
         return true;
     }
 
-    $settled = (array) db_items("SELECT s.id, s.invoice_id, i.currency FROM erp_settlements s
-        INNER JOIN erp_account_transactions t ON t.id = s.account_txn_id
-        INNER JOIN erp_invoices i ON i.id = s.invoice_id
-        WHERE t.doc_type = 'cash_rounding' AND t.doc_id = '" . $cash_id . "'");
+    $settled = (array) db_items("SELECT s.id, s.invoice_id, i.currency FROM " . pg_erp_settlements_sql("e.account_txn_id IN (SELECT t.id FROM erp_account_transactions t
+            WHERE t.doc_type = 'cash_rounding' AND t.doc_id = '" . $cash_id . "')") . " s
+        INNER JOIN erp_invoices i ON i.id = s.invoice_id");
 
     if (((int) $invoice_id > 0) && !in_array((int) $invoice_id, array_map('intval', array_column($settled, 'invoice_id')), true)) {
         return true;
     }
 
     foreach ($settled as $row) {
-        if (!erp_lock_rows('erp_invoices', array((int) $row['invoice_id'])) || !erp_unsettle((int) $row['id'])
+        if (!erp_lock_rows('erp_invoices', array((int) $row['invoice_id'])) || !erp_unsettle((int) $row['id'], (int) $created_by)
             || !erp_settlement_after_reopen((int) $row['invoice_id'], (string) $row['currency'], (int) $created_by, date('Y-m-d'))) {
             return false;
         }

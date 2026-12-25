@@ -754,7 +754,7 @@ function erp_api_routes()
             'dry_run' => true,
             'returns' => 'ErpAllocation',
             'summary' => 'Free the money a return left on an invoice',
-            'description' => 'After a return an invoice can hold more money than it still asks for: its over_allocated. This lowers the allocations by it, so the money is unallocated on its receipts again. No till moves and no money is paid back. amount must be what can be freed now, or 422 validation_failed names that figure: the part standing on a receipt of the locked period stays. 422 period_locked when all of it does. The answer shows what is open on each receipt and on the invoice. The owner must hold the ERP cash right.',
+            'description' => 'After a return an invoice can hold more money than it still asks for: its over_allocated. This lowers the allocations by it, so the money is unallocated on its receipts again. No till moves and no money is paid back. amount must be what can be freed now, or 422 validation_failed names that figure. An allocation dated in the locked period stays as it was filed; what comes off it is dated the first open day. The answer shows what is open on each receipt and on the invoice. The owner must hold the ERP cash right.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'amount', 'in' => 'body', 'type' => 'money', 'min' => 1, 'required' => true, 'description' => 'Minor units of the invoice currency: over_allocated of the invoice, or of the receipt\'s settlement with receipt_id.'),
@@ -981,7 +981,7 @@ function erp_api_routes()
             'dry_run' => true,
             'returns' => 'ErpAllocation',
             'summary' => 'Take a receipt off an invoice',
-            'description' => 'Removes the receipt\'s allocation to one invoice: the money is unallocated on the receipt again and the invoice is open by that amount. The receipt itself stays and no till moves. orders_waiting lists the store orders that wait for their payment again because of it. 422 validation_failed when the receipt is not on that invoice or the invoice is cancelled; 422 period_locked when the receipt is dated in the locked period. The owner must hold the ERP cash right.',
+            'description' => 'Removes the receipt\'s allocation to one invoice: the money is unallocated on the receipt again and the invoice is open by that amount. The receipt itself stays and no till moves. orders_waiting lists the store orders that wait for their payment again because of it. 422 validation_failed when the receipt is not on that invoice or the invoice is cancelled. An allocation dated in the locked period stays as it was filed and is taken back on the first open day. The owner must hold the ERP cash right.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'invoice_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The invoice to take the receipt off, from its settlements.'),

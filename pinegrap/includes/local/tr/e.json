@@ -190,6 +190,7 @@
     "ERP account #{var:1} ({var:2}) was changed through the API: {var:3}.": "#{var:1} numaralı cari ({var:2}) API üzerinden değiştirildi: {var:3}.",
     "ERP account #{var:1} ({var:2}) was opened through the API.": "#{var:1} numaralı cari ({var:2}) API üzerinden açıldı.",
     "ERP accounting rules changed: VAT withheld on sales {var:1}; exemption code for zero-rated lines {var:2}.": "ERP muhasebe kuralları değişti: satışta tevkif edilen KDV {var:1}; %0 satırların istisna kodu {var:2}.",
+    "ERP allocations of a closed period stay as they were filed. What is taken back or added later is dated the first open day.": "ERP: Kapalı dönemin eşleştirmeleri bildirildiği gibi kalır. Sonradan geri alınan veya eklenen, ilk açık güne yazılır.",
     "ERP audit trail": "ERP denetim izi",
     "ERP audit trail lines that keep the person's e-mail address, because another account, contact or user has the same one: {var:1}.": "Aynı adres başka bir caride, kişide ya da kullanıcıda da kayıtlı olduğu için kişinin e-posta adresinin kaldığı ERP denetim izi satırları: {var:1}.",
     "ERP books locked up to {var:1} (was {var:2}).": "ERP defterleri {var:1} tarihine kadar kilitlendi (önceki: {var:2}).",

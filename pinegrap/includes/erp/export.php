@@ -30,6 +30,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
 /**
  * How many rows one export may carry. A larger book belongs in several runs.
  */
@@ -489,7 +491,7 @@ function erp_export_load_invoices($ids)
 
     // What was collected against a foreign-currency invoice, in the base
     // currency: the figure the accounting side books the receipt at.
-    $settled = (array) db_items("SELECT invoice_id, SUM(amount_base) AS settled_base FROM erp_settlements WHERE invoice_id IN (" . $list . ") GROUP BY invoice_id");
+    $settled = (array) db_items("SELECT s.invoice_id, SUM(s.amount_base) AS settled_base FROM " . pg_erp_settlements_sql('e.invoice_id IN (' . $list . ')') . " s GROUP BY s.invoice_id");
 
     if (erp_db_error() !== '') {
         return null;

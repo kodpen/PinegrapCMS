@@ -29,6 +29,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
 /**
  * The age buckets, in the order they are shown: key => label.
  *
@@ -175,8 +177,7 @@ function erp_aging_where_sql($direction, $as_of, $account_id = 0, $today = null)
         $where .= " AND i.account_id = '" . $account_id . "'";
     }
     if ($as_of >= $today) {
-        $where .= " AND (i.status IN ('issued', 'partially_paid') OR EXISTS (SELECT 1 FROM erp_settlements s"
-            . " WHERE s.invoice_id = i.id AND s.doc_date > '" . escape($as_of) . "')"
+        $where .= " AND (i.status IN ('issued', 'partially_paid') OR " . pg_erp_settled_after_sql('i.id', "'" . escape($as_of) . "'")
             . " OR ret.last_return > '" . escape($as_of) . "')";
     }
 
@@ -254,10 +255,8 @@ function erp_aging_invoices($direction, $as_of, $filters = array())
             " . erp_aging_due_sql('i') . " AS effective_due,
             a.title AS live_account_title,
             " . (($on_road !== '') ? "IF(i.direction = 'sales' AND " . $on_road . ', 1, 0)' : '0') . " AS on_road,
-            (SELECT COALESCE(SUM(s.amount), 0) FROM erp_settlements s
-                WHERE s.invoice_id = i.id AND s.doc_date <= '" . escape($as_of) . "') AS paid_as_of,
-            (SELECT COALESCE(SUM(s.amount_base), 0) FROM erp_settlements s
-                WHERE s.invoice_id = i.id AND s.doc_date <= '" . escape($as_of) . "') AS paid_base_as_of,
+            " . pg_erp_settled_sql('e.invoice_id = i.id', $as_of) . " AS paid_as_of,
+            " . pg_erp_settled_sql('e.invoice_id = i.id', $as_of, 'amount_base') . " AS paid_base_as_of,
             COALESCE(ret.returned, 0) AS returned_as_of,
             COALESCE(ret.returned_base, 0) AS returned_base_as_of
         FROM erp_invoices i

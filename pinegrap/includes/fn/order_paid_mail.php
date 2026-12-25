@@ -20,6 +20,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale.php');
 
 /**
@@ -204,7 +205,8 @@ function pg_order_paid_mail_counter_paid_at($order_id)
         "SELECT erp_invoices.grand_total, SUM(erp_settlements.amount) AS paid, MAX(erp_account_transactions.created_at) AS paid_at
         FROM orders
         INNER JOIN erp_invoices ON erp_invoices.id = orders.erp_invoice_id
-        INNER JOIN erp_settlements ON erp_settlements.invoice_id = erp_invoices.id
+        INNER JOIN " . pg_erp_settlements_sql("e.invoice_id IN (SELECT own.erp_invoice_id FROM orders own WHERE own.id = '" . (int) $order_id . "' AND own.erp_invoice_id > 0)") . " erp_settlements
+            ON erp_settlements.invoice_id = erp_invoices.id
         INNER JOIN erp_account_transactions ON erp_account_transactions.id = erp_settlements.account_txn_id
         WHERE (orders.id = '" . (int) $order_id . "') AND (orders.erp_invoice_id > 0) AND (erp_invoices.doc_type = 'invoice') AND (erp_invoices.status = 'paid')
         GROUP BY erp_invoices.id, erp_invoices.grand_total");

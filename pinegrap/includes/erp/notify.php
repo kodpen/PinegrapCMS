@@ -36,6 +36,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
 // pg_order_is_counter_sale().
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale.php');
 
@@ -1275,8 +1277,7 @@ function erp_overdue_open_today($invoice_id, $today)
     $today = escape((string) $today);
 
     $open = (int) db_value("SELECT i.grand_total
-            - (SELECT COALESCE(SUM(s.amount), 0) FROM erp_settlements s
-                WHERE s.invoice_id = i.id AND s.doc_date <= '" . $today . "')
+            - " . pg_erp_settled_sql('e.invoice_id = i.id', $today) . "
             - (SELECT COALESCE(SUM(r.grand_total), 0) FROM erp_invoices r
                 WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled'
                   AND r.issue_date <= '" . $today . "')

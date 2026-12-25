@@ -3181,6 +3181,7 @@
     "The books are locked up to {var:1}: this expense can no longer be changed or cancelled. It can still be paid, with a date after the lock.": "Defterler {var:1} dahil kilitli: bu gider artık değiştirilemez ya da iptal edilemez. Kilitten sonraki bir tarihle yine de ödenebilir.",
     "The books are locked up to {var:1}: this receipt went to the accountant as it is, so its file is not replaced.": "Defterler {var:1} dahil kilitli: bu fiş muhasebeciye olduğu gibi gitti, dosyası değiştirilmez.",
     "The books everyone is buying": "Herkesin aldığı kitaplar",
+    "The books of its day are closed, so it stays there as it was filed and is taken back on {var:1}.": "Gününün defterleri kapalı; bu yüzden orada bildirildiği gibi kalır ve {var:1} tarihinde geri alınır.",
     "The books of our exhibitions, with the works, the curator's essay and a conversation with the artists.": "Sergilerimizin kitapları: eserler, küratörün yazısı ve sanatçılarla bir söyleşi.",
     "The booksellers behind the counter, and how to reach them.": "Tezgâhın arkasındaki kitapçılar ve onlara nasıl ulaşacağınız.",
     "The bookshop letter": "Kitapçı bülteni",

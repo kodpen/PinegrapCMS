@@ -1860,14 +1860,14 @@ function pg_order_view_counter_receipts($invoice_id)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_rounding.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
 
     $receipts = (array) db_items("SELECT c.id, c.payment_method AS method, s.amount, ca.name AS till
-        FROM erp_settlements s
+        FROM " . pg_erp_settlements_sql("e.invoice_id = '" . (int) $invoice_id . "'") . " s
         INNER JOIN erp_account_transactions t ON (t.id = s.account_txn_id) AND (t.doc_type = 'collection')
         INNER JOIN erp_cash_transactions c ON c.id = t.doc_id
         LEFT JOIN erp_cash_accounts ca ON ca.id = c.cash_account_id
-        WHERE (s.invoice_id = '" . (int) $invoice_id . "')
-            AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE (r.doc_type = 'cancel') AND (r.doc_id = c.id))
+        WHERE NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE (r.doc_type = 'cancel') AND (r.doc_id = c.id))
         ORDER BY c.id");
     $rounded = pg_cash_rounding_of(array_column($receipts, 'id'));
 

@@ -25,6 +25,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL') && !defined('PG_INIT_LO
 }
 
 require_once(dirname(dirname(__FILE__)) . '/api/list_order.php');
+require_once(dirname(dirname(__FILE__)) . '/fn/erp_settled.php');
 
 /* ---------------------------------------------------------------------------
    Shared
@@ -1389,9 +1390,8 @@ function erp_api_receipt_settlements($ledger_ids)
     }
 
     $rows = (array) db_items("SELECT s.account_txn_id, s.invoice_id, s.amount, i.full_number
-        FROM erp_settlements s
+        FROM " . pg_erp_settlements_sql('e.account_txn_id IN (' . implode(',', $ledger_ids) . ')') . " s
         LEFT JOIN erp_invoices i ON i.id = s.invoice_id
-        WHERE s.account_txn_id IN (" . implode(',', $ledger_ids) . ")
         ORDER BY s.id ASC");
 
     $out = array();

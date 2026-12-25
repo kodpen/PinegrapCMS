@@ -26,6 +26,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
 /**
  * Whether the SMS Messages card's cod_code event is switched on, as stored.
  *
@@ -314,10 +316,8 @@ function pg_order_cod_remainder($order)
  */
 function pg_order_erp_received_amount_sql()
 {
-    return "(SELECT COALESCE(SUM(erp_settlements.amount), 0)
-        FROM erp_settlements
-        INNER JOIN erp_account_transactions ON erp_account_transactions.id = erp_settlements.account_txn_id
-        WHERE (erp_settlements.invoice_id = orders.erp_invoice_id) AND (orders.erp_invoice_id > 0) AND (erp_account_transactions.doc_type <> 'gift_card'))";
+    return pg_erp_settled_sql("(e.invoice_id = orders.erp_invoice_id) AND (orders.erp_invoice_id > 0)
+        AND EXISTS (SELECT 1 FROM erp_account_transactions WHERE (erp_account_transactions.id = e.account_txn_id) AND (erp_account_transactions.doc_type <> 'gift_card'))");
 }
 
 /**

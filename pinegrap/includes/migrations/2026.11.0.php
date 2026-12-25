@@ -370,6 +370,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_returns_choices();        // 11.0.381
 	upgrade_2026_11_0_market_price_history();   // 11.0.382
 	upgrade_2026_11_0_campaign_base_text();     // 11.0.383
+	upgrade_2026_11_0_settlement_change_day();  // 11.0.384
 
 }
 
@@ -13254,5 +13255,38 @@ function upgrade_2026_11_0_campaign_base_text() {
 	install_modify_column('email_campaign_profiles', 'schedule_base', "VARCHAR(40)"
 		. ((preg_match('/^\w+$/', $collation) === 1) ? ' COLLATE ' . $collation : '')
 		. " NOT NULL DEFAULT 'action'");
+
+}
+
+// 11.0.384 - The day an allocation of a closed period was changed:
+// erp_settlements.changed_on, DATE, the zero date on the allocation itself.
+// What is taken back or added after the period closed is a row of its own on
+// the first open day, so the unique key takes the day in. The new key is
+// there before the old one goes: at no moment can a pair be written twice.
+// No row is changed. The key is built over the whole table, so a spent pass
+// leaves it to the next one.
+function upgrade_2026_11_0_settlement_change_day() {
+
+	if (!install_table_exists('erp_settlements')) {
+
+		return;
+
+	}
+
+	install_add_column('erp_settlements', 'changed_on', "DATE NOT NULL DEFAULT '0000-00-00' AFTER doc_date");
+
+	if (!install_index_exists('erp_settlements', 'uniq_pair_day') && install_pass_spent()) {
+
+		install_pause(lang(array('string' => 'The index {var:1} follows in the next pass', 'vars' => 'erp_settlements.uniq_pair_day')));
+
+	}
+
+	if (install_add_index('erp_settlements', 'uniq_pair_day', 'UNIQUE KEY uniq_pair_day (invoice_id, account_txn_id, changed_on)')) {
+
+		install_note(lang('ERP allocations of a closed period stay as they were filed. What is taken back or added later is dated the first open day.'));
+
+	}
+
+	install_drop_index('erp_settlements', 'uniq_pair');
 
 }
