@@ -173,6 +173,19 @@ function submit_order($type) {
         $contact_id = USER_CONTACT_ID;
     }
 
+    // Back from the payment page with nobody signed in: the order keeps the
+    // customer it left with. Nobody is signed in by it.
+    $return_customer = null;
+
+    if (!USER_LOGGED_IN) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_return_customer.php');
+        $return_customer = pg_payment_return_customer($_GET['mode'] ?? '', (int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+
+        if ($return_customer !== null) {
+            $user_id = $return_customer['user_id'];
+            $contact_id = $return_customer['contact_id'];
+        }
+    }
 
     // If a contact has not been found, then look for one in order.
     if (!$contact_id) {
@@ -3745,9 +3758,11 @@ function submit_order($type) {
 
     // If auto-registration is enabled, or a line grants private access to a folder, which needs an
     // account, and the user is not logged in or is ghosting, then deal with auto-registration.
+    // Not for an order that came back from the payment page with its account: it keeps that one, as
+    // pg_order_complete_from_payment() does.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
 
-    if (pg_order_access_opens_account($auto_registration, $products) and (!USER_LOGGED_IN or $ghost)) {
+    if (pg_order_access_opens_account($auto_registration, $products) and (!USER_LOGGED_IN or $ghost) and empty($return_customer['user_id'])) {
 
         // The account with the billing e-mail when its address is proven,
         // or a new one when no account has it (none for a blocked address or
