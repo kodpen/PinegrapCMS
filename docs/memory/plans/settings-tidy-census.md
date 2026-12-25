@@ -12,7 +12,13 @@ description: Survey of the Site Settings categories (owner 2026-11-21: tidy ever
 - None. K2, the sales watch hidden in Operations alerts, is a card of its own since #11876 (`ui/settings-maintenance.md`).
 
 ## Which settings are still spread?
-- Seller identity in General › Organization and again in Ecommerce › Product feeds (`commerce.php`): what each is read for is `ui/settings-ecommerce-programmes-feeds.md`; joining them waits for the architect, no plan takes it.
-- Smaller, no plan: the GeoIP note and refresh twice (`firewall.php`, `languages.php`); two deletion gates, "Deleting many at once" (`mass_deletion`, Accounts and sign-in) and the Workspace's `ws_ai_bulk_delete`.
+- Each waits for the architect; no plan takes it yet. The values, their readers and the ways to join them are in the file named.
+- Seller identity, in General › Organization and in Ecommerce › Product feeds: `settings-tidy-census-seller.md`. Recommended: an empty Seller name follows the organization's name, one typed differently stays.
+- The location database's note and button, in Firewall and HTTPS › Countries and in Languages and Translation › Automatic Language Redirect: `settings-tidy-census-open-lines.md`. Recommended: one row in Visitors and privacy, both cards lead to it.
+- Deleting many at once, in Accounts and sign-in, and Bulk changes, in Assistants and agents: `settings-tidy-census-open-lines.md`. Recommended: both switches in one row, each with its own value.
 
-Related: docs/memory/plans/settings-tidy-census-order.md, docs/memory/plans/settings-scan-findings.md
+## What became of the scan's Updates and maintenance line?
+- Settled, opened again on 2026-12-25 at 1440 and 390 px. The value bubble always shown over "Free disk space below %" is how a slider says its value (`ui/range-value-bubble.md`). The mini map went with the command's code editor (#11891, `ui/settings-maintenance-cron.md`).
+- "A missing line" named no place. Every closed row has its line of state. In Operations alerts one hairline stands, above Alert recipients, as the shared card style draws it over a field that follows another line; switches get none.
+
+Related: docs/memory/plans/settings-tidy-census-order.md, docs/memory/plans/settings-tidy-census-seller.md, docs/memory/plans/settings-tidy-census-open-lines.md
