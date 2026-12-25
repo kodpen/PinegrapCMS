@@ -17,7 +17,7 @@ module: user_ways_in
 
 ## Which other ways change an account's address?
 - `POST /users/{id}` answers the same sentence in `warning` and removes nothing.
-- An assistant's key holds no `users:write`; the Workspace's change of a user's e-mail (`includes/workspace/changes.php`) is a write of its own and does not carry the notice.
+- An assistant's key holds no `users:write`. The Workspace's change of a user's e-mail (`includes/workspace/changes.php`) is a write of its own and says the same sentence where its result is read.
 
 ## Where is it built?
 - `includes/fn/user_ways_in.php`, loaded with `require_once`. Test: `tests/user_ways_in_test.php`.
