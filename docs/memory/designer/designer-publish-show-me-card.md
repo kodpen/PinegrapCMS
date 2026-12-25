@@ -4,7 +4,7 @@ description: The Publish check's card over the canvas after "Show me" or a press
 ---
 
 ## What shows after "Show me"?
-- The sheet closes and the element is selected with its options; a finding of the page opens Page Settings (`_pcSelect()` in `assets/js/style_designer_publishcheck.js`). A press on a finding's path does the same without opening Page Settings.
+- The sheet closes and the element is selected with its options; a finding of the page opens Page Settings on the tab of its field (`designer-publish-page-settings-findings.md`; `_pcSelect()` in `assets/js/style_designer_publishcheck.js`). A press on a finding's path does the same without opening Page Settings.
 - A card at the canvas's bottom right (`.sd-pc-walk`, inside `.sd-canvas-wrapper`, 320 px, radius 12, 16 px from the edges): "Publish check", the place "{i} / {n}", a close button, the finding's sentence, its how-to line (`_pcHow()`), previous and next, "Back to Publish". Under 576 px it takes the canvas's width less 12 px at each side.
 - The bottom panel docks inside the wrapper: the card sits above it through `--sd-pc-under` (the wrapper's bottom less `#sd-canvas`'s), kept by a `ResizeObserver` while the card is up. Without it the panel's tab row covered the card's foot at 390 px.
 - It replaced one line along the bottom of the canvas (before PE4), which went with any press elsewhere.
