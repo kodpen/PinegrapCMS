@@ -10410,6 +10410,7 @@
     "The time the curtain goes up, for example 19:30.": "Perdenin açıldığı saat, örneğin 19:30.",
     "The time the doors open, for example 20:00.": "Kapıların açıldığı saat, örneğin 20:00.",
     "The time the event starts, for example 19:30.": "Etkinliğin başladığı saat, örneğin 19:30.",
+    "The time the match starts, for example 09:30 or 15:00.": "Maçın başladığı saat, örneğin 09.30 ya da 15.00.",
     "The time the match starts, for example 15:00.": "Maçın başlama saati, örneğin 15:00.",
     "The time to answer a privacy request has passed: answer it now.": "Bir kişisel veri başvurusunun yanıt süresi geçti: hemen yanıtlayın.",
     "The time to take the page \"{var:1}\" off the site has passed, so it was taken off now.": "\"{var:1}\" sayfasının yayından kaldırılma zamanı geçtiği için sayfa şimdi yayından kaldırıldı.",
