@@ -82,6 +82,17 @@ function test_units_to_send_refunded()
 	pg_assert_same(array(array(0, 2, 1, true)), units_to_send_test_read(array(array('shipped_quantity' => 2, 'show_shipped_quantity' => 1, 'refunded' => 1, 'returned' => 1))), 'one that came back in a return had been sent');
 }
 
+// A bed whose frame stayed in the shop, refunded by a return of the whole
+// bed: what never left is not sent out after its money went back.
+function test_units_to_send_a_return_of_more_than_was_sent()
+{
+	pg_assert_same(array(array(3, 0, 0, true)), units_to_send_test_read(array(array('show_shipped_quantity' => 1, 'returned' => 3))), 'none had left: none is to send');
+	pg_assert_same(array(array(1, 1, 1, true)), units_to_send_test_read(array(array('shipped_quantity' => 1, 'show_shipped_quantity' => 1, 'returned' => 2))), 'the one that left, and one that had not');
+	pg_assert_same(array(array(2, 1, 0, true)), units_to_send_test_read(array(array('shipped_quantity' => 1, 'show_shipped_quantity' => 1, 'refunded' => 3, 'returned' => 2))), 'beside a refund by lines');
+	pg_assert_same(array(array(1, 1, 1, true)), units_to_send_test_read(array(array('shipped_quantity' => 1, 'show_shipped_quantity' => 1, 'refunded' => 1, 'returned' => 2))), 'a unit both name counts once');
+	pg_assert_same(array(array(0, 3, 0, true)), units_to_send_test_read(array(array('tracked' => true, 'returned' => 3))), 'all sent, all back');
+}
+
 // A line of 3 units with 2 refunded, its address having the given parcels.
 function units_to_send_test_parcels(array $parcels, array $line = array(), $days = 1)
 {
