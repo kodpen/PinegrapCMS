@@ -2387,6 +2387,8 @@ CREATE TABLE `erp_cash_accounts` (
   `currency` char(3) NOT NULL DEFAULT '',
   `iban` varchar(34) NOT NULL DEFAULT '',
   `bank_name` varchar(100) NOT NULL DEFAULT '',
+  `swift_code` varchar(11) NOT NULL DEFAULT '',
+  `routing_code` varchar(34) NOT NULL DEFAULT '',
   `opening_balance` bigint(20) NOT NULL DEFAULT 0,
   `balance` bigint(20) NOT NULL DEFAULT 0,
   `is_active` tinyint(1) NOT NULL DEFAULT 1,

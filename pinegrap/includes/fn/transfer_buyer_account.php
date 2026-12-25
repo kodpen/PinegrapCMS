@@ -2,8 +2,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Where a buyer who pays by bank transfer sends the money: the shop's bank
- * and IBAN from the ERP's accounts, on the payment step, the order page and
+ * Where a buyer who pays by bank transfer sends the money: the shop's bank,
+ * its IBAN or account number and the bank's codes from the ERP's accounts, on the payment step, the order page and
  * the order e-mail. Nothing else of the account leaves here: no name, no
  * balance, no id. Without the ERP, or without an account in the order's
  * currency, every function answers as if this file were not there and the
@@ -21,32 +21,48 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * The first account of the list that can take a transfer in a currency: an
- * active bank account with an IBAN. A blank stored currency is the store's
- * (erp_transfer_till_currency()). A number that is no IBAN is passed over.
- * Pure.
+ * active bank account with an IBAN, and where none has one, the first with an
+ * account number, so an entry that is no IBAN never takes the place of one. A
+ * blank stored currency is the store's (erp_transfer_till_currency()). Pure.
  *
  * @param array  $accounts erp_cash_accounts rows in the accounts' order: kind,
- *                         is_active, currency, bank_name, iban
+ *                         is_active, currency, bank_name, iban, and
+ *                         routing_code and swift_code where there are any
  * @param string $currency the order's currency
  * @param string $base     BASE_CURRENCY_CODE
- * @return array|null 'bank' and 'iban' (upper case, no spaces)
+ * @return array|null 'bank', 'iban' (upper case, no spaces) or 'account' (the
+ *                    number as written), 'code' and 'swift'; '' where not filled
  */
 function pg_transfer_account_pick(array $accounts, $currency, $base)
 {
     $currency = pg_order_currency_code($currency);
+    $numbered = null;
 
     foreach ($accounts as $account) {
-        $iban = strtoupper((string) preg_replace('/\s+/u', '', (string) ($account['iban'] ?? '')));
+        $number = pg_bank_number_kind($account['iban'] ?? '');
         $own = trim((string) ($account['currency'] ?? ''));
 
         if (((string) ($account['kind'] ?? '') === 'bank') && ((int) ($account['is_active'] ?? 0) === 1)
             && ($currency !== '') && (pg_order_currency_code(($own !== '') ? $own : $base) === $currency)
-            && (preg_match('/^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/', $iban) === 1)) {
-            return array('bank' => trim((string) ($account['bank_name'] ?? '')), 'iban' => $iban);
+            && ($number !== '') && (($number === 'iban') || ($numbered === null))) {
+            $stored = pg_bank_number_stored($account['iban']);
+            $found = array(
+                'bank' => trim((string) ($account['bank_name'] ?? '')),
+                'iban' => ($number === 'iban') ? $stored : '',
+                'account' => ($number === 'iban') ? '' : $stored,
+                'code' => trim((string) ($account['routing_code'] ?? '')),
+                'swift' => trim((string) ($account['swift_code'] ?? '')),
+            );
+
+            if ($number === 'iban') {
+                return $found;
+            }
+
+            $numbered = $found;
         }
     }
 
-    return null;
+    return $numbered;
 }
 
 /**
@@ -66,7 +82,9 @@ function pg_transfer_account($currency)
 
     if ($accounts === null) {
         // The order of the Cash and Bank screen (erp_cash.php).
-        $accounts = (array) db_items("SELECT kind, is_active, currency, bank_name, iban
+        $accounts = (array) db_items("SELECT kind, is_active, currency, bank_name, iban"
+            . (pg_schema_has('erp_cash_accounts', 'routing_code') ? ', routing_code' : '')
+            . (pg_schema_has('erp_cash_accounts', 'swift_code') ? ', swift_code' : '') . "
             FROM erp_cash_accounts
             WHERE is_active = 1 AND kind = 'bank' AND iban != ''
             ORDER BY sort_order ASC, name ASC, id ASC");
@@ -110,9 +128,10 @@ function pg_transfer_pay_days($days, $order_date, $now)
  * @param string      $reference the order number, '' while there is none
  * @param string      $amount    the money still awaited, '' on the payment step
  * @param int         $days      pg_transfer_pay_days()
+ * @param string      $country   the store's, which names the bank's local code
  * @return array 'title', 'rows' (name => array(label, value)), 'notes'
  */
-function pg_transfer_words(array $account, $reference, $amount, $days)
+function pg_transfer_words(array $account, $reference, $amount, $days, $country = '')
 {
     $rows = array();
 
@@ -120,7 +139,19 @@ function pg_transfer_words(array $account, $reference, $amount, $days)
         $rows['bank'] = array(lang('Bank'), $account['bank']);
     }
 
-    $rows['iban'] = array(lang('IBAN'), pg_transfer_iban_groups($account['iban']));
+    if ($account['iban'] !== '') {
+        $rows['iban'] = array(lang('IBAN'), pg_transfer_iban_groups($account['iban']));
+    } else {
+        $rows['account'] = array(lang('Account number'), $account['account']);
+    }
+
+    if (($account['code'] ?? '') !== '') {
+        $rows['code'] = array(pg_bank_country_rules($country)['code'], $account['code']);
+    }
+
+    if (($account['swift'] ?? '') !== '') {
+        $rows['swift'] = array(lang('SWIFT code'), $account['swift']);
+    }
 
     if ((string) $reference !== '') {
         $rows['reference'] = array(lang('Payment reference'), (string) $reference);
@@ -145,23 +176,28 @@ function pg_transfer_words(array $account, $reference, $amount, $days)
 
 /**
  * pg_transfer_words() as the box of a page or an e-mail. A page gets a Copy
- * button for the IBAN, shown by its script where the browser lets a page copy.
+ * button for the number, shown by its script where the browser lets a page copy.
  *
  * @param array  $words
- * @param string $iban   without spaces, for the button; '' for an e-mail
+ * @param string $number what the button copies (pg_transfer_copy_number());
+ *                       '' for an e-mail
  * @param string $choice '' for a placed order; 'here' or 'move' on a checkout
  *                       form (pg_transfer_script())
  * @return string HTML
  */
-function pg_transfer_html(array $words, $iban = '', $choice = '')
+function pg_transfer_html(array $words, $number = '', $choice = '')
 {
     $lines = array('<strong>' . h($words['title']) . '</strong>');
 
     foreach ($words['rows'] as $name => $row) {
-        $line = h($row[0]) . ': <span translate="no"' . (($name === 'iban') ? ' style="-webkit-user-select: all; user-select: all"' : '') . '>' . h($row[1]) . '</span>';
+        $is_number = ($name === 'iban') || ($name === 'account');
+        // An account number or a code of digits alone would have its groups
+        // turned round on a page read from right to left.
+        $line = h($row[0]) . ': <span translate="no"' . (in_array($name, array('account', 'code', 'swift'), true) ? ' dir="ltr"' : '')
+            . ($is_number ? ' style="-webkit-user-select: all; user-select: all' . (($name === 'account') ? '; overflow-wrap: anywhere' : '') . '"' : '') . '>' . h($row[1]) . '</span>';
 
-        if (($name === 'iban') && ($iban !== '')) {
-            $line .= ' <button type="button" class="btn btn-sm btn-outline-secondary" data-pg-transfer-copy="' . h($iban) . '" data-copied="' . h(lang('Copied')) . '" aria-label="' . h(lang('Copy')) . ' ' . h($row[0]) . '" style="color: inherit; border-color: currentColor; background: transparent" hidden>' . h(lang('Copy')) . '</button>' /* @pg-site-output */
+        if ($is_number && ($number !== '')) {
+            $line .= ' <button type="button" class="btn btn-sm btn-outline-secondary" data-pg-transfer-copy="' . h($number) . '" data-copied="' . h(lang('Copied')) . '" aria-label="' . h(lang('Copy')) . ' ' . h($row[0]) . '" style="color: inherit; border-color: currentColor; background: transparent" hidden>' . h(lang('Copy')) . '</button>' /* @pg-site-output */
                 . ' <span data-pg-transfer-copied role="status" aria-live="polite"></span>';
         }
 
@@ -173,7 +209,19 @@ function pg_transfer_html(array $words, $iban = '', $choice = '')
     }
 
     return '<div class="order_transfer_account alert alert-info" data-pg-transfer="' . h($choice) . '" style="margin-bottom: 15px">' /* @pg-site-output */
-        . implode('<br />', $lines) . '</div>' . (($iban !== '') ? pg_transfer_script() : '');
+        . implode('<br />', $lines) . '</div>' . (($number !== '') ? pg_transfer_script() : '');
+}
+
+/**
+ * What the Copy button puts on the clipboard: an IBAN without spaces, an
+ * account number as it was written. Pure.
+ *
+ * @param array $account pg_transfer_account()
+ * @return string
+ */
+function pg_transfer_copy_number(array $account)
+{
+    return ($account['iban'] !== '') ? $account['iban'] : $account['account'];
 }
 
 /**
@@ -259,7 +307,7 @@ function pg_transfer_checkout_html($move = false)
 
     $days = pg_transfer_pay_days(defined('ECOMMERCE_OFFLINE_PAYMENT_CANCEL_DAYS') ? ECOMMERCE_OFFLINE_PAYMENT_CANCEL_DAYS : 0, 0, time());
 
-    return pg_transfer_html(pg_transfer_words($account, '', '', $days), $account['iban'], $move ? 'move' : 'here');
+    return pg_transfer_html(pg_transfer_words($account, '', '', $days, pg_erp_store_country()), pg_transfer_copy_number($account), $move ? 'move' : 'here');
 }
 
 /**
@@ -363,7 +411,7 @@ function pg_transfer_order_words($found)
 
     $days = pg_transfer_pay_days(defined('ECOMMERCE_OFFLINE_PAYMENT_CANCEL_DAYS') ? ECOMMERCE_OFFLINE_PAYMENT_CANCEL_DAYS : 0, (int) $order['order_date'], time());
 
-    return pg_transfer_words($found['account'], (string) $order['order_number'], pg_order_money($order, $left), $days);
+    return pg_transfer_words($found['account'], (string) $order['order_number'], pg_order_money($order, $left), $days, pg_erp_store_country());
 }
 
 /**
@@ -382,7 +430,7 @@ function pg_transfer_order_html($order_id)
         return '';
     }
 
-    return pg_transfer_html($words, empty(pg_sw_render_context()['email']) ? $found['account']['iban'] : '');
+    return pg_transfer_html($words, empty(pg_sw_render_context()['email']) ? pg_transfer_copy_number($found['account']) : '');
 }
 
 /**
@@ -437,7 +485,8 @@ function pg_transfer_order_text($order_id)
 }
 
 /**
- * pg_transfer_words() as lines of a plain-text e-mail. Pure.
+ * pg_transfer_words() as lines of a plain-text e-mail. In a language read from
+ * right to left a mark (U+200E) keeps the groups of a number in their order.
  *
  * @param array $words
  * @return string
@@ -445,9 +494,10 @@ function pg_transfer_order_text($order_id)
 function pg_transfer_text(array $words)
 {
     $lines = array($words['title'] . ':');
+    $mark = pg_tr_language_rtl(lang(array('info' => ''))) ? "\u{200E}" : '';
 
-    foreach ($words['rows'] as $row) {
-        $lines[] = $row[0] . ': ' . $row[1];
+    foreach ($words['rows'] as $name => $row) {
+        $lines[] = $row[0] . ': ' . (in_array($name, array('account', 'code', 'swift'), true) ? $mark : '') . $row[1];
     }
 
     return implode("\n", array_merge($lines, $words['notes']));

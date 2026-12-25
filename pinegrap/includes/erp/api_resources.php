@@ -1741,7 +1741,11 @@ function erp_api_cash_account_present($row)
         'kind' => (string) $row['kind'],
         'currency' => (string) $row['currency'],
         'bank_name' => (string) $row['bank_name'],
-        'iban' => (string) $row['iban'],
+        // One column holds both: an account without an IBAN keeps its number there.
+        'iban' => (pg_bank_number_kind($row['iban']) === 'account') ? '' : (string) $row['iban'],
+        'account_number' => (pg_bank_number_kind($row['iban']) === 'account') ? (string) $row['iban'] : '',
+        'routing_code' => (string) ($row['routing_code'] ?? ''),
+        'swift_code' => (string) ($row['swift_code'] ?? ''),
         'balance' => api_money($row['balance']),
         'is_active' => ((int) $row['is_active'] === 1),
     );
@@ -1757,6 +1761,9 @@ function erp_api_cash_account_schema()
         'currency' => 'string',
         'bank_name' => 'string',
         'iban' => 'string',
+        'account_number' => 'string',
+        'routing_code' => 'string',
+        'swift_code' => 'string',
         'balance' => 'integer',
         'is_active' => 'boolean',
     );

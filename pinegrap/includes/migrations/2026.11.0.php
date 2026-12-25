@@ -372,6 +372,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_campaign_base_text();     // 11.0.383
 	upgrade_2026_11_0_contact_tax_exemptions(); // 11.0.384
 	upgrade_2026_11_0_consent_from_trail();     // 11.0.385
+	upgrade_2026_11_0_till_bank_codes();        // 11.0.387
 
 }
 
@@ -13367,5 +13368,19 @@ function upgrade_2026_11_0_consent_from_trail() {
 		install_skipped(lang('Consent log: no marketing answer is left in the audit trail alone'));
 
 	}
+
+}
+
+// 11.0.387 - What a bank account of a country without the IBAN is paid to with:
+// erp_cash_accounts.swift_code (the BIC, 8 or 11 letters and digits) and
+// erp_cash_accounts.routing_code (the bank's local code as written: routing
+// number, BSB, IFSC). The account number itself stands in the column iban.
+// Both start empty and no row is written.
+function upgrade_2026_11_0_till_bank_codes() {
+
+	install_add_column('erp_cash_accounts', 'swift_code', "VARCHAR(11) NOT NULL DEFAULT '' AFTER bank_name");
+	install_add_column('erp_cash_accounts', 'routing_code', "VARCHAR(34) NOT NULL DEFAULT '' AFTER swift_code");
+
+	install_note(lang('Cash and Bank: a bank account can hold an account number in place of an IBAN, the bank\'s local code and its SWIFT code. A buyer who pays by transfer reads those that are filled in.'));
 
 }

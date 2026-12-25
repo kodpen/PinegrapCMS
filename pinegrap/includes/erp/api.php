@@ -998,7 +998,7 @@ function erp_api_routes()
             'handler' => 'erp_api_cash_accounts_list',
             'returns' => array('list' => 'ErpCashAccount'),
             'summary' => 'List tills and bank accounts',
-            'description' => 'Where money is kept, with the live balance of each. An integration reads this once to learn the cash_account_id it posts receipts to.',
+            'description' => 'Where money is kept, with the live balance of each. An integration reads this once to learn the cash_account_id it posts receipts to. A bank account has an iban or, in a country without the IBAN, an account_number: the other one is empty. routing_code is the bank\'s local code as written (routing number, BSB, IFSC, sort code), swift_code its BIC.',
             'params' => array(
                 array('name' => 'active', 'in' => 'query', 'type' => 'bool', 'description' => 'Limit to active or inactive tills. Both when left out.'),
             ),
