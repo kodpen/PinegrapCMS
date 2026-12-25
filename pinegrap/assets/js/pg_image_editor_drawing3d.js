@@ -1127,6 +1127,20 @@
             }
         };
 
+        // A letter typed may change the size: the panel's figure follows.
+        var typeText = Editor.prototype.typeText;
+
+        Editor.prototype.typeText = function () {
+            var id = this.textEdit ? this.textEdit.id : null, l = id ? this.layer(id) : null, size = l ? l.size : 0;
+
+            typeText.apply(this, arguments);
+            l = id ? this.layer(id) : null;
+
+            if (l && onOf(l) && l.on.fit && (l.size !== size)) {
+                this.renderPanel();
+            }
+        };
+
         Editor.prototype.placeTextEdit = function () {
             var ed = this.textEdit, l = ed ? ((ed.id && this.layer(ed.id)) || ed.layer) : null, on = onOf(l), p;
 
