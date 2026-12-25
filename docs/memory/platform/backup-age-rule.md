@@ -29,4 +29,4 @@ module: backup
 - Tests: `tests/backup_age_test.php`, `tests/ops_alerts_test.php`.
 
 ## How does the installer sort the backups on the server?
-- `get_site_backups()` (`install/index.php`) dates a folder with `pg_backup_taken_time()` (its dump), an archive with its own time; newest first (`compare_site_backups()`). Before #9128 folders took their own time and empty or once-downloaded folders rose to the top.
+- `get_site_backups()` (`install/index.php`) dates a folder with `pg_backup_taken_time()` (its dump), an archive with its own time; newest first (`compare_site_backups()`).
