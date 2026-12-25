@@ -19,6 +19,7 @@
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/zone_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/zone_without_method.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/country_states_add.php');
 $user = validate_user();
 validate_ecommerce_access($user);
 
@@ -92,7 +93,7 @@ if (!$_POST || $errors) {
     <form name="form" action="edit_zone.php" method="post">
         ' . get_token_field() . '
         ' . pg_zone_form_layout(
-            pg_zone_form_cards($values, $choices['countries'], $choices['states'], $errors, array('countries' => $choices['country_count'], 'states' => $choices['state_count'], 'products' => $usage[0], 'methods' => $usage[1], 'no_method' => pg_product_list_ships() && !db_value("SELECT " . pg_zone_served_sql() . " FROM zones WHERE zones.id = '" . $id . "'"))),
+            pg_zone_form_cards($values, $choices['countries'], $choices['states'], $errors, array('countries' => $choices['country_count'], 'states' => $choices['state_count'], 'products' => $usage[0], 'methods' => $usage[1], 'no_method' => pg_product_list_ships() && !db_value("SELECT " . pg_zone_served_sql() . " FROM zones WHERE zones.id = '" . $id . "'")), pg_country_states_zone_hint('shipping', (int) $id)),
             '
                                         ' . pg_save_bar_return_button() . '
                                         <button type="submit" name="submit_delete" value="Delete" class="btn my-1 btn-solid theme-danger" formnovalidate data-confirm-content="' . h(implode(' ', array_map('lang', pg_zone_form_delete_confirm(...$usage)))) . '"><i class="bi bi-trash me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string'=>'Delete') ) . '</span></button>

@@ -2242,6 +2242,22 @@ function api_schema() {
 		),
 
 		array(
+			'id'      => 'store.countries.add_states',
+			'method'  => 'POST',
+			'path'    => '/store/countries/{id}/states',
+			'scope'   => 'store:write',
+			'handler' => 'api_store_countries_add_states',
+			'dry_run' => true,
+			'returns' => array('country_id' => 'integer', 'country_code' => 'string', 'added' => 'integer', 'states' => array(array('code' => 'string', 'name' => 'string')), 'zones' => array('shipping' => array(array('id' => 'integer', 'name' => 'string', 'reach' => 'string')), 'tax' => array(array('id' => 'integer', 'name' => 'string', 'reach' => 'string')))),
+			'summary' => 'Add the states of a country from the ready list',
+			'description' => 'Adds the states, provinces or prefectures the site lacks of the country, from the list that comes with the software. added is 0 when there is no such list or nothing is missing. The state then becomes required at the checkout for that country. Send a dry run first: it answers the same without writing.',
+			'details' => 'zones says what each shipping and tax zone that lists the country does: whole covers the whole country, all took the new states along, some holds only some states and stays as it is. Saved addresses and orders are not changed.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
 			'id'      => 'store.states.get',
 			'method'  => 'GET',
 			'path'    => '/store/states/{id}',

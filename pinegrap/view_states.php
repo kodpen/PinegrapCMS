@@ -20,6 +20,7 @@ include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/state_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/state_list_edit.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/country_states_add.php');
 
 // Every value the state's screen changes is a field; Country offers the
 // countries of the screen's picker.
@@ -126,9 +127,10 @@ pg_page_shell([
         <div class="col-12">
             ' . pg_screen_toolbar(array(
                 'primary' => array('label' => lang('Create'), 'url' => 'add_state.php', 'icon' => 'bi-plus-circle'),
+                'secondary' => pg_country_states_offers() ? array('label' => lang('Add the States of a Country'), 'url' => 'add_country_states.php', 'icon' => 'bi-list-check') : '',
                 'search'  => array(pg_list_table_search_box('view_states'), pg_list_sort_menu('view_states.php', $sort_columns, $sort_levels, $sort_default)),
             )) . '
-            ' . $liveform->get_warnings() . '
+            ' . $liveform->output_notices() . $liveform->get_warnings() . '
             ' . pg_list_table_html($list['source'], $list['page'], lang('All States')) . '
         </div>
     </div>

@@ -18,6 +18,22 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * The shipped lists: country => code => name.
+ *
+ * @return array
+ */
+function pg_country_state_lists()
+{
+    static $lists = null;
+
+    if ($lists === null) {
+        $lists = (include PG_FUNCTIONS_DIR . '/includes/geo/country_states.php') + (include PG_FUNCTIONS_DIR . '/includes/geo/country_states_more.php');
+    }
+
+    return $lists;
+}
+
+/**
  * The shipped states of a country, as a region file lists its own.
  *
  * @param string $country ISO code
@@ -26,7 +42,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_country_states($country)
 {
-    $lists = (include PG_FUNCTIONS_DIR . '/includes/geo/country_states.php') + (include PG_FUNCTIONS_DIR . '/includes/geo/country_states_more.php');
+    $lists = pg_country_state_lists();
     $states = array();
 
     foreach ($lists[$country] ?? array() as $code => $name) {
@@ -50,9 +66,10 @@ function pg_state_name_parts($name)
 }
 
 /**
- * Whether a text names a state: its whole name or either of its two, case and
- * outer spacing ignored. The twin in the browser is pick() of
- * pg_sa_state_script() and of pg_addr_suggest_script(). Pure.
+ * Whether a text names a state: its whole name or either of its two, case,
+ * accents and outer spacing ignored. The twin in the browser is pick() of
+ * pg_sa_state_script() and of pg_addr_suggest_script(), and state_option() of
+ * frontend.src.js. Pure.
  *
  * @param mixed $name states.name
  * @param mixed $text
@@ -61,10 +78,27 @@ function pg_state_name_parts($name)
 function pg_state_name_is($name, $text)
 {
     $fold = function ($value) {
-        return mb_strtolower(trim((string) $value), 'UTF-8');
+        // An accented letter as an entity starts with its plain one (&atilde;),
+        // which needs no intl extension; HTML 5 has no name for Ș and Ț.
+        $value = strtr(trim((string) $value), array('İ' => 'i', 'I' => 'i', 'ı' => 'i', 'Ș' => 's', 'ș' => 's', 'Ț' => 't', 'ț' => 't'));
+        $value = preg_replace('/&([A-Za-z])(?:acute|grave|circ|uml|tilde|cedil|caron|breve|ring|macr|ogon|dblac);/', '$1', htmlentities($value, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+
+        return mb_strtolower($value, 'UTF-8');
     };
 
     return in_array($fold($text), array_map($fold, array_merge(array($name), pg_state_name_parts($name))), true);
+}
+
+/**
+ * Whether a text is a state's code or one of its names. Pure.
+ *
+ * @param array $state rows of states: code, name
+ * @param mixed $text
+ * @return bool
+ */
+function pg_state_is($state, $text)
+{
+    return pg_state_name_is($state['code'], $text) || pg_state_name_is($state['name'], $text);
 }
 
 /**

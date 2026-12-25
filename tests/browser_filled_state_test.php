@@ -141,14 +141,14 @@ function test_browser_filled_state_classic_forms()
 	foreach ($bodies as $which => $body) {
 		$r = browser_filled_state_test_node('var software_$ = { makeArray: function (a) { return a; }, grep: function (a, f) { return a.filter(f); } };'
 			. 'var pick = ' . $body . ';'
-			. 'var list = { options: [{ value: "", text: "" }, { value: "CA", text: "California" }, { value: "34", text: "İstanbul" }] };'
-			. 'console.log(JSON.stringify(["CA", "california", "Istanbul", "Bavaria", "", null].map(function (v) { return pick(list, v); })));');
+			. 'var list = { options: [{ value: "", text: "" }, { value: "CA", text: "California" }, { value: "34", text: "İstanbul" }, { value: "東京都", text: "東京都 (Tokyo)" }, { value: "VI", text: "Virgin Islands (US)" }] };'
+			. 'console.log(JSON.stringify(["CA", "california", "Istanbul", "Bavaria", "", null, "Tokyo", "東京都", "Tokio", "US"].map(function (v) { return pick(list, v); })));');
 
 		if ($r === null) {
 			return;
 		}
 
-		pg_assert_same(array('CA', 'CA', '34', '', '', ''), $r, "$which: by code or name");
+		pg_assert_same(array('CA', 'CA', '34', '', '', '', '東京都', '東京都', '', ''), $r, "$which: by code or name");
 	}
 
 	$start = (int) strpos($src, 'init_country: function(');
