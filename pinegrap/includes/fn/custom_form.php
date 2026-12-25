@@ -7717,7 +7717,8 @@ function pg_cf_new_account_mailing($mailing = null)
 /**
  * Whether the page drawn now says that the account's set password link went
  * by e-mail (kiosk mode, where the page never draws the link). The page tells
- * it once: this takes the note out of the session.
+ * it once: this takes the note out of the session. In an e-mail: whether an
+ * e-mail of its own took the link before (pg_form_account_tell_new()).
  *
  * @param int $form_id the submitted form (forms.id)
  * @return bool
@@ -7725,7 +7726,9 @@ function pg_cf_new_account_mailing($mailing = null)
 function pg_cf_new_account_link_mailed($form_id)
 {
     if (pg_cf_new_account_mailing()) {
-        return false;
+        $entry = pg_form_account_note('custom_form_auto_registration', (int) $form_id);
+
+        return is_array($entry) && !empty($entry['own_mail']);
     }
 
     $entry = pg_form_account_note('custom_form_auto_registration', (int) $form_id, true);
@@ -7735,8 +7738,8 @@ function pg_cf_new_account_link_mailed($form_id)
 
 /**
  * The set password link of that account for the person who sent the form,
- * or '' (someone else's copy, no account, a page in kiosk mode, or the link
- * was used or expired).
+ * or '' (someone else's copy, no account, a page in kiosk mode, a copy sent
+ * after an e-mail of its own took the link, or the link was used or expired).
  *
  * @param int $form_id the submitted form (forms.id)
  * @return string
@@ -7753,6 +7756,10 @@ function pg_cf_new_account_link($form_id)
         return '';
     }
 
+    if (pg_cf_new_account_mailing() && !empty($entry['own_mail'])) {
+        return '';
+    }
+
     return pg_set_password_link((int) $entry['user_id']);
 }
 
@@ -7765,9 +7772,10 @@ function pg_cf_new_account_link($form_id)
  * @param string $email_address
  * @param string $set_password_url '' when there is no live link
  * @param bool   $for_submitter
+ * @param bool   $link_mailed pg_cf_new_account_link_mailed()
  * @return string '' without an account
  */
-function pg_cf_new_account_plain_text($email_address, $set_password_url, $for_submitter)
+function pg_cf_new_account_plain_text($email_address, $set_password_url, $for_submitter, $link_mailed = false)
 {
     $email_address = (string) $email_address;
     $set_password_url = (string) $set_password_url;
@@ -7791,7 +7799,7 @@ function pg_cf_new_account_plain_text($email_address, $set_password_url, $for_su
         return $text . lang(array('string' => 'Set your password: {var:1}', 'vars' => array($set_password_url)));
     }
 
-    return $text . lang('You can set a password with "Forgot password" on the sign-in page.');
+    return $text . pg_form_account_no_link_text($link_mailed);
 }
 
 /**
