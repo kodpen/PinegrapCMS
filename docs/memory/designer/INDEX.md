@@ -20,7 +20,7 @@
 - affiliate-sign-up-widget-hunt.md: Bug hunt of the Affiliate Sign Up Form widget and affiliate_sign_up_form.php (2026-12-19, #17013): what was fixed, what read clean, what was left
 - affiliate-sign-up-widget-signed-out.md: The Affiliate Sign Up Form widget for a visitor who is not signed in: sign in first and come back, the starter's signed-out part, old trees fitted per request, its settings (#14132)
 - affiliate-sign-up-widget.md: The Affiliate Sign Up Form widget (classic "affiliate sign up form" page type): handler and page row, controls by name, prefill, terms, confirmation, what is left out.
-- ai-answer-cut.md: An AI answer cut at its length: pg_ai_chat()'s cut key; what "Describe it", the Sketch tool, "Sort it for me" and a flow say instead of "could not be made"
+- ai-answer-cut.md: An AI answer cut at its length: pg_ai_chat()'s cut key; what "Describe it", the Sketch tool and "Sort it for me" say instead of "could not be made"
 - assistant-add-capability.md: The Studio Assistant's add_capability (SC8b, #17420): a forum, listings, jobs, rentals, booking, events or courses added to the design, cut from its template as the site kit is
 - assistant-bind-list-apply.md: How the Studio applies the Assistant's bind_list (#15724): the list becomes a form list widget at Apply; why the operation's guide line is the sub-topic designer/bind-list
 - assistant-bind-list-checks.md: What bind_list (#15724) lets a filter and an order name, the detail page it hands a record link, and why a proposal binds a list once
@@ -127,6 +127,7 @@
 - code-view-empty-page-typing.md: Typing into the designer's code view on an empty page: the empty body line, the end of the <body> line as page content, and the Edit switch that never drops unapplied text (issue #11944)
 - code-view-tab-search.md: Search in all tabs of the designer's code view (page and file tabs): the bar, PgCodeEditor.findAll(), why the bar does not replace and where file tabs are replaced
 - collection-dead-reference.md: A deleted or incomplete record that others still name in a Reference field: what the feed, the head and an address filter print, the count in the delete question and its cost
+- collection-duration.md: The "Duration" kind of a form's or collection's text box: its unit in the kind, how a length is stored, read, shown, sorted, filtered and summed up, and what an old free text in it does
 - collection-fields.md: Collection forms and field kinds: columns, where the kind is written and read, kinds per field type, template collections (C6a), the slug kind (C5b) [decision: decisions-made-product-337.md]
 - collection-history.md: History section of a collection item (C7b, #3099): list, compare with the current values, Load, the save with source restore, what happens to files and signatures
 - collection-inputs.md: Inputs of a collection's fields by kind (C3, C3b, C3c): number, image, reference, product and page controls on the site form and the panel, radios and boxes, image preview, server checks
@@ -1185,6 +1186,7 @@
 - figma-start-frame-list.md: The Figma start of the New design window (#11558, ST3): when it is listed, the pane's states, the server reads (figma_file, figma_pictures), the frame list part and what Next hands on
 - figma-start-import.md: The Figma start's import (#11643): the four steps, pictures fetched with an upload's limits, Stop, shared components, variables, the report, the editor's tabs [decision: here]
 - find-components-turkish-letters.md: The designer Assistant's find_components and place_component fields find names with İ, I and ı: both sides go through pg_list_search_fold(); an exactly written field label comes first
+- firm-that-hires-hunt.md: Bug hunt of a firm that hires (2026-12-24, #20220), from the job page as a collection to the answer; what was fixed, what read clean, what was left
 - folder-view-hunt.md: Bug hunt of the Folder View widget and the classic folder view page: chat attachments listed, settings lost on conversion; what read clean
 - folder-view-widget.md: The Folder View widget (classic "folder view" page type): settings and their fallback, the folder tree as a main loop plus nested folder_view.children lists, row tokens, flags, what is left out.
 - form-awaits-reply-switch.md: The "Waits for a reply" switch of a form, in the designer's form settings and on the panel's custom form settings; shows the rule's answer until changed; not on a content form; what a save stores [decision: decisions-made-product-160.md]

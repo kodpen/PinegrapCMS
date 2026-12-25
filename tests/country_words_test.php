@@ -55,7 +55,7 @@ function test_country_words_invoice_title()
 	pg_assert_same('', pg_country_invoice_title('AU', 'invoice', 1290, ' '), 'a seller without a number');
 	pg_assert_same('', pg_country_invoice_title('AU', 'proforma', 1290, '51 824 753 556'));
 
-	foreach (array('TR', 'US', 'CA', 'DE', '') as $country) {
+	foreach (array('TR', 'US', 'CA', 'DE', 'NZ', '') as $country) {
 		pg_assert_same('', pg_country_invoice_title($country, 'invoice', 1290, '1'), $country);
 	}
 }
@@ -86,6 +86,44 @@ function test_country_words_template_without_database()
 	pg_assert_same(null, pg_design_template_for_store(null));
 }
 
+// The installer may be connected to a database that is still empty
+// (data/config.php names it): the template is read before the first table.
+function test_country_words_template_with_empty_database()
+{
+	$state = &pg_schema_cache_state();
+	$saved_state = $state;
+	$saved_con = db::$con;
+
+	// An object that is no mysqli link: a query on it is an error of its own.
+	db::$con = new stdClass();
+	$tpl = array('text' => 'VAT', 'href' => 'tel:+905550000000');
+
+	try {
+		$cases = array(
+			'no table yet' => array('tables' => array(), 'missing' => array('countries', 'config')),
+			'a table without the default column' => array('tables' => array('countries' => array('id', 'code')), 'missing' => array('config')),
+		);
+
+		foreach ($cases as $name => $cache) {
+			$state = array('loaded' => true, 'file' => '', 'cache' => $cache, 'forgotten' => array());
+			$out = null;
+
+			try {
+				$out = pg_design_template_for_store($tpl);
+				pg_assert_same('', pg_address_default_country(), $name . ': the country');
+				pg_assert_same(lang('VAT'), pg_store_tax_word(), $name . ': the tax word');
+			} catch (Throwable $error) {
+				$out = 'a query was sent: ' . $error->getMessage();
+			}
+
+			pg_assert_same($tpl, $out, $name);
+		}
+	} finally {
+		db::$con = $saved_con;
+		$state = $saved_state;
+	}
+}
+
 // The installer's browser builds the checkout without the store's data.
 function test_country_words_starter_layout()
 {
@@ -113,4 +151,14 @@ function test_country_words_starter_layout()
 function test_country_words_return_form_names_no_coin()
 {
 	pg_assert_same(false, stripos((string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_return.php'), 'kurus.'));
+}
+
+// The e-mails' footer names address and number in one line.
+function test_country_words_template_footer_number()
+{
+	pg_assert_same('Unit 4, Canal Street · +49 555 000 00 00',
+		pg_design_template_country_words('Unit 4, Canal Street · +90 555 000 00 00', 'VAT', 'VAT', '49'));
+	pg_assert_same('Unit 4 · call +90 555 000 00 00',
+		pg_design_template_country_words('Unit 4 · call +90 555 000 00 00', 'VAT', 'VAT', '49'), 'a number in a sentence');
+	pg_assert_same('Unit 4 · 10:00', pg_design_template_country_words('Unit 4 · 10:00', 'VAT', 'VAT', '49'), 'no number');
 }

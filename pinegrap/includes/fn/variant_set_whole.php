@@ -725,6 +725,14 @@ function pg_variant_whole_plan($set)
     );
     $parent = pg_variant_whole_text($set['parent_name'] ?? '');
 
+    // Said before what the rows lack: an attribute that is no choice of the
+    // shopper need not be on every row.
+    $refusal = pg_product_attribute_several_axis_refusal(array_keys($plan['axes']));
+
+    if ($refusal !== '') {
+        $plan = array('error' => $refusal, 'field' => 'variants') + $plan;
+    }
+
     if ($parent !== '') {
         $category = pg_variant_whole_category($parent);
         $plan['parent_id'] = $category['id'];
@@ -930,6 +938,10 @@ function pg_variant_whole_write($set, $data, $user, $opts)
     $created = $problem ? array('errors' => array($problem + array('field' => $plan['field']))) + $none : null;
 
     if ($created === null) {
+        // Taken before the transaction reads anything and kept past its end:
+        // no attribute is marked while the set is not there to be seen yet.
+        $several_locked = pg_product_attribute_several_ready() && pg_product_attribute_several_lock();
+
         db("START TRANSACTION");
 
         $data = pg_variant_whole_titles($data, $plan);
@@ -937,6 +949,10 @@ function pg_variant_whole_write($set, $data, $user, $opts)
         $created = $plan ? pg_catalog_variant_set_create(pg_variant_whole_lay($data, $plan), $user, $opts) : $none;
 
         db(((int) $created['group_id'] > 0) ? "COMMIT" : "ROLLBACK");
+
+        if ($several_locked) {
+            pg_product_attribute_several_unlock();
+        }
     }
 
     db_value("SELECT RELEASE_LOCK(" . $lock . ")");

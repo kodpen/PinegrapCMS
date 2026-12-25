@@ -4,7 +4,7 @@ description: privacy_erase.php (PR #1706): erasing one person after a dry run; w
 ---
 
 ## What is it?
-- `privacy_erase.php` (manager+, Contacts menu, contact screen): one person erased, found like the export (`pg_privacy_export_find()`). A dry run first; "cannot be undone" must be ticked. Engine `pg_privacy_erase()` (`includes/fn/privacy.php`).
+- `privacy_erase.php` (manager+, Contacts menu, contact screen): one person erased, found like the export (`pg_privacy_export_find()`). A dry run first, then a tick. Engine `pg_privacy_erase()` (`includes/fn/privacy.php`).
 
 ## Where is the field list?
 - `pg_privacy_erase_tables()`, one entry per table (`table` names it when the key differs) in run order: `find` (column => scope list, OR), `action` (`delete` | `anonymise`), `fields`. Tested. `{name}` becomes `lang('Deleted customer')`, `{token}` the person token of its address; an empty comment name shows as "Anonymous".
@@ -13,7 +13,7 @@ description: privacy_erase.php (PR #1706): erasing one person after a dry run; w
 ## Whose records are taken (`pg_privacy_erase_scope()`)?
 - Orders by contact or billing address, by account only when not a counter sale (`type = 'local'` keeps the cashier in `user_id`).
 - ERP accounts with `is_person = 1`: the contacts', those of the person's orders, those naming the contact or address; never `ERP_WALKIN_ACCOUNT_ID`. Company accounts stay with their invoices.
-- Form submissions by contact, or sent from the site by their account for nobody else (`submission-sent-over-ipv6.md`). Another record's field that holds the address only loses that value (`form_data_cells`). Signatures and uploads only of the person's own submissions.
+- Form submissions by contact, or sent from the site by their account (`submission-sent-over-ipv6.md`). One with only the address: the tick ([[personal-data-request-one-person]]). Another record's field holding the address loses that value (`form_data_cells`), no more.
 - SMS by the person's own numbers (contacts, billing), not address book or shipments.
 - Data table cells naming the person: `pg_privacy_wtable_rows()`; exported as `workspace` `table_row`, emptied on erasure (`ws_wtable_cells`), row kept (`workspace/workflow-tables.md`).
 
@@ -22,11 +22,12 @@ description: privacy_erase.php (PR #1706): erasing one person after a dry run; w
 - A submission others answered on a public page stays, its texts replaced: `erased-member-topic-stays.md`.
 - An automatic e-mail's text is emptied (`_pg_privacy_erase_apply_email_recipients()`).
 - Deleted: a typed Fediverse address's comments (`api/api-fediverse.md`), uploads (row, disk), form_data, form_signatures, form_old_address, forms, `record_revisions`, watchers, wishlist, stock_notify, campaign recipients, mail and SMS queue, `mail_bounces`, site chats, address_book, push, passkeys, identities, two-step, auth_tokens (API devices too), opt_in, group memberships, contacts, user (as `pg_user_delete()`), pictures.
+- Import files: `record-import-erasure.md`.
 - Flow runs: cancelled, emptied (`contact-holders-flow-runs.md`).
 - Subscriptions end, card forgotten: `data/personal-data-hunt.md`.
 
 ## Who may erase whom?
-- The export's rule (`pg_privacy_export_allowed()`), also applied to users whose `user_email` is one of the person's addresses but not tied to them; they are checked, not erased. Nobody erases their own account (status `self`).
+- The export's rule (`pg_privacy_export_allowed()`), also applied to users whose `user_email` is one of the person's addresses; they are checked, not erased. Nobody erases their own account (status `self`).
 - An open privacy request holds it (status `request`): `privacy-request-holds-erasure.md`.
 
 ## What does the audit trail keep?

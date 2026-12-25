@@ -147,8 +147,9 @@ function local_sale_order_id()
  * @param int   $contact_id  the customer the screen shows
  * @param int   $account_id
  * @param bool  $tax_exempt  the screen shows the sale as tax-exempt
+ * @param bool  $separate    the screen shows a separate account chosen
  */
-function local_sale_resume($user, $order_id, $contact_id, $account_id, $tax_exempt = false)
+function local_sale_resume($user, $order_id, $contact_id, $account_id, $tax_exempt = false, $separate = false)
 {
     if (local_sale_order_id() > 0) {
         return;
@@ -168,7 +169,7 @@ function local_sale_resume($user, $order_id, $contact_id, $account_id, $tax_exem
     }
 
     if ((($contact_id > 0) || ($account_id > 0)) && !local_sale_customer()) {
-        local_sale_set_customer((int) $contact_id, (int) $account_id);
+        local_sale_set_customer((int) $contact_id, (int) $account_id, $separate && local_sale_can_erp($user));
     }
 
     // Only a session that never heard about it: one that did is right.
@@ -372,7 +373,7 @@ function local_sale_lines($order_id, $account_id = 0, $exempt = false)
     $rows = db_items(
         "SELECT oi.id, oi.product_id, oi.product_name, oi.quantity, oi.price, oi.added_by_offer,
                 p.name, p.short_description, p.image_name, p.enabled,
-                p.inventory, p.inventory_quantity, p.backorder, p.taxable, p.tax_rate, p.gift_card, p.selection_type, p.price AS list_price
+                p.inventory, p.inventory_quantity, p.backorder, p.taxable, p.tax_rate, p.gift_card, p.selection_type, p.price AS list_price" . (pg_bundles_ready() ? ', p.bundle' : '') . "
          FROM order_items oi
          LEFT JOIN products p ON p.id = oi.product_id
          WHERE oi.order_id = '" . $order_id . "' AND oi.saved_for_later = '0'
@@ -538,7 +539,11 @@ function local_sale_product_stock($product)
     $at_location = null;
 
     if (($product_id > 0) && function_exists('pg_stock_quantity_at')) {
-        $at_location = pg_stock_quantity_at($product_id, pg_stock_default_location(), $total);
+        // A bundle has what its parts there allow; a row read without the
+        // bundle column is looked up.
+        $location_id = pg_stock_default_location();
+        $at_location = ((int) ($product['bundle'] ?? 1) === 1) ? pg_bundle_quantity_at($product_id, $location_id) : null;
+        $at_location = $at_location ?? pg_stock_quantity_at($product_id, $location_id, $total);
     }
 
     return local_sale_stock_units($total, $at_location);
@@ -558,6 +563,13 @@ function local_sale_product_stock($product)
  */
 function local_sale_stock_error($product, $wanted, $completing = false)
 {
+    // A pre-order takes back orders, up to its limit.
+    $preorder_error = pg_preorder_wanted_refusal(array_key_exists('product_id', $product) ? (int) $product['product_id'] : (int) ($product['id'] ?? 0), $wanted);
+
+    if ($preorder_error !== '') {
+        return $preorder_error;
+    }
+
     if (((int) $product['inventory'] !== 1) || ((int) ($product['backorder'] ?? 0) === 1)) {
         return '';
     }
@@ -971,6 +983,8 @@ function local_sale_customer()
     $customer['account_id'] = (int) ($customer['account_id'] ?? 0);
     $customer['label'] = (string) ($customer['label'] ?? '');
     $customer['name'] = (string) ($customer['name'] ?? $customer['label']);
+    $customer['match_id'] = (int) ($customer['match_id'] ?? 0);
+    $customer['separate'] = !empty($customer['separate']);
 
     if (($customer['contact_id'] <= 0) && ($customer['account_id'] <= 0)) {
         return null;
@@ -1037,12 +1051,17 @@ function local_sale_price_account()
  * '' when no line got one.
  *
  * @param array $lines  local_sale_lines()
+ * @param array $user
  * @return string plain text
  */
-function local_sale_agreed_text($lines)
+function local_sale_agreed_text($lines, $user)
 {
     if (!in_array(true, array_column($lines, 'agreed'), true)) {
         return '';
+    }
+
+    if (local_sale_on_match() && !local_sale_can_erp($user)) {
+        return lang('Agreed prices of the firm\'s account apply.');
     }
 
     $title = (string) db_value("SELECT title FROM erp_accounts WHERE id = '" . local_sale_price_account() . "' LIMIT 1");
@@ -1117,14 +1136,82 @@ function local_sale_drop_tax_exempt($before)
 }
 
 /**
- * @param int $contact_id
- * @param int $account_id
+ * Whether the sale is billed to the account that holds the picked contact's
+ * tax number, the contact having none of its own (pg_local_order_customer()).
+ *
+ * @return bool
+ */
+function local_sale_on_match()
+{
+    $customer = local_sale_customer();
+
+    return $customer && ($customer['match_id'] > 0) && !$customer['separate'];
+}
+
+/**
+ * "Open a separate account" and back: the picked contact's sale leaves the
+ * account of its tax number, or returns to it. The choice is kept with the
+ * customer in the session until the sale is completed.
+ *
+ * @param array $user
+ * @param bool  $separate
  * @return array
  */
-function local_sale_set_customer($contact_id, $account_id)
+function local_sale_set_separate($user, $separate)
+{
+    if (!local_sale_can_erp($user)) {
+        return local_sale_fail(lang('Access denied.'));
+    }
+
+    $customer = local_sale_customer();
+
+    if (!$customer || ($customer['match_id'] <= 0)) {
+        return local_sale_fail(lang('That customer could not be found.'));
+    }
+
+    $_SESSION['ecommerce']['local_sale_customer'] = pg_local_order_customer($customer['contact_id'], 0, $separate);
+
+    return local_sale_ok($separate
+        ? lang('A separate account is opened when the sale is invoiced.')
+        : lang('The sale is billed to the account that already has this tax number.'), array('customer_changed' => true, 'level' => 'info'));
+}
+
+/**
+ * Read the picked contact's account again as the sale is completed: the
+ * account of its tax number may have been closed, or a second one opened,
+ * since the contact was picked.
+ *
+ * @return bool  false when the account is another one now, kept in the session
+ */
+function local_sale_account_stands()
+{
+    $customer = local_sale_customer();
+
+    if (!$customer || ($customer['contact_id'] <= 0) || (($customer['account_id'] > 0) && ($customer['match_id'] <= 0))) {
+        return true;
+    }
+
+    $now = pg_local_order_customer($customer['contact_id'], 0, $customer['separate']);
+
+    if (($now === null) || ($now['account_id'] === $customer['account_id'])) {
+        return true;
+    }
+
+    $_SESSION['ecommerce']['local_sale_customer'] = $now;
+
+    return false;
+}
+
+/**
+ * @param int  $contact_id
+ * @param int  $account_id
+ * @param bool $separate  not to the account that holds the contact's tax number
+ * @return array
+ */
+function local_sale_set_customer($contact_id, $account_id, $separate = false)
 {
     $before = local_sale_customer();
-    $customer = pg_local_order_customer($contact_id, $account_id);
+    $customer = pg_local_order_customer($contact_id, $account_id, $separate);
 
     if ($customer === null) {
         return local_sale_fail(lang('That customer could not be found.'));
@@ -1432,7 +1519,7 @@ function local_sale_finished($cart_id)
  * sale.
  *
  * @param array $user
- * @param array $input  pay_method, pay_till, received (kuruş, display only), pay_parts
+ * @param array $input  pay_method, pay_till, received (kuruş, display only), pay_parts, credit_seen
  * @return array
  */
 function local_sale_complete($user, $input)
@@ -1442,6 +1529,10 @@ function local_sale_complete($user, $input)
 
     if ($finished !== null) {
         return local_sale_ok('', array('result' => $finished));
+    }
+
+    if (!local_sale_account_stands()) {
+        return local_sale_fail(lang('The account this sale is billed to changed meanwhile. Check the customer and complete the sale again.'), array('level' => 'warning', 'customer_changed' => true));
     }
 
     $cart_id = local_sale_order_id();
@@ -1762,6 +1853,67 @@ function local_sale_render_summary($totals, $exempt = false)
 }
 
 /**
+ * The line under the customer box when another account holds the picked
+ * contact's tax number: which one the sale goes to and, for who may open
+ * accounts, the button that says otherwise. Anybody else reads that it is the
+ * firm's account, without its name or terms.
+ *
+ * @param array $user
+ * @return string
+ */
+function local_sale_render_match($user)
+{
+    $customer = local_sale_customer();
+
+    if (!$customer || ($customer['match_id'] <= 0)) {
+        return '';
+    }
+
+    $button = '';
+
+    if (local_sale_can_erp($user)) {
+        $account = db_item("SELECT title, payment_days FROM erp_accounts WHERE id = '" . $customer['match_id'] . "' LIMIT 1");
+        $title = is_array($account) ? (string) $account['title'] : '';
+        $days = is_array($account) ? (int) $account['payment_days'] : 0;
+        $term = ($days > 0)
+            ? lang(array('string' => '{var:1} day{suffix:1}', 'vars' => array($days), 'suffix' => ($days == 1) ? '' : 's'))
+            : lang('Store default');
+        $text = $customer['separate']
+            ? lang(array('string' => 'A separate account is opened with this sale. {var:1} has the same tax number.', 'vars' => array($title)))
+            : lang(array('string' => 'Billed to {var:1}, which already has this tax number. Payment term: {var:2}.', 'vars' => array($title, $term)));
+        $button = '<button type="button" class="pg-button pg-button-quiet pg-button-sm mt-3 no-submit" data-sale-separate="' . ($customer['separate'] ? '0' : '1') . '">'
+            . ($customer['separate'] ? lang('Bill it to the existing account') : lang('Open a separate account')) . '</button>';
+    } else {
+        $text = $customer['separate']
+            ? lang('A separate account is opened when the sale is invoiced.')
+            : lang('The sale is billed to the firm\'s existing account.');
+    }
+
+    return '<div class="pg-sale-note" id="pg_sale_match"><i class="bi bi-building" aria-hidden="true"></i><div class="min-w-0 text-break">' . h($text)
+        . (($button !== '') ? '<div>' . $button . '</div>' : '') . '</div></div>';
+}
+
+/**
+ * The credit warning of the payment card for a sale collected later, as the
+ * cart stands (pg_local_order_credit()).
+ *
+ * @param array $user
+ * @param array $totals local_sale_totals()
+ * @return array  html ('' within the limit), key
+ */
+function local_sale_credit_note($user, $totals)
+{
+    $credit = local_sale_customer()
+        ? pg_local_order_credit(local_sale_billing_account(), pg_local_order_owed('later', $totals['gross'], null), local_sale_can_erp($user), local_sale_erp_on() ? erp_credit_counter_mode() : 'warn')
+        : array('text' => '', 'key' => '');
+
+    return array(
+        'html' => ($credit['text'] === '') ? '' : '<div class="alert theme-warning d-flex gap-3 mt-5 mb-0 small"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i><span>' . h($credit['text']) . '</span></div>',
+        'key' => $credit['key'],
+    );
+}
+
+/**
  * The customer box, closed (the search opens in place of it, in the script).
  *
  * @param array $user
@@ -1802,7 +1954,7 @@ function local_sale_render_customer($user)
         . '<span class="pg-sale-who"><b>' . h($customer['name']) . '</b><small>' . h(implode(' · ', array_filter(array_diff($sub, array($customer['name'])), 'strlen'))) . '</small></span>'
         . '<button type="button" class="btn btn-sm btn-text theme-secondary no-submit" data-sale-cust="change">' . lang('Change') . '</button>'
         . '<button type="button" class="btn btn-sm btn-text theme-secondary no-submit" data-sale-cust="clear" aria-label="' . h(lang('Remove the customer')) . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button>'
-        . '</div>';
+        . '</div>' . local_sale_render_match($user);
 }
 
 /**
@@ -1840,7 +1992,12 @@ function local_sale_render_invoice_note($user)
     $account_id = local_sale_billing_account();
     $account = ($account_id > 0) ? db_item("SELECT id, title FROM erp_accounts WHERE id = '" . $account_id . "' LIMIT 1") : null;
 
-    if ($customer) {
+    // The firm's account is named to who may see accounts.
+    $unnamed = local_sale_on_match() && !local_sale_can_erp($user);
+
+    if ($unnamed) {
+        $party = lang('The firm\'s existing account');
+    } elseif ($customer && !local_sale_on_match()) {
         $party = $customer['label'];
     } elseif ($account) {
         $party = (string) $account['title'];
@@ -1850,9 +2007,9 @@ function local_sale_render_invoice_note($user)
 
     $type = local_sale_doc_type_label($account_id);
     $due = erp_account_due_date($account_id, date('Y-m-d'));
-    $due_text = ($due === date('Y-m-d'))
+    $due_text = $unnamed ? lang('The amount is owed on the account.') : (($due === date('Y-m-d'))
         ? lang('Due today; the amount is owed on the account.')
-        : lang(array('string' => 'Due {var:1}; the amount is owed on the account.', 'vars' => array(get_absolute_time(array('timestamp' => strtotime($due), 'type' => 'date', 'format' => 'plain_text')))));
+        : lang(array('string' => 'Due {var:1}; the amount is owed on the account.', 'vars' => array(get_absolute_time(array('timestamp' => strtotime($due), 'type' => 'date', 'format' => 'plain_text'))))));
 
     return '<div class="pg-sale-inv"><i class="bi bi-receipt" aria-hidden="true"></i><span><b>' . lang('The invoice is issued') . '</b><small>' . h(trim($type . ' · ' . $party, ' ·')) . '</small></span></div>'
         . '<div class="pg-sale-note" data-sale-when="later"><i class="bi bi-calendar3" aria-hidden="true"></i><span>' . h($due_text) . '</span></div>';
@@ -2016,7 +2173,8 @@ function local_sale_render_pay($user)
         . (!$erp ? '<div class="pg-sale-note mt-3"><i class="bi bi-info-circle" aria-hidden="true"></i><span>' . lang('This amount is not stored; it only works out the change.') . '</span></div>' : '')
         . '</div>';
 
-    $output .= '<div id="pg_sale_invoice">' . local_sale_render_invoice_note($user) . '</div>';
+    $output .= '<div id="pg_sale_invoice">' . local_sale_render_invoice_note($user) . '</div>'
+        . '<div id="pg_sale_credit" data-sale-when="later"></div>';
 
     $output .= '<button type="button" class="btn btn-solid theme-success pg-sale-go no-submit" id="pg_sale_complete" disabled>'
         . '<i class="bi bi-check2-circle" aria-hidden="true"></i><span>' . lang('Complete the sale') . '</span><kbd>F9</kbd></button>';
@@ -2201,8 +2359,10 @@ function local_sale_payload($user, $res, $with_customer)
             'count_text' => local_sale_count_text($totals),
             'rows' => local_sale_render_rows($lines, (array) $res['line_errors'], (int) $res['line_id']),
             'summary' => local_sale_render_summary($totals, $exempt),
-            'agreed' => local_sale_agreed_text($lines),
+            'agreed' => local_sale_agreed_text($lines, $user),
+            'credit' => local_sale_credit_note($user, $totals),
         ),
+        'credit_key' => (string) ($res['credit_key'] ?? ''),
         'tax_exempt' => array('on' => $exempt, 'price_label' => local_sale_till_price_label($exempt), 'html' => local_sale_render_tax_exempt()),
     );
 
@@ -2211,6 +2371,7 @@ function local_sale_payload($user, $res, $with_customer)
         $payload['customer'] = array(
             'contact_id' => $customer ? $customer['contact_id'] : 0,
             'account_id' => $customer ? $customer['account_id'] : 0,
+            'separate' => $customer ? $customer['separate'] : false,
             'html' => local_sale_render_customer($user),
             'invoice' => local_sale_render_invoice_note($user),
             'ledger' => local_sale_render_ledger($user),

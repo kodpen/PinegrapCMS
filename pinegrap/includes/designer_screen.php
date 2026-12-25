@@ -869,6 +869,7 @@ function pg_designer_screen_render($ctx)
                 ? json_encode(array(
                     'date'     => date(pg_sw_default_date_format('date')),
                     'datetime' => date(pg_sw_default_date_format('date and time')),
+                    'statement' => pg_a11y_statement_date_text(date('Y-m-d')),
                 ), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP)
                 : 'null') . ';
             window.PgCodeModalLabels = ' . encode_json(array(
@@ -4439,6 +4440,12 @@ function pg_designer_screen_post($ctx)
         $cf_set = pg_designer_resolve_tab_values($cf_jobs[$cf_page_id], $tab_ids);
         $cf_set['__delete_answers'] = $form_answers;
         pg_cf_reconcile_page_form($cf_page_id, $user['id'], $cf_set);
+    }
+    foreach (pg_cf_notify_email_refused() as $cf_addresses) {
+        $warnings[] = lang(array(
+            'string' => 'The notification addresses of a form were not saved: {var:1}. Together they take at most 100 characters.',
+            'vars'   => array(strip_tags($cf_addresses)),
+        ));
     }
     if ($cf_refused = pg_cf_choice_mail_refused()) {
         $warnings[] = lang(array(

@@ -523,6 +523,56 @@ function pg_user_disabled_text(array $counts, array $recipients)
 }
 
 /**
+ * The way to the bookings ahead of an account just disabled: the agenda's
+ * list from the first of them on, kept to the person. Edit User is opened by
+ * managers and above, who all see the agenda.
+ *
+ * @param int $user_id
+ * @return string HTML, '' without a booking ahead
+ */
+function pg_user_bookings_link($user_id)
+{
+    if (!pg_booking_ready()) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_settings.php');
+
+    $staff_id = (int) db_value("SELECT id FROM booking_staff WHERE user_id = '" . (int) $user_id . "'");
+    $rows = ($staff_id > 0) ? pg_booking_settings_ahead_rows($staff_id, time()) : array();
+
+    return $rows
+        ? '<a href="' . h(pg_booking_agenda_link(array('view' => 'list', 'date' => date('Y-m-d', (int) $rows[0]['start_at']), 'staff' => $staff_id))) . '">' . h(lang('Open the bookings')) . '</a>'
+        : '';
+}
+
+/**
+ * What the API answers of the bookings ahead when it disables an account: the
+ * sentence Edit User says, for an owner who sees the person's bookings on the
+ * agenda and a key that may read bookings. Plain text.
+ *
+ * @param int      $user_id
+ * @param array    $owner  id, role
+ * @param string[] $scopes of the key
+ * @return string '' for nothing to tell
+ */
+function pg_user_disabled_bookings_told($user_id, $owner, $scopes)
+{
+    if (!in_array('bookings:read', (array) $scopes, true) || !pg_booking_ready()) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+
+    $staff_id = (int) db_value("SELECT id FROM booking_staff WHERE user_id = '" . (int) $user_id . "'");
+
+    return pg_booking_agenda_scope_allows(pg_booking_agenda_user_scope($owner), $staff_id)
+        ? implode(' ', pg_user_disabled_sentences(array('bookings' => pg_user_left_behind($user_id)['bookings'])))
+        : '';
+}
+
+/**
  * The question before an account is disabled, '' when there is nothing to
  * tell. Plain text. Pure.
  *

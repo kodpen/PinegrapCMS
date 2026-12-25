@@ -611,13 +611,14 @@ function test_order_completion_submit_order_finishes_through_the_stage_functions
 function test_order_completion_reward_membership_until()
 {
 	pg_assert_same('0000-00-00', pg_order_reward_membership_until('2026-12-01', 0, '2026-11-10'), 'no days: lifetime');
-	pg_assert_same('2026-12-31', pg_order_reward_membership_until('2026-12-01', 30, '2026-11-10'), 'a future end moves on');
+	pg_assert_same('2026-12-31', pg_order_reward_membership_until('2026-12-01', 30, '2026-11-10', 'M100'), 'a future end moves on');
 	pg_assert_same('2026-12-10', pg_order_reward_membership_until('2026-11-01', 30, '2026-11-10'), 'a past end starts from today');
 	pg_assert_same('2026-12-10', pg_order_reward_membership_until('', 30, '2026-11-10'), 'no end yet starts from today');
 	pg_assert_same('2026-12-10', pg_order_reward_membership_until('0000-00-00', 30, '2026-11-10'), 'a contact without a member id gets the days from today');
 	pg_assert_same('0000-00-00', pg_order_reward_membership_until('0000-00-00', 30, '2026-11-10', 'M100'), 'a lifetime member stays lifetime');
 	pg_assert_same('0000-00-00', pg_order_reward_membership_until('', 30, '2026-11-10', 'M100'), 'a member with no end date stays lifetime');
-	pg_assert_same('2026-12-31', pg_order_reward_membership_until('2026-12-01', 30, '2026-11-10', 'M100'), 'a timed member moves on');
+	pg_assert_same('2026-12-10', pg_order_reward_membership_until('2026-12-01', 30, '2026-11-10', ''), 'a future end left without a member id counts for nothing');
+	pg_assert_same('2026-12-10', pg_order_reward_membership_until('2026-12-01', 30, '2026-11-10', null), 'no member id at all');
 }
 
 // A lifetime member (a member id and no end date) who buys a membership
@@ -630,6 +631,21 @@ function test_order_completion_membership_renewal_until()
 	pg_assert_same('2027-01-30', pg_order_membership_renewal_until('M100', '2026-12-01', 30, 2, '2026-11-10'), 'a timed member moves on by days x quantity');
 	pg_assert_same('2026-11-20', pg_order_membership_renewal_until('M100', '2026-11-01', 10, 1, '2026-11-10'), 'an expired member starts from today');
 	pg_assert_same('2026-12-10', pg_order_membership_renewal_until('', '0000-00-00', 30, 1, '2026-11-10'), 'a first membership starts from today');
+}
+
+// Staff clear a leaver's member id and the end date stays on the contact:
+// the days left are not added to a membership bought again.
+function test_order_completion_membership_renewal_after_a_cleared_member_id()
+{
+	foreach (array('', null, ' ') as $member_id) {
+		pg_assert_same('2027-12-24', pg_order_membership_renewal_until($member_id, '2027-10-24', 365, 1, '2026-12-24'), 'ten months left: from today');
+		pg_assert_same('2027-12-24', pg_order_membership_renewal_until($member_id, '2026-12-24', 365, 1, '2026-12-24'), 'an end that is today');
+		pg_assert_same('2027-12-24', pg_order_membership_renewal_until($member_id, '2026-01-31', 365, 1, '2026-12-24'), 'a past end');
+		pg_assert_same('2027-12-24', pg_order_membership_renewal_until($member_id, '0000-00-00', 365, 1, '2026-12-24'), 'a lifetime member whose id was cleared');
+		pg_assert_same('2028-12-23', pg_order_membership_renewal_until($member_id, '2027-10-24', 365, 2, '2026-12-24'), 'two units');
+	}
+
+	pg_assert_same('2028-10-23', pg_order_membership_renewal_until('M100', '2027-10-24', 365, 1, '2026-12-24'), 'with the member id the old end counts');
 }
 
 function test_order_completion_membership_lifetime()
@@ -1049,7 +1065,10 @@ function test_order_completion_shipping_less_step()
 
 	$body = order_completion_test_function_text(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php', 'pg_order_complete_from_payment');
 	pg_assert_true(strpos($body, 'shipping_cost = shipping_cost -') === false, 'no relative decrement a second callback would repeat');
-	pg_assert_true(preg_match('/UPDATE ship_tos SET shipping_cost = \?\s+WHERE id = \? AND order_id = \? AND shipping_cost = \?/', $body) === 1, 'the write only lands while the row still holds the value read');
+	pg_assert_contains('pg_order_shipping_costs_store($order_id, $shipping_costs);', $body);
+
+	$store = order_completion_test_function_text(PG_FUNCTIONS_DIR . '/includes/fn/charges_untaxed.php', 'pg_order_shipping_costs_store');
+	pg_assert_true(preg_match('/UPDATE ship_tos SET shipping_cost = \?, original_shipping_cost = \?\s+WHERE id = \? AND order_id = \? AND shipping_cost = \?\s+AND EXISTS \(.*incomplete/', $store) === 1, 'the write only lands on an open order while the row still holds the value read');
 }
 
 // The checkout's own request lowers the same recipient by a compare-and-set
@@ -1061,7 +1080,7 @@ function test_order_completion_shipping_less_checkout()
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
 
 	pg_assert_true(strpos($source, 'shipping_cost = shipping_cost -') === false, 'no relative decrement in the checkout');
-	pg_assert_true(preg_match('/UPDATE ship_tos SET shipping_cost = \?\s+WHERE id = \? AND order_id = \? AND shipping_cost = \?/', $source) === 1, 'the checkout writes only while the row still holds the cost it read');
+	pg_assert_contains('pg_order_shipping_costs_store((int) ($_SESSION[\'ecommerce\'][\'order_id\'] ?? 0), $shipping_costs);', $source, 'the checkout writes only while the row still holds the cost it read');
 }
 
 function test_order_completion_keeps_legal_documents()
@@ -1109,6 +1128,31 @@ function test_order_completion_card_type_from_payment()
 	pg_assert_same(array(), pg_order_payment_card_type('Credit/Debit Card', '', ''), 'nothing named: nothing written');
 	pg_assert_same(array(), pg_order_payment_card_type('Offline Payment', '', 'BLIK'), 'not a card order');
 	pg_assert_same(array('card_type' => str_repeat('x', 50)), pg_order_payment_card_type('Credit/Debit Card', null, str_repeat('x', 60)), 'kept to the column');
+}
+
+// The digits and the expiry a payment service's message names, as the
+// visitor's return keeps them.
+function test_order_completion_card_digits_from_payment()
+{
+	$paid = array('card_last4' => '4242', 'card_exp_month' => '12', 'card_exp_year' => '2030');
+
+	pg_assert_same(array('card_number' => '************4242', 'expiration_month' => '12', 'expiration_year' => '2030'), pg_order_payment_card_digits('Credit/Debit Card', '', $paid));
+	pg_assert_same(array(), pg_order_payment_card_digits('Credit/Debit Card', '************1111', $paid), 'a card the order keeps stays');
+	pg_assert_same(array(), pg_order_payment_card_digits('Offline Payment', '', $paid), 'not a card order');
+
+	foreach (array('', '42', '4242424242424242') as $last4) {
+		pg_assert_same(array(), pg_order_payment_card_digits('Credit/Debit Card', null, array('card_last4' => $last4) + $paid), 'not four digits: ' . $last4);
+	}
+
+	pg_assert_same(array(), pg_order_payment_card_digits('Credit/Debit Card', '', array()), 'a message without a card');
+
+	foreach (array('card_number', 'expiration_month', 'expiration_year') as $column) {
+		pg_assert_true(in_array($column, pg_order_complete_columns(), true), $column . ' is a completion column');
+	}
+
+	$text = order_completion_test_function_text(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php', 'pg_order_complete_from_payment');
+	pg_assert_contains("pg_order_payment_card_digits(\$order['payment_method'], \$order['card_number'], \$paid)", $text);
+	pg_assert_contains("'card_last4' => (string) (\$paid['card_last4'] ?? ''),", $text, 'the receipt names the digits');
 }
 
 function test_order_completion_from_payment_writes_the_card_type()

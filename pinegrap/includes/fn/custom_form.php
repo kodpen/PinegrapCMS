@@ -460,7 +460,7 @@ function pg_cf_new_contact_keep_opt_out($contact_id, $opt_in_asked, $form_group_
         "SELECT COUNT(*)
         FROM contacts
         WHERE
-            (email_address = '" . e($email) . "')
+            (" . pg_email_address_sql('email_address', $email) . ")
             AND (id != '" . $contact_id . "')
             AND " . pg_contact_refused_sql()) > 0;
 
@@ -1351,33 +1351,133 @@ function pg_cf_default_email_body($fields)
 }
 
 /**
- * Whether a sender's body is the list pg_cf_default_email_body() writes for
- * these fields: every field the visitor sees, in the form's order, with none,
- * some or all of the staff-only ones among them. Pure.
+ * Whether a body is still the list pg_cf_default_email_body() wrote for these
+ * fields, in their order. The save asks it before it writes the list anew, so
+ * a list the operator changed is kept. Pure.
  *
  * @param string $body
- * @param array  $fields rows with `name`, `label` and `office_use_only`
- * @return string 'staff' with a staff-only field in it, 'visitor' without,
- *                '' for a body somebody wrote
+ * @param array  $fields rows with `name`, `label` and `optional`: true for a
+ *                       field whose line may be missing
+ * @return bool
  */
-function pg_cf_sender_list_kind($body, $fields)
+function pg_cf_list_is_generated($body, $fields)
 {
     $rest = trim(str_replace(array("\r\n", "\r"), "\n", (string)$body));
-    if ($rest === '') return '';
+    if ($rest === '') return false;
 
     $rest .= "\n";
-    $kind = 'visitor';
     foreach ((array)$fields as $f) {
         $line = trim(pg_cf_default_email_body(array($f)));
         if ($line === '') continue;
         if (strncmp($rest, $line . "\n", strlen($line) + 1) === 0) {
-            $rest = substr($rest, strlen($line) + 1);
-            if (!empty($f['office_use_only'])) $kind = 'staff';
-        } elseif (empty($f['office_use_only'])) {
-            return '';
+            $rest = (string)substr($rest, strlen($line) + 1);
+        } elseif (empty($f['optional'])) {
+            return false;
         }
     }
-    return ((string)$rest === '') ? $kind : '';
+    return $rest === '';
+}
+
+/**
+ * A text without the blanks at its ends, the no-break space and the writing
+ * direction marks a translation may bring among them. Pure.
+ */
+function pg_cf_line_trim($text)
+{
+    $blank = '(?:\s|\xC2\xA0|\xE2\x80[\x8E\x8F\xAF])+';
+    return (string)preg_replace(array('/^' . $blank . '/', '/' . $blank . '$/D'), '', (string)$text);
+}
+
+/**
+ * Whether a plain text body is an automatic list: nothing but lines of one
+ * field each, blank lines aside. A line is `^^field^^`, with or without a
+ * label ending in a colon before it and a format (`%%relative%%`) right behind
+ * it, as get_variable_submitted_form_data_for_content() reads one; the field
+ * need not exist. One other line and the body is somebody's own text. Pure.
+ */
+function pg_cf_is_field_list($body)
+{
+    $found = false;
+    foreach (preg_split('/\r\n|\r|\n/', (string)$body) as $line) {
+        $line = pg_cf_line_trim($line);
+        if ($line === '') continue;
+
+        $parts = explode('^^', $line);
+        if (count($parts) !== 3 || $parts[1] === '') return false;
+        if ($parts[2] !== '' && !preg_match('/^%%(?:(?!%%).)*%%$/D', $parts[2])) return false;
+
+        // The wide colon is the one of a Chinese or Japanese translation.
+        $label = pg_cf_line_trim($parts[0]);
+        if ($label !== '' && substr($label, -1) !== ':' && substr($label, -3) !== "\xEF\xBC\x9A") return false;
+        $found = true;
+    }
+    return $found;
+}
+
+/**
+ * An automatic list without the lines of the fields marked "Hide This Field
+ * from Submitter": the sender's copy of a form holds only the fields the
+ * visitor sees. A list with no such line comes back as it is, one with
+ * nothing else comes back empty. Pure.
+ *
+ * @param string $body
+ * @param array  $fields rows with `name` and `office_use_only`
+ * @return string
+ */
+function pg_cf_sender_list($body, $fields)
+{
+    $body = (string)$body;
+    $office = array();
+    foreach ((array)$fields as $f) {
+        if (!empty($f['office_use_only'])) $office[(string)$f['name']] = true;
+    }
+
+    $kept = array();
+    $left_out = false;
+    $after_left_out = false;
+    foreach (preg_split('/\r\n|\r|\n/', $body) as $line) {
+        preg_match_all('/\^\^(.*?)\^\^/', $line, $names);
+        if (array_intersect_key(array_flip($names[1]), $office)) {
+            $left_out = $after_left_out = true;
+            continue;
+        }
+        // The blank line under a line left out goes with it when there is
+        // one above already.
+        $blank = (pg_cf_line_trim($line) === '');
+        if ($blank && $after_left_out && (!$kept || pg_cf_line_trim(end($kept)) === '')) continue;
+        $after_left_out = false;
+        $kept[] = $line;
+    }
+    if (!$left_out) return $body;
+
+    return rtrim(implode((strpos($body, "\r\n") !== false) ? "\r\n" : "\n", $kept));
+}
+
+/**
+ * A form page's fields as the e-mail lists read them.
+ *
+ * @return array rows with `name`, `label` and `office_use_only`
+ */
+function pg_cf_list_fields($page_id)
+{
+    $page_id = (int)$page_id;
+    if ($page_id <= 0) return array();
+
+    $fields = db_items(
+        "SELECT name, label, office_use_only FROM form_fields
+         WHERE page_id = '$page_id' AND form_type = 'custom'
+             AND name != '' AND type != 'information'
+         ORDER BY sort_order ASC, id ASC");
+    return is_array($fields) ? $fields : array();
+}
+
+/**
+ * Whether the sender's copy leaves lines out of this body, which the form's
+ * settings then say beside it.
+ */
+function pg_cf_sender_list_shortened($page_id, $body)
+{
+    return pg_cf_is_field_list($body) && pg_cf_sender_list($body, pg_cf_list_fields($page_id)) !== (string)$body;
 }
 
 /**
@@ -1414,37 +1514,36 @@ function pg_cf_email_body_fallback($body, $fields, $for_submitter = false)
 }
 
 /**
- * pg_cf_email_body_fallback() for a form page; the fields are read only when
- * the body is empty. $for_submitter: the e-mail goes to the submitter, and
- * the fields' labels read in their language, as on the form; a stored list
- * of the form's fields with a staff-only one in it counts as empty. The list
- * is looked for in the stored body, as $body may be its translation.
+ * pg_cf_email_body_fallback() for a form page. $for_submitter: the e-mail
+ * goes to the submitter, and the fields' labels read in their language, as on
+ * the form; an automatic list goes through pg_cf_sender_list(), and a body
+ * somebody wrote is sent as written. $body may be a translation, whose lines
+ * can lose the list's shape: it is a list as well when the stored body is one.
  */
 function pg_cf_email_body_or_default($page_id, $body, $for_submitter = false)
 {
     $page_id = (int)$page_id;
-    if (trim((string)$body) !== '' && (!$for_submitter || $page_id <= 0)) return (string)$body;
+    $body = (string)$body;
+    $written = (trim($body) !== '');
+    if ($written && (!$for_submitter || $page_id <= 0)) return $body;
 
-    $fields  = array();
-    if ($page_id > 0) {
-        $fields = db_items(
-            "SELECT name, label, office_use_only FROM form_fields
-             WHERE page_id = '$page_id' AND form_type = 'custom'
-                 AND name != '' AND type != 'information'
-             ORDER BY sort_order ASC, id ASC");
+    if ($written && !pg_cf_is_field_list($body)
+        && !pg_cf_is_field_list(db_value("SELECT submitter_email_body FROM custom_form_pages WHERE page_id = '$page_id' LIMIT 1"))) {
+        return $body;
     }
-    if (trim((string)$body) !== '') {
-        $stored = db_value("SELECT submitter_email_body FROM custom_form_pages WHERE page_id = '$page_id' LIMIT 1");
-        if (pg_cf_sender_list_kind($stored, $fields) !== 'staff') return (string)$body;
-        $body = '';
+
+    $fields = pg_cf_list_fields($page_id);
+    if ($written) {
+        $body = pg_cf_sender_list($body, $fields);
+        if (trim($body) !== '') return $body;
     }
-    if ($for_submitter && is_array($fields) && function_exists('pg_tr_text')) {
+    if ($for_submitter && function_exists('pg_tr_text')) {
         foreach ($fields as $i => $field) {
             $label = (string)$field['label'];
             $fields[$i]['label'] = (string)pg_tr_text($label, (strpos($label, '<') === false) ? 'text' : 'inline');
         }
     }
-    return pg_cf_email_body_fallback($body, is_array($fields) ? $fields : array(), $for_submitter);
+    return pg_cf_email_body_fallback($body, $fields, $for_submitter);
 }
 
 /**
@@ -1738,6 +1837,45 @@ function pg_cf_awaits_reply_value($value)
 }
 
 /**
+ * The columns of a form's notification addresses. A list the column cannot
+ * hold (100 characters) would be cut inside an address, so it writes nothing
+ * and is noted for the save's answer (pg_cf_notify_email_refused()): what is
+ * stored stays.
+ *
+ * @param mixed $value one address or several with commas
+ * @return array column => value, empty for a list that is too long
+ */
+function pg_cf_notify_email_columns($value)
+{
+    $to = trim((string)$value);
+    if (mb_strlen($to, 'UTF-8') > 100) {
+        pg_cf_notify_email_refused($to);
+        return array();
+    }
+    return array('administrator_email_to_email_address' => $to, 'administrator_email' => ($to !== '') ? '1' : '0');
+}
+
+/**
+ * The notification addresses this request's saves refused. A text adds one;
+ * without one the list is returned and emptied.
+ *
+ * @param string|null $text
+ * @return string[]
+ */
+function pg_cf_notify_email_refused($text = null)
+{
+    static $list = array();
+
+    if ($text !== null) {
+        $list[$text] = $text;
+        return array();
+    }
+    $refused = array_values($list);
+    $list = array();
+    return $refused;
+}
+
+/**
  * Settings the editor owns for a page's own form.
  *
  * Only keys the widget actually carries are written, and the e-mail bodies are
@@ -1759,10 +1897,8 @@ function pg_cf_write_form_settings($page_id, $settings, $old_fields, $new_fields
     $set = array();
 
     if (array_key_exists('notify_email', $settings)) {
-        $to = trim((string)$settings['notify_email']);
         // One address or a comma-separated list, same as the form screen.
-        $set['administrator_email_to_email_address'] = $to;
-        $set['administrator_email'] = ($to !== '') ? '1' : '0';
+        $set = pg_cf_notify_email_columns($settings['notify_email']) + $set;
     }
     if (array_key_exists('notify_subject', $settings)) {
         $set['administrator_email_subject'] = mb_substr(trim((string)$settings['notify_subject']), 0, 255);
@@ -1857,14 +1993,20 @@ function pg_cf_write_form_settings($page_id, $settings, $old_fields, $new_fields
         $set['return_page_id'] = $return_page;
     }
 
-    // Bodies: still auto-generated → regenerate for the new field list.
-    $was = pg_cf_default_email_body($old_fields);
-    $now = pg_cf_default_email_body($new_fields);
-    if ((string)$row['administrator_email_body'] === '' || (string)$row['administrator_email_body'] === $was) {
-        $set['administrator_email_body'] = $now;
+    // Bodies: still auto-generated → regenerate for the new field list. A
+    // field no longer drawn may have left the list at an earlier save, while
+    // its row stays for its answers.
+    $was = array_map(function ($f) {
+        return array('optional' => !empty($f['gone'])) + $f;
+    }, (array)$old_fields);
+    if ((string)$row['administrator_email_body'] === '' || pg_cf_list_is_generated($row['administrator_email_body'], $was)) {
+        $set['administrator_email_body'] = pg_cf_default_email_body($new_fields);
     }
     // The sender's list holds only the fields the visitor sees.
-    if ((string)$row['submitter_email_body'] === '' || pg_cf_sender_list_kind($row['submitter_email_body'], $old_fields) !== '') {
+    $was = array_map(function ($f) {
+        return array('optional' => $f['optional'] || !empty($f['office_use_only'])) + $f;
+    }, $was);
+    if ((string)$row['submitter_email_body'] === '' || pg_cf_list_is_generated($row['submitter_email_body'], $was)) {
         $set['submitter_email_body'] = pg_cf_default_email_body(array_filter((array)$new_fields, function ($f) {
             return empty($f['office_use_only']);
         }));
@@ -1988,7 +2130,7 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
          WHERE page_id = '$page_id' AND form_type = 'custom'
          ORDER BY sort_order ASC, id ASC") as $row) {
         $existing[(int)$row['id']] = $row;
-        $old_list[] = array('name' => $row['name'], 'label' => $row['label'], 'office_use_only' => !empty($row['office_use_only']));
+        $old_list[] = array('name' => $row['name'], 'label' => $row['label'], 'office_use_only' => !empty($row['office_use_only']), 'id' => (int)$row['id']);
     }
     // The fields records are named after, before this save moves them.
     $sources_before = pg_cf_address_sources($page_id);
@@ -2167,6 +2309,7 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     // records.
     $was_pretty = check_if_pretty_urls_are_enabled($page_id) == true;
 
+    foreach ($old_list as $i => $row) $old_list[$i]['gone'] = !isset($kept[$row['id']]);
     pg_cf_write_form_settings($page_id, $settings, $old_list, $written_list);
 
     // After the settings: a mail body still the generated one is written new
@@ -2419,7 +2562,7 @@ function pg_cf_choice_mail_merged($stored, $was, $mail)
     $list = function ($text) {
         $out = array();
         foreach (explode(',', (string)$text) as $address) {
-            $address = trim($address);
+            $address = pg_email_one_spelling(trim($address));
             if ($address !== '') $out += array(mb_strtolower($address, 'UTF-8') => $address);
         }
         return $out;
@@ -2595,7 +2738,7 @@ function pg_cf_write_field_options($page_id, $field_id, $type, $options)
         // validated exactly as the legacy screen validates them.
         $emails = array();
         foreach (explode(',', (string)(isset($opt['email_address']) ? $opt['email_address'] : '')) as $address) {
-            $address = trim($address);
+            $address = pg_email_one_spelling(trim($address));
             if ($address === '') continue;
             if (function_exists('validate_email_address') && !validate_email_address($address)) continue;
             $emails[] = $address;
@@ -3359,6 +3502,14 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
             // address parameter), their own contact record, the folder name,
             // the field default - in that order.
             $stored = pg_cf_field_initial_value($row, $lf, $cf_folder_id, $url_value);
+            // A duration box shows a length as the page does, and never starts
+            // with a text the save would refuse (a default or an address
+            // value); what the visitor typed so comes back as typed.
+            $cf_unit = pg_duration_unit($cf_kind);
+            if ($cf_unit !== '') {
+                if (pg_duration_read($stored, $cf_unit) !== null) $stored = pg_duration_shown($stored, $cf_unit);
+                elseif (!$lf || (string)$lf->get_field_value($field_id) === '') $stored = '';
+            }
             if ($tag_lc === 'textarea') {
                 // The editor parses a rich text area's text as HTML, and the
                 // text can come from the address (?value_<id> or the named
@@ -3463,6 +3614,7 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
         pg_cf_ranking_mark($tree, $map);
         pg_cf_other_draw($tree, $map, $lf);
         pg_cf_picture_draw($tree, $map);
+        pg_duration_draw_hints($tree, $map);
 
         foreach ($tree['children'] as &$child) {
             pg_cf_apply_field_bindings($child, $map, $lf, $cf_folder_id, $staff, $url_values);
@@ -7221,23 +7373,65 @@ function pg_cf_new_account_for_submitter()
  */
 function pg_cf_new_account_email($form_id)
 {
-    $entry = $_SESSION['software']['custom_form_auto_registration'][(int) $form_id] ?? null;
+    $entry = pg_form_account_note('custom_form_auto_registration', (int) $form_id);
 
     return (is_array($entry) && isset($entry['email_address'])) ? (string) $entry['email_address'] : '';
 }
 
 /**
+ * Whether the form's e-mails are being drawn (pg_cf_form_mails_send()), not
+ * a page. Pass a bool to set it, nothing to ask.
+ *
+ * @param bool|null $mailing
+ * @return bool
+ */
+function pg_cf_new_account_mailing($mailing = null)
+{
+    static $is_mailing = false;
+
+    if ($mailing !== null) {
+        $is_mailing = (bool) $mailing;
+    }
+
+    return $is_mailing;
+}
+
+/**
+ * Whether the page drawn now says that the account's set password link went
+ * by e-mail (kiosk mode, where the page never draws the link). The page tells
+ * it once: this takes the note out of the session.
+ *
+ * @param int $form_id the submitted form (forms.id)
+ * @return bool
+ */
+function pg_cf_new_account_link_mailed($form_id)
+{
+    if (pg_cf_new_account_mailing()) {
+        return false;
+    }
+
+    $entry = pg_form_account_note('custom_form_auto_registration', (int) $form_id, true);
+
+    return is_array($entry) && !empty($entry['link_mailed']);
+}
+
+/**
  * The set password link of that account for the person who sent the form,
- * or '' (someone else's copy, no account, or the link was used or expired).
+ * or '' (someone else's copy, no account, a page in kiosk mode, or the link
+ * was used or expired).
  *
  * @param int $form_id the submitted form (forms.id)
  * @return string
  */
 function pg_cf_new_account_link($form_id)
 {
-    $entry = $_SESSION['software']['custom_form_auto_registration'][(int) $form_id] ?? null;
+    $entry = pg_form_account_note('custom_form_auto_registration', (int) $form_id);
 
     if (!is_array($entry) || empty($entry['user_id']) || !pg_cf_new_account_for_submitter()) {
+        return '';
+    }
+
+    if (!pg_cf_new_account_mailing() && (!empty($entry['kiosk']) || pg_form_account_in_kiosk($_SESSION))) {
         return '';
     }
 
@@ -7289,9 +7483,10 @@ function pg_cf_new_account_plain_text($email_address, $set_password_url, $for_su
  * @param string $email_address
  * @param string $set_password_url
  * @param bool   $for_submitter
+ * @param bool   $link_mailed pg_cf_new_account_link_mailed()
  * @return string HTML, '' without an account
  */
-function pg_cf_new_account_html($email_address, $set_password_url, $for_submitter)
+function pg_cf_new_account_html($email_address, $set_password_url, $for_submitter, $link_mailed = false)
 {
     $email_address = (string) $email_address;
     $set_password_url = (string) $set_password_url;
@@ -7313,7 +7508,7 @@ function pg_cf_new_account_html($email_address, $set_password_url, $for_submitte
     if ($set_password_url !== '') {
         $html .= '<p><a href="' . h($set_password_url) . '">' . lang('Set your password') . '</a></p>' . "\n";
     } else {
-        $html .= '<p>' . h(lang('You can set a password with "Forgot password" on the sign-in page.')) . '</p>' . "\n";
+        $html .= '<p>' . h(pg_form_account_no_link_text($link_mailed)) . '</p>' . "\n";
     }
 
     return $html . '</div>';
@@ -7376,9 +7571,10 @@ function pg_cf_confirmation_continue_html($next_page_name, $label, $output_path)
  *
  * @param string $set_password_url
  * @param bool   $for_submitter
+ * @param bool   $link_mailed pg_cf_new_account_link_mailed()
  * @return string plain text ('' for anyone but the person who sent the form)
  */
-function pg_cf_new_account_password_note($set_password_url, $for_submitter)
+function pg_cf_new_account_password_note($set_password_url, $for_submitter, $link_mailed = false)
 {
     if (!$for_submitter) {
         return '';
@@ -7388,7 +7584,7 @@ function pg_cf_new_account_password_note($set_password_url, $for_submitter)
         return lang(array('string' => 'Set it with this link: {var:1}', 'vars' => array((string) $set_password_url)));
     }
 
-    return lang('You can set a password with "Forgot password" on the sign-in page.');
+    return pg_form_account_no_link_text($link_mailed);
 }
 
 /* Form submission protections: a signed fill time and per address, per
@@ -8302,7 +8498,7 @@ function pg_cf_quiz_only_failed($makers, $need)
  */
 function pg_cf_quiz_address_known($email_address, $page_id, $need)
 {
-    $contacts = (array) db_items("SELECT id FROM contacts WHERE email_address = '" . e($email_address) . "'");
+    $contacts = (array) db_items("SELECT id FROM contacts WHERE " . pg_email_address_sql('email_address', $email_address));
 
     if (((int) $need <= 0) || !pg_audit_ready()) {
         return (bool) $contacts;

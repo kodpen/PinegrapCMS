@@ -1831,7 +1831,7 @@ function ws_api_routes()
             'mcp'         => false,
             'returns'     => 'WorkspaceMessage',
             'summary'     => 'Vote in a poll',
-            'description' => 'Casts the person\'s vote in a poll, the way the poll in a channel does: id is poll.id of the message that asks it, and option_ids are ids from its poll.options. The options sent replace the ones the person chose before, and an empty list takes the vote back. A poll that is not multiple takes one option (422 otherwise). A closed poll, a poll whose closes_at has passed and a poll of an earlier version of the conversation are refused with 422; somebody who may only read the channel with 403. The answer is the message with its poll counted again. Only a device session may - a team devices session (a Bearer token from POST /auth/login) or an OAuth connection: an application key is refused with 403 forbidden, since a vote is the person\'s own answer. An agent question is answered from the team devices session only: an OAuth connection is refused with 403 there, whichever application asked it.',
+            'description' => 'Casts the person\'s vote in a poll, the way the poll in a channel does: id is poll.id of the message that asks it, and option_ids are ids from its poll.options. The options sent replace the ones the person chose before, and an empty list takes the vote back. A poll that is not multiple takes one option (422 otherwise). A closed poll, a poll whose closes_at has passed and a poll of an earlier version of the conversation are refused with 422; somebody who may only read the channel with 403. The answer is the message with its poll counted again. Only a device session may - a team devices session (a Bearer token from POST /auth/login) or an OAuth connection: an application key is refused with 403 forbidden, since a vote is the person\'s own answer. An agent question is answered from the team devices session only: an OAuth connection is refused with 403 there, whichever application asked it. Its answer also writes a line into the question\'s conversation, saying who answered, the question and the answer; poll.result_message_id is that line.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'option_ids', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 50, 'required' => true, 'description' => 'Ids from poll.options of the message. An empty list takes the vote back.'),
@@ -2792,7 +2792,7 @@ function ws_api_routes()
             'status'      => 201,
             'summary'     => 'Add a plan item',
             'description' => 'Puts a meeting, a customer visit, leave or another item on the planning board, as the calendar does; it takes its hours (a whole day for leave and holidays) from the people\'s capacity. scope people is about the people listed - the owner when nobody is - and the owner may plan only for themselves and the people of the departments they lead; department is the lead\'s or a settings holder\'s, company a settings holder\'s alone. A visit may name its customer (contact_id); the item answers with contact.',
-            'details'     => 'Leave and holidays are whole days. Send an Idempotency-Key so a retried call does not add two items.',
+            'details'     => 'Leave and holidays are whole days. Send an Idempotency-Key so a retried call does not add two items. The bookings a leave or a holiday falls on are named in warnings when the owner and the key (bookings:read) may read them.',
             'params'      => array_merge(array(
                 array('name' => 'start_date', 'in' => 'body', 'type' => 'string', 'max_length' => 10, 'required' => true, 'description' => 'YYYY-MM-DD.'),
             ), $plan_item_fields),
@@ -2809,6 +2809,7 @@ function ws_api_routes()
             'returns'      => 'WorkspacePlanItem',
             'summary'      => 'Change a plan item',
             'description'  => 'Changes only the fields sent, on an item the owner added, of a department they lead, or any item for a settings holder (can_edit). people replaces the list. contact_id names, changes or clears the customer of a visit; left out, the customer stays. A holiday read from a calendar address (from_calendar) is written over by the next reading of that calendar. PATCH is accepted beside POST.',
+            'details'      => 'The bookings a leave or a holiday falls on are named in warnings when the owner and the key (bookings:read) may read them.',
             'params'       => array_merge(array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'start_date', 'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'YYYY-MM-DD.'),

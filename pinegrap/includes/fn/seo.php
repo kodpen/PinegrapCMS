@@ -3787,6 +3787,29 @@ function pg_product_jsonld_availability($inventory, $inventory_quantity, $backor
 }
 
 /**
+ * What a Product offer says of the stock: a running pre-order is PreOrder
+ * with its day as availabilityStarts, as the shopping feed gives it
+ * (pg_product_feed_google_row()), so a merchant's page and feed agree. Without
+ * one, pg_product_jsonld_availability(): a product with stock in hand, or one
+ * whose day has come, is no longer on pre-order.
+ *
+ * @param array  $product inventory, inventory_quantity, backorder and the
+ *                        columns of pg_preorder_select_sql()
+ * @param string $today   Y-m-d
+ * @return array availability and, on pre-order, availabilityStarts
+ */
+function pg_product_jsonld_stock($product, $today)
+{
+    $date = pg_preorder_active_date($product, $today);
+
+    if ($date !== '') {
+        return array('availability' => 'https://schema.org/PreOrder', 'availabilityStarts' => pg_preorder_moment($date));
+    }
+
+    return array('availability' => pg_product_jsonld_availability($product['inventory'] ?? 0, $product['inventory_quantity'] ?? 0, $product['backorder'] ?? 0));
+}
+
+/**
  * The description of a Product block: its meta description, else its full
  * description as text (_pg_product_rss_description(), entities decoded),
  * without tags; '' when the product has neither, and the block then leaves
@@ -3845,9 +3868,9 @@ function pg_product_jsonld_image_value($file_names, $public_names, $base_url)
 
 /**
  * The image of a product's Product block (pg_product_jsonld_image_value()):
- * the picture, then the gallery in file name order, as the product page and
- * the product feeds read it, only files in a public folder that are no form
- * upload.
+ * the picture, then the gallery in the order the shop saved
+ * (pg_product_more_images()), as the product page and the product feeds give
+ * it, only files in a public folder that are no form upload.
  *
  * @param int    $product_id
  * @param string $image_name products.image_name
@@ -3857,12 +3880,8 @@ function pg_product_jsonld_images($product_id, $image_name)
 {
     $names = array((string) $image_name);
 
-    if ((int) $product_id > 0) {
-        foreach ((array) db_items("SELECT file_name FROM products_images_xref
-            WHERE (product = '" . (int) $product_id . "') AND (file_name != '')
-            ORDER BY file_name ASC") as $row) {
-            $names[] = (string) $row['file_name'];
-        }
+    foreach (pg_product_more_images(array($product_id)) as $gallery) {
+        $names = array_merge($names, $gallery);
     }
 
     $names = array_values(array_unique(array_filter(array_map('trim', $names), 'strlen')));
@@ -7489,7 +7508,9 @@ function pg_sw_record_named_on_page($page_id, $form_page_id)
  *                    product's only), path (from
  *                    PATH, encoded), query ('' or '?…', encoded), title,
  *                    description (plain text, '' when the item has none),
- *                    image_name
+ *                    image_name; title_typed and description_typed (not for
+ *                    a record): the item's own title or meta description,
+ *                    not one made from its content
  */
 function pg_sw_page_item($page_id, $page_name, $home = false)
 {
@@ -7565,6 +7586,8 @@ function pg_sw_page_item($page_id, $page_name, $home = false)
             'query'       => $query,
             'title'       => $title,
             'description' => $description,
+            'title_typed'       => (trim((string) $group['title']) !== ''),
+            'description_typed' => (trim((string) $group['meta_description']) !== ''),
             'image_name'  => (string) $group['image_name'],
         );
     };
@@ -7645,6 +7668,8 @@ function pg_sw_page_item($page_id, $page_name, $home = false)
             'query'       => ($address !== '') ? '' : '?pid=' . (int) $product['id'],
             'title'       => $title,
             'description' => $description,
+            'title_typed'       => (trim((string) $product['title']) !== ''),
+            'description_typed' => (trim((string) $product['meta_description']) !== ''),
             'image_name'  => (string) $product['image_name'],
         );
     }
@@ -8289,4 +8314,61 @@ function pg_seo_recalc_write_guard($type, array $row)
     }
 
     return " AND `" . $column . "` = '" . (int) $row[$column] . "'";
+}
+
+/**
+ * The wide letters, as code points and ranges in hexadecimal: East Asian
+ * Width W or F of Unicode 17.0.0
+ * (https://www.unicode.org/Public/17.0.0/ucd/EastAsianWidth.txt). The script
+ * holds the same list (PG_SEO_WIDE in assets/js/backend.src.js).
+ *
+ * @return string
+ */
+function pg_seo_wide_letters()
+{
+    return '1100-115F 231A-231B 2329-232A 23E9-23EC 23F0 23F3 25FD-25FE 2614-2615 2630-2637 2648-2653 267F '
+        . '268A-268F 2693 26A1 26AA-26AB 26BD-26BE 26C4-26C5 26CE 26D4 26EA 26F2-26F3 26F5 26FA 26FD 2705 '
+        . '270A-270B 2728 274C 274E 2753-2755 2757 2795-2797 27B0 27BF 2B1B-2B1C 2B50 2B55 2E80-2E99 2E9B-2EF3 '
+        . '2F00-2FD5 2FF0-303E 3041-3096 3099-30FF 3105-312F 3131-318E 3190-31E5 31EF-321E 3220-3247 3250-A48C '
+        . 'A490-A4C6 A960-A97C AC00-D7A3 F900-FAFF FE10-FE19 FE30-FE52 FE54-FE66 FE68-FE6B FF01-FF60 FFE0-FFE6 '
+        . '16FE0-16FE4 16FF0-16FF6 17000-18CD5 18CFF-18D1E 18D80-18DF2 1AFF0-1AFF3 1AFF5-1AFFB 1AFFD-1AFFE '
+        . '1B000-1B122 1B132 1B150-1B152 1B155 1B164-1B167 1B170-1B2FB 1D300-1D356 1D360-1D376 1F004 1F0CF '
+        . '1F18E 1F191-1F19A 1F200-1F202 1F210-1F23B 1F240-1F248 1F250-1F251 1F260-1F265 1F300-1F320 '
+        . '1F32D-1F335 1F337-1F37C 1F37E-1F393 1F3A0-1F3CA 1F3CF-1F3D3 1F3E0-1F3F0 1F3F4 1F3F8-1F43E 1F440 '
+        . '1F442-1F4FC 1F4FF-1F53D 1F54B-1F54E 1F550-1F567 1F57A 1F595-1F596 1F5A4 1F5FB-1F64F 1F680-1F6C5 '
+        . '1F6CC 1F6D0-1F6D2 1F6D5-1F6D8 1F6DC-1F6DF 1F6EB-1F6EC 1F6F4-1F6FC 1F7E0-1F7EB 1F7F0 1F90C-1F93A '
+        . '1F93C-1F945 1F947-1F9FF 1FA70-1FA7C 1FA80-1FA8A 1FA8E-1FAC6 1FAC8 1FACD-1FADC 1FADF-1FAEA '
+        . '1FAEF-1FAF8 20000-2FFFD 30000-3FFFD';
+}
+
+/**
+ * The length of a title or a description as a search result has room for it:
+ * a wide letter (Chinese, Japanese, Korean, most emoji) takes the place of
+ * two, everything else counts once, a combining mark too. The script's twin
+ * is pgSeoMeasuredLength(). Pure.
+ *
+ * @param mixed $text
+ * @return int
+ */
+function pg_seo_text_length($text)
+{
+    static $pattern = null;
+
+    if ($pattern === null) {
+        $pattern = '/[' . preg_replace('/ ?([0-9A-F]+)/', '\\x{$1}', pg_seo_wide_letters()) . ']/u';
+    }
+
+    $text = (string) $text;
+
+    return mb_strlen($text, 'UTF-8') + (int) preg_match_all($pattern, $text);
+}
+
+/**
+ * What stands under a length that counted a letter twice.
+ *
+ * @return string
+ */
+function pg_seo_wide_letters_line()
+{
+    return lang('A wide letter (Chinese, Japanese, Korean) counts as two, and so do most emoji.');
 }

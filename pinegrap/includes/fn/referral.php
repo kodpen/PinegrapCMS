@@ -154,7 +154,7 @@ function pg_referral_row_sql($column, $is = true)
  */
 function pg_referral_fold_email($email)
 {
-    $email = function_exists('mb_strtolower') ? mb_strtolower(trim((string) $email), 'UTF-8') : strtolower(trim((string) $email));
+    $email = pg_email_fold(pg_email_one_spelling(trim((string) $email)));
     $at = strrpos($email, '@');
 
     if (($at === false) || ($at === 0) || (strpos($email, ' ') !== false)) {
@@ -1553,7 +1553,8 @@ function pg_referral_settings_for_input()
 /**
  * The referrer's mail after a reward (E10): what they earned and their
  * whole store credit balance, the last day when the credit expires, and
- * a link to My Account. The friend is not named. Pure.
+ * a link to My Account. The friend is not named. Worded in the language
+ * held, which the document names. Pure.
  *
  * @param array $data customer, amount, balance, last_day ('' = never),
  *                    account_url ('' = no link), from_name (all text)
@@ -1572,7 +1573,10 @@ function pg_referral_mail_body(array $data)
     $last_day = $value('last_day');
     $account_url = $value('account_url');
 
-    return '<!doctype html><html><body style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222;background:#f7f7f7;padding:20px;">'
+    // English, and its direction, where the language held has no wording.
+    $language = (string) lang(array('info' => ''));
+
+    return '<!doctype html><html' . pg_guest_page_html_attrs(pg_lang_map($language) ? $language : 'en') . '><body style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222;background:#f7f7f7;padding:20px;">'
         . '<div style="max-width:560px;margin:0 auto;background:#fff;padding:24px;border-radius:6px;border:1px solid #e5e5e5;">'
         . '<h2 style="margin:0 0 16px;font-size:18px;">' . h(lang('You earned a referral reward')) . '</h2>'
         . $paragraph(h(lang('Hello')) . (($customer !== '') ? ' ' . h($customer) : '') . ',')
@@ -1591,8 +1595,9 @@ function pg_referral_mail_body(array $data)
 }
 
 /**
- * Sends the referrer's mail through the mail queue. A failure is logged
- * and stops nothing: the reward stands.
+ * Sends the referrer's mail through the mail queue, in the referrer's own
+ * language: the reward is given by a friend's request, the panel's or the
+ * job's. A failure is logged and stops nothing: the reward stands.
  *
  * @param int $contact_id the referrer's contact
  * @param int $amount     the reward in minor units
@@ -1624,28 +1629,47 @@ function pg_referral_mail_reward($contact_id, $amount, $days)
         $from_name = (defined('ORGANIZATION_NAME') && (ORGANIZATION_NAME !== ''))
             ? ORGANIZATION_NAME
             : (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : 'Pinegrap');
-        $money = function ($minor) {
-            return html_entity_decode(pg_order_log_money((int) $minor), ENT_QUOTES, 'UTF-8');
-        };
+        $balance = pg_credit_balance((int) $row['user_id']);
         $account = get_page_type_url('my account');
+        $account_url = ($account && defined('URL_SCHEME') && defined('HOSTNAME_SETTING')) ? URL_SCHEME . HOSTNAME_SETTING . $account : '';
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/outside_mail_language.php');
+
+        // The amounts and the last day are written inside too: their figures
+        // and order follow the language as the words do.
+        list($subject, $body) = pg_outside_mail_lang(array('contact_id' => (int) $contact_id, 'user_id' => (int) $row['user_id'], 'email' => $to), function () use ($customer, $amount, $balance, $days, $account_url, $from_name) {
+            $money = function ($minor) {
+                return html_entity_decode(pg_order_log_money((int) $minor), ENT_QUOTES, 'UTF-8');
+            };
+
+            if (($account_url !== '') && pg_auto_campaign_translated()) {
+                pg_tr_load();
+                $account_url = html_entity_decode(pg_tr_rewrite_url(h($account_url), pg_tr_prefix(pg_tr_language()), true), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            }
+
+            return array(
+                lang(array('string' => 'You earned {var:1} in store credit', 'vars' => array($money($amount)))),
+                pg_referral_mail_body(array(
+                    'customer'    => $customer,
+                    'amount'      => $money($amount),
+                    'balance'     => $money($balance),
+                    'last_day'    => ((int) $days > 0)
+                        ? get_absolute_time(array('timestamp' => time() + ((int) $days * 86400), 'type' => 'date', 'format' => 'plain_text'))
+                        : '',
+                    'account_url' => $account_url,
+                    'from_name'   => $from_name,
+                )),
+            );
+        });
 
         return (bool) email(array(
             'to'                 => $to,
             'to_name'            => $customer,
             'from_name'          => $from_name,
             'from_email_address' => EMAIL_ADDRESS,
-            'subject'            => lang(array('string' => 'You earned {var:1} in store credit', 'vars' => array($money($amount)))),
+            'subject'            => $subject,
             'format'             => 'html',
-            'body'               => pg_referral_mail_body(array(
-                'customer'    => $customer,
-                'amount'      => $money($amount),
-                'balance'     => $money(pg_credit_balance((int) $row['user_id'])),
-                'last_day'    => ((int) $days > 0)
-                    ? get_absolute_time(array('timestamp' => time() + ((int) $days * 86400), 'type' => 'date', 'format' => 'plain_text'))
-                    : '',
-                'account_url' => ($account && defined('URL_SCHEME') && defined('HOSTNAME_SETTING')) ? URL_SCHEME . HOSTNAME_SETTING . $account : '',
-                'from_name'   => $from_name,
-            )),
+            'body'               => $body,
             'type'               => 'system',
             'source'             => 'account',
             'queue'              => true,

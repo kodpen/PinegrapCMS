@@ -129,12 +129,53 @@ function test_sales_reps_counter_sale_received_and_search_word()
 	pg_assert_same(array(1 => 0, 2 => 400, 3 => 1000, 4 => 0, 5 => 0, 6 => 0, 7 => 1002), array_map('intval', $received), 'what the receipts brought');
 
 	$words = array('unpaid' => lang('Unpaid'), 'part' => lang('Partially paid'), 'paid' => null);
-	$sql = pg_order_page_list_payment_word_sql(false, 'orders.erp_on_account', 'orders.refunded_amount', '(1 = 0)', '(1 = 0)', '', pg_counter_sale_received_sql());
+	$sql = pg_order_page_list_payment_word_sql(false, 'orders.erp_on_account', 'orders.refunded_amount', '(1 = 0)', '(1 = 0)', '', '', pg_counter_sale_received_sql());
 
 	foreach ($db->query('SELECT id, type, status, total, ' . pg_counter_sale_received_sql() . ' AS received, ' . $sql . ' AS word FROM orders') as $row) {
 		$pill = ($row['type'] === 'local') ? pg_counter_sale_payment_pill((int) $row['received'], (int) $row['total'], (string) $row['status']) : null;
 		pg_assert_same(($pill === null) ? null : $pill[0], $words[$row['word']], 'the search finds order ' . $row['id'] . ' by the word its pill says');
 	}
+}
 
-	pg_assert_same('', trim(str_replace(pg_order_page_list_payment_word_sql(false, '0', '0', '(1 = 0)', '(1 = 0)'), '', pg_order_page_list_payment_word_sql(false, '0', '0', '(1 = 0)', '(1 = 0)', '', ''))), 'without the ERP the words are as they were');
+// A counter sale completed as an Offline Payment: the rule of a transfer that
+// came in part and the counter sale's own both know it. Its order screen lets
+// the counter sale's pill stand, and so do the list and its search.
+function test_sales_reps_counter_sale_paid_by_offline_payment()
+{
+	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		return;
+	}
+
+	$db = new PDO('sqlite::memory:');
+	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$db->exec('CREATE TABLE orders (id INTEGER, type TEXT, status TEXT, total INTEGER, erp_invoice_id INTEGER, payment_method TEXT, transaction_id TEXT, erp_on_account INTEGER, refunded_amount INTEGER, paid_at INTEGER, order_date INTEGER)');
+	$db->exec('CREATE TABLE erp_settlements (invoice_id INTEGER, account_txn_id INTEGER, amount INTEGER)');
+	$db->exec('CREATE TABLE erp_account_transactions (id INTEGER, doc_type TEXT, doc_id INTEGER)');
+	$db->exec('CREATE TABLE erp_cash_transactions (id INTEGER, doc_type TEXT, doc_id INTEGER)');
+	$db->exec('CREATE TABLE erp_invoices (id INTEGER, parent_invoice_id INTEGER, doc_type TEXT, status TEXT, grand_total INTEGER)');
+
+	foreach (array(1 => array('complete', 0), 2 => array('complete', 400), 3 => array('complete', 1000), 4 => array('cancelled', 400)) as $id => $sale) {
+		$db->exec('INSERT INTO orders VALUES (' . $id . ", 'local', '" . $sale[0] . "', 1000, " . (70 + $id) . ", 'Offline Payment', '', 0, 0, 0, 1798000000)");
+		$db->exec('INSERT INTO erp_invoices VALUES (' . (70 + $id) . ", 0, 'invoice', 'issued', 1000)");
+
+		if ($sale[1] > 0) {
+			$db->exec('INSERT INTO erp_account_transactions VALUES (' . $id . ", 'collection', " . (40 + $id) . ')');
+			$db->exec('INSERT INTO erp_settlements VALUES (' . (70 + $id) . ', ' . $id . ', ' . $sale[1] . ')');
+		}
+	}
+
+	$awaiting = "(orders.payment_method = 'Offline Payment' AND orders.paid_at = 0 AND orders.status = 'complete')";
+	$sql = pg_order_page_list_payment_word_sql(true, 'orders.erp_on_account', 'orders.refunded_amount', '(1 = 0)', $awaiting, '', pg_order_part_payment_unmarked_sql(), pg_counter_sale_received_sql());
+	$words = $db->query('SELECT id, ' . $sql . ' AS word FROM orders ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR);
+	pg_assert_same(array(1 => 'unpaid', 2 => 'part', 3 => 'offline', 4 => ''), $words, 'the words the search reads');
+
+	foreach (array(1 => 'Unpaid', 2 => 'Partially paid') as $id => $word) {
+		$received = (int) $db->query('SELECT ' . pg_counter_sale_received_sql() . ' FROM orders WHERE id = ' . $id)->fetchColumn();
+		$screen = pg_order_view_counter_payment(array('erp' => true, 'receipts' => $received ? array(array('amount' => $received)) : array(), 'total' => 1000));
+		pg_assert_same(lang($word), lang($screen['pill'][0]), 'the order screen of sale ' . $id);
+		pg_assert_same(lang($word), pg_counter_sale_payment_pill($received, 1000, 'complete')[0], 'the list\'s pill of sale ' . $id);
+	}
+
+	$source = pg_test_function_source('pg_order_list_row_states');
+	pg_assert_true(strpos($source, "\$row['part_payment']") < strpos($source, '$owed = '), 'the counter sale\'s pill is laid over the transfer\'s');
 }

@@ -6,7 +6,7 @@ description: The visitor journey's API (LJ6): GET /customers/hot (the MCP read t
 ## Which routes are there?
 - `includes/api/resources/leads.php`, all GET, all MCP tools by the route rule (`customers_hot` is the hot contacts read tool):
 - `customers.hot` `/customers/hot` (customers:read): the Hot contacts view, highest score first, then id; cursor carries the score and the id (`api_lead_hot_page_sql()`). Fields as `customer.hot` (`pg_lead_event_payload()`) plus name, company, e-mail, `hot_at`, `followed_by`. `threshold` beside `data`.
-- `customers.journey` `/customers/{id}/journey` (customers:read): `pg_lead_journey_read()`'s rows a page at a time (cursor = offset), `first_touch` beside `data`. Forms only with forms:read (user role: folders it may edit), orders only with orders:read on a shop. No panel addresses.
+- `customers.journey` `/customers/{id}/journey` (customers:read): `pg_lead_journey_read()`'s rows a page at a time (cursor = offset), `first_touch` beside `data`. Forms only with forms:read (user role: folders it may edit), orders only with orders:read on a shop, bookings only with bookings:read and as the owner's agenda shows them. No panel addresses.
 - `customers.score` `/customers/{id}/score` (customers:read): the contact_scores row, `scored` false and scores null without one; reasons of both scores with `score` interest or fit; topics with kind, weight.
 - `reports.lead_sources` `/reports/lead-sources` (visitors:read, the panel's `validate_visitors_access()`): from/to days (`api_visitors_window()`, 400 days), touch, by; `gone` marks the group of trimmed visits, whose key is `''` like the one without the value (a client keyed by `key` lost one of the two before); revenue and currency only on a shop to a key with orders:read.
 

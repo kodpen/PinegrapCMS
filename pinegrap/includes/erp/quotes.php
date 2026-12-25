@@ -634,7 +634,10 @@ function erp_quote_invoice_data($quote, $user_id)
         $data['exchange_rate_source'] = is_array($recorded) ? $recorded['source'] : '';
     }
 
-    $reference = lang(array('string' => 'Quote {var:1}', 'vars' => (string) $quote['full_number']));
+    // Printed on the invoice, so in the language the invoice is written in.
+    $reference = erp_outsider_lang(erp_account_language($quote['account_id']), function () use ($quote) {
+        return lang(array('string' => 'Quote {var:1}', 'vars' => (string) $quote['full_number']));
+    });
     $data['notes'] = trim(trim((string) ($data['notes'] ?? '')) . "\n" . $reference);
 
     return $data;
@@ -919,7 +922,7 @@ function erp_quote_mail_send($quote_id, $to, $subject, $message, $user_id, $link
 
     // The page the link opens speaks the mail's language too.
     if ($link_url !== '') {
-        $link_url = pg_tr_script_url($link_url, pg_tr_request_language($language));
+        $link_url = erp_quote_link_for_account($link_url, (int) $quote['account_id']);
     }
 
     $body = erp_outsider_lang($language, function () use ($quote, $message, $sender, $link_url) {

@@ -4,7 +4,8 @@ description: Country names on screen through pg_geo_country_label() and pg_geo_s
 ---
 
 ## How is a stored country named on screen?
-- `pg_geo_country_label($name, $code)` (`includes/fn/geo.php`): the stored English name through `lang()` when the Turkish shards know it ("Turkey" → "Türkiye", "Brazil" → "Brezilya"), else the name intl gives for the ISO code in the current language (`pg_geo_country_name()`: "Aland Islands" → "Åland Adaları"), else the stored name. `pg_geo_sort_by_label($rows)` orders a list by that label with the language's `Collator` ("Çin" between "Brezilya" and "Danimarka"), case-insensitive byte order without intl.
+- `pg_geo_country_label($name, $code)` (`includes/fn/geo.php`): the stored English name through `lang()` when the Turkish shards know it ("Turkey" → "Türkiye", "Brazil" → "Brezilya"), else the name intl gives for the ISO code. The language is the page's, else the panel's ([[page-language-figures]]): "Brasil" on a site in Portuguese with an English panel (`pg_geo_country_name()`: "Aland Islands" → "Åland Adaları"), else the stored name.
+- `pg_geo_sort_by_label($rows)` orders a list by that label with the language's `Collator` ("Çin" between "Brezilya" and "Danimarka"), case-insensitive byte order without intl.
 - Used by every country select and list: account widgets, express order widget and classic page, billing page, zone and tax zone forms and state pickers, verified shipping addresses, states list (`view_states.php`, Collator order: #5599), `select_country()`, the countries list (`view_countries.php`, re-sorted by label), the ERP account form, the delivery note form (`erp/erp-waybill-country-names.md`) and the address book (#4697). Before #2522 they printed and sorted the raw name.
 - The site's order screens (View Order, Order Preview, Shipping Method) name a stored ship-to or billing code with `pg_geo_country_label_site()`, so a deleted country is named from its code (#16256).
 

@@ -1609,10 +1609,10 @@ if (!$_POST) {
 
         // The gallery pictures beside the cover, in the order they were
         // written: the table has no order column and is read back in that order.
-        $images = db_values("SELECT file_name FROM products_images_xref WHERE product = '" . (int) $id . "' AND file_name != ''");
-
-        foreach ($images as $image) {
-            db_q("INSERT INTO products_images_xref (product, file_name) VALUES (?, ?)", array((int) $new_product_id, (string) $image));
+        foreach (pg_product_more_images(array($id)) as $images) {
+            foreach ($images as $image) {
+                db_q("INSERT INTO products_images_xref (product, file_name) VALUES (?, ?)", array((int) $new_product_id, (string) $image));
+            }
         }
 
         // The copy starts a price history of its own at the original's price.

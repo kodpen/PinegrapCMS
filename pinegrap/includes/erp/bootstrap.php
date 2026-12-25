@@ -88,6 +88,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/cash_rounding.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/cash_forecast.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/efatura_threshold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/storefront.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_match.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/registry.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/service.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/ubl.php');

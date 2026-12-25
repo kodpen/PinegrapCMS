@@ -17,7 +17,7 @@ module: subscription_address
 ## What does a new address do to the tax?
 - `pg_subscription_price_today()` takes the rate of the address it goes to. Another amount is told by the price notice, at once after the choice; the daily run tells it when an entry was corrected or deleted.
 - Until the notice's date the customer pays the old amount, and the tax inside it is the new place's (`pg_subscription_address_line_elsewhere()`): a parcel to France is not written with Germany's rate. A rate that changed in the same place waits for the date as before.
-- A subscription in another currency than the base keeps its amount; it too is split at the new place's rate.
+- One in another currency than the base follows the new place's rate the same way, on its own net price (`subscriptions-own-currency-tax.md`).
 
 ## What else follows the address?
 - Shipping method: the first order's while it serves the address's zones, else the only offered one that does; with several, or none any more, the order has none and the packer chooses. A renewal charges no shipping, wherever it goes, and is written and sent also when the shop stopped shipping there: it is paid already.

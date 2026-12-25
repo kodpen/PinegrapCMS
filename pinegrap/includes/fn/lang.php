@@ -266,6 +266,102 @@ function pg_lang_frontend_language()
     return (defined('FRONTEND_LANGUAGE') && FRONTEND_LANGUAGE) ? (string) FRONTEND_LANGUAGE : '';
 }
 
+// The language the software speaks by itself: the one config.php enforces,
+// else the settings', else English. A page or a held language is not asked.
+function pg_software_language_spoken()
+{
+    if (defined('ENFORCEMENT_SOFTWARE_LANGUAGE') && ENFORCEMENT_SOFTWARE_LANGUAGE) {
+        return (string) ENFORCEMENT_SOFTWARE_LANGUAGE;
+    }
+
+    return (defined('SOFTWARE_LANGUAGE') && SOFTWARE_LANGUAGE) ? (string) SOFTWARE_LANGUAGE : 'en';
+}
+
+/**
+ * Marks that a page of the site is being drawn for as long as the object
+ * lives, whoever asked for it: the panel's preview, a campaign, the job. Each
+ * mark keeps whether the request was already held for staff text
+ * (pg_tr_suspend()) when the page began: an e-mail's page is drawn that way
+ * and is still written in the site's language, while a line for the staff
+ * begun inside a page is not.
+ */
+final class PgPageDrawing
+{
+    private static $begun = array();
+
+    public function __construct()
+    {
+        self::$begun[] = function_exists('pg_tr_suspend') && pg_tr_suspend();
+    }
+
+    public function __destruct()
+    {
+        array_pop(self::$begun);
+    }
+
+    /**
+     * @return bool|null null while no page is drawn, else whether the
+     *                   innermost one began inside staff text
+     */
+    public static function inside_staff_text()
+    {
+        return self::$begun ? self::$begun[count(self::$begun) - 1] : null;
+    }
+}
+
+/**
+ * Whether the request is a visitor's: a page of the site, a script its forms
+ * and links go to (pg_tr_request_scripts()), or an api.php action open to
+ * visitors, which api.php says itself. The panel, a job, the API and a
+ * payment service's message are not.
+ *
+ * @param bool|null $set what api.php found; null to ask
+ * @return bool
+ */
+function pg_visitor_request($set = null)
+{
+    static $visitor = null;
+
+    if ($set !== null) {
+        $visitor = (bool) $set;
+    } elseif ($visitor === null) {
+        $visitor = !defined('PG_API_ENTRY') && function_exists('waf_script_name')
+            && function_exists('pg_tr_request_scripts')
+            && in_array(waf_script_name(), pg_tr_request_scripts(), true);
+    }
+
+    return $visitor;
+}
+
+/**
+ * The language the text being written is in, for what does not depend on the
+ * software having texts for it: the separators of a figure
+ * (pg_number_separators()), a country's name and the order of names. A held
+ * language or a translated page's comes first; a page in the site's source
+ * language has that one, where lang() speaks the panel's. Everything else,
+ * and a line written for the staff, has the panel's language.
+ *
+ * @return string
+ */
+function pg_page_language()
+{
+    $language = pg_lang_frontend_language();
+
+    if ($language !== '') {
+        return $language;
+    }
+
+    // With no source language chosen the pages are in the panel's.
+    if (!defined('TRANSLATION_SOURCE_CHOSEN') || !TRANSLATION_SOURCE_CHOSEN || !function_exists('pg_tr_suspend')) {
+        return pg_software_language_spoken();
+    }
+
+    $drawing = PgPageDrawing::inside_staff_text();
+    $page = pg_tr_suspend() ? ($drawing === true) : (($drawing !== null) || pg_visitor_request());
+
+    return $page ? pg_tr_source_language() : pg_software_language_spoken();
+}
+
 // Software localization / translation helper.
 // Usage scenarios:
 //   echo lang('Hello World');
@@ -693,8 +789,8 @@ function pg_guest_page_language()
         return pg_tr_language();
     }
 
-    // Defined, not held: a held language counts as a translated page
-    // (pg_tr_active()), whose addresses and texts would be rewritten.
+    // Defined, not held: this is the language of the whole page, not of one
+    // part of the request.
     if (!defined('FRONTEND_LANGUAGE')) {
         define('FRONTEND_LANGUAGE', pg_tr_source_language());
     }

@@ -17,6 +17,8 @@ module: order_view
 - ERP on and no receipt (Collect later, a failed invoice): "No payment recorded", and the head's pill says "Unpaid"; receipts short of the total: "Partially paid". Before, a Collect later sale was called "Paid".
 - The orders list's Payment pill and its search words say the same (`pg_counter_sale_payment_pill()`, `pg_counter_sale_received_sql()` in `includes/fn/counter_sale.php`, #20246); before, the list called every counter sale "Paid". The "Awaiting payment" quick filter still leaves counter sales out.
 
+- The printed order says the same: `print-order-header-facts.md`.
+
 ## What does a cancelled counter sale say?
 - One that took money: "Paid at the counter: give the money back by hand."; with the ERP on it adds "Receipt #N stays in the ERP." (the receipt is not reversed by the cancel).
 - A sale with no receipt, or a total of 0, says nothing about money.

@@ -81,7 +81,7 @@ function pg_data_view_widget_personal($table, $user_id)
  * so its figures and dates read as the page does. Pure.
  *
  * @param array  $description
- * @param string $language    lang(array('info' => true))
+ * @param string $language    pg_page_language()
  * @return array
  */
 function pg_data_view_widget_format($description, $language)
@@ -789,7 +789,7 @@ function _render_system_widget_data_view($tree_json, $widget_id, $cfg = array(),
         }
     }
 
-    $description = pg_data_view_widget_format($description, (string) lang(array('info' => true)));
+    $description = pg_data_view_widget_format($description, pg_page_language());
     $viewer = pg_data_view_widget_viewer(
         pg_preview_as_viewer(),
         (defined('USER_ID') && is_scalar(USER_ID)) ? (int) USER_ID : 0,

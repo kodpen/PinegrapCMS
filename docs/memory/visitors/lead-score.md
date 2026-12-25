@@ -16,11 +16,17 @@ module: lead_score
 ## How is the fit score made?
 - `pg_lead_fit_score()`: e-mail on a company domain 40 (not `pg_lead_free_mail_domain()`'s list: gmail, hotmail, outlook, yahoo, yandex, icloud, mynet, proton, gmx and others), company filled 25, title filled 20, in any contact group 15; capped 100, top three reasons.
 
+## What may a reason say?
+- The score is one figure for everybody who may read the contact, and its reasons are kinds of act from the fixed list in `pg_lead_score_reason_text()`: a kind is no record, so it never carries the service, the day, a count, a form's name, a link or an id, on a card, in Hot Contacts, in the API or in an event.
+- "Made a booking" stands for a reader who may not open the booking, without its service or day; "Sent a form" stands without the form's name.
+- A new reason gets its line in that list first; the test fails without it.
+
 ## What are interests?
 - `pg_lead_interest_topics()`: the folder of each page seen (not the site's root folder), weighted by its seconds (at least 10 a page) and faded by the half-life from the visit's start; top five with id, kind (`folder` or `category`), name, weight.
 - On a catalogue page the product's groups replace the folder (a product in several groups shares its seconds evenly); a product group page counts that group. Never the catalogue's top group (`parent_id` 0). An item gone from the catalogue falls back to the folder (`pg_lead_interest_categories()`). The item comes from the visit's page row (`visitors/lead-journey-store.md`).
 
 ## How does the pass run?
+- It reads the journey with its own rights, forms and every booking included, never a person's: the figure is the same whoever opens the screen.
 - `job.php` calls `pg_lead_score_run()`; which contacts it works out, what it writes and what marks a row for work: `visitors/lead-score-pass.md`.
 
 ## Where is it shown?

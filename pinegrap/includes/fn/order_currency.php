@@ -654,6 +654,26 @@ function pg_money_step_kept($step, $amounts)
 }
 
 /**
+ * Why a return's refund with a fraction cannot be given: half a yen cannot
+ * be paid back (pg_money_fraction_refusal()). An order charged in hundredths
+ * before has a fraction to give back, so it takes one.
+ *
+ * @param array $plan    pg_return_refund_plan(): order, remaining,
+ *                       gift_card_owed, suggested
+ * @param int   $amount  minor units of the order's currency
+ * @return string  '' when the amount may be given
+ */
+function pg_return_refund_fraction_refusal($plan, $amount)
+{
+    $code = pg_order_amount_currency($plan['order'] ?? array(), defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '');
+    $kept = array($plan['remaining'] ?? 0, $plan['gift_card_owed'] ?? 0, $plan['suggested'] ?? 0);
+
+    return (pg_money_step_kept(pg_currency_minor_step($code), $kept) > 1)
+        ? pg_money_fraction_refusal(lang('Amount to refund'), $amount, $code)
+        : '';
+}
+
+/**
  * An amount of the order's currency in base minor units, at the order's
  * rate, taken up to the base minor unit: what a card gives up for it, or
  * what a refund of it is worth as credit. Rounding up is the inverse of

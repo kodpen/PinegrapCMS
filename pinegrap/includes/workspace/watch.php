@@ -289,6 +289,13 @@ function ws_events_catalog()
         $catalog['customer.returned'] = array('label' => lang('A hot contact comes back'), 'when' => lang('When a hot contact starts a new visit'), 'record' => 'contact', 'right' => 'contacts', 'filter' => '');
     }
 
+    // The affiliate program's application and approval, about the contact
+    // (includes/fn/contacts.php); listed while the program is on.
+    if (defined('AFFILIATE_PROGRAM') && AFFILIATE_PROGRAM) {
+        $catalog['affiliate.applied'] = array('label' => lang('An affiliate applies'), 'when' => lang('When an application for the affiliate program waits for approval'), 'record' => 'contact', 'right' => 'contacts', 'filter' => '');
+        $catalog['affiliate.approved'] = array('label' => lang('An affiliate is approved'), 'when' => lang('When a contact is approved as an affiliate'), 'record' => 'contact', 'right' => 'contacts', 'filter' => '');
+    }
+
     // A satisfaction survey's answer, and a low one, about the person's
     // contact (includes/fn/feedback_followup.php); listed once the survey
     // tables exist.
@@ -931,6 +938,8 @@ function ws_events_record_of($event, $payload)
         case 'customer.created':
         case 'customer.updated':
         case 'contact_group.joined':
+        case 'affiliate.applied':
+        case 'affiliate.approved':
             return array('contact', (int) ($payload['id'] ?? 0));
 
         case 'form.submitted':
@@ -1721,13 +1730,13 @@ function ws_events_fill_values($viewer, $event, $payload)
 
     switch ($type) {
         case 'order':
-            $order = db_item("SELECT total, status, billing_first_name, billing_last_name, billing_company, billing_email_address"
+            $order = db_item("SELECT total, status, billing_first_name, billing_last_name, billing_company, billing_email_address, billing_country"
                 . (pg_order_charged_ready() ? ", charged_currency" : "") . " FROM orders WHERE id = '" . $id . "'");
 
             if (is_array($order)) {
                 $statuses = ws_events_order_statuses();
                 $status = (($event === 'order.status_changed') && ((string) ($payload['status'] ?? '') !== '')) ? (string) $payload['status'] : (string) $order['status'];
-                $values['{{customer}}'] = ws_events_person_name($order['billing_company'], $order['billing_first_name'] . ' ' . $order['billing_last_name'], $order['billing_email_address']);
+                $values['{{customer}}'] = ws_events_person_name($order['billing_company'], pg_person_name($order['billing_first_name'], $order['billing_last_name'], $order['billing_country']), $order['billing_email_address']);
                 $values['{{amount}}'] = ws_order_money_out($order, (int) $order['total']);
                 $values['{{record_status}}'] = (string) ($statuses[$status] ?? $status);
             }

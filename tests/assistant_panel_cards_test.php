@@ -273,7 +273,7 @@ function test_assistant_cards_decided_together()
 	pg_assert_contains("'bulk' => \$done['bulk']", $panel, 'a single decision keeps the row up');
 	// Only the keys the decision answered: a design proposal's has no bulk,
 	// so the row stays as it is.
-	pg_assert_contains("array_intersect_key(\$done, array_flip(array('card', 'cards', 'bulk', 'flow_url', 'left')))", $panel, 'a design proposal\'s decision leaves the row as it is');
+	pg_assert_contains("array_intersect_key(\$done, array_flip(array('card', 'cards', 'bulk', 'flow_url', 'left', 'flow_id', 'notes')))", $panel, 'a design proposal\'s decision leaves the row as it is');
 	pg_assert_contains('pg_design_ai_talk_decide($viewer, $talk, $proposal, $decision)', $panel, 'the design proposal\'s road stays');
 	pg_assert_contains("ws_talk_bulk(\$cards)", pg_test_function_source('ws_talk_extras'), 'each answer carries its row');
 

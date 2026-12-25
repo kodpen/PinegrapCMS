@@ -7,8 +7,8 @@
  * and "or pick an address" under it. An address open: its order number,
  * ship-by day and "7 of 9 units", the lines as cards, and the same field
  * for each product scanned; a refused scan turns the field's row red with
- * the reason. What the buyer wrote for the parcel (a gift note) stands under
- * the field, a product form's answers in its line. Every unit scanned closes
+ * the reason. What the buyer wrote with the order and for the parcel (a gift
+ * note) stands under the field, a product form's answers in its line. Every unit scanned closes
  * the pack: the label, the marketplace package and order.packed follow
  * (includes/fn/pack.php), and "Next order" waits in focus. "Short…" opens a
  * drawer of the lines not full and closes the pack short, a location's count
@@ -28,6 +28,7 @@
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/recipient_answers.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
 
 $request = (isset($_POST['request']) && is_string($_POST['request'])) ? $_POST['request'] : '';
 
@@ -311,10 +312,13 @@ if ($ship_to_id > 0 && !$address) {
         ? lang(array('string' => 'Ship by {var:1}', 'vars' => array(get_absolute_time(array('timestamp' => $address['ship_by'], 'type' => 'date', 'size' => 'short', 'format' => 'plain_text')))))
         : lang('Ship-by day not known');
 
-    // What the buyer wrote for this parcel: the shipping form's answers in a
-    // card of their own, a product form's in its line.
+    // What the buyer wrote: the order's note, which stands on each of its
+    // parcels since nothing says which one it is about, and the shipping
+    // form's answers in one card, a product form's in its line.
     $sees_orders = pg_pick_user_sees_orders($user);
     $answers = pg_pack_answers_html(pg_recipient_answers_join(pg_pack_rows_shown(pg_recipient_answers_rows($address['ship_to_id']), $sees_orders)));
+    $order_note = pg_order_note_html(pg_pack_order_note(pg_order_note($address['order_id']), $sees_orders));
+    $answers = (($order_note !== '') ? '<div dir="auto">' . $order_note . '</div>' : '') . $answers;
     $line_forms = pg_pack_line_forms($pack['lines'], pg_recipient_line_forms(pg_pack_rows_shown(pg_recipient_line_rows($address['ship_to_id']), $sees_orders)));
     $note = ($answers !== '') ? '
         <section class="pg-kind-card pg-tone-amber mb-4" id="pack_note" data-pg-pack-note aria-labelledby="pack_note_title">
@@ -422,7 +426,7 @@ if ($ship_to_id > 0 && !$address) {
     foreach (pg_pack_choices() as $choice) {
         $day = ($choice['ship_by'] > 0) ? get_absolute_time(array('timestamp' => $choice['ship_by'], 'type' => 'date', 'size' => 'short', 'format' => 'plain_text')) : lang('Not known');
         $options .= '<option value="' . (int) $choice['ship_to_id'] . '">'
-            . h(lang(array('string' => 'Order {var:1}', 'vars' => array($choice['order_number']))) . (($choice['recipient'] !== '') ? ' · ' . $choice['recipient'] : '') . ' · ' . $day . ' · ' . lang(array('string' => '{var:1} units', 'vars' => array($choice['units'])))) . '</option>';
+            . h(lang(array('string' => 'Order {var:1}', 'vars' => array($choice['order_number']))) . (($choice['recipient'] !== '') ? ' · ' . $choice['recipient'] : '') . ' · ' . $day . ' · ' . lang(array('string' => ($choice['units'] === 1) ? '{var:1} unit' : '{var:1} units', 'vars' => array($choice['units'])))) . '</option>';
     }
 
     $body = '

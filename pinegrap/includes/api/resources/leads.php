@@ -33,16 +33,17 @@ function api_lead_scores_ready() {
 }
 
 // A list of reason rows ({kind, points}) as the API gives them, with the score
-// they belong to. Pure.
+// they belong to: only kinds from the list of reasons, and nothing else a row
+// holds. Pure but for lang().
 function api_lead_reason_list($list, $score) {
 
 	$out = array();
 
 	foreach (is_array($list) ? $list : array() as $reason) {
 
-		if (is_array($reason) && isset($reason['kind']) && ((string)$reason['kind'] !== '')) {
+		if (is_array($reason) && isset($reason['kind']) && is_string($reason['kind']) && (pg_lead_score_reason_text($reason['kind']) !== '')) {
 
-			$out[] = array('score' => $score, 'kind' => (string)$reason['kind'], 'points' => round((float)($reason['points'] ?? 0), 1));
+			$out[] = array('score' => $score, 'kind' => $reason['kind'], 'points' => round((float)($reason['points'] ?? 0), 1));
 
 		}
 
@@ -207,12 +208,14 @@ function api_lead_first_touch_schema() {
 
 // The journey's rights for an application: forms with forms:read (for the
 // user role only on pages in folders the owner may edit, as the forms routes
-// read them), orders with orders:read on a commerce site.
+// read them), orders with orders:read on a commerce site, bookings with
+// bookings:read, narrowed to those the owner sees on the agenda.
 function api_lead_journey_rights($owner, $scopes, $commerce) {
 
 	$rights = array(
 		'orders' => $commerce && api_has_scope($scopes, 'orders:read'),
-		'forms'  => api_has_scope($scopes, 'forms:read')
+		'forms'  => api_has_scope($scopes, 'forms:read'),
+		'bookings' => pg_lead_journey_booking_right((array)$owner, api_has_scope($scopes, 'bookings:read'))
 	);
 
 	if ($rights['forms'] && ((int)$owner['role'] >= 3)) {

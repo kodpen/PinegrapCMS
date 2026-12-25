@@ -657,7 +657,7 @@ function ws_change_write_plan_item($viewer, $action, $record, $values)
 
     ws_ai_pk_plan_keep(null, (int) $done['event_id']);
 
-    return array('ok' => true, 'error' => '', 'id' => (int) $done['event_id']);
+    return array('ok' => true, 'error' => '', 'id' => (int) $done['event_id'], 'bookings' => ws_ai_pk_plan_bookings($viewer, (int) $done['event_id']));
 }
 
 /**

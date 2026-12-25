@@ -146,6 +146,15 @@ function pg_product_list_filters($ships = null)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
 
+    // Always a view, so a page left open keeps its own condition once the
+    // last picture is copied; the menu offers it while it holds a product.
+    $filters['outside_picture_products'] = array(
+        'label' => lang('Picture on another site'),
+        'description' => lang('Products that show a picture from another site, where it can be changed or taken away.') . ' '
+            . lang(array('string' => 'Select them and press "{var:1}".', 'vars' => array(lang('Copy into Files')))),
+        'where' => pg_product_outside_picture_where(),
+        'offered' => 'while_any');
+
     $filters['no_picture_products'] = array(
         'label' => lang('On Sale Without a Picture'),
         'description' => lang('Products on sale that have no picture of their own, or only a placeholder.') . ' ' . lang('A picture whose file was deleted counts as none.'),
@@ -158,6 +167,14 @@ function pg_product_list_filters($ships = null)
                 . lang(array('string' => 'Select them and choose the zones with "{var:1}".', 'vars' => array(lang('Modify Selected')))),
             'where' => pg_product_no_zone_where());
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_shown_in.php');
+
+    $filters['no_group_products'] = array(
+        'label' => lang('On sale, in no group'),
+        'description' => lang('Products on sale in no product group: the shop\'s lists and its search do not show them.') . ' '
+            . lang(array('string' => 'Select them and choose a group with "{var:1}".', 'vars' => array(lang('Modify Selected')))),
+        'where' => pg_product_on_sale_no_group_where());
 
     if (pg_bundles_ready()) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
@@ -199,6 +216,20 @@ function pg_product_list_filters($ships = null)
     }
 
     return $filters;
+}
+
+/**
+ * Is a view drawn in the filter menu: one offered 'while_any' only while it
+ * holds a product or is the one shown. Pure.
+ *
+ * @param array $view  a view of pg_product_list_filters()
+ * @param int   $count its products
+ * @param bool  $shown whether it is the view shown
+ * @return bool
+ */
+function pg_product_list_filter_offered($view, $count, $shown)
+{
+    return (($view['offered'] ?? '') !== 'while_any') || ($count > 0) || $shown;
 }
 
 /**
@@ -274,7 +305,7 @@ function pg_product_list_column_codes($filter, $tax, $compare_at, $custom_labels
         $codes[] = 'product_form';
     }
 
-    if ($in(array('all_products', 'out_of_stock_products', 'low_stock_products', 'no_picture_products', 'no_zone_products', 'off_sale_part_bundles', 'seo_weak_products', 'seo_struct_error_products'))) {
+    if ($in(array('all_products', 'out_of_stock_products', 'low_stock_products', 'no_picture_products', 'outside_picture_products', 'no_zone_products', 'no_group_products', 'off_sale_part_bundles', 'seo_weak_products', 'seo_struct_error_products'))) {
         $codes = array_merge($codes, array('selection_type', 'default_quantity', 'shippable'));
 
         // Beside Shippable, where quick edit chooses them.
@@ -294,7 +325,7 @@ function pg_product_list_column_codes($filter, $tax, $compare_at, $custom_labels
         $codes = array_merge($codes, array('weight', 'pwp', 'swp', 'dim', 'cont_req', 'prep', 'free_ship', 'extra_ship', 'allowed_zones', 'disallowed_zones'));
     }
 
-    if ($in(array('all_products', 'donation_products', 'membership_products', 'no_picture_products', 'no_zone_products', 'seo_weak_products', 'seo_struct_error_products'))) {
+    if ($in(array('all_products', 'donation_products', 'membership_products', 'no_picture_products', 'outside_picture_products', 'no_zone_products', 'no_group_products', 'seo_weak_products', 'seo_struct_error_products'))) {
         $codes[] = 'recurring_payment';
     }
 
@@ -1589,14 +1620,19 @@ function pg_product_saved_text($short_description, $sku)
 }
 
 /**
- * pg_product_saved_text() of a stored product.
+ * pg_product_saved_text() of a stored product, and whether it is on sale
+ * where no visitor finds it (product_shown_in.php).
  *
  * @param int $product_id
- * @return string
+ * @return string HTML
  */
 function pg_product_saved_notice($product_id)
 {
     $product = db_item("SELECT name, short_description FROM products WHERE id = '" . (int) $product_id . "'");
 
-    return pg_product_saved_text($product['short_description'] ?? '', $product['name'] ?? '');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_shown_in.php');
+
+    $no_group = pg_product_no_group_message($product_id);
+
+    return pg_product_saved_text($product['short_description'] ?? '', $product['name'] ?? '') . (($no_group !== '') ? '. ' . $no_group : '');
 }

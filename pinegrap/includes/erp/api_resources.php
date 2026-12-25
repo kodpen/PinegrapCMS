@@ -295,7 +295,7 @@ function erp_api_accounts_list($params)
 
     if (isset($params['search']) && ($params['search'] !== '')) {
         $search = escape(escape_like($params['search']));
-        $where[] = "(a.title LIKE '%" . $search . "%' OR a.tax_number LIKE '%" . $search . "%' OR a.email LIKE '%" . $search . "%'" . pg_phone_search_or_sql(array('a.phone'), $params['search']) . ")";
+        $where[] = "(a.title LIKE '%" . $search . "%' OR a.tax_number LIKE '%" . $search . "%' OR a.email LIKE '%" . $search . "%'" . pg_email_search_or_sql(array('a.email'), $params['search']) . pg_phone_search_or_sql(array('a.phone'), $params['search']) . ")";
     }
 
     if (isset($params['kind'])) {
@@ -3448,22 +3448,48 @@ function erp_api_stock_counts_ready()
 /**
  * One line of a count. What the store had before is written when the count
  * is applied; until then system_before is the column's default and says
- * nothing, so it goes out as null.
+ * nothing, so it goes out as null. The difference is the one the count's
+ * screen shows (erp_stock_count_line_change()): null where the screen has a
+ * dash, for a product the apply left alone. The line of a product deleted
+ * since has the figures of the apply (erp_stock_count_gone_row()) and null for
+ * what only the product knows.
  *
- * @param array $row      erp_stock_count_items() row
+ * @param array $row      erp_stock_count_items() or erp_stock_count_gone_items() row
  * @param bool  $applied  Whether the count has been applied
+ * @param array $context  bundles: pg_bundle_ids_among(); moved:
+ *                        erp_stock_count_moved(); costs:
+ *                        erp_stock_count_costs(); held: pg_stock_count_held()
+ *                        on an open count, else empty; currency: the books'
  * @return array
  */
-function erp_api_stock_count_item_present($row, $applied)
+function erp_api_stock_count_item_present($row, $applied, array $context)
 {
+    $product_id = (int) $row['product_id'];
+    $gone = !isset($row['inventory']);
+    $change = $gone
+        ? erp_stock_count_gone_row($row, $applied ? 'applied' : 'open', $context['moved'])
+        : erp_stock_count_line_change($row, $applied, isset($context['bundles'][$product_id]), $context['moved']);
+    $left_alone = (!$gone && ($change['skip'] !== ''));
+    $difference = ($applied && !$left_alone) ? (int) $change['diff'] : null;
+    $value = ($difference === null) ? null : erp_stock_count_value($context['costs'][$product_id] ?? null, $difference, $context['currency']);
+
+    // The line keeps the held pieces with the stock at its scan; without that
+    // figure applying sets what was counted and keeps none.
+    $kept = (!$gone && !$left_alone && isset($context['held'][$product_id]) && (erp_stock_count_line_scan_stock($row) !== null))
+        ? (int) array_sum($context['held'][$product_id])
+        : null;
+
     return array(
-        'product_id' => (int) $row['product_id'],
-        'sku' => (string) ($row['product_sku'] ?? ''),
-        'name' => erp_stock_product_label($row),
+        'product_id' => $product_id,
+        'sku' => $gone ? null : (string) ($row['product_sku'] ?? ''),
+        'name' => $gone ? null : erp_stock_product_label($row),
         'counted' => (int) $row['counted'],
         'stock_before' => $applied ? (int) $row['system_before'] : null,
-        'stock_now' => (int) $row['inventory_quantity'],
-        'difference' => $applied ? ((int) $row['counted'] - (int) $row['system_before']) : null,
+        'stock_now' => $gone ? null : (int) $row['inventory_quantity'],
+        'difference' => $difference,
+        'difference_value' => ($value === null) ? null : api_money($value),
+        'currency' => (string) $context['currency'],
+        'kept_for_orders' => $kept,
     );
 }
 
@@ -3472,12 +3498,15 @@ function erp_api_stock_count_item_schema()
 {
     return array(
         'product_id' => 'integer',
-        'sku' => 'string',
-        'name' => 'string',
+        'sku' => 'string?',
+        'name' => 'string?',
         'counted' => 'integer',
         'stock_before' => 'integer?',
-        'stock_now' => 'integer',
+        'stock_now' => 'integer?',
         'difference' => 'integer?',
+        'difference_value' => 'integer?',
+        'currency' => 'string',
+        'kept_for_orders' => 'integer?',
     );
 }
 
@@ -3568,11 +3597,29 @@ function erp_api_stock_count_answer($count_id, $status = 200)
         api_fail_not_found(lang('Stock count'));
     }
 
+    // Loaded here: only this answer reads what the count's screen reads.
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_count_screen.php');
+
     $applied = ((string) $count['status'] === 'applied');
+    $rows = erp_stock_count_items((int) $count['id']);
+    $product_ids = array_column($rows, 'product_id');
     $items = array();
 
-    foreach (erp_stock_count_items((int) $count['id']) as $row) {
-        $items[] = erp_api_stock_count_item_present($row, $applied);
+    // Read once for the whole count, which can be thousands of lines.
+    $context = array(
+        'bundles' => pg_bundle_ids_among($product_ids),
+        'moved' => $applied ? erp_stock_count_moved($count) : null,
+        'costs' => $applied ? erp_stock_count_costs((int) $count['id']) : array(),
+        'held' => ((string) $count['status'] === 'open') ? pg_stock_count_held($product_ids) : array(),
+        'currency' => erp_base_currency(),
+    );
+
+    // The lines of products deleted since come last, as on the screen, so
+    // line_count is the one the list of counts gives.
+    $rows = array_merge($rows, erp_stock_count_gone_items((int) $count['id']));
+
+    foreach ($rows as $row) {
+        $items[] = erp_api_stock_count_item_present($row, $applied, $context);
     }
 
     api_ok(erp_api_stock_count_present($count, count($items), $items), $status);
