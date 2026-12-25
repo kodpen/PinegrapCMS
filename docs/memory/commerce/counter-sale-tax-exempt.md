@@ -10,7 +10,7 @@ module: local_order, tax_exemption
 - Before (#19880), the counter always took the store's own rate and a finished order cannot be changed.
 
 ## Who answers whether a buyer is exempt?
-- `pg_contact_tax_exempt($contact_id, $country, $state, $day, $switched)` (`includes/fn/tax_exemption.php`) alone. Architect (2026-12-24): it asks for a contact in a country and state on a day; until certificates are kept on the contact it answers from the switch, and never while the shop does not offer it.
+- `pg_contact_tax_exempt($contact_id, $country, $state, $day, $switched)` (`includes/fn/tax_exemption.php`) alone. Architect (2026-12-24): it asks for a contact in a country and state on a day. The switch goes first; where nobody touched it, a certificate on the contact answers (`contact-tax-exemptions-table.md`). Never while the shop does not offer it.
 - The till, its completion and `POST /orders` ask through `pg_local_order_tax_exempt()`, which hands over the shop's own country and state (goods handed over there) and today.
 - The checkout does not ask it yet: `update_order_item_taxes()` reads `orders.tax_exempt` for the whole order, and an answer by place is one for each line's address.
 
@@ -20,7 +20,7 @@ module: local_order, tax_exemption
 - Allow tax-exempt switched off while a sale is open: the switch leaves the screen and the completion refuses once with the new total.
 
 ## What does POST /orders take?
-- `tax_exempt` true sells without tax; refused with 422 on that field while the shop does not offer it. False or left out: taxed. The dry run answers the total.
+- `tax_exempt` true sells without tax; refused with 422 on that field while the shop does not offer it. False: taxed. Left out: taxed, unless the contact has a certificate that holds in the shop's place today. The dry run answers the total.
 - The Workspace assistant has no proposal for a counter sale yet (`ai_parity_writes.php`, `orders.create` is owed).
 
 ## What is not offered?
@@ -28,4 +28,4 @@ module: local_order, tax_exemption
 
 Tests: `tests/counter_sale_tax_exempt_test.php`.
 
-Related: docs/memory/commerce/counter-sale-overview.md, docs/memory/commerce/no-tax-outside-the-tax-area.md
+Related: docs/memory/commerce/contact-tax-exemptions-table.md, docs/memory/commerce/counter-sale-overview.md, docs/memory/commerce/no-tax-outside-the-tax-area.md
