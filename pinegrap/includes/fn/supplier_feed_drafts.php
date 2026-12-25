@@ -702,7 +702,7 @@ function pg_supplier_feed_draft_price($buy, $value, $context)
 
     $rule = pg_supplier_feed_rule_pick($context['rules'], $value['category'], $value['brand']);
 
-    return is_array($rule) ? max(0, (int) pg_supplier_feed_price($buy, $rule, $context['rate'], $context['home_decimals'], $context['feed_decimals'])) : 0;
+    return is_array($rule) ? max(0, (int) pg_supplier_feed_price($buy, $rule, $context['rate'], $context['step'])) : 0;
 }
 
 /**
