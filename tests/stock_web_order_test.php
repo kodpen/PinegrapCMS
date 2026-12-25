@@ -26,14 +26,9 @@ require_once(__DIR__ . '/bundle_one_location_test.php');
 function stock_web_test_units($asked, $where = '1 = 1')
 {
 	$db = PgTestOneLocation::$db;
-	$pick = function ($most) {
-		return function (...$values) use ($most) {
-			return in_array(null, $values, true) ? null : ($most ? max($values) : min($values));
-		};
-	};
-	$db->sqliteCreateFunction('GREATEST', $pick(true));
-	$db->sqliteCreateFunction('FLOOR', 'floor', 1);
-	$sql = str_replace('IF(', 'IIF(', pg_stock_web_sql_of('products', $asked, true));
+	// SQLite's names: MAX() of several values, and a division of two whole
+	// numbers is whole already.
+	$sql = str_replace(array('IF(', 'GREATEST(', 'FLOOR('), array('IIF(', 'MAX(', 'ABS('), pg_stock_web_sql_of('products', $asked, true));
 
 	return array_map('intval', $db->query('SELECT id, ' . $sql . ' FROM products WHERE ' . str_replace('@', $sql, $where) . ' ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR));
 }
@@ -126,7 +121,6 @@ function test_stock_web_one_location_reads_the_total()
 	PgTestOneLocation::start(array(1 => array(7 => 2, 9 => 4)));
 	PgTestOneLocationRun\pg_stock_web_asked('', true);
 	PgTestOneLocation::$reads = 0;
-	PgTestOneLocation::$db->sqliteCreateFunction('GREATEST', 'max');
 	pg_assert_same(array(1 => 4, 2 => 0), PgTestOneLocationRun\pg_stock_web_quantities(array(1, 2), 'public'));
 	pg_assert_same(3, PgTestOneLocation::$reads);
 
