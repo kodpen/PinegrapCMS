@@ -18,5 +18,8 @@ description: Returns over the API and the customer's timing rules (owner 2026-10
 - The window is the delivery as known today (`pg_return_delivery_state()`), the day the request's own: a delivery date learned later moves the deadline and can change the answer, as on the panel.
 - No query per row: `api_order_return_windows($rows)` reads each delivery once; GET and both POST answers pass its map to the presenter, which runs no query (a delivery missing from the map answers null).
 
+## Who pays for sending the goods back?
+- `return_shipping_paid_by`: shop, customer or null ([[shop-return-shipping-payer]]).
+
 ## Tests?
 - `tests/returns_withdrawal_test.php` (timing cases, the deadline day in time, the rule helper, the check and the panel use them, the repeat before the timing block), `tests/api_order_returns_test.php` (withdrawal shape and schema, every presenter call in both handlers passes the windows map as its third argument, `customer_rules` row, the three 409s). Sandbox: PR #1572 body.

@@ -22054,7 +22054,7 @@ const StyleDesigner = (function () {
             __return_can_mark_sent: '1', __return_can_withdraw: '1', __return_label_url: '#', __return_has_label: '1',
             __return_line_name: _sdT('Linen Shirt'), __return_line_qty: '1',
             __return_delivery_id: '1', __return_delivery_label: _sdT('Delivery 1'), __return_delivery_several: '',
-            __return_delivery_deadline: day, __return_item_id: '1', __return_item_name: _sdT('Linen Shirt'),
+            __return_delivery_deadline: day, __return_delivery_shipping: _sdT('You pay nothing for sending the goods back.'), __return_item_id: '1', __return_item_name: _sdT('Linen Shirt'),
             __return_item_ordered: '2', __return_item_left: '2', __return_item_gift_card: '',
             __return_item_qty_label: _sdT('How many to return: {var:1}', _sdT('Linen Shirt')), __return_item_qty: '0', __return_item_qty_invalid: '', __return_item_pieces_html: '',
             __return_delivery_note: ''
@@ -58401,6 +58401,7 @@ const StyleDesigner = (function () {
                     _sdPartWhen('__return_delivery_several', 'not_empty')),
                 _sdPartSentence('p', 'small text-muted mb-2', _sdT('Last day'), _sdT('You can ask to return these items until {var:1}.'), '__return_delivery_deadline',
                     _sdPartWhen('__return_delivery_deadline', 'not_empty')),
+                _sdPartEl('p', 'small text-muted mb-2', _sdT('Return shipping'), _sdPartValue('__return_delivery_shipping', '', 'not_empty')),
                 _sdPartEl('div', 'table-responsive', _sdT('Products'), {}, [
                     _sdPartEl('table', 'table table-sm align-middle mb-3', _sdT('Table'), {}, [
                         _sdPartEl('thead', '', _sdT('Head'), {}, [
@@ -77758,6 +77759,7 @@ const StyleDesigner = (function () {
                 ['__return_delivery_label',      _sdT('Recipient')],
                 ['__return_delivery_several',    _sdT('The order has several deliveries (1 or empty)')],
                 ['__return_delivery_deadline',   _sdT('Return requests accepted until')],
+                ['__return_delivery_shipping',   _sdT('Who pays for sending the goods back')],
                 ['__return_reason_options_html', _sdT('Choices of the reason (HTML)')],
                 ['__return_delivery_note',       _sdT('Note entered')]
             ]

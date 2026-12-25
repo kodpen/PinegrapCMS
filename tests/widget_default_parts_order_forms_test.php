@@ -169,7 +169,7 @@ function test_widget_parts_order_forms_controls_are_the_systems()
 	$form['children'] = array_values(array_filter($form['children'], function ($c) {
 		return !isset($c['props']['customName']) || ($c['props']['customName'] !== 'Reason' && $c['props']['customName'] !== 'Request button');
 	}));
-	$row = &$form['children'][2]['children'][0]['children'][1]['children'][0]['children'][0];
+	$row = &$form['children'][3]['children'][0]['children'][1]['children'][0]['children'][0];
 	array_pop($row['children']);
 	unset($row, $form);
 	$new = _pof_render($tree);
@@ -215,7 +215,7 @@ function test_widget_parts_order_forms_editor_twin()
 		return substr($js, $a, $b + strlen($to) - $a);
 	};
 	$src = '';
-	foreach (array('_sdPartEl', '_sdPartWhen', '_sdPartOrderCancelSubmit', '_sdPartOrderCancelForm', '_sdPartOrderReturnQtyCell', '_sdPartSentence',
+	foreach (array('_sdPartEl', '_sdPartWhen', '_sdPartValue', '_sdPartOrderCancelSubmit', '_sdPartOrderCancelForm', '_sdPartOrderReturnQtyCell', '_sdPartSentence',
 		'_sdPartOrderReturnForm', '_sdPartOrderReturnReason', '_sdPartOrderReturnSubmit', '_sdPartOrderReturnMoveSubmit', '_sdPartOrderReturnMoves') as $fn) {
 		$src .= $cut("\n    function " . $fn . '(', "\n    }\n");
 	}

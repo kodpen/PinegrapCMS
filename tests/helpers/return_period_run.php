@@ -5,7 +5,7 @@
  * Reads the return period of a shop given as JSON in the first argument and
  * prints what each reader says, as JSON: country, days and fees (the old
  * columns), rows (config_text), save (fields posted, or null), delivered,
- * today, asked and reason. A process of its own, because a site is made of
+ * today (the day asked too), reason, ship_to_id, carrier and carrier_code. A process of its own, because a site is made of
  * constants.
  *
  * @author      Erdal Güral (Kodpen)
@@ -58,6 +58,10 @@ echo json_encode(array(
 	'told'    => pg_return_period_told(),
 	'fees'    => basename(pg_return_fees_told()),
 	'payer'   => pg_return_shipping_payer($period, pg_return_shipping_payers($period), $window, $site['today'], $site['reason']),
+	'of'      => pg_return_shipping_of(array('ship_to_id' => $site['ship_to_id'] ?? 5, 'requested_at' => strtotime($site['today'] . ' 12:00'),
+		'reason' => $site['reason'], 'carrier' => $site['carrier'] ?? '', 'carrier_code' => $site['carrier_code'] ?? ''), $window),
+	'form_text' => pg_return_shipping_form_text($window, $site['today']),
+	'terms'   => pg_return_shipping_terms(),
 	'form'    => pg_return_period_form_values(),
 	'unsaved' => pg_return_period_unsaved(),
 	'rows'    => $rows,

@@ -328,21 +328,44 @@ function pg_return_holds_goods($return)
    --------------------------------------------------------------------------- */
 
 /**
- * The reasons a customer may give, code => label. The code is what is stored.
+ * The reasons a customer may give: code => its label, and whether it is the
+ * shop's fault, so the shop pays for sending the goods back. The code is what
+ * is stored.
+ *
+ * @return array code => array(string label, bool fault)
+ */
+function pg_return_reason_list()
+{
+    return array(
+        'changed_mind'     => array(lang('I changed my mind'), false),
+        'damaged'          => array(lang('It arrived damaged'), true),
+        'faulty'           => array(lang('It is faulty'), true),
+        'wrong_item'       => array(lang('I was sent the wrong item'), true),
+        'not_as_described' => array(lang('It is not as described'), true),
+        'size'             => array(lang('The size or fit is wrong'), false),
+        'other'            => array(lang('Another reason'), false),
+    );
+}
+
+/**
+ * The reasons, code => label.
  *
  * @return array
  */
 function pg_return_reasons()
 {
-    return array(
-        'changed_mind'     => lang('I changed my mind'),
-        'damaged'          => lang('It arrived damaged'),
-        'faulty'           => lang('It is faulty'),
-        'wrong_item'       => lang('I was sent the wrong item'),
-        'not_as_described' => lang('It is not as described'),
-        'size'             => lang('The size or fit is wrong'),
-        'other'            => lang('Another reason'),
-    );
+    return array_map(function ($reason) { return $reason[0]; }, pg_return_reason_list());
+}
+
+/**
+ * Whether a reason is the shop's fault.
+ *
+ * @param string $code a code of pg_return_reasons(), '' when not given
+ * @return bool
+ */
+function pg_return_reason_is_fault($code)
+{
+    return !empty(pg_return_reason_list()[(string) $code][1]);
 }
 
 /**
@@ -2207,7 +2230,8 @@ function pg_return_label_url($order_id, $return_id)
  * @param int      $order_id
  * @param callable $format_date Y-m-d => the text the page shows
  * @param string   $today       Y-m-d, or '' for today
- * @return array enabled, deliveries (ship_to_id, label, deadline, lines of
+ * @return array enabled, deliveries (ship_to_id, label, deadline, shipping
+ *               (who pays for sending the goods back, a sentence), lines of
  *               id, name, quantity, returnable and its pieces), returns
  *               (pg_return_present()), can_request, has_returns; a line's
  *               gift_card says it is never returnable
@@ -2247,6 +2271,13 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
         if (($shown['status'] === 'approved') && pg_return_needs_address($shown['carrier_code'])) {
             $send_address = ($send_address === null) ? pg_return_send_address() : $send_address;
             $shown['send_to'] = $send_address;
+        }
+
+        // Who pays for sending the goods back, until they are on their way.
+        if (in_array($shown['status'], array('requested', 'approved'), true)) {
+            $state = pg_return_delivery_state($order_id, $return['ship_to_id']);
+            $shipping = pg_return_shipping_of($return, $state ? $state['window'] : null);
+            $shown['shipping'] = pg_return_shipping_text($shipping['payer'], $shipping['carrier']);
         }
 
         // A cancelled order's money went back with the cancellation: no
@@ -2305,6 +2336,7 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
                 'ship_to_id' => (int) $ship_to_id,
                 'label'      => $state['ship_to']['name'],
                 'deadline'   => $format($state['window']['deadline']),
+                'shipping'   => pg_return_shipping_form_text($state['window'], $today),
                 'lines'      => $shown,
             );
         }
@@ -2426,6 +2458,7 @@ function pg_return_form_html($deliveries, $form)
             . '<input type="hidden" name="send_to" value="' . h((string) $form['send_to']) . '">'
             . (($several && ($label !== '')) ? '<h6 class="fw-semibold mb-2">' . h(lang(array('string' => 'Sent to {var:1}', 'vars' => array($label)))) . '</h6>' : '')
             . (($deadline !== '') ? '<p class="small text-muted mb-2">' . h(lang(array('string' => 'You can ask to return these items until {var:1}.', 'vars' => array($deadline)))) . '</p>' : '')
+            . (((string) ($delivery['shipping'] ?? '') !== '') ? '<p class="small text-muted mb-2">' . h((string) $delivery['shipping']) . '</p>' : '')
             . '<div class="table-responsive"><table class="table table-sm align-middle mb-3">'
             . '<thead><tr><th scope="col">' . h(lang('Product')) . '</th>'
             . '<th scope="col" class="text-end">' . h(lang('Ordered')) . '</th>'
@@ -2585,8 +2618,9 @@ function pg_return_approval_note_text()
  * How an approved return's goods go back: the sentence the customer reads
  * and the return code given after it ('' for none). Without a code the
  * sentence names the address to send them to (send_to), when there is one.
+ * Who pays for it (shipping) stands before the words a code follows.
  *
- * @param array $return pg_return_present() row, with send_to
+ * @param array $return pg_return_present() row, with send_to, shipping
  * @return array text, code
  */
 function pg_return_how($return)
@@ -2604,7 +2638,14 @@ function pg_return_how($return)
         $text = lang('Your return was approved. You can send the goods back now.');
     }
 
-    return array('text' => $text . pg_return_address_text($code, $return['send_to'] ?? ''), 'code' => $code);
+    $text .= pg_return_address_text($code, $return['send_to'] ?? '');
+    $shipping = (string) ($return['shipping'] ?? '');
+
+    if ($shipping !== '') {
+        $text = ($code !== '') ? $shipping . ' ' . $text : $text . ' ' . $shipping;
+    }
+
+    return array('text' => $text, 'code' => $code);
 }
 
 /**
@@ -2696,6 +2737,10 @@ function pg_returns_list_html($returns, $form)
             $how = pg_return_how($return);
             $html .= '<div class="alert alert-info small py-2 my-2" role="status">' . h($how['text'])
                 . (($how['code'] !== '') ? ' <strong>' . h($how['code']) . '</strong>' : '') . '</div>';
+        }
+
+        if (((string) $return['status'] === 'requested') && ((string) ($return['shipping'] ?? '') !== '')) {
+            $html .= '<div class="small text-muted mb-1">' . h((string) $return['shipping']) . '</div>';
         }
 
         if ((string) $return['tracking_number'] !== '') {
@@ -3663,8 +3708,9 @@ function pg_returns_bulk_approve($return_ids, $user_id = 0)
  * @param array $data status (approved or rejected), customer, order_number,
  *                    lines (name, quantity), carrier (its name), carrier_code,
  *                    send_to (pg_return_send_address(), told when there is
- *                    no code), shipping (who pays for sending them:
- *                    pg_return_shipping_payer()), decision_note,
+ *                    no code), shipping (the sentence on who pays
+ *                    for sending them: pg_return_shipping_text()),
+ *                    decision_note,
  *                    can_mark_sent (the customer may say on the order page
  *                    that the parcel left), from_name
  * @return string HTML
@@ -3702,9 +3748,7 @@ function pg_return_decision_mail_body($data)
         }
 
         $how .= h(pg_return_address_text($code, $data['send_to'] ?? ''));
-        // A return code is one the shop pays the carrier for.
-        $payer = (string) ($data['shipping'] ?? '');
-        $shipping = pg_return_shipping_text((($payer !== '') && ($code !== '')) ? 'shop' : $payer);
+        $shipping = (string) ($data['shipping'] ?? '');
         $how .= ($shipping !== '') ? '<br>' . h($shipping) : '';
     } else {
         $title = lang('About your return request');
@@ -3765,9 +3809,7 @@ function pg_return_send_decision_mail($return_id)
     }
 
     $state = ($status === 'approved') ? pg_return_delivery_state($return['order_id'], $return['ship_to_id']) : null;
-    $period = pg_return_period();
-    $shipping = pg_return_shipping_payer($period, pg_return_shipping_payers($period), $state ? $state['window'] : null,
-        ((int) $return['requested_at'] > 0) ? date('Y-m-d', (int) $return['requested_at']) : '', (string) $return['reason']);
+    $shipping = pg_return_shipping_of($return, $state ? $state['window'] : null);
 
     // Staff or an application may be sending: the mail speaks the customer's
     // language, not theirs.
@@ -3784,7 +3826,7 @@ function pg_return_send_decision_mail($return_id)
                 'carrier'       => pg_return_carrier_label((string) $return['carrier']),
                 'carrier_code'  => (string) $return['carrier_code'],
                 'send_to'       => pg_return_send_address(),
-                'shipping'      => $shipping,
+                'shipping'      => pg_return_shipping_text($shipping['payer'], $shipping['carrier']),
                 'decision_note' => (string) $return['decision_note'],
                 'can_mark_sent' => pg_return_mail_can_mark_sent(pg_returns_customer_enabled(), $context['user_id']),
                 'from_name'     => $context['from_name'],

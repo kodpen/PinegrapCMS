@@ -41,13 +41,14 @@ define('PG_RETURN_LEGAL_DAYS_FIRST', 14);
 
 /**
  * The countries whose law lets a buyer send back goods bought at a distance
- * without a reason: ISO code => the days, and 'shop' as a second value where
- * the seller must also pay for sending them back. Elsewhere on this list the
- * buyer pays unless the seller agreed to. A country that is not here is one
+ * without a reason: ISO code => the days; 'shop' as a second value where the
+ * seller must also pay for sending them back, whatever the shop chooses; and
+ * 'carrier' as a third where that holds for the carrier the seller named.
+ * Elsewhere on this list the shop chooses. A country that is not here is one
  * whose law was not checked; it is added in one line, with its source.
  * Pure.
  *
- * @return array code => array(int days[, 'shop'])
+ * @return array code => array(int days[, 'shop'[, 'carrier']])
  */
 function pg_return_legal_countries()
 {
@@ -69,12 +70,14 @@ function pg_return_legal_countries()
         'GB' => array(14),
         // Türkiye: Mesafeli Sözleşmeler Yönetmeliği, art. 9; the cost, art.
         // 12(5) as amended on 24 May 2025 (Resmî Gazete 32909), in force
-        // since 1 January 2026. Read 2026-12-25 on lexpera.com.tr and, the
-        // amendment, on alomaliye.com.
-        'TR' => array(14, 'shop'),
+        // since 1 January 2026. The regulation was read 2026-12-25 on
+        // lexpera.com.tr; the amendment only as the press gives it
+        // (alomaliye.com), its text in the gazette was not read.
+        'TR' => array(14, 'shop', 'carrier'),
         // Brazil: Código de Defesa do Consumidor (Lei 8.078/1990), art. 49,
         // read 2026-12-25 on planalto.gov.br; the cost, STJ REsp 1.340.604/RJ
-        // of 15 August 2013, read 2026-12-25 on stj.jus.br.
+        // of 15 August 2013, read 2026-12-25 as the court's own summary on
+        // stj.jus.br, not the ruling itself.
         'BR' => array(7, 'shop'),
         // South Korea: Act on the Consumer Protection in Electronic Commerce,
         // art. 17(1); the cost, art. 18(9). Read 2026-12-25 on
@@ -95,7 +98,8 @@ function pg_return_legal_countries()
  * @param string $country the shop's country, ISO code or ''
  * @return array saved (bool), country, listed (bool: its law is listed),
  *               legal (days), own (days, -1 for none), days (the longer, what
- *               a buyer has), shipping ('shop' where the law says so, or '')
+ *               a buyer has), shipping ('shop' where the law says so, or ''),
+ *               carrier (bool: that law speaks of the carrier the shop names)
  */
 function pg_return_period_from($own, $legal, $country)
 {
@@ -109,6 +113,7 @@ function pg_return_period_from($own, $legal, $country)
         'own'      => ((string) $own !== '') ? max(-1, (int) $own) : -1,
         'days'     => PG_RETURN_LEGAL_DAYS_FIRST,
         'shipping' => (($law !== null) && isset($law[1])) ? $law[1] : '',
+        'carrier'  => ($law !== null) && isset($law[2]),
     );
 
     if ($period['saved']) {
@@ -248,15 +253,16 @@ function pg_return_shipping_free($period, $payers)
 
 /**
  * Who pays for sending back the goods of one return, by the day it was asked
- * for. Nothing is said before the settings are saved, nor when the delivery's
- * day is unknown and the two parts differ; and a buyer whose goods came
- * damaged, faulty or wrong is never told to pay. Pure.
+ * for. A reason that is the shop's fault is always the shop's cost
+ * (pg_return_reason_is_fault()). Nothing is said before the settings are
+ * saved, nor when the delivery's day is unknown and the two parts differ.
+ * Pure.
  *
  * @param array      $period pg_return_period()'s
  * @param array      $payers pg_return_shipping_payers()'s
  * @param array|null $window pg_return_window() of the delivery
  * @param string     $asked  Y-m-d of the request
- * @param string     $reason a code of pg_return_reasons()
+ * @param string     $reason a code of pg_return_reasons(), '' when not given
  * @return string shop, customer or ''
  */
 function pg_return_shipping_payer($period, $payers, $window, $asked, $reason)
@@ -265,35 +271,165 @@ function pg_return_shipping_payer($period, $payers, $window, $asked, $reason)
         return '';
     }
 
+    if (pg_return_reason_is_fault($reason)) {
+        return 'shop';
+    }
+
     if ($payers['legal'] === $payers['after']) {
-        $payer = $payers['legal'];
-    } elseif (!is_array($window) || !isset($window['legal_deadline']) || ((string) $asked === '')) {
-        return '';
-    } else {
-        $payer = $payers[(strcmp((string) $asked, (string) $window['legal_deadline']) <= 0) ? 'legal' : 'after'];
+        return $payers['legal'];
     }
 
-    if (($payer === 'customer') && in_array($reason, array('damaged', 'faulty', 'wrong_item', 'not_as_described'), true)) {
-        return '';
-    }
+    $part = pg_return_shipping_part($window, $asked);
 
-    return $payer;
+    return ($part !== '') ? $payers[$part] : '';
 }
 
 /**
- * The sentence the approval's mail says on who pays, in the language held at
- * the moment.
+ * Which of the two parts a request falls in. Pure.
  *
- * @param string $payer pg_return_shipping_payer()'s
+ * @param array|null $window pg_return_window() of the delivery
+ * @param string     $asked  Y-m-d of the request
+ * @return string legal, after, or '' when a day is unknown
+ */
+function pg_return_shipping_part($window, $asked)
+{
+    if (!is_array($window) || !isset($window['legal_deadline']) || ((string) $asked === '')) {
+        return '';
+    }
+
+    return (strcmp((string) $asked, (string) $window['legal_deadline']) <= 0) ? 'legal' : 'after';
+}
+
+/**
+ * Who pays for sending the goods of a return back, as every screen, mail and
+ * the API ask it: pg_return_shipping_payer() with the shop's settings. A
+ * return code is one the shop pays the carrier for; the goods of a counter
+ * sale are not sent.
+ *
+ * @param array      $return an order_returns row: ship_to_id, requested_at,
+ *                           reason, carrier, carrier_code
+ * @param array|null $window pg_return_window() of its delivery
+ * @return array payer (shop, customer or ''), carrier (the name of the one
+ *               it must go with to be free, '' when any will do)
+ */
+function pg_return_shipping_of($return, $window)
+{
+    $period = pg_return_period();
+
+    if (!$period['saved'] || ((int) $return['ship_to_id'] <= 0)) {
+        return array('payer' => '', 'carrier' => '');
+    }
+
+    $asked = ((int) $return['requested_at'] > 0) ? date('Y-m-d', (int) $return['requested_at']) : '';
+    $reason = (string) $return['reason'];
+    $payer = (trim((string) $return['carrier_code']) !== '')
+        ? 'shop'
+        : pg_return_shipping_payer($period, pg_return_shipping_payers($period), $window, $asked, $reason);
+    $named = $period['carrier'] && ($payer === 'shop') && !pg_return_reason_is_fault($reason)
+        && (pg_return_shipping_part($window, $asked) !== 'after');
+
+    return array('payer' => $payer, 'carrier' => $named ? pg_return_carrier_label((string) $return['carrier']) : '');
+}
+
+/**
+ * The sentence the customer reads on who pays, in the language held at the
+ * moment.
+ *
+ * @param string $payer   shop, customer or ''
+ * @param string $carrier pg_return_shipping_of()'s
  * @return string plain text, '' for none
  */
-function pg_return_shipping_text($payer)
+function pg_return_shipping_text($payer, $carrier = '')
 {
     if ($payer === 'shop') {
-        return lang('You pay nothing for sending the goods back.');
+        return ($carrier !== '')
+            ? lang(array('string' => 'You pay nothing for sending the goods back when you send them with {var:1}.', 'vars' => array($carrier)))
+            : lang('You pay nothing for sending the goods back.');
     }
 
     return ($payer === 'customer') ? lang('You pay the cost of sending the goods back.') : '';
+}
+
+/**
+ * The same before a return exists: no reason is given and no carrier named,
+ * so the sentence says what those would change.
+ *
+ * @param string $payer   shop, customer or ''
+ * @param bool   $carrier whether it is free only with the carrier the shop
+ *                        will name
+ * @return string plain text, '' for none
+ */
+function pg_return_shipping_open_text($payer, $carrier)
+{
+    if (($payer === 'shop') && $carrier) {
+        return lang('You pay nothing for sending the goods back when you use the carrier we name in the approval.');
+    }
+
+    return pg_return_shipping_text($payer) . (($payer === 'customer') ? ' ' . pg_return_shipping_fault_text() : '');
+}
+
+/**
+ * What holds beside a buyer who pays.
+ *
+ * @return string plain text
+ */
+function pg_return_shipping_fault_text()
+{
+    return lang('If they came damaged or faulty, or are not what you ordered, we pay.');
+}
+
+/**
+ * What the return form says of a delivery whose goods would be asked back
+ * today.
+ *
+ * @param array|null $window pg_return_window() of the delivery
+ * @param string     $today  Y-m-d
+ * @return string plain text, '' for none
+ */
+function pg_return_shipping_form_text($window, $today)
+{
+    $period = pg_return_period();
+
+    return pg_return_shipping_open_text(
+        pg_return_shipping_payer($period, pg_return_shipping_payers($period), $window, $today, ''),
+        $period['carrier'] && (pg_return_shipping_part($window, $today) !== 'after'));
+}
+
+/**
+ * Who pays, told for the whole period and no one return: what a buyer is told
+ * before the order and keeps after it. For the shop's own terms, the order's
+ * receipt mail and the page a withdrawal is made on. A buyer who was not told
+ * before ordering does not owe the cost (Directive 2011/83/EU, art. 6(6)).
+ *
+ * @param array|null $period pg_return_period()'s, null to read them
+ * @param array|null $payers pg_return_shipping_payers()'s, null to read them
+ * @return string plain text, '' before the settings are saved and for a shop
+ *                that takes nothing back
+ */
+function pg_return_shipping_terms($period = null, $payers = null)
+{
+    $period = is_array($period) ? $period : pg_return_period();
+
+    if (!$period['saved'] || ($period['days'] <= 0)) {
+        return '';
+    }
+
+    $payers = is_array($payers) ? $payers : pg_return_shipping_payers($period);
+    $legal = ($period['legal'] > 0) ? $payers['legal'] : $payers['after'];
+    $after = ($period['days'] > $period['legal']) ? $payers['after'] : $legal;
+
+    if ($legal === $after) {
+        return pg_return_shipping_open_text($legal, $period['carrier']);
+    }
+
+    $vars = array($period['legal']);
+    $text = ($legal === 'shop')
+        ? lang(array('string' => 'If you ask within {var:1} days of delivery, you pay nothing for sending the goods back; after that you pay the cost.', 'vars' => $vars))
+        : lang(array('string' => 'If you ask within {var:1} days of delivery, you pay the cost of sending the goods back; after that you pay nothing.', 'vars' => $vars));
+
+    return $text
+        . ($period['carrier'] ? ' ' . lang('It is free with the carrier we name in the approval.') : '')
+        . ' ' . pg_return_shipping_fault_text();
 }
 
 /**
@@ -387,9 +523,11 @@ function pg_return_period_settings_html()
                         <div class="form-text" id="return_period_days_help">' . h(lang('Buyers can ask until the later of the two days, counted from delivery, and search engines are told the same number. Empty: the legal period alone, and search engines are told nothing.')) . '</div>
                     </div>'
         . $select('legal', lang('Return shipping within the legal period'), ($period['shipping'] !== '')
-            ? lang(array('string' => 'By the law of {var:1}.', 'vars' => array($name)))
-            : lang('The mail that approves a return says it. A buyer whose goods came damaged or wrong is never told to pay.'), $period['shipping'] !== '')
-        . $select('after', lang('Return shipping after the legal period'), lang('For the days your own period adds.'), false);
+            ? ($period['carrier']
+                ? lang(array('string' => 'By the law of {var:1}, when the buyer uses the carrier you name in the approval.', 'vars' => array($name)))
+                : lang(array('string' => 'By the law of {var:1}.', 'vars' => array($name))))
+            : lang('Buyers read it in the receipt mail, the return form and the approval. If they pay, write it in your terms too: under EU and UK law a buyer not told before ordering owes nothing.'), $period['shipping'] !== '')
+        . $select('after', lang('Return shipping after the legal period'), lang('For the days your own period adds. When the goods came damaged, faulty or wrong, the shop always pays.'), false);
 }
 
 /**

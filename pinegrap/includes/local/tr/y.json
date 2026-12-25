@@ -667,6 +667,8 @@
     "You objected to how we use your personal data. We have looked at your objection and answer it below.": "Kişisel verilerinizin kullanılma biçimine itiraz ettiniz. İtirazınızı inceledik ve aşağıda yanıtlıyoruz.",
     "You objected to how we use your personal data. We have looked into it and stopped the use you objected to.": "Kişisel verilerinizin kullanımına itiraz ettiniz. İtirazınızı inceledik ve itiraz ettiğiniz kullanımı durdurduk.",
     "You pay in the studio after the fit, and keep the fit sheet.": "Ödemeyi ayardan sonra stüdyoda yaparsınız; ölçüm föyü sizde kalır.",
+    "You pay nothing for sending the goods back when you send them with {var:1}.": "Ürünleri {var:1} ile gönderirseniz iade kargosu için ücret ödemezsiniz.",
+    "You pay nothing for sending the goods back when you use the carrier we name in the approval.": "Onayda belirttiğimiz kargo firmasını kullanırsanız iade kargosu için ücret ödemezsiniz.",
     "You pay nothing for sending the goods back.": "Ürünleri geri göndermek için hiçbir ücret ödemezsiniz.",
     "You pay once we have confirmed; nothing is charged for a request.": "Ödemeyi biz onayladıktan sonra yaparsınız; talep için hiçbir ücret alınmaz.",
     "You pay once you are happy with the work.": "İşten memnun kaldığınızda ödersiniz.",

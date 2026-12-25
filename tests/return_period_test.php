@@ -69,7 +69,7 @@ function test_return_period_nothing_changes_before_the_save()
 			pg_assert_true($shop['window']['open'], $name . ': the last day');
 			pg_assert_same($stored, $shop['told'], $name . ': the markup');
 			pg_assert_same('FreeReturn', $shop['fees'], $name . ': the fees');
-			pg_assert_same('', $shop['payer'], $name . ': the mail says nothing new');
+			pg_assert_same(array('', '', ''), array($shop['payer'], $shop['of']['payer'], $shop['form_text'] . $shop['terms']), $name . ': nobody is told who pays');
 			pg_assert_same(($stored >= 0) ? (string) $stored : '', $shop['form']['days'], $name . ': the old number is in the field');
 			pg_assert_same($stored >= 0, $shop['unsaved'], $name . ': System Status');
 		}
@@ -132,7 +132,6 @@ function test_return_period_who_pays()
 	$split = return_period_test_post('30', 'customer', 'shop');
 	pg_assert_same('customer', return_period_test_shop(array('save' => $split, 'today' => '2026-10-15'))['payer'], 'the last legal day');
 	pg_assert_same('shop', return_period_test_shop(array('save' => $split, 'today' => '2026-10-16'))['payer'], 'the day after');
-	pg_assert_same('', return_period_test_shop(array('save' => $split, 'reason' => 'damaged'))['payer'], 'damaged goods');
 	pg_assert_same('ReturnFeesCustomerResponsibility', return_period_test_shop(array('save' => $split))['fees'], 'not free while a buyer may pay');
 
 	$after = return_period_test_post('30', 'shop', 'customer');
@@ -156,11 +155,125 @@ function test_return_period_mail_says_who_pays()
 {
 	$data = array('status' => 'approved', 'reference' => 'R-1', 'order_number' => '10', 'send_to' => 'Warehouse', 'items' => array());
 
-	pg_assert_contains(h(pg_return_shipping_text('shop')), pg_return_decision_mail_body($data + array('shipping' => 'shop')));
-	pg_assert_contains(h(pg_return_shipping_text('customer')), pg_return_decision_mail_body($data + array('shipping' => 'customer')));
+	pg_assert_contains(h(pg_return_shipping_text('shop')), pg_return_decision_mail_body($data + array('shipping' => pg_return_shipping_text('shop'))));
+	pg_assert_contains(h(pg_return_shipping_text('customer')), pg_return_decision_mail_body($data + array('shipping' => pg_return_shipping_text('customer'))));
 	pg_assert_false(strpos(pg_return_decision_mail_body($data), h(pg_return_shipping_text('shop'))) !== false, 'nothing said');
-	pg_assert_contains(h(pg_return_shipping_text('shop')), pg_return_decision_mail_body($data + array('shipping' => 'customer', 'carrier_code' => 'RT5')), 'a return code is paid by the shop');
-	pg_assert_false(strpos(pg_return_decision_mail_body($data + array('carrier_code' => 'RT5')), h(pg_return_shipping_text('shop'))) !== false, 'nor beside a code');
+}
+
+// Goods that came damaged, faulty, wrong or not as described: the shop pays,
+// whatever is chosen, on the last day and after it, in every country.
+function test_return_period_the_shops_fault_is_the_shops_cost()
+{
+	$faults = array('damaged', 'faulty', 'wrong_item', 'not_as_described');
+
+	foreach (array_keys(pg_return_reasons()) as $code) {
+		pg_assert_same(in_array($code, $faults, true), pg_return_reason_is_fault($code), $code);
+	}
+
+	pg_assert_false(pg_return_reason_is_fault(''), 'no reason given');
+	pg_assert_same(lang('It is faulty'), pg_return_reasons()['faulty'], 'the list is still code => label');
+
+	foreach (array('DE', 'TR', 'US') as $country) {
+		foreach (array('2026-10-15', '2026-10-16', '2026-12-01') as $day) {
+			$shop = return_period_test_shop(array('country' => $country, 'today' => $day, 'reason' => 'faulty', 'save' => return_period_test_post('30', 'customer', 'customer') + array('return_legal_days' => '14')));
+			pg_assert_same(array('payer' => 'shop', 'carrier' => ''), $shop['of'], $country . ' ' . $day);
+		}
+	}
+
+	$period = pg_return_period_from('30', '', 'DE');
+	pg_assert_same('shop', pg_return_shipping_payer($period, array('legal' => 'shop', 'after' => 'customer'), null, '', 'damaged'), 'no day needed');
+}
+
+// The question every door asks, for a return as it is stored.
+function test_return_period_who_pays_for_a_return()
+{
+	$both = array('save' => return_period_test_post('30', 'customer', 'customer'));
+
+	pg_assert_same('customer', return_period_test_shop($both)['of']['payer'], 'inside the legal period');
+	pg_assert_same('customer', return_period_test_shop($both + array('today' => '2026-12-01'))['of']['payer'], 'after the shop\'s own day too');
+	pg_assert_same('shop', return_period_test_shop($both + array('carrier_code' => 'RT5'))['of']['payer'], 'a return code is paid by the shop');
+	pg_assert_same('', return_period_test_shop($both + array('ship_to_id' => 0))['of']['payer'], 'nothing was sent of a counter sale');
+	pg_assert_same('', return_period_test_shop(array('carrier_code' => 'RT5'))['of']['payer'], 'unsaved: nothing, a code or not');
+
+	$turkey = array('country' => 'TR', 'carrier' => 'Fast Cargo', 'save' => return_period_test_post('30', 'customer', 'customer'));
+	pg_assert_same(array('payer' => 'shop', 'carrier' => 'Fast Cargo'), return_period_test_shop($turkey)['of'], 'by law, with the carrier named');
+	pg_assert_same(array('payer' => 'customer', 'carrier' => ''), return_period_test_shop($turkey + array('today' => '2026-10-16'))['of'], 'the day after the last legal one');
+	pg_assert_same('', return_period_test_shop(array('country' => 'BR') + $turkey)['of']['carrier'], 'Brazil names no carrier');
+	pg_assert_contains('with Fast Cargo', pg_return_shipping_text('shop', 'Fast Cargo'));
+}
+
+// Before a return exists the buyer reads what a reason or a carrier changes.
+function test_return_period_told_before_a_return()
+{
+	$fault = pg_return_shipping_fault_text();
+	$pays = return_period_test_shop(array('save' => return_period_test_post('30', 'customer', 'customer')));
+
+	foreach (array('form_text', 'terms') as $place) {
+		pg_assert_same(pg_return_shipping_text('customer') . ' ' . $fault, $pays[$place], $place);
+	}
+
+	$free = return_period_test_shop(array('save' => return_period_test_post('30')));
+	pg_assert_same(array(pg_return_shipping_text('shop'), pg_return_shipping_text('shop')), array($free['form_text'], $free['terms']));
+
+	$split = return_period_test_shop(array('save' => return_period_test_post('30', 'shop', 'customer')));
+	pg_assert_same(pg_return_shipping_text('shop'), $split['form_text'], 'the form speaks of today');
+	pg_assert_contains('you pay nothing for sending the goods back; after that you pay the cost. ' . $fault, $split['terms']);
+	pg_assert_contains('you pay the cost of sending the goods back; after that you pay nothing. ' . $fault,
+		return_period_test_shop(array('save' => return_period_test_post('30', 'customer', 'shop')))['terms']);
+	pg_assert_same(pg_return_shipping_text('shop'), return_period_test_shop(array('save' => return_period_test_post('14', 'shop', 'customer')))['terms'], 'no days after the legal ones');
+
+	$turkey = return_period_test_shop(array('country' => 'TR', 'save' => return_period_test_post('30', 'shop', 'customer')));
+	pg_assert_contains('the carrier we name in the approval', $turkey['form_text']);
+	pg_assert_contains('It is free with the carrier we name in the approval.', $turkey['terms']);
+
+	$closed = array('country' => 'US', 'save' => array('return_legal_days' => '0') + return_period_test_post('0'));
+	pg_assert_same('', return_period_test_shop($closed)['terms'], 'a shop that takes nothing back');
+}
+
+// Free in the markup only when the shop pays in both parts.
+function test_return_period_markup_of_each_choice()
+{
+	foreach (array(array('shop', 'shop'), array('shop', 'customer'), array('customer', 'shop'), array('customer', 'customer')) as $choice) {
+		$shop = return_period_test_shop(array('save' => return_period_test_post('30', $choice[0], $choice[1])));
+		pg_assert_same(($choice === array('shop', 'shop')) ? 'FreeReturn' : 'ReturnFeesCustomerResponsibility', $shop['fees'], implode(', ', $choice));
+		pg_assert_same(30, $shop['told'], 'the later day');
+	}
+}
+
+// The order page's sentence stands after the address, or before a code.
+function test_return_period_said_where_the_goods_are_sent_back()
+{
+	$free = pg_return_shipping_text('shop');
+	$return = array('carrier' => '', 'carrier_code' => '', 'send_to' => 'Dock Road 5', 'shipping' => $free);
+
+	pg_assert_same('Your return was approved. You can send the goods back now. Send it to: Dock Road 5 ' . $free, pg_return_how($return)['text']);
+	pg_assert_same(array('text' => $free . ' Give the carrier this return code:', 'code' => 'A1'), pg_return_how(array('carrier_code' => 'A1') + $return));
+}
+
+// Every door asks the one function.
+function test_return_period_every_door_asks_the_same()
+{
+	foreach (array('pg_return_send_decision_mail', 'pg_return_customer_view') as $function) {
+		pg_assert_contains('pg_return_shipping_of($return, $state ?', pg_test_function_source($function), $function);
+	}
+
+	pg_assert_contains('pg_return_shipping_form_text(', pg_test_function_source('pg_return_customer_view'), 'the form');
+	pg_assert_contains('pg_return_shipping_of($return, $window)', return_period_test_source('view_return.php'));
+	pg_assert_contains('pg_return_shipping_of($row, $window)', return_period_test_source('includes/api/resources/orders.php'));
+	pg_assert_contains('pg_return_shipping_terms()', pg_test_function_source('pg_order_receipt_return_shipping'), 'the receipt');
+}
+
+// The receipt's sentence is printed only where the notes carry one.
+function test_return_period_in_the_receipt_mail()
+{
+	$notes = array('members' => array(), 'no_renewal' => false, 'card_saved' => '', 'return_shipping' => '', 'booking' => null, 'contents' => array());
+
+	pg_assert_false(isset(pg_order_receipt_layout_messages($notes, null)['return_shipping']), 'nothing to say');
+	pg_assert_same('<p>We &amp; you</p>', pg_order_receipt_layout_messages(array('return_shipping' => 'We & you') + $notes, null)['return_shipping']);
+
+	foreach (array('get_order_receipt.php', 'get_order_receipt_in_plain_text.php') as $file) {
+		pg_assert_contains("\$receipt_notes['return_shipping']", return_period_test_source($file), $file);
+	}
 }
 
 function test_return_period_check_and_the_old_columns()

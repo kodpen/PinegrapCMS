@@ -2076,7 +2076,10 @@ function api_order_return_present($row, $reasons = null, $windows = array()) {
 		// /returns?modified_since= walks; null before the step adds it.
 		'modified_at'     => api_time(isset($row['updated_at']) ? $row['updated_at'] : 0),
 		'refund'          => api_order_return_refund_present($row),
-		'withdrawal'      => api_order_return_withdrawal_present($row, $windows)
+		'withdrawal'      => api_order_return_withdrawal_present($row, $windows),
+		// Who pays for sending the goods back, as the customer is told it:
+		// shop, customer, or null while nothing is told.
+		'return_shipping_paid_by' => api_order_return_shipping_present($row, $windows)
 	);
 
 }
@@ -2111,6 +2114,21 @@ function api_order_return_withdrawal_present($row, $windows) {
 		'deadline'            => $timing['deadline'],
 		'requested_in_time'   => $timing['in_time']
 	);
+
+}
+
+// Who pays for sending a return's goods back (pg_return_shipping_of()): shop,
+// customer, or null while the shop has not saved its return settings, on a
+// counter sale, and when no day is known for the delivery and it depends on it.
+function api_order_return_shipping_present($row, $windows) {
+
+	$ship_to_id = (int)$row['ship_to_id'];
+
+	$window = (is_array($windows) && isset($windows[$ship_to_id])) ? $windows[$ship_to_id] : null;
+
+	$payer = pg_return_shipping_of($row, $window)['payer'];
+
+	return ($payer !== '') ? $payer : null;
 
 }
 
@@ -2550,7 +2568,8 @@ function api_order_return_schema() {
 		'closed_at'       => 'datetime?',
 		'modified_at'     => 'datetime?',
 		'refund'          => 'OrderReturnRefund?',
-		'withdrawal'      => 'OrderReturnWithdrawal?'
+		'withdrawal'      => 'OrderReturnWithdrawal?',
+		'return_shipping_paid_by' => 'string?'
 	);
 
 }

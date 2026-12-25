@@ -167,6 +167,9 @@ function test_api_order_returns_present_a_refunded_return()
 	pg_assert_same('2026-10-25T07:00:00Z', $return['refunded_at']);
 	pg_assert_same(null, $return['closed_at'], 'a status not reached');
 
+	pg_assert_same(null, $return['return_shipping_paid_by'], 'nothing is told before the settings are saved');
+	pg_assert_same('string?', api_order_return_schema()['return_shipping_paid_by']);
+
 	pg_assert_same(array_keys(api_order_return_schema()), array_keys($return), 'every field declared, in order');
 }
 
@@ -362,6 +365,7 @@ function test_api_order_returns_list_route()
 	pg_assert_contains('while it is being asked', $documented, 'names the unconfirmed state of a refund in flight');
 	pg_assert_false(strpos($documented, 'come only with') !== false, 'the refund is no longer only in the event');
 	pg_assert_contains('requested_in_time', $documented, 'names the withdrawal timing');
+	pg_assert_contains('return_shipping_paid_by', $documented, 'names who pays for sending the goods back');
 }
 
 function test_api_order_returns_create_route()
