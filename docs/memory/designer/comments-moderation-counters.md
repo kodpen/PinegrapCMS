@@ -21,7 +21,7 @@ module: comments
 - `edit_comment.php`: after the delete, and on every save (publish, hold, schedule, edit) right after the UPDATE.
 - API `POST /comments/{id}`: after an update that sends `published` (not `featured` alone); `POST /comments/{id}/delete`: after the delete.
 - `job.php` (scheduled publish): after the claim, before the e-mails; submitter mail by the writer rule (#8552).
-- `add_comment.php` and `submit_order.php` keep their own copies of the rebuild. `add_comment.php` keys on page type, after it sets 'form item view' for a designed record page (`pg_comment_thread_verify()` returned a record); `submit_order.php` maps classic page types only.
+- `add_comment.php` and the order's comments (`pg_order_complete_line_comments()`), before the mails. `add_comment.php` keys on page type, after it sets 'form item view' for a designed record page (`pg_comment_thread_verify()` returned a record); the order maps classic page types only.
 
 ## Why before the e-mails?
 - The subjects of the submitter and watcher e-mails (`^^number_of_comments^^`, `^^newest_comment^^`) read that row (`get_variable_submitted_form_data_for_content()`), so they show the count after the change, as on `add_comment.php`.

@@ -147,7 +147,6 @@ function form_reply_test_classes()
 		'includes/fn/form_saved_once.php'                => 'site',
 		'includes/fn/forms.php'                          => 'site',
 		'includes/fn/mail.php'                           => 'by_id',
-		'includes/fn/order_completion.php'               => 'site',
 		'includes/fn/output.php'                         => 'site',
 		'includes/fn/page_copy_parts.php'                => 'site',
 		'includes/fn/privacy.php'                        => 'meets',
