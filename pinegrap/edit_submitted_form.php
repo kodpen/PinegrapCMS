@@ -878,7 +878,6 @@ if (!$_POST) {
                 AND (type != 'information')
              ORDER BY sort_order");
 
-        $site_rule_kinds = pg_coll_field_kinds((int) $page_id);
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
 
@@ -904,6 +903,8 @@ if (!$_POST) {
         foreach (db_items("SELECT form_field_id, data FROM form_data WHERE form_id = '" . (int) $id . "' ORDER BY id") as $stored_row) {
             $stored_answers[(int) $stored_row['form_field_id']][] = (string) $stored_row['data'];
         }
+
+        $site_rule_kinds = $submitted_forms_manager ? array() : pg_reference_visitor_kinds(pg_coll_field_kinds((int) $page_id), $stored_answers);
 
         // Who the save loop below lets write an office use only field.
         $office_use_only_access = (
@@ -1014,6 +1015,8 @@ if (!$_POST) {
             // A visitor's edit from a form item view page is held to the site
             // form's maximum length, pattern and option list; the forms'
             // managers are not, as with the site form's visitor rules.
+            // A reference names a record the site shows them, or one the
+            // record holds already.
             if (!$submitted_forms_manager) {
                 pg_submitted_form_check_site_rules($liveform, $field, $site_rule_kinds,
                     pg_submitted_form_option_values($field['id']),
@@ -1028,7 +1031,7 @@ if (!$_POST) {
         $replaced_rows = pg_coll_rows_screen_keep($liveform, $page_id, $id, $office_use_only_access);
         pg_coll_rows_screen_check($liveform, $page_id, (string) $id,
             ($new_complete == 1) || ($pressed_button === 'save_button'),
-            $office_use_only_access);
+            $office_use_only_access, !$submitted_forms_manager);
 
         // If hooks are enabled and visitor is editing this form from a form item view page,
         // and there is hook code, then run it.

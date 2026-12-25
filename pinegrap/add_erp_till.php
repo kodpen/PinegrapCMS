@@ -128,7 +128,7 @@ if (!$_POST) {
         }
     }
 
-    if (($refusal = pg_money_fraction_refusal(lang('Opening Balance'), erp_kurus($liveform->get_field_value('opening_balance')), $currency)) !== '') {
+    if (($refusal = pg_money_fraction_refusal(lang('Opening Balance'), erp_kurus($liveform->get_field_value('opening_balance'), $currency), $currency, null, $liveform->get_field_value('opening_balance'))) !== '') {
         $liveform->mark_error('opening_balance', h($refusal));
         go(PATH . SOFTWARE_DIRECTORY . '/add_erp_till.php');
     }
@@ -139,7 +139,7 @@ if (!$_POST) {
         currency = '" . escape($currency) . "',
         iban = '" . escape(erp_till_iban_normalise($liveform->get_field_value('iban'))) . "',
         bank_name = '" . escape(trim((string) $liveform->get_field_value('bank_name'))) . "',
-        opening_balance = '" . erp_kurus($liveform->get_field_value('opening_balance')) . "',
+        opening_balance = '" . erp_kurus($liveform->get_field_value('opening_balance'), $currency) . "',
         is_active = '" . (($liveform->get_field_value('is_active') === '0') ? 0 : 1) . "',
         created_at = '" . time() . "',
         updated_at = '" . time() . "'");

@@ -1299,6 +1299,7 @@
     "Line {var:1}: the unit price cannot be negative.": "{var:1}. satır: birim fiyat eksi olamaz.",
     "Line {var:1}: the withholding share must be between 0 and 100.": "{var:1}. satır: tevkifat oranı 0 ile 100 arasında olmalı.",
     "Line {var:1}: the {var:2} rate must be between 0 and 100.": "Satır {var:1}: {var:2} oranı 0 ile 100 arasında olmalı.",
+    "Line {var:1}: unit price": "{var:1}. satır: birim fiyat",
     "Line {var:1}: withholding code {var:2} is not in the list; its share has to be given.": "{var:1}. satır: {var:2} tevkifat kodu listede yok; oranının verilmesi gerekir.",
     "Line {var:1}: {var:2}": "Satır {var:1}: {var:2}",
     "Line(s) {var:1} are priced below a kuruş; each is kept as one unit of its amount, with the quantity and price in its description.": "{var:1}. satır(lar)da birim fiyat kuruşun altına iniyor; her biri tutarıyla tek birim olarak alınır, miktar ve fiyat açıklamaya yazılır.",

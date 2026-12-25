@@ -73,16 +73,70 @@ function pg_product_list_ships()
 }
 
 /**
+ * The query of the shipping zones that can match an address. The checkout
+ * finds an address's zones through their countries (pg_zone_address_zone_ids()),
+ * so a zone without a country matches none, whatever states it lists.
+ *
+ * @return string a SELECT of zone ids
+ */
+function pg_product_zones_reaching_sql()
+{
+    return 'SELECT zones_countries_xref.zone_id FROM zones_countries_xref'
+        . ' INNER JOIN countries ON countries.id = zones_countries_xref.country_id'
+        . ' INNER JOIN zones ON zones.id = zones_countries_xref.zone_id';
+}
+
+/**
  * The condition of the "Shippable Without a Zone" view: a shippable product
- * whose allowed zones hold no zone that still exists. The checkout ships
- * such a product to no address.
+ * whose allowed zones hold none that can match an address
+ * (pg_product_zones_reaching_sql()). The checkout ships such a product to no
+ * address.
  *
  * @return string SQL condition on products
  */
 function pg_product_no_zone_where()
 {
     return "products.shippable = '1' AND products.id NOT IN (SELECT products_zones_xref.product_id FROM products_zones_xref"
-        . ' INNER JOIN zones ON zones.id = products_zones_xref.zone_id)';
+        . ' WHERE products_zones_xref.zone_id IN (' . pg_product_zones_reaching_sql() . '))';
+}
+
+/**
+ * The query that counts the products on sale that ship nowhere
+ * (pg_product_no_zone_where()) and says whether the store has a zone that can
+ * match an address, and whether it has any zone at all.
+ *
+ * @param string $live_sql pg_catalog_bin_live_sql('products')
+ * @return string
+ */
+function pg_product_no_zone_on_sale_sql($live_sql)
+{
+    return "SELECT COUNT(*) AS products, EXISTS(" . pg_product_zones_reaching_sql() . ") AS has_zone,"
+        . " EXISTS(SELECT 1 FROM zones) AS any_zone FROM products WHERE products.enabled = '1'"
+        . $live_sql . ' AND ' . pg_product_no_zone_where();
+}
+
+/**
+ * How many products on sale ship nowhere, for the dashboard's greeting line
+ * and the set-up card.
+ *
+ * @return array|null products (their number), has_zone (the store has a
+ *                    shipping zone with a country), any_zone (it has a zone,
+ *                    with a country or not); null while the store does not
+ *                    ship or when the products cannot be read
+ */
+function pg_product_no_zone_on_sale()
+{
+    if (!pg_product_list_ships()) {
+        return null;
+    }
+
+    $row = db_item(pg_product_no_zone_on_sale_sql(pg_catalog_bin_live_sql('products')));
+
+    if (!is_array($row) || !isset($row['products'])) {
+        return null;
+    }
+
+    return array('products' => (int) $row['products'], 'has_zone' => !empty($row['has_zone']), 'any_zone' => !empty($row['any_zone']));
 }
 
 /**
@@ -92,7 +146,7 @@ function pg_product_no_zone_where()
  */
 function pg_product_no_zone_text()
 {
-    return lang('No shipping zone is allowed: this product is shipped to no address.');
+    return lang('No shipping zone is allowed: this product is shipped to no address.') . ' ' . lang('A zone without a country counts as none.');
 }
 
 /**
@@ -163,7 +217,7 @@ function pg_product_list_filters($ships = null)
     if ($ships) {
         $filters['no_zone_products'] = array(
             'label' => lang('Shippable Without a Zone'),
-            'description' => lang('Shippable products that no shipping zone is allowed for. They are shipped to no address.') . ' '
+            'description' => lang('Shippable products that no shipping zone is allowed for. They are shipped to no address.') . ' ' . lang('A zone without a country counts as none.') . ' '
                 . lang(array('string' => 'Select them and choose the zones with "{var:1}".', 'vars' => array(lang('Modify Selected')))),
             'where' => pg_product_no_zone_where());
     }
@@ -937,7 +991,7 @@ function pg_product_list_zones($product_ids)
 /**
  * The products among these that the "No zone" pill marks
  * (pg_product_no_zone_where()): one query for the rows of a page. None while
- * the store has no zone at all, which is said once over the list.
+ * no zone of the store has a country, which is said once over the list.
  *
  * @param array $products rows of pg_product_list_select()
  * @return array product id => true
@@ -958,7 +1012,7 @@ function pg_product_list_no_zone_ids($products)
 
     $result = db_q(
         'SELECT products.id FROM products WHERE products.id IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')'
-            . ' AND ' . pg_product_no_zone_where() . ' AND EXISTS (SELECT 1 FROM zones)',
+            . ' AND ' . pg_product_no_zone_where() . ' AND EXISTS (' . pg_product_zones_reaching_sql() . ')',
         $ids);
     $marked = array();
 
@@ -971,24 +1025,30 @@ function pg_product_list_no_zone_ids($products)
 
 /**
  * The sentence over the list of a store that ships and has no shipping zone
- * at all: its checkout finds no address any shippable product goes to. It
- * stands in place of a pill on every row. The first zone made is given to
- * the shippable products without one (pg_store_zone_first_products_sql()).
+ * with a country: its checkout finds no address any shippable product goes
+ * to. It stands in place of a pill on every row. The first zone made is given
+ * to the shippable products without one (pg_store_zone_first_products_sql());
+ * a store whose zones have no country is sent to them instead.
  *
  * @param bool $ships     whether the store ships
- * @param bool $has_zone  whether it has a shipping zone
+ * @param bool $has_zone  whether it has a shipping zone with a country
  * @param int  $shippable the number of its shippable products
+ * @param bool $any_zone  whether it has a zone, with a country or not
  * @return string HTML, '' when there is nothing to say
  */
-function pg_product_list_store_no_zone_html($ships, $has_zone, $shippable)
+function pg_product_list_store_no_zone_html($ships, $has_zone, $shippable, $any_zone = false)
 {
     if (!$ships || $has_zone || ((int) $shippable < 1)) {
         return '';
     }
 
+    $text = $any_zone
+        ? lang('No shipping zone has a country, so no shippable product can be sent to any address.')
+        : lang('The store has no shipping zone, so no shippable product can be sent to any address. The first zone you create is given to all of them.');
+
     return '<div class="alert theme-warning d-flex flex-wrap align-items-center gap-3 mb-5" role="status">
-        <span><i class="bi bi-exclamation-triangle me-3" aria-hidden="true"></i>' . h(lang('The store has no shipping zone, so no shippable product can be sent to any address. The first zone you create is given to all of them.')) . '</span>
-        <a class="alert-link" href="add_zone.php">' . h(lang('Create a zone')) . '</a>
+        <span><i class="bi bi-exclamation-triangle me-3" aria-hidden="true"></i>' . h($text) . '</span>
+        <a class="alert-link" href="' . ($any_zone ? 'view_zones.php' : 'add_zone.php') . '">' . h($any_zone ? lang('All Shipping Zones') : lang('Create a zone')) . '</a>
     </div>';
 }
 
@@ -999,11 +1059,11 @@ function pg_product_list_store_no_zone_html($ships, $has_zone, $shippable)
  */
 function pg_product_list_store_no_zone_notice()
 {
-    if (!pg_product_list_ships() || db_value('SELECT id FROM zones LIMIT 1')) {
+    if (!pg_product_list_ships() || db_value(pg_product_zones_reaching_sql() . ' LIMIT 1')) {
         return '';
     }
 
-    return pg_product_list_store_no_zone_html(true, false, db_value("SELECT COUNT(*) FROM products WHERE products.shippable = '1'" . pg_catalog_bin_live_sql('products')));
+    return pg_product_list_store_no_zone_html(true, false, db_value("SELECT COUNT(*) FROM products WHERE products.shippable = '1'" . pg_catalog_bin_live_sql('products')), (bool) db_value('SELECT id FROM zones LIMIT 1'));
 }
 
 /**

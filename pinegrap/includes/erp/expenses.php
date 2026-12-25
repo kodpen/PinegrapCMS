@@ -1162,8 +1162,8 @@ function erp_expense_save_check($data, $id = 0)
 
         // The base figures add up the way the document ones do: the total
         // is converted once, the tax once, and the net is what is left.
-        $total_base = ($currency === $base) ? $figures['total'] : erp_to_base($figures['total'], $exchange_rate);
-        $tax_base = ($currency === $base) ? $figures['tax'] : erp_to_base($figures['tax'], $exchange_rate);
+        $total_base = ($currency === $base) ? $figures['total'] : erp_home_value($figures['total'], $exchange_rate);
+        $tax_base = ($currency === $base) ? $figures['tax'] : erp_home_value($figures['tax'], $exchange_rate);
 
         $due_date = (string) ($data['due_date'] ?? '');
 

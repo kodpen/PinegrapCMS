@@ -108,7 +108,7 @@ function api_campaign_recipient_counts($ids) {
 
 	foreach ($ids as $id) {
 
-		$counts[(int)$id] = array('total' => 0, 'sent' => 0, 'failed' => 0, 'pending' => 0);
+		$counts[(int)$id] = array('total' => 0, 'sent' => 0, 'failed' => 0, 'pending' => 0, 'estimate' => false);
 
 	}
 
@@ -128,7 +128,24 @@ function api_campaign_recipient_counts($ids) {
 		WHERE email_campaign_id IN (" . implode(',', array_map('intval', array_keys($counts))) . ")
 		GROUP BY email_campaign_id") as $row) {
 
-		$counts[(int)$row['email_campaign_id']] = api_campaign_counts_from_row($row);
+		$counts[(int)$row['email_campaign_id']] = api_campaign_counts_from_row($row) + array('estimate' => false);
+
+	}
+
+	// Picked when the send starts (a group filled by rules): today's count.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_pick.php');
+
+	foreach (pg_email_campaign_pick_waiting_ids(array_keys($counts)) as $id) {
+
+		$estimate = pg_email_campaign_pick_estimate($id);
+
+		$counts[$id]['estimate'] = true;
+
+		if ($estimate !== null) {
+
+			$counts[$id]['total'] = $counts[$id]['pending'] = $estimate;
+
+		}
 
 	}
 
@@ -198,7 +215,7 @@ function api_campaign_schema() {
 		'action'           => 'string?',
 		'action_item_id'   => 'integer?',
 		'order_id'         => 'integer?',
-		'recipients'       => array('total' => 'integer', 'sent' => 'integer', 'failed' => 'integer', 'pending' => 'integer'),
+		'recipients'       => array('total' => 'integer', 'sent' => 'integer', 'failed' => 'integer', 'pending' => 'integer', 'estimate' => 'boolean'),
 		'created_by'       => 'string?',
 		'created_at'       => 'datetime?',
 		'updated_at'       => 'datetime?',

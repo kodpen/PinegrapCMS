@@ -119,7 +119,7 @@ function erp_stock_count_value_format($value, array $marks, $decimals)
  */
 function erp_stock_count_value_text($value)
 {
-    return erp_stock_count_value_format($value, erp_currency_marks(BASE_CURRENCY_CODE), pg_currency_decimals(BASE_CURRENCY_CODE));
+    return erp_stock_count_value_format($value, erp_currency_marks(BASE_CURRENCY_CODE), pg_currency_written_decimals(BASE_CURRENCY_CODE));
 }
 
 /**

@@ -21,6 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_several.php');
 
 /**
  * The label data of some products as they are stored, read at once for all
@@ -43,10 +44,12 @@ function pg_product_label_data($product_ids)
     $products = (array) db_items('SELECT id, name, short_description, price, image_name FROM products WHERE id IN (' . implode(',', $ids) . ')');
     $attributes = array();
 
+    // The options the product is told apart by; an attribute it can have
+    // several of is left out.
     foreach ((array) db_items('SELECT products_attributes_xref.product_id, product_attribute_options.label
         FROM products_attributes_xref
         JOIN product_attribute_options ON product_attribute_options.id = products_attributes_xref.option_id
-        WHERE products_attributes_xref.product_id IN (' . implode(',', $ids) . ')
+        WHERE products_attributes_xref.product_id IN (' . implode(',', $ids) . ')' . pg_product_attribute_several_sql('products_attributes_xref.attribute_id') . '
         ORDER BY products_attributes_xref.product_id, products_attributes_xref.sort_order') as $row) {
         $attributes[(int) $row['product_id']][] = (string) $row['label'];
     }

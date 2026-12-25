@@ -45,11 +45,13 @@ function product_label_test_data($ids)
 		eval('namespace PgProductLabel;
 			class Shop { public static $queries = 0; }
 			function pg_file_page_address($name) { return ($name === "") ? "" : "/" . $name; }
+			function pg_product_attribute_several_sql($column) { return " AND " . $column . " NOT IN (9)"; }
 			function pg_product_pictures_read($names) { Shop::$queries++; return array("own" => array("front.jpg" => true), "tiles" => array("tile.png" => true)); }
 			function db_items($sql) {
 				Shop::$queries++;
 				if (strpos($sql, "FROM products_attributes_xref") !== false) {
 					\pg_assert_contains("sort_order", $sql);
+					\pg_assert_contains("products_attributes_xref.attribute_id NOT IN (9)", $sql, "no attribute a product can have several of");
 					return array(array("product_id" => "3", "label" => "Red"), array("product_id" => "3", "label" => "XL"));
 				}
 				return array(

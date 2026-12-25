@@ -1436,9 +1436,9 @@ function pg_referral_settings_whole($raw, $max)
 function pg_referral_settings_check(array $post, $offer_exists, $stored = null)
 {
     // The stored amount is asked for only once a fraction was typed.
-    $fraction = function ($field, $minor) use ($stored) {
-        return (pg_money_fraction_refusal('', $minor, pg_shop_currency_code()) !== '')
-            && (pg_money_fraction_refusal('', $minor, pg_shop_currency_code(), ($stored === null) ? pg_config_text($field) : ($stored[$field] ?? null)) !== '');
+    $fraction = function ($field, $minor, $typed) use ($stored) {
+        return (pg_money_fraction_refusal('', $minor, pg_shop_currency_code(), null, $typed) !== '')
+            && (pg_money_fraction_refusal('', $minor, pg_shop_currency_code(), ($stored === null) ? pg_config_text($field) : ($stored[$field] ?? null), $typed) !== '');
     };
 
     $errors = array();
@@ -1450,7 +1450,7 @@ function pg_referral_settings_check(array $post, $offer_exists, $stored = null)
         $errors['referral_reward'] = 'reward';
     } elseif ($on && ($reward === 0)) {
         $errors['referral_reward'] = 'reward_needed';
-    } elseif ($fraction('referral_reward', $reward)) {
+    } elseif ($fraction('referral_reward', $reward, $post['referral_reward'] ?? '')) {
         $errors['referral_reward'] = 'reward_fraction';
     }
 
@@ -1464,7 +1464,7 @@ function pg_referral_settings_check(array $post, $offer_exists, $stored = null)
 
     if ($smallest === null) {
         $errors['referral_smallest'] = 'smallest';
-    } elseif ($fraction('referral_smallest', $smallest)) {
+    } elseif ($fraction('referral_smallest', $smallest, $post['referral_smallest'] ?? '')) {
         $errors['referral_smallest'] = 'smallest_fraction';
     }
 
@@ -1519,8 +1519,8 @@ function pg_referral_settings_errors()
         'reward_needed' => lang('Type a reward above zero to turn the referral programme on.'),
         'days'          => lang(array('string' => 'Type a whole number of days from 0 to {var:1}; 0 means the credit never expires.', 'vars' => array(PG_REFERRAL_DAYS_MAX))),
         'smallest'      => lang('Type the smallest order as an amount, or leave it empty.'),
-        'reward_fraction'   => h(pg_money_fraction_refusal(lang('Reward'), 1, pg_shop_currency_code())),
-        'smallest_fraction' => h(pg_money_fraction_refusal(lang('Smallest order that counts'), 1, pg_shop_currency_code())),
+        'reward_fraction'   => h(pg_money_fraction_sentence(lang('Reward'), pg_shop_currency_code())),
+        'smallest_fraction' => h(pg_money_fraction_sentence(lang('Smallest order that counts'), pg_shop_currency_code())),
         'month_cap'     => lang(array('string' => 'Type a whole number from 0 to {var:1}; 0 means no limit.', 'vars' => array(PG_REFERRAL_MONTH_CAP_MAX))),
         'offer'         => lang('Choose an offer that exists, or none.'),
     );

@@ -24,6 +24,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_recipients.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_pick.php');
 
 /**
  * The recipients of a new manual campaign: the addresses of the included
@@ -40,7 +41,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_recipients.php');
  * @param int    $got_id   the campaign whose people are taken, 0 for none
  *                         (checked with pg_email_campaign_got_id())
  * @return array|false  recipients (addresses), contact_ids (address => id),
- *                      included and excluded (group ids); false when a query failed
+ *                      included and excluded (group ids), entered; false when a query failed
  */
 function pg_email_campaign_find_recipients($user, $purpose, $groups, $entered, $got_id = 0)
 {
@@ -147,6 +148,7 @@ function pg_email_campaign_find_recipients($user, $purpose, $groups, $entered, $
         'contact_ids' => $contact_ids,
         'included'    => $included,
         'excluded'    => $excluded,
+        'entered'     => mb_strtolower($entered),
     );
 }
 
@@ -319,7 +321,8 @@ function pg_email_campaign_insert($values, $picked, $user_id)
         }
     }
 
-    return $email_campaign_id;
+    // With a group filled by rules the recipients are picked again at the send.
+    return pg_email_campaign_pick_later($email_campaign_id, $picked, $status, (string) $values['purpose']) ? $email_campaign_id : 0;
 }
 
 /**

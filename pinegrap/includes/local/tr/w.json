@@ -2703,6 +2703,7 @@
     "Which of the feed's fields is which. Read from {var:1} records on {var:2}.": "Beslemenin alanlarından hangisinin ne olduğu. {var:2} tarihinde {var:1} kayıttan okundu.",
     "Which of them": "Hangileri",
     "Which options this product is sold in. One per attribute — a product is a single variant.": "Bu ürünün hangi seçeneklerde satıldığı. Her özellik için bir tane — bir ürün tek bir varyanttır.",
+    "Which options to show": "Gösterilecek seçenekler",
     "Which performance?": "Hangi temsil?",
     "Which pets is it about?": "Hangi evcil hayvanlarla ilgili?",
     "Which phones can I trade in?": "Hangi telefonları takas edebilirim?",

@@ -145,12 +145,18 @@
     function amountText(cents) {
         var parts = (Math.abs(cents) / 100).toFixed(2).split('.');
         // A whole amount of a currency without decimals prints none.
-        var fraction = ((moneyStep > 1) && (cents % moneyStep === 0)) ? '' : (decimalMark + parts[1]);
+        var fraction = ((moneyStep > 1) && (cents % moneyStep === 0)) ? '' : (decimalMark + parts[1] + ((cfg.decimals === 3) ? '0' : ''));
         return parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, thousandsMark) + fraction;
     }
 
     function money(cents) {
         return ((cents < 0) ? '-' : '') + cfg.symbol + amountText(cents);
+    }
+
+    // A typed amount in thousandths, by the site's own decimal mark
+    // (pg_typed_amount.js).
+    function thousandths(text) {
+        return Math.round((window.pgTypedAmount(text, { decimal: decimalMark }) || 0) * 1000);
     }
 
     // "2500", "2.500", "2500,5" and "1,666.20" all read as people meant them:
@@ -164,6 +170,11 @@
         var text = String(value || '').replace(/[^\d.,]/g, '');
         if (text === '') {
             return 0;
+        }
+        // Three digits behind the decimal mark are a fraction in a currency
+        // counted in thousandths (1.250); the amount is kept to two.
+        if (cfg.decimals === 3) {
+            return Math.floor(thousandths(text) / 10);
         }
         var at = Math.max(text.lastIndexOf(','), text.lastIndexOf('.'));
         var whole = text;
@@ -191,9 +202,14 @@
     }
 
     // In a currency without decimals a box left with a fraction in it shows
-    // the whole amount it counts as.
+    // the whole amount it counts as; one with a third decimal other than 0
+    // shows its two decimals and says why.
     function showWholeAmount(input) {
-        var cents = (moneyStep > 1) ? parseAmount(input.value) : 0;
+        var third = (cfg.decimals === 3) && (thousandths(input.value) % 10 !== 0);
+        var cents = ((moneyStep > 1) || third) ? parseAmount(input.value) : 0;
+        if (third) {
+            toast(cfg.i18n.thousandths, 'warning');
+        }
         if (cents > 0) {
             input.value = amountText(cents).split(thousandsMark).join('');
         }
