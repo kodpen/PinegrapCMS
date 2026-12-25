@@ -487,7 +487,7 @@ function pg_form_contact_part(array $form, array $sender, array $answers)
         pg_lead_became('form', (int) $contact_id, (int) $form_id); // the contact's first form: its first and last touch
 
         // Mail the confirmation link to the contact's own address.
-        if ($form_contact_group_held) {
+        if (pg_fs_ask_by_mail($form_contact_group_held, $contact_opt_in_asked, !pg_fs_global_opt_out($contact_id))) {
             pg_fs_hold_submission($form_id, $contact_id, $form_contact_group_id);
         }
     }

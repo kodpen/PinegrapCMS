@@ -354,6 +354,7 @@ function pg_form_finish_answers(array $fields, array $rows, array $hidden, array
         }
 
         $asked = empty($field['office_use_only']) && pg_cf_type_has_options($field['type']);
+        $value = pg_cf_opt_in_answer($field, $value);
 
         if (!pg_cf_contact_column($column)) {
             $out['sms_opt_in_asked'] = $asked && !$sms_dropped;
