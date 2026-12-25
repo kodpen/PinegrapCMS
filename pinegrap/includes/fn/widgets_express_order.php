@@ -5702,6 +5702,21 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         drawFigure('subtotal', visitorMoney(json.subtotal));
         drawFigure('discount', '-' + visitorMoney(json.discount));
         drawFigure('tax', json.tax_included || visitorMoney(json.tax));
+        // The tax by name, as pg_tax_lines_html() draws it.
+        (json.tax_lines || []).forEach(function (line, i, lines) {
+            document.querySelectorAll('.pg-eo-tax-formatted').forEach(function (el) {
+                var row = document.createElement('small');
+                row.className = 'pg-tax-line';
+                row.style.cssText = 'display: block; text-align: end; min-width: 9em; overflow-wrap: anywhere';
+                row.appendChild(document.createElement('bdi')).textContent = line.name;
+                if (lines.length > 1) {
+                    row.appendChild(document.createTextNode(' '));
+                    row.appendChild(document.createElement('bdi')).textContent = visitorMoney(line.amount);
+                    row.lastChild.style.whiteSpace = 'nowrap';
+                }
+                el.appendChild(row);
+            });
+        });
         if (json.tax_taken_out) {
             document.querySelectorAll('.pg-eo-tax-formatted').forEach(function (el) {
                 var note = document.createElement('small');

@@ -2400,12 +2400,20 @@ function get_express_order_content($properties) {
                 
                 $grand_total = $grand_total + (pg_order_include_tax((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) ? 0 : $grand_tax);
                 
-                $output_grand_tax =
-                    '<tr class="order_totals data">
-                        <td class="mobile_left" colspan="4" style="text-align: right">' . h(lang('Tax')) . ':</td>
-                        <td class="mobile_right" style="text-align: right">' . pg_order_tax_amount_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'html'), (int) round($grand_tax * 100)) . '</td>
-                        <td class="mobile_hide">&nbsp;</td>
-                    </tr>';
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+                $money = function ($cents) {
+                    return pg_order_tax_words_html(pg_order_include_tax((int) ($_SESSION['ecommerce']['order_id'] ?? 0)), $cents, prepare_price_for_output($cents, false, '', 'html'));
+                };
+                $output_grand_tax = '';
+
+                foreach (pg_tax_rows(pg_order_tax_lines((int) ($_SESSION['ecommerce']['order_id'] ?? 0), (int) round($grand_tax * 100), (int) round($order_discount * 100)), lang('Tax'), pg_order_tax_amount_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'html'), (int) round($grand_tax * 100), true, array()), $money) as $tax_row) {
+                    $output_grand_tax .=
+                        '<tr class="order_totals data">
+                            <td class="mobile_left" colspan="4" style="text-align: right">' . $tax_row['label_html'] . ':</td>
+                            <td class="mobile_right" style="text-align: right">' . $tax_row['amount'] . '</td>
+                            <td class="mobile_hide">&nbsp;</td>
+                        </tr>';
+                }
             } else {
                 $output_grand_tax = '';
             }
