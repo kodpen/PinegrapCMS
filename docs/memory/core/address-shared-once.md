@@ -10,6 +10,9 @@ module: privacy_people
 - An address no erasure left records out for, with one name on it, asks nothing.
 - A caller that cannot ask gets only the contact or account it started from.
 
+## What happens when one of its people leaves?
+- When a contact stops carrying an address or a mobile number that another contact or account still carries, and records exist that carry only it, it stays shared for the next request, as after an erasure (architect, 2026-12-25).
+
 ## Where is it answered?
 - In `pg_privacy_export_find()` alone (`people`, `choose`, `meant`), so the export, the erasure, a request's Answer tab, "Send a new link" and the retention rules agree. `pg_privacy_address_kept()` reads it; the day and count travel in `people['kept']`.
 - Such an address is never among those only the person has (`meant['own']`), also when they were opened by id.
