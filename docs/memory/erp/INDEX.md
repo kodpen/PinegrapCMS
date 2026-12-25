@@ -286,6 +286,7 @@
 - erp-purchase-order-rate-source.md: How a purchase order edited on another date knows whether its exchange rate was recorded or typed, though its table stores no source; what is still read as typed, and the day its PDF names
 - erp-purchase-orders.md: ERP purchase orders (10.58): own table and series, the line key that ties invoice lines back, status read from purchase invoices, the draft made from an order, API line keys.
 - erp-purchase-stock-count-hunt.md: The bug hunt of ERP purchase orders and stock counts (2026-12-17): the stale count screen, locked line writes, the API dry run's bundles; what read clean and what was left
+- erp-purchase-undone-cost.md: What the average cost becomes when a purchase invoice is cancelled or returned to the supplier whole; the last price stays a hint; a sale without a cost reads "Cost not known" [decision: decisions-made-product-373.md]
 - erp-quote-changed-trail.md: A saved change of a sales quote stands in its Audit trail as "Quote changed" with the total before it (erp.quote.changed, #19004); what each other way leaves there
 - erp-quote-double-invoice.md: Two presses at once on a quote's "Turn into an invoice": the quote row is locked before its state is read, and a status move is guarded, so one quote makes one invoice draft.
 - erp-quote-expiry-after-gap.md: Sales quotes that ran out while the scheduled task stood still are announced once as expired: the days looked back on, the bell row's 'ended', the follow-up's wording and day (#18023)
@@ -342,6 +343,7 @@
 - erp-stock-count-value.md: The Value column of a stock count and its missing, more and net totals: at which cost, how a product without a cost is named, in which currency and decimals, who sees it [decision: here]
 - erp-stock-count.md: ERP stock count (4.100): scanning and corrections, applying it to products in one transaction, why it writes no stock move and carries no cost, what is kept, the event and the marketplace hook. [decision: decisions-made-schema-65.md]
 - erp-stock-days.md: Daily stock record behind Stock Planning (erp_stock_days, 11.0.249): which sales count, bundles as components, sparse rows, night pass, 14-day recount, 420-day fill
+- erp-stock-measure-notice.md: A document line in square metres, kilograms or another measure moves a stock counted in pieces one for one; what the document says of it after it is issued, returned or cancelled, and where (#20743) [decision: decisions-made-product-379.md]
 - erp-stock-minimums-hunt.md: Bug hunt of ERP Minimum stock (erp_stock_minimums.php, 2026-12-06, PR #14000): the two faults fixed (Recycle Bin, Low badge off sale), the API issue opened, what read clean [decision: decisions-made-product-179.md]
 - erp-stock-moves-and-cost.md: ERP stock and cost from documents (4.77): which invoices change the count, stock_wanted, moves written in the transaction and applied after commit, idempotent moves, the average cost rules.
 - erp-stock-overview.md: Start file for the ERP stock files (erp-stock-*): counts from documents and their cost, the stock count, the daily stock record and Stock Planning, and which file holds what [decision: here]

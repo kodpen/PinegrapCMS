@@ -4,7 +4,7 @@ description: Returns over the external API: GET/POST /orders/{id}/returns, body,
 ---
 
 ## Which routes are there?
-- `GET /orders/{id}/returns` (`orders:read`): every return of the order, newest first, one page; empty before the tables exist. Presenter `api_order_return_present()`, schema `OrderReturn` (`includes/api/resources/orders.php`).
+- `GET /orders/{id}/returns` (`orders:read`): every return of the order, newest first, one page; empty before the tables exist. Presenter `api_order_return_present()`, schema `OrderReturn` (`includes/api/resources/orders.php`); `refund_deadline` and `payment_recorded`: [[return-payment-not-recorded]].
 - `POST /orders/{id}/returns` (`orders:write`, rehearsable, 201 or 200): `items` [{order_item_id, quantity}] (shape and each line once judged by `api_order_returns_lines()`, the rest by the model), `reason` (enum from `pg_return_reasons()`), `note` (2000, needed with `other`), `ship_to_id` (optional while the goods went to one address), `notify`, `customer_rules`.
 - Which lines belong to which delivery: each line of `GET /orders/{id}` carries `ship_to_id` (null: sent to no address; which of those may come back: `order-returns-without-delivery.md`).
 - Errors: 404 order; 409 `order_not_returnable`, `no_shipping_address` (no delivery holds lines and none named can come back without one), `return_in_progress` (lock busy), with `customer_rules` `not_sent`, `delivery_date_unknown`, `return_period_ended`; 422 `ship_to_id` (several deliveries, or not the order's), `reason`, `note`, `items`; 503 `service_unavailable` before the update.

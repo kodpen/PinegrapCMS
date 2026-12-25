@@ -104,15 +104,20 @@ function test_auto_product_page_skips_the_bin()
 // The page a calendar widget's events open, as the function stands.
 function test_calendar_event_page_skips_the_bin()
 {
-	$body = page_type_live_links_test_body('includes/fn/widgets.php', '_pg_sw_calendar_event_page_url');
+	$body = page_type_live_links_test_body('includes/fn/widgets.php', '_pg_sw_calendar_event_page_id');
 	pg_assert_false(strpos($body, "page_type = 'calendar event view'") !== false, 'no lookup by type alone');
 	pg_assert_true(strpos($body, 'pg_page_type_live_row(') !== false, 'the live lookup');
 	if (strpos($body, 'pg_page_type_live_row(') === false) {
 		return;
 	}
 
-	$body = str_replace(array('pg_page_type_live_row(', '_pg_member_page_url(', 'pg_sw_widget_pages('), array('$live(', '$link(', '$designed('), $body);
-	$url = eval('return function ($cfg, $live, $link, $designed) {' . $body . '};');
+	// The link is that page's address.
+	$link_body = page_type_live_links_test_body('includes/fn/widgets.php', '_pg_sw_calendar_event_page_url');
+	pg_assert_contains('_pg_sw_calendar_event_page_id($cfg)', $link_body);
+	$body = str_replace(array('pg_page_type_live_row(', 'pg_sw_widget_pages('), array('$live(', '$designed('), $body);
+	$link_body = str_replace(array('_pg_sw_calendar_event_page_id(', '_pg_member_page_url('), array('$id(', '$link('), $link_body);
+	$url = eval('return function ($cfg, $live, $link, $designed) {'
+		. '$id = function ($cfg) use ($live, $designed) {' . $body . '};' . $link_body . '};');
 	$run = function ($cfg, $live_page, $designed_pages) use ($url) {
 		return $url(
 			$cfg,

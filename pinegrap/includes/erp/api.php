@@ -693,7 +693,7 @@ function erp_api_routes()
             'returns' => 'ErpInvoice',
             'summary' => 'Issue an invoice draft',
             'description' => 'Issues the draft: it takes the next number of the series, is posted to the account, moves stock and cannot be edited afterwards; a mistake is put right with a return or a cancellation. The figures are worked out again from the stored lines. Refused with 422 period_locked (issue date in a locked period) and 422 credit_limit (a sale past an enforced credit limit); an issued invoice answers 409 invoice_not_draft. A foreign-currency draft without a rate takes its date\'s recorded rate. Try it with a dry run first.',
-            'details' => 'What the store does on its own once an invoice is issued (e-mailing it to the customer, where that is switched on) happens as it does from the panel; sending it to the e-document provider stays a step on the panel\'s invoice screen.',
+            'details' => 'What the store does on its own once an invoice is issued (e-mailing it to the customer, where that is switched on) happens as it does from the panel; sending it to the e-document provider stays a step on the panel\'s invoice screen. warnings names the lines in a unit of measure (240 m²) that moved a stock counted in pieces.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -709,7 +709,7 @@ function erp_api_routes()
             'returns' => 'ErpInvoice',
             'summary' => 'Cancel an issued invoice',
             'description' => 'Cancels an issued invoice or return for good: its movement on the account is reversed with an entry dated today, the stock goes back and the number stays used. Refused with 409 invoice_has_payments while money is allocated to it, 409 invoice_has_returns while a return stands against it, 409 invoice_at_provider once the e-document provider has it, and 422 period_locked when its date is locked. A draft answers 409 invoice_is_draft: delete it instead.',
-            'details' => 'It cannot be undone. An invoice the e-document provider has is taken back from the panel\'s invoice screen, or corrected with a return.',
+            'details' => 'It cannot be undone. An invoice the e-document provider has is taken back from the panel\'s invoice screen, or corrected with a return. warnings names the lines in a unit of measure (240 m²) that moved a stock counted in pieces.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -777,7 +777,7 @@ function erp_api_routes()
             'status' => 201,
             'summary' => 'Raise a return against an invoice',
             'description' => 'Issues a return invoice (its own number, in the return series) for the lines and quantities given: the account is credited for a sale or debited for a purchase, and the goods go back to stock. Only undone by cancelling the return. Name each line by its id on the invoice (lines[].line_id) with its quantity, or send all true. A draft answers 409 invoice_is_draft, a cancelled invoice 409 invoice_cancelled; 422 period_locked for a locked date. Paying an order whose gift cards wait is closed to a sign-in connection (403 moves_money_closed).',
-            'details' => 'The goods go back to stock the way the invoice moved them. A full return copies the invoice\'s figures to the kurus. Never more than was sold and not yet returned. The answer is the return.',
+            'details' => 'The goods go back to stock the way the invoice moved them. A full return copies the invoice\'s figures to the kurus. Never more than was sold and not yet returned. The answer is the return. warnings names the lines in a unit of measure (240 m²) that moved a stock counted in pieces.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'lines', 'in' => 'body', 'type' => 'list', 'max_items' => 200, 'of' => array('line_id' => 'integer', 'quantity' => 'number'), 'description' => 'Objects of {line_id, quantity}: the invoice line and how much of it comes back, as a decimal number. Lines left out do not come back, except a line below zero (a credit, from a product priced below zero): left out, it comes back with the goods in proportion and is in the answer. A quantity sent for it is kept. A return that would give back more than is left of the invoice, or less than nothing, answers 422 validation_failed.'),
@@ -832,7 +832,7 @@ function erp_api_routes()
             'handler' => 'erp_api_invoice_recurrences_list',
             'returns' => array('list' => 'ErpInvoiceRecurrence'),
             'summary' => 'List repeating invoices',
-            'description' => 'Sales invoices set to be written again every month, three months, six months or year: from which invoice, the next date, whether each one is left as a draft or issued straight away, and the last one written. grand_total is what the next invoice comes to at today\'s tax rates (the source invoice\'s total once stopped). last_error says why the last date could not be written, when it could not, or that a line kept its stored tax rate because its product is gone. Cursor paged by id.',
+            'description' => 'Sales invoices set to be written again every month, three months, six months or year: from which invoice, the next date, whether each one is left as a draft or issued straight away, and the last one written. grand_total is what the next invoice comes to at today\'s tax rates (the source invoice\'s total once stopped). last_error says why the last date could not be written, when it could not, that a line kept its stored tax rate because its product is gone, or what a line in a unit of measure took from the stock. Cursor paged by id.',
             'params' => array_merge(array(
                 array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('active', 'stopped')),
                 array('name' => 'account_id', 'in' => 'query', 'type' => 'int', 'min' => 1),
@@ -1854,7 +1854,7 @@ function erp_api_routes()
             'handler' => 'erp_api_stock_moves',
             'returns' => array('list' => 'ErpStockMove'),
             'summary' => 'Stock movements from documents',
-            'description' => 'What purchase invoices, typed sales invoices, their returns and their cancellations did to stock and cost: one row per document line. unit_cost and cost_total are in the store currency. A sales invoice written from an order carries a movement for its cost only - the order already took the goods out - and says so with stock_effect none. Stock counts are not movements and do not appear here; see /erp/stock-counts. Cursor paged by id, oldest first.',
+            'description' => 'What purchase invoices, typed sales invoices, their returns and their cancellations did to stock and cost: one row per document line. unit_cost and cost_total are in the store currency; 0 on a sale or a sales return means that no cost was known. A sales invoice written from an order carries a movement for its cost only - the order already took the goods out - and says so with stock_effect none. Stock counts are not movements and do not appear here; see /erp/stock-counts. Cursor paged by id, oldest first.',
             'params' => array_merge(array(
                 array('name' => 'product_id', 'in' => 'query', 'type' => 'int', 'min' => 1),
                 array('name' => 'invoice_id', 'in' => 'query', 'type' => 'int', 'min' => 1),

@@ -279,7 +279,9 @@ function pg_product_off_sale_links($facts, $counted = false)
  * Joined, the texts of the pieces that are no list link read as one sentence.
  * Pure but for the language.
  *
- * @param array $facts   pg_product_off_sale_facts(), or _named() of many
+ * @param array $facts   pg_product_off_sale_facts(), or _named() of many;
+ *                       with new_price the products named got a new price
+ *                       and were not switched off
  * @param bool  $counted the bundles are counted and never named (an import)
  * @return array[] rows with text, url ('' for plain words), product (the id
  *                 of the product or bundle a piece names, else 0) and list
@@ -331,7 +333,13 @@ function pg_product_off_sale_pieces($facts, $counted = false)
             $which[] = array('label' => lang(array('string' => 'and {var:1} more', 'vars' => array($products - count($which)))), 'join' => ' ');
         }
 
-        if ($several) {
+        if (!empty($facts['new_price'])) {
+            if ($several) {
+                $say('{var:1} products with a new price have running subscriptions: {var:2}.', $which, array((string) $products));
+            } else {
+                $say('1 product with a new price has running subscriptions: {var:1}.', $which);
+            }
+        } elseif ($several) {
             $say('{var:1} products go on being sold: {var:2}.', $which, array((string) $products));
         } else {
             $say('1 product goes on being sold: {var:1}.', $which);

@@ -455,7 +455,7 @@ function ws_change_record_gated()
  * The kinds without a right whose card is read by whoever reaches the place
  * the change is made in (ws_change_place_reached()): an e-mail conversation,
  * a channel, a task, the folder of a page, a file or a folder, a menu, the
- * team's plan.
+ * team's plan, the 404 log, Content review, the translations.
  *
  * @return string[]
  */
@@ -465,14 +465,43 @@ function ws_change_place_gated()
         'mail_reply', 'channel', 'channel_file', 'channel_note', 'memory', 'note_word',
         'task', 'task_note', 'task_file', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_timer', 'approval',
         'page', 'page_text', 'page_publish', 'page_new', 'form_new', 'file', 'translation', 'comment', 'plan_item', 'folder', 'menu_item',
+        'redirect', 'review_date', 'translation_update',
     );
 }
 
 /**
- * Whether a reader reaches the place a change of ws_change_place_gated() is
- * made in: its record, else the place its fields name. A new task that names
- * no channel, a record that is gone and a field that names nothing are
- * reached by nobody here; the person who asked is let in before.
+ * The kinds with a right that is narrowed for the user role to some of its
+ * records, which their card asks as well: a submitted form by the folder of
+ * its form, an event by its calendars, a record's review date by the folder
+ * and the person. Pure.
+ *
+ * @return string[]
+ */
+function ws_change_right_narrowed()
+{
+    return array('form', 'record_new', 'calendar_event', 'record_review_date');
+}
+
+/**
+ * Whether a card that does not show its values leaves out the name its change
+ * gives the record as well. Pure.
+ *
+ * @param string $type
+ * @param string $right the kind's right (ws_change_types())
+ * @return bool
+ */
+function ws_change_name_held($type, $right)
+{
+    return ((string) $right === '') || ws_change_decision_private($type) || ws_change_in_folder($type)
+        || in_array((string) $type, ws_change_right_narrowed(), true);
+}
+
+/**
+ * Whether a reader reaches the place a change of ws_change_place_gated() or
+ * ws_change_right_narrowed() is made in: its record, else the place its
+ * fields name. A new task that names no channel, a record that is gone and a
+ * field that names nothing are reached by nobody here; the person who asked
+ * is let in before.
  *
  * @param array  $viewer
  * @param string $type
@@ -483,6 +512,7 @@ function ws_change_place_reached($viewer, $type, $row)
 {
     ws_change_open_load();
     $id = (int) $row['record_id'];
+    $ids = ($id > 0) ? array($id) : array();
     $values = array_column((array) json_decode((string) ($row['fields'] ?? ''), true), 'to', 'name');
     $named = function ($name) use ($values) {
         $value = $values[$name] ?? 0;
@@ -557,6 +587,28 @@ function ws_change_place_reached($viewer, $type, $row)
         case 'comment':
             return ($id > 0) && ws_change_allowed($viewer, 'comment', $id);
 
+        // As the decision asks each reader of the channel.
+        case 'redirect':
+        case 'review_date':
+        case 'record_review_date':
+        case 'translation_update':
+            return ws_change_people_open(array($viewer), $type, $ids);
+
+        // A new one by the calendars it will stand in.
+        case 'calendar_event':
+            foreach ($ids ? array() : (array) ($values['calendar_ids'] ?? array()) as $calendar_id) {
+                if (is_scalar($calendar_id) && ws_change_calendar_access($viewer, (int) $calendar_id)) {
+                    return true;
+                }
+            }
+
+            return ws_change_people_open(array($viewer), $type, $ids);
+
+        // A submitted form has a folder, its form's, before it is made too.
+        case 'form':
+        case 'record_new':
+            return ws_change_folder_reached($viewer, $type, $row);
+
         // Every member of the team sees every item, as on the calendar.
         case 'plan_item':
             return !empty($viewer['member']);
@@ -575,7 +627,7 @@ function ws_change_place_reached($viewer, $type, $row)
  */
 function ws_change_channel_read()
 {
-    return array('note_copy', 'review_date', 'translation_update', 'redirect', 'setting', 'own_status', 'own_quiet_hours');
+    return array('note_copy', 'setting', 'own_status', 'own_quiet_hours');
 }
 
 /**
@@ -627,12 +679,8 @@ function ws_change_sees($viewer, $type, $right, $row)
         return ws_ai_bk_sees($viewer, (string) $type, $row);
     }
 
-    // A submitted form has a right and a folder, its form's: both are asked,
-    // of one not made yet too.
-    if (in_array((string) $type, array('form', 'record_new'), true)) {
-        ws_change_open_load();
-
-        return $asker || ws_change_folder_reached($viewer, $type, $row);
+    if (in_array((string) $type, ws_change_right_narrowed(), true)) {
+        return $asker || ws_change_place_reached($viewer, $type, $row);
     }
 
     if (((string) $right !== '') || $asker || in_array((string) $type, ws_change_channel_read(), true)) {
@@ -659,6 +707,44 @@ function ws_change_sees($viewer, $type, $right, $row)
     }
 
     return in_array((string) $type, array('short_link', 'glossary_term'), true) && ws_change_allowed($viewer, $type, 0);
+}
+
+/**
+ * Whether a reader sees the values, the search words and the names on the card
+ * of a change of many: they hold the kind's right and, for pages, files and
+ * events, open every record it is on. E-mail conversations, tasks and plan
+ * items are kept to the rows a reader sees instead (ws_changes_map()).
+ *
+ * @param array  $viewer
+ * @param string $type
+ * @param string $right the kind's right (ws_change_types())
+ * @param array  $row   ws_ai_changes
+ * @return bool
+ */
+function ws_change_sees_many($viewer, $type, $right, $row)
+{
+    if (((string) $right !== '') && empty($viewer[$right])) {
+        return false;
+    }
+
+    if ((int) $row['requested_by'] === (int) $viewer['id']) {
+        return true;
+    }
+
+    if (!in_array((string) $type, array('page', 'file', 'calendar_event'), true)) {
+        return ((string) $right !== '');
+    }
+
+    ws_change_open_load();
+
+    // Whoever opens every record of the kind is asked for none.
+    if (ws_change_people_open(array($viewer), $type, array())) {
+        return true;
+    }
+
+    $ids = ws_bulk_reached($row);
+
+    return $ids && ws_change_people_open(array($viewer), $type, $ids);
 }
 
 /**

@@ -172,8 +172,11 @@ function pg_subscription_operator_where($filter)
 
     // The subscriptions the renewal charges on their own: a paused one waits
     // until it is resumed.
-    if (!empty($filter['renews'])) {
+    if (!empty($filter['renews']) || !empty($filter['renewing'])) {
         $where[] = "(s.status IN ('active', 'past_due'))";
+    }
+
+    if (!empty($filter['renews'])) {
         $where[] = '(s.product_id IN (' . implode(',', array_map('intval', $filter['renews'])) . '))';
     }
 

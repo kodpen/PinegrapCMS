@@ -63,8 +63,21 @@ function pg_seo_rendering() { return $GLOBALS['run_seo']; }
 function get_layout_type($page_id) { return 'system'; }
 function pg_catalog_search_term($page_id, $layout_type) { return $GLOBALS['run_term']; }
 
+// No page lists a product group here (catalog_reach.php), and its answer is
+// neither read from the site's own file nor kept there.
+define('VERSION', 'test');
+function pg_page_cache_generation() { return -1; }
+function pg_page_cache_held_lock($lock = null) { return null; }
+function pg_page_cache_lock($file) { return false; }
+function pg_page_off_site_folder_ids() { return array(); }
+function pg_schema_has($table) { return false; }
+
 function db_items($sql)
 {
+	if (strpos($sql, 'folder_parent') === false) {
+		return array();
+	}
+
 	$rows = array();
 
 	foreach ($GLOBALS['run_folders'] as $id => $folder) {

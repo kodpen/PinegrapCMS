@@ -960,7 +960,7 @@ function ws_bulk_create_sample_row($values, $price, $more = array())
  * @param array $asker
  * @param array $spec
  * @param int[] $ids
- * @return array[] label, from, to
+ * @return array[] id (of a record that is there), label, from, to
  */
 function ws_bulk_sample($asker, $spec, $ids)
 {
@@ -995,9 +995,9 @@ function ws_bulk_sample($asker, $spec, $ids)
         $label = ($name !== '') ? $name : '#' . (int) $id;
 
         if ($spec['action'] === 'delete') {
-            $out[] = array('label' => $label, 'from' => '', 'to' => '');
+            $out[] = array('id' => (int) $id, 'label' => $label, 'from' => '', 'to' => '');
         } elseif ($spec['operation'] === 'generate') {
-            $out[] = array('label' => $label, 'from' => ws_change_show($spec['type'], $spec['field'], ws_change_current_value($field, $record), 80), 'to' => '…');
+            $out[] = array('id' => (int) $id, 'label' => $label, 'from' => ws_change_show($spec['type'], $spec['field'], ws_change_current_value($field, $record), 80), 'to' => '…');
         } else {
             $to = ws_bulk_new_value($spec, $field, $record);
 
@@ -1006,6 +1006,7 @@ function ws_bulk_sample($asker, $spec, $ids)
             }
 
             $out[] = array(
+                'id'    => (int) $id,
                 'label' => $label,
                 'from'  => ws_change_show($spec['type'], $spec['field'], ws_change_current_value($field, $record), 80),
                 'to'    => ws_change_show($spec['type'], $spec['field'], $to, 80),
@@ -1616,6 +1617,38 @@ function ws_bulk_record_ids($spec, $state)
     $ids = ws_bulk_work_is($spec) ? array_column((array) ($spec['rows'] ?? array()), 'id') : (array) ($state['ids'] ?? array());
 
     return array_values(array_unique(array_filter(array_map('intval', $ids))));
+}
+
+/**
+ * Every record a card of many speaks of: those it was applied to, or those it
+ * would reach now, and those its rows name.
+ *
+ * @param array $row ws_ai_changes
+ * @return int[] none where they are not all known: more than one change takes,
+ *               or a card kept before its rows gave their record
+ */
+function ws_bulk_reached($row)
+{
+    $spec = (array) json_decode((string) $row['fields'], true);
+    $state = (array) json_decode((string) $row['snapshot'], true);
+    $shown = array_map('intval', array_column((array) ($state['sample'] ?? array()), 'id'));
+
+    if (!isset($spec['type']) || (count($shown) !== count((array) ($state['sample'] ?? array())))) {
+        return array();
+    }
+
+    if (isset($state['ids'])) {
+        $ids = ws_bulk_record_ids($spec, $state);
+    } else {
+        $match = ws_bulk_match($spec + array('scope' => 'all', 'only_empty' => ''));
+        $ids = $match['ids'];
+
+        if ($match['total'] > count($ids)) {
+            return array();
+        }
+    }
+
+    return array_values(array_unique(array_merge($ids, $shown)));
 }
 
 /**
