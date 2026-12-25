@@ -134,7 +134,7 @@ function test_waiting_campaign_stays_for_the_others()
 	$update = strpos($source, 'UPDATE email_recipients');
 
 	pg_assert_true(($insert !== false) && ($insert < $update), 'before the row is moved');
-	pg_assert_contains("(others.email_address = '\" . e(\$old) . \"')", $source, 'somebody still at the old address');
+	pg_assert_contains("(\" . pg_email_address_sql('others.email_address', \$old) . \")", $source, 'somebody still at the old address');
 	pg_assert_contains("(lists.type = 'included')", $source, 'in a group of the campaign');
 	pg_assert_contains("((email_campaigns.purpose = 'transactional') OR (others.opt_in = '1'))", $source, 'and opted in');
 }

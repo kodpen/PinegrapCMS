@@ -130,6 +130,7 @@ function api_schema() {
 			'path'    => '/products',
 			'scope'   => 'products:read',
 			'handler' => 'api_products_list',
+			'details' => 'Offer inventory.web_order_quantity, not inventory.quantity: it is what one order of the web shop can take. With several stock locations an order takes its units from one of them, so it is the most one holds of those the public\'s shipping methods sell from, and inventory.quantity is their total. Without locations the two are the same.',
 			'returns' => array('list' => 'Product'),
 			'summary' => 'List products',
 			'description' => 'Cursor paged. Pass updated_since to fetch only what changed, which is how a marketplace keeps itself in step without reading the whole catalogue every time. A product moved to the Recycle Bin leaves this list, and GET /changes/deleted does not name it, as it can come back: the webhook product.deleted tells you, with recycled true. weight is in weight_unit, length, width and height are in dimension_unit, null for none.',
@@ -155,6 +156,7 @@ function api_schema() {
 			'path'    => '/products/{id}',
 			'scope'   => 'products:read',
 			'handler' => 'api_products_get',
+			'details' => 'Offer inventory.web_order_quantity, not inventory.quantity: it is what one order of the web shop can take. With several stock locations an order takes its units from one of them, so it is the most one holds of those the public\'s shipping methods sell from, and inventory.quantity is their total. Without locations the two are the same.',
 			'returns' => 'Product',
 			'summary' => 'One product',
 			'description' => 'weight is in weight_unit, length, width and height are in dimension_unit, null for none.',
@@ -255,7 +257,7 @@ function api_schema() {
 				array('name' => 'inventory_quantity','in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 1000000, 'description' => 'Opening stock, with inventory on.'),
 				array('name' => 'group_ids',         'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 50, 'description' => 'Product groups it belongs to.'),
 				array('name' => 'zone_ids',          'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 500, 'description' => 'Left out: all; empty: none.'),
-				array('name' => 'attributes',        'in' => 'body', 'type' => 'list', 'of' => array('attribute_id' => 'integer', 'option_id' => 'integer'), 'max_items' => 20, 'description' => 'Option pairs (GET /product-attributes); a variant picker needs POST /product-groups/variant-sets.'),
+				array('name' => 'attributes',        'in' => 'body', 'type' => 'list', 'of' => array('attribute_id' => 'integer', 'option_id' => 'integer'), 'max_items' => 1000, 'description' => 'Option pairs (GET /product-attributes), one of an attribute, or each of a several one; a variant picker needs POST /product-groups/variant-sets.'),
 				array('name' => 'images',            'in' => 'body', 'type' => 'list', 'of' => 'string', 'max_items' => 50, 'description' => 'Files library names or urls, main photo first; upload with POST /files. An https address on another site is fetched into Files after the answer; images_pending in the product names those that wait or failed, with the reason.'),
 				array('name' => 'barcode',           'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'EAN or UPC, with barcodes on; one another product has is refused.'),
 				array('name' => 'slug',              'in' => 'body', 'type' => 'string', 'max_length' => 245, 'description' => 'Page address; left out: made from the title.'),
@@ -371,7 +373,7 @@ function api_schema() {
 				array('name' => 'google_product_category', 'in' => 'body', 'type' => 'string', 'max_length' => 255),
 				array('name' => 'group_ids',         'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 50, 'description' => 'Product groups it belongs to.'),
 				array('name' => 'zone_ids',          'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 500),
-				array('name' => 'attributes',        'in' => 'body', 'type' => 'list', 'of' => array('attribute_id' => 'integer', 'option_id' => 'integer'), 'max_items' => 20, 'description' => 'The variant\'s option pairs (GET /product-attributes).'),
+				array('name' => 'attributes',        'in' => 'body', 'type' => 'list', 'of' => array('attribute_id' => 'integer', 'option_id' => 'integer'), 'max_items' => 1000, 'description' => 'Option pairs (GET /product-attributes): one of an attribute, or each of a several one. The whole list.'),
 				array('name' => 'images',            'in' => 'body', 'type' => 'list', 'of' => 'string', 'max_items' => 50, 'description' => 'Files library names or urls, main photo first. An https address on another site is fetched into Files after the answer and the product keeps its pictures until then; images_pending names those that wait or failed.'),
 				array('name' => 'barcode',           'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'Only for a product with no barcode yet; one already set is kept.'),
 				array('name' => 'bundle',            'in' => 'body', 'type' => 'bool', 'description' => 'Make it a bundle, or plain again; a bundle\'s component cannot (409 product_in_bundle).'),
@@ -604,7 +606,7 @@ function api_schema() {
 			'handler' => 'api_inventory_list',
 			'returns' => array('list' => 'StockLevel'),
 			'summary' => 'Stock levels per location',
-			'description' => 'The products that track stock, by id, cursor paged, left out while in the Recycle Bin as GET /products leaves them out, with quantity (the total, the figure GET /products shows and marketplaces receive) and locations: the units at each location, 0 where the product holds none. A product that has not been changed since the first location was added holds its whole quantity at the default location. On a site without locations, locations is empty.',
+			'description' => 'The products that track stock, by id, cursor paged, left out while in the Recycle Bin as GET /products leaves them out, with quantity (the total, inventory.quantity in GET /products; a marketplace is sent the units at the default location, where its orders are taken from) and locations: the units at each location, 0 where the product holds none. A product that has not been changed since the first location was added holds its whole quantity at the default location. On a site without locations, locations is empty.',
 			'params'  => array(
 				array('name' => 'location',      'in' => 'query', 'type' => 'int', 'min' => 0, 'description' => 'Only this location\'s units in locations (0 or left out: every location). An id that is not a location is refused with 422 location.'),
 				array('name' => 'product_id',    'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only this product.'),
@@ -645,7 +647,7 @@ function api_schema() {
 			'returns' => 'StockTransfer',
 			'summary' => 'Move stock between locations',
 			'description' => 'Moves units of one product from one location to another: both locations change or neither does. The product\'s quantity changes only when one of them is closed to sale. Refusals: 422 location (from or to not a location), 422 validation_failed (the same one), 409 location_disabled (to is off), 409 not_enough (from holds fewer than quantity), 409 not_tracked, 409 bundle, 409 already_recycled (the product is in the Recycle Bin), 409 no_locations, 409 refused (to cannot hold that many). Send an Idempotency-Key so a retry moves nothing twice.',
-			'details' => 'Works as the Transfer dialog of the stock history does. Units moved to a location closed to sale leave the product\'s quantity, units moved from it to an open one join it again. Units an order already waits for at the receiving location are taken there first. While the quantity stays the same, no inventory.changed is announced and no marketplace is told; when it changes, both are. Both moves carry the same ref in the stock history. not_enough takes nothing from another location. not_tracked is a product that does not track stock, bundle a bundle, no_locations a site without locations.',
+			'details' => 'Works as the Transfer dialog of the stock history does. Units moved to a location closed to sale leave the product\'s quantity, units moved from it to an open one join it again. Units an order already waits for at the receiving location are taken there first. No inventory.changed is announced while the quantity stays the same; the marketplaces are told either way, as they are sent the units of the default location. Both moves carry the same ref in the stock history. not_enough takes nothing from another location. not_tracked is a product that does not track stock, bundle a bundle, no_locations a site without locations.',
 			'params'  => array(
 				array('name' => 'product_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'from',       'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The location the units leave (GET /inventory/locations).'),
@@ -865,6 +867,7 @@ function api_schema() {
 				array('name' => 'keywords',          'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Words that promote the group in the site search.'),
 				array('name' => 'short_description', 'in' => 'body', 'type' => 'string', 'max_length' => 100),
 				array('name' => 'description',       'in' => 'body', 'type' => 'string', 'max_length' => 20000, 'description' => 'The long description; full_description on the record.'),
+				array('name' => 'images',            'in' => 'body', 'type' => 'list', 'of' => 'string', 'max_items' => 30, 'description' => 'The whole list of its pictures, Files library names or urls, the cover first; empty takes them all away.'),
 				array('name' => 'enabled',           'in' => 'body', 'type' => 'bool', 'description' => 'Published. Changing this reaches the child groups and the products in them.')
 			)
 		),
@@ -887,6 +890,7 @@ function api_schema() {
 				array('name' => 'title',             'in' => 'body', 'type' => 'string', 'max_length' => 255),
 				array('name' => 'short_description', 'in' => 'body', 'type' => 'string', 'max_length' => 100),
 				array('name' => 'description',       'in' => 'body', 'type' => 'string', 'max_length' => 20000, 'description' => 'The long description; full_description on the record.'),
+				array('name' => 'images',            'in' => 'body', 'type' => 'list', 'of' => 'string', 'max_items' => 30, 'description' => 'Its pictures, Files library names or urls, the cover first.'),
 				array('name' => 'meta_description',  'in' => 'body', 'type' => 'string', 'max_length' => 255),
 				array('name' => 'meta_keywords',     'in' => 'body', 'type' => 'string', 'max_length' => 2000),
 				array('name' => 'keywords',          'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Words that promote the group in the site search.'),
@@ -941,6 +945,36 @@ function api_schema() {
 				array('name' => 'axes',              'in' => 'body', 'type' => 'list', 'of' => array('name' => 'string', 'attribute_id' => 'integer', 'options' => 'string[]'), 'max_items' => 20, 'description' => 'In picker order; left out, read from the variants.'),
 				array('name' => 'price_rules',       'in' => 'body', 'type' => 'list', 'of' => array('attribute_id' => 'integer', 'attribute' => 'string', 'mode' => 'string', 'options' => array(array('option_id' => 'integer', 'option' => 'string', 'amount' => 'integer', 'factor' => 'number', 'percent' => 'number'))), 'max_items' => 20, 'description' => 'One per attribute that moves the price: mode set (amount is the price), multiply (factor) or adjust (add amount, or percent).'),
 				array('name' => 'variants',          'in' => 'body', 'type' => 'list', 'of' => array('name' => 'string', 'short_description' => 'string', 'price' => 'integer', 'inventory' => 'boolean', 'inventory_quantity' => 'integer', 'compare_at_price' => 'integer', 'gtin' => 'string', 'barcode' => 'string', 'images' => 'string[]', 'attributes' => array(array('attribute_id' => 'integer', 'option_id' => 'integer', 'attribute' => 'string', 'option' => 'string'))), 'max_items' => 250, 'required' => true, 'description' => 'At least two. name is the unused SKU; a price left out comes from price_rules; attributes, by word or by id, hold one option of every attribute the set varies on, no two variants alike.')
+			)
+		),
+
+		array(
+			'id'      => 'product_groups.variant_sets_update',
+			'method'  => 'POST',
+			'also_accepts' => array('PATCH'),
+			'path'    => '/product-groups/variant-sets/{id}',
+			'scope'   => 'products:write',
+			'handler' => 'api_product_groups_variant_sets_update',
+			'dry_run' => true,
+			'mcp_brief' => array(
+				'weight_unit' => '',
+				'dimension_unit' => ''
+			),
+			'returns' => array('product_group' => 'ProductGroup', 'added_ids' => 'integer[]', 'removed_ids' => 'integer[]', 'measures' => array('weight' => 'number?', 'length' => 'number?', 'width' => 'number?', 'height' => 'number?', 'weight_unit' => 'string', 'dimension_unit' => 'string'), 'warnings' => 'string[]'),
+			'summary' => 'Add variants or options to a variant set, or take variants out',
+			'description' => 'id is the set\'s product group. A new variant has one option of every attribute the set varies on, by word or id; an option the shop lacks is made. It takes over what the set\'s variants have alike. One taken out leaves the set only: the product, its stock, orders and listings stay. A clash with a variant of the set is refused by its SKU; a refusal changes nothing. At most 250 variants.',
+			'details' => 'A new option goes last in its attribute. An attribute the set does not vary on is refused; the attributes of a set are changed on the product screen. A variant without a price is priced by the price rules the set keeps, while more than half of its variants still follow them; otherwise it needs a price. What the variants of the set differ in (weight, tax rate, a custom form and the like) is not guessed: warnings names it, and weight, length, width and height can be sent for all the new variants. A variant that says nothing of its stock is out of stock when every variant of the set keeps one. It is on sale when the variants of the set are, has their shipping zones and shows the set\'s pictures without images of its own. A variant taken out can still be bought at its own address while it is on sale; at least one variant stays. measures gives the weight and sizes the new variants got, null when none was added. A group that is no variant set is 422, one in the Recycle Bin 409 already_recycled.',
+			'params'  => array(
+				array('name' => 'id',             'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'variants',       'in' => 'body', 'type' => 'list', 'of' => array('name' => 'string', 'short_description' => 'string', 'price' => 'integer', 'inventory' => 'boolean', 'inventory_quantity' => 'integer', 'compare_at_price' => 'integer', 'gtin' => 'string', 'barcode' => 'string', 'images' => 'string[]', 'attributes' => array(array('attribute_id' => 'integer', 'option_id' => 'integer', 'attribute' => 'string', 'option' => 'string'))), 'max_items' => 250, 'description' => 'Variants to add; name is the SKU, price in minor units.'),
+				array('name' => 'remove',         'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 250, 'description' => 'Product ids to take out of the set.'),
+				array('name' => 'axes',           'in' => 'body', 'type' => 'list', 'of' => array('name' => 'string', 'attribute_id' => 'integer', 'options' => 'string[]'), 'max_items' => 20, 'description' => 'Options to add to attributes of the set.'),
+				array('name' => 'weight',         'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999, 'unit' => 'pounds', 'unit_by' => 'weight_unit'),
+				array('name' => 'length',         'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999, 'unit' => 'inches', 'unit_by' => 'dimension_unit'),
+				array('name' => 'width',          'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999, 'unit' => 'inches', 'unit_by' => 'dimension_unit'),
+				array('name' => 'height',         'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999999.9999, 'unit' => 'inches', 'unit_by' => 'dimension_unit'),
+				array('name' => 'weight_unit',    'in' => 'body', 'type' => 'enum', 'values' => array('kg', 'g', 'lb', 'oz'), 'description' => 'The unit weight is sent in; left out: pounds.'),
+				array('name' => 'dimension_unit', 'in' => 'body', 'type' => 'enum', 'values' => array('cm', 'mm', 'in'), 'description' => 'The unit length, width and height are sent in; left out: inches.')
 			)
 		),
 
@@ -1139,11 +1173,11 @@ function api_schema() {
 			'returns' => 'LocalSale',
 			'summary' => 'Record a counter sale',
 			'description' => 'A local sale (type local, no shipping address), as Add Local Order completes it: the products at the customer\'s price with their VAT, or without tax (tax_exempt). A product switched off, or more units than a stock-tracked product has, is refused with 422 and nothing is written. The order is numbered and the stock goes down; with the ERP module on, the invoice is issued and the payment recorded when the owner holds the ERP cash right. A failed invoice or payment comes back in warnings, with the order. Send an Idempotency-Key so a retry does not sell twice.',
-			'details' => 'The sale is rung up by the application\'s owner. The lines are checked the way the till checks its cart: lines of one product are counted together, and the 422 names the product. A line takes the catalogue price, or with the ERP module on the price agreed with the customer\'s account when that is lower. order.created is announced; walk-in sales are invoiced to the walk-in account, and the money goes to the till or bank account given. Once the order exists it stays complete. A field a line does not take, such as price, is not read and is named in warnings. A retried call with the same Idempotency-Key answers the first sale. A 503 service_unavailable means the sale could not be made right now: no order number could be taken, another sale is still being completed, or the shop is changing its base currency (then with Retry-After). Nothing is left written and the stock is untouched, so send the call again with the same Idempotency-Key. A contact with no account of its own is billed to the one active customer account that has the tax number of its card, at that account\'s prices and term: existing_account is then true, and account names the account to a key with erp:read. What a sale leaves owed (later, split) is weighed against the account\'s credit limit: past it the sale is refused with 422 credit_limit, or made with a warning, as the ERP settings say. A dry run makes every check and answers the line count, units, total, customer, account and warnings.',
+			'details' => 'The sale is rung up by the application\'s owner. The lines are checked the way the till checks its cart: lines of one product are counted together, and the 422 names the product. A line takes the catalogue price, or with the ERP module on the price agreed with the customer\'s account when that is lower. order.created is announced; walk-in sales are invoiced to the walk-in account, and the money goes to the till or bank account given. Once the order exists it stays complete. A field a line does not take, such as price, is not read and is named in warnings. A retried call with the same Idempotency-Key answers the first sale. A 503 service_unavailable means the sale could not be made right now: no order number could be taken, another sale is still being completed, or the shop is changing its base currency (then with Retry-After). Nothing is left written and the stock is untouched, so send the call again with the same Idempotency-Key. A contact with no account of its own is billed to the one active customer account that has the tax number of its card, at that account\'s prices and term: existing_account is then true, and account names the account to a key with erp:read (payment_days is null where the account\'s own contact is not one of the owner\'s). What a sale leaves owed (later, split) is weighed against the account\'s credit limit: past it the sale is refused with 422 credit_limit, or made with a warning, as the ERP settings say. A dry run makes every check and answers the line count, units, total, customer, account and warnings.',
 			'params'  => array(
 				array('name' => 'items',          'in' => 'body', 'type' => 'list', 'of' => array('product_id' => 'integer', 'quantity' => 'integer'), 'max_items' => 100, 'required' => true, 'description' => 'Objects of {product_id, quantity}: quantity a whole number from 1 to 9999. A product named twice is one line of both quantities.'),
-				array('name' => 'contact_id',     'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The customer (GET /customers). Left out with account_id, the sale is a walk-in sale.'),
-				array('name' => 'account_id',     'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'An ERP account to bill instead of a contact; only with the ERP module on.'),
+				array('name' => 'contact_id',     'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The customer (GET /customers): for an owner with the user role, one of its contact groups (422 otherwise). Left out with account_id, the sale is a walk-in sale.'),
+				array('name' => 'account_id',     'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'An ERP account to bill instead of a contact; only with the ERP module on. An account linked to a contact follows the rule of contact_id.'),
 				array('name' => 'separate_account', 'in' => 'body', 'type' => 'bool', 'description' => 'With contact_id: true opens the contact\'s own account even when another account already has the same tax number (a VAT group). Left out or false, a contact with no account is sold to the one active customer account of that number. Needs erp:write.'),
 				array('name' => 'tax_exempt',     'in' => 'body', 'type' => 'bool', 'description' => 'true sells without tax to a buyer who is exempt, as the Tax-Exempt switch of the till: every line at 0 and the order marked tax_exempt. Left out or false, tax is taken. true is refused with 422 while Allow tax-exempt is off in the Commerce settings.'),
 				array('name' => 'payment_method', 'in' => 'body', 'type' => 'enum', 'values' => array('cash', 'card', 'transfer', 'cheque', 'other', 'later', 'split'), 'description' => 'How the customer paid; later (the default) records no money. With the ERP module off it is not recorded anywhere.'),
@@ -1908,7 +1942,7 @@ function api_schema() {
 			'handler' => 'api_store_zones_list',
 			'returns' => array('list' => 'StoreZone'),
 			'summary' => 'Shipping zones',
-			'description' => 'The areas shipping methods ship to (zone_ids on a method), each with the countries (ISO codes) and states it covers and the rates it adds to the method\'s own. One page.',
+			'description' => 'The areas shipping methods ship to (zone_ids on a method), each with the countries (ISO codes) and states it covers and the rates it adds to the method\'s own. served is false while no shipping method that is enabled, has not ended and is not protected (staff alone can choose those) ships to the zone: the checkout then refuses a shopper\'s address that only this zone covers. One page.',
 			'params'  => array()
 		),
 
@@ -2832,7 +2866,7 @@ function api_schema() {
 			'returns' => array('list' => 'Campaign'),
 			'summary' => 'E-mail campaigns',
 			'description' => 'Newest first, cursor paged, with how far sending has got (recipients: total, sent, failed - the job gave up after its retries - and pending). status: ready (waiting for send_at, or being sent), paused, cancelled or complete. type: manual (sent to contact groups) or automatic (made by a campaign profile when an order, reservation or form came in; profile_id, action and action_item_id say which). An account with the e-mail right but the user role sees only the campaigns it created, as on the campaign screens.',
-			'details' => 'recipients.estimate is true while a campaign to a group filled by rules waits: who gets it is picked when the send starts, and the counts are those of today.',
+			'details' => 'recipients.estimate is true while a campaign to a group filled by rules waits: who gets it is picked when the send starts, and the counts are those of today. A campaign is sent with the right of the person who scheduled it (through the API: the application\'s owner); without it the campaign is paused and held_reason says why: deleted or disabled (their account) or no_right. It is not sent until somebody with the right releases it.',
 			'params'  => array(
 				array('name' => 'status',        'in' => 'query', 'type' => 'enum', 'values' => array('ready', 'paused', 'cancelled', 'complete')),
 				array('name' => 'type',          'in' => 'query', 'type' => 'enum', 'values' => array('manual', 'automatic')),
@@ -4451,7 +4485,7 @@ function api_schema() {
 			'returns' => 'Customer',
 			'status'  => 201,
 			'summary' => 'Add a customer',
-			'description' => 'The plain fields of the address book record. Needs at least a name, a company or an e-mail address - a row with none of those is not a customer. Nothing is de-duplicated: two people at one address is a real thing and neither the table nor the panel refuses it, so an integration that wants an upsert looks first with GET /customers?email=. Membership, the affiliate record and the ERP columns are not written here, and contact groups only as contact_group_id says.',
+			'description' => 'The plain fields of the address book record. Needs one of first_name, last_name, company, email and phone; a phone number alone is enough. Nothing is de-duplicated, by e-mail or by phone: two people can share either, as in the panel, so an integration that wants an upsert looks first with GET /customers?email=. Membership, the affiliate record and the ERP columns are not written here, and contact groups only as contact_group_id says.',
 			'params'  => array(
 				array('name' => 'salutation',  'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'first_name',  'in' => 'body', 'type' => 'string', 'max_length' => 50),

@@ -61,7 +61,7 @@ if (($_SERVER['REQUEST_METHOD'] === 'POST') && (($_POST['ajax'] ?? '') === '1'))
     }
     // Other panel tabs do not wait behind a step.
     session_write_close();
-    if (function_exists('ignore_user_abort')) @ignore_user_abort(true);
+    if (function_exists('ignore_user_abort')) pg_ignore_user_abort(true);
     // A move to or from a trial design, else the move to the Page Design
     // Studio: only one of them runs at a time.
     $run = is_file(pg_lbs_move_state_path()) ? pg_lbs_move_run(8) : pg_ltd_run(8);

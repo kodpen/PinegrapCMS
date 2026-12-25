@@ -561,6 +561,22 @@ function pg_form_payment_retry_html($page_id, array $pending, array $order)
    --------------------------------------------------------------------------- */
 
 /**
+ * Why an amount is refused, in words.
+ *
+ * @param string $error pg_form_fee()'s
+ * @return string
+ */
+function pg_form_payment_amount_message($error)
+{
+    $messages = array(
+        'below_min' => lang('The amount is below the minimum.'),
+        'above_max' => lang('The amount is above the maximum.'),
+    );
+
+    return $messages[$error] ?? lang('Please enter an amount.');
+}
+
+/**
  * The fee a submission owes, checked before anything is stored: a refused
  * amount marks its field, a choice the form does not offer marks the
  * payment. Null for a form without a fee.
@@ -613,11 +629,7 @@ function pg_form_payment_check($liveform, $page_id, $fields, $hidden)
     }
 
     if (!$fee['ok']) {
-        $messages = array(
-            'below_min' => lang('The amount is below the minimum.'),
-            'above_max' => lang('The amount is above the maximum.'),
-        );
-        $liveform->mark_error($ids[$settings['amount_field']] ?? 'payment_method', $messages[$fee['error']] ?? lang('Please enter an amount.'));
+        $liveform->mark_error($ids[$settings['amount_field']] ?? 'payment_method', pg_form_payment_amount_message($fee['error']));
     }
 
     $method = (string) $liveform->get_field_value('payment_method');
@@ -638,6 +650,34 @@ function pg_form_payment_check($liveform, $page_id, $fields, $hidden)
 }
 
 /**
+ * Writes the fee order of a stored record (one that has an order keeps it)
+ * and opens its payment in this session.
+ *
+ * @param int    $page_id
+ * @param int    $record_id
+ * @param string $reference_code
+ * @param array  $fee        an accepted pg_form_fee() answer
+ * @param int    $contact_id
+ * @param string $email      the submitter's address
+ * @param int    $user_id
+ * @param string $send_to    the page the payment is asked on
+ * @return void
+ */
+function pg_form_payment_open($page_id, $record_id, $reference_code, $fee, $contact_id, $email, $user_id, $send_to)
+{
+    $contact = ((int) $contact_id > 0) ? db_item("SELECT * FROM contacts WHERE id = '" . (int) $contact_id . "'") : null;
+    $order_id = pg_form_payment_order_write($record_id, $fee, pg_form_payment_contact($contact, $email, $user_id));
+
+    if ($order_id <= 0) {
+        log_activity(pg_log_lang(array('string' => 'The fee order of submitted form {var:1} could not be written.', 'vars' => array($reference_code))));
+        output_error(lang('The payment could not be started. Please try again later.'));
+    }
+
+    pg_form_payment_pending_set($page_id, array('record_id' => (int) $record_id, 'order_id' => $order_id, 'reference_code' => (string) $reference_code,
+        'send_to' => (string) $send_to, 'driver' => '', 'state' => array(), 'error' => '', 'priced' => pg_base_move_order_note($order_id)));
+}
+
+/**
  * Writes the fee order of a record just saved and charges it. Returns only
  * when the order is completed; a payment page or a refusal ends the request.
  *
@@ -652,17 +692,7 @@ function pg_form_payment_check($liveform, $page_id, $fields, $hidden)
  */
 function pg_form_payment_start($page_id, $record_id, $reference_code, $check, $contact_id, $email, $user_id, $send_to)
 {
-    $contact = ((int) $contact_id > 0) ? db_item("SELECT * FROM contacts WHERE id = '" . (int) $contact_id . "'") : null;
-    $order_id = pg_form_payment_order_write($record_id, $check['fee'], pg_form_payment_contact($contact, $email, $user_id));
-
-    if ($order_id <= 0) {
-        log_activity(pg_log_lang(array('string' => 'The fee order of submitted form {var:1} could not be written.', 'vars' => array($reference_code))));
-        output_error(lang('The payment could not be started. Please try again later.'));
-    }
-
-    $pending = array('record_id' => (int) $record_id, 'order_id' => $order_id, 'reference_code' => (string) $reference_code,
-        'send_to' => (string) $send_to, 'driver' => '', 'state' => array(), 'error' => '', 'priced' => pg_base_move_order_note($order_id));
-    pg_form_payment_pending_set($page_id, $pending);
+    pg_form_payment_open($page_id, $record_id, $reference_code, $check['fee'], $contact_id, $email, $user_id, $send_to);
     $_SESSION['software']['form_payment_sent'][(int) $page_id] = array(
         'issued'         => (isset($_POST['pg_form_issued']) && is_string($_POST['pg_form_issued'])) ? $_POST['pg_form_issued'] : '',
         'reference_code' => (string) $reference_code,

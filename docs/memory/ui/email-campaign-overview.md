@@ -16,6 +16,7 @@ description: Start file of the e-mail campaign screen notes: campaigns (create, 
 - Import Campaign Profiles: `email-campaign-profile-import-rows.md`.
 - What the bug hunt of Edit Campaign Profile and Duplicate fixed and read clean: `email-campaign-profile-edit-hunt.md`.
 - A group filled by rules is picked at the send; the texts and the estimate: `core/email-campaign-pick-at-send.md`.
+- "On hold": a campaign held for its scheduler's right: `core/email-campaign-scheduler-right.md`; one held for being late: `platform/campaign-hold-late.md`.
 
 ## How is a new part added?
 - A screen rule goes into the note of its screen above; a new screen gets its own note and joins this list.

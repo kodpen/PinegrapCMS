@@ -351,12 +351,11 @@ function pg_volunteer_shift_get($programme_id, $shift_id)
     $shift = pg_volunteer_shift_decode($row);
     $shift['signups'] = array();
 
-    foreach ((array) db_items("SELECT volunteer_signups.id, volunteer_signups.volunteer_id, volunteer_signups.role, volunteer_signups.state, volunteer_signups.offered_at, volunteer_signups.swap_from, volunteer_signups.check_in, volunteer_signups.approved_at, volunteer_signups.created_at, contacts.first_name, contacts.last_name, contacts.email_address FROM volunteer_signups
+    foreach ((array) db_items("SELECT volunteer_signups.id, volunteer_signups.volunteer_id, volunteer_signups.role, volunteer_signups.state, volunteer_signups.offered_at, volunteer_signups.swap_from, volunteer_signups.check_in, volunteer_signups.approved_at, volunteer_signups.created_at, contacts.first_name, contacts.last_name, contacts.business_country, contacts.email_address FROM volunteer_signups
         INNER JOIN volunteers ON volunteers.id = volunteer_signups.volunteer_id
         LEFT JOIN contacts ON contacts.id = volunteers.contact_id
         WHERE volunteer_signups.shift_id = '" . $shift['id'] . "' ORDER BY volunteer_signups.created_at, volunteer_signups.id") as $signup) {
-        $name = trim($signup['first_name'] . ' ' . $signup['last_name']);
-        $signup['name'] = ($name !== '') ? $name : (string) $signup['email_address'];
+        $signup['name'] = _pg_volunteer_row_name($signup);
         $shift['signups'][] = $signup;
 
         if (in_array($signup['state'], array('signed', 'waiting'), true)) {
@@ -477,8 +476,8 @@ function _pg_volunteer_mail($to, callable $build, $reader = 'volunteer')
 }
 
 /**
- * A shift's start and end clock, "HH:MM–HH:MM", read from its stored
- * wall-clock times: a round trip through a timestamp would move a time a
+ * A shift's start and end on the site's clock, "16:05–18:00" or
+ * "4:05 PM–6:00 PM", read from its stored wall-clock times: a round trip through a timestamp would move a time a
  * clock change skips (01:30 on a spring-forward night read as 02:30). Pure.
  *
  * @param array $shift start, end 'YYYY-MM-DD HH:MM:SS'
@@ -486,7 +485,7 @@ function _pg_volunteer_mail($to, callable $build, $reader = 'volunteer')
  */
 function pg_volunteer_shift_clock(array $shift)
 {
-    return substr((string) $shift['start'], 11, 5) . '–' . substr((string) $shift['end'], 11, 5);
+    return pg_form_output_time(substr((string) $shift['start'], 11, 5)) . '–' . pg_form_output_time(substr((string) $shift['end'], 11, 5));
 }
 
 /**

@@ -2361,11 +2361,11 @@ function ws_voice_kick($budget = 60)
     }
 
     if (function_exists('ignore_user_abort')) {
-        @ignore_user_abort(true);
+        pg_ignore_user_abort(true);
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(WS_VOICE_CALL_TIMEOUT + 60);
+        pg_time_limit(WS_VOICE_CALL_TIMEOUT + 60);
     }
 
     $started = time();

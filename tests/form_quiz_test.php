@@ -383,8 +383,14 @@ function test_form_quiz_what_the_form_gives_waits_for_the_result()
 	pg_assert_true($start > strpos($form, '$quiz_passed = pg_cf_quiz_passed('), 'after the result is known');
 	pg_assert_true($start > strpos($form, 'pg_form_sent_once_remember($url, \'\', true);'), 'a form saved for later ends before it');
 
-	foreach (array('INSERT INTO key_codes', '"member_id = \'"', 'pg_fs_hold_group(', 'INSERT INTO contacts_contact_groups_xref', 'INSERT INTO aclfolder', 'SET user_home') as $gives) {
+	foreach (array('pg_form_gives(') as $gives) {
 		pg_assert_true(strpos($form, $gives) > $start, $gives . ' comes after it');
+	}
+
+	$part = _test_quiz_source('includes/fn/form_gives.php');
+
+	foreach (array('INSERT INTO key_codes', 'INSERT INTO aclfolder', 'SET user_home', '"member_id = \'"', 'pg_fs_hold_group(', 'INSERT INTO contacts_contact_groups_xref') as $gives) {
+		pg_assert_contains($gives, $part);
 	}
 
 	pg_assert_contains("'offer'                                 => \$offer,", $form, 'the e-mails still go, without a key code');

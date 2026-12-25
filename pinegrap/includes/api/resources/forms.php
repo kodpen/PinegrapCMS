@@ -1972,6 +1972,9 @@ function api_form_submission_update($params) {
 
 	pg_record_revision_after($id, $revision_before, 'api', (int)$app['owner']['id']);
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_finish.php');
+	pg_form_status_keep($id, (string)$row['reference_code'], $row['complete'], $complete_after);
+
 	log_activity(lang(array(
 		'string' => 'The submitted form ({var:1}) was changed through the API by the application {var:2} (key {var:3}).',
 		'vars'   => array((string)$row['reference_code'], $app['name'], $app['api_key'])
@@ -3620,7 +3623,8 @@ function api_form_submission_create($params) {
 			'form_id'        => $id,
 			'form_name'      => $form_name,
 			'reference_code' => $created['reference_code'],
-			'contact_id'     => null
+			'contact_id'     => null,
+			'source'         => 'api'
 		));
 
 		// A key with forms:write over this form: the record's texts go to

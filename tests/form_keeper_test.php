@@ -38,6 +38,12 @@ function form_keeper_node($script)
 	return json_decode($out, true);
 }
 
+// A script that fails in Node answers null as well, so a test asks this.
+function form_keeper_has_node()
+{
+	return trim((string) @shell_exec('command -v node 2>/dev/null')) !== '';
+}
+
 function test_form_keeper_decides_what_a_save_does()
 {
 	$got = form_keeper_node('
@@ -129,9 +135,9 @@ function test_form_keeper_an_error_box_kept_for_later_refuses_nothing()
 
 	$source = form_keeper_source('assets/js/pg_form_keeper.js');
 
-	pg_assert_contains('(cameBack() || showsError())', $source, 'the mark of a refused save asks for an error that is told');
+	pg_assert_contains('(cameBack() || (boxes.length && answersSend(', $source, 'the mark of a refused save asks for an error that is told');
 	pg_assert_contains("box.closest('.d-none, [hidden]')", $source);
-	pg_assert_contains("!doc.querySelector('[data-pg-form-saved]') && Array", $source, 'a page that says the form was stored');
+	pg_assert_contains("doc.querySelector('[data-pg-form-saved]') ? [] : Array", $source, 'a page that says the form was stored');
 	pg_assert_contains("' data-pg-form-saved data-done=", form_keeper_source('includes/api/app_new_view.php'), 'the sheet with a new key says so');
 	pg_assert_contains('d-none" id="d_hook_form_error"', form_keeper_source('includes/api/app_drawer_view.php'), 'a box kept for later is what the screen has');
 }
@@ -215,4 +221,101 @@ function test_form_keeper_window_form_sent()
 
 	pg_assert_contains('record(control.form).sent', $typed, 'a form just sent is not unsaved work');
 	pg_assert_contains('!sent && node.contains(control)', $typed);
+}
+
+// After a refused save only the form that was sent counts as unsaved. It is
+// found again on the page drawn anew by its marks (#20345).
+function test_form_keeper_finds_the_refused_form_again()
+{
+	$got = form_keeper_node('
+		var c = function (name, value, type) { return { name: name, type: type || "hidden", value: value }; };
+		var row = function (id, more) { return K.markOf({ id: "", to: "/p/erp_x.php", controls: [c("token", "t" + Math.random()), c("id", id), c("act", "save")].concat(more || []) }); };
+		var own = function (id, to) { return K.markOf({ id: id, to: to || "/p/api_settings.php", controls: [c("save", "Create", "submit")] }); };
+		var button = function (name) { return K.markOf({ id: "", to: "/p/view_order.php", controls: [c("id", "7"), c(name, "1", "submit")] }); };
+		var sent = function (marks, i) { return JSON.parse(JSON.stringify(K.sentMark(marks, i))); };
+		var find = function (before, i, now) { return K.refusedForms(sent(before, i), now.map(function (mark) { return { mark: mark, shown: true, near: false }; })); };
+		var out = {};
+
+		out.id = find([own("a"), own("n_form")], 1, [own("n_form"), own("a"), own("b")]);
+		out.button = find([button("mark_paid"), button("undo")], 1, [button("mark_paid"), button("undo")]);
+		out.row = find([row("5"), row("6"), row("7")], 1, [row("5"), row("6"), row("7")]);
+		out.row_moved = find([row("5"), row("6")], 0, [row("9"), row("6"), row("5")]);
+		out.row_gone = find([row("5"), row("6"), row("7")], 0, [row("6"), row("7")]);
+		out.one_left = find([row("5"), row("6")], 0, [row("6"), own("a")]);
+		out.common_changed = find([row("5", [c("send_to", "/a")]), row("6", [c("send_to", "/a")])], 1, [row("5", [c("send_to", "")]), row("6", [c("send_to", "")])]);
+		out.own_changed = find([row("5", [c("was", "1")]), own("a")], 0, [own("a"), row("5", [c("was", "2")])]);
+		out.twins = find([row("5"), row("5")], 1, [own("a"), row("5"), row("5")]);
+		out.twin_gone = find([row("5"), row("5"), row("5")], 1, [row("5"), row("5")]);
+		out.single = find([row("5"), row("6")], 0, [own("z")]);
+		console.log(JSON.stringify(out));');
+
+	if (!form_keeper_has_node()) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'id' => array(0),
+		'button' => array(1),
+		'row' => array(1),
+		'row_moved' => array(2),
+		'row_gone' => array(),
+		'one_left' => array(),
+		'common_changed' => array(1),
+		'own_changed' => array(1),
+		'twins' => array(2),
+		'twin_gone' => array(),
+		'single' => array(0),
+	), $got, 'by its id, its button, its fixed values, its place among equals; a row that is gone marks no other row; the only form of a page is the one');
+}
+
+function test_form_keeper_falls_back_to_the_form_beside_the_error()
+{
+	$got = form_keeper_node('
+		var form = function (id, shown, near) { return { mark: K.markOf({ id: id, to: "/p/x.php", controls: [] }), shown: shown, near: near }; };
+		var gone = K.sentMark([form("gone").mark, form("a").mark], 0);
+		console.log(JSON.stringify([
+			K.refusedForms(gone, [form("a", true, false), form("b", true, true), form("c", false, true)]),
+			K.refusedForms(gone, [form("a", true, false), form("b", true, false)]),
+			K.refusedForms(gone, [])
+		]));');
+
+	if (form_keeper_has_node()) {
+		pg_assert_same(array(array(1), array(), array()), $got, 'shown and beside the error, else none');
+	}
+}
+
+// What is kept in the browser holds names and digests, no value.
+function test_form_keeper_stores_no_value_of_a_field()
+{
+	$got = form_keeper_node('
+		var mark = K.markOf({ id: "f", to: "/p/x.php?q=Zurich", controls: [
+			{ name: "token", type: "hidden", value: "TOKENVALUE" },
+			{ name: "note", type: "text", value: "TYPEDTEXT" },
+			{ name: "pass", type: "password", value: "SECRETWORD" },
+			{ name: "mirror", type: "hidden", value: "MIRROREDTEXT" }
+		] });
+		var kept = JSON.stringify(K.sentMark([mark], 0));
+		console.log(JSON.stringify([/TOKENVALUE|TYPEDTEXT|SECRETWORD|MIRROREDTEXT|Zurich|token|note|pass/.test(kept), kept.indexOf("mirror") !== -1]));');
+
+	if (form_keeper_has_node()) {
+		pg_assert_same(array(false, true), $got);
+	}
+}
+
+// A mark left by a download, or a tab closed on its send, meets a later
+// visit to the same address: only the page the send itself opened answers it.
+function test_form_keeper_tells_the_answer_of_a_send_from_a_later_visit()
+{
+	$got = form_keeper_node('
+		var now = 1800000000000;
+		console.log(JSON.stringify([
+			K.answersSend(now, now + 40, 0),
+			K.answersSend(now, now + 95000, 94800),
+			K.answersSend(now, now + 95000, 300),
+			K.answersSend(undefined, now, 0)
+		]));');
+
+	if (form_keeper_has_node()) {
+		pg_assert_same(array(true, true, false, false), $got, 'at once, after a slow server, a visit later on, a mark without a time');
+	}
 }

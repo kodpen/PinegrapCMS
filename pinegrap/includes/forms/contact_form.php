@@ -1548,7 +1548,7 @@ function pg_contact_form_sync_opt_in($contact_id, $email_address, $opt_in)
     $audit_address = pg_audit_fetch_by('contacts', 'email_address', $email_address);
     unset($audit_address[(int) $contact_id]);
 
-    db_q("UPDATE contacts SET opt_in = ?" . pg_contact_answered_sql() . " WHERE email_address = ?", array((string) $opt_in, (string) $email_address));
+    db_q("UPDATE contacts SET opt_in = ?" . pg_contact_answered_sql() . " WHERE " . pg_email_address_sql('email_address', $email_address), array((string) $opt_in));
 
     pg_audit_record_many('update', 'contacts', $audit_address);
 }
@@ -1634,8 +1634,8 @@ function pg_contact_bulk_set_opt_in($user, $contact_ids, $opt_in)
 
     foreach (pg_contact_bulk_opt_in_targets($contacts) as $contact) {
         $result = db_q(
-            "SELECT id, opt_in FROM contacts WHERE (id = ?) OR ((email_address = ?) AND (email_address != ''))",
-            array((string) $contact['id'], $contact['email_address'])) or output_error('Query failed.');
+            "SELECT id, opt_in FROM contacts WHERE (id = ?) OR ((" . pg_email_address_sql('email_address', $contact['email_address']) . ") AND (email_address != ''))",
+            array((string) $contact['id'])) or output_error('Query failed.');
 
         while ($row = mysqli_fetch_assoc($result)) {
             $before[(int) $row['id']] = $row['opt_in'];

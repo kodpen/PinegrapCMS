@@ -4,8 +4,9 @@
  *
  * The ways in an account keeps beside its password when somebody else gives
  * it another e-mail address: its sign-in providers, its passkeys and its
- * second step. The save of Edit User and POST /users/{id} name them; nothing
- * is removed until the button of the notice is pressed.
+ * second step. The save of Edit User, POST /users/{id} and the Workspace's
+ * change (includes/workspace/user_ways_in_line.php) name them; nothing is
+ * removed until the button of the notice is pressed.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -113,9 +114,10 @@ function pg_user_ways_in_account($user_id)
  * @param mixed  $editor_id the account that saved
  * @param string $old       the address before the save
  * @param string $new       the address saved
+ * @param bool   $before    said before the save, of an address it will change
  * @return string plain text
  */
-function pg_user_ways_in_text($user_id, $editor_id, $old, $new)
+function pg_user_ways_in_text($user_id, $editor_id, $old, $new, $before = false)
 {
     if (pg_user_is_own_account($user_id, $editor_id) || !pg_email_given($old, $new)) {
         return '';
@@ -129,7 +131,9 @@ function pg_user_ways_in_text($user_id, $editor_id, $old, $new)
     }
 
     return lang(array(
-        'string' => 'The e-mail address of {var:1} was changed, and the account keeps its other ways in: {var:2}.',
+        'string' => $before
+            ? 'The account {var:1} keeps its other ways in when its e-mail address changes: {var:2}.'
+            : 'The e-mail address of {var:1} was changed, and the account keeps its other ways in: {var:2}.',
         'vars'   => array((string) $account['user_username'], implode(', ', $names))));
 }
 

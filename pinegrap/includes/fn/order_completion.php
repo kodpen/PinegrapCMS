@@ -33,7 +33,7 @@ function pg_order_complete_columns()
     return array(
         'payment_method', 'erp_on_account', 'erp_account_id',
         'card_type', 'card_number', 'expiration_month', 'expiration_year', 'cardholder', 'card_verification_number',
-        'subtotal', 'discount', 'tax', 'shipping', 'gift_card_discount', 'surcharge', 'total',
+        'subtotal', 'discount', 'tax', 'prices_include_tax', 'shipping', 'gift_card_discount', 'surcharge', 'total',
         'payment_installment', 'installment_charges', 'commission', 'order_date', 'user_id', 'special_offer_code',
         'last_modified_timestamp', 'transaction_id', 'paid_at', 'authorization_code', 'tracking_code',
         'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'affiliate_code', 'ip_address',
@@ -1589,11 +1589,6 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
     // The event tickets the lines made, for the tickets mail.
     $tickets = 0;
 
-    // The stock each product was left with by the rows above, so a product
-    // that comes twice (two recipients) announces its second row from what
-    // the first one left, not from the stock read before the loop.
-    $stock_left = array();
-
     // The location the order takes its units from, stored on the order (0
     // and nothing written when the site keeps no stock per location).
     $stock_location_id = pg_stock_order_location_save($order_id);
@@ -1620,7 +1615,7 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
         $preorder_date = pg_preorder_line_store($product['order_item_id'] ?? 0, $product['product_id'], $preorder_today);
 
         // Stock and a calendar event's spots.
-        pg_order_complete_line_stock($product, $stock_left, $actor, $stock_location_id, $stock_ref, (string) ($order['stock_source'] ?? 'checkout'));
+        pg_order_complete_line_stock($product, $actor, $stock_location_id, $stock_ref, (string) ($order['stock_source'] ?? 'checkout'));
 
         // The units the line took are no longer held: kept until the end of
         // the completion they were counted twice (off the stock and as held)
@@ -2597,23 +2592,15 @@ function pg_order_folder_access_running_end($rights, $expiration_date)
  * (pg_product_stock_changed(): updated_since stamp, inventory.changed,
  * stock.low on the crossing, the marketplace queue).
  *
- * The first line of a product reads its stock again right before the
- * decrement (the line was read before the payment, and a sale or restock
- * made meanwhile would otherwise be the 'before' the stock.low crossing is
- * decided from); a later line of the same product (another recipient)
- * carries on from what the line above left, kept in $stock_left.
+ * What the line took and the stock it found come from the write itself
+ * (pg_stock_order_take()): the line was read before the payment, and a sale
+ * or restock made meanwhile, also in the same moment, is not counted from
+ * the old level. With stock per location the units come off the order's
+ * location only; the total and the out-of-stock flag follow from the rows.
  *
  * @param array  $line       an order line joined to its product: order_item_id,
  *                           product_id, product_name, short_description,
- *                           quantity, inventory, inventory_quantity
- * With stock per location the units come off the order's location only
- * (pg_stock_sale_take()); the total and the out-of-stock flag follow from
- * the rows.
- *
- * @param array  $line       an order line joined to its product: order_item_id,
- *                           product_id, product_name, short_description,
- *                           quantity, inventory, inventory_quantity
- * @param array  $stock_left product id => stock left, carried between lines
+ *                           quantity
  * @param string $actor      user name on the out-of-stock notification
  * @param int    $location_id the order's location, 0 without locations
  * @param string $ref        the order number, kept on the stock move
@@ -2621,7 +2608,7 @@ function pg_order_folder_access_running_end($rights, $expiration_date)
  *                           source the stock move and the announcement carry
  * @return void
  */
-function pg_order_complete_line_stock(array $line, array &$stock_left, $actor, $location_id = 0, $ref = '', $source = 'checkout')
+function pg_order_complete_line_stock(array $line, $actor, $location_id = 0, $ref = '', $source = 'checkout')
 {
     $product_id = $line['product_id'];
 
@@ -2629,54 +2616,19 @@ function pg_order_complete_line_stock(array $line, array &$stock_left, $actor, $
     // sold with (includes/fn/bundles.php); its own cached stock follows from
     // the refresh the components' announcements run.
     if (pg_bundle_sale_takes_components($product_id, $line['order_item_id'] ?? 0, pg_bundle_ids_among(array($product_id)))) {
-        pg_bundle_take_stock($line['order_item_id'], $product_id, $line['quantity'], $source, $stock_left, $location_id);
+        pg_bundle_take_stock($line['order_item_id'], $product_id, $line['quantity'], $source, $location_id);
         return;
     }
 
-    $inventory = $line['inventory'];
-    $inventory_quantity = $line['inventory_quantity'];
-
-    if (isset($stock_left[$product_id])) {
-        $inventory = 1;
-        $inventory_quantity = $stock_left[$product_id];
-    } else {
-        $stock_now = db_item("SELECT inventory, inventory_quantity FROM products WHERE id = '" . (int) $product_id . "' LIMIT 1");
-
-        if ($stock_now) {
-            $inventory = $stock_now['inventory'];
-            $inventory_quantity = $stock_now['inventory_quantity'];
-        }
-    }
+    $take = pg_stock_order_take($product_id, $line['quantity'], $location_id, $source, $ref);
 
     // The line keeps what its sale took (stock_taken), so a cancel puts back
     // only that. An untracked product took nothing and records 0, so a
     // cancel after tracking is switched on puts nothing back; NULL is left
     // for lines from before the column.
-    if ($inventory != 1) {
-        pg_stock_taken_record('order_items', (int) ($line['order_item_id'] ?? 0), 0);
-        return;
-    }
+    pg_stock_taken_record('order_items', (int) ($line['order_item_id'] ?? 0), $take['taken']);
 
-    $order_item_id = (int) ($line['order_item_id'] ?? 0);
-
-    if ($inventory_quantity <= 0) {
-        pg_stock_taken_record('order_items', $order_item_id, 0);
-        return;
-    }
-
-    $sale = pg_stock_sale_take($product_id, $line['quantity'], $location_id, $source, $ref);
-
-    if ($sale === null) {
-        db_q("UPDATE products SET inventory_quantity = (inventory_quantity - ?) WHERE id = ?",
-            array((string) $line['quantity'], (string) $product_id)) or output_error('Query failed.');
-    }
-
-    // Without locations the unsigned column stops at 0, so the sale took at
-    // most what was there; with them, what the location gave.
-    pg_stock_taken_record('order_items', $order_item_id, pg_stock_taken_of($inventory_quantity, $line['quantity'], ($sale === null) ? null : $sale['taken']));
-
-    if (($sale !== null) && ($sale['taken'] === 0)) {
-        // The location has none left: nothing is taken from another one.
+    if ($take['taken'] === 0) {
         return;
     }
 
@@ -2707,12 +2659,12 @@ function pg_order_complete_line_stock(array $line, array &$stock_left, $actor, $
     // Queued, not sent: a completion never waits on somebody else's server.
     // The stock left is read back, because the decrement happened in the
     // UPDATE.
-    $stock_left[$product_id] = pg_product_stock_changed(
+    pg_product_stock_changed(
         $product_id,
-        (int) $inventory_quantity,
+        $take['before'],
         null,
         $source,
-        ($sale === null) ? null : $sale['location']);
+        $take['location']);
 }
 
 /**
@@ -3439,9 +3391,11 @@ function pg_order_item_quantity_refusal($order_item_id, $quantity, $reader = '')
         return '';
     }
 
+    // The counter sells from its own stock, not what one web order can take.
+    $stock = ($reader === 'staff') ? 'products.inventory_quantity' : pg_stock_web_sql('products');
     $product = db_item(
         "SELECT products.name, products.short_description, products.gift_card, products.form, products.form_quantity_type,
-            products.selection_type, products.maximum_quantity, products.inventory, products.inventory_quantity, products.backorder
+            products.selection_type, products.maximum_quantity, products.inventory, " . $stock . " AS inventory_quantity, products.backorder
         FROM order_items
         JOIN products ON products.id = order_items.product_id
         WHERE order_items.id = '" . e($order_item_id) . "'");
@@ -4035,7 +3989,8 @@ function pg_order_line_fill_field_values($content, array $variable_fields, $prod
  * the line's "where" value (variables filled from the order and the unit's
  * product form), and writes the product's update fields into it. A field
  * whose value is ^^quantity^^ adds the line's quantity to a number already
- * there.
+ * there. The record was submitted before, so nothing is announced and no
+ * campaign starts.
  *
  * @param array      $line            product_id, quantity, submit_form_update,
  *                                    submit_form_update_where_field, _where_value,
@@ -4323,11 +4278,12 @@ function pg_order_form_admin_addresses(array $option_addresses, $to)
  * product's custom form page with the product's create fields (variables
  * filled from the order and the unit's product form), then sends the page's
  * submitter e-mail (to the billing address and the watcher) and
- * administrator e-mail, and starts the page's custom_form_submitted
- * campaigns. Its tracking and affiliate codes, referrer and IP address come
+ * administrator e-mail, starts the page's custom_form_submitted campaigns
+ * and announces form.submitted. Its tracking and affiliate codes, referrer and IP address come
  * from the order row, so the visitor's request is not needed.
  *
- * @param array      $line            product_id, submit_form_custom_form_page_id
+ * @param array      $line            product_id, submit_form_custom_form_page_id,
+ *                                    order_item_id
  * @param array      $order           id, user_id, contact_id, billing_email_address
  * @param array      $variable_fields pg_order_line_variable_fields()
  * @param array|null $product_form    the unit's product form fields, null for none
@@ -4371,7 +4327,8 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
 
     $billing_email_address = $order['billing_email_address'];
 
-    $query = pg_order_form_insert_query($page_id, $order['user_id'], $order['contact_id'], generate_form_reference_code(), pg_order_form_origin($order['id']));
+    $reference_code = (string) generate_form_reference_code();
+    $query = pg_order_form_insert_query($page_id, $order['user_id'], $order['contact_id'], $reference_code, pg_order_form_origin($order['id']));
     db_q($query['sql'], $query['params']) or output_error('Query failed.');
 
     $submitted_form_id = mysqli_insert_id(db::$con);
@@ -4558,6 +4515,20 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
         'action' => 'custom_form_submitted',
         'action_item_id' => $page_id,
         'contact_id' => $order['contact_id']));
+
+    // Announced as a sent form is (custom_form.php), once for the record
+    // made: a flow, a webhook or a satisfaction survey waiting for the form
+    // hears of it, and source lets them leave an order's records out.
+    pg_announce('form.submitted', array(
+        'id'             => (int) $submitted_form_id,
+        'form_id'        => $page_id,
+        'form_name'      => (string) $custom_form_page['form_name'],
+        'reference_code' => $reference_code,
+        'contact_id'     => ((int) $order['contact_id'] > 0) ? (int) $order['contact_id'] : null,
+        'source'         => 'order',
+        'order_id'       => (int) $order['id'],
+        'order_item_id'  => (int) ($line['order_item_id'] ?? 0),
+    ));
 
     return (int) $submitted_form_id;
 }
@@ -5437,10 +5408,10 @@ function pg_order_complete_abandoned_campaigns($order_id, $contact_id, $billing_
                 OR
                 (
                     (email_recipients.contact_id = ?)
-                    OR (email_recipients.email_address = ?)
+                    OR (" . pg_email_address_sql('email_recipients.email_address', $billing_email_address) . ")
                 )
             )",
-        array((string) $order_id, (string) $contact_id, (string) $billing_email_address)) or output_error('Query failed.');
+        array((string) $order_id, (string) $contact_id)) or output_error('Query failed.');
 }
 
 /**

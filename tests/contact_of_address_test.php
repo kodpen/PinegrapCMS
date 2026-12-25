@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/email_sql.php');
+
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // The function's own code with a db_value() that keeps the query and answers
@@ -48,7 +50,7 @@ function test_contact_of_address_takes_the_oldest()
 	}
 
 	pg_assert_same(12, contact_of_address_test_call(" o'neil@example.com ", '12'));
-	pg_assert_same(array("SELECT id FROM contacts WHERE email_address = 'o\\'neil@example.com' ORDER BY id LIMIT 1"), $GLOBALS['pg_contact_of_address_queries']);
+	pg_assert_same(array("SELECT id FROM contacts WHERE email_address = 'o\\'neil@example.com' ORDER BY id LIMIT 1"), pg_test_email_sql_plain($GLOBALS['pg_contact_of_address_queries']));
 	pg_assert_same(0, contact_of_address_test_call('nobody@example.com', null), 'no contact');
 	pg_assert_same(0, contact_of_address_test_call('nobody@example.com', false), 'a failed query');
 }

@@ -10,7 +10,7 @@ description: Sign in with Google, Microsoft and Apple: the flow, how an account 
 ## How is an account matched?
 - By the identity (`user_identities`), else by the verified e-mail of an account that has no identity at that provider yet (it is tied then), else an account is opened where the screen allows it (`create` on registration, `membership` hands over to the membership form, `none` on every login screen). On that membership hand-over the address counts as proven, and the password asked for after the link is optional ([[membership-by-member-number]]).
 - An e-mail the provider does not vouch for never matches. An account whose address matches but is tied to another person at the provider is neither taken over nor opened a second time.
-- Only the very address (letter case aside) ties; a look-alike is refused: [[social-sign-in-address-match]].
+- Only the very address (letter case aside) ties; one written with an accent is another person: [[social-sign-in-address-match]].
 - A tie by address reads `user_email_verified_at`: a member account whose address was not proven before loses its password, pending link and other sessions and signs in with the provider from then on; staff keep everything; both are stamped as proven: [[account-email-proven]].
 - An account opened by the sign-in (`pg_signin_create_member()`) sends the operator's notice to the Registration e-mail address (Settings › Security) once it is signed in, through `pg_member_registration_notice()`, the sign-up form's own; before #13210 such accounts were never announced there.
 - A provider account whose address differs from the account's is tied by connecting it while signed in ("Connect with ...", [[social-sign-in-connect]]); signing in with it before that is refused.

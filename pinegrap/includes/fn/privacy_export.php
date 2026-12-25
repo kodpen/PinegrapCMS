@@ -790,22 +790,9 @@ function pg_privacy_export_pdf($html, $paper = 'A4')
         return false;
     }
 
-    $cache_directory = PG_FUNCTIONS_DIR . '/data/cache/dompdf';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pdf_options.php');
 
-    if (!is_dir($cache_directory)) {
-        @mkdir($cache_directory, 0755, true);
-    }
-
-    $options = new \Dompdf\Options();
-    $options->setIsRemoteEnabled(false);
-    $options->setIsPhpEnabled(false);
-    $options->setDefaultFont('DejaVu Sans');
-    $options->setChroot(PG_FUNCTIONS_DIR);
-    $options->setFontCache($cache_directory);
-    $options->setTempDir($cache_directory);
-    $options->setLogOutputFile('');
-
-    $dompdf = new \Dompdf\Dompdf($options);
+    $dompdf = new \Dompdf\Dompdf(pg_pdf_options($html, $hold));
     pg_pdf_rtl_prepare($dompdf, $html);
     $dompdf->loadHtml(pg_pdf_drawable_text($html), 'UTF-8');
     $dompdf->setPaper($paper, 'portrait');
@@ -820,10 +807,11 @@ function pg_privacy_export_pdf($html, $paper = 'A4')
  *
  * @param array $input  any of email, user_id, contact_id, and who is meant
  *                      when several people share the address: people (ticked
- *                      keys), address_only
+ *                      keys), address_only, number_only
  * @return array  person (emails, user_ids, contact_ids), users and contacts
  *                (rows keyed by id); with a shared address also people,
- *                choose and meant (pg_privacy_people_narrow())
+ *                choose and meant (pg_privacy_people_narrow()); with a shared
+ *                number also number (pg_privacy_people_with_numbers())
  */
 function pg_privacy_export_find(array $input)
 {
@@ -868,8 +856,10 @@ function pg_privacy_export_find(array $input)
 
     // Everybody who has one of the addresses, also when the person was opened
     // by id: with different names among them, or once an erasure has found
-    // the address shared, staff tick who is meant.
+    // the address shared, staff tick who is meant. A shared phone number is
+    // asked about by itself.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_numbers.php');
     pg_privacy_address_left(null, array(), true);
     pg_privacy_address_left_by(null, true);
     $where = _pg_privacy_export_in('email_address', $found['person']['emails']);
@@ -881,7 +871,7 @@ function pg_privacy_export_find(array $input)
     $kept = pg_privacy_address_kept($found['person']['emails']);
 
     if (($kept === null) && !pg_privacy_people_shared($contacts)) {
-        return $found;
+        return pg_privacy_people_with_numbers($found, $input);
     }
 
     $users += _pg_privacy_export_users(_pg_privacy_export_any(array(
@@ -889,7 +879,23 @@ function pg_privacy_export_find(array $input)
         _pg_privacy_export_in('user_email', $found['person']['emails']),
     )));
 
-    return pg_privacy_people_narrow(array('person' => $found['person'], 'users' => $users, 'contacts' => $contacts), pg_privacy_export_seed($input), $input, $kept);
+    return pg_privacy_people_with_numbers(pg_privacy_people_narrow(array('person' => $found['person'], 'users' => $users, 'contacts' => $contacts), pg_privacy_export_seed($input), $input, $kept), $input);
+}
+
+/**
+ * The query of the order lines, as they are stored. A line whose access waits
+ * for its order's payment has a mark in access_from, not a day: null is
+ * written for it. The second column of that name replaces the first in the row.
+ *
+ * @param string $where  condition on order_items
+ * @param bool   $access the column access_from is there
+ * @return string
+ */
+function _pg_privacy_export_order_items_sql($where, $access)
+{
+    return "SELECT order_items.*"
+        . ($access ? ", CASE WHEN " . pg_order_paid_access_waits_sql() . " THEN NULL ELSE order_items.access_from END AS access_from" : '') . "
+        FROM order_items WHERE " . $where . " ORDER BY order_id, id";
 }
 
 /**
@@ -1002,7 +1008,7 @@ function pg_privacy_export_collect(array $found)
         }
     }
 
-    $sections['order_items'] = _pg_privacy_export_select("SELECT * FROM order_items WHERE " . _pg_privacy_export_in('order_id', $order_ids) . " ORDER BY order_id, id", $order_ids);
+    $sections['order_items'] = _pg_privacy_export_select(_pg_privacy_export_order_items_sql(_pg_privacy_export_in('order_id', $order_ids), pg_schema_has('order_items', 'access_from')), $order_ids);
 
     // What a gift card line says: who it is from, its message and where it
     // goes, also before a card is issued from it.
@@ -1357,23 +1363,19 @@ function pg_privacy_export_collect(array $found)
 
     // The person's own mobile numbers, as the erasure takes them: not an
     // address book's or a shipment's, which may be a recipient's, whose
-    // messages are theirs. One that somebody not meant has too is no more
-    // than a shared address.
+    // messages are theirs. A shared one goes by its own tick.
     $phones = pg_privacy_export_phones(array_merge($contacts, isset($sections['orders']) ? $sections['orders']['rows'] : array()));
 
-    if (is_array($meant)) {
-        $meant['own'] = array_merge($meant['own'], pg_privacy_people_own($phones, $meant['others_phones']));
-    }
+    $number_meant = pg_privacy_number_meant($found, $phones);
 
     // Satisfaction survey answers, by the contact or by the hash of an
     // address or number the survey went to, with the survey's name. The
     // link's hash, the person hash and the staff following it up are left
     // out; a score is given only once answered (pg_feedback_export_row()).
     if (pg_schema_has('feedback_responses', 'person_hash')) {
-        $feedback_hashes = pg_feedback_person_hashes(array_merge($emails, $phones));
         $feedback_where = _pg_privacy_export_any(array(
             _pg_privacy_export_in('r.contact_id', $contact_ids),
-            pg_privacy_address_where('feedback_responses', 'person_hash', $feedback_hashes, is_array($meant) ? array('own' => pg_feedback_person_hashes($meant['own'])) + $meant : null, 'r.'),
+            pg_privacy_feedback_where($emails, $phones, $meant, $number_meant, 'r.'),
         ));
 
         $sections['feedback'] = _pg_privacy_export_select(
@@ -1413,7 +1415,7 @@ function pg_privacy_export_collect(array $found)
         $queue_where = _pg_privacy_export_any(array(
             _pg_privacy_export_in('t.contact_id', $contact_ids),
             pg_privacy_address_where('waiting_tickets', 'email', $emails, $meant, 't.'),
-            pg_privacy_address_where('waiting_tickets', 'phone', $phones, $meant, 't.'),
+            pg_privacy_address_where('waiting_tickets', 'phone', $phones, $number_meant, 't.'),
         ));
 
         $sections['queue'] = _pg_privacy_export_select(
@@ -1518,7 +1520,7 @@ function pg_privacy_export_collect(array $found)
     }
 
     if (pg_schema_has('sms_outbox', 'recipient')) {
-        $sms_where = _pg_privacy_export_any(array(pg_privacy_address_where('sms_outbox', 'recipient', $phones, $meant), _pg_privacy_export_in('id', $erase_scope['booking_sms_ids'])));
+        $sms_where = _pg_privacy_export_any(array(pg_privacy_address_where('sms_outbox', 'recipient', $phones, $number_meant), _pg_privacy_export_in('id', $erase_scope['booking_sms_ids'])));
         $sections['sms'] = _pg_privacy_export_select("SELECT id, created_at, send_after, status, attempts, sent_at, kind, recipient, body, reference FROM sms_outbox WHERE " . $sms_where . " ORDER BY id", ($sms_where !== '') ? array(1) : array());
     }
 
@@ -1527,12 +1529,12 @@ function pg_privacy_export_collect(array $found)
     // read: it can carry an offer's key code, and the template's name says
     // what was sent.
     if (pg_schema_has('whatsapp_outbox', 'recipient')) {
-        $whatsapp_where = _pg_privacy_export_any(array(pg_privacy_address_where('whatsapp_outbox', 'recipient', $phones, $meant), _pg_privacy_export_in('contact_id', $contact_ids)));
+        $whatsapp_where = _pg_privacy_export_any(array(pg_privacy_address_where('whatsapp_outbox', 'recipient', $phones, $number_meant), _pg_privacy_export_in('contact_id', $contact_ids)));
         $sections['whatsapp'] = _pg_privacy_export_select("SELECT id, created_at, send_after, status, attempts, sent_at, kind, recipient, reference, contact_id, template_name, template_language, category, delivery, delivered_at, read_at FROM whatsapp_outbox WHERE " . $whatsapp_where . " ORDER BY id", ($whatsapp_where !== '') ? array(1) : array());
     }
 
     if (pg_schema_has('whatsapp_inbox', 'from_number')) {
-        $whatsapp_where = _pg_privacy_export_any(array(pg_privacy_address_where('whatsapp_inbox', 'from_number', $phones, $meant), _pg_privacy_export_in('contact_id', $contact_ids)));
+        $whatsapp_where = _pg_privacy_export_any(array(pg_privacy_address_where('whatsapp_inbox', 'from_number', $phones, $number_meant), _pg_privacy_export_in('contact_id', $contact_ids)));
         $sections['whatsapp_received'] = _pg_privacy_export_select("SELECT id, received_at, from_number, profile_name, contact_id, type, body, media_mime FROM whatsapp_inbox WHERE " . $whatsapp_where . " ORDER BY id", ($whatsapp_where !== '') ? array(1) : array());
     }
 
@@ -2180,7 +2182,8 @@ function _pg_privacy_export_column(array $rows, $column)
 
 /**
  * "column IN (…)" for some ids or texts; '' when there is none. Ids are
- * written as integers, texts escaped and quoted.
+ * written as integers, texts escaped and quoted, e-mail addresses compared
+ * exactly and in every spelling (pg_email_addresses_sql()).
  *
  * @param string $column  a trusted column name, optionally with its alias
  * @param array  $values
@@ -2189,12 +2192,18 @@ function _pg_privacy_export_column(array $rows, $column)
 function _pg_privacy_export_in($column, array $values)
 {
     $list = array();
+    $addresses = array();
 
     foreach ($values as $value) {
+        if (is_string($value) && (preg_match('/^[^\s@]+@[^\s@]+$/D', $value) === 1)) {
+            $addresses[] = $value;
+            continue;
+        }
+
         $list[] = is_int($value) ? (string) $value : "'" . e((string) $value) . "'";
     }
 
-    if (!$list) {
+    if (!$list && !$addresses) {
         return '';
     }
 
@@ -2202,7 +2211,15 @@ function _pg_privacy_export_in($column, array $values)
         return '`' . str_replace('`', '', $part) . '`';
     }, explode('.', (string) $column)));
 
-    return $column . ' IN (' . implode(', ', array_unique($list)) . ')';
+    $plain = $column . ' IN (' . implode(', ', array_unique($list)) . ')';
+
+    if (!$addresses) {
+        return $plain;
+    }
+
+    $exact = pg_email_addresses_sql($column, $addresses);
+
+    return $list ? '(' . $plain . ' OR ' . $exact . ')' : $exact;
 }
 
 /**

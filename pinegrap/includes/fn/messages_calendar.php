@@ -223,7 +223,7 @@ function pg_messages_calendar_chip_html($entry, $time)
 {
     $kinds = pg_messages_calendar_kinds();
     $kind = $kinds[$entry['kind']] ?? $kinds['campaign'];
-    $clock = date('H:i', (int) $entry['at']);
+    $clock = pg_short_time_text((int) $entry['at'], 'time');
     $title = lang($kind['label']) . ' · ' . $clock . ' · ' . $entry['title'];
     $mark = '';
 
@@ -273,7 +273,7 @@ function pg_messages_calendar_grid_html($view, $days, $buckets, $self)
                 $chips .= pg_messages_calendar_chip_html($entry, true);
             }
 
-            $html .= '<div class="pg-sendcal-hour"><div class="pg-sendcal-hour-label pg-text-meta">' . h($hour . ':00') . '</div>' . $chips . '</div>';
+            $html .= '<div class="pg-sendcal-hour"><div class="pg-sendcal-hour-label pg-text-meta">' . h(pg_form_output_time($hour . ':00')) . '</div>' . $chips . '</div>';
         }
 
         return $html;

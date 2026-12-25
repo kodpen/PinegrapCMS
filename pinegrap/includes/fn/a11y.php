@@ -1458,7 +1458,7 @@ function pg_a11y_measured_note($source)
 {
     $time = pg_a11y_measured_time($source);
 
-    return $time ? lang(array('string' => 'Measured in the editor, {var:1}', 'vars' => array(date('Y-m-d H:i', $time)))) : '';
+    return $time ? lang(array('string' => 'Measured in the editor, {var:1}', 'vars' => array(date('Y-m-d ' . pg_time_format_code(), $time)))) : '';
 }
 
 /**
@@ -1494,7 +1494,7 @@ function pg_a11y_report_html($summary, $rows, $pages, $last_run, $site, $checked
         . '.muted{color:#6c757d}.ok{color:#146c43}.fail{color:#b02a37}</style></head><body>'
         . '<h1>' . h(lang('Accessibility report')) . '</h1>'
         . '<p>' . h($site) . ' · ' . h(pg_a11y_pages_checked_text(($checked === null) ? $pages : $checked, $pages)) . ' · '
-        . h($last_run ? lang(array('string' => 'last full check {var:1}', 'vars' => array(date('Y-m-d H:i', $last_run)))) : lang('no full check has finished yet')) . '</p>'
+        . h($last_run ? lang(array('string' => 'last full check {var:1}', 'vars' => array(date('Y-m-d ' . pg_time_format_code(), $last_run)))) : lang('no full check has finished yet')) . '</p>'
         . '<p class="muted">' . h(lang('The checks read the published markup of each page against WCAG 2.2. They cover only what can be checked automatically; every criterion still needs a person to review the rest.')) . ' '
         . h(lang('Contrast and target size are also measured in the Page Design Studio when a page is saved; those findings say so and when.')) . '</p>'
         . '<h2>' . h(lang('Checklist')) . '</h2><table><tr><th style="width:28%">' . h(lang('Criterion')) . '</th><th style="width:9%">' . h(lang('Level')) . '</th><th style="width:40%">' . h(lang('Automatic check')) . '</th><th style="width:23%">' . h(lang('Result')) . '</th></tr>';

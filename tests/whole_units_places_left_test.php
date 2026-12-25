@@ -88,11 +88,11 @@ function test_whole_units_left_cart_and_charge_agree()
 	pg_assert_same(90000, $totals['gift_card_discount']);
 
 	$submit = pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
-	pg_assert_contains('pg_gift_card_lines_part($charged_lines, $discount, $money_step)', $submit);
+	pg_assert_contains('pg_gift_card_lines_part($charged_lines, $discount, $money_step, $include_tax)', $submit);
 	$widgets = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
-	pg_assert_contains("pg_gift_card_lines_part(\$charged['charged'], \$charged['discount'], \$step)", $widgets);
-	pg_assert_contains('pg_gift_card_lines_part($charged, $discount, $step)', $widgets);
-	pg_assert_contains('pg_gift_card_lines_part(pg_order_discount_order_lines($lines, $order_id), $discount, pg_order_money_step($order_id))', $widgets);
+	pg_assert_contains("pg_gift_card_lines_part(\$charged['charged'], \$charged['discount'], \$step, \$include)", $widgets);
+	pg_assert_contains('pg_gift_card_lines_part($charged, $discount, $step, $include)', $widgets);
+	pg_assert_contains('pg_gift_card_lines_part(pg_order_discount_order_lines($lines, $order_id), $discount, pg_order_money_step($order_id), pg_order_include_tax($order_id))', $widgets);
 }
 
 // The bank's charge on an order in whole units is taken as quoted; a kuruş

@@ -22,8 +22,8 @@ if (!pg_cron_is_background_run()) {
 
 // This feature can take a long time to run for a large site,
 // so increase the allowed execution time for the PHP script.
-ini_set('max_execution_time', 0);
-ini_set('memory_limit', '-1');
+pg_ini_set('max_execution_time', 0);
+pg_ini_set('memory_limit', '-1');
 
 // Scheduled-task health: recorded here rather than at the end, because the
 // backup routine returns from inside its own success branch and the end of
