@@ -14,7 +14,7 @@ module: drawing_3d
 - A 403 `drawing_off` of any call turns `enabled` off; the next day's status can turn it on. A state kept for another licence key counts as none (a short sum of the key tells it).
 
 ## Which functions does a caller use?
-- `pg_drawing_3d_order($kind, $scene, $more, $wait, $context)`, `_read($id, $wait, $context)`, `_stop($id, $context)`, `_file($id, $file, $context)` (an entry of `result->files`), `_catalogue($context)`, `_thing($name, 'things'|'examples', $context)`, `_kept($id, $context)` (asks nobody).
+- `pg_drawing_3d_order($kind, $scene, $more, $wait, $context)`, `_read($id, $wait, $context)`, `_stop($id, $context)`, `_file($id, $file, $context)` (an entry of `result->files`), `_catalogue($context)`, `_thing($name, 'things'|'examples', $context)`, `_things($names, $context)` (name => bytes, side by side), `_kept($id, $context)` (asks nobody).
 - Each answers `result`, `wait`, `body` (objects), `fault`; an order and a read `id`, a file and a thing `bytes`.
 - `result`: `running`, `done`, `refused` (`body->reason`), `failed`, `stopped`, `ok`, `off`, `missing`, `used` (the day's number), `busy`, `away`, `down`.
 - `$scene` and `change` are JSON text or objects decoded without `true`: an array is taken for no recipe, as an empty `{}` would go out as `[]`.
