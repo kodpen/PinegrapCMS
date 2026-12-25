@@ -1016,9 +1016,14 @@
         return label('locale', 'en');
     }
 
-    // Monday first where the screen's picker options say so (Turkish), else
-    // Sunday as the jQuery UI picker had it.
+    // The day the site's settings on the tag of pg_datetime.js name, else the
+    // screen's picker options; without either Monday in Turkish and Sunday in
+    // any other language.
     function firstWeekday(lang) {
+        var own = (window.pgDateTime && window.pgDateTime.firstDay) ? window.pgDateTime.firstDay() : null;
+        if (own !== null) {
+            return own;
+        }
         var o = window.datetimepicker_options;
         if (o && o.firstDay !== undefined) {
             return +o.firstDay || 0;
