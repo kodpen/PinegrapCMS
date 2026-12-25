@@ -283,6 +283,24 @@ function test_calendar_event_changed_flow_wait_moves_with_the_event()
 	pg_assert_same(null, pg_calendar_event_flow_wait_moved($box, array('end_at' => $start), $now), 'only the end moved: a wait for the start stays');
 }
 
+// A wait "a day after the end": the event made longer, shorter or moved.
+function test_calendar_event_changed_flow_wait_after_the_end()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_runs.php');
+
+	$box = array('mode' => 'until', 'side' => 'after', 'at' => '{{trigger.end_at}}', 'amount' => 1, 'unit' => 'days', 'time' => '', 'passed' => 'end');
+	$now = mktime(12, 0, 0, 5, 4, 2026);
+	$moved = function ($end, $change = array()) use ($box, $now) {
+		return pg_calendar_event_flow_wait_moved($change + $box, array('end_at' => $end), $now);
+	};
+
+	pg_assert_same(mktime(19, 0, 0, 5, 16, 2026), $moved(mktime(19, 0, 0, 5, 15, 2026)), 'a day after the new end');
+	pg_assert_same(mktime(10, 0, 0, 5, 17, 2026), $moved(mktime(19, 0, 0, 5, 15, 2026), array('time' => '10:00')), 'on to its time of day');
+	pg_assert_same(mktime(18, 0, 0, 5, 4, 2026), $moved(mktime(18, 0, 0, 5, 3, 2026)), 'over since yesterday evening: the rest of the day');
+	pg_assert_same($now, $moved(mktime(9, 0, 0, 5, 3, 2026)), 'made shorter, its moment has passed: at once');
+	pg_assert_same(null, $moved(mktime(9, 0, 0, 5, 3, 2026), array('amount' => 0)), 'at the end itself: left alone, as on the other side');
+}
+
 function test_calendar_event_changed_flow_boxes_ask_whether_the_reservation_stands()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_mail_person.php');
