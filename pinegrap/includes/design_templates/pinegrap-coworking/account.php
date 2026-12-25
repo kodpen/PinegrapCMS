@@ -448,6 +448,8 @@ $account_widgets = array(
                         $el('div', 'mb-4', lang('Subscriptions'), array(
                             $el('div', '', lang('Subscription List'), array(), array('_bindings' => array('section' => 'subscriptions'))),
                         ), $show_when('has_subscriptions')),
+                        $heading('h2', lang('My Tickets'), 'h5 fw-semibold mb-3', $show_when('has_tickets')),
+                        $el('div', 'mb-4', lang('My Tickets'), array(), array('_bindings' => array('section' => 'tickets'))),
                         $heading('h2', lang('My Orders'), 'h5 fw-semibold mb-3', $show_when('has_orders')),
                         $el('div', '', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),
                     ), '', '8'),

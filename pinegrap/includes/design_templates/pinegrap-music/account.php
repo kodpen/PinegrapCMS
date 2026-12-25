@@ -416,6 +416,8 @@ $account_widgets = array(
                                 $link(lang('Tour Dates'), '{{page:tour}}', 'btn btn-primary px-4'),
                                 $link(lang('Discography'), '{{page:discography}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
+                        $heading('h2', lang('My Tickets'), 'h5 fw-semibold mb-3', $show_when('has_tickets')),
+                        $el('div', 'mb-4', lang('My Tickets'), array(), array('_bindings' => array('section' => 'tickets'))),
                         $heading('h2', lang('My Orders'), 'h5 fw-semibold mb-3', $show_when('has_orders')),
                         $el('div', '', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),
                     ), '', '8'),
