@@ -205,13 +205,21 @@ foreach ($items as $item) {
         }
     }
 
+    // Sentences, under the product's name: the figures' columns are too narrow
+    // for them on a phone.
+    $notes = ($skip !== '') ? '<div class="pg-text-2 fg-warning">' . h(erp_stock_count_line_skip_text($skip)) . '</div>' : '';
+
+    foreach (array_filter(array($places, $note, $waiting_note), 'strlen') as $text) {
+        $notes .= '<div class="pg-text-2 fg-secondary">' . h($text) . '</div>';
+    }
+
     $value = erp_stock_count_value($costs[(int) $item['product_id']] ?? null, $diff, BASE_CURRENCY_CODE);
     $value_lines[] = array('diff' => $diff, 'value' => $value);
 
     $output_rows .= '
         <tr>
-            <td class="text-wrap text-break" style="max-width:14rem">' . h($name) . ((trim((string) $item['product_sku']) !== '' && trim((string) $item['product_sku']) !== trim($name)) ? '<div class="pg-text-2 font-monospace">' . h((string) $item['product_sku']) . '</div>' : '') . '</td>
-            <td class="text-end" data-sort="' . $system . '">' . h(erp_quantity_text($system)) . (($skip !== '') ? '<div class="pg-text-2 fg-warning">' . h(erp_stock_count_line_skip_text($skip)) . '</div>' : '') . (($places !== '') ? '<div class="pg-text-2 fg-secondary">' . h($places) . '</div>' : '') . (($note !== '') ? '<div class="pg-text-2 fg-secondary">' . h($note) . '</div>' : '') . (($waiting_note !== '') ? '<div class="pg-text-2 fg-secondary">' . h($waiting_note) . '</div>' : '') . '</td>
+            <td class="text-wrap text-break">' . h($name) . ((trim((string) $item['product_sku']) !== '' && trim((string) $item['product_sku']) !== trim($name)) ? '<div class="pg-text-2 font-monospace">' . h((string) $item['product_sku']) . '</div>' : '') . $notes . '</td>
+            <td class="text-end" data-sort="' . $system . '">' . h(erp_quantity_text($system)) . '</td>
             <td style="width:6rem" data-sort="' . (int) $item['counted'] . '">' . ($open
                 ? '<input type="text" class="form-control form-control-sm text-end" name="counted[' . (int) $item['product_id'] . ']" value="' . (int) $item['counted'] . '" inputmode="numeric" maxlength="7" aria-label="' . h(lang('Counted')) . '" />'
                     . '<input type="hidden" name="counted_shown[' . (int) $item['product_id'] . ']" value="' . (int) $item['counted'] . '" />'
@@ -232,8 +240,8 @@ foreach ($gone as $item) {
     $value_lines[] = array('diff' => $row['diff'], 'value' => $value);
     $output_rows .= '
         <tr>
-            <td class="text-wrap text-break fg-secondary" style="max-width:14rem">' . h($row['name']) . '</td>
-            <td class="text-end" data-sort="' . (int) $row['system'] . '">' . (($row['system'] === null) ? '&ndash;' : h(erp_quantity_text($row['system']))) . (($row['note'] !== '') ? '<div class="pg-text-2 fg-secondary">' . h($row['note']) . '</div>' : '') . '</td>
+            <td class="text-wrap text-break fg-secondary">' . h($row['name']) . (($row['note'] !== '') ? '<div class="pg-text-2">' . h($row['note']) . '</div>' : '') . '</td>
+            <td class="text-end" data-sort="' . (int) $row['system'] . '">' . (($row['system'] === null) ? '&ndash;' : h(erp_quantity_text($row['system']))) . '</td>
             <td style="width:6rem" data-sort="' . $row['counted'] . '"><span class="d-block text-end">' . h(erp_quantity_text($row['counted'])) . '</span></td>
             <td class="text-end fw-semibold ' . (($row['diff'] < 0) ? 'fg-danger' : (($row['diff'] > 0) ? 'fg-success' : 'fg-secondary')) . '" data-sort="' . $row['diff'] . '">' . ($applied ? (($row['diff'] > 0) ? '+' : '') . h(erp_quantity_text($row['diff'])) : '&ndash;') . '</td>
             ' . erp_stock_count_value_cell($row['diff'], $value) . '
@@ -324,7 +332,7 @@ pg_page_shell([
                 ' . get_token_field() . '
                 <input type="hidden" name="id" value="' . $count_id . '" />
                     <div class="card-body p-0 table-responsive">
-                        <table class="table table-hover align-middle mb-0" data-pg-sort>
+                        <table class="table erp-list-table erp-count-table table-hover align-middle mb-0" data-pg-sort>
                             <thead>
                                 <tr>
                                     <th>' . lang('Product') . '</th>

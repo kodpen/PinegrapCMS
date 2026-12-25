@@ -7555,6 +7555,33 @@ body.pg-code-field-open {
   .erp-list-table.erp-audit-table > tbody > tr:last-child { border-bottom: 0; }
   .erp-list-table.erp-audit-table > tbody > tr > td { display: block; height: auto; min-width: 0; padding: 2px 0; border-bottom: 0; }
 }
+/* The lines of a stock count on a phone: the product and the sentences about
+   it over the whole width, its four figures on one row under them. The
+   headings take the same grid, so they stand over their figures and sort. */
+@media (max-width: 575.98px) {
+  .erp-list-table.erp-count-table > :is(thead, tbody) > tr:not([data-pg-sort-fixed]) {
+    display: grid;
+    grid-template-columns: 3fr 4fr 3fr 5fr;
+    align-items: center;
+    column-gap: 8px;
+    padding: 8px;
+    border-bottom: 1px solid var(--pg-border-color-translucent);
+  }
+  .erp-list-table.erp-count-table > tbody > tr:last-child {
+    border-bottom: 0;
+  }
+  .erp-list-table.erp-count-table > :is(thead, tbody) > tr:not([data-pg-sort-fixed]) > * {
+    width: auto !important;
+    min-width: 0;
+    height: auto;
+    padding: 4px 0;
+    border-bottom: 0;
+    box-shadow: none;
+  }
+  .erp-list-table.erp-count-table > :is(thead, tbody) > tr > :first-child {
+    grid-column: 1 / -1;
+  }
+}
 
 /* An ERP statement on paper: Edit Account and Edit Till print their
    movements alone, under a head the screen does not show
