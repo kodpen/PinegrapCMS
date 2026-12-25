@@ -61,3 +61,22 @@ function test_order_proof_panel_door()
 	// Until a mail goes out the screen may not say that one did.
 	pg_assert_same(false, pg_order_proof_tell_buyer(array('id' => 1)));
 }
+
+function test_order_proof_panel_file_is_an_attachment()
+{
+	$body = function ($path, $function) {
+		preg_match('/^function ' . $function . '\(.*?^}/ms', str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $path)), $found);
+
+		return $found[0] ?? '';
+	};
+
+	// The rule that opens a proof's file only for who may open the order asks
+	// about files.attachment = 1: both ways a file comes in set it.
+	pg_assert_contains('$file = $given ? pg_pfu_place($upload, $folder_id, (int) $user[\'id\']) : pg_pfu_copy_file((int) $file_id, $folder_id, (int) $user[\'id\']);', $body('order_proof_panel.php', 'pg_order_proof_panel_file'));
+
+	foreach (array('pg_pfu_place', 'pg_pfu_copy_file') as $function) {
+		$source = $body('product_form_uploads.php', $function);
+		pg_assert_contains('INSERT INTO files (name, folder, type, size, user, description, design, attachment, timestamp)', $source, $function);
+		pg_assert_contains("VALUES (?, ?, ?, ?, ?, ?, '0', '1', UNIX_TIMESTAMP())", $source, $function);
+	}
+}
