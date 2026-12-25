@@ -480,6 +480,11 @@ $lines = (array) db_items("SELECT i.*, p.image_name, p.name AS product_code
 $output_line_thumbs = erp_product_thumbs_on();
 $output_line_columns = $output_line_thumbs ? 9 : 8;
 
+if ($output_line_thumbs) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+    $lines = pg_product_rows_pictures_shown($lines);
+}
+
 $settlements = erp_invoice_settlements($invoice_id);
 $returns = erp_invoice_returns($invoice_id);
 $returned_total = erp_invoice_returned_total($invoice_id);
