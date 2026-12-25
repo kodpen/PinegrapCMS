@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/php_run.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/parts.php');
 
@@ -76,27 +77,117 @@ function test_workspace_part_job_loads_the_module_behind_a_look()
 	}
 }
 
-// A look that asks for less than its pass leaves work undone in silence.
-function test_workspace_part_job_looks_ask_what_their_pass_asks()
+// A look that asks for less than its pass leaves work undone in silence: both
+// take the condition from one function.
+function test_workspace_part_job_look_and_pass_share_their_condition()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/job_looks.php');
 
-	$squeeze = function ($function) {
-		return (string) preg_replace('/\s+/', ' ', pg_test_function_source($function));
-	};
-
 	foreach (array(
-		array('ws_agent_wakes_due', 'ws_agent_wakes_run', array('ws_agents_ready()', "WHERE kind = 'app' AND status = 'active' AND wake_next_at > 0 AND wake_next_at <= '")),
-		array('ws_agent_waiting_due', 'ws_agent_waiting_hand_over', array('ws_agents_ready()', "WHERE (agent LIKE 'await:%' OR agent LIKE 'mwait:%') AND status = 'queued'")),
-		array('ws_ref_sources_backfill_due', 'ws_ref_sources_backfill_run', array("ws_ref_backfill_cursor(pg_config_text('ws_refs_backfill'))", "pg_schema_has('config_text')", 'ws_ref_sources_ready()')),
-		array('ws_mail_send_orphans_due', 'ws_mail_send_orphans_run', array('ws_mail_send_ready()', 'pg_mail_queue_ready()',
-			"FROM ws_mail_items AS i LEFT JOIN mail_outbox AS o ON o.id = i.outbox_id WHERE i.created_at > '\" . ((int) \$now - WS_MAIL_SEND_ORPHAN_DAYS * 86400) . \"' AND i.direction = 'out' AND i.send_state = 'queued' AND i.outbox_id > 0 AND o.id IS NULL LIMIT")),
-		array('ws_mail_later_due', 'ws_mail_later_run', array('ws_mail_later_ready()', "WHERE send_state = '\" . WS_MAIL_LATER_STATE . \"' AND send_at <= '\" . (int) \$now . \"'")),
+		array('ws_agent_wakes_due_where($now)', 'ws_agent_wakes_due', 'ws_agent_wakes_run', array('ws_agents_ready()')),
+		array('ws_agent_waiting_where()', 'ws_agent_waiting_due', 'ws_agent_waiting_hand_over', array('ws_agents_ready()')),
+		array('ws_mail_send_orphans_from($now)', 'ws_mail_send_orphans_due', 'ws_mail_send_orphans_run', array('ws_mail_send_ready()', 'pg_mail_queue_ready()')),
+		array('ws_mail_later_due_where($now)', 'ws_mail_later_due', 'ws_mail_later_run', array('ws_mail_later_ready()')),
+		array('ws_scheduled_due_where($now)', 'ws_scheduled_due', 'ws_scheduled_run', array('ws_scheduled_ready()')),
+		array('ws_scheduled_queue_due_where(', 'ws_scheduled_due', 'ws_scheduled_run', array('ws_scheduled_chains_ready()')),
 	) as $case) {
-		foreach ($case[2] as $condition) {
-			pg_assert_contains($condition, $squeeze($case[0]), $case[0] . ' asks it');
-			pg_assert_contains($condition, $squeeze($case[1]), $case[1] . ' asks it');
+		$look = str_replace('time()', '$now', (string) pg_test_function_source($case[1]));
+		$pass = (string) pg_test_function_source($case[2]);
+
+		foreach (array_merge(array($case[0]), $case[3]) as $condition) {
+			pg_assert_contains($condition, $look, $case[1] . ' asks it');
+			pg_assert_contains($condition, $pass, $case[2] . ' asks it');
 		}
+	}
+
+	pg_assert_contains('if (!ws_ref_sources_backfill_due()) {', (string) pg_test_function_source('ws_ref_sources_backfill_run'), 'the backfill asks its own look');
+}
+
+// Each look against SQLite, with rows that are not due and then one that is.
+function test_workspace_part_job_looks_with_a_row_due_and_with_none()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/job_looks.php');
+
+	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		return;
+	}
+
+	$source = '';
+
+	foreach (array('ws_agent_wakes_due_where', 'ws_agent_waiting_where', 'ws_mail_send_orphans_from', 'ws_mail_later_due_where', 'ws_scheduled_due_where', 'ws_scheduled_queue_due_where',
+		'ws_agent_wakes_due', 'ws_agent_waiting_due', 'ws_mail_send_orphans_due', 'ws_mail_later_due', 'ws_scheduled_due', 'ws_ref_backfill_cursor', 'ws_ref_sources_backfill_due') as $function) {
+		$source .= pg_test_function_source($function) . "\n";
+	}
+
+	$agent = "INSERT INTO ws_agents (kind, status, wake_next_at) VALUES ";
+	$item = "INSERT INTO ws_mail_items (created_at, direction, send_state, outbox_id, send_at) VALUES ";
+	$action = "INSERT INTO ws_scheduled_actions (status, next_run_at, running_at) VALUES ";
+	$start = "INSERT INTO ws_scheduled_queue (status, due_at) VALUES ";
+	$cases = array(
+		'ws_agent_wakes_due' => array(
+			array($agent . "('app', 'active', 0), ('app', 'active', NOW + 600), ('app', 'paused', NOW - 60), ('model', 'active', NOW - 60)"),
+			$agent . "('app', 'active', NOW - 1)",
+		),
+		'ws_agent_waiting_due' => array(
+			array("INSERT INTO ws_ai_requests (agent, status) VALUES ('agent:5', 'queued'), ('await:5', 'done'), ('', 'queued')"),
+			"INSERT INTO ws_ai_requests (agent, status) VALUES ('mwait:5', 'queued')",
+		),
+		'ws_mail_send_orphans_due' => array(
+			array('INSERT INTO mail_outbox (id) VALUES (7)', $item . "(NOW - 60, 'out', 'queued', 7, 0), (NOW - 60, 'out', 'queued', 0, 0), (NOW - 60, 'in', 'queued', 8, 0), (NOW - 60, 'out', 'sent', 8, 0), (NOW - 7 * 86400, 'out', 'queued', 8, 0)"),
+			$item . "(NOW - 60, 'out', 'queued', 8, 0)",
+		),
+		'ws_mail_later_due' => array(
+			array($item . "(NOW - 60, 'out', 'later', 0, NOW + 600), (NOW - 60, 'out', 'sent', 0, NOW - 60)"),
+			$item . "(NOW - 60, 'out', 'later', 0, NOW)",
+		),
+		'ws_scheduled_due' => array(
+			array($action . "('active', 0, 0), ('active', NOW + 600, 0), ('paused', NOW - 60, 0), ('active', NOW - 60, NOW - 5)", $start . "('waiting', NOW + 600), ('done', NOW - 60)"),
+			$action . "('active', NOW - 60, 0)",
+		),
+		'ws_scheduled_due, a queued start' => array(array($start . "('taken', NOW - 60)"), $start . "('waiting', NOW - 60)"),
+	);
+
+	$result = pg_test_php_run('
+		define("WS_MAIL_LATER_STATE", "later"); define("WS_MAIL_SEND_ORPHAN_DAYS", 6); define("WS_SCHEDULED_LOCK", 900);
+		function db_value($sql) { $row = $GLOBALS["pdo"]->query($sql)->fetch(PDO::FETCH_NUM); return $row ? $row[0] : null; }
+		function pg_schema_has($table, $column = null) { return true; }
+		function pg_config_text($name) { return $GLOBALS["cursor"]; }
+		function ws_scheduled_running_only() { return ""; }
+		function ws_scheduled_creator_enabled_only() { return ""; }
+		function ws_scheduled_queue_running_only() { return ""; }
+		foreach (array("ws_enabled", "ws_agents_ready", "ws_mail_send_ready", "pg_mail_queue_ready", "ws_mail_later_ready", "ws_scheduled_ready", "ws_scheduled_chains_ready", "ws_ref_sources_ready") as $ready) {
+			eval("function " . $ready . "() { return true; }");
+		}
+		' . $source . '
+		$answers = array();
+		$now = time();
+		foreach (' . var_export($cases, true) . ' as $name => $case) {
+			$pdo = new PDO("sqlite::memory:");
+			$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+			$pdo->exec("CREATE TABLE ws_agents (id INTEGER PRIMARY KEY, kind TEXT, status TEXT, wake_next_at INT)");
+			$pdo->exec("CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY, agent TEXT, status TEXT)");
+			$pdo->exec("CREATE TABLE mail_outbox (id INTEGER PRIMARY KEY)");
+			$pdo->exec("CREATE TABLE ws_mail_items (id INTEGER PRIMARY KEY, created_at INT, direction TEXT, send_state TEXT, outbox_id INT, send_at INT)");
+			$pdo->exec("CREATE TABLE ws_scheduled_actions (id INTEGER PRIMARY KEY, status TEXT, next_run_at INT, running_at INT)");
+			$pdo->exec("CREATE TABLE ws_scheduled_queue (id INTEGER PRIMARY KEY, status TEXT, due_at INT)");
+			$look = explode(",", $name)[0];
+			foreach ($case[0] as $sql) { $pdo->exec(str_replace("NOW", (string) $now, $sql)); }
+			$answers[$name] = array($look($now));
+			$pdo->exec(str_replace("NOW", (string) $now, $case[1]));
+			$answers[$name][] = $look($now);
+		}
+		$cursor = "{\"done\":1}";
+		$answers["backfill"] = array(ws_ref_sources_backfill_due());
+		$cursor = "{\"source\":\"note\",\"after\":40}";
+		$answers["backfill"][] = ws_ref_sources_backfill_due();
+		echo json_encode($answers);');
+
+	if ($result === null) {
+		return;
+	}
+
+	foreach (array_merge(array_keys($cases), array('backfill')) as $name) {
+		pg_assert_same(array(false, true), $result[$name] ?? $result, $name . ': nothing due, then one row');
 	}
 }
 

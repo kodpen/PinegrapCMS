@@ -499,7 +499,7 @@ function ws_agent_waiting_hand_over()
 
     $made = array();
 
-    foreach ((array) db_values("SELECT DISTINCT agent FROM ws_ai_requests WHERE (agent LIKE 'await:%' OR agent LIKE 'mwait:%') AND status = 'queued' LIMIT 50") as $wait) {
+    foreach ((array) db_values("SELECT DISTINCT agent FROM ws_ai_requests WHERE " . ws_agent_waiting_where() . " LIMIT 50") as $wait) {
         if (!empty(ws_agent_waiting_turn((string) $wait))) {
             $made[] = ws_agent_wait_target((string) $wait);
         }

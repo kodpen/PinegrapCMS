@@ -484,7 +484,7 @@ function ws_agent_wakes_run($now = null)
     $made = 0;
 
     foreach ((array) db_items("SELECT * FROM ws_agents
-        WHERE kind = 'app' AND status = 'active' AND wake_next_at > 0 AND wake_next_at <= '" . $now . "'
+        WHERE " . ws_agent_wakes_due_where($now) . "
         ORDER BY wake_next_at LIMIT " . WS_AGENT_WAKE_BATCH) as $agent) {
         $after = ws_agent_wake_after($agent, $now);
 

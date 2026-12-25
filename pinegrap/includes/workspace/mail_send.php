@@ -762,14 +762,7 @@ function ws_mail_send_orphans_run($now)
     }
 
     $rows = db_items("SELECT i.id, i.outbox_id
-        FROM ws_mail_items AS i
-        LEFT JOIN mail_outbox AS o ON o.id = i.outbox_id
-        WHERE
-            i.created_at > '" . ((int) $now - WS_MAIL_SEND_ORPHAN_DAYS * 86400) . "'
-            AND i.direction = 'out'
-            AND i.send_state = 'queued'
-            AND i.outbox_id > 0
-            AND o.id IS NULL
+        " . ws_mail_send_orphans_from($now) . "
         LIMIT 20");
 
     foreach ((array) $rows as $row) {
