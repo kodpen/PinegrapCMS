@@ -6,7 +6,7 @@ module: order_view
 
 ## What does the Customer card show for a counter sale?
 - Only for `orders.type = 'local'` (view_order.php, `$order_is_local`); other types keep their rows.
-- No contact: "Walk-in customer" (person icon) in place of "No contact".
+- No contact: the person and firm of the bill, when an ERP account without a contact was picked at the till, else "Walk-in customer" (person icon) in place of "No contact" (`pg_order_view_no_contact_text()`).
 - No "Opt-In" row (nobody is asked at the till) and no "IP Address" row (it is the till's).
 - No "User" row: `orders.user_id` of a counter sale is the operator (`pg_local_order_complete()`), named on Order Information as "Sold by".
 

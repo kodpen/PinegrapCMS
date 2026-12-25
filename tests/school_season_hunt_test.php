@@ -92,3 +92,11 @@ function test_the_order_form_says_a_product_is_sold_out()
 	$html = pg_of_row_html($row, array('available' => true, 'inventory_quantity' => 3) + $product, array(), true, '', 5);
 	pg_assert_false(strpos($html, h(lang('Out of stock'))) !== false, 'one on the shelf says nothing');
 }
+
+function test_a_counter_sale_names_the_customer_it_was_made_to()
+{
+	pg_assert_same('Zofia Weiß', pg_order_view_no_contact_text(true, ' Zofia ', 'Weiß', ''), 'a person of an account without a contact');
+	pg_assert_same('Grundschule Süd', pg_order_view_no_contact_text(true, '', '', 'Grundschule Süd'), 'a firm');
+	pg_assert_same(lang('Walk-in customer'), pg_order_view_no_contact_text(true, '', '', ''), 'nobody was picked');
+	pg_assert_same(lang('No contact'), pg_order_view_no_contact_text(false, 'Zofia', 'Weiß', ''), 'a web order: the missing contact is the fact');
+}
