@@ -1629,17 +1629,18 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
             $place_takes[] = $place_take;
         }
 
-        // if contact group has not already been added to array, add it to array
-        if (in_array($contact_group_id, $contact_groups) == false) {
-            $contact_groups[] = $contact_group_id;
-        }
-
         // A product that opens its access when the order is paid: its
-        // membership days and folder wait while the order owes something.
+        // membership days, folder and contact group wait while the order owes
+        // something.
         $waits_payment = pg_order_paid_access_line_hold($product, !empty($order['access_waits_payment']));
 
         if ($waits_payment) {
             $access_waits[] = (int) $product['order_item_id'];
+        }
+
+        // The product's contact group, once for all the lines that name it.
+        if (!($waits_payment && pg_order_paid_access_group_waits($product)) && !in_array($contact_group_id, $contact_groups)) {
+            $contact_groups[] = $contact_group_id;
         }
 
         // Its gift cards are made at the payment
