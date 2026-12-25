@@ -23,7 +23,7 @@ description: Classic menus (get_menu_content(), get_menu_sequence()) read a menu
 - An item whose parent is not in the menu is left out; an item met twice (a parent loop) is listed once.
 - The drag-drop order list (`build_sortable_html()`) is one query, ties by id.
 - The same query joins `page`: the Link cell shows "Page deleted" or "Page not published" (Recycle Bin, drafts) through `pg_menu_item_link_note()` (`includes/fn/content.php`, tested in `tests/menu_tree_test.php`) for an item the site leaves out with its sub-items (#15326).
-- The page's name comes from that join, and the drafts folder is read once and handed to `pg_menu_page_offline()` as its second argument. Before, each item asked for both (`pg_page_draft_folder_id()` keeps no 0): 154 queries with 60 items, now 46, as with one. PR #PRNO.
+- The page's name comes from that join, and the drafts folder is read once and handed to `pg_menu_page_offline()` as its second argument. Before, each item asked for both (`pg_page_draft_folder_id()` keeps no 0): 154 queries with 60 items, now 46, as with one. PR #21015.
 - The Parent list of Create and Edit Menu Item (`get_menu_item_options()`) is drawn from `pg_menu_tree()`. Before, a query a level and a child count an item: Create 124 queries, now 41; Edit 134, now 53. `tests/menu_items_queries_test.php` counts both.
 
 ## Who gets the pencils of a classic menu?
