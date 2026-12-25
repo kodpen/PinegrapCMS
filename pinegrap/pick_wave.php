@@ -92,6 +92,8 @@ $pw_in_wave = count(array_filter($pw_addresses, function ($row) {
 // The pick list: one row per product and location, the shelf address
 // first in large type; the whole row is the tick's label.
 $pw_rows = '';
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+$pw_list['lines'] = pg_product_rows_pictures_shown($pw_list['lines'], 'image');
 
 foreach ($pw_list['lines'] as $index => $line) {
     $field = 'pick_line_' . $index;

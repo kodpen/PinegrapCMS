@@ -4856,8 +4856,9 @@ function pg_pb_variant_sets_screen()
     // The bulk buttons post the selected ids as group_ids[] through the one
     // POST form (variant_set_action.php); no row holds a form of its own.
     $list_rows = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
 
-    foreach ($sets as $set) {
+    foreach (pg_product_rows_pictures_shown($sets) as $set) {
         $list_rows[] = array(
             'id' => (int) $set['id'],
             'cells' => pg_variant_set_list_cells($set, $attribute_labels[$set['id']] ?? array()),

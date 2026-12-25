@@ -40,6 +40,7 @@ validate_ecommerce_access($user);
 
 require_once(dirname(__FILE__) . '/includes/api/outbound/listing_articles.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketplace_repricing.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
 
 $account_id = (isset($_REQUEST['account']) && is_scalar($_REQUEST['account'])) ? (int) $_REQUEST['account'] : 0;
 
@@ -761,9 +762,15 @@ function mp_products_shop_step($account, $action, $id, $user) {
 
 		if ($row) {
 
-			$rows[$product_id] = mp_products_shop_row_html($account, $row);
+			$rows[$product_id] = $row;
 
 		}
+
+	}
+
+	foreach (pg_product_rows_pictures_shown($rows) as $product_id => $row) {
+
+		$rows[$product_id] = mp_products_shop_row_html($account, $row);
 
 	}
 
@@ -1821,6 +1828,8 @@ if ($account && ($mode === 'shop')) {
 		$list = mp_matches_page($account_id, $view, $search, $page, $per_page);
 
 	}
+
+	$list['rows'] = pg_product_rows_pictures_shown($list['rows']);
 
 }
 

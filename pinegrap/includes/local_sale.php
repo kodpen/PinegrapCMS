@@ -1847,6 +1847,11 @@ function local_sale_render_rows($lines, $line_errors = array(), $flash_id = 0)
     $output = '';
     $number = 0;
 
+    // A picture deleted in the File Manager leaves image_name behind; the
+    // row then keeps the placeholder.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+    $lines = pg_product_rows_pictures_shown($lines);
+
     foreach ($lines as $line) {
         $number++;
         $id = (int) $line['id'];
@@ -1856,11 +1861,7 @@ function local_sale_render_rows($lines, $line_errors = array(), $flash_id = 0)
         $error = isset($line_errors[$id]) ? (string) $line_errors[$id] : '';
         $label = local_sale_product_label($line);
 
-        // A picture deleted in the File Manager leaves image_name behind; the
-        // row then keeps the placeholder instead of an empty grey box. One on
-        // another site has no file here and is drawn by its own address.
-        $image = ((pg_product_picture_outside($line['image_name']) !== '')
-            || ((trim((string) $line['image_name']) !== '') && is_file(FILE_DIRECTORY_PATH . '/' . basename($line['image_name']))))
+        $image = ((string) ($line['image_name'] ?? '') !== '')
             ? '<img class="pg-sale-thumb" src="' . h(pg_image_panel_thumb_url(pg_file_page_address($line['image_name']))) . '" alt="" loading="lazy" width="40" height="40">'
             : '<span class="pg-sale-thumb" aria-hidden="true"><i class="bi bi-box-seam"></i></span>';
 
