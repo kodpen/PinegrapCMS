@@ -58,6 +58,7 @@ function workspace_request_steps_run($scenario)
 		'assistant_talk_told.php' => array('ws_talk_asker_reads'),
 		'ai.php'           => array('ws_ai_step', 'ws_ai_viewer', 'ws_ai_owner', 'ws_ai_save', 'ws_ai_finish_fail', 'ws_ai_turn_order', 'ws_ai_channel_allowed', 'ws_ai_loop_channel_allowed', 'ws_ai_switched_off'),
 		'delegation.php'   => array('ws_task_delegation_told'),
+		'mcp_agent.php'    => array('ws_mcp_agent_context', 'ws_mcp_agent_post', 'ws_mcp_agent_fail'),
 	) as $file => $names) {
 		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
 
@@ -172,9 +173,21 @@ function ws_ai_note_failed($row, $reason, $options) { if ($row['note_id'] > 0) {
 function ws_assist_turns($row) { return 8; }
 function ws_assist_request_failed($row, $reason) { $GLOBALS['log'][] = 'job told'; }
 function ws_ai_react($id, $emoji, $on) {}
+function ws_mcp_server($id) { return array('id' => $id, 'alias' => 'helper'); }
+function ws_mcp_agent_problem($server, $asker, $channel_id = 0, $task_id = 0) { return ''; }
+function ws_mcp_agent_drop_pending($row, $reason) {}
+function ws_mcp_agent_touch($row) {}
+function ws_mcp_agent_neutral($answer, $room) { return $answer; }
+function ws_mcp_agent_answer_body($alias, $tool, $answer) { return $answer; }
+function ws_message($id) { return db_item("SELECT * FROM ws_messages WHERE id = " . (int) $id); }
+function ws_message_touch($id) {}
+function ws_message_send($viewer, $channel, $body, $options) { $GLOBALS['log'][] = 'posted'; return array('ok' => true, 'message_id' => 901); }
+function ws_task_delegation_answer($row, $text) { $GLOBALS['log'][] = 'kept on the task'; return true; }
+function ws_task_number($id) { return 'T' . $id; }
+function log_activity($text, $user = '') {}
 function ws_notify($user, $kind, $data) { $GLOBALS['log'][] = $kind . ' to ' . $user; }
-$pdo->exec("CREATE TABLE user (user_id INT, user_role INT, manage_workspace INT, user_disabled_at INT DEFAULT 0, use_assistants INT DEFAULT 1);
-INSERT INTO user VALUES (1, 3, 1, 0, 1), (2, 3, 1, 0, 1), (3, 3, 1, 0, 1);
+$pdo->exec("CREATE TABLE user (user_id INT, user_role INT, manage_workspace INT, user_disabled_at INT DEFAULT 0, use_assistants INT DEFAULT 1, user_username TEXT DEFAULT '');
+INSERT INTO user (user_id, user_role, manage_workspace, user_disabled_at, use_assistants) VALUES (1, 3, 1, 0, 1), (2, 3, 1, 0, 1), (3, 3, 1, 0, 1);
 CREATE TABLE config (ws_ai_enabled INT, ws_claude_enabled INT, ws_ai_app_id INT);
 INSERT INTO config VALUES (1, 1, 5);
 CREATE TABLE ws_profiles (user_id INT, excluded INT);
@@ -183,8 +196,8 @@ CREATE TABLE ws_channels (id INT, name TEXT, kind TEXT, created_by INT DEFAULT 0
 INSERT INTO ws_channels (id, name, kind, created_by, assistant, ai_access) VALUES (10, 'plans', 'private', 2, '', 1), (11, 'hall', 'public', 2, '', 0), (12, 'talk', 'assistant', 1, 'ai', 0);
 CREATE TABLE ws_channel_members (channel_id INT, user_id INT);
 INSERT INTO ws_channel_members VALUES (10, 1), (10, 2), (12, 1);
-CREATE TABLE ws_messages (id INT, channel_id INT, body TEXT, deleted_at INT DEFAULT 0);
-INSERT INTO ws_messages VALUES (60, 10, 'Ask', 0), (61, 11, 'Ask', 0), (62, 12, 'Ask', 0);
+CREATE TABLE ws_messages (id INT, channel_id INT, body TEXT, deleted_at INT DEFAULT 0, locked INT DEFAULT 0);
+INSERT INTO ws_messages (id, channel_id, body, deleted_at) VALUES (60, 10, 'Ask', 0), (61, 11, 'Ask', 0), (62, 12, 'Ask', 0);
 CREATE TABLE ws_notes (id INT, user_id INT, title TEXT, body TEXT, owner_channel_id INT DEFAULT 0, locked INT DEFAULT 0);
 INSERT INTO ws_notes VALUES (20, 2, 'Costs', 'Twelve a month', 0, 1);
 CREATE TABLE ws_note_shares (id INTEGER PRIMARY KEY, note_id INT, user_id INT DEFAULT 0, channel_id INT DEFAULT 0, can_edit INT DEFAULT 1);
@@ -196,7 +209,8 @@ CREATE TABLE ws_tasks (id INT, title TEXT, creator_id INT, channel_id INT, depar
 INSERT INTO ws_tasks (id, title, creator_id, channel_id) VALUES (30, 'Paint the door', 2, 10);
 CREATE TABLE ws_task_assignees (task_id INT, user_id INT, assigned_at INT DEFAULT 0);
 CREATE TABLE ws_agents (id INT, app_id INT);
-CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY, channel_id INT DEFAULT 0, message_id INT DEFAULT 0, note_id INT DEFAULT 0, note_text TEXT DEFAULT '', task_id INT DEFAULT 0, page_id INT DEFAULT 0, requested_by INT DEFAULT 1, status TEXT DEFAULT 'running', agent TEXT DEFAULT 'ai', assist_job_id INT DEFAULT 0, ai_state TEXT, ai_steps INT DEFAULT 0, ai_attempts INT DEFAULT 0, reply_message_id INT DEFAULT 0, error TEXT DEFAULT '', sent_at INT DEFAULT 0, claimed_at INT DEFAULT 0, answered_at INT DEFAULT 0);");
+CREATE TABLE ws_mcp_calls (id INT, message_id INT);
+CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY, mcp_server_id INT DEFAULT 7, channel_id INT DEFAULT 0, message_id INT DEFAULT 0, note_id INT DEFAULT 0, note_text TEXT DEFAULT '', task_id INT DEFAULT 0, page_id INT DEFAULT 0, requested_by INT DEFAULT 1, status TEXT DEFAULT 'running', agent TEXT DEFAULT 'ai', assist_job_id INT DEFAULT 0, ai_state TEXT, ai_steps INT DEFAULT 0, ai_attempts INT DEFAULT 0, reply_message_id INT DEFAULT 0, error TEXT DEFAULT '', sent_at INT DEFAULT 0, claimed_at INT DEFAULT 0, answered_at INT DEFAULT 0);");
 $places = array('channel' => array('channel_id' => 10, 'message_id' => 60), 'hall' => array('channel_id' => 11, 'message_id' => 61), 'talk' => array('channel_id' => 12, 'message_id' => 62),
 	'note' => array('note_id' => 20, 'note_text' => 'Ask'), 'task' => array('task_id' => 30, 'note_text' => 'Ask'), 'job' => array('channel_id' => 11, 'assist_job_id' => 4), 'digest' => array('channel_id' => 11, 'note_text' => '(daily summary)'));
 // One request run to its end, or to $most model calls; then the database is put back.
@@ -404,6 +418,39 @@ PHP
 	pg_assert_same(array('model 1', 'read 1:person channel note', 'model 2'), $run['tool']['log'], 'no tool runs');
 	pg_assert_same(array('model 1'), $run['answer']['log'], 'no answer is written');
 	pg_assert_same(1, $run['answer']['attempts'], 'the call is counted, so that it ends some day');
+}
+
+// An MCP server's own agent answers in one call, however long: asked before
+// the call and before its answer is written.
+function test_workspace_request_steps_of_an_mcp_agent()
+{
+	$closings = array_intersect_key(workspace_request_steps_closings(), array_flip(array('out of the team', 'account off', 'out of the channel', 'channel deleted', 'message deleted', 'assistant off the channel', 'a task\'s channel left')));
+	$run = workspace_request_steps_run('$out = array();
+$places["open"] = $places["channel"];
+foreach (array("open" => array("channel", "SELECT 1", "")) + ' . var_export($closings, true) . ' as $name => $way) {
+	$pdo->beginTransaction();
+	$values = $places[$way[0]];
+	$pdo->exec("INSERT INTO ws_ai_requests (agent, " . implode(", ", array_keys($values)) . ") VALUES (\'mcp\', \'" . implode("\', \'", $values) . "\')");
+	$row = ws_ai_request_row((int) $pdo->lastInsertId());
+	$log = array();
+	$before = ws_mcp_agent_context($row)["error"];
+	outside($way[1]);
+	$posted = ws_mcp_agent_post($row, "ask", "Twelve.", 1);
+	$row = ws_ai_request_row($row["id"]);
+	$out[$name] = array($before, $posted, $row["status"], $row["error"] !== "", $log);
+	$pdo->rollBack();
+}
+echo json_encode($out);');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array('', true, 'answered', false, array('posted', 'agent_answer to 1')), $run['open'], 'an open request is answered');
+
+	foreach (array_keys($closings) as $name) {
+		pg_assert_same(array('', false, 'failed', true, array()), $run[$name], $name . ': the request ends and nothing is written');
+	}
 }
 
 // One person asked anew leaves the others' answers where they are.
