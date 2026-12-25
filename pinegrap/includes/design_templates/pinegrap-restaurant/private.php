@@ -232,12 +232,14 @@ $enquiry_row = function ($staff = false) use ($el, $icon, $span, $bind, $request
 $mail_enquiry = function () use ($mail_box, $mail_line, $span, $bind, $sample_kind, $sample_room, $sample_party, $tasting_choices) {
     return $mail_box(array(
         $mail_line(lang('Occasion'), array($span($sample_kind, '', lang('Occasion'), $bind('event_kind')))),
+        $mail_line(lang('Company'), array($span(lang('Sample Company'), '', lang('Company'), $bind('company')))),
         $mail_line(lang('Date'), array($span(lang('Date'), '', lang('Date'), $bind('event_date')))),
         $mail_line(lang('Other dates that suit you'), array($span(lang('Any Friday in summer'), '', lang('Other Dates'), $bind('other_dates')))),
         $mail_line(lang('Room'), array($span($sample_room, '', lang('Room'), $bind('room')))),
         $mail_line(lang('Guests'), array($span($sample_party, '', lang('Guests'), $bind('guest_count')))),
         $mail_line(lang('Menu'), array($span($tasting_choices[1], '', lang('Menu'), $bind('tasting')))),
         $mail_line(lang('Contact by'), array($span(lang('E-mail'), '', lang('Contact by'), $bind('contact_method')))),
+        $mail_line(lang('Seating plan or menu ideas'), array($span('seating-plan.pdf', '', lang('Value'), $bind('documents__file_name')))),
     ), lang('Enquiry'));
 };
 
@@ -301,6 +303,8 @@ $private_widgets = array(
                     $link('seating-plan.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                         '_bindings' => array('href' => 'documents', 'text' => 'documents__file_name'))),
                 ), true),
+                $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),
             $sample_enquiry_notes,
@@ -323,7 +327,7 @@ $private_widgets = array(
             $mail_heading(lang('A new private dining enquiry')),
             $mail_para(lang('It came from the private dining form. Check the date and the room, send the proposal under the enquiry and set its status; what you write there reaches the guest by e-mail.')),
             $mail_enquiry(),
-            $mail_sender($sample_enquiry_notes),
+            $mail_sender($mail_line(lang('Notes'), array($span($sample_enquiry_notes, '', lang('Notes'), $bind('notes'))))),
             $mail_button(lang('Open the enquiry'), '{{page:enquiry_view}}?r=^^reference_code^^'),
             $mail_reference(),
         )),

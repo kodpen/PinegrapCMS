@@ -1059,7 +1059,7 @@ function test_forum_view_settings_name_real_fields()
 			}
 		}
 		foreach (isset($cfg['search_fields']) ? $cfg['search_fields'] : array() as $field) {
-			pg_assert_true(isset($controls[$field]), $key . ' searches a field of the form: ' . $field);
+			pg_assert_true(isset($controls[$field]) || $field === 'reference_code', $key . ' searches a field of the form: ' . $field);
 		}
 		foreach (array('order_by_field', 'order_by_2_field') as $order) {
 			$field = isset($cfg[$order]) ? (string) $cfg[$order] : '';

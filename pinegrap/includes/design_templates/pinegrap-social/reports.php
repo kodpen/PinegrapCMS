@@ -418,7 +418,7 @@ $report_file = function () use ($link, $span, $bind) {
     return array(
         $span('screenshot.png', 'pg-field-value d-none', lang('Value'), $bind('screenshot')),
         $link('screenshot.png', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-            '_bindings' => array('href' => 'screenshot', 'text' => 'screenshot'))),
+            '_bindings' => array('href' => 'screenshot', 'text' => 'screenshot__file_name'))),
     );
 };
 
@@ -632,6 +632,7 @@ $report_widgets = array(
                 $mail_value(lang('Reason'), $report_sample['reason'], 'reason'),
                 $mail_value(lang('Address of the post'), $report_sample['post'], 'post'),
                 $mail_value(lang('Details of the report'), $report_sample['details'], 'details'),
+                $mail_value(lang('Screenshot'), 'screenshot.png', 'screenshot__file_name'),
                 $mail_value(lang('Reported by'), $report_sample['by'], 'submitter_name'),
                 $mail_value(lang('Account'), $report_sample['account'], 'submitter'),
             ), lang('Report Details')),

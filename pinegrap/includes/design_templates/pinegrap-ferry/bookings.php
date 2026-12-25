@@ -739,6 +739,8 @@ $booking_widgets = array(
                 $fy_detail(lang('Cabin'), '', lang('Cabin'), $fy_bound($cabin_choices[0], 'cabin')),
                 $fy_detail(lang('Assistance'), 'pg-hide-if-empty', lang('Assistance'), $fy_bound(lang('A wheelchair space on the car deck lift'), 'assistance')),
                 $fy_detail(lang('Traveller'), '', lang('Traveller'), $fy_person(), true),
+                $fy_detail(lang('Email'), 'text-break', lang('Email'), $fy_bound('jane.cooper@example.com', 'email')),
+                $fy_detail(lang('Phone'), '', lang('Phone'), $fy_bound('+90 555 000 00 00', 'phone')),
                 $fy_detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $fy_bound('ABC123', 'reference_code'))
             ),
             'words_label'     => lang('Notes'),
@@ -832,6 +834,8 @@ $booking_widgets = array(
                 $fy_detail(lang('Coach'), '', lang('Coach'), $fy_bound($gr_coach_choices[0], 'coach')),
                 $fy_detail(lang('Best way to reach you'), '', lang('Contact by'), $fy_bound(lang('E-mail'), 'contact_method')),
                 $fy_detail(lang('Organiser'), '', lang('Organiser'), $fy_person(), true),
+                $fy_detail(lang('Email'), 'text-break', lang('Email'), $fy_bound('jane.cooper@example.com', 'email')),
+                $fy_detail(lang('Phone'), '', lang('Phone'), $fy_bound('+90 555 000 00 00', 'phone')),
                 $fy_detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $fy_bound('ABC123', 'reference_code'))
             ),
             'words_label'     => lang('About your trip'),
