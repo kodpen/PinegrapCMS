@@ -46939,6 +46939,7 @@ const StyleDesigner = (function () {
             } else if (_isWishlist) {
                 _sourceInfoHtml = _sdT('The products the visitor saved with the hearts of the catalog, newest first: the signed-in customer\'s list, or the one a visitor who is not signed in keeps in this browser, which moves to the account at sign-in. Bind a button in the repeated card to <strong>Add to Cart</strong> or <strong>Remove from Favourites</strong>.');
             } else if (_isAccountEmail) {
+                _sourceWarningHtml = _swConfirmLinkLine(sid);
                 _sourceInfoHtml = _sdT('Choose this page as the welcome e-mail in a Registration Entrance or Membership Entrance widget, or as the reset e-mail in a Forgot Password widget. The member\'s name, address and links are filled in only when the e-mail is sent; a visitor who opens the page sees them empty. E-mail programs drop stylesheets: give the elements their look with inline styles too.');
             } else if (_isLoginRegion) {
                 _sourceInfoHtml = _sdT('Place it in the header of every page. It has two parts: what a visitor who is not signed in sees and what a signed-in member sees — switch between them on the band above it on the canvas. A link whose page the site does not have is left out.');
@@ -51442,6 +51443,11 @@ const StyleDesigner = (function () {
                 sdToast(_sdT('Recipient list block added. You can customize it on the canvas.'), 'success');
             });
         }
+
+        var confirmLinkEl = document.getElementById('sd-sw-confirm-link-add');
+        if (confirmLinkEl) confirmLinkEl.addEventListener('click', function () {
+            _swConfirmLinkAdd(parseInt(this.dataset.swId, 10));
+        });
 
         // NOTE: "Section Binding (To the Selected Element)" dropdown handler
         // removed — the section-binding picker now lives on the per-element
@@ -80113,6 +80119,250 @@ const StyleDesigner = (function () {
         return linked;
     }
 
+    /* ── The link that confirms an address, in a welcome e-mail's layout ── */
+
+    var _SW_CONFIRM_TOKEN = '__confirm_address_url';
+    // The conditions a welcome e-mail may draw a part under.
+    var _SW_CONFIRM_FLAGS = ['is_welcome', 'can_confirm_address'];
+
+    // The building parts of an account e-mail (starter layout, "Add the
+    // link"). E-mail programs drop linked stylesheets, so the texts and the
+    // button carry inline styles beside their classes. A colour fallback sits
+    // inside var(): a client that reads var() but blocks the linked
+    // stylesheet would otherwise drop the button's background.
+    function _swMailStyle(css) { return [{ name: 'style', value: css }]; }
+
+    /* @pg-site-output */
+    function _swMailPara(text, extraCss) {
+        return createNode('content', { contentType: 'paragraph', text: text, cssClass: 'mb-3',
+            _attrs: _swMailStyle('margin:0 0 16px' + (extraCss || '')) });
+    }
+
+    /* @pg-site-output */
+    function _swMailButton(text, token) {
+        return createNode('semantic', { tag: 'p', cssClass: 'my-4', customName: _sdT('Button'),
+            _attrs: _swMailStyle('margin:24px 0') }, [
+            createNode('content', { contentType: 'link', text: text, href: '#', cssClass: 'btn btn-primary px-4',
+                _attrs: _swMailStyle('display:inline-block;padding:10px 22px;border-radius:8px;font-weight:600;text-decoration:none;' +
+                    'background-color:var(--bs-primary,#0d6efd);color:var(--pg-on-primary,#ffffff)'),
+                _bindings: { href: token } })
+        ]);
+    }
+
+    // The link that confirms the new member's address and a sentence for
+    // each of its two outcomes, drawn while the e-mail has a link.
+    /* @pg-site-output */
+    function _swConfirmAddressBlock() {
+        return createNode('semantic', { tag: 'div', cssClass: '', customName: _sdT('Confirm my address'),
+            _bindings: { eo_visible_if: 'can_confirm_address' } }, [
+            _swMailButton(_sdT('Confirm my address'), _SW_CONFIRM_TOKEN),
+            _swMailPara(_sdT('Opened in the browser where you signed up, the link confirms your address and nothing else changes.'),
+                ';font-size:13px;color:#6b7280'),
+            _swMailPara(_sdT('Opened anywhere else, it asks you for a new password, signs out every device and removes the passkeys, two-step sign-in and connected sign-in providers of the account.'),
+                ';font-size:13px;color:#6b7280')
+        ]);
+    }
+
+    function _swAccountEmailFlag(n) {
+        return (n && n.props && n.props._bindings && n.props._bindings.eo_visible_if) || '';
+    }
+
+    // The children of `n` a welcome e-mail draws: not the parts under another
+    // condition, not the main loop (a list keeps its place).
+    function _swAccountEmailDrawnKids(n) {
+        return ((n && Array.isArray(n.children)) ? n.children : []).filter(function (c) {
+            if (!c || typeof c !== 'object') return false;
+            if (c.type === 'loop_area' && !(c.props && typeof c.props.source === 'string' && c.props.source !== '')) return false;
+            var flag = _swAccountEmailFlag(c);
+            return !flag || _SW_CONFIRM_FLAGS.indexOf(flag) !== -1;
+        });
+    }
+
+    // Whether the layout of an Account E-mail widget carries the link that
+    // confirms the address in a welcome e-mail. Twin of
+    // pg_account_email_layout_confirms() (includes/fn/widgets_account.php),
+    // which the sender asks; one table of cases holds both.
+    function _swAccountEmailLayoutConfirms(root) {
+        return _swAccountEmailDrawnKids(root).some(function (c) {
+            var props = c.props || {}, binds = props._bindings || {};
+            var asks = ['eo_visible_if'].concat(SD_COND_NAMES);
+            if (Object.keys(binds).some(function (k) { return asks.indexOf(k) === -1 && binds[k] === _SW_CONFIRM_TOKEN; })) return true;
+            var written = (function has(v) {
+                if (typeof v === 'string') return v.indexOf('^^' + _SW_CONFIRM_TOKEN + '^^') !== -1;
+                if (!v || typeof v !== 'object') return false;
+                return Object.keys(v).some(function (k) { return !(v === binds && asks.indexOf(k) !== -1) && has(v[k]); });
+            })(props);
+            return written || _swAccountEmailLayoutConfirms(c);
+        });
+    }
+
+    // Whether the layout `root` is a welcome e-mail's. `used` says what the
+    // widgets of the design send its page as: { welcome, reset }. Sent as the
+    // welcome, it is one unless all it draws is a password reset part; sent
+    // only as the reset, it is not. With no use known the layout tells: a
+    // welcome part makes it one, a reset part or a set password link does
+    // not, any other content does (a reset is only sent with that link).
+    function _swAccountEmailIsWelcome(root, used) {
+        var parts = {};
+        (function walk(n) {
+            parts[_swAccountEmailFlag(n)] = true;
+            ((n && n.children) || []).forEach(walk);
+        })(root);
+        var draws = (function any(n) {
+            return _swAccountEmailDrawnKids(n).some(function (c) {
+                return !(c.children && c.children.length) || !!(c.props && c.props.text) || any(c);
+            });
+        })(root);
+        if (used && used.welcome) return draws || !parts.is_password_reset;
+        if (used && used.reset) return false;
+        if (parts.is_welcome || parts.can_confirm_address) return true;
+        return draws && !parts.is_password_reset && JSON.stringify(root).indexOf('__set_password_url') === -1;
+    }
+
+    // What an added block may do with an element of an e-mail's layout:
+    // 'box' - it may stand in it; 'pass' - only in something inside it (a
+    // table's rows); '' - it goes after it (a paragraph, a list, a row of
+    // buttons, an element with a condition of its own).
+    function _swMailBoxKind(n) {
+        var p = (n && n.props) || {}, flag = _swAccountEmailFlag(n);
+        if (_sdCondPresent(p) || (flag && flag !== 'is_welcome')) return '';
+        if (n.type === 'semantic') {
+            var tag = String(p.tag || 'div').toLowerCase();
+            if (['table', 'thead', 'tbody', 'tfoot', 'tr'].indexOf(tag) !== -1) return 'pass';
+            if (['div', 'section', 'article', 'main', 'header', 'footer', 'center', 'td', 'th'].indexOf(tag) === -1) return '';
+        } else if (['container', 'area', 'col'].indexOf(n.type) === -1) {
+            return '';
+        }
+        var style = (Array.isArray(p._attrs) ? p._attrs : []).filter(function (a) { return a && a.name === 'style'; })
+            .map(function (a) { return a.value; }).join(';');
+        var cls = ' ' + (p.cssClass || '') + ' ';
+        if ((/\sd-(\w+-)?(inline-)?(flex|grid)\s/.test(cls) && !/\sflex-(\w+-)?column\s/.test(cls)) ||
+            /\s(row|hstack|btn-group|btn-toolbar)\s/.test(cls) || /display\s*:\s*(inline|flex|grid)/i.test(style)) return '';
+        // A wrapper of links alone (a centred button, a button's cell).
+        var kids = n.children || [];
+        return (flag || !kids.length || !kids.every(_isInteractiveNode)) ? 'box' : '';
+    }
+
+    // The way from `root` to the last link a welcome e-mail draws: the nodes,
+    // root first; null without one. `part` is the way to the welcome part (a
+    // box shown while is_welcome) when the layout has one; only the links in
+    // such a part count then.
+    function _swAccountEmailLinkPath(root) {
+        var part = null, inPart = null, any = null;
+        (function walk(way, inside) {
+            _swAccountEmailDrawnKids(way[way.length - 1]).forEach(function (c) {
+                var here = way.concat(c), p = c.props || {};
+                var opens = !inside && _swAccountEmailFlag(c) === 'is_welcome' && _swMailBoxKind(c) === 'box';
+                if (opens) part = here;
+                if (_isInteractiveNode(c) || (p._bindings && p._bindings.href) || /<a[\s>]/i.test(String(p.text || '') + String(p.html || ''))) {
+                    any = here;
+                    if (inside) inPart = here;
+                    return;
+                }
+                walk(here, inside || opens);
+            });
+        })([root], false);
+        return { part: part, link: part ? inPart : any };
+    }
+
+    // Where the confirm link goes in the layout `root`: after the last link
+    // of its welcome part (of the whole layout when it has no such part), in
+    // the nearest box that may hold it; without a link, at the end of that
+    // part. { parent, index } for its children.
+    function _swConfirmLinkPlace(root) {
+        var way = _swAccountEmailLinkPath(root), i;
+        if (way.link) {
+            var parent = root, child = way.link[1];
+            for (i = 1; i < way.link.length - 1; i++) {
+                var kind = _swMailBoxKind(way.link[i]);
+                if (!kind) break;
+                if (kind === 'box') { parent = way.link[i]; child = way.link[i + 1]; }
+            }
+            return { parent: parent, index: parent.children.indexOf(child) + 1 };
+        }
+        var isLoop = function (n) { return !!n && n.type === 'loop_area'; };
+        var box = way.part ? way.part[way.part.length - 1] : root;
+        // Into a box that wraps the whole of it.
+        for (var n = box; ;) {
+            var kids = (n.children || []).filter(function (c) { return !isLoop(c); });
+            if (kids.length !== 1 || !_swMailBoxKind(kids[0])) break;
+            n = kids[0];
+            if (_swMailBoxKind(n) === 'box') box = n;
+        }
+        if (!Array.isArray(box.children)) box.children = [];
+        for (i = box.children.length; i > 0 && isLoop(box.children[i - 1]); i--);
+        return { parent: box, index: i };
+    }
+
+    // The layouts of the Account E-mail widgets on the open page `p`; null
+    // while a component of the page is not loaded.
+    function _swAccountEmailLayouts(p) {
+        if (_swTabUnloadedShared(p).length) return null;
+        var out = [];
+        (function walk(n) {
+            if (!n) return;
+            if (n.type === 'shared_ref') {
+                var c = _sharedCache[parseInt(n.props && n.props.sharedId, 10) || 0];
+                var cfg = null;
+                try { cfg = (c && c.system_region_config) ? JSON.parse(c.system_region_config) : null; } catch (e) {}
+                if (cfg && cfg.regionType === 'account_email' && c.tree) out.push(c.tree);
+                return;
+            }
+            (n.children || []).forEach(walk);
+        })(_pgTreeOf(p));
+        return out;
+    }
+
+    // The one sentence of the widget's panel and of the picker's hint.
+    function _swConfirmLinkMissingText(name) {
+        return _sdT('New members do not get the "Confirm my address" link from "{var}" yet.', name);
+    }
+
+    // The line in an Account E-mail widget's panel on a welcome page whose
+    // layout does not carry the link, with the button that adds it. Which
+    // e-mail the page is comes from the widgets that name it; those of the
+    // pages not opened yet are asked for first (_swDetailHintLoad()).
+    function _swConfirmLinkLine(sid) {
+        var p = _pgActivePage(), c = _sharedCache[sid];
+        if (!p || !c || !c.tree) return '';
+        if ([c.tree].concat(_swAccountEmailLayouts(p) || []).some(_swAccountEmailLayoutConfirms)) return '';
+        var tabs = _pages || [], unloaded = [], ref = _swPageRef(p);
+        tabs.forEach(function (t) { unloaded = unloaded.concat(_swTabUnloadedShared(t)); });
+        if (unloaded.length) { _swDetailHintLoad(unloaded); return ''; }
+        var sentBy = function (types, key) {
+            return tabs.some(function (t) {
+                return _swTabHasWidget(t, types, function (cfg) { return String(cfg[key]) === ref; });
+            });
+        };
+        if (!_swAccountEmailIsWelcome(c.tree, {
+            welcome: sentBy(['registration', 'membership'], 'welcome_email_page_id'),
+            reset:   sentBy(['forgot_password'], 'reset_email_page_id')
+        })) return '';
+        return '<div class="sd-prop-row" style="margin-top:4px">' +
+            '<div style="font-size:.72rem;color:var(--sd-warning);background:var(--sd-warning-soft);border:1px solid rgba(245,158,11,.3);padding:5px 8px;border-radius:3px;line-height:1.4">' +
+                '<span class="bi bi-exclamation-triangle-fill me-1"></span>' +
+                esc(_swConfirmLinkMissingText(p.page_name || _sdT('New Page'))) +
+                ((_collab.mayEdit && !_sdIsContentLevel())
+                    ? '<button type="button" class="btn btn-sm btn-solid theme-primary w-100 mt-1" id="sd-sw-confirm-link-add" data-sw-id="' + sid + '">' + esc(_sdT('Add the link')) + '</button>'
+                    : '') +
+            '</div></div>';
+    }
+
+    // "Add the link": one undo step; the new block is selected and shown.
+    function _swConfirmLinkAdd(sid) {
+        var c = _sharedCache[sid];
+        if (!c || !c.tree || !_sdMayEdit(c.tree) || _swAccountEmailLayoutConfirms(c.tree)) return;
+        saveState();
+        var at = _swConfirmLinkPlace(c.tree);
+        var block = _swConfirmAddressBlock();
+        at.parent.children.splice(at.index, 0, block);
+        _sharedDirty[sid] = true;
+        _sdTextInnerSelect(block, null);
+        render();
+        _sdTreeRevealSelection(true);
+        scrollCanvasToNode(block);
+    }
+
     // The setting row of an account e-mail: the page sent as the welcome
     // e-mail of a registration or membership widget (kind 'welcome') or as
     // the reset e-mail of a forgot password widget (kind 'reset'), its
@@ -80131,7 +80381,7 @@ const StyleDesigner = (function () {
             none: reset ? _sdT('— Built-in text e-mail —') : _sdT('— No welcome e-mail —')
         });
         var note = function (text, warn) {
-            return '<div style="font-size:.66rem;margin-top:3px;line-height:1.4;color:' + (warn ? '#b45309' : '#888') + '">' +
+            return '<div style="font-size:.66rem;margin-top:3px;line-height:1.4;color:' + (warn ? 'var(--sd-warning)' : '#888') + '">' +
                        (warn ? '<span class="bi bi-exclamation-triangle me-1"></span>' : '') + esc(text) + '</div>';
         };
         var tab = null, server = null;
@@ -80143,6 +80393,7 @@ const StyleDesigner = (function () {
         // A tab not opened yet has its widgets outside the cache: the saved
         // page's widget list (list_all_pages) answers for it too.
         var serverHas = !!(server && Array.isArray(server.widgets) && server.widgets.indexOf('account_email') !== -1);
+        var layouts = (tab && !reset) ? _swAccountEmailLayouts(tab) : null;
         var hint;
         if ((tab && !_swTabHasWidget(tab, ['account_email']) && !serverHas) ||
             (!tab && server && Array.isArray(server.widgets) && !serverHas)) {
@@ -80153,7 +80404,10 @@ const StyleDesigner = (function () {
             hint = note(_sdT('Sent to the account\'s address when the page shows a link bound to "{var}"; otherwise the built-in text e-mail goes out.', _swBindLabel('account_email', '__set_password_url')), false);
         } else {
             hint = note(_sdT('Sent to the new member\'s address once they have signed up. Nothing chosen: no welcome e-mail.'), false) +
-                note(_sdT('A link bound to "{var}" on that page lets a new member confirm their address with one click.', _swBindLabel('account_email', '__confirm_address_url')), false);
+                // Said of an open page whose layouts are all known.
+                ((layouts && layouts.some(function (t) { return _swAccountEmailIsWelcome(t, { welcome: true }); }) && !layouts.some(_swAccountEmailLayoutConfirms))
+                    ? note(_swConfirmLinkMissingText(name), true)
+                    : note(_sdT('A link bound to "{var}" on that page lets a new member confirm their address with one click.', _swBindLabel('account_email', '__confirm_address_url')), false));
         }
         return row(reset ? _sdT('Password reset e-mail') : _sdT('Welcome e-mail'),
             '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="' + pageKey + '" data-sw-cfg-kind="page" data-sw-cfg-repaint="1">' + opts + '</select>' +
@@ -83464,59 +83718,35 @@ const StyleDesigner = (function () {
                 // The member part of a welcome and a password reset e-mail;
                 // the server keeps the part of the e-mail being sent
                 // (is_welcome / is_password_reset), and in a welcome the
-                // confirm link while there is one (can_confirm_address).
-                // E-mail programs drop
-                // linked stylesheets, so the texts and the button also carry
-                // inline styles. A colour fallback sits inside var(): a
-                // client that reads var() but blocks the linked stylesheet
-                // would otherwise drop the button's background. The name stands in an element of its own: a
-                // translated page matches whole texts, and a sentence with
-                // the name inside it would no longer match. Mirrors
+                // confirm link while there is one (can_confirm_address). The
+                // texts and the buttons: _swMailPara(), _swMailButton(). The
+                // name stands in an element of its own: a translated page
+                // matches whole texts, and a sentence with the name inside
+                // it would no longer match. Mirrors
                 // _render_system_widget_account_email().
-                var aeStyle = function (css) { return [{ name: 'style', value: css }]; };
                 var aeGreeting = function () {
                     return createNode('semantic', { tag: 'h1', cssClass: 'h4 fw-bold mb-3', customName: _sdT('Greeting'),
-                        _attrs: aeStyle('font-size:22px;font-weight:700;margin:0 0 16px;color:#111827') }, [
+                        _attrs: _swMailStyle('font-size:22px;font-weight:700;margin:0 0 16px;color:#111827') }, [
                         createNode('semantic', { tag: 'span', cssClass: 'me-1', text: _sdT('Hello,'), customName: _sdT('Label'),
-                            _attrs: aeStyle('margin-right:4px') }),
+                            _attrs: _swMailStyle('margin-right:4px') }),
                         createNode('semantic', { tag: 'span', cssClass: '', text: _sdT('Jane'), customName: _sdT('First Name'),
                             _bindings: { text: '__user_first_name' } })
-                    ]);
-                };
-                var aePara = function (text, extraCss) {
-                    return createNode('content', { contentType: 'paragraph', text: text, cssClass: 'mb-3',
-                        _attrs: aeStyle('margin:0 0 16px' + (extraCss || '')) });
-                };
-                var aeButton = function (text, token) {
-                    return createNode('semantic', { tag: 'p', cssClass: 'my-4', customName: _sdT('Button'),
-                        _attrs: aeStyle('margin:24px 0') }, [
-                        createNode('content', { contentType: 'link', text: text, href: '#', cssClass: 'btn btn-primary px-4',
-                            _attrs: aeStyle('display:inline-block;padding:10px 22px;border-radius:8px;font-weight:600;text-decoration:none;' +
-                                'background-color:var(--bs-primary,#0d6efd);color:var(--pg-on-primary,#ffffff)'),
-                            _bindings: { href: token } })
                     ]);
                 };
                 return createNode('root', {}, [
                     createNode('semantic', { tag: 'div', cssClass: '', customName: _sdT('Welcome E-mail'),
                         _bindings: { eo_visible_if: 'is_welcome' } }, [
                         aeGreeting(),
-                        aePara(_sdT('Your account is ready.')),
-                        createNode('semantic', { tag: 'div', cssClass: '', customName: _sdT('Confirm my address'),
-                            _bindings: { eo_visible_if: 'can_confirm_address' } }, [
-                            aeButton(_sdT('Confirm my address'), '__confirm_address_url'),
-                            aePara(_sdT('Opened in the browser where you signed up, the link confirms your address and nothing else changes.'),
-                                ';font-size:13px;color:#6b7280'),
-                            aePara(_sdT('Opened anywhere else, it asks you for a new password, signs out every device and removes the passkeys, two-step sign-in and connected sign-in providers of the account.'),
-                                ';font-size:13px;color:#6b7280')
-                        ]),
-                        aeButton(_sdT('Go to my account'), '__my_account_url')
+                        _swMailPara(_sdT('Your account is ready.')),
+                        _swConfirmAddressBlock(),
+                        _swMailButton(_sdT('Go to my account'), '__my_account_url')
                     ]),
                     createNode('semantic', { tag: 'div', cssClass: '', customName: _sdT('Password Reset E-mail'),
                         _bindings: { eo_visible_if: 'is_password_reset' } }, [
                         aeGreeting(),
-                        aePara(_sdT('We received a request to reset your password.')),
-                        aeButton(_sdT('Set a new password'), '__set_password_url'),
-                        aePara(_sdT('The link works for 24 hours. If you did not ask for it, ignore this e-mail; your password stays the same.'),
+                        _swMailPara(_sdT('We received a request to reset your password.')),
+                        _swMailButton(_sdT('Set a new password'), '__set_password_url'),
+                        _swMailPara(_sdT('The link works for 24 hours. If you did not ask for it, ignore this e-mail; your password stays the same.'),
                             ';font-size:13px;color:#6b7280')
                     ]),
                     createNode('loop_area', {}, [])
