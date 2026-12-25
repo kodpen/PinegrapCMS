@@ -686,6 +686,7 @@
 - order-receipt-unshipped-recipient.md: Items that are not shipped (ship to 0) have no recipient row; the HTML order receipt reads an empty one instead of writing 21 PHP warnings a copy (#17994)
 - order-reference-code-link.md: How the cart, quote and express order pages read the ?r= / ?reference_code= saved-cart link (one string, list = not given), and the order history screens' translated messages.
 - order-refunded-amount-writes.md: How orders.refunded_amount is written: every writer adds to the column (pg_order_refunded_add_expr()) under the order's payment refund lock, a return's refund after its return lock
+- order-refunded-with-card-part.md: When an order reads "Refunded", "Partially refunded" or "Paid": the payment and the gift card part count together; pg_order_refund_state(), its SQL twin and its readers (#20425)
 - order-reorder-new-price.md: Reorder of the order history names a product whose price is not the old order's any more, dearer or cheaper; when the two prices are not compared [decision: decisions-made-product-351.md]
 - order-report-by-offer.md: Order Reports' "Offer" level: an order stands under every offer that changed it, by the marks of the offer's use count; names, order, shares, the Discount column [decision: decisions-made-product-324.md]
 - order-report-default-period.md: Order Report: the period it opens on is 31 calendar days ago to today (pg_order_report_default_range()), also across a clock change; the screen reads the clock once
@@ -1007,6 +1008,7 @@
 - sales-watch-returns.md: Sales watch return spike (#10777): the nightly pass over order_returns, the rate a product is held to, the binomial upper tail, the one bell row return_spike
 - sales-watch-settings.md: Sales watch settings (#10772): the sales_watch config_text row, its defaults, sensitivity levels, price drop share, the pause per channel or store, the form part and chat targets
 - sales-watch.md: Sales watch overview: order rhythm alerts (orders stopped, payment broken, price error, return spike), what binds it, the architect's answers, each feature's PR, what is left out [decision: decisions-made-product-84.md]
+- salon-chain-hunt.md: Bug hunt of a hair salon chain with three branches over two months: twelve stylists, bookings, an ill stylist, a package of blow-dries, shampoo sold at the counter, deposits, the manager's figures [decision: decisions-made-product-19.md]
 - saved-lines-reorder-hunt.md: Bug hunt of lines saved for later, retrieved carts, Reorder and the cart at sign-in (#17589, 2026-12-22): what was fixed, what read clean, what was left
 - second-hand-shop-hunt.md: Bug hunt (2026-12-24, #20276) of a second-hand shop whose products exist once: put on sale, bought in, two buyers, a quote, the counter, a return, the month's end; what was fixed, what read clean
 - seller-address-typed.md: When the organization's address counts as given (empty, a sample, typed), what the set-up card, the go-live check and Site Settings say about it, and how a reader draws an address nobody typed [decision: here]
@@ -1176,6 +1178,7 @@
 - tax-rate-changed-hunt.md: Bug hunt of a shop whose tax rate goes from 18 to 20 mid-month (PR #18554, 2026-12-23): marketplaces told of the new tax, the counter sale asks before a moved total; what read clean, what was left
 - tax-zone-commission-reward-boxes.md: Rate, commission and whole-number boxes read as their columns store them: tax zone rate, commission, reward points and goal, Site Settings whole numbers (pg_parse_whole_number())
 - tax-zones-hunt.md: Bug hunt of the tax zone screens, the EU rates, the One-Stop Shop Report, the cart's tax estimate and a product's tax class and rate (2026-12-11): four faults fixed, what read clean
+- theatre-season-hunt.md: Bug hunt of a theatre's season (2026-12-25, #20494): performances, Friends, gift tickets, a school paying by transfer, an evening moved and one cancelled, the door, the month's end
 - three-decimal-currencies.md: The seven currencies counted in thousandths (BHD, IQD, JOD, KWD, LYD, OMR, TND) keep amounts to two decimals, print three (1.250) and refuse a typed third decimal other than 0 [decision: here]
 - tiktok-orders-hunt.md: Bug hunt of TikTok Shop orders and shipment (December 2026, #15027): what was fixed, what read clean, what was left
 - tiktok-shop-categories.md: TikTok Shop categories and attributes on the Listings view: a shop's tree under tiktok:<region>, v2 or v1 by market, unusable leaves left out, sales attributes as variant rows
