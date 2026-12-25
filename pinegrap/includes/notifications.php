@@ -1006,9 +1006,9 @@ function pg_notification_display($notification, $reader_role = null)
 
 		// title is the order number (pg_order_receipt_no_renewal_notify()).
 		$number = h($notification['title']);
-		$display['title']   = lang('A subscription was sold with no card to renew it.');
+		$display['title']   = lang('A subscription was sold that will not renew by itself.');
 		$display['details'] = lang('Order Number') . ': #' . $number;
-		$display['short']   = lang(array('string' => 'No card #{var:1}', 'vars' => array($number)));
+		$display['short']   = lang(array('string' => 'No renewal #{var:1}', 'vars' => array($number)));
 		$display['brief']   = lang('The subscription will not renew');
 		$display['url']     = 'view_order.php?id=' . (int) $notification['order_id'];
 		$display['icon']    = 'assets/images/notification-order.png';
