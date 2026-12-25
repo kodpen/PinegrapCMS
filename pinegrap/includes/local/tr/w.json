@@ -730,6 +730,7 @@
     "We received a request to reset your password.": "Parolanızı sıfırlamak için bir istek aldık.",
     "We received a request to reset your password. You can reset your password by clicking the link below.": "Parolanızı sıfırlamak için bir istek aldık. Aşağıdaki bağlantıya tıklayarak parolanızı sıfırlayabilirsiniz.",
     "We received it": "Bize ulaştı",
+    "We received the items returned from order #{var:1}. The return is settled.": "#{var:1} numaralı siparişten iade edilen ürünleri teslim aldık. İade sonuçlandırıldı.",
     "We received the items you returned from order #{var:1} and refunded {var:2}.": "#{var:1} numaralı siparişinizden iade ettiğiniz ürünleri teslim aldık ve {var:2} tutarını iade ettik.",
     "We received the payment for the form you sent.": "Gönderdiğiniz formun ödemesini aldık.",
     "We received your academy registration": "Altyapı kaydınızı aldık",

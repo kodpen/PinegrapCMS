@@ -37,7 +37,7 @@ function customer_mails_every_pack_builders()
 		'includes/fn/ecommerce.php'                => array('pg_order_payment_confirming_note'),
 		'includes/fn/legal_documents.php'          => array('pg_legal_document_preorder_text'),
 		'includes/fn/privacy_requests.php'         => array('pg_privacy_request_answer_text'),
-		'includes/fn/returns.php'                  => array('pg_return_address_text'),
+		'includes/fn/returns.php'                  => array('pg_return_address_text', 'pg_return_refund_mail_body', 'pg_return_send_refund_mail'),
 		'includes/erp/quotes.php'                  => array('erp_quote_mail_text'),
 		'includes/erp/notify.php'                  => array('erp_overdue_customer_mail_html'),
 	);

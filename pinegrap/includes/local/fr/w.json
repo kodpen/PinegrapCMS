@@ -722,6 +722,7 @@
     "We received a request to reset your password.": "Nous avons reçu une demande de réinitialisation de votre mot de passe.",
     "We received a request to reset your password. You can reset your password by clicking the link below.": "Nous avons reçu une demande de réinitialisation de votre mot de passe. Vous pouvez le réinitialiser en cliquant sur le lien ci-dessous.",
     "We received it": "Nous l’avons reçu",
+    "We received the items returned from order #{var:1}. The return is settled.": "Nous avons reçu les articles retournés de la commande n° {var:1}. Le retour est réglé.",
     "We received the items you returned from order #{var:1} and refunded {var:2}.": "Nous avons reçu les articles retournés de la commande n° {var:1} et remboursé {var:2}.",
     "We received your academy registration": "Nous avons reçu votre inscription à l’académie",
     "We received your admission application": "Nous avons reçu votre demande d’admission",
