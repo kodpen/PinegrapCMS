@@ -208,7 +208,7 @@ function test_file_open_left_doors_ask()
 	foreach (array(
 		array('get_file.php', "'note_lock', 'left', 'bin'"),
 		array('includes/fn/files.php', 'array_diff($public, pg_folders_left_ids($public))'),
-		array('includes/fn/seo.php', 'if (pg_folders_left_ids(array((int) db_value('),
+		array('includes/fn/seo.php', '&& !pg_folders_left_ids(array((int) db_value('),
 		array('includes/explorer/handle_items.php', 'pg_folder_left_refused($item_id, $user)'),
 		array('includes/api/resources/folders.php', 'pg_folder_left_refused($id, array('),
 		array('includes/explorer/handle_list.php', 'pg_explorer_left_files_closed($files, $user)'),

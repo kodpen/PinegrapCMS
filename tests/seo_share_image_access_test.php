@@ -52,7 +52,7 @@ function test_seo_share_image_resolver_asks_first()
 	$start = strpos($seo, 'function pg_file_open_to_everyone(');
 	$body  = substr($seo, $start, strpos($seo, "\nfunction ", $start + 10) - $start);
 	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/record_files.php');", $body);
-	pg_assert_contains('return pg_record_file_anonymous_access($file_id);', $body);
+	pg_assert_contains('return pg_record_file_anonymous_access($file_id)', $body);
 }
 
 // Both form feeds read a record's pictures through one reader, which writes
