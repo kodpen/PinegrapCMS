@@ -26,8 +26,8 @@ module: customer_order_cancel
 
 ## What if the answer rests on something that is gone?
 - Architect (2026-12-25): what could not be read never refunds by itself. The customer may still cancel, but `unread` is true and the refund is staff's: `refund_status` `manual_required`, whatever `ECOMMERCE_ORDER_CANCEL_AUTO_REFUND` says. The Site Log names the refund to make and says to check first.
-- `unread`: a line's event is deleted or has no readable day; a paid line's product is deleted; an order without lines; a line sells the deposit product of a booking service and no booking names the order (cancelled bookings go after 400 days). A product sold both alone and as a deposit is refunded by staff too.
-- A deleted service closes nothing less (the booking names the order), nor does a deleted form (`pg_form_fee_record_gone()`, by the Audit trail's line).
+- `unread`: a line's event is deleted or has no readable day; a paid line's product is deleted; no lines; a line sells the product of a booking's deposit or a form's fee and no booking or form names the order (cancelled bookings go after 400 days, Audit trail lines with their years). Such a product sold alone is refunded by staff too.
+- A deleted booking service changes nothing: the booking names the order.
 
 ## What does the customer see?
 - One sentence per reason (`pg_customer_order_cancel_text()`), the same on the page and in the refusal. It stands in `__cancel_status` as long as the reason does; a layout with a cancel form and no `__cancel_status` gets it above the widget.

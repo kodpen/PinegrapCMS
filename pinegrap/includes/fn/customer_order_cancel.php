@@ -5,8 +5,9 @@
  * Until when a customer may cancel their own order: while nothing of it has
  * been handed over, used or begun. The order page and the cancellation
  * (process_order_cancellation()) both ask pg_customer_order_cancel_answer(),
- * and say its reason in the same words. Staff, the API and the jobs are not
- * asked here.
+ * and say its reason in the same words. What an answer could not read, since
+ * it is deleted, never gives the money back by itself: staff refund it.
+ * Staff, the API and the jobs are not asked here.
  *
  * Loaded by who asks. Whether customers may cancel at all is
  * pg_customer_cancel_on(); whose order it is, is the caller's question.
@@ -28,7 +29,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * @param int|null $now unix time
  * @return array can (bool), reason (pg_customer_order_cancel_decide()), line
  *               (the name of the line that closes it, '' when none has to be
- *               named), url (the booking's own page, '' for none)
+ *               named), url (the booking's own page, '' for none), unread
+ *               (bool: the order may be cancelled, but what would have closed
+ *               it could not be read, so its refund is staff's to make)
  */
 function pg_customer_order_cancel_answer($order_id, $now = null)
 {
@@ -41,11 +44,15 @@ function pg_customer_order_cancel_answer($order_id, $now = null)
         WHERE orders.id = '" . $order_id . "'");
     $goods_close = !defined('ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED') || (ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED !== false);
 
-    $facts = pg_customer_order_cancel_facts((array) $order, pg_customer_order_cancel_lines($order_id),
+    $lines = pg_customer_order_cancel_lines($order_id);
+
+    $facts = pg_customer_order_cancel_facts((array) $order, $lines,
         $goods_close ? (array) db_values("SELECT ship_to_id FROM shipping_tracking_numbers WHERE (order_id = '" . $order_id . "') AND (TRIM(number) != '')") : array(),
         $goods_close);
     $facts['booking'] = pg_customer_order_cancel_booking($order_id, $now);
     $facts['form_fee'] = pg_customer_order_cancel_form_fee($order_id);
+    $facts['unread'] = ($facts['booking'] === null) && !$facts['form_fee']
+        && pg_customer_order_cancel_record_missing(array_column($lines, 'product_id'));
 
     return pg_customer_order_cancel_decide($facts, $now);
 }
@@ -56,20 +63,21 @@ function pg_customer_order_cancel_answer($order_id, $now = null)
  *
  * Reasons, strictest first: booking (the order is a booking's deposit),
  * form_fee (a form's), used (a ticket was used, or a gift card spent), begun
- * (an event began), delivered (a file, a membership or a gift card, given
- * when the order was paid), shipped (a tracking number), handed_over (left
+ * (an event began), delivered (a file, a membership, a gift card or an
+ * Email Page, given when the order was paid), shipped (a tracking number), handed_over (left
  * the shop without a parcel).
  *
  * @param array $facts pg_customer_order_cancel_facts(), with booking (null,
- *                     or its page's address, '' when it has none) and
- *                     form_fee (bool)
+ *                     or its page's address, '' when it has none),
+ *                     form_fee (bool) and unread (bool, its record is
+ *                     missing: pg_customer_order_cancel_record_missing())
  * @param int   $now   unix time
  * @return array pg_customer_order_cancel_answer()
  */
 function pg_customer_order_cancel_decide(array $facts, $now)
 {
     $closed = function ($reason, $line = '', $url = '') {
-        return array('can' => false, 'reason' => $reason, 'line' => $line, 'url' => $url);
+        return array('can' => false, 'reason' => $reason, 'line' => $line, 'url' => $url, 'unread' => false);
     };
 
     if ($facts['booking'] !== null) {
@@ -105,7 +113,9 @@ function pg_customer_order_cancel_decide(array $facts, $now)
         return $closed('shipped');
     }
 
-    return array('can' => true, 'reason' => '', 'line' => '', 'url' => '');
+    $unread = !empty($facts['unread']) || !$facts['lines'] || in_array(true, array_column($facts['lines'], 'unread'), true);
+
+    return array('can' => true, 'reason' => '', 'line' => '', 'url' => '', 'unread' => $unread);
 }
 
 /**
@@ -118,7 +128,8 @@ function pg_customer_order_cancel_decide(array $facts, $now)
  * @param bool  $goods_close whether goods that left the shop close the order
  *                           (ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED)
  * @return array paid, parcel, goods_close, lines: name, used, begins (unix
- *               time or null), given_when_paid, shipped, handed_over
+ *               time or null), given_when_paid, shipped, handed_over,
+ *               unread (what decides about it is deleted or has no day)
  */
 function pg_customer_order_cancel_facts(array $order, array $lines, array $parcels, $goods_close)
 {
@@ -136,13 +147,17 @@ function pg_customer_order_cancel_facts(array $order, array $lines, array $parce
                 : pg_product_store_name((string) ($line['short_description'] ?? ''), (string) $line['product_name']),
             'used'            => !empty($line['used']),
             'begins'          => ($event && ($line['begins'] !== null)) ? (int) $line['begins'] : null,
-            // A pre-ordered file opens on its own day; membership days and
-            // gift cards do not wait for it.
-            'given_when_paid' => $gives && (empty($line['preorder_waits']) || $membership || !empty($line['gift_card'])),
+            // A pre-ordered file opens on its own day; membership days, gift
+            // cards and the Email Page do not wait for it.
+            'given_when_paid' => ((int) ($line['email_page'] ?? 0) > 0)
+                || ($gives && (empty($line['preorder_waits']) || $membership || !empty($line['gift_card']))),
             'shipped'         => in_array(0, $parcels, true) || in_array((int) ($line['ship_to_id'] ?? 0), $parcels, true),
             // The counter hands goods over with the sale (pg_units_to_send()).
             'handed_over'     => ((int) ($line['shipped_quantity'] ?? 0) > 0)
                 || (((string) ($order['type'] ?? '') === 'local') && !$event && !$gives),
+            // A deleted event may have begun. A deleted product may have given
+            // something, which only a paid order gives.
+            'unread'          => ($event && ($line['begins'] === null)) || (!empty($order['paid']) && !isset($line['product_row'])),
         );
     }
 
@@ -161,10 +176,10 @@ function pg_customer_order_cancel_lines($order_id)
     $order_id = (int) $order_id;
     $waits = pg_preorder_access_ready() ? '((order_items.preorder_date IS NOT NULL) AND (order_items.access_from IS NULL))' : '0';
     $lines = db_items(
-        "SELECT order_items.id, order_items.product_name, order_items.ship_to_id, order_items.shipped_quantity,
+        "SELECT order_items.id, order_items.product_id, order_items.product_name, order_items.ship_to_id, order_items.shipped_quantity,
             order_items.calendar_event_id, order_items.recurrence_number, " . $waits . " AS preorder_waits,
             products.short_description, products.gift_card, products.membership_renewal, products.grant_private_access,
-            products.private_folder, products.send_to_page
+            products.private_folder, products.send_to_page, products.email_page, products.id AS product_row
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE (order_items.order_id = '" . $order_id . "')" . pg_order_item_active_sql() . "
@@ -307,6 +322,32 @@ function pg_customer_order_cancel_form_fee($order_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_fee_delete.php');
 
     return pg_form_fee_record_gone($order_id);
+}
+
+/**
+ * Whether an order no booking and no submitted form names sells the product
+ * of a booking's deposit or of a form's fee. Its record may be deleted: a
+ * cancelled booking goes after a while, and so does the audit line of a
+ * deleted form. The same product sold alone reads alike.
+ *
+ * @param array $product_ids of the order's lines
+ * @return bool
+ */
+function pg_customer_order_cancel_record_missing(array $product_ids)
+{
+    $product_ids = array_values(array_filter(array_unique(array_map('intval', $product_ids))));
+
+    if (!$product_ids) {
+        return false;
+    }
+
+    if (pg_booking_deposit_ready()
+        && ((int) db_value("SELECT COUNT(*) FROM booking_services WHERE deposit_product_id IN (" . implode(', ', $product_ids) . ")") > 0)) {
+        return true;
+    }
+
+    return pg_form_payment_ready() && (array_intersect($product_ids,
+        pg_form_fee_named_product_ids((array) db_values("SELECT payment FROM custom_form_pages WHERE (payment IS NOT NULL) AND (payment != '')"))) !== array());
 }
 
 /**

@@ -14706,6 +14706,8 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     // context the code does not (a customer phoned, the courier returned the
     // parcel). A form record's own delete ends its unpaid fee whoever deletes
     // it. The refusal comes before the refund is tried or anything is written.
+    $refund_unread = false;
+
     if (!$is_admin && !(!empty($ask['fee_record_deleted']) && !empty($ask['unpaid_only']))) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_order_cancel.php');
         $answer = pg_customer_order_cancel_answer($order_id);
@@ -14713,6 +14715,8 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         if (!$answer['can']) {
             return array('status' => ($answer['reason'] === 'shipped') ? 'shipped' : 'closed', 'message' => pg_customer_order_cancel_text($answer), 'refund_status' => '', 'order_id' => $order_id);
         }
+
+        $refund_unread = $answer['unread'];
     }
 
     // $attempt_refund overrides the config define when the caller is explicit
@@ -14738,6 +14742,14 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         ($order['paid_at'] === null) ? null : (int) $order['paid_at'],
         pg_order_card_uncharged($order)
     );
+
+    // A customer's cancel that rests on something deleted since never gives
+    // the money back by itself, whoever asked for it: staff look first.
+    $refund_unread = $refund_unread && ($payment_plan['action'] === 'void');
+
+    if ($refund_unread) {
+        $payment_plan['action'] = 'manual';
+    }
 
     // A void gives the whole payment back. Part of that money can pay another
     // invoice by now (freed from this order's after a return): a person is
@@ -15002,6 +15014,11 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
                 'vars'   => array($order_log_number, pg_staff_lang(function () use ($elsewhere) {
                     return pg_refund_elsewhere_text($elsewhere);
                 })))));
+        }
+        if ($refund_unread) {
+            log_activity(pg_log_lang(array(
+                'string' => 'Order #{var:1}: its payment was not refunded by itself. The customer cancelled it, and an event, product, booking or form it rests on could not be read, so check whether anything of it was used or begun.',
+                'vars'   => array($order_log_number))));
         }
     }
 
