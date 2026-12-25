@@ -1050,6 +1050,46 @@ function ws_assignment_check($viewer, $task, $user_ids)
 }
 
 /**
+ * ws_assignment_check() of a task that is open, with whether the person may
+ * hand it over all the same (may_override) and, when somebody on it is away
+ * and they may not, why not (refusal). A task is handed to somebody who is
+ * away only by a lead of its department or somebody with the team board,
+ * however it is moved: every place that writes a task's people or days asks
+ * here. The department is the one the task has after the change.
+ *
+ * @param array $viewer
+ * @param array $task     the task as it would be, as ws_assignment_check()
+ *                        takes it, and its status (none = open)
+ * @param int[] $user_ids
+ * @return array hard, items, suggestions, may_override, refusal ('' for none)
+ */
+function ws_task_handover($viewer, $task, $user_ids)
+{
+    $check = ws_task_is_open((string) ($task['status'] ?? 'todo'))
+        ? ws_assignment_check($viewer, $task, $user_ids)
+        : array('hard' => false, 'items' => array(), 'suggestions' => array());
+    $check['may_override'] = ws_may_override($viewer, (int) ($task['department_id'] ?? 0));
+    $check['refusal'] = ($check['hard'] && !$check['may_override'])
+        ? lang('Somebody on this task is away then. Only a lead or somebody with the team board can hand it over anyway.')
+        : '';
+
+    return $check;
+}
+
+/**
+ * Why a person may not hand a task over so, '' when they may.
+ *
+ * @param array $viewer
+ * @param array $task     as ws_task_handover() takes it
+ * @param int[] $user_ids
+ * @return string
+ */
+function ws_task_handover_refusal($viewer, $task, $user_ids)
+{
+    return ws_task_handover($viewer, $task, $user_ids)['refusal'];
+}
+
+/**
  * How a day of the plan grid reads in the conflicts list: 'leave' when there
  * is work on it - a task, or a meeting's or visit's hours - while the person
  * is away or it is a holiday; 'capacity' when it is above 100%; '' else.
