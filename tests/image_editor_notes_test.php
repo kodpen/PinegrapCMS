@@ -468,3 +468,171 @@ JS
 
 	pg_assert_same(array(array('x' => 0, 'y' => 0, 'w' => 0, 'h' => 0), array('x' => 512, 'y' => 256, 'w' => 256, 'h' => 128), array('x' => 30, 'y' => 40, 'w' => 0, 'h' => 0)), $got);
 }
+
+// The numbers in the picture: one size whatever the canvas's, whole inside
+// it, none over another or over a point; a place off the picture has none.
+function test_image_editor_notes_marks_in_the_picture()
+{
+	$got = image_editor_notes_test_node(<<<'JS'
+var size = { w: 1024, h: 768 }, at = function (n, x, y, w, h) { return { n: n, point: w === undefined, place: { x: x, y: y, w: w || 0, h: h || 0 } }; };
+var rows = [];
+for (var i = 1; i <= 20; i++) { rows.push(i % 2 ? at(i, 0, 0) : at(i, 0, 0, 1024, 768)); }
+var many = N.placed(rows, size);
+var over = 0, out_ = 0, dots = 0;
+many.forEach(function (a, i) {
+    var b = a.badge;
+    out_ += ((b.x - b.w / 2 < 0) || (b.y - b.h / 2 < 0) || (b.x + b.w / 2 > size.w) || (b.y + b.h / 2 > size.h)) ? 1 : 0;
+    many.forEach(function (c, j) {
+        over += ((j > i) && (Math.abs(b.x - c.badge.x) < (b.w + c.badge.w) / 2) && (Math.abs(b.y - c.badge.y) < b.h)) ? 1 : 0;
+        dots += (c.dot && (Math.abs(b.x - c.dot.x) < b.w / 2) && (Math.abs(b.y - c.dot.y) < b.h / 2)) ? 1 : 0;
+    });
+});
+out.many = [many.length, over, out_, dots];
+out.n = many.map(function (m) { return m.n; }).join();
+var one = N.placed([at(1, 500, 300), at(2, 100, 100, 200, 50), at(3, -200, 10, 50, 50), at(120, 700, 20)], size);
+out.shown = one.map(function (m) { return m.n; });
+out.dot = one[0].dot;
+out.frame = one[1].frame;
+out.corner = [one[1].badge.x, one[1].badge.y];
+out.sizes = [one[0].badge.h, one[2].badge.w > one[0].badge.w];
+var banner = N.placed([at(1, 5, 5), at(2, 20, 0, 10, 16)], { w: 468, h: 16 });
+out.banner = banner.every(function (m) { return m.badge.h > 0 && m.badge.y === 8; });
+JS
+	);
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+
+		return;
+	}
+
+	pg_assert_same(array(20, 0, 0, 0), $got['many'], 'twenty at one corner: each whole and apart');
+	pg_assert_same(implode(',', range(1, 20)), $got['n']);
+	pg_assert_same(array(1, 2, 120), $got['shown'], 'a layer beside the canvas is not in the picture');
+	pg_assert_same(array('x' => 500, 'y' => 300), $got['dot']);
+	pg_assert_same(array('x' => 100, 'y' => 100, 'w' => 200, 'h' => 50), $got['frame']);
+	pg_assert_same(array(100, 100), $got['corner'], 'at the frame\'s top left corner');
+	pg_assert_same(array(30, true), $got['sizes']);
+	pg_assert_true($got['banner'], 'a very low picture');
+}
+
+// The picture a line carries: with notes a marked copy that names the notes
+// it shows, without notes and on "Go on" the very picture drawn before.
+function test_image_editor_notes_picture_of_the_line()
+{
+	$got = image_editor_notes_test_node(<<<'JS'
+var painted = [], drew = [], fits = true;
+global.document = { createElement: function () {
+    var g = { beginPath: function () {}, moveTo: function () {}, lineTo: function () {}, stroke: function () {}, arc: function () {}, closePath: function () {}, fill: function () {}, setLineDash: function () {},
+        rect: function (x, y, w, h) { drew.push([x, y, w, h].map(Math.round)); }, drawImage: function (c) { painted.push('base ' + c.name); }, fillText: function (words) { painted.push(words); } };
+    return { getContext: function () { return g; }, toDataURL: function () { return fits ? 'data:image/jpeg;base64,TUFSS0VE' : 'data:image/png;base64,AA=='; } };
+} };
+var pic = { data: 'data:image/jpeg;base64,Q0xFQU4=', scale: 2, x: 0, y: 0 };
+e.assistPic = pic;
+e.assistPicScene = e.assistSceneMark();
+e.assistPicFlat = { canvas: { name: 'flat', width: 400, height: 300 }, box: { x: 0, y: 0, w: 800, h: 600 } };
+out.none = line().picture;
+out.untouched = painted.length;
+// A layer turned by 90 degrees: the frame goes round it as it is drawn.
+e.doc.layers[0] = Object.assign(e.doc.layers[0], { x: 100, y: 100, w: 200, h: 40, rot: 90 });
+pin({ at: [400, 300] }, 'one');
+pin({ box: [600, 400, 100, 80] }, 'two');
+pin({ layers: ['l1'] }, 'three');
+out.with = line().picture;
+out.painted = painted.slice();
+out.frames = drew.filter(function (r, i) { return i % 3 === 0; });
+painted = [];
+out.goOn = line(true);
+out.goOnPainted = painted.length;
+out.kept = e.assistPic === pic && !pic.marks;
+// The copy does not fit: the plain picture goes, with no marks named.
+fits = false;
+out.unfit = line().picture;
+fits = true;
+// A note of a closed scene has no place in the picture of the open one.
+e.change(function (doc) { M.sceneAdd(doc, false); });
+e.assistPicScene = e.assistSceneMark();
+pin({ at: [10, 10] }, 'four');
+out.scene = line().picture.marks;
+JS
+	);
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+
+		return;
+	}
+
+	$plain = array('data' => 'data:image/jpeg;base64,Q0xFQU4=', 'scale' => 2, 'x' => 0, 'y' => 0);
+	pg_assert_same($plain, $got['none']);
+	pg_assert_same(0, $got['untouched'], 'nothing is drawn without notes');
+	pg_assert_same(array('data' => 'data:image/jpeg;base64,TUFSS0VE', 'scale' => 2, 'x' => 0, 'y' => 0, 'marks' => array(1, 2, 3)), $got['with']);
+	pg_assert_same(array('base flat', '1', '2', '3'), $got['painted'], 'the numbers told beside the message');
+	pg_assert_same(array(array(300, 200, 50, 40), array(90, 10, 20, 100)), $got['frames']);
+	pg_assert_same($plain, $got['goOn']['picture']);
+	pg_assert_false(isset($got['goOn']['notes']));
+	pg_assert_same(0, $got['goOnPainted']);
+	pg_assert_true($got['kept']);
+	pg_assert_same($plain, $got['unfit']);
+	pg_assert_same(array(4), $got['scene']);
+
+	// Only the line's picture is marked: no other part of the editor draws one.
+	foreach ((array) glob(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor*.js') as $file) {
+		if ((substr($file, -7) !== '.min.js') && !in_array(basename($file), array('pg_image_editor_notes.js', 'pg_image_editor_assistant.js'), true)) {
+			pg_assert_false(strpos((string) file_get_contents($file), 'notePicture') !== false, basename($file));
+		}
+	}
+}
+
+// Where a sent note stood: known by the marks kept with its line, or, on a
+// canvas opened again, by its file, scene and layers; its layers deleted or
+// its point off the canvas, it is gone; of another canvas, not known.
+function test_image_editor_notes_where_a_sent_one_stood()
+{
+	$got = image_editor_notes_test_node(<<<'JS'
+pin({ layers: ['l1'] }, 'on A');
+pin({ at: [700, 500] }, 'a point');
+send(9);
+var row = { n: 1, text: 'on A', layers: ['l1'], scene: '' }, spot = { n: 2, text: 'a point', at: [700, 500], scene: '' };
+var gone = function (item, r) { var note = e.noteWent(item, r); return note ? e.noteWentFacts(note).gone : null; };
+out.here = [gone({ id: 9 }, row), gone({ id: 9 }, spot)];
+e.change(function (doc) { doc.layers.shift(); });
+out.deleted = gone({ id: 9 }, row);
+// A new layer with the deleted one's id is not the noted one.
+e.change(function (doc) { doc.layers.push({ id: 'l1', type: 'rect', name: 'C', x: 0, y: 0, w: 9, h: 9, rot: 0 }); });
+out.reused = gone({ id: 9 }, row);
+e.undo();
+e.undo();
+out.undone = gone({ id: 9 }, row);
+e.change(function (doc) { doc.artboard.width = 300; });
+out.off = gone({ id: 9 }, spot);
+out.unknown = gone({ id: 3 }, row);
+
+e = open(12);
+out.file = [gone({ id: 9, notes_file: 12 }, row), gone({ id: 9, notes_file: 13 }, row), gone({ id: 9, notes_file: 0 }, row), gone({ id: 9, notes_file: 12 }, { n: 1, layers: ['l7'], scene: '' })];
+e.change(function (doc) { M.sceneAdd(doc, false); doc.scenes[0].name = 'Intro'; doc.scenes[1].name = 'End'; });
+var point = function (scene) { return { n: 1, at: [1, 1], scene: scene }; };
+out.scenes = ['Intro', 'End', 'Middle', ''].map(function (name) { return gone({ id: 9, notes_file: 12 }, point(name)); });
+out.closed = e.noteWentFacts(e.noteWent({ id: 9, notes_file: 12 }, point('Intro'))).open;
+e.doc.scenes[1].name = 'Intro';
+out.twin = gone({ id: 9, notes_file: 12 }, point('Intro'));
+JS
+	);
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+
+		return;
+	}
+
+	pg_assert_same(array(false, false), $got['here']);
+	pg_assert_true($got['deleted']);
+	pg_assert_true($got['reused']);
+	pg_assert_same(false, $got['undone']);
+	pg_assert_true($got['off'], 'the canvas made smaller');
+	pg_assert_same(null, $got['unknown'], 'a canvas never saved has no file to know it by');
+	pg_assert_same(array(false, null, null, true), $got['file']);
+	pg_assert_same(array(false, false, true, null), $got['scenes']);
+	pg_assert_same(false, $got['closed'], 'its scene is opened first');
+	pg_assert_same(null, $got['twin'], 'two scenes of one name are not told apart');
+}

@@ -3933,6 +3933,7 @@
     "Note {var:1} is on a scene that is no longer on the canvas. Please remove it or pin it again.": "{var:1} numaralı notun sahnesi artık tuvalde yok. Lütfen notu kaldırın veya yeniden iğneleyin.",
     "Note {var:1} is on a scene that shares its name with another. Please open that scene and send it again.": "{var:1} numaralı not, adı başka bir sahneyle aynı olan bir sahnede. Lütfen o sahneyi açıp yeniden gönderin.",
     "Note {var:1} is outside the canvas. Please move it onto the canvas.": "{var:1} numaralı not tuvalin dışında. Lütfen tuvalin üzerine taşıyın.",
+    "Note {var:1} is shown faded where it stood.": "{var:1}. not, durduğu yerde soluk olarak gösteriliyor.",
     "Note {var}": "Not {var}",
     "Note:": "Not:",
     "Note: {var:1}": "Not: {var:1}",
