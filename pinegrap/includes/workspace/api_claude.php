@@ -34,9 +34,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude_talk.php');
 // The 3D drawings of an open canvas.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude_drawing3d.php');
-// The open screen's fields, read and filled (`fields` of the screen route,
-// `fill` of the answer).
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_fill_claude.php');
 
 /**
  * The route rows of the queue and the context.
@@ -853,6 +850,8 @@ function ws_api_claude_request_asker($message)
 // What ws_api_claude_request_present() returns.
 function ws_api_claude_request_schema()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_fill_claude.php');
+
     return array(
         'id'               => 'integer',
         'status'           => 'string',
@@ -1424,6 +1423,7 @@ function ws_api_claude_channel_act($params)
         api_fail(409, 'closed', lang('The person who asked is no longer a member of the workspace.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_channel_tools.php');
     $checked = ws_ai_channel_act($row, $asker, $action, $params, $who, true);
 
     if (!$checked['ok']) {
@@ -1554,6 +1554,7 @@ function ws_api_claude_claim($params)
     // A daily digest whose sheet was settled while the request waited: no
     // run works on it (digest_claude.php).
     if (ws_claude_is_summary_request($row)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_claude.php');
         $gathered = ws_digest_claude_gather(ws_ai_viewer((int) $row['requested_by']), time());
         $nothing = ws_digest_claude_nothing($gathered);
 
@@ -2234,6 +2235,8 @@ function ws_api_claude_page($params)
     $state = array();
     $asker = $asked['asker'];
     $result = ws_ai_note_made_run($row, $asker, $call['name'], $call['args'], function ($asked) use (&$state, $call, $asker) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_ai.php');
+
         return ws_page_ai_tool_run($asked, $state, $call['name'], $call['args'], $asker, ws_claude_app(), ws_api_claude_canvas_by());
     });
 
@@ -2472,6 +2475,8 @@ function ws_api_claude_answer($params)
         });
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_fill_claude.php');
+
     // Values for the person's open screen: refused before anything is
     // written (ai_screen_fill_claude.php).
     $fill = ws_api_claude_fill_input($row, $params);
@@ -2571,7 +2576,12 @@ function ws_api_claude_answer($params)
 
         api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'task', 'changes' => count($changes['rows'])));
 
-        if (ws_task_delegation_answer($row, ws_api_claude_text_with_left_out((string) $params['text'], $changes['drafts']))) {
+        ws_ai_cards_load();
+        $writer = ws_api_message_writer();
+
+        // Its page proposals stand in the asker's talk (assistant_page_proposals.php).
+        if (ws_ai_task_answer($row, ws_api_claude_text_with_left_out((string) $params['text'], $changes['drafts']), array(),
+            array('app_id' => $writer['app_id'], 'via_client_id' => $writer['via_client_id']))) {
             ws_changes_store($row, 0, $changes['rows']);
             ws_api_log(lang(array('string' => 'Claude answered on task {var:1}', 'vars' => ws_task_number($row['task_id']))));
         }

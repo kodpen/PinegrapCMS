@@ -181,7 +181,7 @@ real_functions('payments', array('pg_payment_refund_locks_take', 'pg_payment_ref
 real_functions('returns', array('pg_return_erp_line_map'));
 real_functions('event_tickets', array('pg_event_tickets_refund_units', 'pg_event_tickets_units_counted'));
 real_functions('store_credit_points', array('pg_credit_points_order_lines', 'pg_credit_points_units_back', 'pg_credit_points_units_asked', 'pg_credit_points_order_refunded',
-	'pg_credit_points_units_taken', 'pg_credit_points_units_to_take', 'pg_credit_points_lines_marker', 'pg_credit_points_screen_noted', 'pg_credit_points_lines_counted',
+	'pg_credit_points_units_taken', 'pg_credit_points_units_to_take', 'pg_credit_points_lines_marker', 'pg_credit_points_screen_noted', 'pg_credit_points_lines_counted', 'pg_credit_points_orders_counted',
 	'pg_credit_points_lines_refunded', 'pg_credit_points_erp_quantities', 'pg_credit_points_marker'));
 real_functions('order_completion', array('pg_order_extended_until', 'pg_order_folder_access_closed', 'pg_order_folder_access_revoked', 'pg_order_folder_access_lines', 'pg_order_folder_access_held',
 	'pg_order_folder_access_bought_until', 'pg_order_folder_access_left', 'pg_order_folder_access_bought_lines', 'pg_order_folder_access_by_day', 'pg_order_folder_access_back',

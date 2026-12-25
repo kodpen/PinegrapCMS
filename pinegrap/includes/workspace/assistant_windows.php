@@ -55,6 +55,12 @@ function ws_assistant_windows()
  */
 function ws_assistant_abilities()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_channel_tools.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_allowance.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_feedback.php');
+
     return array(
         'answer'       => array('answer', 'fail', 'load_tools'),
         'records'      => array('read_task', 'search_records', 'read_record', 'read_file'),
@@ -123,8 +129,7 @@ function ws_assistant_window_kinds()
         'channel_work' => 'left_out: pins, emoji, the summary and the topic are asked for in the channel itself',
         'allowance'    => 'left_out: the licence\'s figure is told in a talk or a channel (workspace-ai-allowance-left)',
         'voice'        => 'left_out: a voice message is a message of a channel or a talk',
-        'page_start'   => 'owed: a change of a page\'s content or design cannot be started from here',
-        'design'       => 'owed: a page of a design cannot be read or changed from here',
+        'page_start'   => 'left_out: the page tools themselves are here',
     );
 
     return array(
@@ -161,7 +166,8 @@ function ws_assistant_window_kinds()
         ),
         'task'    => $task,
         // What it makes and proposes stands in the asker's own talk
-        // (assistant_note_cards.php, assistant_task_note.php).
+        // (assistant_note_cards.php, assistant_task_note.php,
+        // assistant_page_proposals.php).
         'note'    => $task + array(
             'channel_read' => 'left_out: a note stands in no channel',
             'look_picture' => 'left_out: a note stands in no channel whose older pictures could be looked at',
@@ -177,6 +183,8 @@ function ws_assistant_window_kinds()
  */
 function ws_assistant_window_starters()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_ai.php');
+
     return array(
         'ws_ai_after_send'               => array('talk', 'canvas', 'channel'),
         'ws_claude_after_send'           => array('talk', 'canvas', 'channel'),

@@ -117,7 +117,8 @@ if (ws_enabled() && function_exists('ws_bulk_continue')) {
 
 // Board imports a press began, a few batches of seconds each
 // (includes/workspace/ai_board_kinds.php).
-if (ws_enabled() && function_exists('ws_ai_bk_import_continue')) {
+if (ws_enabled() && ws_ai_bk_import_waiting()) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     ws_ai_bk_import_continue(6);
 }
 

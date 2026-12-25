@@ -2120,6 +2120,8 @@
                 options.push({
                     attr_id:   String($card.data('attr-id')),
                     attr_name: String($card.data('attr-name')),
+                    // The title shoppers read; attr_name is the panel's.
+                    attr_title: String($card.data('attr-title')),
                     option_id: $(this).val(),
                     label:     $(this).data('label')
                 });
@@ -3530,7 +3532,7 @@
 
         for (i = 0; i < shown; i++) {
             picks += '<div class="pg-pb-wf-select">' +
-                '<span class="text-truncate">' + esc(dimensions[i][0].attr_name) + '</span>' +
+                '<span class="text-truncate">' + esc(dimensions[i][0].attr_title) + '</span>' +
                 '<i class="bi bi-chevron-down"></i></div>';
         }
 

@@ -540,6 +540,8 @@ function ws_ai_file_channel_reached($asker, $channel)
         return ws_can_read_channel($asker, $channel);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/search_ai.php');
+
     return ws_search_ai_channel_reached($asker, $channel);
 }
 
@@ -639,6 +641,8 @@ function ws_ai_file_tool_run($row, &$state, $asker, $args)
         if (empty($read['ok'])) {
             return $answer + array('error' => (string) ($read['error'] ?? 'The file could not be read.'));
         }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
         // A workbook's or a document's version, which a message_file change
         // hands back, and a document's paragraphs by number (ai_file_kinds.php).

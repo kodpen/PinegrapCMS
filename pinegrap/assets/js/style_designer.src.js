@@ -6142,7 +6142,7 @@ const StyleDesigner = (function () {
     // walk finds the first matching id in the wrong tree and returns its parent
     // — corrupting drag/drop. Callers always hand us real node references, so
     // reference equality is the correct semantic. Same fix as `_nodeInTree`.
-    // ── Drag-time parent index ──────────────────────────────────────────
+    // ── Drag-time and draw-time parent index ────────────────────────────
     //
     // While a drag is in flight the tree does not change, so "who is this
     // node's parent" has one answer for the whole gesture. Without an index
@@ -6158,15 +6158,23 @@ const StyleDesigner = (function () {
     // so a new drag builds a new one and the end of a drag drops it;
     // saveState() drops it as well, since every mutation passes through
     // there and a mutated tree must not be answered from a stale index.
-    var _parentIndex = null;   // { owner: dragData, maps: Map<root, Map<node, parent>> }
+    //
+    // Drawing the canvas or the Layers tree asks the same question for every
+    // node, several times a node and once more for each ancestor, and changes
+    // no node's place while it runs: _parentIndexHeld() keeps one index for
+    // the length of that draw. Without it a page of 3,600 blocks spent
+    // seconds walking its tree on every render.
+    var _parentIndex = null;   // { owner: dragData, held: bool, maps: Map<root, Map<node, parent>> }
     var _lockedIndex = null;   // { owner: dragData, map:  Map<node, lockedAncestorOrNull> }
 
     function _dragIndexDrop() { _parentIndex = null; _lockedIndex = null; }
 
     function _parentIndexFor(root) {
-        if (!dragData) { _parentIndex = null; return null; }
-        if (!_parentIndex || _parentIndex.owner !== dragData) {
-            _parentIndex = { owner: dragData, maps: new Map() };
+        if (!_parentIndex || !_parentIndex.held) {
+            if (!dragData) { _parentIndex = null; return null; }
+            if (!_parentIndex || _parentIndex.owner !== dragData) {
+                _parentIndex = { owner: dragData, held: false, maps: new Map() };
+            }
         }
         var map = _parentIndex.maps.get(root);
         if (!map) {
@@ -6181,6 +6189,15 @@ const StyleDesigner = (function () {
             _parentIndex.maps.set(root, map);
         }
         return map;
+    }
+
+    // Runs `draw`, which reads the trees and moves, adds or removes no node,
+    // with one parent index for all of it, and drops the index at its end. A
+    // draw inside another or during a drag uses the index already there.
+    function _parentIndexHeld(draw) {
+        if (dragData || (_parentIndex && _parentIndex.held)) return draw();
+        _parentIndex = { owner: null, held: true, maps: new Map() };
+        try { return draw(); } finally { _parentIndex = null; }
     }
 
     function findParent(node, root) {
@@ -8196,7 +8213,10 @@ const StyleDesigner = (function () {
             // <img> is wrapped in <div class="ratio ratio-Xx Y"> so Bootstrap enforces
             // the aspect ratio (plain .ratio on <img> doesn't work — it needs the
             // wrapper div + direct-child absolute positioning).
-            defaultProps: { src: '', alt: 'Image', width: '', height: '', fluid: false, rounded: false, objectPosition: '', aspectRatio: '', cssClass: '' },
+            // No alt: it is the author's to write, in the site's language. A
+            // missing one is undecided, which the audit names; an alt of ''
+            // would say the picture is decorative (_sdAuditAltDecided()).
+            defaultProps: { src: '', width: '', height: '', fluid: false, rounded: false, objectPosition: '', aspectRatio: '', cssClass: '' },
             render: function (doc, p) {
                 var inner;
                 if (p.src && p.src.trim() !== '') {
@@ -14241,10 +14261,28 @@ const StyleDesigner = (function () {
             if (unposWraps.indexOf(w) === -1) w.classList.remove('sd-fx-unpos');
         });
         unposWraps.forEach(function (w) { if (!w.classList.contains('sd-fx-unpos')) w.classList.add('sd-fx-unpos'); });
-        canvasDoc.querySelectorAll('.sd-loop-area').forEach(function (la) {
-            _sdFxLoopArea(la, win);
-            _sdFxGhostImageSizes(la);
+        _sdFxLoopAreas(canvasDoc.querySelectorAll('.sd-loop-area'), win);
+    }
+
+    // Lays out the loop areas (in document order) a depth at a time: every
+    // area of one depth is read, then all of them are written. A read after
+    // each write restyled the canvas once a list. An area inside another
+    // reads the layout the outer one's write gives its parent, so the outer
+    // depth is written before the inner one is read; areas of one depth never
+    // hold each other.
+    function _sdFxLoopAreas(areas, win) {
+        var levels = [], depths = new Map();
+        areas.forEach(function (la) {
+            var outer = la.parentElement ? la.parentElement.closest('.sd-loop-area') : null;
+            var d = outer ? (depths.get(outer) || 0) + 1 : 0;
+            depths.set(la, d);
+            (levels[d] || (levels[d] = [])).push(la);
         });
+        levels.forEach(function (level) {
+            var wants = level.map(function (la) { return _sdFxLoopArea(la, win); });
+            level.forEach(function (la, i) { _sdFxLoopWrite(la, wants[i]); });
+        });
+        areas.forEach(_sdFxGhostImageSizes);
     }
 
     // A loop area's records are rendered straight into its parent — usually a
@@ -14257,6 +14295,7 @@ const StyleDesigner = (function () {
     // at a full line it pushed Previous and Next out of the widget's frame.
     var _SD_FX_LOOP_PROPS = ['display', 'flex-direction', 'flex-wrap', 'justify-content', 'align-items', 'align-content',
         'row-gap', 'column-gap', 'flex', 'width', 'min-width', 'grid-column', 'grid-template-columns', 'justify-items'];
+    // The styles a loop area takes (read only; _sdFxLoopWrite() writes them).
     function _sdFxLoopArea(la, win) {
         var want = {};
         var lw = la.parentElement;
@@ -14280,8 +14319,12 @@ const StyleDesigner = (function () {
                 'align-items': cs.alignItems, 'justify-items': cs.justifyItems
             };
         }
-        // Written only where it differs: a pass that changes nothing leaves
-        // the records alone instead of making the browser restyle them all.
+        return want;
+    }
+
+    // Written only where it differs: a pass that changes nothing leaves the
+    // records alone instead of making the browser restyle them all.
+    function _sdFxLoopWrite(la, want) {
         _SD_FX_LOOP_PROPS.forEach(function (k) {
             var v = want[k] || '';
             if (la.style.getPropertyValue(k) === v) return;
@@ -15016,7 +15059,7 @@ const StyleDesigner = (function () {
         var open = _sdCanvasOpenCapture(old);
         injectGoogleFonts();
         _sdSharedOpen = {};
-        var el = buildNodeEl(node);
+        var el = _parentIndexHeld(function () { return buildNodeEl(node); });
         old.parentNode.replaceChild(el, old);
         _sdCanvasGapSync(el, node);
         _sdCanvasRedrawnEl = el;
@@ -15108,7 +15151,7 @@ const StyleDesigner = (function () {
         // A shared tree left marked open by an interrupted render would draw
         // as a loop from now on; every full render starts clean.
         _sdSharedOpen = {};
-        if (tree) canvasDoc.body.appendChild(buildNodeEl(tree));
+        if (tree) canvasDoc.body.appendChild(_parentIndexHeld(function () { return buildNodeEl(tree); }));
         canvasDoc._sdDrawn = true;
         canvasDoc.body._sdDrawnPage = _page;
         _sdCanvasOpenRestore(canvasDoc, _openToggleables, _sdFindNodeForEl);
@@ -20651,11 +20694,36 @@ const StyleDesigner = (function () {
                 entry.key  = key;
                 entry.rows = (res && res.status === 'success' && Array.isArray(res.rows)) ? res.rows : [];
                 entry.pending = null;
-                if (typeof renderCanvas === 'function') renderCanvas();
+                _sdGhostsDraw(true);
             }).catch(function () {
                 if (entry.pending === key) { entry.key = key; entry.rows = []; entry.pending = null; }
+                _sdGhostsDraw(false);
             });
         }, 600);
+    }
+
+    // Draws the records that arrived. A page asks for each of its lists at
+    // once and every answer needs the whole canvas drawn again, so answers
+    // are drawn together: when none is on its way any more, or
+    // _SD_GHOST_WAIT ms after the first one not drawn yet, so a slow list
+    // does not hold the others back. `got`: an answer to draw came (a failed
+    // request draws nothing, it only may be the last one waited for).
+    var _SD_GHOST_WAIT = 1000;
+    var _sdGhostDrawTimer = 0;
+    function _sdGhostsDraw(got) {
+        if (!got && !_sdGhostDrawTimer) return;
+        var waits = Object.keys(_sdGhostCache).some(function (sid) { return !!_sdGhostCache[sid].pending; });
+        if (waits) {
+            if (!_sdGhostDrawTimer) _sdGhostDrawTimer = setTimeout(_sdGhostsDrawNow, _SD_GHOST_WAIT);
+            return;
+        }
+        _sdGhostsDrawNow();
+    }
+
+    function _sdGhostsDrawNow() {
+        clearTimeout(_sdGhostDrawTimer);
+        _sdGhostDrawTimer = 0;
+        renderCanvas();
     }
 
     function _sdAppendGhosts(doc, inner, sid, cached, cfg) {
@@ -22353,6 +22421,10 @@ const StyleDesigner = (function () {
             __email: email, __email_address: email, email_address: email, __user_email: email,
             __user_name: full, __user_first_name: bill[0], __user_initials: initials, __display_name: full,
             __store_credit_balance: '₺35,00',
+            // The sentences of the lists that hold only the newest rows.
+            __orders_note: _sdT('Showing the newest {var:1} of {var:2} orders. An older one opens from the link in its e-mail; if you no longer have it, please contact us.', ['50', '180']),
+            __subscriptions_note: _sdT('Showing the newest {var:1} of {var:2} subscriptions. For an older one, please contact us.', ['50', '180']),
+            __tickets_note: _sdT('Showing the newest {var:1} of {var:2} orders with tickets. Older tickets open from the link in their e-mail; if you no longer have it, please contact us.', ['50', '180']),
             // The referral programme: a smallest order set, one reward kept.
             __referral_reward: '₺50,00', __referral_smallest: '₺250,00', __referral_count: '1', __referral_earned: '₺50,00',
             __referral_whatsapp_url: '#', __referral_email_url: '#', __referral_x_url: '#', __referral_facebook_url: '#',
@@ -25008,7 +25080,7 @@ const StyleDesigner = (function () {
                                     ])
                                 ]),
                                 createNode('col', { xs: '12', sm: '', md: '', lg: '6', xl: '', xxl: '', offsetXs: '', offsetMd: '', order: '', cssClass: '' }, [
-                                    createNode('content', { contentType: 'image', src: 'https://picsum.photos/800/500', alt: _sdT('Hero image'), fluid: true, rounded: true, cssClass: 'shadow' })
+                                    createNode('content', { contentType: 'image', src: 'https://picsum.photos/800/500', fluid: true, rounded: true, cssClass: 'shadow' })
                                 ])
                             ])
                         ])
@@ -25423,7 +25495,7 @@ const StyleDesigner = (function () {
                 if (ctype === 'image-grid') {
                     var _igCell = function (n, seed) {
                         return createNode('col', { xs: '6', sm: '', md: '4', lg: '', xl: '', xxl: '', offsetXs: '', offsetMd: '', order: '', cssClass: '', customName: _sdT('Gallery Cell {var}', n) }, [
-                            createNode('content', { contentType: 'image', src: 'https://picsum.photos/seed/' + seed + '/600/600', alt: _sdT('Gallery image {var}', n), cssClass: 'img-fluid rounded shadow-sm w-100 object-fit-cover pg-ratio-1x1'
+                            createNode('content', { contentType: 'image', src: 'https://picsum.photos/seed/' + seed + '/600/600', cssClass: 'img-fluid rounded shadow-sm w-100 object-fit-cover pg-ratio-1x1'
  })
                         ]);
                     };
@@ -25446,7 +25518,7 @@ const StyleDesigner = (function () {
                     var _imCell = function (n, seed, ratio) {
                         return createNode('semantic', { tag: 'div', cssClass: 'col', customName: _sdT('Masonry Cell {var}', n) }, [
                             createNode('semantic', { tag: 'div', cssClass: 'ratio ratio-' + ratio + ' rounded overflow-hidden shadow-sm', customName: _sdT('Ratio Frame') }, [
-                                createNode('content', { contentType: 'image', src: 'https://picsum.photos/seed/' + seed + '/800/800', alt: _sdT('Masonry image {var}', n), cssClass: 'w-100 h-100 object-fit-cover'
+                                createNode('content', { contentType: 'image', src: 'https://picsum.photos/seed/' + seed + '/800/800', cssClass: 'w-100 h-100 object-fit-cover'
  })
                             ])
                         ]);
@@ -26267,7 +26339,7 @@ const StyleDesigner = (function () {
                             createNode('row', { gutter: '4', justify: '', align: '', cssClass: '', customName: _sdT('Blog Row') }, [
                                 createNode('col', { xs: '12', sm: '', md: '', lg: '7', xl: '', xxl: '', offsetXs: '', offsetMd: '', order: '', cssClass: '', customName: _sdT('Featured Col') }, [
                                     createNode('semantic', { tag: 'article', cssClass: 'card border-0 shadow-sm h-100 overflow-hidden', customName: _sdT('Featured Card') }, [
-                                        createNode('content', { contentType: 'image', src: 'https://picsum.photos/seed/blogFeat/900/500', alt: _sdT('Featured'), cssClass: 'card-img-top object-fit-cover pg-ratio-16x9'
+                                        createNode('content', { contentType: 'image', src: 'https://picsum.photos/seed/blogFeat/900/500', cssClass: 'card-img-top object-fit-cover pg-ratio-16x9'
  }),
                                         createNode('semantic', { tag: 'div', cssClass: 'card-body p-4', customName: _sdT('Featured Body') }, [
                                             createNode('content', { contentType: 'heading', tag: 'span', text: _sdT('Featured'), cssClass: 'badge text-bg-warning mb-2' }),
@@ -26826,7 +26898,7 @@ const StyleDesigner = (function () {
                                 createNode('semantic', { tag: 'div', cssClass: 'card shadow border-0 overflow-hidden', customName: _sdT('Newsletter Card') }, [
                                     createNode('semantic', { tag: 'div', cssClass: 'row g-0', customName: _sdT('Card Row') }, [
                                         createNode('semantic', { tag: 'div', cssClass: 'col-md-5 d-none d-md-block', customName: _sdT('Image Col') }, [
-                                            createNode('content', { contentType: 'image', src: 'https://picsum.photos/seed/newsletter/600/500', alt: _sdT('Newsletter'), cssClass: 'img-fluid h-100 w-100 object-fit-cover'
+                                            createNode('content', { contentType: 'image', src: 'https://picsum.photos/seed/newsletter/600/500', cssClass: 'img-fluid h-100 w-100 object-fit-cover'
  })
                                         ]),
                                         createNode('semantic', { tag: 'div', cssClass: 'col-md-7', customName: _sdT('Content Col') }, [
@@ -29216,7 +29288,7 @@ const StyleDesigner = (function () {
                         };
                         return _bkSection('py-4 border-bottom', _sdT('News (Markets Strip)'), [
                             _bkDiv('d-flex flex-wrap align-items-baseline justify-content-between gap-2 pt-2 mb-3 border-top border-2 border-primary', _sdT('Section Header'), [
-                                _bkH('h2', _sdT('Markets'), 'h5 fw-bold mb-0'),
+                                _bkH('h2', _sdT('Financial Markets'), 'h5 fw-bold mb-0'),
                                 _bkDiv('d-flex align-items-center gap-1 small text-body-secondary', _sdT('Update Line'), [
                                     _bkIcon('bi-clock'),
                                     _bkH('span', _sdT('Last updated')),
@@ -30649,7 +30721,7 @@ const StyleDesigner = (function () {
                 // ── Figure ──
                 if (ctype === 'figure') {
                     return createNode('semantic', { tag: 'figure', cssClass: 'figure', customName: _sdT('Figure') }, [
-                        createNode('content', { contentType: 'image', src: '', alt: _sdT('Figure image'), cssClass: 'figure-img img-fluid rounded' }),
+                        createNode('content', { contentType: 'image', src: '', cssClass: 'figure-img img-fluid rounded' }),
                         createNode('semantic', { tag: 'figcaption', cssClass: 'figure-caption', customName: _sdT('Caption') }, [
                             createNode('content', { contentType: 'text', text: _sdT('A caption for the figure.') })
                         ])
@@ -39056,7 +39128,9 @@ const StyleDesigner = (function () {
 
         // Skip root node — its children render directly under the locked <body> row
         if (tree && tree.children) {
-            tree.children.forEach(function(child) { buildTreeItems(list, child, 1); });
+            _parentIndexHeld(function () {
+                tree.children.forEach(function(child) { buildTreeItems(list, child, 1); });
+            });
         }
         _sdCopyOneTree(list);
         // What the rows were drawn from (_sdTreeSelectInPlace()).
@@ -52914,9 +52988,11 @@ const StyleDesigner = (function () {
         var any = _sdCondJoin(node) === 'any';
         return rows.map(function (r, i) {
             var entry = _sdCondOp(r.op);
-            var fact = kind ? null : SD_PAGE_FACTS.concat(_sdAudienceOptions().concat(_sdPageRecordOptions()).map(function (o) { return [o.token, o.label]; }))
+            var fact = kind ? null : SD_PAGE_FACTS.concat(_sdAudienceOptions().concat(_sdPageRecordOptions()).map(function (o) { return [o.token, o.label, o.choices]; }))
                 .filter(function (f) { return f[0] === r.token; })[0];
-            var parts = [fact ? fact[1] : _swBindLabel(kind, r.token), entry ? entry[1] : String(r.op), (entry && entry[2]) ? r.value : ''];
+            // A value picked from the panel's list is named as the list does.
+            var choice = ((fact && fact[2]) || []).filter(function (c) { return c.value === r.value; })[0];
+            var parts = [fact ? fact[1] : _swBindLabel(kind, r.token), entry ? entry[1] : String(r.op), (entry && entry[2]) ? (choice ? choice.label : r.value) : ''];
             if (!i) return _sdT('Only when: {var:1} {var:2} {var:3}', parts);
             return any ? _sdT('or {var:1} {var:2} {var:3}', parts) : _sdT('and {var:1} {var:2} {var:3}', parts);
         }).join(' ').replace(/\s+/g, ' ').trim();
@@ -53457,6 +53533,9 @@ const StyleDesigner = (function () {
             ['full_name',                _sdT('Full name (first + last)')],
             ['__display_name',           _sdT('Name to greet by (full name, else the user name)')],
             ['__store_credit_balance',   _sdT('Store credit balance')],
+            ['__orders_note',            _sdT('How many of the orders are listed (a sentence; empty when all are)')],
+            ['__subscriptions_note',     _sdT('How many of the subscriptions are listed (a sentence; empty when all are)')],
+            ['__tickets_note',           _sdT('How many of the orders with tickets are listed (a sentence; empty when all are)')],
             ['__referral_reward',        _sdT('Referral reward in store credit')],
             ['__referral_smallest',      _sdT('Smallest order that earns the referral reward (empty when none is set)')],
             ['__referral_count',         _sdT('Number of referral rewards earned')],
@@ -57314,6 +57393,11 @@ const StyleDesigner = (function () {
             }
             return _sdPartEl(tag, cls, name, p);
         };
+        // Stands above the list while it holds only the newest rows.
+        var newest = function (kind) {
+            return _sdPartEl('div', 'small text-muted mb-2', _sdT('Newest rows only'),
+                { _bindings: { text: '__' + kind + '_note', eo_visible_if: 'has_more_' + kind } });
+        };
         if (section === 'order_history') {
             var inner = function () {
                 return [
@@ -57328,7 +57412,7 @@ const StyleDesigner = (function () {
             };
             var cls = 'list-group-item d-flex justify-content-between align-items-center';
             var linkWhen = _sdPartWhen('__order_url', 'neq', '#');
-            return [_sdPartEl('div', 'list-group pg-sw-order-history', _sdT('Orders of the member'), {}, [
+            return [newest('orders'), _sdPartEl('div', 'list-group pg-sw-order-history', _sdT('Orders of the member'), {}, [
                 list('account.orders', [
                     // A link while the site has a view order page, else a plain item.
                     _sdPartEl('a', cls + ' list-group-item-action', _sdT('Order'), { href: '#', _bindings: { href: '__order_url', show_if: '__order_url' },
@@ -57392,7 +57476,7 @@ const StyleDesigner = (function () {
                 bound('div', 'd-flex flex-wrap gap-2 mt-2', _sdT('Pause, resume, cancel and card update forms'), '__subscription_actions_html',
                     _sdPartWhen('__subscription_has_actions', 'not_empty'))
             ]);
-            return [_sdPartEl('div', 'list-group pg-sw-subscriptions', _sdT('Subscriptions of the member'),
+            return [newest('subscriptions'), _sdPartEl('div', 'list-group pg-sw-subscriptions', _sdT('Subscriptions of the member'),
                 { _bindings: { eo_visible_if: 'has_subscriptions' } }, [list('account.subscriptions', [sub])])];
         }
         if (section === 'store_credit') {
@@ -57452,7 +57536,7 @@ const StyleDesigner = (function () {
         // Between two parts of the small line, its own spaces in it.
         var sep = function () { return _sdPartEl('span', '', _sdT('Separator'), { text: ' · ' }); };
         if (section === 'tickets') {
-            return [_sdPartEl('div', 'list-group pg-sw-tickets', _sdT('Tickets of the member'), { _bindings: { eo_visible_if: 'has_tickets' } }, [
+            return [newest('tickets'), _sdPartEl('div', 'list-group pg-sw-tickets', _sdT('Tickets of the member'), { _bindings: { eo_visible_if: 'has_tickets' } }, [
                 list('account.tickets', [
                     row(_sdT('Order'), '__tickets_url', bound('span', 'fw-semibold', _sdT('Events and products'), '__tickets_events'), [
                         _sdPartSentence('span', '', _sdT('Order number'), '#{var:1}', '__tickets_order_no'),
@@ -59558,6 +59642,9 @@ const StyleDesigner = (function () {
             ['has_store_credit_cards', _sdT('The member has store credit cards')],
             ['has_subscriptions', _sdT('The member has subscriptions')],
             ['has_tickets', _sdT('The member has orders with event tickets')],
+            ['has_more_orders', _sdT('Only the newest orders are listed')],
+            ['has_more_subscriptions', _sdT('Only the newest subscriptions are listed')],
+            ['has_more_tickets', _sdT('Only the tickets of the newest orders are listed')],
             ['has_volunteering', _sdT('The member volunteers in a programme')],
             ['has_requests', _sdT('The member has support requests')],
             ['has_referral', _sdT('The referral programme is on for the member')],
@@ -69079,7 +69166,6 @@ const StyleDesigner = (function () {
                         var imgNode = createNode('content', {
                             contentType: 'image',
                             src: '',
-                            alt: '',
                             cssClass: newCls,
                             customName: _sdT('Card Image')
                         });
@@ -79522,10 +79608,10 @@ const StyleDesigner = (function () {
         if (source === 'account.upcoming_bookings') return _sdAccountPart('bookings')[1];
         if (source === 'account.past_bookings') return _sdAccountPart('bookings')[3];
         // The subscriptions and the store credit cards likewise.
-        if (source === 'account.subscriptions') return _sdAccountPart('subscriptions')[0];
+        if (source === 'account.subscriptions') return _sdAccountPart('subscriptions')[1];
         if (source === 'account.store_credit') return _sdAccountPart('store_credit')[0].children[2];
         // The tickets and the support requests too.
-        if (source === 'account.tickets') return _sdAccountPart('tickets')[0];
+        if (source === 'account.tickets') return _sdAccountPart('tickets')[1];
         if (source === 'account.requests') return _sdAccountPart('requests')[0];
         // The volunteering card's lists as its part draws them.
         if (source === 'account.volunteer_programmes') return _sdAccountPart('volunteering')[0];
@@ -99259,6 +99345,19 @@ const StyleDesigner = (function () {
         if (id) id.value = data.style_id;
     }
 
+    // Asks for the site search lines of the pages a save brought to the site
+    // (update_search_index.php). Nothing waits for it: the run goes on when
+    // the editor moves to the new design's address, and one that does not
+    // come is made up for by the next scheduled run.
+    function _sdSearchNewPages(form) {
+        var token = form.querySelector('input[name="token"]');
+        if (!token) return;
+        var fd = new FormData();
+        fd.append('token', token.value);
+        fd.append('new_pages', '1');
+        fetch('update_search_index.php', { method: 'POST', body: fd, credentials: 'same-origin', keepalive: true }).catch(function () {});
+    }
+
     // The options of a save asked for before its new pages got their ids
     // (`pages`, the answer's): the pages held back go by their new keys, and
     // the caller is told of every page by the key it knows.
@@ -99423,6 +99522,7 @@ const StyleDesigner = (function () {
         // What the save did, told on screen and to the caller. `take` is left
         // out when the answer was taken in before.
         var _tell = function (data, opts, take) {
+            if (data.search_new) _sdSearchNewPages(form);
             // successMessage may be worked out from what the server did.
             var _okMsg = (typeof opts.successMessage === 'function') ? opts.successMessage(data) : opts.successMessage;
             var _okDur = _okMsg ? 4500 : 2500;
@@ -110782,9 +110882,9 @@ const StyleDesigner = (function () {
     // alt, role="presentation" / "none", and aria-hidden="true" on the image
     // or an ancestor (ctx._ariaHidden, kept by validateTree()). An image with
     // no alt prop at all, such as an imported <img> without the attribute,
-    // has none, and neither has one that still carries the palette image's
-    // placeholder alt (CONTENT.image.defaultProps.alt, 'Image') or its
-    // translation in the editor's language: nobody wrote it.
+    // or a picture just placed from the palette, has none, and neither has one
+    // that still carries the word earlier versions placed it with ('Image') or
+    // its translation in the editor's language: nobody wrote it.
     function _sdAuditAltDecided(node, ctx) {
         var p = node.props;
         if (p._bindings && p._bindings.alt) return true;

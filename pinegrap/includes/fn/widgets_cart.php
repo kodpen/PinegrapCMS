@@ -1198,6 +1198,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     $order_id = (isset($_SESSION['ecommerce']['order_id']) && !pg_preview_as_flag('empty')) ? (int)($_SESSION['ecommerce']['order_id'] ?? '') : 0;
     $sub_cents      = 0;
     $tax_cents      = 0;
+    $_pg_named_taxes = array();
     $surcharge_cents= 0;
     $discount_cents = 0;
     $shipping_cents = 0;
@@ -1283,8 +1284,8 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
             }
             // Without an address the preview is the shop's own rate, by class.
             $_pg_include = pg_order_include_tax($order_id);
-            $tax_cents = pg_cart_estimate_tax(
-                pg_shop_own_rate_lines($_pg_tax_lines),
+            $_pg_tax_lines = pg_shop_own_rate_lines($_pg_tax_lines);
+            $_pg_estimate = array(
                 $_pg_def_rate,
                 $discount_cents,
                 date('Y-m-d'),
@@ -1293,6 +1294,9 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 pg_order_money_step((int) ($_SESSION['ecommerce']['order_id'] ?? 0)),
                 $_pg_include
             );
+            $tax_cents = pg_cart_estimate_tax($_pg_tax_lines, ...$_pg_estimate);
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+            $_pg_named_taxes = pg_cart_tax_lines($order_id, $_pg_tax_lines, $tax_cents, $_pg_estimate);
         }
 
         // Surcharge — never computed in cart phase; checkout step adds it
@@ -2332,7 +2336,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         '__ship_to_key'                => '0',
         // Summary numbers (currency symbol included)
         '__cart_subtotal'              => $fmt_money($sub_cents),
-        '__cart_tax'                   => pg_order_tax_amount_html($order_id, $fmt_money($tax_cents), $tax_cents),
+        '__cart_tax'                   => pg_order_tax_amount_html($order_id, $fmt_money($tax_cents), $tax_cents, true, $_pg_named_taxes),
         '__cart_surcharge'             => $fmt_money($surcharge_cents),
         '__cart_discount'              => $fmt_money($discount_cents),
         '__cart_shipping'              => pg_order_shipping_amount_html($order_id, $fmt_money($shipping_cents)),
@@ -2621,7 +2625,8 @@ function pg_express_order_total_lines($items)
  * the page's shipping script keeps that while the methods picked are the
  * stored ones. shipping_untaxed is the line that says it is without tax,
  * tax_included the tax as a cart whose prices hold it says it ('' else) and
- * tax_taken_out the line about a tax taken out of the prices.
+ * tax_taken_out the line about a tax taken out of the prices; tax_lines the
+ * tax by name (pg_order_tax_lines()).
  *
  * @param int   $order_id
  * @param array $lines           pg_express_order_total_lines()
@@ -2663,6 +2668,8 @@ function pg_express_order_live_totals($order_id, $lines, $needs_shipping)
     );
     $totals['tax_included'] = pg_order_tax_included_text($include, $totals['tax']);
     $totals['tax_taken_out'] = pg_cart_tax_taken_out_text($order_id);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+    $totals['tax_lines'] = pg_order_tax_lines($order_id, $totals['tax'], $order_discount);
     $totals['shipping_drawn'] = $shipping_drawn;
     $totals['shipping_untaxed'] = pg_order_shipping_untaxed_text($shipping_costs, false);
     return $totals + pg_express_order_gift_card_room($lines, $order_discount, $gift_card_balance, date('Y-m-d'), $clearcommerce, $step, $include);
@@ -2751,6 +2758,9 @@ function pg_express_order_live_tax_answer($totals)
     foreach (array('shipping_untaxed', 'tax_included', 'tax_taken_out') as $key) {
         $answer[$key] = (string) ($totals[$key] ?? '');
     }
+    $answer['tax_lines'] = array_map(function ($line) {
+        return array('name' => pg_tax_line_name($line), 'amount' => (int) $line['amount']);
+    }, $totals['tax_lines'] ?? array());
     return $answer;
 }
 
@@ -3923,7 +3933,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         : '<div class="alert alert-info mb-3">' . h(lang('No payment is required for this order.')) . '</div>';
 
     // ── Section: Order totals sidebar ────────────────────────────────────────
-    $_eo_tax_html = pg_order_tax_amount_html($order_id, $_eo_fmt($tax_cents), $tax_cents);
+    $_eo_tax_html = pg_order_tax_amount_html($order_id, $_eo_fmt($tax_cents), $tax_cents, true, $_eo_totals['tax_lines'] ?? null);
     // Pass surcharge separately so the sidebar can show it as its own line
     // (only when ECOMMERCE_SURCHARGE_PERCENTAGE > 0 AND payment is CC).
     // Visitor sees the post-surcharge total in the "Toplam" row when CC is
