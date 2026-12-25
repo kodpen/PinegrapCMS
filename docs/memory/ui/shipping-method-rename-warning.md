@@ -15,7 +15,8 @@ description: Edit Shipping Method, Display Name: changed on a method orders alre
 
 ## When do orders "already use" a method?
 - `pg_shipping_method_has_orders()`: one order that is not `incomplete`, `LIMIT 1`, no count. An open cart is no order; a cancelled order is one.
-- `ship_tos` has no index on `shipping_method_id`. Measured on MariaDB 10.11 with 1,000,000 addresses: 2 ms for a method in use, 0.4 s for one nobody ordered with (the whole table is read), 0.8 s for one that stands in 10,000 carts only.
+- Asked once, when the screen opens. `ship_tos` has no index on `shipping_method_id`; Architect (2026-12-25): none is added, the screen is opened seldom.
+- Measured (2026-12-25, MariaDB 10.11, 1,000,000 addresses and orders, no index): 2 ms for a method in use, 0.4 s for one nobody ordered with (the whole table is read), 0.8 s for one that stands in 10,000 carts only.
 
 ## Where else can a method be renamed, with no such line?
 - The quick edit's Name on All Shipping Methods, `POST` or `PATCH /store/shipping-methods/{id}` and its MCP tool, the assistant's change card of the kind `shipping_method`.
