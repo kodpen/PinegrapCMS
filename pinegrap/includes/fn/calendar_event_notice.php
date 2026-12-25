@@ -758,14 +758,26 @@ function pg_calendar_event_notice_text_of(array $parts)
 }
 
 /**
- * An event's stored text as plain text in the language held now.
+ * An event's stored text as plain text in the language held now. It reads
+ * the same translation as pg_tr_data_text(), which for a text without one
+ * also loads the software's whole wording of the language, some 15 to 30 MB,
+ * for a page's count of missing texts: a message has no such count.
  *
  * @param string $value
  * @return string
  */
 function pg_calendar_event_notice_text($value)
 {
-    return trim(html_entity_decode(strip_tags((string) pg_tr_data_text($value)), ENT_QUOTES, 'UTF-8'));
+    $value = (string) $value;
+
+    if (pg_tr_active() && ($value !== '')) {
+        pg_tr_load();
+        $normalized = pg_tr_normalize($value, 'text');
+        $found = (($normalized !== '') && pg_tr_translatable($normalized)) ? pg_tr_lookup(pg_tr_hash($normalized, 'text'), pg_tr_language()) : null;
+        $value = ($found !== null) ? (string) $found['text'] : $value;
+    }
+
+    return trim(html_entity_decode(strip_tags($value), ENT_QUOTES, 'UTF-8'));
 }
 
 /**

@@ -30,12 +30,12 @@ module: calendar_day_close, calendar_day_close_html, calendar_event_remove
 - Without the right to orders the result shows counts alone.
 
 ## What does it cost?
-- Sandbox, 65 dates, 2,402 places, 1,502 buyers in four languages, 22,000 order lines: the window opens in 0.6 s with 171 queries (two a date, for its places); all dates go in 0.5 s and 1,837 queries; all messages are queued in 1.8 s and 3,455 queries, 182 MB without OPcache, 85 of them the bare request (confirmed 1, 2026-12-25).
+- Sandbox, 65 dates, 2,402 places, 1,502 buyers in four languages, 22,000 order lines: the window opens in 0.6 s with 171 queries (two a date, for its places); all dates go in 0.5 s and 1,837 queries; all messages are queued in 1.2 s and 3,451 queries. Peak of one request without OPcache: 97 MB for the window, 87 for the dates, 93 for the messages; 85 of each is the bare request (confirmed 1, 2026-12-25).
+- `pg_calendar_event_notice_text()` looks a name up itself: `pg_tr_data_text()` loads a language's whole wording for an untranslated one (182 MB a slice).
 - A request works three seconds and answers (`PG_CALENDAR_DAY_CLOSE_SECONDS`); the window asks for the next.
 
 ## What is left?
 - An order still being paid when its date goes is told nothing, as with "Remove".
-- Every function takes the user and the day, so an API route can call them.
 
 Tests: `tests/calendar_day_close_test.php`.
 

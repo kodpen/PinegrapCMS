@@ -169,6 +169,17 @@ function test_calendar_day_close_writes_down_before_it_acts()
 	}
 }
 
+// Read through pg_tr_data_text(), each untranslated name loaded a language's
+// whole wording: 182 MB for one slice in four languages, 93 without.
+function test_calendar_day_close_a_name_loads_no_whole_language()
+{
+	$read = pg_test_function_source('pg_calendar_event_notice_text');
+
+	pg_assert_same(0, substr_count($read, 'pg_tr_data_text('));
+	pg_assert_contains('pg_tr_lookup(', $read);
+	pg_assert_same('Tea & cake', pg_calendar_event_notice_text(' <b>Tea</b> &amp; cake '));
+}
+
 function test_calendar_day_close_endpoint_refuses_in_json()
 {
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/close_calendar_day.php');

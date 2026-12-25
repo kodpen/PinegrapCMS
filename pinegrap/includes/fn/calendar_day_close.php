@@ -235,6 +235,13 @@ function pg_calendar_day_close_reader(array $dates, $now)
     $side = function ($event_id) use (&$sides, $numbers) {
         if (!isset($sides[$event_id])) {
             $before = pg_calendar_event_notice_side($event_id, $numbers[$event_id]);
+
+            // Places of their own on each date: the other dates of a long
+            // series are not looked at, and 60 series are kept at once.
+            if (!$before['shared']) {
+                $before['windows'] = array_intersect_key($before['windows'], array($numbers[$event_id] => true));
+            }
+
             $after = $before;
             unset($after['windows'][$numbers[$event_id]]);
             $sides[$event_id] = array('before' => $before, 'after' => $after);
@@ -671,12 +678,15 @@ function pg_calendar_day_close_step_people($day, array $state, array $off, $unti
     $found = pg_calendar_event_notice_people($holders, $reader['changes'], true);
     $waiting = pg_calendar_day_close_waiting($found['people'], $state['salt'], $state['told_to']);
     $job = pg_mail_job_alive();
+    $unsure = $state['sending'];
 
     while ($waiting && (microtime(true) < $until)) {
         $key = key($waiting);
         $person = array_shift($waiting);
 
-        if ($state['sending'] === $key) {
+        // Up to the one found at hand: also whoever came in before them since,
+        // or that one's place would be written over and they told again.
+        if (strcmp($key, $unsure) <= 0) {
             $went = 'failed';
         } else {
             $state['sending'] = $key;
@@ -687,7 +697,7 @@ function pg_calendar_day_close_step_people($day, array $state, array $off, $unti
 
         $state[$went]++;
         $state['told_to'] = $key;
-        $state['sending'] = '';
+        $state['sending'] = (strcmp($key, $unsure) < 0) ? $unsure : '';
 
         if (($went === 'failed') && (count($state['left']) < PG_CALENDAR_DAY_CLOSE_LEFT)) {
             $state['left'] = array_merge($state['left'], $person['orders']);
