@@ -12,7 +12,7 @@ description: How the ERP reads typed quantities, amounts and rates and writes fi
 - Amounts are read by `erp_kurus()` (the last separator with at most two digits behind it is the decimal one), rates by `erp_fx_rate_in()`.
 
 ## How are figures written on screens and documents?
-- Separators follow the panel language, not the store's country: `erp_number_separators()` → `pg_number_separators()`, read from the language file (tr 1.234,56 · en 1,234.56 · fr 1 234,56 with a no-break space).
+- Separators follow the panel language, not the store's country: `erp_number_separators()` → `pg_number_separators()`, read from the language file (tr 1.234,56 · en 1,234.56 · es by country · fr 1 234,56 with a no-break space).
 - `erp_decimal_text()` puts the thousands mark between whole groups: reversing the joined string broke a no-break space, and an incoming e-invoice price of 1000+ printed empty in French.
 - Amount `erp_money_out_currency($kurus, $code)` (`erp_money_out()` for the home currency), rate `erp_fx_rate_text()`, quantity `erp_quantity_text()`, percentage `erp_percent_text()` (Turkish `%20`, other languages `20%`, up to three decimals).
 - Never `number_format(..., '.', ',')` for an amount and never `'%' . $rate`: both print one language's shape in every language.
