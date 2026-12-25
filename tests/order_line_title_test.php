@@ -196,6 +196,15 @@ function test_order_line_title_access_bought_twice_shows_one_name()
 	pg_assert_same(array($new, $other), pg_order_access_newest_names(array(array('id' => '4', 'name' => 'Course 2025', 'line_id' => '7'), $new, $other)));
 }
 
+// get_file.php names what a reader bought without loading functions.php
+// (includes/file_access_ended.php), so these load the function themselves.
+function test_order_line_title_loaded_where_functions_php_is_not()
+{
+	foreach (array('order_access_account', 'order_access_paid', 'order_access_sale', 'preorder_access', 'order_gift_cards_paid') as $module) {
+		pg_assert_contains("\nrequire_once __DIR__ . '/order_line_title.php';", order_line_title_test_source('includes/fn/' . $module . '.php'), $module);
+	}
+}
+
 function test_order_line_title_schema()
 {
 	$baseline = order_line_title_test_source('includes/install/baseline.sql');

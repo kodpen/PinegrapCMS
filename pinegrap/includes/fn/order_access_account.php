@@ -21,6 +21,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once __DIR__ . '/order_line_title.php';
+
 /**
  * The folders the lines grant private access to, each once. A product that
  * grants private access without a folder only sets the buyer's start page and

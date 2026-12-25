@@ -84,7 +84,6 @@ function pg_folder_private_access($folder_id, $user_id, $role) {
 }
 // functions.php loads it for a page or a mail, a file request goes without.
 if (!$file_request) { require_once PG_FUNCTIONS_DIR . '/includes/fn/preorder.php'; }
-require PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/order_paid_mail.php';

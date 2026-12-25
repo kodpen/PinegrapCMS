@@ -26,6 +26,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once __DIR__ . '/order_line_title.php';
+
 /**
  * Whether this request may make no gift card: an app connected by sign-in
  * over MCP, the caller the money tools are closed to. False for the panel,

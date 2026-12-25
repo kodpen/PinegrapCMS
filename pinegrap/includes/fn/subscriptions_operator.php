@@ -28,6 +28,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once __DIR__ . '/order_line_title.php';
+
 // The most products the list's address names (renews=1,2,3).
 define('PG_SUBSCRIPTION_RENEWS_MAX', 100);
 

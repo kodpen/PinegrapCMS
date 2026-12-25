@@ -21,6 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once __DIR__ . '/order_line_title.php';
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
 
 /**

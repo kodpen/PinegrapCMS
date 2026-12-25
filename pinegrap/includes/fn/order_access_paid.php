@@ -31,6 +31,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once __DIR__ . '/order_line_title.php';
 require_once __DIR__ . '/order_gift_cards_paid.php';
 
 /**
