@@ -375,6 +375,12 @@ if ($_POST) {
             foreach (erp_stock_shortage_warnings($invoice_id) as $stock_warning) {
                 $liveform->add_warning($stock_warning);
             }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_measure.php');
+
+            if (($measure_notice = erp_stock_measure_notice($invoice_id)) !== '') {
+                $liveform->add_notice($measure_notice);
+            }
         } else {
             $liveform->mark_error('_error', h($result['error']));
         }
