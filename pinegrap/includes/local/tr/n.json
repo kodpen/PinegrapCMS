@@ -3821,7 +3821,7 @@
     "Not sent to an address": "Bir adrese gönderilmedi",
     "Not sent. It is switched on under {var:1}.": "Gönderilmiyor. {var:1} altında açılır.",
     "Not sent. The e-mail is back in its form as a draft.": "Gönderilmedi. E-posta taslak olarak formuna döndü.",
-    "Not sent: everything this message asks about is reviewed already or no longer on sale.": "Gönderilmedi: bu iletinin sorduğu her şey zaten değerlendirilmiş ya da artık satışta değil.",
+    "Not sent: everything this message asks about is reviewed already, refunded or no longer on sale.": "Gönderilmedi: bu iletinin sorduğu her şey zaten değerlendirilmiş, iade edilmiş ya da artık satışta değil.",
     "Not sent: the address bounced or complained.": "Gönderilmedi: adres geri döndü veya şikâyet etti.",
     "Not sent: {var:1}": "Gönderilmedi: {var:1}",
     "Not served": "Yayında değil",
