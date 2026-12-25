@@ -5250,6 +5250,7 @@
     "Accounts are connected in the {var:1} panel of the Connections list.": "Hesaplar Bağlantılar listesindeki {var:1} panelinde bağlanır.",
     "Accounts are connected on the {var:1} page of Connections, where its application is set up.": "Hesaplar, uygulamasının kurulduğu Bağlantılar'daki {var:1} sayfasında bağlanır.",
     "Accounts for mailboxes": "Posta kutuları için hesaplar",
+    "Accounts not disclosed": "Hesaplar söylenmez",
     "Accounts that can sign in through an external provider. The connection is tied to the provider account itself, not to the email address, and it outlives any session - remove it on the user screen.": "Dış bir sağlayıcı ile giriş yapabilen hesaplar. Bağlantı e-posta adresine değil sağlayıcı hesabının kendisine bağlıdır ve oturumlardan bağımsız olarak kalıcıdır — kaldırmak için kullanıcı ekranını kullanın.",
     "Accounts that sign in to the site or the panel": "Siteye veya panele giriş yapan hesaplar",
     "Accounts with the same tax number:": "Aynı vergi numarasını taşıyan cariler:",
