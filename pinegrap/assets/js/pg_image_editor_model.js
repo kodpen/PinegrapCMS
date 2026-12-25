@@ -958,21 +958,43 @@
     // as reach instead of slack, so a finger keeps the layer it picked
     // (touchReach()) over a layer under it; a layer above still takes the
     // press where it lies.
-    function hitLayer(doc, x, y, slack, test, picked) {
+    // moment { t, end, still }: the layers and their masks as they stand at t
+    // on a timeline of end ms: the press is taken back through each one's
+    // move, turn and scale then (restPoint()), and slack and reach are
+    // screen lengths there too. still: the types passed over. Without a
+    // moment: at rest. slack may be a function of the layer, and negative: a
+    // press must then be that far inside the box.
+    // test's fourth argument is the press in the document, the layer at rest.
+    function hitLayer(doc, x, y, slack, test, picked, moment) {
         for (var i = doc.layers.length - 1; i >= 0; i--) {
-            var l = doc.layers[i], p, e, s;
+            var l = doc.layers[i], q = [x, y], k = 1, p, e, s, st;
 
             // A clipping mask is not drawn: a press goes to what it shows.
             if (l.hidden || l.locked || clipIsMask(l)) {
                 continue;
             }
 
-            p = local(l, x, y);
+            if (moment) {
+                if (moment.still && (moment.still.indexOf(l.type) >= 0)) {
+                    continue;
+                }
+
+                st = groupMotionAt(doc.layers, l, moment.t, moment.end);
+                q = (st.opacity > 0) ? restPoint(l, st, x, y) : null;
+                k = st.scale;
+
+                if (!q) {
+                    continue;
+                }
+            }
+
+            p = local(l, q[0], q[1]);
             e = drawnExtent(l);
-            s = (picked && picked.ids && (picked.ids.indexOf(l.id) >= 0)) ? Math.max(slack, Number(picked.reach) || 0) : slack;
+            s = (typeof slack === 'function') ? slack(l) : slack;
+            s = ((picked && picked.ids && (picked.ids.indexOf(l.id) >= 0)) ? Math.max(s, Number(picked.reach) || 0) : s) / k;
 
             if ((p[0] >= e[0] - s) && (p[1] >= e[1] - s) && (p[0] <= e[2] + s) && (p[1] <= e[3] + s)
-                    && (!test || test(l, p, s)) && clipShows(doc.layers, l, x, y)) {
+                    && (!test || test(l, p, s, q)) && clipShows(doc.layers, l, x, y, moment)) {
                 return l;
             }
         }
@@ -15292,12 +15314,13 @@
 
     // Whether x, y lies inside every mask clipping l (on each mask's box,
     // its drawn extent for a warped one), so a press on a part a mask hides
-    // passes through.
-    function clipShows(layers, l, x, y) {
+    // passes through. moment { t, end }: each mask where it stands at t
+    // (clipMotionAt()); a mask scaled to nothing then shows nothing.
+    function clipShows(layers, l, x, y, moment) {
         return clipMasks(layers, l).every(function (m) {
-            var p = local(m, x, y), e = drawnExtent(m);
+            var q = moment ? restPoint(m, clipMotionAt(layers, m, moment.t, moment.end), x, y) : [x, y], p = q && local(m, q[0], q[1]), e = drawnExtent(m);
 
-            return (p[0] >= e[0]) && (p[1] >= e[1]) && (p[0] <= e[2]) && (p[1] <= e[3]);
+            return !!p && (p[0] >= e[0]) && (p[1] >= e[1]) && (p[0] <= e[2]) && (p[1] <= e[3]);
         });
     }
 

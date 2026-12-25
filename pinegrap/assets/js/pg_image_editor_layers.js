@@ -655,15 +655,9 @@
         if (h && one) {
             this.drag = { kind: (h === 'rot') ? 'rotate' : ((BOX_HANDLES.indexOf(h) >= 0) ? 'resize' : 'handle'), h: h, start: M.clone(one) };
         } else {
-            // A closed shape without a fill is hit on its line; a press inside
-            // it takes it too where no other layer lies. A finger keeps a
-            // selected layer as far as its reach (M.touchReach()), so a
-            // small layer moves by a drag anywhere on it.
-            hit = hit || M.hitLayer(this.doc, p[0], p[1], 4 / this.view.k, layerHit, this.pickedReach(e)) || M.hitLayer(this.doc, p[0], p[1], 0, function (l) {
-                var rings = M.layerRings(l);
-
-                return !!rings && M.insideRings(p, rings);
-            });
+            // A finger keeps a selected layer as far as its reach
+            // (M.touchReach()), so a small layer moves by a drag anywhere on it.
+            hit = hit || this.pressHit(p, 4 / this.view.k, this.pickedReach(e));
 
             if (!hit) {
                 // An empty spot: a drag draws a box that selects the layers it
@@ -700,6 +694,18 @@
         } catch (err) {
             // The pointer is already gone.
         }
+    };
+
+    // The layer a press at p (document px) takes: M.hitLayer() with each
+    // type's own test, then, where no other layer lies, a closed shape
+    // without a fill pressed inside its line. moment: as M.hitLayer() takes
+    // it, the layers where they show at the playhead (keyHit()).
+    Editor.prototype.pressHit = function (p, slack, picked, moment) {
+        return M.hitLayer(this.doc, p[0], p[1], slack, layerHit, picked, moment) || M.hitLayer(this.doc, p[0], p[1], function (l) { return Math.min((typeof slack === 'function') ? slack(l) : slack, 0); }, function (l, own, s, q) {
+            var rings = M.layerRings(l);
+
+            return !!rings && M.insideRings(q, rings);
+        }, null, moment);
     };
 
     // The selection and how far, in document px, a press e keeps it, as
