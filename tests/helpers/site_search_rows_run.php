@@ -118,9 +118,11 @@ function db_q($sql, $params)
 {
 	global $pg_rows_db;
 
-	// The note of a deleted row's record, in SQLite's words.
+	// The note of a deleted row: an older SQLite has no upsert.
 	if (strpos($sql, 'ON DUPLICATE KEY UPDATE') !== false) {
-		$sql = "INSERT INTO config_text (name, value) VALUES ('search_rows_due', ?) ON CONFLICT(name) DO UPDATE SET value = value || ',' || excluded.value";
+		$kept = db_value("SELECT value FROM config_text WHERE name = 'search_rows_due'");
+		$sql = "REPLACE INTO config_text (name, value) VALUES ('search_rows_due', ?)";
+		$params = array((($kept === null) ? '' : $kept . ',') . $params[0]);
 	}
 
 	return $pg_rows_db->prepare($sql)->execute($params);
