@@ -5,12 +5,12 @@ module: order_currency, returns, minimum_order, market_prices, form_payments, st
 ---
 
 ## Which question does every door ask?
-- `pg_money_fraction_refusal()` with the text as it was typed; a cell of a file asks `pg_money_cell_refusal()`. "1.250" is one and a quarter. A currency with two decimals or none keeps what it had. The rules are in [[three-decimal-currencies]]. Before #20368 these places rounded 1.255 to 1.26 without a word (issue #20308).
+- `pg_money_fraction_refusal()` with the text as it was typed; a cell of a file asks `pg_money_cell_refusal()`. "1.250" is one and a quarter. Every other currency is asked the same ([[typed-price-one-reading]]), except in flows, scheduled actions and feeds. The rules are in [[three-decimal-currencies]]. Before #20368 these places rounded 1.255 to 1.26 without a word (issue #20308).
 
 ## What does a product file do with a price cell of 1.255?
 - The row stays out; the report names its row, its product and each such column, "price:Gulf" of a market in the market's currency (`fractions` of `pg_products_import_row_prices()`, `pg_market_price_import_refusals()`). The other rows go in.
 - A workbook's 0.30000000000000004 or 1.25E+1 is taken to eight decimals first, so it is no third decimal.
-- A CSV written with a decimal comma: "1,250" is one and a quarter for these currencies, "1.234" stays a thousand (`pg_products_import_comma_cell()`).
+- A CSV written with a decimal comma: "1,250" is one and a quarter, "1.234" stays a thousand (`pg_products_import_comma_cell()`).
 
 ## The refunds?
 - View Order hands the text over as `typed` to `pg_order_refund_plan()`; the API sends hundredths and has none. View Return reads "1.250" by the order's currency (`pg_return_amount_cents($value, $currency)`); any other currency still refuses three decimals there.
@@ -34,6 +34,6 @@ module: order_currency, returns, minimum_order, market_prices, form_payments, st
 - The counter sale's empty boxes, a marketplace product's own price box, the amount in a gift card's e-mail, an ERP line's price in the Workspace.
 
 ## Which readers were changed, for whoever makes one of them?
-- None of `pg_amount_typed_figure()`, `pg_parse_amount()`, `pg_pb_price_figure()`, `ws_command_parse_amount()`, `pg_normalize_amount()`. Changed: `pg_money_cell_refusal()`, `pg_products_import_price_read()` (only with `$comma`), `pg_return_amount_cents()`, `pg_supplier_feed_parse_amount()`.
+- By #20368: `pg_money_cell_refusal()`, `pg_products_import_price_read()` (only with `$comma`), `pg_return_amount_cents()`, `pg_supplier_feed_parse_amount()`.
 
 Tests: `tests/three_decimal_typed_doors_test.php`.

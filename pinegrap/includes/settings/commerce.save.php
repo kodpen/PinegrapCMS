@@ -216,7 +216,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         $referral_decision = pg_referral_settings_check($_POST, function ($offer_id) {
             return (int) db_value("SELECT id FROM offers WHERE id = '" . (int) $offer_id . "'") === (int) $offer_id;
         });
-        $referral_errors = pg_referral_settings_errors();
+        $referral_errors = pg_referral_settings_errors($_POST);
 
         foreach ($referral_decision['errors'] as $referral_field => $referral_error) {
             $liveform->mark_error($referral_field, $referral_errors[$referral_error]);

@@ -152,7 +152,7 @@ function test_products_import_price_cents()
 	pg_assert_same(null, pg_products_import_price_cents('₺'), 'a symbol alone');
 	pg_assert_same(null, pg_products_import_price_cents('99999999999'), 'more than the price column holds');
 	pg_assert_same(null, pg_products_import_price_cents('1234567890123456789,00'), 'too many digits to read exactly');
-	pg_assert_same(123400, pg_products_import_price_cents('1.234 TL'), 'with a currency code a dot before three digits groups');
+	pg_assert_same((pg_number_separators()['decimal'] === '.') ? 123 : 123400, pg_products_import_price_cents('1.234 TL'), 'with a currency code a dot before three digits is the site\'s to tell');
 	pg_assert_same(2147483647, pg_products_import_price_cents('21.474.836,47'), 'the price column top, typed');
 	pg_assert_same(null, pg_products_import_price_cents('21.474.836,48'), 'one cent above the price column top, typed');
 	pg_assert_same(null, pg_products_import_price_cents('25.000.000,00'), 'a typed amount above the top is not wrapped by the int cast');
