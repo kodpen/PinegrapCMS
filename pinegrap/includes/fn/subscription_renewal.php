@@ -801,9 +801,11 @@ function pg_subscription_renewal_status_after($row, $plan)
  *                  profiles are in the shop's base currency); sent_open,
  *                  sent_write, sent_close and unsent_since
  *                  (pg_subscription_renewal_ask_io()); ask (the driver's
- *                  renewal_result()); waited (told why a row waits)
+ *                  renewal_result()); waited (told why a row waits); shop_on
+ *                  (whether the shop is on now)
  * @return string the outcome, 'skipped' when another run holds the row, it
- *                is no longer due or the profiles are not settled, 'waiting' when its card is sealed with
+ *                is no longer due or the profiles are not settled, 'closed'
+ *                when the shop is switched off, 'waiting' when its card is sealed with
  *                another key, its service's keys are missing or refused, the
  *                service was not reached or the store could not make the charge,
  *                'ended' when the line's number of payments was reached
@@ -824,6 +826,14 @@ function pg_subscription_renewal_run_row($id, $now, array $io)
         call_user_func($io['unlock'], $id);
 
         return 'skipped';
+    }
+
+    // The shop was switched off while the run was under way: the row stays as
+    // it is, for the next run.
+    if (isset($io['shop_on']) && !call_user_func($io['shop_on'])) {
+        call_user_func($io['unlock'], $id);
+
+        return 'closed';
     }
 
     // While the shop moves to another base currency nothing is charged before
@@ -1053,6 +1063,7 @@ function pg_subscription_renewal_io()
 
             return $settled;
         },
+        'shop_on' => 'pg_subscription_renewal_shop_on',
         'save' => 'pg_subscription_renewal_save',
         'log' => function ($message) {
             log_activity($message, 'UNKNOWN');
@@ -2056,6 +2067,11 @@ function pg_subscription_renewals_charge_due($now, $limit, array $io)
             $keys = '';
             $waited = array();
             $outcome = pg_subscription_renewal_run_row($after_id, $now, $io);
+
+            if ($outcome === 'closed') {
+                break 2;
+            }
+
             $unreached[$driver] = (($waited[0] ?? '') === 'unreached') ? ($unreached[$driver] ?? 0) + 1 : 0;
 
             if ($waited !== array()) {
@@ -2079,9 +2095,23 @@ function pg_subscription_renewals_charge_due($now, $limit, array $io)
 }
 
 /**
+ * Whether the shop is on now, asked of the database: the switch may have been
+ * moved after the run read the site's settings.
+ *
+ * @return bool
+ */
+function pg_subscription_renewal_shop_on()
+{
+    $on = db_value("SELECT ecommerce FROM config LIMIT 1");
+
+    return is_scalar($on) ? ((int) $on === 1) : !pg_shop_off();
+}
+
+/**
  * The daily run: the VAT ids behind the charges of the next days, the due
  * charges, a staff alert for each reason renewals wait for, the held rows
- * whose wait is over and the price notices.
+ * whose wait is over and the price notices. While the shop is switched off
+ * nothing is charged: pg_subscription_renewals_shop_off_run().
  *
  * @param int $now
  * @param int $limit
@@ -2095,6 +2125,13 @@ function pg_subscription_renewals_run($now, $limit = 200)
     }
 
     $io = pg_subscription_renewal_io();
+
+    if (!pg_subscription_renewal_shop_on()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal_shop_off.php');
+
+        return pg_subscription_renewals_shop_off_run($now, $io, $limit);
+    }
+
     pg_subscription_vat_daily($now, $io);
     pg_subscription_card_moves_run($now);
     $counts = pg_subscription_renewals_charge_due($now, $limit, $io);

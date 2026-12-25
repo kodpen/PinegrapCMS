@@ -2877,6 +2877,7 @@
     "Order your interval drinks before the show and they wait for you at the bar.": "Ara içeceklerinizi gösteriden önce sipariş edin, barda sizi beklesin.",
     "Order your shopping before you arrive and it waits on board when you step aboard.": "Gelmeden alışverişinizi sipariş edin, tekneye adım attığınızda sizi beklesin.",
     "Order {var:1}": "Sipariş {var:1}",
+    "Order {var:1} came in from {var:2} although Commerce is switched off. It has to be sent like any other. To stop its sales, close the listings there.": "{var:1} numaralı sipariş, Ticaret kapalı olduğu halde {var:2} üzerinden geldi. Diğerleri gibi gönderilmesi gerekir. Satışları durdurmak için ilanları orada kapatın.",
     "Order {var:1} has been delivered.": "{var:1} numaralı siparişiniz teslim edildi.",
     "Order {var:1} has its shipping label already. Print it below or on the order screen.": "{var:1} numaralı siparişin kargo etiketi zaten var. Aşağıdan ya da sipariş ekranından yazdırın.",
     "Order {var:1} has no shipping address, so it has no parcel to label.": "{var:1} numaralı siparişin teslimat adresi yok, bu yüzden etiketlenecek bir paketi yok.",

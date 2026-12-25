@@ -164,6 +164,14 @@ function pg_ops_alert_codes()
             'url'    => 'view_subscriptions.php',
             'window' => 604800,
         ),
+        // An order came in from a marketplace while the shop is switched off
+        // (mp_order_shop_off_tell()); the record is the order. In no group: a
+        // group of the shop's is not shown while the shop is off.
+        'marketplace_shop_off' => array(
+            'label' => lang('A marketplace sold while Commerce is off'),
+            'type'  => 'warning',
+            'url'   => 'marketplace_settings.php',
+        ),
         'storage_unreachable' => array(
             'label' => lang('The object storage cannot be reached'),
             'type'  => 'error',
@@ -782,7 +790,8 @@ function pg_ops_alert_reader_url($code, $role, $hosted = null)
  * @param int|string|null $role
  * @param int             $product_id     the row's product, or the account
  *                                        of connection_stopped, or the
- *                                        subscription of renewals_waiting; 0
+ *                                        subscription of renewals_waiting, or
+ *                                        the order of marketplace_shop_off; 0
  *                                        for none
  * @param bool            $product_exists whether that product's row is there
  * @param bool|null       $hosted         pg_hosted() when null
@@ -796,7 +805,7 @@ function pg_ops_alert_bell_url($code, $role, $product_id, $product_exists, $host
         return 'edit_product.php?id=' . (int) $product_id;
     }
 
-    if (in_array($code, array('connection_stopped', 'renewals_waiting'), true)) {
+    if (in_array($code, array('connection_stopped', 'renewals_waiting', 'marketplace_shop_off'), true)) {
         return pg_ops_alert_code_url($code, $codes, $product_id);
     }
 
@@ -848,7 +857,8 @@ function pg_ops_alert_about_shop($code)
  * @param string $code   a code of the catalogue
  * @param array  $codes  pg_ops_alert_codes()
  * @param int    $record the connected account of connection_stopped, or the
- *                       subscription of renewals_waiting, 0 for the list
+ *                       subscription of renewals_waiting, or the order of
+ *                       marketplace_shop_off, 0 for the list
  * @return string
  */
 function pg_ops_alert_code_url($code, array $codes, $record = 0)
@@ -871,6 +881,10 @@ function pg_ops_alert_code_url($code, array $codes, $record = 0)
 
     if (($code === 'renewals_waiting') && ((int) $record > 0)) {
         return 'view_subscriptions.php?id=' . (int) $record;
+    }
+
+    if (($code === 'marketplace_shop_off') && ((int) $record > 0)) {
+        return 'view_order.php?id=' . (int) $record;
     }
 
     return $codes[$code]['url'];
@@ -1079,7 +1093,8 @@ function pg_ops_alert_reads_bell($state_read, $subject)
  * @param string $subject what the alert is about, for the once-a-day rule
  * @param int    $product_id the product the bell row opens, or the connected
  *                           account of connection_stopped, or the
- *                           subscription of renewals_waiting; 0 for the
+ *                           subscription of renewals_waiting, or the order
+ *                           of marketplace_shop_off; 0 for the
  *                           code's own screen
  * @return array array('sent' => bool, 'notification_id' => int, 'email' => bool)
  */

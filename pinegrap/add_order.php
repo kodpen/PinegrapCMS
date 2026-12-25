@@ -67,6 +67,16 @@ $liveform = new liveform('add_order');
 $user = validate_user();
 validate_ecommerce_access($user);
 
+// Nothing is sold while the shop is switched off, at the counter either. The
+// product search still answers: the Bundle card of the product screen asks it.
+if (pg_shop_off() && ($request !== 'search_products')) {
+    if ($ajax) {
+        add_order_json(array('ok' => false, 'code' => 'shop_off', 'message' => lang('E-commerce is not enabled on this site.')), 403);
+    }
+
+    pg_shop_off_refuse();
+}
+
 require_once(PG_FUNCTIONS_DIR . '/includes/local_sale.php');
 
 /* ---------------------------------------------------------
