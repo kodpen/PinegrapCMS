@@ -476,7 +476,7 @@
 - sms-consent-box.md: The SMS marketing box beside the e-mail box (PR #3660, #3694 checkout, #3715 custom forms): when it is drawn, how it starts, the consent_log sms rows it writes [decision: decisions-made-customers.md, decisions-made-product-8.md]
 - sms-consent-custom-form.md: The SMS marketing question on custom forms (PR #3715): the opt_in_sms binding, which is no contacts column, when it is drawn, how it starts, the sms:marketing row it writes
 - smtp-kept-password.md: E-mail sending: an empty password box keeps the saved SMTP password only for the same host and port; a new server drops it and a save that would sign in there is refused
-- social-sign-in-address-match.md: Social sign-in ties a verified address only to an account with the same address, letter case aside (look-alikes refused, #1196); a member not proven keeps only that provider [decision: decisions-made-product-236.md]
+- social-sign-in-address-match.md: A person or an account taken by an e-mail address is compared exactly, sign-in providers included; what a provider's tie leaves a member who is not proven [decision: decisions-made-product-236.md]
 - social-sign-in-app-browser.md: "Continue with Google" inside an app's own browser (Instagram, Facebook, TikTok, WeChat …): the page that says to open the phone's browser, how the browser is recognised, which providers refuse
 - social-sign-in-buttons.md: Where the social sign-in buttons come from (pg_signin_buttons()), when a provider shows, the Settings and designer hints, starter layouts, and what an old browser does.
 - social-sign-in-connect.md: Connecting Google, Microsoft or Apple to an account that is already signed in ("Connect with ..." buttons), whatever its e-mail address, and the rules that refuse it
