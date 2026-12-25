@@ -4405,7 +4405,7 @@ $messages = function ($class = '') {
 // $w: the words of the thread (empty, heading, label, sign_in, submit,
 // watch_box, follow, unfollow, close, reopen, featured), rating, whether
 // the form asks for stars, and own_edit, set with the widget's own switch.
-$reply_thread = function ($w) use ($el, $heading, $para, $link, $span, $icon, $attr, $bind, $show_when, $loop, $widget_root, $messages, $people) {
+$reply_thread = function ($w) use ($el, $heading, $para, $link, $image, $span, $icon, $attr, $bind, $show_when, $loop, $widget_root, $messages, $people) {
     // A thread of two sides (the inbox, the desk, the moderators' notes)
     // turns both off: no Reply, Share, quote or featured mark, and no
     // follow box (who writes there is e-mailed by the page's settings).
@@ -4447,6 +4447,11 @@ $reply_thread = function ($w) use ($el, $heading, $para, $link, $span, $icon, $a
     }
     $post[] = $el('div', '', lang('Comment text'), array(), array('text' => lang('Comment text'), '_bindings' => array('text' => '__comment_message_html')));
     $body[] = $el('div', 'pf-post', lang('Message'), $post);
+    // The photo a post carries, above the name of its file.
+    $body[] = $el('div', 'mb-2', lang('Photo'), array(
+        $image('', lang('Photo'), 'img-thumbnail', array('loading' => 'lazy', 'maxWidth' => '160px', 'maxHeight' => '160px',
+            '_bindings' => array('src' => '__comment_file_url'))),
+    ), $show_when('comment_has_image'));
     // The file a post carries, while the page takes attachments.
     $body[] = $el('p', 'small mb-2', lang('Attachment'), array(
         $icon('bi-paperclip', 'me-1'),
