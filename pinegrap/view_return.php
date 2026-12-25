@@ -328,7 +328,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $order = db_item(
     "SELECT id, order_number, status, (total + gift_card_discount) AS order_money, payment_method, order_date, user_id, contact_id,
-        billing_first_name, billing_last_name, billing_company, billing_email_address, billing_phone_number"
+        billing_first_name, billing_last_name, billing_company, billing_country, billing_email_address, billing_phone_number"
         . (pg_order_charged_ready() ? ', charged_currency' : '')
         . (pg_schema_has('orders', 'erp_on_account') ? ', erp_on_account' : '') . ", refunded_amount
     FROM orders
