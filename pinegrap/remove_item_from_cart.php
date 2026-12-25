@@ -64,6 +64,7 @@ $query = "DELETE FROM order_items WHERE (id = ?) AND (order_id = ?)";
 $result = db_q($query, array((string) $order_item_id, (string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error(lang('Query failed.'));
 
 db("DELETE FROM order_item_gift_cards WHERE order_item_id = '" . escape($order_item_id) . "'");
+pg_tax_parts_lines_left($order_item_id);
 
 // A file the shopper uploaded with the line's product form goes with its answer.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');

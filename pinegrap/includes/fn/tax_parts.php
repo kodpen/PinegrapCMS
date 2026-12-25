@@ -14,8 +14,13 @@
  *   pg_tax_parts_split()     a line's tax spread over the names
  *   pg_tax_parts_share()     each name's share of a tax given back
  *   pg_order_tax_parts()     what an order was charged under each name
+ *   pg_order_line_tax_parts_save()  the names of an order's lines, written by
+ *                            every door that writes the lines' tax
  *   pg_zone_taxes_save(), pg_order_tax_parts_save() and the two deletes
  *   pg_zone_taxes_seed_sql() the taxes of a zone a new site starts with
+ *
+ * The parts of an order's charges and of what is given back are worked out in
+ * tax_parts_order.php, which is loaded where it is asked.
  *
  * The sums stay where they are and stay right without this module:
  * tax_zones.tax_rate, order_items.tax_total and orders.tax. A tax is counted
@@ -375,6 +380,137 @@ function pg_order_tax_parts_delete($order_id)
 {
     return !pg_schema_has('order_tax_parts')
         || (bool) db_q("DELETE FROM order_tax_parts WHERE order_id = ?", array((int) $order_id));
+}
+
+/**
+ * Splits the tax of an order's lines over the names of the zone each is taxed
+ * in and puts them in place of what the order's lines had. Called by every
+ * door that writes order_items.tax_total, with the same figures and all of the
+ * order's lines, so a line that left takes its parts with it. A line charged
+ * no tax at a rate of 0 (an exempt one) and a line taxed in no zone or in one
+ * without names has none. Nothing is written when nothing changed. The
+ * charges' parts are left as they are.
+ *
+ * @param int   $order_id
+ * @param array $lines  order_items id => ['rate' => float percent, 'place' => [country, state]
+ *                      whose zone taxes it, missing for a line that pays no tax]
+ * @param array $taxes  order_items id => int minor units, as written to tax_total
+ * @param int   $step   the order currency's smallest unit in hundredths
+ * @return bool  false when a query failed
+ */
+function pg_order_line_tax_parts_save($order_id, array $lines, array $taxes, $step = 1)
+{
+    $order_id = (int) $order_id;
+
+    if (($order_id < 1) || !pg_schema_has('order_tax_parts')) {
+        return true;
+    }
+
+    $rows = array();
+
+    foreach (pg_tax_parts_of_lines($lines, $taxes, $step) as $line_id => $parts) {
+        foreach ($parts as $part) {
+            $rows[] = array($order_id, (int) $line_id, $part['name'], $part['rate'], $part['amount'], $part['position']);
+        }
+    }
+
+    $stored = array();
+
+    foreach (pg_order_tax_parts($order_id) as $part) {
+        if ($part['order_item_id'] !== null) {
+            $stored[] = array($order_id, $part['order_item_id'], $part['name'], $part['rate'], $part['amount'], $part['position']);
+        }
+    }
+
+    if ($rows === $stored) {
+        return true;
+    }
+
+    if ($stored && !db_q("DELETE FROM order_tax_parts WHERE (order_id = ?) AND (order_item_id IS NOT NULL)", array($order_id))) {
+        return false;
+    }
+
+    foreach (array_chunk($rows, 200) as $chunk) {
+        if (!db_q("INSERT INTO order_tax_parts (order_id, order_item_id, name, rate, amount, position) VALUES "
+            . implode(', ', array_fill(0, count($chunk), '(?, ?, ?, ?, ?, ?)')), array_merge(...$chunk))) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * The parts of these lines by the zones of now, in the order of their ids. The
+ * zones' names are read once, and a place's zone once and only while a zone
+ * has names.
+ *
+ * @param array $lines  as for pg_order_line_tax_parts_save()
+ * @param array $taxes
+ * @param int   $step
+ * @return array  order_items id => pg_tax_parts_split(), the lines with parts alone
+ */
+function pg_tax_parts_of_lines(array $lines, array $taxes, $step = 1)
+{
+    $named = $lines ? pg_zone_taxes_by_zone() : array();
+    $zones = array();
+    $parts = array();
+
+    if (!$named) {
+        return $parts;
+    }
+
+    ksort($lines);
+
+    foreach ($lines as $id => $line) {
+        $tax = (int) ($taxes[$id] ?? 0);
+
+        if (empty($line['place']) || (($tax === 0) && ((float) $line['rate'] <= 0))) {
+            continue;
+        }
+
+        $place = implode('/', $line['place']);
+
+        if (!isset($zones[$place])) {
+            // The zone get_tax_rate_for_address() takes the rate of.
+            $zones[$place] = (int) (pg_zone_address_zone_ids('tax', $line['place'][0], $line['place'][1])[0] ?? 0);
+        }
+
+        if (isset($named[$zones[$place]])) {
+            $parts[$id] = pg_tax_parts_split($tax, $named[$zones[$place]], $line['rate'], $step);
+        }
+    }
+
+    return $parts;
+}
+
+/**
+ * Removes the parts of lines that leave their order.
+ *
+ * @param int|int[] $order_item_ids
+ * @return bool  false when the query failed
+ */
+function pg_tax_parts_lines_left($order_item_ids)
+{
+    $ids = array_filter(array_map('intval', (array) $order_item_ids));
+
+    return !$ids || !pg_schema_has('order_tax_parts')
+        || (bool) db_q("DELETE FROM order_tax_parts WHERE order_item_id IN (" . implode(', ', $ids) . ")");
+}
+
+/**
+ * Removes the parts of open carts' lines that hold no tax any more, once the
+ * shop's tax was switched off (pg_open_cart_tax_clear()).
+ *
+ * @return bool  false when the query failed
+ */
+function pg_tax_parts_open_carts_clear()
+{
+    return !pg_schema_has('order_tax_parts')
+        || (bool) db_q("DELETE order_tax_parts FROM order_tax_parts
+            INNER JOIN order_items ON order_items.id = order_tax_parts.order_item_id
+            INNER JOIN orders ON orders.id = order_items.order_id
+            WHERE (orders.status = 'incomplete') AND (order_items.tax_total = 0)");
 }
 
 /**
