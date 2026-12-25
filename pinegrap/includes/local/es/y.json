@@ -491,6 +491,7 @@
     "You do not have to schedule every one of them separately. Turn on \"Run Cron Jobs Automatically\" in the Cron Jobs card and the general job runs the ones you select, one per run - then the general job is the only one that needs a scheduled task of its own.": "No tiene que programar cada uno por separado. Active \"Ejecutar los trabajos cron automáticamente\" en la tarjeta Trabajos cron y el trabajo general ejecuta los que seleccione, uno por ejecución; así, el trabajo general es el único que necesita una tarea programada propia.",
     "You do not need the newsletter for that: replies to the topics you follow, your own included, come to you by e-mail at once.": "Para eso no necesita el boletín: las respuestas a los temas que sigue, incluidos los suyos, le llegan por correo al momento.",
     "You do not need to order again.": "No necesita volver a hacer el pedido.",
+    "You do not need to send anything back. The refund is made without the goods.": "No tiene que devolver nada. El reembolso se hace sin los productos.",
     "You do not read that channel.": "Usted no lee ese canal.",
     "You do not read the linked table, so its columns cannot be shown.": "Usted no lee la tabla vinculada, así que no se pueden mostrar sus columnas.",
     "You do not read the linked table, so you cannot choose its row.": "Usted no lee la tabla vinculada, así que no puede elegir su fila.",

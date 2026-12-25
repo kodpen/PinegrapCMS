@@ -332,8 +332,9 @@ function pg_return_stock_seen(array $lines)
 
 /**
  * The units of order lines whose return says where they went, in stock or
- * not: a cancel or a deletion of the order never puts them back as well. A
- * return whose goods went back to the customer no longer counts.
+ * not, or was refunded without them: a cancel or a deletion of the order never
+ * puts them back as well. A return whose goods went back to the customer no
+ * longer counts.
  *
  * @param int[] $order_ids
  * @return array order line id => units of the line
@@ -350,7 +351,8 @@ function pg_return_stock_settled(array $order_ids)
     foreach (db_items("SELECT order_return_items.order_item_id, SUM(order_return_items.quantity) AS units
         FROM order_return_items
         INNER JOIN order_returns ON order_returns.id = order_return_items.return_id
-        WHERE (order_returns.order_id IN (" . implode(',', $ids) . ")) AND (order_returns.status != 'given_back') AND (order_return_items.fit_quantity IS NOT NULL)
+        WHERE (order_returns.order_id IN (" . implode(',', $ids) . ")) AND (order_returns.status != 'given_back')
+            AND ((order_return_items.fit_quantity IS NOT NULL) OR ((order_returns.refunded_at > 0) AND (order_returns.received_at = 0)))
         GROUP BY order_return_items.order_item_id") as $row) {
         $settled[(int) $row['order_item_id']] = (int) $row['units'];
     }

@@ -2067,6 +2067,8 @@ function api_order_return_present($row, $reasons = null, $windows = array()) {
 		'status_label'    => pg_return_status_label((string)$row['status']),
 		'reason'          => $reason,
 		'reason_label'    => isset($reasons[$reason]) ? $reasons[$reason] : null,
+		// The shop does not want them back: refunded, or to be, without them.
+		'without_goods'   => pg_return_without_goods($row),
 		'customer_note'   => (string)$row['customer_note'],
 		'decision_note'   => (string)$row['decision_note'],
 		'source'          => (string)$row['source'],
@@ -2550,6 +2552,7 @@ function api_order_return_schema() {
 		'status_label'    => 'string',
 		'reason'          => 'string',
 		'reason_label'    => 'string?',
+		'without_goods'   => 'boolean',
 		'customer_note'   => 'string',
 		'decision_note'   => 'string',
 		'source'          => 'string',
