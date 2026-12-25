@@ -428,7 +428,7 @@ function pg_booking_move_step_html($view)
                 <div class="pg-field-label" id="move_times_label">' . h(lang('Time')) . '</div>
                 <div class="pg-seg pg-seg-wrap mb-5" role="radiogroup" aria-labelledby="move_times_label">' . $items . '</div>
                 <div class="d-flex align-items-center gap-3"><input type="checkbox" class="pg-checkbox" id="move_tell" name="tell" value="1"' . ($view['tell'] ? ' checked' : '') . ' aria-describedby="move_tell_help"><label class="pg-text-2" for="move_tell">' . h(lang('Tell the customer')) . '</label></div>
-                <div class="pg-field-help mb-5" id="move_tell_help">' . h(lang('Sends the moved-booking e-mail and text.')) . '</div>
+                <div class="pg-field-help mb-5" id="move_tell_help">' . h(((string) ($view['untold'] ?? '') !== '') ? $view['untold'] : lang('Sends the moved-booking e-mail and text.')) . '</div>
                 <div class="d-flex flex-wrap gap-3"><button type="submit" name="submit_move" value="1" class="pg-button pg-button-fill">' . h(lang('Move')) . '</button>' . $cancel . '</div>
             </form>';
     }

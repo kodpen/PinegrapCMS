@@ -5626,6 +5626,17 @@ textarea.pg-fit-text {
   margin-bottom: 0px;
   padding-bottom: 0px;
 }
+
+/* A message with a button of its own: the form ends the message's paragraph,
+   so no line is drawn between the two and the rest of the paragraph, empty,
+   takes no room. */
+.alert p.warning:has(+ form) {
+  border-bottom-color: transparent;
+  margin-bottom: 0;
+}
+.alert form + p:empty {
+  display: none;
+}
 #product_group_tree {
   min-height: 200px;
   overflow-x: auto;
@@ -47101,7 +47112,8 @@ textarea.pg-campaign-text {
   width: 260px;
   max-width: 100%;
 }
-.pg-group-pick-tags {
+/* Over .ws-bar-tags further down, which pulls the row up under a bar. */
+.pg-group-pick-head > .pg-group-pick-tags {
   margin: 0;
 }
 /* A long product name is cut with an ellipsis inside its tag (the whole
@@ -47117,6 +47129,33 @@ textarea.pg-campaign-text {
   .pg-group-pick-search {
     width: 100%;
   }
+}
+/* The options of an attribute a product can have several of, on Create and
+   Edit Product: columns as wide as a model name, a long list scrolls inside
+   its card. */
+.pg-several-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: 0 16px;
+  max-height: 300px;
+  margin: 0;
+  padding: 2px;
+  overflow-y: auto;
+  list-style: none;
+}
+.pg-several-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  margin: 0;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.pg-several-option > .pg-checkbox { flex: none; }
+.pg-several-option > span { min-width: 0; }
+@media (pointer: coarse) {
+  .pg-several-option { min-height: 44px; }
 }
 /* A phone: the table scrolls sideways, so the sides are 8 px, a cell
    keeps at least 6rem but the tight ones, and a text cell (a name, a

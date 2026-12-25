@@ -509,6 +509,7 @@ echo pg_page_shell(array(
     ' . $liveform->output_errors() . '
     ' . $liveform->get_warnings() . '
     ' . $liveform->output_notices() . '
+    ' . erp_pdf_letters_settings_notice() . '
     <div class="row">
         <div class="col-12 lg:col-8 2xl:col-9 order-1">
 ' . $output_cards . '

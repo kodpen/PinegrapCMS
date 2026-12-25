@@ -201,6 +201,12 @@ $accounting_parts['erp-orders'] = array('html' => '
 ) : array(), ($erp_books_start_ready && ($erp_books_start_date !== '')) ? prepare_form_data_for_output($erp_books_start_date, 'date', false) : '');
 
 // ── Customer accounts ──
+// What a counter sale past the limit does, a config_text row; the save writes
+// it only where it was drawn.
+$credit_counter_mode = ($erp_credit_ready && pg_schema_has('config_text'))
+    ? ((pg_config_text('erp_credit_counter_mode') === 'block') ? 'block' : 'warn')
+    : '';
+
 // The credit limit, account prices and paying on account; drawn once the
 // upgrade added one of them.
 if ($erp_credit_ready || $erp_storefront_prices_ready || $erp_open_account_ready) {
@@ -215,6 +221,10 @@ if ($erp_credit_ready || $erp_storefront_prices_ready || $erp_open_account_ready
                         array('value' => 'warn', 'label' => lang('Is issued, with a warning'), 'line' => '', 'on' => $erp_credit_limit_mode === 'warn'),
                         array('value' => 'block', 'label' => lang('Is refused until a payment comes in'), 'line' => '', 'on' => $erp_credit_limit_mode === 'block'),
                     ), lang('The limit is set on each account card. Weighed on invoices typed in the ERP; an order\'s invoice is never held back.')) : '')
+                    . (($credit_counter_mode !== '') ? pg_accounting_settings_choice('erp_credit_counter_mode', lang('A counter sale or an API order past the limit'), array(
+                        array('value' => 'warn', 'label' => lang('Is completed, with a warning'), 'line' => '', 'on' => $credit_counter_mode === 'warn'),
+                        array('value' => 'block', 'label' => lang('Is not completed until a payment comes in'), 'line' => '', 'on' => $credit_counter_mode === 'block'),
+                    ), lang('Weighed before the sale is completed, on what stays owed: Collect later, or the rest of a split payment.')) : '')
                     . ($erp_storefront_prices_ready ? pg_accounting_settings_switch('erp_storefront_account_prices', $erp_storefront_account_prices_checked !== '', lang('Account prices in the store'), pg_accounting_help($accounting_guide, 'erp-accounts', lang('Account prices in the store'), lang('Signed-in customers linked to an account see and pay its prices; off, everyone sees the list price.'), lang('A customer whose contact is linked to an account sees and pays that account\'s prices in the store while signed in: its own price for a product, or its discount on the list price. A campaign that goes lower still wins; the two never add up. Off, everyone sees the list price.'))) : '')
                     . ($erp_open_account_ready ? pg_accounting_settings_switch('erp_open_account_payment', $erp_open_account_payment_checked !== '', lang('Put it on my account at checkout'), pg_accounting_help($accounting_guide, 'erp-accounts', lang('Put it on my account at checkout'), lang('A signed-in customer with a credit limit can put the order on their account instead of paying.'), lang('A signed-in customer whose account has a credit limit can put an order on the account instead of paying: it is billed to the account with the account\'s payment terms. Refused when the order would take the account past its limit, counting the orders on account not invoiced yet. The order counts as paid for an invoice issued on its own and is never cancelled for an unpaid transfer.'))) : '') . '
                 </div>
@@ -223,7 +233,8 @@ if ($erp_credit_ready || $erp_storefront_prices_ready || $erp_open_account_ready
     </div>') + pg_accounting_fold_accounts(
         $erp_credit_ready ? $erp_credit_limit_mode : null,
         $erp_storefront_prices_ready ? ($erp_storefront_account_prices_checked !== '') : null,
-        $erp_open_account_ready ? ($erp_open_account_payment_checked !== '') : null
+        $erp_open_account_ready ? ($erp_open_account_payment_checked !== '') : null,
+        $credit_counter_mode
     );
 }
 

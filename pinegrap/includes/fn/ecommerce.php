@@ -6980,10 +6980,11 @@ function pg_contact_group_delete_offer_sentences(array $names, $shown = 5)
  * customer, as the offers' "new customer" and "per customer" conditions
  * count them. A member's are the account's orders, the counter sales made to
  * the account's contact and the guest orders given with the account's e-mail
- * address; a guest's are the guest orders given with the same address. A
- * counter sale (type 'local') keeps the operator who rang it up in user_id
- * and its buyer in contact_id, so it is never the operator's own order. ''
- * for nobody in particular. Pure.
+ * address; a guest's are every order whose billing address is the cart's,
+ * whatever account the order carries, counter sales included. A counter sale
+ * (type 'local') keeps the operator who rang it up in user_id and its buyer
+ * in contact_id, so it is never the operator's own order. '' for nobody in
+ * particular. Pure.
  *
  * Addresses are compared folded as pg_referral_fold_email() folds them: the
  * column's collation ignores letter case, the +tag and the Gmail dots are
@@ -7045,8 +7046,10 @@ function pg_offer_customer_orders_sql($user_id, $email, $contact_id = 0)
             . " AND (" . $local_sql . " = '" . e($local) . "')"
             . " AND (SUBSTRING_INDEX(TRIM(orders.billing_email_address), '@', -1) IN (" . ($gmail ? "'gmail.com', 'googlemail.com'" : "'" . e($domain) . "'") . "))";
     }
-    $guest_orders = "((orders.user_id = '0') AND " . $address . ")";
-    return ($who === '') ? $guest_orders : "(" . $who . " OR " . $guest_orders . ")";
+    if ($who === '') {
+        return "(" . $address . ")";
+    }
+    return "(" . $who . " OR ((orders.user_id = '0') AND (" . $address . ")))";
 }
 
 // pg_offer_customer_orders_sql() for the shopper in front of us: the signed-in
@@ -11160,44 +11163,7 @@ function pg_visitor_money_text($base_amount, $symbol = null)
  */
 function pg_parse_amount($value)
 {
-    $value = trim(str_replace(array("\u{00A0}", ' '), '', (string) $value));
-    $negative = (strpos($value, '-') === 0);
-    $value = preg_replace('/[^0-9.,]/', '', $value);
-    if ($value === '') return 0.0;
-
-    $last_dot   = strrpos($value, '.');
-    $last_comma = strrpos($value, ',');
-
-    if (($last_dot !== false) && ($last_comma !== false)) {
-        $decimal = ($last_dot > $last_comma) ? '.' : ',';
-    } else {
-        $sep = ($last_dot !== false) ? '.' : (($last_comma !== false) ? ',' : '');
-        if ($sep === '') {
-            $decimal = '';
-        } elseif (substr_count($value, $sep) > 1) {
-            $decimal = '';
-        } else {
-            $after = strlen($value) - strrpos($value, $sep) - 1;
-            $before = substr($value, 0, strrpos($value, $sep));
-            if (($after === 3) && preg_match('/^[1-9][0-9]{0,2}$/', $before)) {
-                $s = pg_number_separators();
-                $decimal = ($s['decimal'] === $sep) ? $sep : '';
-            } else {
-                $decimal = $sep;
-            }
-        }
-    }
-
-    if ($decimal === '') {
-        $number = str_replace(array('.', ','), '', $value);
-    } else {
-        $pos = strrpos($value, $decimal);
-        $number = str_replace(array('.', ','), '', substr($value, 0, $pos)) . '.'
-                . str_replace(array('.', ','), '', substr($value, $pos + 1));
-    }
-
-    $number = (float) $number;
-    return $negative ? -$number : $number;
+    return (float) pg_amount_typed_figure($value);
 }
 
 /**
@@ -11301,7 +11267,7 @@ function pg_normalize_amount($value)
 /**
  * What the storefront scripts need to write money the same way: a data
  * attribute value (JSON) with the separators, the visitor's symbol and how
- * many decimals a whole amount prints with (pg_currency_decimals()) in the
+ * many decimals a whole amount prints with (pg_currency_written_decimals()) in the
  * visitor's currency and in the base one. "whole" is true when a converted
  * amount is shown in whole units (pg_money_converted()).
  *
@@ -11322,12 +11288,12 @@ function pg_money_format_json()
         'symbol'    => $symbol,
         'suffix'    => defined('VISITOR_CURRENCY_CODE_FOR_OUTPUT') ? VISITOR_CURRENCY_CODE_FOR_OUTPUT : '',
         'rate'      => pg_visitor_amount(1),
-        'decimals'  => pg_currency_decimals($code),
+        'decimals'  => pg_currency_written_decimals($code),
         'whole'     => (pg_currency_decimals($code) === 0) && pg_money_converts(),
         'base'      => array(
             'symbol'   => pg_plain_text_currency_symbol(defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : ''),
             'code'     => $base,
-            'decimals' => pg_currency_decimals($base),
+            'decimals' => pg_currency_written_decimals($base),
         ),
     ), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
 }

@@ -189,6 +189,12 @@ function ws_flow_kind_catalogue()
 
         $settings = ws_flow_kind_settings($kind, ws_flow_config_normalize($kind, array()));
 
+        // Kept only when on (ws_flow_anchor_normalize()), so an empty box does
+        // not show it. Its meaning goes to Pinegrap AI as well.
+        if ($kind === 'event') {
+            $settings[] = array('key' => 'untracked', 'type' => 'boolean', 'blank' => false, 'of' => null, 'values' => null, 'hint' => ws_flow_setting_shapes()['event.untracked']);
+        }
+
         // A start box also keeps when a run tells the flow's owner it ended,
         // kept by the graph's normalizer rather than the box's
         // (ws_flow_graph_normalize()).
@@ -232,6 +238,7 @@ function ws_flow_setting_shapes()
 
     return array(
         '*.tell'          => 'when a run\'s end tells the flow\'s owner: every run, failures (only a run that failed) or never',
+        'event.untracked' => 'with event order.shipped only: true starts the flow also for an address marked shipped without a tracking number, so the customer hears of every shipment; left out, only a recorded number starts it',
         'task.timeout'    => 'the hours, 1-' . (defined('WS_FLOW_TIMEOUT_MAX') ? WS_FLOW_TIMEOUT_MAX : 720) . ', after which a task still open leaves the box on its timeout outcome; empty for none',
         'task.stage_id'   => 'the board column of the channel the task opens in, 0 for the first',
         'change.fields'   => 'an object of field => new value for the kind of record in record, as workspace.changes.propose takes fields (money in minor units, dates YYYY-MM-DD), values allowed, such as {"status":"complete","notes":"{{node.ID.answer}}"}; none with action delete',
@@ -512,6 +519,7 @@ function ws_flow_choices($config, $kinds)
             'options'      => $options,
             'per_channel'  => !empty($info['per_channel']),
             'channel'      => !empty($info['channel']),
+            'untracked'    => !empty($info['untracked']),
             'task_fields'  => strpos((string) $event, 'workspace.task.') === 0,
             'outputs'      => $outputs,
         );

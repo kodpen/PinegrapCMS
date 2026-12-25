@@ -1492,13 +1492,21 @@ if (!$_POST) {
     
             WHERE product_id = '" . e($id) . "'");
 
+        $option_written = false;
+
         foreach ($attributes as $attribute) {
             // The chosen assortment replaces the option of the attribute it
-            // belongs to; every other attribute keeps the original's option.
+            // belongs to, or its options where a product can have several, and
+            // is written once; every other attribute keeps the original's.
             $attribute_option_id = $attribute['option_id'];
 
             if ($option && ($attribute['attribute_id'] == $option['product_attribute_id'])) {
+                if ($option_written) {
+                    continue;
+                }
+
                 $attribute_option_id = $option['id'];
+                $option_written = true;
             }
 
             db("INSERT INTO products_attributes_xref (

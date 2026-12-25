@@ -924,6 +924,77 @@ function pg_booking_message_send($row, $event, $hours = 0)
 }
 
 /**
+ * The ways a change of a booking reaches its customer (pure): a mail needs a
+ * switched-on campaign profile of the event and an address, a text its
+ * switched-on message and a number.
+ *
+ * @param string   $event        confirmed, rescheduled, cancelled
+ * @param array    $row          with email and phone
+ * @param string[] $mail_actions actions of the switched-on campaign profiles
+ * @param string[] $sms_events   the switched-on text messages
+ * @return string[] of mail and text
+ */
+function pg_booking_message_ways($event, $row, $mail_actions, $sms_events)
+{
+    $action = pg_booking_message_action($event);
+    $ways = array();
+
+    if ($action === '') {
+        return $ways;
+    }
+
+    if ((trim((string) ($row['email'] ?? '')) !== '') && in_array($action, (array) $mail_actions, true)) {
+        $ways[] = 'mail';
+    }
+
+    if ((trim((string) ($row['phone'] ?? '')) !== '') && in_array($action, (array) $sms_events, true)) {
+        $ways[] = 'text';
+    }
+
+    return $ways;
+}
+
+/**
+ * pg_booking_message_ways() with what this site has switched on.
+ *
+ * @param string $event
+ * @param array  $row
+ * @return string[]
+ */
+function pg_booking_message_ways_now($event, $row)
+{
+    $action = pg_booking_message_action($event);
+    $mails = array();
+    $texts = array();
+
+    if (($action !== '') && db_value("SELECT id FROM email_campaign_profiles WHERE (enabled = '1') AND (action = '" . e($action) . "') AND (action_item_id = '0') LIMIT 1")) {
+        $mails[] = $action;
+    }
+
+    if (function_exists('pg_sms_message_settings') && pg_sms_ready()) {
+        $settings = pg_sms_message_settings();
+
+        if (!empty($settings[$action]['on'])) {
+            $texts[] = $action;
+        }
+    }
+
+    return pg_booking_message_ways($event, $row, $mails, $texts);
+}
+
+/**
+ * What a screen says before a booking is changed, where the change will reach
+ * its customer in no way: the shop has to tell them. '' where a message goes.
+ *
+ * @param string[] $ways pg_booking_message_ways()
+ * @return string plain text
+ */
+function pg_booking_untold_ahead_text($ways)
+{
+    return $ways ? '' : lang('The customer gets no e-mail or text about this. Please tell them yourself.');
+}
+
+/**
  * The customer's messages that a change of the booking leaves without a
  * meaning while they still wait to go out (pure). A cancelled booking takes
  * back everything that says it stands, a moved one its reminder; the waiting

@@ -1423,7 +1423,7 @@ function erp_invoice_from_order_locked($order_id, $options = array())
             gift_card_total = '" . (int) $totals['gift_card_total'] . "',
             tax_total = '" . (int) $totals['tax_total'] . "',
             grand_total = '" . (int) $totals['grand_total'] . "',
-            grand_total_base = '" . erp_to_base((int) $totals['grand_total'], $money['rate']) . "',
+            grand_total_base = '" . erp_home_value((int) $totals['grand_total'], $money['rate']) . "',
             status = '" . escape($issued['status']) . "',
             is_internet_sale = '" . (int) $sale['is_internet_sale'] . "',
             payment_method = '" . escape($sale['payment_method']) . "',
@@ -1905,7 +1905,7 @@ function erp_order_tax_number_difference($order)
         return array();
     }
 
-    $contact_number = trim((string) db_value("SELECT tax_number FROM contacts WHERE id = '" . $contact_id . "' LIMIT 1"));
+    $contact_number = erp_sale_tax_number($contact_id, $order);
     $account = db_item("SELECT id, title, tax_number, contact_id FROM erp_accounts WHERE id = '" . $account_id . "' LIMIT 1");
 
     if (!is_array($account) || !erp_tax_numbers_differ($contact_number, (string) $account['tax_number'])) {

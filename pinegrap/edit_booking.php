@@ -605,6 +605,7 @@ if ($move_step) {
         'minutes'    => (int) $move_service['length_minutes'],
         'start'      => is_scalar($_GET['start_at'] ?? null) ? (int) $_GET['start_at'] : 0,
         'tell'       => empty($_GET['quiet']),
+        'untold'     => pg_booking_untold_ahead_text(pg_booking_message_ways_now('rescheduled', $booking)),
         'token'      => get_token_field(),
     )) . '
     ' . get_date_picker_format() . pg_fields_script() . '
@@ -714,9 +715,12 @@ foreach ($facts as $label => $value) {
     $facts_html .= '<dt class="col-5 fw-normal fg-secondary">' . h($label) . '</dt><dd class="col-7 text-break">' . $value . '</dd>';
 }
 
-// A booking already over is cancelled without a message to the customer.
+// A booking already over is cancelled without a message to the customer, and
+// so is one while no message of a cancelled booking is switched on.
 $cancel_help = lang('Kept in the notes when the status becomes Cancelled.')
-    . (pg_booking_cancel_tells_customer($booking, $booking_now) ? '' : ' ' . lang('The booking has ended: cancelling corrects the record and sends the customer no message.'));
+    . (pg_booking_cancel_tells_customer($booking, $booking_now)
+        ? (($booking['status'] !== 'held') ? rtrim(' ' . pg_booking_untold_ahead_text(pg_booking_message_ways_now('cancelled', $booking))) : '')
+        : ' ' . lang('The booking has ended: cancelling corrects the record and sends the customer no message.'));
 
 // The reason is kept only by a cancel, so it shows only while Cancelled is
 // the chosen status.

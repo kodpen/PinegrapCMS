@@ -241,7 +241,7 @@ function test_product_builder_page_stops_what_the_save_refuses()
 	pg_assert_contains('!discountReadable($discount.val())', $source, 'the submit asks of the discount');
 	pg_assert_contains('return stopSubmit(event, $badPrice, label(priceProblem));', $source, 'the submit asks of the rows');
 
-	$script = '';
+	$script = "var cfg = {};\n";
 
 	foreach (array('priceToNumber', 'rowPriceProblem', 'discountReadable') as $name) {
 		pg_assert_same(1, preg_match('/^    function ' . $name . '\(.*?^    \}$/ms', $source, $match), $name . '() is found');

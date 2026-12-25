@@ -16,6 +16,8 @@ module: order_view
 - ERP on: the receipts settled against `orders.erp_invoice_id` (erp_settlements → erp_account_transactions `collection` → erp_cash_transactions, a receipt with a `cancel` reversal left out), one row each: method · till, amount; the amount links to `erp_receipt.php` for whoever holds the ERP cash right.
 - ERP on and no receipt (Collect later, a failed invoice): "No payment recorded", and the head's pill says "Unpaid"; receipts short of the total: "Partially paid". Before, a Collect later sale was called "Paid".
 
+- The printed order says the same: `print-order-header-facts.md`.
+
 ## What does a cancelled counter sale say?
 - One that took money: "Paid at the counter: give the money back by hand."; with the ERP on it adds "Receipt #N stays in the ERP." (the receipt is not reversed by the cancel).
 - A sale with no receipt, or a total of 0, says nothing about money.

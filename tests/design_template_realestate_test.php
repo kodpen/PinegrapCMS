@@ -405,17 +405,19 @@ function test_realestate_listing_widgets()
 			pg_assert_true(isset($widgets[$w]), "{$p['key']}: places a defined listing widget: $w");
 		}
 	}
-	// The listing page's viewing button sends the listing's title.
+	// The listing page's two viewing buttons send the listing's title: to
+	// the request form's field and to the booking's notes.
 	$nodes = array();
 	_test_re_nodes($widgets['listing_detail']['tree'], $nodes);
-	$sends = 0;
+	$sends = array();
 	foreach ($nodes as $node) {
 		if (($node['props']['_bindings']['href'] ?? '') !== '__page_link') continue;
-		pg_assert_same('{{tab:viewing}}', $node['props']['_bindParams']['href']['page_id'], 'viewing link');
-		pg_assert_same(array(array('name' => 'listing', 'token' => 'title')), $node['props']['_bindParams']['href']['params'], 'sends the title');
-		$sends++;
+		$href = $node['props']['_bindParams']['href'];
+		pg_assert_same(1, count($href['params']), 'one value');
+		pg_assert_same('title', $href['params'][0]['token'], 'the title');
+		$sends[$href['page_id']] = $href['params'][0]['name'];
 	}
-	pg_assert_same(1, $sends, 'one viewing button');
+	pg_assert_same(array('{{tab:viewing}}' => 'listing', '{{tab:book_online}}' => 'about'), $sends, 'both viewing buttons name the home');
 	// The filter links of the list pages name answers of the lists.
 	$links = array();
 	$queries = array();

@@ -103,6 +103,7 @@ foreach (array('sales', 'purchase') as $held_direction) {
 }
 
 $pdf_url = 'get_erp_reconciliation_pdf.php?' . h($query);
+$pdf_letters = erp_pdf_letters_of('reconciliation', $account_id, $options);
 
 // The late payment fee over the letter's period, beside the balance: on
 // screen only, the letter states what the books hold and a fee is not in
@@ -141,6 +142,7 @@ if (!(defined('USER_ERP_READONLY') && USER_ERP_READONLY)) {
                                     <label for="to" class="form-label">' . lang('Recipient e-mail') . '</label>
                                     ' . $liveform->output_field(array('type' => 'email', 'id' => 'to', 'name' => 'to', 'class' => 'form-control', 'maxlength' => '255', 'autocomplete' => 'off')) . '
                                     <div class="form-text">' . h($output_send_note) . '</div>
+                                    ' . erp_pdf_letters_send_note($pdf_letters, 'get_erp_reconciliation_pdf.php?' . $query) . '
                                 </div>
                                 <button type="submit" name="submit_send" value="Send" class="btn btn-solid theme-success w-100"' . (($sender === '') ? ' disabled' : '') . ' data-confirm-content="' . h(lang('The letter shown in the preview will be e-mailed as a PDF to this address. Continue?')) . '"><i class="bi bi-envelope me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Send the letter') . '</span></button>
                             </form>
@@ -168,6 +170,7 @@ pg_page_shell([
             ' . $liveform->output_errors() . '
             ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
+            ' . erp_pdf_letters_notice($pdf_letters, lang('Reconciliation Letter'), 'get_erp_reconciliation_pdf.php?' . $query) . '
 
             <nav id="button_bar" class="pg-toolbar navigation" aria-label="' . lang('Button Bar') . '">
                 <a class="btn btn-sm btn-outline theme-secondary" href="' . $pdf_url . '" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>' . lang('PDF') . '</a>

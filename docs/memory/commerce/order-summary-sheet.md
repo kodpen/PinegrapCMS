@@ -9,7 +9,7 @@ module: order_summary_sheet
 - Architect (2026-12-23): the sheet and its button are "Order summary" (`lang('Order summary')`); the key `Invoice` keeps its other uses. It prints the organization's address under its name, both as they were on the day of the order (`platform/company-of-the-papers-day.md`). Bank details are not on it.
 
 ## Which state does the sheet print?
-- `pg_order_customer_state()` gives the words and the badge stage to the order page (the order view widget) and the sheet alike: "Awaiting Payment" while `pg_order_awaiting_payment()` says so, else the order's status. A new kind of unpaid order goes into `pg_order_awaiting_payment()`, never into one of the two.
+- `pg_order_customer_state()` gives the words and the badge stage to the order page (the order view widget) and the sheet alike: "Partially paid" when a part of the bank transfer came (`erp/erp-order-part-payment.md`), "Awaiting Payment" while `pg_order_awaiting_payment()` says so, else the order's status. A new kind of unpaid order goes into `pg_order_awaiting_payment()`, never into one of the two.
 
 ## When does the button read Invoice?
 - When the buyer can already open the order's own ERP invoice: `pg_order_customer_invoice_url()` asks `erp_storefront_document()` for the signed-in member's account, the check `get_account_document.php` repeats. The button then opens that PDF.
