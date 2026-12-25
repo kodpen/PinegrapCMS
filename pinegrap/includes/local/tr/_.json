@@ -3458,6 +3458,7 @@
     "{var:1}, at {var:2}": "{var:1}, saat {var:2}",
     "{var:1}, before": "{var:1}, önce",
     "{var:1}, by {var:2}": "{var:1}, {var:2} tarafından",
+    "{var:1}, delivered from {var:2}": "{var:1}, {var:2} tarihinden itibaren teslim edilir",
     "{var:1}, descending": "{var:1}, azalan",
     "{var:1}, else \"{var:2}\"": "{var:1}, yoksa \"{var:2}\"",
     "{var:1}, ended on {var:2}": "{var:1}, {var:2} tarihinde bitti",

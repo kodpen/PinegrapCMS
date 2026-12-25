@@ -1405,6 +1405,7 @@
     "Your own table in the taproom and a brewer pouring six beers for your group. Pick a free time online and it is yours as soon as you confirm.": "Tadım salonunda size ait bir masa ve grubunuz için altı bira dolduran bir biracı. Çevrimiçi boş bir saat seçin; onayladığınız anda sizindir.",
     "Your own table: others reach it only through a share.": "Kendi tablonuz: başkaları ona yalnızca paylaşım yoluyla erişir.",
     "Your own tables and those shared with you.": "Kendi tablolarınız ve sizinle paylaşılanlar.",
+    "Your own text was not changed: {var:1}. You can place [[ ^^preorder_delivery^^]] in its paragraph on delivery; it prints nothing for an order without a pre-order.": "Kendi metniniz değiştirilmedi: {var:1}. Teslimat paragrafına [[ ^^preorder_delivery^^]] ekleyebilirsiniz; ön satış ürünü olmayan siparişte hiçbir şey yazmaz.",
     "Your own tile address": "Kendi döşeme adresiniz",
     "Your own words and photos you may publish": "Kendi cümleleriniz ve yayımlama hakkınız olan fotoğraflar",
     "Your own words, and photos you may publish": "Kendi sözcükleriniz ve yayımlama izniniz olan fotoğraflar",
