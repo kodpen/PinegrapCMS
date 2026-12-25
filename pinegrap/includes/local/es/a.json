@@ -7158,6 +7158,7 @@
     "Already on file": "Ya consta",
     "Already on the order": "Ya está en el pedido",
     "Already queued.": "Ya está en la cola.",
+    "Already refunded": "Ya reembolsado",
     "Already registered": "Ya registrado",
     "Already sent: {var:1}. Recipients waiting: {var:2}.": "Ya enviados: {var:1}. Destinatarios pendientes: {var:2}.",
     "Already settled": "Ya resuelto",

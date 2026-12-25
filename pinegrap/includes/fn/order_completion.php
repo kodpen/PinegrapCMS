@@ -2614,8 +2614,9 @@ function pg_order_extended_until($end, $days, $quantity, $today)
     $until = strtotime('+' . min((int) $days * (int) $quantity, 3000000) . ' day', strtotime($from));
 
     // A DATE column ends with the year 9999: a later end was stored as
-    // 0000-00-00, an access no refund could take back.
-    return (($until === false) || ((int) date('Y', $until) > 9999)) ? '9999-12-31' : date('Y-m-d', $until);
+    // 0000-00-00, an access no refund could take back. Its last day is no end
+    // either: it marks a deleted note's author (PG_FILE_AUTHOR_KEPT).
+    return (($until === false) || ((int) date('Y', $until) > 9999)) ? '9999-12-30' : min(date('Y-m-d', $until), '9999-12-30');
 }
 
 /**
