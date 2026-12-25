@@ -15,10 +15,10 @@ module: record_edit
 - The changed-meanwhile check compares these strings byte for byte, as for any field.
 
 ## What does the read add?
-- Per field `separator` and `options`, a list of `{value, label}` in the form's order (a list, so codes of digits keep their order): the option rows, or for a reference the records of its collection (`pg_coll_reference_options()`, at most 500).
+- Per field `separator` and `options`, a list of `{value, label}` in the form's order (a list, so codes of digits keep their order): the option rows, or for a reference the records of its collection that the site shows (`pg_reference_visitor_options()`, at most 500) and the ones the field holds.
 
 ## What refuses a choice?
-- `pg_rec_edit_option_refusal()` after the edit screen's checks: each value must be an option or a value the record holds now, so an option the list has since lost may stay. A reference's codes are checked by `pg_coll_check_field()` inside `pg_submitted_form_check_field()`.
+- `pg_rec_edit_option_refusal()` after the edit screen's checks: each value must be an option or a value the record holds now, so an option the list has since lost may stay. A reference's codes are checked by `pg_coll_check_field()` against the options the read gave.
 - Required: none chosen or no box ticked is "… is required." (`pg_rec_edit_value_refusal()`); an address keeps its field's maximum length like a text.
 
 ## Where are they edited?

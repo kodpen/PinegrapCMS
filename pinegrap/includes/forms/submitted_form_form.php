@@ -1559,7 +1559,8 @@ function pg_submitted_form_check_field($liveform, $field, $page_id, $pretty_urls
  * @param object $liveform
  * @param array $field  form_fields row: id, label, type, wysiwyg, maxlength,
  *                      validation_regex, validation_message
- * @param array $kinds  pg_coll_field_kinds() of the custom form's page
+ * @param array $kinds  pg_coll_field_kinds() of the custom form's page, a
+ *                      reference with its choices (pg_reference_visitor_kinds())
  * @param array $option_values  the field's form_field_options values
  * @param array $stored  the field's stored form_data values, in order
  */
@@ -1584,8 +1585,13 @@ function pg_submitted_form_check_site_rules($liveform, $field, $kinds, $option_v
     }
 
     // A field whose choices are records, products or pages is held by
-    // pg_coll_check_field() instead, as on the site.
+    // pg_coll_check_field() instead, as on the site: a reference to the
+    // choices its kind carries.
     $kind = isset($kinds[(int) $field['id']]) ? $kinds[(int) $field['id']]['kind'] : '';
+
+    if (($error === null) && isset($kinds[(int) $field['id']]['options'])) {
+        pg_coll_check_field($liveform, $field, $kinds);
+    }
 
     if (($error === null) && ($option_values !== array()) && !in_array($kind, array('reference', 'product', 'page'), true)) {
         $error = pg_cf_option_value_error($field, $value, array_merge($option_values, $kept));

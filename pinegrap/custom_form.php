@@ -358,7 +358,8 @@ if (
 
 $pretty_urls = check_if_pretty_urls_are_enabled($_POST['page_id']);
 
-$collection_kinds = pg_coll_field_kinds(is_string($_POST['page_id'] ?? null) ? (int) $_POST['page_id'] : 0);
+// A reference takes the records the form offered this visitor.
+$collection_kinds = pg_reference_visitor_kinds(pg_coll_field_kinds(is_string($_POST['page_id'] ?? null) ? (int) $_POST['page_id'] : 0));
 
 // The query of the address the form was drawn on: ?show_<field id>=false
 // there draws the field hidden, and it still posts its default

@@ -3353,9 +3353,14 @@ const StyleDesigner = (function () {
             html += stackRow(_sdT('Show this field if'), _cfRuleRowsHtml('shown_when', rules.shown_when, ruleOthers));
         }
 
-        if (c.itype === 'file' && folders.length) {
+        // The folder set before is kept by the save whoever saves, so one
+        // that is not in the list (another person's) is drawn as set.
+        var folderSet = parseInt(rec.upload_folder_id, 10) || 0;
+        var folderKept = folderSet > 0 && !folders.some(function (f) { return parseInt(f[0], 10) === folderSet; });
+        if (c.itype === 'file' && (folders.length || folderKept)) {
             html += row(_sdT('Upload to'),
-                _cfSel('sd-cf-folder', rec.upload_folder_id || 0, folders, _sdT('— Default —')));
+                _cfSel('sd-cf-folder', folderSet, folderKept ? [[folderSet, _sdT('Current folder')]].concat(folders) : folders, _sdT('— Default —')) +
+                (folderKept ? _cfHint(esc(_sdT('The folder set for this field is not among the folders you may edit. It stays until you choose another one, unless the folder is deleted.'))) : ''));
         }
 
         if (settings && settings.quiz) {

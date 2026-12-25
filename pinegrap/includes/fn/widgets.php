@@ -1944,7 +1944,7 @@ function pg_sw_form_list_filter_sql($custom_form_page_id, $filters, $request = n
                 }
                 if ($reference !== null) {
                     $value = $reference['code'];
-                    if ($url_param !== '') $out['labels'][$url_param] = $reference['label'];
+                    if ($url_param !== '' && pg_reference_told($custom[$key]['reference_page_id'], $reference['code'])) $out['labels'][$url_param] = $reference['label'];
                 } elseif ($url_param !== '' && $operator === 'is equal to' && pg_coll_reference_code_shaped($value)) {
                     // The code of a deleted or incomplete record, which the
                     // records here still store: the address lists nothing, as
@@ -6757,7 +6757,7 @@ function pg_sw_feed_category_xml($form_page_id, $field_id, $values)
     $kind  = isset($spec['kind']) ? $spec['kind'] : '';
     $xml   = '';
     foreach (pg_sw_feed_categories($values, $kind, function ($code) use ($spec) {
-        return pg_sw_feed_reference_label($spec, $code);
+        return pg_reference_told_label($spec, $code);
     }) as $category) {
         $xml .= '<category>' . h($category) . '</category>';
     }
