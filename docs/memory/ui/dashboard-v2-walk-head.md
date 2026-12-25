@@ -9,7 +9,7 @@ description: Logic walk of the new dashboard's head (greeting chips and tiles, b
 
 ## What was fixed?
 - Orders today tile and the "Orders · N" shortcut opened the bare orders list (a month, or whatever range the session kept: 3 counted, 6 shown). Now `pg_dashboard_v2_figure_url()` opens today's orders, and a shortcut showing a figure's number opens that figure's list.
-- "N new orders" and "N new forms" chips sent only the dates, so a type, status, Not answered or last-24-hours filter left in the session hid counted rows (5 counted, 4 shown; 6 counted, 5 shown). `pg_dashboard_v2_counted_list_url()` resets them: orders `reset=true&type=any`; forms every form, dates by submission, no search, Unread, Not answered, payment or 24-hour filter.
+- "N new orders" and "N new forms" chips sent only the dates, so a type, status, Not answered or last-24-hours filter left in the session hid counted rows (5 counted, 4 shown; 6 counted, 5 shown). `pg_dashboard_v2_counted_list_url()` resets them: orders `reset=true&type=any`; forms every form, dates by submission, no search, Unread, Not answered, payment or 24-hour filter. The forms chip counts what visitors sent since #20580 (`greeting-forms-from-visitors.md`).
 - "N tasks done" opened My Tasks on its open tasks, where no done task is shown. The chip opens `workspace_tasks.php?status=closed`; My Tasks takes `status=closed|all` from its address (`workspace.js`, `startTasks()`).
 - Tests: `tests/dashboard_v2_figures_test.php`.
 

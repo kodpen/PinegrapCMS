@@ -73,7 +73,7 @@ function test_form_unread_condition()
 function test_form_unread_menu_url()
 {
 	$now = mktime(12, 0, 0, 11, 28, 2026);
-	$base = 'view_submitted_forms.php?unread=1&custom_form=%5BAll%5D&query=&payment=any&advanced_filters=false&answered=any&recent=0';
+	$base = 'view_submitted_forms.php?unread=1&custom_form=%5BAll%5D&query=&payment=any&advanced_filters=false&answered=any&recent=0&sender=any';
 	$month_ago = $now - 2678400;
 	$default_start = '&start_month=' . date('m', $month_ago) . '&start_day=' . date('d', $month_ago) . '&start_year=' . date('Y', $month_ago);
 	$stop = '&stop_month=11&stop_day=28&stop_year=2026';
