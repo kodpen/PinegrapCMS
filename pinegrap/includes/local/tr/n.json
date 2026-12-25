@@ -1891,6 +1891,7 @@
     "No e-mail designs of your own yet: start one from a ready design.": "Henüz kendi e-posta tasarımınız yok: hazır bir tasarımdan başlayın.",
     "No e-mail is sent to this address: {var:1}": "Bu adrese e-posta gönderilmiyor: {var:1}",
     "No e-mail is sent.": "E-posta gönderilmez.",
+    "No e-mail or text message was sent to the customer. Please tell them yourself.": "Müşteriye e-posta veya SMS gönderilmedi. Lütfen müşteriye kendiniz haber verin.",
     "No e-mail sent yet": "Henüz e-posta gönderilmedi",
     "No e-mail waiting": "Bekleyen e-posta yok",
     "No e-mail was sent: switch on an e-mail campaign profile for confirmed bookings first.": "E-posta gönderilmedi: önce onaylanan randevular için bir e-posta kampanya profilini açın.",
