@@ -2693,7 +2693,8 @@ function pg_payment_cancel_driver($order, $gateway = null)
  * @param array  $answer         pg_payment_call() of cancel()
  * @param string $service        pg_payment_log_name()
  * @return array refund_status ('refunded' or 'manual_required'),
- *               refund_reference, log
+ *               refund_reference, log, refusal (the service's own words for
+ *               why the money did not go back, '' when it gave none)
  */
 function pg_payment_cancel_outcome($order_number, $transaction_id, $answer, $service)
 {
@@ -2705,7 +2706,7 @@ function pg_payment_cancel_outcome($order_number, $transaction_id, $answer, $ser
         $reference = ($answer['refund_reference'] !== '') ? $answer['refund_reference'] : (string) $transaction_id;
         $log[] = pg_log_lang(array('string' => 'Auto-refund SUCCESS via {var:1} — order #{var:2} (payment {var:3}).', 'vars' => array($service, $order_number, $reference)));
 
-        return array('refund_status' => 'refunded', 'refund_reference' => $reference, 'log' => $log);
+        return array('refund_status' => 'refunded', 'refund_reference' => $reference, 'log' => $log, 'refusal' => '');
     }
 
     $message = (isset($answer['raw']['message']) && is_scalar($answer['raw']['message'])) ? (string) $answer['raw']['message'] : '';
@@ -2718,7 +2719,8 @@ function pg_payment_cancel_outcome($order_number, $transaction_id, $answer, $ser
             'vars'   => array($service, $order_number, ($message !== '') ? $message : pg_log_lang(array('string' => '(no message)')))));
     }
 
-    return array('refund_status' => 'manual_required', 'refund_reference' => '', 'log' => $log);
+    // An exception's text is PHP's, for the log alone.
+    return array('refund_status' => 'manual_required', 'refund_reference' => '', 'log' => $log, 'refusal' => isset($answer['raw']['exception']) ? '' : trim($message));
 }
 
 /**

@@ -2417,6 +2417,8 @@ if (!$_POST) {
     $refund_instructions = '';
     if ($refund_owed['payment'] > 0 || $refund_owed['gift_card'] <= 0) {
         $refund_instructions .= '<div class="small">' . pg_order_refund_instruction($payment_method, pg_payment_provider_name($head_order)) . '</div>';
+        $refund_taken_back = pg_order_refund_taken_back_text($payment_method);
+        $refund_instructions .= ($refund_taken_back !== '') ? '<div class="small">' . h($refund_taken_back) . '</div>' : '';
     }
     // What the cards really gave, less what a return gave back of it: a card
     // that failed at checkout paid nothing and is owed nothing.
@@ -2645,6 +2647,9 @@ if (!$_POST) {
         $output_cancel_button =
             '<button type="button" class="btn btn-sm btn-outline theme-warning" data-bs-toggle="dialog" data-bs-target="#order-cancel-modal"><i class="bi bi-x-circle me-1"></i>' . lang('Cancel Order') . '</button>';
 
+        // A marketplace's buyer has no order page here and gets no e-mail.
+        $cancel_reason_read = pg_order_cancellation_mails_customer(array('type' => $order_type));
+
         $output_cancel_modal =
             '<dialog class="dialog" id="order-cancel-modal" aria-labelledby="order-cancel-modal-label">
                     <form class="d-contents" method="post">
@@ -2662,7 +2667,8 @@ if (!$_POST) {
                                 ' . $output_cancel_subscriptions . '
                                 ' . $output_cancel_booking . '
                                 <label class="form-label fw-semibold mt-3" for="cancellation_reason">' . lang('Cancellation reason') . ' <span class="fg-secondary fw-normal">(' . lang('optional') . ')</span></label>
-                                <textarea class="form-control" id="cancellation_reason" name="cancellation_reason" rows="2" maxlength="500"></textarea>
+                                <textarea class="form-control" id="cancellation_reason" name="cancellation_reason" rows="2" maxlength="500"' . ($cancel_reason_read ? ' aria-describedby="cancellation_reason_help"' : '') . '></textarea>
+                                ' . ($cancel_reason_read ? '<div class="form-text" id="cancellation_reason_help">' . h(lang('The customer can read it, on their order page and in the cancellation e-mail.')) . '</div>' : '') . '
                             </div>
                             <div class="dialog-footer">
                                 <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="dialog">' . lang('Close') . '</button>
@@ -3316,6 +3322,11 @@ if (!$_POST) {
         } elseif (($response['refund_status'] == 'manual_required' || $response['refund_status'] == 'failed')
             && ($cancelled_total_cents > 0 || $cancelled_gift_card_cents <= 0)) {
             $liveform->add_notice(pg_order_refund_instruction($cancelled_order_row['payment_method'] ?? '', pg_payment_provider_name($cancelled_order_row)));
+
+            $cancelled_refusal = pg_order_refund_refusal_text(pg_payment_provider_name($cancelled_order_row), $response['refund_refusal'] ?? '');
+            if ($cancelled_refusal !== '') {
+                $liveform->add_notice($cancelled_refusal);
+            }
         }
 
         if ($cancelled_gift_card_cents > 0) {

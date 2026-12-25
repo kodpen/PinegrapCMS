@@ -14938,6 +14938,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     // record the outcome on the order row so the operator can audit.
     $refund_status_outcome = '';
     $refund_reference      = '';
+    $refund_refusal        = '';
     $refund_columns_exist  = _orders_has_refund_columns();
 
     $void_lock = '';
@@ -14979,6 +14980,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
 
         $refund_status_outcome = $cancel_outcome['refund_status'];
         $refund_reference      = $cancel_outcome['refund_reference'];
+        $refund_refusal        = $cancel_outcome['refusal'];
     } elseif ($payment_plan['action'] === 'manual') {
         // No auto-refund — but money did change hands, so flag for the operator.
         // The amounts are named in the currency the order was charged in
@@ -15070,6 +15072,8 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         'status'        => 'success',
         'message'       => lang('Order cancelled.'),
         'refund_status' => $refund_status_outcome,
+        // The payment service's own words for a void it refused.
+        'refund_refusal' => $refund_refusal,
         'order_id'      => $order_id,
         'stock_put_back' => $stock_put_back,
         'subscriptions'  => $subscriptions,
@@ -15203,6 +15207,34 @@ function pg_order_refund_instruction($payment_method, $provider = '')
     return ((string) $provider !== '')
         ? lang(array('string' => 'The payment was NOT refunded automatically. Refund it on the provider\'s own screen ({var:1}).', 'vars' => array(h($provider))))
         : lang('The payment was NOT refunded automatically. Process the refund in your payment provider dashboard.');
+}
+
+// Why the payment service gave no money back on a cancellation, in its own
+// words ($refusal, process_order_cancellation()'s refund_refusal), HTML; ''
+// when it gave no reason. A payment the buyer's bank has taken back is refused
+// this way, and must not be refunded once more.
+function pg_order_refund_refusal_text($provider, $refusal)
+{
+    $refusal = trim((string) $refusal);
+
+    if ($refusal === '') {
+        return '';
+    }
+
+    return lang(array('string' => 'The answer of {var:1}: {var:2}', 'vars' => array(
+        h(((string) $provider !== '') ? $provider : lang('the payment service')), h($refusal))));
+}
+
+// What the panel says beside a refund still waiting on a cancelled order: a
+// payment the buyer took back at their bank has gone back already. '' for a
+// bank transfer, which no bank takes back that way. Plain text.
+function pg_order_refund_taken_back_text($payment_method)
+{
+    if (in_array((string) $payment_method, array('', 'Offline Payment'), true)) {
+        return '';
+    }
+
+    return lang('If the buyer\'s bank has already taken this payment back from you (a chargeback), do not refund it as well: only mark the refund as processed.');
 }
 
 // What a bulk cancel on the Orders list tells the operator about money, as
