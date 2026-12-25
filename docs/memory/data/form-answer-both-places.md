@@ -9,7 +9,8 @@ module: form_reply
 - The request's word is the conversation's `last_in_at` / `last_out_at` (`pg_form_request_word_sql()`): an automatic answer, a draft, an internal note, a cancelled or failed answer are in neither. An answer scheduled or queued has set `last_out_at` without leaving, so such a conversation is looked up among the mails that left. Of one second the answer wins.
 - Without the Workspace's mail tables (`pg_form_requests_kept()`) the SQL is the comments' alone.
 
-## How quick is it without an index on `source_id`?
+## How quick is it, and is there an index on `source_id`?
+- Owner (2026-12-25): one index on `ws_mail_conversations` over `source_id` and `source` is added only if the Submitted Forms list then reads 100,000 submissions and requests in under 20 ms on MariaDB and MySQL.
 - The requests are gathered once into a derived table; a subquery straight on `ws_mail_conversations.source_id` would read every conversation for each submission. The GROUP BY keeps the table from being merged: do not take it out.
 - 100,000 submissions, each with a request (MariaDB 10.11 / MySQL 8.0): the "Not answered" count 0.4 to 0.7 s / 0.5 to 1.1 s, a page of the list 0.1 / 0.2 s (filtered 0.2 / 0.4 s), the dashboard's row 0.1 / 0.2 s; those three were about 1 ms before.
 
