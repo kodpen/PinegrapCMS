@@ -23,6 +23,7 @@ if (PHP_SAPI !== 'cli') {
 
 $root = dirname(dirname(__DIR__)) . '/pinegrap';
 define('PG_FUNCTIONS_DIR', $root);
+define('ERP_ENABLED', true);
 
 class state
 {
@@ -36,6 +37,10 @@ function db_value($sql) { return state::$pdo->query($sql)->fetchColumn(); }
 function e($value) { return str_replace("'", "''", (string) $value); }
 function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function get_absolute_time($properties) { return date('Y-m-d', $properties['timestamp']); }
+function pg_format_number($number) { return (string) $number; }
+function pg_email_spellings(array $addresses) { return array_map('mb_strtolower', $addresses); }
+function pg_json_encode_answer($value) { return json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); }
 function pg_audit_ready() { return true; }
 function pg_audit_json_flags() { return JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES; }
 function pg_privacy_person_token($email) { return hash('sha256', $email); }
@@ -57,6 +62,8 @@ foreach (array(
 	'includes/fn/list_import_run_erase.php' => array('pg_list_run_row_of'),
 	'includes/fn/privacy_copied_texts.php'  => null,
 	'includes/fn/privacy_names_left.php'    => null,
+	'includes/fn/privacy_flows.php'         => array('pg_privacy_flow_names_person'),
+	'includes/fn/privacy_webhook_queue.php' => null,
 ) as $file => $names) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents($root . '/' . $file));
 
@@ -81,11 +88,17 @@ state::$pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
 
 $tables = array(
 	'erp_accounts'             => 'id, title, notes',
+	'erp_bank_statements'      => 'id, status, raw_rows',
+	'files'                    => 'id, name, erp_doc_type, erp_doc_id',
+	'erp_waybills'             => 'id, account_id, notes',
+	'erp_reconciliation_log'   => 'id, account_id',
+	'erp_accountant_packages'  => 'id, period_from, period_to',
+	'api_webhook_queue'        => 'id, webhook_id, event, payload, attempts, next_attempt_at',
 	'erp_cash_transactions'    => 'id, cash_account_id, doc_date, direction, amount, account_id, doc_type, doc_id, description',
-	'erp_account_transactions' => 'id, account_id, doc_type, doc_id, description',
+	'erp_account_transactions' => 'id, account_id, doc_type, doc_id, description, direction, amount_base INTEGER, doc_date',
 	'erp_bank_statement_lines' => 'id, statement_id, cash_account_id, doc_date, amount, description, status, cash_id',
 	'erp_audit_log'            => 'id, created_at, event, object_type, object_id, label, description, detail',
-	'erp_invoices'             => 'id, account_id, direction, gib_number, notes',
+	'erp_invoices'             => 'id, account_id, direction, gib_number, notes, status, issue_date',
 	'erp_invoice_items'        => 'id, invoice_id, product_id, description',
 	'erp_purchase_orders'      => 'id, account_id, line_data, notes',
 	'products'                 => 'id, name, custom_field_1, notes',
@@ -112,19 +125,22 @@ foreach ($rows['tables'] as $table => $lines) {
 	}
 }
 
-$scope = $rows['scope'] + array('account_ids' => array(), 'contact_ids' => array(), 'order_ids' => array(), 'audit_ids' => array(), 'erp_audit_ids' => array(), 'plain_emails' => array());
+$scope = $rows['scope'] + array('account_ids' => array(), 'contact_ids' => array(), 'order_ids' => array(), 'audit_ids' => array(), 'erp_audit_ids' => array(), 'plain_emails' => array(), 'emails' => array());
 $out = array();
 
 // Twice: a second run finds nothing left to change.
 for ($run = 1; $run <= 2; $run++) {
 	$trail = array('changes' => $run === 1 ? ($rows['trail'] ?? array()) : array(), 'titles' => $rows['titles'] ?? array());
 	$trail['changes'] += pg_privacy_bank_copies_trail(pg_privacy_bank_copies($scope['account_ids'])['cash'], 'Bank statement line');
-	$now = pg_privacy_copied_scope($scope, array('contacts' => $rows['contacts'] ?? array()), $trail);
+	$now = pg_privacy_copied_scope($scope, array('contacts' => $rows['contacts'] ?? array(), 'users' => $rows['users'] ?? array()), $trail);
 	$out['found' . $run] = array('cash' => $now['bank_cash_ids'], 'ledger' => $now['bank_ledger_ids'], 'log' => $now['site_log_ids'], 'product' => $now['product_audit_ids'], 'imports' => $now['import_report_ids'], 'trail' => array_keys($trail['changes']));
+	$now = pg_privacy_webhook_scope($now);
+	$out['found' . $run]['webhooks'] = $now['webhook_event_ids'];
 	$out['left' . $run] = pg_privacy_names_left($now);
 	$out['entry' . $run] = pg_privacy_names_left_entry($out['left' . $run]);
-	$out['html' . $run] = pg_privacy_names_left_html(array(), $now, 1, array(), true);
+	$out['html' . $run] = pg_privacy_names_left_html($out['left' . $run], $now, 1, array(), true);
 
+	_pg_privacy_erase_apply_webhook_queue('', array(), $now, '');
 	pg_privacy_copied_write('log', 'log_id', $now['copied']['site_log']);
 	pg_privacy_copied_write('audit_log', 'id', $now['copied']['product_audit']);
 	pg_privacy_copied_write('imports', 'id', $now['copied']['import_reports']);
@@ -137,7 +153,7 @@ for ($run = 1; $run <= 2; $run++) {
 	}
 }
 
-foreach (array('erp_cash_transactions' => 'description', 'erp_account_transactions' => 'description', 'erp_bank_statement_lines' => 'description', 'products' => 'custom_field_1', 'audit_log' => 'after_json', 'erp_audit_log' => 'detail', 'imports' => 'report') as $table => $column) {
+foreach (array('erp_cash_transactions' => 'description', 'erp_account_transactions' => 'description', 'erp_bank_statement_lines' => 'description', 'products' => 'custom_field_1', 'audit_log' => 'after_json', 'erp_audit_log' => 'detail', 'imports' => 'report', 'erp_bank_statements' => 'raw_rows', 'api_webhook_queue' => 'payload') as $table => $column) {
 	foreach (db_items('SELECT id, ' . $column . ' AS value FROM ' . $table) as $row) {
 		$out['now'][$table][(int) $row['id']] = $row['value'];
 	}

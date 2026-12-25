@@ -133,21 +133,35 @@ function pg_coll_rows_check($spec, $stored, $posted, $complete, $kept) { return 
 
 $source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/collection_rows.php');
 
-foreach (array('pg_coll_rows_posted', 'pg_coll_rows_screen_check', 'pg_coll_rows_screen_refusal', 'pg_coll_rows_site_refusal') as $name) {
+foreach (array('pg_coll_rows_posted', 'pg_coll_rows_screen_check', 'pg_coll_rows_visitor_values', 'pg_coll_rows_screen_refusal', 'pg_coll_rows_site_refusal') as $name) {
 	preg_match('/^function ' . $name . '\(.*?^}/ms', $source, $found);
 	eval($found[0]);
 }
 
 // Outcome: array(refused, the list the write reads).
-function run_rows($spared, $posted, $required = 1, $stored = '')
+function run_rows($spared, $posted, $required = 1, $stored = '', $visitor = false)
 {
 	$GLOBALS['run_required'] = $required;
 	$GLOBALS['run_stored'] = $stored;
 	$liveform = new run_liveform();
 	$liveform->values['rows_7'] = $posted;
-	pg_coll_rows_screen_check($liveform, 50, '3', true, true, false, array(), $spared);
+
+	pg_coll_rows_screen_check($liveform, 50, '3', true, true, $visitor, array(), $spared);
 
 	return array(isset($liveform->errors['rows_7']), $liveform->values['rows_7']);
+}
+
+// The value a save reads for the field and for a plain one after a visitor
+// sent $own for both.
+function run_own_value($own, $stored)
+{
+	$GLOBALS['run_required'] = 1;
+	$GLOBALS['run_stored'] = $stored;
+	$liveform = new run_liveform();
+	$liveform->values = array(7 => $own, 8 => 'C3', 'rows_7' => '[]');
+	$ids = pg_coll_rows_visitor_values($liveform, 50, '3');
+
+	return array($ids, $liveform->values[7], $liveform->values[8], $liveform->values['rows_7']);
 }
 
 $row = '[{"code":"","values":{"1":"a"}}]';
@@ -160,5 +174,19 @@ echo '@@RESULT@@' . json_encode(array('pages' => $pages, 'rows' => array(
 	'never asked, a row'  => run_rows(array(7 => true), $row),
 	'hidden'              => run_rows(array(7 => false), '[]'),
 	'optional'            => run_rows(array(7 => true), '[]', 0),
+	'optional, asked'     => run_rows(array(7 => false), '[]', 0),
 	'last row removed'    => run_rows(array(), '[]', 1, 'A1'),
+	'visitor, asked'              => run_rows(array(), '[]', 1, '', true),
+	'visitor, never asked'        => run_rows(array(7 => true), '[]', 1, '', true),
+	'visitor, hidden, was empty'  => run_rows(array(7 => false), '[]', 1, '', true),
+	'visitor, hidden, holds rows' => run_rows(array(7 => false), '[]', 1, 'A1', true),
+	'visitor, hidden, unsent'     => run_rows(array(7 => false), '', 1, 'A1', true),
+	'staff, hidden, holds rows'   => run_rows(array(7 => false), '[]', 1, 'A1'),
+	'visitor, last row, optional' => run_rows(array(), '[]', 0, 'A1', true),
+	'visitor, last row, required' => run_rows(array(), '[]', 1, 'A1', true),
+), 'own' => array(
+	'another record\'s row' => run_own_value('A1, C3', 'A1'),
+	'a list'                => run_own_value(array('C3'), 'A1'),
+	'emptied'               => run_own_value('', 'A1, B2'),
+	'a new record'          => run_own_value('C3', ''),
 )));

@@ -935,7 +935,7 @@ function api_subscription_present($row, $order_data = false) {
 		// for an account that is no contact.
 		'customer_id'    => ((int)($row['customer_id'] ?? 0) > 0) ? (int)$row['customer_id'] : null,
 		'customer_name'  => ($order_data && ((string)($row['customer_name'] ?? '') !== '')) ? (string)$row['customer_name'] : null,
-		'customer_email' => ($order_data && ((string)($row['customer_email'] ?? '') !== '')) ? (string)$row['customer_email'] : null,
+		'customer_email' => ($order_data && ((string)($row['customer_email'] ?? '') !== '')) ? pg_privacy_shown_address($row['customer_email'], 'api') : null,
 		'status'         => (string)$row['status'],
 		'period'         => (string)$row['period'],
 		'amount'         => (int)$row['amount'],
