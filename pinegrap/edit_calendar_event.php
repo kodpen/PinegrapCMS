@@ -254,7 +254,7 @@ if (!$_POST) {
     $places_reserved = pg_calendar_event_places_reserved($id);
     $delete_question = lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('event'))));
     $output_delete_notice = ($places_reserved > 0)
-        ? ' data-confirm-check-name="notify_reserved_delete" data-confirm-check-label="' . h(lang('Notify the people who reserved')) . '" data-confirm-check-content="' . h($delete_question . ' ' . pg_calendar_event_reserved_text($places_reserved, true)) . '"'
+        ? ' data-confirm-check-name="notify_reserved_delete" data-confirm-check-label="' . h(lang('Notify the people who reserved')) . '" data-confirm-check-content="' . h($delete_question . ' ' . pg_calendar_event_reserved_text($places_reserved, true, pg_calendar_event_texts_on())) . '"'
         : '';
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in.php');
@@ -368,7 +368,7 @@ if (!$_POST) {
         $liveform->remove_form();
         $liveform_calendars = new liveform('calendars');
         $liveform_calendars->add_notice(lang(array('string'=>'{var:1} was deleted successfully','vars'=>lang('Event') )));
-        pg_calendar_event_notice_show($liveform_calendars, $reserved_words);
+        pg_calendar_event_notice_show($liveform_calendars, $reserved_words, $user);
         $reserved_orders_text = pg_calendar_event_orders_kept($calendar_event_name, $reserved_orders, $_SESSION['sessionusername']);
 
         if ($reserved_orders_text !== '') {
@@ -704,7 +704,7 @@ if (!$_POST) {
            
             $liveform_calendars->add_notice(lang(array('string'=>'{var:1} was edited successfully','vars'=>lang('Event') )));
 
-            pg_calendar_event_notice_show($liveform_calendars, $reserved_words);
+            pg_calendar_event_notice_show($liveform_calendars, $reserved_words, $user);
 
             header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/calendars.php');
         }

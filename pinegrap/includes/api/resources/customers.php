@@ -360,6 +360,23 @@ function api_customers_list($params) {
 
 	}
 
+	if (isset($params['phone']) && (trim((string)$params['phone']) !== '')) {
+
+		$phone = (string)$params['phone'];
+
+		// An empty list would read as "no such customer".
+		if (pg_phone_search_national($phone) === '') {
+
+			api_fail_validation(lang('Give a phone number of at least seven digits.'), 'phone');
+
+		}
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_phone_search.php');
+
+		$where[] = pg_contact_phone_search_sql($phone);
+
+	}
+
 	$search = api_customer_search_sql(isset($params['search']) ? $params['search'] : '', pg_list_search_turkish_charset());
 
 	if ($search !== '') {

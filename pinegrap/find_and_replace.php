@@ -1050,6 +1050,22 @@ if (!$_POST) {
             pg_record_revision_after($submission_id, $before, 'edit', (int) $user['id']);
         }
 
+        // An address replaced here never moves the account that sent the record.
+        $changed_fields = [];
+        foreach ($submission_rows as $submission_row) {
+            $changed_fields[] = (int) $submission_row['id'];
+        }
+        $address_rows = 0;
+        foreach (array_chunk($changed_fields, 500) as $chunk) {
+            $address_rows += (int) db_value("SELECT COUNT(*) FROM form_data
+                INNER JOIN form_fields ON form_fields.id = form_data.form_field_id
+                INNER JOIN forms ON forms.id = form_data.form_id
+                WHERE (form_data.id IN (" . implode(',', $chunk) . ")) AND (form_fields.contact_field = 'email_address') AND (forms.user_id > 0)");
+        }
+        if ($address_rows > 0) {
+            $liveform->add_notice(h(lang('The e-mail address of submitted forms was changed. The accounts that sent them go on seeing them; that is changed on the submitted form itself, together with its address.')));
+        }
+
         if ($too_long) {
             $liveform->add_notice(h(lang('Some values were not saved because they are longer than the field allows') . ': ' . implode(', ', $too_long)));
         }

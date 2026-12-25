@@ -4,6 +4,7 @@
 
 - account-form-hunt.md: Bug hunt of the Create Account and Edit Account screens (2026-12-18, PR #16175): the five faults fixed, what read clean, what was left
 - accounting-settings-rows-hunt.md: Bug hunt of Site Settings › Accounting folded rows (2026-12-06, #13898): the four faults fixed and what read clean
+- car-dealer-hunt.md: Bug hunt of a car dealer's month (2026-12-25, #20434): stock, test drives, trade-in, finance, a deal with a part payment, a car bought in euro, a return; what was fixed, read clean, left [decision: decisions-made-product-351.md]
 - erp-account-contact-address.md: An ERP account whose e-mail address is not its linked contact's: the notice with Use this address, the Accounts filter, the overdue digest, the API's contact_email [decision: here]
 - erp-account-contact-link.md: ERP account to contact/user link: contact_id is the truth, mirror column, link function, account form card, prefilled add screen, an account opened from an order, bulk opening.
 - erp-account-country-rules.md: How the ERP applies a country's rules only to that country's accounts: tax number check and width, the tax id label, the Turkish address mapping (4.71) and the gates of Turkish-only features.
@@ -69,9 +70,9 @@
 - erp-cheques-hunt.md: Bug hunt of ERP cheques and notes (2026-12-17, PR #15988): the bounce's exchange rate, the deposit's date, the API rehearsals, what read clean
 - erp-cheques.md: ERP cheques and promissory notes (4.101): the steps, money only through erp_post_receipt and erp_post_transfer, a step never rewrites an earlier movement, which tills hold them. [decision: decisions-made-product-15.md]
 - erp-close-remainder.md: Close the remainder: a few cents left on an ERP invoice given up, up to a limit of the shop's own; what it writes, foreign invoices, returns, the period lock, rights, the API (#19118) [decision: here]
-- erp-contact-search-phone.md: The ERP account form's Find a contact shows the phone number of a result and of the picked contact, and its box says a phone number can be typed, to who has the contacts right (#19215)
-- erp-counter-paid-at.md: orders.paid_at of a counter sale (PR #20359): when it is stamped, who leaves such an open invoice alone, "Counter payments to record", the way back when a receipt is cancelled, what stays as it was [decision: decisions-made-product-344.md, decisions-made-product-346.md]
-- erp-counter-sale-completion.md: Counter sale completion in pg_local_order_complete() (shared with the API): claim and numbering order, the invoice with the ERP on, receipts and split payment, the cash right, failures as warnings. [decision: decisions-made-product-344.md, decisions-made-product-346.md]
+- erp-contact-search-phone.md: The ERP account form's Find a contact shows the phone number of a result and of the picked contact, and its box says a phone number can be typed, of a contact the viewer may open (#19215)
+- erp-counter-paid-at.md: orders.paid_at of a counter sale (PR #20359): when it is stamped, who leaves such an open invoice alone, "Counter payments to record", the way back when a receipt is cancelled, what stays as it was [decision: decisions-made-product-344.md, decisions-made-product-346.md, decisions-made-product-351.md]
+- erp-counter-sale-completion.md: Counter sale completion in pg_local_order_complete() (shared with the API): claim and numbering order, the invoice with the ERP on, receipts and split payment, the cash right, failures as warnings. [decision: decisions-made-product-344.md, decisions-made-product-346.md, decisions-made-product-351.md]
 - erp-credit-alerts-deductions-hunt.md: Bug hunt of the ERP credit limit, bell notices and an order's profit deductions (2026-12-22, #17658): what was fixed, what read clean, what was left
 - erp-credit-limit-and-on-account.md: ERP credit limit (4.98) and "Put it on my account" at checkout (10.60): where the limit is weighed, warn or block, the storefront rule, how the order is stored, queries that must tell it apart.
 - erp-customer-documents-hunt.md: The bug hunt of how an ERP document reaches the customer (2026-12-22): invoice and quote links, signatures, kept files, the e-mail; what was fixed, what read clean, what was left
@@ -82,6 +83,7 @@
 - erp-document-language.md: The language an ERP document and its e-mail are written in: the account's "Document language", else the site's; an order's invoice keeps the order's; which readers and holder to ask [decision: here]
 - erp-document-lines-one-field.md: The ERP editor sends its lines as one JSON field (lines_packed) with a lines_end mark, so max_input_vars never cuts them; Minimum stock posts its ticked ids and offers the next order past 200
 - erp-document-numbering.md: ERP document numbers: erp_next_number() inside the transaction, the three number styles (4.72), what issue_year holds and why, the series of each document kind, the doc_kind ENUM trap.
+- erp-document-start-currency.md: Which currency a new ERP invoice, quote, purchase order, receipt or payment starts in (its account's), and what a picked price does when the currency changes
 - erp-document-template-css.md: CSS of the ERP document templates that dompdf reads its own way: overflow-wrap anywhere for long words (#11434), never text-transform uppercase
 - erp-document-templates-settings.md: Per-document template settings in erp_settings.php (config.erp_<doc>_template, $documents map, preview) and how placeholder references are built from data.
 - erp-draft-invoice-stale-save.md: Two people on one Draft Invoice: a save or an issue from a screen opened before another save is refused once, what was typed stays, a second press replaces; the digest it compares [decision: decisions-made-product-325.md]
@@ -172,7 +174,7 @@
 - erp-manual-invoice-issue-checks.md: What issuing a typed ERP invoice draft checks again: the e-document buyer on the account card (not the draft's copy), a delivery note's account and side, the enabled currency.
 - erp-module-basics.md: ERP module switch and gate areas, the four permission columns, defensive constants, why tables always install, step names, menu slot 22 and titles, naming traps, where open ERP work is tracked.
 - erp-money-and-currency.md: ERP money storage (integer minor units), the single rounding point in money.php, tax-inclusive splits, home-currency rule, *_base columns, opt-in FX switch, rate history and the fx_diff ledger line.
-- erp-money-on-account.md: Money an ERP account holds that no document has taken: how it is measured per currency, when it stops the overdue reminder, where Aging and the invoice screen show it [decision: here]
+- erp-money-on-account.md: Money an ERP account holds that no document has taken: how it is measured per currency, when it stops the overdue reminder, where Aging and the invoice screen show it [decision: decisions-made-product-351.md]
 - erp-money-overflow.md: ERP amounts too large for an integer: the typed figure, the exchange rate bound and the home-currency total bound, checked where a document is saved or issued
 - erp-money-screens-hunt.md: The bug hunt of the ERP Expenses, Bank statements, Purchase orders and Quotes list screens (2026-12-10): three silent list limits fixed, what was read clean and what was left
 - erp-negative-price-lines.md: An order line of a product priced below zero: how the checkout, the ERP invoice, ERP returns and Paraşüt treat it (Paraşüt refuses it, #1297), and where such a line can still come from
@@ -268,7 +270,7 @@
 - erp-profit-report-rows.md: ERP profit and loss rows (#14519): no margin on a negative revenue, the By account row of an uninvoiced order, and costing a bundle line without a move or with a move of cost 0
 - erp-profit-report.md: ERP profit and loss (includes/erp/profit.php): what counts as revenue and cost, the optional uninvoiced orders, the negative margin text, and where a new cost or revenue source goes.
 - erp-profitability-hunt.md: The bug hunt of Accounting › Profitability and the order profit pass (2026-12-18): what it fixed, what it read clean, what was left
-- erp-profitability-line-without-cost.md: Accounting › Profitability marks only the product without a known cost in an incomplete order, and gives a product without a cost no break-even price
+- erp-profitability-line-without-cost.md: Accounting › Profitability marks only the product without a known cost in an incomplete order, and gives a product without a cost no break-even price [decision: decisions-made-product-351.md]
 - erp-purchase-order-double-press.md: Two people or two presses on one purchase order: a save from an outdated screen is refused once, the invoice draft is made under the row lock, status moves announce once. [decision: decisions-made-product-325.md]
 - erp-purchase-order-other-product.md: Another product on a purchase invoice line made from a purchase order: replacement or wrong delivery, how the answer is kept in source_line without a column, what an unasked or older line reads as [decision: here]
 - erp-purchase-order-rate-source.md: How a purchase order edited on another date knows whether its exchange rate was recorded or typed, though its table stores no source; what is still read as typed, and the day its PDF names
@@ -382,6 +384,7 @@
 - erp-wrongly-closed-invoices.md: The warning row above the ERP invoice list for invoices closed with the same figure in the home currency before #18692: what counts, how one is put right by hand, what the period lock does to it [decision: here]
 - erp-year-end-count-hunt.md: Bug hunt of the shelf count at the year's end: a count while the site sells, its approval, the stock value on 31 December, a mistake put right; what was fixed, read clean and left
 - erp-zero-invoice-paid.md: An issued ERP invoice of 0 (a guarantee repair, a part given free) reads Paid from its issue, without a receipt; how older ones get right; a full return is another case [decision: here]
+- importer-quarter-hunt.md: Bug hunt of a firm that buys abroad in foreign money and sells at home, a quarter long (2026-12-25, PR #20438): what was fixed, what read clean, how costs beside the goods are entered, what was left
 - kitchen-made-to-order-hunt.md: Bug hunt (2026-12-24, #20195) of a kitchen made to order, from the enquiry and the visit to the quote, the first payment, the delivery in two parts and the last payment: fixed, clean, left
 - lead-to-sale-hunt.md: Bug hunt of a lead from the first message to the sale (2026-12-23): the deal in a Sales pipeline table, its sales quote changed, signed and invoiced; five faults fixed, what read clean, what was left
 - order-profit.md: Order profit (2026.11.0, #10626 to #10792): each order's costs, net profit and margin; the features N1 to N14 with the PR and file of each, what differs from the plan, what was left out [decision: decisions-made-product-81.md]

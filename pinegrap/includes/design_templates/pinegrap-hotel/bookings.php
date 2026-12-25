@@ -261,6 +261,7 @@ $booking_row = function ($staff = false) use ($el, $span, $icon, $bind, $guest_n
     $items = array(
         $item('bi-calendar-range', lang('Stay'), $stay_dates()),
         $item('bi-people', lang('Adults'), array($span('2', '', lang('Adults'), $bind('adults')))),
+        $item('bi-balloon', lang('Children'), array($span(lang('Children') . ': ', '', lang('Label')), $span('1', '', lang('Children'), $bind('children')))),
         $item('bi-cup-hot', lang('Board plan'), array($span($sample_plan, '', lang('Board plan'), $bind('plan')))),
     );
     if ($staff) {
@@ -368,9 +369,9 @@ $booking_list = function ($page_key, $staff, $empty) use ($widget_root, $el, $lo
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => array('first_name', 'last_name', 'email', 'room', 'plan', 'offer', 'status', 'reference_code'),
+            'search_fields'  => array('first_name', 'last_name', 'email', 'arrival_date', 'departure_date', 'room', 'plan', 'offer', 'status', 'reference_code'),
             'search_width'   => 'half',
-            'search_label'   => lang('Search by guest, e-mail, room, board, offer or status...'),
+            'search_label'   => lang('Search by guest, e-mail, date, room, offer or status...'),
         );
     } else {
         $config += array(

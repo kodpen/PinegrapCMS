@@ -246,6 +246,7 @@
 - custom-form-contact-width.md: A custom form answer connected to a contact field is refused when it is longer than the contacts column: where the width is read, the box's maxlength, which answers are not held to it
 - custom-form-email-and-confirmation-fallbacks.md: Custom form submit fallbacks (empty plain text body -> field list without hidden fields for the submitter; missing or binned next page -> message) and what the legacy page screen refuses (#1209).
 - custom-form-fee-ended.md: A form fee that went back (refunded or cancelled order): what Edit Submitted Form, the Paid field of the form views and the submissions API (paid, fee_ended) say; part refund, restore
+- custom-form-fee-record-deleted.md: Deleting a submitted form whose fee order is unpaid: the order goes with it, what stays, the question and its e-mail switch, what each door does, a payment that comes for a deleted record [decision: here]
 - custom-form-field-name-fold.md: The designer's Field name box refuses a name another field of the form has as the database compares it (no case, no diacritics), through _cfNameFold() (#11453)
 - custom-form-field-rules.md: Visitor rules of a designed form field (form_fields.rules, step 11.0.135, PR #3737): "Not before today" and "Required when", where they are written and checked, the staff exemption, Cafe and Clinic. [decision: decisions-made-product-9.md]
 - custom-form-finished-later.md: A site form saved for later and finished by its sender gives and charges what one sent in one go does, once; what "once" is read from, the fee, staff's finish, what is left out [decision: decisions-made-product-344.md]
@@ -1656,6 +1657,7 @@
 - sketch-texts-brief.md: The brief a "Describe it" run sends with each section's "Write the texts" request: what it carries, how the server checks it, what the prompt does with it, and why (#17153)
 - small-ads-site-hunt.md: Bug hunt of a town's small ads site where visitors write, pay for, change and end the ads themselves (2026-12-25): what was fixed, what read clean, what was left
 - small-firm-help-centre-hunt.md: Bug hunt of a small firm's help centre (2026-12-24): an article's old address, links to a withdrawn article, votes, a support request, two languages; what read clean and what is left
+- small-hotel-hunt.md: Bug hunt of a small hotel's summer on the Hotel template (2026-12-25, #20432): rooms, booking requests, the desk, a meeting quote with several tax rates, gift cards; fixed, read clean, left
 - staff-answer-site-name.md: Staff's answer in a customer's form conversation, name left empty: signed with the site's name what a conversation is, the field's hint, the reply e-mail's opening, no mail to the writer [decision: here]
 - start-abandoned-cleanup.md: What an abandoned Figma or Canva start deletes (#11705): the stop step, the window's close, a failed finish, the Cleanup tool's work files, the Canva drop by session ids [decision: here]
 - store-template-front-end.md: Store template front-end fixes (#3621): footer contact column, no card hint at checkout, product tabs on one line, the product page's edit pencil on the widget and clear of headings.

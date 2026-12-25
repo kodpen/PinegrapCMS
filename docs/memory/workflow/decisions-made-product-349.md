@@ -7,9 +7,9 @@ description: Decisions made, product part 349 (2026-12-25, architect), rules onl
 - `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before: `decisions-made-product-348.md`.
 - All of this part is the architect's and is written as rules only (`workflow/access-findings-off-github.md`).
 
-## Does a refusal hold after its contact is gone? (architect, 2026-12-25)
-- Yes. An import of contacts asks the last e-mail marketing answer recorded for the address, and the suppression an erasure left, before it opts anybody in. The import's switch never overrides a refusal.
-- One exception: a "no" that an earlier import gave and whose contact is gone gives way to a clear yes in the new file. SMS follows the same rule.
+## Does a refusal hold after its contact is gone? (architect, 2026-12-25, #20386)
+- Yes. An import of contacts asks the last answer a person or staff gave for the address before it opts anybody in; a yes an import wrote never lifts that no, and the import's switch never does.
+- An erasure a person asked for counts as a refusal of that day for each of their addresses. SMS follows the same rule. Where the answers are kept: `decisions-made-product-350.md`.
 
 ## Which contacts do Create Order and the orders route offer? (architect, 2026-12-25)
 - A person with the user role is offered only the contacts of their groups (`pg_contact_owner_sql()`); a contact out of reach "could not be found", for the API a 404.

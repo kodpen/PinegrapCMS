@@ -19,4 +19,5 @@ module: form_payments
 
 ## What was left, and why?
 - A fee order the customer deletes from My Account (or staff delete) leaves `forms.order_id` pointing nowhere: the record stays "Unpaid" with no order to record a payment on. Clearing it belongs in `delete_order.php`, outside the hunt's file; not reported as an issue because the record is truthfully unpaid.
+- The other way round, a record deleted with its fee unpaid takes its order with it: `custom-form-fee-record-deleted.md`.
 - A product-price fee whose product is deleted reads price 0 and the form asks for no payment (`pg_form_payment_settings()` in `form_payment_step.php`): behaviour as documented ("a product priced 0 asks for no payment"); not changed.

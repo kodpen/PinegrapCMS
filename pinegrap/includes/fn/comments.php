@@ -2081,7 +2081,7 @@ function pg_comment_author_follow_sql($page_id, $form_page_id, $from, $to, $enab
             AND NOT EXISTS (
                 SELECT 1 FROM watchers w
                 WHERE (w.page_id = '" . $page_id . "') AND (w.item_type = 'submitted_form') AND (w.item_id = f.id)
-                    AND ((w.user_id = f.user_id) OR ((w.email_address != '') AND (w.email_address = u.user_email))))";
+                    AND ((w.user_id = f.user_id) OR ((w.email_address != '') AND " . pg_email_address_columns_sql('w.email_address', 'u.user_email') . ")))";
 }
 
 /**

@@ -249,6 +249,12 @@ function pg_payment_notify_order($answer)
         $order = db_item("SELECT " . $columns . " FROM orders WHERE id = '" . pg_payment_notify_attempt_order_id($answer) . "'");
     }
 
+    // The fee of a submitted form that was deleted while its payment ran.
+    if (is_array($order) && (((string) $order['status'] === 'incomplete') || pg_order_payment_pending($order))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_fee_delete.php');
+        $order['record_gone'] = pg_form_fee_record_gone((int) $order['id']);
+    }
+
     return is_array($order) ? $order : null;
 }
 
@@ -451,7 +457,8 @@ function pg_payment_notify_source($key, $answer)
  *                  line
  *   recorded       a payment for an order placed with its payment pending,
  *                  for the order's total: 200, a log line, and the caller
- *                  marks the order paid (mark_paid)
+ *                  marks the order paid (mark_paid); with an alert beside it
+ *                  when the submitted form it is the fee of was deleted
  *   complete       a payment taken or authorized for an order still
  *                  incomplete, which is the order's own payment id or an
  *                  earlier attempt of it (pg_payment_notify_attempt_of_order()), for its
@@ -465,7 +472,8 @@ function pg_payment_notify_source($key, $answer)
  *                  since (pg_payment_notify_second_payment()),
  *                  a payment or a saved card for an order still incomplete
  *                  that does not match it, a payment for an order cancelled before its
- *                  payment was recorded, a pending payment for another amount, a refund
+ *                  payment was recorded, a payment for the fee of a submitted form that
+ *                  was deleted (record_gone), a pending payment for another amount, a refund
  *                  for more than the order records as refunded (made on the
  *                  service's own screen), a failed payment of a placed order,
  *                  a cancellation or a dispute: 200, a log line and an alert
@@ -580,6 +588,13 @@ function pg_payment_notify_outcome($key, $answer, $order, $store_currency = '')
             $outcome['log'] = array(pg_payment_notify_line($key, $source, $order_id, 'recorded'));
             $outcome['mark_paid'] = true;
 
+            // The fee of a submitted form that is gone: the money came, so
+            // it is recorded, and the staff are told to give it back.
+            if (!empty($order['record_gone'])) {
+                $outcome['log'] = array(pg_payment_notify_line($key, $source, $order_id, 'recorded_gone'));
+                $outcome['alert'] = $outcome['log'][0];
+            }
+
             return $outcome;
         }
 
@@ -599,6 +614,17 @@ function pg_payment_notify_outcome($key, $answer, $order, $store_currency = '')
 
         if ((string) $order['status'] !== 'incomplete') {
             $outcome['status'] = 'nothing';
+
+            return $outcome;
+        }
+
+        // The fee of a submitted form that is gone: as for a cancelled order,
+        // the money arrived for something the store no longer gives.
+        if (!empty($order['record_gone'])) {
+            $line = pg_payment_notify_line($key, $source, $order_id, 'record_gone');
+            $outcome['status'] = 'alerted';
+            $outcome['log'] = array($line);
+            $outcome['alert'] = $line;
 
             return $outcome;
         }
@@ -782,7 +808,7 @@ function pg_payment_notify_order_voided($order)
  * @param string $source   the service's line (its answer's first log line)
  * @param int    $order_id
  * @param string $result   recorded, not_total, completed, not_completed,
- *                         cancelled, not_matching, saved_not_matching,
+ *                         cancelled, record_gone, recorded_gone, not_matching, saved_not_matching,
  *                         saved_not_completed, known_refund,
  *                         second_payment, second_placed, second_cancelled,
  *                         second_incomplete, second_deleted, not_started or
@@ -817,6 +843,12 @@ function pg_payment_notify_line($key, $source, $order_id, $result, array $detail
 
         case 'cancelled':
             return pg_log_lang(array('string' => '{var:1} for order #{var:2}, which was cancelled before its payment was recorded. The order was not changed: refund the payment on {var:3}\'s own screen or restore the order.', 'vars' => array($source, $order_id, $service)));
+
+        case 'record_gone':
+            return pg_log_lang(array('string' => '{var:1} for order #{var:2}, the fee of a submitted form that was deleted. The order was not completed: refund the payment on {var:3}\'s own screen.', 'vars' => array($source, $order_id, $service)));
+
+        case 'recorded_gone':
+            return pg_log_lang(array('string' => '{var:1} for order #{var:2}, the fee of a submitted form that was deleted. The payment was recorded: give it back on the order\'s screen.', 'vars' => array($source, $order_id)));
 
         case 'second_payment':
             return pg_log_lang(array('string' => '{var:1} for order #{var:2}, which keeps another payment, {var:3}: the customer may have paid twice. The order was not changed: check both payments on {var:4}\'s own screen and refund the one that is not owed.', 'vars' => array($source, $order_id, isset($detail['payment']) ? $detail['payment'] : '', $service)));
