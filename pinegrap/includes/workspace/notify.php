@@ -521,6 +521,11 @@ if (!defined('WS_PUSH_SEEN')) {
  */
 function ws_touch_seen($user_id)
 {
+    // Somebody logged in as this person is not this person looking.
+    if (!empty($_SESSION['software']['logged_in_as_different_user'])) {
+        return;
+    }
+
     db("UPDATE user SET user_online_timestamp = UNIX_TIMESTAMP()
         WHERE user_id = '" . (int) $user_id . "' AND (UNIX_TIMESTAMP() - user_online_timestamp) > 5");
 }

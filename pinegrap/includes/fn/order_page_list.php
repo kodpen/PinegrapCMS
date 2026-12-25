@@ -682,6 +682,8 @@ function pg_order_page_list_pill_search(array $filter)
         $labels[] = array('expr' => 'IF(' . $quick('awaiting_payment') . ' OR ' . $short . ', 1, 0)', 'labels' => array('1' => lang('Awaiting Payment')));
     }
 
+    $labels[] = array('expr' => 'IF(' . $quick('proof') . ', 1, 0)', 'labels' => array('1' => lang('Waiting for proof approval')));
+
     return $labels;
 }
 
@@ -773,7 +775,9 @@ function pg_order_page_list_parcel_counts(array $ids)
 function pg_order_page_list_rows(array $records, array $filter, array $quick_edit, $one_currency)
 {
     $ids = array_column($records, 'id');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
     $context = array(
+        'proofs' => pg_order_proofs_waiting($ids),
         'cart_totals' => pg_order_list_cart_totals($records),
         'states' => pg_order_list_row_states($records, $filter['paid_known'], $filter['today']),
         'profits' => $filter['profit_on'] ? erp_order_profit_for_orders($ids) : array(),
@@ -856,7 +860,7 @@ function pg_order_page_list_row(array $row, array $context)
         'first_name' => pg_list_cell(h($row['billing_first_name'])),
         'last_name' => pg_list_cell(h($row['billing_last_name'])),
         // Only a complete or exported order's status changes on the list.
-        'status' => pg_list_cell(pg_order_list_status_html($row, $context['paid_known']), 'align-middle',
+        'status' => pg_list_cell(pg_order_list_status_html($row + array('proof_waits' => isset($context['proofs'][$id])), $context['paid_known']), 'align-middle',
             isset($quick_edit['status']['options'][$status]) ? pg_list_edit_cell_attributes($quick_edit, 'status', $id, $status) : array()),
         'type' => pg_list_cell(h($types[(string) $row['type']] ?? lang('Online'))),
         'total' => pg_list_cell(pg_order_list_amount_html($status, $row['total'], $cart_total, $row)),

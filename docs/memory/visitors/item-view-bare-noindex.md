@@ -9,6 +9,7 @@ description: A record or product page drawn with no item asked for (/blog-detay,
 
 ## Where is it marked?
 - The widget calls `pg_sw_item_view_bare(true)` (`includes/fn/widgets.php`); `get_page_content()` clears it before its widget pass and adds it to the robots decision as `$pg_item_view_bare`.
+- The calendar event view widget marks it too when no `?id=` is asked for (#20674); an unknown event, one off the site or a removed date answers 404 (`commerce/event-page-head.md`).
 - Never on the home page: sitemap.xml lists the home page whatever widget it carries (`sitemap-listed-pages.md`). An e-mail body and the SEO pass mark nothing.
 - A noindex robots meta also keeps the page out of the hreflang alternates (`translation-head-alternates.md`) and keeps a `0` verdict for its language copies (`translation-index-verdict.md`).
 - An item drawn on its own address (`/blog-detay/<item>`) keeps its own verdict per language and gets hreflang and sitemap alternates (`translation-item-verdict.md`).

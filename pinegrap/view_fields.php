@@ -388,7 +388,14 @@ if (pg_list_edit_requested() && $quick_edit) {
 $list_rows = array();
 $position = 0;
 
-foreach (pg_field_list_rows($form_type_filter) as $row) {
+$field_rows = pg_field_list_rows($form_type_filter);
+
+if ($designer_form) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
+    $field_rows = pg_form_answers_flagged($field_rows);
+}
+
+foreach ($field_rows as $row) {
     $position++;
     $list_rows[] = array('id' => $row['id'], 'cells' => pg_field_list_cells($row, $position, $field_url . (int) $row['id'], $designer_form, $quick_edit));
 }

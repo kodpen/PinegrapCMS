@@ -17,7 +17,7 @@ module: file_open, file_copy_gate
 ## Which doors ask?
 - File Manager: paste and Duplicate, folder copy, Compress and Extract, Prepare WebP, the file window's text, the Office preview and its .xlsx copy.
 - The Artifact Canvas (open, save, copy, animation, From the site), the Workspace's "From the file manager" (channel, mail, task, board: `ws_library_file()`), the assistant's attachments, its canvas pictures and videos, a WhatsApp template's header.
-- The API and MCP hand on public files alone (`pg_files_public_sql()`: a public folder, no upload, no team chat file). Backups are for role 0 and 1.
+- The API and MCP hand on public files alone (`pg_files_public_sql()`: a public folder, no upload, no chat file). Backups are for role 0 and 1.
 
 ## Why do moving and renaming ask something narrower?
 - Only a channel's or note's file (and an old one named after its channel) is closed by where it lies or what it is called. `pg_files_held_ids()` names those a person may not open: move, bulk move, Rename, the file window's name and folder, and the Recycle Bin leave them where they are.

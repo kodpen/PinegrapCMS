@@ -98,7 +98,7 @@ function test_ws_question_line_is_written_by_the_settling_answer()
 {
 	$vote = ws_question_stack_test_source('interact.php', 'ws_poll_vote');
 	$settle = strpos($vote, 'ws_agent_question_settle(');
-	$votes = strpos($vote, 'INSERT IGNORE INTO ws_poll_votes');
+	$votes = strpos($vote, 'ws_poll_vote_write(');
 	$line = strpos($vote, 'ws_agent_question_line_write(');
 	$wake = strpos($vote, 'ws_agent_question_wake(');
 

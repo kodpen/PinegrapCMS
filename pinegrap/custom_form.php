@@ -232,6 +232,10 @@ if (!$enabled) {
     output_error(pg_cf_late_refusal_html($drawn_on));
 }
 
+// Two devices of one member are asked one after the other.
+require_once(dirname(__FILE__) . '/includes/fn/form_one_answer.php');
+pg_form_one_answer_hold((int) $_POST['page_id'], $return_settings, (int) $user_id);
+
 // A signed-in visitor who already sent the form is not shown it again ("If User
 // has already submitted form in the past, then show"), so a second answer is not
 // stored either: the visitor goes to the page or the message the form shows. Staff
@@ -315,6 +319,9 @@ $fields = array();
 while ($row = mysqli_fetch_assoc($result)) {
     $fields[] = $row;
 }
+
+// A question taken off the page with its answers kept is not asked here.
+$fields = array_values(pg_cf_asked_fields($fields, is_string($_POST['page_id'] ?? null) ? (int) $_POST['page_id'] : 0));
 
 // The hidden fields the form carries, the CAPTCHA answer, and every field but a
 // check box group or a multi-select post a single value. The CAPTCHA honeypot
@@ -621,7 +628,8 @@ foreach ($fields as $field_key => $field) {
                     'id' => $row['id'],
                     'data' => is_scalar($liveform->get_field_value($row['id'])) ? (string) $liveform->get_field_value($row['id']) : '',
                     'kind' => $collection_kinds[(int) $row['id']]['kind'] ?? '',
-                    'rss' => $row['rss_field']);
+                    'rss' => $row['rss_field'],
+                    'office_use_only' => $row['office_use_only']);
             }, $fields)))
             && ((string) $address_field['id'] === (string) $field['id'])
         ) {

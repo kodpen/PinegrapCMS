@@ -9,6 +9,9 @@
  *   action=approve   note (shown to the customer), carrier, carrier_code; the
  *                    note is required when neither of them is given and the
  *                    site has no address to name
+ *   action=without_goods note: the goods are not wanted back (a request, which
+ *                    is approved by it, or an approved return whose goods were
+ *                    not sent); the refund follows without them
  *   action=reject    note (required: the customer is told why)
  *   action=shipped   tracking_number, carrier (the parcel left the customer)
  *   action=received  the goods are back; also on a return closed while its
@@ -28,7 +31,8 @@
  *   action=stock     the same fields of a return already received, with
  *                    stock_seen (pg_return_stock_seen())
  *   action=refund    refund_amount, refund_method (driver, manual or credit),
- *                    refund_reference: the money back once the goods are here
+ *                    refund_reference: the money back once the goods are
+ *                    here, or are not wanted
  *
  * Every form also posts status_was, the status the page showed: a return
  * that is in another status by then is not moved (the page is shown again).
@@ -52,9 +56,7 @@ if (pg_post_body_discarded()) {
 $user = validate_user();
 validate_ecommerce_access($user);
 
-if (!defined('ECOMMERCE') || (ECOMMERCE !== true)) {
-    output_error(lang('E-commerce is not enabled on this site.'));
-}
+pg_shop_part_refuse('returns');
 
 // Each of these is one value: one sent as an array counts as not given.
 pg_request_single_values(array('id', 'action', 'status_was', 'note', 'carrier', 'carrier_code', 'tracking_number', 'refund_amount', 'refund_method', 'refund_reference', 'refunded_was', 'goods_back'));
@@ -252,6 +254,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         go($here);
     }
 
+    // The goods are not wanted back: nothing is to be sent, and the refund
+    // form opens at once.
+    if ($action === 'without_goods') {
+        $waived = pg_return_waive_goods($return_id, array(
+            'status_was' => $shown,
+            'note' => isset($_POST['note']) ? (string) $_POST['note'] : '',
+        ), (int) $user['id']);
+
+        if (!$waived['ok']) {
+            $refuse('_error', $waived['error']);
+        }
+
+        $liveform->add_notice(h($waived['mailed']
+            ? lang('The return goes on without the goods. The customer was told by e-mail that nothing has to be sent back.')
+            : pg_return_mail_failure_text(lang('The return goes on without the goods, but the e-mail to the customer could not be sent.'), $waived['mail_error'])));
+        go($here);
+    }
+
     if (!isset($targets[$action])) {
         $refuse('_error', lang('Invalid request.'));
     }
@@ -352,8 +372,9 @@ $order = db_item(
 $order_number = ($order && ((string) $order['order_number'] !== '')) ? (string) $order['order_number'] : (string) (int) $return['order_id'];
 $status = (string) $return['status'];
 $state = pg_return_delivery_state($return['order_id'], $return['ship_to_id']);
-$lines = pg_return_order_lines($return['order_id'], $return['ship_to_id']);
+$lines = pg_return_order_lines($return['order_id'], $return['ship_to_id'], true);
 $actions = pg_return_staff_actions($status, $return);
+$without_goods = pg_return_without_goods($return);
 $reasons = pg_return_reasons();
 $carriers = function_exists('pg_shipping_carriers') ? pg_shipping_carriers() : array();
 $people = pg_return_user_names(array($return['requested_by'], $return['decided_by']));
@@ -371,7 +392,7 @@ $form_keys = get_token_field() . '
 // The lines of the return, with what each one is in the order.
 $output_lines = '';
 
-foreach (pg_return_pieces_lines($return['items']) as $item) {
+foreach (pg_return_tickets_lines(pg_return_pieces_lines($return['items'], $return_id), $return_id) as $item) {
     $output_pieces = '';
 
     foreach (pg_return_pieces_told($item) as $told) {
@@ -379,7 +400,8 @@ foreach (pg_return_pieces_lines($return['items']) as $item) {
     }
 
     if (pg_return_pieces_unsaid($item)) {
-        $output_pieces .= '<div class="small fg-secondary">' . h(lang('Which of its pieces come back was not said.')) . '</div>';
+        $output_pieces .= '<div class="small fg-secondary">' . h(lang('Which of its pieces come back was not said.'))
+            . ((!empty($item['tickets']) && in_array($status, pg_return_open_statuses(), true)) ? ' ' . h(lang('The refund ends the tickets not checked in first.')) : '') . '</div>';
     }
 
     $line = isset($lines[(int) $item['order_item_id']]) ? $lines[(int) $item['order_item_id']] : null;
@@ -418,6 +440,8 @@ $field_value = function ($field, $default) use ($liveform) {
 };
 
 $output_forms = '';
+// A cancelled order's money does not go back with the return.
+$order_open = $order && pg_return_refund_order_open((string) $order['status']);
 
 // Where the goods go when they are back, or went (includes/fn/returns_stock.php).
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
@@ -449,6 +473,9 @@ $output_choose = ($output_choose !== '') ? '
                 </div>
             </div>' : '';
 
+// One return goes one way with all its lines.
+$without_goods_help = lang('Without the goods: nothing is sent back and you can refund at once, for goods that arrived broken, for example. It counts for every item of this return. To have only some of them back, record two returns.');
+
 // Approve or reject a request.
 if (in_array('approved', $actions, true)) {
     $suggested = pg_return_suggested_approval($return, $state);
@@ -456,6 +483,7 @@ if (in_array('approved', $actions, true)) {
 
     // What the customer is told when no code is given. Without an address a
     // carrier's name is enough to approve.
+    $came_back = pg_return_came_back($return);
     $send_address = pg_return_send_address();
     $send_address_hidden = !pg_return_needs_address($field_value('carrier_code', $suggested['carrier_code']))
         || (($send_address === '') && (trim($field_value('carrier', $suggested['carrier'])) !== ''));
@@ -477,6 +505,7 @@ if (in_array('approved', $actions, true)) {
                                 ' . $liveform->output_field(array('type' => 'textarea', 'name' => 'note', 'id' => 'note', 'rows' => '3', 'maxlength' => PG_RETURN_NOTE_MAX, 'class' => 'form-control', 'aria-describedby' => 'note_help')) . '
                                 <div id="note_help" class="form-text">' . h(lang('Sent to the customer with the answer. Needed when you reject the request.')) . '</div>
                             </div>
+                            ' . ($came_back ? '<div class="col-12"><div class="form-text mt-0">' . h(lang('The carrier brought the parcel back, so the customer is told that there is nothing to send.')) . '</div></div>' : '
                             <div class="col-12 md:col-6">
                                 <label for="carrier" class="form-label">' . h(lang('Return carrier')) . '</label>
                                 <select class="form-control" id="carrier" name="carrier" data-pg-return-codes="' . h(json_encode((object) $approval_codes)) . '">' . $carrier_options($field_value('carrier', $suggested['carrier']), lang('Not named')) . '</select>
@@ -488,12 +517,14 @@ if (in_array('approved', $actions, true)) {
                             </div>
                             <div class="col-12" aria-live="polite">
                                 <div id="send_address_help" class="form-text mt-0 text-break" data-pg-address="' . (($send_address !== '') ? '1' : '0') . '"' . ($send_address_hidden ? ' hidden' : '') . '>' . h($send_address_text) . '</div>
-                            </div>
+                            </div>') . '
                         </div>
                         <div class="d-flex flex-wrap gap-3 mt-5">
                             <button type="submit" name="action" value="approve" class="btn btn-solid theme-primary"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>' . h(lang('Approve the Return')) . '</button>
+                            ' . (!$order_open ? '' : '<button type="submit" name="action" value="without_goods" class="btn btn-outline theme-secondary text-wrap" aria-describedby="without_goods_help" data-confirm-content="' . h(lang('The return is approved without the goods. The customer is told by e-mail that nothing has to be sent back.')) . '"><i class="bi bi-cash-coin me-1" aria-hidden="true"></i>' . h(lang('Approve Without the Goods')) . '</button>') . '
                             <button type="submit" name="action" value="reject" class="btn btn-sm btn-outline theme-warning align-self-center" data-confirm-content="' . h(lang('The request will be rejected and the customer is told why by e-mail.')) . '"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>' . h(lang('Reject the Return')) . '</button>
                         </div>
+                        ' . ($order_open ? '<div id="without_goods_help" class="form-text">' . h($without_goods_help) . '</div>' : '') . '
                     </form>
                     <script>
                         // A return code belongs to its carrier: when staff pick
@@ -554,6 +585,8 @@ if (in_array('approved', $actions, true)) {
 }
 
 // The goods on their way back, and their arrival.
+$output_goods_card = '';
+
 if (in_array('shipped', $actions, true) || in_array('received', $actions, true)) {
     $output_shipped = '';
     $output_not_sent = '';
@@ -591,14 +624,30 @@ if (in_array('shipped', $actions, true) || in_array('received', $actions, true))
                     </form>';
     }
 
+    // The approval asked for the goods, and nothing was sent yet. The note is
+    // shown again: it may say where to send them.
+    if (($status === 'approved') && !$without_goods && $order_open) {
+        $output_not_sent = '
+                    <form method="post" action="view_return.php" class="mt-7">
+                        ' . $form_keys . '
+                        <label for="without_goods_note" class="form-label">' . h(lang('Note to the customer')) . '</label>
+                        <textarea name="note" id="without_goods_note" rows="2" maxlength="' . PG_RETURN_NOTE_MAX . '" class="form-control mb-3">' . h((string) $return['decision_note']) . '</textarea>
+                        <button type="submit" name="action" value="without_goods" class="pg-button pg-button-quiet text-wrap" aria-describedby="without_goods_help" data-confirm-content="' . h(lang('The customer is told by e-mail that nothing has to be sent back, and you can refund at once.')) . '"><i class="bi bi-cash-coin me-1" aria-hidden="true"></i>' . h(lang('Refund Without the Goods')) . '</button>
+                        <div id="without_goods_help" class="form-text">' . h($without_goods_help) . '</div>
+                    </form>';
+    } elseif ($without_goods) {
+        $output_shipped = '
+                    <p class="small fg-secondary">' . h(lang('Nothing has to be sent back. If a parcel comes all the same, mark its goods as received.')) . '</p>';
+    }
+
     $output_received = in_array('received', $actions, true) ? '
                     <form method="post" action="view_return.php">
                         ' . $form_keys . '
                         ' . pg_return_stock_fields_html($stock_lines, $stock_locations, $field_value) . '
-                        <button type="submit" name="action" value="received" class="btn btn-solid theme-primary text-wrap" data-confirm-content="' . h(lang('The goods of this return will be marked as received.')) . '"><i class="bi bi-box-seam me-1" aria-hidden="true"></i>' . h(lang('Mark the Goods Received')) . '</button>
+                        <button type="submit" name="action" value="received" class="btn ' . ($without_goods ? 'btn-outline theme-secondary' : 'btn-solid theme-primary') . ' text-wrap" data-confirm-content="' . h(lang('The goods of this return will be marked as received.')) . '"><i class="bi bi-box-seam me-1" aria-hidden="true"></i>' . h(lang('Mark the Goods Received')) . '</button>
                     </form>' : '';
 
-    $output_forms .= '
+    $output_goods_card = '
             <div class="card mb-7">
                 <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center">
                     <span>' . h(lang('The Goods')) . '</span>
@@ -609,6 +658,9 @@ if (in_array('shipped', $actions, true) || in_array('received', $actions, true))
                 </div>
             </div>';
 }
+
+// Without the goods the refund is the next step, so it stands first.
+$output_forms .= $without_goods ? '' : $output_goods_card;
 
 if ($stock_open) {
     $stock_refused = (bool) array_filter(array_keys($stock_lines), function ($id) use ($liveform) {
@@ -622,7 +674,7 @@ if ($stock_open) {
 // service ships with the approval's carrier, staff read why and give the
 // customer the code by hand.
 $return_labels = pg_shipment_labels_ready() ? pg_shipment_label_return_rows($return_id) : array();
-$label_drivers = (($status === 'approved') && pg_shipment_labels_ready() && pg_shipment_labels_link_returns()) ? pg_shipment_label_drivers() : array();
+$label_drivers = (($status === 'approved') && !$without_goods && pg_shipment_labels_ready() && pg_shipment_labels_link_returns()) ? pg_shipment_label_drivers() : array();
 
 if ($return_labels || $label_drivers) {
     $output_labels = '';
@@ -670,10 +722,10 @@ if ($return_labels || $label_drivers) {
             </div>';
 }
 
-// The money back, once the goods are here: through the payment's driver when
+// The money back, once the goods are here or are not wanted: through the payment's driver when
 // it can give money back (pg_return_refund_plan()), otherwise recorded after
 // it went back another way.
-$refund_plan = ($status === 'received') ? pg_return_refund_plan($return) : null;
+$refund_plan = pg_return_can_refund($return) ? pg_return_refund_plan($return) : null;
 
 // A refund refused because part of its money pays another invoice is asked
 // about once more here.
@@ -738,7 +790,7 @@ if ($refund_plan !== null) {
                         <input type="hidden" name="refund_method" value="manual">';
 
     // Said only where there is payment money to give back another way.
-    if (!$by_driver && !$refund_plan['payment_waiting']) {
+    if (!$by_driver && !$refund_plan['payment_waiting'] && (($refund_plan['part'] === null) || ($refund_plan['credit_remaining'] > 0))) {
         $output_methods .= '
                         <p class="small fg-secondary">' . h(!empty($state['counter'])
                             ? lang('This order was paid at the counter. Give the money back there, from the till or on the card terminal, then record it here.')
@@ -758,6 +810,11 @@ if ($refund_plan !== null) {
                             : lang(array('string' => 'The return invoice for {var:1} is not issued here: someone who uses the ERP must issue it after the refund.', 'vars' => array($refund_plan['erp']['invoice_number'])))) . '</p>';
     }
 
+    // Paid in part: the way to record the rest, when it did arrive.
+    $receipt_url = ($refund_plan['part'] !== null)
+        ? pg_order_part_payment_receipt_url(array('id' => (int) $return['order_id'], 'erp_invoice_id' => $refund_plan['part']['invoice_id']), array('left' => $refund_plan['part']['open']))
+        : '';
+
     // The amount is a text box: a number box drops a comma the browser does
     // not read as the decimal mark, so 5,00 would be sent as 500. The server
     // checks the figure and the most that can be given back.
@@ -771,9 +828,10 @@ if ($refund_plan !== null) {
                         <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('The returned items come to')) . ':</span> <strong>' . $money($refund_plan['estimate']) . '</strong></div>
                         <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('Refunded on this order so far')) . ':</span> ' . $money($refund_plan['refunded']) . '</div>
                         <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('Left to refund on this order')) . ':</span> ' . $money($refund_plan['remaining']) . '</div>
-                    </div>' . ($refund_plan['payment_waiting'] ? '
-                    <div class="alert theme-warning mb-5" role="status">' . h(pg_return_refund_waiting_text($refund_plan)) . '</div>' : '') . (((int) $refund_plan['gift_card_owed'] > 0) ? '
-                    <p class="small fg-secondary">' . h(lang(array('string' => 'Gift cards or store credit paid {var:1} of this order. That part comes back only as store credit or a refund recorded here, never through the payment service.', 'vars' => array($money($refund_plan['gift_card_owed']))))) . '</p>' : '') . '
+                    </div>' . (($refund_plan['payment_waiting'] || ($refund_plan['part'] !== null)) ? '
+                    <div class="alert theme-warning mb-5" role="status">' . h(pg_return_refund_waiting_text($refund_plan))
+                        . (($receipt_url !== '') ? ' <a href="' . h($receipt_url) . '">' . h(lang('Record a Receipt')) . '</a>' : '') . '</div>' : '') . (((int) $refund_plan['gift_card_owed'] > 0) ? '
+                    <p class="small fg-secondary">' . h(lang(array('string' => 'Gift cards or store credit paid {var:1} of this order. That part comes back only as store credit or a refund recorded here, never through the payment service.', 'vars' => array($money($refund_plan['part']['gift_card_left'] ?? $refund_plan['gift_card_owed']))))) . '</p>' : '') . '
                     <form method="post" action="view_return.php">
                         ' . $form_keys . '
                         <input type="hidden" name="refunded_was" value="' . (int) $refund_plan['refunded'] . '" autocomplete="off">
@@ -788,7 +846,7 @@ if ($refund_plan !== null) {
                                 ' . $liveform->output_field(array('type' => 'text', 'name' => 'refund_reference', 'id' => 'refund_reference', 'maxlength' => '255', 'class' => 'form-control', 'autocomplete' => 'off')) . '
                             </div>
                         </div>
-                        <div class="form-text">' . h(lang('Shipping is not included; add it when the whole order comes back. Enter 0 when the money already went back from the order screen. The reference is kept only with a refund made another way.')) . '</div>
+                        <div class="form-text">' . h((($refund_plan['part'] !== null) ? lang('Shipping is given back only once a return invoice takes it off the order. The reference is kept only with a refund made another way.') : lang('Shipping is not included; add it when the whole order comes back. Enter 0 when the money already went back from the order screen. The reference is kept only with a refund made another way.'))) . '</div>
                         ' . $output_erp_note . '
                         <button type="submit" name="action" value="refund" class="btn btn-solid theme-primary mt-5" data-confirm-content="' . h((pg_return_mail_context($return_id) === null)
                             ? lang('The refund will be made and the return marked as refunded.')
@@ -797,6 +855,8 @@ if ($refund_plan !== null) {
                 </div>
             </div>';
 }
+
+$output_forms .= $without_goods ? $output_goods_card : '';
 
 // The deliveries' parcels, and how they were recognised.
 $output_parcels = '';
@@ -815,8 +875,8 @@ $window = $state ? $state['window'] : null;
 $requested_day = ((int) $return['requested_at'] > 0) ? date('Y-m-d', (int) $return['requested_at']) : '';
 $timing = pg_return_timing($window, $requested_day);
 $output_window = '';
-// Who the customer was told pays for sending the goods back.
-$shipping_payer = pg_return_shipping_of($return, $window)['payer'];
+// Who the customer was told pays for sending the goods back, if anybody has to.
+$shipping_payer = $without_goods ? '' : pg_return_shipping_of($return, $window)['payer'];
 $output_shipping_payer = ($shipping_payer === '') ? '' : '
                         <div class="row">
                             <span class="col fg-secondary">' . h(lang('Return shipping')) . ':</span>
@@ -829,6 +889,9 @@ if (!empty($state['counter'])) {
                             <span class="col fg-secondary">' . h(lang('Handed over')) . ':</span>
                             <span class="col text-end">' . h(pg_return_day_text($state['ship_to']['delivery_date'])) . '</span>
                         </div>';
+} elseif (!empty($state['undelivered'])) {
+    $output_window = '
+                        <p class="small fg-secondary mb-0">' . h(lang('There was nothing to send back.')) . '</p>';
 } elseif ($timing) {
     $output_window = '
                         <div class="row">
@@ -946,7 +1009,14 @@ $stamp_said = function ($label, $said) use ($timeline_people) {
                         . (($who !== '') ? '<div class="small fg-secondary">' . h($who) . '</div>' : '') . '</li>';
 };
 
+// Where that the goods are not wanted stands: behind the approval.
+$waived_after = 0;
+
 foreach ($stamps as $column => $label) {
+    if ($column === 'shipped_at') {
+        $waived_after = strlen($stamp_rows);
+    }
+
     if ((int) $return[$column] <= 0) {
         continue;
     }
@@ -969,6 +1039,12 @@ foreach ($stamps as $column => $label) {
     $stamp_rows .= '
                         <li class="mb-1"><span class="fw-semibold">' . h($label) . '</span> · ' . h(pg_return_time_text($return[$column]))
                         . (($who !== '') ? '<div class="small fg-secondary">' . h($who) . '</div>' : '') . '</li>';
+}
+
+// Said while the return was approved, or with the approval.
+if ($timeline['waived'] !== null) {
+    $waived_row = $stamp_said(lang('The goods are not wanted back'), $timeline['waived']);
+    $stamp_rows = substr($stamp_rows, 0, $waived_after) . $waived_row . substr($stamp_rows, $waived_after);
 }
 
 if ($timeline['not_sent'] !== null) {
@@ -1047,8 +1123,8 @@ if ((int) $return['decided_at'] > 0) {
     $output_decision = '
                     <div class="mt-5">
                         ' . (((string) $return['decision_note'] !== '') ? '<div class="small fg-secondary mb-1">' . h(lang('Note to the customer')) . '</div><div class="border rounded-4 p-3 bg-1 mb-3">' . nl2br(h((string) $return['decision_note'])) . '</div>' : '') . '
-                        ' . (((string) $return['carrier'] !== '') ? '<div><span class="fg-secondary">' . h(lang('Return carrier')) . ':</span> ' . h(pg_return_carrier_label((string) $return['carrier'])) . '</div>' : '') . '
-                        ' . (((string) $return['carrier_code'] !== '') ? '<div><span class="fg-secondary">' . h(lang('Return code')) . ':</span> <strong>' . h((string) $return['carrier_code']) . '</strong></div>' : '') . '
+                        ' . ((!$without_goods && ((string) $return['carrier'] !== '')) ? '<div><span class="fg-secondary">' . h(lang('Return carrier')) . ':</span> ' . h(pg_return_carrier_label((string) $return['carrier'])) . '</div>' : '') . '
+                        ' . ((!$without_goods && ((string) $return['carrier_code'] !== '')) ? '<div><span class="fg-secondary">' . h(lang('Return code')) . ':</span> <strong>' . h((string) $return['carrier_code']) . '</strong></div>' : '') . '
                         ' . (((string) $return['tracking_number'] !== '') ? '<div><span class="fg-secondary">' . h(lang('Tracking number')) . ':</span> ' . h((string) $return['tracking_number']) . '</div>' : '') . '
                     </div>';
 }
@@ -1126,6 +1202,7 @@ echo
                             <span class="fg-secondary">' . h(lang('Status')) . '</span>
                             <span class="' . h(pg_return_panel_badge_class($status)) . ' fs-md">' . h(pg_return_status_label($status)) . '</span>
                         </div>
+                        ' . ($without_goods ? '<p class="small fg-secondary mb-5">' . h(lang('Without the goods')) . '</p>' : '') . '
                         <ul class="list-unstyled small mb-0">' . $stamp_rows . '
                         </ul>
                         ' . $output_refund . '
@@ -1157,7 +1234,7 @@ echo
                 <div class="card mb-7">
                     <h2 class="card-header bg-reset border-0 pg-title-section">' . h(lang('Delivery')) . '</h2>
                     <div class="card-body small">
-                        ' . (!empty($state['counter']) ? '<div class="fw-semibold mb-3">' . h(lang('Sold at the counter')) . '</div>' : '') . '
+                        ' . (!empty($state['counter']) ? '<div class="fw-semibold mb-3">' . h(lang('Sold at the counter')) . '</div>' : '') . (!empty($state['undelivered']) ? '<div class="fw-semibold mb-3">' . h(lang('Not sent to an address')) . '</div>' : '') . '
                         ' . (($state && ($state['ship_to']['name'] !== '')) ? '<div class="fw-semibold mb-3">' . h(lang(array('string' => 'Sent to {var:1}', 'vars' => array($state['ship_to']['name'])))) . '</div>' : '') . '
                         ' . (($output_parcels !== '') ? '<ul class="ps-5 mb-3">' . $output_parcels . '</ul>' : '') . '
                         ' . $output_window . $output_shipping_payer . '

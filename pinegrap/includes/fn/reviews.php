@@ -263,27 +263,24 @@ function pg_review_returns_ready()
 }
 
 /**
- * The SQL subquery of how much of an order_items line was returned and
- * refunded: a return counts once its money went back (refunded_at > 0, which
- * a refund the payment service refused clears, and a return closed after its
- * refund keeps).
+ * The SQL of how much of an order_items line its refunds gave back, by
+ * refunded returns and by lines on the order screen
+ * (pg_order_line_given_back_sql()).
  *
- * @return string
+ * @param bool $returns whether the returns tables exist (pg_review_returns_ready())
+ * @return string '' when nothing records a refund of a line
  */
-function pg_review_refunded_quantity_sql()
+function pg_review_refunded_quantity_sql($returns)
 {
-    return "SELECT COALESCE(SUM(order_return_items.quantity), 0)
-                FROM order_return_items
-                JOIN order_returns ON order_returns.id = order_return_items.return_id
-                WHERE (order_return_items.order_item_id = order_items.id) AND (order_returns.refunded_at > 0)";
+    return pg_order_line_given_back_sql('order_items', (bool) $returns);
 }
 
 /**
  * The SQL condition an orders row meets while its purchase of the item
  * stands: it holds a bought line of the item (pg_review_item_lines_sql())
- * and, with the returns tables, one whose quantity no refunded return took
- * back in whole. The review form asks it, as pg_review_purchase_stands_sql()
- * hides a review whose purchase fell away.
+ * whose quantity no refund, of a return or by lines, gave back in whole. The
+ * review form asks it, as pg_review_purchase_stands_sql() hides a review whose
+ * purchase fell away.
  *
  * @param string     $item_type 'product' or 'product_group'
  * @param int|string $item_id
@@ -298,7 +295,8 @@ function pg_review_order_item_stands_sql($item_type, $item_id, $returns)
         return '';
     }
 
-    $kept = $returns ? " AND (order_items.quantity > (" . pg_review_refunded_quantity_sql() . "))" : '';
+    $refunded = pg_review_refunded_quantity_sql($returns);
+    $kept = ($refunded !== '') ? " AND (order_items.quantity > " . $refunded . ")" : '';
 
     return "EXISTS (SELECT 1 FROM order_items WHERE (order_items.order_id = orders.id) AND " . $lines . $kept . ")";
 }
@@ -308,19 +306,17 @@ function pg_review_order_item_stands_sql($item_type, $item_id, $returns)
  * purchase still stands. Its order (comments.verified_order_id) is bought
  * (pg_review_bought_sql()): a cancelled order hides the review until it is
  * restored. A deleted order counts as bought, so deleting an order wipes no
- * review history. With the returns tables, the reviewed item's lines on that
- * order must also hold a quantity no refunded return took back: a return
- * counts once its money went back (refunded_at > 0, which a refund the
- * payment service refused clears, and a return closed after its refund
- * keeps). An order with no line of the item left is not hidden for it. The
- * row itself stays and Comment Moderation lists it.
+ * review history. The reviewed item's lines on that order must also hold a
+ * quantity no refund, of a return or by lines, gave back
+ * (pg_review_refunded_quantity_sql()). An order with no line of the item left
+ * is not hidden for it. The row itself stays and Comment Moderation lists it.
  *
  * @param bool $returns whether the returns tables exist (pg_review_returns_ready())
  * @return string
  */
 function pg_review_purchase_stands_sql($returns)
 {
-    $refunded = pg_review_refunded_quantity_sql();
+    $refunded = pg_review_refunded_quantity_sql($returns);
 
     $lines = "(order_items.order_id = orders.id)
                 AND (order_items.saved_for_later = 0)
@@ -330,11 +326,11 @@ function pg_review_purchase_stands_sql($returns)
 
     $kept = '';
 
-    if ($returns) {
+    if ($refunded !== '') {
         $kept = "
             AND (NOT EXISTS (SELECT 1 FROM order_items WHERE " . $lines . " AND (order_items.quantity > 0))
                 OR EXISTS (SELECT 1 FROM order_items WHERE " . $lines . "
-                    AND (order_items.quantity > (" . $refunded . "))))";
+                    AND (order_items.quantity > " . $refunded . ")))";
     }
 
     return "(comments.verified_order_id > 0)
@@ -365,8 +361,8 @@ function pg_review_rating_sql($returns = null)
 }
 
 /**
- * After an order was cancelled or restored: the rating of every product on
- * it, whose reviews of that order hide or come back.
+ * After an order was cancelled, restored or refunded: the rating of every
+ * product on it, whose reviews of that order hide or come back.
  *
  * @param int $order_id
  * @return void
@@ -384,6 +380,28 @@ function pg_review_refresh_order($order_id)
     }
 
     pg_review_refresh_products($ids);
+}
+
+/**
+ * What follows for reviews and surveys once units of an order were refunded,
+ * by a return or by lines on the order screen: a product whose whole ordered
+ * quantity went back loses that order's review from its rating
+ * (pg_review_purchase_stands_sql()). With nothing of the order left with the
+ * customer no purchase stands, so the review request and the delivery survey
+ * still waiting are cancelled, as a cancellation cancels them
+ * (process_order_cancellation()). Asked once the refund is recorded.
+ *
+ * @param int $order_id
+ * @return void
+ */
+function pg_review_order_refunded($order_id)
+{
+    pg_review_refresh_order($order_id);
+
+    if (pg_return_order_fully_refunded($order_id)) {
+        pg_review_request_cancel($order_id);
+        pg_feedback_cancel_record('order', $order_id);
+    }
 }
 
 /**
@@ -1038,8 +1056,9 @@ function pg_review_request_subscription_asked($order_id)
 
 /**
  * Cancels a review request about to be sent when its customer has reviewed
- * everything it asks about since it was made. One whose items can no longer
- * be opened at all is not decided here.
+ * everything it asks about since it was made, or when all of it is off sale
+ * by now: its links would open a page that sells nothing and takes no review.
+ * One whose products were deleted is not decided here.
  *
  * @param int $campaign_id
  * @param int $order_id
@@ -1049,7 +1068,21 @@ function pg_review_request_close_reviewed($campaign_id, $order_id)
 {
     $targets = pg_review_request_targets($order_id);
 
-    if (!$targets || pg_review_request_targets_left($order_id, $targets)) {
+    if ($targets) {
+        if (pg_review_request_targets_left($order_id, $targets)) {
+            return false;
+        }
+
+    // No item is also what a failed read looks like, so the product off sale
+    // is asked for by name.
+    } elseif (!db_value(
+        "SELECT 1
+        FROM order_items
+        INNER JOIN products ON products.id = order_items.product_id
+        WHERE
+            (order_items.order_id = '" . (int) $order_id . "')
+            AND (products.enabled = '0')" . pg_order_item_active_sql() . "
+        LIMIT 1")) {
         return false;
     }
 

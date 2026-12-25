@@ -4313,6 +4313,11 @@ $widgets = array(
             $mail_account_greeting(),
             $mail_para(lang('Your community account is ready. Ask questions, reply to topics, contribute guides to the docs and follow the topics you care about.')),
             $mail_button(lang('Go to my account'), '#', array('_bindings' => array('href' => '__my_account_url'))),
+            $el('div', '', lang('Confirm my address'), array(
+                $mail_button(lang('Confirm my address'), '#', array('_bindings' => array('href' => '__confirm_address_url'))),
+                $mail_para(lang('Opened in the browser where you signed up, the link confirms your address and nothing else changes.'), 'small text-body-secondary mb-3', 'font-size:13px;color:#5b6070;margin:0 0 16px'),
+                $mail_para(lang('Opened anywhere else, it asks you for a new password, signs out every device and removes the passkeys, two-step sign-in and connected sign-in providers of the account.'), 'small text-body-secondary mb-3', 'font-size:13px;color:#5b6070;margin:0 0 16px'),
+            ), $show_when('can_confirm_address')),
             $mail_small(lang('Glad to have you with us.')),
         )),
     ),
@@ -4400,7 +4405,7 @@ $messages = function ($class = '') {
 // $w: the words of the thread (empty, heading, label, sign_in, submit,
 // watch_box, follow, unfollow, close, reopen, featured), rating, whether
 // the form asks for stars, and own_edit, set with the widget's own switch.
-$reply_thread = function ($w) use ($el, $heading, $para, $link, $span, $icon, $attr, $bind, $show_when, $loop, $widget_root, $messages, $people) {
+$reply_thread = function ($w) use ($el, $heading, $para, $link, $image, $span, $icon, $attr, $bind, $show_when, $loop, $widget_root, $messages, $people) {
     // A thread of two sides (the inbox, the desk, the moderators' notes)
     // turns both off: no Reply, Share, quote or featured mark, and no
     // follow box (who writes there is e-mailed by the page's settings).
@@ -4442,6 +4447,11 @@ $reply_thread = function ($w) use ($el, $heading, $para, $link, $span, $icon, $a
     }
     $post[] = $el('div', '', lang('Comment text'), array(), array('text' => lang('Comment text'), '_bindings' => array('text' => '__comment_message_html')));
     $body[] = $el('div', 'pf-post', lang('Message'), $post);
+    // The photo a post carries, above the name of its file.
+    $body[] = $el('div', 'mb-2', lang('Photo'), array(
+        $image('', lang('Photo'), 'img-thumbnail', array('loading' => 'lazy', 'maxWidth' => '160px', 'maxHeight' => '160px',
+            '_bindings' => array('src' => '__comment_file_url'))),
+    ), $show_when('comment_has_image'));
     // The file a post carries, while the page takes attachments.
     $body[] = $el('p', 'small mb-2', lang('Attachment'), array(
         $icon('bi-paperclip', 'me-1'),
@@ -6414,7 +6424,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Community Forum & Docs'),
-    'version'     => '1.5.6',
+    'version'     => '1.5.7',
     'framework'   => 'bootstrap5',
     'order'       => 90,
     'icon'        => 'bi-chat-square-text',

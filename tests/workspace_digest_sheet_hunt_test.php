@@ -85,7 +85,7 @@ function workspace_digest_sheet_hunt_test_shop($orders)
 	$db->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, type TEXT DEFAULT 'online', payment_method TEXT, transaction_id TEXT, paid_at INT, total INT, gift_card_short INT, erp_on_account INT DEFAULT 0, order_date INT)");
 	$db->exec('CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, order_id INT, complete INT)');
 	$db->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, quantity INT, shipped_quantity INT, show_shipped_quantity INT DEFAULT 1)');
-	$db->exec('CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, status TEXT, source TEXT, delivered_at INT)');
+	$db->exec('CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, status TEXT, source TEXT, delivered_at INT, status_at INT DEFAULT 0, shipped_at INT DEFAULT 0)');
 
 	foreach ($orders as $order) {
 		$db->prepare('INSERT INTO orders (id, status, payment_method, transaction_id, paid_at, total, gift_card_short, order_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')->execute($order);
@@ -196,6 +196,32 @@ function test_workspace_digest_sheet_shipping_waits_from_the_payment()
 	$known = array('paid' => false, 'cod' => true) + $known;
 	pg_assert_same(array(array(1, 3, 4, 5, 2), 5), workspace_digest_sheet_hunt_test_read($db, ws_digest_sheet_shipping_sql('shipping', $now, $known)), 'before the column: from the order\'s day');
 	pg_assert_same(array(array(), 0), workspace_digest_sheet_hunt_test_read($db, ws_digest_sheet_shipping_sql('cod', $now, $known)), 'and none known to be unpaid');
+}
+
+// An advance order is not late the morning its goods come out: it waits from
+// that day, as the Operations Desk counts it.
+function test_workspace_digest_sheet_advance_orders_wait_from_their_day()
+{
+	$now = mktime(10, 0, 0, 12, 21, 2026); // a Monday
+	$old = mktime(9, 0, 0, 12, 1, 2026);
+	$db = workspace_digest_sheet_hunt_test_shop(array(
+		array(1, 'complete', 'Credit/Debit Card', 'x', $old, 3000, 0, $old),
+		array(2, 'complete', 'Credit/Debit Card', 'x', $old, 3000, 0, $old),
+		array(3, 'complete', 'Credit/Debit Card', 'x', $old, 3000, 0, $old),
+	));
+	$out = array(1 => $old, 2 => mktime(0, 0, 0, 12, 14, 2026), 3 => mktime(0, 0, 0, 12, 21, 2026));
+
+	foreach (array_keys($out) as $id) {
+		workspace_digest_sheet_hunt_test_parcel($db, $id, 0);
+	}
+
+	$known = array('paid' => true, 'short' => true, 'cod' => true, 'on_account' => true, 'scope' => array('since' => $now - 30 * 86400, 'sql' => ''),
+		'begins' => '(CASE orders.id WHEN 2 THEN ' . $out[2] . ' WHEN 3 THEN ' . $out[3] . ' ELSE orders.order_date END)');
+	$sql = ws_digest_sheet_shipping_sql('shipping', $now, $known);
+
+	pg_assert_same(array(array(1, 2), 2), workspace_digest_sheet_hunt_test_read($db, $sql), 'not the one whose goods came out today');
+	pg_assert_same($out[2], (int) $db->query($sql['rows'])->fetchAll(PDO::FETCH_ASSOC)[1]['since'], 'it waits from the day its goods were out');
+	pg_assert_contains("\$known['begins'] = pg_preorder_order_waiting_since_sql(", pg_test_function_source('ws_digest_sheet_orders'), 'the Operations Desk\'s own day');
 }
 
 // The queries lay the time against one midnight; it is the working days'

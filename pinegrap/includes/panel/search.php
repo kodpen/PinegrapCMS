@@ -310,7 +310,10 @@ function pg_panel_backend_search($request, $action)
                 $score_fn($r['code'], $r['description'])
             );
         }
+    }
 
+    // ── Orders (the same people; a shop switched off keeps those it has) ─
+    if ($gate['orders']) {
         // Orders: the customer is the contact, else who was billed (an
         // order placed without an account).
         $rows = $find(

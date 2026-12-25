@@ -348,7 +348,7 @@ function pg_dashboard_v2_brief_next_markup($brief, $inside = false)
  * (pg_dashboard_v2_counted_list_url()). The visits chip's report takes the
  * same days in place of its preset, which ends at 90 days; the firewall log
  * opens on its shortest period that holds them, 30 days at most; the forms
- * list on what visitors sent (pg_form_visitor_list_url()). The others
+ * list on what visitors sent. The others
  * open as they are.
  *
  * @param string $url
@@ -379,12 +379,6 @@ function pg_dashboard_v2_chip_url($url, $since, $now)
         }
 
         return pg_waf_log_list_url(array('range' => $range) + pg_waf_log_list_defaults());
-    }
-
-    if ($url === 'view_submitted_forms.php') {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_visitor.php');
-
-        return pg_form_visitor_list_url($since, $now);
     }
 
     return pg_dashboard_v2_counted_list_url($url, $since, $now);

@@ -280,6 +280,7 @@ function pg_panel_designer($request, $action)
     // library" (rename, move to a group, order, delete).
     if (in_array($sub, array('library_list', 'library_save', 'library_prepare',
                              'library_rename', 'library_move', 'library_order', 'library_delete'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_library.php');
         respond(pg_library_editor($sub, $request, $user));
     }
 

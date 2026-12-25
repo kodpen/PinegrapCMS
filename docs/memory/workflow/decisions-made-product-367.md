@@ -10,7 +10,7 @@ description: Decisions made, product part 367 (2026-12-25): owner poll 522 on Co
 ## What goes on while Commerce is switched off? (owner, 2026-12-25, agent channel poll 522, message 8210, #20623)
 - Before: nothing could be bought, but the nightly job went on charging subscriptions, a connected marketplace went on selling, and Subscriptions, Returns, refund reminders, parcel tracking and a customer's old orders were closed.
 - Asked with three choices: three states (On, Stop selling, Off); two states and renewals wait while off; two states and renewals go on. Owner: "İki durum, Kapalı'da yenileme beklesin".
-- Off closes the selling everywhere: the shop, the API's order routes, a marketplace (no stock is sent).
+- Off closes the selling everywhere: the shop, the API's order routes, a marketplace (no stock is sent). Architect: the counter (Create Order, "Add Local Order") stays open while the ERP is on.
 - No renewal is charged while it is off. The count of waiting renewals stands beside the setting and on Subscriptions. Switched on again, nothing missed is charged: each subscription goes on from its next date.
 - What the shop still owes stays reachable while it holds something: Subscriptions for staff and for the customer in My Account, returns and a return request, refund reminders, parcel tracking and the carrier's webhook, a customer's old orders, printed order and store credit balance. A part with nothing in it stays closed.
 - One function answers whether a part is open while the shop is off; no screen asks the switch itself. No column and no third state.

@@ -15,8 +15,9 @@
  * The prices are parts.php's own ($care_plans): the products are made
  * from the same figures the page writes with $money(), so the page and the
  * cart show one amount. A care plan is a set of visits booked later and a
- * gift card is sent by e-mail, so the products are not shippable and the
- * checkout asks for no delivery address. A plan with 'renews' is a
+ * gift card ('gift_card') sends its code by e-mail when the order
+ * completes, so the products are not shippable and the checkout asks for
+ * no delivery address. A plan with 'renews' is a
  * recurring product: the card is charged again each period until the
  * customer cancels it under My Account.
  *
@@ -36,6 +37,21 @@ $shop_pages = array();
 // Made once when the template is first opened (_pg_tpl_catalog()): the
 // Care Plans group under the site's top group, each product found again
 // by its SKU, in the order of $care_plans.
+// A gift card ('gift_card') sends the recipient an e-mail with its code
+// when the order completes (_pg_tpl_gift_card_columns()); ^^amount^^ is the
+// bare figure, so the e-mail writes the currency sign itself, as a
+// character, not the entity the setting may hold (&#8378;): the e-mail is
+// plain text.
+$card_symbol = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8');
+$card_email = array(
+    'subject' => sprintf(lang('Your %s gift card for our home services'), pg_money_placed('^^amount^^', $card_symbol)),
+    'body'    => implode("\n\n", array(
+        sprintf(lang('Someone thought of you: a %s gift card for our home services.'), pg_money_placed('^^amount^^', $card_symbol)),
+        lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
+        lang('Your code') . ': ^^code^^',
+        lang('Name the code in the notes when you book a visit, or enter it at the checkout for a care plan.'),
+    )),
+);
 $plan_products = array();
 foreach ($care_plans as $key => $p) {
     $product = array(
@@ -48,6 +64,7 @@ foreach ($care_plans as $key => $p) {
         'keywords'    => lang('care plan, maintenance, home, gift card, service'),
     );
     if (isset($p['renews'])) $product['recurring'] = array('period' => $p['renews']);
+    if (!empty($p['gift_card'])) $product['gift_card'] = $card_email;
     $plan_products[] = $product;
 }
 $sample_plan_title = $plan_products[0]['title'];
@@ -57,7 +74,7 @@ $catalog = array(
     'details' => array(
         lang('A care plan runs for a year from the order; book each of its visits on the days that suit you.'),
         lang('A plan renewed yearly is charged again each year until you cancel it under My Account.'),
-        lang('A gift card is sent by e-mail within one working day of the order, with its code, and is valid for a year.'),
+        lang('A gift card is sent by e-mail with its code as soon as the order is paid, and is valid for a year.'),
     ),
     'groups'  => array(
         'plans' => array(
@@ -332,7 +349,7 @@ $shop_widgets = array(
             ), $mail_style('margin:0 0 16px')),
             $mail_box(array(
                 $el('p', 'fw-semibold mb-1', lang('Title'), array(), array_merge(array('text' => lang('What happens next')), $mail_style('font-weight:600;margin:0 0 4px'))),
-                $mail_para(lang('A care plan runs for a year from today: book its first visit when it suits you and name the plan in the notes. A gift card comes to this address within one working day, with its code.'), 'mb-0', 'margin:0'),
+                $mail_para(lang('A care plan runs for a year from today: book its first visit when it suits you and name the plan in the notes. A gift card goes to its recipient by e-mail with its code as soon as the order is paid.'), 'mb-0', 'margin:0'),
             ), lang('Next Step')),
             $mail_button(lang('Book a Visit'), '{{page:book}}'),
             $mail_para(lang('Your order and its receipt are also on the order page:'), 'small mb-1', 'margin:0 0 4px;font-size:13px'),

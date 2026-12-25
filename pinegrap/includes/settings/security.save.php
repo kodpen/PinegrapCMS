@@ -198,6 +198,14 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         pg_captcha_settings_save($captcha_settings_post, USER_ID, $liveform);
     }
 
+    // Written only while the switch is offered: an unticked box and a missing
+    // one post the same nothing.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_existence.php');
+
+    if (pg_account_existence_offered()) {
+        pg_account_existence_save(post_value('account_existence_hidden') == 1);
+    }
+
     if ($audit_retention_post) {
         db("UPDATE config SET audit_log_retention_years = '" . (int) $audit_retention_input . "'");
     }

@@ -145,7 +145,7 @@ $shop_pages[] = $sh_listing_page('membership', lang('club-membership'), lang('Cl
     lang('Join the club for a season online: a vote at the annual meeting, member prices and the members\' area.'),
     lang('A volunteer club belongs to its members. Join for a season and have your say in how it is run.'),
     'membership_catalog', array(
-        lang('Your membership starts as soon as the order is paid; sign in with the address you bought it with.'),
+        lang('Your membership starts as soon as the order is paid. Bought while signed in, it opens the members\' area in your account; bought without an account, it opens with the member number we send you by e-mail.'),
         lang('A membership runs for a season: buy it again before it ends to keep your vote.'),
         lang('Playing for a team? Your subscription is separate: ask your coach.'),
     ), lang('membership, join, member, annual meeting, vote, price'));
@@ -497,7 +497,7 @@ $shop_widgets = array(
             ), $mail_style('margin:0 0 16px')),
             $mail_box(array(
                 $el('p', 'fw-semibold mb-1', lang('Title'), array(), array_merge(array('text' => lang('What happens next')), $mail_style('font-weight:600;margin:0 0 4px'))),
-                $mail_para(lang('Kit is sent within a few days. A season ticket is this order: show it at the gate. A membership starts once the payment is confirmed and opens the members\' area when you sign in with this address.'), 'mb-0', 'margin:0'),
+                $mail_para(lang('Kit is sent within a few days. A season ticket is this order: show it at the gate. A membership starts once the payment is confirmed: the members\' area opens in the account you bought it with, or with the member number we send you by e-mail.'), 'mb-0', 'margin:0'),
             ), lang('Next Step')),
             $mail_button(lang('View your order'), '{{page:order}}?order_id=^^__order_id^^'),
         )),

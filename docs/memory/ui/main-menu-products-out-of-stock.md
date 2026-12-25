@@ -5,7 +5,7 @@ module: product_list
 ---
 
 ## What does the Products row count?
-- The products the list's "All Out of Stock Products" view shows: its own condition (`products.out_of_stock = '1'`, set only for products that track stock), one row a product as the list counts them, variants included, none in the Recycle Bin.
+- The products the list's "All Out of Stock Products" view shows: its own condition (`pg_product_out_of_stock_where()`: out of stock and on sale), one row a product as the list counts them, variants included, none in the Recycle Bin.
 - A quiet count, never the red pill: the number in `--pg-fg-2` with a still dot in `--pg-warning-ink`, hover "{var:1} product(s) out of stock"; on the rail the dot alone on the tile's corner. Nothing at zero.
 - Drawn only inside the Products row's gate (`USER_MANAGE_ECOMMERCE`), the people `view_products.php` lets in.
 

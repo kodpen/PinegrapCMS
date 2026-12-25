@@ -122,9 +122,10 @@ function test_workspace_change_names_open()
 	$viewer = array('id' => 5);
 	$channel = array('id' => 8, 'kind' => 'public', 'created_by' => 5);
 
-	pg_assert_true(ws_change_decision_named($viewer, 'tax_zone', array(), $channel));
+	pg_assert_true(ws_change_decision_named($viewer, 'setting', array(), $channel), 'every visitor reads the site\'s settings');
+	pg_assert_false(ws_change_decision_named($viewer, 'setting', array(), null), 'no channel');
 
-	foreach (array('note', 'note_keep', 'note_group', 'table_row', 'flow_state', 'message_file', 'own_plan') as $type) {
+	foreach (array('note', 'note_keep', 'note_copy', 'note_group', 'table_row', 'flow_state', 'message_file', 'own_plan', 'memory', 'channel_note') as $type) {
 		pg_assert_false(ws_change_decision_named($viewer, $type, array('channel_id' => 9), $channel), $type);
 	}
 
@@ -230,7 +231,8 @@ function test_workspace_change_names_undo_as_the_decision()
 	pg_assert_same('Contact #3', ws_change_undo_name($contact, 'contact', 'delete', array(), array('first_name' => 'Ada', 'last_name' => 'Lovelace'), 3, '', true));
 
 	$undo = pg_test_function_source('ws_agent_change_undo');
-	pg_assert_contains("ws_change_decision_named(\$viewer, \$type, \$laid['record'], \$channel)", $undo);
+	pg_assert_contains("ws_change_decision_named(\$viewer, \$type, \$laid['record'], \$channel, array(", $undo);
+	pg_assert_same('Comment #6', ws_change_undo_name(array('label' => 'Comment', 'tag' => '', 'names' => array('message'), 'fields' => array()), 'comment', 'update', array(), array('message' => 'Hello'), 6, 'Hello', false), 'nor by its words');
 	pg_assert_contains('ws_change_undo_name(', $undo);
 	pg_assert_false(strpos($undo, 'ws_change_record_name(') !== false, 'never past the rule');
 }
@@ -302,8 +304,20 @@ function test_workspace_change_names_bulk_summary()
 	pg_assert_same(ws_ai_mk_summary($mail, 12), ws_bulk_summary($mail, 12, true));
 
 	$product = array('type' => 'product', 'field' => 'name', 'fields' => array('name'), 'value' => 'Cable') + $spec;
-	pg_assert_same(ws_bulk_summary($product, 12, true), ws_bulk_summary($product, 12), 'a named kind keeps its values');
-	pg_assert_contains('“Cable”', ws_bulk_summary($product, 12));
+	pg_assert_same(ws_bulk_summary($product, 12, true), ws_bulk_summary($product, 12, false, true), 'where the decision names the records');
+	pg_assert_contains('“Cable”', ws_bulk_summary($product, 12, false, true));
+	pg_assert_same($said(ws_change_field($types['product'], 'name')[2], $types['product']['label']), ws_bulk_summary($product, 12), 'and elsewhere the field alone');
+	pg_assert_same($said($company, $types['contact']['label']), ws_bulk_summary($spec, 12, false, true), 'a private kind never');
+
+	// Tasks and plan items, whose card is a card of work.
+	$task = array('type' => 'task', 'action' => 'update', 'rows' => array(array('id' => 4, 'fields' => array(array('name' => 'due_date', 'from' => '', 'to' => '2031-05-06'))), array('id' => 5, 'fields' => array(array('name' => 'due_date', 'from' => '', 'to' => '2031-05-06')))));
+	$due = ws_change_field($types['task'], 'due_date')[2];
+	pg_assert_contains($due . ': ', ws_bulk_summary($task, 2, false, true));
+	pg_assert_contains($due, ws_bulk_summary($task, 2));
+	pg_assert_false(strpos(ws_bulk_summary($task, 2), $due . ': ') !== false, 'the field alone');
+	pg_assert_same(array(4, 5), ws_bulk_record_ids($task, array()));
+	pg_assert_same(array(7, 8), ws_bulk_record_ids($product, array('ids' => array('7', 8, 8))));
+	pg_assert_same(array(), ws_bulk_record_ids(array('type' => 'task', 'action' => 'create', 'rows' => array(array('id' => 0))), array()));
 }
 
 // The card asks for the values and gives them to the readers of the values;
@@ -314,7 +328,7 @@ function test_workspace_change_names_bulk_card_and_decision()
 
 	pg_assert_contains('“Acme”', ws_bulk_present($row)['summary']);
 	pg_assert_contains("'record_label' => \$sees ? \$bulk['summary'] : ''", pg_test_function_source('ws_changes_map'));
-	pg_assert_contains("(int) \$state['total']),", pg_test_function_source('ws_bulk_finish'));
+	pg_assert_contains("(int) \$state['total'], false, \$named),", pg_test_function_source('ws_bulk_finish'));
 }
 
 // A user's change as a channel reads it: the address by its label alone, old
@@ -500,7 +514,7 @@ function test_workspace_change_names_settings_that_hold_an_address()
 
 		$bulk = array('type' => 'product', 'action' => 'update', 'operation' => 'set', 'field' => $name, 'fields' => array($name), 'value' => 'new.box@example.org',
 			'scope' => 'search', 'search' => 'Cable', 'only_empty' => '');
-		pg_assert_false(strpos(ws_bulk_summary($bulk, 12), 'example.') !== false, 'a bulk change of it neither');
+		pg_assert_false(strpos(ws_bulk_summary($bulk, 12, false, true), 'example.') !== false, 'a bulk change of it neither');
 		pg_assert_contains('new.box@example.org', ws_bulk_summary($bulk, 12, true), 'its card keeps the value for who reads values');
 	}
 
@@ -584,10 +598,10 @@ function test_workspace_change_names_every_kind_is_decided()
 {
 	$kinds = _workspace_change_names_kinds();
 	$lists = ws_change_decision_kinds();
-	$listed = array_merge($lists['named'], $lists['place'], $lists['own']);
+	$listed = array_merge(...array_values($lists));
 
 	pg_assert_true(count($kinds) > 80, 'the kinds are read');
-	pg_assert_same(array('named', 'place', 'own'), array_keys($lists));
+	pg_assert_same(array('named', 'site', 'team', 'open', 'shared', 'place', 'own'), array_keys($lists));
 
 	foreach ($kinds as $kind) {
 		pg_assert_true(in_array($kind, $listed, true), 'the kind ' . $kind . ' stands in a list of ws_change_decision_kinds()');
@@ -608,7 +622,7 @@ function test_workspace_change_names_a_kind_in_no_list_is_not_named()
 	pg_assert_same('', ws_change_decision_told('new_kind'));
 	pg_assert_false(ws_change_decision_named($viewer, 'new_kind', array('id' => 4, 'channel_id' => 8), $channel));
 	pg_assert_true(ws_change_decision_named($viewer, 'new_kind', array('id' => 4), array('id' => 8, 'kind' => 'assistant', 'created_by' => 5)));
-	pg_assert_false(ws_change_bulk_values_said('new_kind', array('name')));
+	pg_assert_false(ws_change_bulk_values_said('new_kind', array('name'), ws_change_decision_named($viewer, 'new_kind', null, $channel, array('ids' => array(4, 5)))));
 
 	foreach (array('create', 'update', 'delete') as $action) {
 		$body = ws_change_decision_text($types, 'new_kind', $action, $fields, array('name' => 'After'), ($action === 'create') ? null : array('id' => 4, 'name' => 'Before'), 4, array('ok' => true), '', ws_change_decision_named($viewer, 'new_kind', null, $channel))['body'];
@@ -659,7 +673,7 @@ function test_workspace_change_names_mail_answer()
 	}
 
 	// The other texts that are made of a change.
-	pg_assert_false(ws_change_bulk_values_said('mail_reply', array('text')));
+	pg_assert_false(ws_change_bulk_values_said('mail_reply', array('text'), ws_change_decision_named($viewer, 'mail_reply', null, $there, array('ids' => array(4711)))));
 	pg_assert_same(lang('E-mail answer'), ws_change_undo_name($types['mail_reply'], 'mail_reply', 'delete', array(), $kept, 4711, '', false), 'an undo gives no number');
 	pg_assert_same(lang('E-mail answer'), ws_change_decision_name($types['mail_reply'], 'mail_reply', '', 4711));
 	pg_assert_same('See ' . lang('E-mail answer') . '.', ws_kind_tags_said('See <#mail_reply:4711>.', $types), 'nor does its tag');
@@ -674,9 +688,9 @@ function test_workspace_change_names_mail_answer()
 function test_workspace_change_names_mail_answer_place()
 {
 	if (!function_exists('PgMailAnswerPlace\ws_change_decision_named')) {
-		$source = 'namespace PgMailAnswerPlace; function db_value($sql) { return (strpos($sql, "id = \'4711\'") !== false) ? 9 : 0; } function ws_channel($id) { return array(\'id\' => (int) $id); } ';
+		$source = 'namespace PgMailAnswerPlace; function db_value($sql) { return (strpos($sql, "id = \'4711\'") !== false) ? 9 : 0; } function ws_channel($id) { return array(\'id\' => (int) $id, \'kind\' => \'public\'); } ';
 
-		foreach (array('ws_ai_mk_channel', 'ws_change_decision_place', 'ws_change_decision_named', 'ws_change_decision_number_told') as $function) {
+		foreach (array('ws_ai_mk_channel', 'ws_change_places', 'ws_change_readers_open', 'ws_change_decision_named', 'ws_change_decision_number_told') as $function) {
 			$source .= pg_test_function_source($function) . "\n";
 		}
 

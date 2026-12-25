@@ -17,7 +17,8 @@ description: Panel team chat attachments open only for the conversation's sides 
 - `Cache-Control: private, no-store`, like an ERP document: no shared cache and no browser copy, so "Delete conversation" takes effect at once. Copies a CDN kept before the fix fall out within the week; nothing purges them.
 
 ## What about site (visitor) chat?
-- Not gated here: only `channel = 'backend'` rows count; a visitor conversation's files follow their folder as before.
+- Architect (2026-12-25): the same rule, whatever the folder allows. A file sent in a site chat or a connected conversation opens for the two sides of that chat: the visitor whose session or account owns it, the staff who may read or answer it, and role 0 (`workflow/decisions-made-product-376.md`).
+- Until that fix has landed the verdict counts only `channel = 'backend'` rows.
 
 ## How is it found?
 - One query with `@mysqli_query`: before the chat tables or the attachment column exist it fails and nothing is a chat attachment, so no readiness probe is needed in `get_file.php`.

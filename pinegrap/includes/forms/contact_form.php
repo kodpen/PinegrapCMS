@@ -1883,6 +1883,57 @@ function pg_contact_form_keep_unmoved($post, $opt_in, $states)
 }
 
 /**
+ * The columns of Edit Contact compared with what the form was drawn with;
+ * the opt-in status and the groups have fields of their own
+ * (pg_contact_form_was_fields()).
+ *
+ * @return array column => kind (includes/fn/form_opened_values.php)
+ */
+function pg_contact_form_opened_kinds()
+{
+    return array_fill_keys(array_merge(pg_contact_form_text_columns(), array(
+        'tax_number', 'tax_office', 'image', 'parasut_contact_id', 'affiliate_name', 'affiliate_code',
+    )), 'text') + array(
+        'expiration_date' => 'date',
+        'file_id' => 'number',
+        'affiliate_approved' => 'number',
+        'affiliate_commission_rate' => 'number',
+    );
+}
+
+/**
+ * The posted contact with every box nobody changed on the form filled with
+ * what is stored now: a member who moved house, or renewed, while Edit
+ * Contact was open got the old address and end date back. A form without
+ * opened_values stays as posted. Pure.
+ *
+ * @param array $post
+ * @param array $stored       the contacts row now
+ * @param bool  $affiliate_on the form draws the affiliate fields
+ * @return array
+ */
+function pg_contact_form_keep_unchanged($post, $stored, $affiliate_on)
+{
+    $values = pg_contact_form_columns($post, 0);
+    $values['parasut_contact_id'] = trim(pg_contact_form_posted($post, 'parasut_contact_id'));
+
+    if ($affiliate_on) {
+        $values += pg_contact_form_affiliate_columns($post, trim(pg_contact_form_posted($post, 'affiliate_code')));
+    }
+
+    // A picture is its file or its address, never one of each.
+    $untouched = pg_form_opened_untouched($post['opened_values'] ?? null, $values, pg_contact_form_opened_kinds(), array(array('file_id', 'image')));
+
+    foreach ($untouched as $column) {
+        if (array_key_exists($column, $stored)) {
+            $post[($column === 'image') ? 'image_url' : $column] = (string) $stored[$column];
+        }
+    }
+
+    return $post;
+}
+
+/**
  * Whether the opt-in switch of Edit Contact was moved: the posted position
  * differs from the one the form was drawn with (pg_contact_form_was_fields()).
  * Measured against the form, not against the row, which may have changed
