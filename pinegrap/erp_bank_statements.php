@@ -135,7 +135,7 @@ foreach ($statements as $row) {
 }
 
 if ($output_rows === '') {
-    $output_rows = '<tr data-pg-sort-fixed><td colspan="5" class="text-center fg-secondary py-7">' . lang('No statement taken in yet.') . '</td></tr>';
+    $output_rows = pg_table_empty_row(5, lang('No statement taken in yet.'));
 }
 
 echo

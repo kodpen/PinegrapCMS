@@ -122,7 +122,7 @@ foreach ($cheques as $row) {
 }
 
 if ($output_rows === '') {
-    $output_rows = '<tr data-pg-sort-fixed><td colspan="6" class="text-center fg-secondary py-7">' . lang('No cheque or note here.') . '</td></tr>';
+    $output_rows = pg_table_empty_row(6, lang('No cheque or note here.'));
 }
 
 // The two filters: each keeps the other and the search, as the search form keeps both.
