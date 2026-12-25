@@ -227,3 +227,17 @@ function test_privacy_copied_entries_run_before_what_finds_them()
 		pg_assert_true(function_exists('_pg_privacy_erase_apply_' . $key), $key . ' is written row by row');
 	}
 }
+
+// The answer to an erasure request tells the person which records of theirs
+// are kept; a cleaned copy of a text is not one of them.
+function test_privacy_copied_texts_stay_out_of_the_answer()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
+	$tables = array('orders' => array('action' => 'anonymise', 'rows' => 2));
+
+	foreach (array('site_log', 'product_audit', 'import_reports', 'erp_bank_ledger', 'erp_bank_cash') as $key) {
+		$tables[$key] = array('action' => 'anonymise', 'rows' => 1);
+	}
+
+	pg_assert_same(array(pg_privacy_erase_labels()['orders'] => 2), pg_privacy_request_gather_lists('erase', array('tables' => $tables))['kept'], 'the orders alone');
+}
