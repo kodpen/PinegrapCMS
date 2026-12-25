@@ -38,13 +38,19 @@ function test_not_found_log_list_filters_and_address()
 	pg_assert_same(array('who' => 'visitors', 'q' => '/a b'), pg_not_found_log_list_filters(array('who' => 'visitors', 'q' => ' /a b ')), 'both kept');
 	pg_assert_same(array('who' => '', 'q' => ''), pg_not_found_log_list_filters(array('who' => array('visitors'), 'q' => array('x'))), 'a list counts as not given');
 	pg_assert_same(array('who' => '', 'q' => ''), pg_not_found_log_list_filters(array('who' => 'nobody')), 'nor a choice the screen does not offer');
+}
 
-	if (!defined('SOFTWARE_DIRECTORY')) {
-		define('SOFTWARE_DIRECTORY', 'pinegrap');
-	}
+// In a process of its own: SOFTWARE_DIRECTORY defined here would decide what
+// the tests after this one expect of it.
+function test_not_found_log_list_address_carries_the_filters()
+{
+	$code = 'define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . '); define("PATH", "/"); define("SOFTWARE_DIRECTORY", "pinegrap");'
+		. ' require PG_FUNCTIONS_DIR . "/includes/fn/not_found_log_list.php";'
+		. ' echo pg_not_found_log_list_url(array("who" => "", "q" => "")), "\n", pg_not_found_log_list_url(array("who" => "crawlers", "q" => "/wp-"));';
 
-	pg_assert_same('view_not_found_log.php', basename(pg_not_found_log_list_url(array('who' => '', 'q' => ''))), 'the bare address');
-	pg_assert_contains('/view_not_found_log.php?who=crawlers&q=%2Fwp-', pg_not_found_log_list_url(array('who' => 'crawlers', 'q' => '/wp-')), 'the filtered one');
+	exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' 2>&1', $lines);
+
+	pg_assert_same(array('/pinegrap/view_not_found_log.php', '/pinegrap/view_not_found_log.php?who=crawlers&q=%2Fwp-'), $lines, 'the bare address, and the filtered one');
 }
 
 function test_not_found_log_condition_binds_what_is_searched()
