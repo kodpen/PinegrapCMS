@@ -3440,6 +3440,7 @@
     "The buyer is registered for e-invoice but Parasut returned no address to send it to.": "Alıcı e-fatura mükellefi ancak Paraşüt gönderilecek bir adres döndürmedi.",
     "The buyer is signed in": "Alıcı oturum açmış",
     "The buyer is told by e-mail.": "Alıcıya e-postayla bildirilir.",
+    "The buyer paid at the counter, but the payment is not recorded yet. No reminder and no late payment fee goes out for this invoice.": "Alıcı ödemeyi kasada yaptı ama tahsilat henüz kaydedilmedi. Bu fatura için hatırlatma gönderilmez, vade farkı işlemez.",
     "The buyer pays part of the VAT to the tax office: pick the withholding code on each line it applies to.": "KDV'nin bir kısmını alıcı vergi dairesine öder: tevkifat kodunu uygulandığı her satırda seçin.",
     "The buyer rejected the e-Invoice.": "Alıcı e-Faturayı reddetti.",
     "The buyer was not asked, and the risk is the shop's. It acts only while the cookie notice is off.": "Alıcıya sorulmadı ve risk mağazanındır. Yalnızca çerez bildirimi kapalıyken etkilidir.",

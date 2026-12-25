@@ -36,6 +36,9 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+// pg_order_is_counter_sale().
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale.php');
+
 // true in config.php: an overdue sales invoice announced for the first time
 // also opens a Workspace collection follow-up (erp_overdue_followups()).
 if (!defined('ERP_OVERDUE_FOLLOWUP')) {
@@ -342,6 +345,8 @@ function erp_overdue_notify_candidates($now = 0, $account_id = 0)
             $rows[] = $row;
         }
     }
+
+    $rows = erp_overdue_without_counter_paid($rows, erp_overdue_orders($rows));
 
     if (!$rows) {
         return erp_overdue_notify_sort(array(), array());
@@ -945,7 +950,8 @@ function erp_overdue_notify_customers($rows, $now)
  * them. None on a site without orders.paid_at.
  *
  * @param array $rows  documents with order_id
- * @return array  orders rows: id, paid_at, gift_card_short when it exists
+ * @return array  orders rows: id, paid_at, type and gift_card_short when they
+ *                exist
  */
 function erp_overdue_orders($rows)
 {
@@ -955,7 +961,7 @@ function erp_overdue_orders($rows)
         return array();
     }
 
-    return (array) db_items("SELECT id, paid_at" . (pg_schema_has('orders', 'gift_card_short') ? ", gift_card_short" : "") . "
+    return (array) db_items("SELECT id, paid_at" . (pg_schema_has('orders', 'type') ? ", type" : "") . (pg_schema_has('orders', 'gift_card_short') ? ", gift_card_short" : "") . "
         FROM orders WHERE id IN (" . implode(',', $ids) . ")");
 }
 
@@ -983,6 +989,39 @@ function erp_overdue_unpaid_documents($rows, $orders)
 
     return array_values(array_filter((array) $rows, function ($row) use ($paid) {
         return !isset($paid[(int) ($row['order_id'] ?? 0)]);
+    }));
+}
+
+/**
+ * The documents without those of counter sales paid at the till
+ * (erp_overdue_unpaid_documents() asked of the counter sales alone): nobody
+ * has anything to collect there, only to record. The invoice of a web order
+ * that is paid stays, as its receipt is announced to the store like any
+ * other. Pure.
+ *
+ * @param array $rows    documents with order_id
+ * @param array $orders  erp_overdue_orders()
+ * @return array  the rows, in their order
+ */
+function erp_overdue_without_counter_paid($rows, $orders)
+{
+    return erp_overdue_unpaid_documents($rows, array_filter((array) $orders, 'pg_order_is_counter_sale'));
+}
+
+/**
+ * The open sales invoices of counter sales paid at the till whose money is
+ * not recorded yet: "Counter payments to record". Pure.
+ *
+ * @param array $rows    erp_aging_invoices() rows
+ * @param array $orders  erp_overdue_orders()
+ * @return array  the rows, in their order
+ */
+function erp_counter_payments_to_record($rows, $orders)
+{
+    $rest = array_column(erp_overdue_without_counter_paid($rows, $orders), 'id', 'id');
+
+    return array_values(array_filter((array) $rows, function ($row) use ($rest) {
+        return ((string) ($row['direction'] ?? '') === 'sales') && !isset($rest[$row['id']]);
     }));
 }
 
@@ -1272,6 +1311,7 @@ function erp_overdue_phase_with_money($phase, $invoice_id, $candidates)
  *                'pending' (in the next digest), 'pending_second', 'covered'
  *                (would be, but the money on the account covers it), 'on_road'
  *                (its order is paid at the door and still on its way),
+ *                'counter_paid' (paid at the till, its money to be recorded),
  *                'announced' (nothing more will be said); plus threshold, days, the four
  *                stamps and the account's customer-mail choice
  */
@@ -1295,6 +1335,13 @@ function erp_overdue_invoice_state($invoice, $now = 0)
     // invoice issued but owing nothing; a cheque dated after today leaves it
     // paid but still owing today.
     if (!erp_overdue_is_claim($invoice, erp_overdue_open_today((int) ($invoice['id'] ?? 0), date('Y-m-d', $now)))) {
+        return $state;
+    }
+
+    // Said with the reminders off too: the payment is to be recorded.
+    if (!erp_overdue_without_counter_paid(array($invoice), erp_overdue_orders(array($invoice)))) {
+        $state['phase'] = 'counter_paid';
+
         return $state;
     }
 

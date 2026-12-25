@@ -199,6 +199,7 @@ $filter_names = array(
     'overdue' => lang('Overdue'),
     'due_week' => lang('Due this week'),
     'open' => lang('Open'),
+    'counter_paid' => lang('Counter payments to record'),
 ) + (pg_cod_event_on() ? array('on_road' => lang('Paid on delivery, on the road')) : array());
 // Each filter is one value; one sent as an array (?filter[]=x) counts as not
 // given: it wrote "Array to string conversion" into the log.
@@ -227,6 +228,10 @@ if ($filter !== '') {
         'due_within' => ($filter === 'due_week') ? 7 : 0,
         'bucket' => $filter_bucket,
     ));
+
+    if ($filter === 'counter_paid') {
+        $aged = erp_counter_payments_to_record($aged, erp_overdue_orders($aged));
+    }
 
     $ids = array();
     foreach ($aged as $aged_row) {

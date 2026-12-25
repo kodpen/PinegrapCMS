@@ -73,11 +73,13 @@ function test_local_sale_payment_unrecorded_when_the_invoice_failed()
 // at once. They say whether it is paid now or collected later.
 function test_local_sale_payment_choices_without_the_cash_right()
 {
-	pg_assert_same(array('cash', 'later'), array_keys(local_sale_pay_choices(true, false, false)), 'paid now or collected later');
-	pg_assert_same(array('cash', 'later'), array_keys(local_sale_pay_choices(true, false, true)), 'a till changes nothing for them');
-	pg_assert_same(array('cash', 'card', 'transfer', 'later'), array_keys(local_sale_pay_choices(true, true, true)), 'with the right as before');
-	pg_assert_same(array(), local_sale_pay_choices(true, true, false), 'with the right and no till as before');
-	pg_assert_same(array(), local_sale_pay_choices(false, false, false), 'the ERP off as before');
+	pg_assert_same(array('cash', 'later'), array_keys(local_sale_pay_choices(true, false)), 'paid now or collected later');
+	pg_assert_same(array('cash', 'card', 'transfer', 'later'), array_keys(local_sale_pay_choices(true, true)), 'with the right and a till as before');
+	pg_assert_same(array(), local_sale_pay_choices(false, false), 'the ERP off as before');
+
+	// A shop with no till set up records no money either.
+	$sale = pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/local_sale.php');
+	pg_assert_contains('return local_sale_can_cash($user) && (local_sale_tills() !== array());', $sale, 'the right and a till');
 
 	$without = local_sale_method_labels(false);
 	pg_assert_same('Paid now', $without['cash'], 'the money taken is not called cash');
@@ -89,7 +91,7 @@ function test_local_sale_payment_choices_without_the_cash_right()
 // paying remembered from before the right was taken away.
 function test_local_sale_payment_starts_paid_now_without_the_cash_right()
 {
-	$choices = local_sale_pay_choices(true, false, false);
+	$choices = local_sale_pay_choices(true, false);
 
 	foreach (array('', 'cash', 'card', 'cheque', 'later', 'split') as $remembered) {
 		pg_assert_same('cash', local_sale_start_method($remembered, false), 'remembered: ' . $remembered);
@@ -114,4 +116,22 @@ function test_local_sale_payment_later_is_weighed_for_everybody()
 
 	$order = pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/local_order.php');
 	pg_assert_contains("'access_waits_payment' => \$erp && ((int) \$totals['gross'] > 0) && in_array(pg_local_order_pay_method(\$input['pay_method'] ?? 'cash'), array('later', 'split'), true),", $order, 'the access waits by the way of paying alone');
+}
+
+// Every sale paid in full keeps the moment, whether a receipt follows or not:
+// the reminders and the late fee ask the order, not who sold it.
+function test_local_sale_payment_paid_now_is_stamped()
+{
+	foreach (array('cash', 'card', 'transfer', 'cheque', 'other') as $method) {
+		pg_assert_true(pg_local_order_paid_now(true, $method, 1500), $method);
+	}
+
+	pg_assert_false(pg_local_order_paid_now(true, 'later', 1500), 'collected later');
+	pg_assert_false(pg_local_order_paid_now(true, 'split', 1500), 'a split');
+	pg_assert_false(pg_local_order_paid_now(true, 'cash', 0), 'nothing to pay, as on the site');
+	pg_assert_false(pg_local_order_paid_now(false, 'cash', 1500), 'the ERP off');
+
+	$order = pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/local_order.php');
+	$stamp = strpos($order, "\" . \$sql_paid . \"");
+	pg_assert_true(($stamp !== false) && ($stamp < strpos($order, "pg_announce('order.created'")), 'written before the sale is announced');
 }

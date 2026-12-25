@@ -944,6 +944,9 @@ if (($reminder['phase'] !== 'off') || ($reminder['notified_at'] > 0) || ($remind
         case 'on_road':
             $reminder_lines[] = lang('The order is paid on delivery and is not delivered yet, so this invoice is not overdue and no reminder goes out.');
             break;
+        case 'counter_paid':
+            $reminder_lines[] = lang('The buyer paid at the counter, but the payment is not recorded yet. No reminder and no late payment fee goes out for this invoice.');
+            break;
         case 'below':
             $reminder_lines[] = lang(array('string' => '{var:1} day(s) overdue; the reminder threshold for this account is {var:2} days. It will be announced once it passes.', 'vars' => array($reminder['days'], $reminder['threshold'])));
             break;
@@ -988,7 +991,7 @@ if (($reminder['phase'] !== 'off') || ($reminder['notified_at'] > 0) || ($remind
 
     if ($reminder['customer_notified_at'] > 0) {
         $reminder_lines[] = lang(array('string' => 'The customer was e-mailed on {var:1}.', 'vars' => $date_stamp($reminder['customer_notified_at'])));
-    } elseif (defined('ERP_OVERDUE_NOTIFY_CUSTOMER') && ERP_OVERDUE_NOTIFY_CUSTOMER && ($reminder['phase'] !== 'off')) {
+    } elseif (defined('ERP_OVERDUE_NOTIFY_CUSTOMER') && ERP_OVERDUE_NOTIFY_CUSTOMER && !in_array($reminder['phase'], array('off', 'counter_paid'), true)) {
         if (!$reminder['customer_wanted']) {
             $reminder_lines[] = lang('This account does not receive reminder e-mails.');
         } elseif ($reminder['customer_address'] === '') {
@@ -1009,7 +1012,7 @@ if (($reminder['phase'] !== 'off') || ($reminder['notified_at'] > 0) || ($remind
 
     // A snooze is offered while the reminders have anything left to say: up
     // to and including the second announcement.
-    $can_snooze = !$erp_readonly && ($reminder['phase'] !== 'off') && (($reminder['second_notified_at'] === 0) || ($reminder['phase'] === 'snoozed'));
+    $can_snooze = !$erp_readonly && !in_array($reminder['phase'], array('off', 'counter_paid'), true) && (($reminder['second_notified_at'] === 0) || ($reminder['phase'] === 'snoozed'));
 
     $output_snooze = '';
 

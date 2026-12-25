@@ -205,6 +205,19 @@ function test_order_unmark_paid_leaves_the_others_alone()
 	}
 }
 
+// A counter sale paid at the till by a cheque that bounces is owed again: its
+// buyer is reminded as before orders.paid_at was written for it.
+function test_order_unmark_paid_counter_sale()
+{
+	order_unmark_paid_test_check('
+		function pg_order_paid_mail_counter_undone($order_id, $set = null) { return true; }
+		$pdo->exec("UPDATE orders SET type = \'local\', payment_method = \'\', order_date = 1000");
+		$out["named"] = array_column(erp_txn_orders_to_wait(71), "id");
+		erp_txn_unsettle_all(71, 1);
+		$out["after"] = array(invoice_status(), paid_at());
+	', array('named' => array(9), 'after' => array('partially_paid', 0)), 'a counter sale');
+}
+
 function test_order_unmark_paid_status_rule()
 {
 	pg_assert_same('issued', erp_invoice_paid_status(0, 100));

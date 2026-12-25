@@ -59,13 +59,14 @@ function pg_transfer_cancel_may_touch($order_date, $limit)
 
 /**
  * The first payment the store recorded. A marketplace import writes the order
- * date as paid_at, so an old order of one says nothing about the store. Pure.
+ * date as paid_at, and a counter sale paid at the till the moment of the sale,
+ * so neither says that the store records its bank transfers. Pure.
  *
  * @return string
  */
 function pg_transfer_cancel_first_payment_sql()
 {
-    return "SELECT MIN(orders.paid_at) FROM orders WHERE (orders.paid_at > 0) AND (COALESCE(orders.type, '') != 'marketplace')";
+    return "SELECT MIN(orders.paid_at) FROM orders WHERE (orders.paid_at > 0) AND (COALESCE(orders.type, '') NOT IN ('marketplace', 'local'))";
 }
 
 /**

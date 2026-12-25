@@ -242,7 +242,8 @@ function test_transfer_cancel_limit_leaves_old_orders_alone()
 
 // Orders 1 (2015, unpaid), 2 (a marketplace order, its paid_at is its order
 // date), 3 (unpaid, new), 4 (the first recorded payment), 5 and 6 (of 2016
-// and 2017, cancelled by the job), 7 (of 2016, cancelled by hand).
+// and 2017, cancelled by the job), 7 (of 2016, cancelled by hand),
+// 8 (a counter sale paid at the till).
 function transfer_cancel_limit_test_orders()
 {
 	$pdo = new PDO('sqlite::memory:');
@@ -257,7 +258,8 @@ function transfer_cancel_limit_test_orders()
 		(4, 104, NULL, 'Credit/Debit Card', 1770000000, 'complete', 1770000000, 0, 9900, ''),
 		(5, 105, '', 'Offline Payment', 0, 'cancelled', 1460000000, 0, 9900, 'Cancelled automatically: bank transfer not received within 7 days.'),
 		(6, 106, '', 'Offline Payment', 0, 'cancelled', 1490000000, 0, 9900, 'Otomatik iptal: havale 14 gün içinde alınmadı.'),
-		(7, 107, '', 'Offline Payment', 0, 'cancelled', 1470000000, 0, 9900, 'The customer asked for it')");
+		(7, 107, '', 'Offline Payment', 0, 'cancelled', 1470000000, 0, 9900, 'The customer asked for it'),
+		(8, 108, 'local', '', 1760000000, 'complete', 1760000000, 0, 9900, '')");
 
 	return $pdo;
 }
@@ -269,7 +271,7 @@ function test_transfer_cancel_limit_is_the_first_recorded_payment()
 	pg_assert_same(1800000000, pg_transfer_cancel_limit_pick('0', 1800000000));
 
 	if (extension_loaded('pdo_sqlite')) {
-		pg_assert_same(1770000000, (int) transfer_cancel_limit_test_orders()->query(pg_transfer_cancel_first_payment_sql())->fetchColumn(), 'a marketplace order, written with its own date, does not count');
+		pg_assert_same(1770000000, (int) transfer_cancel_limit_test_orders()->query(pg_transfer_cancel_first_payment_sql())->fetchColumn(), 'a marketplace order, written with its own date, does not count, nor does a counter sale paid at the till');
 	}
 }
 

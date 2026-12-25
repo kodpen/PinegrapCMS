@@ -383,8 +383,9 @@ function erp_invoice_refresh_paid($invoice_id)
             pg_order_mark_paid($order_id, 0);
         }
 
-        // A counter sale has no payment method and its paid_at stays 0: the
-        // receipt that closes its own invoice is the payment it waited for.
+        // A counter sale has no payment method; one left owed keeps paid_at 0,
+        // and the receipt that closes its own invoice is the payment it
+        // waited for.
         if (((string) $invoice['status'] !== 'paid') && is_array($order_row) && pg_order_is_counter_sale($order_row)) {
             pg_order_paid_access_open($order_id);
             pg_order_paid_mail($order_id);
@@ -426,7 +427,7 @@ function erp_txn_orders_to_wait($account_txn_id)
         INNER JOIN orders o ON i.order_id = o.id
         WHERE s.account_txn_id = '" . (int) $account_txn_id . "'
           AND i.status = 'paid'
-          AND ((o.payment_method = 'Offline Payment') OR (" . pg_order_card_by_hand_sql('o') . " AND (o.paid_at > o.order_date)))
+          AND ((o.payment_method = 'Offline Payment') OR (" . pg_order_card_by_hand_sql('o') . " AND (o.paid_at > o.order_date)) OR (o.type = 'local'))
           AND o.paid_at > 0
           AND o.status IN ('complete', 'exported')
         ORDER BY s.id ASC") as $row) {

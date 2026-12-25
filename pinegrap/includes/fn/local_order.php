@@ -637,6 +637,23 @@ function pg_local_order_pay_method($raw)
 }
 
 /**
+ * Whether a counter sale is paid in full as it completes, so that its order
+ * keeps the moment in orders.paid_at. Only with the ERP on, whose reminders
+ * and late fee ask for it; whether a receipt is written is not known yet and
+ * makes no difference. "Collect later", a split and a sale of nothing keep
+ * none. Pure.
+ *
+ * @param bool   $erp        local_sale_erp_on()
+ * @param string $pay_method pg_local_order_pay_method()
+ * @param int    $total      minor units
+ * @return bool
+ */
+function pg_local_order_paid_now($erp, $pay_method, $total)
+{
+    return $erp && ((int) $total > 0) && !in_array((string) $pay_method, array('later', 'split'), true);
+}
+
+/**
  * What a completed sale says when its invoice failed: the receipts are
  * written against the invoice, so money taken now was recorded in no till,
  * and issuing the invoice later records none either. '' when no money was
@@ -928,6 +945,9 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
 
     $sql_account = waf_table_has_column('orders', 'erp_account_id') ? "erp_account_id = '" . (int) $account_id . "'," : '';
 
+    $sql_paid = (pg_schema_has('orders', 'paid_at') && pg_local_order_paid_now($erp, pg_local_order_pay_method($input['pay_method'] ?? 'cash'), (int) $totals['gross']))
+        ? "paid_at = '" . $now . "'," : '';
+
     // The buyer's name on the order, so the order list, its name filter and
     // search find the sale: the picked contact's card, else the picked
     // account's title as the company. A walk-in sale keeps no name. The
@@ -948,6 +968,7 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
             billing_company = '" . e($billing['company']) . "',
             billing_phone_number = '" . e(pg_counter_sale_phone($customer)) . "',
             order_date = '" . $now . "',
+            " . $sql_paid . "
             last_modified_timestamp = '" . $now . "',
             ip_address = IFNULL(INET_ATON('" . escape(pg_auth_request_address()) . "'), 0)
         WHERE id = '" . $order_id . "'");
