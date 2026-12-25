@@ -10,14 +10,14 @@ module: feedback_sends
 - First, a queued row due more than 30 days ago is cancelled: its link can no longer be answered.
 
 ## What is checked before a send?
-- `pg_feedback_send_due()`: survey switched off or archived; `pg_feedback_record_verdict()` 'cancel' (booking not `done`, ticket `void`, order `cancelled` or its review request made in the last 30 days, conversation not `closed`: a customer's new mail reopens it; record gone); `pg_feedback_fatigue()` (any survey in 30 days, "Don't ask me again", a staff address by `pg_privacy_rule_is_staff()`); `pg_feedback_consent_refusal()`. Any of these: status 3.
+- `pg_feedback_send_due()`: survey switched off or archived; `pg_feedback_record_verdict()` 'cancel' (booking not `done`, ticket `void`, order `cancelled` or its review request made in the last 30 days, conversation not `closed`: a customer's new mail reopens it; record gone); `pg_feedback_fatigue()` (any survey in 30 days, "Don't ask me again", a staff address); `pg_feedback_consent_refusal()`; a disabled account (`pg_feedback_person_disabled()`). Any of these: status 3.
 - A form survey with a field waits ('wait') until the field holds the chosen value, looked at every 6 hours, at most 90 days after the submission, then cancelled.
 - Then claimed (status 1, `sent_at`) by a conditional UPDATE; a failed send sets 3. Sends, reminders run under the cron_runs lock `job_feedback_send`, so two ticks never ask anyone twice.
 - The listed test addresses have no setting yet: the `test` list is empty.
 
 ## And the reminder?
 - Once, 3 days after the send, not answered, no "Don't ask me again" on the row, link still valid (`pg_feedback_reminder_due()`); `reminded_at` claimed first.
-- Then looked at again: a stop on any of the person's rows, a bounced or complained address, or a commercial survey's consent withdrawn holds it back (the reminder went to all of them before #13692), and the record's verdict as at the send (`pg_feedback_record_verdict()` other than send, #15000).
+- Then looked at again: a stop on any of the person's rows, a bounced or complained address, or a commercial survey's consent withdrawn or a disabled account holds it back (#13692), and the record's verdict as at the send (#15000).
 - A WhatsApp survey whose template cannot be sent keeps its reminders waiting too (`pg_feedback_due_channel_sql()` on the reminder page, #15000).
 
 ## Which consent?
