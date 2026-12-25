@@ -524,7 +524,7 @@
 - measure-unchanged-stays-stored.md: A weight or size box nobody changed keeps the stored pounds and inches to the last place on a metric site; how the product screen, the quick edits and the containers tell an unchanged box
 - measure-units-helpers.md: includes/fn/measure_units.php, the shared weight and size helpers: the site's Units reader, the typed decimal reader, the lb/in to kg/cm conversion and the unit label; who calls them
 - measure-units-shipping-tests-hunt.md: Tests hunt of measure_units.php, site_time_sql.php and shipping_methods.php: what the edge-case tests cover, the window-end fault fixed, what read clean, what was left
-- membership-by-member-number.md: A membership is activated through the address on file (link, confirm_membership.php, membership_activations, staff's answer); a verified account links one by member number
+- membership-by-member-number.md: A membership is activated through the address on file (link, confirm_membership.php, membership_activations, staff's answer); a verified account links one by member number, and which end date it gets
 - membership-expired-activation.md: An expired membership is still activated; the confirmation screen and the staff notice say it ended (pg_membership_ended(), the rule shared with the contact's Ended pill) [decision: decisions-made-product-297.md]
 - membership-one-year-hunt.md: Bug hunt over one year of a membership on a moved clock (#18484): what an ended member is told, from which day a returning member's new days count, what read clean and what was left [decision: here]
 - memberships-hunt.md: Memberships bug hunt (#15167): cron fatal, signed-out confirmation, Ended pill, staff notice subject, binned warning page; what read clean and what was left [decision: here]
@@ -612,7 +612,7 @@
 - order-completion-mails-language.md: The language of the e-mails an order's completion, a counter sale and a form send to the customer (receipt, gift card, product page, tickets, reward, form copy); where it is held
 - order-completion-own-address.md: Which recipients an order completed with auto-registration saves into the account's address book, and why a guest's present under the own recipient ("myself") is left out
 - order-completion-shipping-less.md: The recipient that gives up the shipping's minor units is lowered by a compare-and-set in the checkout and on a payment callback, so a return and a message lower it once
-- order-completion-stock-and-spots.md: What a completed order or local sale does to stock and event spots: fresh stock read, the hold released with the take, the out_of_stock flag, what is announced [decision: here]
+- order-completion-stock-and-spots.md: What a completed order or local sale does to stock and event spots: the take, the hold released with the take, the out_of_stock flag, what is announced [decision: here]
 - order-completion.md: pg_order_complete() (#2638, every stage since #2972): the session-free completion of an incomplete order, the once-only lock, its context, what it writes in order
 - order-currency-base-sums.md: Which sums over orders stay in the base currency (orders list, reports, dashboard, API, Mailchimp) and how each converts a market order's amounts
 - order-currency-screens.md: How an order's screens, e-mails, list and API print the currency the order is kept in
@@ -656,6 +656,7 @@
 - order-preview-later-recipient-shipping.md: The classic Order Preview shows and counts the shipping of a recipient whose lines all start later, as submit_order.php charges it
 - order-preview-receipt-hunt.md: Bug hunt of the customer's order preview and receipt after the reverse-charge note (2026-12-05, PR #13585): four faults fixed, what read clean, what was left
 - order-preview-receipt-warnings.md: Why the built-in Order Preview and Order Receipt layouts write no PHP warnings on an empty cart, an order without shipping, items that are not shipped or a receipt page without its settings row
+- order-preview-shipping-asked-again.md: Purchase Now on the order preview checks each recipient's arrival day and shipping method again before any payment starts (#19297): when it runs, when it does not, what the buyer reads
 - order-preview-step-links-and-installments.md: Order Preview without earlier checkout step pages in the session (pg_op_step_page_id/url, no Change link) and the Iyzipay installment table shared with Express Order (#4019)
 - order-receipt-email-drawing.md: The receipt e-mail draws the order it is sent for (PR #12964); phone labels and empty form answers left out; symbol, method, country, shipping and city lines
 - order-receipt-empty-subject.md: An order receipt's e-mail subject left empty: what the row keeps, which words the customer gets and in which language, how a built-in text stored earlier is read (#19778)
@@ -803,6 +804,7 @@
 - pick-pack-shelf-address.md: Shelf address (product_bins): the "Shelf" box on the stock card, Modify Selected's "Shelf address", shelf import columns, shelf in POST /products/{id}/inventory
 - pick-pack-short-count.md: Short pick's count fix (#11346): drawer switch asks the shelf figure, the location gets max(0, shelf − units held by unsent orders), the count movement note, the held query [decision: here]
 - pick-pack-short.md: Short picks (PP5, #11259): the "Short…" drawer, the count fix (pick-pack-short-count.md), Finish the pack, pack_short alert, order.pack_short, the Packing dashboard card
+- pick-pack-slip.md: The packing slip for a "Packing only" user: which address's slip prints, what the paper leaves out for that right, where Print Packing Slip stands on Pack and on a wave's Addresses [decision: here]
 - pick-pack-tables.md: Pick and pack's four tables and their keys, the reserved `lines` column, what an order's deletion removes, the "Packing only" right user.manage_packing [decision: decisions-made-product-211.md]
 - pick-pack-waves.md: Orders › Pick waves (view_pick_waves.php, pick_wave.php, print_pick_list.php): access, waiting addresses, Make a wave, ticks on a phone, close, delete, leavers, the order code
 - pick-pack.md: Pick and pack start file: shelf address, Orders › Pick waves, Orders › Pack barcode check, label on a checked pack, Short…, Packing card, API; K1-K16 with PRs [decision: decisions-made-product-90.md]
@@ -811,9 +813,10 @@
 - practice-two-months-hunt.md: Bug hunt of a small physiotherapy and dental practice's two months (2026-12-24): intake form, one address for a family, reminders, an ill practitioner, recall, a patient's data; fixed, clean, left
 - preorder-classic-pages.md: The pre-order note on the classic shop pages, catalog to receipt and order page (#20020): where it stands, preorder_label in a layout file, the chosen variant, the converter, the mails
 - preorder-file-opens-on-its-day.md: When a file bought as a pre-order (e-book, audio, software: private folder access) opens, from which day its days of access count, what the buyer reads before it, and the one mail on the day [decision: decisions-made-schema-93.md]
-- preorder-limit.md: "How many may be pre-ordered" (products.preorder_limit): what counts as sold on pre-order, how the last piece goes to one buyer, who asks how many are left, what a full one says [decision: here]
+- preorder-limit.md: "How many may be pre-ordered" (products.preorder_limit): what counts as sold (unpaid and unsent orders too), how the last piece goes to one buyer, who asks what is left [decision: here]
 - preorder-said-everywhere.md: Where sold out and a running pre-order are said besides the shop widgets: the shipped cards' stock note, the page's Product block and feed, Edit Product's head, the dashboard's To ship
 - price-history-hunt.md: Price history bug hunts (2026-12-11, 2026-12-18): legacy pages print the reference, rows of another currency, the recorder after a failed chunk, the supplier source; what read clean, what was left
+- prices-with-tax-cart.md: "Prices include tax" (plan shop-prices-with-tax) in the cart and the checkout: tax said, not added; the price of a buyer who pays none; the order's mark; who still reads it as before
 - prices-with-tax-rule.md: "Prices include tax" (plan shop-prices-with-tax), the rule in code: which function works the tax out of a price, says what an order's tax adds to its total, gives a line without its tax
 - print-order-header-facts.md: The printed order (print_order.php) carries the order screen's tax number, on-account, unpaid and cancelled state, order codes, installments and gift cards
 - print-order-id.md: print_order.php reads every order query with the one id it checked ($id from $_REQUEST, whole number), never $_GET['id'] again
@@ -871,6 +874,7 @@
 - product-group-edit-checks.md: Edit Product Group, Duplicate Product Group and Featured and New Items (PR #5551): the Recycle Bin left out of status changes and lists, the parent checked on the server, the duplicate form cleared
 - product-group-open-parent.md: No product group opens under a parent that is gone or in the Recycle Bin (New product, import, template); upgrade step 11.0.347 moves the lost ones of older sites under the root [decision: decisions-made-product-292.md]
 - product-group-opened-earlier.md: Edit Product Group and the groups and pictures of Edit Product saved from a tab opened earlier keep what was changed meanwhile; a group moved in both places is asked about (#19495)
+- product-group-pictures.md: A product group's pictures from the Workspace (product_group images) and the API (images on product_groups.create and update) - cover and the rest, refusals before the write (PR #20301)
 - product-group-status-switch.md: update_product_group_status() and its doors (Edit Product Group, variant set, Workspace, API, Catalog Manager Publish/Unpublish of a group): cascade, SEO stale mark, tag cloud, marketplace send
 - product-groups-hunt.md: Bug hunt of the product group screens (2026-12-06, PR #13919): add, edit, duplicate, status switch, list, get_product_group_for_product; four faults fixed, what read clean
 - product-hs-code-import.md: Import Products and an HS code a spreadsheet rewrote (0901.21 as 901.21, issue #16416): the stored code is kept, a new short code is refused, the general rule is not tightened [decision: here]
@@ -964,6 +968,7 @@
 - reward-points-store-credit-hunt.md: Bug hunt of reward points and store credit (2026-12-11): what the screen hunt fixed on My Account's classic template, what read clean, what was left
 - right-to-left-shop-hunt.md: Bug hunt of a shop in Arabic and Hebrew with English beside it (2026-12-24, #19828): direction of the page, the shop, the mails and papers, digits; what was fixed, what read clean, what is left
 - sale-by-weight-hunt.md: Bug hunt of a farm shop selling by weight (2026-12-24): ERP documents take a fraction of a unit, the cart, till, orders and stock only whole units; what was fixed and left
+- sales-reps-hunt.md: Bug hunt of sales reps who sell on the road (2026-12-24): customers, the visit, quote, order, month's end, a rep who leaves; what was fixed, read clean, left
 - sales-watch-flow.md: Sales watch, orders stopped and payment broken (#10735): channels, the hourly norm and its cache, the windows, the store alert, the payment share, the timing
 - sales-watch-hunt.md: Bug hunt of Sales watch (settings, flow pass, price error shield, return spike, GET /reports/sales-watch, PR #15137): what was fixed, what read clean, what was left
 - sales-watch-price.md: Sales watch price error shield (#10775, #12859): which sales look wrong, the written prices it reads (never an offer's), the usual price, taking off sale, putting back, the brake [decision: decisions-made-product-146.md, decisions-made-product-325.md]
@@ -1059,6 +1064,7 @@
 - stock-pickup-hunt.md: Bug hunt of pickup at a location (2026-12-19, includes/fn/stock_pickup.php and its callers): holds, turned-off places, the list without the column, quick edit rates; what read clean and what was left
 - stock-put-back-note.md: The sentence that units of an order went back to a stock location that is turned off or gone, with the transfer link: where it is read from, every screen and answer that gives it [decision: here]
 - stock-quantity-column-bound.md: Panel stock writers refuse or skip a count past PG_INVENTORY_QUANTITY_MAX (the INT UNSIGNED top) instead of letting MySQL cut it (#4711)
+- stock-taken-by-the-write.md: Two orders for the last piece in the same moment (#19232): what a sale took is answered by the statement that lowers the stock, one function for every seller, the second order records 0
 - stock-two-places-hunt.md: Bug hunt of goods moved between two warehouses while the shop sells (#18845): cancelled ERP sale, count of one shelf, short pick count, bundle units; what was left [decision: decisions-made-product-19.md, decisions-made-product-317.md]
 - store-credit-checkout.md: Store credit at checkout (PR #6234): open cards applied as applied_gift_cards rows before the totals, the "Use my store credit" box and per-order opt-out, the name on receipts
 - store-credit-mails.md: Store credit mails and expiry (11.0.171): credit_issued and credit_expiring actions, fields, the notice pass without a column, the job closing ended cards [decision: decisions-made-schema-96.md]
@@ -1180,8 +1186,10 @@
 - variant-set-form-joins-and-orders.md: A variant set's product form after the set was sold: a product that joins the set gets the form (pg_variant_set_form_joined()), an old order keeps the answers of a form written anew or a deleted field
 - variant-set-form-template.md: Variant-set product form model: template rows on the product group, copies on each product, form_fields row shapes, pg_pb_apply_form_template rules (2026.4).
 - variant-set-group-switch.md: Add/Edit Product Group refuse a group made a variant set, or a set whose members or attributes change, while its products clash or lack a set attribute (#15184, #17016) [decision: here]
+- variant-set-later-changes.md: Changing a variant set after it was made (PR #20301): variants added or taken out, options added, by the variant_set update and the API route; prices, stock, what stays of one taken out
 - variant-set-member-api-hold.md: POST /products, PATCH /products/{id} and POST /product-groups/{id}/products hold a variant set member's options against the set (#15098, #15184): 422, module, what remains [decision: here]
 - variant-set-members-hunt.md: Bug hunt of variant set members (#17021) and its follow-up: the product screen's group box, explorer bulk add, paste and Workspace add held; what read clean [decision: decisions-made-product-26.md]
+- variant-set-overview.md: Start file for the variant-set-* files: what a variant set is in the tables, the rule its members keep, how one is made and changed, which file holds what
 - variant-set-whole.md: A variant set made whole in one request or card: axes, options and the category by name, made when missing and never twice; shared fields; each variant's barcode, pictures and price
 - venue-for-weddings-hunt.md: The bug hunt of a hall hired for weddings (2026-12-24), from the viewing and the offer to the instalments, the guests' answers, a called-off date and the review: what it fixed, read clean and left
 - verified-shipping-address-screens.md: Verified shipping address screens: state labels via pg_geo_state_option_labels(), country sort by shown name, required state picker, state filter fit to the bar (#9080), Turkish name
@@ -1212,6 +1220,7 @@
 - whole-units-gift-card-credit-invoice.md: The gift card part of an order, an installment charge, store credit for a cancelled or refunded order, a typed amount off and a hand-made ERP document count in the currency's smallest unit (#19916)
 - whole-units-renewal-expense-points-refund.md: A renewal's split, an expense's VAT, the cash forecast, points as credit, a typed part refund and a part return count in the currency's smallest unit
 - wholesale.md: Wholesale selling (J1 to J11, built 2026.11.0): offers for a contact group, quantity prices on a product page, an ERP account using another's prices, a minimum order; no table, no Wholesale switch [decision: decisions-made-product-64.md, decisions-made-product-65.md]
+- wine-shop-hunt.md: Bug hunt of a wine shop from the shelf to the door (2026-12-24, PR #20264): bottle, case and mixed case on one stock, vintage, six for five, age, where wine may not go; fixed, read clean, left
 - winter-appeal-hunt.md: Bug hunt of a charity's winter appeal (2026-12-23, #19133): a payer reminded of a paid order, a suggested gift taken for a price error, a review or reorder asked of a giver; what agreed, what is left [decision: decisions-made-product-325.md]
 - wishlist-back-in-stock-hunt.md: Bug hunt of the favourite heart, the customer's favourites and back-in-stock notices on 2026-12-11: the number freed when a row is put back, what read clean, the leftover notices left as issue #15090
 - wishlist-heart.md: Favourite heart in the catalog widgets: catalog_wishlist / wishlist actions, the binding pass, pg_wishlist.js and its injection, the variant event, why pages stay cacheable

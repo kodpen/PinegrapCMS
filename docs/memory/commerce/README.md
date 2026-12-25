@@ -45,11 +45,11 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `orders-list-*`: 9 files.
 - `payment-driver-*`: 11 files; start at `payment-drivers.md`.
 - `payment-iyzico-*`: 7 files.
-- `pick-pack-*`: 13 files; start at `pick-pack.md`.
+- `pick-pack-*`: 14 files; start at `pick-pack.md`.
 - `product-bundles-*`: 10 files; start at `product-bundles.md`.
 - `product-feed-*`: 6 files; start at `product-feeds.md`.
 - `product-form-*`: 8 files.
-- `product-group-*`: 6 files.
+- `product-group-*`: 7 files.
 - `product-price-*`: 7 files.
 - `product-review-*`: 8 files.
 - `sales-watch-*`: 6 files; start at `sales-watch.md`.
@@ -59,7 +59,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `store-credit-*`: 9 files.
 - `supplier-feed-*`: 13 files; start at `supplier-feed.md`.
 - `tiktok-shop-*`: 9 files.
-- `variant-set-*`: 9 files.
+- `variant-set-*`: 11 files; start at `variant-set-overview.md`.
 - `walk-in-*`: 19 files; start at `walk-in-overview.md`.
 
 ## Files
