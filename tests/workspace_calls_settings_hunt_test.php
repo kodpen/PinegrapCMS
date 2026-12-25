@@ -68,7 +68,10 @@ function test_workspace_calls_settings_hunt_the_typed_secret_is_trimmed()
 
 	$admin = array('member' => true, 'settings' => true, 'role' => 0);
 	$test = ws_calls_test_ice($admin, array('turn_url' => 'turn:relay.example.com', 'turn_secret' => ' s3cr3t '));
-	pg_assert_same(ws_call_turn_credentials('s3cr3t', '', time())['credential'], $test['ice'][1]['credential'] ?? '', 'the test uses the secret as it is saved');
+	// The user name begins with the moment the credentials end.
+	$made = (int) ($test['ice'][1]['username'] ?? '') - WS_CALL_TURN_LIFE;
+	pg_assert_true(abs(time() - $made) <= 60, 'made now');
+	pg_assert_same(ws_call_turn_credentials('s3cr3t', '', $made)['credential'], $test['ice'][1]['credential'] ?? '', 'the test uses the secret as it is saved');
 }
 
 function test_workspace_calls_settings_hunt_one_address_too_many_says_so()
