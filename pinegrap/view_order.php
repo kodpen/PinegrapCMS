@@ -2986,9 +2986,10 @@ if (!$_POST) {
     // The Payment card (board O1, mark 4): its title carries the payment
     // pill; how it was paid on the left, the totals on the right (stacked
     // when the card is narrow).
+    $order_tax_text = pg_order_tax_words($head_order['prices_include_tax'] ?? 0, $head_order['tax'], $order_amount($tax));
     $output_payment_totals = pg_order_view_kv(lang('Subtotal'), '<span class="pg-tabular">' . $order_amount($subtotal) . '</span>')
         . (($discount > 0) ? '<div><dt>' . h(lang('Discount')) . (((string) $special_offer_code !== '') ? ' <span class="pg-text-meta">' . h($special_offer_code) . '</span>' : '') . '</dt><dd>-' . $order_amount($discount) . '</dd></div>' : '')
-        . pg_order_view_kv(lang('Tax'), $order_amount($tax))
+        . pg_order_view_kv(lang('Tax'), $order_tax_text)
         . pg_order_view_kv(lang('Shipping'), $order_amount($shipping))
         . $output_gift_card_discount_row
         . $output_surcharge_row
