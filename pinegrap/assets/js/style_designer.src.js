@@ -6142,7 +6142,7 @@ const StyleDesigner = (function () {
     // walk finds the first matching id in the wrong tree and returns its parent
     // — corrupting drag/drop. Callers always hand us real node references, so
     // reference equality is the correct semantic. Same fix as `_nodeInTree`.
-    // ── Drag-time parent index ──────────────────────────────────────────
+    // ── Drag-time and draw-time parent index ────────────────────────────
     //
     // While a drag is in flight the tree does not change, so "who is this
     // node's parent" has one answer for the whole gesture. Without an index
@@ -6158,15 +6158,23 @@ const StyleDesigner = (function () {
     // so a new drag builds a new one and the end of a drag drops it;
     // saveState() drops it as well, since every mutation passes through
     // there and a mutated tree must not be answered from a stale index.
-    var _parentIndex = null;   // { owner: dragData, maps: Map<root, Map<node, parent>> }
+    //
+    // Drawing the canvas or the Layers tree asks the same question for every
+    // node, several times a node and once more for each ancestor, and changes
+    // no node's place while it runs: _parentIndexHeld() keeps one index for
+    // the length of that draw. Without it a page of 3,600 blocks spent
+    // seconds walking its tree on every render.
+    var _parentIndex = null;   // { owner: dragData, held: bool, maps: Map<root, Map<node, parent>> }
     var _lockedIndex = null;   // { owner: dragData, map:  Map<node, lockedAncestorOrNull> }
 
     function _dragIndexDrop() { _parentIndex = null; _lockedIndex = null; }
 
     function _parentIndexFor(root) {
-        if (!dragData) { _parentIndex = null; return null; }
-        if (!_parentIndex || _parentIndex.owner !== dragData) {
-            _parentIndex = { owner: dragData, maps: new Map() };
+        if (!_parentIndex || !_parentIndex.held) {
+            if (!dragData) { _parentIndex = null; return null; }
+            if (!_parentIndex || _parentIndex.owner !== dragData) {
+                _parentIndex = { owner: dragData, held: false, maps: new Map() };
+            }
         }
         var map = _parentIndex.maps.get(root);
         if (!map) {
@@ -6181,6 +6189,15 @@ const StyleDesigner = (function () {
             _parentIndex.maps.set(root, map);
         }
         return map;
+    }
+
+    // Runs `draw`, which reads the trees and moves, adds or removes no node,
+    // with one parent index for all of it, and drops the index at its end. A
+    // draw inside another or during a drag uses the index already there.
+    function _parentIndexHeld(draw) {
+        if (dragData || (_parentIndex && _parentIndex.held)) return draw();
+        _parentIndex = { owner: null, held: true, maps: new Map() };
+        try { return draw(); } finally { _parentIndex = null; }
     }
 
     function findParent(node, root) {
@@ -14241,10 +14258,28 @@ const StyleDesigner = (function () {
             if (unposWraps.indexOf(w) === -1) w.classList.remove('sd-fx-unpos');
         });
         unposWraps.forEach(function (w) { if (!w.classList.contains('sd-fx-unpos')) w.classList.add('sd-fx-unpos'); });
-        canvasDoc.querySelectorAll('.sd-loop-area').forEach(function (la) {
-            _sdFxLoopArea(la, win);
-            _sdFxGhostImageSizes(la);
+        _sdFxLoopAreas(canvasDoc.querySelectorAll('.sd-loop-area'), win);
+    }
+
+    // Lays out the loop areas (in document order) a depth at a time: every
+    // area of one depth is read, then all of them are written. A read after
+    // each write restyled the canvas once a list. An area inside another
+    // reads the layout the outer one's write gives its parent, so the outer
+    // depth is written before the inner one is read; areas of one depth never
+    // hold each other.
+    function _sdFxLoopAreas(areas, win) {
+        var levels = [], depths = new Map();
+        areas.forEach(function (la) {
+            var outer = la.parentElement ? la.parentElement.closest('.sd-loop-area') : null;
+            var d = outer ? (depths.get(outer) || 0) + 1 : 0;
+            depths.set(la, d);
+            (levels[d] || (levels[d] = [])).push(la);
         });
+        levels.forEach(function (level) {
+            var wants = level.map(function (la) { return _sdFxLoopArea(la, win); });
+            level.forEach(function (la, i) { _sdFxLoopWrite(la, wants[i]); });
+        });
+        areas.forEach(_sdFxGhostImageSizes);
     }
 
     // A loop area's records are rendered straight into its parent — usually a
@@ -14257,6 +14292,7 @@ const StyleDesigner = (function () {
     // at a full line it pushed Previous and Next out of the widget's frame.
     var _SD_FX_LOOP_PROPS = ['display', 'flex-direction', 'flex-wrap', 'justify-content', 'align-items', 'align-content',
         'row-gap', 'column-gap', 'flex', 'width', 'min-width', 'grid-column', 'grid-template-columns', 'justify-items'];
+    // The styles a loop area takes (read only; _sdFxLoopWrite() writes them).
     function _sdFxLoopArea(la, win) {
         var want = {};
         var lw = la.parentElement;
@@ -14280,8 +14316,12 @@ const StyleDesigner = (function () {
                 'align-items': cs.alignItems, 'justify-items': cs.justifyItems
             };
         }
-        // Written only where it differs: a pass that changes nothing leaves
-        // the records alone instead of making the browser restyle them all.
+        return want;
+    }
+
+    // Written only where it differs: a pass that changes nothing leaves the
+    // records alone instead of making the browser restyle them all.
+    function _sdFxLoopWrite(la, want) {
         _SD_FX_LOOP_PROPS.forEach(function (k) {
             var v = want[k] || '';
             if (la.style.getPropertyValue(k) === v) return;
@@ -15016,7 +15056,7 @@ const StyleDesigner = (function () {
         var open = _sdCanvasOpenCapture(old);
         injectGoogleFonts();
         _sdSharedOpen = {};
-        var el = buildNodeEl(node);
+        var el = _parentIndexHeld(function () { return buildNodeEl(node); });
         old.parentNode.replaceChild(el, old);
         _sdCanvasGapSync(el, node);
         _sdCanvasRedrawnEl = el;
@@ -15108,7 +15148,7 @@ const StyleDesigner = (function () {
         // A shared tree left marked open by an interrupted render would draw
         // as a loop from now on; every full render starts clean.
         _sdSharedOpen = {};
-        if (tree) canvasDoc.body.appendChild(buildNodeEl(tree));
+        if (tree) canvasDoc.body.appendChild(_parentIndexHeld(function () { return buildNodeEl(tree); }));
         canvasDoc._sdDrawn = true;
         canvasDoc.body._sdDrawnPage = _page;
         _sdCanvasOpenRestore(canvasDoc, _openToggleables, _sdFindNodeForEl);
@@ -20651,11 +20691,36 @@ const StyleDesigner = (function () {
                 entry.key  = key;
                 entry.rows = (res && res.status === 'success' && Array.isArray(res.rows)) ? res.rows : [];
                 entry.pending = null;
-                if (typeof renderCanvas === 'function') renderCanvas();
+                _sdGhostsDraw(true);
             }).catch(function () {
                 if (entry.pending === key) { entry.key = key; entry.rows = []; entry.pending = null; }
+                _sdGhostsDraw(false);
             });
         }, 600);
+    }
+
+    // Draws the records that arrived. A page asks for each of its lists at
+    // once and every answer needs the whole canvas drawn again, so answers
+    // are drawn together: when none is on its way any more, or
+    // _SD_GHOST_WAIT ms after the first one not drawn yet, so a slow list
+    // does not hold the others back. `got`: an answer to draw came (a failed
+    // request draws nothing, it only may be the last one waited for).
+    var _SD_GHOST_WAIT = 1000;
+    var _sdGhostDrawTimer = 0;
+    function _sdGhostsDraw(got) {
+        if (!got && !_sdGhostDrawTimer) return;
+        var waits = Object.keys(_sdGhostCache).some(function (sid) { return !!_sdGhostCache[sid].pending; });
+        if (waits) {
+            if (!_sdGhostDrawTimer) _sdGhostDrawTimer = setTimeout(_sdGhostsDrawNow, _SD_GHOST_WAIT);
+            return;
+        }
+        _sdGhostsDrawNow();
+    }
+
+    function _sdGhostsDrawNow() {
+        clearTimeout(_sdGhostDrawTimer);
+        _sdGhostDrawTimer = 0;
+        renderCanvas();
     }
 
     function _sdAppendGhosts(doc, inner, sid, cached, cfg) {
@@ -39060,7 +39125,9 @@ const StyleDesigner = (function () {
 
         // Skip root node — its children render directly under the locked <body> row
         if (tree && tree.children) {
-            tree.children.forEach(function(child) { buildTreeItems(list, child, 1); });
+            _parentIndexHeld(function () {
+                tree.children.forEach(function(child) { buildTreeItems(list, child, 1); });
+            });
         }
         _sdCopyOneTree(list);
         // What the rows were drawn from (_sdTreeSelectInPlace()).
