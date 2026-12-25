@@ -44,26 +44,27 @@ if ($pr_post && pg_post_body_discarded()) {
     output_error(lang('The request was too large.'), 413);
 }
 
-// The proof link: only while the public form is on, as the form itself.
+// The proof link: while the public form is on, as the form itself; one of a
+// request sent from My Account always.
 if (($pr_action === 'proof') || (!$pr_post && isset($_GET['r']))) {
-    if (!$pr_form_on || !pg_privacy_requests_ready()) {
-        output_error(lang('This page is not available.'), 404);
-    }
-
-    if ($pr_post) {
-        validate_token_field();
-    }
-
     $pr_link = pg_privacy_request_proof_parse($pr_post ? $_POST : $_GET);
     $pr_request = ($pr_link !== null) ? pg_privacy_request_proof_row($pr_link['r']) : null;
     $pr_state = 'invalid';
 
-    if (($pr_request !== null) && ($pr_request['source'] === 'form')) {
+    if (($pr_request !== null) && in_array($pr_request['source'], array('form', 'account'), true)) {
         $pr_state = pg_privacy_request_proof_state(
             $pr_link,
             pg_privacy_request_proof_token($pr_request['id'], $pr_request['email'], $pr_link['t'], pg_fs_key()),
             time(),
             ((int) $pr_request['received_at'] > 0));
+    }
+
+    if (!pg_privacy_requests_ready() || !pg_privacy_request_proof_served($pr_form_on, $pr_request, $pr_state)) {
+        output_error(lang('This page is not available.'), 404);
+    }
+
+    if ($pr_post) {
+        validate_token_field();
     }
 
     if ($pr_post && ($pr_state === 'confirm')) {
@@ -103,13 +104,19 @@ if ($pr_access === 'off') {
     output_error(lang('This page is not available.'), 404);
 }
 
-$pr_person = ($pr_access === 'account') ? pg_privacy_request_account_person($pr_user_id) : array('user_id' => 0, 'email' => '', 'name' => '');
+$pr_person = ($pr_access === 'account') ? pg_privacy_request_account_person($pr_user_id) : array('user_id' => 0, 'email' => '', 'name' => '', 'proven' => false);
 
 // The answer after a send, the same whether the address is known.
 if (!$pr_post && isset($_GET['sent'])) {
-    $pr_content = '<p>' . h(($pr_access === 'account')
-        ? lang('Your request was received. You will get the answer by e-mail within 30 days.')
-        : lang('Thank you. Check your e-mail: open the link we sent within 48 hours to send your request.')) . '</p>';
+    if ($pr_access !== 'account') {
+        $pr_text = lang('Thank you. Check your e-mail: open the link we sent within 48 hours to send your request.');
+    } elseif ($pr_person['proven']) {
+        $pr_text = lang('Your request was received. You will get the answer by e-mail within 30 days.');
+    } else {
+        $pr_text = lang(array('string' => 'Thank you. We sent a link to {var:1}, the address of your account: open it within 48 hours to send your request.', 'vars' => array($pr_person['email'])));
+    }
+
+    $pr_content = '<p class="text-break">' . h($pr_text) . '</p>';
 
     print output_header_secure(array('title' => $pr_title))
         . pg_secure_card('bi-shield-check', $pr_title, $pr_content)
@@ -181,7 +188,8 @@ $pr_field = function ($id, $label, $control, $required) use ($pr_required) {
 $pr_fields = '';
 
 if ($pr_access === 'account') {
-    $pr_fields .= '<p class="mb-5">' . h(lang(array('string' => 'The answer goes to {var:1}.', 'vars' => array($pr_person['email'])))) . '</p>';
+    $pr_fields .= '<p class="mb-5 text-break">' . h(lang(array('string' => 'The answer goes to {var:1}.', 'vars' => array($pr_person['email']))))
+        . ($pr_person['proven'] ? '' : ' ' . h(lang('This address is not confirmed yet: we send a link to it first, and your request is sent when you open the link.'))) . '</p>';
 } else {
     $pr_fields .=
         $pr_field('email', lang('E-mail'), '<input type="email" class="pg-input" id="email" name="email" autocomplete="email" spellcheck="false" maxlength="100" required>', true)
