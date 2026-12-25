@@ -652,7 +652,7 @@ function get_sitemap_info(&$records = null) {
     $event_targets = array();
 
     foreach ($calendar_view_pages as $calendar_view_page) {
-        $event_page = db_item(
+        $result = db_q(
             "SELECT
                 calendar_event_view_page.page_id,
                 calendar_event_view_page.page_folder,
@@ -661,7 +661,8 @@ function get_sitemap_info(&$records = null) {
                 $sql_calendar_event_view_noindex as noindex
             FROM calendar_view_pages
             INNER JOIN page AS calendar_event_view_page ON calendar_view_pages.calendar_event_view_page_id = calendar_event_view_page.page_id
-            WHERE calendar_view_pages.page_id = '" . (int) $calendar_view_page['id'] . "'");
+            WHERE calendar_view_pages.page_id = ?", array((string) $calendar_view_page['id'])) or output_error('Query failed.');
+        $event_page = mysqli_fetch_assoc($result);
 
         // if the calendar event view page is public, sitemap is enabled and it is not marked noindex, then list the events behind it
         if ($event_page && in_array($event_page['page_folder'], $public_folder_ids) && ($event_page['sitemap'] == 1) && ($event_page['noindex'] == 0)) {
