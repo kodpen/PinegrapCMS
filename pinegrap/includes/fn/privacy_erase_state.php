@@ -685,7 +685,7 @@ function pg_privacy_erase_left_card(array $works)
         $url = ($work->request > 0) ? 'privacy_centre.php?view=requests&request=' . $work->request . '&tab=answer' : 'privacy_erase.php?unfinished=' . $work->id;
         $rows .= '<div class="pg-list-row is-read"><div class="pg-list-row-main"><div class="pg-list-row-head"><span class="pg-list-row-title">'
             . h(get_absolute_time(array('timestamp' => $work->at, 'format' => 'plain_text')) . (($by !== '') ? ' · ' . $by : '')) . '</span></div>'
-            . '<div class="pg-list-row-text">' . h(pg_privacy_erase_left_text($work)) . '</div>'
+            . '<div class="pg-text-meta">' . h(pg_privacy_erase_left_text($work)) . '</div>'
             . '<div class="mt-3"><a class="pg-button pg-button-quiet pg-button-sm" href="' . h($url) . '">' . h(($work->request > 0) ? lang('Open the request') : lang('Finish the erasure')) . '</a></div></div></div>';
     }
 

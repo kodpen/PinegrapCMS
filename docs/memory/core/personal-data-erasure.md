@@ -1,14 +1,14 @@
 ---
 name: personal-data-erasure
-description: privacy_erase.php (PR #1706): erasing one person after a dry run; whose records are taken, what is deleted and what is kept with personal fields replaced, the checks, the audit lines
+description: privacy_erase.php (#1706): erasing one person after a dry run; whose records are taken, what is deleted and what is kept with personal fields replaced, the checks, the audit lines
 ---
 
 ## What is it?
 - `privacy_erase.php` (manager+, Contacts menu, contact screen): one person erased, found like the export (`pg_privacy_export_find()`). A dry run first, then a tick. Engine `pg_privacy_erase()` (`includes/fn/privacy.php`).
 
 ## Where is the field list?
-- `pg_privacy_erase_tables()`, one entry per table (`table` names it when the key differs) in run order: `find` (column => scope list, OR), `action` (`delete` | `anonymise`), `fields`. Tested. `{name}` becomes `lang('Deleted customer')`, `{token}` the person token of its address; an empty comment name shows as "Anonymous".
-- Orders, contact and account run last, so a stopped run finds the rest again.
+- `pg_privacy_erase_tables()`, one entry per table (`table` names it when the key differs) in run order: `find` (column => scope list, OR), `action` (`delete` | `anonymise`), `fields`. `{name}` becomes `lang('Deleted customer')`, `{token}` the person token of its address; an empty comment name shows as "Anonymous".
+- What the person is found by runs last (the `last` mark), `privacy-erasure-can-be-finished.md`.
 
 ## Whose records are taken (`pg_privacy_erase_scope()`)?
 - Orders by contact or billing address, by account only when not a counter sale (`type = 'local'` keeps the cashier in `user_id`).

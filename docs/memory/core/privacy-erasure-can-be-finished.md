@@ -1,11 +1,38 @@
 ---
 name: privacy-erasure-can-be-finished
-description: A personal data erasure runs each section on its own, says which one is left and is finished with "Finish the erasure"; the last mark, the state in config_text, the audit lines, retention rules
-module: privacy
+description: Finishing a personal data erasure (#21068): sections run on their own, "Finish the erasure", the last mark, state in config_text, the answer, audit lines, retention rules
+module: privacy, privacy_erase_state
 ---
 
-## What happens when a section of an erasure cannot be done?
-- The sections beside it run all the same; the erasure is then unfinished, never done, and names the section by its label, without the person's data.
-- What the person is found by (contact, account, orders, submissions and whatever else `pg_privacy_erase_scope()` reads) is erased only when every other section is done, so "Finish the erasure" finds the person again.
+## What happens when a section cannot be erased?
+- `pg_privacy_erase_guard()` (`includes/fn/privacy_erase_state.php`) runs each entry of `pg_privacy_erase_tables()` on its own: a failed query, an undefined function or a statement `db_q()` was refused (`pg_db_refused()`) is caught, an open transaction rolled back, and the sections beside it run. The error log gets the section, the error's class and place, never a person's data.
+- The erasure is then `unfinished`: the screen names the sections and offers "Finish the erasure", which runs what is left.
+
+## What runs last?
+- `'last'` in an entry: 1 what single records are found by, 2 what those are found by, 3 contact and account, 4 `privacy_requests`. A mark runs only when everything under it is done. A new entry on a table `pg_privacy_erase_scope()` reads needs the mark: `tests/privacy_erase_unfinished_test.php` fails without it.
+- After mark 2 the closing steps (webhook queue, unproven requests, the consent refusal); before mark 4 the answer to the person.
+
+## What is kept until it is whole?
+- `config_text` `privacy_erase_<16 hex>`, written before each section: record ids, address tokens, who was ticked, rows done, failed sections. No name, address or number. Removed when whole, for a request once it is closed.
+- So a request ended in the middle, by the server or a closed page, goes on the same way; the rows of the section it stopped in are counted by the next run.
+- One erasure at a time: `pg_privacy_erase_turn()`, a `GET_LOCK` waited for 2 seconds, then "Another erasure is running now. Try again in a minute."
+- `pg_privacy_erase_left_match()` finds the kept state by request, contact, account or address. A person found by the address alone is asked for it again (status `address`).
+
+## What does a request do?
+- `pg_privacy_request_send()` erases, sends the answer, then closes the request. Staff's text waits in `privacy_requests.answer`. An e-mail that could not be sent leaves the request open; the next press sends it, once.
+- The list shows "Erasure not finished" and the sections; Refuse is not offered once the erasure has begun (`begun`).
+- Without a request: the card "Unfinished erasures" on `privacy_erase.php`.
+
+## How are the rows counted?
+- Each press writes an `erase` line with its own rows: `partial` and `left_sections` when something is left, `finished` on the one that ends it. A row is counted once.
+
+## What does the dry run see?
+- "Prepare the answer" and the erase screen call the same sections: each write with a condition no row meets, in a transaction rolled back. One that cannot run is named before anything is erased. A function called per row found is not reached this way.
+
+## And a retention rule?
+- The row a rule goes by stays, so the next pass takes the record again; `left` in `privacy_rules_state` holds what was counted of it (100 records). One Site Log line a rule names the sections; the pass's audit line has `failed`.
+
+## Tests?
+- `tests/privacy_erase_unfinished_test.php`: every entry made to fail in turn, then finished (`tests/helpers/privacy_erase_unfinished_run.php`).
 
 Related: docs/memory/core/personal-data-erasure.md, docs/memory/core/privacy-request-holds-erasure.md, docs/memory/core/privacy-request-answer.md, docs/memory/core/privacy-retention-rules.md

@@ -15,7 +15,7 @@ module: privacy
 
 ## Where does it hold?
 - The engine: `pg_privacy_erase($input, $operator, $apply, $let_through)` answers status `request` with `requests` after the role and self checks, on the dry run and the apply, so no door erases past it.
-- "Erase and send": `pg_privacy_request_send()` and the gather pass their own request as `$let_through`. Another open request that is not an erasure request: Gather stops with the look's warning and the same links, "Erase and send" is not printed, Send answers `request`; Refuse still works.
+- "Erase and send": `pg_privacy_request_send()` and the gather pass their own request as `$let_through`. Another open request that is not an erasure request: Gather stops with the look's warning and the same links, "Erase and send" is not printed, Send answers `request`; Refuse still works, unless its erasure has begun.
 - Erase screen (`privacy_erase.php`): the warning "This person has an open privacy request. Answer or refuse it first, then erase." with each request as a link to `privacy_centre.php?view=requests&request=<id>&tab=answer`: the kind, "Received <day>", its due pill (`pg_privacy_request_open_links()`). No Erase card; "Export this person's data" stays in the side card.
 - Retention: the passive contacts rule (`entries` null) skips such a person, reason `request` ("Open privacy request") in `pg_privacy_rule_skip_reasons()`, after `booking`, before `active`. The other rules do not ask: they never erase a person.
 
@@ -28,6 +28,6 @@ module: privacy
 
 ## Tests and sandbox?
 - `tests/privacy_erase_test.php` (the reader, the status, the deletion, the screen), `tests/privacy_request_answer_test.php` (the stop, the links, the request let through), `tests/privacy_retention_test.php` (the skip and its place).
-- Sandbox 2026-12-02, 1440 and 375 px, light and dark: two open requests, the link to the Answer tab, the hold gone once one was answered, an unproven request deleted with its contact. "Erase and send" stopped at the mail (no mail server): nothing was erased.
+- Sandbox 2026-12-02, 1440 and 375 px, light and dark: two open requests, the link to the Answer tab, the hold gone once one was answered, an unproven request deleted with its contact.
 
 Related: docs/memory/core/privacy-erasure-requests-answered-together.md, docs/memory/core/personal-data-erasure.md, docs/memory/core/privacy-requests.md, docs/memory/core/privacy-request-answer.md, docs/memory/core/privacy-rules-card.md

@@ -1618,11 +1618,11 @@ function pg_privacy_request_list_columns()
 {
     return array(
         'person'   => array('heading' => lang('Person')),
-        'kind'     => array('heading' => lang('Kind')),
+        'kind'     => array('heading' => lang('Kind'), 'card' => true),
         'received' => array('heading' => lang('Received'), 'kind' => 'date'),
-        'due'      => array('heading' => lang('Due'), 'kind' => 'badge'),
+        'due'      => array('heading' => lang('Due'), 'kind' => 'badge', 'card' => true),
         'handler'  => array('heading' => lang('Handled by')),
-        'status'   => array('heading' => lang('Status'), 'kind' => 'badge'),
+        'status'   => array('heading' => lang('Status'), 'kind' => 'badge', 'card' => true),
         'result'   => array('heading' => lang('Result')),
     );
 }
