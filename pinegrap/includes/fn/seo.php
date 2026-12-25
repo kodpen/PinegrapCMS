@@ -1683,7 +1683,10 @@ function pg_file_open_to_everyone($file_id)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/record_files.php');
 
-    return pg_record_file_anonymous_access($file_id);
+    // A folder a deleted note or conversation left behind opens to nobody by
+    // its own access.
+    return pg_record_file_anonymous_access($file_id)
+        && !pg_folders_left_ids(array((int) db_value("SELECT folder FROM files WHERE id = '" . $file_id . "'")));
 }
 
 /**

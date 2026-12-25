@@ -204,7 +204,7 @@ function test_privacy_rule_entries()
 	$tables = pg_privacy_erase_tables();
 	$never = pg_privacy_rules_never_entries();
 
-	foreach (array('erp_accounts', 'erp_invoices', 'erp_quotes', 'erp_waybills', 'order_documents') as $entry) {
+	foreach (array('erp_accounts', 'erp_invoices', 'erp_quotes', 'erp_waybills', 'erp_cash_transactions', 'erp_cheques', 'order_documents') as $entry) {
 		pg_assert_true(in_array($entry, $never, true), $entry . ' never');
 	}
 

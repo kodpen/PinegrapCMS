@@ -61,7 +61,8 @@ function test_import_unused_named_unknown_headings_listed()
 	foreach ($expect as $file => $warning) {
 		$source = import_unused_named_test_source($file);
 
-		pg_assert_true(strpos($source, 'pg_csv_headings_text($unknown_headings)') !== false, $file . ' names unknown headings');
+		// Import Submitted Forms says it before the import too, by the same function.
+		pg_assert_true(strpos($source, ($file === 'import_submitted_forms.php') ? 'foreach (pg_submitted_form_import_notes($map) as $note)' : 'pg_csv_headings_text($unknown_headings)') !== false, $file . ' names unknown headings');
 		pg_assert_true(strpos($source, $warning) !== false, $file . ' warns on the result screen');
 		pg_assert_true(strpos($source, "array_map('h', pg_csv_problem_list(") !== false || $file === 'import_email_campaign_profiles.php', $file . ' lists skipped lines escaped');
 	}

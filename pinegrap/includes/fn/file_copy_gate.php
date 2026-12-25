@@ -46,6 +46,12 @@ function pg_file_held_message($name)
     return lang(array('string' => 'You may not open {var:1}, so it stays where it is.', 'vars' => array((string) $name)));
 }
 
+// The same about a folder that was not moved because of a file in it.
+function pg_folder_left_message($name)
+{
+    return lang(array('string' => '{var:1} holds files you may not open, so it stays where it is.', 'vars' => array((string) $name)));
+}
+
 // $items (picker items with id) with each one whose id is in $refused marked
 // 'refused' with $text, so a picker lists it but it cannot be chosen. An item
 // already marked keeps its own reason. Pure.

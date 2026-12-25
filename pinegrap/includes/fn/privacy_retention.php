@@ -377,7 +377,7 @@ function pg_privacy_rules_interval_limits()
  */
 function pg_privacy_rules_never_entries()
 {
-    return array('erp_audit_log', 'erp_accounts', 'erp_invoices', 'erp_quotes', 'erp_waybills', 'erp_document_mails', 'order_documents');
+    return array('erp_audit_log', 'erp_accounts', 'erp_invoices', 'erp_quotes', 'erp_waybills', 'erp_cash_transactions', 'erp_cheques', 'erp_document_mails', 'order_documents');
 }
 
 /**
@@ -1377,11 +1377,14 @@ function _pg_privacy_rule_active(array $found, array $scope, $cutoff)
     }
 
     if (pg_consent_log_ready()) {
-        $checks[] = array('consent_log', 'created_at', _pg_privacy_export_any(array(
+        $answered = _pg_privacy_export_any(array(
             _pg_privacy_export_in('person_token', $scope['tokens']),
             _pg_privacy_export_in('user_id', $scope['user_ids']),
             _pg_privacy_export_in('contact_id', $scope['contact_ids']),
-        )));
+        ));
+
+        // The refusal an erasure left for the address is nothing they did since.
+        $checks[] = array('consent_log', 'created_at', ($answered === '') ? '' : "(" . $answered . ") AND (source <> 'erasure')");
     }
 
     foreach ($checks as $check) {

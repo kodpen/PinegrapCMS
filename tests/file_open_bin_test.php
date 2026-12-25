@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for a file in the Recycle Bin (includes/fn/file_open.php): it keeps
- * the rule of the place it came from, whatever that place was, and whoever
- * deleted it opens it too. And for what a restore and a move out of the bin
+ * the rule of the place it came from, whatever that place was, and deleting
+ * it gives nobody a right. And for what a restore and a move out of the bin
  * leave there (includes/explorer/handle_recycle.php).
  *
  * @author      Erdal Güral (Kodpen)
@@ -44,9 +44,9 @@ function file_open_bin_test_place($folder, $origin = null, $deleted_by = 4)
 
 function test_file_open_bin_place()
 {
-	pg_assert_same(array('place' => 5, 'known' => true, 'deleted_by' => 4, 'chain' => array(5, 1), 'owned' => 0), file_open_bin_test_place(9, 5), 'thrown away on its own');
-	pg_assert_same(array('place' => 8, 'known' => true, 'deleted_by' => 3, 'chain' => array(8, 7, 5, 1), 'owned' => 0), file_open_bin_test_place(8), 'inside a thrown away folder: the folder\'s record speaks for it');
-	pg_assert_same(array('place' => 7, 'known' => true, 'deleted_by' => 4, 'chain' => array(7, 5, 1), 'owned' => 0), file_open_bin_test_place(9, 7), 'its folder was thrown away after it: its own record still says who deleted it');
+	pg_assert_same(array('place' => 5, 'known' => true, 'chain' => array(5, 1), 'owned' => 0), file_open_bin_test_place(9, 5), 'thrown away on its own');
+	pg_assert_same(array('place' => 8, 'known' => true, 'chain' => array(8, 7, 5, 1), 'owned' => 0), file_open_bin_test_place(8), 'inside a thrown away folder: the folder\'s record speaks for it');
+	pg_assert_same(array('place' => 7, 'known' => true, 'chain' => array(7, 5, 1), 'owned' => 0), file_open_bin_test_place(9, 7), 'its folder was thrown away after it: its own record still says who deleted it');
 	pg_assert_same(60, file_open_bin_test_place(9, 60)['owned'], 'a conversation\'s folder');
 	pg_assert_same(70, file_open_bin_test_place(9, 70)['owned'], 'a note\'s');
 	pg_assert_same(0, file_open_bin_test_place(9, 41)['owned'], 'the notes\' own folder belongs to no one note');
@@ -164,19 +164,15 @@ function test_file_open_bin_rank_gains_nothing()
 	pg_assert_same('chat', $answers['manager']['chat']);
 }
 
-function test_file_open_bin_who_deleted_it()
+function test_file_open_bin_deleting_gives_no_right()
 {
 	$deleter = file_open_bin_test_answers()['deleter'];
+	pg_assert_same('open', $deleter['public_channel'], 'what the whole team reads, who is in the team opens');
+	unset($deleter['public_channel']);
 
-	foreach (array('public', 'private', 'channel', 'direct', 'note', 'channel_note', 'form', 'gone', 'deleted_note') as $what) {
-		pg_assert_same('open', $deleter[$what], $what);
+	foreach ($deleter as $what => $answer) {
+		pg_assert_true($answer !== 'open', 'who deleted it, with no right at its place: ' . $what);
 	}
-
-	foreach (array('erp', 'chat', 'product_form', 'volunteer') as $what) {
-		pg_assert_same($what, $deleter[$what], 'what it belongs to beside its folder still asks');
-	}
-
-	pg_assert_same('private', $deleter['in_folder'], 'another person threw the folder away');
 }
 
 function test_file_open_bin_place_gone_is_the_strictest()
@@ -186,7 +182,7 @@ function test_file_open_bin_place_gone_is_the_strictest()
 	foreach (array('gone', 'deleted_note') as $what) {
 		pg_assert_same('open', $answers['administrator'][$what]);
 
-		foreach (array('nobody', 'manager', 'editor', 'reader') as $who) {
+		foreach (array('nobody', 'manager', 'editor', 'reader', 'deleter') as $who) {
 			pg_assert_same('bin', $answers[$who][$what], $who . ' ' . $what);
 		}
 	}

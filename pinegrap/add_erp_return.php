@@ -319,5 +319,11 @@ if (!$_POST) {
         $liveform_document->add_warning($stock_warning);
     }
 
+    $repeat_warning = erp_invoice_recurring_returned_html(erp_invoice_recurrence_reaching($invoice_id), 'edit_erp_invoice.php?id=');
+
+    if ($repeat_warning !== '') {
+        $liveform_document->add_warning($repeat_warning);
+    }
+
     go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . (int) $result['invoice_id']);
 }

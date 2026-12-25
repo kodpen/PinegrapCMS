@@ -5,8 +5,8 @@ module: record_import_screen
 ---
 
 ## What does the person see?
-- Import Submitted Forms, card "What the File Does": "Add new records" (default) or "Correct existing records". The second shows "Which column names the record?", the switches "An empty cell empties the field" and "Add the lines that match no record" (both off), and the restore files of the chosen form that still stand.
-- "Show the Changes" opens the run's own page, `import_submitted_forms.php?import=<token>`: counts, columns that correct nothing, the changes as record / field / now / after, the new and the left out lines, 50 a page. Nothing is written yet.
+- Import Submitted Forms, card "What the File Does": "Add new records" (default) or "Correct existing records". The second shows "Which column names the record?" (labels as plain text, two alike with their names), the switches "An empty cell empties the field" and "Add the lines that match no record" (both off), and the restore files of the chosen form that still stand.
+- "Show the Changes" opens the run's own page, `import_submitted_forms.php?import=<token>`: counts, columns that correct nothing (the sentences of `submitted-form-import-headings.md`, not shown on the form while this choice is on), the changes as record / field / now / after, the new and the left out lines, 50 a page. Nothing is written yet.
 - "Confirm the Changes" writes; a restore file says it puts the records back and its button is "Put the Records Back".
 - The result: changed, added, skipped and left out with their reasons, "Download the Restore File" with how to undo.
 
