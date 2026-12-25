@@ -6671,12 +6671,15 @@
     // order; x and y move the layer (document units), scale and opacity
     // multiply, rot adds degrees, as M.motionAt()'s state does. Between two
     // keys the later key's ease runs; before the first and after the last
-    // the state holds. Times are ms, rounded to KEY_STEP.
+    // the state holds. Times are ms, rounded to KEY_STEP. A key without an
+    // ease has KEY_EASE: even, so a path through several keys passes through
+    // each of them; an eased span slows to a stop at its key. The server
+    // reads the same default (pg_picture_motion_lists()).
 
-    var KEY_STEP = 10, KEY_NEAR = 5, KEY_SCALE = [0.05, 10];
+    var KEY_STEP = 10, KEY_NEAR = 5, KEY_SCALE = [0.05, 10], KEY_EASE = 'linear';
 
     function keyRest(t) {
-        return { t: t, x: 0, y: 0, scale: 1, rot: 0, opacity: 1, ease: 'in-out' };
+        return { t: t, x: 0, y: 0, scale: 1, rot: 0, opacity: 1, ease: KEY_EASE };
     }
 
     function keyNumber(v, fallback) {
@@ -6698,7 +6701,7 @@
                 scale: clamp(keyNumber(k.scale, 1), KEY_SCALE[0], KEY_SCALE[1]),
                 rot: keyNumber(k.rot, 0),
                 opacity: clamp(keyNumber(k.opacity, 1), 0, 1),
-                ease: (MOTION_EASES.indexOf(k.ease) >= 0) ? k.ease : 'in-out'
+                ease: (MOTION_EASES.indexOf(k.ease) >= 0) ? k.ease : KEY_EASE
             };
         }).sort(function (a, b) { return a.t - b.t; });
     }
@@ -6773,7 +6776,7 @@
             keys[i] = keyClean(Object.assign({}, keys[i], patch, { t: keys[i].t }));
         } else {
             k = keyAt({ anim: { keys: keys } }, t);
-            keys.push(keyClean(Object.assign(k ? Object.assign({}, k) : keyRest(t), { ease: 'in-out' }, patch, { t: t })));
+            keys.push(keyClean(Object.assign(k ? Object.assign({}, k) : keyRest(t), { ease: KEY_EASE }, patch, { t: t })));
         }
 
         return keyList({ anim: { keys: keys } });
@@ -6799,6 +6802,14 @@
         return keys.filter(function (k, n) { return n !== i; });
     }
 
+    // The spans between two of keys (keyList()) that an ease shapes, the
+    // later key's: [{ from, to, ease }]. An even one is not listed.
+    function keyEases(keys) {
+        return keys.map(function (k, i) {
+            return { from: i ? keys[i - 1].t : k.t, to: k.t, ease: k.ease };
+        }).filter(function (s) { return (s.to > s.from) && (s.ease !== KEY_EASE); });
+    }
+
     // The path the layer's centre takes: a dot [x, y, t] at each key and a
     // line sampled at n steps from the first key to the last; null without
     // keys.
@@ -6822,7 +6833,7 @@
         return { line: line, dots: keys.map(function (q) { return [cx + q.x, cy + q.y, q.t]; }) };
     }
 
-    var KEYS = { KEY_STEP: KEY_STEP, keyList: keyList, keyAt: keyAt, keyIndex: keyIndex, keySet: keySet, keyMove: keyMove, keyDrop: keyDrop, keyPath: keyPath };
+    var KEYS = { KEY_STEP: KEY_STEP, KEY_EASE: KEY_EASE, keyEases: keyEases, keyList: keyList, keyAt: keyAt, keyIndex: keyIndex, keySet: keySet, keyMove: keyMove, keyDrop: keyDrop, keyPath: keyPath };
 
     // -- a recorded move (pg_image_editor_record.js) --
     //
@@ -14871,6 +14882,21 @@
         return st;
     }
 
+    // The box round group gid's layers where they show at t: each at its
+    // place, size and turn then (groupMotionAt()); null while none of them
+    // is away from its rest place, and without a group.
+    function groupBoxAt(layers, gid, t, end) {
+        var moved = false, list = (layers || []).filter(function (l) { return groupPath(l).indexOf(gid) >= 0; }).map(function (l) {
+            var st = groupMotionAt(layers, l, t, end), w = l.w * st.scale, h = l.h * st.scale;
+
+            moved = moved || !!(st.x || st.y);
+
+            return Object.assign({}, l, { x: l.x + l.w / 2 + st.x - w / 2, y: l.y + l.h / 2 + st.y - h / 2, w: w, h: h, rot: (Number(l.rot) || 0) + st.rot });
+        });
+
+        return moved ? bounds(list) : null;
+    }
+
     // The layers with group gid's key at t set by patch (keySet()).
     function groupKeySet(layers, gid, t, patch, end) {
         return groupFxSet(layers, gid, { keys: keySet({ anim: { keys: groupFx(layers, gid).keys } }, t, patch, end) });
@@ -14940,7 +14966,7 @@
         groupMake: groupMake, groupBreak: groupBreak, groupOfSelection: groupOfSelection, groupReorder: groupReorder,
         groupCopy: groupCopy, groupRows: groupRows, groupNumber: groupNumber, groupCan: groupCan,
         groupFx: groupFx, groupFxSet: groupFxSet, groupAlpha: groupAlpha, groupLook: groupLook, groupPicked: groupPicked, groupBox: groupBox,
-        groupScale: groupScale, groupTurn: groupTurn, groupMotionAt: groupMotionAt, groupKeySet: groupKeySet, groupKeyLayer: groupKeyLayer,
+        groupScale: groupScale, groupTurn: groupTurn, groupMotionAt: groupMotionAt, groupBoxAt: groupBoxAt, groupKeySet: groupKeySet, groupKeyLayer: groupKeyLayer,
         groupRecordApply: groupRecordApply, groupOwnPaths: groupOwnPaths, groupDropPaths: groupDropPaths, groupTrackRows: groupTrackRows
     };
 
