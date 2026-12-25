@@ -303,9 +303,9 @@ function ws_flow_quick_recipes($fill)
         // Asking for a review is commercial mail: it goes only to a customer
         // who agreed to it (ws_flow_mail_marketing_refusal()).
         $recipe('thank_then_review', lang('Thank, then ask for a review'), 'bi-envelope-heart', array('event:order.created'), array(
-            $mail(lang('Thank you for your order'), lang('Hello {{customer}},') . "\n\n" . lang('Thank you for your order {{record_title}}. We will let you know when it is on its way.')),
+            $mail(lang('Thank you for your order'), lang('Hello {{customer}},') . "\n\n" . lang('Thank you for your order {{trigger.order_number}}. We will let you know when it is on its way.')),
             $wait(7),
-            $mail(lang('How was your order?'), lang('Hello {{customer}},') . "\n\n" . lang('We hope you are happy with your order {{record_title}}. We would be glad if you told others about it in a review.'), 'marketing'),
+            $mail(lang('How was your order?'), lang('Hello {{customer}},') . "\n\n" . lang('We hope you are happy with your order {{trigger.order_number}}. We would be glad if you told others about it in a review.'), 'marketing'),
         )),
         $recipe('task_and_tell', lang('Open a task, let me know'), 'bi-check2-square', array('record'), array(
             $task(lang('Handle {{record_title}}'), 1, 'normal'),
@@ -319,7 +319,7 @@ function ws_flow_quick_recipes($fill)
                 'approvers' => array($me), 'rule' => 'any', 'closes_in' => 48)),
             array('kind' => 'change', 'config' => array('record' => 'order', 'action' => 'update', 'id' => '{{trigger.record_id}}',
                 'fields' => array('status' => ''))),
-            $mail(lang('Your order is approved'), lang('Hello {{customer}},') . "\n\n" . lang('We have checked your order {{record_title}} and are preparing it now.')),
+            $mail(lang('Your order is approved'), lang('Hello {{customer}},') . "\n\n" . lang('We have checked your order {{trigger.order_number}} and are preparing it now.')),
         )),
         $recipe('form_reply', lang('Confirm to the sender, open a task'), 'bi-ui-checks', array('event:form.submitted'), array(
             $mail(lang('We received your message'), lang('Hello,') . "\n\n" . lang('Thank you for writing to us. We received your message and will answer soon.')),
