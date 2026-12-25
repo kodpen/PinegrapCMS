@@ -33,9 +33,6 @@ define('PG_ERP_ENTRY', true);
 
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pdo->sqliteCreateFunction('IF', function ($condition, $yes, $no) {
-    return $condition ? $yes : $no;
-}, 3);
 
 foreach (array(
     'products' => 'id INTEGER PRIMARY KEY, inventory INTEGER DEFAULT 1, inventory_quantity INTEGER DEFAULT 0, bundle INTEGER DEFAULT 0',
@@ -94,7 +91,8 @@ function db_value($sql)
         return empty($shop['documents_on']) ? 0 : 1;
     }
 
-    $value = $pdo->query($sql)->fetchColumn();
+    // MySQL's IF(a, b, c) is a CASE in SQLite.
+    $value = $pdo->query((string) preg_replace('/\bIF\(([^,()]+), ([^,()]+), ([^,()]+)\)/', 'CASE WHEN $1 THEN $2 ELSE $3 END', $sql))->fetchColumn();
 
     return ($value === false) ? '' : $value;
 }
