@@ -180,6 +180,7 @@ function test_form_payment_order_columns()
 	pg_assert_same(4, $columns['order']['contact_id'], 'the contact');
 	pg_assert_same(1, $columns['order']['offline_payment_allowed'], 'offline allowed by the form and the store');
 	pg_assert_true(!isset($columns['order']['notes']), 'notes untouched');
+	pg_assert_same(0, $columns['order']['opt_in'] ?? null, 'nobody was asked about mailings, so the order claims no yes (the column starts at 1)');
 
 	pg_assert_same(7, $columns['item']['product_id'], 'one line of the fee product');
 	pg_assert_same(1, $columns['item']['quantity'], 'quantity 1');

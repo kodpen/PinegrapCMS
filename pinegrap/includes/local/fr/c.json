@@ -5628,6 +5628,7 @@
     "Customers of the last 12 months, how many came back, first orders month by month": "Clients des 12 derniers mois, combien sont revenus, premières commandes mois par mois",
     "Customers outside the team": "Clients hors de l’équipe",
     "Customers pick up their orders at {var:1}, so it cannot be closed to sale. Choose another pickup location in these shipping methods first: {var:2}.": "Des clients retirent leurs commandes à {var:1}, qui ne peut donc pas être fermé à la vente. Choisissez d’abord un autre lieu de retrait dans ces modes de livraison : {var:2}.",
+    "Customers read it as you type it, on quotes, invoices and payment reminders. With the country code, customers abroad can call it too.": "Les clients le lisent tel que vous l’écrivez, sur les devis, les factures et les rappels de paiement. Avec l’indicatif du pays, les clients à l’étranger peuvent aussi appeler.",
     "Customers who bought the headphones often took these two as well.": "Les clients qui ont acheté le casque ont souvent pris aussi ces deux-là.",
     "Customers who share a membership number are extended together.": "Les clients qui partagent un numéro de membre sont prolongés ensemble.",
     "Customers' SMS could not be read from {var:1}: {var:2}": "Impossible de lire les SMS des clients chez {var:1} : {var:2}",

@@ -167,6 +167,11 @@ function pg_products_export_columns()
         $columns[] = array('heading' => 'access_when_paid', 'column' => 'access_when_paid', 'kind' => 'raw');
     }
 
+    // Whether an order of it waits for an approved proof, on the same terms.
+    if (pg_schema_has('products', 'proof_required')) {
+        $columns[] = array('heading' => 'proof_required', 'column' => 'proof_required', 'kind' => 'raw');
+    }
+
     $labels = array(
         1 => ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL,
         2 => ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL,
