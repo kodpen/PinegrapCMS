@@ -32,7 +32,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_feedback.php');
 
 /**
  * The tools every step of a Studio request is sent: the page's, the
- * Studio's, its answer and the reading of the talk. Pure.
+ * Studio's, its answer and the reading of the talk. One that draws for the
+ * page (a 3D drawing, where the window has it) is never run as the talk's.
+ * Pure.
  *
  * @return string[]
  */
@@ -40,7 +42,7 @@ function ws_ai_studio_own_names()
 {
     $abilities = ws_assistant_abilities();
 
-    return array_merge(array('draw_picture'), ...array_values(array_intersect_key($abilities, array_flip(array('answer', 'talk_read', 'report', 'design', 'studio', 'photos')))));
+    return array_merge(array('draw_picture'), ...array_values(array_intersect_key($abilities, array_flip(array('answer', 'talk_read', 'report', 'design', 'studio', 'photos', 'drawing3d')))));
 }
 
 /**
