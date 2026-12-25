@@ -1288,6 +1288,7 @@
 - tax-exemption-checkout.md: How the checkout, the counter sale and POST /orders follow a contact's tax exemption certificate, line by line, and the setting "Only for customers with a certificate"
 - tax-line-rate-renewal-import.md: The rate a subscription renewal and a marketplace import store on their line (order_items.tax_rate, pg_tax_line_rate()), and the notice when an update changes a row of the EU VAT list
 - tax-named-parts-doors.md: Which door writes the named parts of an order's tax, when a removed line takes its parts along, and how a refund or a return is asked by name
+- tax-named-parts-shown.md: Where an order's named taxes are printed (GST 5 %, QST 9.975 %), one line a name in place of the tax line, what they add up to, which places keep one line, the export's and the API's tax_lines
 - tax-named-parts-zone.md: Where a tax zone's named taxes are typed: the Taxes card of the tax zone form, the All Tax Zones list, `taxes` on the API's tax zone routes and the assistant, `taxes` in a region file's zone
 - tax-named-parts.md: The named taxes of a tax zone (GST + QST, CGST + SGST) and the amount of each on an order: the two tables, the one module that reads and writes them, how a tax and a refund are split
 - tax-oss-report.md: The One-Stop Shop Report (Commerce, oss_report.php): order_items.tax_country (11.0.287), lines shown apart, discount, euro at the period's last day, CSV [decision: decisions-made-schema-55.md]
