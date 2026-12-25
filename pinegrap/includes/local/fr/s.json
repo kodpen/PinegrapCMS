@@ -3479,6 +3479,7 @@
     "Shipping cost": "Frais de livraison",
     "Shipping cost (HTML)": "Frais de livraison (HTML)",
     "Shipping cost (with symbol, struck through when an offer lowers it)": "Frais de livraison (avec symbole, barrés quand une offre les baisse)",
+    "Shipping e-mails still leave by PHP mail()": "Les e-mails d’expédition partent encore par PHP mail()",
     "Shipping fee in search results": "Frais d’expédition dans les résultats de recherche",
     "Shipping info for order ({var:1}) was updated.": "Les informations d’expédition de la commande ({var:1}) ont été mises à jour.",
     "Shipping information can only be gathered during the checkout process.": "Les informations d’expédition ne peuvent être recueillies que pendant la validation de commande.",

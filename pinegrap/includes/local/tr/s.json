@@ -3496,6 +3496,7 @@
     "Shipping cost": "Kargo bedeli",
     "Shipping cost (HTML)": "Kargo ücreti (HTML)",
     "Shipping cost (with symbol, struck through when an offer lowers it)": "Kargo ücreti (simgeyle; bir kampanya düşürdüğünde üstü çizili)",
+    "Shipping e-mails still leave by PHP mail()": "Kargo e-postaları hâlâ PHP mail() ile gidiyor",
     "Shipping fee in search results": "Arama sonuçlarındaki kargo ücreti",
     "Shipping info for order ({var:1}) was updated.": "Siparişin ({var:1}) kargo bilgileri güncellendi.",
     "Shipping information can only be gathered during the checkout process.": "Teslimat bilgileri yalnızca ödeme sürecinde alınabilir.",
