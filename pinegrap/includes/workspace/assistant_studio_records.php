@@ -55,23 +55,18 @@ function ws_ai_studio_as_talk($row)
 }
 
 /**
- * The Studio's own tools with those of the talk it lacks none of. Pure.
+ * The talk's tools the Studio takes: none of its own, none it lacks. Pure.
  *
- * @param array[] $own  the page's request's tools
  * @param array[] $talk ws_ai_tools() of ws_ai_studio_as_talk()
  * @return array[]
  */
-function ws_ai_studio_tools_with($own, $talk)
+function ws_ai_studio_brought($talk)
 {
     $names = ws_ai_studio_own_names();
 
-    foreach (ws_assistant_window_tools($talk, 'studio') as $tool) {
-        if (!in_array((string) ($tool['function']['name'] ?? ''), $names, true)) {
-            $own[] = $tool;
-        }
-    }
-
-    return $own;
+    return array_values(array_filter(ws_assistant_window_tools($talk, 'studio'), function ($tool) use ($names) {
+        return !in_array((string) ($tool['function']['name'] ?? ''), $names, true);
+    }));
 }
 
 /**

@@ -5624,11 +5624,14 @@ function ws_ai_tools($row)
             $tools[] = ws_ai_card_tool($tool);
         }
 
+        // What load_tools may bring (ws_ai_studio_tools_pick()).
+        $tools = array_merge($tools, ws_ai_studio_brought(ws_ai_tools(ws_ai_studio_as_talk($row))));
+
         // The page's own figures, under the asker's visitor right
         // (report_ai.php).
         $tools = array_merge($tools, ws_report_ai_tools($tool, ws_report_ai_offered($row, $asker)));
 
-        return ws_ai_studio_tools_with(array_merge($tools, pg_design_ai_tools($row)), ws_ai_tools(ws_ai_studio_as_talk($row)));
+        return array_merge($tools, pg_design_ai_tools($row));
     }
 
     // What its words say of the proposals under it, held against the ones

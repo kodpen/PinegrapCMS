@@ -8,7 +8,7 @@ description: Start file of the assistant talk: one private talk between a person
 - In it the assistant reads and proposes with the asker's rights, applies a job's steps under a leave, knows the screen, changes the open canvas, and makes pictures, designs, videos and documents to open, download, save or send.
 
 ## Which decisions bind it?
-- Owner (2026-12-14, `workflow/decisions-made-product-233.md`): one talk, private to its person; a docked column in the panel; no conversation for each page in the Studio; New conversation resets the memory and deletes nothing; a channel asks once before it remembers.
+- Owner (2026-12-14, `workflow/decisions-made-product-233.md`): one talk, private to its person; a docked column in the panel; no conversation for each page in the Studio; New conversation resets memory and deletes nothing; a channel asks once before it remembers.
 - Owner (2026-12-14, `workflow/decisions-made-product-234.md`): leave for one job, what cannot be undone always asks; steps go straight onto the open canvas as undo steps; the right "May use assistants"; "Use by person" shows figures only; the server draws a piece where it can, else an open panel tab.
 - Owner (2026-12-14, `workflow/decisions-made-schema-67.md`; 2026-12-15, `-72.md`): kept in the Workspace's tables, a channel of kind `assistant`.
 - Architect (2026-12-14): the first assistants are Pinegrap AI and Claude; one assistant does the whole job itself.

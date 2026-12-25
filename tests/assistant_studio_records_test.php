@@ -71,13 +71,12 @@ function test_assistant_studio_records_load()
 	pg_assert_same(array(), ws_ai_load_tools_groups(array('search_records'), $offered, array())['names'], 'a talk has it already');
 }
 
-// The talk's tools join the Studio's: none twice, none the window lacks.
-function test_assistant_studio_records_with()
+// The talk's tools the Studio takes: none of its own, none the window lacks.
+function test_assistant_studio_records_brought()
 {
-	$own = assistant_studio_records_tools(array('answer', 'read_page', 'draw_picture'));
 	$talk = assistant_studio_records_tools(array('answer', 'search_records', 'ask_page_design', 'read_page', 'draw_picture', 'draw_canvas', 'make_video', 'propose_flow', 'look_at_screen'));
 
-	pg_assert_same(array('answer', 'read_page', 'draw_picture', 'search_records', 'propose_flow'), assistant_studio_records_names(ws_ai_studio_tools_with($own, $talk)));
+	pg_assert_same(array('search_records', 'propose_flow'), assistant_studio_records_names(ws_ai_studio_brought($talk)));
 	pg_assert_same(array('page_id' => 0, 'node_id' => '', 'id' => 5, 'channel_id' => 6), ws_ai_studio_as_talk(array('id' => 5, 'channel_id' => 6, 'page_id' => 4, 'node_id' => 'sd_2')));
 }
 

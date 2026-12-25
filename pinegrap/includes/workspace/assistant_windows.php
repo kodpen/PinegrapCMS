@@ -135,8 +135,6 @@ function ws_assistant_window_kinds()
     return array(
         'talk'    => $talk + $studio + $canvas,
         'canvas'  => $talk + $studio,
-        // Its page tools at once, the rest through load_tools
-        // (assistant_studio_records.php).
         'studio'  => $talk + $canvas + $drawing + array(
             'screen_look'  => 'left_out: the page being designed is read with read_page and the Console',
             'own_plans'    => 'owed: the person\'s own plans cannot be read from here: their switch and its sign stand in the talk\'s other windows',
