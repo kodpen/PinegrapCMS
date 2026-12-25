@@ -176,8 +176,8 @@ function test_detail_date_filter_step_leaves_a_changed_widget_and_names_it()
 $try = function ($config, $tree) use ($step) {
 	$GLOBALS['writes'] = array();
 	put(2, $config, $tree);
-	$notes = implode(' ', run($step));
-	return array(count($GLOBALS['writes']), strpos($notes, '"widget-2"') !== false);
+	$notes = run($step);
+	return array(count($GLOBALS['writes']), (count($notes) === 1) && (strpos($notes[0], '"widget-2"') !== false));
 };
 $text = $tree;
 $text['children'][0]['children'][0]['children'][1]['props']['text'] = 'Nothing here';

@@ -13582,7 +13582,7 @@ function upgrade_2026_11_0_detail_date_filter() {
 		install_ran('shared_components: ' . $added . ' detail widget(s) took the date filter of their list');
 		install_note(($added === 1) ? lang('Design: 1 detail widget now keeps back what its list keeps back.') : lang(array('string' => 'Design: {var:1} detail widgets now keep back what their list keeps back.', 'vars' => $added)));
 
-	} else {
+	} elseif (!$changed) {
 
 		install_skipped($nothing);
 
@@ -13590,9 +13590,19 @@ function upgrade_2026_11_0_detail_date_filter() {
 
 	if ($changed) {
 
-		install_note((count($changed) === 1)
+		$left = (count($changed) === 1)
 			? lang(array('string' => 'Design: the detail widget "{var:1}" was changed on this site and is left as it is. A detail widget keeps back what its list keeps back: give it the date filter of the list.', 'vars' => $changed[0]))
-			: lang(array('string' => 'Design: these detail widgets were changed on this site and are left as they are: {var:1}. A detail widget keeps back what its list keeps back: give them the date filter of the list.', 'vars' => implode(', ', $changed))));
+			: lang(array('string' => 'Design: these detail widgets were changed on this site and are left as they are: {var:1}. A detail widget keeps back what its list keeps back: give them the date filter of the list.', 'vars' => implode(', ', $changed)));
+
+		if ($added > 0) {
+
+			install_note($left);
+
+		} else {
+
+			install_skipped($left);
+
+		}
 
 	}
 
