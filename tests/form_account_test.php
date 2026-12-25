@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_account_mails.php');
+
 function _form_account_field($id, $type, $contact_field = '', $office = 0, $default = '')
 {
 	return array('id' => $id, 'type' => $type, 'contact_field' => $contact_field, 'office_use_only' => $office, 'default_value' => $default, 'use_folder_name_for_default_value' => 0);
@@ -469,7 +471,7 @@ function test_form_account_mails_leave_after_the_answer()
 	pg_assert_true($new < strpos($form, 'pg_form_payment_start('), 'before a payment page ends the request');
 	pg_assert_true($known < strpos($form, 'pg_form_payment_start('));
 
-	$source = _form_account_source('includes/fn/form_account.php');
+	$source = _form_account_source('includes/fn/form_account_mails.php');
 
 	foreach (array('pg_form_account_tell_known', 'pg_form_account_tell_new', 'pg_form_account_tell_paid') as $name) {
 		preg_match('/^function ' . $name . '\(.*?^\}$/ms', $source, $match);
@@ -481,8 +483,19 @@ function test_form_account_mails_leave_after_the_answer()
 // form of a new visitor with a next page ended in an error.
 function test_form_account_page_facts_loads_the_layouts()
 {
-    $source = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/form_account.php');
+    $source = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/form_account_mails.php');
     $facts = substr($source, strpos($source, 'function pg_form_account_page_facts('));
 
     pg_assert_true(strpos($facts, '/includes/fn/layouts.php') < strpos($facts, 'pg_layout_drawn_pages('), 'loaded before it is called');
+}
+
+// functions.php does not load them (tests/request_memory_limit_test.php).
+function test_form_account_mails_are_loaded_where_a_form_is_sent()
+{
+	foreach (array('custom_form.php', 'edit_submitted_form.php', 'includes/fn/form_mails.php', 'includes/fn/form_payments.php') as $file) {
+		$source = _form_account_source($file);
+		$load = strpos($source, "/includes/fn/form_account_mails.php');");
+
+		pg_assert_true(($load !== false) && (preg_match('/pg_form_account_(tell|staff)_\w+\(/', $source, $call, PREG_OFFSET_CAPTURE) === 1) && ($load < $call[0][1]), $file . ' loads them before it calls one');
+	}
 }

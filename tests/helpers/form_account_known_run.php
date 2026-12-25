@@ -99,7 +99,7 @@ function waf_rate_record($subject, $scope, $seconds)
 
 $sources = '';
 
-foreach (array('form_account', 'form_mails', 'form_payments', 'custom_form') as $file) {
+foreach (array('form_account_mails', 'form_mails', 'form_payments', 'custom_form') as $file) {
 	$sources .= str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file . '.php')) . "\n";
 }
 

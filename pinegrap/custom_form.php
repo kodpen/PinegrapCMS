@@ -21,6 +21,7 @@ define('PG_CUSTOM_FORM_ENTRY', true);
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_finish.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_account_mails.php');
 
 // The visitor is back from a payment service's 3-D Secure or hosted page for
 // a form's fee: the service's request carries no form token

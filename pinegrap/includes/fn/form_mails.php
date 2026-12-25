@@ -646,6 +646,7 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
 
             // A paid form whose gift waits for staff.
             if (isset($mail['order'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_account_mails.php');
                 $body = pg_form_account_staff_line_in($body, ($administrator_email_format == 'plain_text') ? 'plain_text' : 'html', pg_form_account_staff_line($form_id));
             }
 

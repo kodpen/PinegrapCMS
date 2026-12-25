@@ -487,6 +487,7 @@ if (!$_POST) {
         $output_payment = pg_submitted_form_status_row(lang('Payment'), $payment_value);
 
         // Paid, sent signed out, and the typed address has an account.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_account_mails.php');
         $waits_line = pg_form_account_staff_line((int) $id);
 
         if ($waits_line !== '') {

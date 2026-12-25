@@ -1,12 +1,13 @@
 ---
 name: form-account-told-by-mail
 description: Two e-mails a form with Enable Auto-Registration sends the typed address: the new account's set password link, or "sign in and send the form again" for a known address
-module: form_account
+module: form_account_mails
 ---
 
 ## How does the sender of a form learn about the account it opened, or the one they already have?
 - By e-mail to the typed address alone. The form's message, redirect and status are the same for a new and a known address (#20628). Before, a new visitor who read a form message never got the set password link, and a member who sent the form signed out was not told why the folder stayed shut.
 - Both are account mails, not advertising: they go also to a contact who refused newsletters, in the language of the visitor's page (`pg_site_lang(…, true)`), from the site's name and address.
+- The code is `includes/fn/form_account_mails.php`, loaded where a form is sent, marked paid or opened by staff. `functions.php` does not load it: no other request needs it (docs/memory/platform/request-memory-limit.md).
 
 ## When does a new account get an e-mail of its own?
 - `pg_form_account_tell_new()`: when nothing the visitor gets carries the link. `pg_form_account_link_carried()` alone answers that: the form's copy, or the next page. It is the "New Account" e-mail of kiosk mode (`pg_form_account_link_mail()`).
