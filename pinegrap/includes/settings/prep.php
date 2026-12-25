@@ -90,6 +90,8 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     $organization_state = $row['organization_state'];
     $organization_zip_code = $row['organization_zip_code'];
     $organization_country = $row['organization_country'];
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+    $organization_phone = pg_organization_phone();
     $opt_in_label = $row['opt_in_label'];
     $plain_text_email_campaign_footer = $row['plain_text_email_campaign_footer'];
 

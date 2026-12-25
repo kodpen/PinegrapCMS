@@ -19,6 +19,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_address_move.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_recipients.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
 
 /**
  * The fields of the Organization card a document's seller is printed from.
@@ -29,7 +30,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_recipients.php');
 function pg_company_seller_fields()
 {
     return array('organization_name', 'organization_address_1', 'organization_address_2', 'organization_city', 'organization_state',
-        'organization_zip_code', 'organization_country', 'organization_logo', 'erp_seller_vkn', 'erp_seller_tax_office');
+        'organization_zip_code', 'organization_country', 'organization_phone', 'organization_logo', 'erp_seller_vkn', 'erp_seller_tax_office');
 }
 
 /**
@@ -46,6 +47,9 @@ function pg_company_identity()
     foreach (array_merge(pg_company_seller_fields(), array('email_address')) as $field) {
         $identity[$field] = is_array($row) ? (string) ($row[$field] ?? '') : '';
     }
+
+    // The one detail that is no column of config.
+    $identity['organization_phone'] = pg_organization_phone(true);
 
     return $identity;
 }
@@ -271,14 +275,14 @@ function pg_company_name_at($time)
  *
  * @param array $company  pg_company_seller_fields() => value
  * @return array name, address_1, address_2, city, state, zip_code, country,
- *               tax_number, tax_office, logo; '' for what it does not have
+ *               phone, tax_number, tax_office, logo; '' for what it does not have
  */
 function pg_company_paper($company)
 {
     $paper = array();
 
     foreach (array('name' => 'organization_name', 'address_1' => 'organization_address_1', 'address_2' => 'organization_address_2', 'city' => 'organization_city',
-        'state' => 'organization_state', 'zip_code' => 'organization_zip_code', 'country' => 'organization_country', 'tax_number' => 'erp_seller_vkn',
+        'state' => 'organization_state', 'zip_code' => 'organization_zip_code', 'country' => 'organization_country', 'phone' => 'organization_phone', 'tax_number' => 'erp_seller_vkn',
         'tax_office' => 'erp_seller_tax_office', 'logo' => 'organization_logo') as $key => $field) {
         $paper[$key] = trim((string) ($company[$field] ?? ''));
     }
@@ -320,6 +324,8 @@ function pg_company_at($time)
     foreach (pg_company_seller_fields() as $field) {
         $today[$field] = defined(strtoupper($field)) ? constant(strtoupper($field)) : '';
     }
+
+    $today['organization_phone'] = pg_organization_phone();
 
     return pg_company_paper($today);
 }
