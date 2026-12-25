@@ -412,6 +412,11 @@ if (!$_POST || $refusals) {
     $result = db_q($query, array((string) $id)) or output_error('Query failed.');
     $row = mysqli_fetch_row($result);
     $number_of_email_recipients = $row[0];
+
+    // Until the send picks them, today's count of a campaign to a group
+    // filled by rules is an estimate.
+    $pick_estimate = ($type == 'manual') ? pg_email_campaign_pick_estimate($id) : null;
+    $number_of_email_recipients = ($pick_estimate !== null) ? $pick_estimate : $number_of_email_recipients;
     
     // get total number of complete recipients
     $query = "SELECT COUNT(*) FROM email_recipients WHERE (email_campaign_id = ?) AND (complete = '1')";
@@ -584,7 +589,7 @@ if (!$_POST || $refusals) {
             $output_to_rows = pg_email_campaign_card(
                 lang('Recipients'),
                 '<div class="col-12 my-3">
-                    <div class="alert theme-primary py-3 px-5 small mb-4"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>' . h(lang('The recipients were picked when the campaign was created. A contact added to an included group since then does not get it, and one added to an excluded group since then still does.')) . '</div>
+                    <div class="alert theme-primary py-3 px-5 small mb-4"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>' . h(pg_email_campaign_pick_text(pg_email_campaign_pick_time($id))) . '</div>
                     <div class="pg-card-inner">
                         ' . pg_email_campaign_value_row('teal', 'bi-people', lang('Include'), $output_included_contact_groups) . '
                         ' . $output_got_row . '
@@ -647,7 +652,7 @@ if (!$_POST || $refusals) {
                                 <div class="progress-bar" style="width: ' . h($output_progress_percentage) . '%"></div>
                             </div>
                             <p class="mb-0">' . lang(array('string' => '{var:1}%', 'vars' => array($output_progress_percentage))) . ' (' . pg_format_number($number_of_completed_email_recipients, 0) . lang(' of ') . pg_format_number($number_of_email_recipients, 0) . ' ' . lang('subscribers') . ')</p>
-                            ' . $output_failed_email_recipients . '
+                            ' . pg_email_campaign_pick_progress_note($pick_estimate, ($type == 'manual') ? $status : '', $number_of_email_recipients) . $output_failed_email_recipients . '
                         </div>
                         ' . $output_auto_campaign . '
                         <div class="col-12 my-3">
