@@ -17,6 +17,7 @@
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_campaigns.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_merge_fields.php');
 require_once(dirname(__FILE__) . '/includes/forms/email_campaign_form.php');
 
 $user = validate_user();
@@ -65,6 +66,7 @@ $readonly = !in_array($campaign['status'], array('draft', 'ready', 'paused'), tr
 $body_limit = pg_sms_campaign_body_limit(pg_sms_marketing_settings());
 $groups = pg_sms_campaign_groups($user);
 $errors = array();
+$ask_unfilled = false;
 
 // "Stop Sending" on a campaign whose texts are going out. The button's screen
 // has no other form.
@@ -145,7 +147,12 @@ if ($_POST && !$readonly) {
     $decision = pg_sms_campaign_decide($_POST, array_keys($groups), time(), ($start_at === false) ? null : $start_at, $body_limit, $id ? pg_sms_campaign_saved_groups($id) : array());
     $errors = $decision['errors'];
 
-    if (!$errors) {
+    // Fields the texts would carry as written, not shown to the person yet: a
+    // save that sends or schedules draws the form once more with them named.
+    $ask_unfilled = !$errors && ($decision['values']['status'] === 'ready')
+        && pg_campaign_unfilled_unread(pg_campaign_unfilled_fields('sms', $decision['values']), $_POST['unfilled_shown'] ?? '');
+
+    if (!$errors && !$ask_unfilled) {
         $saved = pg_sms_campaign_save($id, $decision['values'], $user['id']);
 
         // Queued by the job, cancelled or deleted after this screen read it:
@@ -212,8 +219,9 @@ if ($readonly) {
         </div>
         <div class="col-12 my-3">
             <label class="form-label" for="body">' . lang('Text') . '</label>
-            <textarea class="form-control" id="body" name="body" rows="5" data-pg-sms-limit="' . (int) $body_limit . '" aria-describedby="body_help body_count">' . h($campaign['body']) . '</textarea>
+            <textarea class="form-control" id="body" name="body" rows="5" data-pg-sms-limit="' . (int) $body_limit . '" aria-describedby="body_help body_fields_help body_count">' . h($campaign['body']) . '</textarea>
             <div class="form-text" id="body_help">' . lang('The sender identity and the type label from Settings, Communication, SMS Messages are added below the text of every message.') . '</div>
+            <div class="form-text" id="body_fields_help">' . h(pg_campaign_fields_help('sms')) . '</div>
             <div class="form-text" id="body_count" aria-live="polite" data-pg-sms-template="' . h(lang('{var:1} characters left')) . '"></div>
         </div>
         <script>
@@ -378,6 +386,12 @@ if ($errors) {
     $output_errors = '<div class="alert theme-danger" role="alert"><p class="mb-0">' . implode('<br>', array_map('h', $errors)) . '</p></div>';
 }
 
+// Named while the campaign can still go; the marks say with the next save
+// that they were read.
+$unfilled = $readonly ? array() : pg_campaign_unfilled_fields('sms', $campaign);
+$output_unfilled = pg_campaign_unfilled_alert($unfilled, lang('Write the text without them.'),
+    $ask_unfilled ? lang('Nothing has been saved yet. Correct the text, or press the same button again to go on as it is.') : '');
+
 // A campaign held for its scheduler's right, or for being more than a day
 // late, asks what to do with it.
 $held = pg_sms_campaign_held($campaign, time());
@@ -420,8 +434,8 @@ pg_page_shell(
 <main id="content" class="container-fluid">
     <div class="row">
         <div class="col-12">
-            ' . $output_held . $output_errors . '
-            ' . ($readonly ? '' : '<form name="form" action="edit_sms_campaign.php' . ($id ? '?id=' . $id : '') . '" method="post">' . get_token_field()) . '
+            ' . $output_held . $output_errors . $output_unfilled . '
+            ' . ($readonly ? '' : '<form name="form" action="edit_sms_campaign.php' . ($id ? '?id=' . $id : '') . '" method="post">' . get_token_field() . pg_campaign_unfilled_field($unfilled)) . '
                 ' . pg_email_campaign_layout(
                     pg_email_campaign_card(lang('SMS Message'), $output_message)
                     . pg_email_campaign_card(lang('SMS Message To My Contact Groups'), '<div class="col-12 my-3">' . $output_groups . '</div>'),

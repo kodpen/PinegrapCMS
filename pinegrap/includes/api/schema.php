@@ -3091,7 +3091,7 @@ function api_schema() {
 			'details' => 'An HTML campaign is made from a page on the create screen. An entered address nobody has yet becomes a contact that is not opted in, for an account above the user role, as on the screen.',
 			'params'  => array(
 				array('name' => 'subject',                    'in' => 'body', 'type' => 'string', 'max_length' => 255, 'required' => true),
-				array('name' => 'body',                       'in' => 'body', 'type' => 'string', 'max_length' => 200000, 'required' => true, 'description' => 'The text of the message.'),
+				array('name' => 'body',                       'in' => 'body', 'type' => 'string', 'max_length' => 200000, 'required' => true, 'description' => 'The text of the message. It and the subject fill ^^name^^, ^^first_name^^ and ^^last_name^^; unfilled_fields in the answer names any other.'),
 				array('name' => 'from_name',                  'in' => 'body', 'type' => 'string', 'max_length' => 100),
 				array('name' => 'from_email',                 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true),
 				array('name' => 'reply_to',                   'in' => 'body', 'type' => 'string', 'max_length' => 100),
@@ -3112,7 +3112,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'Campaign',
 			'summary' => 'Release a draft campaign for sending',
-			'description' => 'Moves a paused campaign to ready with send_at as its time (as soon as the job runs when it is left out or empty). Nothing is sent by this call: the scheduled e-mail job sends it, and where the site runs no job it waits for Send Campaign on its screen. Any other status is refused with 409 campaign_not_paused. An account with the user role reaches only the campaigns it created.',
+			'description' => 'Moves a paused campaign to ready with send_at as its time (as soon as the job runs when it is left out or empty). Nothing is sent by this call: the scheduled e-mail job sends it, and where the site runs no job it waits for Send Campaign on its screen. Any other status is refused with 409 campaign_not_paused. Read unfilled_fields first, in the answer and in detail of a dry run: fields (^^key_code^^) this campaign cannot fill, which every recipient would get as written. An account with the user role reaches only the campaigns it created.',
 			'params'  => array(
 				array('name' => 'id',      'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'send_at', 'in' => 'body', 'type' => 'datetime', 'nullable' => true)
@@ -3246,7 +3246,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'SmsCampaign',
 			'summary' => 'Release an SMS campaign for sending',
-			'description' => 'Schedules a draft, gives a scheduled one another time or releases a paused one. The SMS provider bills every part of every message: make a dry run first, whose detail.sending says how many numbers are written to, how many are refused and why, how many contacts have a number that cannot be read (unreadable, in the answer too), and the parts. The scheduled job queues the messages at send_at, or with its next run when it is left out or empty. 422 without a text or a group, or for a time that has passed; 409 campaign_not_open when queued or cancelled.',
+			'description' => 'Schedules a draft, gives a scheduled one another time or releases a paused one. The SMS provider bills every part of every message: make a dry run first, whose detail.sending says how many numbers are written to, how many are refused and why, how many contacts have a number that cannot be read (unreadable, in the answer too), and the parts; unfilled_fields names the ^^fields^^ of the text, none of which an SMS campaign fills. The scheduled job queues the messages at send_at, or with its next run when it is left out or empty. 422 without a text or a group, or for a time that has passed; 409 campaign_not_open when queued or cancelled.',
 			'details' => 'Messages still waiting 6 hours after they were queued expire unsent (reach in the dry run). 422 for a group the account may not use, 409 campaign_changed when the campaign moved on while the call ran, 409 sms_not_set_up (its message says which) without a sender identity or an SMS provider. An account with the user role reaches only the campaigns it created.',
 			'params'  => array(
 				array('name' => 'id',      'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
