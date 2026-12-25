@@ -97,6 +97,7 @@ function test_form_list_search_record_columns_wiring()
 	pg_assert_contains("(!empty(\$search_field_ids) || !empty(\$search_columns))", $source);
 	// The fields and the columns are one set of ids, built once; the columns
 	// are read in the list's own form, under the viewer filter.
-	pg_assert_true(preg_match('/UNION\s+SELECT forms\.id FROM forms\s+WHERE forms\.page_id = \'\$custom_form_page_id\'/', $source) === 1, 'one set of ids');
+	pg_assert_contains('pg_sw_list_search_union_sql($custom_form_page_id, $sf_in, $q_found, $record_or,', $source, 'one set of ids');
+	pg_assert_true(preg_match('/UNION\s+SELECT forms\.id FROM forms\s+WHERE forms\.page_id = \'7\'/', pg_sw_list_search_union_sql(7, '1', 'x', array('y'), array())) === 1, 'read in the list\'s own form');
 	pg_assert_same(3, preg_match_all('/\$search_where\s+\$sql_viewer_filter/', $source), 'the count, the page check and the rows keep the viewer filter beside the search');
 }

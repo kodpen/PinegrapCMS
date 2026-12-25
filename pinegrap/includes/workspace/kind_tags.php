@@ -70,7 +70,7 @@ function ws_kind_tags_said($text, $types, $names = null, $unknown = false)
         $name = ($names !== null) ? trim((string) $names($type, $id)) : '';
 
         if ($name === '') {
-            $out .= $kind['label'] . ' #' . $id;
+            $out .= $kind['label'] . (ws_change_decision_numbered($type) ? ' #' . $id : '');
             continue;
         }
 

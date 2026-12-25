@@ -6880,9 +6880,10 @@ function pg_password_fields_clear($form, array $fields)
 
 /**
  * @param  string $email Address the reset was requested for
+ * @param  string $text  What a refusal says, '' for the password reset's
  * @return void          Denies and exits when either ceiling is passed
  */
-function pg_password_reset_guard($email = '')
+function pg_password_reset_guard($email = '', $text = '')
 {
     if (!function_exists('waf_rate_exceeded') || !isset(db::$con) || !db::$con) {
         return;
@@ -6899,13 +6900,13 @@ function pg_password_reset_guard($email = '')
     }
 
     if ($ip !== '' && waf_rate_exceeded($ip, 'pwreset-ip', $limits['address'], $limits['address_window'])) {
-        pg_password_reset_deny($limits['address_window']);
+        pg_password_reset_deny($limits['address_window'], $text);
     }
 
     $wait = pg_password_reset_target_wait($email);
 
     if ($wait > 0) {
-        pg_password_reset_deny($wait);
+        pg_password_reset_deny($wait, $text);
     }
 }
 
@@ -6947,7 +6948,7 @@ function pg_password_reset_target_wait($email)
  * reachable without signing in, so anything that varies with whether an
  * account exists is an oracle for harvesting valid addresses.
  */
-function pg_password_reset_deny($retry_after)
+function pg_password_reset_deny($retry_after, $text = '')
 {
     // Recorded in the firewall log, not just refused.
     //
@@ -6985,9 +6986,9 @@ function pg_password_reset_deny($retry_after)
     }
 
     output_error(
-        lang(array(
+        (($text !== '') ? h($text) : lang(array(
             'string' => 'Too many password reset requests. Please wait {var:1} minutes and try again.',
-            'vars'   => max(1, (int) round($retry_after / 60))))
+            'vars'   => max(1, (int) round($retry_after / 60)))))
         . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
 }
 

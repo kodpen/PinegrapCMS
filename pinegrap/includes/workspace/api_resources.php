@@ -6461,13 +6461,9 @@ function ws_api_task_input($params)
  */
 function ws_api_task_check($viewer, $after, $people, $force)
 {
-    if (!ws_task_is_open($after['status'] ?? 'todo')) {
-        return array();
-    }
+    $check = ws_task_handover($viewer, $after, $people);
 
-    $check = ws_assignment_check($viewer, $after, $people);
-
-    if ($check['hard'] && (!$force || !ws_may_override($viewer, (int) ($after['department_id'] ?? 0)))) {
+    if ($check['hard'] && (!$force || ($check['refusal'] !== ''))) {
         $messages = array();
 
         foreach ($check['items'] as $item) {
@@ -7851,11 +7847,13 @@ function ws_api_change_record_present($row, $entry)
     // A record deleted by the change is gone: no tag points at it any more.
     // A note has no tag at all.
     $tagged = ($id > 0) && ((string) $types[$type]['tag'] !== '') && !(($entry['action'] === 'delete') && ($row['status'] === 'applied'));
+    // The number of an e-mail conversation goes with what the card shows.
+    $told = ($id > 0) && (empty($entry['hidden']) || ws_change_decision_numbered($type));
 
     return array(
         'type'       => $type,
         'type_label' => (string) $entry['type_label'],
-        'id'         => ($id > 0) ? $id : null,
+        'id'         => $told ? $id : null,
         'tag'        => $tagged ? '<#' . $types[$type]['tag'] . ':' . $id . '>' : null,
         'name'       => (string) $entry['record_label'],
     );

@@ -7,7 +7,7 @@ module: order_receipt_notes, order_access_account, order_completion
 ## What does the receipt say of a membership the order sells?
 - The receipt of an order that sells a membership says the member number and where the membership is opened.
 - One line under the membership's line on the receipt page, in its plain text and in the order e-mail, all from `pg_order_receipt_notes()` (`includes/fn/order_receipt_notes.php`, `require_once` where used). Only on a complete order; none while the membership waits, none for a line returned in full.
-- With an account the line says that the membership is open in the account; without one it links the membership entrance page, and a site without that page gets the number alone.
+- With an account the line says that the membership is open in the account; without one it links the membership entrance page, and on a site without that page the built-in screen (`pg_membership_entrance_url()`).
 
 ## When is the number written?
 - `pg_order_receipt_member_number_shown()` decides for all three. Order tied to an account: the page and its plain text write it for the reader signed in to that account and for the order that opened the account; the e-mail when it goes to the account's address. Otherwise the line only says that the membership is open in the account.

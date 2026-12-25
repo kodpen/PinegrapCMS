@@ -574,7 +574,7 @@ function erp_export_fetch_receipts($filters, $profile)
  */
 function erp_export_load_receipts($ids)
 {
-    $receipts = (array) db_items("SELECT c.*, a.title AS account_title, a.tax_number AS account_tax_number, t.name AS till_name,
+    $receipts = (array) db_items("SELECT c.*, " . erp_account_copy_select('erp_cash_transactions', 'c', 'a') . ", t.name AS till_name,
             o.doc_type AS cancelled_doc_type
         FROM erp_cash_transactions c
         LEFT JOIN erp_cash_transactions o ON c.doc_type = 'cancel' AND o.id = c.doc_id

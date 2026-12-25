@@ -842,7 +842,10 @@ function pg_order_checkout_page_id($page_id)
  * @param string   $ip
  * @param string   $user_agent
  * @param int      $at
- * @param string   $language   the checkout's pg_lang, '' for the site's own
+ * @param string|null $language the checkout's pg_lang, '' for the site's own,
+ *                             null when the order says none: it is read as the
+ *                             site's own, and tells nothing of its buyer
+ *                             (pg_outside_mail_language_pick())
  * @param bool     $shown      whether the checkout showed any document
  * @return string JSON
  */
@@ -853,7 +856,7 @@ function pg_order_legal_acceptance_json(array $types, $ip, $user_agent, $at, $la
         'ip' => substr((string) $ip, 0, 45),
         'user_agent' => mb_substr((string) $user_agent, 0, 255),
         'at' => (int) $at,
-        'pg_lang' => substr((string) $language, 0, 16),
+        'pg_lang' => ($language === null) ? null : substr((string) $language, 0, 16),
     );
 
     if (!$shown) {
@@ -870,24 +873,38 @@ function pg_order_legal_acceptance_json(array $types, $ip, $user_agent, $at, $la
  * completed the order in $language, so the mails and messages about it that
  * follow (pg_order_mail_lang()) speak the language it was ordered in. A row
  * the visitor's way to a payment service wrote keeps everything but the
- * language, which may be from an earlier try in another one. A row without
- * one gets the accepted types, the time and the language; the address and
- * the browser stay with the documents' own copies. Pure.
+ * language, which may be from an earlier try in another one; one that says no
+ * document was shown takes the types a later checkout had accepted.
+ * A row without one gets the accepted types, the time and the language, the
+ * site's own as null; the address and the browser stay with the documents'
+ * own copies. An empty row would be read as both documents accepted
+ * (pg_order_legal_acceptance_read()), so none is left empty. Pure.
  *
  * @param string|null $json     orders.legal_acceptance now
  * @param string[]    $types    the document types the customer accepted
  * @param int         $at
  * @param string      $language the checkout's pg_lang, '' for the site's own
+ * @param bool|null   $shown    whether the checkout showed any document; null
+ *                              when only the accepted types tell it
  * @return string|null JSON to write, null when the row already says it
  */
-function pg_order_legal_acceptance_in_language($json, array $types, $at, $language)
+function pg_order_legal_acceptance_in_language($json, array $types, $at, $language, $shown = null)
 {
     $language = substr((string) $language, 0, 16);
+    $shown = $types || $shown;
     $data = is_string($json) ? json_decode($json, true) : null;
 
     if (is_array($data) && isset($data['types']) && is_array($data['types'])) {
-        if (($data['pg_lang'] ?? '') === $language) {
+        $since = $types && (($data['shown'] ?? null) === false);
+
+        if ((($data['pg_lang'] ?? '') === $language) && !$since) {
             return null;
+        }
+
+        if ($since) {
+            $data['types'] = array_values(array_intersect(array('preinfo', 'contract', 'kvkk'), $types));
+            $data['at'] = (int) $at;
+            unset($data['shown']);
         }
 
         $data['pg_lang'] = $language;
@@ -895,17 +912,31 @@ function pg_order_legal_acceptance_in_language($json, array $types, $at, $langua
         return (string) json_encode($data);
     }
 
-    if ($language === '') {
-        return null;
-    }
-
-    return pg_order_legal_acceptance_json($types, '', '', $at, $language, (bool) $types);
+    return pg_order_legal_acceptance_json($types, '', '', $at, ($language === '') ? null : $language, $shown);
 }
 
 /**
- * Keeps the language of the checkout on an order the visitor's own request
- * has just completed. A payment service's message hands over the acceptance
- * it read from the row, and a renewal had no checkout: both leave the row.
+ * What orders.legal_acceptance holds of an order whose buyer was shown no
+ * legal document: a form's fee, a booking's deposit, a subscription's
+ * renewal, a sale typed in by staff or by an application, a marketplace's
+ * order. Every door that writes or completes an order without a checkout
+ * writes it; one that opens a cart leaves the column to the checkout. Pure.
+ *
+ * @param int    $at
+ * @param string $language the language the order was made in, '' for the
+ *                         site's own or an unknown one
+ * @return string JSON
+ */
+function pg_order_no_document_shown_json($at, $language = '')
+{
+    return (string) pg_order_legal_acceptance_in_language(null, array(), (int) $at, $language, false);
+}
+
+/**
+ * Keeps on an order the visitor's own request has just completed which
+ * documents its checkout showed and which were accepted, and its language. A
+ * payment service's message hands over the acceptance it read from the row,
+ * and a renewal is written with its own: both leave the row.
  *
  * @param int   $order_id
  * @param array $documents the document types the customer accepted
@@ -922,7 +953,8 @@ function pg_order_complete_keep_language($order_id, array $documents, array $con
         db_value("SELECT legal_acceptance FROM orders WHERE id = '" . (int) $order_id . "'"),
         $documents,
         time(),
-        pg_tr_active() ? pg_tr_language() : '');
+        pg_tr_active() ? pg_tr_language() : '',
+        pg_legal_documents_enabled() || pg_legal_kvkk_enabled());
 
     if ($json !== null) {
         db_q("UPDATE orders SET legal_acceptance = ? WHERE id = ?", array($json, (string) (int) $order_id));
@@ -932,7 +964,7 @@ function pg_order_complete_keep_language($order_id, array $documents, array $con
 /**
  * The legal acceptance a completion from a payment service's message stores
  * the documents with: orders.legal_acceptance as the visitor's redirect wrote
- * it, else (NULL or unreadable: an order started before step 11.0.121) the
+ * it, else (NULL or unreadable: an order made before every door wrote it) the
  * two documents the checkout requires accepted, no KVKK consent, the
  * order's IPv4 address ('' for none), no browser, now, the site's own
  * language. The language is the checkout's while the site still serves it
@@ -1629,17 +1661,18 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
             $place_takes[] = $place_take;
         }
 
-        // if contact group has not already been added to array, add it to array
-        if (in_array($contact_group_id, $contact_groups) == false) {
-            $contact_groups[] = $contact_group_id;
-        }
-
         // A product that opens its access when the order is paid: its
-        // membership days and folder wait while the order owes something.
+        // membership days, folder and contact group wait while the order owes
+        // something.
         $waits_payment = pg_order_paid_access_line_hold($product, !empty($order['access_waits_payment']));
 
         if ($waits_payment) {
             $access_waits[] = (int) $product['order_item_id'];
+        }
+
+        // The product's contact group, once for all the lines that name it.
+        if (!($waits_payment && pg_order_paid_access_group_waits($product)) && !in_array($contact_group_id, $contact_groups)) {
+            $contact_groups[] = $contact_group_id;
         }
 
         // Its gift cards are made at the payment
@@ -2458,6 +2491,7 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
         }
 
         $ship_date = '';
+        $complete_date = '';
         $knows_no_time = pg_order_method_knows_no_time($ship_to, $transit_days);
 
         // Arrival at once: the ship date follows from the longest
@@ -2469,8 +2503,12 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
                 LEFT JOIN products ON order_items.product_id = products.id
                 WHERE order_items.ship_to_id = '" . e($ship_to['id']) . "'");
 
+            // The address ships from the day its first goods are there, and
+            // the delivery is over when its last pre-order has come.
+            $preorder_days = pg_preorder_address_days($ship_to['id']);
+
             // Nobody said how long anything takes: neither date is stored.
-            if ($knows_no_time && ((int) $preparation_time === 0)) {
+            if ($knows_no_time && ((int) $preparation_time === 0) && ($preorder_days['first'] === '')) {
                 continue;
             }
 
@@ -2478,13 +2516,22 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
 
             $response = get_ship_date(array(
                 'preparation_time' => $preparation_time,
-                'shipping_method' => array('id' => $ship_to['shipping_method_id'])));
+                'shipping_method' => array('id' => $ship_to['shipping_method_id']),
+                'from' => $preorder_days['first']));
 
             if ($response['status'] == 'error') {
                 continue;
             }
 
             $ship_date = $response['ship_date'];
+            $complete_date = $ship_date;
+
+            if ($preorder_days['last'] !== $preorder_days['first']) {
+                $complete_date = get_ship_date(array(
+                    'preparation_time' => $preparation_time,
+                    'shipping_method' => array('id' => $ship_to['shipping_method_id']),
+                    'from' => $preorder_days['last']))['ship_date'] ?? $ship_date;
+            }
 
         // A requested arrival date: work back from it by the transit time,
         // to a day the method ships on.
@@ -2518,11 +2565,11 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
             }
         }
 
-        // Arrival at once with a known method: the delivery date is the ship
-        // date plus the transit time, none when no time on the way is known.
+        // Arrival at once with a known method: the delivery date is the day the
+        // last goods ship plus the transit time, none when no time on the way is known.
         // Otherwise it is the requested date.
         if ($ship_to['arrival_date'] == '0000-00-00' and $ship_to['shipping_method_id'] and !$knows_no_time) {
-            $delivery_date = pg_order_transit_date($ship_date, $transit_days, 1, ($ship_to['transit_on_sunday'] == 1), ($ship_to['transit_on_saturday'] == 1), $method_excluded);
+            $delivery_date = pg_order_transit_date($complete_date, $transit_days, 1, ($ship_to['transit_on_sunday'] == 1), ($ship_to['transit_on_saturday'] == 1), $method_excluded);
         } else {
             $delivery_date = $ship_to['arrival_date'];
         }
@@ -2713,7 +2760,7 @@ function pg_order_complete_line_reservation(array $line, $contact_id, array $ord
         'calendar_event_recurrence_number' => $recurrence_number,
         'contact_id' => $contact_id));
 
-    $reserved = get_calendar_event($calendar_event_id, $recurrence_number);
+    $reserved = pg_calendar_event_reserved($calendar_event_id, $recurrence_number);
 
     pg_announce('calendar_event.reserved', pg_order_reservation_event($line, $contact_id, $order, is_array($reserved) ? (string) $reserved['start_date_and_time'] : '',
         is_array($reserved) ? date('Y-m-d H:i:s', pg_calendar_event_base_time($reserved, 'calendar_event_end_time')) : ''));
@@ -3486,6 +3533,22 @@ function pg_order_gift_card_expiration($delivery_date, $validity_days, $now)
 }
 
 /**
+ * A gift card's value as its e-mail writes it (^^amount^^): without a sign,
+ * and without its decimals when they are all 0.
+ *
+ * @param int $value minor units of the shop's own currency
+ * @return string
+ */
+function pg_gift_card_mail_amount($value)
+{
+    $value = (int) $value;
+
+    return ($value % 100 === 0)
+        ? pg_format_number($value / 100, 0)
+        : pg_format_number($value / 100, max(2, pg_money_decimals($value / 100, pg_shop_currency_code())));
+}
+
+/**
  * The balance, in base minor units, of a gift card an order issues: the
  * line's price, which is in the order's currency, at the order's rate
  * (pg_order_card_to_base()), so the card pays that price again in a cart of
@@ -3624,12 +3687,9 @@ function pg_order_complete_line_gift_cards(array $line, $order_id, $created_user
             'data' => output_gift_card_code($code),
             'type' => '');
 
-        // We remove ".00" (",00") from the end of the value if it exists.
-        $gift_card_separators = pg_number_separators();
-
         $fields[] = array(
             'name' => 'amount',
-            'data' => preg_replace('~' . preg_quote($gift_card_separators['decimal'], '~') . '0+$~', '', pg_format_number($value / 100, 2)),
+            'data' => pg_gift_card_mail_amount($value),
             'type' => '');
 
         $fields[] = array(
@@ -5076,6 +5136,19 @@ function pg_order_rights_orders_sql($user_id)
     return ($contact_id > 0)
         ? "(" . $site . " OR ((orders.type = 'local') AND (orders.contact_id = '" . $contact_id . "')))"
         : $site;
+}
+
+/**
+ * The SQL condition on orders matching the account's order history, as My
+ * Account lists it and the storefront API answers it: the orders whose rights
+ * are the account's, placed ones only.
+ *
+ * @param int $user_id
+ * @return string
+ */
+function pg_order_history_sql($user_id)
+{
+    return "(" . pg_order_rights_orders_sql($user_id) . " AND (orders.status IN ('complete', 'exported', 'cancelled')))";
 }
 
 /**

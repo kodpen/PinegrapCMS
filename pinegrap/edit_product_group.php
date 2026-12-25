@@ -210,6 +210,11 @@ if (!$_POST) {
     // The pictures behind each product's cover, for the image viewer.
     $more_images = $show_image ? pg_product_more_images($selected_products) : array();
 
+    if ($show_image) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+        $items = pg_product_rows_pictures_shown($items, 'image_name', $more_images);
+    }
+
     foreach ($items as $item) {
         $output_image_column = '';
         if ($show_image) {

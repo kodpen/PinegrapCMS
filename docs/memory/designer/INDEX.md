@@ -12,6 +12,7 @@
 - account-referral-open-blocks.md: My Account's referral section opened into elements: the values and conditions it stands on, the list account.referrals, the kept link box with Copy
 - account-subscription-credit-open-blocks.md: My Account subscriptions and store credit opened (CB6e2): account.subscriptions with the section's own action forms, account.store_credit and its uses, the points form kept
 - account-tickets-requests-open-blocks.md: My Account tickets and support requests opened into elements: account.tickets, the new list account.requests, separators as their own element so the canvas keeps its spaces
+- account-volunteering-open.md: My Account's volunteering section ("My volunteering") opened into elements: a card a programme, its lists in a list, the forms kept; what a deleted or copied piece does
 - account-widget-forms.md: Designed account widgets: the login region's two states and per-placement ids, account_security's one form per block, links dropped in a grid, comments on a form detail page, one-screen widget kinds.
 - ad-region-interval-default.md: A blank autoplay Interval (stored 0) turns every five seconds on the classic <ad> region and the Ad Region widget alike, through pg_ad_region_interval_seconds() (#13199)
 - ad-region-widget.md: Ad Region widget (ad_region, #1836): the classic <ad> region in the designer; which ads show and in which order, the carousel and its rotation, raw ad markup, edit chips, what is left out.
@@ -118,6 +119,7 @@
 - chosen-picture-shape.md: A picture chosen for an Image element, or a photo "Describe it" puts in, keeps its shape (#19006, #19007): no size written, the last file's size goes, img-fluid for an unsized one
 - classic-form-list-filters-closed.md: A classic Form List View whose filter cannot be applied shows no record (page, directory, feed, sitemap, search index); its edit screen names the row and keeps the stored filter [decision: here]
 - classic-form-list-search-fields.md: Which fields the search of a classic Form List View reads for a visitor, a member and somebody who may edit the form's records; browse and advanced search follow it, stored filters and order do not
+- classic-form-list-search-record-columns.md: For whom a classic Form List View's search and advanced search read a record's own columns (reference code, submitter): where the list shows them, or for an editor of the records
 - classic-regions-in-designer.md: Where each classic region type goes in the visual designer (common, designer, dynamic, page, data-driven regions), the owner's decisions behind it, and what is still open [decision: decisions-made-product-3.md]
 - classic-style-design-files.md: A classic style converted to a visual design: its own linked CSS/JS files become managed file entries, editable in the designer (P7, #2484, #2532)
 - classic-style-design-save.md: Save of a classic style opened in the visual designer: what the converting save writes, the legacy framework, the Head code cleared, the refusal before the database update (#13900)
@@ -328,6 +330,7 @@
 - design-template-account-words.md: Shipped design templates name signing in and signing up with the account widgets' own words (Log In, Sign Up) in the account bar and the page titles; the test over all templates
 - design-template-ads-and-queue.md: A design template's sample ad region with its ads (ad_regions) and closed walk-in queue place (queue_places): keys, placeholders, who gets them, a queue link left out
 - design-template-answer-mail.md: Why a design template has two comment e-mail pages: email_reply says "We have answered your message" to the customer of a request or conversation, email_comment tells the followers of an open page
+- design-template-answers-in-mail.md: Where the answers of a design template's form are read: the staff e-mail and the signed-in detail screen both; which kinds of answer an e-mail never carries, and what it says instead [decision: decisions-made-product-363.md]
 - design-template-appstudio-support-email.md: Mobile App Developer template 1.2.0 (TR20): Support by E-mail page, My Account's e-mail requests, features forms and workspace
 - design-template-appstudio-theme.md: App Studio template 1.2.2: fonts only under its own look (glass) and with no look, no pill buttons or badges, card edges from the look, neutral icons; what keeps a fixed colour, what was opened
 - design-template-appstudio.md: Mobile App Developer template (pinegrap-appstudio): apps and release notes as collections, support and project requests followed from the account, beta sign-up, pma- look, tests.
@@ -348,7 +351,7 @@
 - design-template-bikeshop-trial.md: What the architect saw on the installed Bike Shop template (2026-12-20, two looks): what held, the two kinds of fault no test caught, what the second look found, what was not looked at [decision: decisions-made-product-265.md]
 - design-template-bikeshop.md: Bike Shop template (pinegrap-bikeshop, 1.0.1): a bike shop with a workshop; order 147, its parts, what it reuses and does not build, look, fonts and colours
 - design-template-blog-cover.md: A design template's blog or article Cover Image input takes image/* and carries _cf.kind = image; templates whose $file helper defaults to documents pass it explicitly (#7513)
-- design-template-booking-mail.md: The confirmation e-mail's campaign profile a design template with the booking widget brings at Publish: when it is made, what it holds, when a site keeps its own [decision: decisions-made-product-284.md]
+- design-template-booking-mail.md: The four booking e-mails' campaign profiles a design template with the booking widget brings at Publish: when they are made, what they hold, when a site keeps its own [decision: decisions-made-product-284.md]
 - design-template-booking.md: A template's `booking` key (TF2): sample services and weekly hours, Publish making them when Settings › Bookings has no service, the publisher as staff, the journey's "Booking hours" step [decision: decisions-made-product-154.md]
 - design-template-bookshop-events.md: Bookshop template (1.3.0) events as records of a collection form, the Café way: New Event page, sample events dated from today, home and events lists from today on, no fixed dates [decision: here]
 - design-template-bookshop-pages.md: Bookshop template 1.5.0 (bookshop-2): home on the staff picks and the first page, the book club reading along, motion on shop, product, events; what keeps a widget and stays still
@@ -1211,8 +1214,10 @@
 - form-list-search-choices.md: Which names the designer's "Searchable fields" of a form data list offers beside the form's fields, where they come from, what one switch writes, and for whom the search reads the record's columns [decision: here]
 - form-list-search-empty.md: The form list's empty state when a visitor's search matches nothing: "Nothing matched your search", not the configured empty message
 - form-list-search-record-columns.md: Which columns of a record a form data list's search box reads beside the form's fields (reference code, number, sender, order number), and how a typed reference code is matched [decision: decisions-made-product-354.md]
+- form-list-search-reference-titles.md: A form data list's search box finds a record by the title of the record its Reference field names (a lot by its maker), and which titles a visitor may search by
 - form-list-sort-multi-value.md: The form_list widget sorted by a check box or a multiple pick list sorts by the values joined in a subquery, so a record is listed once, not once per value (#7689)
-- form-list-url-filters.md: form_list_view filters valued from the page address (author, tag archives): reserved names, value rules, who passes the address, canonical/title/noindex, token, flags, feed
+- form-list-sort-reference.md: A form data list sorted by a Reference field sorts by the title of the record named, not by its stored code; who is told a title, several codes, speed
+- form-list-url-filters.md: form_list_view filters valued from the page address: reserved names, value rules, who passes the address, canonical/title/noindex, token, flags, feed
 - form-list-viewer-filter.md: A form list's viewer filter (submitter, editor, watcher, ORed): who counts as which; watchers of the detail page, classic or designed with a record view of the list's form
 - form-mail-absolute-dates.md: Which date an e-mail prints for ^^field^^%%relative%%: the absolute date and time in the site's zone; only a page being drawn prints "2 minutes ago"
 - form-new-fields-drawing.md: Drawing of the six new form fields in words, boards N1 to N6: star rating, scale, table question, ranking, picture choice and the "Other" option, with what each stores [decision: decisions-made-product-161.md]
@@ -1716,6 +1721,7 @@
 - theme-picker-settings-row.md: Settings › Theme's "Theme" row that opens the theme drawer, the Themes tab's head row, and "Make your own look" / "Your own colours" opened inside the drawer (TP6)
 - theme-picker.md: Theme picker overview: ready themes (look + colour palette) in the installer, the New design window and the designer's "Theme" drawer; decisions, files [decision: decisions-made-product-177.md]
 - token-dictionary.md: System widget token namespaces (bare vs __ prefix), shared cart vocabulary, where token names may appear, old names kept as aliases, raw-HTML key escaping, row id uniquify, check_bindings.php.
+- town-hall-winter-hunt.md: Bug hunt of a small town hall's winter on the City Hall template in Spanish and Catalan (2026-12-25, #20476): reports, permits with a fee, dated notices, the year's figures; fixed, clean, left
 - town-library-hunt.md: A town library's autumn walked step by step (catalogue, search, reservations, loans in a Data table, reminders, a withdrawn title): what was fixed, read clean, not walked
 - tree-list-records-found.md: Records only a tree list ("Records that point at the record") leads to: how sitemap.xml and the site search find them, what is left out, the quick index update, what it costs (#18970)
 - tree-search-find-replace.md: Find & Replace over designer trees: the Designer Pages, Visual Designs and Shared Components scopes, how each writer saves a tree, pages held in the designer

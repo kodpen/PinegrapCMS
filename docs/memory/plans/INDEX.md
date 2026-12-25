@@ -87,6 +87,7 @@
 - design-template-own-looks-order.md: The polishing round after Launch, finished 2026-12-08: how a template's family and pages steps went, their order, the PR of every shipped template; no step is left
 - design-template-own-looks.md: Plan (owner 2026-11-07): block families in their own source files (B0), Launch as an Apple-like product page (L1-L3), then a polishing round for every template
 - erp-edocument-leftovers.md: Open ERP work (e-document phase 3): Paraşüt send path, queue worker, İşbaşı live key, code lists, e-waybill, accountant sign-off; owner works on it locally
+- erp-fine-unit-prices.md: Plan (owner 2026-12-25, polls 512 and 513): a unit price and a stock cost finer than a hundredth in the ERP, totals staying in hundredths; steps FP1-FP6
 - erp-fiscal-year-start.md: Plan (owner 2026-12-24, poll 445): the ERP's fiscal year starts on a day and month the firm sets, 1 January by default; reports, letters and yearly numbers follow it; steps FY1-FY4
 - erp-parasut-open-work.md: Paraşüt work left after the staging round of 2026-11-27 and its six fixes: what staging could not try, the decisions #2440-#2442, the queue worker, incoming e-invoices; where to start
 - features-merged-2.md: Plan (owner 2026-12-22), second file of the merging steps: the log screens share period, search, figures, clear button and failure notice; one read and one card of a person; LG, PN steps
@@ -148,6 +149,11 @@
 - pinegrap-ai-icon.md: Plan (owner 2026-12-10): Pinegrap AI gets its own picture, the mascot's helmet crop, in the Workspace and on the dashboard's Assistant card instead of the sparkle; steps PA1-PA2
 - pinegrap-ai-mail-actions.md: Plan (owner 2026-12-23): Pinegrap AI closes, reopens and hands on e-mail conversations, many at once, and names an e-mail by its subject and sender, never by a number; steps MA1-MA3
 - pinegrap-ai-product-pictures.md: Plan (owner 2026-12-22): Pinegrap AI makes products with pictures: guide lines and name fields, pictures in bulk rows, a placeholder, a no-picture warning, pictures for many products; AP1-AP5
+- product-attribute-kinds-rules.md: Rules every step of the plan product-attribute-kinds keeps: the columns of poll 519, what a kind, a use and a meaning may change, one reader, what is refused
+- product-attribute-kinds-screens.md: How the panel screens of the plan product-attribute-kinds are put together: the Product Attributes list, Create and Edit Product Attribute, the attribute and picture cards of Edit Product
+- product-attribute-kinds-shop.md: What the shop's pages do in the plan product-attribute-kinds: selectors by kind on the product page, dots on a list's cards and filter, the view switch, what leaves the shop
+- product-attribute-kinds-steps.md: Steps AK1-AK11 of the plan product-attribute-kinds: the model, the attribute form, the two product pages, the list, Edit Product, the view switch, what leaves the shop, pictures
+- product-attribute-kinds.md: Plan (owner 2026-12-25): product attributes get a kind (colour, swatch, buttons), a use (choice, quality, a way to look at the product) and a meaning; pictures get an order and an alt text
 - product-attribute-several-options.md: Plan (owner 2026-12-24, poll 442): an attribute marked "A product can have several of these" (a part that fits thirty machines, #19415), kept out of every selector; steps MO1-MO4
 - qr-reader-own.md: Plan (owner 2026-12-24, poll 433): a QR reader of our own in JavaScript, no library, first for the event door on iPhone Safari, made so other screens can use it; steps QR1-QR4
 - release-signing-keys-second-signature.md: Plan release-signing-keys: why a release carries a second, post-quantum signature (SLH-DSA-SHA2-192s, checked in plain PHP) beside the curve; what PHP can verify, the size

@@ -27,6 +27,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // Which transfers count as not arrived; the order list reads it too.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/transfer_payment_known.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_part_payment.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_state.php');
 
 /**
  * One row of an order card: the label, the value on the right.
@@ -685,6 +686,33 @@ function pg_order_view_contact_text($contact_id, $first_name, $last_name, $compa
 }
 
 /**
+ * Who an order without a contact was sold to, on the order screen: the
+ * person and the firm a counter sale's bill names (an ERP account picked at
+ * the till need not have a contact), else "Walk-in customer"; any other
+ * order says that its contact is missing. Plain text.
+ *
+ * @param bool   $counter    a counter sale without a contact
+ * @param string $first_name the billing name
+ * @param string $last_name
+ * @param string $company
+ * @param string $country    the billing country, for the order of the names
+ * @return string
+ */
+function pg_order_view_no_contact_text($counter, $first_name, $last_name, $company, $country = '')
+{
+    if (!$counter) {
+        return lang('No contact');
+    }
+
+    $name = implode(' · ', array_filter(array(
+        pg_person_name(trim((string) $first_name), trim((string) $last_name), (string) $country),
+        trim((string) $company),
+    ), 'strlen'));
+
+    return ($name !== '') ? $name : lang('Walk-in customer');
+}
+
+/**
  * The printed order's shipping card (print_order.php): a recipient's rows
  * under the "Shipping Information" heading, in the print view's section
  * look. A row without a value is left out; a card with no value at all
@@ -1268,7 +1296,8 @@ function pg_order_status_pill($status)
  * @param array  $order     the orders row: status, total and refunded_amount
  *                          in minor units, payment_method, paid_at,
  *                          transaction_id, order_date, erp_on_account,
- *                          gift_card_short (absent: none),
+ *                          gift_card_short (absent: none), what else
+ *                          pg_order_refund_state() reads (absent: none),
  *                          part_payment pg_order_part_payment() (absent: none)
  * @param array  $addresses ship_to_id => see pg_order_view_address_shipping()
  * @param string $today     Y-m-d; no pill reads it, a date proves nothing
@@ -1283,7 +1312,7 @@ function pg_order_view_states(array $order, array $addresses, $today)
     // badge words it; then the refund; then how it was paid.
     $payment = null;
     $total = (int) ($order['total'] ?? 0);
-    $refunded = (int) ($order['refunded_amount'] ?? 0);
+    $refund = pg_order_refund_state($order);
     $part = (isset($order['part_payment']) && is_array($order['part_payment'])) ? $order['part_payment'] : null;
     // The part the gift cards left unpaid comes first, with its amount, also
     // on an order the cards were to pay in full (total 0).
@@ -1294,7 +1323,8 @@ function pg_order_view_states(array $order, array $addresses, $today)
         // the Payment card names what was received.
         $payment = pg_order_view_part_paid_pill($part['received'], $part['received'] + $part['left'], $status === 'cancelled');
         $payment = is_array($payment) ? array(lang($payment[0]), $payment[1]) : null;
-    } elseif (($status !== 'incomplete') && ($total > 0)) {
+    } elseif (($status !== 'incomplete') && (($total > 0) || (pg_order_refund_cards_gave($order) > 0))) {
+        // Total 0 with cards that gave: they paid the whole order.
         if (isset($order['paid_at']) && pg_order_awaiting_payment($order)) {
             if (!empty($order['erp_on_account'])) {
                 $payment = array(lang('On account'), 'amber');
@@ -1305,10 +1335,12 @@ function pg_order_view_states(array $order, array $addresses, $today)
             } else {
                 $payment = array(pg_order_offline_unpaid_label($order), 'amber');
             }
-        } elseif ($refunded >= $total) {
+        } elseif ($refund === 'refunded') {
             $payment = array(lang('Refunded'), 'teal');
-        } elseif ($refunded > 0) {
+        } elseif ($refund === 'partly') {
             $payment = array(lang('Partially refunded'), 'amber');
+        } elseif ($total <= 0) {
+            $payment = array(lang('Paid'), 'teal');
         } elseif (!empty($order['erp_on_account'])) {
             $payment = array(lang('Put on account'), 'blue');
         } elseif (isset($order['paid_at']) && pg_transfer_payment_unknown($order)) {
@@ -1616,6 +1648,57 @@ function pg_order_view_kv($label, $value_html)
 }
 
 /**
+ * How the order screen and the printed order name an order's offers. An offer
+ * whose only name is the code the buyer typed is not named a second time: the
+ * typed code has a row of its own, which then says that it applied.
+ *
+ * @param array  $offers     rows of pg_sw_list_order_applied_offers()
+ * @param string $typed_code orders.special_offer_code
+ * @return array 'names' the offers' names, plain text; 'typed' the typed code
+ *               names an applied offer
+ */
+function pg_order_view_offer_names(array $offers, $typed_code)
+{
+    $typed_code = pg_list_search_fold(trim((string) $typed_code));
+    $names = array();
+    $typed = false;
+
+    foreach ($offers as $offer) {
+        $name = pg_offer_public_label($offer);
+
+        if ($name === '') {
+            continue;
+        }
+
+        if (($typed_code !== '') && (pg_list_search_fold($name) === $typed_code)) {
+            $typed = true;
+            continue;
+        }
+
+        $names[] = $name;
+    }
+
+    return array('names' => $names, 'typed' => $typed);
+}
+
+/**
+ * The Order Information card's row of the applied offers, a line each.
+ *
+ * @param array $names plain text (pg_order_view_offer_names())
+ * @return string '' without an offer
+ */
+function pg_order_view_offers_row(array $names)
+{
+    $lines = '';
+
+    foreach ($names as $name) {
+        $lines .= '<span class="d-block' . (($lines !== '') ? ' mt-2' : '') . '"><bdi>' . h($name) . '</bdi></span>';
+    }
+
+    return pg_order_view_kv((count($names) > 1) ? lang('Applied Offers') : lang('Applied Offer'), $lines);
+}
+
+/**
  * A recurring line's amounts added to its payment period's sums on My
  * Account's order page. A recurring product may be saved without a payment
  * period, and an older order may hold a name no longer offered: such a
@@ -1637,6 +1720,44 @@ function pg_order_view_period_add(array $periods, $period, $amount, $tax)
     $periods[$period] = $row;
 
     return $periods;
+}
+
+/**
+ * Whether a line's payment schedule (frequency, number of payments, start
+ * date) is printed on the order preview, the receipts and My Account's order
+ * page: the one the buyer set, and one the product fixes that ends after a
+ * number of payments, or "Monthly" alone reads as a charge without an end.
+ * Pure.
+ *
+ * @param mixed $recurring products.recurring
+ * @param mixed $editable  products.recurring_schedule_editable_by_customer
+ * @param mixed $payments  order_items.recurring_number_of_payments, 0 for no limit
+ * @return bool
+ */
+function pg_order_view_schedule_told($recurring, $editable, $payments)
+{
+    return ((int) $recurring === 1) && (((int) $editable === 1) || ((int) $payments > 0));
+}
+
+/**
+ * The payment period the cart and Express Order print beside a recurring
+ * item: with the number of payments when the product fixes one. A schedule
+ * the customer sets has its own boxes there. As text.
+ *
+ * @param string $period   Monthly, Weekly, ...
+ * @param mixed  $editable products.recurring_schedule_editable_by_customer
+ * @param mixed  $payments products.number_of_payments, 0 for no limit
+ * @return string
+ */
+function pg_order_view_period_told($period, $editable, $payments)
+{
+    $told = lang((string) $period);
+
+    if (((int) $editable === 1) || ((int) $payments <= 0)) {
+        return $told;
+    }
+
+    return $told . ' (' . lang('Number of Payments') . ': ' . pg_format_number((int) $payments, 0) . ')';
 }
 
 /**

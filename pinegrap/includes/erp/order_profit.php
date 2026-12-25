@@ -150,13 +150,17 @@ function erp_order_profit_supplier_unit($buy, $currency, $base, $per_base)
  * (revenue / gross), so an order refunded in full comes to 0, not to its tax
  * below zero.
  *
- * @param array $order  orders row
+ * The tax inside a shipping charge or a surcharge is not in orders.tax: the
+ * order's invoice takes it out of the charge, and it is no revenue either.
+ *
+ * @param array $order       orders row
+ * @param int   $charge_tax  the tax its charges hold (erp_order_profit_charge_tax())
  * @return int
  */
-function erp_order_profit_revenue($order)
+function erp_order_profit_revenue($order, $charge_tax = 0)
 {
     $gross = (int) ($order['total'] ?? 0) + (int) ($order['gift_card_discount'] ?? 0);
-    $revenue = $gross - (int) ($order['tax'] ?? 0);
+    $revenue = $gross - (int) ($order['tax'] ?? 0) - (int) $charge_tax;
     $refunded = (int) ($order['refunded_amount'] ?? 0);
 
     if (($refunded > 0) && ($gross > 0) && ($revenue !== $gross)) {
@@ -169,11 +173,14 @@ function erp_order_profit_revenue($order)
 /**
  * The figures of an order the profit is built from, as one hash: the pass
  * computes an order again when it changes. Whether the order holds a donation
- * is one of them, as its line needs no cost; an order without one has the hash
- * of its orders row alone. A gift card is another, as its line is no sale.
+ * or a service is one of them, as such a line needs no cost; an order without
+ * one has the hash of its orders row alone. A gift card is another, as its line
+ * is no sale.
  *
- * @param array $order  orders row, with has_donation (erp_order_profit_with_donations())
- *                      and has_gift_card (erp_order_profit_with_gift_cards())
+ * @param array $order  orders row, with has_donation and has_service
+ *                      (erp_order_profit_with_costless()), has_gift_card
+ *                      (erp_order_profit_with_gift_cards()) and has_charge_tax
+ *                      (erp_order_profit_with_charge_tax())
  * @return string  32 hex characters
  */
 function erp_order_profit_basis($order)
@@ -190,6 +197,16 @@ function erp_order_profit_basis($order)
 
     if (!empty($order['has_gift_card'])) {
         $parts[] = 'gift card';
+    }
+
+    // Also makes the pass work out again an order from before its charges'
+    // tax came off.
+    if (!empty($order['has_charge_tax'])) {
+        $parts[] = 'charge tax';
+    }
+
+    if (!empty($order['has_service'])) {
+        $parts[] = 'service';
     }
 
     $rate = pg_order_card_rate($order, erp_base_currency());
@@ -286,10 +303,9 @@ function erp_order_profit_line_gross($item)
  * rewrites it. A plain line with no average takes the buy price of the
  * supplier feed that carries the product (source supplier), kept the same
  * way; it makes the order an estimate. A line with no cost known adds no row
- * and the order is incomplete, but for a donation: a gift of money has no
- * goods behind it, so its cost is 0 and known, not missing. One that does
- * carry a cost is costed as any line. The product is asked for its type as it
- * is now; one deleted since has none and stays goods of unknown cost. The
+ * and the order is incomplete, but for a donation, a service or a digital
+ * product (erp_profit_costless_kind()): its cost is 0, not missing, also as a
+ * bundle's part. One that does carry a cost is costed as any line. The
  * costs are read in the base currency and
  * each row is written in the order's own (rate); a kept row is in it already.
  * Without the order's rate no cost can be told. A gift card is no sale and is
@@ -359,6 +375,7 @@ function erp_order_profit_product_rows($input)
     $suppliers = (array) ($input['suppliers'] ?? array());
     $averages = (array) ($input['averages'] ?? array());
     $components = (array) ($input['components'] ?? array());
+    $costless = (array) ($input['costless'] ?? array());
     $rows = array();
     $incomplete = false;
 
@@ -390,8 +407,13 @@ function erp_order_profit_product_rows($input)
 
                 // A component sold before it had a cost: its average now.
                 if ($cost <= 0) {
-                    $from_snapshot = false;
                     $cost = (int) ($averages[(int) $part['product_id']] ?? 0);
+
+                    if (($cost <= 0) && isset($costless[(int) $part['product_id']])) {
+                        continue;
+                    }
+
+                    $from_snapshot = false;
                 }
 
                 if ($cost <= 0) {
@@ -404,6 +426,11 @@ function erp_order_profit_product_rows($input)
 
             if (!$known) {
                 $incomplete = true;
+                continue;
+            }
+
+            // Nothing but parts that cost nothing.
+            if ($unit <= 0) {
                 continue;
             }
 
@@ -423,7 +450,7 @@ function erp_order_profit_product_rows($input)
                 continue;
             }
 
-            if ((string) ($item['selection_type'] ?? '') !== 'donation') {
+            if (!isset($costless[$product_id])) {
                 $incomplete = true;
             }
 
@@ -505,15 +532,16 @@ function erp_order_profit_break_even($group, $target = null)
  *   order            orders row: id, status, total, gift_card_discount, tax, refunded_amount,
  *                    shipping, payment_method, erp_invoice_id
  *   items            the charged order_items rows: id, product_id, quantity, price, tax_total,
- *                    and the product's selection_type
  *                    and gift_card (erp_profit_mark_gift_cards())
  *   gift_card_revenue what of the order's revenue its gift cards took, 0 when left out
+ *   charge_tax       the tax the order's charges hold, 0 when left out
  *   invoice_moves    the sale moves of the order's invoice: product_id, quantity, cost_total
  *   kept             product rows the pass wrote before from an average or a feed, ref => amount
  *   kept_sources     ref => the kept row's source (average, supplier)
  *   averages         product_id => avg_cost today, else the last price paid
  *   suppliers        product_id => a supplier feed's buy price, base minor units net of VAT
  *   components       order_item_id => list of product_id, quantity (per bundle), unit_cost
+ *   costless         product_id => why it costs nothing without a cost (erp_profit_costless_products())
  *   rates            kind (payment, shipping, marketplace) => key => ['percent', 'fixed']
  *   shipping_methods the shipping method ids of the order's recipients
  *   shipping_costs   shipping method id => its recipients' shipping_cost added up
@@ -661,7 +689,7 @@ function erp_order_profit_compute($input)
         $by_kind['marketplace'] = max(0, $by_kind['marketplace']);
     }
 
-    $revenue = erp_order_profit_revenue($order) - (int) ($input['gift_card_revenue'] ?? 0);
+    $revenue = erp_order_profit_revenue($order, (int) ($input['charge_tax'] ?? 0)) - (int) ($input['gift_card_revenue'] ?? 0);
     $net = $revenue - array_sum($by_kind);
 
     if ($product['incomplete']) {
@@ -736,7 +764,7 @@ function erp_order_profit_input($order, $rates)
 
     $items = (array) db_items("SELECT order_items.id, order_items.product_id, order_items.quantity, order_items.price,
             order_items.tax_total, order_items.recurring_payment_period, order_items.recurring_start_date,
-            products.start AS product_start, products.selection_type
+            products.start AS product_start
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE order_items.order_id = '" . $order_id . "' AND order_items.saved_for_later = 0
@@ -846,12 +874,14 @@ function erp_order_profit_input($order, $rates)
         'order' => $order,
         'items' => $items,
         'gift_card_revenue' => $gift_card_revenue,
+        'charge_tax' => empty($order['has_charge_tax']) ? 0 : erp_order_profit_charge_tax($order_id),
         'invoice_moves' => $moves,
         'kept' => $kept,
         'kept_sources' => $kept_sources,
         'averages' => $averages,
         'suppliers' => $suppliers,
         'components' => $components,
+        'costless' => erp_profit_costless_products($ids),
         'rates' => $rates,
         'shipping_methods' => $shipping_methods,
         'shipping_costs' => $shipping_costs,
@@ -1058,20 +1088,21 @@ function erp_order_profit_forget($order_id)
 function erp_order_profit_order_columns()
 {
     return "orders.id, orders.status, orders.order_date, orders.total, orders.gift_card_discount, orders.tax,
-        orders.refunded_amount, orders.shipping, orders.payment_method, orders.erp_invoice_id"
+        orders.refunded_amount, orders.shipping, orders.surcharge, orders.installment_charges, orders.payment_method, orders.erp_invoice_id"
         . pg_order_card_rate_select_sql();
 }
 
 /**
- * A batch of orders with has_donation on each: whether one of its lines is a
- * donation, by the product's type as it is now. One read for the whole batch;
+ * A batch of orders with has_donation and has_service on each: whether one of
+ * its lines, or a part of its bundles, is a product that costs nothing without
+ * a cost (erp_profit_costless_products()). Read for the whole batch at once;
  * every order the pass computes or compares goes through here, so the basis
  * saved and the basis compared are the same.
  *
  * @param array $orders  orders rows
  * @return array
  */
-function erp_order_profit_with_donations($orders)
+function erp_order_profit_with_costless($orders)
 {
     $orders = (array) $orders;
     $ids = array_filter(array_map('intval', array_column($orders, 'id')));
@@ -1080,13 +1111,18 @@ function erp_order_profit_with_donations($orders)
         return $orders;
     }
 
-    $with = array_flip(array_map('intval', (array) db_values("SELECT DISTINCT order_items.order_id FROM order_items
-        INNER JOIN products ON products.id = order_items.product_id
-        WHERE order_items.order_id IN (" . implode(',', $ids) . ") AND order_items.saved_for_later = 0
-            AND products.selection_type = 'donation'")));
+    $in = implode(',', $ids);
+    $lines = (array) db_items("SELECT order_id, product_id FROM order_items WHERE order_id IN (" . $in . ") AND saved_for_later = 0"
+        . (pg_schema_has('order_item_components') ? " UNION SELECT order_id, product_id FROM order_item_components WHERE order_id IN (" . $in . ")" : ''));
+    $with = array();
+
+    foreach (erp_profit_mark_costless($lines) as $line) {
+        $with[$line['costless']][(int) $line['order_id']] = true;
+    }
 
     foreach ($orders as $key => $order) {
-        $orders[$key]['has_donation'] = isset($with[(int) $order['id']]);
+        $orders[$key]['has_donation'] = isset($with['donation'][(int) $order['id']]);
+        $orders[$key]['has_service'] = isset($with['service'][(int) $order['id']]);
     }
 
     return $orders;
@@ -1095,7 +1131,7 @@ function erp_order_profit_with_donations($orders)
 /**
  * A batch of orders with has_gift_card on each: whether one of its lines is a
  * gift card (erp_profit_gift_card_products()). One read of the lines for the
- * whole batch, for the basis as erp_order_profit_with_donations().
+ * whole batch, for the basis as erp_order_profit_with_costless().
  *
  * @param array $orders  orders rows
  * @return array
@@ -1123,6 +1159,80 @@ function erp_order_profit_with_gift_cards($orders)
     }
 
     return $orders;
+}
+
+/**
+ * A batch of orders with has_charge_tax on each: whether it has a shipping
+ * charge, a surcharge or an instalment charge while the store's charges hold
+ * tax (erp_shipping_taxed()).
+ *
+ * @param array     $orders  orders rows
+ * @param bool|null $taxed   null asks the store
+ * @return array
+ */
+function erp_order_profit_with_charge_tax($orders, $taxed = null)
+{
+    $orders = (array) $orders;
+
+    foreach ($orders as $key => $order) {
+        $charged = false;
+
+        foreach (array('shipping', 'surcharge', 'installment_charges') as $charge) {
+            $charged = $charged || ((int) ($order[$charge] ?? 0) > 0);
+        }
+
+        if ($charged && ($taxed === null)) {
+            $taxed = erp_shipping_taxed();
+        }
+
+        $orders[$key]['has_charge_tax'] = $charged && $taxed;
+    }
+
+    return $orders;
+}
+
+/**
+ * The tax an order's shipping, surcharge and instalment charge hold, as its
+ * invoice takes it out of them (erp_order_lines()), in minor units of the
+ * order's currency.
+ *
+ * @param int $order_id
+ * @return int
+ */
+function erp_order_profit_charge_tax($order_id)
+{
+    $order = db_item("SELECT orders.* FROM orders WHERE orders.id = '" . (int) $order_id . "'");
+
+    if (!is_array($order)) {
+        return 0;
+    }
+
+    $items = erp_order_charged_items($order, (array) db_items("SELECT order_items.*, products.short_description, products.tax_rate AS product_tax_rate,
+            products.start AS product_start, products.selection_type AS product_selection_type
+        FROM order_items
+        LEFT JOIN products ON order_items.product_id = products.id
+        WHERE order_items.order_id = '" . (int) $order_id . "' AND order_items.saved_for_later = 0
+        ORDER BY order_items.id ASC"));
+
+    return empty($items) ? 0 : erp_order_profit_lines_charge_tax(erp_order_lines($order, $items)['lines']);
+}
+
+/**
+ * The tax on the invoice lines that stand for no order line: the charges.
+ * Pure.
+ *
+ * @param array $lines  erp_order_lines()'s lines
+ * @return int
+ */
+function erp_order_profit_lines_charge_tax($lines)
+{
+    $tax = 0;
+
+    foreach ((array) $lines as $line) {
+        $tax += empty($line['order_item_id']) ? (int) ($line['tax_total'] ?? 0) : 0;
+    }
+
+    return $tax;
 }
 
 /**
@@ -1161,8 +1271,11 @@ function erp_order_profit_new_costs_sql($since, $after, $costs, $feeds)
 }
 
 /**
- * The incomplete orders with a line of these products, or with a bundle of
- * them, that has no cost row yet. Pure.
+ * The orders with a line of these products, or with a bundle of them, that has
+ * no cost row yet: an incomplete one, or one whose service or donation counted
+ * as costing nothing until now, alone or in a bundle that took its other parts'
+ * cost from the sale. An order costed by its invoice as a whole has no rows of
+ * its lines and is not waiting. Pure.
  *
  * @param int[] $product_ids
  * @param bool  $components  order_item_components is there
@@ -1171,26 +1284,29 @@ function erp_order_profit_new_costs_sql($since, $after, $costs, $feeds)
 function erp_order_profit_waiting_sql($product_ids, $components)
 {
     $in = implode(',', array_map('intval', $product_ids));
-    $waiting = function ($table, $item, $where) use ($in) {
+    $waiting = function ($table, $item, $where, $without) use ($in) {
         return "SELECT DISTINCT " . $table . ".order_id FROM " . $table . "
             INNER JOIN erp_order_profit ON erp_order_profit.order_id = " . $table . ".order_id
             LEFT JOIN erp_order_costs ON erp_order_costs.order_id = " . $table . ".order_id
                 AND erp_order_costs.kind = 'product' AND erp_order_costs.source_ref = CONCAT('item:', " . $item . ")
             WHERE " . $table . ".product_id IN (" . $in . ") AND " . $where . "
-                AND erp_order_profit.state = 'incomplete' AND erp_order_costs.id IS NULL";
+                AND " . $without . " AND (erp_order_profit.state = 'incomplete'
+                    OR NOT EXISTS (SELECT 1 FROM erp_order_costs AS whole WHERE whole.order_id = " . $table . ".order_id
+                        AND whole.kind = 'product' AND whole.source = 'invoice'))";
     };
 
-    $sql = array($waiting('order_items', 'order_items.id', 'order_items.saved_for_later = 0'));
+    $sql = array($waiting('order_items', 'order_items.id', 'order_items.saved_for_later = 0', 'erp_order_costs.id IS NULL'));
 
     if ($components) {
-        $sql[] = $waiting('order_item_components', 'order_item_components.order_item_id', 'order_item_components.unit_cost <= 0');
+        $sql[] = $waiting('order_item_components', 'order_item_components.order_item_id', 'order_item_components.unit_cost <= 0',
+            "(erp_order_costs.id IS NULL OR erp_order_costs.source = 'bundle')");
     }
 
     return $sql;
 }
 
 /**
- * Mark the incomplete orders that wait for the cost of one of these products
+ * Mark the orders that wait for the cost of one of these products
  * (erp_order_profit_waiting_sql()), so the pass computes them again.
  *
  * @param int[] $product_ids
@@ -1436,7 +1552,7 @@ function erp_order_profit_run($time_left, $enabled = null)
 
     foreach ($parts as $sql) {
         while (true) {
-            $orders = erp_order_profit_with_gift_cards(erp_order_profit_with_donations(db_items($sql)));
+            $orders = erp_order_profit_with_charge_tax(erp_order_profit_with_gift_cards(erp_order_profit_with_costless(db_items($sql))));
 
             if (empty($orders)) {
                 break;
@@ -1460,12 +1576,12 @@ function erp_order_profit_run($time_left, $enabled = null)
     $cursor = (int) pg_config_text(ERP_ORDER_PROFIT_CURSOR);
 
     while (true) {
-        $rows = erp_order_profit_with_gift_cards(erp_order_profit_with_donations(db_items("SELECT " . $columns . ", erp_order_profit.order_id AS profit_order_id,
+        $rows = erp_order_profit_with_charge_tax(erp_order_profit_with_gift_cards(erp_order_profit_with_costless(db_items("SELECT " . $columns . ", erp_order_profit.order_id AS profit_order_id,
                 erp_order_profit.basis AS profit_basis
             FROM erp_order_profit
             LEFT JOIN orders ON orders.id = erp_order_profit.order_id
             WHERE erp_order_profit.order_id > '" . $cursor . "'
-            ORDER BY erp_order_profit.order_id LIMIT " . ERP_ORDER_PROFIT_BATCH)));
+            ORDER BY erp_order_profit.order_id LIMIT " . ERP_ORDER_PROFIT_BATCH))));
 
         if (empty($rows)) {
             pg_config_text_save(ERP_ORDER_PROFIT_CURSOR, '0');

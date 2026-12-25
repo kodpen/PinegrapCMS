@@ -3357,12 +3357,12 @@ $widgets = array(
                     $el('p', 'pn-tip text-break mb-0', lang('Tip'), array(), array_merge(
                         array('text' => lang('The bridge on the river road has been closed for repairs for weeks, but nobody is working on it.')), $bind('tip'))),
                     // Gone when the reader attached nothing: the link's own
-                    // words are the file's address.
+                    // words are the file's name.
                     $el('p', 'pg-hide-if-empty small d-flex align-items-center gap-1 mt-2 mb-0', lang('Attachment'), array(
                         $icon('bi-paperclip'),
                         $sr_only(lang('Attachment')),
                         $link(lang('bridge-photo.jpg'), '#', 'pg-field-value link-body-emphasis text-break', array(), array(
-                            '_bindings' => array('text' => 'attachment', 'href' => 'attachment'))),
+                            '_bindings' => array('text' => 'attachment__file_name', 'href' => 'attachment'))),
                     )),
                 )),
             )))),
@@ -3518,6 +3518,10 @@ $widgets = array(
                                 $el('div', 'p-4 bg-body-tertiary border', lang('First Message'), array(
                                     $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Sender'), array_merge(
                                         array($icon('bi-person-circle', 'fs-5 text-primary')), $person_name())),
+                                    $el('div', 'small mb-3', lang('Contact Details'), array(
+                                        $el('p', 'pg-hide-if-empty mb-1', lang('Email'), array($span(lang('Email') . ': ', 'text-body-secondary', lang('Label')), $span('jane.cooper@example.com', 'pg-field-value text-break', lang('Email'), $bind('email')))),
+                                        $el('p', 'pg-hide-if-empty mb-1', lang('Phone'), array($span(lang('Phone') . ': ', 'text-body-secondary', lang('Label')), $span('(303) 555-0142', 'pg-field-value', lang('Phone'), $bind('phone')))),
+                                    )),
                                     $el('div', '', lang('Message'), array(), array_merge(
                                         array('text' => lang('Hello, the photo caption in your article about the new pocket parks names the wrong street.')), $bind('message'))),
                                 )),
@@ -4455,6 +4459,7 @@ $widgets['email_tip_admin'] = $mail_widget('email_tip_new', 'tips', lang('The ti
         $mail_value(lang('Name'), lang('Jane Cooper'), 'name'),
         $mail_value(lang('Email'), lang('jane.cooper@example.com'), 'email'),
         $mail_value(lang('Account'), lang('jane.cooper'), 'submitter'),
+        $mail_value(lang('Attachment'), 'bridge-photo.jpg', 'attachment__file_name'),
     ), lang('Tip')),
     $el('div', 'mb-3', lang('Tip'), array(), array_merge(
         array('text' => lang('The bridge on the river road has been closed for repairs for weeks, but nobody is working on it.')),
@@ -4598,7 +4603,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('News Portal'),
-    'version'     => '1.6.4',
+    'version'     => '1.6.5',
     'framework'   => 'bootstrap5',
     'order'       => 70,
     'icon'        => 'bi-newspaper',

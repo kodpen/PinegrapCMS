@@ -169,17 +169,131 @@ function pg_contact_form_refusal($post)
 }
 
 /**
- * Whether Create Contact draws its "Opt-In Status" switch on: off on a
- * first visit, so a person typed in by staff is no campaign recipient
- * until someone turns it on; after a refused save, the position posted.
- * Pure.
+ * The answer to "Opt-In Status" as Create Contact posts it, and as a refused
+ * save draws it again: '1' agreed, '0' refused, '' not asked yet. A first
+ * visit, a post without the field (a page opened while it was a switch, left
+ * off) and anything else count as not asked, never as a refusal nobody gave;
+ * the switch turned on posted the same '1'. Pure.
  *
- * @param array $sent The fields of a refused save (pg_contact_form_sent_values()), array() on a first visit
+ * @param array $post The post, or the fields of a refused save (pg_contact_form_sent_values())
+ * @return string
+ */
+function pg_contact_form_new_opt_in($post)
+{
+    $answer = pg_contact_form_posted($post, 'opt_in');
+
+    return in_array($answer, array('1', '0'), true) ? $answer : '';
+}
+
+/**
+ * The "Opt-In Status" choice of Create Contact. Pure.
+ *
+ * @param string $answer pg_contact_form_new_opt_in()'s answer, the one chosen
+ * @return string
+ */
+function pg_contact_form_new_opt_in_field($answer)
+{
+    $output = '';
+
+    foreach (array(
+        array('', 'opt_in_not_asked', lang('Not asked yet')),
+        array('1', 'opt_in_agreed', lang('Has agreed')),
+        array('0', 'opt_in_refused', lang('Has refused')),
+    ) as list($value, $id, $label)) {
+        $output .= '
+                                                    <label class="pg-seg-item" for="' . $id . '"><input type="radio" class="visually-hidden" id="' . $id . '" name="opt_in" value="' . $value . '"' . (($answer === $value) ? ' checked="checked"' : '') . '>' . h($label) . '</label>';
+    }
+
+    return '
+                                            <fieldset aria-describedby="opt_in_hint">
+                                                <legend class="form-label pg-field-label">' . h(lang('Opt-In Status')) . '</legend>
+                                                <div class="pg-seg pg-seg-wrap">' . $output . '
+                                                </div>
+                                                <div class="pg-field-help" id="opt_in_hint">' . h(lang('Choose "Has agreed" only for a person who agreed to receive commercial messages.')) . '</div>
+                                            </fieldset>';
+}
+
+/**
+ * Whether the address of a contact about to be created refused marketing
+ * e-mail before: a contact on file opted out of it, or its last recorded
+ * answer is a refusal, also one whose contact is gone. Ask it before the
+ * INSERT.
+ *
+ * @param string $email_address
  * @return bool
  */
-function pg_contact_form_new_opt_in($sent)
+function pg_contact_form_address_refused($email_address)
 {
-    return $sent ? (pg_contact_form_posted($sent, 'opt_in') === '1') : false;
+    if ((string) $email_address === '') {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketing_refusal.php');
+
+    return ((int) db_value("SELECT COUNT(*) FROM contacts WHERE (" . pg_email_address_sql('email_address', $email_address) . ") AND " . pg_contact_refused_sql()) > 0)
+        || pg_marketing_refused_before($email_address, 'email', false);
+}
+
+/**
+ * The opt-in columns Create Contact stores: the answer chosen, the mark where
+ * nobody was asked, and a refusal for an address that refused before,
+ * whatever was chosen.
+ *
+ * @param string    $answer          pg_contact_form_new_opt_in()
+ * @param bool      $address_refused pg_contact_form_address_refused()
+ * @param bool|null $ready           as pg_contact_opt_in_columns() takes it
+ * @return array  column => '0' or '1'
+ */
+function pg_contact_form_new_opt_in_columns($answer, $address_refused, $ready = null)
+{
+    return $address_refused
+        ? pg_contact_opt_in_columns(true, true, 0, $ready)
+        : pg_contact_opt_in_columns($answer !== '', true, $answer, $ready);
+}
+
+/**
+ * Right after the INSERT, before the contact is announced: a refusal a
+ * contact on file holds reaches every contact of the address. A refusal
+ * chosen on the screen is passed on by pg_contact_form_new_opt_in_pass_on().
+ *
+ * @param int    $contact_id
+ * @param string $email_address
+ * @param string $answer pg_contact_form_new_opt_in()
+ * @return bool  whether a contact on file held one
+ */
+function pg_contact_form_new_opt_in_keep($contact_id, $email_address, $answer)
+{
+    if ($answer === '0') {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+
+    // The new contact's own 0 is no refusal of a contact on file.
+    return pg_email_keep_opt_out($contact_id, $email_address, false, false, false);
+}
+
+/**
+ * Once the contact is announced: the answer chosen goes to the address's
+ * other contacts and to the consent log, as a moved switch of Edit Contact
+ * does. Where nobody was asked nothing is written, and where the address
+ * refused before, only that refusal is kept in the log.
+ *
+ * @param int    $contact_id
+ * @param string $email_address
+ * @param string $answer          pg_contact_form_new_opt_in()
+ * @param bool   $address_refused pg_contact_form_address_refused()
+ * @param bool   $kept            pg_contact_form_new_opt_in_keep()
+ * @return void
+ */
+function pg_contact_form_new_opt_in_pass_on($contact_id, $email_address, $answer, $address_refused, $kept)
+{
+    if (($answer === '0') || (($answer === '1') && !$address_refused)) {
+        pg_contact_form_sync_opt_in($contact_id, $email_address, $answer);
+    } elseif ($kept) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/consent_staff.php');
+        pg_consent_log_staff((int) $contact_id, $email_address, false);
+    }
 }
 
 /**
@@ -1542,13 +1656,15 @@ function pg_contact_form_affiliate_code_taken($affiliate_code, $contact_id)
 
 /**
  * Gives every other contact with the same address the saved contact's
- * opt-in status, with their audit lines (read before, written after).
+ * opt-in status, with their audit lines (read before, written after), and
+ * keeps the answer in the consent log.
  *
  * @param int $contact_id
  * @param string $email_address
  * @param string $opt_in
+ * @param bool $log false where the caller writes the consent log itself
  */
-function pg_contact_form_sync_opt_in($contact_id, $email_address, $opt_in)
+function pg_contact_form_sync_opt_in($contact_id, $email_address, $opt_in, $log = true)
 {
     if ($email_address == '') {
         return;
@@ -1560,6 +1676,11 @@ function pg_contact_form_sync_opt_in($contact_id, $email_address, $opt_in)
     db_q("UPDATE contacts SET opt_in = ?" . pg_contact_answered_sql() . " WHERE " . pg_email_address_sql('email_address', $email_address), array((string) $opt_in));
 
     pg_audit_record_many('update', 'contacts', $audit_address);
+
+    if ($log) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/consent_staff.php');
+        pg_consent_log_staff((int) $contact_id, $email_address, (string) $opt_in === '1');
+    }
 }
 
 /**
@@ -1639,7 +1760,10 @@ function pg_contact_bulk_set_opt_in($user, $contact_ids, $opt_in)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/consent_staff.php');
+
     $before = array();
+    $answered = array();
 
     foreach (pg_contact_bulk_opt_in_targets($contacts) as $contact) {
         $result = db_q(
@@ -1658,8 +1782,17 @@ function pg_contact_bulk_set_opt_in($user, $contact_ids, $opt_in)
 
         pg_audit_record_many('update', 'contacts', $audit_before);
 
-        pg_contact_form_sync_opt_in((int) $contact['id'], $contact['email_address'], $opt_in);
+        pg_contact_form_sync_opt_in((int) $contact['id'], $contact['email_address'], $opt_in, false);
+        $answered[] = array('contact_id' => $contact['id'], 'email' => $contact['email_address']);
+
+        // Kept in groups, so a long selection cut short loses few of them.
+        if (count($answered) >= 200) {
+            pg_consent_log_staff_many($answered, (string) $opt_in === '1');
+            $answered = array();
+        }
     }
+
+    pg_consent_log_staff_many($answered, (string) $opt_in === '1');
 
     return pg_contact_bulk_opt_in_changed($before, $opt_in);
 }

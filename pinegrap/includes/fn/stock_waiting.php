@@ -37,7 +37,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
  * with no record (stock_taken NULL) are left out. Pure.
  *
  * @param int[]  $product_ids
- * @param int    $since      unix time
+ * @param int|string $since  unix time, or the condition itself on o and oi
  * @param string $active_sql pg_order_item_active_sql('oi')
  * @param bool   $components order_item_components has stock_taken
  * @param bool   $locations  orders has stock_location_id
@@ -63,7 +63,7 @@ function pg_stock_waiting_sql(array $product_ids, $since, $active_sql, $componen
     $orders = "JOIN orders o ON o.id = oi.order_id
         WHERE o.status IN ('complete', 'exported')
         AND o.type <> 'local'
-        AND o.order_date >= " . (int) $since . "
+        AND " . (is_int($since) ? 'o.order_date >= ' . $since : $since) . "
         AND oi.ship_to_id > 0" . (string) $active_sql;
 
     $sql = "SELECT 'order_items' AS row_table, oi.id AS row_id, " . $order . ",
@@ -162,7 +162,7 @@ function pg_stock_waiting_lines(array $product_ids, $select = null)
 
     $sql = pg_stock_waiting_sql(
         $product_ids,
-        time() - PG_PICK_WAITING_DAYS * 86400,
+        pg_preorder_line_recent_sql(PG_PICK_WAITING_DAYS, time(), 'o', 'oi'),
         pg_order_item_active_sql('oi'),
         pg_bundles_ready() && pg_stock_taken_ready('order_item_components'),
         pg_schema_has('orders', 'stock_location_id'));

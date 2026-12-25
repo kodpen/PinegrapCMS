@@ -182,6 +182,7 @@ function pg_dashboard_v2_forms_url(array $query, $start, $stop)
         'payment'          => 'any',
         'answered'         => '',
         'recent'           => '0',
+        'sender'           => 'any',
     ), $query), $start, $stop);
 }
 

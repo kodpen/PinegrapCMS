@@ -4456,6 +4456,27 @@ function get_standard_fields_for_view()
     return $standard_fields;
 }
 
+// A standard field's value as a page or an e-mail prints it. The query answers
+// "Paid" whatever the language, so a stored filter goes on matching; whoever
+// reads the page is told in the words of the rest of it.
+function pg_form_standard_shown($name, $data)
+{
+    return (($name === 'paid') && ($data === 'Paid')) ? lang('Paid') : $data;
+}
+
+// The value a filter compares the field Paid with: the word the pages print
+// ("Pagado") is the "Paid" of the query. Any other field keeps its value.
+function pg_form_paid_filter_value($sql_name, $value)
+{
+    if (!is_string($sql_name) || (strpos($sql_name, 'THEN "Paid" ELSE') === false)) {
+        return $value;
+    }
+
+    $typed = mb_strtolower(trim((string) $value), 'UTF-8');
+
+    return (($typed !== '') && ($typed === mb_strtolower(lang('Paid'), 'UTF-8'))) ? 'Paid' : $value;
+}
+
 // The ORDER BY of a classic form list view's page, ending on the record id.
 // The page is read with LIMIT start, count; by the configured sort fields
 // alone, records sharing a value (one category, one submit second) have no
@@ -4691,6 +4712,7 @@ function prepare_sql_operation($operator, $operand_1, $operand_2)
     if ((string) $operand_2 === pg_filter_unknown_viewer()) {
         return (($operator == 'is not equal to') || ($operator == 'does not contain')) ? '(TRUE = TRUE)' : '(TRUE = FALSE)';
     }
+    $operand_2 = pg_form_paid_filter_value($operand_1, $operand_2);
     $quote = '';
     // If the operator is a size operator and the second operand is not numeric,
     // then prepare to add single quotes around the second operand.  We have to eliminate

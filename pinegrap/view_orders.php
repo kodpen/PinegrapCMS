@@ -72,7 +72,7 @@ if (isset($_POST['selection'])) {
     if (isset($_POST['card_data_question'])) {
         $card_data_split = pg_order_card_data_split($_POST['orders'], $user);
         header('Content-Type: application/json; charset=utf-8');
-        echo encode_json(pg_order_card_data_question(count($card_data_split['ids']), $card_data_split['left']));
+        echo encode_json(pg_order_card_data_question($card_data_split));
         exit;
     }
 
@@ -354,6 +354,11 @@ if ($mark_shipped_mail === 'ready') {
 //if parasut configuration enabled from site settings.
 //output export for parasut.
 $output_generate_xlsl_button = '';
+
+// Drawn for somebody who may view card data; the action asks the same.
+$output_card_data_button = pg_order_card_data_open_to($user)
+    ? '<button type="button" value="Remove Card Data for Selected" class="btn btn-sm btn-solid theme-primary" title="' . h(lang('Remove Card Data for Selected')) . '" data-confirm-ask="card_data_question" data-confirm-content="' . h(lang(array('string'=>'WARNING: {var:1} will be permanently removed from the selected order(s).','vars'=>array(lang('Card Data')))) . ' ' . pg_order_card_data_subscription_text()) . '"><i class="bi bi-credit-card-2-front me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string'=>'Remove Card Data for Selected') ) . '</span></button>'
+    : '';
 
 // Carrier labels of the selected orders (shipment_label.php), shown for a
 // carrier label service or a marketplace account whose labels it makes:
@@ -1254,7 +1259,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                     <input type="hidden" name="selection">
                     ' . (((int) $number_of_results === 0) ? $output_hidden : $output_hidden . pg_list_table_html($list_source, $list_page, lang('View Orders'), '
                                         ' . $output_generate_xlsl_button . '
-                                        <button type="button" value="Remove Card Data for Selected" class="btn btn-sm btn-solid theme-primary" title="' . h(lang('Remove Card Data for Selected')) . '" data-confirm-ask="card_data_question" data-confirm-content="' . h(lang(array('string'=>'WARNING: {var:1} will be permanently removed from the selected order(s).','vars'=>array(lang('Card Data')))) . ' ' . pg_order_card_data_subscription_text()) . '"><i class="bi bi-credit-card-2-front me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string'=>'Remove Card Data for Selected') ) . '</span></button>
+                                        ' . $output_card_data_button . '
                                         <button type="button" value="Mark Shipped Selected" class="btn btn-sm btn-solid theme-success" title="' . h(lang('Mark Shipped Selected')) . '" ' . $output_mark_shipped_confirm . '><i class="bi bi-truck me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Mark Shipped Selected') . '</span></button>
                                         ' . ($paid_at_column_exists ? '<button type="button" class="no-submit btn btn-sm btn-solid theme-success" id="order_payments_open" title="' . h(lang('Payment Received')) . '" data-bs-toggle="dialog" data-bs-target="#order_payments_dialog"><i class="bi bi-cash-coin me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Payment Received') . '</span></button>' : '') . '
                                         ' . $output_shipment_label_buttons . '

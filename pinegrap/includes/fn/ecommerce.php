@@ -845,6 +845,51 @@ function pg_ship_to_has_paid_line($ship_to_id, $except_item_id = 0)
 
         LIMIT 1");
 }
+// The lines without a price that would travel alone: no line with a price is in
+// their recipient. A gift and a free product need one beside them, the way the
+// checkout asks. A piece the shopper chose and "the cheapest item" freed
+// (pg_offer_action_target()) does not: the pieces that earned it are paid for,
+// and "3 for 2" sent to three addresses could not be ordered. $lines hold
+// ship_to_id, price, added_by_offer, discounted_by_offer and
+// discount_product_target. Pure.
+function pg_free_lines_alone($lines)
+{
+    $paid = array();
+    foreach ($lines as $line) {
+        if ((int) $line['price'] > 0) {
+            $paid[(int) $line['ship_to_id']] = true;
+        }
+    }
+    return array_values(array_filter($lines, function ($line) use ($paid) {
+        $freed = ((int) $line['added_by_offer'] === 0) && ((int) $line['discounted_by_offer'] === 1) && (pg_offer_action_target($line) === 'cheapest');
+        return ((int) $line['ship_to_id'] > 0) && ((int) $line['price'] <= 0) && !$freed && !isset($paid[(int) $line['ship_to_id']]);
+    }));
+}
+// pg_free_lines_alone() of an order's active lines, each with the product's
+// name (product_name, the item code) and short_description.
+function pg_cart_free_lines_alone($order_id)
+{
+    return pg_free_lines_alone((array) db_items("SELECT
+
+            order_items.id,
+            order_items.ship_to_id,
+            order_items.price,
+            order_items.added_by_offer,
+            order_items.discounted_by_offer,
+            order_items.product_name,
+            products.short_description,
+            offer_actions.discount_product_target
+
+        FROM order_items
+
+        LEFT JOIN products ON order_items.product_id = products.id
+
+        LEFT JOIN offer_actions ON order_items.offer_action_id = offer_actions.id
+
+        WHERE (order_items.order_id = '" . e($order_id) . "') AND (order_items.ship_to_id > 0)" . pg_order_item_active_sql() . "
+
+        ORDER BY order_items.id"));
+}
 // The recipient the cart gives every shippable product when the site ships
 // to one address: the buyer's own, the one create_or_get_ship_to('', '')
 // finds or opens. Looked up here without opening it, so a caller can ask
@@ -6945,7 +6990,8 @@ function pg_offer_unit_price_down($unit_price, $step = 1)
 // units' own price frees a second unit in full. The result rounds down, as
 // pg_offer_spread_unit_price() does (at most quantity - 1 minor units per
 // spread stay with the customer). A gift never raises the line's price, and
-// one as large as the line charges every unit the gift price. $step as in
+// one as large as a line without discounted units charges every unit the
+// gift price. $step as in
 // pg_offer_spread_unit_price(). $covered_units of the line already stand at
 // $covered_unit_price ("the cheapest item" at a part of its price, for more
 // than one piece): a gift takes the units at the paid price first, and one of
@@ -6955,8 +7001,8 @@ function pg_offer_gift_line_unit_price($line_unit_price, $quantity, $paid_unit_p
     $quantity = (int) $quantity;
     $gift_units = (int) $gift_units;
     $gift_unit_price = min((float) $gift_unit_price, (float) $paid_unit_price);
-    if ($gift_units >= $quantity) {
-        return (int) round($gift_unit_price);
+    if (($gift_units >= $quantity) && ((int) $covered_units <= 0)) {
+        return (int) round(min($gift_unit_price, (float) $line_unit_price));
     }
     if ($gift_units <= 0) {
         return (int) round((float) $line_unit_price);
@@ -10519,6 +10565,8 @@ function get_price_range($product_group_id, $discounted_product_prices, $read = 
     // cheapest product in base is not always the cheapest there
     // (pg_price_range_shown()).
     $market_range = null;
+    // Whether one of the prices holds a tax the page says (pg_tax_note_range_html()).
+    $holds_tax = false;
     $product_groups = array();
     if ($read !== null) {
         $product_groups = $read['groups'][$product_group_id] ?? array();
@@ -10560,6 +10608,7 @@ function get_price_range($product_group_id, $discounted_product_prices, $read = 
             }
         }
         $number_of_products = $number_of_products + $price_range['number_of_products'];
+        $holds_tax = $holds_tax || $price_range['holds_tax'];
         // if a discounted product exists in this product group, then remember that and store original price
         if ($price_range['discounted_products_exist'] == true) {
             $discounted_products_exist = true;
@@ -10597,6 +10646,7 @@ function get_price_range($product_group_id, $discounted_product_prices, $read = 
     // update the number of products in this product group
     $number_of_products = $number_of_products + count($products);
     pg_market_prices_read($products);
+    $holds_tax = $holds_tax || pg_tax_note_due(array_column($products, 'id'));
     // loop through all products in order to get price range
     foreach ($products as $product) {
         if (pg_market_pricing()) {
@@ -10634,6 +10684,7 @@ function get_price_range($product_group_id, $discounted_product_prices, $read = 
         'number_of_products' => $number_of_products,
         'discounted_products_exist' => $discounted_products_exist,
         'original_price' => $original_price,
+        'holds_tax' => $holds_tax,
         'market' => $market_range
     );
     return $price_range;
@@ -10648,31 +10699,32 @@ function get_price_info($properties)
     if ($item['type'] == 'product group') {
         // in a market, the range of its prices there
         $item['price_range'] = pg_price_range_shown($item['price_range']);
+        $tax_note = pg_tax_note_range_html($item['price_range']);
         // if there are non-donation products in product group, then output price range
         if ($item['price_range']['non_donation_products_exist'] == true) {
             // if the smallest price and largest price are the same, then just output a price without a range
             if ($item['price_range']['smallest_price'] == $item['price_range']['largest_price']) {
                 // if there is only one product and it is discounted, then prepare to show original price and discounted price
                 if (($item['price_range']['number_of_products'] == 1) && ($item['price_range']['discounted_products_exist'] == true)) {
-                    return pg_shown_price_output($item['price_range']['original_price'], true, $item['price_range']['smallest_price'], 'html');
+                    return pg_shown_price_output($item['price_range']['original_price'], true, $item['price_range']['smallest_price'], 'html') . $tax_note;
                     // else there is more than one product or there are no discounted products, so prepare to just show original price
                 } else {
                     // if this product group has a select display type and there are discounted products in it, then prepare to output single price with discounted styling
                     if (($item['display_type'] == 'select') && ($item['price_range']['discounted_products_exist'] == true)) {
-                        return '<span class="software_discounted_price">' . pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html') . '</span>';
+                        return '<span class="software_discounted_price">' . pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html') . '</span>' . $tax_note;
                         // else this product group does not have a select display type or there are no discounted products in it, so prepare to output single price without discounted styling
                     } else {
-                        return pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html');
+                        return pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html') . $tax_note;
                     }
                 }
                 // else the smallest price and largest price are not the same, so output price range
             } else {
                 // if this product group has a select display type and there are discounted products in it, then prepare to output price range with discounted styling
                 if (($item['display_type'] == 'select') && ($item['price_range']['discounted_products_exist'] == true)) {
-                    return '<span class="software_discounted_price">' . pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html', $show_code = false) . ' - ' . pg_shown_price_output($item['price_range']['largest_price'], false, $discounted_price = '', 'html') . '</span>';
+                    return '<span class="software_discounted_price">' . pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html', $show_code = false) . ' - ' . pg_shown_price_output($item['price_range']['largest_price'], false, $discounted_price = '', 'html') . '</span>' . $tax_note;
                     // else this product group does not have a select display type or there are no discounted products in it, so prepare to output price without discounted styling
                 } else {
-                    return pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html', $show_code = false) . ' - ' . pg_shown_price_output($item['price_range']['largest_price'], false, $discounted_price = '', 'html');
+                    return pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html', $show_code = false) . ' - ' . pg_shown_price_output($item['price_range']['largest_price'], false, $discounted_price = '', 'html') . $tax_note;
                 }
             }
         }
@@ -11062,6 +11114,40 @@ function get_discounted_product_prices($for_member = true, &$offer_ends = null)
 // machine format 1234.56.
 
 /**
+ * The sample figure of a panel language in a store's country. Spanish is one
+ * language with two ways of writing a figure: 1.234,56 in Spain and most of
+ * South America, 1,234.56 from Mexico to Panama, in the Caribbean, in Peru
+ * and in the United States. Every other language keeps its own sample. Pure.
+ *
+ * @param string $language
+ * @param string $sample  the language file's "1,234.56"
+ * @param string $country two letters, '' when the store names none
+ * @return string
+ */
+function pg_number_sample_for_country($language, $sample, $country)
+{
+    $point = array('MX', 'GT', 'HN', 'SV', 'NI', 'PA', 'DO', 'PR', 'PE', 'US');
+
+    return (($language === 'es') && in_array(strtoupper((string) $country), $point, true)) ? '1,234.56' : (string) $sample;
+}
+
+/**
+ * The store's country as two letters, the one the country list opens with
+ * (the ERP reads the same row, erp_default_country_code()).
+ *
+ * @return string '' when the list names none, or no database is open
+ */
+function pg_number_store_country()
+{
+    // A figure may be written before there is a database (the installer).
+    if (!class_exists('db', false) || empty(db::$con)) {
+        return '';
+    }
+
+    return strtoupper(trim((string) db_value("SELECT code FROM countries WHERE default_selected = 1 ORDER BY id ASC LIMIT 1")));
+}
+
+/**
  * Decimal and thousands separators of the language being written
  * (pg_page_language()). The panel's are read from the translation of the
  * sample figure "1,234.56"; a page or an e-mail in another language takes
@@ -11087,6 +11173,7 @@ function pg_number_separators()
         // Settings > Languages and Translation, else the known languages.
         $own = $other ? pg_tr_number_sample($language) : '';
         if ($own !== '') $sample = $own;
+        elseif ($language === 'es') $sample = pg_number_sample_for_country($language, $sample, pg_number_store_country());
         // "1<thousands>234<decimal>56"; the thousands separator may be empty
         // ("1234,56") or a space.
         if (preg_match('/^1(\D?)234(\D)56$/u', $sample, $m) && ($m[1] !== $m[2])) {
@@ -14457,8 +14544,9 @@ function get_protected_shipping_method_filter()
  *
  * Responsibilities:
  *   1. Status check (idempotency).
- *   2. Pre-shipment guard — CUSTOMERS ONLY, keyed on tracking code.
- *      $is_admin === true skips it entirely.
+ *   2. What the customer may cancel — CUSTOMERS ONLY
+ *      (pg_customer_order_cancel_answer()): an order nothing of which was
+ *      handed over, used or begun. $is_admin === true skips it entirely.
  *   3. Persist cancellation columns (status / cancelled_at / cancelled_by /
  *      cancellation_reason).
  *   4. Cancel the review request e-mail that has not been sent yet, and
@@ -14476,16 +14564,17 @@ function get_protected_shipping_method_filter()
  * nothing to give back, and they were then taken from an order complete again.
  *
  * Returns associative array ('busy': the lock could not be had, nothing was
- * written; 'money_elsewhere': see $money_elsewhere, nothing was written):
- *   ['status' => 'success'|'already'|'shipped'|'not_found'|'busy'|'money_elsewhere'|'error',
+ * written; 'closed': the customer may not cancel it any more, message says
+ * why; 'money_elsewhere': see $money_elsewhere, nothing was written):
+ *   ['status' => 'success'|'already'|'shipped'|'closed'|'not_found'|'busy'|'money_elsewhere'|'error',
  *    'message' => 'human-readable string for the operator/log',
  *    'refund_status' => '' | 'pending' | 'refunded' | 'failed' | 'manual_required',
  *    'order_id' => (int)]
  *
  * Callers are responsible for CSRF + ownership/permission gates. This function
  * trusts $is_admin to mean "caller has already validated the user is an admin".
- * That flag is load-bearing: besides the activity-log note, it BYPASSES the
- * pre-shipment guard. Never pass true from a visitor-reachable path without
+ * That flag is load-bearing: besides the activity-log note, it BYPASSES what
+ * the customer may cancel. Never pass true from a visitor-reachable path without
  * having checked the role first.
  *
  * @param int      $order_id       Target order PK
@@ -14531,8 +14620,11 @@ function get_protected_shipping_method_filter()
  * @param array|null $ask what else the caller says: 'mail' FALSE sends the
  *                                 customer no e-mail; 'unpaid_only' TRUE
  *                                 answers 'paid' and writes nothing once the
- *                                 order's payment is recorded. NULL
- *                                 (default): neither.
+ *                                 order's payment is recorded;
+ *                                 'fee_record_deleted' TRUE beside it: the
+ *                                 order is the unpaid fee of a form record
+ *                                 its sender just deleted, and goes with it.
+ *                                 NULL (default): none of them.
  * @return array also 'stock_put_back' => units put back (0 on every answer
  *               but 'success') and, on 'success', 'subscriptions' => the
  *               order's subscriptions as 'cancelled', 'left' (could not be
@@ -14661,21 +14753,18 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         return array('status' => 'error', 'message' => pg_order_status_move_refusal($order['status'], 'cancelled'), 'refund_status' => '', 'order_id' => $order_id);
     }
 
-    // ── Pre-shipment guard (CUSTOMERS ONLY) ─────────────────────────────
-    // Admins are never blocked. An operator cancelling from the panel has
-    // context the code does not — a customer phoned, the courier returned the
-    // parcel, the order was a duplicate — so the shipment state is advisory
-    // for them, not a lock. The ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED define
-    // therefore governs the SELF-SERVICE path only.
-    //
-    // "Shipped" means a tracking code exists (see _order_has_shipped).
-    // ship_date is NOT consulted: it is often pre-filled with a planned
-    // dispatch date at order time, and gating on it locked customers out of
-    // orders that had not actually left yet.
-    $cancel_until_shipped = !defined('ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED')
-        || ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED !== false;
-    if (!$is_admin && $cancel_until_shipped && _order_has_shipped($order_id)) {
-        return array('status' => 'shipped', 'message' => lang('Order has already shipped.'), 'refund_status' => '', 'order_id' => $order_id);
+    // ── What the customer may cancel (CUSTOMERS ONLY) ────────────────────
+    // Staff are never blocked: an operator cancelling from the panel has
+    // context the code does not (a customer phoned, the courier returned the
+    // parcel). A form record's own delete ends its unpaid fee whoever deletes
+    // it. The refusal comes before the refund is tried or anything is written.
+    if (!$is_admin && !(!empty($ask['fee_record_deleted']) && !empty($ask['unpaid_only']))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_order_cancel.php');
+        $answer = pg_customer_order_cancel_answer($order_id);
+
+        if (!$answer['can']) {
+            return array('status' => ($answer['reason'] === 'shipped') ? 'shipped' : 'closed', 'message' => pg_customer_order_cancel_text($answer), 'refund_status' => '', 'order_id' => $order_id);
+        }
     }
 
     // $attempt_refund overrides the config define when the caller is explicit
@@ -17338,7 +17427,8 @@ function pg_products_import_price_cents($value)
  *
  * With $comma, the file writes its decimals with a comma
  * (pg_products_import_comma_prices()), so a point groups thousands: 1.234 is
- * 1234, not 1.23.
+ * 1234, not 1.23, and 1,250 is one and a quarter in a currency counted in
+ * thousandths (pg_products_import_comma_cell()).
  *
  * @param mixed $value
  * @param bool  $comma
@@ -17350,8 +17440,8 @@ function pg_products_import_price_read($value, $comma = false)
     $too_large = array('cents' => null, 'too_large' => true);
     $value = trim((string) $value);
 
-    if ($comma && preg_match('/^[1-9]\d{0,2}(\.\d{3})+$/D', $value)) {
-        $value = str_replace('.', '', $value);
+    if ($comma) {
+        $value = pg_products_import_comma_cell($value, pg_shop_currency_code());
     }
 
     if (preg_match('/^\d+(\.\d+)?([eE][+-]?\d+)?$/', $value)) {
@@ -17395,6 +17485,30 @@ function pg_products_import_price_read($value, $comma = false)
 }
 
 /**
+ * A price cell of a file written with a decimal comma as a plain figure where
+ * its three digits would be read the other way: 1.234 is 1234, and in a
+ * currency counted in thousandths 1,250 is 1.250. Any other cell comes back as
+ * it is. Pure.
+ *
+ * @param string $value
+ * @param string $currency the currency the cell is in
+ * @return string
+ */
+function pg_products_import_comma_cell($value, $currency)
+{
+    if (preg_match('/^[1-9]\d{0,2}(\.\d{3})+$/D', $value)) {
+        return str_replace('.', '', $value);
+    }
+
+    if (pg_currency_thousandths($currency)
+        && preg_match('/^[\p{Sc}\p{L}\s\x{00A0}\x{202F}]*(\d+),(\d{3,})[\p{Sc}\p{L}\s\x{00A0}\x{202F}]*$/Du', $value, $parts)) {
+        return $parts[1] . '.' . $parts[2];
+    }
+
+    return $value;
+}
+
+/**
  * Whether the prices of a CSV file are written with a decimal comma: one of
  * them is (59,90 or 1.299,00) and none has a decimal point (59.90, 1799.988).
  * Excel saves such a file where the comma is the country's decimal mark, and a
@@ -17426,7 +17540,9 @@ function pg_products_import_comma_prices($cells)
 // extra_shipping_cost, compare_at_price) to its position. Returns
 // array('prices' => array(column => minor units), 'refused' => bool,
 // 'too_large' => bool, 'rounded' => bool): 'rounded' tells that an amount had
-// a fraction the shop's currency does not have and was rounded. An empty cell
+// a fraction the shop's currency does not have and was rounded. A third
+// decimal in a currency counted in thousandths refuses the row too, with a
+// sentence for each such cell in 'fractions'. An empty cell
 // (or spaces alone) is left out, as is a compare_at_price that starts with a minus sign, which leaves the stored one
 // alone; a cell that is not an amount, or is one the price columns cannot
 // hold ('too_large'), refuses the whole row.
@@ -17440,7 +17556,9 @@ function pg_products_import_row_prices($row, $money_positions, $comma = false)
 {
     $prices = array();
     $rounded = false;
+    $fractions = array();
     $step = pg_shop_money_step();
+    $currency = pg_shop_currency_code();
 
     foreach ($money_positions as $money_column => $money_position) {
         $cell = trim(pg_products_import_row_value($row, $money_position));
@@ -17455,8 +17573,18 @@ function pg_products_import_row_prices($row, $money_positions, $comma = false)
             return array('prices' => array(), 'refused' => true, 'too_large' => $read['too_large'], 'rounded' => false);
         }
 
+        $fraction = pg_money_cell_refusal((string) $money_column, $comma ? pg_products_import_comma_cell($cell, $currency) : $cell, $currency);
+
+        if ($fraction !== '') {
+            $fractions[] = $fraction;
+        }
+
         $prices[$money_column] = pg_round_to_step($read['cents'], $step);
         $rounded = $rounded || ($prices[$money_column] !== $read['cents']);
+    }
+
+    if ($fractions) {
+        return array('prices' => array(), 'refused' => true, 'too_large' => false, 'rounded' => false, 'fractions' => $fractions);
     }
 
     return array('prices' => $prices, 'refused' => false, 'too_large' => false, 'rounded' => $rounded);
@@ -17874,13 +18002,16 @@ function pg_barcode_scan_choice($barcode_of, $code_of)
 /**
  * The product a scan on the barcode stock screens moves
  * (barcode_increase_inventory.php, barcode_decrease_inventory.php), or why
- * none is moved (pg_barcode_scan_choice()).
+ * none is moved (pg_barcode_scan_choice()). A code that is neither a barcode
+ * nor a product code is looked for as the products' GTIN and MPN
+ * (pg_whole_code_product()): the number printed on the goods is kept there.
  *
- * @param string $code the scanned code
+ * @param string $code  the scanned code
+ * @param bool   $whole false leaves the GTIN and MPN to the caller
  * @return array 'id' => int (0 when no product has the code),
  *               'refusal' => string ('' unless the code is two products')
  */
-function pg_barcode_scan_product($code)
+function pg_barcode_scan_product($code, $whole = true)
 {
     // A typed code with a blank around it is the same code, as the counter
     // sale screen reads it.
@@ -17897,6 +18028,10 @@ function pg_barcode_scan_product($code)
 
     $id = pg_barcode_scan_choice($barcode_of, $code_of);
 
+    if (($id === 0) && $whole) {
+        return pg_whole_code_product($code);
+    }
+
     if ($id !== null) {
         return array('id' => $id, 'refusal' => '');
     }
@@ -17906,6 +18041,55 @@ function pg_barcode_scan_product($code)
     return array('id' => 0, 'refusal' => lang(array(
         'string' => '{var:1} is a barcode of {var:2} and the product code of another product. Change one of them, then scan again.',
         'vars' => array($code, pg_product_holder_label($holder ? $holder : array('id' => $barcode_of))))));
+}
+
+/**
+ * The product among those a whole code names: the one there is, 0 for none,
+ * null for more than one, as nothing says which of them was meant. Pure.
+ *
+ * @param array $ids product ids
+ * @return int|null
+ */
+function pg_whole_code_choice(array $ids)
+{
+    if (count($ids) > 1) {
+        return null;
+    }
+
+    return $ids ? (int) reset($ids) : 0;
+}
+
+/**
+ * The product whose ID / SKU, MPN, GTIN or barcode is the scanned code, its
+ * signs aside (pg_product_search_whole_sql()), or why none is taken. Asked
+ * once the exact barcode and product code found nothing. A product in the
+ * Recycle Bin is not looked at.
+ *
+ * @param string $code the scanned code
+ * @return array 'id' => int (0 when no product has the code),
+ *               'refusal' => string ('' unless several products have it)
+ */
+function pg_whole_code_product($code)
+{
+    $code = is_scalar($code) ? trim((string) $code) : '';
+
+    if ($code === '') {
+        return array('id' => 0, 'refusal' => '');
+    }
+
+    $id = pg_whole_code_choice((array) db_values(
+        "SELECT products.id FROM products
+        WHERE " . pg_product_search_whole_sql($code) . pg_catalog_bin_live_sql('products') . "
+        ORDER BY products.id
+        LIMIT 2"));
+
+    if ($id !== null) {
+        return array('id' => $id, 'refusal' => '');
+    }
+
+    return array('id' => 0, 'refusal' => lang(array(
+        'string' => 'More than one product has the code {var:1}. Correct the GTIN or MPN of one of them, then scan again.',
+        'vars' => array($code))));
 }
 
 /**

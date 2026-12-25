@@ -170,14 +170,15 @@ function pg_consent_log_sources()
         'checkout',     // express order, order preview
         'account',      // My Account preferences
         'unsubscribe',  // the link in an e-mail
-        'panel',        // recorded by staff (a paper form, a phone call)
+        'panel',        // set by staff on the contact (consent_staff.php)
         'import',       // brought in with a contact list
-        'api',          // an application through the external API
+        'api',          // set by an application on the customer (consent_staff.php)
         'iys',          // pulled back from İYS
         'form',         // a custom form: a double opt-in group or a field bound to the e-mail opt-in
         'complaint',    // a spam complaint reported back for a message (includes/fn/mail_bounces.php)
         'message',      // a stop word in a customer's SMS (includes/fn/sms_inbox.php)
         'notify',       // the site's "Notify me" block (site_push.php)
+        'erasure',      // an erasure of personal data the person asked for (consent_staff.php)
     );
 }
 
@@ -281,7 +282,8 @@ function pg_consent_log_ready()
  * them, empty when unknown, for an event that did not come from this request
  * (an import, an İYS pull).
  *
- * @param array $event  see pg_consent_log_row()
+ * @param array $event  see pg_consent_log_row(), and announce: false on a bulk
+ *                      path, which sends no customer.consent_changed
  * @return int  the new row's id, 0 when nothing was written
  */
 function pg_consent_log_record(array $event)
@@ -307,7 +309,7 @@ function pg_consent_log_record(array $event)
 
     $id = (int) mysqli_insert_id(db::$con);
 
-    if (function_exists('pg_announce_consent_changed')) {
+    if (($event['announce'] ?? true) && function_exists('pg_announce_consent_changed')) {
         pg_announce_consent_changed($id, $row);
     }
 
@@ -980,6 +982,16 @@ function pg_privacy_erase_tables()
             'account_state'      => '',
             'account_postcode'   => '',
         )),
+        // The copy of the name and tax number. The amount, the till, the date
+        // and the account stay: they are the books.
+        'erp_cash_transactions' => array('find' => array('account_id' => 'account_ids'), 'action' => 'anonymise', 'fields' => array(
+            'account_title'      => '{name}',
+            'account_tax_number' => '',
+        )),
+        'erp_cheques' => array('find' => array('account_id' => 'account_ids'), 'action' => 'anonymise', 'fields' => array(
+            'account_title'      => '{name}',
+            'account_tax_number' => '',
+        )),
         // The log of the e-mails a document went out in: the address and the
         // covering text that greets the person. A company's document sent to
         // the person too loses only their address
@@ -1087,6 +1099,9 @@ function pg_privacy_erase_tables()
         // table: the entry's function counts the files and takes out of them
         // the same records whose revisions go.
         'record_imports'               => array('files' => 'pg_record_import_erase', 'find' => array('form_id' => 'revision_form_ids'), 'action' => 'delete', 'fields' => array()),
+        // The rows of contact and user imports that were cut off and may still
+        // go on (includes/fn/list_import_run_erase.php).
+        'list_imports'                 => array('files' => 'pg_list_run_erase', 'find' => array('email' => 'emails'), 'action' => 'delete', 'fields' => array()),
         'files'                        => array('find' => array('id' => 'file_ids'), 'action' => 'delete', 'fields' => array()),
         // A field of somebody else's record that holds the person's address
         // (a colleague's e-mail, a gift recipient) loses only that value.
@@ -1395,6 +1410,8 @@ function pg_privacy_erase_labels()
         'erp_invoices'                 => lang('Invoices'),
         'erp_quotes'                   => lang('Quotes'),
         'erp_waybills'                 => lang('Waybills'),
+        'erp_cash_transactions'        => lang('Receipts and payments'),
+        'erp_cheques'                  => lang('Cheques and notes'),
         'erp_document_mails'           => lang('E-mails sent with accounting documents'),
         'comments'                     => lang('Comments and reviews'),
         'prototype_comments'           => lang('Prototype comment answers'),
@@ -1418,6 +1435,7 @@ function pg_privacy_erase_labels()
         'ws_wtable_bin_added'          => lang('Deleted Data table rows a flow had added for the submissions'),
         'record_revisions'             => lang('Item revisions'),
         'record_imports'               => lang('Copies of the records in import files (number of files)'),
+        'list_imports'                 => lang('Rows of contact and user imports that were cut off (number of imports)'),
         'files'                        => lang('Uploaded files'),
         'form_data_cells'              => lang('Form answers holding the address'),
         'form_data'                    => lang('Form answers'),
@@ -1593,6 +1611,19 @@ function pg_privacy_customer_keys(array $emails, array $contact_ids)
 }
 
 /**
+ * The orders that name the person: their contact, or their address on the
+ * bill. An order only their account placed is left out, as a counter sale
+ * they rang up carries it too.
+ *
+ * @param array $scope contact_ids, emails, meant (pg_privacy_erase_scope())
+ * @return string SQL condition over orders, '' when nothing can match
+ */
+function pg_privacy_erase_named_orders_where(array $scope)
+{
+    return pg_privacy_erase_where(array('contact_id' => 'contact_ids', 'billing_email_address' => 'emails'), $scope, 'orders');
+}
+
+/**
  * The person's orders. A counter sale keeps the cashier in user_id and its
  * buyer in contact_id, so the person's account finds only the orders it
  * placed itself.
@@ -1603,7 +1634,7 @@ function pg_privacy_customer_keys(array $emails, array $contact_ids)
  */
 function pg_privacy_erase_order_ids(array $scope)
 {
-    $mine = pg_privacy_erase_where(array('contact_id' => 'contact_ids', 'billing_email_address' => 'emails'), $scope, 'orders');
+    $mine = pg_privacy_erase_named_orders_where($scope);
     $by_user = _pg_privacy_export_in('user_id', $scope['user_ids']);
 
     if (($by_user !== '') && pg_schema_has('orders', 'type')) {
@@ -1749,6 +1780,7 @@ function pg_privacy_erase_scope(array $found)
     // the shared walk-in account of counter sales.
     if (pg_schema_has('erp_accounts', 'is_person')) {
         $linked = _pg_privacy_export_column(array_values($found['contacts']), 'erp_account_id');
+        $mine = pg_privacy_erase_named_orders_where($scope);
 
         if ($scope['order_ids'] && ($mine !== '') && pg_schema_has('orders', 'erp_account_id')) {
             $linked = array_merge($linked, db_values("SELECT DISTINCT erp_account_id FROM orders WHERE " . _pg_privacy_export_in('id', $scope['order_ids']) . " AND " . $mine));
@@ -2542,7 +2574,9 @@ function pg_privacy_erase_audit_fields()
             'user_password_hint' => '',
             'user_google_id'     => '',
         ),
-        'order'        => $tables['orders']['fields'],
+        // With the order's own columns, the product form answers corrected on
+        // View Order (pg_order_line_answers_audit()).
+        'order'        => $tables['orders']['fields'] + array('line_answers' => ''),
         'order_return' => $tables['order_returns']['fields'],
         'contact'      => array(
             'salutation'         => '',
@@ -2601,7 +2635,7 @@ function pg_privacy_erase_erp_audit_fields()
         'account' => array_diff_key($tables['erp_accounts']['fields'], array('contact_id' => 0, 'notes' => '')),
         'invoice' => $tables['erp_invoices']['fields'],
         'waybill' => $tables['erp_waybills']['fields'],
-        'quote'   => array('signer_name' => '{name}'),
+        'quote'   => array('signer_name' => '{name}', 'note' => ''),
     );
 }
 
@@ -2689,6 +2723,7 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
 
         if (isset($spec['files'])) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_import_erase.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_erase.php');
 
             // Called with nothing to find too: an erasure ends the previews
             // that wait, whose new lines name no record.
@@ -2874,6 +2909,11 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     } elseif ($apply) {
         $result['tables'] = pg_privacy_erase_run($scope, true);
         _pg_privacy_erase_unproven_requests($scope);
+
+        // Asking to be erased is a no to marketing. Written once the engine
+        // is through the consent log, or it would work on these rows too.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/consent_staff.php');
+        pg_consent_log_erasure($scope, $marks);
         pg_audit('erase', 'person', 0, array(), pg_privacy_erase_audit_entry($scope, $result['tables'], $left, $marks), '');
     }
 
@@ -3045,8 +3085,7 @@ function pg_privacy_erase_live_links(array $scope, $now = null)
  * The after side of an erasure's audit line: the person token (under a name
  * the trail does not mask), the ids, and the rows of each table. No address
  * and no name. A person with several addresses has the tokens of the rest
- * under others: an import asks for every address erased
- * (pg_marketing_erased_tokens()). With records of a shared address left out also how many
+ * under others. With records of a shared address left out also how many
  * (left) and the marks of those addresses: pg_privacy_address_kept() reads
  * them. Pure.
  *
@@ -3300,6 +3339,19 @@ function _pg_privacy_erase_apply_comments($where, array $fields, array $scope, $
     }
 
     _pg_privacy_erase_write('comments', $where, $fields, $name);
+}
+
+/**
+ * An order keeps its row without its buyer; so does the bell row that told
+ * the staff of it, whose user column holds the buyer's name and address.
+ */
+function _pg_privacy_erase_apply_orders($where, array $fields, array $scope, $name)
+{
+    foreach (array_chunk((array) db_values("SELECT id FROM orders WHERE " . $where), 500) as $chunk) {
+        db("UPDATE notifications SET user = '' WHERE (action = 'new_order') AND " . _pg_privacy_export_in('order_id', array_map('strval', $chunk)));
+    }
+
+    _pg_privacy_erase_write('orders', $where, $fields, $name);
 }
 
 /**

@@ -4856,8 +4856,9 @@ function pg_pb_variant_sets_screen()
     // The bulk buttons post the selected ids as group_ids[] through the one
     // POST form (variant_set_action.php); no row holds a form of its own.
     $list_rows = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
 
-    foreach ($sets as $set) {
+    foreach (pg_product_rows_pictures_shown($sets) as $set) {
         $list_rows[] = array(
             'id' => (int) $set['id'],
             'cells' => pg_variant_set_list_cells($set, $attribute_labels[$set['id']] ?? array()),
@@ -6210,7 +6211,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     $labels = array(
         'Product ID / SKU'   => lang('Product ID / SKU'),
         'Product Name'       => lang('Product Name'),
-        'Unit Price'         => lang('Unit Price'),
+        'Unit Price'         => pg_typed_price_label(lang('Unit Price'), lang('Unit Price (with tax)')),
         'Inventory Quantity' => lang('Inventory Quantity'),
 
         // The per-variant advanced panel. These were reaching label() without ever
@@ -6504,7 +6505,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                     </div>
 
                                     <div class="col-12 md:col-3 my-3">
-                                        <label for="price" class="form-label">' . lang('Unit Price') . '</label>
+                                        <label for="price" class="form-label">' . pg_typed_price_label(lang('Unit Price'), lang('Unit Price (with tax)')) . '</label>
                                         <label class="form-control form-adorn form-adorn-end">
                                             <span class="form-adorn-text" aria-hidden="true">' . BASE_CURRENCY_SYMBOL . '</span>
                                             <input value="' . h($v('price', '0')) . '" type="text" name="price" id="price" class="form-ghost" maxlength="13" inputmode="decimal" inputmask=""' . pg_money_box_mask_html(pg_shop_currency_code()) . ' style="text-align:right;" />
@@ -6800,7 +6801,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                                                     <th>' . lang('Combinations') . '</th>
                                                                     <th style="width:16%">' . lang('Product ID / SKU') . '</th>
                                                                     <th style="width:22%">' . lang('Product Name') . '</th>
-                                                                    <th style="width:10rem">' . lang('Unit Price') . '</th>
+                                                                    <th style="width:10rem">' . pg_typed_price_label(lang('Unit Price'), lang('Unit Price (with tax)')) . '</th>
                                                                     <th style="width:7rem">' . lang('Inventory Quantity') . '</th>
                                                                     <th style="width:9rem">' . lang('Images') . '</th>
                                                                 </tr>
@@ -6975,7 +6976,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                             <div class="card-body">
                                 <div class="accordion" id="pg_pb_advanced">
 
-                                    <details class="accordion-item"' . (($v('membership_renewal') or $v('grant_private_access')) ? ' open' : '') . '>
+                                    <details class="accordion-item"' . (($v('membership_renewal') or $v('grant_private_access') or $v('contact_group_id')) ? ' open' : '') . '>
                                         <summary class="accordion-header"><i class="bi bi-person-badge me-3"></i>' . lang('Membership and access') . ' <svg class="accordion-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m2 5 6 6 6-6"/></svg></summary>
                                             <div class="accordion-body">
                                                 <div class="row">
@@ -7032,8 +7033,8 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                                 'id'    => 'access_when_paid',
                                                 'name'  => 'access_when_paid',
                                                 'label' => lang('Open when the order is paid'),
-                                                'help'  => lang('While an order waits for its payment, the membership days and the private access wait too; their days count from the payment. Off, they open with the order.'),
-                                            )), (((int) $v('membership_renewal') > 0) || $v('grant_private_access')) ? '' : 'd-none') : '') . '
+                                                'help'  => lang('While an order waits for its payment, the membership days, the private access and the contact group wait too; the days count from the payment. Off, they open with the order.'),
+                                            )), (((int) $v('membership_renewal') > 0) || $v('grant_private_access') || ((int) $v('contact_group_id') > 0)) ? '' : 'd-none') : '') . '
                                                 </div>
                                             </div>
                                     </details>
@@ -7144,7 +7145,8 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                         <label class="form-label" for="contact_group_id">' . lang('Add to Contact Group') . '</label>
                                         <select class="form-control" id="contact_group_id" name="contact_group_id">
                                             <option value="">-' . lang(array('string' => 'Select {var:1}', 'vars' => array(lang('Contact Group')))) . '-</option>' . select_contact_group($v('contact_group_id'), $user) . '
-                                        </select>
+                                        </select>' . (pg_schema_has('products', 'access_when_paid') ? '
+                                        <div class="form-text' . ((((int) $v('contact_group_id') > 0) && !$v('access_when_paid')) ? '' : ' d-none') . '" id="pg_pb_group_before_payment">' . lang('This group is joined before the payment') . '</div>' : '') . '
                                     </div>
                                     <div class="col-12 pg-field-span-3 my-3">
                                         <label for="reward_points" class="form-label">' . lang('Reward Points') . '</label>
@@ -8692,7 +8694,7 @@ function pg_pb_quick_edit_columns($choices = null)
     $columns = array(
         'short_description'  => array('type' => 'text', 'label' => lang('Product Name'), 'max' => 100),
         'enabled'            => array('type' => 'select', 'label' => lang('Enabled'), 'options' => array('1' => lang('Enabled'), '0' => lang('Disabled'))),
-        'price'              => array('type' => 'money', 'label' => lang('Price')),
+        'price'              => array('type' => 'money', 'label' => pg_typed_price_label(lang('Price'), lang('Price (with tax)'))),
     );
 
     // The "was" price may be emptied, which takes it off. Offered where the

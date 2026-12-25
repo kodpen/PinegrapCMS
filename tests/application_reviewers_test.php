@@ -217,3 +217,33 @@ function test_application_reviewers_plan_skips_an_account_that_cannot_sign_in()
 	pg_assert_same(2, $plan['reviewers']);
 	pg_assert_contains('pg_user_enabled_sql(', pg_test_function_source('pg_application_assignment_read'));
 }
+
+function test_application_reviewers_plan_keeps_a_person_from_their_own_entry()
+{
+	$row = function ($id, $address, $user_id = 0, $contact_id = 0) {
+		return array('id' => $id, 'address' => $address, 'user_id' => $user_id, 'contact_id' => $contact_id);
+	};
+	$rows = array($row(1, 'juror@example.com'), $row(2, 'other@example.com', 7), $row(3, '', 0, 30), $row(4, ''), $row(5, 'juror@example.com'));
+	$reviewers = array(
+		array('id' => 10, 'user_id' => 0, 'address' => ' Juror@Example.com', 'contact_id' => 0),
+		array('id' => 11, 'user_id' => 7, 'address' => 'seven@example.com', 'contact_id' => 30),
+		array('id' => 12, 'user_id' => 0, 'address' => '', 'contact_id' => 0),
+	);
+
+	// Entry 5 is the juror's too, but they have sent a review of it.
+	$own = pg_application_own_entry_conflicts($rows, $reviewers, array(array('entry_id' => 5, 'reviewer_id' => 10, 'status' => 2, 'round' => 1)), 1);
+	pg_assert_same(array(array(1, 10), array(2, 11), array(3, 11)), array_map(function ($conflict) {
+		return array($conflict['entry_id'], $conflict['reviewer_id']);
+	}, $own), 'by address, by account and by contact; two empty addresses are nobody');
+
+	$plan = pg_application_assignment_plan(
+		array(array('id' => 1, 'category' => '')),
+		array(array('id' => 10, 'categories' => null, 'revoked_at' => 0), array('id' => 12, 'categories' => null, 'revoked_at' => 0)),
+		array_merge(array(array('id' => 90, 'entry_id' => 1, 'reviewer_id' => 10, 'status' => 0, 'round' => 1)), $own),
+		2, false, false, 1
+	);
+	pg_assert_same(array(90), $plan['deletes'], 'an unstarted one given before is taken back');
+	pg_assert_same(array(array(1, 12)), $plan['inserts']);
+	pg_assert_same(array(1 => 1), $plan['short'], 'the notice counts the entry as short');
+	pg_assert_contains('pg_application_own_entry_conflicts(', pg_test_function_source('pg_application_assignment_read'));
+}

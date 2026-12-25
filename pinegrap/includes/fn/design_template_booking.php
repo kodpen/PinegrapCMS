@@ -26,11 +26,10 @@
  * they are. One more set-up of pg_design_template_publish_setups().
  *
  * The set-up after it, 'booking_mail', gives a template that places the
- * widget its confirmation e-mail: a campaign profile of the action
- * booking_confirmed, switched on and not commercial, with the link that
- * changes the booking. Without a profile the customer gets no e-mail
- * (pg_booking_message_send()). A site with a profile of that action, switched
- * off or not, keeps its own.
+ * widget the e-mails about a booking: a campaign profile for a confirmed, a
+ * moved and a cancelled one and for the reminder
+ * (pg_booking_mail_profile_ensure()). A site that has or had a profile of an
+ * action, switched off or not, gets none for it.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -308,91 +307,44 @@ function pg_design_template_booking_run($tpl, $user)
 }
 
 /**
- * Whether Publish makes the confirmation e-mail's campaign profile now: the
- * template places the booking widget, the booking tables are there, and the
- * site has no profile for a confirmed booking. One that is switched off
- * counts: the site chose to send none.
+ * The booking e-mails a site is still to be given when Publish runs: those
+ * of the template's booking widget the site has no profile of.
  *
  * @param array $tpl
- * @return bool
+ * @return string[] booking actions
  */
 function pg_design_template_booking_mail_due($tpl)
 {
-    if (!pg_design_template_places_booking($tpl) || !pg_booking_ready()) {
-        return false;
-    }
-
-    return !db_value("SELECT 1 FROM email_campaign_profiles WHERE action = 'booking_confirmed' LIMIT 1");
+    return pg_design_template_places_booking($tpl) ? array_values(array_filter(pg_booking_mail_actions(), 'pg_booking_mail_profile_due')) : array();
 }
 
 /**
- * The confirmation e-mail's profile, column => value for
- * pg_email_campaign_profile_save(): plain text, sent as soon as a booking is
- * confirmed, from the site's name and address, with no blind copy. The staff
- * member's and the place's lines, the meeting address and the link drop out
- * when the booking has none. Pure but for lang().
+ * One item for each booking e-mail. Pure but for lang().
  *
- * @param string $from_name
- * @param string $email_address
- * @return array
- */
-function pg_design_template_booking_mail_profile($from_name, $email_address)
-{
-    $line = function ($label, $field) {
-        return $label . ': ^^' . $field . '^^';
-    };
-    $optional = function ($text) {
-        return '[[' . "\n" . $text . '||]]';
-    };
-
-    $body = lang(array('string' => 'Hello {var:1},', 'vars' => array('^^booking_name^^'))) . "\n\n"
-        . lang('Your appointment is booked.') . "\n\n"
-        . $line(lang('Appointment'), 'booking_service')
-        . $optional($line(lang('Staff member'), 'booking_staff'))
-        . "\n" . $line(lang('Date'), 'booking_date')
-        . "\n" . $line(lang('Time'), 'booking_time') . ' (^^booking_zone^^)'
-        . $optional($line(lang('Place'), 'booking_place'))
-        . $optional($line(lang('Meeting address'), 'booking_meeting_url'))
-        . '[[' . "\n\n" . $line(lang('Change or cancel your booking'), 'booking_manage_url') . '||]]';
-
-    $email_address = trim((string) $email_address);
-
-    return array(
-        'name'                => lang('Booking Confirmed'),
-        'enabled'             => '1',
-        'action'              => 'booking_confirmed',
-        'action_item_id'      => '0',
-        'subject'             => lang(array('string' => 'Your appointment is booked: {var:1}', 'vars' => array('^^booking_service^^, ^^booking_date^^'))),
-        'format'              => 'plain_text',
-        'body'                => $body,
-        'page_id'             => '0',
-        'from_name'           => mb_substr(trim((string) $from_name), 0, 100, 'UTF-8'),
-        'from_email_address'  => $email_address,
-        'reply_email_address' => $email_address,
-        'bcc_email_address'   => '',
-        'schedule_time'       => '00:00:00',
-        'schedule_length'     => '0',
-        'schedule_unit'       => 'hours',
-        'schedule_period'     => 'after',
-        'schedule_base'       => 'action',
-        'purpose'             => 'transactional',
-    );
-}
-
-/**
- * The one item of the confirmation e-mail. Pure but for lang().
- *
+ * @param string[] $actions
  * @return array items
  */
-function pg_design_template_booking_mail_items()
+function pg_design_template_booking_mail_items($actions)
 {
-    return array(array(
-        'setup' => 'booking_mail',
-        'key'   => 'booking_confirmed',
-        'icon'  => 'bi-envelope-check',
-        'label' => lang('Booking confirmation e-mail'),
-        'line'  => '',
-    ));
+    $labels = array(
+        'booking_confirmed'   => lang('Booking confirmation e-mail'),
+        'booking_reminder'    => lang('Booking reminder e-mail'),
+        'booking_rescheduled' => lang('Moved booking e-mail'),
+        'booking_cancelled'   => lang('Cancelled booking e-mail'),
+    );
+    $items = array();
+
+    foreach ($actions as $action) {
+        $items[] = array(
+            'setup' => 'booking_mail',
+            'key'   => $action,
+            'icon'  => 'bi-envelope-check',
+            'label' => $labels[$action],
+            'line'  => '',
+        );
+    }
+
+    return $items;
 }
 
 /**
@@ -401,12 +353,11 @@ function pg_design_template_booking_mail_items()
  */
 function pg_design_template_booking_mail_preview($tpl)
 {
-    return pg_design_template_booking_mail_due($tpl) ? pg_design_template_booking_mail_items() : array();
+    return pg_design_template_booking_mail_items(pg_design_template_booking_mail_due($tpl));
 }
 
 /**
- * Makes the confirmation e-mail's profile while the site has none, and logs
- * it.
+ * Makes the booking e-mails' profiles the site is still to be given.
  *
  * @param array $tpl
  * @param array $user
@@ -414,22 +365,11 @@ function pg_design_template_booking_mail_preview($tpl)
  */
 function pg_design_template_booking_mail_run($tpl, $user)
 {
-    if (!pg_design_template_booking_mail_due($tpl) || empty($user['id'])) {
+    if (empty($user['id'])) {
         return array();
     }
 
-    $config = db_item("SELECT organization_name, email_address FROM config LIMIT 1");
-    $config = is_array($config) ? $config : array();
-    $profile = pg_design_template_booking_mail_profile($config['organization_name'] ?? '', $config['email_address'] ?? '');
-
-    if (pg_email_campaign_profile_save(0, $profile, (int) $user['id']) <= 0) {
-        return array();
-    }
-
-    log_activity(lang(array(
-        'string' => 'publishing the design template "{var:1}" made the campaign profile "{var:2}"',
-        'vars'   => array(isset($tpl['name']) ? (string) $tpl['name'] : '', $profile['name']))),
-        isset($user['username']) ? (string) $user['username'] : '');
-
-    return pg_design_template_booking_mail_items();
+    return pg_design_template_booking_mail_items(array_values(array_filter(pg_design_template_booking_mail_due($tpl), function ($action) use ($user) {
+        return pg_booking_mail_profile_ensure($action, (int) $user['id']) > 0;
+    })));
 }

@@ -93,14 +93,16 @@ if (pg_schema_has('config_text')) {
 
 // What a customer may do with an order from their account
 // (includes/fn/customer_order_switches.php): two config_text rows, saved only
-// when drawn (customer_order_switches_card).
+// when drawn (customer_order_switches_card). The return period
+// (includes/fn/return_period.php) follows them, with a mark of its own.
 $customer_order_rows = '';
 
 if (pg_schema_has('config_text')) {
     $customer_order_rows = pg_commerce_settings_group(lang('Returns and cancellation')) . '
                     <input type="hidden" name="customer_order_switches_card" value="1"/>'
-        . pg_commerce_settings_switch('customer_returns', pg_customer_returns_on(), lang('Customers can ask for a return from their account'), lang('The order page offers it once the goods have left, until the withdrawal period ends. You answer each request on Returns.'))
-        . pg_commerce_settings_switch('customer_order_cancel', pg_customer_cancel_on(), lang('Customers can cancel an order that has not shipped'), lang('The order page then shows a cancel form. You can cancel an order from the panel either way.'));
+        . pg_commerce_settings_switch('customer_returns', pg_customer_returns_on(), lang('Customers can ask for a return from their account'), lang('The order page offers it once the goods have left, until the return period ends. You answer each request on Returns.'))
+        . pg_commerce_settings_switch('customer_order_cancel', pg_customer_cancel_on(), lang('Customers can cancel an order that has not shipped'), lang('Only while nothing of the order has been handed over, used or begun. You can cancel an order from the panel either way.'))
+        . pg_return_period_settings_html();
 }
 
 // The four labels a product may fill in, numbered as the product form shows
@@ -552,6 +554,14 @@ if ($ecommerce_offline_payment == 1) {
     $commerce_methods[] = array(lang('Offline payments'), true);
 }
 
+// The checkout pages that offer offline payment on every order, named under
+// "Only on specific orders" while that box is on.
+$commerce_offline_pages = array();
+
+foreach (pg_offline_payment_always_pages() as $commerce_offline_page) {
+    $commerce_offline_pages[] = array('page_name' => $commerce_offline_page['page_name'], 'url' => pg_page_edit_url_by_id($commerce_offline_page['page_id']));
+}
+
 $commerce_parts['payments'] = array('html' => '
     <div id="pgset-payments" class="pg-set-card">
         <div class="card">
@@ -635,7 +645,9 @@ $commerce_parts['payments'] = array('html' => '
                     </div>' . pg_payment_method_connection_html('paypal_express', $ecommerce_method_connection_stored)
                     . pg_payment_settings_redirect_rows()
                     . pg_commerce_settings_group_switch('ecommerce_offline_payment', $ecommerce_offline_payment_checked !== '', lang('Offline payments'))
-                    . pg_commerce_settings_switch('ecommerce_offline_payment_only_specific_orders', $ecommerce_offline_payment_only_specific_orders_checked !== '', lang('Only on specific orders')) . '
+                    . pg_commerce_settings_switch('ecommerce_offline_payment_only_specific_orders', $ecommerce_offline_payment_only_specific_orders_checked !== '', lang('Only on specific orders'), '',
+                        $commerce_offline_pages ? ' data-pg-commerce-shows="ecommerce_offline_payment_always_note"' : '',
+                        pg_offline_payment_always_note_html($commerce_offline_pages, $ecommerce_offline_payment_only_specific_orders_checked !== '')) . '
                     <div class="pg-f-xs">
                         <label class="form-label" for="ecommerce_offline_payment_cancel_days">' . lang('Cancel unpaid bank transfer orders after') . '</label>
                         <label class="form-control form-adorn form-adorn-end">

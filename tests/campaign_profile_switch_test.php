@@ -600,6 +600,26 @@ function test_campaign_profile_switch_new_site_notice()
 	pg_assert_contains('Order Shipped', pg_profile_flow_switch_notice(array('new_site' => false) + $done, '25.12.2026', array(), false, $every), 'an upgraded site reads it');
 }
 
+// An installation in one request leaves its mark under the database's name
+// alone; the site reads it unless its own file is newer.
+function test_campaign_profile_switch_installed_file()
+{
+	$folder = sys_get_temp_dir() . '/pg_switch_' . getmypid() . '_';
+	$own = $folder . 'own.php';
+	$installed = $folder . 'installed.php';
+
+	pg_assert_same($own, pg_profile_flow_switch_newer($own, $installed), 'neither is there');
+	touch($installed, 2000);
+	pg_assert_same($installed, pg_profile_flow_switch_newer($own, $installed), 'the installation\'s alone');
+	touch($own, 1000);
+	pg_assert_same($installed, pg_profile_flow_switch_newer($own, $installed), 'a reinstallation over an older site');
+	touch($own, 3000);
+	pg_assert_same($own, pg_profile_flow_switch_newer($own, $installed), 'the site\'s own is newer');
+	unlink($installed);
+	pg_assert_same($own, pg_profile_flow_switch_newer($own, $installed));
+	unlink($own);
+}
+
 // A site installed from a beta: its profiles are all the installer's (made
 // by the end of the installation) and one stands above the old mark.
 function test_campaign_profile_switch_beta_site()

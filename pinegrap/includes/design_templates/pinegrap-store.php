@@ -2611,6 +2611,10 @@ $widgets = array(
                                             $span(lang('Cooper'), '', lang('Last Name'), $bind('last_name')),
                                         )),
                                     )),
+                                    $el('div', 'small mb-3', lang('Contact Details'), array(
+                                        $el('p', 'pg-hide-if-empty mb-1', lang('Email'), array($span(lang('Email') . ': ', 'text-body-secondary', lang('Label')), $span('jane.cooper@example.com', 'pg-field-value text-break', lang('Email'), $bind('email')))),
+                                        $el('p', 'pg-hide-if-empty mb-1', lang('Order Number'), array($span(lang('Order Number') . ': ', 'text-body-secondary', lang('Label')), $span('PG-12345', 'pg-field-value', lang('Order Number'), $bind('order_number')))),
+                                    )),
                                     $el('div', 'lh-lg', lang('Message'), array(), array_merge(
                                         array('text' => lang('Hello, I would like to know when my order will be shipped.')), $bind('message'))),
                                 )),
@@ -3306,7 +3310,7 @@ $store_css = implode("\n", array(
 
 return array(
     'name'        => lang('Online Store'),
-    'version'     => '1.6.5',
+    'version'     => '1.6.6',
     // Switched on at the first Publish where they are off: the shop, and
     // the forms the newsletter, the contact page and the blog's staff form
     // are.

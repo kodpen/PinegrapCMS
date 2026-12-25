@@ -717,6 +717,8 @@ $request_widgets = array(
                 $mn_detail(lang('Crew'), '', lang('Crew'), $mn_bound('4', 'crew')),
                 $mn_detail(lang('Shore power'), '', lang('Shore power'), $mn_bound($power_choices[0], 'power')),
                 $mn_detail(lang('Skipper'), '', lang('Skipper'), $mn_person(), true),
+                $mn_detail(lang('Email'), 'text-break', lang('Email'), $mn_bound('jane.cooper@example.com', 'email')),
+                $mn_detail(lang('Phone'), '', lang('Phone'), $mn_bound('+90 555 000 00 00', 'phone')),
                 $mn_detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $mn_bound('ABC123', 'reference_code'))
             ),
             'words_label'     => lang('Notes'),
@@ -808,6 +810,8 @@ $request_widgets = array(
                 $mn_detail(lang('Sailing experience'), '', lang('Sailing experience'), $mn_bound($experience_choices[0], 'experience')),
                 $mn_detail(lang('Best way to reach you'), '', lang('Contact by'), $mn_bound(lang('E-mail'), 'contact_method')),
                 $mn_detail(lang('Skipper'), '', lang('Skipper'), $mn_person(), true),
+                $mn_detail(lang('Email'), 'text-break', lang('Email'), $mn_bound('jane.cooper@example.com', 'email')),
+                $mn_detail(lang('Phone'), '', lang('Phone'), $mn_bound('+90 555 000 00 00', 'phone')),
                 $mn_detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $mn_bound('ABC123', 'reference_code'))
             ),
             'words_label'     => lang('About your charter'),

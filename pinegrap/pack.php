@@ -78,7 +78,7 @@ if ($request !== '') {
         $ids = pg_pack_find_code($code);
 
         if (!$ids) {
-            pack_json(array('ok' => false, 'message' => pg_cod_event_on() ? lang('No order ready to be sent has this code.') : lang('No paid order waiting to be sent has this code.')));
+            pack_json(array('ok' => false, 'message' => lang('No order ready to be sent has this code.')));
         }
 
         // An order sent to two addresses is two parcels: the packer picks one.
@@ -339,6 +339,9 @@ if ($ship_to_id > 0 && !$address) {
     $note_link = ($note !== '' || $line_forms)
         ? '<a class="pg-pill pg-tone-amber" href="#' . (($note !== '') ? 'pack_note' : 'pack_line_' . (int) key($line_forms)) . '">' . h(lang('Read the buyer\'s note')) . '</a>'
         : '';
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+    $pack['lines'] = pg_product_rows_pictures_shown($pack['lines'], 'image');
 
     // A full line turns green and sinks to the end.
     $cards = '';

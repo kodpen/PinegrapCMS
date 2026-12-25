@@ -484,27 +484,106 @@ function pg_submitted_form_untouched_by_hook($liveform, $ids, $values)
 
 /**
  * Whether a form item view page offers a field for editing: a layout text
- * names it (^^name^^, also inside a condition), or a form drawn in that text
- * prints it by its id. Pure.
+ * names it (^^name^^, also inside a condition), as the page's own edit form
+ * asks, or a hand-written edit form of the page prints it by its id. Pure.
  *
- * @param array $field    form_fields row: id, name
- * @param array $layouts  the page's layout texts, one a collection
+ * @param array $field       form_fields row: id, name
+ * @param array $layouts     the page's layout texts, one a collection
+ * @param array $own_fields  pg_own_form_page_fields()
  * @return bool
  */
-function pg_submitted_form_page_offers($field, $layouts)
+function pg_submitted_form_page_offers($field, $layouts, $own_fields = array())
 {
-    $printed = '/\bname\s*=\s*["\']?(?:rows_)?' . (int) $field['id'] . '(?:\[[^\]]*\])?(?=["\'\s>\/])/i';
+    if (isset($own_fields[(int) $field['id']])) {
+        return true;
+    }
 
     foreach ($layouts as $layout) {
-        if (
-            preg_match('/\^\^' . escape_regex($field['name']) . '\^\^/i', (string) $layout)
-            || preg_match($printed, (string) $layout)
-        ) {
+        if (preg_match('/\^\^' . escape_regex($field['name']) . '\^\^/i', (string) $layout)) {
             return true;
         }
     }
 
     return false;
+}
+
+/**
+ * Whether a post sends another answer than the stored one for a field the
+ * save refuses.
+ *
+ * @param liveform $liveform  before the stored answer is put back
+ * @param array $field        form_fields row: id, type, wysiwyg
+ * @param array $stored       the stored values, as they are written
+ * @param int|string $page_id  the custom form's page
+ * @param int|string $form_id
+ * @return bool
+ */
+function pg_submitted_form_sends_change($liveform, $field, $stored, $page_id, $form_id)
+{
+    $id = $field['id'];
+
+    if (!pg_submitted_form_edit_writes_field($field)) {
+        return false;
+    }
+
+    if ($field['type'] == 'file upload') {
+        if (($_FILES[$id]['name'] ?? '') != '') {
+            return true;
+        }
+
+        return ($liveform->get_field_value($id . '_delete_file') == 1)
+            && !empty(pg_submitted_form_stored_file($form_id, $id)['file_id']);
+    }
+
+    $rows = pg_coll_rows_posted($liveform->get_field_value('rows_' . $id));
+
+    if ($rows !== null) {
+        $spec = pg_coll_rows_fields($page_id)[(int) $id]['spec'] ?? array('ok' => false);
+
+        return $spec['ok'] && !pg_coll_rows_same_lists($rows, pg_coll_rows_stored_list($spec, $form_id, $id));
+    }
+
+    if (!isset($_POST[$id])) {
+        return false;
+    }
+
+    $sent = pg_submitted_form_comparable_answer($field, $liveform->get_field_value($id));
+    $shown = pg_submitted_form_shown_answer($field, (count($stored) > 1) ? $stored : ($stored[0] ?? ''));
+
+    return ($sent !== pg_submitted_form_comparable_answer($field, $shown))
+        && ($sent !== pg_submitted_form_comparable_answer($field, $stored));
+}
+
+/**
+ * The Site Log line of a save that refused changed fields: the page and the
+ * fields by name, never a value. Long names and a long list are cut. Pure.
+ *
+ * @param array $fields       form_fields rows: label, name
+ * @param string $page_name
+ * @param string $form_name
+ * @param string $reference_code
+ * @return string
+ */
+function pg_submitted_form_refused_line($fields, $page_name, $form_name, $reference_code)
+{
+    $cut = function ($name) {
+        $name = trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) $name)));
+
+        return (mb_strlen($name) > 60) ? mb_substr($name, 0, 59) . '…' : $name;
+    };
+    $names = array_map(function ($field) use ($cut) {
+        // A label often ends with a colon.
+        return $cut(rtrim(pg_submitted_form_field_caption($field), " :"));
+    }, array_slice($fields, 0, 10));
+
+    if (count($fields) > 10) {
+        $names[] = '…';
+    }
+
+    return pg_log_lang(array(
+        'string' => 'fields ({var:1}) were not saved because the page ({var:2}) does not offer them for editing (form name: {var:3}, reference code: {var:4})',
+        'vars' => array(implode(', ', $names), $cut($page_name), $cut($form_name), $reference_code),
+    ));
 }
 
 /**
