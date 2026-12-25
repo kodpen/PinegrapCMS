@@ -43,8 +43,9 @@ function pg_outside_mail_language_known($code, $source, array $served)
  * Which language a person is written to: that of the page they wrote from,
  * else the one their latest order was placed in, else their account's
  * document language, else the site's source language. An order whose
- * acceptance names no language was placed in the source language; one that
- * keeps no acceptance (typed in by staff, a marketplace's) says nothing. Pure.
+ * acceptance names no language was placed in the source language; one whose
+ * pg_lang is null (typed in by staff, a marketplace's, a fee's) or that keeps
+ * no acceptance says nothing. Pure.
  *
  * @param string      $page    code of the page, '' when not known
  * @param string|null $order   orders.legal_acceptance of the latest order
@@ -63,7 +64,9 @@ function pg_outside_mail_language_pick($page, $order, $account, $source, array $
 
     $kept = is_string($order) ? json_decode($order, true) : null;
 
-    if (is_array($kept) && isset($kept['types']) && is_array($kept['types'])) {
+    $silent = is_array($kept) && array_key_exists('pg_lang', $kept) && ($kept['pg_lang'] === null);
+
+    if (is_array($kept) && isset($kept['types']) && is_array($kept['types']) && !$silent) {
         $order = empty($kept['pg_lang']) ? $source : pg_outside_mail_language_known($kept['pg_lang'], $source, $served);
 
         if ($order !== '') {
