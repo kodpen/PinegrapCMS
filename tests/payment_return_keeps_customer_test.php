@@ -112,7 +112,7 @@ function db_q($sql, $params = array()) {
 		$order = db_item("SELECT user_id, contact_id FROM orders WHERE id = 101");
 		return new ArrayIterator(array($order + array('id' => 101, 'status' => 'incomplete', 'total' => 1000, 'subtotal' => 1000,
 			'payment_method' => 'Credit/Debit Card') + array_fill_keys(array('ip_text', 'checkout_page_id', 'legal_acceptance', 'affiliate_code', 'special_offer_code',
-			'shipping', 'reference_code', 'card_type', 'card_number', 'billing_email_address'), '')));
+			'shipping', 'discount', 'reference_code', 'card_type', 'card_number', 'billing_email_address'), '')));
 	}
 	if ($sql === 'lines') { return new ArrayIterator(array(prkc_line())); }
 	if (strpos($sql, 'FROM ship_tos') !== false) { return new ArrayIterator(array()); }
@@ -149,6 +149,9 @@ function log_activity() {}
 $asked = 0;
 $sign_ins = 0;
 function pg_order_key_code() { return ''; }
+// An order without a recipient: no shipping cost to settle.
+function pg_order_shipping_costs() { return array(); }
+function pg_order_shipping_costs_store() {}
 function pg_order_shipping_less_step() { return null; }
 function pg_order_payment_completion_values($order, $status, $now, $user_id) { return array('user_id' => $user_id); }
 function pg_order_payment_card_type() { return array(); }
