@@ -782,7 +782,9 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                 var takes = function (texts) {
                                     back.textContent = "";
                                     texts.forEach(function (text) {
-                                        back.appendChild(document.createElement("li")).textContent = text;
+                                        var item = back.appendChild(document.createElement("li"));
+                                        item.className = "mb-1";
+                                        item.textContent = text;
                                     });
                                     back.classList.toggle("d-none", !texts.length);
                                 };
