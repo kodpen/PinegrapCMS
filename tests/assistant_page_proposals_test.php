@@ -65,6 +65,7 @@ function assistant_page_proposals_load()
 		'pg_design_ai_proposal'     => 'return $GLOBALS["app"]["proposal"];',
 		'pg_design_ai_request_present' => 'return array("prompt" => func_get_arg(0)["note_text"]);',
 		'pg_design_ai_ws_action'    => '$GLOBALS["app"]["pressed"][] = func_get_arg(1); return array("ok" => true, "error" => "");',
+		'pg_design_ai_talk_pages'   => '$GLOBALS["app"]["pages"] = count(func_get_arg(0)); return array();',
 		'pg_design_ai_talk_row_card' => 'return array("id" => "design:" . func_get_arg(0)["id"]);',
 		'db'                        => '$GLOBALS["app"]["sql"][] = func_get_arg(0); return null;',
 		'db_value'                  => 'return (strpos(func_get_arg(0), "GET_LOCK") !== false) ? 1 : ((strpos(func_get_arg(0), "design_proposals") !== false) ? $GLOBALS["app"]["kept"] : "running");',
@@ -265,15 +266,15 @@ function test_assistant_page_proposals_words_kept()
 function test_assistant_page_proposals_answer_cards()
 {
 	assistant_page_proposals_site(array('rows' => array(
-		array('id' => 1, 'request_id' => 20, 'message_id' => 0),
-		array('id' => 2, 'request_id' => 9, 'message_id' => 90),
-		array('id' => 3, 'request_id' => 9, 'message_id' => 90),
+		array('id' => 1, 'request_id' => 20, 'message_id' => 0, 'page_id' => 4),
+		array('id' => 2, 'request_id' => 9, 'message_id' => 90, 'page_id' => 4),
+		array('id' => 3, 'request_id' => 9, 'message_id' => 90, 'page_id' => 4),
 	)));
 	$cards = app_pg_design_ai_answer_cards(array(90, 91), array(91 => 20), array('id' => 3));
 
 	pg_assert_same(array('design:2', 'design:3'), array_column($cards[90], 'id'));
 	pg_assert_same(array('design:1'), array_column($cards[91], 'id'));
-	pg_assert_same(1, count($GLOBALS['app']['sql']));
+	pg_assert_same(array(1, 3), array(count($GLOBALS['app']['sql']), $GLOBALS['app']['pages']), 'one read of the proposals, one of their pages');
 	pg_assert_same(array(), app_pg_design_ai_answer_cards(array(), array(), array('id' => 3)));
 }
 

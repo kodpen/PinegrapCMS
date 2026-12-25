@@ -4546,16 +4546,18 @@ function pg_design_ai_proposal_create($args)
 /**
  * A proposal as the editor, the workspace and the API show it.
  *
- * @param array $row
- * @param bool  $with_ops
+ * @param array      $row
+ * @param bool       $with_ops
+ * @param array|null $page     the page's row (page_name) where it was read
+ *                             already, an empty one for a page that is gone
  * @return array
  */
-function pg_design_ai_proposal_present($row, $with_ops = false)
+function pg_design_ai_proposal_present($row, $with_ops = false, $page = null)
 {
     $steps = json_decode((string) $row['steps'], true);
     $steps = is_array($steps) ? $steps : array();
     $component_id = pg_design_ai_proposal_component_id($row);
-    $page = ($component_id > 0) ? null : db_item("SELECT page_name, page_style FROM page WHERE page_id = '" . (int) $row['page_id'] . "' LIMIT 1");
+    $page = (($component_id > 0) || is_array($page)) ? $page : db_item("SELECT page_name, page_style FROM page WHERE page_id = '" . (int) $row['page_id'] . "' LIMIT 1");
     $ops = json_decode((string) $row['ops'], true);
     $pictures = pg_design_ai_pictures_present(is_array($ops) ? $ops : array());
 
@@ -4564,7 +4566,7 @@ function pg_design_ai_proposal_present($row, $with_ops = false)
         'request_id'  => (int) $row['request_id'],
         'agent'       => (string) $row['agent'],
         'page_id'     => (int) $row['page_id'],
-        'page_name'   => is_array($page) ? (string) $page['page_name'] : '',
+        'page_name'   => is_array($page) ? (string) ($page['page_name'] ?? '') : '',
         'style_id'    => (int) $row['style_id'],
         'node_id'     => (string) $row['node_id'],
         'summary'     => (string) $row['summary'],

@@ -254,9 +254,36 @@ function pg_design_ai_talk_cards($request_ids, $viewer)
         return $out;
     }
 
-    foreach ((array) db_items("SELECT * FROM design_proposals
-        WHERE request_id IN (" . implode(',', $ids) . ") AND " . PG_DESIGN_AI_ROWS . " ORDER BY id") as $row) {
-        $out[(int) $row['request_id']][] = pg_design_ai_talk_row_card($row, $viewer);
+    $rows = (array) db_items("SELECT * FROM design_proposals
+        WHERE request_id IN (" . implode(',', $ids) . ") AND " . PG_DESIGN_AI_ROWS . " ORDER BY id");
+    $pages = pg_design_ai_talk_pages($rows);
+
+    foreach ($rows as $row) {
+        $out[(int) $row['request_id']][] = pg_design_ai_talk_row_card($row, $viewer, $pages[(int) $row['page_id']] ?? array());
+    }
+
+    return $out;
+}
+
+/**
+ * The pages of a talk's proposals, read once for all of them.
+ *
+ * @param array[] $rows design_proposals
+ * @return array page id => page_id, page_name, gone (in the Recycle Bin)
+ */
+function pg_design_ai_talk_pages($rows)
+{
+    $ids = array_unique(array_filter(array_map('intval', array_column((array) $rows, 'page_id'))));
+    $out = array();
+
+    if (!$ids) {
+        return $out;
+    }
+
+    $binned = array_map('intval', pg_recycle_bin_folder_ids());
+
+    foreach ((array) db_items("SELECT page_id, page_name, page_folder FROM page WHERE page_id IN (" . implode(',', $ids) . ")") as $page) {
+        $out[(int) $page['page_id']] = array('page_id' => (int) $page['page_id'], 'page_name' => (string) $page['page_name'], 'gone' => in_array((int) $page['page_folder'], $binned, true));
     }
 
     return $out;
@@ -267,15 +294,17 @@ function pg_design_ai_talk_cards($request_ids, $viewer)
  *
  * @param array $row    design_proposals
  * @param array $viewer
+ * @param array $page   its entry of pg_design_ai_talk_pages(), empty when the
+ *                      page is deleted
  * @return array pg_design_ai_talk_card()
  */
-function pg_design_ai_talk_row_card($row, $viewer)
+function pg_design_ai_talk_row_card($row, $viewer, $page)
 {
-    $present = pg_design_ai_proposal_present($row);
+    $present = pg_design_ai_proposal_present($row, false, $page);
     // As the apply reads them (pg_design_ai_apply_plan()): the stored
     // operations, not only the details the card can show.
     $present['design_details'] = pg_design_ai_details_kinds(json_decode((string) $row['ops'], true))['design'];
-    $present['gone'] = ((int) $row['page_id'] > 0) && in_array((string) $row['status'], array('pending', 'applied', 'stale'), true) && !pg_design_ai_page((int) $row['page_id']);
+    $present['gone'] = ((int) $row['page_id'] > 0) && in_array((string) $row['status'], array('pending', 'applied', 'stale'), true) && (!$page || !empty($page['gone']));
     $decided = ((int) $row['decided_at'] > 0) ? ws_time_label((int) $row['decided_at']) : '';
     $url = ((string) $present['edit_url'] !== '') ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . (string) $present['edit_url'] : '';
 
@@ -302,11 +331,14 @@ function pg_design_ai_answer_cards($answers, $requests, $viewer)
         return $out;
     }
 
-    foreach ((array) db_items("SELECT * FROM design_proposals
+    $rows = (array) db_items("SELECT * FROM design_proposals
         WHERE (message_id IN (" . implode(',', $ids) . ")" . ($by_request ? " OR request_id IN (" . implode(',', array_keys($by_request)) . ")" : '') . ")
-            AND " . PG_DESIGN_AI_ROWS . " ORDER BY id") as $row) {
+            AND " . PG_DESIGN_AI_ROWS . " ORDER BY id");
+    $pages = pg_design_ai_talk_pages($rows);
+
+    foreach ($rows as $row) {
         $answer = in_array((int) $row['message_id'], $ids, true) ? (int) $row['message_id'] : (int) ($by_request[(int) $row['request_id']] ?? 0);
-        $out[$answer][] = pg_design_ai_talk_row_card($row, $viewer);
+        $out[$answer][] = pg_design_ai_talk_row_card($row, $viewer, $pages[(int) $row['page_id']] ?? array());
     }
 
     return $out;
