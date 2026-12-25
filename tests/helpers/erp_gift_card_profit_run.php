@@ -38,9 +38,11 @@ define('ECOMMERCE', true);
 define('BASE_CURRENCY_CODE', $shop['base']);
 define('BASE_CURRENCY_SYMBOL', '');
 
-$pdo = new PDO('sqlite::memory:');
+// PHP 8.4 gave SQLite a class of its own, and 8.5 deprecates the old method.
+$sqlite = class_exists('Pdo\\Sqlite') ? 'Pdo\\Sqlite' : 'PDO';
+$pdo = new $sqlite('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pdo->sqliteCreateFunction('IF', function ($condition, $yes, $no) { return $condition ? $yes : $no; }, 3);
+$pdo->{($sqlite === 'PDO') ? 'sqliteCreateFunction' : 'createFunction'}('IF', function ($condition, $yes, $no) { return $condition ? $yes : $no; }, 3);
 
 $tables = array(
     'products' => 'id INTEGER PRIMARY KEY, name, short_description, tax_rate, start DEFAULT 0, selection_type DEFAULT \'\', gift_card INTEGER DEFAULT 0,'
