@@ -118,7 +118,7 @@ foreach ($export['messages'] as $message) {
         $messages_html .= '<h3 class="day">' . h($date) . '</h3>';
     }
 
-    $messages_html .= ws_channel_export_print_message($message, 'H:i');
+    $messages_html .= ws_channel_export_print_message($message, pg_time_format_code());
 }
 
 if ($messages_html === '') {
@@ -128,7 +128,7 @@ if ($messages_html === '') {
 $decisions_html = '';
 
 foreach ($export['decisions'] as $decision) {
-    $decisions_html .= ws_channel_export_print_message($decision, 'd.m.Y H:i');
+    $decisions_html .= ws_channel_export_print_message($decision, 'd.m.Y ' . pg_time_format_code());
 }
 
 $files_html = '';
@@ -145,7 +145,7 @@ header('X-Robots-Tag: noindex');
 header('Cache-Control: private, no-store');
 
 echo '<!DOCTYPE html>
-<html lang="' . h(substr((string) lang(array('info' => '')), 0, 2)) . '">
+<html lang="' . h(substr((string) lang(array('info' => '')), 0, 2)) . '"' . pg_tr_dir_attr(lang(array('info' => ''))) . '>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -186,13 +186,21 @@ echo '<!DOCTYPE html>
     .tools { display: none; }
     a { color: inherit !important; }
   }
-</style>
+' . pg_rtl_paper_css('h1,h2,.meta,.who,.file,.files li,.msg > p,.body,.body .ws-text,.body .ws-quote,.body p,.body li,.body td,.body th', $head['channel'] . $decisions_html . $messages_html . $files_html)
+    . (pg_tr_language_rtl(lang(array('info' => ''))) ? '
+  /* Read from right to left: what the rules above place by a side is turned round. */
+  .tools { right: auto; left: .75rem; }
+  .body th, .body td { text-align: right; }
+  .body .ws-list { padding-left: 0; padding-right: 1.5rem; }
+  .body .ws-checklist { padding-right: 0; }
+  .thread, .body .ws-quote { padding: 0 .8rem 0 0; border-left: 0; border-right: 3px solid #d0d7de; }
+' : '') . '</style>
 </head>
 <body>
 <div class="tools"><button type="button" onclick="window.print()">' . h(lang('Print')) . '</button></div>
 <h1>' . h($head['channel']) . '</h1>
 <div class="meta">' . h(lang(array('string' => 'Range: {var:1}', 'vars' => $head['range']))) . '<br>'
-    . h(lang(array('string' => 'Exported by {var:1} on {var:2}', 'vars' => array($by, date('d.m.Y H:i', $now))))) . '</div>'
+    . h(lang(array('string' => 'Exported by {var:1} on {var:2}', 'vars' => array($by, date('d.m.Y ' . pg_time_format_code(), $now))))) . '</div>'
     . (($decisions_html !== '') ? '<h2>' . h(lang('Decisions')) . '</h2>' . $decisions_html : '')
     . '<h2>' . h(lang('Messages')) . '</h2>' . $messages_html
     . (($files_html !== '') ? '<h2>' . h(lang('Files')) . '</h2><ul class="files">' . $files_html . '</ul>' : '') . '

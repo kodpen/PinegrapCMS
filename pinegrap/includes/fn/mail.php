@@ -209,8 +209,8 @@ function initialize_recipients()
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_own_recipient.php');
 
         // get user id
-        $query = "SELECT user_id FROM user WHERE user_username = ?";
-        $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error(lang('Query failed.'));
+        $query = "SELECT user_id FROM user WHERE " . pg_email_address_sql('user_username', $_SESSION['sessionusername']);
+        $result = db_q($query, array()) or output_error(lang('Query failed.'));
         $row = mysqli_fetch_assoc($result);
         $user_id = $row['user_id'];
         // get all recipients in address book
@@ -1632,6 +1632,7 @@ function pg_auto_campaign_unless_named($body, $format, array $fields, array $nam
 // use the data.
 // subject: A closure that is given a profile's subject and returns the one to fill in, for a
 // built-in subject that says more in this one mail (pg_booking_mail_subject()).
+// body: The same for a profile's plain-text body (pg_booking_mail_body()).
 // fields and data may each be a closure that returns the array: it runs in the language the
 // campaign is written in (pg_auto_campaign_lang()), so what it words speaks the reader's language.
 function create_auto_email_campaigns($properties)
@@ -1655,6 +1656,7 @@ function pg_auto_campaigns_write($properties)
         'action_item_id'                   => '',
         'campaign_item_id'                 => null,
         'subject'                          => null,
+        'body'                             => null,
         'calendar_event_recurrence_number' => '',
         'order_id'                         => '',
         'due_profile_id'                   => 0,
@@ -1787,7 +1789,7 @@ function pg_auto_campaigns_write($properties)
         // If plain text was selected for the format, then store body in variable
         // and clear page id so that we don't store it with the e-mail campaign.
         if ($email_campaign_profile['format'] == 'plain_text') {
-            $body = $email_campaign_profile['body'];
+            $body = $properties['body'] ? $properties['body']($email_campaign_profile['body']) : $email_campaign_profile['body'];
             $email_campaign_profile['page_id'] = '';
             // An HTML profile whose page row is gone (LEFT JOIN page gave no
             // name) would queue a body without the page content: skip it.

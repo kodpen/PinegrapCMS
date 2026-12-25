@@ -594,7 +594,7 @@ if (
                     AND
                     (
                         (email_recipients.contact_id = '" . $order['contact_id'] . "')
-                        OR (email_recipients.email_address = '" . e($order['contact_email_address']) . "')
+                        OR (" . pg_email_address_sql('email_recipients.email_address', $order['contact_email_address']) . ")
                     )
                 LIMIT 1")
         ) {
@@ -616,7 +616,7 @@ if (
                     AND
                     (
                         (orders.contact_id = '" . $order['contact_id'] . "')
-                        OR (contacts.email_address = '" . e($order['contact_email_address']) . "')
+                        OR (" . pg_email_address_sql('contacts.email_address', $order['contact_email_address']) . ")
                     )
                 LIMIT 1")
         ) {
@@ -1269,6 +1269,19 @@ try {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/problem_report_send.php');
 
 pg_problem_report_daily();
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
+pg_job_part('drawing_3d');
+try {
+// The 3D drawings (includes/fn/drawing_3d.php): once a day the site asks the
+// Kodpen API whether its licence includes them, and kept drawings past two
+// days are deleted. Never on a demo site or without a licence key. A tick
+// with nothing due reads one small file.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d.php');
+
+pg_drawing_3d_daily();
 } catch (Throwable $pg_job_thrown) {
     pg_job_part_failed($pg_job_thrown);
 }

@@ -1520,7 +1520,7 @@
 - workspace-unsent-draft.md: The Workspace composer's unsent text kept on the browser (localStorage) per site, viewer, channel and discussion: key, when saved, restored, cleared, limits, what is never kept
 - workspace-upload-refusals.md: What a Workspace channel refuses to take (ws_upload_refused()): the file manager's list, page and script types, Office files with macros (PR #1322); why, every door it covers, the message
 - workspace-user-email-change.md: A user's e-mail changed from the Workspace is refused when it is another account's e-mail or username
-- workspace-variant-set-change.md: A variant set added from a change card (variant_set, PR #1943): fields, variants and price_rules values, checks, writer, events, matrix card, proposers
+- workspace-variant-set-change.md: A variant set added from a change card (variant_set, PR #1943): fields, variants and price_rules, checks, writer, events, matrix card
 - workspace-visit-contact.md: A customer visit on the Work Calendar names its contact (ws_events.contact_id, 11.0.118, #3517): pick check, card, history, holder, erasure, API field (#3796) [decision: decisions-made-workspace-4.md]
 - workspace-voice-answer-sound-wait.md: An answer to a recording drawn before its sound waits for it (#17089): channel.voice_speaks, speakAnswer()'s 12 s wait, heardAnswer() on the redraw, words read once
 - workspace-voice-asks.md: A voice message that asks Claude, Pinegrap AI or an MCP server (V4c): tags beside the mic, a voice answer, asked once transcribed (ws_voice_posted(), ws_voice_ask())

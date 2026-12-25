@@ -41,7 +41,6 @@ function install_region_second_set_test_countries()
 function test_install_region_second_set_each_country_has_its_file()
 {
 	$countries = pg_install_countries_data();
-	$default = pg_install_region_data('default')['states'];
 
 	foreach (install_region_second_set_test_countries() as $country => $row) {
 		$data = pg_install_region_for_country($country);
@@ -54,7 +53,8 @@ function test_install_region_second_set_each_country_has_its_file()
 		pg_assert_same(array(array('code' => $row[0], 'name' => $currency['name'], 'symbol' => $currency['symbol'], 'exchange_rate' => '1.00000', 'base' => 1)), $data['currencies'], $country);
 		pg_assert_same($row[1], $data['config']['timezone'], $country);
 		pg_assert_same($row[3], isset($data['config']['erp_tax_name']) ? $data['config']['erp_tax_name'] : '', $country);
-		pg_assert_same($default, $data['states'], $country . ' lists no state of its own');
+		pg_assert_same(pg_country_states($country), $data['states'], $country . ' lists its own alone');
+		pg_assert_same(array('MX' => 32, 'RO' => 42, 'AE' => 7)[$country] ?? 0, count(pg_country_states($country)), $country . ' states');
 
 		pg_assert_same(1, count($data['tax_zones']), $country);
 		pg_assert_same($row[2], $data['tax_zones'][0]['tax_rate'], $country);
@@ -149,10 +149,10 @@ function test_install_region_second_set_the_older_files_write_the_same()
 {
 	$before = array(
 		'US' => '2c5c84654f4849df59e91cb04c643655',
-		'TR' => '9f9df5e287a02d65ffde50da34f1c662',
-		'DE' => '8d6794c5fa707b17b33e459dd8bbe42b',
-		'ES' => 'de6834596aafd4a1305e333d325184e2',
-		'FR' => 'e86ea194098e92292216010f8d4232ea',
+		'TR' => 'a6e17a3d51f65fbdaa241886259bb004',
+		'DE' => '5b72b8645ec52e0780ef532a2933d699',
+		'ES' => 'c245040b95fdf2f7c72a27d0b87b0b7c',
+		'FR' => '00fa10ebc441b8a1b23ce6590e8ae96d',
 	);
 
 	foreach ($before as $country => $digest) {

@@ -25,7 +25,7 @@ description: ws_ai_parity() holds every Site API route in a family against Pineg
 
 ## What is told to both and is no route?
 - The notes pinned on the Artifact Canvas, words: Pinegrap AI in its prompt, Claude in its brief, the same `canvas notes` block (`assistant-talk-canvas-notes.md`).
-- The notes' places: both in the `canvas` block, as data.
+- The notes' places: both in the `canvas` block, as data; their numbers on the canvas's picture: the same sentence (`ws_talk_canvas_notes_marked()`, `assistant-canvas-picture.md`).
 - The notes of earlier lines: Pinegrap AI with `read_talk`, Claude with `GET /workspace/claude/requests/{id}/talk`.
 
 ## What does a later step change?

@@ -45,7 +45,7 @@ function ws_contact_opt_in_rows($addresses, $contact_id)
     $addresses = array_filter(array_map('trim', array_map('strval', $addresses)), 'strlen');
 
     if ($addresses) {
-        $where[] = "email_address IN ('" . implode("', '", array_map('e', $addresses)) . "')";
+        $where[] = pg_email_addresses_sql('email_address', $addresses);
     }
 
     if ((int) $contact_id > 0) {

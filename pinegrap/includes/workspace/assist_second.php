@@ -143,7 +143,7 @@ function ws_assist_fallback_wake($config, $request, $now)
  */
 function ws_assist_passed_text($from, $to, $at)
 {
-    return lang(array('string' => 'The job passed from {var:1} to {var:2} at {var:3}.', 'vars' => array((string) $from, (string) $to, date('H:i', (int) $at))));
+    return lang(array('string' => 'The job passed from {var:1} to {var:2} at {var:3}.', 'vars' => array((string) $from, (string) $to, pg_short_time_text((int) $at, 'time'))));
 }
 
 /**

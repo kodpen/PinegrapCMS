@@ -49,6 +49,36 @@ function test_stock_oversold_products_counts_short_lines_without_back_orders()
 	pg_assert_same(array(), pg_stock_oversold_products(array()), 'no lines, no warning');
 }
 
+// Two orders for the last piece in the same moment (#19232): the one whose
+// write took it is covered, the other records 0 and raises one bell line,
+// for a plain product and for a bundle's part alike. When both recorded the
+// piece, neither rang.
+function test_stock_oversold_rings_once_for_the_second_order_of_the_last_piece()
+{
+	$line = function ($had) {
+		return array(array('product_id' => 7, 'asked' => 1, 'taken' => (string) pg_stock_sale_amount(1, $had), 'backorder' => '0', 'inventory' => '1'));
+	};
+
+	pg_assert_same(array(), pg_stock_oversold_products($line(1)), 'the write found the piece: no bell');
+	pg_assert_same(array(7), pg_stock_oversold_products($line(0)), 'the write found none: the bell');
+	pg_assert_same(array(7), pg_stock_oversold_products(array_merge($line(0), $line(0))), 'on two lines of the order still one product');
+
+	// One line for the order, after every line has recorded what it took.
+	$completion = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
+	$lines = substr($completion, (int) strpos($completion, 'function pg_order_complete_lines('));
+	$lines = substr($lines, 0, (int) strpos($lines, "\n}\n"));
+	pg_assert_same(1, substr_count($lines, 'pg_stock_oversold_warn('), 'checkout and counter sale: once an order');
+	pg_assert_true(strpos($lines, 'pg_order_complete_line_stock(') < strpos($lines, 'pg_stock_oversold_warn('), 'after the takes');
+
+	$import = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/outbound/orders.php');
+	pg_assert_same(1, substr_count($import, 'pg_stock_oversold_warn('), 'marketplace import: once an order');
+	pg_assert_true(strpos($import, 'mp_order_take_stock($matched,') < strpos($import, 'pg_stock_oversold_warn('), 'after the take');
+
+	$warn = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/stock_sales.php');
+	$warn = substr($warn, (int) strpos($warn, 'function pg_stock_oversold_warn('));
+	pg_assert_same(1, substr_count(substr($warn, 0, (int) strpos($warn, "\n}\n")), 'create_notification(array('), 'one bell line, not one a product');
+}
+
 function test_stock_oversold_line_note_only_below_the_quantity()
 {
 	pg_assert_same(true, pg_stock_taken_short(0, 1), 'none taken');

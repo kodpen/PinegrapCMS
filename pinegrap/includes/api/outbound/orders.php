@@ -1861,7 +1861,6 @@ function mp_order_take_stock($matched, $order_ref = '') {
 	}
 
 	$bundle_ids = pg_bundle_ids_among($product_ids);
-	$stock_left = array();
 
 	foreach ($matched as $entry) {
 
@@ -1870,7 +1869,7 @@ function mp_order_take_stock($matched, $order_ref = '') {
 		// A bundle takes its components' stock (includes/fn/bundles.php).
 		if (isset($bundle_ids[(int) $product['id']]) && !empty($entry['order_item_id'])) {
 
-			pg_bundle_take_stock($entry['order_item_id'], $product['id'], max(1, (int)$entry['line']['quantity']), 'marketplace', $stock_left);
+			pg_bundle_take_stock($entry['order_item_id'], $product['id'], max(1, (int)$entry['line']['quantity']), 'marketplace');
 
 			continue;
 
@@ -1890,43 +1889,23 @@ function mp_order_take_stock($matched, $order_ref = '') {
 
 		$product_id = (int) $product['id'];
 
-		// The stock before the sale, for what the line took (stock_taken).
-		$before = max(0, (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . e($product_id) . "'"));
+		// Down to 0, or with stock locations what the default location holds,
+		// nothing from another one. The line keeps what the write took
+		// (stock_taken), so a cancel puts back only that.
+		$take = pg_stock_order_take($product_id, $quantity, 0, 'marketplace', $order_ref);
 
-		// With stock locations the units come off the default location
-		// through the writer: what it holds, nothing from another location.
-		$written = pg_stock_total_write($product_id, 'adjust', -$quantity, 0, 'marketplace', $order_ref);
-
-		// The line keeps what the sale took, so a cancel puts back only that:
-		// down to 0 on the total, or what the location gave.
-		pg_stock_taken_record('order_items', (int) ($entry['order_item_id'] ?? 0),
-			pg_stock_taken_of($before, $quantity, ($written === null) ? null : (!empty($written['ok']) ? -(int) $written['delta'] : 0)));
+		pg_stock_taken_record('order_items', (int) ($entry['order_item_id'] ?? 0), $take['taken']);
 
 		// The stamp lets a system syncing with GET /products?updated_since=
 		// list the product; this path announces no webhook event.
-		if ($written === null) {
-
-			db("UPDATE products
-				SET inventory_quantity = GREATEST(0, CAST(inventory_quantity AS SIGNED) - " . (int)$quantity . "),
-					timestamp = UNIX_TIMESTAMP()
-				WHERE id = '" . e($product_id) . "'");
-
-		} else {
-
-			db("UPDATE products SET timestamp = UNIX_TIMESTAMP() WHERE id = '" . e($product_id) . "'");
-
-		}
+		db("UPDATE products SET timestamp = UNIX_TIMESTAMP() WHERE id = '" . e($product_id) . "'");
 
 		$left = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . e($product_id) . "'");
-
-		// A bundle line further down that holds this product as a component
-		// starts from what this line left, so each records its own share.
-		$stock_left[$product_id] = $left;
 
 		if ($left <= 0) {
 
 			db("UPDATE products SET out_of_stock = '1', out_of_stock_timestamp = UNIX_TIMESTAMP()
-				WHERE (id = '" . e($product_id) . "') AND (out_of_stock != '1')");
+				WHERE (id = '" . e($product_id) . "') AND (inventory_quantity <= 0) AND (out_of_stock != '1')");
 
 			// The guard above makes the flag and the warning happen once per
 			// product, as a web order's (order_completion.php): a product

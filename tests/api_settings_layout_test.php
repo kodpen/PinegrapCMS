@@ -111,7 +111,7 @@ function test_api_settings_drawer_advanced_fields_are_form_fields()
 function api_settings_new_dialog_source()
 {
 	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/api/app_new_view.php');
-	$dialog = substr($source, (int) strpos($source, '<dialog class="drawer drawer-end" id="api_new"'));
+	$dialog = substr($source, (int) strpos($source, '<dialog class="dialog md-down:dialog-fullscreen" id="api_new"'));
 
 	return substr($dialog, 0, (int) strpos($dialog, '</dialog>'));
 }

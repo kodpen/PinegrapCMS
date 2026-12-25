@@ -518,20 +518,10 @@ function pg_ai_write_facts($record, $record_id)
             $facts['groups'] = $groups;
         }
 
-        $attributes = array();
-
-        foreach ((array) db_items("SELECT product_attributes.label AS attribute, product_attributes.name, product_attribute_options.label AS choice
-            FROM products_attributes_xref
-            LEFT JOIN product_attributes ON products_attributes_xref.attribute_id = product_attributes.id
-            LEFT JOIN product_attribute_options ON products_attributes_xref.option_id = product_attribute_options.id
-            WHERE products_attributes_xref.product_id = '" . $record_id . "'
-            ORDER BY products_attributes_xref.sort_order LIMIT 20") as $row) {
-            $choice = trim((string) ($row['choice'] ?? ''));
-
-            if ($choice !== '') {
-                $attributes[] = pg_product_attribute_choice_text($row['attribute'] ?? '', $row['name'] ?? '', $choice);
-            }
-        }
+        $rows = pg_product_several_rows(array($record_id));
+        $attributes = array_slice(pg_product_option_texts(array_filter($rows[$record_id] ?? array(), function ($row) {
+            return trim((string) $row['option_label']) !== '';
+        })), 0, 20);
 
         if (!empty($attributes)) {
             $facts['attributes'] = $attributes;

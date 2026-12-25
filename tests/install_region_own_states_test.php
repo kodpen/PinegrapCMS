@@ -59,7 +59,6 @@ function install_region_own_states_test_order($language, $country)
 
 function test_install_region_own_states_each_country_has_its_file()
 {
-	$default = pg_install_region_data('default')['states'];
 	$table = pg_install_countries_data()['countries'];
 
 	foreach (install_region_own_states_test_countries() as $country => $row) {
@@ -79,7 +78,7 @@ function test_install_region_own_states_each_country_has_its_file()
 			pg_assert_same($row[6], $states[$row[5]], $country);
 		}
 
-		pg_assert_same($default, array_slice($data['states'], 0, count($default)), $country . ' keeps the United States\' states');
+		pg_assert_same($row[3], count($data['states']), $country . ' lists no other country\'s');
 
 		foreach ($states as $code => $name) {
 			pg_assert_true((mb_strlen($name, 'UTF-8') <= 50) && (mb_strlen((string) $code, 'UTF-8') <= 50), $name);

@@ -134,8 +134,9 @@ function erp_stock_cost($product_id)
 
 /**
  * The quantity the average is taken over, as it stands in this transaction:
- * the count on hand for a product that tracks stock (with the moves written
- * but not yet applied), everything costed for one that does not.
+ * the count on hand for a product that tracks stock (with the units at
+ * locations closed to sale, which are worth the same average, and the moves
+ * written but not yet applied), everything costed for one that does not.
  *
  * @param array $product  products row: id, inventory, inventory_quantity
  * @param array $cost     erp_product_costs row
@@ -151,7 +152,10 @@ function erp_stock_basis($product, $cost)
         FROM erp_stock_moves
         WHERE product_id = '" . (int) $product['id'] . "' AND stock_wanted = 1 AND stock_applied = 0");
 
-    return max(0.0, (float) $product['inventory_quantity'] + $pending);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
+    $closed = pg_stock_closed_units(array((int) $product['id']));
+
+    return max(0.0, (float) $product['inventory_quantity'] + ($closed[(int) $product['id']] ?? 0) + $pending);
 }
 
 /**
@@ -1436,7 +1440,7 @@ function erp_stock_effect_text($move)
 /**
  * The products that have a cost, with their stock, for the stock screen.
  *
- * @return array
+ * @return array rows; closed_quantity: the units at locations closed to sale
  */
 function erp_stock_costed_products()
 {
@@ -1444,11 +1448,32 @@ function erp_stock_costed_products()
         return array();
     }
 
-    return (array) db_items("SELECT c.product_id, c.avg_cost, c.costed_quantity, c.last_cost, c.last_cost_date,
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
+
+    return pg_stock_closed_attach((array) db_items("SELECT c.product_id, c.avg_cost, c.costed_quantity, c.last_cost, c.last_cost_date,
             p.name AS product_sku, p.short_description AS product_name, p.inventory, p.inventory_quantity, p.enabled
         FROM erp_product_costs c
         INNER JOIN products p ON p.id = c.product_id
-        ORDER BY COALESCE(NULLIF(p.short_description, ''), p.name) ASC, p.id ASC");
+        ORDER BY COALESCE(NULLIF(p.short_description, ''), p.name) ASC, p.id ASC"));
+}
+
+/**
+ * What a costed product's stock is worth at its average cost: the units for
+ * sale, the ones at locations closed to sale, and both. Nothing for a
+ * product that does not track stock. Pure.
+ *
+ * @param array $row a row of erp_stock_costed_products()
+ * @return array units, closed_units, sale, closed, total (minor units)
+ */
+function erp_stock_worth(array $row)
+{
+    $tracked = ((int) $row['inventory'] === 1);
+    $units = $tracked ? max(0, (int) $row['inventory_quantity']) : 0;
+    $closed_units = $tracked ? max(0, (int) ($row['closed_quantity'] ?? 0)) : 0;
+    $sale = (int) round((int) $row['avg_cost'] * $units);
+    $closed = (int) round((int) $row['avg_cost'] * $closed_units);
+
+    return array('units' => $units, 'closed_units' => $closed_units, 'sale' => $sale, 'closed' => $closed, 'total' => $sale + $closed);
 }
 
 /**
@@ -1465,9 +1490,11 @@ function erp_stock_uncosted_count()
 
     // A product in the catalogue's Recycle Bin is left out: no purchase
     // invoice can take it, so it can never be given the cost the note asks for.
+    // So is a bundle: its parts carry the cost.
     return (int) db_value("SELECT COUNT(*) FROM products p
         LEFT JOIN erp_product_costs c ON c.product_id = p.id
-        WHERE p.inventory = '1'" . pg_catalog_bin_live_sql('p') . " AND c.product_id IS NULL");
+        WHERE p.inventory = '1'" . pg_catalog_bin_live_sql('p') . " AND c.product_id IS NULL"
+        . (pg_bundles_ready() ? ' AND p.bundle = 0' : ''));
 }
 
 /**

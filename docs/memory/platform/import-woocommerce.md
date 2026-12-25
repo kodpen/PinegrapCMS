@@ -15,6 +15,7 @@ module: importers
 ## Which cells go where?
 - SKU → `products.name` (empty: `woo-<ID>`; a variation: parent SKU + `-<ID>`), Name → `short_description`, Description → `full_description`, Short description → `details` (both through `pg_sanitize_rich_text()` staff and the editor's input prep), Tags → `keywords`, Published `1` → enabled, the weight and size columns → pounds and inches by the unit in their heading (`import-measures.md`).
 - Prices through `pg_products_import_price_cents()`: a sale price is the price and a higher regular price the compare-at price on its days; a cell that is not an amount fails the product, or leaves that variation out with a note. A variation without its own price takes the parent's.
+- Tax, gift cards, shipping, brand, barcode, search texts: `import-product-kinds.md`.
 - Stock: a `Stock` figure tracks it (negative is 0); empty with `In stock?` 0 tracks 0; otherwise untracked.
 - Categories (`A > B, C`, `\,` a comma in a name) → browse groups found by name (short description or name) under their parent, else made with `pg_catalog_group_create()`, starting at the mapped `product_group` (else the top). A simple product is filed in each category's last group (none: the mapped group).
 

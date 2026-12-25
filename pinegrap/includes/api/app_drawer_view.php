@@ -6,7 +6,7 @@
  * application's icon, name, kind and who it acts as), the tabs, the
  * General and Connect tabs, and the connection guides of includes/api/app_guides.php
  * drawn as folded rows of numbered steps, here and in step 3 of New
- * application's sheet. One window serves every application; the screen's
+ * application's window. One window serves every application; the screen's
  * script fills it from the row that was clicked.
  *
  * @author      Erdal Güral (Kodpen)
@@ -135,20 +135,24 @@ function api_app_drawer_refused($app_id, $post, $fault, $message = '', $rejected
 
 // A Copy button for the text of a <code>, with its status beside it. Every
 // button says only "Copy", so it is named by itself and the caption of what
-// it copies ("Copy Key"). The status sits in the same box: the window is a
-// modal dialog, so a region outside it would never be heard.
-function api_settings_copy_button($id, $caption_id, $button_class) {
+// it copies ("Copy Key"); $label is for a button that names it itself. The
+// status sits in the same box: the window is a modal dialog, so a region
+// outside it would never be heard. A refusal is put on show there.
+function api_settings_copy_button($id, $caption_id, $button_class, $label = '') {
 
-	return '<button type="button" class="' . $button_class . ' api-copy" id="' . $id . '_copy" data-copy="#' . $id . '" aria-labelledby="' . $id . '_copy ' . $caption_id . '"><i class="bi bi-clipboard" aria-hidden="true"></i>' . lang('Copy') . '</button>'
+	$named = ($label === '') ? ' aria-labelledby="' . $id . '_copy ' . $caption_id . '"' : '';
+
+	return '<button type="button" class="' . $button_class . ' api-copy" id="' . $id . '_copy" data-copy="#' . $id . '"' . $named . '><i class="bi bi-clipboard" aria-hidden="true"></i>' . (($label === '') ? lang('Copy') : h($label)) . '</button>'
 		. '<span class="visually-hidden" role="status" aria-live="polite" data-copied="' . h(lang('Copied')) . '" data-refused="' . h(lang('The browser did not let the text be copied. Select it and copy it from here.')) . '"></span>';
 
 }
 
 // A value with its Copy button. A masked value (a secret, a token) shows dots
 // and an eye button that shows it; Copy copies the value either way.
-function api_app_value_box($id, $value, $label_id, $masked = false) {
+// $copy_class makes the one value a screen is about the filled button.
+function api_app_value_box($id, $value, $label_id, $masked = false, $copy_class = 'pg-button-quiet') {
 
-	$copy = api_settings_copy_button($id, $label_id, 'pg-button pg-button-quiet pg-button-sm');
+	$copy = api_settings_copy_button($id, $label_id, 'pg-button ' . $copy_class . ' pg-button-sm');
 
 	if (!$masked) {
 		return '<div class="pg-start-copy"><code id="' . $id . '">' . h($value) . '</code>' . $copy . '</div>';
@@ -170,8 +174,7 @@ function api_app_acts_text($acts) {
 
 // A guide's numbered steps (Bootstrap's stepper, .pg-stepper-cards), the MCP
 // clients' own steps and the notes. $prefix keeps the ids of the window and
-// the sheet apart; $skip leaves out steps by value id (the sheet's step 3
-// gives the credentials in its own first step).
+// New application apart; $skip leaves out steps by value id.
 function api_app_guide_body_html($guide, $prefix, $skip = array()) {
 
 	$steps = '';
@@ -601,16 +604,35 @@ function api_app_drawer_hooks_html($hook_secret_html, $hook_bounds) {
 
 }
 
-// Step 3 of New application's sheet, once the application is made: what was
-// made, the one-time values as the first numbered step, the steps of the
-// starting point's guide, and the other guides that suit it folded below.
-// $made: name, key, secret, kind, rotated, token. $guide: the starting
+// The one token's box: the environment variable's name, the masked value
+// with its eye and Copy, and a button that copies NAME=value as one line. The
+// line is a value of its own, hidden until the clipboard refuses it.
+function api_app_new_token_html($token) {
+
+	return '
+				<div class="pg-card-inner">
+					<div class="pg-card-inner-row d-block">
+						<div class="d-flex align-items-center flex-wrap gap-3 mb-3">
+							<span class="pg-list-row-title" id="nc_token_label">' . lang('One token') . '</span>
+							<code>PINEGRAP_TOKEN</code>
+						</div>
+						' . api_app_value_box('nc_token', $token, 'nc_token_label', true, 'pg-button-fill') . '
+						<div class="d-flex align-items-center flex-wrap gap-3 mt-3">
+							<code class="text-break" id="nc_env" hidden>PINEGRAP_TOKEN=' . h($token) . '</code>
+							' . api_settings_copy_button('nc_env', '', 'pg-button pg-button-quiet pg-button-sm', lang('Copy as an environment variable line')) . '
+						</div>
+					</div>
+				</div>';
+
+}
+
+// Step 3 of New application, Connect, once the application is made: the one
+// token, the key and the secret apart in a fold, the starting point's guide
+// as numbered steps, and the other guides that suit it folded below. An
+// application without a secret says what connects it instead.
+// $made: name, key, secret, kind, automation, token. $guide: the starting
 // point's guide; $others: the other guides that suit the kind.
 function api_app_new_connect_html($made, $site_address, $guide, $others) {
-
-	$has_secret = ($made['secret'] !== '');
-
-	$rows = '';
 
 	$row = function ($id, $label, $hint, $value, $masked) {
 		return '
@@ -620,35 +642,57 @@ function api_app_new_connect_html($made, $site_address, $guide, $others) {
 					</div>';
 	};
 
-	if ($made['kind'] === 'server') {
-		$rows .= $row('nc_site', lang('Site address'), lang('The API is found here'), $site_address, false);
-	}
-
-	$rows .= $row('nc_key', ($made['kind'] === 'device') ? 'client_key' : lang('Key'), ($guide['id'] === 'agent') ? 'PINEGRAP_KEY' : lang('Not a secret'), $made['key'], false);
-
-	if ($has_secret) {
-		$rows .= $row('nc_secret', lang('Secret'), ($guide['id'] === 'agent') ? 'PINEGRAP_SECRET' : 'HTTP Basic', $made['secret'], true);
-	}
+	$body = api_app_guide_body_html($guide, 'ng');
 
 	if ($made['token'] !== '') {
-		$rows .= $row('nc_token', lang('One token'), 'Authorization: Bearer', $made['token'], true);
-	}
 
-	$first = ($made['kind'] === 'oauth') ? '' : '
+		// An automation platform's connect window takes the pair and no
+		// token: the fold is open, with the site address it asks for too.
+		$pair_only = !empty($made['automation']);
+
+		$agent = ($guide['id'] === 'agent');
+
+		$top = api_app_new_token_html($made['token']) . '
+				<details class="pg-start-advanced mt-5" id="n_pair"' . ($pair_only ? ' open' : '') . '>
+					<summary class="small"><i class="bi bi-key me-1" aria-hidden="true"></i><b>' . lang('If you need the key and the secret apart') . '</b></summary>'
+					. ($pair_only ? '
+					<p class="pg-text-meta mt-3 mb-0">' . lang('An automation platform asks for these three values when it connects: the site\'s address, the key and the secret. Copy them in order into the platform\'s connect window.') . '</p>' : '') . '
+					<div class="pg-card-inner mt-3">'
+						. ($pair_only ? $row('nc_site', lang('Site address'), lang('The API is found here'), $site_address, false) : '')
+						. $row('nc_key', lang('Key'), $agent ? 'PINEGRAP_KEY' : lang('Not a secret'), $made['key'], false)
+						. $row('nc_secret', lang('Secret'), $agent ? 'PINEGRAP_SECRET' : 'HTTP Basic', $made['secret'], true) . '
+					</div>
+				</details>';
+
+	} else {
+
+		$device = ($made['kind'] === 'device');
+
+		$top = '
+				<div class="alert theme-primary py-3 px-5 small mb-0">
+					<i class="bi bi-shield-check me-1" aria-hidden="true"></i>' . ($device
+						? lang('There is no secret to copy here: the app is given the key and the sign-in address, and staff sign in with their own panel account.')
+						: lang('There is no secret to copy here: the address below is added in the application, and a person signs in and agrees.')) . '
+				</div>';
+
+		// The app is given its client_key before the address it signs in at.
+		if ($device) {
+
+			$first = '
 				<li class="stepper-item"><div>
-					<div class="pg-list-row-title">' . ($has_secret ? lang('Copy the key and the secret where the client reads them') : lang('Give the client the key')) . '</div>
-					<div class="pg-text-meta">' . ($has_secret
-						? lang('A client that asks for a single token takes the token instead.')
-						: lang('The key is not a secret: it stays readable on the application\'s General tab.')) . '</div>
-					<div class="pg-card-inner mt-2">' . $rows . '
+					<div class="pg-list-row-title">' . lang('Give the client the key') . '</div>
+					<div class="pg-text-meta">' . lang('The key is not a secret: it stays readable on the application\'s General tab.') . '</div>
+					<div class="pg-card-inner mt-2">' . $row('nc_key', 'client_key', lang('Not a secret'), $made['key'], false) . '
 					</div>
 				</div></li>';
 
-	// The guide's own steps follow the first; a step that only repeats a
-	// value the first step gives is left out.
-	$body = api_app_guide_body_html($guide, 'ng', array('site'));
+			$body = preg_replace_callback('~<ol class="stepper pg-stepper-cards mb-0">~', function ($match) use ($first) {
+				return $match[0] . $first;
+			}, $body, 1);
 
-	$body = preg_replace('~<ol class="stepper pg-stepper-cards mb-0">~', '<ol class="stepper pg-stepper-cards mb-0">' . $first, $body, 1);
+		}
+
+	}
 
 	$other_rows = api_app_guides_fold_html($others, 'no', '');
 
@@ -659,19 +703,8 @@ function api_app_new_connect_html($made, $site_address, $guide, $others) {
 	}
 
 	return '
-			<div id="n_step_3" data-step="3">
-				<div class="alert theme-success py-3 px-5 small mb-3" role="status">
-					<i class="bi bi-check-circle me-1" aria-hidden="true"></i><b>' . (!empty($made['rotated']) ? lang('A new secret was issued') : lang('The application was created')) . '</b>
-				</div>'
-				. ($has_secret ? '
-				<div class="alert theme-warning py-3 px-5 small mb-5">
-					<i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>' . lang('The secret and the token are shown only now. If they are lost, issue a new one.') . '
-				</div>' : '')
-				. (!empty($made['automation']) ? '
-				<div class="alert theme-primary py-3 px-5 small mb-5">
-					<i class="bi bi-lightning me-1" aria-hidden="true"></i>' . lang('An automation platform asks for these three values when it connects: the site\'s address, the key and the secret. Copy them in order into the platform\'s connect window.') . '
-				</div>' : '') . '
-				' . $body
+			<div id="n_step_3" data-step="3">' . $top . '
+				<div class="mt-5">' . $body . '</div>'
 				. (($other_rows !== '') ? '
 				<details class="pg-start-advanced mt-5" id="n_other_guides">
 					<summary class="small"><i class="bi bi-signpost-2 me-1" aria-hidden="true"></i><b>' . lang('Connecting another way?') . '</b> <span class="small fg-2">' . h(implode(', ', $other_names)) . '</span></summary>
@@ -682,7 +715,7 @@ function api_app_new_connect_html($made, $site_address, $guide, $others) {
 
 }
 
-// Step 3 for the sheet from what Create or a new secret handed over through
+// Step 3 from what Create or a new secret handed over through
 // the session, or null when nothing was: the starting point's guide (or the
 // kind's), the other guides that suit the application, the head's words.
 function api_app_connect_step($made, $site_address, $guides, $cards) {
@@ -712,6 +745,10 @@ function api_app_connect_step($made, $site_address, $guides, $cards) {
 
 	$guide = api_app_guide_for($guides, $card ? $card['guide'] : $face[3], $made['kind']);
 
+	if (!empty($made['automation'])) {
+		$guide = api_app_guide_pair_only($guide);
+	}
+
 	$others = array();
 
 	foreach ($guides as $other) {
@@ -724,11 +761,11 @@ function api_app_connect_step($made, $site_address, $guides, $cards) {
 
 	return array(
 		'title'   => $made['name'],
-		'sub'     => h($card ? $card['title'] : $face[0]) . ' &middot; ' . lang('Acts as:') . ' <b>' . h(api_app_acts_text($guide['acts'])) . '</b>',
+		'sub'     => '<b>' . (!empty($made['rotated']) ? lang('A new secret was issued') : lang('The application was created')) . '</b> &middot; ' . h($card ? $card['title'] : $face[0]) . ' &middot; ' . lang('Acts as:') . ' <b>' . h(api_app_acts_text($guide['acts'])) . '</b>',
 		'tone'    => $card ? $card['tone'] : $face[1],
 		'icon'    => $card ? $card['icon'] : $face[2],
 		'html'    => api_app_new_connect_html($made, $site_address, $guide, $others),
-		'ack'     => ($made['secret'] !== ''),
+		'ack'     => ($made['token'] !== ''),
 		'rotated' => !empty($made['rotated'])
 	);
 

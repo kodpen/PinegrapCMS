@@ -139,7 +139,7 @@ function test_install_region_country_a_built_region_has_no_tax_and_no_shipping()
 	pg_assert_same(array(), $data['tax_zones']);
 	pg_assert_same(array(), $data['zones']);
 	pg_assert_same(array(), $data['shipping_methods']);
-	pg_assert_same(pg_install_region_data('default')['states'], $data['states']);
+	pg_assert_same(pg_country_states($data['country']), $data['states']);
 	pg_assert_same(array(), array_filter($data['transit_days']));
 	pg_assert_same('Europe/Oslo', $data['config']['timezone']);
 	pg_assert_same(0, $data['config']['ecommerce_tax_exempt']);

@@ -258,7 +258,7 @@ function test_volunteer_link_token()
 	pg_assert_same($token, pg_volunteer_link_token(5, 1764000000, $key), 'drawn again, the same');
 	pg_assert_true($token !== pg_volunteer_link_token(5, 1764000001, $key), 'a new issue, a new token');
 	pg_assert_true($token !== pg_volunteer_link_token(6, 1764000000, $key), 'another volunteer');
-	pg_assert_true($token !== pg_booking_manage_token(5, 1764000000, $key), 'bound to its feature');
+	pg_assert_true($token !== pg_booking_manage_token(5, str_repeat("a", 64), $key), 'bound to its feature');
 	pg_assert_same('', pg_volunteer_link_token(5, 1764000000, ''), 'no key, no token');
 	pg_assert_same('', pg_volunteer_link_token(0, 1764000000, $key));
 

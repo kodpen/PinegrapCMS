@@ -86,6 +86,29 @@ function pg_address_order_format($format)
 }
 
 /**
+ * A country's format with the town and the state the way the software's boxes
+ * mean them: the source labels the field S of Romania ("Municipality/city/
+ * town") and Latvia ("Parish/town") as the town and C as what holds it. A
+ * county on a line of its own goes on the town's: Latvia's post writes the
+ * postcode beside the town ("RIGA, LV-1073") when no municipality is given. As
+ * upu.int, addressingUnit/rouEn.pdf and lvaEn.pdf, read on 2026-12-25. Pure.
+ *
+ * @param array  $region one entry of pg_address_order_regions()
+ * @param string $format
+ * @return string
+ */
+function pg_address_order_town($region, $format)
+{
+    foreach ($region['label_overrides'] ?? array() as $label) {
+        if (($label['field'] === 'S') && (($label['lang'] ?? 'en') === 'en') && preg_match('/\btown\b/i', $label['label'])) {
+            return str_replace('%C%n%S', '%C, %S', strtr($format, array('%S' => '%C', '%C' => '%S')));
+        }
+    }
+
+    return $format;
+}
+
+/**
  * Whether a format's fields stand in the software's own order. The company
  * above the person is no difference of order: nobody misreads such an
  * address, so a country that differs in that alone (France, the Netherlands,
@@ -193,7 +216,7 @@ function pg_address_order_countries(array $regions, $script_of)
         $formats = array();
 
         foreach (array($region['fmt'], $region['lfmt'] ?? $region['fmt']) as $format) {
-            $format = pg_address_order_format($format);
+            $format = pg_address_order_town($region, pg_address_order_format($format));
             $formats[] = pg_address_order_is_own($format) ? '' : pg_address_order_whole($format);
         }
 

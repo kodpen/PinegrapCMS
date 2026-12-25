@@ -145,11 +145,36 @@ function pg_rtl_html_marks($html)
 }
 
 /**
- * A customer's name or address in a line of another direction: with
- * right-to-left letters in it, it is set apart in a <bdi>, or the browser
- * lays the digits and Latin letters beside it out as part of it ("3B" at the
- * end of an Arabic street comes out as a 3 and a B at the two ends of the
- * line). Any other value comes back as it was.
+ * Whether a value needs a direction of its own where it is printed: it holds
+ * right-to-left letters, or the page being written is one read from right to
+ * left (the language lang() answers in), where a Latin address is the one
+ * that would be turned round ("1234 Any Street" reads "Any Street 1234").
+ *
+ * @param string $html escaped text or markup
+ * @return bool
+ */
+function pg_rtl_apart($html)
+{
+    $html = (string) $html;
+
+    if ($html === '') {
+        return false;
+    }
+
+    return preg_match('~[\x{0590}-\x{08FF}\x{FB1D}-\x{FDFF}\x{FE70}-\x{FEFC}]~u', $html) || pg_tr_language_rtl(lang(array('info' => '')));
+}
+
+/**
+ * A customer's name or address, a product's name, a code, a telephone number
+ * or an amount in a line of another direction: it is set apart in a <bdi>, or
+ * the browser lays the digits and Latin letters beside it out as part of it
+ * ("3B" at the end of an Arabic street comes out as a 3 and a B at the two
+ * ends of the line). On a page read from left to right a value without
+ * right-to-left letters comes back as it was.
+ *
+ * In a value that begins with Latin letters, a house number after an Arabic
+ * street ("Villa 12, <street> 7A") is set apart too: its digits would go with
+ * the street and leave the letter behind.
  *
  * @param string $html escaped text, or markup of a line's part
  * @return string
@@ -158,7 +183,47 @@ function pg_rtl_isolate($html)
 {
     $html = (string) $html;
 
-    return preg_match('~[\x{0590}-\x{08FF}\x{FB1D}-\x{FDFF}\x{FE70}-\x{FEFC}]~u', $html) ? '<bdi>' . $html . '</bdi>' : $html;
+    if (!pg_rtl_apart($html)) {
+        return $html;
+    }
+
+    $letters = '\x{0590}-\x{065F}\x{066E}-\x{06EF}\x{06FA}-\x{08FF}\x{FB1D}-\x{FDFF}\x{FE70}-\x{FEFC}';
+
+    if ((strpos($html, '<') === false) && preg_match('~^(?:&[#0-9a-z]+;|[^&\p{L}])*+(?![' . $letters . '])\p{L}~iu', $html)) {
+        $html = (string) preg_replace('~([' . $letters . '][^\p{L}0-9&]*+)([0-9]+[a-z][0-9a-z]*)~iu', '$1<bdi>$2</bdi>', $html);
+    }
+
+    return '<bdi>' . $html . '</bdi>';
+}
+
+/**
+ * The same for a block with markup of its own (a contract, a rich text): the
+ * dir attribute of the element that holds it, with a leading space, '' where
+ * it needs none.
+ *
+ * @param string $html the block's markup
+ * @return string
+ */
+function pg_rtl_block_attr($html)
+{
+    return pg_rtl_apart($html) ? ' dir="auto"' : '';
+}
+
+/**
+ * The rule for the <style> of a paper with its own page: each of the elements
+ * named takes the direction of its first letter and stays at the side of the
+ * paper. For the software's own texts, which may be English on a paper read
+ * from right to left ("Reference Code: A-1", a sentence with its full stop),
+ * and for a table cell filled elsewhere. '' where pg_rtl_apart() says no, so
+ * a paper read from left to right keeps its style as it was.
+ *
+ * @param string $selectors
+ * @param string $html      what the elements hold; ' ' when only the paper's language counts
+ * @return string CSS
+ */
+function pg_rtl_paper_css($selectors, $html = ' ')
+{
+    return pg_rtl_apart($html) ? $selectors . '{unicode-bidi:plaintext;text-align:-webkit-match-parent;text-align:match-parent}' : '';
 }
 
 /**

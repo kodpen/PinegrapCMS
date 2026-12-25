@@ -29,7 +29,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_fold.php');
 
-// The starting-point sheet takes its cards from Application Access' own
+// The starting-point window takes its cards from Application Access' own
 // registry (with the automation card's choices, app_access.php) and the
 // numbered steps drawer its steps from Claude's set-up guide; the area tiles
 // are drawn by that screen's own functions. These files hold only functions,
@@ -572,30 +572,29 @@ function pg_look_examples_patterns($prefix = 'light')
             . '<p class="pg-text-meta">' . h(lang('From Site Settings › Assistants and agents › MCP servers.')) . '</p>',
     );
 
-    // Application Access' New application sheet (includes/api/app_new_view.php),
-    // each of its three steps in the Drawer section's standing frame at the
-    // sheet's width. The step line is api_app_new_steps_html()'s. The frame
-    // is no .drawer, which sets the padding variables, so p-5 gives the head
-    // and the body the drawer's own 1rem.
-    $sheet_steps = function ($current) {
+    // Application Access' New application window (includes/api/app_new_view.php),
+    // each of its three steps in a standing frame at the window's width. The
+    // step line is api_app_new_steps_html()'s.
+    $window_steps = function ($current) {
         $labels = array(1 => lang('What connects'), 2 => lang('Details and permissions'), 3 => lang('Connect'));
-        $html = '<ol class="stepper stepper-horizontal mb-0">';
+        $html = '<ol class="stepper pg-steps" aria-label="' . h(lang('New Application')) . '">';
 
         foreach ($labels as $number => $label) {
-            $class = ($number < $current) ? ' active theme-success' : (($number === $current) ? ' active' : '');
-            $html .= '<li class="stepper-item' . $class . '"' . (($number === $current) ? ' aria-current="step"' : '') . '>' . h($label) . '</li>';
+            $done = $number < $current;
+            $html .= '<li class="stepper-item' . ($done ? ' is-done' : '') . '"' . (($number === $current) ? ' aria-current="step"' : '') . '>'
+                . '<span class="pg-steps-name">' . h($label) . ($done ? '<span class="visually-hidden"> (' . h(lang('done')) . ')</span>' : '') . '</span></li>';
         }
 
         return $html . '</ol>';
     };
-    $sheet = function ($current, $tile, $title, $line, $body, $foot) use ($sheet_steps) {
+    $window = function ($current, $tile, $title, $line, $body, $foot) use ($window_steps) {
         return '<div class="pg-card overflow-hidden d-flex flex-column" style="max-width:760px">'
-            . '<div class="drawer-header p-5 pb-1 d-block"><div class="d-flex align-items-start gap-3">' . $tile
-            . '<div class="flex-grow-1 min-w-0"><h5 class="drawer-title mb-0">' . h($title) . '</h5>' . $line . '</div>'
-            . '<button type="button" class="btn-close ms-auto" aria-label="' . h(lang('Close')) . '"></button></div></div>'
-            . '<div class="px-5 pt-3 pb-5 border-bottom">' . $sheet_steps($current) . '</div>'
-            . '<div class="drawer-body p-5">' . $body . '</div>'
-            . '<div class="drawer-footer border-top p-5 d-flex align-items-center gap-3">' . $foot . '</div>'
+            . '<div class="dialog-header p-5 d-block"><div class="d-flex align-items-start gap-3">' . $tile
+            . '<div class="flex-grow-1 min-w-0"><h5 class="dialog-title mb-0">' . h($title) . '</h5>' . $line . '</div>'
+            . (($current < 3) ? '<button type="button" class="btn-close ms-auto" aria-label="' . h(lang('Close')) . '"></button>' : '') . '</div></div>'
+            . '<div class="px-5 pt-3 pb-5 border-bottom">' . $window_steps($current) . '</div>'
+            . '<div class="dialog-body p-5">' . $body . '</div>'
+            . '<div class="dialog-footer border-top p-5 d-flex align-items-center gap-3">' . $foot . '</div>'
             . '</div>';
     };
 
@@ -623,7 +622,7 @@ function pg_look_examples_patterns($prefix = 'light')
     $head_tile = '<span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" aria-hidden="true"><i class="bi bi-plug"></i></span>';
     $cancel = '<button type="button" class="pg-button pg-button-ghost">' . h(lang('Cancel')) . '</button>';
 
-    $start = $sheet(1, $head_tile, lang('New Application'),
+    $start = $window(1, $head_tile, lang('New Application'),
         '<p class="small fg-2 mb-0 mt-1">' . h(lang('What connects to this site? Pick one and the rest is prepared for it.')) . '</p>',
         '<fieldset><legend class="visually-hidden">' . h(lang('What connects to this site?')) . '</legend><div class="pg-start">' . $cards . '</div>'
             . '<div class="alert theme-primary py-3 px-5 small mt-5 mb-0"><i class="bi bi-info-circle me-1" aria-hidden="true"></i><b>' . h(lang('Why does "Acts as" matter?')) . '</b> '
@@ -632,7 +631,7 @@ function pg_look_examples_patterns($prefix = 'light')
             . '<span class="flex-grow-1"></span>' . $cancel
             . '<button type="button" class="pg-button pg-button-fill">' . h(lang('Continue')) . '<i class="bi bi-arrow-right" aria-hidden="true"></i></button>');
 
-    $details = $sheet(2, '<span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" aria-hidden="true"><i class="bi bi-code-slash"></i></span>', lang('New Application'),
+    $details = $window(2, '<span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" aria-hidden="true"><i class="bi bi-code-slash"></i></span>', lang('New Application'),
         '<p class="small fg-2 mb-0 mt-1">' . h(lang('Own integration')) . ' &middot; <button type="button" class="pg-button pg-button-ghost pg-button-sm">' . h(lang('Change')) . '</button></p>',
         '<div class="row g-5 mb-5">'
             . '<div class="col-12 sm:col-6 form-field"><label class="form-label pg-field-label" for="' . $p . '_look_start_name">' . h(lang('Application name')) . '</label>'
@@ -649,30 +648,41 @@ function pg_look_examples_patterns($prefix = 'light')
             . '<span class="flex-grow-1"></span><span class="small fg-2">' . h(lang('Nothing is saved before Create.')) . '</span>' . $cancel
             . '<button type="button" class="pg-button pg-button-fill">' . h(lang('Create')) . '</button>');
 
-    // Step 3 is the one-time sheet Application Access shows once the
-    // application is made: what to copy, numbered, and Close after the tick.
-    $copy = function ($name, $label, $value) use ($p) {
-        $id = $p . '_look_start_' . $name;
+    // Step 3 is shown once (api_app_new_connect_html()): the one token masked
+    // with its eye and the filled Copy, the pair in a closed fold, the guide as
+    // numbered steps, and Close after the tick.
+    $id = $p . '_look_start_token';
+    $token = '<div class="pg-card-inner"><div class="pg-card-inner-row d-block">'
+        . '<div class="d-flex align-items-center flex-wrap gap-3 mb-3"><span class="pg-list-row-title" id="' . $id . '_label">' . h(lang('One token')) . '</span><code>PINEGRAP_TOKEN</code></div>'
+        . '<div class="pg-start-copy"><code>' . str_repeat('&bull;', 24) . '</code>'
+        . '<button type="button" class="pg-icon-button pg-icon-button-sm" aria-label="' . h(lang('Show')) . '" aria-pressed="false"><i class="bi bi-eye" aria-hidden="true"></i></button>'
+        . '<button type="button" class="pg-button pg-button-fill pg-button-sm" id="' . $id . '_copy" aria-labelledby="' . $id . '_copy ' . $id . '_label"><i class="bi bi-clipboard" aria-hidden="true"></i>' . h(lang('Copy')) . '</button></div>'
+        . '<div class="mt-3"><button type="button" class="pg-button pg-button-quiet pg-button-sm" style="height:auto;min-height:28px;max-width:100%;padding-block:4px;line-height:1.3;white-space:normal"><i class="bi bi-clipboard" aria-hidden="true"></i>' . h(lang('Copy as an environment variable line')) . '</button></div>'
+        . '</div></div>';
 
-        return '<div class="form-field mb-5"><span class="form-label pg-field-label" id="' . $id . '_label">' . $label . '</span>'
-            . '<div class="pg-start-copy"><code id="' . $id . '">' . h($value) . '</code>'
-            . '<button type="button" class="pg-button pg-button-quiet pg-button-sm" aria-labelledby="' . $id . '_copy ' . $id . '_label" id="' . $id . '_copy"><i class="bi bi-clipboard" aria-hidden="true"></i>' . h(lang('Copy')) . '</button></div></div>';
+    $step = function ($title, $text, $value) {
+        return '<li class="stepper-item"><div><div class="pg-list-row-title">' . h($title) . '</div><div class="pg-text-meta">' . h($text) . '</div>'
+            . '<div class="pg-start-copy mt-2"><code>' . h($value) . '</code></div></div></li>';
     };
 
-    $done = $sheet(3, '<span class="pg-icon-tile pg-icon-tile-lg pg-tone-amber" aria-hidden="true"><i class="bi bi-key"></i></span>', lang('The application was created'),
-        '<p class="small fg-2 mb-0 mt-1">' . h(lang('Own integration')) . '</p>',
-        '<p class="mb-5"><b>' . h(lang('Once this window is closed the secret is never shown again.')) . '</b><br><span class="small opacity-75">' . h(lang('Only a verification hash is stored. If it is lost, issue a new one.')) . '</span></p>'
-            . $copy('site', '1 &middot; ' . h(lang('Site address')), 'https://example.com')
-            . $copy('key', '2 &middot; ' . h(lang('Key')), 'pg_live_4f1c9a20')
-            . $copy('secret', '3 &middot; ' . h(lang('Secret')), '9b2e…c41d')
-            . '<div class="alert theme-warning py-3 px-5 small mb-0"><i class="bi bi-lock me-1" aria-hidden="true"></i>' . h(lang('Keep the secret like a password. Do not put it in a URL, an email or a shared file - server logs record those too.')) . '</div>',
-        '<div class="form-field me-auto"><input class="check" type="checkbox" id="' . $p . '_look_start_ack"><label class="small" for="' . $p . '_look_start_ack">' . h(lang('I have copied it and stored it somewhere safe')) . '</label></div>'
-            . '<button type="button" class="pg-button pg-button-fill disabled">' . h(lang('Close')) . '</button>');
+    $done = $window(3, '<span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" aria-hidden="true"><i class="bi bi-code-slash"></i></span>', 'Stock sync',
+        '<p class="small fg-2 mb-0 mt-1"><b>' . h(lang('The application was created')) . '</b> &middot; ' . h(lang('Own integration')) . '</p>',
+        $token
+            . '<details class="pg-start-advanced mt-5"><summary class="small"><i class="bi bi-key me-1" aria-hidden="true"></i><b>' . h(lang('If you need the key and the secret apart')) . '</b></summary>'
+            . '<div class="pg-card-inner mt-3"><div class="pg-card-inner-row"><span class="pg-list-row-title">' . h(lang('Key')) . '</span><code>pg_live_4f1c9a20</code></div>'
+            . '<div class="pg-card-inner-row"><span class="pg-list-row-title">' . h(lang('Secret')) . '</span><code>' . str_repeat('&bull;', 24) . '</code></div></div></details>'
+            . '<ol class="stepper pg-stepper-cards mt-5 mb-0">'
+            . $step(lang('Give the client the site address'), lang('The client finds the API from this address (/.well-known/pinegrap.json).'), 'https://example.com')
+            . $step(lang('Send the token in this header'), lang('The token is the key and the secret in one. This line tries it: only the token is left to fill in.'), 'curl -H "Authorization: Bearer TOKEN" "https://example.com/pinegrap/integration.php/meta"')
+            . '</ol>',
+        '<div class="flex-grow-1 min-w-0"><div class="d-flex align-items-center gap-2"><input class="pg-checkbox" type="checkbox" id="' . $p . '_look_start_ack"><label for="' . $p . '_look_start_ack">' . h(lang('I copied the token')) . '</label></div>'
+            . '<div class="small fg-2">' . h(lang('Once closed, the token is not shown again.')) . '</div></div>'
+            . '<button type="button" class="pg-button pg-button-fill" disabled>' . h(lang('Close')) . '</button>');
 
     $patterns[] = array(
         'id'      => 'pattern-start',
-        'title'   => lang('Starting-point sheet'),
-        'classes' => array('drawer-header', 'stepper-horizontal', 'aria-current="step"', 'form-field-card', '.pg-start', '.pg-start-head', '.pg-start-acts', '.pg-start-advanced', '.pg-start-copy', '.pg-icon-tile', '.pg-pill', '.pg-button-ghost', '.pg-button-fill', 'drawer-footer'),
+        'title'   => lang('Starting-point window'),
+        'classes' => array('dialog-header', '.pg-steps', 'aria-current="step"', '.is-done', 'form-field-card', '.pg-start', '.pg-start-head', '.pg-start-acts', '.pg-start-advanced', '.pg-start-copy', '.pg-icon-tile', '.pg-pill', '.pg-stepper-cards', '.pg-checkbox', '.pg-button-ghost', '.pg-button-fill', 'dialog-footer'),
         'html'    => '<div class="pg-look-stack">' . $start . $details . $done . '</div>'
             . '<p class="pg-text-meta">' . h(lang('From Application Access › New Application: starting points as cards with an icon and one line, then the details, then what is shown once. Nothing is saved before Create.')) . '</p>',
     );
@@ -809,7 +819,7 @@ function pg_look_examples_talk_samples($now)
         'claude' => array('avatar' => $images . 'ws-assistant.svg'),
     ));
     $line = function ($id, $mine, $text, $ago) use ($now) {
-        return ws_talk_line(array('id' => $id, 'mine' => $mine, 'html' => '<p>' . h($text) . '</p>', 'time' => date('H:i', $now - $ago), 'timestamp' => $now - $ago), '', $now, 'panel');
+        return ws_talk_line(array('id' => $id, 'mine' => $mine, 'html' => '<p>' . h($text) . '</p>', 'time' => pg_short_time_text($now - $ago, 'time'), 'timestamp' => $now - $ago), '', $now, 'panel');
     };
     $change = function ($id, $name, $fields, $more) {
         return ws_talk_change_card($more + array(
@@ -868,7 +878,7 @@ function pg_look_examples_talk_samples($now)
     $later = $line(4, false, lang('Raised to 120 under the leave given for this job.'), 120);
     $later['steps'] = ws_talk_work_rows(array(array('tool' => 'propose_change', 'ok' => true)));
     $later['leave'] = array('state' => ws_talk_leave_state(array('choice' => 'job', 'back_at' => 0), 1, false, 0), 'request' => 3, 'once' => false);
-    $later['cards'] = array($change(5, lang('Ceramic mug'), array(array('label' => lang('Stock'), 'from' => '40', 'to' => '120')), array('status' => 'applied', 'decided' => date('H:i', $now - 120), 'can_undo' => true)));
+    $later['cards'] = array($change(5, lang('Ceramic mug'), array(array('label' => lang('Stock'), 'from' => '40', 'to' => '120')), array('status' => 'applied', 'decided' => pg_short_time_text($now - 120, 'time'), 'can_undo' => true)));
     $later['bulk'] = ws_talk_bulk($later['cards']);
 
     // A message to Kodpen the assistant drafted, for the person to send.

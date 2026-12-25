@@ -90,6 +90,7 @@ function db_items($sql) { return (strpos($sql, 'FROM address_book') !== false) ?
 function db_values($sql) { return array(3); }
 function db_item($sql) { return (strpos($sql, 'FROM orders') !== false) ? $GLOBALS['order'] : array('id' => 9, 'contact_id' => 4, 'email' => $GLOBALS['account']); }
 function pg_vat_order_ready() { return true; }
+function pg_email_address_sql($column, $address) { return $column . " = '" . $address . "'"; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function pg_software_languages() { return array('en' => 'English'); }
 function pg_ship_to_district_save($id, $district, $country, $city) { $GLOBALS['written'][] = 'district ' . $id . $district; }

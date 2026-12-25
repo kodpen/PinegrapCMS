@@ -152,7 +152,7 @@
         var slots = [];
 
         for (var hour = 1; hour < 24; hour++) {
-            var label = el('span', 'ws-mycal-hour-label pg-text-meta pg-tabular', clock(hour * 60));
+            var label = el('span', 'ws-mycal-hour-label pg-text-meta pg-tabular', window.PGWsDates.clock(clock(hour * 60)));
 
             label.style.top = at(hour * 60);
             gutter.appendChild(label);
@@ -216,7 +216,7 @@
 
             cell.tabIndex = -1;
             cell.setAttribute('role', 'button');
-            cell.setAttribute('aria-label', kit.newPlanLabel + ' · ' + day.label + ' ' + clock(hour * 60));
+            cell.setAttribute('aria-label', kit.newPlanLabel + ' · ' + day.label + ' ' + window.PGWsDates.clock(clock(hour * 60)));
             cell.addEventListener('click', function () { kit.newPlan(day, hour); });
             cell.addEventListener('keydown', function (event) {
                 var to = null;
@@ -257,8 +257,8 @@
                 ? kit.taskChip(day.tasks[place.index])
                 : kit.eventChip(event);
             var when = (place.type === 'task')
-                ? day.tasks[place.index].time
-                : (event.continues ? '' : clock(place.start) + ' ') + '– ' + (event.until || clock(place.end));
+                ? window.PGWsDates.clock(day.tasks[place.index].time)
+                : (event.continues ? '' : window.PGWsDates.clock(clock(place.start)) + ' ') + '– ' + window.PGWsDates.clock(event.until || clock(place.end));
 
             item.classList.add('ws-mycal-block');
             item.style.top = at(place.start);

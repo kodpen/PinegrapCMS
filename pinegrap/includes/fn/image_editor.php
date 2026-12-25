@@ -10115,6 +10115,7 @@ function pg_image_editor_strings_notes()
         'notesName'    => lang(array('string' => 'Note {var:1}', 'vars' => '{n}')),
         'notesRemove'  => lang(array('string' => 'Remove note {var:1}', 'vars' => '{n}')),
         'notesShow'    => lang('Show it on the canvas'),
+        'notesStood'   => lang(array('string' => 'Note {var:1} is shown faded where it stood.', 'vars' => '{n}')),
         'notesKeys'    => lang('The arrow keys move the note, with Shift by 10 pixels. Alt with an arrow key sizes an area. Delete removes the note.'),
         'notesScope'   => lang('With notes the assistant may change the whole canvas.'),
         // Where a note stands.

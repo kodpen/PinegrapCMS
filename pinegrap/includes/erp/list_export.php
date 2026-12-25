@@ -178,14 +178,20 @@ function erp_list_export_inbox(array $cells, array $row, $money_typed)
  * @param array $cells The row's cells.
  * @param array $row   The costed product row (erp_stock_costed_products()).
  * @param int   $value The stock value the row shows.
+ * @param array $worth erp_stock_worth(), when the list shows apart what lies
+ *                     closed to sale.
  *
  * @return array
  */
-function erp_list_export_stock(array $cells, array $row, $value)
+function erp_list_export_stock(array $cells, array $row, $value, array $worth = array())
 {
     $tracked = ((int) ($row['inventory'] ?? 0) === 1);
 
-    return pg_list_cells_export($cells, array(
+    return pg_list_cells_export($cells, (!$worth ? array() : array(
+        'closed' => array('number', $tracked ? $worth['closed_units'] : false),
+        'value_sale' => array('money', $tracked ? $worth['sale'] : false),
+        'value_closed' => array('money', $tracked ? $worth['closed'] : false),
+    )) + array(
         'stock' => array('number', $tracked ? (int) ($row['inventory_quantity'] ?? 0) : false),
         'avg_cost' => array('money', (int) ($row['avg_cost'] ?? 0)),
         'last_cost' => array('money', (int) ($row['last_cost'] ?? 0)),

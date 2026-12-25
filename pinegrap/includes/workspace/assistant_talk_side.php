@@ -112,7 +112,7 @@ function ws_talk_side_time($timestamp, $now)
     }
 
     if (date('Y-m-d', $timestamp) === date('Y-m-d', (int) $now)) {
-        return date('H:i', $timestamp);
+        return pg_short_time_text($timestamp, 'time');
     }
 
     return ws_talk_day_label($timestamp, $now);

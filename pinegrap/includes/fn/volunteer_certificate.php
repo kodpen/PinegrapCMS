@@ -316,17 +316,17 @@ function pg_volunteer_certificate_html(array $view, $site, $logo)
 
     return '<article class="pg-certificate">'
         . (($logo !== '') ? '<img class="pg-certificate-logo" src="' . h($logo) . '" alt="' . h($site) . '">' : '')
-        . (($site !== '') ? '<div class="pg-certificate-site">' . h($site) . '</div>' : '')
+        . (($site !== '') ? '<div class="pg-certificate-site">' . pg_rtl_isolate(h($site)) . '</div>' : '')
         . '<h1 class="pg-certificate-title">' . h(lang('Certificate of Volunteering')) . '</h1>'
         . '<p class="pg-certificate-lead">' . h(lang('This certifies that')) . '</p>'
-        . '<p class="pg-certificate-name">' . h($view['name']) . '</p>'
+        . '<p class="pg-certificate-name">' . pg_rtl_isolate(h($view['name'])) . '</p>'
         . '<p class="pg-certificate-lead">' . h(lang(array('string' => 'gave {var:1} approved hours as a volunteer of', 'vars' => array(pg_volunteer_hours_number($view['minutes']))))) . '</p>'
-        . '<p class="pg-certificate-course">' . h($view['programme']) . '</p>'
+        . '<p class="pg-certificate-course">' . pg_rtl_isolate(h($view['programme'])) . '</p>'
         . '<p class="pg-certificate-day">' . h(lang(array('string' => 'From {var:1} to {var:2}', 'vars' => array(pg_volunteer_certificate_day($view['from']), pg_volunteer_certificate_day($view['to']))))) . '</p>'
         . '<footer class="pg-certificate-foot">'
         . (($qr !== '') ? '<img class="pg-certificate-qr" src="' . h($qr) . '" alt="' . h(lang('Check this certificate')) . '">' : '')
-        . '<div><div class="pg-certificate-code">' . h(lang('Certificate code')) . ': <strong>' . h($view['code']) . '</strong></div>'
-        . '<div class="pg-certificate-check">' . h(lang('Check it at')) . ' ' . h(pg_volunteer_certificate_url(array(), true)) . '</div></div>'
+        . '<div><div class="pg-certificate-code">' . h(lang('Certificate code')) . ': <strong>' . pg_rtl_isolate(h($view['code'])) . '</strong></div>'
+        . '<div class="pg-certificate-check">' . h(lang('Check it at')) . ' ' . pg_rtl_isolate(h(pg_volunteer_certificate_url(array(), true))) . '</div></div>'
         . '</footer>'
         . '</article>';
 }

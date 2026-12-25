@@ -93,6 +93,47 @@ function submit_order($type) {
             go($url);
         };
 
+        // Sends the customer to the shipping step of a recipient, told what no
+        // longer holds (pg_cart_checkout_shipping_check()).
+        $ask_shipping_again = function ($recipient_id, $shipping_changes) use ($go_to_step, $type, $liveform, $page_id) {
+            $message = lang('Sorry, your order could not be completed because the shipping info is incomplete. Please update the shipping info below.');
+
+            if ($shipping_changes) {
+                $message = implode('<br>', array_merge(
+                    isset($shipping_changes[$recipient_id]) ? array() : array($message),
+                    array_map('h', array_map('pg_cart_shipping_change_text', $shipping_changes))));
+                log_activity(pg_staff_lang(function () use ($shipping_changes) {
+                    return implode(' ', array_map('pg_cart_shipping_change_text', $shipping_changes));
+                }));
+            } else {
+                log_activity(pg_log_lang(array('string' => 'Sorry, your order could not be completed because the shipping info is incomplete. Please update the shipping info below.')));
+            }
+
+            // If the customer came from order preview, then send customer to shipping address page.
+            if ($type == 'order preview') {
+
+                $go_to_step('shopping_cart_shipping', 'shipping_address_and_arrival', 'incomplete_ship_tos_error', $message,
+                    '?ship_to_id=' . $recipient_id);
+
+            // Otherwise the customer came from PayPal, by way of express order, so send customer
+            // to express order page.
+            } else {
+
+                $liveform->mark_error('incomplete_ship_tos_error', $message);
+                go(PATH . encode_url_path(get_page_name($page_id)));
+            }
+        };
+
+        // The day or the method of a recipient may have closed while the order
+        // preview was open. Not asked on the way back from a payment: that
+        // money is authorised or taken already.
+        $shipping_changes = array();
+
+        if (!pg_payment_is_return_mode($_GET['mode'] ?? '')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_restored_shipping.php');
+            $shipping_changes = pg_order_preview_shipping_check($_SESSION['ecommerce']['order_id'] ?? 0);
+        }
+
         // Check for an incomplete recipient: its shipping cost was not worked
         // out for the address it holds now.
         $incomplete_recipient_id = db("
@@ -104,22 +145,7 @@ function submit_order($type) {
 
         // If there is an incomplete recipient, show error.
         if ($incomplete_recipient_id) {
-            $message = lang('Sorry, your order could not be completed because the shipping info is incomplete. Please update the shipping info below.');
-            log_activity(pg_log_lang(array('string' => 'Sorry, your order could not be completed because the shipping info is incomplete. Please update the shipping info below.')));
-
-            // If the customer came from order preview, then send customer to shipping address page.
-            if ($type == 'order preview') {
-
-                $go_to_step('shopping_cart_shipping', 'shipping_address_and_arrival', 'incomplete_ship_tos_error', $message,
-                    '?ship_to_id=' . $incomplete_recipient_id);
-
-            // Otherwise the customer came from PayPal, by way of express order, so send customer
-            // to express order page.
-            } else {
-
-                $liveform->mark_error('incomplete_ship_tos_error', $message);
-                go(PATH . encode_url_path(get_page_name($page_id)));
-            }
+            $ask_shipping_again($incomplete_recipient_id, $shipping_changes);
         }
 
         // Check if billing info is complete. A saved cart opened again through
@@ -862,6 +888,10 @@ function submit_order($type) {
     if (ECOMMERCE_TAX == true) {
         update_order_item_taxes();
     }
+
+    // The rule the cart is priced by, whether its prices hold their tax: its
+    // totals are taken by it and the order keeps it.
+    $include_tax = pg_order_include_tax((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
     
     // get all products in cart
     $query = pg_order_lines_sql();
@@ -988,7 +1018,7 @@ function submit_order($type) {
     // (pg_order_charged_tax(); never below zero). A discount is only above
     // zero when the subtotal is.
     if ($discount && ($subtotal > 0)) {
-        $tax = pg_order_charged_tax($charged_lines, $discount, $money_step);
+        $tax = pg_order_charged_tax($charged_lines, $discount, $money_step, $include_tax);
     }
     
     // get shipping total for all ship tos
@@ -1005,7 +1035,7 @@ function submit_order($type) {
     // covers them; its cost is lowered when the order is placed (below), so
     // the order's pages read what was charged.
     if (($shipping > 0) && pg_order_charges_settle_rates()) {
-        $settled = pg_order_charges_reachable($charged_lines, $discount, array('shipping' => $shipping), $money_step);
+        $settled = pg_order_charges_reachable($charged_lines, $discount, array('shipping' => $shipping), $money_step, $include_tax);
 
         if ($settled['shipping'] < $shipping) {
             foreach (array_reverse($shipping_costs, true) as $ship_to_id => $ship_to_cost) {
@@ -1018,7 +1048,7 @@ function submit_order($type) {
         }
     }
 
-    $total = $subtotal - $discount + $tax + $shipping;
+    $total = $subtotal - $discount + pg_order_tax_added($include_tax, $tax) + $shipping;
 
     $gift_card_discount = 0;
 
@@ -1027,7 +1057,7 @@ function submit_order($type) {
     // is not gift card lines, so no applied card ever buys a new gift card
     // (pg_gift_card_applied_discount()).
     if ($total > 0) {
-        $gift_card_discount = pg_gift_card_applied_discount($total, pg_gift_card_lines_part($charged_lines, $discount, $money_step),
+        $gift_card_discount = pg_gift_card_applied_discount($total, pg_gift_card_lines_part($charged_lines, $discount, $money_step, $include_tax),
             $credit_balance, $gift_card_balance - $credit_balance, $money_step)['discount'];
     }
     
@@ -1058,7 +1088,7 @@ function submit_order($type) {
             // Like the shipping, a minor unit lower where it would leave a
             // rate's total no amount reaches (pg_order_charges_reachable()).
             if (pg_order_charges_settle_rates()) {
-                $surcharge = pg_order_charges_reachable($charged_lines, $discount, array('shipping' => $shipping, 'surcharge' => (int) $surcharge), $money_step)['surcharge'];
+                $surcharge = pg_order_charges_reachable($charged_lines, $discount, array('shipping' => $shipping, 'surcharge' => (int) $surcharge), $money_step, $include_tax)['surcharge'];
             }
 
             $total = $total + $surcharge;
@@ -2195,10 +2225,28 @@ function submit_order($type) {
 
     if (!$payment_return) {
         $payment_earlier = pg_payment_earlier($payment_order, (int) $total, $payment_driver, $_SESSION['ecommerce']['payment_state'] ?? array());
+        $shipping_changes = array();
+
+        // The first look at the shipping left an order with a started payment
+        // alone. Now that nothing was paid, a new one starts only while the
+        // day and the method still hold.
+        if (($type == 'order preview') && !pg_payment_is_return_mode($_GET['mode'] ?? '')) {
+            $shipping_checked = pg_order_preview_unpaid_shipping_check($payment_order, $payment_earlier, function () use ($payment_order, $total) {
+                return pg_payment_earlier($payment_order, (int) $total, '', $_SESSION['ecommerce']['payment_state'] ?? array());
+            });
+            $payment_earlier = $shipping_checked['earlier'];
+            $shipping_changes = $shipping_checked['changes'];
+        }
+
         $payment_order = $payment_earlier['order'];
 
         foreach ($payment_earlier['log'] as $payment_log_line) {
             log_activity($payment_log_line);
+        }
+
+        if ($shipping_changes) {
+            pg_stock_hold_release($stock_hold_order_id);
+            $ask_shipping_again((int) key($shipping_changes), $shipping_changes);
         }
 
         if ($payment_earlier['answer'] !== null) {
@@ -3923,6 +3971,7 @@ function submit_order($type) {
             'order_date' => $order_date,
             'user_id' => $user_id,
         )
+        + (pg_schema_has('orders', 'prices_include_tax') ? array('prices_include_tax' => $include_tax) : array())
         + $special_offer_values
         + array(
             'last_modified_timestamp' => $order_date,
@@ -4102,7 +4151,7 @@ function submit_order($type) {
 
             $price = $product['price'] * $product['quantity'];
             $tax = $product['tax_total'];
-            $amount = $price + $tax;
+            $amount = $price + pg_order_tax_added($include_tax, $tax);
             
             // prepare values in a certain way for several payment gateways
             if (

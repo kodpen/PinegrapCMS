@@ -5104,10 +5104,17 @@ const StyleDesigner = (function () {
                     return createNode('semantic', { tag: 'input', cssClass: '', customName: def.label,
                         _attrs: iAttrs.concat([{ name: 'value', value: '' }]) });
                 }
-                return wrap([
+                var parts = [
                     lbl(id, def.label),
                     createNode('semantic', { tag: 'input', cssClass: cls, id: id, _attrs: iAttrs })
-                ]);
+                ];
+                // The line the site fills with what the box takes
+                // (pg_file_box_draw_form()); these words are for the canvas.
+                if (def.type === 'file') {
+                    parts.push(createNode('semantic', { tag: 'div', cssClass: 'form-text pg-file-box-line', customName: _sdT('Accepted files'),
+                        text: _sdT('PDF, JPG or PNG, up to 10 MB'), _attrs: [{ name: 'data-pg-file-line', value: '' }] }));
+                }
+                return wrap(parts);
             }
         }
     }
@@ -19811,6 +19818,11 @@ const StyleDesigner = (function () {
         '__comment_label': _sdT('Comment'),
         '__comment_excerpt': _sdT('Comment text')
     };
+    // The sample event's day and hours as a page writes them: the server hands
+    // them over in the site's order and clock (pg_sw_event_date_samples()).
+    if (typeof software_date_samples !== 'undefined' && software_date_samples) {
+        Object.assign(_SD_SHORT_LABEL_TOKENS, software_date_samples.event);
+    }
 
     // ── HTML-emit token previews ──────────────────────────────────────────
     // A handful of order-view tokens are substituted server-side with a whole
@@ -22013,7 +22025,7 @@ const StyleDesigner = (function () {
             __field_name: 'monogram', __field_id: 'monogram', __field_type: 'text box', __field_maxlength: '3',
             __field_rows: '', __field_cols: '', __field_multiple: '', __field_file: '',
             __field_file_size: '', __field_file_url: '', __field_file_image: '', __field_file_remove: '',
-            __field_accept: '', __field_control_required: '1', __field_error: '',
+            __field_accept: '', __field_file_takes: '', __field_file_box: '', __field_control_required: '1', __field_error: '',
             __option_label: _sdT('Navy'), __option_value: 'navy', __option_id: 'thread-navy', __option_name: 'thread',
             __option_type: 'radio', __option_checked: '1', __option_required: '',
             // A gift card of a line (order.item_gift_cards, cart.item_gift_cards).
@@ -22293,7 +22305,7 @@ const StyleDesigner = (function () {
         return {
             __month_name: _sdT('September'), __year: '2026', __view: 'monthly',
             __empty_message: _sdT('There are no events to show.'),
-            __event_date: '23 ' + _sdT('September') + ' 2026', __event_is_all_day: '',
+            __event_date: _SD_SHORT_LABEL_TOKENS.__event_date || '23 ' + _sdT('September') + ' 2026', __event_is_all_day: '',
             __event_excerpt: _sdT('Short talks in the morning, then a guided tour of the workshop.'),
             __event_description: _sdT('Short talks in the morning, then a guided tour of the workshop.'),
             __event_notes: _sdT('Please arrive ten minutes early.'),
@@ -58246,6 +58258,7 @@ const StyleDesigner = (function () {
                 _sdPartEl('span', 'text-danger', _sdT('Required mark'), star)
             ])
         ].concat(controls, [
+            _sdPartEl('div', 'form-text pg-file-box-line', _sdT('Accepted files'), _sdPartValue('__field_file_takes', _sdT('PDF, JPG or PNG, up to 10 MB'), 'not_empty')),
             _sdPartEl('div', 'invalid-feedback d-block', _sdT('Message'), _sdPartValue('__field_error', _sdT('Message'), 'not_empty')),
             _sdPartEl('div', 'form-text small pg-cart-item-file', _sdT('Current file'), _sdPartWhen('__field_file', 'not_empty'), [
                 _sdPartEl('img', 'pg-cart-item-file-preview d-block rounded border mb-1', _sdT('Preview'), preview),
@@ -78000,6 +78013,8 @@ const StyleDesigner = (function () {
                 ['__field_file_image',   _sdT('Preview of the current file (an image\'s address, or empty)')],
                 ['__field_file_remove',  _sdT('Name of the Remove check of the current file')],
                 ['__field_accept', _sdT('The file types an upload takes, for its accept attribute')],
+                ['__field_file_takes', _sdT('Types and largest size an upload takes, in words')],
+                ['__field_file_box', _sdT('What the browser checks a chosen file by')],
                 ['__field_control_required', _sdT('The control is required (1 or empty; not with a kept file)')],
                 ['__field_error',        _sdT('Message of the last save')]
             ]

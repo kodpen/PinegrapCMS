@@ -27,7 +27,7 @@ module: pdf_rtl
 - A PDF kept at issue is not made again.
 
 ## Which papers do not pass here?
-- Browser prints. The customer's order summary, the volunteer certificate and the legal documents have `<html dir="rtl">` and are laid out by the browser. The signature receipt, the queue poster and the volunteer poster print `lang` without `dir`: from left to right. Event tickets are a page of the site; printed order, packing slip and pick list are panel pages.
+- Browser prints: laid out by the browser ([[browser-prints-right-to-left]]).
 - Cheques are records only: no cheque is printed.
 
 ## What is known to be left?

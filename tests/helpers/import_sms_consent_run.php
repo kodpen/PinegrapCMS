@@ -83,6 +83,7 @@ function db_value($sql) { $row = db_q($sql)->fetch(PDO::FETCH_NUM); return $row 
 function db_values($sql) { return db_q($sql)->fetchAll(PDO::FETCH_COLUMN); }
 function insert_id() { global $pdo; return $pdo->lastInsertId(); }
 function e($value) { return str_replace("'", "''", (string) $value); }
+function escape($value) { return e($value); }
 function lang($text)
 {
 	if (!is_array($text)) {

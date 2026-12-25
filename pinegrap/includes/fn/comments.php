@@ -2508,7 +2508,7 @@ function pg_comment_mail_accounts(array $user_ids, array $addresses)
     }
 
     if ($addresses) {
-        $where[] = "(user_email IN ('" . implode("', '", array_map('e', $addresses)) . "'))";
+        $where[] = pg_email_addresses_sql('user_email', $addresses);
     }
 
     if (!$where || !pg_user_has_disabled_at()) {
