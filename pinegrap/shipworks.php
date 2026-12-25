@@ -490,7 +490,7 @@ switch ($_REQUEST['action'] ?? '') {
                                 <PostalCode>' . pg_product_feed_xml_text($order['billing_zip_code']) . '</PostalCode>
                                 <Country>' . pg_product_feed_xml_text($order['billing_country']) . '</Country>
                                 <Phone>' . pg_product_feed_xml_text($order['billing_phone_number']) . '</Phone>
-                                <Email>' . pg_product_feed_xml_text($order['billing_email_address']) . '</Email>
+                                <Email>' . pg_product_feed_xml_text(pg_privacy_shown_address($order['billing_email_address'])) . '</Email>
                             </BillingAddress>
                             <Items>
                                 ' . $output_items . '

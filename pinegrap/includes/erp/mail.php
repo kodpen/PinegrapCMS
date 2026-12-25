@@ -178,7 +178,7 @@ function erp_mail_invoice_recipient($invoice)
 {
     $invoice_email = trim((string) ($invoice['invoice_email'] ?? ''));
 
-    return ($invoice_email !== '') ? $invoice_email : trim((string) ($invoice['account_email'] ?? ''));
+    return ($invoice_email !== '') ? $invoice_email : trim(pg_privacy_shown_address($invoice['account_email'] ?? ''));
 }
 
 /**
@@ -193,7 +193,7 @@ function erp_mail_invoice_recipient($invoice)
  */
 function erp_mail_paper_recipient($main, $invoice)
 {
-    $main = trim((string) $main);
+    $main = trim(pg_privacy_shown_address($main));
 
     return ($main !== '') ? $main : trim((string) $invoice);
 }
@@ -815,7 +815,7 @@ function erp_mail_send_queued($mail_id)
         return false;
     }
 
-    $result = erp_mail_invoice_send((int) $row['doc_id'], (string) $row['to_address'], (string) $row['subject'], (string) $row['message'],
+    $result = erp_mail_invoice_send((int) $row['doc_id'], pg_privacy_shown_address($row['to_address']), (string) $row['subject'], (string) $row['message'],
         (int) $row['created_by'], (string) $row['mode'], (int) $row['id']);
 
     return !empty($result['success']);

@@ -656,7 +656,7 @@ function ws_approvals_map($message_ids, $viewer)
                 'avatar_kind' => 'contact',
                 'initials'    => function_exists('pg_initials') ? pg_initials((string) $answer['name'], '') : '?',
                 'tone'        => function_exists('pg_avatar_tone') ? pg_avatar_tone('', 'approval-guest' . (int) $answer['id']) : 0,
-                'email'       => $staff ? (string) $answer['email'] : '',
+                'email'       => $staff ? pg_privacy_shown_address($answer['email'], 'words') : '',
                 'audit'       => $audit,
                 'decision'    => $decision,
                 'note'        => (string) $answer['note'],

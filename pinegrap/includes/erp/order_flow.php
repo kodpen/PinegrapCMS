@@ -1495,7 +1495,7 @@ function erp_order_buyer_name($order)
     $person = pg_person_name($order['billing_first_name'] ?? '', $order['billing_last_name'] ?? '', $order['billing_country'] ?? '');
     $contact = pg_person_name($order['contact_first_name'] ?? '', $order['contact_last_name'] ?? '', $order['contact_country'] ?? '');
 
-    foreach (array($order['billing_company'] ?? '', $person, $order['contact_company'] ?? '', $contact, $order['account_title'] ?? '', $order['billing_email_address'] ?? '') as $name) {
+    foreach (array($order['billing_company'] ?? '', $person, $order['contact_company'] ?? '', $contact, $order['account_title'] ?? '', pg_privacy_shown_address($order['billing_email_address'] ?? '')) as $name) {
         if (trim((string) $name) !== '') {
             return trim((string) $name);
         }
