@@ -842,7 +842,10 @@ function pg_order_checkout_page_id($page_id)
  * @param string   $ip
  * @param string   $user_agent
  * @param int      $at
- * @param string   $language   the checkout's pg_lang, '' for the site's own
+ * @param string|null $language the checkout's pg_lang, '' for the site's own,
+ *                             null when the order says none: it is read as the
+ *                             site's own, and tells nothing of its buyer
+ *                             (pg_outside_mail_language_pick())
  * @param bool     $shown      whether the checkout showed any document
  * @return string JSON
  */
@@ -853,7 +856,7 @@ function pg_order_legal_acceptance_json(array $types, $ip, $user_agent, $at, $la
         'ip' => substr((string) $ip, 0, 45),
         'user_agent' => mb_substr((string) $user_agent, 0, 255),
         'at' => (int) $at,
-        'pg_lang' => substr((string) $language, 0, 16),
+        'pg_lang' => ($language === null) ? null : substr((string) $language, 0, 16),
     );
 
     if (!$shown) {
@@ -870,24 +873,38 @@ function pg_order_legal_acceptance_json(array $types, $ip, $user_agent, $at, $la
  * completed the order in $language, so the mails and messages about it that
  * follow (pg_order_mail_lang()) speak the language it was ordered in. A row
  * the visitor's way to a payment service wrote keeps everything but the
- * language, which may be from an earlier try in another one. A row without
- * one gets the accepted types, the time and the language; the address and
- * the browser stay with the documents' own copies. Pure.
+ * language, which may be from an earlier try in another one; one that says no
+ * document was shown takes the types a later checkout had accepted.
+ * A row without one gets the accepted types, the time and the language, the
+ * site's own as null; the address and the browser stay with the documents'
+ * own copies. An empty row would be read as both documents accepted
+ * (pg_order_legal_acceptance_read()), so none is left empty. Pure.
  *
  * @param string|null $json     orders.legal_acceptance now
  * @param string[]    $types    the document types the customer accepted
  * @param int         $at
  * @param string      $language the checkout's pg_lang, '' for the site's own
+ * @param bool|null   $shown    whether the checkout showed any document; null
+ *                              when only the accepted types tell it
  * @return string|null JSON to write, null when the row already says it
  */
-function pg_order_legal_acceptance_in_language($json, array $types, $at, $language)
+function pg_order_legal_acceptance_in_language($json, array $types, $at, $language, $shown = null)
 {
     $language = substr((string) $language, 0, 16);
+    $shown = $types || $shown;
     $data = is_string($json) ? json_decode($json, true) : null;
 
     if (is_array($data) && isset($data['types']) && is_array($data['types'])) {
-        if (($data['pg_lang'] ?? '') === $language) {
+        $since = $types && (($data['shown'] ?? null) === false);
+
+        if ((($data['pg_lang'] ?? '') === $language) && !$since) {
             return null;
+        }
+
+        if ($since) {
+            $data['types'] = array_values(array_intersect(array('preinfo', 'contract', 'kvkk'), $types));
+            $data['at'] = (int) $at;
+            unset($data['shown']);
         }
 
         $data['pg_lang'] = $language;
@@ -895,17 +912,31 @@ function pg_order_legal_acceptance_in_language($json, array $types, $at, $langua
         return (string) json_encode($data);
     }
 
-    if ($language === '') {
-        return null;
-    }
-
-    return pg_order_legal_acceptance_json($types, '', '', $at, $language, (bool) $types);
+    return pg_order_legal_acceptance_json($types, '', '', $at, ($language === '') ? null : $language, $shown);
 }
 
 /**
- * Keeps the language of the checkout on an order the visitor's own request
- * has just completed. A payment service's message hands over the acceptance
- * it read from the row, and a renewal had no checkout: both leave the row.
+ * What orders.legal_acceptance holds of an order whose buyer was shown no
+ * legal document: a form's fee, a booking's deposit, a subscription's
+ * renewal, a sale typed in by staff or by an application, a marketplace's
+ * order. Every door that writes or completes an order without a checkout
+ * writes it; one that opens a cart leaves the column to the checkout. Pure.
+ *
+ * @param int    $at
+ * @param string $language the language the order was made in, '' for the
+ *                         site's own or an unknown one
+ * @return string JSON
+ */
+function pg_order_no_document_shown_json($at, $language = '')
+{
+    return (string) pg_order_legal_acceptance_in_language(null, array(), (int) $at, $language, false);
+}
+
+/**
+ * Keeps on an order the visitor's own request has just completed which
+ * documents its checkout showed and which were accepted, and its language. A
+ * payment service's message hands over the acceptance it read from the row,
+ * and a renewal is written with its own: both leave the row.
  *
  * @param int   $order_id
  * @param array $documents the document types the customer accepted
@@ -922,7 +953,8 @@ function pg_order_complete_keep_language($order_id, array $documents, array $con
         db_value("SELECT legal_acceptance FROM orders WHERE id = '" . (int) $order_id . "'"),
         $documents,
         time(),
-        pg_tr_active() ? pg_tr_language() : '');
+        pg_tr_active() ? pg_tr_language() : '',
+        pg_legal_documents_enabled() || pg_legal_kvkk_enabled());
 
     if ($json !== null) {
         db_q("UPDATE orders SET legal_acceptance = ? WHERE id = ?", array($json, (string) (int) $order_id));
@@ -932,7 +964,7 @@ function pg_order_complete_keep_language($order_id, array $documents, array $con
 /**
  * The legal acceptance a completion from a payment service's message stores
  * the documents with: orders.legal_acceptance as the visitor's redirect wrote
- * it, else (NULL or unreadable: an order started before step 11.0.121) the
+ * it, else (NULL or unreadable: an order made before every door wrote it) the
  * two documents the checkout requires accepted, no KVKK consent, the
  * order's IPv4 address ('' for none), no browser, now, the site's own
  * language. The language is the checkout's while the site still serves it

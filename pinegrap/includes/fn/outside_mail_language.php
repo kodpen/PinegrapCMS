@@ -44,8 +44,9 @@ function pg_outside_mail_language_known($code, $source, array $served)
  * else the one their latest order was placed in, else their account's
  * document language, else the site's source language. An order whose
  * acceptance names no language was placed in the source language; one whose
- * pg_lang is null (typed in by staff, a marketplace's, a fee's) or that keeps
- * no acceptance says nothing. Pure.
+ * pg_lang is null (typed in by staff, a marketplace's, a fee's or a checkout's
+ * without a redirect in the source language) or that keeps no acceptance says
+ * nothing. Pure.
  *
  * @param string      $page    code of the page, '' when not known
  * @param string|null $order   orders.legal_acceptance of the latest order

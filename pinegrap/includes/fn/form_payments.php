@@ -371,15 +371,16 @@ function pg_form_payment_order_write($record_id, $fee, $contact)
  * the visitor sent the form or the booking from. The payment completes the
  * order from its row (pg_order_complete_from_payment()), and the e-mails that
  * waited for it are written in that language (pg_order_mail_lang()). No legal
- * document is shown on such a page, so none is noted as accepted. Pure.
+ * document is shown on such a page, in any language of the site, so the order
+ * says so and none is kept or mailed as accepted. Pure.
  *
  * @param string $language pg_tr_language(), '' for the site's own
  * @param int    $at
- * @return string|null JSON, null when there is nothing to keep
+ * @return string JSON
  */
 function pg_form_payment_order_language($language, $at)
 {
-    return pg_order_legal_acceptance_in_language(null, array(), (int) $at, $language);
+    return pg_order_no_document_shown_json($at, $language);
 }
 
 /**
@@ -404,11 +405,8 @@ function pg_form_payment_order_insert($columns)
         $order['type'] = 'online';
     }
 
-    $language = pg_schema_has('orders', 'legal_acceptance')
-        ? pg_form_payment_order_language(pg_tr_active() ? pg_tr_language() : '', time()) : null;
-
-    if ($language !== null) {
-        $order['legal_acceptance'] = $language;
+    if (pg_schema_has('orders', 'legal_acceptance')) {
+        $order['legal_acceptance'] = pg_form_payment_order_language(pg_tr_active() ? pg_tr_language() : '', time());
     }
 
     if (!db_q("INSERT INTO orders (" . implode(', ', array_keys($order)) . ")
