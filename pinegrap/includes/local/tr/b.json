@@ -510,6 +510,8 @@
     "Before/After": "Önce/Sonra",
     "Before: {var:1}, now: {var:2}": "Önceki: {var:1}, şimdiki: {var:2}",
     "Begin": "Başla",
+    "Begin Again": "Baştan Başla",
+    "Begin Again: every row is imported anew with the choices you made now, also the ones that are done.": "Baştan Başla: tamamlananlar da içinde olmak üzere her satır, şimdiki seçimlerle yeniden içe aktarılır.",
     "Begin checkout": "Ödemeye başlama",
     "Beginner": "Başlangıç",
     "Behind": "Geride",

@@ -508,6 +508,8 @@
     "Before/After": "Vorher/Nachher",
     "Before: {var:1}, now: {var:2}": "Vorher: {var:1}, jetzt: {var:2}",
     "Begin": "Beginnen",
+    "Begin Again": "Neu beginnen",
+    "Begin Again: every row is imported anew with the choices you made now, also the ones that are done.": "Neu beginnen: Jede Zeile wird mit den jetzigen Einstellungen neu importiert, auch die erledigten.",
     "Begin checkout": "Zur Kasse gehen",
     "Beginner": "Anfänger",
     "Behind": "Im Rückstand",
