@@ -738,23 +738,15 @@ function ws_task_validate($viewer, $data, $current = null)
     }
 
     if (array_key_exists('assignees', $data)) {
-        $assignees = array();
+        // Somebody who left the team stays on a task they are on until the
+        // save takes them off; nobody else who left is put on one.
+        $asked = ws_people_asked($data['assignees'], is_array($current) ? ws_task_assignee_ids($current['id'] ?? 0) : array(), ws_team_ids());
 
-        foreach ((array) $data['assignees'] as $user_id) {
-            $user_id = (int) $user_id;
-
-            if ($user_id <= 0) {
-                continue;
-            }
-
-            if (!ws_is_team_member($user_id)) {
-                return $fail(lang('Tasks can only be given to members of the team.'), 'assignees');
-            }
-
-            $assignees[$user_id] = $user_id;
+        if ($asked['refused']) {
+            return $fail(lang('Tasks can only be given to members of the team.'), 'assignees');
         }
 
-        $clean['assignees'] = array_values($assignees);
+        $clean['assignees'] = $asked['people'];
     }
 
     // The time on the due date and the e-mail reminder (reminders.php): a

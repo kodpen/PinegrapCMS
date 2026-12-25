@@ -730,7 +730,7 @@ function erp_quote_expiry_followups($quotes, $ended = false)
             continue;
         }
 
-        $made = ws_followup_task_open($viewer, $input, true);
+        $made = ws_followup_task_open($viewer, $input, true, false, true);
 
         if ($made['ok'] && !$made['existing']) {
             $opened++;

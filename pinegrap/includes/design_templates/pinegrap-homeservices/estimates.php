@@ -249,6 +249,7 @@ $mail_estimate_customer = function () use ($mail_box, $mail_line, $span, $bind, 
         $mail_line(lang('Phone'), array($span('+90 555 000 00 00', '', lang('Phone'), $bind('phone')))),
         $mail_line(lang('Contact by'), array($span($estimate_contact, '', lang('Contact by'), $bind('contact_method')))),
         $mail_line(lang('About the job'), array($span($estimate_details, '', lang('About the job'), $bind('details')))),
+        $mail_line(lang('Photos'), array($span('balcony-door.jpg', '', lang('Value'), $bind('photos__file_name')))),
     ), lang('Customer'));
 };
 // The form detail settings of an e-mail page's widget (any reader: the
@@ -397,8 +398,10 @@ $estimate_widgets = array(
                                         $detail(lang('Photos'), 'text-break', lang('Photos'), array(
                                             $span('balcony-door.jpg', 'pg-field-value d-none', lang('Value'), $bind('photos')),
                                             $link('balcony-door.jpg', '#', 'link-body-emphasis', array(), array('target' => '_blank', 'rel' => 'noopener',
-                                                '_bindings' => array('href' => 'photos', 'text' => 'photos'))),
+                                                '_bindings' => array('href' => 'photos', 'text' => 'photos__file_name'))),
                                         ), true),
+                                        $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                                        $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                                         $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
                                     )),
                                 )),

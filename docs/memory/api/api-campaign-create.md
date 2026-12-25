@@ -11,7 +11,7 @@ module: email_campaign_create
 - The checks are the screen's `pg_email_campaign_field_errors()` (subject, from address, reply-to). On top of those, the API refuses with 422 a group id that does not exist or that a role-3 owner was not given; the screen silently passes over such a group.
 
 ## What does a call do?
-- POST /campaigns writes a manual, plain-text campaign kept `paused` (a draft). Nothing is sent. `api_dry_run_stop()` sits before the pick, because the pick may create a contact. A pick that finds no address is a 422 after the rehearsal point.
+- POST /campaigns writes a manual, plain-text campaign kept `paused` (a draft). Nothing is sent. `api_dry_run_stop()` sits before the pick, because the pick may create a contact. A dry run counts instead (`pg_email_campaign_recipient_count()`, writes nothing): `detail.recipients` {total, estimate}, and the call's own 422 when no address is found.
 - POST /campaigns/{id}/schedule moves a paused campaign to `ready` with `send_at` (empty means as soon as the job runs). Any other status is 409 `campaign_not_paused`. The job or Send now does the sending, and `campaign.sent` follows when the campaign completes (`api-sms-campaigns.md`).
 
 ## Why no HTML campaign over the API?

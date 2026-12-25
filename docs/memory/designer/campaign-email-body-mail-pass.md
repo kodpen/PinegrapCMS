@@ -15,7 +15,7 @@ module: mail_pass, mail_html
 
 ## What does the outgoing mode keep?
 - `pg_mail_html_clean_outgoing($html)` cleans HTML pasted as a campaign's body with the incoming lists (`pg_mail_html_elements()`): no scripts, forms, frames, event attributes, `javascript:` links, `@import` or `@font-face`.
-- Unlike incoming it answers a whole document (viewport meta, the sheet with its `@media` rules in the head, the body's look on `<body>`), keeps an https picture's `src` in place and https `url()` in styles, and keeps a link that is one merge field (`^^name^^`).
+- Unlike incoming it answers a whole document (viewport meta, the sheet with its `@media` rules in the head, the body's look on `<body>`), keeps an https picture's `src` in place and https `url()` in styles, and keeps a link that is one merge field (`^^name^^`) and a link or picture by its path on the site (`/shop`, `pg_mail_html_site_path()`), which `pg_email_campaign_prepare_html_body()` makes whole.
 - Plain http pictures, Content-ID pictures and `data:` urls in CSS are left out. Over `pg_mail_html_max_bytes()` (1 MB) before or after, or nothing to read left: ''.
 - The incoming mode is unchanged: both share `pg_mail_html_read()`, the mode passed down to the CSS, link and picture checks.
 

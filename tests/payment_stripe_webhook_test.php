@@ -249,9 +249,54 @@ function test_payment_stripe_webhook_refund_and_dispute_alert_without_changing_t
 	$outcome = pg_payment_notify_outcome('stripe', $dispute, array('id' => '438', 'status' => 'shipped', 'transaction_id' => 'pi_3Abc'));
 	pg_assert_same(200, $outcome['http']);
 	pg_assert_contains('dispute', $outcome['log'][0]);
+	pg_assert_contains('do not refund this payment meanwhile', $outcome['alert'], 'what to do, and what not to');
 	pg_assert_contains('fraudulent', $outcome['log'][0]);
 	pg_assert_contains('order #438', $outcome['log'][0]);
 	pg_assert_same($outcome['log'][0], $outcome['alert']);
+}
+
+// Every screen names an order by its number; the row id beside it can be
+// another order's number.
+function test_payment_stripe_webhook_alert_names_the_order_number()
+{
+	$dispute = payment_stripe_webhook_test_dispute('dp_1');
+	$order = array('id' => '561', 'order_number' => '1535', 'status' => 'complete', 'transaction_id' => 'pi_3Abc');
+	$outcome = pg_payment_notify_outcome('stripe', $dispute, $order);
+
+	pg_assert_contains('order #1535', $outcome['alert']);
+	pg_assert_true(strpos($outcome['alert'], '#561') === false, 'not the row id');
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/payments/callback.php');
+	pg_assert_contains('$columns = "id, order_number, ', $source, 'the number is read with the order');
+}
+
+function payment_stripe_webhook_test_dispute($id)
+{
+	return payment_stripe_webhook_test_notify(payment_stripe_webhook_test_event('charge.dispute.created', array(
+		'id'             => $id,
+		'object'         => 'dispute',
+		'payment_intent' => 'pi_3Abc',
+		'amount'         => 4714,
+		'currency'       => 'try',
+		'reason'         => 'fraudulent',
+	)));
+}
+
+// A dispute has a last day to answer it: an alert the order had earlier that
+// day does not hold it back, and the same dispute sent twice is told once.
+function test_payment_stripe_webhook_dispute_is_told_beside_another_alert()
+{
+	$order = array('id' => '561', 'order_number' => '1535', 'status' => 'complete', 'transaction_id' => 'pi_3Abc', 'refunded_amount' => '0');
+	$subject = function ($answer) use ($order) {
+		return pg_payment_notify_alert_subject(pg_payment_notify_outcome('stripe', $answer, $order), $answer, $order);
+	};
+	$refund = payment_stripe_webhook_test_notify(payment_stripe_webhook_test_event('charge.refunded', array(
+		'id' => 'ch_1', 'object' => 'charge', 'payment_intent' => 'pi_3Abc', 'amount' => 4714, 'amount_refunded' => 500, 'currency' => 'try')));
+
+	pg_assert_same(pg_payment_alert_subject(561), $subject($refund), 'a refund: once per order a day, as before');
+	pg_assert_same($subject(payment_stripe_webhook_test_dispute('dp_1')), $subject(payment_stripe_webhook_test_dispute('dp_1')), 'sent twice, told once');
+	pg_assert_true($subject(payment_stripe_webhook_test_dispute('dp_1')) !== $subject($refund), 'beside the refund\'s alert');
+	pg_assert_true($subject(payment_stripe_webhook_test_dispute('dp_1')) !== $subject(payment_stripe_webhook_test_dispute('dp_2')), 'each dispute');
 }
 
 // An order the classic Stripe code took keeps its charge (ch_...), which has

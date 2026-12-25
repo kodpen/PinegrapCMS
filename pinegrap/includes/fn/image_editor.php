@@ -23,6 +23,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 // The labels and actions of the 3D drawings part.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_layer.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_things.php');
 
 /**
  * The parts of the editor that keep their own labels: the core, then each

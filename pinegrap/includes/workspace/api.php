@@ -690,12 +690,13 @@ function ws_api_routes()
             'returns'     => 'WorkspaceTask',
             'status'      => 201,
             'summary'     => 'Remind me about this customer',
-            'description' => 'The customer card\'s Remind me button: a follow-up task for the owner of the application, on the channel, tagged with the record the channel is about, due on the day sent (at the time sent, or the day\'s reminder time) and reminded then. For anybody who may write in the channel (403 otherwise); a channel about no customer is refused with 422. Left empty, the title names the channel, never the customer. The answer is the task.',
+            'description' => 'The customer card\'s Remind me button: a follow-up task for the owner of the application, on the channel, tagged with the record the channel is about, due on the day sent (at the time sent, or the day\'s reminder time) and reminded then. For anybody who may write in the channel (403 otherwise); a channel about no customer is refused with 422. Left empty, the title names the channel, never the customer. A day the owner is away on is refused with 422 naming due_date until force is sent. The answer is the task.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'due_date', 'in' => 'body', 'type' => 'string', 'max_length' => 10, 'required' => true, 'description' => 'YYYY-MM-DD, the day to be reminded.'),
                 array('name' => 'due_time', 'in' => 'body', 'type' => 'string', 'max_length' => 5, 'description' => 'HH:MM; left out, the day\'s reminder time.'),
                 array('name' => 'title', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'The task\'s title; empty names the channel.'),
+                array('name' => 'force', 'in' => 'body', 'type' => 'bool', 'description' => 'Open it even though the owner is away on that day. Refused unless the owner may override the board.'),
             ),
         ),
 

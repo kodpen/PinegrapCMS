@@ -452,6 +452,10 @@ function ws_assist_record_rows($lines, $items, $total, $context, $sees)
         // A record the job never took (a refused one) is named by its kind.
         $types = function_exists('ws_change_types') ? ws_change_types() : array();
 
+        if (($title === '') && isset($types[$type]) && !ws_change_decision_numbered($type)) {
+            return (string) $types[$type]['label'];
+        }
+
         return ($title !== '') ? $title : (isset($types[$type]) ? (string) $types[$type]['label'] . ' ' : '') . '#' . $id;
     };
     $context['place'] = function ($item) use ($items, $total, $list) {

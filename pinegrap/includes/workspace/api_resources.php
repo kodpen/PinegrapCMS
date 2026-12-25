@@ -840,6 +840,13 @@ function ws_api_channel_customer_followup($params)
     // Every check of the follow-up and of the task, before the dry run.
     $checked = ws_customer_followup_open($viewer, $channel, $params, true);
 
+    // The owner is away that day: said until force is sent, and to an owner
+    // who may not hand it over so whatever is sent. The route names no
+    // person, so the day is the field.
+    if (($checked['away'] !== '') && (!$checked['ok'] || empty($params['force']))) {
+        api_fail_validation($checked['away'], 'due_date');
+    }
+
     if (!$checked['ok']) {
         api_fail_validation($checked['error'], ((string) $checked['field'] !== '') ? (string) $checked['field'] : null);
     }
@@ -6464,15 +6471,7 @@ function ws_api_task_check($viewer, $after, $people, $force)
     $check = ws_task_handover($viewer, $after, $people);
 
     if ($check['hard'] && (!$force || ($check['refusal'] !== ''))) {
-        $messages = array();
-
-        foreach ($check['items'] as $item) {
-            if ($item['level'] === 'hard') {
-                $messages[] = $item['message'];
-            }
-        }
-
-        api_fail_validation(implode(' ', $messages), 'assignees');
+        api_fail_validation(ws_task_handover_away($check), 'assignees');
     }
 
     $warnings = array();
@@ -7847,11 +7846,13 @@ function ws_api_change_record_present($row, $entry)
     // A record deleted by the change is gone: no tag points at it any more.
     // A note has no tag at all.
     $tagged = ($id > 0) && ((string) $types[$type]['tag'] !== '') && !(($entry['action'] === 'delete') && ($row['status'] === 'applied'));
+    // The number of an e-mail conversation goes with what the card shows.
+    $told = ($id > 0) && (empty($entry['hidden']) || ws_change_decision_numbered($type));
 
     return array(
         'type'       => $type,
         'type_label' => (string) $entry['type_label'],
-        'id'         => ($id > 0) ? $id : null,
+        'id'         => $told ? $id : null,
         'tag'        => $tagged ? '<#' . $types[$type]['tag'] . ':' . $id . '>' : null,
         'name'       => (string) $entry['record_label'],
     );

@@ -117,6 +117,8 @@ function ws_api_board_import_run_schema()
         'failed'     => 'integer',
         'comments'   => 'integer',
         'text'       => 'string?',
+        'away'       => 'integer',
+        'clashes_url' => 'string?',
     );
 }
 
@@ -509,7 +511,9 @@ function ws_api_board_import_run_present($id, $progress, $done, $finished)
         'tasks'      => (int) $progress['tasks'],
         'failed'     => (int) $progress['failed'],
         'comments'   => (int) $progress['comments'],
-        'text'       => is_array($finished) ? (string) $finished['text'] : null,
+        'text'       => is_array($finished) ? trim((string) $finished['text'] . ((($finished['away_text'] ?? '') !== '') ? '. ' . $finished['away_text'] : '')) : null,
+        'away'       => is_array($finished) ? (int) ($finished['away'] ?? 0) : 0,
+        'clashes_url' => (is_array($finished) && (($finished['away_url'] ?? '') !== '')) ? URL_SCHEME . HOSTNAME_SETTING . $finished['away_url'] : null,
     );
 }
 

@@ -38,6 +38,8 @@ $commerce_parts = array();
 // ── Enable Commerce ──
 // The module's switch stands above the rows, with its line while the store
 // is off: the rows' settings are kept but nothing on the site uses them.
+// What goes on without the shop is said under it.
+$commerce_goes_on = pg_shop_switch_goes_on_sentence(pg_shop_switch_goes_on(), $commerce_on);
 $commerce_head = '
     <div class="d-flex flex-column gap-3 mb-5">
         <div class="d-flex align-items-center gap-5">
@@ -45,7 +47,8 @@ $commerce_head = '
             <label class="pg-text-2" for="ecommerce">' . lang('Enable Commerce') . '</label>
         </div>' . ($commerce_on ? '
         <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="ecommerce_help">' . lang('Switched off, nothing can be bought: the cart and checkout pages stay empty, and product addresses answer "not found" to visitors and search engines until it is on again. Products and orders are kept.') . '</p>' : '
-        <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="ecommerce_help">' . lang('The store is off. These settings are kept but nothing on the site uses them until Commerce is enabled.') . '</p>') . '
+        <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="ecommerce_help">' . lang('The store is off. These settings are kept but nothing on the site uses them until Commerce is enabled.') . '</p>') . (($commerce_goes_on !== '') ? '
+        <p class="pg-field-help pg-text-meta ' . ($commerce_on ? 'fg-secondary' : 'fg-warning') . ' mb-0" id="ecommerce_goes_on">' . $commerce_goes_on . '</p>' : '') . '
     </div>';
 
 // What the checkout needs from other screens: an address takes its tax from a
@@ -554,6 +557,14 @@ if ($ecommerce_offline_payment == 1) {
     $commerce_methods[] = array(lang('Offline payments'), true);
 }
 
+// The checkout pages that offer offline payment on every order, named under
+// "Only on specific orders" while that box is on.
+$commerce_offline_pages = array();
+
+foreach (pg_offline_payment_always_pages() as $commerce_offline_page) {
+    $commerce_offline_pages[] = array('page_name' => $commerce_offline_page['page_name'], 'url' => pg_page_edit_url_by_id($commerce_offline_page['page_id']));
+}
+
 $commerce_parts['payments'] = array('html' => '
     <div id="pgset-payments" class="pg-set-card">
         <div class="card">
@@ -637,7 +648,9 @@ $commerce_parts['payments'] = array('html' => '
                     </div>' . pg_payment_method_connection_html('paypal_express', $ecommerce_method_connection_stored)
                     . pg_payment_settings_redirect_rows()
                     . pg_commerce_settings_group_switch('ecommerce_offline_payment', $ecommerce_offline_payment_checked !== '', lang('Offline payments'))
-                    . pg_commerce_settings_switch('ecommerce_offline_payment_only_specific_orders', $ecommerce_offline_payment_only_specific_orders_checked !== '', lang('Only on specific orders')) . '
+                    . pg_commerce_settings_switch('ecommerce_offline_payment_only_specific_orders', $ecommerce_offline_payment_only_specific_orders_checked !== '', lang('Only on specific orders'), '',
+                        $commerce_offline_pages ? ' data-pg-commerce-shows="ecommerce_offline_payment_always_note"' : '',
+                        pg_offline_payment_always_note_html($commerce_offline_pages, $ecommerce_offline_payment_only_specific_orders_checked !== '')) . '
                     <div class="pg-f-xs">
                         <label class="form-label" for="ecommerce_offline_payment_cancel_days">' . lang('Cancel unpaid bank transfer orders after') . '</label>
                         <label class="form-control form-adorn form-adorn-end">

@@ -478,6 +478,8 @@ $booking_widgets = array(
                                         $detail(lang('Room choice'), '', lang('Room choice'), $bound($sample_room, 'room')),
                                         $detail(lang('Deal name'), '', lang('Deal name'), $bound($sample_deal, 'deal')),
                                         $detail(lang('Traveller'), '', lang('Traveller'), $traveller_name(), true),
+                                        $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                                        $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                                         $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
                                     )),
                                 )),

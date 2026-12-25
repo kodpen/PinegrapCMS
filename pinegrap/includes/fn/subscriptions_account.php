@@ -626,7 +626,7 @@ function pg_subscription_customer_view_html($view)
     foreach ($view as $s) {
         $html .= '<div class="list-group-item">'
             . '<div class="d-flex flex-wrap justify-content-between align-items-center gap-2">'
-            . '<span class="fw-semibold">' . h($s['product']) . '</span>'
+            . '<span class="fw-semibold text-break">' . h($s['product']) . '</span>'
             . '<span>' . h($s['amount']) . '</span>'
             . '</div>'
             . '<div class="small text-body-secondary">'

@@ -5,9 +5,10 @@ description: Single record of submitted-form system fields (get_standard_fields_
 
 ## Where are a submitted form's system fields defined?
 - One place: `get_standard_fields_for_view()` (`includes/fn/forms.php`). Classic Form List View / Form Item View resolve `^^reference_code^^`, `^^submitted_date_and_time^^`, `^^submitter^^`, `^^number_of_comments^^`, `^^newest_comment^^` ... against it; system widgets resolve the same record via `pg_sw_standard_fields()`.
-- **Never open a second namespace.** A `__xxx` copy was once invented; the default template ended up bound to a nonexistent `__subject` and another widget's `__submitted_at`, both silently empty on the frontend.
+- **Never open a second namespace.** A `__xxx` copy once left the default template with a nonexistent `__subject` and another widget's `__submitted_at`, both silently blank.
 - Four names with no counterpart in the record are defined in `pg_sw_standard_fields()`: `form_item_view` (detail link, classic screens' own token), `submitted_form_id`, `submitter_user_id`, `submitter_name`.
-- New system field: check `get_standard_fields_for_view()` first (if present it arrives automatically); otherwise add it next to those four with a justification.
+- A list names the file of a shown message only.
+- New system field: check `get_standard_fields_for_view()` first (if there it comes by itself); otherwise add it next to those four with a justification.
 - **my_account**'s submission loop carries the same names, so a row design moves across three widgets.
 
 ## Which field is the author's name on a public page?
@@ -28,7 +29,7 @@ description: Single record of submitted-form system fields (get_standard_fields_
 
 ## How does the date format suffix work?
 - `^^submitted_date_and_time^^%%d.m.Y%%` and `%%relative%%` work as in classic screens.
-- The format lives in the node's `props._bindFormats[<prop>]`, not in the token; `_apply_bindings()` (`includes/fn/designer.php`) appends it when producing the token and passes only characters `date()` reads.
+- The format lives in the node's `props._bindFormats[<prop>]`, not in the token; `_apply_bindings()` (`includes/fn/designer.php`) appends it producing the token and passes only characters `date()` reads.
 - Designer: selecting a date field opens a format box under the Bind Data row (`_sdBindFormatRow()`, `SW_DATE_FIELD_TOKENS`).
 
 ## What does the sort setting use?

@@ -11,7 +11,7 @@ description: Rules an addition to the JSON-LD or the ?rss=true feeds keeps, what
 - Architect (2026-12-01): set when the JSON-LD and the feeds of site, record, product and list pages were measured on a sandbox and filled in; that work landed as #12825 to #12989.
 
 ## What is not built?
-- `sameAs`, address and phone on the `Organization`: no setting holds them for publishing.
+- `sameAs` and address on the `Organization`. Its `telephone` is written (`organization-phone.md`).
 - `FAQPage`; product variants as `ProductGroup`; a feed per language beyond what the language pass already serves.
 - Each is left out, not a fault: building one is a new question for the architect.
 

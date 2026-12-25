@@ -144,6 +144,17 @@ if ($action === 'revoke_device') {
     go($back_or(pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY)));
 }
 
+// The link that proves the account's address (includes/fn/confirm_address.php),
+// mailed to the stored address. The page comes back at the button, which
+// says the same whether or not a mail went.
+if ($action === 'confirm_address') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/confirm_address.php');
+
+    $confirm_place = (isset($_POST['place']) && in_array($_POST['place'], array('address', 'requests', 'privacy'), true)) ? $_POST['place'] : 'address';
+    pg_confirm_address_request($user_id, $confirm_place);
+    go(strtok($back_or(pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY)), '#') . '#pg-confirm-address-' . $confirm_place);
+}
+
 // Two-step verification (includes/fn/mfa.php). Each action returns to the
 // profile page, which is where pg_account_security_section() prints the
 // controls; a refused code is reported through that page's form messages.

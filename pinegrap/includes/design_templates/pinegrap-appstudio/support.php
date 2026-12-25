@@ -611,6 +611,7 @@ $support_widgets = array(
                                             $link('screenshot.png', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                                                 '_bindings' => array('href' => 'attachment', 'text' => 'attachment__file_name'))),
                                         ), true),
+                                        $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
                                         $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
                                     )),
                                 )),
@@ -645,6 +646,7 @@ $support_widgets = array(
             $mail_box(array(
                 $mail_line(lang('Sent by'), $person_name()),
                 $mail_line(lang('Email'), array($span('jane.cooper@example.com', '', lang('Email'), $bind('email')))),
+                $mail_line(lang('Screenshot or file'), array($span('screenshot.png', '', lang('Value'), $bind('attachment__file_name')))),
                 $mail_line(lang('What happened?'), array($span($sample_ticket_message, '', lang('Text'), $bind('message')))),
             ), lang('User')),
             $mail_button(lang('Open the request'), '{{page:support_view}}?r=^^reference_code^^'),

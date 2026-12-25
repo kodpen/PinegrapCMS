@@ -248,7 +248,8 @@ function pg_dashboard_v2_queue_counts($user)
                 'unread'           => '0',
                 'payment'          => 'any',
                 'answered'         => 'no',
-                'recent'           => '1'), $now - 86400, $now),
+                'recent'           => '1',
+                'sender'           => 'any'), $now - 86400, $now),
         );
         $counts['older_forms'] = pg_older_forms_line($user, $now);
     }

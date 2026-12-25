@@ -215,11 +215,12 @@ $bound = function ($sample, $field) use ($bind) {
 };
 
 // The sender's lines of a staff e-mail.
-$mail_sender = function ($notes_sample) use ($mail_box, $mail_line, $span, $bind, $visitor_name) {
+$mail_sender = function ($notes_sample) use ($mail_box, $mail_line, $span, $bind, $visitor_name, $contact_choices) {
     return $mail_box(array(
         $mail_line(lang('Name'), $visitor_name()),
         $mail_line(lang('Email'), array($span('jane.cooper@example.com', '', lang('Email'), $bind('email')))),
         $mail_line(lang('Phone'), array($span('+90 555 000 00 00', '', lang('Phone'), $bind('phone')))),
+        $mail_line(lang('Reply by'), array($span($contact_choices[0][1], '', lang('Reply by'), $bind('reply_by')))),
         $mail_line(lang('Notes'), array($span($notes_sample, '', lang('Notes'), $bind('notes')))),
     ), lang('Sender'));
 };
@@ -553,10 +554,12 @@ $hire_pages[] = array_merge($mail_settings, array(
 // ── Widgets ─────────────────────────────────────────────────────────────
 
 // The enquiry's space, event, guests and timing, for its e-mails.
-$mail_hire = function () use ($mail_box, $mail_line, $span, $bind, $sample_space, $sample_hire_event, $sample_guests, $sample_hire_timing) {
+$mail_hire = function () use ($mail_box, $mail_line, $span, $bind, $sample_space, $sample_hire_event, $sample_guests, $sample_hire_timing, $sample_hire_kind) {
     return $mail_box(array(
         $mail_line(lang('Space for hire'), array($span($sample_space, '', lang('Space for hire'), $bind('space')))),
         $mail_line(lang('Event'), array($span($sample_hire_event, '', lang('Event'), $bind('event_name')))),
+        $mail_line(lang('Kind of event'), array($span($sample_hire_kind, '', lang('Kind of event'), $bind('kind')))),
+        $mail_line(lang('Company or organisation'), array($span(lang('Sample Company'), '', lang('Company or organisation'), $bind('company')))),
         $mail_line(lang('Date'), array($span(lang('Date'), '', lang('Date'), $bind('event_date')))),
         $mail_line(lang('Timing'), array($span($sample_hire_timing, '', lang('Timing'), $bind('timing')))),
         $mail_line(lang('Guests'), array($span($sample_guests, '', lang('Guests'), $bind('guests')))),
@@ -628,6 +631,9 @@ $hire_widgets = array(
                 $detail(lang('Guests'), '', lang('Guests'), $bound($sample_guests, 'guests')),
                 $detail(lang('Reply by'), '', lang('Reply by'), $bound($contact_choices[0][1], 'reply_by')),
                 $detail(lang('Name'), '', lang('Name'), $visitor_name(), true),
+                $detail(lang('Company or organisation'), '', lang('Company or organisation'), $bound(lang('Sample Company'), 'company')),
+                $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),
             $sample_hire_notes,

@@ -1021,6 +1021,12 @@ function pg_submitted_form_list_filter($user)
             $state, pg_submitted_form_list_none_waits($state), time(), pg_form_content_context()));
     }
 
+    // What visitors sent, a filter only the dashboard's greeting sets.
+    if (pg_submitted_form_list_value($state, 'sender') === 'visitors') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_visitor.php');
+        $conditions[] = pg_form_visitor_sql();
+    }
+
     $access = pg_submitted_form_list_access($user);
 
     if ($access['sql'] !== '') {

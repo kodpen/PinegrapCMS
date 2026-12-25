@@ -792,7 +792,7 @@ function pg_connections_registry()
         // Connections (includes/fn/ai_connections.php).
         'pinegrap_ai' => array('name' => 'Pinegrap AI', 'group' => 'ai', 'place' => '#settings/workspace_assistants/pgset-ws-ai', 'uses' => 'Writing help and translation on the licence key',
             'state' => array('kind' => 'reader', 'function' => 'ws_ai_ready')),
-        'drawing_3d' => array('name' => '3D drawings', 'group' => 'ai', 'place' => 'connections.php', 'found_at' => '#settings/workspace_assistants/pgset-ws-ai', 'uses' => '3D drawings made in the Artifact Canvas and by the assistants',
+        'drawing_3d' => array('name' => '3D drawings', 'group' => 'ai', 'place' => 'connections.php', 'uses' => '3D drawings in the Artifact Canvas',
             'state' => array('kind' => 'reader', 'function' => 'pg_drawing_3d_offered')),
         'claude' => array('name' => 'Claude', 'group' => 'ai', 'place' => 'connections.php', 'found_at' => '#settings/workspace_assistants/pgset-ws-claude', 'uses' => 'Claude in the channels, through a routine',
             'state' => array('kind' => 'reader', 'function' => 'ws_claude_ready')),

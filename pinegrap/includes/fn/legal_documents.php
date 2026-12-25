@@ -1174,7 +1174,7 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
     $today = date('Y-m-d');
 
     // A line saved for later is no part of the order.
-    foreach ((array) db_items(
+    $items = (array) db_items(
         "SELECT
             order_items.id,
             order_items.product_name,
@@ -1183,6 +1183,7 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
             order_items.price,
             order_items.tax_total,
             order_items.recurring_start_date,
+            order_items.product_id,
             products.recurring,
             products.selection_type,
             products.start" . (pg_schema_has('order_items', 'tax_rate') ? ",
@@ -1191,10 +1192,17 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE order_items.order_id = '" . $order_id . "'" . pg_order_item_active_sql() . "
         ORDER BY order_items.id"
-    ) as $item) {
+    );
+
+    // The buyer agrees to the day a pre-order ships from. The documents are
+    // made before the order's lines take stock, so its product still says it.
+    $preorders = pg_preorder_labels(array_column($items, 'product_id'), false);
+
+    foreach ($items as $item) {
         $quantity = (int) $item['quantity'];
         $lines[(int) $item['id']] = array(
-            'name'       => pg_legal_document_item_name($item['short_description'], $item['product_name']),
+            'name'       => pg_legal_document_item_name($item['short_description'], $item['product_name'])
+                . pg_preorder_list_text($preorders[(int) $item['product_id']] ?? ''),
             'quantity'   => $quantity,
             'unit_price' => (int) round($item['price']),
             'line_total' => (int) round($item['price'] * $quantity),
@@ -1736,12 +1744,12 @@ table { width: 100%; border-collapse: collapse; margin: .5rem 0 1rem; }
 th, td { padding: .35rem .5rem; border-bottom: 1px solid #dee2e6; vertical-align: top; }
 th { font-weight: 600; }
 .pg-legal-empty, .pg-legal-note { padding: 1rem; border: 1px solid #dee2e6; border-radius: .375rem; }
-.pg-legal-note { margin-top: 2rem; color: #495057; }
+.pg-legal-note { margin-top: 2rem; color: #495057; overflow-wrap: anywhere; }
 @media print { body { padding: 0; } }
 </style>
 </head>
 <body>
-<main dir="auto">' . $body . ((trim((string) $note) !== '') ? '<p class="pg-legal-note">' . h((string) $note) . '</p>' : '') . '</main>
+<main dir="auto">' . $body . ((trim((string) $note) !== '') ? '<p class="pg-legal-note">' . nl2br(h((string) $note)) . '</p>' : '') . '</main>
 </body>
 </html>';
 }
@@ -1801,6 +1809,32 @@ function pg_legal_document_acceptance_note(array $row)
     }
 
     return lang(array('string' => 'Accepted by the customer on {var:1}.', 'vars' => array(pg_legal_document_time_text($accepted))));
+}
+
+/**
+ * The acceptance note as the store's staff read it: with the address and the
+ * browser the document was accepted from, which is what the shop shows when a
+ * buyer says they never ordered. The buyer's own page and e-mail carry the
+ * note alone.
+ *
+ * @param array $row  order_documents row
+ * @return string
+ */
+function pg_legal_document_acceptance_proof(array $row)
+{
+    $parts = array(pg_legal_document_acceptance_note($row));
+
+    if ((int) ($row['accepted_at'] ?? 0) > 0) {
+        foreach (array('ip' => lang('IP Address'), 'user_agent' => lang('Browser')) as $name => $label) {
+            $value = trim((string) ($row[$name] ?? ''));
+
+            if ($value !== '') {
+                $parts[] = $label . ': ' . $value;
+            }
+        }
+    }
+
+    return implode("\n", $parts);
 }
 
 /**
@@ -2076,7 +2110,7 @@ function pg_legal_documents_panel_card($order_id)
 
         $rows .= '<div class="row">
                         <span class="col fg-secondary"><a class="pg-link-secondary" href="' . h(pg_legal_document_copy_url($order_id, $type)) . '" target="_blank" rel="noopener">' . h($types[$type]) . '</a>:</span>
-                        <span class="col text-end" title="' . h((string) $row['ip']) . '">' . $status . '</span>
+                        <span class="col text-end">' . $status . ((($accepted > 0) && (trim((string) $row['ip']) !== '')) ? '<span class="d-block small fg-secondary">' . h((string) $row['ip']) . '</span>' : '') . '</span>
                     </div>';
     }
 

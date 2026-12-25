@@ -13,7 +13,7 @@ description: Designable welcome and password reset e-mails: Account E-mail widge
 - The page must exist, not binned or a draft (`pg_account_email_page_usable()`). Welcome: else none (chosen page gone = activity line). Reset: built-in text.
 
 ## What does the Account E-mail widget draw?
-- Tokens `__site_name`, `__user_name`, `__user_first_name`, `__user_email`, `__username`, `__login_url`, `__my_account_url`, `__set_password_url` (reset); flags `is_welcome`, `is_password_reset`.
+- Tokens `__site_name`, `__user_name`, `__user_first_name`, `__user_email`, `__username`, `__login_url`, `__my_account_url`, `__set_password_url` (reset), `__confirm_address_url` (welcome, `core/confirm-my-address.md`); flags `is_welcome`, `is_password_reset`, `can_confirm_address`.
 - Filled only when `pg_sw_render_context()` has `email` and `account_email` (`kind`, `user_id`, `set_password_url`); elsewhere tokens are '' and bound links drop; editor preview: samples. Links on `HOSTNAME_SETTING`.
 - Name in an element of its own: `pg_tr_render_db_html()` matches whole texts. Inline styles (clients drop stylesheets); colour fallback inside `var(--x,#hex)`: a client reading var() but blocking the CSS link drops a separate fallback.
 
@@ -25,7 +25,7 @@ description: Designable welcome and password reset e-mails: Account E-mail widge
 - Rule `pg_email_address_matches()` (`authentication.php`; reset wraps it); social sign-in uses it too ([[social-sign-in-address-match]]).
 
 ## Does the designed reset e-mail tell which addresses have accounts?
-- No added timing gap: `forgot_password.php` resolves the setting before the lookup; the unknown answer draws the page unsent (`pg_account_email_reset_unsent()`); the widget looks up its links even with no member (most of the render). Sandbox: known 49-52 ms / unknown 44-46 (before: 50-63 / 15-17); ~5 ms is the token write and send, as on the legacy screen.
+- No added timing gap: `forgot_password.php` resolves the setting before the lookup; the unknown answer draws the page unsent (`pg_account_email_reset_unsent()`); the widget looks up its links even with no member (most of the render). Sandbox: 49-52 ms / 44-46.
 
 ## How is the reset link kept out of logs?
 - `'secret' => true` on both reset sends: `pg_mail_failure_body_shown()` keeps the body out of the failure log and notice.
