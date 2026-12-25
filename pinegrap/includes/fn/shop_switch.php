@@ -39,9 +39,11 @@ function pg_shop_off($on = null)
  * Whether a part of the shop is open: always while the shop is on; while it
  * is off, what it still owes stays open as long as the part holds a record.
  * Every screen, job and endpoint of such a part asks here instead of the
- * switch, after the person's rights. A part is asked once a request.
+ * switch, after the person's rights. A part is asked once a request. The
+ * counter sale (counter) is open while the shop or the ERP is on.
  *
- * @param string    $part orders, returns, subscriptions, parcels or credit
+ * @param string    $part orders, returns, subscriptions, parcels, credit or
+ *                        counter
  * @param bool|null $on   null reads the site's switch
  * @return bool
  */

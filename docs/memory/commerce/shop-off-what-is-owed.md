@@ -11,6 +11,7 @@ module: shop_switch
 - `subscriptions`: the Subscriptions screen and the My Account section.
 - `parcels`: the tracking job and the carrier webhook.
 - `credit`: the store credit balance in My Account.
+- `counter` holds nothing: the counter sale (Create Order, Add Order on All Orders, Add Local Order on the ERP dashboard) is open while Commerce or the ERP is on, as the till belongs to both (architect, 2026-12-25). `POST /orders` follows Commerce alone.
 - A closed part answers as before: "E-commerce is not enabled on this site.", the webhook 403, no menu row, no query beyond the one.
 - The main menu's Orders row shows the open parts alone (`pg_shop_owed_menu_row()`): All Orders with the count to ship, Returns, Pick waves, Pack, Subscriptions. The panel's search box finds orders, no product or offer.
 - The API: `orders:read` and `orders:write` stay in force with `orders`, `customers:addresses` with `subscriptions` (`api_scope_shop_open()`). Under `orders:write` only the writes named in `pg_shop_owed_writes()` run; `POST /orders` and the cart quotes answer 503 and are no MCP tool (`api_route_shop_shut()`). A new write route is sorted there; `tests/shop_owed_test.php` counts them.
@@ -23,7 +24,7 @@ module: shop_switch
 - A return settled a minute ago stays readable, so the screen does not close under the person who settled it, and the refund can still be shown to the customer. A shop that never sold has no row anywhere and sees no change.
 
 ## What stays closed?
-- Selling: carts, Reorder, Retrieve, Create Order's API route, cart quotes, points turned into store credit (`convert_reward_points.php`), referrals.
+- Selling: carts, Reorder, Retrieve, `POST /orders`, cart quotes, points turned into store credit (`convert_reward_points.php`), referrals.
 - The customer's own cancellation of an order (`cancel_order.php`); staff can cancel.
 - Automatic shipping labels, the delivery tower (Delivery problems) and the Workspace's order cards and store changes.
 

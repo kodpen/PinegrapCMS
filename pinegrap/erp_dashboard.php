@@ -443,7 +443,7 @@ echo pg_page_shell(array(
     // A counter sale is where most of the ERP's invoices start, so the screen
     // that opens it sits at the head of the dashboard - for an operator who
     // may use it (validate_ecommerce_access), while the shop is on.
-    . ((!pg_shop_off() && (((int) $user['role'] < 3) || !empty($user['manage_ecommerce']))) ? '
+    . (((((int) $user['role'] < 3) || !empty($user['manage_ecommerce'])) && pg_shop_part_open('counter')) ? '
     <div class="pg-toolbar" id="button_bar">
         <a class="pg-button pg-button-fill" href="add_order.php"><i class="bi bi-cart-plus" aria-hidden="true"></i>' . lang('Add Local Order') . '</a>
     </div>' : '') . '

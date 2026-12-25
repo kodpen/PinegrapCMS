@@ -24,6 +24,7 @@ $database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
 define('ECOMMERCE', (bool) $site['shop_on']);
+define('ERP_ENABLED', !empty($site['erp_on']) ? 1 : 0);
 define('CALENDARS', true);
 define('FORMS', true);
 define('OUTPUT_PATH', '/');
@@ -77,6 +78,8 @@ foreach (array('orders', 'returns', 'subscriptions', 'parcels', 'credit', 'produ
 }
 
 $asked = count($queries);
+$counter = pg_shop_part_open('counter');
+$counter_asked = count($queries) - $asked;
 $scopes = array();
 
 foreach (array('orders:read', 'orders:write', 'products:read', 'storefront:cart', 'customers:addresses') as $scope) {
@@ -97,6 +100,8 @@ echo json_encode(array(
 	'open'    => $open,
 	'refused' => $refused,
 	'asked'   => $asked,
+	'counter' => $counter,
+	'counter_asked' => $counter_asked,
 	'scopes'  => $scopes,
 	'shut'    => $shut,
 	'read_shut' => api_route_shop_shut(array('id' => 'orders.list', 'scope' => 'orders:read')),

@@ -49,13 +49,18 @@ function pg_shop_owed_sql($part)
 }
 
 /**
- * Whether a part holds a record.
+ * Whether a part holds a record; for the counter, whether the ERP is on.
  *
  * @param string $part
  * @return bool
  */
 function pg_shop_owed_holds($part)
 {
+    // The counter sale holds nothing: it is a till of the ERP too.
+    if ($part === 'counter') {
+        return defined('ERP_ENABLED') && (bool) ERP_ENABLED;
+    }
+
     $sql = pg_shop_owed_sql($part);
 
     return ($sql !== '') && ((int) db_value($sql) > 0);
@@ -145,7 +150,7 @@ function pg_shop_owed_menu_row($target, $link_class)
 function pg_shop_owed_writes($route_id)
 {
     return in_array((string) $route_id, array(
-        'orders.update', 'orders.ship', 'orders.payment.record', 'orders.payment.undo', 'orders.refund.record',
+        'orders.update', 'orders.answers.update', 'orders.ship', 'orders.payment.record', 'orders.payment.undo', 'orders.refund.record',
         'orders.labels.create', 'orders.returns.create', 'returns.update',
     ), true);
 }

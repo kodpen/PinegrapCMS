@@ -20,11 +20,11 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/shop_owed.php');
 
-function shop_owed_test_run($rows, $shop_on = false, $missing = array())
+function shop_owed_test_run($rows, $shop_on = false, $missing = array(), $erp_on = false)
 {
 	$lines = array();
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/shop_owed_run.php') . ' '
-		. escapeshellarg(json_encode(array('shop_on' => $shop_on, 'rows' => (object) $rows, 'missing' => $missing))) . ' 2>&1', $lines);
+		. escapeshellarg(json_encode(array('shop_on' => $shop_on, 'rows' => (object) $rows, 'missing' => $missing, 'erp_on' => $erp_on))) . ' 2>&1', $lines);
 	$said = json_decode(implode("\n", $lines), true);
 	pg_assert_true(is_array($said), implode("\n", $lines));
 
@@ -82,6 +82,27 @@ function test_shop_owed_asks_nothing_while_the_shop_is_on()
 	pg_assert_same(6, count(shop_owed_test_open($said)), 'every part is open');
 	pg_assert_same(0, $said['asked'], 'without a query');
 	pg_assert_same(false, $said['shut']['orders.create'], 'orders are created');
+}
+
+// Create Order and Add Local Order: open while the shop or the ERP is on.
+// POST /orders follows the shop alone.
+function test_shop_owed_counter_by_the_two_switches()
+{
+	foreach (array(array(true, true, true), array(true, false, true), array(false, true, true), array(false, false, false)) as $case) {
+		list($shop_on, $erp_on, $open) = $case;
+		$said = shop_owed_test_run(array('orders' => array('complete')), $shop_on, array(), $erp_on);
+		$name = 'shop ' . ($shop_on ? 'on' : 'off') . ', ERP ' . ($erp_on ? 'on' : 'off');
+
+		pg_assert_same($open, $said['counter'], $name);
+		pg_assert_same(0, $said['counter_asked'], $name . ': no query');
+		pg_assert_same(!$shop_on, $said['shut']['orders.create'], $name . ': POST /orders');
+	}
+
+	pg_assert_contains("if (!pg_shop_part_open('counter') && (\$request !== 'search_products')) {", pg_test_read_source(PG_FUNCTIONS_DIR . '/add_order.php'));
+
+	foreach (array('erp_dashboard', 'view_orders') as $screen) {
+		pg_assert_contains("pg_shop_part_open('counter')", pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen . '.php'), $screen);
+	}
 }
 
 function test_shop_owed_before_the_tables_are_there()
@@ -150,7 +171,7 @@ function test_shop_owed_api_writes_are_all_known()
 
 	sort($sells);
 	pg_assert_same(array('cart_quotes.cancel', 'cart_quotes.create', 'cart_quotes.link', 'orders.create'), $sells);
-	pg_assert_true(count($ids) === 12, 'a new route is sorted here: ' . implode(', ', $ids));
+	pg_assert_true(count($ids) === 13, 'a new route is sorted here: ' . implode(', ', $ids));
 
 	foreach (array('/includes/api/bootstrap.php', '/includes/mcp/tools.php') as $file) {
 		pg_assert_contains('api_require_route($route);', pg_test_read_source(PG_FUNCTIONS_DIR . $file), $file);
