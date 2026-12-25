@@ -3776,7 +3776,11 @@ if (!$_POST) {
         // elsewhere since.
         $ship_mark = pg_order_ship_mark_read($order_id, $ship_to_id);
 
-        if (!is_array($ship_mark) || !$ship_mark['offered']) {
+        // The rest of a pack closed short is marked only from a screen that
+        // showed its box as sent: a second press for the same box, or another
+        // person's, would mail the customer again.
+        if (!is_array($ship_mark) || !$ship_mark['offered']
+            || ($ship_mark['rest'] && !pg_order_ship_mark_seen($ship_mark['items'], $_POST))) {
             $liveform->mark_error('_error', h(lang('This shipment can no longer be marked shipped.')));
             go($back);
         }

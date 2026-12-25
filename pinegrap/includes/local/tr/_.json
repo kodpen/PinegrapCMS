@@ -2501,6 +2501,7 @@
     "{var:1} order(s) were being saved by somebody else at that moment and were skipped": "{var:1} sipariş o anda başkası tarafından kaydediliyordu, atlandı",
     "{var:1} order(s) were cancelled": "{var:1} sipariş iptal edildi",
     "{var:1} order(s) were cancelled and skipped": "{var:1} sipariş iptal edilmiş olduğu için atlandı",
+    "{var:1} order(s) were changed after this list was opened and were skipped: check them and mark them again": "{var:1} sipariş bu liste açıldıktan sonra değiştirildiği için atlandı: siparişleri kontrol edip yeniden işaretleyin",
     "{var:1} order(s) were deleted": "{var:1} sipariş silindi",
     "{var:1} order(s) were exported for parasut.com": "{var:1} sipariş parasut.com için dışa aktarıldı",
     "{var:1} order(s) were exported.": "{var:1} sipariş dışa aktarıldı.",

@@ -111,6 +111,10 @@ if (isset($_POST['cancel_question_order'])) {
     exit;
 }
 
+// The moment the list is read, by the clock orders.last_modified_timestamp is
+// written with: Mark Shipped Selected tells by it what the list did not show.
+$list_read_at = (int) db_value('SELECT UNIX_TIMESTAMP()');
+
 // The last opening ended in an error: its filters are not opened again.
 $_SESSION['software'] = pg_order_page_list_drop_failed($_SESSION['software'] ?? array());
 
@@ -1257,6 +1261,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                     ' . pg_list_tab_field($list_tab) . '
                     <input type="hidden" name="action">
                     <input type="hidden" name="selection">
+                    <input type="hidden" name="list_read_at" value="' . $list_read_at . '" autocomplete="off">
                     ' . (((int) $number_of_results === 0) ? $output_hidden : $output_hidden . pg_list_table_html($list_source, $list_page, lang('View Orders'), '
                                         ' . $output_generate_xlsl_button . '
                                         ' . $output_card_data_button . '

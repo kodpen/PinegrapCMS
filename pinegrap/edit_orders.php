@@ -629,6 +629,7 @@ if (!empty($_POST['orders'])) {
 
         // Mark the selected orders shipped without a tracking number: every
         // address gets today's ship date and its lines are shipped in full,
+        // less what a pack closed short left out (pg_shipping_mark_items()),
         // and the customer gets the shipping e-mail, through update_order(),
         // the order screen's own save. No parcel is
         // recorded, so a marked order still counts as unshipped for the
@@ -644,6 +645,8 @@ if (!empty($_POST['orders'])) {
             // The orders left as they are, by reason, each by its number.
             $bulk_left = array('cancelled' => array(), 'incomplete' => array(), 'no_address' => array(), 'shipped' => array(), 'shipped_in_full' => array(), 'proof' => array(), 'busy' => array(), 'gone' => array(), 'failed' => array());
             $today = date('Y-m-d');
+            // When the list this was pressed on was read; 0 when it does not say.
+            $list_read_at = (int) ($_POST['list_read_at'] ?? 0);
 
             foreach ($_POST['orders'] as $order_id) {
 
@@ -652,7 +655,7 @@ if (!empty($_POST['orders'])) {
                 // Read, written and mailed as one step: the order may be being
                 // marked by somebody else at this moment.
                 $locked = pg_order_ship_mark_lock($order_id);
-                $bulk_order = db_item("SELECT id, order_number, status FROM orders WHERE id = '" . $order_id . "'");
+                $bulk_order = db_item("SELECT id, order_number, status, last_modified_timestamp FROM orders WHERE id = '" . $order_id . "'");
 
                 if (!$locked || !$bulk_order) {
                     if ($locked) {
@@ -672,20 +675,31 @@ if (!empty($_POST['orders'])) {
                 $items = array();
                 $boxes = array();
                 $left = false;
+                $rest = false;
 
-                foreach ($recipients as $recipient) {
-                    $items[$recipient['id']] = pg_pack_items_refunded((array) db_items(
+                foreach ($recipients as $index => $recipient) {
+                    $pack = pg_shipping_sent_pack($recipient['id']);
+                    $recipients[$index]['pack'] = $pack;
+                    $items[$recipient['id']] = pg_shipping_mark_lines((array) db_items(
                         "SELECT id, quantity, shipped_quantity FROM order_items
-                        WHERE ship_to_id = '" . (int) $recipient['id'] . "' AND order_id = '" . $order_id . "'"), $recipient['id']);
+                        WHERE ship_to_id = '" . (int) $recipient['id'] . "' AND order_id = '" . $order_id . "' ORDER BY id"), $recipient['id'], $pack);
                     $boxes[$recipient['id']] = pg_pack_box_refunded($recipient['id'])['units'];
 
                     $left = $left || pg_shipping_bulk_mark_left($items[$recipient['id']]);
+                    $rest = $rest || pg_shipping_mark_rest($items[$recipient['id']], $pack);
                 }
 
                 // A parcel only a carrier label put there told nobody, so it
                 // does not keep the order from being marked.
                 $skip = pg_shipping_bulk_mark_skip((string) $status, count($recipients), pg_order_ship_mark_has_told($order_id), $left);
                 $skip = pg_order_bulk_ship_refunded($skip, $items, $boxes);
+
+                // The rest of a pack closed short is marked only from a list
+                // read after its box was: a list opened before would mail the
+                // customer about the same box again.
+                if (($skip === '') && $rest && ((int) $bulk_order['last_modified_timestamp'] > $list_read_at)) {
+                    $skip = 'changed';
+                }
 
                 if ($skip !== '') {
                     pg_order_ship_mark_unlock($order_id);
