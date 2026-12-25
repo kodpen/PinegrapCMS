@@ -32,6 +32,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // The document and the work list of a talk's answer, whose handlers and
 // schemas the routes below name (api_claude_talk.php).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude_talk.php');
+// The 3D drawings of an open canvas.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude_drawing3d.php');
 // The open screen's fields, read and filled (`fields` of the screen route,
 // `fill` of the answer).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_fill_claude.php');
@@ -49,7 +51,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_fill_claude.php')
  */
 function ws_claude_api_routes()
 {
-    return array(
+    // The 3D drawings of an open canvas: api_claude_drawing3d.php.
+    return array_merge(ws_claude_drawing_api_routes(), array(
 
         array(
             'id'          => 'workspace.claude.requests.list',
@@ -384,7 +387,7 @@ function ws_claude_api_routes()
             'description' => 'For a request asked from the Assistant tab of an open Artifact Canvas (its brief carries the canvas block): the steps are kept for the answer and applied to that open canvas when the answer arrives, each one step the person can undo; nothing is saved until they press Save. Checked before they are kept: a known op with its own fields, colours as #rrggbb, a style the layer\'s kind shows, an svg through the sanitizer, a picture the person may add from Files, a free photo read again from its source (at most six an answer), with the scope of chosen layers only those, at most 20 a call and 60 an answer; one fault, or a call past the answer\'s 60, refuses the whole call (422 on operations). 409 when the request is closed or not of a talk, not_canvas when it was not asked from an open canvas (draw or change a design of the talk with POST /workspace/claude/requests/{id}/canvas).',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-                array('name' => 'operations', 'in' => 'body', 'type' => 'list', 'of' => array('op' => 'string', 'type' => 'string', 'layer' => 'string', 'text' => 'string', 'shape' => 'string', 'x' => 'number', 'y' => 'number', 'w' => 'number', 'h' => 'number', 'x2' => 'number', 'y2' => 'number', 'rot' => 'number', 'size' => 'number', 'font' => 'string', 'weight' => 'number', 'italic' => 'boolean', 'align' => 'string', 'color' => 'string', 'fill' => 'string', 'stroke' => 'number', 'radius' => 'number', 'opacity' => 'number', 'to' => 'string', 'name' => 'string', 'locked' => 'boolean', 'svg' => 'string', 'file_id' => 'integer', 'source' => 'string', 'id' => 'string'), 'max_items' => 20, 'required' => true, 'description' => 'In order: add (type text with text, x, y, w: a box width its lines wrap to and align works in, size, font, weight, color, align, name; type shape with shape rectangle, ellipse or line, x, y, w, h, color: filled, fill #rrggbb or none for an outline, stroke, radius: a rectangle\'s corners; a line with x, y, x2, y2; type svg with svg, a whole <svg> element cleaned as Import cleans it, x, y, w; type image with file_id, a picture of Files the person may add, x, y, w; type photo with source and id, a photo of GET /workspace/claude/requests/{id}/canvas-photos, x, y, w: its credit and alt text are kept, at most six an answer), remove (layer), text (layer, text, color), box (layer, x, y, w, h, rot), style (layer, font, size, weight, italic, align, color, fill, stroke, radius, opacity: what the layer\'s kind shows; an svg or image layer opacity alone), order (layer, to front, back, forward or backward), name (layer, name), lock (layer, locked), size (w, h: the board, 16 to 8000), background (color), scene (name: adds a scene). A layer by its id or name from the canvas block; numbers in the board\'s pixels.'),
+                array('name' => 'operations', 'in' => 'body', 'type' => 'list', 'of' => array('op' => 'string', 'type' => 'string', 'layer' => 'string', 'text' => 'string', 'shape' => 'string', 'x' => 'number', 'y' => 'number', 'w' => 'number', 'h' => 'number', 'x2' => 'number', 'y2' => 'number', 'rot' => 'number', 'size' => 'number', 'font' => 'string', 'weight' => 'number', 'italic' => 'boolean', 'align' => 'string', 'color' => 'string', 'fill' => 'string', 'stroke' => 'number', 'radius' => 'number', 'opacity' => 'number', 'to' => 'string', 'name' => 'string', 'locked' => 'boolean', 'svg' => 'string', 'file_id' => 'integer', 'source' => 'string', 'id' => 'string', 'drawing' => 'string', 'cover' => 'boolean', 'on' => 'object'), 'more_fields' => true, 'max_items' => 20, 'required' => true, 'description' => 'In order: add (type text with text, x, y, w: a box width its lines wrap to and align works in, size, font, weight, color, align, name; type shape with shape rectangle, ellipse or line, x, y, w, h, color: filled, fill #rrggbb or none for an outline, stroke, radius: a rectangle\'s corners; a line with x, y, x2, y2; type svg with svg, a whole <svg> element cleaned as Import cleans it, x, y, w; type image with file_id, a picture of Files the person may add, x, y, w; type photo with source and id, a photo of GET /workspace/claude/requests/{id}/canvas-photos, x, y, w: its credit and alt text are kept, at most six an answer; type drawing3d with drawing, the name of a draft of POST /workspace/claude/requests/{id}/3d-drafts, and cover true for the whole board or x, y, w, at most three an answer; a text, an image or a photo takes on {drawing or layer, item, n} in place of x and y, to stand on a thing of a 3D drawing), remove (layer), text (layer, text, color), box (layer, x, y, w, h, rot), style (layer, font, size, weight, italic, align, color, fill, stroke, radius, opacity: what the layer\'s kind shows; an svg or image layer opacity alone), order (layer, to front, back, forward or backward), name (layer, name), lock (layer, locked), size (w, h: the board, 16 to 8000), background (color), scene (name: adds a scene). A layer by its id or name from the canvas block; numbers in the board\'s pixels.'),
             ),
         ),
 
@@ -469,7 +472,7 @@ function ws_claude_api_routes()
             ),
         ),
 
-    );
+    ));
 }
 
 /**
@@ -496,6 +499,9 @@ function ws_api_claude_session_routes()
         'workspace.claude.requests.canvas_steps',
         'workspace.claude.requests.canvas_picture',
         'workspace.claude.requests.canvas_photos',
+        'workspace.claude.requests.drawing_guide',
+        'workspace.claude.requests.drawing_draft',
+        'workspace.claude.requests.drawing_picture',
         'workspace.claude.requests.document',
         'workspace.claude.requests.feedback',
         'workspace.claude.requests.work',
@@ -2258,7 +2264,9 @@ function ws_api_claude_canvas_steps($params)
     ws_talk_work_tool($row, 'change_canvas', $args, $result);
 
     if (isset($result['error'])) {
-        api_fail_validation((string) $result['error'], 'operations');
+        // What it says of 3D drafts names the routes, not Pinegrap AI's tools.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php');
+        api_fail_validation(ws_canvas_ai_drawing_routed($result['error'], (int) $row['id']), 'operations');
     }
 
     api_ok(array('operations' => (int) $result['operations'], 'note' => (string) $result['note']));

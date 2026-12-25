@@ -1231,6 +1231,7 @@
 - form-mail-absolute-dates.md: Which date an e-mail prints for ^^field^^%%relative%%: the absolute date and time in the site's zone; only a page being drawn prints "2 minutes ago"
 - form-new-fields-drawing.md: Drawing of the six new form fields in words, boards N1 to N6: star rating, scale, table question, ranking, picture choice and the "Other" option, with what each stores [decision: decisions-made-product-161.md]
 - form-one-answer.md: A form that takes one answer of each member keeps that promise when two devices post at once and when a saved form is sent later; what refuses a draft (#20724)
+- form-option-renamed-lists.md: A designed list, record page and feed after a choice is renamed: address and fixed filters, order, search, conditions, files, what is left [decision: decisions-made-product-374.md]
 - form-option-renamed.md: An option of a form field given another value keeps its earlier answers (rules.earlier): the writers, a rename told from a new option, a swap, the readers, what the save says
 - form-payment-step-hunt.md: Bug hunt of a form's payment step (2026-12-18): designer fee bounds, fee order billing address, held mail confirmation link; what read clean, what was left
 - form-payments-hunt.md: Bug hunt of a designed form's fee (includes/fn/form_payments.php, 2026-12-06): the over-large typed amount fixed, what was read clean, what was left

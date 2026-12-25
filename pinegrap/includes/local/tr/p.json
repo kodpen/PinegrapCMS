@@ -1045,6 +1045,8 @@
     "Payment methods (radio buttons, per site setting)": "Ödeme Yöntemleri (radyo düğmeleri, site ayarına göre)",
     "Payment methods the checkout does not offer now": "Ödeme adımında şu an sunulmayan ödeme yöntemleri",
     "Payment needs your confirmation": "Ödeme onayınızı bekliyor",
+    "Payment not recorded #{var:1}": "Ödeme kaydı yok #{var:1}",
+    "Payment not recorded: check it, then refund or close the return": "Ödeme kaydı yok: kontrol edin, sonra parayı iade edin veya iadeyi kapatın",
     "Payment not sent: the renewal waits": "Ödeme gönderilemedi: yenileme bekliyor",
     "Payment on arrival": "Gelince ödenecek",
     "Payment on delivery": "Kapıda ödeme",

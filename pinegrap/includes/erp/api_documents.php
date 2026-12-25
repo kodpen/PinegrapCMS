@@ -868,6 +868,9 @@ function erp_api_invoices_issue($params)
         'vars' => (string) $issued['full_number'],
     )));
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_measure.php');
+    erp_stock_measure_api_warn((int) $invoice['id']);
+
     erp_api_invoice_answer((int) $invoice['id']);
 }
 
@@ -928,6 +931,9 @@ function erp_api_invoices_cancel($params)
         'string' => 'ERP invoice {var:1} was cancelled through the API.',
         'vars' => (string) $invoice['full_number'],
     )));
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_measure.php');
+    erp_stock_measure_api_warn((int) $invoice['id']);
 
     erp_api_invoice_answer((int) $invoice['id']);
 }
@@ -1133,6 +1139,9 @@ function erp_api_invoices_return($params)
         'string' => 'ERP return {var:1} was raised against invoice {var:2} through the API.',
         'vars' => array((string) $returned['full_number'], (string) $invoice['full_number']),
     )));
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_measure.php');
+    erp_stock_measure_api_warn((int) $returned['invoice_id']);
 
     erp_api_invoice_answer((int) $returned['invoice_id'], 201);
 }
