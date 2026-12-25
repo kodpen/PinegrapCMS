@@ -72,3 +72,37 @@ function test_coffee_roaster_the_report_reads_the_invoices_own_lines()
 	pg_assert_contains('erp_profitability_item_costs(', pg_test_function_source('erp_profitability_report'));
 	pg_assert_contains('erp_profitability_item_costs(', pg_test_function_source('pg_product_insights_margin'));
 }
+
+function test_coffee_roaster_the_tax_inside_the_shipping_is_no_revenue()
+{
+	// 306.40 of coffee, 70.47 of tax on it, 77.70 of shipping holding 14.53.
+	$order = array('id' => 16, 'status' => 'complete', 'total' => 45457, 'gift_card_discount' => 0, 'tax' => 7047,
+		'shipping' => 7770, 'refunded_amount' => 0, 'payment_method' => '', 'erp_invoice_id' => 0);
+	pg_assert_same(38410, erp_order_profit_revenue($order), 'a store whose charges hold none');
+	pg_assert_same(36957, erp_order_profit_revenue($order, 1453), 'what its invoice comes to without tax');
+	pg_assert_same(0, erp_order_profit_revenue(array('refunded_amount' => 45457) + $order, 1453), 'refunded in full');
+
+	$result = erp_order_profit_compute(array('order' => $order, 'items' => array(), 'charge_tax' => 1453));
+	pg_assert_same(36957, $result['profit']['revenue']);
+}
+
+function test_coffee_roaster_the_tax_inside_a_charge_is_read_as_on_the_invoice()
+{
+	$goods = array('order_item_id' => 1, 'tax_total' => 7047);
+	$lines = array($goods, array('tax_total' => 1453), array('tax_total' => 0));
+	pg_assert_same(1453, erp_order_profit_lines_charge_tax($lines), 'the lines that are no order line');
+	pg_assert_same(0, erp_order_profit_lines_charge_tax(array($goods)));
+}
+
+function test_coffee_roaster_an_order_whose_charge_holds_tax_is_worked_out_again()
+{
+	$order = array('status' => 'complete', 'total' => 45457, 'tax' => 7047, 'shipping' => 7770);
+	$before = erp_order_profit_basis($order);
+	pg_assert_same($before, erp_order_profit_basis($order + array('has_charge_tax' => false)), 'any other order is left as it is');
+	pg_assert_false($before === erp_order_profit_basis($order + array('has_charge_tax' => true)));
+
+	$orders = array(array('shipping' => 7770), array('shipping' => 0), array('shipping' => 0, 'surcharge' => 150), array('shipping' => 0, 'installment_charges' => 90));
+	pg_assert_same(array(true, false, true, true), array_column(erp_order_profit_with_charge_tax($orders, true), 'has_charge_tax'));
+	pg_assert_same(array(false, false, false, false), array_column(erp_order_profit_with_charge_tax($orders, false), 'has_charge_tax'), 'charges without tax');
+	pg_assert_same(2, substr_count(pg_test_function_source('erp_order_profit_run'), 'erp_order_profit_with_charge_tax('));
+}

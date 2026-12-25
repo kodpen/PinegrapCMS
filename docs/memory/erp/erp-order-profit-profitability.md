@@ -18,7 +18,7 @@ description: Accounting › Profitability (#10698): product by channel by period
 ## How is an order split over products?
 - Lines: only those charged with the order (`erp_profitability_lines()` through `erp_order_charged_items()`), as the pass costs them; a recurring line that starts later takes no share (#10792).
 - `erp_profitability_split()`: revenue and every non-product cost by each line's gross (price × quantity + `tax_total`, `erp_order_profit_line_gross()`), with `erp_allocate()`, so lines add up to the order exactly.
-- Product cost: a line keeps what its own goods cost (`erp_profitability_item_costs()`): its `item:` cost row, or on an invoiced order (one row `invoice:<id>`) the sale moves of the invoice's line (`commerce/coffee-roaster-month-hunt.md`). A rest goes by weight.
+- Product cost: a line keeps its own goods' cost (`erp_profitability_item_costs()`): its `item:` row, or on an invoiced order the sale moves of the invoice's line (`commerce/coffee-roaster-month-hunt.md`). A rest goes by weight.
 - Lines with no weight share evenly; an order without lines is one row "Lines without a product".
 - Margin of a group, a channel or the total: `erp_order_profit_margin()` on the sums, never an average of margins.
 
