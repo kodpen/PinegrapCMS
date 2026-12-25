@@ -2273,10 +2273,28 @@ Work through the queue:
           units there), shelf (an object of stock location id => shelf address,
           or one address), bundle, bundle_items (the whole list of {product_id,
           quantity}), bundle_pricing (fixed or sum), bundle_discount_bp (100 is
-          1%), gives_tickets, primary_weight_points, secondary_weight_points,
+          1%), gives_tickets, access_when_paid (the membership days and folder
+          access it sells open when the order is paid, on for a new product),
+          primary_weight_points, secondary_weight_points,
           container_required, preparation_time (days), selection_type
           (checkbox, quantity, donation or autoselect), default_quantity and
-          tax_class (standard, reduced or zero).
+          tax_class (standard, reduced or zero). Its sale settings too, a new
+          product's as well, by the names PATCH /products/{id}/sale-settings
+          takes (an id 0 is none): recurring, start_days (days before the first
+          payment, a free trial), number_of_payments, payment_period,
+          recurring_schedule_editable_by_customer, gift_card,
+          gift_card_email_subject, gift_card_email_format,
+          gift_card_email_body, gift_card_email_page_id, required_product_id,
+          commissionable, commission_rate_limit (a percentage),
+          order_receipt_bcc_email_address, email_page_id, email_bcc,
+          contact_group_id, submit_form, submit_form_custom_form_page_id,
+          submit_form_create, submit_form_create_fields (the whole list of
+          {form_field_id, value}), submit_form_update,
+          submit_form_update_where_field, submit_form_update_where_value,
+          submit_form_update_fields, submit_form_quantity_type, add_comment,
+          add_comment_page_id, add_comment_name, add_comment_message,
+          add_comment_only_for_submit_form_update, product_form, form_name,
+          form_label_column_width and form_quantity_type.
           name is the Product ID / SKU, the shop's own short code, which no two
           products share; short_description is the Product Name, which customers
           see: a name, never a sentence (that goes into full_description). Asked

@@ -302,6 +302,7 @@ if (!$_POST) {
                         ' . $output_card_sync . '
                         ' . $output_workspace_button . '
                     </nav>
+            ' . erp_account_shared_number_html($account) . '
         </div>
     </div>
 

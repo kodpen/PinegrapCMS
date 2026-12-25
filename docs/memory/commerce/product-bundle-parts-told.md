@@ -8,7 +8,7 @@ module: bundle_parts, bundles, preorder
 - One that gives its buyer something when sold: private access, membership days, event tickets, a page by e-mail, a submitted form created or updated, a comment on a page. `pg_order_complete_lines()` reads the bundle's own row, so the part's gift was paid for and never given.
 - `pg_product_gift_kinds()` (`includes/fn/bundle_parts.php`) is the one list; `pg_bundle_component_problem()` asks it, so the Bundle card, its search, the API and the design templates follow. A new gift in the completion fails `tests/bundle_parts_told_test.php` until it is listed.
 - Reward points, the contact group and campaigns are not gifts here: the bundle has its own.
-- The product import writes no contents, so it has nothing to refuse; an import that turns a gift on for a part is told on the screens below.
+- The product import writes no contents; a row that would make a part a gift card, a recurring payment, a donation or private access is left out ([[product-bundle-part-switched]]), any other gift it turns on is told on the screens below.
 
 ## What of a bundle that already holds one?
 - It goes on selling and is saved as before; a copy of it keeps its contents. Only adding one is refused. Private access alone is refused at the next save (`workflow/decisions-made-product-34.md`).

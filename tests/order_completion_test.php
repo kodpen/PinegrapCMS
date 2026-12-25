@@ -461,7 +461,7 @@ function test_order_completion_product_form_fields()
 	pg_assert_same(
 		array(
 			1 => array(
-				array('name' => 'colour', 'data' => 'Red, Blue', 'type' => 'check box'),
+				array('name' => 'colour', 'data' => 'Red, Blue', 'type' => 'check box', 'values' => array('Red', 'Blue')),
 				array('name' => 'name', 'data' => 'Ada', 'type' => 'text box'),
 			),
 			2 => array(
@@ -469,9 +469,26 @@ function test_order_completion_product_form_fields()
 			),
 		),
 		pg_order_product_form_fields($items),
-		'one list per unit, the values of a field joined by commas'
+		'one list per unit, the values of a field joined by commas and kept one by one'
 	);
 	pg_assert_same(array(), pg_order_product_form_fields(array()), 'no product form');
+}
+
+function test_order_completion_form_field_keeps_each_choice()
+{
+	$form = array(
+		array('name' => 'diet', 'data' => 'Vegan, Nuts, sesame', 'type' => 'standard', 'values' => array('Vegan', 'Nuts, sesame')),
+		array('name' => 'size', 'data' => 'M', 'type' => 'standard'),
+	);
+	$check_box = array('type' => 'check box', 'multiple' => '0', 'wysiwyg' => '0');
+
+	pg_assert_same(array('Vegan', 'Nuts, sesame'), pg_order_line_fill_field_values('^^diet^^', array(), $form, $check_box), 'a check box group: a row a choice');
+	pg_assert_same(array('Vegan', 'Nuts, sesame'), pg_order_line_fill_field_values(' ^^Diet^^ ', array(), $form, array('type' => 'pick list', 'multiple' => '1') + $check_box), 'a multiple pick list, the name in other capitals');
+	pg_assert_same(array('Vegan, Nuts, sesame'), pg_order_line_fill_field_values('^^diet^^', array(), $form, array('type' => 'text box') + $check_box), 'a text field keeps them in one text');
+	pg_assert_same(array('Vegan, Nuts, sesame'), pg_order_line_fill_field_values('^^diet^^', array(), $form, array('type' => 'pick list') + $check_box), 'a pick list of one choice');
+	pg_assert_same(array('M'), pg_order_line_fill_field_values('^^size^^', array(), $form, $check_box), 'one answer');
+	pg_assert_same(array('Registered'), pg_order_line_fill_field_values('Registered', array(), $form, $check_box), 'a fixed text');
+	pg_assert_same(array('Registered'), pg_order_line_fill_field_values('Registered', array(), null, $check_box), 'no product form');
 }
 
 function test_order_completion_product_form_number()
@@ -611,13 +628,14 @@ function test_order_completion_submit_order_finishes_through_the_stage_functions
 function test_order_completion_reward_membership_until()
 {
 	pg_assert_same('0000-00-00', pg_order_reward_membership_until('2026-12-01', 0, '2026-11-10'), 'no days: lifetime');
-	pg_assert_same('2026-12-31', pg_order_reward_membership_until('2026-12-01', 30, '2026-11-10'), 'a future end moves on');
+	pg_assert_same('2026-12-31', pg_order_reward_membership_until('2026-12-01', 30, '2026-11-10', 'M100'), 'a future end moves on');
 	pg_assert_same('2026-12-10', pg_order_reward_membership_until('2026-11-01', 30, '2026-11-10'), 'a past end starts from today');
 	pg_assert_same('2026-12-10', pg_order_reward_membership_until('', 30, '2026-11-10'), 'no end yet starts from today');
 	pg_assert_same('2026-12-10', pg_order_reward_membership_until('0000-00-00', 30, '2026-11-10'), 'a contact without a member id gets the days from today');
 	pg_assert_same('0000-00-00', pg_order_reward_membership_until('0000-00-00', 30, '2026-11-10', 'M100'), 'a lifetime member stays lifetime');
 	pg_assert_same('0000-00-00', pg_order_reward_membership_until('', 30, '2026-11-10', 'M100'), 'a member with no end date stays lifetime');
-	pg_assert_same('2026-12-31', pg_order_reward_membership_until('2026-12-01', 30, '2026-11-10', 'M100'), 'a timed member moves on');
+	pg_assert_same('2026-12-10', pg_order_reward_membership_until('2026-12-01', 30, '2026-11-10', ''), 'a future end left without a member id counts for nothing');
+	pg_assert_same('2026-12-10', pg_order_reward_membership_until('2026-12-01', 30, '2026-11-10', null), 'no member id at all');
 }
 
 // A lifetime member (a member id and no end date) who buys a membership
@@ -630,6 +648,21 @@ function test_order_completion_membership_renewal_until()
 	pg_assert_same('2027-01-30', pg_order_membership_renewal_until('M100', '2026-12-01', 30, 2, '2026-11-10'), 'a timed member moves on by days x quantity');
 	pg_assert_same('2026-11-20', pg_order_membership_renewal_until('M100', '2026-11-01', 10, 1, '2026-11-10'), 'an expired member starts from today');
 	pg_assert_same('2026-12-10', pg_order_membership_renewal_until('', '0000-00-00', 30, 1, '2026-11-10'), 'a first membership starts from today');
+}
+
+// Staff clear a leaver's member id and the end date stays on the contact:
+// the days left are not added to a membership bought again.
+function test_order_completion_membership_renewal_after_a_cleared_member_id()
+{
+	foreach (array('', null, ' ') as $member_id) {
+		pg_assert_same('2027-12-24', pg_order_membership_renewal_until($member_id, '2027-10-24', 365, 1, '2026-12-24'), 'ten months left: from today');
+		pg_assert_same('2027-12-24', pg_order_membership_renewal_until($member_id, '2026-12-24', 365, 1, '2026-12-24'), 'an end that is today');
+		pg_assert_same('2027-12-24', pg_order_membership_renewal_until($member_id, '2026-01-31', 365, 1, '2026-12-24'), 'a past end');
+		pg_assert_same('2027-12-24', pg_order_membership_renewal_until($member_id, '0000-00-00', 365, 1, '2026-12-24'), 'a lifetime member whose id was cleared');
+		pg_assert_same('2028-12-23', pg_order_membership_renewal_until($member_id, '2027-10-24', 365, 2, '2026-12-24'), 'two units');
+	}
+
+	pg_assert_same('2028-10-23', pg_order_membership_renewal_until('M100', '2027-10-24', 365, 1, '2026-12-24'), 'with the member id the old end counts');
 }
 
 function test_order_completion_membership_lifetime()
@@ -1049,7 +1082,10 @@ function test_order_completion_shipping_less_step()
 
 	$body = order_completion_test_function_text(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php', 'pg_order_complete_from_payment');
 	pg_assert_true(strpos($body, 'shipping_cost = shipping_cost -') === false, 'no relative decrement a second callback would repeat');
-	pg_assert_true(preg_match('/UPDATE ship_tos SET shipping_cost = \?\s+WHERE id = \? AND order_id = \? AND shipping_cost = \?/', $body) === 1, 'the write only lands while the row still holds the value read');
+	pg_assert_contains('pg_order_shipping_costs_store($order_id, $shipping_costs);', $body);
+
+	$store = order_completion_test_function_text(PG_FUNCTIONS_DIR . '/includes/fn/charges_untaxed.php', 'pg_order_shipping_costs_store');
+	pg_assert_true(preg_match('/UPDATE ship_tos SET shipping_cost = \?, original_shipping_cost = \?\s+WHERE id = \? AND order_id = \? AND shipping_cost = \?\s+AND EXISTS \(.*incomplete/', $store) === 1, 'the write only lands on an open order while the row still holds the value read');
 }
 
 // The checkout's own request lowers the same recipient by a compare-and-set
@@ -1061,7 +1097,7 @@ function test_order_completion_shipping_less_checkout()
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
 
 	pg_assert_true(strpos($source, 'shipping_cost = shipping_cost -') === false, 'no relative decrement in the checkout');
-	pg_assert_true(preg_match('/UPDATE ship_tos SET shipping_cost = \?\s+WHERE id = \? AND order_id = \? AND shipping_cost = \?/', $source) === 1, 'the checkout writes only while the row still holds the cost it read');
+	pg_assert_contains('pg_order_shipping_costs_store((int) ($_SESSION[\'ecommerce\'][\'order_id\'] ?? 0), $shipping_costs);', $source, 'the checkout writes only while the row still holds the cost it read');
 }
 
 function test_order_completion_keeps_legal_documents()

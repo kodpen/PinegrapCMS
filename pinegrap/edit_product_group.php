@@ -1046,10 +1046,16 @@ if (!$_POST) {
         if ($status_change !== '') {
 
             require_once(dirname(__FILE__) . '/update_product_group_status.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+
+            $going_off = ($status_change === 'disabled') ? pg_product_groups_going_off(array($id)) : array();
 
             update_product_group_status(array(
                 'id' => $id,
                 'status' => $status_change));
+
+            // Its products that go on being sold: one sentence for the group.
+            $off_sale_warning = pg_product_off_sale_sentence(pg_products_switched_off_facts_named($going_off));
 
         }
         
@@ -1070,9 +1076,20 @@ if (!$_POST) {
     // The notice goes to the screen the redirect opens.
     $notice_form = pg_redirect_notice_form($location);
 
+    // What goes on being sold has to be seen: a save that would land where no
+    // warning is drawn stays on this screen.
+    if ((($off_sale_warning ?? '') !== '') && !in_array($notice_form, array('view_product_groups', 'view_products', 'edit_product_group'), true)) {
+        $location = $form_url;
+        $notice_form = 'edit_product_group';
+    }
+
     if (($notice_form !== '') && ($product_group_notice !== '')) {
         $notice_liveform = new liveform($notice_form);
         $notice_liveform->add_notice($product_group_notice);
+
+        if (($off_sale_warning ?? '') !== '') {
+            $notice_liveform->add_warning($off_sale_warning);
+        }
     }
 
     header('Location: ' . URL_SCHEME . HOSTNAME . $location);

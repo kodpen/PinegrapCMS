@@ -991,6 +991,13 @@ function pg_payment_callback_receive()
 
     $answer = pg_payment_call($key, 'notify', array(pg_payment_request_headers($_SERVER), (string) $body));
 
+    // A card entered for a subscription another service charged until now: the
+    // store asks for the page's outcome itself.
+    if ($answer['success'] && !empty($answer['raw']['new_card'])) {
+        $moved = pg_subscription_card_move_settle((int) $answer['raw']['new_card']);
+        pg_payment_callback_answer(($moved === 'waiting') ? 503 : 200, array('status' => $moved));
+    }
+
     // A subscription's renewal names no order: the renewal writer takes it.
     if ($answer['success'] && isset($answer['raw']['subscription_id'])) {
         pg_payment_callback_renewal($key, $answer);

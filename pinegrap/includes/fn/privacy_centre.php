@@ -114,7 +114,7 @@ function pg_privacy_centre_rows(array $inventory, array $counts, array $transfer
         $rows[] = array(
             'table'      => (string) $table,
             'categories' => $labels($line['categories'], $categories),
-            'purpose'    => call_user_func($translate, (string) $line['purpose']),
+            'purpose'    => call_user_func($translate, (string) $line['purpose']) . (isset($line['note']) ? '. ' . call_user_func($translate, (string) $line['note']) : ''),
             'ground'     => $labels($line['ground'], $grounds),
             'subjects'   => $labels($line['subjects'], $subjects),
             'recipients' => implode(', ', $recipients),
@@ -307,7 +307,7 @@ function pg_privacy_centre_pdf_html(array $rows, array $transfers, array $record
         return ($value === null) ? '–' : (string) (int) $value;
     };
 
-    $html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' . $t('Personal data inventory') . '</title><style>'
+    $html = '<!DOCTYPE html><html' . pg_pdf_rtl_mirror_attr(lang(array('info' => ''))) . '><head><meta charset="utf-8"><title>' . $t('Personal data inventory') . '</title><style>'
         . '@page{margin:14mm 12mm}'
         . 'body{font-family:"DejaVu Sans",sans-serif;font-size:7.5pt;color:#222}'
         . 'h1{font-size:14pt;margin:0 0 4pt}'

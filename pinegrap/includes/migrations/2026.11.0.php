@@ -366,6 +366,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_subscription_address();   // 11.0.377
 	upgrade_2026_11_0_attribute_several();      // 11.0.378
 	upgrade_2026_11_0_order_item_access_gap();  // 11.0.379
+	upgrade_2026_11_0_order_prices_with_tax();  // 11.0.380
 
 }
 
@@ -13047,5 +13048,29 @@ function upgrade_2026_11_0_order_item_access_gap() {
 	}
 
 	install_note(lang('Commerce: the files already open on a pre-order have their day'));
+
+}
+
+// 11.0.380 - Whether an order's prices hold their tax:
+// orders.prices_include_tax. 0 is the tax added to the price, as every order
+// there is was charged; 1 is the tax inside it (includes/fn/tax_inside.php).
+// The order keeps the rule it was placed under, so a shop that changes its
+// setting later does not change how the order reads. The column goes in place
+// where the server can, else it copies the table, as 11.0.370 does.
+function upgrade_2026_11_0_order_prices_with_tax() {
+
+	$definition = "TINYINT(3) UNSIGNED NOT NULL DEFAULT 0";
+
+	if (!install_add_columns_instant('orders', array('prices_include_tax' => $definition))) {
+
+		if (install_pass_spent() && !install_column_exists('orders', 'prices_include_tax')) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'orders.prices_include_tax')));
+
+		}
+
+		install_add_column('orders', 'prices_include_tax', $definition);
+
+	}
 
 }

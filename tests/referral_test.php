@@ -254,7 +254,7 @@ function test_referral_is_wired_to_the_order_path()
 	$completion = (string) file_get_contents($root . 'includes/fn/order_completion.php');
 	$ecommerce = (string) file_get_contents($root . 'includes/fn/ecommerce.php');
 	$returns = (string) file_get_contents($root . 'includes/fn/returns.php');
-	$view_order = (string) file_get_contents($root . 'view_order.php');
+	$view_order = (string) file_get_contents($root . 'includes/fn/order_refund.php');
 	$commissions = (string) file_get_contents($root . 'includes/fn/commission_list.php');
 	$referral = (string) file_get_contents($root . 'includes/fn/referral.php');
 

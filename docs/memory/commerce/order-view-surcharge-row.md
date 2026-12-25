@@ -9,3 +9,6 @@ description: The order view's card surcharge row shows only when the order has a
 
 ## Why?
 - #3458 (item 4): every order without a card surcharge printed "Card surcharge 0,00". Fixed in #3574.
+
+## Which other stamps bring a stored order view up to date?
+- Run at the same place, at render only: `pg_ov_stamp_payment_card()` (the payment card under `has_payment_method`, `order-nothing-to-pay-hunt.md`) and `pg_ov_stamp_tracking_block()` (the parcel number of an unknown carrier, `order-view-tracking-block.md`).

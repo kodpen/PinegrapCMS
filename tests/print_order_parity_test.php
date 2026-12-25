@@ -96,3 +96,45 @@ function test_print_order_parity_item_headings_repeat_on_each_page()
 	pg_assert_contains("(\$output_order_details_heading != '' ? '<thead>' . \$output_order_details_heading . '</thead>' : '') . '<tbody>' . \$output_order_details . '</tbody></table>", $source, 'the layout without shipping wraps heading and rows');
 	pg_assert_true(strpos($source, '<th>') === false, 'every item heading carries scope');
 }
+
+// A counter sale is printed for its customer: who sold it and how it was paid,
+// not the till's address.
+function test_print_order_counter_sale_payment()
+{
+	$money = function ($cents) {
+		return '[' . $cents . ']';
+	};
+	$receipts = array(
+		array('id' => 1, 'method' => 'cash', 'amount' => 5000, 'till' => 'Front till'),
+		array('id' => 2, 'method' => 'card', 'amount' => 2500, 'till' => 'Terminal'),
+	);
+	$print = function ($total, $rows, $erp = true, $cancelled = false) use ($money) {
+		$payment = pg_order_view_counter_payment(array('erp' => $erp, 'receipts' => $rows, 'total' => $total, 'cancelled' => $cancelled));
+
+		return pg_order_print_counter_payment($payment, $rows, $total - (int) $payment['paid'], $money);
+	};
+
+	$full = $print(7500, $receipts);
+	pg_assert_contains(lang('Paid at the counter'), $full);
+	pg_assert_contains(lang('Cash') . ': [5000]', $full);
+	pg_assert_contains(lang('Card') . ': [2500]', $full);
+	pg_assert_same(false, strpos($full, 'Front till'), 'the till\'s name is the staff\'s');
+	pg_assert_same(false, strpos($full, lang('Still to be paid')));
+
+	$part = $print(10000, $receipts);
+	pg_assert_contains(lang('Partially paid'), $part);
+	pg_assert_contains(lang('Still to be paid') . ': [2500]', $part);
+
+	$later = $print(10000, array());
+	pg_assert_contains(lang('Unpaid'), $later);
+	pg_assert_contains(lang('Still to be paid') . ': [10000]', $later);
+
+	pg_assert_same(false, strpos($print(10000, array(), false), lang('Still to be paid')), 'without the ERP nothing records it');
+	pg_assert_same(false, strpos($print(10000, array(), true, true), lang('Still to be paid')), 'a cancelled sale asks for nothing');
+
+	$source = print_order_parity_source();
+	pg_assert_contains("(\$ip_address != '') && ((string) \$order_type !== 'local')", $source, 'the till\'s address');
+	pg_assert_contains("lang('Sold by') : lang('User')", $source, 'the operator is the seller');
+	pg_assert_contains('pg_order_view_counter_receipts($order_invoice_id)', $source, 'the receipts the order screen reads');
+	pg_assert_contains('pg_order_view_counter_receipts($counter_invoice_id)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php'), 'one reader');
+}
