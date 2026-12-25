@@ -296,6 +296,7 @@
     "Days shown": "Gösterilen günler",
     "Days since the last order": "Son siparişten bu yana geçen gün",
     "Days the certificate has left": "Sertifikanın kalan günü",
+    "Days the shop is closed do not count as silence, nor between two orders. Leave a past period in the list: old orders are read again each night. Every year counts for past years too.": "Mağazanın kapalı olduğu günler sessizlik sayılmaz, iki sipariş arasına da katılmaz. Geçmiş bir dönemi listede bırakın: eski siparişler her gece yeniden okunur. Her yıl seçeneği geçmiş yıllar için de geçerlidir.",
     "Days the task is due after it becomes ready.": "Görevin hazır olduktan kaç gün sonra bitmesi gerektiği.",
     "Days to add": "Eklenecek gün",
     "Days to prepare": "Hazırlama süresi (gün)",
