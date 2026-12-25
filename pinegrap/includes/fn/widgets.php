@@ -5173,6 +5173,9 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
     $extras    = _pg_my_account_extras($logged_in, $cfg);
     _pg_member_drop_empty_links($tree_decoded, $extras['links']);
     if ($extras['requests_note'] !== '') pg_support_request_account_unlink($tree_decoded, $extras['requests_note'], $extras['requests_confirm']);
+    foreach (array('orders' => 'order_history', 'subscriptions' => 'subscriptions', 'tickets' => 'tickets') as $kind => $section) {
+        if ($extras['notes']['__' . $kind . '_note'] !== '') $tree_decoded = pg_acct_newest_place($tree_decoded, $kind, $section);
+    }
     // Before the sections: an order history without rows leaves the tree.
     // The sample account of a Preview (id 0) bought nothing.
     if ($logged_in && $viewer['id'] > 0) {
@@ -5340,6 +5343,8 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
     ) + $link_values;
     // The member's store credit balance, as the store credit section prints it.
     $values['__store_credit_balance'] = h($extras['store_credit']['balance_info']);
+    // The sentences of the lists that hold only the newest rows.
+    foreach ($extras['notes'] as $k => $v) $values[$k] = h($v);
     // The site's word for the member number (a converted classic layout).
     $values['__member_id_label'] = h(defined('MEMBER_ID_LABEL') ? (string)MEMBER_ID_LABEL : '');
     // The member's own allow-listed account values (pg_sw_entity_fields('account')).
