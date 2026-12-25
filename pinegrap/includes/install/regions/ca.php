@@ -2,10 +2,16 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The region of a new site in Canada: the Canadian dollar, Toronto time and
- * the ten provinces and three territories. There is no tax zone, as the rate
- * hangs on the buyer's province, and no shipping zone or method, as in a
- * country without a file: the shop sets them up.
+ * The region of a new site in Canada: the Canadian dollar, Toronto time, the
+ * ten provinces and three territories, and a tax zone for each of them with
+ * its taxes by name. There is no shipping zone or method, as in a country
+ * without a file: the shop sets them up.
+ *
+ * The rates are those of the Canada Revenue Agency's table "GST/HST and PST
+ * rates" (page modified 2025-04-01), read on 2026-12-25:
+ * https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html
+ * The table calls every provincial tax PST; Quebec's own name for it is QST
+ * and Manitoba's RST. Each counts on the price alone, never on the GST.
  *
  * Read by pg_install_region_data() (includes/fn/install_region.php), which
  * writes it into a database loaded from includes/install/baseline.sql; what
@@ -44,13 +50,49 @@ foreach ($names as $code => $name) {
     $states[] = array('country' => 'CA', 'code' => $code, 'name' => $name);
 }
 
+// The taxes of each, in the order they print. A province with the HST has no
+// tax beside it.
+$taxes = array(
+    'AB' => array('GST' => '5.000'),
+    'BC' => array('GST' => '5.000', 'PST' => '7.000'),
+    'MB' => array('GST' => '5.000', 'RST' => '7.000'),
+    'NB' => array('HST' => '15.000'),
+    'NL' => array('HST' => '15.000'),
+    'NS' => array('HST' => '14.000'),
+    'NT' => array('GST' => '5.000'),
+    'NU' => array('GST' => '5.000'),
+    'ON' => array('HST' => '13.000'),
+    'PE' => array('HST' => '15.000'),
+    'QC' => array('GST' => '5.000', 'QST' => '9.975'),
+    'SK' => array('GST' => '5.000', 'PST' => '6.000'),
+    'YT' => array('GST' => '5.000'),
+);
+
+$tax_zones = array();
+
+foreach ($taxes as $code => $rates) {
+    $named = array();
+
+    foreach ($rates as $name => $rate) {
+        $named[] = array('name' => array('string' => $name), 'rate' => $rate);
+    }
+
+    $tax_zones[] = array(
+        'name' => array('string' => $names[$code]),
+        'tax_rate' => number_format(array_sum($rates), 3, '.', ''),
+        'taxes' => $named,
+        'countries' => array('CA'),
+        'states' => array('CA' => array($code)),
+    );
+}
+
 return array(
     'country' => 'CA',
     'states' => $states,
     'currencies' => array(
         array('code' => 'CAD', 'name' => array('string' => 'Canadian dollar'), 'symbol' => '$', 'exchange_rate' => '1.00000', 'base' => 1),
     ),
-    'tax_zones' => array(),
+    'tax_zones' => $tax_zones,
     'zones' => array(),
     'shipping_methods' => array(),
     'config' => array(

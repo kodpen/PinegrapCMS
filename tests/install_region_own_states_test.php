@@ -116,21 +116,80 @@ function test_install_region_own_states_australia_and_switzerland_have_tax_and_s
 	}
 }
 
-// The rate hangs on the province: nobody's rate is guessed, and the
-// installer says that taxes and shipping are left to do.
-function test_install_region_own_states_canada_and_india_have_no_tax()
+// India's rate hangs on the goods and on the seller's own state: nobody's rate
+// is guessed, and the installer says that taxes and shipping are left to do.
+function test_install_region_own_states_india_has_no_tax()
 {
-	$starts = pg_install_country_starts();
+	$data = pg_install_region_for_country('IN');
 
-	foreach (array('CA', 'IN') as $country) {
-		$data = pg_install_region_for_country($country);
+	pg_assert_same(array(), $data['tax_zones']);
+	pg_assert_same(array(), $data['zones']);
+	pg_assert_same(array(), $data['shipping_methods']);
+	pg_assert_same(null, pg_install_country_tax($data));
+	pg_assert_contains(lang('Taxes and shipping are set up after installation.'), pg_install_country_line(pg_install_country_starts(), array(), 'IN'));
+}
 
-		pg_assert_same(array(), $data['tax_zones'], $country);
-		pg_assert_same(array(), $data['zones'], $country);
-		pg_assert_same(array(), $data['shipping_methods'], $country);
-		pg_assert_same(null, pg_install_country_tax($data), $country);
-		pg_assert_contains(lang('Taxes and shipping are set up after installation.'), pg_install_country_line($starts, array(), $country), $country);
+// Each province and territory has one zone with its taxes by name; the rates
+// are the Canada Revenue Agency's table, named in the file.
+function test_install_region_own_states_canada_has_each_provinces_taxes()
+{
+	$data = pg_install_region_for_country('CA');
+	$zones = array();
+
+	foreach ($data['tax_zones'] as $zone) {
+		pg_assert_same(array('CA'), $zone['countries']);
+		pg_assert_same(1, count($zone['states']['CA']), $zone['name']['string']);
+
+		$code = $zone['states']['CA'][0];
+		pg_assert_same(false, isset($zones[$code]), $code . ' stands in one zone');
+		pg_assert_same(install_region_own_states_test_states($data)[$code], $zone['name']['string']);
+
+		$taxes = array();
+
+		foreach ($zone['taxes'] as $tax) {
+			$taxes[] = $tax['name']['string'] . ' ' . $tax['rate'];
+		}
+
+		$zones[$code] = $zone['tax_rate'] . ' = ' . implode(' + ', $taxes);
 	}
+
+	ksort($zones);
+
+	pg_assert_same(array(
+		'AB' => '5.000 = GST 5.000',
+		'BC' => '12.000 = GST 5.000 + PST 7.000',
+		'MB' => '12.000 = GST 5.000 + RST 7.000',
+		'NB' => '15.000 = HST 15.000',
+		'NL' => '15.000 = HST 15.000',
+		'NS' => '14.000 = HST 14.000',
+		'NT' => '5.000 = GST 5.000',
+		'NU' => '5.000 = GST 5.000',
+		'ON' => '13.000 = HST 13.000',
+		'PE' => '15.000 = HST 15.000',
+		'QC' => '14.975 = GST 5.000 + QST 9.975',
+		'SK' => '11.000 = GST 5.000 + PST 6.000',
+		'YT' => '5.000 = GST 5.000',
+	), $zones);
+
+	$file = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/install/regions/ca.php');
+	pg_assert_contains('https://www.canada.ca/en/revenue-agency/', $file, 'the page');
+	pg_assert_contains('read on 2026-12-25', $file, 'the day');
+}
+
+// The installer names no single rate for Canada, and says shipping is left.
+function test_install_region_own_states_canada_is_said_by_province()
+{
+	$data = pg_install_region_for_country('CA');
+
+	pg_assert_same('states', pg_install_country_tax($data)['where']);
+	pg_assert_same(array(), $data['zones']);
+	pg_assert_same(array(), $data['shipping_methods']);
+
+	$line = pg_install_country_line(pg_install_country_starts(), array(), 'CA');
+	pg_assert_contains(lang('the sales taxes of each province'), $line);
+	pg_assert_contains(lang('Shipping is set up after installation.'), $line);
+	pg_assert_same(false, strpos($line, pg_install_country_rate('5.000')));
+	pg_assert_same('most', pg_install_country_tax(pg_install_region_for_country('ES'))['where'], 'Spain as before');
 }
 
 function test_install_region_own_states_english_takes_its_countrys_date_order()
