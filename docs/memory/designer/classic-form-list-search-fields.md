@@ -7,7 +7,7 @@ module: form_list_filters
 ## Which fields does a classic Form List View's search read?
 - A field for office use only is searched for somebody who may edit the form's records, and for nobody else, whether the layout shows the field or not and whatever its type.
 - `pg_form_list_view_search_fields()` (`includes/fn/form_list_filters.php`, pure) picks the fields; `get_form_list_view.php` hands it the answer of `pg_sw_can_edit_submitted_forms()`, the reader that draws the pencil on a record: a manager or above, or a user with Manage Forms who may edit the form's folder.
-- The standard fields (reference code, submitter, …) are read as before; with no field of the form left they are searched alone.
+- The standard fields (reference code, submitter, …) are searched where the list shows them ([[classic-form-list-search-record-columns]]); with no field of the form left they are searched alone.
 
 ## What of browse, advanced search, the filters and the order?
 - Browse and advanced search follow the same rule: a browse field for office use only is not listed (`pg_form_list_view_reader_browse()`), and the tag of such a field is taken out of the advanced search layout (`pg_form_list_view_reader_lacks()`). A value sent for either counts as not sent. A word typed beside the tag in the layout stays.
