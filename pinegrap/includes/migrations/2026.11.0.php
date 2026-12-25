@@ -378,6 +378,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_address_columns_exact();  // 11.0.389
 	upgrade_2026_11_0_form_gives_waiting();     // 11.0.390
 	upgrade_2026_11_0_attribute_kinds();        // 11.0.391
+	upgrade_2026_11_0_order_line_tax_reason();  // 11.0.NNN
 
 }
 
@@ -13607,5 +13608,32 @@ function upgrade_2026_11_0_attribute_kinds() {
 	db("UPDATE product_attributes SET role = 'quality' WHERE several = 1 AND role = 'choice'");
 
 	install_note(lang('A product attribute has room for a kind, a use and a meaning, and its options for a color, a picture and a number. The attributes already there work as before.'));
+
+}
+
+// 11.0.NNN - Why an order line was sold without tax: order_items.tax_reason, a
+// short code of pg_order_tax_reasons() (includes/fn/order_tax_reason.php)
+// written with the line's tax and rate. '' says nothing: the line is taxed, or
+// older than this step; no stored line is filled, because an order does not
+// tell a zone of 0 % from no zone. A code and not an ENUM, so that a further
+// reason needs no change of a table this large. The column goes in place where
+// the server can, else it copies the table, as 11.0.287 does.
+function upgrade_2026_11_0_order_line_tax_reason() {
+
+	$definition = "VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT ''";
+
+	if (!install_add_columns_instant('order_items', array('tax_reason' => $definition))) {
+
+		if (install_pass_spent() && !install_column_exists('order_items', 'tax_reason')) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'order_items.tax_reason')));
+
+		}
+
+		install_add_column('order_items', 'tax_reason', $definition);
+
+	}
+
+	install_note(lang('Orders: each order line keeps why it was sold without tax. The lines of earlier orders stay as they are.'));
 
 }
