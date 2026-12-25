@@ -1062,6 +1062,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-108.md: Can a receipt be marked as a deposit? (owner, 2026-12-25, poll 495)
 - decisions-made-schema-109.md: Which columns does an exchange keep? (owner, 2026-12-25, agent channel poll 496, message 7747)
 - decisions-made-schema-109.md: How are an order line's proofs stored? (owner, 2026-12-25, poll 497, message 7748)
+- decisions-made-schema-110.md: Where does a shop let its customers ask for a return or cancel an order? (owner, 2026-12-23, agent channel poll 412)
+- decisions-made-schema-110.md: Is it stored which of several personalised pieces comes back? (owner, 2026-12-24, agent channel poll 450, #19160)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -1750,6 +1752,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/payment-iyzico-refusals.md: iyzico card refusals (PR #8517): the visitor sentence by error code, the Site Log line with order, payment id, error group and mdStatus, the 3-D Secure return stopping at a failed verification
 - commerce/payment-no-payment-unheard.md: A second payment of an order (Stripe, PayTR, PayPal, iyzico) is told to the store: which driver says what, how another store on the same account is told apart, one alert a payment
 - commerce/payment-refunds.md: Money back through payment drivers (PRs #873, #903): the order's driver for the order screen's refund and the cancellation's void, log_name, the outcome lines
+- commerce/payment-return-keeps-customer.md: A payment return with nobody signed in completes the order for the account and contact it left with (submit_order.php), as the payment service's own message does
 - commerce/payment-stripe-blik-deferred.md: BLIK on the Stripe checkout: not in the deferred Payment Element, so the checkout draws its own code field, authorize() confirms with the code and a waiting page follows (PR #12123)
 - commerce/payment-stripe-local-methods.md: Start file for Stripe local payment methods and pay-later (iDEAL, Klarna, SEPA Direct Debit, BLIK...): what binds them, which file holds what, how a method is added
 - commerce/pick-pack-bundles.md: A bundle line picked and packed as its components: units multiplied, a product also sold alone summed, old orders unchanged (#15115)
@@ -2209,6 +2212,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/widget-layout-gallery.md: W5 layout gallery of a system widget: sources (Default, Starters, From the template, On this site), the filters, Try/Keep/Cancel, undo, saves and rights
 - designer/widget-lists-checkout.md: The express order's lists (W24a): applied offers, offer suggestions, applied gift cards, recipients with their cart lines; family checkout, key, tokens, where rows are read, the editor starters
 - designer/widget-switch-in-options.md: The widget switch in the designer's Options panel: from a part inside a system widget to the widget's options and back, the remembered part, when it is forgotten
+- erp/erp-account-contact-address.md: An ERP account whose e-mail address is not its linked contact's: the notice with Use this address, the Accounts filter, the overdue digest, the API's contact_email
 - erp/erp-account-whole-address.md: The Address of an ERP account holds both address lines of the contact or the order; over 255 characters the account is not opened and the shop is told, so its invoice and e-document lose nothing
 - erp/erp-accountant-pack.md: ERP accountant pack (4.78): the shared xlsx writer, where the ZIP is kept, the link token, the monthly job, and what a new record type must add to the pack.
 - erp/erp-accountant-screen.md: Accounting › Accountant (erp_accountant.php), the accountant's own screen: period and Build the pack in the head; tabs Summary, Sales, Purchases, Packs, Settings; why its figures are the pack's
@@ -2448,6 +2452,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/connections-service-page-layout.md: How a service's page on Connections is laid out: a page not the 480 px drawer, the cards Status, Connection details, Where it is used and one named card, the filled Save button, who sees a card
 - ui/connections-sms-providers-page.md: Netgsm's, İleti Merkezi's and Twilio's pages on Connections (CX11d2): each account typed there under the Communication gate; the SMS card keeps the switch, the Provider select and the connection
 - ui/connections-stripe-page.md: Stripe's page on Connections (#13058): fields in the Dashboard's order, Stripe's own labels, the four webhook events, API keys and Webhooks links for the keys' mode
+- ui/contact-duplicates-by-phone.md: Contacts, All Duplicate Contacts lists contacts with the same phone number too: how two numbers compare across countries, what is no number, that only a person merges them
 - ui/contact-ease-round.md: The Contact screen's ease rounds (ER3 #15037, ES2 second round, Create and Edit Contact): what stopped adding a customer, how the form is laid out now, the posted names pinned, what is left
 - ui/daily-work-drawing.md: Sheet of five everyday panel jobs (ship an order, tell the customer, answer a form, add stock, write a post; 2026-11-28): where each stopped, what was decided, the file of each job (all built)
 - ui/dashboard-brief-health-advice.md: The dashboard brief beside System Status: the low health advice names and links the worst check the reader may open (#13622), and no line says all is well beside a low score or a failed check (#18981)
@@ -2851,6 +2856,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/ai-features-pinegrap-ai.md: The AI features that answer inside a click run only with Pinegrap AI (owner 2026-11-29, poll 277): the thirteen calls, why a site chooses no other assistant, where a person does pick one
 - workspace/app-agent-own-application.md: Each application agent needs its own application: the Agents card refuses one another app agent works through, as its key resolves to one agent (#9741)
 - workspace/app-mail-send.md: An application key that sends Workspace e-mail by itself: the stored permission, pg_app_mail_send_verdict(), the gate's answers, the daily count, sent_app_id
+- workspace/app-mention-one-rule.md: The @ list of a channel or discussion offers the applications a mention reaches: the list and the sending ask one function; the line the writer gets for an application that was not told
 - workspace/approval-agents.md: Agents asked to approve (AE2 #9567, the form and card AE3 #9586): ws_approval_agents, who may be asked, the by-hand bound, the wake and brief, an agent's answer and its checks, where agents show
 - workspace/assist-translations-hunt.md: Bug hunt of the translations an assistant's job writes (2026-12-19): a translation that shows nothing is refused; Undo puts an engine's text back with its engine; the 300-text cap left
 - workspace/assistant-answer-census.md: Census of what an assistant answer carries (each change card, a task, a picture, a link button) on each place it is drawn: finished there, a link on, or a dead end with its bug issue

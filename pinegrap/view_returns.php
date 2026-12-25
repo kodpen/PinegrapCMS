@@ -160,7 +160,7 @@ $output_limit = (count($rows) >= PG_RETURN_PANEL_LIMIT) ? '
 // The customers' side is switched off: staff are reminded that only the
 // requests they record or that came through the API will show up.
 $output_customer_switch = (pg_returns_customer_enabled() || !$ready) ? '' : '
-                <div class="alert theme-info small text-break" role="status"><i class="bi bi-info-circle me-3" aria-hidden="true"></i>' . h(lang('Customers cannot ask for returns from their account yet. The switch is ECOMMERCE_ORDER_RETURNS_ALLOWED in the site\'s configuration file.')) . '</div>';
+                <div class="alert theme-info small text-break" role="status"><i class="bi bi-info-circle me-3" aria-hidden="true"></i>' . h(lang('Customers cannot ask for returns from their account.')) . ' <a href="#settings/commerce/pgset-store">' . h(lang('Switch it on in Site Settings')) . '</a></div>';
 
 echo
     pg_page_shell(array(

@@ -124,6 +124,7 @@
 - app-answers-handles-hunt.md: Bug hunt of applications' writer-only command answers and <@app:N> tags (2026-12-08): answer box lost on a redraw or in the wrong channel, the @ picker's agent apps
 - app-mail-send-seen.md: What shows that a key sent Workspace e-mail by itself: "Sent by" on Sends and in the pane, the daily-limit bell line, mail_send in GET /auth/me, the route words
 - app-mail-send.md: An application key that sends Workspace e-mail by itself: the stored permission, pg_app_mail_send_verdict(), the gate's answers, the daily count, sent_app_id [decision: decisions-made-product-130.md]
+- app-mention-one-rule.md: The @ list of a channel or discussion offers the applications a mention reaches: the list and the sending ask one function; the line the writer gets for an application that was not told [decision: here]
 - approval-agents-api.md: Agents asked to approve over the external API (AE4, #9584): the agents field on create and who may send it, the decide route for an agent's own key, off MCP, WorkspaceApproval.agents [decision: decisions-made-workspace-30.md]
 - approval-agents-asked-once.md: An agent asked to approve gets one request per approval: the title's or text's tags and an "all" wake rule skip the agents the approval asked (#9740)
 - approval-agents.md: Agents asked to approve (AE2 #9567, the form and card AE3 #9586): ws_approval_agents, who may be asked, the by-hand bound, the wake and brief, an agent's answer and its checks, where agents show [decision: decisions-made-schema-21.md, decisions-made-workspace-30.md]

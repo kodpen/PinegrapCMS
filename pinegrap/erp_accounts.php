@@ -101,15 +101,19 @@ $filter_counts = pg_erp_account_list_counts();
 // it holds.
 $show_edoc = (($filter_counts['edoc'] > 0) || ($filter === 'edoc'));
 $show_over_limit = (($filter_counts['over_limit'] > 0) || ($filter === 'over_limit'));
+$show_address = (($filter_counts['address'] > 0) || ($filter === 'address'));
 $output_filter = '';
 
-if ($show_edoc || $show_over_limit) {
+if ($show_edoc || $show_over_limit || $show_address) {
     $account_filter_options = array('' => lang('All'));
     if ($show_edoc) {
         $account_filter_options['edoc'] = lang('Not ready for e-documents') . ' (' . $filter_counts['edoc'] . ')';
     }
     if ($show_over_limit) {
         $account_filter_options['over_limit'] = lang('Over their credit limit') . ' (' . $filter_counts['over_limit'] . ')';
+    }
+    if ($show_address) {
+        $account_filter_options['address'] = lang('E-mail address is not the contact\'s') . ' (' . $filter_counts['address'] . ')';
     }
     $output_filter = pg_filter_select('filter', $account_filter_options, $filter,
         array('label' => lang('Show'), 'icon' => 'funnel', 'action' => 'erp_accounts.php'));
@@ -118,7 +122,11 @@ if ($show_edoc || $show_over_limit) {
 // The list named to the assistant, with what it shows.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 pg_assistant_panel_view(lang('Accounts'), array(
-    lang('Show') => ($filter === 'edoc') ? lang('Not ready for e-documents') : (($filter === 'over_limit') ? lang('Over their credit limit') : ''),
+    lang('Show') => array(
+        'edoc' => lang('Not ready for e-documents'),
+        'over_limit' => lang('Over their credit limit'),
+        'address' => lang('E-mail address is not the contact\'s'),
+    )[$filter] ?? '',
 ));
 
 echo

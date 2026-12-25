@@ -347,19 +347,37 @@ function pg_contact_merge_different_names(array $contacts)
 }
 
 /**
- * The question of Merge Selected when ticked contacts of one address have
- * different first names: the button's own, then each such address with its
- * names, ten at most. Pure.
+ * The question of Merge Selected: the button's own, then each phone number
+ * whose contacts become one, with those contacts, and each address whose
+ * contacts have different first names, ten at most of either. A shared
+ * number proves nothing, so its contacts are always named.
  *
  * @param array $contacts the ticked rows (pg_contact_merge_select())
  * @return string plain text, '' when the button's own question is enough
  */
 function pg_contact_merge_question(array $contacts)
 {
-    $different = pg_contact_merge_different_names($contacts);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_duplicates.php');
+
+    $by_phone = pg_contact_merge_phone_groups($contacts, pg_sms_site_country());
+
+    // The contacts of a number are named with it, not once more by address.
+    $different = pg_contact_merge_different_names(array_filter($contacts, function ($contact) use ($by_phone) {
+        return !isset($by_phone['pairs'][(int) $contact['id']]);
+    }));
+    $question = array(pg_contact_merge_selected_text());
+
+    if ($by_phone['groups']) {
+        $question[] = lang('Contacts with the same phone number will become one contact. A family or an office can share a number, and a merge cannot be undone. The contact that stays keeps its own e-mail address and details; only its empty fields are filled from the others:') . "\n"
+            . implode("\n", pg_contact_merge_phone_lines($by_phone));
+    }
+
+    if ($by_phone['left'] > 0) {
+        $question[] = pg_contact_merge_phone_left_text($by_phone['left']);
+    }
 
     if (!$different) {
-        return '';
+        return (count($question) > 1) ? implode("\n\n", $question) : '';
     }
 
     $lines = array();
@@ -372,9 +390,22 @@ function pg_contact_merge_question(array $contacts)
         $lines[] = lang(array('string' => '{var:1} more address(es)', 'vars' => pg_format_number(count($different) - 10, 0)));
     }
 
-    return pg_contact_merge_selected_text() . "\n\n"
-        . lang('Contacts with different first names will become one contact. They may be different people, and a merge cannot be undone:') . "\n"
+    $question[] = lang('Contacts with different first names will become one contact. They may be different people, and a merge cannot be undone:') . "\n"
         . implode("\n", $lines);
+
+    return implode("\n\n", $question);
+}
+
+/**
+ * Why Merge Selected leaves groups of one phone number, for its question and
+ * its notice.
+ *
+ * @param int $left number of groups
+ * @return string plain text
+ */
+function pg_contact_merge_phone_left_text($left)
+{
+    return lang(array('string' => '{var:1} group(s) of contacts with the same phone number are not merged: one merge takes at most ten such groups of up to ten contacts each, with no more than one user account in a group. Select fewer contacts.', 'vars' => pg_format_number($left, 0)));
 }
 
 /**
@@ -420,6 +451,10 @@ function pg_contact_merge_notice($merged, array $refused)
 
     if (!empty($refused['names'])) {
         $notice[] = lang(array('string' => '{var:1} group(s) of duplicate contacts were not merged: the contacts of the address have different first names, so they may be different people. To merge contacts of one person, select them and use Merge Selected.', 'vars' => pg_format_number($refused['names'], 0)));
+    }
+
+    if (!empty($refused['phone'])) {
+        $notice[] = pg_contact_merge_phone_left_text($refused['phone']);
     }
 
     return implode(' ', $notice);
@@ -1630,9 +1665,8 @@ function pg_contact_delete_refusal_text(array $refusal)
 }
 
 /**
- * The contacts a merge may pair: those with an e-mail address. A merge
- * pairs copies by address, so contacts without one are no copies of each
- * other; fed them, it merged every contact without an address into one.
+ * The contacts with an e-mail address. Contacts without one are no copies of
+ * each other by address.
  * Pure.
  *
  * @param array $contacts contact rows with email_address
@@ -1748,7 +1782,8 @@ function pg_contact_merge_write($keep_id, array $merged_ids, array $changed)
 // Every record that names a merged contact is re-pointed to the contact that stays (pg_contact_holders()); a group
 // of duplicates that cannot become one contact is left as it is and counted in $refused by its reason
 // (pg_contact_merge_refused()). So is an address whose contacts have different first names, unless a person ticked
-// the contacts one by one ($by_hand).
+// the contacts one by one ($by_hand). Contacts are paired by their e-mail address; the ones a person ticked also by a
+// phone number they share (pg_contact_merge_phone_groups()), which no other merge does.
 function merge_contacts($contacts, &$refused = array(), $by_hand = false)
 {
     $refused = array();
@@ -1757,7 +1792,16 @@ function merge_contacts($contacts, &$refused = array(), $by_hand = false)
         return 0;
     }
 
-    $contacts = pg_contact_merge_addressed(pg_contact_merge_reread($contacts));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_duplicates.php');
+
+    $contacts = pg_contact_merge_reread($contacts);
+    $by_phone = $by_hand ? pg_contact_merge_phone_groups($contacts, pg_sms_site_country()) : array('pairs' => array(), 'left' => 0);
+    $contacts = pg_contact_merge_keyed($contacts, $by_phone['pairs']);
+
+    if ($by_phone['left'] > 0) {
+        $refused['phone'] = $by_phone['left'];
+    }
+
     $different_names = $by_hand ? array() : pg_contact_merge_different_names($contacts);
     $child_contacts = array();
     $organized_contacts = array();
@@ -1778,9 +1822,9 @@ function merge_contacts($contacts, &$refused = array(), $by_hand = false)
     foreach ($contacts as $contact) {
         // loop through all child contacts to see if there are any children for this contact
         foreach ($child_contacts as $key => $child_contact) {
-            // if the child's email address is the same as the contact's email address, then add it to the organized contacts array,
+            // if the child is in the contact's group, then add it to the organized contacts array,
             // and remove it from the other arrays so that it isn't found again
-            if (mb_strtolower($child_contact['email_address']) == mb_strtolower($contact['email_address'])) {
+            if ($child_contact['merge_key'] === $contact['merge_key']) {
                 $organized_contacts[] = $child_contact;
                 // remove contact from arrays
                 unset($contacts[$key]);
@@ -1809,11 +1853,11 @@ function merge_contacts($contacts, &$refused = array(), $by_hand = false)
             // add this child to the list of processed contacts so that it isn't processed again
             $processed_contact_ids[] = $child['id'];
             $orphans_to_merge = array();
-            // get all the orphans that match the child's e-mail address and put into an array
+            // get all the orphans of the child's group and put into an array
             foreach ($contacts as $orphan) {
-                // if the orphan email adress is the same as the current child's, and if this orphan is not a child,
+                // if the orphan is in the current child's group, and if this orphan is not a child,
                 // and if this orphan has not already been processed, then add it to add it to arrays to be processed
-                if ((mb_strtolower($orphan['email_address']) == mb_strtolower($child['email_address'])) && ($orphan['user_id'] == '') && (in_array($orphan['id'], $processed_contact_ids) == false)) {
+                if (($orphan['merge_key'] === $child['merge_key']) && ($orphan['user_id'] == '') && (in_array($orphan['id'], $processed_contact_ids) == false)) {
                     $orphans_to_merge[] = $orphan;
                     $processed_contact_ids[] = $orphan['id'];
                 }
@@ -1846,7 +1890,7 @@ function merge_contacts($contacts, &$refused = array(), $by_hand = false)
                 // (newest first), as in the branch without an account below:
                 // the merged rows are deleted, so a phone, tax id or picture
                 // only they held would be lost.
-                $child_filled = pg_contact_merge_columns($child, $orphans_to_merge, array('id', 'user_id', 'opt_in', 'opt_in_unasked', 'timestamp', 'user'));
+                $child_filled = pg_contact_merge_columns($child, $orphans_to_merge, array('id', 'user_id', 'merge_key', 'opt_in', 'opt_in_unasked', 'timestamp', 'user'));
                 // if the newest orphan is newer than the child then update the timestamp and last modified user
                 if ($orphans_to_merge[0]['timestamp'] > $child['timestamp']) {
                     $child['timestamp'] = $orphans_to_merge[0]['timestamp'];
@@ -1862,11 +1906,11 @@ function merge_contacts($contacts, &$refused = array(), $by_hand = false)
             // put contacts into current orphan to make it easier to read the conditions below
             $current_orphan = $contact;
             $orphans_to_merge = array();
-            // get all the orphans that match the current orphan's e-mail address and put them into the orphans to merge and processed contact ids arrays
+            // get all the orphans of the current orphan's group and put them into the orphans to merge and processed contact ids arrays
             foreach ($contacts as $orphan) {
-                // if the orphan email adress is the same as the current orphan's,
+                // if the orphan is in the current orphan's group,
                 // and if this orphan has not already been processed, then add it to the orphans to merge and processed contact ids array
-                if ((mb_strtolower($orphan['email_address']) == mb_strtolower($current_orphan['email_address'])) && (in_array($orphan['id'], $processed_contact_ids) == false)) {
+                if (($orphan['merge_key'] === $current_orphan['merge_key']) && (in_array($orphan['id'], $processed_contact_ids) == false)) {
                     $orphans_to_merge[] = $orphan;
                     $processed_contact_ids[] = $orphan['id'];
                 }
@@ -1899,7 +1943,7 @@ function merge_contacts($contacts, &$refused = array(), $by_hand = false)
                 // the first value of the other orphans (newest first). An
                 // integer column at 0 counts as blank, so the picture's
                 // file_id is carried as well.
-                $remaining_orphans_fields_to_update = pg_contact_merge_columns($remaining_orphan, array_values($orphans_to_merge), array('id', 'user_id', 'opt_in', 'opt_in_unasked', 'timestamp'));
+                $remaining_orphans_fields_to_update = pg_contact_merge_columns($remaining_orphan, array_values($orphans_to_merge), array('id', 'user_id', 'merge_key', 'opt_in', 'opt_in_unasked', 'timestamp'));
                 // the remaining orphan's new opt-in status, a refusal of any of them first
                 $opt_in = pg_contact_merged_opt_in(array_merge(array($remaining_orphan), $orphans_to_merge));
                 // the merged contacts counter is used when outputting a notice to the user
