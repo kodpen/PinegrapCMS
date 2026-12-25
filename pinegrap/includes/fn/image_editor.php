@@ -21,6 +21,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The labels and actions of the 3D drawings part.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_layer.php');
+
 /**
  * The parts of the editor that keep their own labels: the core, then each
  * tool beside its script (assets/js/pg_image_editor_<part>.js), in the
@@ -31,7 +34,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_image_editor_parts()
 {
-    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'svgpictures', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'notes', 'shadow', 'light', 'style', 'menu');
+    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'svgpictures', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'notes', 'shadow', 'drawing3d', 'light', 'style', 'menu');
 }
 
 /**
@@ -255,6 +258,9 @@ function pg_image_editor_config()
         // The right panel's Assistant tab (pg_image_editor_assistant.js);
         // null where the person has no talk with an assistant.
         'assistant'      => pg_image_editor_assistant_config(isset($GLOBALS['user']) ? $GLOBALS['user'] : null),
+        // 3D drawings (pg_image_editor_drawing3d.js); null while they are
+        // not offered.
+        'drawing3d'      => pg_image_editor_drawing3d_config(),
     );
 }
 
@@ -1816,7 +1822,7 @@ function pg_image_editor_api($body, $user)
     // Any other action is a tool's, pg_image_editor_action_<name>($request,
     // $user) at the end of this file. The name is checked first, so a request
     // reaches only those functions.
-    if (preg_match('/^[a-z][a-z_]{0,30}$/', $action) && function_exists('pg_image_editor_action_' . $action)) {
+    if (preg_match('/^[a-z][a-z0-9_]{0,30}$/D', $action) && function_exists('pg_image_editor_action_' . $action)) {
         return call_user_func('pg_image_editor_action_' . $action, $request, $user);
     }
 
@@ -9633,6 +9639,8 @@ function pg_image_editor_strings_looks()
 function pg_image_editor_strings_frames()
 {
     return pg_image_editor_strings_layouts() + pg_image_editor_strings_devices() + array(
+        // The panel's title over a selected frame.
+        'layer_frame'       => lang('Picture frame'),
         'elementSet_frames' => lang('Picture frames'),
         'frameCircle'       => lang('Circle'),
         'frameRounded'      => lang('Rounded square'),

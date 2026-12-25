@@ -87,6 +87,7 @@ if (!$_POST && isset($record_import['main'])) {
 
     $liveform->unmark_errors();
     $liveform->clear_notices();
+    $liveform->clear_warnings();
 
 } elseif (!$_POST) {
     // Every custom form the user may edit is its own option, same-named forms
@@ -148,6 +149,7 @@ if (!$_POST && isset($record_import['main'])) {
                                     </div>
                                 </div>
                                 ' . pg_import_dates_line() . '
+                                <div role="status" id="import_columns"></div>
                             </div>
                         </div>
                         ' . pg_record_import_screen_choice($user, $liveform) . '
@@ -156,7 +158,7 @@ if (!$_POST && isset($record_import['main'])) {
                                 ' . lang('File Format') . '
                             </h2>
                             <div class="card-body pt-0">
-                                <p class="my-3">' . lang('The first line names the columns: each heading is the name of a field of the chosen custom form, and every other line is one submitted form. A column whose heading names no field is left out. Separate cells with a comma, semicolon or tab.') . '</p>
+                                <p class="my-3">' . lang('The first line names the columns: each heading is the name of a field of the chosen custom form, or its label as the form shows it, and every other line is one submitted form. A column whose heading fits no field, or the label of two, is left out. Separate cells with a comma, semicolon or tab.') . '</p>
                                 <p class="mb-3">' . lang('A file written by Export can be imported as it is: its first columns (status, reference code and the other record columns) fill no field, and the status column says whether the form is complete.') . ' ' . lang('A quiz is scored from the answers in the file, not from its quiz_score column.') . '</p>
                                 <p class="mb-3">' . lang('With "Add new records" every line is added as a new submitted form, also the lines of a file imported before. To change records that are already here, choose "Correct existing records".') . '</p>
                             </div>
@@ -208,9 +210,19 @@ if (!$_POST && isset($record_import['main'])) {
                     box.addEventListener("change", showFile);
                     picker.addEventListener("change", showForm);
                     showForm();
+                    // A correction is previewed, and its preview names the
+                    // columns itself.
+                    var columns = document.getElementById("import_columns");
+                    var correct = document.getElementById("file_does_correct");
+                    function showColumns() {
+                        columns.hidden = correct.checked;
+                    }
+                    document.querySelectorAll("input[name=file_does]").forEach(function (radio) { radio.addEventListener("change", showColumns); });
+                    window.addEventListener("pageshow", showColumns);
+                    showColumns();
                 })();
             </script>
-            ' . pg_record_import_screen_choice_script() . pg_import_dates_script('import_submitted_forms.php', 'custom_form_page_id') . '
+            ' . pg_record_import_screen_choice_script() . pg_import_dates_script('import_submitted_forms.php', 'custom_form_page_id', 'import_columns') . '
         </div>
     </div>
 </main>' .
@@ -218,6 +230,7 @@ if (!$_POST && isset($record_import['main'])) {
     
     $liveform->unmark_errors();
     $liveform->clear_notices();
+    $liveform->clear_warnings();
 
 } else {
     // The form asks about the chosen file before the import, in JSON.
@@ -297,14 +310,11 @@ if (!$_POST && isset($record_import['main'])) {
         // get column names from first row of CSV file
         $columns = pg_submitted_form_import_row($handle, $separator) ?: array();
 
-        // Which column fills which field, and the headings left out: those
-        // that name no field, a field an earlier column fills, a rows field.
+        // Which column fills which field, and the headings left out
+        // (pg_submitted_form_import_notes()).
         $rows_kinds = pg_coll_field_kinds((int) $custom_form_page_id);
         $map = pg_submitted_form_import_map((int) $custom_form_page_id, $columns, $rows_kinds);
         $fields = $map['fields'];
-        $unknown_headings = $map['unknown'];
-        $repeated_headings = $map['repeated'];
-        $rows_headings = $map['rows'];
         $status_key = $map['status_key'];
 
         $imported_submitted_forms = 0;
@@ -321,7 +331,7 @@ if (!$_POST && isset($record_import['main'])) {
             $is_quiz = ((int) db_value("SELECT quiz FROM custom_form_pages WHERE page_id = '" . (int) $custom_form_page_id . "'") === 1);
 
             // loop through all rows of data in CSV file
-            while ($row = pg_submitted_form_import_row($handle, $separator)) {
+            while ($row = pg_submitted_form_import_row($handle, $separator, count($columns))) {
                 $line = $next_line;
                 $next_line += pg_csv_row_lines($row);
 
@@ -508,7 +518,7 @@ if (!$_POST && isset($record_import['main'])) {
             
         // else there was not at least one valid field found, so prepare error
         } else {
-            $liveform->mark_error('file', lang('A valid field name could not be found. Please make sure there is at least one valid field name in the first row of the CSV file.'));
+            $liveform->mark_error('file', implode('<br>', array_map('h', array_merge(array(pg_submitted_form_import_no_heading(pg_submitted_form_import_form_fields((int) $custom_form_page_id))), pg_submitted_form_import_notes($map)))));
             
             fclose($handle);
             
@@ -537,16 +547,8 @@ if (!$_POST && isset($record_import['main'])) {
 
         $liveform->add_notice(lang(array('string'=>'{var:1} submitted form(s) have been imported.','vars'=>$imported_submitted_forms)) );
 
-        if (pg_csv_headings_text($unknown_headings) !== '') {
-            $liveform->add_warning(h(lang(array('string' => 'These columns name no field of the form and were left out: {var:1}', 'vars' => array(pg_csv_headings_text($unknown_headings))))));
-        }
-
-        if (pg_csv_headings_text($repeated_headings) !== '') {
-            $liveform->add_warning(h(lang(array('string' => 'These columns name a field an earlier column already fills and were left out: {var:1}', 'vars' => array(pg_csv_headings_text($repeated_headings))))));
-        }
-
-        if (pg_csv_headings_text($rows_headings) !== '') {
-            $liveform->add_warning(h(lang(array('string' => 'These columns fill a rows field and were left out, so no record takes over another record\'s rows: {var:1}', 'vars' => array(pg_csv_headings_text($rows_headings))))));
+        foreach (pg_submitted_form_import_notes($map) as $note) {
+            $liveform->add_warning(h($note));
         }
 
         if ($file_problems) {

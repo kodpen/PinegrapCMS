@@ -29,13 +29,15 @@ function my_account_profile_hunt_test_source($file)
 // named the account that took the old username since.
 function test_my_account_profile_reads_the_account_by_user_id()
 {
-	foreach (array('my_account_profile.php', 'get_my_account_profile.php') as $file) {
+	foreach (array('my_account_profile.php' => 'pg_member_profile_save($liveform, (int) $_SESSION[\'sessionuserid\']', 'get_my_account_profile.php' => 'WHERE user_id = ?') as $file => $lookup) {
 		$source = my_account_profile_hunt_test_source($file);
 
 		pg_assert_same(0, substr_count($source, 'WHERE user_username = ?'), $file . ': no lookup by the session username');
-		pg_assert_contains('WHERE user_id = ?', $source, $file . ': lookup by the session user id');
+		pg_assert_contains($lookup, $source, $file . ': lookup by the session user id');
 		pg_assert_contains("\$_SESSION['sessionuserid']", $source, $file . ': reads the session user id');
 	}
+
+	pg_assert_contains('FROM user WHERE user_id = ?', my_account_profile_hunt_test_source('includes/fn/member_profile.php'), 'the writer too');
 }
 
 // A member without a contact (an administrator made the account) gets one on
@@ -44,14 +46,15 @@ function test_my_account_profile_reads_the_account_by_user_id()
 // announced as customer.created as every other door's new contact is.
 function test_my_account_profile_new_contact_has_the_account_address()
 {
-	$source = my_account_profile_hunt_test_source('my_account_profile.php');
-	$insert = substr($source, strpos($source, 'INSERT INTO contacts'));
-	$insert = substr($insert, 0, strpos($insert, 'pg_audience_door_join'));
+	$source = my_account_profile_hunt_test_source('includes/fn/member_profile.php');
+	$at = strpos($source, 'INSERT INTO contacts');
+	$before = substr($source, 0, $at);
+	$after = substr($source, $at, strpos($source, 'pg_audience_door_join', $at) - $at);
 
-	pg_assert_contains('email_address = ?', $insert, 'the account address is written');
-	pg_assert_contains('array_keys($pg_opt_in)', $insert, 'the opt-in is written, not left to the column default 1');
-	pg_assert_contains('pg_announce_contact_created(', $insert, 'the new contact is announced');
-	pg_assert_contains('user_email', substr($source, 0, strpos($source, 'INSERT INTO contacts')), 'the account address is read');
+	pg_assert_contains("array('email_address' => \$user_email)", $before, 'the account address is written');
+	pg_assert_contains('+ pg_my_account_profile_new_contact_opt_in(', $before, 'the opt-in is written, not left to the column default 1');
+	pg_assert_contains('pg_announce_contact_created(', $after, 'the new contact is announced');
+	pg_assert_contains('SELECT user_contact, user_email FROM user', $before, 'the account address is read');
 }
 
 // The profile asks no consent: the new contact takes the status the address
@@ -95,8 +98,10 @@ function test_my_account_profile_columns_widget_post_writes_its_controls()
 // The processor writes the contact columns and the time zone from that list.
 function test_my_account_profile_writes_the_listed_columns()
 {
-	$source = my_account_profile_hunt_test_source('my_account_profile.php');
+	pg_assert_contains('$pg_controls, array_keys($_POST))', my_account_profile_hunt_test_source('my_account_profile.php'), 'the page hands over the post');
 
-	pg_assert_contains('pg_my_account_profile_columns($pg_controls, array_keys($_POST))', $source, 'the list is built from the post');
-	pg_assert_contains("in_array('timezone', \$pg_columns, true)", $source, 'the time zone only when listed');
+	$source = my_account_profile_hunt_test_source('includes/fn/member_profile.php');
+
+	pg_assert_contains('pg_my_account_profile_columns($controls, $posted)', $source, 'the list is built from the post');
+	pg_assert_contains("in_array('timezone', \$columns, true)", $source, 'the time zone only when listed');
 }

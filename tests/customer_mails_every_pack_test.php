@@ -32,7 +32,7 @@ function customer_mails_every_pack_builders()
 		'includes/fn/membership_activation.php'    => array('pg_membership_activation_mail', 'pg_membership_activation_confirmed_mail'),
 		'includes/fn/calendar_event_notice.php'    => array('pg_calendar_event_notice_mail'),
 		'includes/fn/calendar_event_back.php'      => array('pg_calendar_event_back_mail'),
-		'includes/fn/design_template_booking.php'  => array('pg_design_template_booking_mail_profile'),
+		'includes/fn/booking_mail_profiles.php'    => array('pg_booking_mail_words'),
 		'includes/fn/ecommerce.php'                => array('pg_order_payment_confirming_note'),
 		'includes/fn/privacy_requests.php'         => array('pg_privacy_request_answer_text'),
 		'includes/fn/returns.php'                  => array('pg_return_address_text'),

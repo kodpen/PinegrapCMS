@@ -2134,6 +2134,7 @@
     "Move-out Cleaning": "Nettoyage de déménagement",
     "Moved": "Reporté",
     "Moved before page content went into the pages: its page content sits in one shared part.": "Déplacée avant que le contenu de page n’entre dans les pages : son contenu se trouve dans une seule partie partagée.",
+    "Moved booking e-mail": "E-mail de réservation déplacée",
     "Moved into the element's own class, it looks the same and the markup stays clean.": "Déplacé dans la propre classe de l’élément, l’aspect est le même et le balisage reste propre.",
     "Moved into the element's own class, it looks the same. One declaration stays in the style: a rule of the design would override the class there.": "Déplacé dans la propre classe de l’élément, l’aspect est le même. Une déclaration reste dans le style : une règle du design l’emporterait sur la classe.",
     "Moved into the element's own class, it looks the same. {var:1} declarations stay in the style: a rule of the design would override the class there.": "Déplacé dans la propre classe de l’élément, l’aspect est le même. {var:1} déclarations restent dans le style : une règle du design l’emporterait sur la classe.",

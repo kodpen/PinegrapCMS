@@ -273,3 +273,13 @@ if (!pg_config_text_save('booking_policy', json_encode($booking_policy))
     pg_tr_load();
     pg_tr_auto_update($booking_auto, 'group:services', (int) $user['id']);
 }
+
+// The button of the Messages row: the reminder's e-mail, which no booking
+// makes by itself.
+if (!empty($_POST['booking_reminder_mail']) && pg_booking_mail_profile_due('booking_reminder', true)) {
+    if (pg_booking_mail_profile_ensure('booking_reminder', (int) $user['id'], true) > 0) {
+        $liveform->add_notice(lang('The reminder e-mail is made and switched on. Change its words in Communication, Automatic sends.'));
+    } else {
+        $liveform->add_warning(lang('The reminder e-mail could not be made. Check that the site has an e-mail address in its settings.'));
+    }
+}

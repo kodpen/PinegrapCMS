@@ -104,11 +104,12 @@ function ws_canvas_template_fill($doc, $fill, $resolve = null)
             return $fail('picture', $name);
         }
 
-        // The old picture's name, the credit of the photo it was and its
-        // alt text describe that picture, not the one laid in.
+        // The old picture's name, the credit of the photo it was, its alt
+        // text and a 3D drawing's recipe describe that picture, not the one
+        // laid in.
         $doc['layers'][$at]['src'] = (string) $found['url'];
         $doc['layers'][$at]['fileId'] = (int) $found['id'];
-        unset($doc['layers'][$at]['fileName'], $doc['layers'][$at]['credit'], $doc['layers'][$at]['alt']);
+        unset($doc['layers'][$at]['fileName'], $doc['layers'][$at]['credit'], $doc['layers'][$at]['alt'], $doc['layers'][$at]['drawing3d']);
     }
 
     return array('error' => '', 'name' => '', 'names' => $names, 'doc' => $doc);
