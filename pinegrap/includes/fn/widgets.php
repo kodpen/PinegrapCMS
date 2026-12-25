@@ -2093,6 +2093,16 @@ function pg_sw_filter_sql_closed($filter_sql, $record_view = false)
     return $record_view && $address > 0;
 }
 
+// Whether the signed-in user may edit every record of a list's form: a staff
+// role, or edit access to the form's folder. The caller asks first whether
+// somebody is signed in.
+function pg_sw_list_viewer_edits($custom_form_page_id)
+{
+    if (defined('USER_ROLE') && USER_ROLE < 3) return true;
+    $folder_id = db_value("SELECT page_folder FROM page WHERE page_id = '" . e($custom_form_page_id) . "'");
+    return function_exists('check_edit_access') && check_edit_access($folder_id) === true;
+}
+
 // Render a system widget's form_list_view. Loop-area aware:
 //
 //   1. _split_widget_tree pulls the loop_area out of the tree (replaced by a marker).
@@ -2127,7 +2137,9 @@ function pg_sw_filter_sql_closed($filter_sql, $record_view = false)
 //   search_enabled      bool (default false)
 //   search_fields       array<string>  form_fields.name tokens to search on,
 //                                      and columns of the record itself, e.g.
-//                                      reference_code (pg_sw_list_search_columns())
+//                                      reference_code (pg_sw_list_search_columns()),
+//                                      for a visitor where the list shows them
+//                                      (pg_sw_list_search_reads())
 //   empty_message       string         shown when no records match (default: the
 //                                      translated "No records found."); a search
 //                                      that finds nothing says so instead
@@ -2457,21 +2469,28 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
         if ($clean) {
             $clean_in = implode(',', $clean);
             $rows = db_items(
-                "SELECT id, name FROM form_fields
+                "SELECT id, name, office_use_only FROM form_fields
                  WHERE page_id = '$custom_form_page_id'
                    AND name IN ($clean_in)"
             );
             $search_field_names = array();
             if (is_array($rows)) {
-                foreach ($rows as $r) {
-                    $search_field_ids[]   = (int)$r['id'];
-                    $search_field_names[] = (string)$r['name'];
-                }
+                foreach ($rows as $r) $search_field_names[] = (string)$r['name'];
             }
             // Names that are no field of the form may be columns of the
             // record, its reference code first.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_list_search.php');
             $search_columns = pg_sw_list_search_columns($search_fields, $search_field_names, pg_form_payment_ready());
+            $search_reads   = pg_sw_list_search_visitor_reads(
+                $search_columns,
+                is_array($rows) ? $rows : array(),
+                $loop_template,
+                $page_links,
+                isset($cfg['detail_page_id']) ? (int)$cfg['detail_page_id'] : 0,
+                $custom_form_page_id
+            );
+            $search_columns   = $search_reads['columns'];
+            $search_field_ids = $search_reads['field_ids'];
         }
     }
     $search_active = $search_enabled && $search_query !== '' && (!empty($search_field_ids) || !empty($search_columns));
@@ -2493,18 +2512,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
             // Editor short-circuit: if the viewer can edit the custom form, they
             // see everything — no per-row audience filter needed.
             $edit_custom_form_access = false;
-            if ($viewer_filter_editor) {
-                if (defined('USER_ROLE') && USER_ROLE < 3) {
-                    $edit_custom_form_access = true;
-                } else {
-                    $custom_form_folder_id = db_value(
-                        "SELECT page_folder FROM page WHERE page_id = '" . e($custom_form_page_id) . "'"
-                    );
-                    if (function_exists('check_edit_access') && check_edit_access($custom_form_folder_id) === true) {
-                        $edit_custom_form_access = true;
-                    }
-                }
-            }
+            if ($viewer_filter_editor) $edit_custom_form_access = pg_sw_list_viewer_edits($custom_form_page_id);
 
             if (!$viewer_filter_editor || !$edit_custom_form_access) {
                 $clauses = array();
@@ -2593,14 +2601,15 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     // ── Build the optional EXISTS clause for search filtering ─────────────
     $search_where = '';
     if ($search_active) {
-        $search_found = pg_sw_list_search_conditions($search_query, function ($text) use ($search_field_ids, $search_columns, $custom_form_page_id, $cfg) {
+        $search_day_format = pg_sw_default_date_format('date');
+        $search_found = pg_sw_list_search_conditions($search_query, function ($text) use ($search_field_ids, $search_columns, $custom_form_page_id, $cfg, $search_day_format) {
             $search_or = array();
             if ($search_field_ids) {
                 $sf_in  = implode(',', $search_field_ids);
                 // A typed backslash, % or _ is a plain character, not a LIKE escape.
                 $q_found = pg_list_search_text_sql('fd_q.data', $text);
                 // Dates are stored as 2027-03-04 and typed as the page prints them.
-                $q_found = pg_sw_list_search_found($q_found, 'fd_q.data', $text, pg_sw_default_date_format('date'));
+                $q_found = pg_sw_list_search_found($q_found, 'fd_q.data', $text, $search_day_format);
                 $search_or[] = "EXISTS (SELECT 1 FROM form_data fd_q
                           WHERE fd_q.form_id = forms.id
                             AND fd_q.form_field_id IN ($sf_in)
@@ -2632,7 +2641,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
                 $search_or = $record_or;
             }
             return $search_or;
-        });
+        }, $search_day_format);
         $search_where = ' AND ' . $search_found['where'];
         // What only the words find comes after what holds the text as typed.
         if ($search_found['whole'] !== '') $order_by_sql = $search_found['whole'] . ' DESC, ' . $order_by_sql;
@@ -9764,6 +9773,7 @@ function pg_ov_layout_flags_named($tree_json)
 //   ^^__item_image_alt^^        alt text (short_description ?: name)
 //   ^^__item_qty^^              quantity
 //   ^^__item_price^^            unit price, formatted
+//   ^^__item_original_price^^   the unit price an offer lowered, formatted; empty when none did
 //   ^^__item_total^^            line total, formatted
 //   ^^__item_url^^              detail page link (products.address_name)
 //   ^^__item_ship_to^^          per-item shipping address summary (one-liner)
@@ -10094,8 +10104,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     $_ov_line_preorder = pg_order_item_preorder_ready();
     $item_rows = db_items(
         "SELECT oi.id AS item_id, oi.product_name,
-                oi.quantity, oi.price, oi.ship_to_id,
-                p.id AS product_id, p.address_name, p.enabled AS product_enabled, p.image_name,
+                oi.quantity, oi.price, oi.discounted_by_offer, oi.ship_to_id,
+                p.price AS product_price, p.id AS product_id, p.address_name, p.enabled AS product_enabled, p.image_name,
                 p.short_description, p.full_description,
                 p.form AS product_has_form, p.form_name, p.form_quantity_type,
                 p.gift_card AS product_is_gift_card,
@@ -10112,6 +10122,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
 
     $items = array();
     $_ov_today = pg_preorder_today();
+    // The price before an offer is looked up only for a design that shows it.
+    $_ov_was_named = strpos($tree_json, '__item_original_price') !== false;
     // The page a line's product opens on, as the cart links it.
     $_ov_detail_page = pg_sw_catalog_detail_page_name(0);
     if (is_array($item_rows)) {
@@ -10119,6 +10131,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             $qty        = (int)$r['quantity'];
             $unit_cents = (int)$r['price'];
             $line_cents = $unit_cents * $qty;
+            $was_cents  = $_ov_was_named
+                ? pg_sw_order_item_was_minor($order, $r, $order_charged['charged_currency'], defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '')
+                : null;
 
             $image_url = pg_product_picture_url($r['image_name'] ?? '', $output_base);
 
@@ -10156,6 +10171,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 'unit_cents'        => $unit_cents,
                 'line_cents'        => $line_cents,
                 'unit_price'        => $fmt_money($unit_cents),
+                'original_price'    => $was_cents !== null ? $fmt_money($was_cents) : '',
                 'line_total'        => $fmt_money($line_cents),
                 'image'             => $image_url,
                 'url'               => $item_url,
@@ -10529,6 +10545,11 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // given the returns card, shown while the setting is on
     // (show_returns_card, widgets_parts.php).
 
+    // The offers applied to the order, read only for a design that lists them
+    // or asks whether there are any.
+    $_ov_offer_rows = (strpos($tree_json, 'has_applied_offers') !== false || strpos($tree_json, 'order.offers') !== false)
+        ? pg_sw_list_offer_rows(pg_sw_list_order_applied_offers((int)$order['id'])) : array();
+
     $_ov_vis_ctx = array(
         'has_shipping'             => (bool)$has_shipping,
         'has_notes'                => trim($order_notes) !== '',
@@ -10549,6 +10570,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         'has_installment_charges'  => (int)$order['installment_charges'] > 0,
         // Totals row flags (parallel to express_order)
         'has_discount'             => (int)$order['discount']  > 0,
+        'has_applied_offers'       => $_ov_offer_rows !== array(),
         'has_tax'                  => (int)$order['tax']       > 0,
         'has_shipping_cost'        => (int)$order['shipping']  > 0,
         'has_surcharge'            => (int)$order['surcharge'] > 0,
@@ -10706,7 +10728,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         }
         // First: it marks the items that have form answers or gift cards.
         $_ov_item_rows = pg_sw_list_order_item_parts_read($items, $_ov_listed, $fmt_money, $fmt_gc_date);
-        pg_sw_list_publish('order', pg_sw_list_order_rows($_ov_shipments, $items, $tracking_parcels, $timeline_events) + $_ov_item_rows + $_ov_return_rows);
+        pg_sw_list_publish('order', pg_sw_list_order_rows($_ov_shipments, $items, $tracking_parcels, $timeline_events) + $_ov_item_rows + $_ov_return_rows
+            + array('order.offers' => array(0 => $_ov_offer_rows)));
     }
 
     // Build loop output
@@ -10723,6 +10746,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 '__item_name'              => h($item['name']),
                 '__item_qty'               => h((string)$item['qty']),
                 '__item_price'             => h($item['unit_price']),
+                '__item_original_price'    => h($item['original_price']),
                 '__item_total'             => h($item['line_total']),
                 '__item_image'             => h($item['image']),
                 // New: identifiers + alternate display names

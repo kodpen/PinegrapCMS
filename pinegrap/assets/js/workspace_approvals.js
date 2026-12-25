@@ -148,6 +148,16 @@
             box.appendChild(record);
         }
 
+        // The change of the reader's own flow, whole: the message above names
+        // the fields the channel is not given the values of.
+        if (approval.change) {
+            var change = el('div', 'ws-approval-change');
+
+            change.appendChild(el('div', 'ws-card-sub', t('apv_change')));
+            change.appendChild(el('div', '', approval.change));
+            box.appendChild(change);
+        }
+
         var list = el('ul', 'ws-approval-people');
 
         (approval.people || []).forEach(function (person) {

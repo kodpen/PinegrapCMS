@@ -22,7 +22,7 @@ module: ecommerce
 ## How are they charged?
 - As one free piece was: spread over their line, rounded down (`offer-discounted-units.md`). Two free pieces on two lines are two spreads. The order, its papers and a refund read that one unit price.
 - Another offer that is better on a line takes that line alone.
-- A gift taken from a line whose picked pieces are at part of their price takes the full-price units first (`pg_offer_covered_units()`). Two gifts of one product on such a line still count the second from the list price: the first gift's row no longer says how many were covered.
+- A gift taken from a line whose picked pieces are at part of their price takes the full-price units first (`pg_offer_covered_units()`); so do several gifts of one product (`offer-two-gifts-one-line.md`).
 
 ## What do the editor and the API ask?
 - Repeating needs a condition of at least 2 pieces, the other switch one that names products or a product group (`_pg_offer_cheapest_switch_error()`, `cheapestSwitchError()` in `offer_editor.js`).

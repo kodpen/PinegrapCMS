@@ -681,7 +681,7 @@ $booking_widgets = array(
             $radios('fy-bk-journey', 'journey', lang('Journey'), $journey_choices, $journey_choices[0][0]),
             $row(array(
                 $col(array($field('fy-bk-out', lang('Outward date'), $input('fy-bk-out', 'date', 'outward_date', 'off', true, $fy_not_before_today))), '6'),
-                $col(array($field('fy-bk-back', lang('Return date'), $input('fy-bk-back', 'date', 'return_date', 'off', false, $fy_not_before_today),
+                $col(array($field('fy-bk-back', lang('Return date'), $input('fy-bk-back', 'date', 'return_date', 'off', false, array('rules' => array('min_date' => 'today', 'not_before' => array('field' => 'outward_date', 'same_day' => true)))),
                     'mb-3', lang('For a return crossing only.'))), '6'),
             ), '3'),
             $field('fy-bk-sailing', lang('Preferred sailing'), $input('fy-bk-sailing', 'text', 'sailing', 'off', false), 'mb-3',

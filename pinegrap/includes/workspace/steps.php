@@ -2848,7 +2848,7 @@ function ws_flow_box_try($viewer, $flow, $data)
         if ($kind === 'mcp') {
             $said = ws_step_mcp_text($action);
         } elseif (($kind === 'change') && !empty($action['asks'])) {
-            $said = ws_step_change_ask_said(ws_scheduled_action_text($owner, $action), (string) $action['channel_name']);
+            $said = ws_step_change_ask_said(ws_step_change_told($owner, $action)['text'], (string) $action['channel_name']);
         } elseif (in_array($kind, ws_step_row_kinds(), true)) {
             $said = ws_step_row_text($action);
         } elseif ($kind === 'row_get') {
@@ -3668,7 +3668,7 @@ function ws_step_change_id_refusal()
  * text (<@user:5> mentions nobody). Words that do not fit the room are cut
  * at a character. Pure.
  *
- * @param string $change  the change in words (ws_scheduled_action_text())
+ * @param string $change  the change in words (ws_step_change_told())
  * @param string $flow    the flow's name
  * @param string $owner   who approves the change, by name
  * @param string $starter who started the run, '' when the owner did
@@ -3694,6 +3694,91 @@ function ws_step_change_ask_text($change, $flow, $owner, $starter, $room)
 }
 
 /**
+ * The change of a change box as the channel it is asked in reads it: in the
+ * words of the decision that would follow it (ws_change_asked_said()), which
+ * names a field without its value wherever a decision would not give it.
+ *
+ * @param array $owner  the flow's owner
+ * @param array $action the checked change, with channel_id
+ * @return array name (of the record), text
+ */
+function ws_step_change_told($owner, $action)
+{
+    $types = ws_change_types();
+    $type = (string) $action['record'];
+    $id = (int) $action['id'];
+    $record = ws_change_record($type, $id);
+    $channel = ws_channel((int) ($action['channel_id'] ?? 0));
+    $label = (($types[$type]['tag'] === '') && ($action['action'] !== 'delete') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, $id) : '';
+
+    return ws_change_asked_said($types, $type, (string) $action['action'], (array) ($action['fields'] ?? array()), $record, $id, $label,
+        ws_change_decision_named($owner, $type, $record, $channel), ws_ai_pk_own_talk($channel, (int) $owner['id']));
+}
+
+/**
+ * The whole change an open request of a change box asks for, values and the
+ * record's name included, for the flow's owner alone: their notice and their
+ * card of the request show it, as the channel is told the fields without the
+ * values a decision leaves out. Read now, as the write reads it once
+ * approved, with the rights the owner holds now; '' for anybody else, for a
+ * request of another kind and for a change they may not make any more.
+ *
+ * @param array      $viewer   the reader
+ * @param array|null $approval ws_approvals row
+ * @return string
+ */
+function ws_step_change_asked_whole($viewer, $approval)
+{
+    if (!is_array($approval) || ((int) $approval['closed_at'] > 0) || ((int) ($viewer['id'] ?? 0) <= 0) || !empty($viewer['guest_id'])
+        || ((int) $approval['created_by'] !== (int) ($viewer['id'] ?? 0)) || !defined('WS_FLOW_APPROVAL_WAIT')) {
+        return '';
+    }
+
+    $step = db_item("SELECT * FROM ws_flow_run_steps
+        WHERE status = 'waiting' AND wait_event = '" . e(WS_FLOW_APPROVAL_WAIT) . "' AND wait_key = '" . e(ws_flow_approval_key((int) $approval['id'])) . "' LIMIT 1");
+    $run = is_array($step) ? ws_flow_run($step['run_id']) : null;
+    $flow = $run ? ws_flow((int) $run['flow_id']) : null;
+
+    if (!$flow || ((int) $flow['owner_id'] !== (int) $viewer['id'])) {
+        return '';
+    }
+
+    $graph = ws_flow_run_graph($run);
+    $node = ws_flow_graph_node($graph, $step['node_id']);
+
+    if (!$node || ((string) $node['kind'] !== 'change')) {
+        return '';
+    }
+
+    $config = ws_step_change_config_now($run, $step, $node, $graph, $viewer);
+    $check = ((int) $config['id'] > 0) ? ws_step_change_reach_check($viewer, 'change', $config) : array('ok' => false);
+
+    return $check['ok'] ? ws_scheduled_action_text($viewer, $check['action']) : '';
+}
+
+/**
+ * A change box's settings with the record a value names read again, as the
+ * box read it when it asked.
+ *
+ * @param array $run
+ * @param array $step
+ * @param array $node
+ * @param array $graph
+ * @param array $owner
+ * @return array
+ */
+function ws_step_change_config_now($run, $step, $node, $graph, $owner)
+{
+    $config = $node['config'];
+
+    if (is_string($config['id'] ?? null)) {
+        $config['id'] = ws_step_change_id($config['id'], ws_step_run_values($run, $graph, $owner, ws_flow_run_context($run), $step));
+    }
+
+    return $config;
+}
+
+/**
  * What trying a change box that proposes its change says. Pure.
  *
  * @param string $change  the change in words
@@ -3711,7 +3796,9 @@ function ws_step_change_ask_said($change, $channel)
  * approver, as an MCP box's call asks. A request tells nobody of their own
  * asking, so the owner is told here. Nothing is written: the box waits for
  * the request (ws_flow_approval_wait()) and writes once it is approved
- * (ws_step_change_approved_write()).
+ * (ws_step_change_approved_write()). The channel reads the change as a
+ * decision would say it (ws_step_change_told()); the owner reads the whole of
+ * it on their own (ws_step_change_asked_whole()).
  *
  * @param array  $owner      the flow's owner, checked (ws_step_change_ask_check())
  * @param array  $action     the checked change, with asks, channel_id, closes_at
@@ -3727,13 +3814,14 @@ function ws_step_change_ask($owner, $action, $flow_name, $starter_id)
         return array('ok' => false, 'text' => lang('The channel to write in is gone.'), 'data' => array());
     }
 
-    $title = mb_substr(lang(array('string' => 'Approve the change: {var:1}', 'vars' => ws_scheduled_record_label($owner, $action['record'], $action['id']))), 0, 255);
+    $told = ws_step_change_told($owner, $action);
+    $title = mb_substr(lang(array('string' => 'Approve the change: {var:1}', 'vars' => $told['name'])), 0, 255);
     $starter = ((int) $starter_id !== (int) $owner['id']) ? ws_person_name((int) $starter_id) : '';
 
     // The message is the bold title, a blank line and these words.
     $created = ws_approval_create($owner, $channel, array(
         'title'     => $title,
-        'text'      => ws_step_change_ask_text(ws_scheduled_action_text($owner, $action), $flow_name, ws_person_name((int) $owner['id']), $starter, WS_MESSAGE_MAX - mb_strlen($title) - 6),
+        'text'      => ws_step_change_ask_text($told['text'], $flow_name, ws_person_name((int) $owner['id']), $starter, WS_MESSAGE_MAX - mb_strlen($title) - 6),
         'approvers' => array((int) $owner['id']),
         'rule'      => 'any',
         'closes_at' => (int) ($action['closes_at'] ?? 0),
@@ -3781,14 +3869,7 @@ function ws_step_change_approved_write($run, $step, $node, $graph, $owner, $appr
     }
 
     $routed = ws_flow_outcome_routed($graph, $node['id'], 'failed');
-    $config = $node['config'];
-
-    // The record a value names is read again, as the box read it when it
-    // asked.
-    if (is_string($config['id'] ?? null)) {
-        $config['id'] = ws_step_change_id($config['id'], ws_step_run_values($run, $graph, $owner, ws_flow_run_context($run), $step));
-    }
-
+    $config = ws_step_change_config_now($run, $step, $node, $graph, $owner);
     $check = ((int) $config['id'] > 0) ? ws_step_change_reach_check($owner, 'change', $config) : array('ok' => false, 'error' => ws_step_change_id_refusal());
     $refusal = $check['ok'] ? ws_step_starter_refusal($run, 'change', $config) : '';
 

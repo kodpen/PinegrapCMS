@@ -180,3 +180,28 @@ function test_town_library_record_link_hint_names_a_kind_the_column_takes()
 	pg_assert_contains('contact:12', ws_wtable_link_hint(array('kinds' => array('form', 'contact'))));
 	pg_assert_contains('contact:12', ws_wtable_link_hint(array('kinds' => array())), 'every kind');
 }
+
+// A typed day is one thing to look for, however it is spaced; beside a name
+// it is one of the words.
+function test_town_library_list_search_keeps_a_day_whole()
+{
+	$ask = function ($typed) {
+		$asked = array();
+		pg_sw_list_search_conditions($typed, function ($text) use (&$asked) {
+			$asked[] = $text;
+			return array(pg_sw_list_search_found("d LIKE '%x%'", 'd', $text, 'j/n/Y'));
+		}, 'j/n/Y');
+		return $asked;
+	};
+
+	foreach (array('4/3/2027', '4. 3. 2027', '2027-03-04') as $day) {
+		pg_assert_same(array($day), $ask($day), $day);
+	}
+
+	pg_assert_same(array('Smith 4/3/2027', '4/3/2027', 'Smith'), $ask('Smith 4/3/2027'));
+
+	$found = pg_sw_list_search_conditions('Smith 4/3/2027', function ($text) {
+		return array(pg_sw_list_search_found('name:' . $text, 'd', $text, 'j/n/Y'));
+	}, 'j/n/Y');
+	pg_assert_contains("((name:4/3/2027 OR d LIKE '2027-03-04%')) AND (name:Smith)", $found['where'], 'Smith on that day');
+}
