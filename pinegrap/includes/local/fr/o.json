@@ -2229,6 +2229,7 @@
     "Open the queue": "Ouvrir la file d’attente",
     "Open the queue to add a number.": "Ouvrez la file d’attente pour ajouter un numéro.",
     "Open the quote request's page and attach the file to a message there. Only you and the firm can open it.": "Ouvrez la page de la demande de devis et joignez-y le fichier à un message. Vous seul et l’entreprise pouvez l’ouvrir.",
+    "Open the quote: {var:1}": "Ouvrir le devis : {var:1}",
     "Open the receipt": "Ouvrir l’encaissement",
     "Open the record": "Ouvrir l’enregistrement",
     "Open the record and check the script. If nobody on your team added it, remove it and change the passwords of the accounts that can edit content.": "Ouvrez l’enregistrement et vérifiez le script. Si personne de votre équipe ne l’a ajouté, retirez-le et changez les mots de passe des comptes qui peuvent modifier le contenu.",
