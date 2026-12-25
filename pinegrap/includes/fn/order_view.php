@@ -480,7 +480,6 @@ function pg_order_view_shipment_title($number, $count)
  */
 function pg_order_view_unshipped_title($has_address)
 {
-    // "Products": the key "Items" already reads as a count of items.
     return $has_address ? lang('Items not shipped') : lang('Products');
 }
 
@@ -1441,43 +1440,38 @@ function pg_order_view_address_parts(array $address)
 }
 
 /**
- * An order address as the lines of a postal address, plain text: "name ·
- * company", the street lines, "district, city, state postcode, country". An empty
- * part is left out, and a line left with nothing is not printed; the
- * country is named as pg_order_view_country() names it.
+ * An order address as the lines of a postal address, plain text, in the order
+ * of its country (pg_address_rows()); the country is named as
+ * pg_order_view_country() names it.
  *
  * @param array $address see pg_order_view_address_parts(), and district
+ * @return array rows of text and parts, empty when nothing is stored
+ */
+function pg_order_view_address_rows(array $address)
+{
+    $a = pg_order_view_address_parts($address);
+
+    return pg_address_rows(array(
+        'district' => $address['district'] ?? '',
+        'salutation' => $address['salutation'] ?? '',
+        'country_label' => pg_order_view_country($a['country']),
+    ) + $a, 'panel');
+}
+
+/**
+ * pg_order_view_address_rows() as plain texts, for the copy button.
+ *
+ * @param array $address
  * @return array list of strings, empty when nothing is stored
  */
 function pg_order_view_address_lines(array $address)
 {
-    $a = pg_order_view_address_parts($address);
-
-    $join = function (array $parts, $glue) {
-        return implode($glue, array_filter($parts, 'strlen'));
-    };
-
-    // A shipping address's district, when it does not repeat the city,
-    // comes before it (the billing address has none).
-    $place = $join(array(
-        trim((string) pg_order_view_district($address['district'] ?? '', $a['city'])),
-        $a['city'],
-        $join(array($a['state'], $a['zip_code']), ' '),
-        trim((string) pg_order_view_country($a['country'])),
-    ), ', ');
-
-    return array_values(array_filter(array(
-        $join(array($join(array($a['first_name'], $a['last_name']), ' '), $a['company']), ' · '),
-        $a['address_1'],
-        $a['address_2'],
-        $place,
-    ), 'strlen'));
+    return array_column(pg_order_view_address_rows($address), 'text');
 }
 
 /**
  * The address block (Design examples, "Address block"): the address's lines
- * escaped, the name line set apart. A name and no company, or a company
- * alone, is the first line; with neither the street comes first.
+ * escaped, the name set apart, or the company of an address without one.
  *
  * @param array  $address see pg_order_view_address_parts()
  * @param string $id      the block's id, for a copy button's selection
@@ -1485,23 +1479,31 @@ function pg_order_view_address_lines(array $address)
  */
 function pg_order_view_address_block(array $address, $id = '')
 {
-    $lines = pg_order_view_address_lines($address);
+    $rows = pg_order_view_address_rows($address);
 
-    if ($lines === array()) {
+    if ($rows === array()) {
         return '';
     }
 
     $a = pg_order_view_address_parts($address);
-    $html = array_map('h', $lines);
+    // The person, or the company of an address that names nobody.
+    $set_apart = (($a['first_name'] . $a['last_name']) !== '') ? 'N' : 'O';
+    $html = array();
 
-    if ((($a['first_name'] !== '') || ($a['last_name'] !== '')) && ($a['company'] !== '')) {
-        $name = trim($a['first_name'] . ' ' . $a['last_name']);
-        $html[0] = '<span class="pg-address-name">' . pg_rtl_isolate(h($name)) . '</span> · ' . pg_rtl_isolate(h($a['company']));
-    } elseif (($a['first_name'] !== '') || ($a['last_name'] !== '') || ($a['company'] !== '')) {
-        $html[0] = '<span class="pg-address-name">' . $html[0] . '</span>';
+    foreach ($rows as $row) {
+        $line = $row['text'];
+        $name = $row['parts'][$set_apart] ?? '';
+
+        if ($name === '') {
+            $html[] = pg_rtl_isolate(h($line));
+        } elseif ($name === $line) {
+            $html[] = '<span class="pg-address-name">' . pg_rtl_isolate(h($name)) . '</span>';
+        } else {
+            $html[] = '<span class="pg-address-name">' . pg_rtl_isolate(h($name)) . '</span> · ' . pg_rtl_isolate(h($row['parts']['O']));
+        }
     }
 
-    return '<address class="pg-address"' . (((string) $id !== '') ? ' id="' . h((string) $id) . '"' : '') . '>' . implode('<br>', array_map('pg_rtl_isolate', $html)) . '</address>';
+    return '<address class="pg-address"' . (((string) $id !== '') ? ' id="' . h((string) $id) . '"' : '') . '>' . implode('<br>', $html) . '</address>';
 }
 
 /**
@@ -1839,6 +1841,68 @@ function pg_order_view_stock_put_back_text($units)
     return ($units === 1)
         ? array('string' => '1 unit')
         : array('string' => '{var:1} units', 'vars' => array($units));
+}
+
+/**
+ * The receipts a counter sale's invoice was paid with, for the order screen
+ * and the printed order alike. A receipt cancelled in the ERP (its reversal
+ * row) took nothing and is left out. Cash rounded to a coin: the row names the
+ * cash, the difference is told apart and counts as paid.
+ *
+ * @param int $invoice_id orders.erp_invoice_id, 0 for none
+ * @return array [list of ['id', 'method', 'amount' minor units, 'till'],
+ *               the rounding, minor units]
+ */
+function pg_order_view_counter_receipts($invoice_id)
+{
+    if ((int) $invoice_id <= 0) {
+        return array(array(), 0);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_rounding.php');
+
+    $receipts = (array) db_items("SELECT c.id, c.payment_method AS method, s.amount, ca.name AS till
+        FROM erp_settlements s
+        INNER JOIN erp_account_transactions t ON (t.id = s.account_txn_id) AND (t.doc_type = 'collection')
+        INNER JOIN erp_cash_transactions c ON c.id = t.doc_id
+        LEFT JOIN erp_cash_accounts ca ON ca.id = c.cash_account_id
+        WHERE (s.invoice_id = '" . (int) $invoice_id . "')
+            AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE (r.doc_type = 'cancel') AND (r.doc_id = c.id))
+        ORDER BY c.id");
+    $rounded = pg_cash_rounding_of(array_column($receipts, 'id'));
+
+    foreach ($receipts as $key => $receipt) {
+        $receipts[$key]['amount'] -= min(0, $rounded[(int) $receipt['id']]['amount'] ?? 0);
+    }
+
+    return array($receipts, array_sum(array_column($rounded, 'amount')));
+}
+
+/**
+ * The payment lines of a printed counter sale, the paper its customer takes
+ * home: paid, partly paid or unpaid, each payment by its method and what is
+ * still to be paid. The till's name is the staff's and stays off the paper.
+ * Pure but for lang().
+ *
+ * @param array    $payment  pg_order_view_counter_payment()
+ * @param array    $receipts pg_order_view_counter_receipts()[0]
+ * @param int      $left     still to be paid, minor units
+ * @param callable $money    minor units to the printed amount
+ * @return string HTML
+ */
+function pg_order_print_counter_payment(array $payment, array $receipts, $left, callable $money)
+{
+    $output = '<div><strong>' . h(lang(is_array($payment['pill']) ? $payment['pill'][0] : $payment['title'])) . '</strong></div>';
+
+    foreach ($receipts as $receipt) {
+        $output .= '<div>' . h(lang(pg_order_view_counter_method($receipt['method']))) . ': ' . $money((int) $receipt['amount']) . '</div>';
+    }
+
+    if (((int) $left > 0) && is_array($payment['pill'])) {
+        $output .= '<div>' . h(lang('Still to be paid')) . ': ' . $money((int) $left) . '</div>';
+    }
+
+    return $output;
 }
 
 /**

@@ -114,7 +114,7 @@ function test_replaced_picture_variant_answers_use_the_address()
 	pg_assert_false(strpos($answers, 'encode_url_path($product_raw[\'image_name\'])'), 'get_product: ^^image_url^^');
 	pg_assert_false(strpos($answers, 'PATH . encode_url_path($_pg_'), 'get_product: image_url and the gallery');
 	pg_assert_contains("pg_file_page_address((string)\$_vr['product_image'], \$base_path)", $widget, 'the variant payload');
-	pg_assert_contains("pg_file_page_address((string)\$_gx['file_name'], \$base_path)", $widget, 'its gallery');
+	pg_assert_contains("pg_file_page_address(\$_gx_name, \$base_path)", $widget, 'its gallery');
 
 	pg_assert_same('/' . $name . $stamp, _civ_normalize_xsell_item(array('id' => 5, 'price_cents' => 100, 'image_name' => $name), '/shop/', array())['image_url'], 'a cross-sell card');
 }

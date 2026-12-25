@@ -420,6 +420,27 @@
         });
     };
 
+    // What the page was opened about (?about=, the title of the home, room or
+    // car whose page linked here): the notes box starts with it, so staff
+    // read what the appointment is for. The visitor may change it.
+    Widget.prototype.about = function () {
+        var el = this.field('notes'), text = '';
+        if (!el || el.value || !window.URLSearchParams) {
+            return;
+        }
+        try {
+            text = new window.URLSearchParams(window.location.search).get('about') || '';
+        } catch (e) {
+            return;
+        }
+        text = text.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 200);
+        if (text) {
+            // The default too: the form's reset brings it back.
+            el.defaultValue = text;
+            el.value = text;
+        }
+    };
+
     Widget.prototype.mark = function (errors) {
         var self = this, first = null;
         FIELDS.forEach(function (name) {
@@ -614,11 +635,13 @@
     // paid elsewhere and not yet confirmed), the booking made, or the time lost.
     Widget.prototype.resume = function () {
         var self = this;
-        if (window.history && window.history.replaceState) {
-            window.history.replaceState(null, '', window.location.pathname + window.location.search);
-        }
         this.post({ action: 'payment' }).then(function (answer) {
             answer = answer || {};
+            // A payment still open stays in the address: it may ask for the
+            // page to be loaded again, which then asks for its state again.
+            if (answer.state && answer.state !== 'open' && window.history && window.history.replaceState) {
+                window.history.replaceState(null, '', window.location.pathname + window.location.search);
+            }
             if (answer.state === 'open') {
                 self.state.path = ['step_service', 'step_details'];
                 self.show('step_details');
@@ -626,7 +649,7 @@
             } else if (answer.state === 'done') {
                 self.state.path = ['step_done'];
                 self.show('step_done');
-                self.say(answer.message || '');
+                self.say((answer.message || '') + (answer.when ? ' ' + self.dayLabel(answer.when.day) + ' ' + answer.when.label : ''));
                 self.close(answer);
             } else if (answer.state === 'expired') {
                 self.say(answer.message || self.w.taken);
@@ -643,6 +666,7 @@
             status.setAttribute('aria-live', 'polite');
         }
         this.show('step_service', false);
+        this.about();
         if (window.location.hash === '#pg-booking-payment' && !document.querySelector('[data-pg-booking-resumed]')) {
             this.root.setAttribute('data-pg-booking-resumed', '');
             this.resume();

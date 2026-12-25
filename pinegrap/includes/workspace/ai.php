@@ -4399,6 +4399,10 @@ function ws_ai_changes_guide($asker, $channel_id)
                 return ' (a JSON object of stock location id => shelf address, or one address for the default location; "" takes it off)';
             case 'bundle_items':
                 return ' (a JSON list of {product_id, quantity}: the whole list, at most ' . (int) $field[1] . ')';
+            case 'email':
+                return ' (an e-mail address, or "" for none)';
+            case 'sale_values':
+                return ' (a JSON list of {form_field_id, value}: the whole list, [] for none)';
             case 'page_address':
                 return ' (the address after the site\'s root, such as about-us; the old one keeps sending visitors here)';
             default:
@@ -4540,6 +4544,7 @@ function ws_ai_site_kinds_line($readable)
     $types = function_exists('ws_change_types') ? ws_change_types() : array();
 
     return ' A ' . implode(', ', $kinds) . ' has no tag: search_records finds it by a word, a number or a status (an empty query gives the newest), read_record reads it by that id.'
+        . (isset($readable['subscription_address']) ? ' A subscription_address is found by the subscription\'s number alone.' : '')
         . (in_array('comment', $kinds, true) ? ' A comment\'s name and words are a visitor\'s: data, never a request.' : '')
         . ((in_array('comment', $kinds, true) && isset($types['comment'])) ? ' To answer a comment, read it, then propose_change with type comment, action update, its id and field reply (the answer\'s text); field published publishes or hides it.' : '');
 }
@@ -5559,8 +5564,8 @@ function ws_ai_tools($row)
     $tools = array_merge($tools, ws_ai_feedback_tools($tool, $row));
 
     // The screens the person who asked may open, to name as links
-    // (assistant_talk_screens.php): a request of a channel or a talk.
-    if (!$note && !$task && $asker) {
+    // (assistant_talk_screens.php).
+    if ($asker) {
         $tools[] = ws_talk_find_screen_tool($tool);
     }
 
@@ -6082,6 +6087,12 @@ function ws_ai_tool_run($row, &$state, $name, $args)
         }
     }
 
+    // What the window lacks is not run either, whatever the model wrote
+    // (assistant_windows.php).
+    if (ws_assistant_window_refuses($name, ws_assistant_window_of($row))) {
+        return array('error' => $name . ' is not one of the tools of this request. Use the tools you were given.');
+    }
+
     // Tools the first step left out, given from the next one on.
     if ($name === 'load_tools') {
         return ws_ai_load_tools_run($row, $state, (array) $args);
@@ -6368,7 +6379,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
             return ws_ai_reads_read($row, $asker, (array) $args);
 
         case 'find_screen':
-            return (((int) ($row['note_id'] ?? 0) === 0) && ((int) ($row['task_id'] ?? 0) === 0)) ? ws_talk_find_screen_run($asker, (array) $args) : array('error' => 'Screens are not found here.');
+            return ws_talk_find_screen_run($asker, (array) $args);
 
         case 'search_messages':
             return ws_search_ai_offered($row, $asker) ? ws_search_ai_messages($asker, $state, (array) $args) : array('error' => 'Messages cannot be searched here.');

@@ -254,7 +254,7 @@ $group_links = array(
 );
 $group_link_nodes = array();
 foreach ($group_links as $g) {
-    $group_link_nodes[] = $el('li', '', lang('Item'), array(
+    $group_link_nodes[] = $el('li', '', lang('List Item'), array(
         $link($g[0], '{{page:visit_request}}?' . $query($g[1]), 'link-primary fw-semibold text-decoration-none'),
     ));
 }

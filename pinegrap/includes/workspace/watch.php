@@ -994,6 +994,10 @@ function ws_events_rule_matches($rule, $event, $payload)
 
     $payload = (array) $payload;
 
+    if (ws_events_untracked($payload) && empty($rule['untracked'])) {
+        return false;
+    }
+
     if ($rule['type'] === 'row') {
         return function_exists('ws_flow_row_rule_matches') && ws_flow_row_rule_matches($rule, $payload);
     }
@@ -1015,6 +1019,20 @@ function ws_events_rule_matches($rule, $event, $payload)
     }
 
     return true;
+}
+
+/**
+ * Is it an address marked shipped with no new tracking number, which
+ * update_order() records beside the order.shipped of a number? It starts
+ * only the rules that ask for it (untracked) and is told to nobody else: no
+ * waiting box, no leave rule, no channel. Pure.
+ *
+ * @param array $payload
+ * @return bool
+ */
+function ws_events_untracked($payload)
+{
+    return !empty(((array) $payload)['untracked']);
 }
 
 /**
@@ -1180,6 +1198,10 @@ function ws_events_process($limit = WS_EVENTS_BATCH)
         $payload = is_array($payload) ? $payload : array();
 
         ws_events_start((int) $row['id'], (string) $row['event'], $payload);
+
+        if (ws_events_untracked($payload)) {
+            continue;
+        }
 
         // The boxes of the flows' runs waiting for it (flow_runs.php).
         if (function_exists('ws_flow_wake')) {
@@ -1730,13 +1752,13 @@ function ws_events_fill_values($viewer, $event, $payload)
 
     switch ($type) {
         case 'order':
-            $order = db_item("SELECT total, status, billing_first_name, billing_last_name, billing_company, billing_email_address"
+            $order = db_item("SELECT total, status, billing_first_name, billing_last_name, billing_company, billing_email_address, billing_country"
                 . (pg_order_charged_ready() ? ", charged_currency" : "") . " FROM orders WHERE id = '" . $id . "'");
 
             if (is_array($order)) {
                 $statuses = ws_events_order_statuses();
                 $status = (($event === 'order.status_changed') && ((string) ($payload['status'] ?? '') !== '')) ? (string) $payload['status'] : (string) $order['status'];
-                $values['{{customer}}'] = ws_events_person_name($order['billing_company'], $order['billing_first_name'] . ' ' . $order['billing_last_name'], $order['billing_email_address']);
+                $values['{{customer}}'] = ws_events_person_name($order['billing_company'], pg_person_name($order['billing_first_name'], $order['billing_last_name'], $order['billing_country']), $order['billing_email_address']);
                 $values['{{amount}}'] = ws_order_money_out($order, (int) $order['total']);
                 $values['{{record_status}}'] = (string) ($statuses[$status] ?? $status);
             }
@@ -2273,6 +2295,17 @@ function ws_events_js_config($viewer)
 
         if (isset($own_filters[$info['filter']])) {
             $list[$key] += $own_filters[$info['filter']];
+        }
+
+        // The start box's "Also when no tracking number is entered", with
+        // what its summary line says either way.
+        if (ws_flow_event_takes_untracked($key)) {
+            $list[$key]['untracked'] = array(
+                'label' => lang('Also when no tracking number is entered'),
+                'help'  => lang('The flow also starts when an address is marked shipped without a tracking number. Webhooks, SMS and WhatsApp messages still wait for a number.'),
+                'on'    => lang('tracked or not'),
+                'off'   => lang('only when tracked'),
+            );
         }
 
         // The contact groups, read only for someone who may wait for it.

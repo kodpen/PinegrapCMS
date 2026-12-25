@@ -89,6 +89,7 @@ function test_bell_row_module_of_every_known_action()
 		'launch_answer'    => 'system',
 		'goal_reached'     => 'system',
 		'webhook_scope'    => 'system',
+		'webhook_owner'    => 'system',
 		'tax_rate_change'  => 'system',
 		'zone_whole_country' => 'system',
 		'base_currency_moved' => 'system',
@@ -100,6 +101,7 @@ function test_bell_row_module_of_every_known_action()
 		'membership_refused' => 'system',
 		'transfer_cancel_wait' => 'shop',
 		'transfer_cancel_old' => 'shop',
+		'order_card_data' => 'shop',
 	);
 	$known = bell_row_known_actions();
 

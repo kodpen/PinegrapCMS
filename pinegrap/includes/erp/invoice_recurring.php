@@ -451,6 +451,63 @@ function erp_invoice_recurrences($active_only = true)
 }
 
 /**
+ * The running recurrences of an account beside the one of an invoice.
+ *
+ * @param int $account_id
+ * @param int $invoice_id
+ * @return array rows with source_number, source_status and total_text, the
+ *               total as it is written
+ */
+function erp_invoice_recurrences_beside($account_id, $invoice_id)
+{
+    if (!erp_invoice_recurring_ready()) {
+        return array();
+    }
+
+    $rows = (array) db_items("SELECT r.*, s.full_number AS source_number, s.status AS source_status
+        FROM erp_invoice_recurrences r
+        LEFT JOIN erp_invoices s ON s.id = r.source_invoice_id
+        WHERE r.status = 'active' AND r.account_id = '" . (int) $account_id . "' AND r.source_invoice_id != '" . (int) $invoice_id . "'
+        ORDER BY r.next_date ASC, r.id ASC
+        LIMIT 20");
+
+    foreach ($rows as $index => $row) {
+        $rows[$index]['total_text'] = erp_money_out_currency((int) $row['grand_total'], (string) $row['currency']);
+    }
+
+    return $rows;
+}
+
+/**
+ * What the "Repeat this invoice" card says of the account's other running
+ * repeats. A price that goes up is a new invoice repeated in place of the old
+ * one, and the old one runs on until it is stopped: both are then billed. An
+ * account may well have two, so it is said and nothing is refused.
+ *
+ * @param array  $rows     erp_invoice_recurrences_beside()
+ * @param string $url_base the invoice screen's address up to the id
+ * @return string  HTML, '' when none runs
+ */
+function erp_invoice_recurring_beside_html($rows, $url_base)
+{
+    $items = '';
+
+    foreach ((array) $rows as $row) {
+        // A repeat whose invoice was cancelled is stopped by its next run.
+        if (erp_invoice_recurring_source_stops((string) ($row['source_status'] ?? ''))) {
+            continue;
+        }
+
+        $items .= '<li><a href="' . h($url_base . (int) $row['source_invoice_id'] . '#erp-recurring') . '">' . h((string) $row['source_number']) . '</a>, '
+            . h((string) $row['total_text']) . '. ' . h(erp_invoice_recurrence_text($row)) . '</li>';
+    }
+
+    return ($items === '') ? '' : '<div class="alert theme-warning small py-3 mb-0">'
+        . h(lang('This account already has a repeating invoice that runs. If this one takes its place, stop that one as well, or both are billed:'))
+        . '<ul class="mb-0 mt-2">' . $items . '</ul></div>';
+}
+
+/**
  * The first date proposed for a new recurrence: one period after the invoice,
  * but never earlier than tomorrow. A first date in the past would make the
  * next visit to the invoices list write every missed date at once, back-dated

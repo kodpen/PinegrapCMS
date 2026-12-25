@@ -8,7 +8,7 @@ module: auth, signin
 - Owner (2026-12-15, decisions made, product part 238): when a password is set with the link of the Forgot password mail and the account is a member (role 3) whose `user.user_email_verified_at` is 0 (opened after the upgrade, never proven), its passkeys, its second step (the authenticator key or its setup, the recovery codes) and its links to every sign-in provider (`user_identities`, an old `user_google_id`) go.
 - The new password stays. `set_password.php` ends every remembered device and session of the account after any reset, as before.
 - Value 1 (counted at the upgrade): nothing is removed; the password changes and the value becomes now. This differs from the provider tie on purpose ([[account-email-proven]]).
-- A real time already, staff (Administrator, Designer, Manager), a link the panel issued or the order receipt drew (`pg_set_password_link_proves_email()` false), and a site whose upgrade has not added the column: nothing is removed.
+- A real time already, staff (Administrator, Designer, Manager), a link the panel issued or the order receipt drew (`pg_set_password_link_proves_email()` false; what Edit User says when it changes the address: [[account-email-changed-by-staff]]), and a site whose upgrade has not added the column: nothing is removed.
 
 ## Where is it built?
 - The pure `pg_set_password_proof_removes($proves, $verified_at, $role)` (`includes/fn/auth.php`, `tests/set_password_proves_email_test.php`) names what goes.

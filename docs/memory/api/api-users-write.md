@@ -20,6 +20,8 @@ description: External API POST /users, POST /users/{id}, DELETE and POST /users/
 - `api_user_fields_from_row()` reads the stored values (password hint and the "Packing only" right `manage_packing` included, written back but never answered; the columns are `api_user_write_columns()`), the sent fields are laid over them (`api_user_fields_apply()`), then `pg_user_update(..., false)`: folder and item access is not part of the API and stays as it is.
 - `disabled` is the screen's Account enabled switch (`account_enabled_drawn`), with `pg_user_form_may_disable()`; before the column exists it is 503 `service_unavailable`.
 
+- The answer of an update carries `warning` (`UserUpdated`): the notice of Edit User when `email` changed and the account has sign-in methods beside the password, null otherwise. Nothing is removed ([[account-email-changed-by-staff]]).
+
 ## What is never written or sent?
 - No password, hint, second factor or token on any route: a new account always gets the set password link mail (`pg_user_new_account_mail()`), a reset stays in the panel. Folder, menu, region, contact group, calendar and ad region access stays the panel's.
 - Events `user.created`, `user.updated`, `user.deleted` through `pg_announce()` carry `id`, `username`, `email`, `role` only (`api_user_event_payload()`); the panel's own user screens do not announce. The site log line names the application and key, like the customer writes; the audit lines come from the write functions.

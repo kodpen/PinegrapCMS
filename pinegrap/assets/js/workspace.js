@@ -16467,8 +16467,9 @@
         // read through the same api.php actions; its lines carry the place
         // "Workspace". Not the screen's composer, commands or mention list.
         // ref ({token, label, icon}): a record's tag put in the field once
-        // the talk is drawn ("Ask the assistant" of a row's menu).
-        showAssistant: function (key, ref) {
+        // the talk is drawn ("Ask the assistant" of a row's menu). guide
+        // ({text, examples}): what the talk opens with (New flow's card).
+        showAssistant: function (key, ref, guide) {
             var self = this;
             var rows = (BOOT.assistants && BOOT.assistants.rows) || [];
             var row = null;
@@ -16606,6 +16607,10 @@
                 });
 
                 if (self.assistantTalk) {
+                    if (guide) {
+                        self.assistantTalk.guide(guide);
+                    }
+
                     self.assistantTalk.focus();
                 }
 
@@ -20094,22 +20099,25 @@
             this.foldAppLines();
         },
 
+        // The day a message is of, cut at midnight in the site's zone like
+        // the time under it (clockText()).
         dayKey: function (message) {
-            var date = new Date(message.timestamp * 1000);
-            return date.getFullYear() + '-' + date.getMonth() + '-' + date.getDate();
+            return window.PGWsDates.text(message.timestamp, 'iso', CFG.timezone);
         },
 
         // The day line over a day's messages: "Thursday 31 December", the
-        // year too when it is not this year's.
+        // year too when it is not this year's, both in the zone of dayKey().
         dayLineText: function (timestamp) {
-            var date = new Date(timestamp * 1000);
             var shape = { weekday: 'long', day: 'numeric', month: 'long' };
+            var year = function (seconds) {
+                return window.PGWsDates.text(seconds, 'iso', CFG.timezone).slice(0, 4);
+            };
 
-            if (date.getFullYear() !== new Date().getFullYear()) {
+            if (year(timestamp) !== year(Date.now() / 1000)) {
                 shape.year = 'numeric';
             }
 
-            return date.toLocaleDateString(CFG.locale || undefined, shape);
+            return window.PGWsDates.words(timestamp, shape, CFG.timezone, CFG.locale);
         },
 
         appendMessage: function (message, previous, pane) {
@@ -22468,9 +22476,16 @@
                             return;
                         }
 
+                        store('');
+                    });
+
+                    // encoding: '' for the one the file was read in, or
+                    // 'utf-8' once the person took it for letters the other
+                    // has no place for.
+                    var store = function (encoding) {
                         save.disabled = true;
 
-                        api('ws_file_text_save', { message_id: message.id, file_id: data.file_id, text: area.value, as: data.can_replace ? 'replace' : 'send' }).then(function (result) {
+                        api('ws_file_text_save', { message_id: message.id, file_id: data.file_id, text: area.value, as: data.can_replace ? 'replace' : 'send', encoding: encoding }).then(function (result) {
                             instance.hide();
                             toast(data.can_replace ? t('file_replaced') : t('file_copy_sent'), 'success');
 
@@ -22481,9 +22496,21 @@
                             }
                         }).catch(function (error) {
                             save.disabled = false;
-                            fail(error);
+
+                            if (error.code !== 'encoding') {
+                                fail(error);
+                                return;
+                            }
+
+                            ask(error.message, t('file_text_utf8')).then(function (yes) {
+                                if (yes) {
+                                    store('utf-8');
+                                } else {
+                                    area.focus();
+                                }
+                            });
                         });
-                    });
+                    };
 
                     footer.appendChild(save);
 
@@ -23844,8 +23871,14 @@
                                 dismiss.disabled = true;
                             }
 
-                            api('ws_ai_change_apply', { change_id: change.id }).then(function () {
-                                toast(t(change.agent ? 'mcp_agent_sent' : 'change_done'), 'success');
+                            api('ws_ai_change_apply', { change_id: change.id }).then(function (answer) {
+                                // A leave over bookings already made says so.
+                                if (answer && answer.bookings) {
+                                    planItemSaved(answer);
+                                } else {
+                                    toast(t(change.agent ? 'mcp_agent_sent' : 'change_done'), 'success');
+                                }
+
                                 self.sync();
                             }).catch(function (error) {
                                 fail(error);
@@ -35384,7 +35417,10 @@
     // other one groups thousands; a lone mark with three digits after it
     // groups them in an amount or a whole number, as /price and /stock read
     // it, and is the decimal mark of a measure (0,125). Pure.
-    function typedNumber(text, kind) {
+    // thousandths: of an amount in a currency written with three decimals, the
+    // site's decimal mark, which tells "1.250" from a thousand and more; the
+    // third decimal must be 0 (pg_amount_typed_figure()).
+    function typedNumber(text, kind, thousandths) {
         text = String(text === null || text === undefined ? '' : text).trim();
 
         if (text === '') {
@@ -35393,6 +35429,19 @@
 
         if (!/^\d[\d.,]*$/.test(text)) {
             return null;
+        }
+
+        if (kind === 'money' && thousandths && /[.,]\d{3}$/.test(text)) {
+            var sign = text.charAt(text.length - 4);
+            var before = text.slice(0, -4);
+
+            if (before.indexOf(sign) === -1 && (sign === thousandths.decimal || !/^[1-9]\d{0,2}$/.test(before))) {
+                if (text.slice(-1) !== '0') {
+                    return null;
+                }
+
+                text = text.slice(0, -1);
+            }
         }
 
         var at = Math.max(text.lastIndexOf(','), text.lastIndexOf('.'));
@@ -35439,7 +35488,7 @@
 
         inputs[name].focus();
 
-        return t('qe_unread', metas[name].label);
+        return t('qe_unread', metas[name].label) + (metas[name].thousandths ? ' ' + metas[name].thousandths.note : '');
     }
 
     // A value of a field, by the kind of value the field holds.
@@ -35521,7 +35570,7 @@
         input.classList.add('ws-sa-value');
         input.read = function () {
             if (meta.kind === 'money') {
-                var units = typedNumber(input.value, 'money');
+                var units = typedNumber(input.value, 'money', meta.thousandths);
                 return units ? Math.round(parseFloat(units) * 100) : '';
             }
 
@@ -35545,7 +35594,7 @@
         // no number, a date typed half? Its value would read as empty.
         input.unread = function () {
             if (meta.kind === 'int' || meta.kind === 'money' || meta.kind === 'decimal') {
-                return typedNumber(input.value, meta.kind) === null;
+                return typedNumber(input.value, meta.kind, meta.thousandths) === null;
             }
 
             return !!(input.validity && input.validity.badInput);
@@ -44985,6 +45034,15 @@
                     if (!flowId) {
                         open.link.href = flowScreenAddress(flow.id);
                     }
+                },
+                // New flow's card asks for the assistant: the talk stands on
+                // the screen beneath, so the layer closes first.
+                onAssistant: function (guide) {
+                    flowLayerClose().then(function (gone) {
+                        if (gone) {
+                            app.showAssistant(app.assistantKey || '', null, guide);
+                        }
+                    });
                 },
                 onClose: function () {
                     flowLayerEnd(open);

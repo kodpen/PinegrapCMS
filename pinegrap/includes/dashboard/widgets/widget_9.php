@@ -115,8 +115,23 @@ function pg_dashboard_ops_shipping_list_url($window_days, $now)
 }
 
 /**
+ * The condition that leaves out an address with only advance orders whose
+ * products are not out yet: nothing of it is a package to send.
+ *
+ * @param string $address the address's id in the query, trusted SQL
+ * @return string to append after a WHERE
+ */
+function pg_dashboard_ops_not_advance_sql($address)
+{
+    return pg_preorder_address_ready()
+        ? ' AND NOT ' . pg_preorder_address_waits_sql(date('Y-m-d'), pg_order_item_active_sql('order_items'), $address)
+        : '';
+}
+
+/**
  * The units still to send of some orders, by address (pg_units_to_send()).
- * An address with none left is not named.
+ * An address with none left, or with only advance orders whose products are
+ * not out yet, is not named.
  *
  * @param int[] $order_ids
  * @return array ship_to_id => units
@@ -134,7 +149,7 @@ function pg_dashboard_ops_units_to_send(array $order_ids)
             $units += $lines;
         }
 
-        foreach ((array) db_items("SELECT id, ship_to_id FROM order_items WHERE (order_id IN (" . implode(',', array_map('intval', $chunk)) . ")) AND (ship_to_id > 0)") as $line) {
+        foreach ((array) db_items("SELECT a.id, a.ship_to_id FROM order_items AS a WHERE (a.order_id IN (" . implode(',', array_map('intval', $chunk)) . ")) AND (a.ship_to_id > 0)" . pg_dashboard_ops_not_advance_sql('a.ship_to_id')) as $line) {
             $left = (int) ($units[(int) $line['id']]['to_send'] ?? 0);
 
             if ($left > 0) {
@@ -164,11 +179,11 @@ function pg_dashboard_ops_shipping_summary()
             COUNT(*) AS order_count,
             COALESCE(SUM(pending.units), 0) AS package_count,
             COALESCE(SUM(pending.order_total), 0) AS pending_value,
-            MIN(pending.order_date) AS oldest
+            MIN(pending.waiting_since) AS oldest
         FROM (
-            SELECT orders.order_date, " . pg_order_base_sql('orders.total') . " AS order_total,
+            SELECT " . pg_preorder_order_waiting_since_sql($scope['window_days'], time()) . " AS waiting_since, " . pg_order_base_sql('orders.total') . " AS order_total,
                 (SELECT SUM(" . pg_order_line_units_to_send_sql() . ") FROM order_items AS l
-                    WHERE l.order_id = orders.id AND l.ship_to_id > 0) AS units
+                    WHERE l.order_id = orders.id AND l.ship_to_id > 0" . pg_dashboard_ops_not_advance_sql('l.ship_to_id') . ") AS units
             FROM orders
             WHERE (1 = 1)" . $scope['sql'] . "
         ) AS pending");
@@ -195,7 +210,7 @@ function pg_dashboard_ops_shipping_summary()
  * @param int $limit
  * @return array ship_to_id, ship_to_name, shipping_method_code,
  *               shipping_method_name, order_id, order_number, order_date,
- *               pending_quantity
+ *               waiting_since, pending_quantity
  */
 function pg_dashboard_ops_shipments($limit)
 {
@@ -226,7 +241,8 @@ function pg_dashboard_ops_shipments($limit)
             shipping_methods.name AS shipping_method_name,
             orders.id AS order_id,
             orders.order_number,
-            orders.order_date
+            orders.order_date,
+            " . pg_preorder_order_waiting_since_sql($scope['window_days'], time()) . " AS waiting_since
         FROM ship_tos
         INNER JOIN orders ON orders.id = ship_tos.order_id
         LEFT JOIN shipping_methods ON shipping_methods.id = ship_tos.shipping_method_id
@@ -287,7 +303,7 @@ function pg_dashboard_ops_shipping()
         }
 
         $packages = (int) $shipment['pending_quantity'];
-        $waited = time() - (int) $shipment['order_date'];
+        $waited = time() - (int) $shipment['waiting_since'];
 
         $meta = '#' . h($shipment['order_number'])
             . ' &middot; ' . h(lang(array(
@@ -490,7 +506,7 @@ function pg_dashboard_ops_refunds()
         $late = ($waited >= 172800);
         $urgent = $urgent || $late;
 
-        $who = trim((string) $row['billing_first_name'] . ' ' . (string) $row['billing_last_name']);
+        $who = pg_person_name($row['billing_first_name'], $row['billing_last_name'], $row['billing_country'] ?? '');
         $number = ((string) $row['order_number'] !== '') ? (string) $row['order_number'] : (string) (int) $row['id'];
 
         $output_rows .= pg_widget_row(array(

@@ -389,6 +389,13 @@ if ($liveform->check_form_errors()) {
         $liveform->add_warning(h(lang('The day the books start could not be saved.')));
     }
 
+    // What a counter sale past the limit does; no row is the warning.
+    if (in_array(post_value('erp_credit_counter_mode'), array('warn', 'block'), true)
+        && pg_schema_has('config_text')
+        && !pg_config_text_save('erp_credit_counter_mode', (post_value('erp_credit_counter_mode') === 'block') ? 'block' : '')) {
+        $liveform->add_warning(h(lang('What a counter sale past the credit limit does could not be saved.')));
+    }
+
     $erp_settings_saved = erp_settings_cards_save($_POST, $erp_settings_cards);
 
     if (!$erp_settings_saved['success']) {

@@ -13,7 +13,7 @@ module: shipping_import
 
 ## What is a row?
 - The first row that is not blank is the header when its first cell is `order_number` (any case), and is skipped (blank lines before it listed it as a refused row before); blank rows are skipped; cells are trimmed (`pg_shipping_import_trim()`: also a no-break, zero-width or narrow space and U+FEFF at the edges, which a cell copied from a web page carries and `trim()` left on) and lose the formula guard an orders export put on them (`pg_csv_formula_unguard()`, `core/csv-formula-guard.md`).
-- A cell that is not UTF-8 is read as Windows-1254 (Excel's Turkish CSV): before #5717 'Yurtiçi Kargo' was refused as an unknown carrier and shown blank.
+- A file that is not UTF-8 is read by `pg_csv_open()` in the code page of the site's own language (`core/text-file-code-pages.md`): before #5717 'Yurtiçi Kargo' was refused as an unknown carrier and shown blank.
 - A row's line is the file line it starts on: a quoted cell holding a line break counts its lines (`pg_csv_row_lines()`).
 
 ## What was the symptom? (#9137)

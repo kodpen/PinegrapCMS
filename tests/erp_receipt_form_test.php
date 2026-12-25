@@ -116,3 +116,19 @@ function test_erp_receipt_money_invoice_of_a_refund()
 	$money = erp_receipt_money(array('exchange_rate' => 0) + $refund, $named + array('exchange_rate_date' => '2026-12-01', 'exchange_rate_source' => 'order'), false);
 	pg_assert_same(array('EUR', 1.10), array($money['currency'], $money['exchange_rate']), 'at the invoice\'s rate');
 }
+
+// Money into a card terminal is a card payment: the form no longer says
+// "Cash" until somebody notices.
+function test_erp_receipt_method_follows_the_till()
+{
+	pg_assert_same(array('cash', 'card', 'card', 'transfer', 'cash'),
+		array_map('erp_till_usual_method', array('cash', 'pos', 'credit_card', 'bank', '')));
+
+	foreach (array('cash', 'pos', 'credit_card', 'bank') as $kind) {
+		pg_assert_true(in_array(erp_till_usual_method($kind), erp_cash_payment_methods(), true), $kind);
+	}
+
+	$source = erp_receipt_form_source('add_erp_receipt.php');
+	pg_assert_contains("erp_till_usual_method(\$till['kind'])", $source, 'each till with its method');
+	pg_assert_contains('id="erp_receipt_till_methods"', $source, 'read by the script');
+}

@@ -15,8 +15,8 @@ module: api_app_reach
 - Escape closes it. A finger, Enter or Space on the tiles opens it; a mouse click there opens the row's drawer.
 - Its HTML waits in a `<template>` beside the button: template content is not in the row's text, which the list search reads.
 
-## What opens the drawer now?
-- The application's name is a button (`.api-open`); the row is no control itself, since it holds two. A click elsewhere on the row focuses the name first, so the focus returns there when the drawer closes. The ring is drawn round the row (`.api-row:has(.api-open:focus-visible)`).
+## What opens an application?
+- The application's name is a button (`.api-open`); the row is no control itself, since it holds two. A click elsewhere on the row focuses the name first, so the focus returns there when the window closes. The ring is drawn round the row (`.api-row:has(.api-open:focus-visible)`).
 - "Search application" still finds an application by a granted permission's name: `data-find` holds the names.
 
 ## Which function gives the levels?

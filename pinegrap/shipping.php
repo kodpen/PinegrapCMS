@@ -2009,6 +2009,9 @@ function get_shipping_methods($properties) {
     
     // determine if an active shipping discount offer exists (we will use this later below)
     $active_shipping_discount_offer_exists = check_if_active_shipping_discount_offer_exists();
+
+    // A recipient who pays no tax is offered the costs without the tax they hold.
+    $untaxed = pg_order_untaxed_recipients($order_id, array((int) $ship_to_id => array('country' => $country, 'state' => $state)))[(int) $ship_to_id] ?? null;
     
     // Loop through all valid shipping methods in order to prepare costs
     foreach ($shipping_methods as $shipping_method_id) {
@@ -2209,8 +2212,8 @@ function get_shipping_methods($properties) {
         }
         
         // convert shipping cost from cents to dollars
-        $shipping_cost = $shipping_cost / 100;
-        $original_shipping_cost = $original_shipping_cost / 100;
+        $shipping_cost = pg_recipient_shipping_cost($shipping_cost, $untaxed) / 100;
+        $original_shipping_cost = pg_recipient_shipping_cost($original_shipping_cost, $untaxed) / 100;
 
         if ($discounted) {
             $cost_info = prepare_price_for_output($original_shipping_cost * 100, $discounted, $shipping_cost * 100, 'html');

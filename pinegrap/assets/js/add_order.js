@@ -81,6 +81,7 @@
         results: byId('pg_sale_results'),
         customer: byId('pg_sale_customer'),
         agreed: byId('pg_sale_agreed'),
+        credit: byId('pg_sale_credit'),
         taxExempt: byId('pg_sale_tax_exempt'),
         rows: byId('pg_sale_rows'),
         head: byId('pg_sale_head'),
@@ -119,6 +120,8 @@
         cartId: Number(cfg.cartId) || 0,
         customer: cfg.customer || {},
         taxExempt: !!cfg.taxExempt,
+        // The credit warning the operator was shown last.
+        creditKey: '',
         count: el.rows.querySelectorAll('tr[data-line]').length,
         pending: 0,
         done: false,
@@ -142,12 +145,18 @@
     function amountText(cents) {
         var parts = (Math.abs(cents) / 100).toFixed(2).split('.');
         // A whole amount of a currency without decimals prints none.
-        var fraction = ((moneyStep > 1) && (cents % moneyStep === 0)) ? '' : (decimalMark + parts[1]);
+        var fraction = ((moneyStep > 1) && (cents % moneyStep === 0)) ? '' : (decimalMark + parts[1] + ((cfg.decimals === 3) ? '0' : ''));
         return parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, thousandsMark) + fraction;
     }
 
     function money(cents) {
         return ((cents < 0) ? '-' : '') + cfg.symbol + amountText(cents);
+    }
+
+    // A typed amount in thousandths, by the site's own decimal mark
+    // (pg_typed_amount.js).
+    function thousandths(text) {
+        return Math.round((window.pgTypedAmount(text, { decimal: decimalMark }) || 0) * 1000);
     }
 
     // "2500", "2.500", "2500,5" and "1,666.20" all read as people meant them:
@@ -161,6 +170,11 @@
         var text = String(value || '').replace(/[^\d.,]/g, '');
         if (text === '') {
             return 0;
+        }
+        // Three digits behind the decimal mark are a fraction in a currency
+        // counted in thousandths (1.250); the amount is kept to two.
+        if (cfg.decimals === 3) {
+            return Math.floor(thousandths(text) / 10);
         }
         var at = Math.max(text.lastIndexOf(','), text.lastIndexOf('.'));
         var whole = text;
@@ -188,9 +202,14 @@
     }
 
     // In a currency without decimals a box left with a fraction in it shows
-    // the whole amount it counts as.
+    // the whole amount it counts as; one with a third decimal other than 0
+    // shows its two decimals and says why.
     function showWholeAmount(input) {
-        var cents = (moneyStep > 1) ? parseAmount(input.value) : 0;
+        var third = (cfg.decimals === 3) && (thousandths(input.value) % 10 !== 0);
+        var cents = ((moneyStep > 1) || third) ? parseAmount(input.value) : 0;
+        if (third) {
+            toast(cfg.i18n.thousandths, 'warning');
+        }
         if (cents > 0) {
             input.value = amountText(cents).split(thousandsMark).join('');
         }
@@ -273,6 +292,7 @@
         body.append('cart_contact_id', state.customer.contact_id || 0);
         body.append('cart_account_id', state.customer.account_id || 0);
         body.append('cart_tax_exempt', state.taxExempt ? 1 : 0);
+        body.append('cart_separate', state.customer.separate ? 1 : 0);
         // The total on the screen as the request leaves (a scan before it
         // has answered by then): a sale is refused when it moved meanwhile
         // (pg_local_order_check()).
@@ -384,6 +404,9 @@
         if (d.tax_exempt) {
             renderTaxExempt(d.tax_exempt);
         }
+        if (d.credit_key) {
+            state.creditKey = d.credit_key;
+        }
         if (d.result) {
             showDone(d.result);
         }
@@ -422,7 +445,7 @@
     // (cart rows, quick-amount chips, customer card). The control that had
     // focus goes with the old markup, so its key is taken before the rewrite
     // and the same control is focused in the fresh markup.
-    var focusAttrs = ['data-sale-inc', 'data-sale-dec', 'data-sale-qty', 'data-sale-rm', 'data-sale-recv', 'data-sale-cust', 'data-sale-exempt'];
+    var focusAttrs = ['data-sale-inc', 'data-sale-dec', 'data-sale-qty', 'data-sale-rm', 'data-sale-recv', 'data-sale-cust', 'data-sale-separate', 'data-sale-exempt'];
 
     // The line id of the first cart row from this sibling on, walking
     // forward or back.
@@ -477,6 +500,10 @@
         if (key.attr === 'data-sale-exempt') {
             return el.product;
         }
+        // The other of the two choices took its place.
+        if (key.attr === 'data-sale-separate') {
+            return container.querySelector('[data-sale-separate]') || el.product;
+        }
         if (key.attr === 'data-sale-cust') {
             return container.querySelector('[data-sale-cust="change"]') || el.product;
         }
@@ -503,6 +530,7 @@
             el.agreed.textContent = cart.agreed || '';
             el.agreed.hidden = !cart.agreed;
         }
+        renderCredit(cart.credit);
         state.cartId = Number(cart.id) || 0;
         state.total = Number(cart.total_cents) || 0;
         state.count = Number(cart.count) || 0;
@@ -523,6 +551,15 @@
         refreshChange();
         refreshSplit();
         refreshSavebar();
+    }
+
+    // What the sale does to the account's credit limit when it is collected
+    // later (local_sale_credit_note()).
+    function renderCredit(credit) {
+        if (el.credit) {
+            el.credit.innerHTML = (credit && credit.html) || '';
+        }
+        state.creditKey = (credit && credit.key) || '';
     }
 
     function renderCustomer(customer) {
@@ -1390,6 +1427,11 @@
     }
 
     el.customer.addEventListener('click', function (event) {
+        var separate = event.target.closest('[data-sale-separate]');
+        if (separate) {
+            send('set_separate', { separate: separate.getAttribute('data-sale-separate') }, { toast: true });
+            return;
+        }
         var button = event.target.closest('[data-sale-cust]');
         if (!button) {
             return;
@@ -1610,7 +1652,8 @@
             pay_method: state.method,
             pay_till: el.till ? el.till.value : 0,
             received: el.received ? parseAmount(el.received.value) : 0,
-            pay_parts: (state.method === 'split') ? JSON.stringify(splitParts()) : ''
+            pay_parts: (state.method === 'split') ? JSON.stringify(splitParts()) : '',
+            credit_seen: state.creditKey
         }).then(function () {
             state.completing = false;
             refreshButtons();
@@ -1788,6 +1831,7 @@
     setMode(root.getAttribute('data-mode') || cfg.defaultMode);
     el.soundTick.style.visibility = state.sound ? 'visible' : 'hidden';
     resetSplit();
+    renderCredit(cfg.credit);
     setMethod(state.method, false);
     renderFoot();
     refreshButtons();

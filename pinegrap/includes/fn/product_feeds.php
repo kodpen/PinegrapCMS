@@ -248,9 +248,14 @@ function pg_product_feed_truncate($text, $max)
 
 // in_stock, out_of_stock or backorder, by the rule the catalog and the RSS
 // feed use (_pg_product_is_out_of_stock()): only a product whose stock is
-// tracked can run out, and one that takes back orders keeps selling.
+// tracked can run out, and one that takes back orders keeps selling. A
+// pre-order whose limit is reached is sold out until its stock is in.
 function pg_product_feed_availability($product)
 {
+    if (pg_preorder_full($product, pg_preorder_today())) {
+        return 'out_of_stock';
+    }
+
     if (empty($product['inventory']) || ((int) $product['inventory_quantity'] > 0)) {
         return 'in_stock';
     }
@@ -258,11 +263,11 @@ function pg_product_feed_availability($product)
     return empty($product['backorder']) ? 'out_of_stock' : 'backorder';
 }
 
-// The day a product on pre-order comes out (Y-m-d), '' when none runs or the
-// row was read without the two columns.
+// The day a product on pre-order comes out (Y-m-d), '' when none runs, its
+// limit is reached or the row was read without the two columns.
 function pg_product_feed_preorder_date($product, $today)
 {
-    return pg_preorder_active_date($product, $today);
+    return pg_preorder_full($product, $today) ? '' : pg_preorder_active_date($product, $today);
 }
 
 // Lower-case file extension of an image address, without its query string.
@@ -558,7 +563,8 @@ function pg_product_feed_item($product, $extra, $site)
         'id'                      => (string) (int) $product['id'],
         'title'                   => $title,
         'description'             => ($description !== '') ? $description : $title,
-        'url'                     => $base_url . (($detail_page !== '') ? encode_url_path($detail_page) . '/' : '') . encode_url_path(trim((string) $product['address_name'])),
+        // A market's feed opens the page in the price the feed names.
+        'url'                     => pg_market_link_url($base_url . (($detail_page !== '') ? encode_url_path($detail_page) . '/' : '') . encode_url_path(trim((string) $product['address_name'])), $site['market']['country'] ?? ''),
         'image_urls'              => $image_urls,
         'outside_image_urls' => $outside_image_urls,
         'price'                   => $priced['price'],
@@ -857,7 +863,7 @@ function pg_product_feed_google_row($item, &$reason = null)
 
     if (!empty($item['preorder_date'])) {
         $row['availability'] = 'preorder';
-        $row['availability_date'] = date('Y-m-d\TH:iO', (int) strtotime($item['preorder_date']));
+        $row['availability_date'] = pg_preorder_moment($item['preorder_date']);
     } else {
         $row['availability'] = ($item['availability'] === 'out_of_stock') ? 'out_of_stock' : 'in_stock';
     }
@@ -1364,6 +1370,7 @@ function pg_product_feed_products($options = array(), $each = null)
     $site['market'] = $market;
 
     if ($market !== null) {
+        $site['market']['country'] = pg_market_link_country_of($market['id']);
         $site['currency'] = $market['currency'];
     }
 

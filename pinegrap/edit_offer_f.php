@@ -683,7 +683,7 @@ function _pg_offer_editor_context($state)
         'modified_ago'     => (!empty($state['meta']['timestamp'])) ? get_relative_time(array('timestamp' => $state['meta']['timestamp'], 'format' => 'plain_text')) : '',
         'currency'         => _pg_offer_currency(),
         'money_separators' => pg_number_separators(),
-        'money_decimals'   => pg_currency_decimals(BASE_CURRENCY_CODE),
+        'money_decimals'   => pg_currency_written_decimals(BASE_CURRENCY_CODE),
         'date_format'      => (DATE_FORMAT == 'month_day') ? 'month_day' : 'day_month',
         'today'            => date('Y-m-d'),
         'open_end_date'    => PG_OFFER_OPEN_END_DATE,
@@ -845,6 +845,46 @@ function _pg_offer_fraction_errors($clean, $stored)
         }
         foreach ($action['tiers'] as $tier) {
             $check('actions.' . $index, lang('Subtotal'), $tier['min'], $kept_tiers);
+        }
+    }
+
+    return $errors;
+}
+
+// The amounts of a posted offer with a third decimal in a shop whose currency
+// is counted in thousandths but kept to two decimals: error key => message, as
+// _pg_offer_validate() gives them. The editor sends such an amount as a part
+// of a cent (125.5), which the validation cuts off.
+function _pg_offer_thousandth_errors($payload)
+{
+    $errors = array();
+    $check = function ($key, $label, $minor) use (&$errors) {
+        if (!is_numeric($minor) || (abs((float) $minor) > PG_OFFER_MAX_NUMBER) || isset($errors[$key])) {
+            return;
+        }
+        $refusal = pg_money_thousandth_refusal($label, pg_format_number((float) $minor / 100, 3), pg_shop_currency_code());
+        if ($refusal !== '') {
+            $errors[$key] = $refusal;
+        }
+    };
+
+    if (!empty($payload['offer']['upsell']['enabled'])) {
+        $check('offer.upsell.trigger_subtotal', lang('Subtotal'), $payload['offer']['upsell']['trigger_subtotal'] ?? 0);
+    }
+    foreach (array_values((array) ($payload['conditions'] ?? array())) as $index => $condition) {
+        if (is_array($condition) && (($condition['type'] ?? '') === 'subtotal')) {
+            $check('conditions.' . $index . '.amount', lang('Subtotal'), $condition['amount'] ?? 0);
+        }
+    }
+    foreach (array_values((array) ($payload['actions'] ?? array())) as $index => $action) {
+        if (!is_array($action)) {
+            continue;
+        }
+        if (($action['unit'] ?? '') === 'amount') {
+            $check('actions.' . $index . '.value', lang('Amount'), $action['value'] ?? 0);
+        }
+        foreach ((array) ($action['tiers'] ?? array()) as $tier) {
+            $check('actions.' . $index, lang('Subtotal'), is_array($tier) ? ($tier['min'] ?? 0) : 0);
         }
     }
 
@@ -2306,6 +2346,7 @@ function pg_offer_editor_handle($request)
 
         case 'offer_save':
             $checked = _pg_offer_validate($request);
+            $checked['errors'] += _pg_offer_thousandth_errors($request);
             if (!$checked['errors']) {
                 $checked['errors'] = _pg_offer_fraction_errors($checked['clean'], ($checked['clean']['offer']['id'] > 0) ? _pg_offer_load($checked['clean']['offer']['id']) : null);
             }

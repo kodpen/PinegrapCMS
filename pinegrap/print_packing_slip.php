@@ -42,6 +42,8 @@ $query =
         ship_tos.zip_code,
         ship_tos.country,
         ship_tos.phone_number,
+        ship_tos.arrival_date,
+        ship_tos.delivery_date,
         ship_tos.shipping_method_code,
         shipping_methods.name AS shipping_method_name
     FROM ship_tos
@@ -72,44 +74,8 @@ $order = mysqli_fetch_assoc($result);
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
 
-// The optional address lines below are only filled when there is something
-// to show; they start empty so a slip without them prints no notices.
-$output_ship_to_salutation = '';
-$output_ship_to_company = '';
-$output_ship_to_address_2 = '';
-$output_ship_to_district = '';
+$output_ship_to_address = pg_address_html(array('country_label' => pg_order_view_country($ship_to['country'])) + $ship_to, 'slip');
 $output_ship_to_phone_number = '';
-
-// If there is a ship to salutation, then output it.
-if ($ship_to['salutation'] != '') {
-    $output_ship_to_salutation = h($ship_to['salutation']) . ' ';
-}
-
-// If there is a ship to company, then output it.
-if ($ship_to['company'] != '') {
-    $output_ship_to_company = h($ship_to['company']) . '<br />';
-}
-
-// If there is a ship to address 2, then output it.
-if ($ship_to['address_2'] != '') {
-    $output_ship_to_address_2 = h($ship_to['address_2']) . '<br />';
-}
-
-// The district, when it differs from the city, before the city (as the order
-// screen prints it). The column is missing on sites not yet upgraded.
-$ship_to_district = pg_order_view_district(isset($ship_to['district']) ? $ship_to['district'] : '', $ship_to['city']);
-
-if ($ship_to_district !== '') {
-    $output_ship_to_district = h($ship_to_district) . ', ';
-}
-
-$output_ship_to_city_line = $output_ship_to_district . h($ship_to['city']);
-
-if ($ship_to['state'] != '') {
-    $output_ship_to_city_line .= ', ' . h($ship_to['state']);
-}
-
-$output_ship_to_city_line .= ' ' . h($ship_to['zip_code']);
 
 // If there is a ship to phone number, then output it.
 if ($ship_to['phone_number'] != '') {
@@ -123,6 +89,14 @@ if ($ship_to['shipping_method_name'] != '') {
 
 } else {
     $output_shipping_method = h($ship_to['shipping_method_code']);
+}
+
+// The day the goods are awaited: whoever packs or drives reads it here.
+$output_slip_days = '';
+
+foreach (pg_pick_slip_days($ship_to['arrival_date'], $ship_to['delivery_date']) as $slip_day => $slip_date) {
+    $output_slip_days .= '<p>' . h(($slip_day === 'requested') ? lang('Requested Arrival Date') : lang('Delivery Date')) . ': <strong>'
+        . h(get_absolute_time(array('timestamp' => strtotime($slip_date), 'type' => 'date', 'format' => 'plain_text'))) . '</strong></p>';
 }
 
 // What the buyer answered on the shipping form for this recipient: a gift
@@ -210,6 +184,11 @@ $bundle_components = pg_pick_pack_bundle_components(array_column($order_items, '
 // already sent shows what was sent.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
 $slip_units = pg_pack_addresses_units(array((int) $ship_to['id']))[(int) $ship_to['id']] ?? null;
+
+// The sender: today's company while something is still to send, the one of the
+// day the address's goods left once all of it was sent.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
+$company = pg_company_at(($slip_units && $slip_units['sent_off']) ? pg_company_shipped_moment((int) $ship_to['order_id'], (int) $ship_to['id']) : 0);
 
 $output_order_item_rows = '';
 
@@ -484,9 +463,9 @@ foreach ($order_items as $order_item) {
                        <div><svg class="order-code" data-pg-order-code="' . h($order['order_number']) . '" role="img" aria-label="' . h(lang('Order code')) . ' ' . h($order['order_number']) . '"></svg></div>
                     </td>
                     <td>
-                        <h2>' . h(ORGANIZATION_NAME) . '</h2>
+                        <h2>' . h($company['name']) . '</h2>
                         <div>
-                            ' . pg_organization_address_html(pg_organization_address(), h(pg_order_view_country(ORGANIZATION_COUNTRY))) . '
+                            ' . pg_organization_address_html($company, pg_order_view_country($company['country'])) . '
                         </div>
                     </td>
                 </tr>
@@ -494,17 +473,13 @@ foreach ($order_items as $order_item) {
                     <td style="padding-right: 1em">
                         <h2 style="margin-top: .5em">' . lang('Ship to') . ':</h2>
                         <div style="margin-bottom: 1em">
-                            ' . $output_ship_to_salutation . h($ship_to['first_name']) . ' ' . h($ship_to['last_name']) . '<br />
-                            ' . $output_ship_to_company . '
-                            ' . h($ship_to['address_1']) . '<br />
-                            ' . $output_ship_to_address_2 . '
-                            ' . $output_ship_to_city_line . '<br />
-                            ' . h(pg_order_view_country($ship_to['country'])) . '
+                            ' . $output_ship_to_address . '
                             ' . $output_ship_to_phone_number . '
                         </div>
                     </td>
                     <td>
                         <p style="margin-top: 3.5em"><div class="text" style="display:inline">' . lang('Shipping Method') . ': </div>' . $output_shipping_method . '</p>
+                        ' . $output_slip_days . '
                     </td>
                 </tr>
             </table>

@@ -118,7 +118,7 @@ function test_erp_order_refund_money_in_the_order_currency()
 
 	pg_assert_contains('var marks = ' . json_encode(erp_currency_marks($code), JSON_HEX_TAG | JSON_HEX_AMP) . ';', $html);
 	pg_assert_true(strpos($html, 'var symbol = ') === false, 'no home symbol given to the script');
-	pg_assert_contains('separators.decimal + parts[1] + marks.suffix;', $html);
+	pg_assert_contains('separators.decimal + parts[1] + (marks.decimals === 3 ? "0" : "") + marks.suffix;', $html);
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
 	pg_assert_true(strpos($source, 'h(erp_money_out(') === false, 'every figure in the order currency');
