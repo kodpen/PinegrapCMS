@@ -72,6 +72,17 @@ function list_view_export_rows_users()
 	return array('columns' => $columns, 'cells' => pg_list_cells_export(list_view_export_rows_blank($columns), pg_user_list_export_figures($row)));
 }
 
+function list_view_export_rows_comments()
+{
+	$record = array('id' => '7', 'page_id' => '4', 'item_id' => '0', 'item_type' => '', 'subject' => '', 'name' => 'Ada', 'message' => 'Merhaba', 'rating' => '4',
+		'file_name' => null, 'published' => '0', 'publish_date_and_time' => '2030-05-06 14:30:00', 'publish_cancel' => '1', 'featured' => '1', 'page_name' => 'blog',
+		'page_type' => 'standard', 'page_folder' => '1', 'comments_rating' => '1', 'created_username' => 'admin', 'reference_code' => null,
+		'product_group_address_name' => null, 'product_address_name' => null, 'verified_order_id' => '0', 'kind' => 'comment', 'answer_count' => '0',
+		'created_timestamp' => (string) list_view_export_rows_time());
+
+	return array('columns' => pg_comment_list_columns(true), 'cells' => pg_comment_list_cells($record, array()));
+}
+
 function list_view_export_rows_contacts()
 {
 	$columns = pg_contact_list_columns('all_contacts', true, true) + pg_contact_list_hot_columns(array(), true);
@@ -322,17 +333,6 @@ function list_view_export_rows_erp_orders_to_invoice()
 	);
 
 	return array('columns' => pg_erp_order_invoice_list_columns(), 'cells' => pg_erp_order_invoice_list_rows(array($order), '/erp_orders_to_invoice.php')[0]['cells']);
-}
-
-function list_view_export_rows_comments()
-{
-	$record = array('id' => '7', 'page_id' => '4', 'item_id' => '0', 'item_type' => '', 'subject' => '', 'name' => 'Ada', 'message' => 'Merhaba', 'rating' => '4',
-		'file_name' => null, 'published' => '0', 'publish_date_and_time' => '2030-05-06 14:30:00', 'publish_cancel' => '1', 'featured' => '1', 'page_name' => 'blog',
-		'page_type' => 'standard', 'page_folder' => '1', 'comments_rating' => '1', 'created_username' => 'admin', 'reference_code' => null,
-		'product_group_address_name' => null, 'product_address_name' => null, 'verified_order_id' => '0', 'kind' => 'comment', 'answer_count' => '0',
-		'created_timestamp' => (string) list_view_export_rows_time());
-
-	return array('columns' => pg_comment_list_columns(true), 'cells' => pg_comment_list_cells($record, array()));
 }
 
 // The builder of each server list, by its name in pg_list_table_definitions().
