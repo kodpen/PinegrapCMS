@@ -2546,7 +2546,7 @@ function mp_sync_buybox_due_sql($account_id, $now, $limit) {
 		  AND (products.enabled = 1)
 		  AND (products.out_of_stock = 0)
 		  AND (products.inventory = 1)
-		  AND (products.inventory_quantity > 0)
+		  AND (" . pg_stock_web_sql('products', 'channel') . " > 0)
 		  AND (COALESCE(state.buybox_at, 0) <= '" . e((int)$now - mp_sync_buybox_interval()) . "')
 		ORDER BY COALESCE(state.buybox_at, 0) ASC, map.id ASC
 		LIMIT " . (int)$limit;

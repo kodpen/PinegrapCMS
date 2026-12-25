@@ -836,7 +836,7 @@ function ws_mail_find_conversation($box, $parsed, $from_email)
 
     if ($tag > 0) {
         $row = db_item("SELECT * FROM ws_mail_conversations
-            WHERE id = '" . $tag . "' AND box_id = '" . (int) $box['id'] . "' AND customer_email = '" . e($from_email) . "'");
+            WHERE id = '" . $tag . "' AND box_id = '" . (int) $box['id'] . "' AND " . pg_email_address_sql('customer_email', $from_email));
 
         if (is_array($row) && $row) {
             return $row;
@@ -1060,7 +1060,7 @@ function ws_mail_ingest($raw, $box, $options = array())
     // Blocked mail kept for the sender does not count toward the hold, and a
     // mail a person brings in from the blocked ones is never held.
     if (empty($options['past_block']) && ((int) db_value("SELECT COUNT(*) FROM ws_mail_items
-        WHERE box_id = '" . $box_id . "' AND from_email = '" . e($from_email) . "' AND created_at > '" . ($now - 3600) . "'"
+        WHERE box_id = '" . $box_id . "' AND " . pg_email_address_sql('from_email', $from_email) . " AND created_at > '" . ($now - 3600) . "'"
         . ($blocks ? ' AND blocked_at = 0' : '')) >= WS_MAIL_SENDER_HOURLY)) {
         return array_merge($result, array('status' => 'held'));
     }

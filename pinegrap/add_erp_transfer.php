@@ -210,6 +210,9 @@ if (!$_POST) {
             return window.pgTypedAmount(box.value, { decimal: mark }) || 0;
         }
         var text = box.value.replace(/[^0-9.,]/g, "");
+        if (/[.,][0-9]{3,}$/.test(text) && !/^[1-9][0-9]{0,2}[.,][0-9]{3}$/.test(text)) {
+            return Math.floor(Math.round((window.pgTypedAmount(text, { decimal: mark }) || 0) * 1000) / 10) / 100;
+        }
         var at = Math.max(text.lastIndexOf("."), text.lastIndexOf(","));
         var whole = text, fraction = "";
         if ((at >= 0) && (text.length - at - 1 <= 2)) {

@@ -10,6 +10,7 @@ module: form_reply
 - Without the Workspace's mail tables (`pg_form_requests_kept()`) the SQL is the comments' alone.
 
 ## How quick is it without an index on `source_id`?
+- Whether to add one was measured and turned down: `form-request-source-index.md`.
 - The requests are gathered once into a derived table; a subquery straight on `ws_mail_conversations.source_id` would read every conversation for each submission. The GROUP BY keeps the table from being merged: do not take it out.
 - 100,000 submissions, each with a request (MariaDB 10.11 / MySQL 8.0): the "Not answered" count 0.4 to 0.7 s / 0.5 to 1.1 s, a page of the list 0.1 / 0.2 s (filtered 0.2 / 0.4 s), the dashboard's row 0.1 / 0.2 s; those three were about 1 ms before.
 
@@ -23,4 +24,4 @@ module: form_reply
 ## What may each side see?
 - The Reply card shows the request's number, state and last answer's time, never its texts; the link only to whoever may read its channel. The request shows the reply, as its readers already have the submission's answers.
 
-Related: docs/memory/data/form-reply-helpers.md, docs/memory/ui/submitted-form-reply-card.md, docs/memory/workspace/support-form-request.md
+Related: docs/memory/data/form-request-source-index.md, docs/memory/data/form-reply-helpers.md, docs/memory/ui/submitted-form-reply-card.md, docs/memory/workspace/support-form-request.md

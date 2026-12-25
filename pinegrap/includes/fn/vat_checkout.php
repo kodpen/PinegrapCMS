@@ -343,7 +343,8 @@ function pg_vat_order_stale($order, $now)
  * preview page for weeks would otherwise be sold without VAT on an id given
  * up since. An id VIES still confirms gets its new time; for any other answer
  * the order is taxed and the notice says why. Called before the order's tax
- * is taken; a placed order is never asked about.
+ * is taken; a placed order is never asked about, nor one somebody else is
+ * paying: it keeps the billing details its payment was started with.
  *
  * @param string|int $order_id
  * @param array      $options pg_vat_check()'s
@@ -371,15 +372,17 @@ function pg_vat_order_recheck($order_id, array $options = array())
     }
 
     $outcome = pg_vat_checkout_outcome($check, $decision);
-    pg_vat_order_write($order_id, $outcome['fields']);
 
-    if ($outcome['tax_exempt'] === 1) {
-        return '';
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_under_payment.php');
+    $written = pg_order_under_payment_bill((int) $order_id, function () use ($order_id, $outcome) {
+        pg_vat_order_write($order_id, $outcome['fields']);
 
-    db_q("UPDATE orders SET tax_exempt = 0 WHERE id = ?", array((int) $order_id));
+        if ($outcome['tax_exempt'] !== 1) {
+            db_q("UPDATE orders SET tax_exempt = 0 WHERE id = ?", array((int) $order_id));
+        }
+    });
 
-    return $outcome['notice'];
+    return ($written && ($outcome['tax_exempt'] !== 1)) ? $outcome['notice'] : '';
 }
 
 /**

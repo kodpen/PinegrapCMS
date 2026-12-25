@@ -13,9 +13,9 @@ module: stock_sales
 - A bundle's cart too (`pg_bundle_check_inventory()`). Locations are not added up; other checkouts' holds come off. With no method chosen: `stock-pickup-cart-count.md`.
 
 ## What does completion take?
-- `pg_order_complete_line_stock()`, `pg_bundle_take_stock()` (checkout passes the order's location) and the local sale call `pg_stock_sale_take()`: the line's quantity or what the location holds, whichever is less (`pg_stock_sale_amount()`), through `pg_stock_change()`, read again and retried up to 3 times when a parallel writer moved the row (`pg_stock_change_from_row()`). A location with none left takes nothing and announces nothing; the sold-out flag reads the total.
+- `pg_order_complete_line_stock()`, `pg_bundle_take_stock()` (checkout passes the order's location) and the local sale call `pg_stock_order_take()`, with locations `pg_stock_sale_take()`: the line's quantity or what the location holds, whichever is less (`pg_stock_sale_amount()`), through `pg_stock_change()`, retried up to 3 times when a parallel writer moved the row (`pg_stock_change_from_row()`). A location with none left takes nothing and announces nothing; the sold-out flag reads the total.
 - The order's holds at its location are released after the takes (`stock-holds.md`).
-- Without locations `pg_stock_sale_take()` answers null and each caller runs its old decrement of the total: the same writes as before (source pins in the test).
+- Without locations `pg_stock_order_take()` lowers the total by one statement (`stock-taken-by-the-write.md`).
 
 ## How do the barcode screens count?
 - The decrease screen offers no location closed to sale and refuses one.

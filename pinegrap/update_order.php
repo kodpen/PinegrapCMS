@@ -19,6 +19,7 @@
 require_once(dirname(__FILE__) . '/includes/fn/shipment_correction.php');
 require_once(dirname(__FILE__) . '/includes/fn/shipment_later.php');
 require_once(dirname(__FILE__) . '/includes/fn/order_ship_mark.php');
+require_once(dirname(__FILE__) . '/includes/fn/units_to_send.php');
 
 // Updates an order (currently just supports updating shipping & tracking for completed order).
 //
@@ -431,7 +432,12 @@ function update_order($request, $locked = false) {
 
         require_once(dirname(__FILE__) . '/includes/api/outbound/webhooks.php');
 
-        pg_announce('order.shipped', $shipped_payload, array('listeners' => false));
+        // Webhooks hear every number alike; the kept copy says when this save
+        // keeps the shipping e-mail back.
+        pg_announce('order.shipped', $shipped_payload, array(
+            'listeners' => false,
+            'kept'      => pg_order_ship_untold($shipped_recipient, $mails_customer) ? array('untold' => 1) : array(),
+        ));
 
         // The customer's text and WhatsApp messages, held back like the
         // e-mail when the caller says the customer is not to be told.
@@ -492,6 +498,8 @@ function update_order($request, $locked = false) {
     // the address's parcels and announces order.delivered (and starts the
     // order_delivered e-mail) the first time only; 'first' is this save's own
     // guard for an address without a tracking number to keep the record on.
+    // There the delivery of a first part announces nothing: the day the rest
+    // arrives is entered as a new delivery date and speaks for the order.
     foreach ($order['recipients'] as $key => $delivered_recipient) {
 
         if (!isset($deliveries[$delivered_recipient['id']])) {
@@ -503,7 +511,7 @@ function update_order($request, $locked = false) {
         $order['recipients'][$key]['just_delivered'] = pg_shipment_delivered(
             $delivered_recipient['id'],
             pg_shipment_day_time($delivery['day'], time()),
-            array('notify' => $delivery['notify'], 'first' => true));
+            array('notify' => $delivery['notify'], 'first' => !pg_ship_to_part_sent($order['id'], $delivered_recipient['id'])));
     }
 
     // A store that invoices orders on their own once they ship (ERP settings)

@@ -36,7 +36,7 @@ function test_workspace_flow_start_box_writes_its_day_first()
 	}
 
 	$file = tempnam(sys_get_temp_dir(), 'pgflowday');
-	file_put_contents($file, "function t(key) { return key; }\nfunction stepLists() { return { repeats: { workdays: 'Every working day' } }; }\n"
+	file_put_contents($file, "var window = { PGWsDates: { clock: function (value) { return value; } } };\nfunction t(key) { return key; }\nfunction stepLists() { return { repeats: { workdays: 'Every working day' } }; }\n"
 		. "function meta(config) {\n" . $branch[1] . "\n}\n"
 		. "console.log(JSON.stringify([meta({ date: '2026-12-23', time: '09:00', repeat: 'workdays' }), meta({})]));");
 	$out = array();

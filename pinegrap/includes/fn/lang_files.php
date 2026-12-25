@@ -268,7 +268,7 @@ function pg_lang_write_file($path, $text)
         return false;
     }
 
-    $temporary = $path . '.tmp-' . getmypid();
+    $temporary = $path . '.tmp-' . (function_exists('getmypid') ? getmypid() : uniqid());
 
     if (@file_put_contents($temporary, $text) !== strlen($text)) {
         @unlink($temporary);
@@ -405,7 +405,7 @@ function pg_lang_index_write($path, $signature, $source)
         return false;
     }
 
-    $temporary = $path . '.tmp-' . getmypid() . '-' . mt_rand();
+    $temporary = $path . '.tmp-' . (function_exists('getmypid') ? getmypid() : uniqid()) . '-' . mt_rand();
     $handle = @fopen($temporary, 'wb');
 
     if (!$handle) {

@@ -38,7 +38,7 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 - `get-file-*`: 7 files.
 - `image-server-*`: 6 files.
 - `install-baseline-*`: 9 files.
-- `install-region-*`: 7 files.
+- `install-region-*`: 8 files.
 - `maintenance-mode-*`: 6 files.
 - `messages-area-*`: 8 files.
 - `new-site-*`: 6 files.
@@ -52,6 +52,7 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 - `share-card-*`: 6 files; start at `share-card.md`.
 - `sheet-reader-*`: 6 files; start at `sheet-reader.md`.
 - `short-link-*`: 9 files.
+- `sms-campaign-*`: 6 files; start at `sms-campaigns.md`.
 - `vendor-api-*`: 9 files.
 - `visitor-push-*`: 12 files; start at `visitor-push.md`.
 - `whatsapp-template-*`: 8 files; start at `whatsapp-templates.md`.

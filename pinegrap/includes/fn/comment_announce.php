@@ -377,7 +377,7 @@ function pg_comment_announce($comment_id, array $options = array())
 
     // A visitor who leaves the page does not end the work half way.
     if (function_exists('ignore_user_abort')) {
-        ignore_user_abort(true);
+        pg_ignore_user_abort(true);
     }
 
     // A demonstration site sends nothing and queues nothing, as email().

@@ -281,6 +281,7 @@ function pg_design_template_booking_run($tpl, $user)
     }
 
     pg_booking_settings_save_services(array(), $new, $now);
+    pg_booking_settings_start();
     $ids = array_map('intval', (array) db_values("SELECT id FROM booking_services ORDER BY sort_order, id"));
     if (!$ids) {
         return array();

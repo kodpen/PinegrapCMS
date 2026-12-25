@@ -996,6 +996,12 @@ function ws_wtable_pick_style()
         font-size: var(--pg-text-meta);
         color: var(--pg-fg-3);
     }
+    /* The row the keys stand on is filled: its small texts take that ink. */
+    .ws-wt-pick-row.active .ws-wt-pick-detail,
+    .ws-wt-pick-row.active .ws-wt-pick-id,
+    .ws-wt-pick-row.active .pg-pill {
+        color: inherit;
+    }
     .ws-wt-pick-id {
         font-variant-numeric: tabular-nums;
     }

@@ -22,10 +22,11 @@
 // Example: /usr/bin/php /path/to/livesite/import_design.php http://example.com tag 10
 // Example with no tag: /usr/bin/php /path/to/livesite/import_design.php http://example.com '' 10
 
-ini_set('max_execution_time', 0);
-ini_set('memory_limit', '-1');
-
 include('init.php');
+
+pg_ini_set('max_execution_time', 0);
+pg_ini_set('memory_limit', '-1');
+
 require('url_to_absolute.php');
 require_once('update_imported_items.php');
 $command_line = '';

@@ -392,10 +392,10 @@ function pg_video_cache_begin($folder, $target_path, $directory)
     }
 
     @touch($target_path . '.try');
-    @ignore_user_abort(true);
+    pg_ignore_user_abort(true);
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(120);
+        pg_time_limit(120);
     }
 
     return array('status' => 'go', 'lock' => $lock, 'slot' => $slot);

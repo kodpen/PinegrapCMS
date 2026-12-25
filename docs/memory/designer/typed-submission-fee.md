@@ -17,7 +17,7 @@ module: typed_submission_fee
 
 ## What waits, and what is sent?
 - The form's e-mails, its WhatsApp message and its support request wait until the payment is recorded (`pg_form_payment_mark_paid()`, `custom-form-mails.md`), and then go whatever "Send notification e-mails" said at the save: the record keeps no such choice.
-- "Send notification e-mails", off by default, decides here only about the receipt of the fee's order.
+- "Send notification e-mails", off by default, decides here about the receipt of the fee's order and about `form.submitted`, announced at once (`api/form-submitted-source.md`).
 
 ## Which other ways in write no fee order?
 - The API's and the Workspace assistant's create, a record made in the Page Design Studio and "Convert Complete" on Edit Submitted Form write none. Import Submitted Forms and the content import write none either: they bring in history.

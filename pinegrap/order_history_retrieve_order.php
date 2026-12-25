@@ -45,8 +45,8 @@ $order_user_id = $row['user_id'];
 $status = $row['status'];
 
 // get user id for user
-$query = "SELECT user_id FROM user WHERE user_username = ?";
-$result = db_q($query, array((string) ($_SESSION['sessionusername'] ?? ''))) or output_error(lang('Query failed.'));
+$query = "SELECT user_id FROM user WHERE " . pg_email_address_sql('user_username', $_SESSION['sessionusername'] ?? '');
+$result = db_q($query, array()) or output_error(lang('Query failed.'));
 $row = mysqli_fetch_assoc($result);
 $user_id = $row['user_id'] ?? null;
 
@@ -58,6 +58,19 @@ if (!pg_order_view_owner_matches($order_user_id, $user_id)) {
 // if the order is complete, output error
 if ($status != 'incomplete') {
     output_error(lang('The order is complete. You may only retrieve incomplete orders.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+}
+
+// An order under a payment stays as it is, and only the visit that started the payment gets it.
+$door = pg_order_under_payment_door($order_id);
+
+if (($door === 'open') || ($door === 'taken')) {
+    output_error(h(pg_order_under_payment_note()) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+}
+
+if ($door === 'own') {
+    $_SESSION['ecommerce']['order_id'] = $order_id;
+    $own_page = pg_live_page_name(ECOMMERCE_RETRIEVE_ORDER_NEXT_PAGE_ID);
+    go(($own_page != '') ? PATH . encode_url_path($own_page) : pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY));
 }
 
 $order_switched = false;
@@ -145,6 +158,7 @@ $result = db_q($query, array_merge(
     $sql_tracking_code_values,
     $sql_utm_values,
     array((string) pg_auth_request_address(), (string) ($_SESSION['ecommerce']['order_id'] ?? '')))) or output_error(lang('Query failed.'));
+pg_payment_order_unlock($order_id);
 
 // if visitor tracking is on, update visitor record with order information, if visitor has not already created order or retrieved an order
 // (a visitor who signed in without a page view first has no visitor record)

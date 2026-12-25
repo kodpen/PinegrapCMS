@@ -879,7 +879,7 @@ function erp_import_find_existing($account)
     }
 
     if ($account['email'] !== '') {
-        $rows = db_items("SELECT id, tax_number FROM erp_accounts WHERE LOWER(email) = '" . escape($account['email']) . "' ORDER BY id ASC");
+        $rows = db_items("SELECT id, tax_number FROM erp_accounts WHERE " . pg_email_address_sql('email', $account['email']) . " ORDER BY id ASC");
         foreach ((array) $rows as $row) {
             if (erp_import_email_match_usable($account['tax_number'], (string) $row['tax_number'])) {
                 return array('id' => (int) $row['id'], 'by' => 'email');

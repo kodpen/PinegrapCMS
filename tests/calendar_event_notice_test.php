@@ -125,7 +125,7 @@ function test_calendar_event_notice_one_message_an_address()
 	pg_assert_same(array(5, 7), $found['people'][0]['orders']);
 	pg_assert_same(array(1, 2), array_keys($found['people'][0]['changes']));
 	pg_assert_same('tr', $found['people'][0]['language'], 'the newest order speaks');
-	pg_assert_same(1, $found['unreachable'], 'an order without an address is counted');
+	pg_assert_same(array(9), array_column($found['unreachable'], 'order_id'), 'an order without an address is counted');
 }
 
 function test_calendar_event_notice_mail_words()
@@ -196,7 +196,7 @@ function test_calendar_event_notice_switch_at_every_place()
 	pg_assert_true(strpos($edit, 'pg_calendar_event_notice_before(') < strpos($edit, 'DELETE FROM calendar_events WHERE'), 'read before the event is gone');
 	pg_assert_true(strpos($remove, 'pg_calendar_event_notice_before(') < strpos($remove, 'INSERT INTO calendar_event_exceptions'));
 	pg_assert_true(strpos($remove, 'pg_calendar_event_notice_remove_question(') < strpos($remove, 'INSERT INTO calendar_event_exceptions'), 'Remove asks first');
-	pg_assert_same(2, substr_count($api, "!empty(\$params['notify_reserved'])"));
+	pg_assert_same(4, substr_count($api, "!empty(\$params['notify_reserved'])"), 'the change and the delete ask, and answer the counts to who asked');
 	pg_assert_false(strpos($card, 'pg_calendar_event_notice'), 'a change card tells nobody');
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');

@@ -227,7 +227,7 @@ if ($step === 'upload') {
     session_write_close();
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(300);
+        pg_time_limit(300);
     }
 
     $staged = ws_note_import_stage($viewer, ws_notes_import_files($_FILES['files'] ?? null), $upload_token);
@@ -284,7 +284,7 @@ if ($step === 'notion_stage') {
     session_write_close();
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(300);
+        pg_time_limit(300);
     }
 
     $staged = ws_note_notion_stage($viewer, (array) ($request['pages'] ?? array()), $upload_token);
@@ -352,7 +352,7 @@ if ($step === 'onenote_stage') {
     session_write_close();
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(300);
+        pg_time_limit(300);
     }
 
     $staged = ws_note_onenote_stage($viewer, (array) ($request['pages'] ?? array()), $upload_token);
@@ -401,7 +401,7 @@ if (!$stage) {
 }
 
 if (function_exists('set_time_limit')) {
-    @set_time_limit(120);
+    pg_time_limit(120);
 }
 
 if ($step === 'import') {

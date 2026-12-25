@@ -52,6 +52,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 // The pieces of a line nobody was asked about.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 
+// The files the customer sent, all at once.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_files.php');
+
 // Handle Parasut API actions submitted from the order detail page.
 if (isset($_POST['parasut_action'])) {
     validate_token_field();
@@ -235,7 +238,8 @@ if (!$_POST) {
     $head_order = $row;
     $head_order['part_payment'] = pg_order_part_payment_of($row);
 
-    // The gift cards made only once the payment arrives.
+    // The gift cards made only once the payment arrives, or once a person of
+    // the store sends them.
     $gift_cards_waiting = pg_order_gift_cards_waiting((int) $row['id']);
 
     // The lines whose folder or membership opens only then.
@@ -660,6 +664,7 @@ if (!$_POST) {
             'receipts' => $counter_receipts,
             'total' => $total_cents,
             'cancelled' => ($status == 'cancelled'),
+            'paid_now' => ((int) $order_paid_at > 0),
         ));
 
         $counter_opens_receipt = ((int) $user['role'] < 3) || (!empty($user['manage_erp']) && !empty($user['manage_erp_cash']));
@@ -806,7 +811,7 @@ if (!$_POST) {
                     ' . lang('Custom Billing Information') . '
                 </h2>
                 <div class="card-body">
-                    <table>' . pg_order_long_words_breakable($output_custom_billing_form) . '</table>
+                    ' . pg_order_long_words_breakable($output_custom_billing_form) . '
                 </div>
             </div>';
     }
@@ -1516,7 +1521,7 @@ if (!$_POST) {
 
                 if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
                     $output_line_meta[] = pg_order_view_line_event(
-                        get_calendar_event($calendar_event_id, $recurrence_number),
+                        pg_calendar_event_reserved($calendar_event_id, $recurrence_number),
                         pg_calendar_event_date_gone_now($calendar_event_id, $recurrence_number)
                     );
                 }
@@ -1850,7 +1855,7 @@ if (!$_POST) {
 
             if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
                 $output_line_meta[] = pg_order_view_line_event(
-                    get_calendar_event($calendar_event_id, $recurrence_number),
+                    pg_calendar_event_reserved($calendar_event_id, $recurrence_number),
                     pg_calendar_event_date_gone_now($calendar_event_id, $recurrence_number)
                 );
             }
@@ -2345,7 +2350,7 @@ if (!$_POST) {
     }
 
     // Gift cards that wait for the payment: the store may send them to a buyer
-    // it trusts.
+    // it trusts. Those of a paid order wait for this step alone.
     $output_send_cards_menu_item = '';
     if ($gift_cards_waiting) {
         $output_send_cards_menu_item =
@@ -2353,7 +2358,7 @@ if (!$_POST) {
                 ' . get_token_field() . '
                 <input type="hidden" name="id" value="' . h($id) . '">
                 <input type="hidden" name="send_to" value="' . h($_GET['send_to'] ?? '') . '">
-                <button type="submit" name="submit_send_gift_cards" value="send" class="menu-item pg-link-body-emphasis" data-confirm-content="' . h(pg_order_gift_cards_send_question(pg_order_money($head_order, array_sum(array_column($gift_cards_waiting, 'amount'))))) . '"><i class="bi bi-gift me-3" aria-hidden="true"></i>' . lang('Send the Gift Cards Now') . '</button>
+                <button type="submit" name="submit_send_gift_cards" value="send" class="menu-item pg-link-body-emphasis" data-confirm-content="' . h(pg_order_gift_cards_send_question(pg_order_money($head_order, array_sum(array_column($gift_cards_waiting, 'amount'))), in_array(true, array_column($gift_cards_waiting, 'paid'), true))) . '"><i class="bi bi-gift me-3" aria-hidden="true"></i>' . lang('Send the Gift Cards Now') . '</button>
             </form>';
     }
 
@@ -2507,10 +2512,9 @@ if (!$_POST) {
         // (pg_order_cancel_effects()), read from the rows
         // process_order_cancellation() changes.
         $cancel_order_id = $id;
-        $cancel_mails = (!defined('ECOMMERCE_CANCEL_EMAIL_NOTIFICATION') || (ECOMMERCE_CANCEL_EMAIL_NOTIFICATION !== false))
+        $cancel_mails = pg_order_cancellation_mail_on()
             && pg_order_cancellation_mails_customer(array('type' => $order_type))
-            && (pg_order_mail_address((int) $id) !== '')
-            && defined('EMAIL_ADDRESS') && (EMAIL_ADDRESS !== '');
+            && (pg_order_mail_address((int) $id) !== '');
         $cancel_yesterday = date('Y-m-d', strtotime('-1 day'));
         $cancel_commissions = (pg_schema_has('commissions', 'status_before_cancel')
                 ? (int) db_value("SELECT COUNT(*) FROM commissions WHERE (order_id = '" . $cancel_order_id . "') AND (status IN ('pending', 'payable'))")
@@ -3092,7 +3096,8 @@ if (!$_POST) {
                     'primary' => $output_mark_paid_button,
                     'secondary' => array(
                         $output_refund_button,
-                        '<button type="button" class="btn btn-sm btn-text theme-secondary" title="' . h(lang('Print Order')) . '" aria-label="' . h(lang('Print Order')) . '" onclick="window.open(\'print_order.php?id=' . $id . '\', \'\', \'width=794, height=1123, resizable=1, scrollbars=1\'); return false;"><i class="bi bi-printer me-1" aria-hidden="true"></i>' . lang('Print') . '</button>',
+                        '<button type="button" class="pg-button pg-button-ghost" title="' . h(lang('Print Order')) . '" aria-label="' . h(lang('Print Order')) . '" onclick="window.open(\'print_order.php?id=' . $id . '\', \'\', \'width=794, height=1123, resizable=1, scrollbars=1\'); return false;"><i class="bi bi-printer" aria-hidden="true"></i>' . lang('Print') . '</button>',
+                        pg_order_files_button($id, $order_number),
                         $output_cancel_button,
                     ),
                     'overflow' => $output_toolbar_more,
@@ -3506,7 +3511,7 @@ if (!$_POST) {
         if (pg_order_gift_cards_send($order_id, (int) (isset($user['id']) ? $user['id'] : 0), USER_USERNAME) > 0) {
             $liveform->add_notice(lang('The gift cards were sent.'));
         } else {
-            $liveform->mark_error('_error', lang('This order has no gift card that waits for its payment.'));
+            $liveform->mark_error('_error', lang('This order has no gift card that waits to be sent.'));
         }
 
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));

@@ -272,14 +272,19 @@ function pg_submitted_form_rule_hidden_in($fields, $rows, $given)
  * @param object $liveform
  * @param array  $fields     form_fields rows: id, type
  * @param bool   $whole_form
+ * @param array  $not_offered  ids of the fields left to their stored answers
  * @return array
  */
-function pg_submitted_form_posted_answers($liveform, $fields, $whole_form)
+function pg_submitted_form_posted_answers($liveform, $fields, $whole_form, $not_offered = array())
 {
     $given = array();
 
     foreach ($fields as $field) {
         $id = (string) $field['id'];
+
+        if (in_array($field['id'], $not_offered, true)) {
+            continue;
+        }
 
         if (($field['type'] == 'file upload') || ($field['type'] == 'signature')) {
             if (!empty($_FILES[$id]['name'])) {
@@ -475,6 +480,59 @@ function pg_submitted_form_untouched_by_hook($liveform, $ids, $values)
     }
 
     return $untouched;
+}
+
+/**
+ * Whether a form item view page offers a field for editing: a layout text
+ * names it (^^name^^, also inside a condition), or a form drawn in that text
+ * prints it by its id. Pure.
+ *
+ * @param array $field    form_fields row: id, name
+ * @param array $layouts  the page's layout texts, one a collection
+ * @return bool
+ */
+function pg_submitted_form_page_offers($field, $layouts)
+{
+    $printed = '/\bname\s*=\s*["\']?(?:rows_)?' . (int) $field['id'] . '(?:\[[^\]]*\])?(?=["\'\s>\/])/i';
+
+    foreach ($layouts as $layout) {
+        if (
+            preg_match('/\^\^' . escape_regex($field['name']) . '\^\^/i', (string) $layout)
+            || preg_match($printed, (string) $layout)
+        ) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The layout texts that say which fields a form item view page offers, or
+ * null when the page has none.
+ *
+ * @param int|string $page_id  The form item view page
+ * @return array|null
+ */
+function pg_submitted_form_page_layouts($page_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
+
+    $page_id = (int) $page_id;
+    $mobile_style_id = (int) db_value("SELECT mobile_style_id FROM page WHERE page_id = '" . $page_id . "'");
+    $drawn = array(pg_layout_drawn_pages(array($page_id)));
+
+    if ($mobile_style_id > 0) {
+        $drawn[] = pg_layout_drawn_pages(array($page_id), pg_layout_style_override($mobile_style_id));
+    }
+
+    foreach ($drawn as $pages) {
+        if (($pages[$page_id]['drawn'] ?? '') === 'file') {
+            return null;
+        }
+    }
+
+    return array_column((array) db_items("SELECT layout FROM form_item_view_pages WHERE page_id = '" . $page_id . "'"), 'layout');
 }
 
 /**
@@ -692,9 +750,10 @@ function pg_submitted_form_start_value($field, $folder_name)
  * @param int|string $form_id  The submitted form, '' while it is created
  * @param int $folder_id  The custom form page's folder; a new submitted form
  *                        starts its "use folder name" fields with its name
+ * @param array $below  field id => markup drawn under that text field's box
  * @return array  'fields' (markup), 'wysiwyg_javascript', 'enctype'
  */
-function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use_only_access, $form_id = '', $folder_id = 0)
+function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use_only_access, $form_id = '', $folder_id = 0, $below = array())
 {
     $existing = ($form_id !== '');
 
@@ -819,7 +878,9 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
         // products or pages, a pick list after an empty choice, as the site
         // form does (pg_cf_apply_field_bindings()).
         $coll_kind = isset($coll_kinds[(int) $field['id']]) ? $coll_kinds[(int) $field['id']] : array('kind' => '', 'reference_page_id' => 0);
-        $coll_choices = in_array($field['type'], array('pick list', 'radio button', 'check box'), true) ? pg_coll_kind_options($coll_kind) : null;
+        // The list is cut at the most recent: the stored record stays a
+        // choice, or the save would empty the field.
+        $coll_choices = in_array($field['type'], array('pick list', 'radio button', 'check box'), true) ? pg_coll_choices_asked($coll_kind, $liveform->get_field_value($field['id'])) : null;
 
         if ($coll_choices !== null) {
             $options = ($field['type'] == 'pick list')
@@ -875,7 +936,7 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                         ' . pg_ai_write_label_row('<label class="form-label" for="' . h($field['id']) . '">' . h($field['label']) . '</label>', pg_ai_write_form_button($user, $page_id, $field['id'])) . '
                         ' . $liveform->output_field(array_merge(array('type'=>'text', 'name'=>$field['id'], 'id'=>$field['id'], 'value'=>$start_value, 'size'=>$field['size'], 'class'=>'form-control', 'maxlength'=>$field['maxlength']), pg_submitted_form_email_attrs($field['type']), pg_coll_input_attrs($coll_kind['kind'], $field['type']), $duration_hint ? array('aria-describedby' => $field['id'] . '_hint') : array())) . '
                         ' . $duration_hint . '
-                        ' . $field_required . '
+                        ' . $field_required . ($below[(int) $field['id']] ?? '') . '
                     </div>';
                 break;
 
@@ -1400,17 +1461,106 @@ function pg_submitted_form_item_view_sees_record($page_id, $submitter_security, 
             WHERE
                 (
                     (user_id = ?)
-                    OR ((email_address = ?) AND (email_address != ''))
+                    OR ((" . pg_email_address_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . ") AND (email_address != ''))
                 )
                 AND (page_id = ?)
                 AND (item_id = ?)
                 AND (item_type = 'submitted_form')",
-            array((string) USER_ID, pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS), (string) $page_id, (string) ($record['id'] ?? '')));
+            array((string) USER_ID, (string) $page_id, (string) ($record['id'] ?? '')));
         $row = $result ? mysqli_fetch_row($result) : null;
         $facts['watcher'] = is_array($row) && ((int) $row[0] > 0);
     }
 
     return pg_submitted_form_item_view_record_visible($submitter_security, $facts);
+}
+
+/**
+ * The page that lists the records of a form somebody just deleted one of
+ * from a form item view page: a list of the reader's own records first, then
+ * any other they may open. Pure.
+ *
+ * @param array $pages rows: page_id, opens (the reader may open it), own (a
+ *                     list of the reader's own records)
+ * @return int 0 when there is none
+ */
+function pg_submitted_form_deleted_list_pick(array $pages)
+{
+    $page_id = 0;
+
+    foreach ($pages as $page) {
+        if (!$page['opens']) {
+            continue;
+        }
+
+        if ($page['own']) {
+            return (int) $page['page_id'];
+        }
+
+        if ($page_id === 0) {
+            $page_id = (int) $page['page_id'];
+        }
+    }
+
+    return $page_id;
+}
+
+/**
+ * pg_submitted_form_deleted_list_pick() over the site's lists whose records
+ * open on a form item view page: the designed ones by their detail page, the
+ * classic ones by their form item view page. A designed list's links carry
+ * no send_to, so the page is looked for when a record is deleted.
+ *
+ * @param int $view_page_id the form item view page
+ * @return array page_id (0 when there is none), classic (bool)
+ */
+function pg_submitted_form_deleted_list_page($view_page_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_moved_address.php');
+    // pg_ap_tree_names_sql(), which pg_record_moved_live_pages() asks with.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_outbox.php');
+
+    $view_page_id = (int) $view_page_id;
+    $lists = array();
+    $pages = array();
+
+    foreach ((array) db_items(
+        "SELECT id, system_region_config FROM shared_components
+         WHERE system_region_config LIKE '%\"detail_page_id\"%'") as $row) {
+        $cfg = json_decode((string) $row['system_region_config'], true);
+
+        if (is_array($cfg) && in_array($cfg['regionType'] ?? '', pg_sw_form_list_types(), true) && ((int) ($cfg['detail_page_id'] ?? 0) === $view_page_id)) {
+            $lists[(int) $row['id']] = !empty($cfg['viewer_filter']);
+        }
+    }
+
+    foreach ($lists ? pg_record_moved_live_pages(array_keys($lists)) : array() as $page) {
+        foreach (pg_sw_page_widgets((int) $page['page_id']) as $widget) {
+            if (isset($lists[(int) $widget['id']])) {
+                $pages[] = array('page_id' => (int) $page['page_id'], 'opens' => check_view_access($page['page_folder']), 'own' => $lists[(int) $widget['id']]);
+            }
+        }
+    }
+
+    $designed = pg_submitted_form_deleted_list_pick($pages);
+
+    if ($designed > 0) {
+        return array('page_id' => $designed, 'classic' => false);
+    }
+
+    $pages = array();
+
+    foreach ((array) db_items(
+        "SELECT form_list_view_pages.page_id, form_list_view_pages.viewer_filter, page.page_folder
+         FROM form_list_view_pages
+         INNER JOIN page ON page.page_id = form_list_view_pages.page_id
+         WHERE (form_list_view_pages.form_item_view_page_id = '" . $view_page_id . "')
+             AND (form_list_view_pages.collection = 'a')
+             AND (page.page_type = 'form list view')
+         ORDER BY page.page_id") as $page) {
+        $pages[] = array('page_id' => (int) $page['page_id'], 'opens' => check_view_access($page['page_folder']), 'own' => !empty($page['viewer_filter']));
+    }
+
+    return array('page_id' => pg_submitted_form_deleted_list_pick($pages), 'classic' => true);
 }
 
 /**
@@ -1605,6 +1755,116 @@ function pg_submitted_form_check_site_rules($liveform, $field, $kinds, $option_v
     if ($error !== null) {
         $liveform->mark_error($field['id'], $error);
     }
+}
+
+/**
+ * Holds a visitor's edit from a form item view page to the form's visitor
+ * rules, "Not before today" and "Require this field if", as the site form
+ * holds the submission (pg_cf_check_rules()). A day the edit leaves as it is
+ * stored may have gone by since, unless a draft is sent with it now. Office
+ * use only fields, questions the rules hide and fields the page does not draw
+ * are not asked. Pure.
+ *
+ * @param object $liveform
+ * @param array  $field      form_fields row: id, name, label, type, rules,
+ *                           office_use_only, validation_message
+ * @param array  $fields     every field row of the form
+ * @param array  $answers    field id => the answer once saved
+ * @param array  $stored     field id => the stored answer
+ * @param array  $hidden     pg_submitted_form_rule_hidden()'s answer
+ * @param bool   $drawn      whether the post carries the field
+ * @param bool   $submit     false when the visitor saves for later
+ * @param bool   $completing whether this save sends a draft
+ */
+function pg_submitted_form_check_visitor_rules($liveform, $field, $fields, $answers, $stored, $hidden, $drawn, $submit, $completing)
+{
+    $id = (string) $field['id'];
+
+    if (!$drawn || isset($hidden[$id]) || !empty($field['office_use_only'])) {
+        return;
+    }
+
+    $rules = pg_cf_rules_clean($field['rules'] ?? '', (string) $field['type']);
+    $given = $answers[$id] ?? '';
+
+    if (isset($rules['min_date']) && !$completing && is_string($given)
+        && (prepare_form_data_for_input($given, 'date') === ($stored[$id] ?? ''))) {
+        unset($rules['min_date']);
+    }
+
+    // Asked of both dates at once: pg_submitted_form_check_date_order().
+    unset($rules['not_before']);
+
+    pg_cf_check_rules($liveform, array('rules' => $rules) + $field, $fields, $submit, function ($row) use ($answers) {
+        return $answers[(string) $row['id']] ?? '';
+    });
+}
+
+/**
+ * Holds a visitor's edit from a form item view page to the rule "Not before
+ * this field" of the form's dates. Either of the two dates may have been
+ * moved, and a page may draw one of them alone: the refusal stands on the
+ * date with the rule, or on the other when only that one is drawn. Two dates
+ * the edit leaves as they are stored are not asked again, unless a draft is
+ * sent with them now. Office use only fields and questions the rules hide
+ * are not asked. Pure.
+ *
+ * @param object $liveform
+ * @param array  $fields     every field row of the form, in form order
+ * @param array  $answers    field id => the answer once saved
+ * @param array  $stored     field id => the stored answer
+ * @param array  $hidden     pg_submitted_form_rule_hidden()'s answer
+ * @param array  $drawn      ids of the fields the post carries
+ * @param bool   $completing whether this save sends a draft
+ */
+function pg_submitted_form_check_date_order($liveform, $fields, $answers, $stored, $hidden, $drawn, $completing)
+{
+    $drawn = array_map('strval', $drawn);
+
+    foreach ($fields as $field) {
+        $other = (empty($field['office_use_only']) && !isset($hidden[(string) $field['id']])) ? pg_cf_not_before_of($field, $fields) : null;
+
+        if (($other === null) || isset($hidden[(string) $other['id']])) {
+            continue;
+        }
+
+        $days = array();
+        $moved = $completing;
+
+        foreach (array($field, $other) as $row) {
+            $id = (string) $row['id'];
+            $day = pg_cf_not_before_day($answers[$id] ?? '', (string) $row['type']);
+            $days[] = $liveform->check_field_error($row['id']) ? '' : $day;
+            $moved = $moved || ($day !== pg_cf_not_before_day($stored[$id] ?? '', (string) $row['type']));
+        }
+
+        $rule = pg_cf_rules_clean($field['rules'], (string) $field['type'])['not_before'];
+
+        if (!$moved || !pg_cf_not_before_broken($rule, $days[0], $days[1])) {
+            continue;
+        }
+
+        foreach (array($field, $other) as $row) {
+            if (in_array((string) $row['id'], $drawn, true)) {
+                $liveform->mark_error($row['id'], pg_cf_not_before_message($field, $other, $rule));
+                break;
+            }
+        }
+    }
+}
+
+/**
+ * The answers a submission has stored, as the form's rules read them: field
+ * id => value, a file by its id.
+ *
+ * @param int   $form_id forms.id
+ * @param array $fields  form_fields rows: id, type, rules
+ * @return array
+ */
+function pg_submitted_form_rule_stored($form_id, $fields)
+{
+    return pg_cf_quiz_stored_values($fields, (array) db_items(
+        "SELECT form_field_id, data, file_id FROM form_data WHERE form_id = '" . (int) $form_id . "' ORDER BY id"), true);
 }
 
 /**

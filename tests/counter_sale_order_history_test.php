@@ -77,7 +77,8 @@ function csoh_ids($user_id) {
 PHP
 		. _csoh_function('includes/fn/order_completion.php', 'pg_order_rights_user_id')
 		. _csoh_function('includes/fn/order_completion.php', 'pg_order_rights_orders_sql')
-		. str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');", '', _csoh_function('includes/fn/product_form_uploads.php', 'pg_pfu_file_lines'))
+		. str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');", '', _csoh_function('includes/fn/product_form_uploads.php', 'pg_pfu_files_lines'))
+		. _csoh_function('includes/fn/product_form_uploads.php', 'pg_pfu_file_lines')
 		. _csoh_function('includes/workspace/watch.php', 'ws_watch_order_customer')
 		. "\n" . $script);
 }

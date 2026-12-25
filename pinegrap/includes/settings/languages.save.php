@@ -294,6 +294,12 @@ if (waf_table_has_column('config', 'translation_prefixes')) {
     pg_tr_invalidate_pages('', 0, ($translation_effective_source !== $translation_source_before) || $translation_policy_changed);
 }
 
+// ── the place of the currency sign: a config_text row, none for "by language" ──
+if (array_key_exists('currency_sign', $_POST)) {
+    $currency_sign = (string) post_value('currency_sign');
+    pg_config_text_save('currency_sign', in_array($currency_sign, array('before', 'after'), true) ? $currency_sign : '');
+}
+
 // ── the automatic language redirect (2026.4.10) ──
 if (waf_table_has_column('config', 'language_redirect')) {
 

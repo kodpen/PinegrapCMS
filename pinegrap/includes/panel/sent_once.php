@@ -54,6 +54,7 @@ function pg_panel_sent_once_actions()
         'ws_file_office_new',
         'ws_file_office_save',
         'ws_file_text_save',
+        'ws_guest_send',
         'ws_library_attach',
         'ws_memory_save',
         'ws_note_file',
@@ -70,7 +71,8 @@ function pg_panel_sent_once_actions()
 
 /**
  * The store's name of a request: '' for an action or a key that takes no
- * part. The person is in it, so nobody is given another one's answer.
+ * part. The person is in it, so nobody is given another one's answer; the
+ * person of ws_guest_send is a guest of a Workspace room (ws_guests).
  *
  * @param mixed $action
  * @param array $request

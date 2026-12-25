@@ -638,7 +638,7 @@ if (!$add_held && !empty($_POST['quick_add']) && $oid > 0 && function_exists('ad
 
     $qa_product = $qa_pid > 0 ? db_item(
         "SELECT name, enabled, short_description, price, shippable, selection_type,
-                default_quantity, inventory, inventory_quantity, backorder
+                default_quantity, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder
          FROM products WHERE id = '" . e($qa_pid) . "' LIMIT 1") : null;
 
     if (!$qa_product) {
@@ -818,12 +818,6 @@ if ($checkout && $oid > 0 && !$lf->check_form_errors()) {
     check_quantity($lf);
     check_inventory($lf);
     check_reservations($lf);
-
-    // The shipping chosen before may not carry what the cart holds now.
-    if (defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING == true) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_restored_shipping.php');
-        pg_cart_checkout_shipping_check($oid);
-    }
 }
 
 // ── Resolve redirect target ─────────────────────────────────────────────
@@ -842,6 +836,14 @@ if ($checkout && $oid > 0 && !$lf->check_form_errors() && !$lf->check_form_notic
     $items_left = (int)db_value("SELECT COUNT(*) FROM order_items WHERE order_id = '$oid'"
         . (pg_schema_has('order_items', 'saved_for_later') ? " AND saved_for_later = 0" : ''));
     if ($items_left > 0 && preg_match('#^/#', $checkout_to) && stripos($checkout_to, '://') === false && strpos($checkout_to, '//') !== 0) {
+        // The shipping chosen before may not carry what the cart holds now, or
+        // its day or method closed since. Asked only when the visitor leaves
+        // the cart: the shipping step says what no longer holds.
+        if (defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING == true) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_restored_shipping.php');
+            pg_cart_checkout_shipping_tell(pg_cart_checkout_shipping_check($oid), (int)($_SESSION['ecommerce']['shipping_address_and_arrival_page_id'] ?? 0));
+        }
+
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_next_recipient.php');
         $send_to = pg_cart_checkout_url($oid, $checkout_to, (int)($_POST['page_id'] ?? 0));
     }

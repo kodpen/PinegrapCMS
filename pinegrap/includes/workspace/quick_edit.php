@@ -405,13 +405,14 @@ function ws_quick_edit_decision_body($type, $tag, $lines)
  *                           checked against the record
  * @param int    $channel_id the channel the drawer was opened from, or 0
  * @param bool   $decision   keep the change in that channel as a decision
- * @return array ok, error, stale, lines (what changed, in words), decision_id,
+ * @return array ok, error, stale, lines (what changed, in words), warnings
+ *               (what the writer has to say beside it), decision_id,
  *               off_sale (where a product switched off goes on, or null)
  */
 function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $channel_id = 0, $decision = false)
 {
     $fail = function ($error, $stale = false) {
-        return array('ok' => false, 'error' => $error, 'stale' => $stale, 'lines' => array(), 'decision_id' => 0, 'off_sale' => null);
+        return array('ok' => false, 'error' => $error, 'stale' => $stale, 'lines' => array(), 'warnings' => array(), 'decision_id' => 0, 'off_sale' => null);
     };
 
     $check = ws_quick_edit_check($viewer, $type, $id);
@@ -477,6 +478,11 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
     }
 
     $lines = array();
+    // What the channel is told of them.
+    $told = array();
+    $channel = ((int) $channel_id > 0) ? ws_channel((int) $channel_id) : null;
+    $own = ws_ai_pk_own_talk($channel, (int) $viewer['id']);
+    $warnings = array();
     $off_sale = array();
     $person = ws_person_name($viewer['id']);
     $now = time();
@@ -504,6 +510,8 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
             $off_sale = ws_off_sale_facts_after($row['type'], 'update', $check['record'], $values, $done);
         }
 
+        $warnings = array_merge($warnings, ws_change_notice_lines($done));
+
         foreach ($row['fields'] as $item) {
             $field = ws_change_field($types[$row['type']], (string) $item['name']);
 
@@ -511,6 +519,12 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
                 $lines[] = ((string) $field[3] === '')
                     ? $field[2] . ': “' . ws_change_show($row['type'], $item['name'], $item['to'], 120) . '”'
                     : $field[2] . ': “' . ws_change_show($row['type'], $item['name'], $item['from'], 120) . '” → “' . ws_change_show($row['type'], $item['name'], $item['to'], 120) . '”';
+
+                $says = ws_change_decision_says($row['type'], (string) $item['name'], 'update', true, $own);
+
+                if ($says !== '') {
+                    $told[] = ($says === 'label') ? ws_change_decision_label_line($field, $item['to'], $check['record']) : end($lines);
+                }
             }
         }
 
@@ -529,10 +543,10 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
 
     // Kept in the channel the drawer was opened from, as a locked decision.
     $decision_id = 0;
-    $channel = ((int) $channel_id > 0) ? ws_channel((int) $channel_id) : null;
 
     if ($decision && $channel && ws_can_post_channel($viewer, $channel)) {
-        $body = ws_quick_edit_decision_body($type, $tag, $lines);
+        $body = ws_quick_edit_decision_body($type, $tag, $told);
+        $body .= $warnings ? "\n" . implode("\n", $warnings) : '';
         $goes_on = ws_off_sale_said($off_sale);
         $body .= ($goes_on !== '') ? "\n" . $goes_on : '';
         $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision'));
@@ -547,7 +561,7 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
         }
     }
 
-    return array('ok' => true, 'error' => '', 'stale' => false, 'lines' => $lines, 'decision_id' => $decision_id, 'off_sale' => ws_off_sale_line($off_sale));
+    return array('ok' => true, 'error' => '', 'stale' => false, 'lines' => $lines, 'warnings' => $warnings, 'decision_id' => $decision_id, 'off_sale' => ws_off_sale_line($off_sale));
 }
 
 /**
@@ -1016,6 +1030,9 @@ function ws_quick_create_save($viewer, $type, $fields, $channel_id = 0, $decisio
     // (drawn as chips), the activity log gives their numbers.
     $lines = array();
     $logged = array();
+    $channel = ((int) $channel_id > 0) ? ws_channel((int) $channel_id) : null;
+    $own = ws_ai_pk_own_talk($channel, (int) $viewer['id']);
+    $told = array();
 
     foreach ($input['row']['fields'] as $item) {
         $field = ws_change_field($types[$type], (string) $item['name']);
@@ -1028,6 +1045,11 @@ function ws_quick_create_save($viewer, $type, $fields, $channel_id = 0, $decisio
         // Records the workspace tags as their tags; calendars by name.
         $lines[] = (((string) $field[0] === 'ids') && isset($types[(string) $field[1]])) ? $field[2] . ': ' . ws_change_ids_tokens($field, $item['to']) : $shown;
         $logged[] = $shown;
+        $says = ws_change_decision_says($type, (string) $item['name'], 'create', true, $own);
+
+        if ($says !== '') {
+            $told[] = ($says === 'label') ? ws_change_decision_label_line($field, $item['to'], null) : end($lines);
+        }
     }
 
     $now = time();
@@ -1049,14 +1071,13 @@ function ws_quick_create_save($viewer, $type, $fields, $channel_id = 0, $decisio
     log_activity(lang(array('string' => '{var:1} ({var:2}) was added in the Workspace: {var:3}', 'vars' => array($types[$type]['label'], $name, implode(', ', $logged)))), ws_quick_edit_log_name($viewer));
 
     $decision_id = 0;
-    $channel = ((int) $channel_id > 0) ? ws_channel((int) $channel_id) : null;
 
     if ($decision && $channel && ws_can_post_channel($viewer, $channel)) {
         // A contact's and a current account's decision names it by its tag
         // alone (ws_quick_edit_private()).
         $body = ws_quick_edit_private($type)
             ? lang(array('string' => '{var:1} was added.', 'vars' => array($tag)))
-            : lang(array('string' => '{var:1} was added. {var:2}', 'vars' => array($tag, implode(' · ', $lines))));
+            : lang(array('string' => '{var:1} was added. {var:2}', 'vars' => array($tag, implode(' · ', $told))));
         $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision'));
 
         if ($sent['ok']) {

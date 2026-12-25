@@ -235,7 +235,7 @@ function pg_explorer_upload_store($type, $request, $user)
         // A 24 megapixel photo takes a couple of seconds to resample,
         // and an upload is a queue of them. The same allowance
         // the other upload doors give themselves for the same work.
-        @set_time_limit(120);
+        pg_time_limit(120);
 
         $image_options = pg_explorer_upload_image_options(pg_image_settings(), $optimize, $to_webp, $file_extension);
 

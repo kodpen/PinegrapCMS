@@ -372,6 +372,7 @@ function erp_invoice_document_labels()
         'returned_invoice' => lang('Returned Invoice'),
         'order_no' => lang('Order No'),
         'po_no' => lang('PO Number'),
+        'waybill_no' => lang('Delivery Note No'),
         'order' => lang('Order'),
         'currency' => lang('Currency'),
         'exchange_rate' => lang(array('string' => 'Exchange Rate ({var:1})', 'vars' => array($base_currency))),
@@ -578,6 +579,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
     }
 
     $seller['locality'] = erp_seller_locality($seller);
+    $seller['address_lines'] = erp_template_text_rows(erp_seller_lines($seller));
 
     // The counterparty is the copy taken when the document was issued. An
     // invoice written before the copy existed reads the live card instead.
@@ -617,6 +619,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
     }
 
     $account['locality'] = erp_address_locality($account, $account['country']);
+    $account['address_lines'] = erp_template_text_rows(erp_address_lines($account, $account['country']));
 
     $doc_type = (string) $invoice['doc_type'];
     $is_return = ($doc_type === 'return');
@@ -645,6 +648,10 @@ function erp_invoice_document_data($invoice_id, $source = null)
     if ((int) $invoice['order_id'] > 0) {
         $order_number = ((string) $invoice['order_number'] !== '') ? (string) $invoice['order_number'] : ('#' . (int) $invoice['order_id']);
     }
+
+    // As they were issued. A typed invoice names its note in its Notes.
+    $waybills = (!is_array($source) && ($doc_type === 'invoice') && ((int) $invoice['order_id'] > 0) && ((string) $invoice['direction'] !== 'purchase')
+        && function_exists('erp_waybills_for_invoice')) ? array_map('strval', array_column(erp_waybills_for_invoice($invoice_id), 'full_number')) : array();
 
     // The payment method is stored as a code. The label map lives with the
     // order bridge where the codes are written; when it is not there the code
@@ -679,6 +686,9 @@ function erp_invoice_document_data($invoice_id, $source = null)
         'status_label' => erp_invoice_status_label((string) $invoice['status']),
         'is_cancelled' => ((string) $invoice['status'] === 'cancelled'),
         'order_number' => $order_number,
+        // An order's invoice names the delivery notes its goods went with.
+        'has_waybills' => ($waybills !== array()),
+        'waybills' => erp_template_text_rows($waybills),
         // The buyer's own number for the purchase, by which its books find the invoice.
         'po_number' => trim((string) ($invoice['po_number'] ?? '')),
         'against_number' => $against_number,
@@ -950,21 +960,9 @@ function erp_invoice_pdf($html)
         return false;
     }
 
-    $cache_directory = PG_FUNCTIONS_DIR . '/data/cache/dompdf';
-    if (!is_dir($cache_directory)) {
-        @mkdir($cache_directory, 0755, true);
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pdf_options.php');
 
-    $options = new \Dompdf\Options();
-    $options->setIsRemoteEnabled(false);
-    $options->setIsPhpEnabled(false);
-    $options->setDefaultFont('DejaVu Sans');
-    $options->setChroot(PG_FUNCTIONS_DIR);
-    $options->setFontCache($cache_directory);
-    $options->setTempDir($cache_directory);
-    $options->setLogOutputFile('');
-
-    $dompdf = new \Dompdf\Dompdf($options);
+    $dompdf = new \Dompdf\Dompdf(pg_pdf_options($html, $hold));
     $html = erp_invoice_pdf_prepare_html((string) $html);
     pg_pdf_rtl_prepare($dompdf, $html);
     $dompdf->loadHtml($html, 'UTF-8');

@@ -29,17 +29,18 @@ if ($poster_place === null) {
 }
 
 $poster_url = pg_waiting_place_url($poster_place['id'], 'qr');
+$poster_language = (string) lang(array('info' => ''));
 $poster_site = defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '';
 $poster_services = '';
 
 foreach ($poster_place['services'] as $service) {
-    $poster_services .= '<li><b>' . h($service['letter']) . '</b> ' . h($service['name']) . '</li>';
+    $poster_services .= '<li><b>' . h($service['letter']) . '</b> ' . pg_rtl_isolate(h($service['name'])) . '</li>';
 }
 
 header('Cache-Control: no-store, private');
 
 echo '<!DOCTYPE html>
-<html lang="' . h(lang(array('info' => ''))) . '">
+<html lang="' . h($poster_language) . '"' . pg_tr_dir_attr($poster_language) . '>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -62,13 +63,13 @@ body { margin: 0; font-family: system-ui, sans-serif; color: #111; background: #
 </head>
 <body>
 <main class="poster">
-    ' . (($poster_site !== '') ? '<p class="poster-site">' . h($poster_site) . '</p>' : '') . '
-    <h1>' . h($poster_place['name']) . '</h1>
-    ' . (($poster_place['address'] !== '') ? '<p class="poster-address">' . h($poster_place['address']) . '</p>' : '') . '
+    ' . (($poster_site !== '') ? '<p class="poster-site">' . pg_rtl_isolate(h($poster_site)) . '</p>' : '') . '
+    <h1>' . pg_rtl_isolate(h($poster_place['name'])) . '</h1>
+    ' . (($poster_place['address'] !== '') ? '<p class="poster-address">' . pg_rtl_isolate(h($poster_place['address'])) . '</p>' : '') . '
     <h2>' . h(lang('Scan to take a number')) . '</h2>
     <div class="poster-qr">' . pg_qr_svg($poster_url, 0, array('level' => 'Q', 'label' => lang('QR code to take a number'))) . '</div>
     ' . (($poster_services !== '') ? '<ul>' . $poster_services . '</ul>' : '') . '
-    <p class="poster-link">' . h($poster_url) . '</p>
+    <p class="poster-link">' . pg_rtl_isolate(h($poster_url)) . '</p>
     <button type="button" class="poster-print" onclick="window.print()">' . h(lang('Print or save as PDF')) . '</button>
 </main>
 </body>
