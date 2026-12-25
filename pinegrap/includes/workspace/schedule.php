@@ -1179,17 +1179,20 @@ function ws_event_save_check($viewer, $data)
     $people = array();
 
     if ($scope === 'people') {
-        foreach ((array) ($data['people'] ?? array()) as $user_id) {
-            if (ws_is_team_member($user_id)) {
-                $people[(int) $user_id] = (int) $user_id;
-            }
+        // Somebody who left the team stays on an item that names them until
+        // the save takes them off: the item never passes to whoever saves it.
+        $named = ((int) ($data['id'] ?? 0) > 0) ? ws_event_named_ids((int) $data['id']) : array();
+        $team = ws_team_ids();
+
+        foreach (ws_people_asked($data['people'] ?? array(), $named, $team)['people'] as $user_id) {
+            $people[$user_id] = $user_id;
         }
 
         if (empty($people)) {
             $people[(int) $viewer['id']] = (int) $viewer['id'];
         }
 
-        if (!ws_can_assign_to($viewer, array_values($people))) {
+        if (!ws_can_assign_to($viewer, array_values(array_intersect($people, $team)))) {
             return $fail(lang('You may only plan for yourself or for the people in the departments you lead.'), 'people');
         }
     }
@@ -1247,7 +1250,7 @@ function ws_event_save_check($viewer, $data)
         // The person a leave is about and their lead correct that leave; they
         // turn it into nothing else and give it to nobody else.
         if (ws_event_edit_right_of($viewer, $current) === 'leave') {
-            $about = array_filter(ws_event_named_ids($event_id), 'ws_is_team_member');
+            $about = ws_event_named_ids($event_id);
 
             if (!ws_leave_kept($kind, $scope, $people, $about)) {
                 return $fail(ws_leave_kept_reason(), ($kind !== 'leave') ? 'kind' : 'people');

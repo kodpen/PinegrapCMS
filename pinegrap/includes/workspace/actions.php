@@ -6890,6 +6890,7 @@ function ws_handle_action($action, $request)
             }
 
             $event['people'] = array_map('intval', (array) db_values("SELECT user_id FROM ws_event_people WHERE event_id = '" . (int) $event['id'] . "'"));
+            $event['left'] = ws_people_left($event['people']);
             $event['start'] = date('Y-m-d', (int) $event['starts_at']);
             $event['end'] = date('Y-m-d', (int) $event['ends_at']);
             $event['start_time'] = date('H:i', (int) $event['starts_at']);

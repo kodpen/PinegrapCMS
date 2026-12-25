@@ -751,6 +751,7 @@ function ws_js_strings()
         'pp_search'              => lang('Search people'),
         'pp_selected'            => ws_js_template('{var:1} selected', 1),
         'pp_take_out'            => ws_js_template('Take out {var:1}', 1),
+        'person_left'            => lang('Not in the team'),
         'person_figures'         => ws_js_template('{var:1} done · {var:2} open · {var:3} late · {var:4}', 4),
         'pin'                    => lang('Pin to the top'),
         'pinned'                 => lang('Pinned'),
