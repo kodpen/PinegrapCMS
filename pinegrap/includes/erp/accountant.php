@@ -350,6 +350,29 @@ function erp_accountant_document_figures($document, $lines)
 }
 
 /**
+ * The company at the end of a period, when its name or tax number was another
+ * one than today's: the package is filed under today's, its documents were
+ * issued by that one.
+ *
+ * @param string $to  YYYY-MM-DD
+ * @return array  Rows for the summary; none when it is the same
+ */
+function erp_accountant_business_then($to)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
+
+    $then = pg_company_at(pg_company_day_end($to));
+    $now = pg_company_at(0);
+
+    if (($then['name'] === $now['name']) && ($then['tax_number'] === $now['tax_number'])) {
+        return array();
+    }
+
+    return array(array(lang('Business at the end of the period'),
+        $then['name'] . (($then['tax_number'] !== '') ? ' (' . erp_tax_id_label() . ': ' . $then['tax_number'] . ')' : '')));
+}
+
+/**
  * Everything the pack says, as sheets, and the documents it carries.
  *
  * @param string $from
@@ -861,6 +884,7 @@ function erp_accountant_collect($from, $to, $options = array())
         array(lang('Prepared'), date('Y-m-d H:i')),
         array(lang('Base currency'), $base),
     );
+    array_splice($summary_rows, 2, 0, erp_accountant_business_then($to));
     $moved = pg_base_move_erp_note($from, $base, pg_base_move_decode((string) pg_base_move_read()));
 
     if ($moved !== '') {

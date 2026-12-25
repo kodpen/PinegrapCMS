@@ -114,7 +114,7 @@ function pg_privacy_centre_rows(array $inventory, array $counts, array $transfer
         $rows[] = array(
             'table'      => (string) $table,
             'categories' => $labels($line['categories'], $categories),
-            'purpose'    => call_user_func($translate, (string) $line['purpose']),
+            'purpose'    => call_user_func($translate, (string) $line['purpose']) . (isset($line['note']) ? '. ' . call_user_func($translate, (string) $line['note']) : ''),
             'ground'     => $labels($line['ground'], $grounds),
             'subjects'   => $labels($line['subjects'], $subjects),
             'recipients' => implode(', ', $recipients),

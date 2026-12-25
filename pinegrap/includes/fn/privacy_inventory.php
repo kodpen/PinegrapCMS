@@ -147,6 +147,7 @@ function pg_privacy_inventory_rule_retentions()
  *             text), for the count of people; a column the erasure finds or
  *             replaces in that table. Without it only records are counted.
  *             An int column also counts only the rows linked to somebody.
+ * note:       optional: a sentence said after the purpose (English).
  *
  * @return array table => line
  */
@@ -352,7 +353,8 @@ function pg_privacy_inventory()
         'consent_log' => array('categories' => array('ip_cookie'), 'subjects' => array('customer', 'visitor'),
             'purpose' => 'Proof of cookie and marketing consents', 'ground' => 'legal_obligation', 'retention' => 'consent_history', 'person' => array('person_token', 'text')),
         'audit_log' => array('categories' => array('identity', 'ip_cookie', 'security'), 'subjects' => array('staff', 'customer'),
-            'purpose' => 'The audit trail of changes', 'ground' => 'legal_obligation', 'retention' => 'log_retention'),
+            'purpose' => 'The audit trail of changes', 'ground' => 'legal_obligation', 'retention' => 'log_retention',
+            'note' => 'When an erasure leaves records of a shared address out, the audit trail keeps a mark made from the address, not the address itself, so that later requests about it ask again who is meant.'),
 
         // Visitor records and request logs: an IP address with no person
         // the erasure finds, removed by their own periods.

@@ -6351,7 +6351,7 @@ function get_express_order_content($properties) {
             'threedsecure_required' => $threedsecure_required));
             
 
-        $content = pg_checkout_opt_in_marker($form->prepare($content));
+        $content = pg_layout_opt_in_marker($form->prepare($content));
         $content = pg_checkout_update_contact_marker($content);
 
         $form->remove();
