@@ -66,7 +66,7 @@ function test_member_account_email_preferences_compares_stored_username()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/email_preferences.php');
 
-	pg_assert_true(strpos($source, "\$current_email_address == \$current_username") !== false, 'username change not decided by the stored username');
+	pg_assert_true(strpos($source, "pg_email_address_matches(\$current_email_address, \$current_username)") !== false, 'username change not decided by the stored username');
 	pg_assert_false(strpos($source, "\$current_email_address == \$_SESSION['sessionusername']") !== false, 'username change still decided by the session username');
 	pg_assert_false(strpos($source, "!empty(\$_SESSION['sessionusername'])") !== false, 'signed-in branch still chosen by the session username');
 }

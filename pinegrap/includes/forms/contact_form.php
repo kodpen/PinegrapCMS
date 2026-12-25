@@ -1096,9 +1096,10 @@ function pg_contact_form_lead_source_field($values, $sources)
  * @param string $groups_html The contact group cells (pg_contact_form_group_cells())
  * @param array|null $sources Referral sources (pg_referral_sources()), read when null
  * @param string $store_country ISO code of the seller (pg_erp_store_country())
+ * @param string $under_addresses A card of the screen's own under Home and work
  * @return string
  */
-function pg_contact_form_detail_cards($values, $work_extra, $groups_html, $sources = null, $store_country = '')
+function pg_contact_form_detail_cards($values, $work_extra, $groups_html, $sources = null, $store_country = '', $under_addresses = '')
 {
     $sources = ($sources === null) ? pg_referral_sources() : $sources;
     // A Turkish store's card asks a VKN or TCKN; elsewhere an EU VAT id with
@@ -1162,7 +1163,7 @@ function pg_contact_form_detail_cards($values, $work_extra, $groups_html, $sourc
                                         </section>
                                     </div>
                                 </div>
-                            </div>
+                            </div>' . $under_addresses . '
                             ' . pg_contact_form_groups_card($groups_html) . '
                             <div class="card pg-card mb-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Additional Notes') . '</h2>

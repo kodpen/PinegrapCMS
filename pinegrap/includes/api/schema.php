@@ -1783,7 +1783,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
 			'summary' => 'Delete a customer',
-			'description' => 'Removes the address-book record with its contact groups and opt-in rows, as the contact screen does - for an erasure request received outside the panel. It cannot be undone. Orders keep their own copy of the billing and shipping details. A contact that is a user account\'s own is refused (409 customer_has_account), and so is one linked to an ERP account (409 customer_has_erp_account). Sends customer.deleted. POST /customers/{id}/delete does the same for servers that refuse DELETE.',
+			'description' => 'Removes the address-book record with its contact groups, opt-in rows and tax exemption certificates, as the contact screen does - for an erasure request received outside the panel. It cannot be undone. Orders keep their own copy of the billing and shipping details. A contact that is a user account\'s own is refused (409 customer_has_account), and so is one linked to an ERP account (409 customer_has_erp_account). Sends customer.deleted. POST /customers/{id}/delete does the same for servers that refuse DELETE.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -1980,7 +1980,7 @@ function api_schema() {
 			'handler' => 'api_store_tax_zones_list',
 			'returns' => array('list' => 'StoreTaxZone'),
 			'summary' => 'Tax zones',
-			'description' => 'The areas tax is charged in, each with its rate as a percentage and the countries and states it covers. An address in no tax zone is charged no tax. GET /meta carries the rate of the store\'s own country. One page.',
+			'description' => 'The areas tax is charged in, each with its rate as a percentage, the named taxes the rate is the sum of (GST and QST; empty for one tax without a name) and the countries and states it covers. An address in no tax zone is charged no tax. GET /meta carries the rate of the store\'s own country. One page.',
 			'params'  => array()
 		),
 
@@ -2097,10 +2097,11 @@ function api_schema() {
 			'returns' => 'StoreTaxZone',
 			'status'  => 201,
 			'summary' => 'Create a tax zone',
-			'description' => 'Creates a tax zone, as the tax zone screen does: a name, its rate and the countries and states it covers. Products and offers tax an address in it once they name the zone. Announces tax_zone.created.',
+			'description' => 'Creates a tax zone, as the tax zone screen does: a name, its rate or its named taxes, and the countries and states it covers. Products and offers tax an address in it once they name the zone. Announces tax_zone.created.',
 			'params'  => array(
 				array('name' => 'name', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'required' => true, 'description' => 'At most 50 characters.'),
-				array('name' => 'rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 100, 'description' => 'A percentage with up to three decimals: 18 is 18%. Required on create.'),
+				array('name' => 'rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 100, 'description' => 'A percentage with up to three decimals: 18 is 18%. Required on create without taxes; with them it is their sum and may be left out.'),
+				array('name' => 'taxes', 'in' => 'body', 'type' => 'list', 'of' => array('name' => 'string', 'rate' => 'number'), 'max_items' => 100, 'description' => 'The named taxes the rate is made of, in the order they print, as {name, rate}: GST 5 and QST 9.975. Two or more need a name each, none twice. Replaces the list; [] is one tax without a name.'),
 				array('name' => 'country_codes', 'in' => 'body', 'type' => 'list', 'of' => 'string', 'max_items' => 300, 'description' => 'ISO codes of the countries the zone covers, as GET /store/countries lists them. Replaces the list; [] covers none. An unknown code is refused with 422.'),
 				array('name' => 'states',        'in' => 'body', 'type' => 'list', 'of' => array('country_code' => 'string', 'code' => 'string'), 'max_items' => 1000, 'description' => 'Objects of {country_code, code} naming the states the zone covers, as GET /store/countries lists them. A state counts only with its country in country_codes; a listed country with none of its states named is covered whole. Replaces the list; [] names none. An unknown state is refused with 422.'),
 			)
@@ -2116,11 +2117,12 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'StoreTaxZone',
 			'summary' => 'Change a tax zone',
-			'description' => 'Only what is sent is changed; a sent country_codes or states list replaces the stored one. Announces tax_zone.updated. PATCH is accepted as well; on an IIS server send POST.',
+			'description' => 'Only what is sent is changed; a sent taxes, country_codes or states list replaces the stored one. Announces tax_zone.updated. PATCH is accepted as well; on an IIS server send POST.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'name', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'At most 50 characters.'),
-				array('name' => 'rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 100, 'description' => 'A percentage with up to three decimals: 18 is 18%. Required on create.'),
+				array('name' => 'rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 100, 'description' => 'A percentage with up to three decimals: 18 is 18%. A zone with named taxes is changed with taxes: a rate alone that is not their sum is refused with 422.'),
+				array('name' => 'taxes', 'in' => 'body', 'type' => 'list', 'of' => array('name' => 'string', 'rate' => 'number'), 'max_items' => 100, 'description' => 'The named taxes the rate is made of, in the order they print, as {name, rate}: GST 5 and QST 9.975. Two or more need a name each, none twice. Replaces the list; [] is one tax without a name.'),
 				array('name' => 'country_codes', 'in' => 'body', 'type' => 'list', 'of' => 'string', 'max_items' => 300, 'description' => 'ISO codes of the countries the zone covers, as GET /store/countries lists them. Replaces the list; [] covers none. An unknown code is refused with 422.'),
 				array('name' => 'states',        'in' => 'body', 'type' => 'list', 'of' => array('country_code' => 'string', 'code' => 'string'), 'max_items' => 1000, 'description' => 'Objects of {country_code, code} naming the states the zone covers, as GET /store/countries lists them. A state counts only with its country in country_codes; a listed country with none of its states named is covered whole. Replaces the list; [] names none. An unknown state is refused with 422.'),
 			)
@@ -3719,7 +3721,7 @@ function api_schema() {
 			'returns' => 'Commission',
 			'summary' => 'Set a commission\'s status',
 			'description' => 'The move the commissions screen makes: pending, payable, ineligible or paid, nothing else changes. Paying the affiliate happens outside the site; set paid once it has. The mark an order\'s cancellation left on the commission is cleared, so restoring the order no longer gives the status back. A referral\'s row (kind referral) is refused: its order sets it. A status that moved is announced as commission.status_changed; the same status again writes who and when and announces nothing. PATCH is accepted as well; on an IIS server send POST.',
-			'details' => '409 commission_changed when other saves kept moving the status meanwhile: read the commission again and retry.',
+			'details' => '409 commission_changed when other saves kept moving the status meanwhile: read the commission again and retry. A commission paid before the store moved to another base currency has its amount converted when it leaves paid, to the figure this object already answers.',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'status', 'in' => 'body', 'type' => 'enum', 'values' => array('pending', 'payable', 'ineligible', 'paid'), 'required' => true, 'description' => 'The status to set.')
@@ -4258,6 +4260,7 @@ function api_schema() {
 			'handler' => 'api_customers_get',
 			'returns' => 'Customer',
 			'summary' => 'One customer',
+			'description' => 'The address book record. tax_exemptions lists its tax exemption certificates: country and state (null: everywhere, or the whole country), the number, the last day (null for no end) and valid, false once that day has passed on the store\'s own clock.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -4544,6 +4547,7 @@ function api_schema() {
 				array('name' => 'country',     'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'description', 'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'A note on the record, as the panel shows it.'),
 				array('name' => 'lead_source', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Where the customer came from: the code or the name (any case) of one of the store\'s referral sources, the Lead Source list of the contact screen. The code is stored and read back. An empty value clears it; a value the record already holds is kept even when it is no longer on the list; any other value is refused with 422.'),
+				array('name' => 'tax_exemptions', 'in' => 'body', 'type' => 'list', 'of' => array('country' => 'string?', 'state' => 'string?', 'certificate_number' => 'string', 'valid_until' => 'date?', 'note' => 'string?'), 'max_items' => 100, 'description' => 'The certificates of the contact card\'s Tax exemption part. country and state are the store\'s codes (GET /store/countries): without a state the whole country, without a country everywhere. certificate_number is required. valid_until is the last day it counts, YYYY-MM-DD, null for no end.'),
 				array('name' => 'opt_in',      'in' => 'body', 'type' => 'bool', 'description' => 'Whether the person agreed to campaign e-mail. Left out, the customer is not subscribed and is marked as not asked (opt_in_unasked), which is no refusal. Send true only for a person who agreed, false only for one who refused. What is sent is also recorded as the choice for the e-mail of the group in contact_group_id. As on the contact screens, the other customers with the same e-mail address take the same status.'),
 				array('name' => 'contact_group_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The contact group the customer is filed in (GET /contact-groups); left out, none. An application whose owner has the user role reaches only customers in the groups given to that account, as on the contact screens, so its customer is always filed in one of them: the one sent, or the only one it has; with several, this is required. A group filled by rules is refused with 409 contact_group_by_rule.')
 			)
@@ -4576,6 +4580,7 @@ function api_schema() {
 				array('name' => 'country',     'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'description', 'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'A note on the record, as the panel shows it.'),
 				array('name' => 'lead_source', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Where the customer came from: the code or the name (any case) of one of the store\'s referral sources, the Lead Source list of the contact screen. The code is stored and read back. An empty value clears it; a value the record already holds is kept even when it is no longer on the list; any other value is refused with 422.'),
+				array('name' => 'tax_exemptions', 'in' => 'body', 'type' => 'list', 'of' => array('country' => 'string?', 'state' => 'string?', 'certificate_number' => 'string', 'valid_until' => 'date?', 'note' => 'string?'), 'max_items' => 100, 'description' => 'The certificates of the contact card\'s Tax exemption part. country and state are the store\'s codes (GET /store/countries): without a state the whole country, without a country everywhere. certificate_number is required. valid_until is the last day it counts, YYYY-MM-DD, null for no end. The list sent replaces the stored one, an empty list takes every certificate off, and left out they stay as they are: read them first and send all.'),
 				array('name' => 'opt_in',      'in' => 'body', 'type' => 'bool', 'description' => 'Consent to be mailed. Send true only where you actually hold it; this endpoint does not subscribe anyone to a contact group. As on the contact screens, the other customers with the same e-mail address take the same status.')
 			)
 		),

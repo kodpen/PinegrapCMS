@@ -4223,6 +4223,8 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
         WHERE channel_id = '" . (int) $channel['id'] . "' AND kind IN ('decision', 'note') AND deleted_at = 0
         ORDER BY marked_at DESC, id DESC
         LIMIT " . $decided_limit);
+    $rows = ws_rows_as_read($viewer, $rows);
+    $decided = ws_rows_as_read($viewer, $decided);
 
     $tokens = ws_tokens((string) $channel['summary']);
 
@@ -4314,7 +4316,10 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
 
     $out = array_merge($out, $lines);
 
-    $tasks = ws_tasks_list($viewer, array('scope' => 'channel', 'channel_id' => (int) $channel['id'], 'status' => 'open', 'limit' => ($budget > 0) ? 15 : 30));
+    // Tasks need tasks:read, as in every other read of an application.
+    $tasks = (isset($viewer['record_scopes']) && !ws_change_kind_read('task', $viewer['record_scopes']))
+        ? array()
+        : ws_tasks_list($viewer, array('scope' => 'channel', 'channel_id' => (int) $channel['id'], 'status' => 'open', 'limit' => ($budget > 0) ? 15 : 30));
 
     if (!empty($tasks)) {
         $out[] = 'Open tasks of the channel:';
@@ -4626,6 +4631,8 @@ function ws_ai_system_prompt($row, $asker, $readable)
 
         if (ws_ai_request_proposes($row, $asker)) {
             $lines[] = '- You cannot create, change or delete anything yourself: propose it (propose_task for a task, propose_change for a record), and never write that it was done. What you propose waits in the talk of ' . $name . ' with you, and the site adds a line with the link to it under your answer: name neither the cards nor a button, and write no link of your own.';
+            ws_ai_cards_load();
+            $lines[] = ws_ai_note_made_rule($name);
         } else {
             $lines[] = '- Answer with text only: nothing can be proposed from this note.';
         }
@@ -4973,6 +4980,17 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         $parts[] = ws_ai_moment_line();
         $parts[] = '';
         $moment_told = true;
+
+        if (ws_ai_request_proposes($row, $asker)) {
+            ws_ai_cards_load();
+            $parts = array_merge($parts, ws_ai_note_drawn_parts($row));
+
+            if ($claude) {
+                $parts[] = ws_claude_note_made_told((int) $row['id']);
+                $parts[] = '';
+            }
+        }
+
         $parts[] = 'The line of the note that asks you:';
         $parts[] = pg_ai_data_block('request', $request_text);
     } elseif ((int) ($row['task_id'] ?? 0) > 0) {
@@ -5737,26 +5755,30 @@ function ws_ai_tools($row)
         }
     }
 
-    if (!$note) {
+    // A note's are drawn in the asker's own talk (assistant_note_cards.php).
+    $in_talk = $note && $proposes && pg_file_versions_ready() && ws_ai_app();
+
+    if (!$note || $in_talk) {
         // Canvases drawn as SVG and edited in place (canvas_ai.php).
-        if (ws_canvas_ai_offered($row, $asker)) {
+        if ($in_talk || ws_canvas_ai_offered($row, $asker)) {
             $tools = array_merge($tools, ws_canvas_ai_tools($tool));
             // Free photos a canvas adds by source and id (canvas_ai_photos.php).
             $tools[] = ws_canvas_ai_photo_tool($tool);
         }
 
         // Live pages made and edited as whole documents (page_ai.php).
-        if (ws_page_ai_offered($row, $asker)) {
+        if ($in_talk || ws_page_ai_offered($row, $asker)) {
             $tools = array_merge($tools, ws_page_ai_tools($tool));
         }
     }
 
-    // A picture, a video and a document of a task (assistant_task_cards.php).
-    if ($task) {
+    // A picture, a video and a document of a task (assistant_task_cards.php)
+    // and of a note.
+    if ($task || ($note && $proposes)) {
         ws_ai_cards_load();
 
-        if (ws_ai_made_window($row) === 'task') {
-            $tools = array_merge($tools, ws_ai_made_tools($tool, 'task'));
+        if ($note || (ws_ai_made_window($row) === 'task')) {
+            $tools = array_merge($tools, ws_ai_made_tools($tool, $note ? 'talk' : 'task'));
         }
     }
 
@@ -6180,6 +6202,17 @@ function ws_ai_tool_run($row, &$state, $name, $args)
     // Tools the first step left out, given from the next one on.
     if ($name === 'load_tools') {
         return ws_ai_load_tools_run($row, $state, (array) $args);
+    }
+
+    // What is asked for in a note is made in the asker's own talk.
+    if ((int) ($row['note_id'] ?? 0) > 0) {
+        ws_ai_cards_load();
+
+        if (isset(ws_ai_note_made_tools()[$name])) {
+            return ws_ai_note_made_run($row, $asker, $name, (array) $args, function ($asked) use (&$state, $name, $args) {
+                return ws_ai_tool_run($asked, $state, $name, $args);
+            });
+        }
     }
 
     if (in_array($name, ws_ai_channel_tool_names(), true)) {

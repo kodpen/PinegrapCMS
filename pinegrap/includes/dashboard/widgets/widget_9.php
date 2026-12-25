@@ -601,7 +601,8 @@ function pg_dashboard_ops_stock_counts()
  * value at the current price and the products out of stock. One aggregate,
  * read by dashboard widget 3 and the new dashboard's Stock part, so both
  * show the same figures. The value counts the pieces at locations closed to
- * sale too; the pieces are the ones for sale.
+ * sale too; the pieces are the ones for sale. A supplier's units are no
+ * goods of the shop: they are in the pieces, not in the value.
  *
  * @return array pg_dashboard_stock_summary_from_row()
  */
@@ -617,9 +618,11 @@ function pg_dashboard_stock_summary()
     // A bundle's stock is worked out from its parts: counted as well, the
     // bottles of a case would be in the pieces and the value twice.
     $counted = 'products.inventory = 1' . (pg_bundles_ready() ? ' AND products.bundle = 0' : '');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_supplier_held.php');
 
     return pg_dashboard_stock_summary_from_row(db_item(
         "SELECT
+            COALESCE(SUM(CASE WHEN " . pg_stock_supplier_held_where() . " AND " . $counted . " THEN products.price * products.inventory_quantity ELSE 0 END), 0) AS supplier_value,
             COALESCE(SUM(CASE WHEN " . $counted . " THEN 1 ELSE 0 END), 0) AS product_count,
             COALESCE(SUM(CASE WHEN " . $counted . " THEN products.inventory_quantity ELSE 0 END), 0) AS quantity_total,
             COALESCE(SUM(CASE WHEN " . $counted . " THEN products.price * products.inventory_quantity ELSE 0 END), 0) AS stock_value,
@@ -631,7 +634,8 @@ function pg_dashboard_stock_summary()
 
 /**
  * The stock summary's row as integers; a failed query reads as zero. The
- * value is in minor units, rounded rather than cut. Pure.
+ * value is in minor units, rounded rather than cut, and leaves out what the
+ * suppliers hold. Pure.
  *
  * @param array|false|null $row
  * @param array            $closed pg_stock_closed_sum()
@@ -647,7 +651,7 @@ function pg_dashboard_stock_summary_from_row($row, array $closed = array())
     return array(
         'products' => (int) ($row['product_count'] ?? 0),
         'pieces'   => (int) ($row['quantity_total'] ?? 0),
-        'value'    => (int) round((float) ($row['stock_value'] ?? 0)) + $closed_value,
+        'value'    => (int) round((float) ($row['stock_value'] ?? 0) - (float) ($row['supplier_value'] ?? 0)) + $closed_value,
         'out'      => (int) ($row['out_of_stock_count'] ?? 0),
         'closed_pieces' => (int) ($closed['pieces'] ?? 0),
         'closed_value'  => $closed_value,

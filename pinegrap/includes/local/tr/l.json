@@ -850,6 +850,7 @@
     "Left out because the account card would refuse them:": "Cari kartı kabul etmeyeceği için alınmayanlar:",
     "Left out for safety: {1}": "Güvenlik için çıkarıldı: {1}",
     "Left out for safety: {list}": "Güvenlik için çıkarıldı: {list}",
+    "Left out of the stock value: {var:1} product(s) whose count is the supplier's": "Stok değerine katılmayan, sayısı tedarikçiye ait {var:1} ürün",
     "Left out of the widget, still drawn by the region: {var}": "Widget'a alınmadı, bölge çizmeye devam ediyor: {var}",
     "Left out of the widget: {var}": "Bileşenin dışında kalanlar: {var}",
     "Left out unless it is ticked under Gather.": "Topla adımında işaretlenmedikçe dışarıda bırakılır.",

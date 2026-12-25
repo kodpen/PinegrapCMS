@@ -163,7 +163,7 @@ function test_petition_an_option_the_form_does_not_have_is_named()
 	$source = _petition_test_source('import_submitted_forms.php');
 	pg_assert_contains("'labels' => \$field['labels']", $source, 'the import hands the labels on');
 	pg_assert_contains('pg_submitted_form_import_unlisted($read[\'values\'], $field)', $source, 'and names the line');
-	pg_assert_same(2, substr_count(_petition_test_source('includes/fn/record_import.php'), "\$fields[\$id]['labels'] = "), 'a correction reads the same words, in its preview and its write');
+	pg_assert_same(3, substr_count(_petition_test_source('includes/fn/record_import.php'), "\$fields[\$id]['labels'] = "), 'a correction reads the same words, in its preview (a field and the one that names the record) and its write');
 }
 
 function test_petition_a_late_signer_reads_why_and_goes_back_to_the_page()

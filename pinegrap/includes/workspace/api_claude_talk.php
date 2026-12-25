@@ -150,12 +150,13 @@ function ws_claude_talk_tools_told($request_id)
 
 /**
  * POST /workspace/claude/requests/{id}/document: write_document for Claude
- * in the person's talk, a channel or on a task.
+ * in the person's talk, a channel, on a task or for a note.
  */
 function ws_api_claude_document($params)
 {
+    ws_ai_cards_load();
     $viewer = ws_api_claude_guard('workspace.claude.requests.document');
-    $talk = ws_api_claude_talk_request($viewer, $params['id'], lang('A document is written this way only for a request of a channel, of a task or of a talk with an assistant.'), array('talk', 'channel', 'task'));
+    $talk = ws_api_claude_talk_request($viewer, $params['id'], lang('A document is written this way only for a request of a channel, of a task, of a note or of a talk with an assistant.'), array('talk', 'channel', 'task', 'note'));
     $row = $talk['row'];
     $args = array('title' => (string) ($params['title'] ?? ''), 'text' => (string) ($params['text'] ?? ''));
     $document = ws_talk_document_clean($args);
@@ -166,7 +167,9 @@ function ws_api_claude_document($params)
 
     api_dry_run_stop('written', 'workspace_claude_request', array('id' => (int) $row['id']));
 
-    $written = ws_talk_document_write($row, $args);
+    $written = ws_ai_note_made_run($row, $talk['asker'], 'write_document', $args, function ($asked) use ($args) {
+        return ws_talk_document_write($asked, $args);
+    });
 
     if (isset($written['error'])) {
         api_fail(500, 'server_error', lang('The document could not be kept.'));

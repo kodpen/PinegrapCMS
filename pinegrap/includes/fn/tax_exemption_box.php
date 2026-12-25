@@ -65,7 +65,7 @@ function pg_tax_exemptions_ended(array $rows, $day)
  * @param array $row country, state
  * @return string plain text
  */
-function pg_tax_exemption_place_text($row)
+function pg_tax_exempt_box_place_name($row)
 {
     $country = trim((string) $row['country']);
     $state = trim((string) $row['state']);
@@ -100,12 +100,12 @@ function pg_tax_exempt_box_lines($open)
     $lines = array();
 
     if ($exemption['live'] && !pg_tax_exemptions_hold($exemption['live'], '', '', $exemption['day'])) {
-        $places = array_unique(array_map('pg_tax_exemption_place_text', $exemption['live']));
+        $places = array_unique(array_map('pg_tax_exempt_box_place_name', $exemption['live']));
         $lines[] = lang(array('string' => 'Your tax exemption certificate holds in: {var:1}. Items that go elsewhere are taxed.', 'vars' => array(implode('; ', $places))));
     }
 
     foreach (pg_tax_exemptions_ended($exemption['rows'], $exemption['day']) as $row) {
-        $place = pg_tax_exemption_place_text($row);
+        $place = pg_tax_exempt_box_place_name($row);
         $date = pg_preorder_date_text($row['valid_until']);
         $lines[] = ($place === '')
             ? lang(array('string' => 'Your tax exemption certificate ran out on {var:1}.', 'vars' => array($date)))

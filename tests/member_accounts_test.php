@@ -129,7 +129,7 @@ function test_user_reset_link_clear_sql_resets_proof()
 {
 	$sql = pg_user_reset_link_clear_sql('jane@example.com', true);
 
-	pg_assert_contains("user_email_verified_at = IF(BINARY user_email = BINARY 'jane@example.com', user_email_verified_at, 0),", $sql, 'the proof ends with the address');
+	pg_assert_contains("user_email_verified_at = IF(CAST(LOWER(RTRIM(user_email)) AS BINARY) = CAST(LOWER(RTRIM('jane@example.com')) AS BINARY), user_email_verified_at, 0),", $sql, 'the proof ends with the address, not with its letter case');
 	pg_assert_true(strpos(pg_user_reset_link_clear_sql('jane@example.com', false), 'user_email_verified_at') === false, 'no column, nothing written');
 
 	foreach (array('email_preferences.php', 'affiliate_sign_up_form.php') as $file) {

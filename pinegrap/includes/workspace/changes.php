@@ -6965,6 +6965,7 @@ function ws_change_write_contact($viewer, $action, $record, $values)
         db("DELETE FROM contacts WHERE id = '" . (int) $record['id'] . "'");
         db("DELETE FROM contacts_contact_groups_xref WHERE contact_id = '" . (int) $record['id'] . "'");
         db("DELETE FROM opt_in WHERE contact_id = '" . (int) $record['id'] . "'");
+        pg_tax_exemptions_contact_deleted(array($record['id']));
         pg_contact_left_behind($left_before);
 
         ws_change_log(lang(array('string' => 'Contact ({var:1}) was deleted in the Workspace, on Claude\'s proposal.', 'vars' => (int) $record['id'])));
@@ -7034,6 +7035,10 @@ function ws_change_write_contact($viewer, $action, $record, $values)
     $left_before = pg_audit_fetch_many('contacts', array((int) $record['id']));
     db("UPDATE contacts SET " . implode(', ', $set) . " WHERE id = '" . (int) $record['id'] . "' LIMIT 1");
     pg_contact_left_behind($left_before);
+
+    // The account's carts and coming bookings take the new details.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_details_moved.php');
+    pg_contact_details_moved((int) $record['id'], $left_before[(int) $record['id']] ?? array());
 
     // A later end date on an ended membership brings the contact back into the
     // membership group, as the contact form's save does.
@@ -7799,13 +7804,17 @@ function ws_change_write_user($viewer, $action, $record, $values)
     }
 
     if (array_key_exists('email', $values)) {
+        // Read before the write, which takes the proof away.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_address_changed.php');
+        $address_proven = pg_email_account_proven((int) $record['id']);
+
         // A pending reset link went to the old address and ends with it.
         db("UPDATE user SET " . pg_user_reset_link_clear_sql((string) $values['email']) . " user_email = '" . e($values['email']) . "', user_user = '" . (int) $viewer['id'] . "', user_timestamp = UNIX_TIMESTAMP()
             WHERE user_id = '" . (int) $record['id'] . "' LIMIT 1");
 
         // The account's coming bookings are mailed at its new address.
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
         pg_email_move_bookings((int) $record['id'], $record['user_email'] ?? '', $values['email']);
+        pg_account_address_changed((int) $record['id'], $record['user_email'] ?? '', $values['email'], $address_proven);
 
         ws_change_log(lang(array(
             'string' => 'The e-mail address of user ({var:1}) was changed in the Workspace, on Claude\'s proposal.',

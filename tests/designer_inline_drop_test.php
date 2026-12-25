@@ -57,6 +57,7 @@ function designer_inline_drop_test_run($setup, $cases)
 		. 'function _sdDragSharedIds() { return []; } function _sdSharedOwnerOf() { return 0; } function _sdSharedReaches() { return false; } function _sdBlockFamilyOf() { return null; }'
 		. 'function _subtreeContainsLoopArea() { return false; } function _sdRequiredSectionIn() { return false; } function _resolveSharedSid() { return 0; }'
 		. 'function _sdDragIsList() { return false; } function _sdListIsSourced() { return false; } function _sdListsAbove() { return []; }'
+		. 'function _sdTurnBox(n) { return (n.props && n.props._attrs || []).some(function (a) { return a.name === "data-pg-turn"; }) ? n : null; }'
 		. 'function isDescendantOf() { return false; }'
 		. 'function _parentOf(n) { var found = null; (function walk(p) { (p.children || []).forEach(function (k) { if (k === n) found = p; else walk(k); }); })(tree); return found; }'
 		. 'function _sdAnyParent(n) { var p = _parentOf(n); return p ? { parent: p, sid: 0 } : null; }'
@@ -340,7 +341,8 @@ function test_designer_inline_drop_player_takes_source_and_track_only()
 {
 	$setup = designer_inline_drop_test_page()
 		. 'T.video = sem("video", [], { _attrs: [{ name: "controls", value: "" }] }); T.audio = sem("audio");'
-		. 'root.children.push(T.video, T.audio);';
+		. 'T.turn = sem("div", [], { _attrs: [{ name: "data-pg-turn", value: "36" }] });'
+		. 'root.children.push(T.video, T.audio, T.turn);';
 	$answer = designer_inline_drop_test_run($setup, array(
 		array('pal("semantic", { tag: "source" })', 'video'),
 		array('pal("semantic", { tag: "track" })', 'video'),
@@ -350,13 +352,15 @@ function test_designer_inline_drop_player_takes_source_and_track_only()
 		array('pal("content", { contentType: "image" })', 'audio'),
 		array('pal("semantic", { tag: "div" })', 'video'),
 		array('pal("semantic", { tag: "video" })', 'div'),
+		array('pal("content", { contentType: "heading" })', 'turn'),
+		array('pal("content", { contentType: "image" })', 'turn'),
 	));
 
 	if ($answer === null) {
 		return;
 	}
 
-	pg_assert_same(array(true, true, true, false, false, false, false, true), $answer, 'source and track into a video, source into an audio; no heading, paragraph, picture or box into a player; the Video item into a div');
+	pg_assert_same(array(true, true, true, false, false, false, false, true, false, false), $answer, 'source and track into a video, source into an audio; no heading, paragraph, picture or box into a player; the Video item into a div; nothing into a turning object');
 }
 
 // What a link or a button holds is looked at all the way down, and a node's

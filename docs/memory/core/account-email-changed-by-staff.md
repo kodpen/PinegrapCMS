@@ -5,7 +5,7 @@ module: user_ways_in
 ---
 
 ## What does the save say?
-- When somebody else's account gets another e-mail on Edit User and has sign-in methods beside the password, the save's notice names them and offers to remove them; nothing is removed by itself (architect, 2026-12-25).
+- When somebody else's account gets another e-mail on Edit User and has sign-in methods beside the password, the save's notice names them and offers to remove them; nothing is removed by itself (architect, 2026-12-25). The account's sessions do end ([[old-address-told]]).
 - Named by kind and number: each provider's name, how many passkeys, two-step sign-in. Never the connected account's own address.
 - Nothing for one's own account, for an address that differs only in letter case or spaces (`pg_email_given()`), or for an account with a password alone.
 - It stands on the screen the save lands on: the users list, or Edit Contact after Create Contact.

@@ -68,7 +68,8 @@ function pg_stock_closed_units($product_ids = null)
 
 /**
  * What all the locations closed to sale hold: the units, and their value at
- * the products' current price. The Recycle Bin is left out.
+ * the products' current price (a product whose count is a supplier's has none,
+ * as on the stock screen). The Recycle Bin is left out.
  *
  * @return array pieces, value (minor units)
  */
@@ -77,8 +78,9 @@ function pg_stock_closed_sum()
     static $sum = null;
 
     if ($sum === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_supplier_held.php');
         $from = pg_stock_has_locations() ? pg_stock_closed_from_sql(pg_stock_locations()) : '';
-        $row = ($from === '') ? null : db_item("SELECT SUM(product_stock.quantity) AS pieces, SUM(products.price * product_stock.quantity) AS value"
+        $row = ($from === '') ? null : db_item("SELECT SUM(product_stock.quantity) AS pieces, SUM(CASE WHEN " . pg_stock_supplier_held_where() . " THEN 0 ELSE products.price * product_stock.quantity END) AS value"
             . $from . pg_catalog_bin_live_sql('products'));
         $sum = array('pieces' => (int) ($row['pieces'] ?? 0), 'value' => (int) round((float) ($row['value'] ?? 0)));
     }

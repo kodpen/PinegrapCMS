@@ -266,7 +266,10 @@ function api_openapi_example_said()
 
     $change = array(array('type' => 'product', 'action' => 'update', 'id' => 1, 'fields' => array('price' => 1999), 'reason' => 'New price list'));
 
+    $certificate = array(array('country' => 'US', 'state' => 'TX', 'certificate_number' => 'TX-12-3456', 'valid_until' => '2027-12-31'));
+
     // A box that starts the flow by hand.
+    $taxes = array(array('name' => 'GST', 'rate' => 5), array('name' => 'QST', 'rate' => 9.975));
     $boxes = array(array('id' => 'start', 'kind' => 'manual', 'label' => 'Start'));
 
     return array(
@@ -283,8 +286,8 @@ function api_openapi_example_said()
         'campaigns.profiles.create'     => array('schedule_period' => 'after'),
         'campaigns.profiles.update'     => array('schedule_period' => 'after'),
         'contact_groups.members_update' => array('remove' => null),
-        'customers.create'              => array('lead_source' => null),
-        'customers.update'              => array('lead_source' => null),
+        'customers.create'              => array('lead_source' => null, 'tax_exemptions' => $certificate),
+        'customers.update'              => array('lead_source' => null, 'tax_exemptions' => $certificate),
         'files.create'                  => array('source_url' => null),
         'files.drawings.create'         => array('layers' => null, 'file' => null),
         'offers.create'                 => array('conditions' => array(array('type' => 'subtotal', 'amount' => 1999)), 'actions' => array(array('type' => 'discount_order', 'percentage' => 10))),
@@ -296,8 +299,8 @@ function api_openapi_example_said()
         'store.ship_date_adjustments.update' => array('zip_code_prefix' => '100'),
         'store.shipping_methods.create' => array('base_rates' => array(array('from_subtotal' => 0, 'rate' => 1999)), 'offered_on' => array(array('day' => 'mon', 'until' => '17:00')), 'label_driver' => null, 'label_service' => null, 'realtime_service' => null, 'realtime_rate' => null, 'excluded_transit_dates' => array('2026-12-25'), 'end_of_day' => '17:00'),
         'store.shipping_methods.update' => array('base_rates' => array(array('from_subtotal' => 0, 'rate' => 1999)), 'offered_on' => array(array('day' => 'mon', 'until' => '17:00')), 'label_driver' => null, 'label_service' => null, 'realtime_service' => null, 'realtime_rate' => null, 'excluded_transit_dates' => array('2026-12-25'), 'end_of_day' => '17:00'),
-        'store.tax_zones.create'        => array('states' => $states),
-        'store.tax_zones.update'        => array('states' => $states),
+        'store.tax_zones.create'        => array('rate' => 14.975, 'taxes' => $taxes, 'states' => $states),
+        'store.tax_zones.update'        => array('rate' => 14.975, 'taxes' => $taxes, 'states' => $states),
         'store.zones.create'            => array('states' => $states),
         'store.zones.update'            => array('states' => $states),
         'users.create'                  => array('start_page_id' => null),

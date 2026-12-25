@@ -15160,6 +15160,11 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         }
     }
 
+    // Whether the payment is staff's to give back, for the e-mail and the
+    // staff notices. Kept before the card money below, which sets the same
+    // refund status: afterwards the status cannot tell the two apart.
+    $payment_by_hand = ($refund_status_outcome === 'manual_required');
+
     // What gift cards paid of the order does not go back to them by itself,
     // and orders.total has it taken off already: an order paid by gift card
     // alone raised no flag above. The operator is told what to return to
@@ -15202,7 +15207,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         || ECOMMERCE_CANCEL_EMAIL_NOTIFICATION !== false) && (($ask['mail'] ?? null) !== false);
     if ($email_enabled && pg_order_cancellation_mails_customer($order)) {
         try {
-            _send_order_cancellation_email($order, $mail_reason, $refund_status_outcome);
+            _send_order_cancellation_email($order, $mail_reason, $refund_status_outcome, $payment_by_hand);
         } catch (\Throwable $e) {
             log_activity(pg_log_lang(array('string' => 'Cancellation email failed for order #{var:1}: {var:2}', 'vars' => array($order_log_number, $e->getMessage()))));
         } catch (\Exception $e) {
@@ -15225,6 +15230,9 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         'status'        => 'success',
         'message'       => lang('Order cancelled.'),
         'refund_status' => $refund_status_outcome,
+        // Whether staff have payment money to give back; refund_status also
+        // stands for gift card money alone.
+        'payment_by_hand' => $payment_by_hand,
         // The payment service's own words for a void it refused.
         'refund_refusal' => $refund_refusal,
         'order_id'      => $order_id,
@@ -15393,8 +15401,8 @@ function pg_order_refund_taken_back_text($payment_method)
 // What a bulk cancel on the Orders list tells the operator about money, as
 // the per-row Cancel button tells it for one order (cancel_order.php): each
 // entry of $cancelled is array('order' => the re-read orders row,
-// 'refund_status' => process_order_cancellation()'s). Returns the order
-// numbers (pg_order_log_number()) whose payment was refunded ('refunded'),
+// 'refund_status' and 'payment_by_hand' => process_order_cancellation()'s).
+// Returns the order numbers (pg_order_log_number()) whose payment was refunded ('refunded'),
 // whose payment must go back by bank transfer ('transfer') or in the payment
 // provider's dashboard ('provider'), and that gift cards paid part of
 // ('gift_card'), with that part's sum in base minor units ('gift_card_amount',
@@ -15412,8 +15420,7 @@ function pg_order_bulk_cancel_refunds(array $cancelled)
 
         if ($status === 'refunded') {
             $groups['refunded'][] = $number;
-        } elseif ((($status === 'manual_required') || ($status === 'failed'))
-            && (($owed['payment'] > 0) || ($owed['gift_card'] <= 0))) {
+        } elseif (!empty($entry['payment_by_hand'])) {
             $groups[((string) ($order['payment_method'] ?? '') === 'Offline Payment') ? 'transfer' : 'provider'][] = $number;
         }
 
@@ -16356,9 +16363,10 @@ function pg_order_cancellation_mail_on()
  * Hand a cancellation email to the mail queue, for pg_order_mail_address().
  * Skips silently when there is no address or required globals
  * (EMAIL_ADDRESS / ORGANIZATION_NAME) aren't configured. $reason is
- * process_order_cancellation()'s, a text or a closure.
+ * process_order_cancellation()'s, a text or a closure. $payment_by_hand is
+ * what the cancellation found: staff have payment money to give back.
  */
-function _send_order_cancellation_email($order, $reason, $refund_status)
+function _send_order_cancellation_email($order, $reason, $refund_status, $payment_by_hand)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
     $to = pg_order_mail_address((int) ($order['id'] ?? 0));
@@ -16381,8 +16389,8 @@ function _send_order_cancellation_email($order, $reason, $refund_status)
     $customer     = pg_person_name($order['billing_first_name'] ?? '', $order['billing_last_name'] ?? '', $order['billing_country'] ?? '');
 
     // What was given back before and what gift cards and store credit paid,
-    // from the function the cancel box reads. The manual sentence is about
-    // payment money: an order that owes card money alone has its own.
+    // from the function the cancel box reads. The card money has a sentence
+    // of its own among them.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_parts.php');
     $parts = pg_order_cancel_parts_of($order);
 
@@ -16393,7 +16401,7 @@ function _send_order_cancellation_email($order, $reason, $refund_status)
 
     // Staff cancel from the panel: the mail speaks the customer's language,
     // not theirs.
-    $mail = pg_order_mail_lang($language, function () use ($order, $order_number, $total_amount, $customer, $from_name, $reason, $refund_status, $parts) {
+    $mail = pg_order_mail_lang($language, function () use ($order, $order_number, $total_amount, $customer, $from_name, $reason, $refund_status, $payment_by_hand, $parts) {
         // In the currency the order was charged in, as its receipt named it.
         $amount_str = $total_amount > 0 ? pg_order_money($order, $total_amount) : '';
 
@@ -16411,8 +16419,7 @@ function _send_order_cancellation_email($order, $reason, $refund_status)
             $refund_paragraph = '<p style="margin:0 0 12px;">'
                 . h(lang('Your payment has been refunded to the original payment method. Bank settlement may take a few business days.'))
                 . '</p>';
-        } elseif (($refund_status === 'manual_required' || $refund_status === 'failed' || $refund_status === 'pending')
-            && (($parts['payment'] > 0) || ($parts['cards'] <= 0))) {
+        } elseif ($payment_by_hand) {
             $refund_paragraph = '<p style="margin:0 0 12px;">'
                 . h(lang('Payment refunds are processed manually. Please contact us for refund status.'))
                 . '</p>';
