@@ -804,9 +804,7 @@ function pg_preorder_address_from_sql($today, $now, $active, $address = 'ship_to
  */
 function pg_preorder_order_waiting_since_sql($days, $now)
 {
-    if (!pg_preorder_address_ready()
-        || !db_value("SELECT 1 FROM products WHERE preorder_date >= '" . e(date('Y-m-d', (int) $now - ((int) $days * 86400))) . "' LIMIT 1")
-    ) {
+    if (!pg_preorder_address_ready() || !pg_preorder_out_lately($days, $days, $now)) {
         return 'orders.order_date';
     }
 
@@ -820,9 +818,50 @@ function pg_preorder_order_waiting_since_sql($days, $now)
 }
 
 /**
+ * The read that finds one order placed before the last $days, but within
+ * PG_PREORDER_ORDER_DAYS, with a line whose own pre-order day falls in the
+ * last $ready_days or is still ahead.
+ *
+ * @param  int $days
+ * @param  int $ready_days
+ * @param  int $now
+ * @return string
+ */
+function pg_preorder_lines_out_sql($days, $ready_days, $now)
+{
+    return "SELECT 1
+        FROM orders
+        INNER JOIN order_items ON order_items.order_id = orders.id
+        WHERE orders.order_date >= '" . ((int) $now - (PG_PREORDER_ORDER_DAYS * 86400)) . "'
+            AND orders.order_date < '" . ((int) $now - ((int) $days * 86400)) . "'
+            AND orders.status IN ('complete', 'exported')
+            AND order_items.preorder_date >= '" . date('Y-m-d', (int) $now - ((int) $ready_days * 86400)) . "'
+        LIMIT 1";
+}
+
+/**
+ * Whether a pre-order day falls in the last $ready_days or is still ahead.
+ * A pre-order taken off by hand leaves the product no day, so the lines sold
+ * on it are asked too: without them its older orders left the pick waves the
+ * moment the goods were there.
+ *
+ * @param  int $days       how far back the reader looks by itself
+ * @param  int $ready_days
+ * @param  int $now
+ * @return bool
+ */
+function pg_preorder_out_lately($days, $ready_days, $now)
+{
+    $since = date('Y-m-d', (int) $now - ((int) $ready_days * 86400));
+
+    return db_value("SELECT 1 FROM products WHERE preorder_date >= '" . e($since) . "' LIMIT 1")
+        || db_value(pg_preorder_lines_out_sql($days, $ready_days, $now));
+}
+
+/**
  * How many days back an order that became ready to send within the last
  * $days may have been placed: $days itself, or PG_PREORDER_ORDER_DAYS while
- * a product's pre-order day falls in them, as an advance order is placed
+ * a pre-order day falls in them, as an advance order is placed
  * long before it. The readers go by the indexed order_date.
  *
  * @param  int $days
@@ -838,9 +877,7 @@ function pg_preorder_order_days($days, $ready_days, $now)
         return $days;
     }
 
-    $since = date('Y-m-d', (int) $now - ((int) $ready_days * 86400));
-
-    return db_value("SELECT 1 FROM products WHERE preorder_date >= '" . e($since) . "' LIMIT 1")
+    return pg_preorder_out_lately($days, $ready_days, $now)
         ? max($days, PG_PREORDER_ORDER_DAYS) : $days;
 }
 
