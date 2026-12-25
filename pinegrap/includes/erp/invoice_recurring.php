@@ -508,6 +508,52 @@ function erp_invoice_recurring_beside_html($rows, $url_base)
 }
 
 /**
+ * The running repeat an invoice belongs to: started from it, or the one that
+ * wrote it last. An older invoice of a repeat carries no link back to it.
+ *
+ * @param int $invoice_id
+ * @return array|null  the row with source_number and source_status
+ */
+function erp_invoice_recurrence_reaching($invoice_id)
+{
+    if (!erp_invoice_recurring_ready() || ((int) $invoice_id <= 0)) {
+        return null;
+    }
+
+    $row = db_item("SELECT r.*, s.full_number AS source_number, s.status AS source_status
+        FROM erp_invoice_recurrences r
+        INNER JOIN erp_invoices s ON s.id = r.source_invoice_id
+        WHERE r.status = 'active' AND (r.source_invoice_id = '" . (int) $invoice_id . "' OR r.last_invoice_id = '" . (int) $invoice_id . "')
+        ORDER BY r.id DESC LIMIT 1");
+
+    return is_array($row) ? $row : null;
+}
+
+/**
+ * What a return says of the repeat its invoice belongs to: a return gives
+ * back what was billed and stops nothing, so a customer who has left is
+ * billed the next period.
+ *
+ * @param array|null $row      erp_invoice_recurrence_reaching()
+ * @param string     $url_base the invoice screen's address up to the id
+ * @return string  HTML, '' when none runs
+ */
+function erp_invoice_recurring_returned_html($row, $url_base)
+{
+    if (!is_array($row) || erp_invoice_recurring_source_stops((string) ($row['source_status'] ?? ''))) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => 'Repeating invoice {var:1} still runs and is written next on {var:2}. If this return ends the agreement, stop the repeat there.',
+        'vars' => array(
+            '<a href="' . h($url_base . (int) $row['source_invoice_id'] . '#erp-recurring') . '">' . h((string) $row['source_number']) . '</a>',
+            h(prepare_form_data_for_output((string) $row['next_date'], 'date', false)),
+        ),
+    ));
+}
+
+/**
  * The first date proposed for a new recurrence: one period after the invoice,
  * but never earlier than tomorrow. A first date in the past would make the
  * next visit to the invoices list write every missed date at once, back-dated

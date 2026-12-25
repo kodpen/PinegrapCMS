@@ -60,9 +60,11 @@ function test_email_keep_opt_out_wins()
 	pg_assert_same(true, $seen['answer'], 'opted out');
 	pg_assert_same(array("UPDATE contacts SET opt_in = '0' WHERE (email_address = 'o\\'neil@example.com') AND (opt_in = '1')"), $seen['writes'], 'the write');
 	pg_assert_same(array(array('panel', array(9))), $seen['audit'], 'the contact written has its line from the caller');
+	pg_assert_same(array("refused panel 4 token of o'neil@example.com"), $seen['staff'], 'the refusal stands for the address');
 
 	$seen = _email_moved_run('pg_email_keep_opt_out', array(4, 'a@example.com', true), array(1));
 	pg_assert_same(array(array('site', array(9))), $seen['audit'], 'a visitor\'s change');
+	pg_assert_false(isset($seen['staff']), 'whose own answer the site keeps');
 
 	foreach (array(array(4, 'a@example.com'), array(4, ' ')) as $args) {
 		$seen = _email_moved_run('pg_email_keep_opt_out', $args, array(0));
