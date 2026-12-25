@@ -574,6 +574,8 @@
     "3D Secure Enabled For your security.": "Güvenliğiniz için 3D güvenlik aktif.",
     "3D Secure is required": "3D Secure zorunludur",
     "3D Secure verification failed. Please try again.": "3D Secure doğrulaması başarısız. Lütfen tekrar deneyiniz.",
+    "3D drawing": "3D çizim",
+    "3D drawings cannot be made for now. Try again later.": "Şu anda 3D çizim yapılamıyor. Daha sonra yeniden deneyin.",
     "3D drawings made in the Artifact Canvas and by the assistants": "Yapıt Tuvali'nde ve asistanların yaptığı 3D çizimler",
     "3DS state insert failed.": "3DS durumu veritabanına eklenemedi.",
     "3DS state select failed.": "3DS durumu veritabanından alınamadı.",
