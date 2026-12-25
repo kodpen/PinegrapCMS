@@ -7,7 +7,7 @@ module: order_view, order_list
 ## When does an address read Shipped, Partially shipped or Delivered?
 - Shipped: it has a numbered parcel that left (a bought label only once it moved, `units-to-send.md`), or every line's shipped quantity is full. Nothing typed is not full, so without one such an address stays under "To ship".
 - Partially shipped: no such parcel, and a shipped quantity above zero; still under "To ship".
-- Delivered: every parcel is delivered and no quantity is left to ship. A line with nothing typed went with its address's parcel, as on the customer's timeline (#3574); a typed 0 is left to ship.
+- Delivered: every parcel is delivered (one made good aside: `parcel-not-collected-hunt.md`) and no quantity is left to ship. A line with nothing typed went with its address's parcel, as on the customer's timeline (#3574); a typed 0 is left to ship.
 - Returned to sender: every parcel came back (#19390).
 - Architect (2026-12-24): a date alone makes nothing. `ship_tos.ship_date` and `delivery_date` start as checkout's estimates, staff type real days into the same columns, and nothing tells the two apart.
 
@@ -16,7 +16,7 @@ module: order_view, order_list
 - A refund typed as an amount names no line and takes nothing off. With 1 of 2 sent and 1 refunded, the unsent one is taken.
 
 ## Which symptom did it fix?
-- A bank transfer order placed today read "Delivered" beside "Awaiting bank transfer" and was missing from "To ship" (#19046), or turned Shipped by itself on the estimated day.
+- An unpaid order of today read "Delivered" and was missing from "To ship" (#19046), or turned Shipped by itself.
 
 ## What of an order where staff typed only a date?
 - It is under "To ship". A delivery date saved on an address with a parcel reaches the parcel (`order-changed-by-shop-hunt.md`), which makes it Delivered. Checkout's estimate saved unchanged is no arrival (`pg_shipment_delivery_entered()`).

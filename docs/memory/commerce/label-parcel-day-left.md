@@ -12,7 +12,7 @@ module: shipping
 ## Which parcels keep their time?
 - One whose `shipped_at` is no longer its `created_at`: a ship date typed by staff said when it left (`order-changed-by-shop-hunt.md`), or an earlier report did. A delivery taken back and reported again does not move it either.
 - One of another source: a number typed by staff, from a file, the API, ShipWorks or a marketplace left when it was recorded. An uploaded file that names a label's number says so itself (`shipping-import-bought-label.md`).
-- One the carrier reports only as delivered: nobody said when it was picked up, so the purchase stays.
+- One the carrier reports first as delivered or as returned: nobody said when it was picked up, so the purchase stays.
 - Parcels that had moved before this rule: the pick-up time was not kept.
 
 ## What was the fault?

@@ -543,9 +543,23 @@ function pg_shipment_label_collect($order, $event_on, $other_labels, $return)
 }
 
 /**
+ * The first active outbound label of an address, which has one before
+ * another is made only when its parcel came back. Pure.
+ *
+ * @param int $ship_to_id
+ * @return string a scalar subquery's SQL, NULL without a label
+ */
+function pg_shipment_label_own_first_sql($ship_to_id)
+{
+    return "SELECT MIN(own.id) FROM shipment_labels AS own
+        WHERE (own.ship_to_id = '" . (int) $ship_to_id . "') AND (own.state = 'active') AND (own.is_return = '0')";
+}
+
+/**
  * pg_shipment_label_collect() for an order's address, read from the
  * database: the order's payment columns (each only where the schema has it)
- * and its other active outbound labels.
+ * and its other active outbound labels. The order's first label collects, so
+ * a parcel sent again collects when the one that came back was to.
  *
  * @param int  $order_id
  * @param int  $ship_to_id
@@ -578,7 +592,8 @@ function pg_shipment_label_collect_for($order_id, $ship_to_id, $return)
     $others = (int) db_value(
         "SELECT COUNT(*) FROM shipment_labels
         WHERE (order_id = '" . (int) $order_id . "') AND (ship_to_id <> '" . (int) $ship_to_id . "')
-            AND (state = 'active') AND (is_return = '0')");
+            AND (state = 'active') AND (is_return = '0')
+            AND (id < COALESCE((" . pg_shipment_label_own_first_sql($ship_to_id) . "), id + 1))");
 
     return pg_shipment_label_collect($order ?: array(), $event_on, $others, false);
 }

@@ -248,6 +248,18 @@ CHILD
 
 	pg_assert_same(array(2, 3), $labels);
 
+	// Paid at the door: the first label of the order was to collect. Labels
+	// made before an address's own are asked about, or all without one.
+	$first = parcel_not_collected_child($rows, pg_test_function_source('pg_shipment_label_own_first_sql') . <<<'CHILD'
+
+$pdo->exec("ALTER TABLE shipment_labels ADD COLUMN state TEXT DEFAULT 'active'");
+$pdo->exec("ALTER TABLE shipment_labels ADD COLUMN is_return INT DEFAULT 0");
+$pdo->exec("INSERT INTO shipment_labels (id, ship_to_id, number) VALUES (9, 8, 'B1')");
+echo json_encode(array_map(function ($id) { return db_value(pg_shipment_label_own_first_sql($id)); }, array(7, 8, 10)));
+CHILD
+	);
+	pg_assert_same(array(1, 9, 0), array_map('intval', $first));
+
 	$mark = "require PG_FUNCTIONS_DIR . '/includes/fn/shipping.php';\nrequire PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php';\necho json_encode(array(pg_order_ship_mark_has_told(3, 7)));";
 	$label = array('source' => 'carrier', 'status' => 'created', 'delivered_at' => 0) + $rows['again'];
 	pg_assert_same(array(true), parcel_not_collected_child(array($rows['first']), $mark), 'nothing to mark');
