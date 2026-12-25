@@ -60,6 +60,7 @@ function workspace_note_lock_readers()
 		'includes/workspace/notify.php'             => 'ws_note_lock_name(',
 		'includes/workspace/notice_places.php'      => 'none: a note id joined to count its notification lines; reads no note',
 		'includes/workspace/changes.php'            => 'none: names the table for a new note',
+		'includes/workspace/files.php'              => 'none: the folder ids of notes that are there, no text',
 		'includes/fn/image.php'                     => 'none: folder ids for image cleanup, no text',
 		'includes/explorer/recycle_bin.php'         => 'none: the folder ids kept from the bin, no text',
 		'includes/fn/note_docx.php'                 => 'ws_note_lock_closed(',
