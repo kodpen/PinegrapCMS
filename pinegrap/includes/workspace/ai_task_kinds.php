@@ -528,6 +528,11 @@ function ws_ai_tk_copy($viewer, $task, $title, $write = false)
         $parts['fields'] = $checked['values'] ?? array();
     }
 
+    if ($checked['ok']) {
+        $refusal = ws_task_handover_refusal($viewer, $data + array('id' => 0, 'start_date' => null, 'due_date' => null, 'estimate_minutes' => 0, 'department_id' => 0), $data['assignees'] ?? array());
+        $checked = array('ok' => ($refusal === ''), 'error' => $refusal);
+    }
+
     if (!$checked['ok'] || !$write) {
         return array('ok' => (bool) $checked['ok'], 'error' => (string) $checked['error'], 'task_id' => 0);
     }
