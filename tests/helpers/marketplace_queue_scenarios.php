@@ -383,3 +383,52 @@ function scenario_error_account_switched_on_again(&$out)
 	pass();
 	$out['match'] = match_row();
 }
+
+// One due row of each kind of send: a stock line, a stock line of a match in
+// error whose product sold out, a new listing, a change to a listing.
+function due_send($kind, $attempts = 0)
+{
+	shop(array('ebay'), ($kind === 'falling') ? 0 : 3);
+	db("INSERT INTO products_groups_xref (product, product_group) VALUES (1, 4)");
+	db("INSERT INTO marketplace_category_map (account_id, group_id) VALUES (1, 4)");
+	db("UPDATE marketplace_product_map SET remote_id = 'L1'" . (($kind === 'falling') ? ", status = 'error', last_error = 'closed listing', last_pushed = 5" : ''));
+	db("INSERT INTO marketplace_sync_queue (account_id, product_id, operation, attempts) VALUES (1, 1, '"
+		. array('stock' => 'stock_price', 'falling' => 'stock_price', 'create' => 'create', 'update' => 'listing_update')[$kind] . "', " . (int) $attempts . ")");
+}
+
+function queue_row()
+{
+	return array_values(db_item("SELECT status, attempts, last_error FROM marketplace_sync_queue ORDER BY id LIMIT 1"));
+}
+
+// The process ends inside every call, pass after pass, for forty minutes.
+function scenario_killed(&$out)
+{
+	global $instead, $argv;
+
+	due_send($argv[2]);
+	$instead = 'killed';
+	$out['rows'] = array();
+
+	for ($try = 0; $try < 8; $try++) {
+		pass(5);
+		$out['rows'][] = queue_row();
+	}
+}
+
+// One answer to a line with $argv[3] attempts behind it.
+function scenario_answered(&$out)
+{
+	global $instead, $argv;
+
+	due_send($argv[2], (int) $argv[3]);
+	$answers = array(
+		'refused'  => mp_error('no such code'),
+		'later'    => mp_error('wait', true, array('retry_after' => 900)),
+		'deferred' => mp_ok(array('deferred' => array(1), 'retry_after' => 60)),
+		'left_out' => mp_ok(array('refused' => array(1 => 'no barcode', 'L1' => 'no title'))),
+	);
+	$instead = $answers[$argv[4]];
+	pass(0);
+	$out['row'] = queue_row();
+}
