@@ -1507,6 +1507,7 @@
     "{var:1} entries still lack reviewers: add reviewers to their category.": "{var:1} başvurunun hâlâ eksik değerlendiricisi var: kategorilerine değerlendirici ekleyin.",
     "{var:1} entries were called from the waitlist and are accepted.": "{var:1} başvuru yedek listeden çağrıldı ve kabul edildi.",
     "{var:1} entries were written to the site log today.": "Bugün site günlüğüne {var:1} kayıt yazıldı.",
+    "{var:1} entry": "{var:1} girişi",
     "{var:1} error_log file(s) deleted.": "{var:1} error_log dosyası silindi.",
     "{var:1} errors": "{var:1} hata",
     "{var:1} errors in the Console, the first: {var:2}": "Konsolda {var:1} hata, ilki: {var:2}",
