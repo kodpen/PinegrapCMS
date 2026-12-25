@@ -2913,6 +2913,7 @@
     "Services ID": "Services ID",
     "Services Link": "Hizmetler Bağlantısı",
     "Services Row": "Hizmetler Satırı",
+    "Services and digital products without a cost count as costing 0: {var:1} line(s) in this period.": "Maliyeti girilmemiş hizmetler ve dijital ürünler 0 maliyetle sayılır: bu dönemde {var:1} satır.",
     "Services and fit-out": "Tesisat ve iç donanım",
     "Services and products without stock tracking not included": "Stok takibi olmayan ürünler ve hizmetler dahil değildir",
     "Services engineer": "Tesisat mühendisi",
