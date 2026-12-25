@@ -6690,6 +6690,8 @@ function ws_handle_action($action, $request)
                 'made_by'        => ws_task_made_by_mode($request['made_by'] ?? ''),
                 // The "Label" of Filter: one of the team's labels, or -1 for none.
                 'label'          => (int) ($request['label'] ?? 0),
+                // The "Team member" of Filter: whose tasks, 0 for anybody's.
+                'people'         => array(max(0, (int) ($request['person'] ?? 0))),
                 // As many as a channel's Board reads, the most a list gives
                 // at once; the rest follow it (my_tasks_over_limit.php).
                 'limit'          => WS_CHANNEL_BOARD_READ_LIMIT,

@@ -5696,6 +5696,7 @@ function output_menu($properties = false)
         case 'view_users.php':
         case 'add_user.php':
         case 'edit_user.php':
+        case 'user_held.php':
         case 'import_users.php':
             $active_menu = 8;
             break;

@@ -36652,6 +36652,34 @@
             load();
         });
 
+        // Whose tasks: anybody's, one of the team's, or those of somebody
+        // who left while an open task still names them. A person is looked
+        // for in every task the reader sees, so a pick opens "Everyone".
+        // ?person= (a count on Edit User) sets it; one not offered is
+        // nobody the reader knows, and is left.
+        var people = BOOT.people.map(function (member) { return [member.id, member.name]; }).concat((CFG.people_left || []).map(function (member) {
+            return [member.id, member.name + ' (' + t('person_left') + ')'];
+        }));
+        var whose = formParts.select([[0, t('everyone')]].concat(people), 0, true);
+
+        state.person = 0;
+
+        function setPerson(id) {
+            state.person = people.some(function (option) { return option[0] === id; }) ? id : 0;
+            whose.value = String(state.person);
+
+            if (state.person && BOOT.me.rights.board) {
+                state.department_id = 0;
+                dept.value = '0';
+                setScope('all');
+            }
+        }
+
+        whose.addEventListener('change', function () {
+            setPerson(parseInt(whose.value, 10) || 0);
+            load();
+        });
+
         // At a glance: the urgent and high ones due within a week, overdue
         // included.
         var soon = formParts.switchRow(t('urgent_soon'), false);
@@ -36737,6 +36765,7 @@
         var filter = barFilter({
             fields: [
                 { label: t('task_status_filter'), control: status, tag: function () { return (state.status !== 'open') ? chosen(status) : ''; }, clear: function () { state.status = 'open'; status.value = 'open'; } },
+                { label: t('person'), control: whose, tag: function () { return state.person ? chosen(whose) : ''; }, clear: function () { setPerson(0); } },
                 { label: t('department'), control: dept, tag: function () { return state.department_id ? t('department') + ': ' + chosen(dept) : ''; }, clear: function () { state.department_id = 0; dept.value = '0'; } },
                 { label: t('priority'), control: priority, tag: function () { return (state.priority && !(state.soon && state.priority === 'hot')) ? t('priority') + ': ' + chosen(priority) : ''; }, clear: function () { state.priority = ''; priority.value = ''; } },
                 madeByField,
@@ -37236,6 +37265,8 @@
         }
 
         var query = params();
+
+        setPerson(parseInt(query.person || 0, 10) || 0);
 
         // Linked from the overview: the pressing ones straight away.
         if (query.urgent) {
