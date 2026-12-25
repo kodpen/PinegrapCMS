@@ -183,7 +183,7 @@ function test_outside_mail_referral_reward()
 		$mail = $shop['mails'][0];
 
 		pg_assert_same($words('de')['subject'], $mail['subject'], $request);
-		pg_assert_contains('€1.234,50', $mail['subject'], 'the figure as German writes it');
+		pg_assert_contains("1.234,50\u{00A0}€", $mail['subject'], 'the figure as German writes it');
 		pg_assert_contains($words('de')['balance'], $mail['body']);
 		pg_assert_contains($words('de')['month'], $mail['body'], 'the last day');
 		pg_assert_contains('<html lang="de">', $mail['body']);
