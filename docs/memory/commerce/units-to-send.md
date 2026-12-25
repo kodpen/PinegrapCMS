@@ -6,7 +6,7 @@ module: units_to_send
 
 ## How many units of an order have left, how many are still to send?
 - `pg_orders_units_to_send($order_ids)` (`includes/fn/units_to_send.php`, `require_once` where needed): order id => line id => `ordered`, `refunded` (given back before sending), `sent`, `to_send`, `known`. The rule itself is the pure `pg_units_to_send($order, $lines, $now, $waiting_days)`. Lines saved for later are left out.
-- It is the one reader (architect, 2026-12-24, #19571): a new screen that asks "has this left?" calls it and adds no rule. The orders' Shipped pill reads the same rule by address (#19594).
+- It is the one reader (architect, #19571): a new screen that asks "has this left?" calls it and adds no rule. The orders' Shipped pill reads the same rule by address (#19594).
 - Callers: `includes/fn/pack_units.php` hands its answer to the pick waves, Pack, the packing slip, labels, "Mark as shipped", the tracking number file, the Site API's shipment and ShipWorks (`pick-pack-refunded.md`).
 - "Has this parcel left?" has one rule too: `pg_shipment_left_shop()`, in SQL `pg_shipment_left_shop_sql()`. The Shipped pill, the quick filters, the search in the Shipping column, the Shipping Report's units, the waiting list and the stock packed boxes hold (`pg_pack_held_rows()`) read it.
 - Part sent: `pg_units_part_sent()`, for an address `pg_ship_to_part_sent()` (`order-sent-in-parts.md`).
@@ -18,7 +18,7 @@ module: units_to_send
 - `complete` says nothing: it is the status of every placed order. A pickup handed over has no record but the shipped quantity.
 
 ## Does a bought label count as sent?
-- Architect (2026-12-24): a number whose only source is the label service (`source` `carrier`) counts once it has moved: `delivered_at` filled, or a status past `created`. A number typed by staff, from a file, the API or a marketplace counts at once.
+- Architect: a number whose only source is the label service (`source` `carrier`) counts once it has moved: `delivered_at` filled, or a status past `created`. A number typed by staff, from a file, the API or a marketplace counts at once.
 - `shipped_at` is not read: `pg_shipment_record()` fills it with now when the label is bought, so it would undo the rule.
 - "Mark as shipped", the bulk mark and an API call that names the label's number leave the parcel at `created`; they write the shipped quantity, and that counts (the tracking number file: #19747).
 - A label voided takes its number away: the address waits again. A delivery taken back sets `created`, so a label-only number reads as not moved until the carrier answers again.
