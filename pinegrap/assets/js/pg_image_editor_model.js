@@ -10401,7 +10401,7 @@
     // Fields a layer may carry and still be a box, by type; any other field
     // that is set (an effect, a mask, a warp, an attachment, a motion) keeps
     // the scene one picture.
-    var SLIDE_COMMON = ['id', 'type', 'x', 'y', 'w', 'h', 'rot', 'opacity', 'hidden', 'locked', 'name', 'grp', 'gfx', 'credit', 'fileId', 'fileName'];
+    var SLIDE_COMMON = ['id', 'type', 'x', 'y', 'w', 'h', 'rot', 'opacity', 'hidden', 'locked', 'name', 'grp', 'gfx', 'credit', 'fileId', 'fileName', 'drawing3d'];
     var SLIDE_FIELDS = {
         text: ['text', 'font', 'size', 'weight', 'italic', 'align', 'lineHeight', 'spacing', 'color', 'bg', 'pad', 'radius', 'outline', 'shadow', 'corrections', 'maxW'],
         image: ['src'],
@@ -19001,8 +19001,8 @@
 
     // What a request is told of the open canvas, built from the document:
     // its name and size, its scenes, and the layers in scope, bottom first
-    // (id, kind, name, box, text cut to ASSIST_TEXT, fill, and locked or
-    // hidden only on a layer that is), at most
+    // (id, kind, name, box, text cut to ASSIST_TEXT, fill, and locked,
+    // hidden or drawing3d only on a layer that is), at most
     // ASSIST_LAYERS with the count of the rest. Never a picture's bytes.
     // opts: name, scope, sel, size ({w, h}, else the document's; x, y its
     // top left, of a cropped photo), layerName(l), notes (the notes pinned
@@ -19041,7 +19041,7 @@
                     box: [Math.round(b.x), Math.round(b.y), Math.round(b.w), Math.round(b.h)], text: assistWords(l.text, ASSIST_TEXT), fill: fill
                 };
 
-                ['locked', 'hidden'].forEach(function (k) {
+                ['locked', 'hidden', 'drawing3d'].forEach(function (k) {
                     if (l[k]) {
                         told[k] = true;
                     }
