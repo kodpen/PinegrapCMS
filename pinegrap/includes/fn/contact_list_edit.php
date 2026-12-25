@@ -349,6 +349,10 @@ function pg_contact_quick_change($field, $value, $filter, $valid = 'validate_ema
         $value = ($value === '1') ? '1' : '0';
     }
 
+    if ($field === 'email') {
+        $value = pg_email_address_pasted($value);
+    }
+
     if (($field === 'email') && ($value !== '') && !call_user_func($valid, $value)) {
         return array('ok' => false, 'column' => '', 'value' => '', 'message' => lang('The email address is invalid') . '.');
     }

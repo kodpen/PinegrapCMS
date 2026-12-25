@@ -1722,7 +1722,7 @@ function ws_scheduled_addresses($given, $required = true)
     $list = is_array($given) ? $given : preg_split('/[\s,;]+/', (string) $given, -1, PREG_SPLIT_NO_EMPTY);
 
     foreach ($list as $address) {
-        $address = mb_strtolower(trim((string) $address));
+        $address = mb_strtolower(pg_email_one_spelling(trim((string) $address)));
 
         if ($address === '') {
             continue;

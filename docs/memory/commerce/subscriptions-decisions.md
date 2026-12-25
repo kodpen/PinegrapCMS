@@ -22,5 +22,10 @@ description: Why driver subscriptions are built as they are (approved 2026-10-19
 - It is a normal order (type online, marked only through `subscription_events.order_id`) written by the existing order writer, so stock, the ERP invoice and e-mails act as for any order; membership days and private-folder access extend through the existing functions; past-due memberships expire through the membership job.
 - No proration: a change takes effect at the period end only. Tables as approved in `workflow/decisions-made-schema-5.md`.
 
+## What when the first amount is 0?
+- Owner (2026-12-23): the card is saved without a payment and the subscription opens and renews, on iyzico and Stripe (`workflow/decisions-made-product-302.md`). A card that cannot be saved is a failed payment; other methods complete the order and say that it will not renew.
+- Not built: a trial period as a product setting, proration, a card saved outside an order.
+
 ## Which PRs built it?
 - Slice 1 #3236 (tables, contract, `subscriptions.md`); 2 #3249 iyzico (`subscriptions-iyzico.md`, later lines #3378); 3 #3270 Stripe (`subscriptions-stripe.md`); 4a #3290 renewal writer (`subscriptions-renewal.md`); 4b #3318 mails (`subscriptions-mails.md`); 5a #3347 My Account (`subscriptions-account.md`); operator screen #3405 (`subscriptions-operator-screen.md`); 5b #4399 API and `subscription.*` webhooks (`api/api-customer-subscriptions.md`); price changes #3495 and the profile form's action #3520 (`subscriptions-price-notice.md`).
+- A card saved without a payment: `subscriptions-save-card.md`, the checkout #20000.

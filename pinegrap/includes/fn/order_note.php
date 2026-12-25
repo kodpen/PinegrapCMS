@@ -128,6 +128,32 @@ function pg_order_note($order_id)
 }
 
 /**
+ * The notes of several orders, for a list of them.
+ *
+ * @param array $order_ids
+ * @return array order id => plain text; an order without a note is not there
+ */
+function pg_order_notes(array $order_ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', $order_ids))));
+    $notes = array();
+
+    if (!$ids) {
+        return $notes;
+    }
+
+    $result = db_q('SELECT id, notes FROM orders WHERE id IN (' . implode(', ', $ids) . ") AND notes <> ''");
+
+    while ($result && ($row = mysqli_fetch_row($result))) {
+        if (trim((string) $row[1]) !== '') {
+            $notes[(int) $row[0]] = trim((string) $row[1]);
+        }
+    }
+
+    return $notes;
+}
+
+/**
  * A note as HTML: escaped, each line break drawn as one. Pure.
  *
  * @param mixed $note orders.notes
@@ -169,14 +195,16 @@ function pg_order_note_mail_text($note)
 }
 
 /**
- * The note in an order e-mail whose layout does not draw it itself.
+ * The note above an order whose layout does not draw it itself: in the order
+ * e-mail, and on the buyer's own order page.
  *
  * @param mixed  $note   orders.notes
  * @param string $layout the layout's source, a widget's tree or a layout file
  * @param string $name   the name the layout draws the note by
+ * @param string $heading '' for "Order note"
  * @return string HTML, '' for no note or one the layout draws
  */
-function pg_order_note_mail_html($note, $layout, $name)
+function pg_order_note_mail_html($note, $layout, $name, $heading = '')
 {
     $text = pg_order_note_html($note);
 
@@ -184,5 +212,5 @@ function pg_order_note_mail_html($note, $layout, $name)
         return '';
     }
 
-    return '<div style="margin-bottom: 15px; overflow-wrap: anywhere"><strong>' . h(lang('Order note')) . '</strong><div dir="auto">' . $text . '</div></div>';
+    return '<div style="margin-bottom: 15px; overflow-wrap: anywhere"><strong>' . h(($heading !== '') ? $heading : lang('Order note')) . '</strong><div dir="auto">' . $text . '</div></div>';
 }

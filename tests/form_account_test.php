@@ -1,0 +1,196 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests that on a device several people use each form's entry belongs to the
+ * person who sent it (includes/fn/form_account.php): the session's note of a
+ * form's sign-in, the address compared, and kiosk mode.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+function _form_account_field($id, $type, $contact_field = '', $office = 0, $default = '')
+{
+	return array('id' => $id, 'type' => $type, 'contact_field' => $contact_field, 'office_use_only' => $office, 'default_value' => $default, 'use_folder_name_for_default_value' => 0);
+}
+
+function _form_account_source($file)
+{
+	return str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file));
+}
+
+// Only the form's own sign-in leaves the note, and it names its account.
+function test_form_account_only_a_form_opens_a_marked_session()
+{
+	$_SESSION = array();
+	pg_assert_false(pg_form_account_opened_session($_SESSION), 'nobody signed in');
+
+	pg_session_sign_in(5, 'alice');
+	pg_assert_false(pg_form_account_opened_session($_SESSION), 'a sign-in');
+
+	pg_form_account_mark(5);
+	pg_assert_true(pg_form_account_opened_session($_SESSION), 'a form\'s sign-in');
+
+	$_SESSION['sessionuserid'] = 9;
+	pg_assert_false(pg_form_account_opened_session($_SESSION), 'another account\'s note');
+	pg_assert_false(pg_form_account_opened_session(null), 'no session');
+	$_SESSION = array();
+}
+
+// Every sign-in with a proof ends in pg_session_sign_in().
+function test_form_account_a_real_sign_in_takes_the_note_away()
+{
+	$_SESSION = array();
+	pg_session_sign_in(5, 'alice');
+	pg_form_account_mark(5);
+	pg_session_sign_in(5, 'alice');
+	pg_assert_false(pg_form_account_opened_session($_SESSION), 'the same account');
+
+	pg_form_account_mark(5);
+	pg_session_sign_in(9, 'bob');
+	pg_assert_false(pg_form_account_opened_session($_SESSION), 'another account');
+	$_SESSION = array();
+
+	$callers = array();
+
+	foreach (array_merge(glob(PG_FUNCTIONS_DIR . '/*.php'), glob(PG_FUNCTIONS_DIR . '/includes/fn/*.php')) as $file) {
+		if (strpos((string) file_get_contents($file), 'pg_form_account_mark($') !== false) {
+			$callers[] = basename($file);
+		}
+	}
+
+	sort($callers);
+	pg_assert_same(array('change_password.php', 'custom_form.php', 'form_account.php'), $callers, 'who leaves the note');
+}
+
+function test_form_account_address_is_the_one_of_a_signed_out_visitor()
+{
+	$fields = array(_form_account_field(1, 'text box', 'first_name'), _form_account_field(2, 'email address'), _form_account_field(3, 'text box', 'email_address'));
+
+	pg_assert_same('b@example.com', pg_form_account_typed_address($fields, array(1 => 'B', 2 => 'x@example.com', 3 => ' b@example.com ')), 'the contact\'s field first');
+	pg_assert_same('x@example.com', pg_form_account_typed_address(array_slice($fields, 0, 2), array(2 => 'x@example.com')), 'the only e-mail field');
+	pg_assert_same('', pg_form_account_typed_address(array(_form_account_field(2, 'email address'), _form_account_field(4, 'email address')), array(2 => 'x@example.com', 4 => 'y@example.com')), 'two e-mail fields');
+	pg_assert_same('', pg_form_account_typed_address(array_slice($fields, 0, 1), array(1 => 'B')), 'no such field');
+	pg_assert_same('', pg_form_account_typed_address($fields, array(3 => array('b@example.com'))), 'a list is no address');
+	pg_assert_same('desk@example.com', pg_form_account_typed_address(array(_form_account_field(5, 'email address', '', 1, 'desk@example.com')), array(5 => 'x@example.com')), 'a staff field holds its default');
+}
+
+function test_form_account_another_address_is_another_sender()
+{
+	$form = array('sessionuserid' => 5, 'software' => array('form_account_user' => 5));
+
+	pg_assert_true(pg_form_account_other_sender($form, 'b@example.com', 'a@example.com'), 'another address');
+	pg_assert_false(pg_form_account_other_sender($form, ' A@Example.com ', 'a@example.com'), 'the same, trimmed and without case');
+	pg_assert_false(pg_form_account_other_sender($form, '', 'a@example.com'), 'none typed');
+	pg_assert_false(pg_form_account_other_sender($form, 'b@', 'a@example.com'), 'no address');
+	pg_assert_false(pg_form_account_other_sender(array('sessionuserid' => 5, 'software' => array()), 'b@example.com', 'a@example.com'), 'a session with a password');
+}
+
+// The session is settled before the user of the request is read.
+function test_form_account_is_asked_before_the_user_is_read()
+{
+	$init = _form_account_source('init.php');
+	$ask = strpos($init, 'pg_form_account_leave();');
+	pg_assert_true(($ask !== false) && ($ask < strpos($init, "\ninitialize_user();")), 'init.php');
+
+	$form = _form_account_source('custom_form.php');
+	pg_assert_true(strpos($form, "define('PG_CUSTOM_FORM_ENTRY', true);") < strpos($form, "include('init.php');"), 'custom_form.php says who it is');
+	pg_assert_contains("pg_session_sign_in(\$user_id, \$username);\n                pg_form_account_mark(\$user_id);", $form, 'marked after the sign-in');
+}
+
+function test_form_account_kiosk_signs_nobody_in()
+{
+	pg_assert_true(pg_form_account_in_kiosk(array('software' => array('kiosk' => array('enabled' => true)))));
+	pg_assert_false(pg_form_account_in_kiosk(array('software' => array())));
+	pg_assert_false(pg_form_account_in_kiosk(null));
+
+	pg_assert_contains("if (!USER_LOGGED_IN && !pg_form_account_in_kiosk(\$_SESSION)) {\n                pg_session_sign_in(", _form_account_source('custom_form.php'), 'the form');
+	pg_assert_contains("if (!\$ghost && !\$registration['account']['kiosk']) {\n\n                pg_session_sign_in(", _form_account_source('submit_order.php'), 'the checkout');
+}
+
+// A page tells a kiosk's note once; the rest of that page still reads it.
+function test_form_account_kiosk_note_is_told_once()
+{
+	$kiosk = array('email_address' => 'k@example.com', 'user_id' => 7, 'kiosk' => true, 'link_mailed' => true);
+	$_SESSION = array('software' => array('custom_form_auto_registration' => array(901 => $kiosk, 902 => array('email_address' => 'o@example.com', 'user_id' => 8, 'kiosk' => false)), 'auto_registration' => $kiosk));
+
+	pg_cf_new_account_mailing(true);
+	pg_assert_false(pg_cf_new_account_link_mailed(901), 'an e-mail is no page');
+	pg_cf_new_account_mailing(false);
+	pg_assert_true(isset($_SESSION['software']['custom_form_auto_registration'][901]), 'an e-mail leaves the note');
+
+	pg_assert_same('', pg_cf_new_account_link(901), 'no link on the page');
+	pg_assert_true(pg_cf_new_account_link_mailed(901));
+	pg_assert_false(isset($_SESSION['software']['custom_form_auto_registration'][901]), 'out of the session');
+	pg_assert_same('k@example.com', pg_cf_new_account_email(901), 'the page still names it');
+	pg_assert_true(pg_cf_new_account_link_mailed(901), 'also to its second part');
+
+	pg_assert_false(pg_cf_new_account_link_mailed(902), 'outside a kiosk nothing changes');
+	pg_assert_true(isset($_SESSION['software']['custom_form_auto_registration'][902]));
+
+	pg_order_receipt_audience('store');
+	pg_assert_false(pg_order_new_account_link_mailed(), 'a receipt by e-mail');
+	pg_order_receipt_audience('screen');
+	pg_assert_same('', pg_order_new_account_link(), 'no link on the receipt');
+	pg_assert_true(pg_order_new_account_link_mailed());
+	pg_assert_false(isset($_SESSION['software']['auto_registration']));
+	pg_assert_same('k@example.com', pg_order_new_account_email());
+
+	// The next order's note stands before the one told.
+	$_SESSION['software']['auto_registration'] = array('email_address' => 'n@example.com', 'user_id' => 9);
+	pg_assert_same('n@example.com', pg_order_new_account_email());
+	$_SESSION = array();
+}
+
+function test_form_account_pages_say_where_the_link_is()
+{
+	$said = 'The link to set your password is in the e-mail we sent you.';
+
+	pg_assert_contains($said, pg_cf_new_account_html('a@example.com', '', true, true), 'classic page');
+	pg_assert_same($said, pg_cf_new_account_password_note('', true, true), 'the layouts\' note');
+	pg_assert_contains($said, pg_order_new_account_block('a@example.com', '', true, true, true), 'receipt');
+	pg_assert_contains('Forgot password', pg_cf_new_account_html('a@example.com', '', true), 'without an e-mail');
+}
+
+// A form that shows its message names the last entry's account, once.
+function test_form_account_message_tells_a_kiosk_account_once()
+{
+	$_SESSION = array('software' => array('custom_form_auto_registration' => array(911 => array('email_address' => 'o@example.com', 'user_id' => 7, 'kiosk' => false))));
+	pg_assert_same('', pg_form_account_message_html(), 'outside a kiosk');
+
+	$_SESSION['software']['custom_form_auto_registration'][912] = array('email_address' => 'k@example.com', 'user_id' => 8, 'kiosk' => true, 'link_mailed' => true);
+	pg_assert_contains('is in the e-mail we sent you.', pg_form_account_message_html());
+	pg_assert_same('', pg_form_account_message_html(), 'told once');
+	$_SESSION = array();
+}
+
+function test_form_account_link_is_known_by_its_token()
+{
+	$token = str_repeat('ab', 32);
+	$url = 'https://example.com/set-password?x=1&k=' . $token;
+
+	pg_assert_false(pg_form_account_link_mailed($url), 'not yet');
+	pg_assert_false(pg_form_account_link_mailed($url, 'Thank you.'), 'a copy without it');
+	pg_assert_true(pg_form_account_link_mailed($url, '<a href="https://example.com/de/set-password?x=1&amp;k=' . $token . '">'), 'in another language');
+	pg_assert_true(pg_form_account_link_mailed($url), 'kept');
+	pg_assert_false(pg_form_account_link_mailed('', ''), 'no link');
+}
+
+// The administrator's copy is drawn as an e-mail too, or it would tell the
+// note before the page does.
+function test_form_account_every_copy_is_drawn_as_an_email()
+{
+	$send = substr($source = _form_account_source('includes/fn/form_mails.php'), (int) strpos($source, 'function pg_cf_form_mails_send('));
+	$send = substr($send, 0, (int) strpos($send, "\n}\n"));
+
+	pg_assert_true(strpos($send, 'pg_cf_new_account_mailing(true);') < strpos($send, "\$plan['submitter'] as"), 'before the first copy');
+	pg_assert_true(strpos($send, 'pg_cf_new_account_mailing(false);') > strpos($send, "'to' => \$plan['administrator']"), 'after the last');
+	pg_assert_same(0, preg_match('/\breturn;/', substr($send, (int) strpos($send, 'pg_cf_new_account_mailing(true);'))), 'no way out between');
+}

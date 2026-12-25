@@ -98,6 +98,9 @@ function db_q($sql, $params = array())
 	return true;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/authentication.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/unspaced_text.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php');
 require(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 
 // The Workspace's part of a contact's write, out of the module it is in.

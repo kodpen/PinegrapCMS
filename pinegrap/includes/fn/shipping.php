@@ -687,7 +687,7 @@ function pg_shipment_record($order_id, $ship_to_id, $number, $opts = array())
             $status_at = ((int) $opts['status_at'] > 0) ? min((int) $opts['status_at'], $now) : $now;
 
             db("UPDATE shipping_tracking_numbers
-                SET status = '" . e($status) . "', status_at = '" . $status_at . "'
+                SET " . pg_shipment_status_set_sql($status, $status_at) . "
                 WHERE (id = '" . (int) $existing['id'] . "') AND (delivered_at = 0) AND (status != '" . e($status) . "')");
         }
 
@@ -722,6 +722,31 @@ function pg_shipment_record($order_id, $ship_to_id, $number, $opts = array())
     $out['ok'] = ($out['id'] > 0);
 
     return $out;
+}
+
+/**
+ * The columns a carrier's report writes on a parcel. A label bought here
+ * records its parcel at the purchase, while the box is still in the shop: the
+ * first report that it moved says when it left, so shipped_at takes that time.
+ * A time somebody stated, or an earlier report wrote, is no longer the moment
+ * the row was made and stays. shipped_at is set first: MySQL assigns from left
+ * to right, so it reads the status the parcel had. Pure.
+ *
+ * @param  string $status    pg_shipment_status_reported()
+ * @param  int    $status_at unix time
+ * @return string the assignments of an UPDATE of shipping_tracking_numbers
+ */
+function pg_shipment_status_set_sql($status, $status_at)
+{
+    $status_at = (int) $status_at;
+    $left = '';
+
+    if ($status !== 'created') {
+        $left = "shipped_at = IF((source = 'carrier') AND (status IN ('', 'created')) AND (shipped_at = created_at),
+                    GREATEST(created_at, '" . $status_at . "'), shipped_at), ";
+    }
+
+    return $left . "status = '" . e($status) . "', status_at = '" . $status_at . "'";
 }
 
 /**
@@ -2909,21 +2934,16 @@ function pg_order_print_addresses(array $ship_tos, array $parcels)
     $loose = array();
 
     foreach (array_values($ship_tos) as $index => $ship_to) {
-        $name = trim(trim((string) ($ship_to['first_name'] ?? '')) . ' ' . trim((string) ($ship_to['last_name'] ?? '')));
+        $name = pg_person_name($ship_to['first_name'] ?? '', $ship_to['last_name'] ?? '', $ship_to['country'] ?? '');
         $heading = lang('Shipping Address') . ($several ? ' ' . ($index + 1) : '');
 
         $addresses[(int) $ship_to['id']] = array(
             'heading'    => $heading,
             'line_label' => $several ? $heading . (($name !== '') ? ': ' . $name : '') : '',
-            'lines'      => array_values(array_filter(array(
-                $name,
-                (string) ($ship_to['company'] ?? ''),
-                (string) ($ship_to['address_1'] ?? ''),
-                (string) ($ship_to['address_2'] ?? ''),
-                implode(' ', pg_legal_document_city_line($ship_to['zip_code'] ?? '', $ship_to['district'] ?? '', $ship_to['city'] ?? '', $ship_to['state'] ?? '')),
-                pg_order_view_country($ship_to['country'] ?? ''),
-                (string) ($ship_to['phone_number'] ?? ''),
-            ), 'strlen')),
+            'lines'      => array_merge(
+                pg_address_lines(array('name' => $name, 'country_label' => pg_order_view_country($ship_to['country'] ?? '')) + $ship_to),
+                array_filter(array((string) ($ship_to['phone_number'] ?? '')), 'strlen')
+            ),
             'parcels'    => array(),
         );
     }

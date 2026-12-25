@@ -242,7 +242,13 @@ function pg_payment_stripe_cancel($order, $transaction_id)
 
 function pg_payment_stripe_notify($headers, $body)
 {
-    return pg_payment_stripe_notify_with($headers, $body, pg_payment_stripe_settings(), time());
+    // Stripe waits for the answer to its message: a read made for it is
+    // given up soon.
+    $http = function ($secret_key, $method, $path, $params, $idempotency_key) {
+        return pg_payment_stripe_request($secret_key, $method, $path, $params, $idempotency_key, 8);
+    };
+
+    return pg_payment_stripe_notify_with($headers, $body, pg_payment_stripe_settings(), time(), $http);
 }
 
 function pg_payment_stripe_charge_renewal($subscription)
@@ -789,16 +795,23 @@ function pg_payment_stripe_request_options($secret_key, $method, $path, $params,
  * @param string $path            /v1/...
  * @param array  $params
  * @param string $idempotency_key '' for none
+ * @param int    $timeout         seconds; 0 for the usual wait
  * @return array status (the HTTP status, 0 when Stripe was not reached),
  *               body (the decoded answer, null when it was not JSON),
  *               error (why Stripe was not reached), unsent (true when it was
  *               not reached and nothing had left the server)
  */
-function pg_payment_stripe_request($secret_key, $method, $path, $params, $idempotency_key)
+function pg_payment_stripe_request($secret_key, $method, $path, $params, $idempotency_key, $timeout = 0)
 {
     // pg_curl_run() adds the proxy, the user agent and the TLS settings;
     // Stripe's host is fixed, so no address check.
     $request = pg_payment_stripe_request_options($secret_key, $method, $path, $params, $idempotency_key);
+
+    if ($timeout > 0) {
+        $request['options']['timeout'] = $timeout;
+        $request['options']['connect_timeout'] = min($timeout, $request['options']['connect_timeout']);
+    }
+
     $call = pg_curl_run($request['method'], $request['url'], $request['options']);
 
     if (($call['status'] === 0) && ($call['error'] !== '')) {
@@ -3030,6 +3043,46 @@ function pg_payment_stripe_event_renewal($object)
 }
 
 /**
+ * What an order keeps of the card a setup_intent.succeeded message reports.
+ * The message names the payment method by its id alone, so it is read once;
+ * a read that fails leaves the card saved and gives a line for the log.
+ *
+ * @param array         $intent   the event's SetupIntent, which kept its card
+ * @param array         $settings pg_payment_stripe_settings()
+ * @param callable|null $http     null: nothing is read
+ * @return array details (pg_payment_stripe_card_details(), empty when not
+ *               known), log (lines)
+ */
+function pg_payment_stripe_saved_card_details($intent, $settings, $http)
+{
+    $method = $intent['payment_method'];
+
+    if (is_array($method)) {
+        return array('details' => pg_payment_stripe_card_details($intent), 'log' => array());
+    }
+
+    if ($http === null) {
+        return array('details' => array(), 'log' => array());
+    }
+
+    $reason = pg_payment_no_keys_message();
+
+    if ((string) ($settings['secret_key'] ?? '') !== '') {
+        $call = pg_payment_stripe_call($http, $settings, 'GET', '/v1/payment_methods/' . $method);
+
+        if ($call['ok'] && isset($call['body']['id']) && ($call['body']['id'] === $method)) {
+            return array('details' => pg_payment_stripe_card_details(array('payment_method' => $call['body'])), 'log' => array());
+        }
+
+        $reason = ($call['message'] !== '') ? $call['message'] : 'HTTP ' . $call['status'];
+    }
+
+    return array('details' => array(), 'log' => array(pg_log_lang(array(
+        'string' => 'The card was saved, but its last four digits could not be read from Stripe ({var:1}: {var:2}).',
+        'vars'   => array($method, $reason)))));
+}
+
+/**
  * A message Stripe sent to payment_callback.php?driver=stripe. Only a
  * message signed with the endpoint's secret is read. Five events are
  * answered; the callback decides what the store does with each
@@ -3073,11 +3126,13 @@ function pg_payment_stripe_event_renewal($object)
  * @param string $body     the raw body
  * @param array  $settings pg_payment_stripe_settings()
  * @param int    $now      unix time
+ * @param callable|null $http reads the digits of a saved card, which the
+ *                         message lacks; null leaves them out
  * @return array an answer; order_reference is the order id from the
  *               metadata, or the PaymentIntent's id the order keeps as its
  *               transaction id
  */
-function pg_payment_stripe_notify_with($headers, $body, $settings, $now)
+function pg_payment_stripe_notify_with($headers, $body, $settings, $now, $http = null)
 {
     $header = (is_array($headers) && isset($headers['stripe-signature']) && is_string($headers['stripe-signature'])) ? $headers['stripe-signature'] : '';
     $secret = isset($settings['webhook_secret']) ? (string) $settings['webhook_secret'] : '';
@@ -3211,13 +3266,15 @@ function pg_payment_stripe_notify_with($headers, $body, $settings, $now)
                 return $ignored;
             }
 
-            return array(
+            $card = pg_payment_stripe_saved_card_details($object, $settings, $http);
+
+            return $card['details'] + array(
                 'success'         => true,
                 'status'          => 'saved',
                 'transaction_id'  => $text('id'),
                 'order_reference' => $metadata['order_id'],
                 'card_ref'        => $card_ref,
-                'log'             => array(pg_log_lang(array('string' => 'Stripe reports that a card was saved without a payment ({var:1})', 'vars' => array($text('id'))))),
+                'log'             => array_merge(array(pg_log_lang(array('string' => 'Stripe reports that a card was saved without a payment ({var:1})', 'vars' => array($text('id'))))), $card['log']),
                 'raw'             => array('currency' => strtoupper($metadata['currency']), 'reference_code' => $metadata['reference_code']) + $raw,
             );
 

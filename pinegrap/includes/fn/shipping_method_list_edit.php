@@ -698,6 +698,9 @@ function pg_shipping_method_quick_update($method_id, $field, $value, $user_id, a
             return array('ok' => false, 'code' => 'invalid', 'message' => lang('The value could not be saved.'));
         }
 
+        // Switched on or off, or made protected or public again.
+        pg_stock_web_places_changed();
+
         $label = $quick_edit[$field]['label'] ?? $field;
         $column = pg_shipping_method_quick_column_names()[$field];
 
