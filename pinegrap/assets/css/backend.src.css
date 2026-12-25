@@ -46076,6 +46076,7 @@ textarea.pg-campaign-text {
 }
 .pg-messages-channel > .pg-card-inner-row {
   flex: 1;
+  min-width: 0;
 }
 .pg-messages-channel:hover {
   background: var(--pg-hover);
@@ -46090,11 +46091,25 @@ textarea.pg-campaign-text {
     grid-auto-rows: auto;
   }
 }
+/* The state goes under a name it does not fit beside, and a state longer than
+   the card breaks inside its pill. */
 .pg-messages-channel-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 4px 10px;
+}
+.pg-messages-channel-head > .pg-list-row-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.pg-messages-channel-head > .pg-pill {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 /* Sends: the figures and the queue's state line above the list, a row's
    channel as its tile beside the name. */
