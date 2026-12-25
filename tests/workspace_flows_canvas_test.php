@@ -1329,6 +1329,13 @@ function ws_flows_canvas_test_node(array $names, $script)
 	preg_match('/^ *var VAR_TOKEN = [^\n]*;\n/m', $source, $variable);
 	$body .= $variable[0] ?? '';
 
+	// A setting's line names its values, whose token a script may bring itself.
+	if (in_array('valueLabel', $names, true) && (strpos($script, 'var VALUE_TOKEN') === false)) {
+		preg_match('/^ *var VALUE_TOKEN = [^\n]*;\n/m', $source, $value);
+		$body .= $value[0] ?? '';
+	}
+
+
 	// A field splits its help (helpSplit(), the "?" of helpAsk()); a value
 	// text cuts its chips out with valueParts() and an e-mail's words.
 	if (in_array('field', $names, true) || in_array('valueField', $names, true)) {
@@ -2701,7 +2708,7 @@ JS
 function test_workspace_flows_canvas_table_write_boxes()
 {
 	$result = ws_flows_canvas_test_node(
-		array('kindOf', 'stepLists', 'rowWriteTables', 'rowWriteTable', 'rowWriteColumns', 'memberKind', 'paletteItems', 'rowTable', 'rowWay', 'rowCells', 'rowWriteMeta', 'cellPlaces', 'siteDecimal', 'siteNumber', 'siteShown', 'cellShown', 'cellKept', 'setCell', 'fieldTexts', 'openFields'),
+		array('kindOf', 'stepLists', 'rowWriteTables', 'rowWriteTable', 'rowWriteColumns', 'memberKind', 'paletteItems', 'rowTable', 'rowWay', 'rowCells', 'valueLabel', 'rowWriteMeta', 'cellPlaces', 'siteDecimal', 'siteNumber', 'siteShown', 'cellShown', 'cellKept', 'setCell', 'fieldTexts', 'openFields'),
 		<<<'JS'
 var KINDS = { row: { into: false, out: ['next'] }, row_add: { into: true, out: ['done', 'failed'] }, row_set: { into: true, out: ['done', 'failed'] } };
 var PALETTE = [['row', 'fl_kind_row'], ['row_add', 'fl_kind_row_add'], ['row_set', 'fl_kind_row_set']];
@@ -2770,7 +2777,7 @@ JS
 function test_workspace_flows_canvas_row_get_box()
 {
 	$result = ws_flows_canvas_test_node(
-		array('kindOf', 'stepLists', 'rowWriteTables', 'memberKind', 'paletteItems', 'rowTable', 'rowWay', 'rowCellValues', 'rowWriteMeta', 'boxValues', 'taskFieldValues', 'fieldTexts'),
+		array('kindOf', 'stepLists', 'rowWriteTables', 'memberKind', 'paletteItems', 'rowTable', 'rowWay', 'rowCellValues', 'valueLabel', 'rowWriteMeta', 'boxValues', 'taskFieldValues', 'fieldTexts'),
 		<<<'JS'
 var KINDS = { row: { into: false, out: ['next'] }, row_add: { into: true, out: ['done', 'failed'] }, row_get: { into: true, out: ['done', 'failed'] } };
 var PALETTE = [['row', 'fl_kind_row'], ['row_add', 'fl_kind_row_add'], ['row_get', 'fl_kind_row_get']];
@@ -2820,7 +2827,7 @@ JS
 function test_workspace_flows_canvas_row_choice()
 {
 	$result = ws_flows_canvas_test_node(
-		array('stepLists', 'rowTable', 'rowWay', 'rowByOptions', 'rowWriteMeta'),
+		array('stepLists', 'rowTable', 'rowWay', 'rowByOptions', 'valueLabel', 'rowWriteMeta'),
 		<<<'JS'
 var FL = { steps: { tables: [{ id: 5, name: 'Counters', edit: true, columns: [] }] } };
 var names = { '{{node.loop.index}}': { label: 'Repeat › Item number' } };
@@ -2878,7 +2885,7 @@ function test_workspace_flows_canvas_rows_get_box()
 {
 	$result = ws_flows_canvas_test_node(
 		array('nodeById', 'kindOf', 'stepLists', 'rowWriteTables', 'memberKind', 'paletteItems', 'rowTable', 'rowWay', 'rowByOptions', 'rowCellValues', 'rowsTotalValues', 'rowsItemLabels',
-			'rowWriteMeta', 'whereList', 'oneValue', 'whereShown', 'whereKept', 'cellPlaces', 'siteDecimal', 'siteNumber', 'siteShown', 'cellShown', 'boxValues', 'taskFieldValues', 'fieldTexts', 'listValue', 'fieldTakes'),
+			'valueLabel', 'rowWriteMeta', 'whereList', 'oneValue', 'whereShown', 'whereKept', 'cellPlaces', 'siteDecimal', 'siteNumber', 'siteShown', 'cellShown', 'boxValues', 'taskFieldValues', 'fieldTexts', 'listValue', 'fieldTakes'),
 		<<<'JS'
 var KINDS = { rows_get: { into: true, out: ['done', 'failed'] }, row_get: { into: true, out: ['done', 'failed'] }, for_each: { into: true, out: ['each', 'failed'] } };
 var PALETTE = [['row_get', 'fl_kind_row_get'], ['rows_get', 'fl_kind_rows_get']];
@@ -5136,7 +5143,7 @@ function test_workspace_flows_canvas_email_line_leads_with_the_subject()
 	preg_match('/^    var VALUE_TOKEN = .*;$/m', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js'), $token);
 
 	$result = ws_flows_canvas_test_node(
-		array('metaOf', 'mailRecipientMeta', 'mailSubjectLine', 'mailGroupMeta'),
+		array('metaOf', 'valueLabel', 'mailRecipientMeta', 'mailSubjectLine', 'mailGroupMeta'),
 		($token[0] ?? '') . "\n" . <<<'JS'
 var BOOT = { channels: [] };
 var FL = {};

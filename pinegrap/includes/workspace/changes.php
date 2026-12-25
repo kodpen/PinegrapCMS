@@ -4159,7 +4159,14 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             if ($action === 'update') {
                 // A reason on its own changes nothing; a move does.
                 if (!ws_change_does_something($type, $types[$type]['fields'], $list)) {
-                    return $refuse(lang('Nothing in it differs from what the record holds now.'));
+                    $asked = array_map(function ($name) {
+                        return array('name' => $name);
+                    }, array_keys($fields));
+
+                    // same: what was asked for is what the record holds, not
+                    // a change that could never do anything.
+                    return $refuse(lang('Nothing in it differs from what the record holds now.'))
+                        + array('same' => ws_change_does_something($type, $types[$type]['fields'], $asked));
                 }
             }
 

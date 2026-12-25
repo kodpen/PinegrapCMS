@@ -2032,7 +2032,7 @@ function ws_step_idempotency_key($run_id, $node_id, $pass)
  * the record, the value and the count it looked at (ws_flow_graph_present()
  * keeps them back the same way), a start box's the flow it started, a table
  * box's the table and its columns (a box reading a row, its cells): only whoever may change the flow reads
- * them; everybody else reads that a change was made, or not.
+ * them; everybody else reads that the box ran, or could not.
  * Pure.
  *
  * @param string $kind    the box's kind
@@ -2112,7 +2112,9 @@ function ws_step_result_shown($kind, $outcome, $text, $edit)
         return ((string) $outcome === 'yes') ? lang('The condition held.') : lang('The condition did not hold.');
     }
 
-    return ((string) $outcome === 'done') ? lang('The change was made.') : lang('The change could not be made.');
+    // A record that already held the values was not changed: whether it was is
+    // the owner's to read.
+    return ((string) $outcome === 'done') ? lang('A change box ran.') : lang('The change could not be made.');
 }
 
 /**
@@ -2538,8 +2540,9 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     // An approval box asked: it waits for the request to end
     // (flow_runs.php). So does an MCP box that asked, its arguments kept
     // beside its values for the call (ws_step_mcp_asked_arguments()), and a
-    // change box that proposed its change.
-    if ((($kind === 'approval') || $asks) && !empty($done['ok'])) {
+    // change box that proposed its change. One whose record already holds the
+    // values asked nobody (held) and ends here.
+    if ((($kind === 'approval') || $asks) && !empty($done['ok']) && empty($done['held'])) {
         ws_flow_approval_wait($step, (int) ($done['approval_id'] ?? 0), (string) ($done['text'] ?? ''), ws_step_result_data($kind, $node['config'], $done) + array_intersect_key($done, array('call' => true)), $kind);
         return;
     }
@@ -2849,7 +2852,11 @@ function ws_flow_box_try($viewer, $flow, $data)
             $action['text'] = lang(array('string' => 'Flow “{var:1}”: {var:2}', 'vars' => array((string) $flow['name'], $action['text'])));
         }
 
-        if ($kind === 'mcp') {
+        $held = ($kind === 'change') ? ws_scheduled_change_held($owner, 0, $action) : '';
+
+        if ($held !== '') {
+            $said = $held;
+        } elseif ($kind === 'mcp') {
             $said = ws_step_mcp_text($action);
         } elseif (($kind === 'change') && !empty($action['asks'])) {
             $said = ws_step_change_ask_said(ws_step_change_told($owner, $action)['text'], (string) $action['channel_name']);
@@ -3808,7 +3815,8 @@ function ws_step_change_ask_said($change, $channel)
  * @param array  $action     the checked change, with asks, channel_id, closes_at
  * @param string $flow_name  the flow's name, as the run started
  * @param int    $starter_id who started the run
- * @return array ok, text, data; approval_id, message_id
+ * @return array ok, text, data; approval_id, message_id; held where nobody
+ *               was asked, as the record already holds the values
  */
 function ws_step_change_ask($owner, $action, $flow_name, $starter_id)
 {
@@ -3816,6 +3824,13 @@ function ws_step_change_ask($owner, $action, $flow_name, $starter_id)
 
     if (!$channel) {
         return array('ok' => false, 'text' => lang('The channel to write in is gone.'), 'data' => array());
+    }
+
+    // A record that already holds the values leaves nothing to approve.
+    $held = ws_scheduled_change_held($owner, 0, $action);
+
+    if ($held !== '') {
+        return array('ok' => true, 'text' => $held, 'data' => array('record_id' => (int) $action['id']), 'held' => true);
     }
 
     $told = ws_step_change_told($owner, $action);

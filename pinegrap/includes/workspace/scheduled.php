@@ -2197,12 +2197,26 @@ function ws_scheduled_action_input($viewer, $action, $channel_id = 0, $self_id =
                 return $fail(lang(array('string' => 'A {var:1} takes the actions {var:2}.', 'vars' => array($record_type, implode(', ', $types[$record_type]['actions'])))));
             }
 
-            if (!ws_change_allowed($viewer, $record_type, $id)) {
+            $allowed = ws_change_allowed($viewer, $record_type, $id);
+            $gone = false;
+
+            // A page or a file that is gone has no folder left to ask for the
+            // right. Only roles 0 to 2, who reach every folder, are told so:
+            // a member hears the same of a record they do not reach.
+            if ($allowed || (in_array($record_type, array('page', 'file'), true) && ((int) ($viewer['role'] ?? 9) <= 2) && ws_change_allowed($viewer, $record_type))) {
+                $gone = ($id > 0) && (ws_change_record($record_type, $id) === null);
+            }
+
+            if (!$allowed && !$gone) {
                 return $fail(lang('You may not change a record of this kind.'));
             }
 
-            if (!$later && (($id <= 0) || (ws_change_record($record_type, $id) === null))) {
+            if (!$later && ($id <= 0)) {
                 return $fail(lang('Choose the record to change.'));
+            }
+
+            if ($gone) {
+                return $fail(lang(array('string' => 'The record to change is not there: {var:1} #{var:2}. It may have been deleted.', 'vars' => array($types[$record_type]['label'], $id))));
             }
 
             $fields = array();
@@ -5845,11 +5859,60 @@ function ws_scheduled_change_said($types, $type, $action, $fields, $values, $rec
 }
 
 /**
+ * What a change step says where the record already holds every value it would
+ * set, '' where it would change something or may not be made (the step says
+ * why itself). In a channel the record is named as a decision names it
+ * (ws_change_decision_named()).
+ *
+ * @param array $viewer
+ * @param int   $channel_id the channel the sentence is read in, 0 for none
+ * @param array $action     record, action, id, fields
+ * @param array $input      ws_changes_input() of the change, read here when
+ *                          it is not given
+ * @return string
+ */
+function ws_scheduled_change_held($viewer, $channel_id, $action, $input = null)
+{
+    $type = (string) $action['record'];
+    $id = (int) $action['id'];
+
+    if ($input === null) {
+        $input = ws_changes_input(array(array(
+            'type'   => $type,
+            'action' => (string) $action['action'],
+            'id'     => $id,
+            'fields' => (array) $action['fields'],
+        )), (int) $viewer['id'], (int) $channel_id);
+    }
+
+    $record = empty($input['same']) ? null : ws_change_record($type, $id);
+
+    if ($record === null) {
+        return '';
+    }
+
+    $name = '“' . ws_change_record_name($type, $record) . '”';
+
+    if ((int) $channel_id > 0) {
+        $kind = ws_change_types()[$type];
+        $channel = ws_channel((int) $channel_id);
+        $label = (($kind['tag'] === '') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, $id) : '';
+        $named = ws_change_decision_named($viewer, $type, $record, $channel, array('action' => 'update', 'id' => $id, 'values' => array()));
+        $name = ws_change_said_name($kind, $type, 'update', array(), $record, $id, $label, $named, ws_ai_pk_own_talk($channel, (int) $viewer['id']));
+        // The run's line is plain text: a tag goes by its number.
+        $name = (strpos($name, '<#') === 0) ? ws_change_decision_unnamed($kind, $type, $id) : $name;
+    }
+
+    return lang(array('string' => '{var:1} already held these values: nothing was changed', 'vars' => $name));
+}
+
+/**
  * A change to a record, through the same checks and writers as a change
  * Claude proposes: checked again as the record is now, written with the
  * creator's rights, and - when the action was written in a channel - kept
  * there as a locked decision, like every other change to a record the
- * workspace makes.
+ * workspace makes. A record that already holds the values ends it well, with
+ * nothing written and no decision.
  *
  * @param array $viewer
  * @param array $row
@@ -5875,6 +5938,12 @@ function ws_scheduled_change($viewer, $row, $action)
         'id'     => (int) $action['id'],
         'fields' => (array) $action['fields'],
     )), (int) $viewer['id'], (int) $row['channel_id']);
+
+    $held = $input['ok'] ? '' : ws_scheduled_change_held($viewer, (int) $row['channel_id'], $action, $input);
+
+    if ($held !== '') {
+        return array('ok' => true, 'text' => $held, 'message_id' => 0, 'data' => array('record_id' => (int) $action['id']));
+    }
 
     if (!$input['ok'] || empty($input['rows'])) {
         return $fail(preg_replace('/^changes\[0\]: /', '', (string) $input['error']));

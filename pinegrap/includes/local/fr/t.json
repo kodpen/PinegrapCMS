@@ -3692,7 +3692,6 @@
     "The change was approved": "Le changement a été approuvé",
     "The change was dismissed": "Le changement a été ignoré",
     "The change was dismissed.": "Le changement a été ignoré.",
-    "The change was made.": "Le changement a été fait.",
     "The change was not made: the approval request is gone.": "Le changement n’a pas été fait : la demande d’approbation n’existe plus.",
     "The change was not made: the approval request “{var:1}” expired without a decision.": "Le changement n’a pas été fait : la demande d’approbation « {var:1} » a expiré sans décision.",
     "The change was not made: the approval request “{var:1}” was closed without a decision.": "Le changement n’a pas été fait : la demande d’approbation « {var:1} » a été close sans décision.",

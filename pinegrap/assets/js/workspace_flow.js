@@ -968,7 +968,7 @@
         }
 
         if (node.kind === 'email') {
-            return mailSubjectLine(config.subject, mailRecipientMeta(config));
+            return mailSubjectLine(config.subject, mailRecipientMeta(config, node));
         }
 
         if (node.kind === 'sms') {
@@ -976,7 +976,7 @@
                 return t((config.purpose === 'marketing') ? 'fl_email_person_marketing' : 'fl_email_person_info');
             }
 
-            return config.to ? t('fl_email_meta', config.to) : t('fl_sms_no_to');
+            return config.to ? t('fl_email_meta', valueLabel(node, config.to)) : t('fl_sms_no_to');
         }
 
         if (node.kind === 'whatsapp') {
@@ -984,7 +984,7 @@
                 return t('fl_wa_no_template');
             }
 
-            return (config.recipient === 'record_person') ? t('fl_email_person_info') : (config.to ? t('fl_email_meta', config.to) : t('fl_sms_no_to'));
+            return (config.recipient === 'record_person') ? t('fl_email_person_info') : (config.to ? t('fl_email_meta', valueLabel(node, config.to)) : t('fl_sms_no_to'));
         }
 
         if (node.kind === 'notify') {
@@ -1003,7 +1003,7 @@
             }
 
             if (node.kind === 'report') {
-                return place ? t('fl_post_meta', place.name) : (config.to || t('fl_report_nowhere'));
+                return place ? t('fl_post_meta', place.name) : (valueLabel(node, config.to) || t('fl_report_nowhere'));
             }
 
             return place ? t('fl_post_meta', place.name) : t('fl_post_no_channel');
@@ -1057,7 +1057,7 @@
         }
 
         if (node.kind === 'schedule') {
-            return config.date ? config.date.split('-').reverse().join('.') + ' ' + window.PGWsDates.clock(config.time) + ' · ' + (stepLists().repeats[config.repeat] || '') : t('fl_when_none');
+            return config.date ? K.dmy(config.date) + ' ' + window.PGWsDates.clock(config.time) + ' · ' + (stepLists().repeats[config.repeat] || '') : t('fl_when_none');
         }
 
         if (node.kind === 'event') {
@@ -1141,8 +1141,15 @@
         if (node.kind === 'change') {
             var kind = stepLists().changes[config.record];
             var what = kind ? kind.label : (config.record || t('fl_change_none'));
+            var step = state.run ? stepOf(node.id) : null;
+            // In a run, the number the box changed once it has.
+            var id = ((step && step.outputs) || {}).record_id || config.id;
 
-            return what + (config.id ? ' #' + config.id : '') + ((config.action === 'delete') ? ' · ' + t('fl_change_delete') : '');
+            if (id) {
+                what = /^\d+$/.test(String(id)) ? what + ' #' + id : t('fl_record_meta', what, valueLabel(node, String(id)));
+            }
+
+            return what + ((config.action === 'delete') ? ' · ' + t('fl_change_delete') : '');
         }
 
         if (node.kind === 'mcp') {
@@ -7485,11 +7492,23 @@
         return names;
     }
 
-    // What a box's chip of a value reads, else the value as written.
+    // A setting with each value in it named as its chip reads; a value no box
+    // gives (any more) is left as "…", never shown as its code.
     function valueLabel(node, text) {
-        var name = valueNames(node)[text];
+        var written = String(text || '');
 
-        return name ? name.label : text;
+        if (written.indexOf('{{') === -1) {
+            return written;
+        }
+
+        var names = valueNames(node);
+        var named = function (token) {
+            var name = names[tokenBare(token)];
+
+            return name ? name.label : '…';
+        };
+
+        return written.replace(VALUE_TOKEN, named).replace(VAR_TOKEN, named);
     }
 
     // The loops of the graph, as ws_flow_loops() finds them: for each For
@@ -12597,7 +12616,7 @@
     function rowWriteMeta(node) {
         var config = node.config;
         var table = rowTable(config);
-        var row = (config.row || '').trim();
+        var row = valueLabel(node, (config.row || '').trim());
 
         if (!config.table_id) {
             return t('fl_row_none');
@@ -12626,10 +12645,7 @@
             return name;
         }
 
-        var named = /^\d+$/.test(row) ? null : valueNames(node)[row];
-        var shown = named ? named.label : row;
-
-        return (by === 'id') ? t('fl_rows_meta_id', name, shown) : t('fl_rows_meta', name, shown);
+        return (by === 'id') ? t('fl_rows_meta_id', name, row) : t('fl_rows_meta', name, row);
     }
 
     // Money's decimals, as the table keeps its column (2 unless it says).
@@ -13204,8 +13220,7 @@
     function recordGetMeta(node) {
         var config = node.config;
         var read = recordRead(config);
-        var id = (config.id || '').trim();
-        var named = /^\d+$/.test(id) ? null : valueNames(node)[id];
+        var id = valueLabel(node, (config.id || '').trim());
 
         if (!config.record) {
             return t('fl_record_none');
@@ -13214,7 +13229,7 @@
         var form = recordForm(config);
         var name = form ? form.name : (read ? read.label : config.record);
 
-        return id ? t('fl_record_meta', name, named ? named.label : id) : name;
+        return id ? t('fl_record_meta', name, id) : name;
     }
 
     // A box that reads a record: a kind the person reads, as
@@ -13324,7 +13339,7 @@
 
     // Its contact group, by name.
     // Whom an e-mail box writes to, as its card's short line says it.
-    function mailRecipientMeta(config) {
+    function mailRecipientMeta(config, node) {
         if (config.recipient === 'group') {
             return mailGroupMeta(config);
         }
@@ -13333,7 +13348,7 @@
             return t((config.purpose === 'marketing') ? 'fl_email_person_marketing' : 'fl_email_person_info');
         }
 
-        return config.to ? t('fl_email_meta', config.to) : t('fl_email_no_to');
+        return config.to ? t('fl_email_meta', valueLabel(node, config.to)) : t('fl_email_no_to');
     }
 
     // An e-mail box's short line: its subject on one line, a value or a
@@ -15068,7 +15083,7 @@
         }
 
         if (rule.type === 'hours') {
-            return (rule.from || '?') + ' – ' + (rule.to || '?');
+            return (window.PGWsDates.clock(rule.from) || '?') + ' – ' + (window.PGWsDates.clock(rule.to) || '?');
         }
 
         if (rule.type === 'metric') {
@@ -22171,8 +22186,9 @@
     }
 
     // What a box does in a few words, as the canvas writes it under its
-    // name (metaOf()); boot as boxForm()'s.
-    function boxMeta(node, boot) {
+    // name (metaOf()); graph the one the box is in, whose boxes name the
+    // values it reads, boot as boxForm()'s.
+    function boxMeta(node, graph, boot) {
         if (!node || !KINDS[node.kind] || !window.PGWsKit) {
             return '';
         }
@@ -22180,7 +22196,7 @@
         var scope = formBoot(boot);
 
         scope.ui = {};
-        scope.state = { graph: { nodes: [node], edges: [] }, edit: false, flow: null, flows: state.flows || [], form: null };
+        scope.state = { graph: graph || { nodes: [node], edges: [] }, edit: false, flow: null, flows: state.flows || [], form: null };
 
         return formScope(scope, function () {
             return String(metaOf({ id: node.id, kind: node.kind, label: node.label || '', config: node.config || {} }) || '');
