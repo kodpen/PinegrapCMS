@@ -2566,6 +2566,7 @@
     "{var:1} page{suffix:1} in the site map": "Site haritasında {var:1} sayfa",
     "{var:1} page{suffix:1} in the site search": "Site aramasında {var:1} sayfa",
     "{var:1} page{suffix:1} with a critical SEO score": "SEO puanı kritik {var:1} sayfa",
+    "{var:1} paid at import": "İthalatta ödenen {var:1}",
     "{var:1} paid back on {var:2}": "{var:2} tarihinde {var:1} geri ödendi",
     "{var:1} paid by gift card was NOT returned automatically. Return it to the cards; the site log names them.": "Hediye kartıyla ödenen {var:1} otomatik olarak iade EDİLMEDİ. Tutarı kartlara iade edin; kartlar site günlüğünde yazar.",
     "{var:1} paid by gift card will NOT be returned automatically. Return it to the cards after the cancellation; the site log will name them.": "Hediye kartıyla ödenen {var:1} otomatik olarak iade EDİLMEYECEK. İptalden sonra tutarı kartlara iade edin; kartlar site günlüğünde yazar.",

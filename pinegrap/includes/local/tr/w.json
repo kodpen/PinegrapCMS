@@ -2343,6 +2343,7 @@
     "When the subject has \"{var:1}\"": "Konuda \"{var:1}\" geçiyorsa",
     "When the time ends": "Süre dolarsa",
     "When the visitor is leaving": "Ziyaretçi ayrılırken",
+    "When the whole amount is tax, the tax amount is the amount itself. Leave the tax amount empty.": "Tutarın tamamı vergi olduğunda vergi tutarı, tutarın kendisidir. Vergi tutarını boş bırakın.",
     "When they are big enough, our partners at the marine lab plant them on a damaged reef.": "Yeterince büyüdüklerinde deniz laboratuvarındaki ortaklarımız onları zarar görmüş bir resife diker.",
     "When this is off every call is answered with 503, whatever key it carries. The application keys are kept and work again as soon as the API is turned back on.": "Kapalıyken her çağrı, taşıdığı anahtar ne olursa olsun 503 ile yanıtlanır. Uygulama anahtarları korunur ve API yeniden açıldığı anda çalışmaya devam eder.",
     "When this job or another one fits, your consultant calls you; every answer also comes under your application and by e-mail.": "Bu iş ya da başka bir iş size uyduğunda danışmanınız sizi arar; her yanıt ayrıca başvurunuzun altına ve e-postanıza gelir.",
