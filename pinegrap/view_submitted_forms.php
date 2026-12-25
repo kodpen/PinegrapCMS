@@ -373,21 +373,20 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     echo "\xEF\xBB\xBF";
 
     // The import recognises these leading columns (pg_submitted_form_import_fixed_columns()).
-    echo '"' . implode('","', pg_submitted_form_export_columns()) . '"';
+    $headings = pg_submitted_form_export_columns();
 
     // if custom form is a quiz, then include quiz score column
     if ($quiz == 1) {
-        print ',"quiz_score"';
+        $headings[] = 'quiz_score';
     }
 
     foreach ($export_fields as $export_field) {
-        // replace quotation mark with two quotation marks
-        $column_name = str_replace('"', '""', $export_field['name']);
-
-        print ',"' . $column_name . '"';
+        $headings[] = $export_field['name'];
     }
 
-    print "\n";
+    // Written as the import reads it: a cell ending in a backslash does not
+    // take the next one into itself.
+    print pg_csv_export_line($headings, array());
 
     // get all forms that match filters (the folder rule is part of them)
     $query =
@@ -420,25 +419,6 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     $number_of_forms = 0;
 
     foreach ($forms as $form) {
-        $form_name = csv_cell($form['form_name']);
-        $quiz_score = $form['quiz_score'];
-        $reference_code = csv_cell($form['reference_code']);
-
-        if ($form['complete']) {
-            $status = lang('Complete');
-        } else {
-            $status = lang('Incomplete');
-        }
-
-        $address_name = csv_cell($form['address_name']);
-        $tracking_code = csv_cell($form['tracking_code']);
-        $affiliate_code = csv_cell($form['affiliate_code']);
-        $http_referer = csv_cell($form['http_referer']);
-        $submitted = pg_csv_export_time($form['submitted_timestamp']);
-        $last_modified = pg_csv_export_time($form['last_modified_timestamp']);
-        $member_id = csv_cell($form['member_id']);
-        $form_editor = csv_cell($form['form_editor']);
-
         $ip_address = $form['ip_address'];
         
         // If the IP address is 0.0.0.0, then we don't know the IP address, so set the value to empty string.
@@ -446,11 +426,26 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
             $ip_address = '';
         }
 
-        print '"' . $form_name . '","' . $reference_code . '","' . $status . '","' . $address_name . '","' . $tracking_code . '","' . $affiliate_code . '","' . $http_referer . '","' . $ip_address . '","' . $submitted . '","' . $last_modified . '","' . $member_id . '","' . $form_editor . '"';
+        // Guarded against formulas: the text cells, by their place below.
+        $cells = array(
+            $form['form_name'],
+            $form['reference_code'],
+            $form['complete'] ? lang('Complete') : lang('Incomplete'),
+            $form['address_name'],
+            $form['tracking_code'],
+            $form['affiliate_code'],
+            $form['http_referer'],
+            $ip_address,
+            pg_csv_export_time($form['submitted_timestamp']),
+            pg_csv_export_time($form['last_modified_timestamp']),
+            $form['member_id'],
+            $form['form_editor'],
+        );
+        $text_cells = array(0, 1, 3, 4, 5, 6, 10, 11);
 
         // if custom form is a quiz, then include quiz score
         if ($quiz == 1) {
-            print ',"' . $quiz_score . '"';
+            $cells[] = $form['quiz_score'];
         }
 
         // The stored values of this form, by field; a check box group keeps
@@ -463,10 +458,11 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         }
 
         foreach (pg_submitted_form_export_row($export_fields, $values) as $data) {
-            print ',"' . csv_cell($data) . '"';
+            $text_cells[] = count($cells);
+            $cells[] = $data;
         }
 
-        print "\n";
+        print pg_csv_export_line($cells, $text_cells);
 
         $number_of_forms++;
     }
