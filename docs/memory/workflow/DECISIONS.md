@@ -804,6 +804,25 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-345.md: When is a mobile number shared? (architect, 2026-12-25)
 - decisions-made-product-345.md: Whose is a cart while it is being paid for? (architect, 2026-12-25)
 - decisions-made-product-345.md: Who reads a reply typed on a submission's card? (architect, 2026-12-25)
+- decisions-made-product-346.md: What can a customer do on a quote's guest page besides accepting? (architect, 2026-12-25)
+- decisions-made-product-346.md: Can every ERP receipt be printed and mailed? (architect, 2026-12-25)
+- decisions-made-product-346.md: Can staff type a support request for a customer? (architect, 2026-12-25)
+- decisions-made-product-346.md: What does Profit and loss count for a product without a cost? (architect, 2026-12-25)
+- decisions-made-product-346.md: What does a counter sale paid now show, and how is it taken back? (architect, 2026-12-25, #20359)
+- decisions-made-product-347.md: In which character set is an imported CSV file read? (architect, 2026-12-25)
+- decisions-made-product-347.md: Which discounts can an offer give inside a product group? (architect, 2026-12-25, #20264)
+- decisions-made-product-347.md: How is a replacement sent for free? (architect, 2026-12-25)
+- decisions-made-product-347.md: Where is staff pointed for prices that fall and rise on a date? (architect, 2026-12-25, #20279)
+- decisions-made-product-348.md: What does the nightly backup do when the host cuts it off? (architect, 2026-12-25, #20218, #20395)
+- decisions-made-product-348.md: What does an import do when it is cut off? (architect, 2026-12-25, #20218)
+- decisions-made-product-348.md: Can a campaign profile count from an event's end? (architect, 2026-12-25, #20278)
+- decisions-made-product-348.md: Who is told by text that a reserved event changed? (architect, 2026-12-25, #20278)
+- decisions-made-product-348.md: What does the question before deleting a user say about their records? (architect, 2026-12-25, #20374)
+- decisions-made-product-348.md: What becomes of the fee order when a record is deleted unpaid? (architect, 2026-12-25, #20374)
+- decisions-made-product-349.md: Does a refusal hold after its contact is gone? (architect, 2026-12-25)
+- decisions-made-product-349.md: Which contacts do Create Order and the orders route offer? (architect, 2026-12-25)
+- decisions-made-product-349.md: What does the signed support link open? (architect, 2026-12-25)
+- decisions-made-product-349.md: How does a shared channel report a changed user account? (architect, 2026-12-25)
 - decisions-made-product-35.md: How are templates and designs pictured? (#7258, #7409, #7412, #7419)
 - decisions-made-product-35.md: What does the installer's design step show? (#7409)
 - decisions-made-product-35.md: How does an ACP platform authenticate? (#7455)
@@ -1073,6 +1092,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-109.md: How are an order line's proofs stored? (owner, 2026-12-25, poll 497, message 7748)
 - decisions-made-schema-110.md: Where does a shop let its customers ask for a return or cancel an order? (owner, 2026-12-23, agent channel poll 412)
 - decisions-made-schema-110.md: Is it stored which of several personalised pieces comes back? (owner, 2026-12-24, agent channel poll 450, #19160)
+- decisions-made-schema-111.md: May the base of a campaign profile's schedule become plain text? (architect, 2026-12-25, under owner poll 468)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -1583,6 +1603,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/api-refund-through-service.md: POST /orders/{id}/refund with method service: money of an order that stays, given back through its payment service as View Order does; repeats, no clear answer, the sign-in gate
 - api/api-reviews-and-wishlist.md: Reviews and favourites in the external API: verified and store_reply on Comment, GET /products/{id}/reviews, rating on Product, GET /customers/{id}/wishlist, product.review.created
 - api/api-sales-report-group-by.md: GET /reports/sales with group_by: sales by offer, payment method, country, currency, status or source on the Order Report's levels; one row a currency, the rest row, read_report's by
+- api/api-sign-in-app-makes-no-gift-card.md: An app connected by sign-in cannot make a gift card by any road that marks an order paid: the one gate its API routes ask, what a call that asked none leaves waiting, whose move makes the cards
 - api/api-store-markets.md: GET /store/markets names the ids the product field market_prices is keyed by: each market's name, currency, rounding, status and countries; why Markets has no write route
 - api/api-team-devices-switch.md: The Team devices switch in Settings › API (includes/api/device_switch.php): which device application a save starts, widens, makes or disables, the ceiling, expiry, why off keeps the rows
 - api/api-unread-list-fields.md: A field the site API does not read inside an item of a list is named in the answer (warnings, or the item's message) and the call goes on; the 'of' map decides, 'more_fields' passes a list over
@@ -1725,6 +1746,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/month-figures-hunt.md: Bug hunt of one month closed by a shop owner (2026-12-23): which places give the month's orders, revenue, tax and refunds, which orders and which day each counts, and why two places may differ
 - commerce/n11-warehouse.md: Products n11 ships from its own warehouse (n11depom): read into the catalogue with sender=ALL and marked, their stock never pushed, their orders not pulled
 - commerce/new-product-defaults.md: What a new product starts with when nobody said (tax, shipping, zones, commission): one function for the form, Import Products, the Site API, the Workspace and the other doors; where they still differ
+- commerce/new-site-shipping-mail-flow.md: A new installation's "Order Shipped" e-mail becomes an automation flow at the general job's first tick: who marks the conversion due, what the mark covers, what data/ not writable does
 - commerce/offer-group-tree.md: An offer on a product group counts the products of the group and of every group under it, variant sets included; the discount, the condition and the offer editor's count read one function (#18975)
 - commerce/one-piece-shop-hunt.md: Bug hunt (2026-12-24, #19346) of a shop whose every product exists once (an antique dealer): what a sold piece leaves behind in left carts and cart quotes, what read clean, what was not walked
 - commerce/order-access-sale.md: From a page only buyers may open to the product that opens it and back: the refusal and sign-in words, the products named, what a quantity of access gives, held at one, the way back after paying

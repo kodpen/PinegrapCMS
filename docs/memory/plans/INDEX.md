@@ -123,7 +123,6 @@
 - mobile-api-shelved.md: Team-device API work for the closed-source Pinegrap Mobile app (restarted 2026-10-24 outside this repo): what exists (M1–M7), M8 given out beside the other plans, decisions, how its needs arrive
 - named-tax-parts-india.md: NT7 of plans/named-tax-parts.md, India: the paper's title follows the reason for a zero tax (Bill of Supply, an export's invoice, Invoice-cum-Bill of Supply)
 - named-tax-parts.md: Plan (owner 2026-12-24, poll 477): a tax zone holds any number of named taxes (GST + QST, CGST + SGST), an order keeps each one's amount, every paper and report names them; steps NT1-NT8
-- open-version-final-shape.md: Plan (owner 2026-12-24): 2026.11.0 creates each of its tables in its last shape; the 28 tables its own later steps change are folded into their creating steps, a check keeps it so; steps FS1-FS3
 - open-version-schema-census.md: Plan (owner 2026-12-15): before the launch, every table, column, index and row that only 2026.11.0's migration adds and nothing uses any more leaves the step that adds it
 - order-exchanges-rules.md: Plan order-exchanges, the rules every step keeps: the wish on a return line, the exchange order's price, shipping and payment, an order sent again, what counts these orders, what is stored
 - order-exchanges.md: Plan (owner 2026-12-25, polls 490 and 496): the buyer asks for another size or colour on a return, a linked order the return pays, an order sent again at no price; steps EX1-EX5
