@@ -143,15 +143,15 @@ function test_landlord_flats_who_hears_of_a_changed_booking()
 function test_landlord_flats_the_screens_say_ahead_that_nobody_is_told()
 {
 	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_booking.php');
-	pg_assert_same(2, substr_count($screen, 'pg_booking_untold_ahead_text('), 'the cancel\'s help and the move step\'s');
+	pg_assert_same(2, substr_count($screen, 'pg_booking_message_ahead_text('), 'the cancel\'s help and the move step\'s');
 
 	$view = array('id' => 7, 'updated_at' => 1, 'token' => '', 'service' => 'Viewing', 'customer' => 'Jonas', 'time' => '', 'staff' => 'A', 'targets' => array(5 => array('id' => 5, 'name' => 'A')), 'target' => 5, 'present' => 5,
 		'scoped' => false, 'day' => '2027-01-15', 'starts' => array(1800003600), 'minutes' => 30, 'start' => 0, 'tell' => true);
-	pg_assert_contains(lang('Sends the moved-booking e-mail and text.'), pg_booking_move_step_html($view + array('untold' => '')));
-	$quiet = pg_booking_move_step_html($view + array('untold' => pg_booking_untold_ahead_text(array())));
-	pg_assert_contains(h(pg_booking_untold_ahead_text(array())), $quiet, 'the step says that nothing goes out');
-	pg_assert_false(strpos($quiet, lang('Sends the moved-booking e-mail and text.')), 'and promises none');
-	pg_assert_same('', pg_booking_untold_ahead_text(array('text')), 'one way is enough');
+
+	foreach (array(array('mail'), array('text'), array('mail', 'text'), array()) as $ways) {
+		$told = pg_booking_message_ahead_text($ways);
+		pg_assert_contains(' id="move_tell_help">' . h($told) . '</div>', pg_booking_move_step_html($view + array('told' => $told, 'messages' => '')), 'the step names what goes out');
+	}
 }
 
 // ── The rent goes up ────────────────────────────────────────────────────

@@ -1278,7 +1278,6 @@
     "Reminder set: {var:1}, {var:2}": "Erinnerung eingerichtet: {var:1}, {var:2}",
     "Reminder threshold (days)": "Erinnerungsschwelle (Tage)",
     "Reminder threshold must be a whole number of days, 0 to 3650.": "Die Erinnerungsschwelle muss eine ganze Zahl von Tagen zwischen 0 und 3650 sein.",
-    "Reminder: Not sent": "Erinnerung: nicht gesendet",
     "Reminder: {var:1}": "Erinnerung: {var:1}",
     "Reminders": "Erinnerungen",
     "Reminders and notices": "Erinnerungen und Hinweise",

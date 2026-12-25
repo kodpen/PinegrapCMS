@@ -665,6 +665,7 @@
     "Goes on the site {var:1}; comes off it again {var:2}.": "Kommt auf die Website {var:1}; wird wieder entfernt {var:2}.",
     "Goes on the site {var}.": "Kommt auf die Website {var}.",
     "Goes out {var:1}": "Wird gesendet {var:1}",
+    "Goes out {var:1}: its e-mail is made with the first one": "Wird gesendet {var:1}: die E-Mail wird mit der ersten erstellt",
     "Goes past the end and comes back.": "Läuft über das Ende hinaus und kommt zurück.",
     "Goes to @{var:1} once {var:2} approves it": "Geht an @{var:1}, sobald {var:2} es freigibt",
     "Goes to the account's e-mail address under Contact Information. Switch it off for a customer who asked not to be written to.": "Geht an die E-Mail-Adresse des Kontos unter Kontaktinformationen. Schalten Sie es für einen Kunden aus, der nicht angeschrieben werden möchte.",

@@ -1278,7 +1278,6 @@
     "Reminder set: {var:1}, {var:2}": "Rappel défini : {var:1}, {var:2}",
     "Reminder threshold (days)": "Seuil de rappel (jours)",
     "Reminder threshold must be a whole number of days, 0 to 3650.": "Le seuil de rappel doit être un nombre entier de jours, de 0 à 3650.",
-    "Reminder: Not sent": "Rappel : non envoyé",
     "Reminder: {var:1}": "Rappel : {var:1}",
     "Reminders": "Rappels",
     "Reminders and notices": "Rappels et avis",
