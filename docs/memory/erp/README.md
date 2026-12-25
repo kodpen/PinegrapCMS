@@ -39,6 +39,7 @@ ERP (accounting) module: invoices, payments, waybills, cash, e-documents, report
 - `erp-order-*`: 24 files; start at `erp-order-overview.md`.
 - `erp-parasut-*`: 42 files; start at `erp-parasut-overview.md`.
 - `erp-profit-*`: 9 files.
+- `erp-purchase-*`: 6 files.
 - `erp-quote-*`: 17 files; start at `erp-quotes.md`.
 - `erp-receipt-*`: 6 files.
 - `erp-recurring-*`: 6 files.
