@@ -19,6 +19,7 @@ description: The "Fields" section of the record drawer (openRecord, quickEditSec
 
 ## What does a save send?
 - `fields`: only the changed ones (`quickEditChanged()`: lines and keywords compared as trimmed lists, decimals as numbers, datetimes to the minute, texts with line endings folded); `from`: the originals of those fields; `channel_id` and `decision` on the channel screen. The answer's `lines` are what the toast and the decision say; after a save the drawer reloads itself (`reopen`).
+- What the writer has to say beside the change (`ws_change_write()`'s `notice`: where a cancelled order's units went, cancelled dates that take place again) comes back as `warnings`, a sentence a line (`ws_change_notice_lines()`): over the reloaded drawer's form (`quickEditSaid()`), in the decision, and as toasts after `/tracking`, `/price` and `/stock`. A scheduled change, a bulk change and an undo say it in their decision too. A save once said only that it was saved (#20263).
 - Errors: `stale` → the status line with "Load it again"; a refused value → the server's sentence on the status line; `code: rights` on load → no section at all; `rule` or `gone` → the section with the reason and no form.
 
 Related: docs/memory/workspace/workspace-quick-edit-empty-dates.md

@@ -5870,6 +5870,11 @@ function ws_scheduled_change($viewer, $row, $action)
     $text = ($change['action'] === 'delete')
         ? lang(array('string' => '{var:1} deleted', 'vars' => '“' . $name . '”'))
         : lang(array('string' => '{var:1} changed ({var:2})', 'vars' => array('“' . $name . '”', implode(', ', $lines))));
+    // Nobody is at the screen: what the writer has to say beside the change
+    // goes with the run's line, the log and the decision.
+    $notice = ws_change_notice_lines($done);
+    $beside = $notice ? '. ' . implode(' ', $notice) : '';
+    $text .= $beside;
     $log = $text;
     $decision_id = 0;
     $channel = ((int) $row['channel_id'] > 0) ? ws_channel($row['channel_id']) : null;
@@ -5881,7 +5886,9 @@ function ws_scheduled_change($viewer, $row, $action)
     if ((int) $row['channel_id'] > 0) {
         $label = (($types[$type]['tag'] === '') && ($change['action'] !== 'delete') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, (int) $action['id']) : '';
         $said = ws_scheduled_change_said($types, $type, $change['action'], $change['fields'], $values, $record, (int) $action['id'], $done, (string) $row['name'], $label, ws_change_decision_named($viewer, $type, $record, $channel));
+        $said['body'] = implode("\n", array_merge(array($said['body']), $notice));
         $text = $said['text'];
+        $text .= $beside;
     }
 
     // A product taken off sale that goes on being sold: nobody is at the

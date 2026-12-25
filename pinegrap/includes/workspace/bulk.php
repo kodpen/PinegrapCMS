@@ -1387,6 +1387,14 @@ function ws_bulk_step($change_id)
         if (count($state['lines']) < 30) {
             $state['lines'][] = '<#' . $types[$type]['tag'] . ':' . (int) $id . '>';
         }
+
+        // What the writer has to say beside a record's change, for the
+        // decision at the end (ws_bulk_finish()).
+        foreach (ws_change_notice_lines($done) as $said) {
+            if (count($state['said'] ?? array()) < 10) {
+                $state['said'][] = '<#' . $types[$type]['tag'] . ':' . (int) $id . '>: ' . $said;
+            }
+        }
     }
 
     if ($own) {
@@ -1577,6 +1585,10 @@ function ws_bulk_finish($viewer, $change, $spec, $state)
 
     if (!empty($state['lines'])) {
         $body .= "\n" . implode(' ', $state['lines']) . (((int) $state['done'] > count($state['lines'])) ? ' …' : '');
+    }
+
+    if (!empty($state['said'])) {
+        $body .= "\n" . implode("\n", $state['said']);
     }
 
     // Kept as well for its card, which says it once it is applied.

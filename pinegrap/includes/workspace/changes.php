@@ -5582,7 +5582,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
     // cancelled order's units went: in the decision, and to who applied it,
     // as a change on a task leaves no decision.
     $notice = (string) ($done['notice'] ?? '');
-    $warnings = ($notice !== '') ? explode("\n", $notice) : array();
+    $warnings = ws_change_notice_lines($done);
 
     // The bookings a leave falls on are told to who applied it alone
     // (ws_ai_pk_plan_bookings()).
@@ -5688,6 +5688,18 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
     ws_change_new_decided('change:' . (int) $change['id'], (int) $change['message_id']);
 
     return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => $decision_id, 'warnings' => $warnings, 'bookings' => $bookings);
+}
+
+/**
+ * What a writer has to say beside the change it made, such as where a
+ * cancelled order's units went: a sentence a line. Pure.
+ *
+ * @param array $done ws_change_write()'s answer
+ * @return string[]
+ */
+function ws_change_notice_lines($done)
+{
+    return array_values(array_filter(array_map('trim', explode("\n", (string) ($done['notice'] ?? ''))), 'strlen'));
 }
 
 /**
