@@ -31,6 +31,8 @@ $my_account_url = pg_my_account_url(get_page_type_url('my account'), PATH . SOFT
 $query =
     "SELECT
         user_id,
+        order_number,
+        reference_code,
         status" . (pg_order_charged_ready() ? ",
         charged_currency,
         charged_rate" : "") . "
@@ -189,6 +191,8 @@ pg_market_cart_sync();
 // The old order's lines go in the way any product is added to a cart, at
 // today's price and shipping, on the event date they were reserved for.
 $quantity_refusals = array();
+$added_lines = array();
+$added_units = array();
 
 foreach ($lines as $line) {
     $donation_amount = 0;
@@ -207,7 +211,18 @@ foreach ($lines as $line) {
 
     // A refused line is left out as well; one over the cards or the product
     // forms a line holds says so.
-    if (!add_order_item($line['product_id'], $line['quantity'], $donation_amount, $line['ship_to_name'], '', $line['calendar_event_id'], $line['recurrence_number'])) {
+    $added_line = add_order_item($line['product_id'], $line['quantity'], $donation_amount, $line['ship_to_name'], '', $line['calendar_event_id'], $line['recurrence_number']);
+
+    if ($added_line) {
+        $added_lines[] = array(
+            'from' => $line['order_item_id'],
+            'line' => (int) $added_line,
+            'product_id' => $line['product_id'],
+            'quantity' => $line['quantity'],
+            'before' => $added_units[(int) $added_line] ?? 0,
+        );
+        $added_units[(int) $added_line] = ($added_units[(int) $added_line] ?? 0) + (int) $line['quantity'];
+    } else {
         $line_refusal = pg_line_quantity_refusal_take();
 
         if ($line_refusal !== '') {
@@ -217,6 +232,11 @@ foreach ($lines as $line) {
         }
     }
 }
+
+// The answers and files of the lines' product forms follow once every line is
+// in, so a copy that fails costs no line.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_reorder_forms.php');
+$reorder_forms = pg_order_reorder_forms_copy($old_order_id, $new_order_id, $added_lines, (int) $user_id);
 
 $reorder_notices = array_merge(array_values($quantity_refusals), pg_order_reorder_check());
 
@@ -232,6 +252,12 @@ if ((int) db_value("SELECT COUNT(*) FROM order_items WHERE order_id = '" . (int)
 }
 
 $_SESSION['ecommerce']['last_reorder'] = array('from' => $old_order_id, 'cart' => (int) $new_order_id, 'at' => time());
+
+foreach (pg_order_reorder_forms_notices(
+    pg_order_reorder_forms_standing($new_order_id, $reorder_forms),
+    ((int) $old_order['order_number'] > 0) ? (string) $old_order['order_number'] : (string) $old_order['reference_code']) as $forms_notice) {
+    $reorder_notices[] = h($forms_notice);
+}
 
 if ($left_lines) {
     $reorder_notices[] = h(pg_order_reorder_left_message($left_lines));
