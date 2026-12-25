@@ -119,6 +119,10 @@ function waf_table_has_column($table, $column) { return pg_schema_has($table, $c
 function pg_config_text($key) { return ''; }
 function pg_config_text_save($key, $value) { return true; }
 function erp_shipping_taxed() { return false; }
+// The goods lost load the real reader with the stock counts.
+if (!isset($shop['lost'])) {
+    function pg_orders_units_to_send(array $order_ids, $now = null) { return array(); }
+}
 function erp_stock_ready() { return true; }
 function erp_stock_cost($product_id) { return db_item("SELECT avg_cost, last_cost FROM erp_product_costs WHERE product_id = '" . (int) $product_id . "'") ?: array('avg_cost' => 0, 'last_cost' => 0); }
 function pg_returns_ready() { return pg_schema_has('order_returns'); }

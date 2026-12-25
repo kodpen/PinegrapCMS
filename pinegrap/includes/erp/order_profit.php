@@ -180,7 +180,8 @@ function erp_order_profit_revenue($order, $charge_tax = 0)
  * @param array $order  orders row, with has_donation and has_service
  *                      (erp_order_profit_with_costless()), has_gift_card
  *                      (erp_order_profit_with_gift_cards()) and has_charge_tax
- *                      (erp_order_profit_with_charge_tax())
+ *                      (erp_order_profit_with_charge_tax()) and unsent
+ *                      (erp_order_profit_with_unsent())
  * @return string  32 hex characters
  */
 function erp_order_profit_basis($order)
@@ -207,6 +208,10 @@ function erp_order_profit_basis($order)
 
     if (!empty($order['has_service'])) {
         $parts[] = 'service';
+    }
+
+    foreach ((array) ($order['unsent'] ?? array()) as $line_id => $units) {
+        $parts[] = 'unsent ' . (int) $line_id . '=' . (int) $units;
     }
 
     $rate = pg_order_card_rate($order, erp_base_currency());
@@ -311,11 +316,20 @@ function erp_order_profit_line_gross($item)
  * Without the order's rate no cost can be told. A gift card is no sale and is
  * left out, with the cost its stock move may carry.
  *
+ * Units given back before they were sent (order unsent) stay with the shop or
+ * were never bought, so their part of the cost comes off on a row of its own
+ * below zero (unsent:<order_item_id>). The line's kept row stays whole: a
+ * later refund takes its part of the same figure. A line given back whole
+ * needs no cost.
+ *
  * @param array $input  see erp_order_profit_compute()
  * @return array ['rows' => array, 'incomplete' => bool]
  */
 function erp_order_profit_product_rows($input)
 {
+    $unsent = array_filter(array_map('intval', (array) ($input['order']['unsent'] ?? array())), function ($units) {
+        return $units > 0;
+    });
     $items = array();
     $cards = array();
 
@@ -362,11 +376,15 @@ function erp_order_profit_product_rows($input)
         }
 
         if ($costed) {
-            return array(
-                'rows' => array(array('kind' => 'product', 'source' => 'invoice', 'ref' => 'invoice:' . $invoice_id,
-                    'amount' => erp_order_profit_from_base($total, $rate, $step))),
-                'incomplete' => false,
-            );
+            $rows = array(array('kind' => 'product', 'source' => 'invoice', 'ref' => 'invoice:' . $invoice_id,
+                'amount' => erp_order_profit_from_base($total, $rate, $step)));
+
+            foreach (erp_order_profit_invoice_unsent($items, $unsent, $moves, (array) ($input['components'] ?? array())) as $line_id => $amount) {
+                $rows[] = array('kind' => 'product', 'source' => 'invoice', 'ref' => 'unsent:' . $line_id,
+                    'amount' => -erp_order_profit_from_base($amount, $rate, $step));
+            }
+
+            return array('rows' => $rows, 'incomplete' => false);
         }
     }
 
@@ -387,6 +405,8 @@ function erp_order_profit_product_rows($input)
         if (($product_id <= 0) || ($quantity <= 0)) {
             continue;
         }
+
+        $gone = (($unsent[(int) $item['id']] ?? 0) >= $quantity);
 
         if (array_key_exists($ref, $kept)) {
             $source = (string) ($kept_sources[$ref] ?? 'average');
@@ -425,7 +445,7 @@ function erp_order_profit_product_rows($input)
             }
 
             if (!$known) {
-                $incomplete = true;
+                $incomplete = $incomplete || !$gone;
                 continue;
             }
 
@@ -450,7 +470,7 @@ function erp_order_profit_product_rows($input)
                 continue;
             }
 
-            if (!isset($costless[$product_id])) {
+            if (!isset($costless[$product_id]) && !$gone) {
                 $incomplete = true;
             }
 
@@ -461,7 +481,68 @@ function erp_order_profit_product_rows($input)
             'amount' => erp_order_profit_from_base(erp_line_total($average, $quantity), $rate, $step));
     }
 
+    $quantities = array_column($items, 'quantity', 'id');
+
+    foreach ($rows as $row) {
+        $line_id = (int) substr($row['ref'], strlen('item:'));
+
+        if (isset($unsent[$line_id]) && ((int) $row['amount'] > 0)) {
+            $part = min(1, $unsent[$line_id] / (float) $quantities[$line_id]);
+            $rows[] = array('ref' => 'unsent:' . $line_id, 'amount' => -(int) (round($row['amount'] * $part / $step) * $step)) + $row;
+        }
+    }
+
     return array('rows' => $rows, 'incomplete' => $incomplete);
+}
+
+/**
+ * What the units given back before they were sent cost on an order whose cost
+ * is its invoice's: each product at what its sale moves say one of it cost, a
+ * bundle by its parts. Pure.
+ *
+ * @param array $items       order_items rows: id, product_id, quantity
+ * @param array $unsent      order_item_id => units
+ * @param array $moves       the invoice's sale moves: product_id, quantity, cost_total
+ * @param array $components  order_item_id => list of product_id, quantity (per bundle)
+ * @return array  order_item_id => cost in base minor units
+ */
+function erp_order_profit_invoice_unsent($items, $unsent, $moves, $components)
+{
+    $cost = array();
+    $pieces = array();
+
+    foreach ($moves as $move) {
+        $product_id = (int) $move['product_id'];
+        $cost[$product_id] = ($cost[$product_id] ?? 0) + (int) $move['cost_total'];
+        $pieces[$product_id] = ($pieces[$product_id] ?? 0) + (float) $move['quantity'];
+    }
+
+    $out = array();
+
+    foreach ($items as $item) {
+        $line_id = (int) $item['id'];
+        $units = min((float) $item['quantity'], (float) ($unsent[$line_id] ?? 0));
+
+        if ($units <= 0) {
+            continue;
+        }
+
+        $amount = 0;
+
+        foreach (!empty($components[$line_id]) ? $components[$line_id] : array(array('product_id' => $item['product_id'], 'quantity' => 1)) as $part) {
+            $product_id = (int) $part['product_id'];
+
+            if (($pieces[$product_id] ?? 0) > 0) {
+                $amount += $cost[$product_id] * min(1, $units * (float) $part['quantity'] / $pieces[$product_id]);
+            }
+        }
+
+        if ((int) round($amount) > 0) {
+            $out[$line_id] = (int) round($amount);
+        }
+    }
+
+    return $out;
 }
 
 /**
@@ -530,7 +611,7 @@ function erp_order_profit_break_even($group, $target = null)
  *
  * @param array $input
  *   order            orders row: id, status, total, gift_card_discount, tax, refunded_amount,
- *                    shipping, payment_method, erp_invoice_id
+ *                    shipping, payment_method, erp_invoice_id; unsent (erp_order_profit_with_unsent())
  *   items            the charged order_items rows: id, product_id, quantity, price, tax_total,
  *                    and gift_card (erp_profit_mark_gift_cards())
  *   gift_card_revenue what of the order's revenue its gift cards took, 0 when left out
@@ -1192,6 +1273,49 @@ function erp_order_profit_with_charge_tax($orders, $taxed = null)
 }
 
 /**
+ * A batch of orders with unsent on each: the units of its lines that were
+ * given back before they were sent, as pg_orders_units_to_send() counts them.
+ * Only an order money went back on is asked about.
+ *
+ * @param array         $orders  orders rows
+ * @param callable|null $reader  order ids => pg_orders_units_to_send(); null for that one
+ * @return array  unsent: order_item_id => units, empty for none
+ */
+function erp_order_profit_with_unsent($orders, $reader = null)
+{
+    $orders = (array) $orders;
+    $ids = array();
+
+    foreach ($orders as $order) {
+        if ((int) ($order['refunded_amount'] ?? 0) > 0) {
+            $ids[] = (int) $order['id'];
+        }
+    }
+
+    $units = array();
+
+    if (!empty($ids) && ($reader !== null)) {
+        $units = call_user_func($reader, $ids);
+    } elseif (!empty($ids)) {
+        if (!function_exists('pg_orders_units_to_send')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+        }
+
+        // Asked as of long ago, so no order is too old to be known: a profit
+        // worked out in one month would otherwise change three months later.
+        $units = pg_orders_units_to_send($ids, 1);
+    }
+
+    foreach ($orders as $key => $order) {
+        $orders[$key]['unsent'] = array_filter(array_map(function ($line) {
+            return (int) $line['refunded'];
+        }, (array) ($units[(int) $order['id']] ?? array())));
+    }
+
+    return $orders;
+}
+
+/**
  * The tax an order's shipping, surcharge and instalment charge hold, as its
  * invoice takes it out of them (erp_order_lines()), in minor units of the
  * order's currency.
@@ -1552,7 +1676,7 @@ function erp_order_profit_run($time_left, $enabled = null)
 
     foreach ($parts as $sql) {
         while (true) {
-            $orders = erp_order_profit_with_charge_tax(erp_order_profit_with_gift_cards(erp_order_profit_with_costless(db_items($sql))));
+            $orders = erp_order_profit_with_unsent(erp_order_profit_with_charge_tax(erp_order_profit_with_gift_cards(erp_order_profit_with_costless(db_items($sql)))));
 
             if (empty($orders)) {
                 break;
@@ -1576,12 +1700,12 @@ function erp_order_profit_run($time_left, $enabled = null)
     $cursor = (int) pg_config_text(ERP_ORDER_PROFIT_CURSOR);
 
     while (true) {
-        $rows = erp_order_profit_with_charge_tax(erp_order_profit_with_gift_cards(erp_order_profit_with_costless(db_items("SELECT " . $columns . ", erp_order_profit.order_id AS profit_order_id,
+        $rows = erp_order_profit_with_unsent(erp_order_profit_with_charge_tax(erp_order_profit_with_gift_cards(erp_order_profit_with_costless(db_items("SELECT " . $columns . ", erp_order_profit.order_id AS profit_order_id,
                 erp_order_profit.basis AS profit_basis
             FROM erp_order_profit
             LEFT JOIN orders ON orders.id = erp_order_profit.order_id
             WHERE erp_order_profit.order_id > '" . $cursor . "'
-            ORDER BY erp_order_profit.order_id LIMIT " . ERP_ORDER_PROFIT_BATCH))));
+            ORDER BY erp_order_profit.order_id LIMIT " . ERP_ORDER_PROFIT_BATCH)))));
 
         if (empty($rows)) {
             pg_config_text_save(ERP_ORDER_PROFIT_CURSOR, '0');

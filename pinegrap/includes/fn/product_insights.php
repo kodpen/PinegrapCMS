@@ -791,6 +791,7 @@ function pg_product_insights_margin($product_id, $window)
         }
 
         $item_costs = erp_profitability_item_costs($orders, $lines);
+        $lines = erp_profitability_orders_sold_lines($lines);
 
         foreach ($orders as $order_id => $profit) {
             foreach (erp_profitability_split(erp_order_profit_in_base($profit), $lines[$order_id], $item_costs[$order_id] ?? array()) as $row) {

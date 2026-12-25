@@ -114,6 +114,7 @@ $texts = array();
 function pg_config_text($key) { global $texts; return $texts[$key] ?? ''; }
 function pg_config_text_save($key, $value) { global $texts; $texts[$key] = (string) $value; return true; }
 function erp_shipping_taxed() { return false; }
+function pg_orders_units_to_send(array $order_ids, $now = null) { return array(); }
 function erp_stock_ready() { return true; }
 function pg_returns_ready() { return false; }
 function pg_stock_ready() { return false; }
