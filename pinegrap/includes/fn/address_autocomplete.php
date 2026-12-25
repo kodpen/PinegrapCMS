@@ -786,7 +786,7 @@ function pg_addr_throttled()
  * A pick fills the boxes pg_addr_boxes() answers (a Turkish address: the
  * İlçe in the city box): the country first, with a change event, so the
  * labels and the state pick list follow it; then the state, matched by
- * name, then by value (state_code; never on the panel's list of state ids,
+ * name (either one of a state named in two scripts), then by value (state_code; never on the panel's list of state ids,
  * where a provider's code such as Mapbox's "34" for İstanbul is another
  * state's id); a state the list does not hold empties the list, so the
  * state of an address picked before is not kept; a box the answer leaves
@@ -827,8 +827,9 @@ function norm(s){return String(s||"").replace(/[İIı]/g,"i").normalize("NFD").r
 function fire(el,type){el.dispatchEvent(new Event(type,{bubbles:true}));}
 function typed(ev){return ev.isTrusted&&!!ev.inputType&&ev.inputType!=="insertReplacementText";}
 function put(el,v,onlyEmpty){if(!el||!el.tagName||v===""||(onlyEmpty&&el.value!==""))return;v=String(v);if(el.maxLength>0&&v.length>el.maxLength)v=v.slice(0,el.maxLength).replace(/\s+$/,"");el.value=v;fire(el,"input");fire(el,"change");}
+function named(t,m){var p=/^([^A-Za-z]+) \((.+)\)$/.exec(t);return norm(t)===m||(!!p&&(norm(p[1])===m||norm(p[2])===m));}
 function pick(sel,code,name){var i,k,o,c=norm(code),m=norm(name);
-for(k=0;k<2;k++)for(i=0;i<sel.options.length;i++){o=sel.options[i];if(o.value!==""&&(k?(c&&norm(o.value)===c):(m&&norm(o.text)===m))){sel.value=o.value;return true;}}return false;}
+for(k=0;k<2;k++)for(i=0;i<sel.options.length;i++){o=sel.options[i];if(o.value!==""&&(k?(c&&norm(o.value)===c):(m&&named(o.text,m)))){sel.value=o.value;return true;}}return false;}
 function fill(f,p,b){var e=f.elements,c=e[p+"country"];
 if(c&&c.tagName==="SELECT"&&b.country){var was=c.value;if(pick(c,b.country,"")&&c.value!==was)fire(c,"change");}
 put(e[p+"address_1"],b.address_1);put(e[p+"address_2"],b.address_2,true);put(e[p+"city"],b.city);put(e[p+"zip_code"],b.zip_code);
