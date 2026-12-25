@@ -268,6 +268,46 @@ function test_order_export_units_refunded_before_sending()
 	}
 }
 
+// In the workbook the shirts are counted and their prices summed: a
+// recipient's and a line's cells take the type of their own heading.
+function test_order_export_workbook_counts_the_lines()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/list_excel.php';
+	$read = function ($csv, $stacked) {
+		$handle = fopen('php://memory', 'w+b');
+		fwrite($handle, $csv);
+		rewind($handle);
+		$table = pg_list_excel_table($handle, pg_order_export_excel_types(), 'month_day', $stacked);
+		fclose($handle);
+
+		return $table['rows'];
+	};
+	$csv = '"order_number","code","name","total","city","zip"' . "\n"
+		. ',"ship_to_name","zip_code","shipping_cost"' . "\n"
+		. ',,"product_name","quantity","price"' . "\n"
+		. '"","","Ann","12.50","1","2"' . "\n"
+		. ',"Ann","08001","25.20"' . "\n"
+		. ',,"KIT-SH","2","22.00"' . "\n"
+		. ',,,"print_name","print_number"' . "\n"
+		. ',,,"7","08"' . "\n";
+	$rows = $read($csv, true);
+
+	pg_assert_same(array('', '', 'Ann', array('money' => 12.5), '1', '2'), $rows[2], 'an order without a number');
+	pg_assert_same(array('', 'Ann', '08001', array('money' => 25.2)), $rows[3], 'a recipient: the postcode keeps its zero');
+	pg_assert_same(array('', '', 'KIT-SH', 2, array('money' => 22.0)), $rows[4], 'a line');
+	pg_assert_same(array('', '', '', '7', '08'), $rows[6], 'an answer is text, not the amount above it');
+	pg_assert_same(array('money' => 7.0), $read($csv, false)[6][3], 'a file with one heading is read by it');
+
+	$quantity = 0;
+
+	foreach ($read(order_export_test_golden('single.csv'), true) as $row) {
+		$quantity += (count($row) > 4 && ($row[0] === '') && ($row[1] === '') && ($row[2] !== '') && is_int($row[4])) ? $row[4] : 0;
+	}
+
+	pg_assert_same((int) array_sum(array_column(order_export_test_rows('order_items'), 'quantity')), $quantity, 'the units of the file can be summed');
+	pg_assert_contains("pg_list_excel_capture(pg_order_export_excel_types(), lang('Orders'), true)", pg_test_function_source('pg_order_export'));
+}
+
 // Who took the payment, in the last column. Whichever way to pay was chosen,
 // a cart, a free order and one whose money has not arrived have none.
 function test_order_export_payment_provider()

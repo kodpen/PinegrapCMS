@@ -55,7 +55,7 @@ function pg_order_export($kind, array $filter, array $user)
     $GLOBALS['pg_order_export_until'] = (float) ($_SERVER['REQUEST_TIME_FLOAT'] ?? microtime(true)) + pg_order_export_seconds($limit);
 
     if ($kind === 'single') {
-        pg_list_excel_capture(pg_order_export_excel_types(), lang('Orders'));
+        pg_list_excel_capture(pg_order_export_excel_types(), lang('Orders'), true);
     }
 
     pg_export_hold_start();
