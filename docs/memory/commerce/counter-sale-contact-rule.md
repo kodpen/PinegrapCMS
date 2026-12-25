@@ -25,4 +25,4 @@ module: local_order
 - The cart lets go of them, and of a tax exemption switched on for them, and the box shows Walk-in sale. `local_sale_customer_left` in the session makes the next completion stop once (`local_sale_account_stands()`): "The account this sale is billed to changed meanwhile. Check the customer and complete the sale again." Picking or removing a customer clears it.
 - A customer the page still names after a new sign-in who is not found is said the same way.
 
-Test: `tests/counter_sale_contact_rule_test.php`. Related: docs/memory/api/api-user-role-rows.md, docs/memory/commerce/cart-quotes-hunt.md, docs/memory/commerce/counter-sale-cart-session.md
+PR #20392. Test: `tests/counter_sale_contact_rule_test.php`. Related: docs/memory/api/api-user-role-rows.md, docs/memory/commerce/cart-quotes-hunt.md, docs/memory/commerce/counter-sale-cart-session.md
