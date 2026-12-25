@@ -62,3 +62,33 @@ function test_a_visitor_finds_a_product_by_its_brand()
 {
 	pg_assert_true(in_array('p.brand', pg_product_search_columns('site', 'p', false), true), 'the shop and the site search');
 }
+
+function test_the_order_form_names_its_products()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$start = strpos($source, "case 'order_form': {\n                // The classic order form");
+	pg_assert_true($start !== false, 'the starter layout');
+	$starter = substr($source, $start, 2500);
+
+	pg_assert_contains("_bindings: { text: '__short_description' }", $starter, 'the product\'s name');
+	pg_assert_false(strpos($starter, "_bindings: { text: '__name' }") !== false, 'not its ID / SKU');
+}
+
+function test_the_order_form_says_a_product_is_sold_out()
+{
+	$row = array('type' => 'root', 'props' => array(), 'children' => array(array('type' => 'semantic', 'children' => array(), 'props' => array(
+		'tag' => 'div', 'text' => 'x', '_bindings' => array('text' => '__out_of_stock_message', 'eo_visible_if' => 'order_form_unavailable')))));
+	$product = array('id' => 32, 'name' => '978-3-10-000063-7', 'short_description' => 'Kein stille Mond', 'full_description' => '', 'image_name' => '',
+		'selection_type' => 'checkbox', 'default_quantity' => 1, 'inventory' => 1, 'inventory_quantity' => 0, 'backorder' => 0,
+		'out_of_stock_message' => '', 'available' => false, 'price_html' => '');
+
+	$html = pg_of_row_html($row, $product, array(), true, '', 5);
+	pg_assert_contains(h(lang('Out of stock')), $html, 'without a message of its own');
+
+	$html = pg_of_row_html($row, array('out_of_stock_message' => '<p>Back in May</p>') + $product, array(), true, '', 5);
+	pg_assert_contains('Back in May', $html, 'its own message');
+	pg_assert_false(strpos($html, h(lang('Out of stock'))) !== false, 'which stands alone');
+
+	$html = pg_of_row_html($row, array('available' => true, 'inventory_quantity' => 3) + $product, array(), true, '', 5);
+	pg_assert_false(strpos($html, h(lang('Out of stock'))) !== false, 'one on the shelf says nothing');
+}
