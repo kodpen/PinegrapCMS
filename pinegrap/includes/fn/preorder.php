@@ -704,27 +704,34 @@ function pg_preorder_address_ready()
  * pre-order and the product is not out yet. The product's own date decides,
  * not the one the line was sold with: it follows a day that was moved and
  * stock that came early (pg_preorder_active()). A bundle line waits for the
- * last of the products it was sold with, whatever the bundle holds today.
+ * last of the products it was sold with, whatever the bundle holds today. A
+ * line that was given all of its units (stock_taken, stock_waiting.php) does
+ * not wait: goods that came early and were all owed leave the stock at 0.
  * Never NULL, so it can be negated: a line whose product was deleted does not
  * wait.
  *
  * @param  string    $today YYYY-MM-DD in the site's time zone.
  * @param  bool|null $parts null reads whether the sale keeps a bundle's contents
+ * @param  bool|null $taken null reads whether the lines keep the units they took
  * @return string
  */
-function pg_preorder_line_waits_sql($today, $parts = null)
+function pg_preorder_line_waits_sql($today, $parts = null, $taken = null)
 {
+    $line_taken = ($taken === null) ? pg_stock_taken_ready('order_items') : $taken;
+    $part_taken = ($taken === null) ? pg_stock_taken_ready('order_item_components') : $taken;
     $parts = ($parts === null) ? pg_schema_has('order_item_components') : $parts;
 
     return "(order_items.preorder_date IS NOT NULL
                 AND ((IFNULL(products.preorder, 0) = 1
                     AND IFNULL(products.preorder_date, '1970-01-01') > '" . e($today) . "'
-                    AND NOT (IFNULL(products.inventory, 0) = 1 AND IFNULL(" . pg_stock_web_sql('products', 'public') . ", 0) > 0))" . ($parts ? "
+                    AND NOT (IFNULL(products.inventory, 0) = 1 AND IFNULL(" . pg_stock_web_sql('products', 'public') . ", 0) > 0)" . ($line_taken ? "
+                    AND NOT (IFNULL(products.inventory, 0) = 1 AND IFNULL(order_items.stock_taken, 0) >= order_items.quantity)" : '') . ")" . ($parts ? "
                     OR EXISTS (SELECT 1 FROM order_item_components
                         INNER JOIN products AS sold_part ON sold_part.id = order_item_components.product_id
                         WHERE order_item_components.order_item_id = order_items.id
                             AND sold_part.preorder = 1 AND sold_part.preorder_date > '" . e($today) . "'
-                            AND NOT (sold_part.inventory = 1 AND " . pg_stock_web_sql('sold_part', 'public') . " > 0))" : '') . "))";
+                            AND NOT (sold_part.inventory = 1 AND " . pg_stock_web_sql('sold_part', 'public') . " > 0)" . ($part_taken ? "
+                            AND NOT (sold_part.inventory = 1 AND IFNULL(order_item_components.stock_taken, 0) >= order_item_components.quantity * order_items.quantity)" : '') . ")" : '') . "))";
 }
 
 /**

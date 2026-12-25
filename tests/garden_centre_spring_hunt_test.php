@@ -130,3 +130,31 @@ function test_garden_centre_old_advance_lines_are_read()
 	pg_assert_same(array(1, 3), $ids(true), 'the advance order of January and the recent one');
 	pg_assert_same(array(3), $ids(false), 'before the upgrade the order date alone');
 }
+
+// The plants came three weeks early and all of them were owed: the product
+// stands at 0 again and its day is still ahead, but these lines have theirs.
+function test_garden_centre_a_line_that_has_its_goods_does_not_wait()
+{
+	$db = garden_centre_db(array(
+		'CREATE TABLE products (id INT, inventory INT, inventory_quantity INT, preorder INT, preorder_date TEXT)',
+		'CREATE TABLE order_items (id INT, ship_to_id INT, product_id INT, quantity INT, stock_taken INT, preorder_date TEXT)',
+		'CREATE TABLE order_item_components (order_item_id INT, product_id INT, quantity INT, stock_taken INT)',
+		"INSERT INTO products VALUES (1, 1, 0, 1, '2027-04-10'), (2, 0, 0, 1, '2027-04-10'), (3, 0, 0, 0, NULL)",
+		"INSERT INTO order_items VALUES (1, 11, 1, 2, 2, '2027-04-10'), (2, 12, 1, 2, 1, '2027-04-10'), (3, 13, 1, 2, NULL, '2027-04-10'),
+			(4, 14, 2, 1, 0, '2027-04-10'), (5, 15, 3, 2, NULL, '2027-04-10'), (6, 16, 3, 2, NULL, '2027-04-10')",
+		'INSERT INTO order_item_components VALUES (5, 1, 3, 6), (6, 1, 3, 5)',
+	));
+
+	if ($db === null) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	$waiting = function ($taken) use ($db) {
+		return array_map('intval', $db->query('SELECT order_items.id FROM order_items LEFT JOIN products ON products.id = order_items.product_id
+			WHERE ' . pg_preorder_line_waits_sql('2027-03-20', true, $taken) . ' ORDER BY order_items.id')->fetchAll(PDO::FETCH_COLUMN));
+	};
+
+	pg_assert_same(array(2, 3, 4, 6), $waiting(true), 'a part, nothing recorded, an untracked product and a set short of one still wait');
+	pg_assert_same(array(1, 2, 3, 4, 5, 6), $waiting(false), 'before the upgrade the day alone');
+}
