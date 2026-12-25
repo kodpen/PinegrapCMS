@@ -16,7 +16,7 @@ module: product_fields_printed
 - The papers read the setting of the moment they are printed: an old order printed today follows today's ticks.
 
 ## Who shows the fields without asking the tick?
-- Staff: View Order, the products list, order and product exports, the API, MCP and webhooks, Workspace proposals and flows. The tick is about paper for the buyer.
+- Staff: View Order, the products list, order and product exports, the API and MCP, Workspace proposals and flows. The tick is about paper for the buyer.
 - The site: the catalogue widgets' `__custom_field_1` … `__custom_field_4` show a field only where a designer placed it; the setting's sentence says so.
 - Nobody else prints them: order and shipping mails, receipts, the printable invoice, the buyer's order page, carts, quotes, product feeds, structured data and marketplace listings do not hold them. Custom Field #1 and #2 of an order are the billing form's, another thing.
 
