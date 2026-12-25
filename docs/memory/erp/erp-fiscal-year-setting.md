@@ -7,7 +7,8 @@ description: "Fiscal year starts on" in the ERP settings: the day and month a fi
 - The card "Fiscal year" with the field "Fiscal year starts on", a day and a month: Site Settings › Accounting for who has Site Settings, the ERP Settings screen for a role 3 user with the ERP settings right. One card, `includes/erp/settings_cards.php`.
 - Kept in the `config_text` row `erp_fiscal_year_start`, month times 100 plus day. No row, or a day that is in no year, reads as 101, 1 January.
 - 29 February and days a month does not have are refused, each with its sentence; in the pane that refuses the whole save.
-- A change writes a Site Log line with the old and the new day; the same day again writes nothing. The day in words follows the site's date order (`erp_fiscal_year_start_text()`). PR #19858.
+- A change writes a Site Log line with the old and the new day; the same day again writes nothing. PR #19858.
+- The day in words (`erp_fiscal_year_start_text()`) is written as the reader's language writes it: "1. April", "1 de abril", "1 Nisan". The month comes first ("April 1") only on a month-first site in a language whose `date_format` in `pg_software_language_catalog()` is `month_day`; a Spanish panel on such a site read "abril 1" (#20390).
 
 ## Who answers which fiscal year a date is in?
 - `includes/erp/fiscal_year.php` alone: the year a date is in, its first and last day, its name ("2026" from 1 January, else "2026-27"), the year before and after.
