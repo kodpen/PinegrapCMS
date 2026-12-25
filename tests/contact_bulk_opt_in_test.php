@@ -60,5 +60,6 @@ function test_contact_bulk_opt_in_screen_syncs_the_address()
 	pg_assert_same(2, substr_count($source, 'validate_contact_group_access($user, $contact_group_id)'), 'organize checks every added and removed group');
 
 	$helpers = file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
-	pg_assert_true(strpos($helpers, 'pg_contact_form_sync_opt_in((int) $contact[\'id\'], $contact[\'email_address\'], $opt_in)') !== false, 'the writer reuses the single save\'s address sync');
+	pg_assert_true(strpos($helpers, 'pg_contact_form_sync_opt_in((int) $contact[\'id\'], $contact[\'email_address\'], $opt_in, false)') !== false, 'the writer reuses the single save\'s address sync');
+	pg_assert_true(strpos($helpers, 'pg_consent_log_staff_many($answered,') > strpos($helpers, "opt_in = ?\" . pg_contact_answered_sql() . \", timestamp = UNIX_TIMESTAMP() WHERE id = ?"), 'the log is told after the contact is written, so a row that fails leaves the contact as saved');
 }
