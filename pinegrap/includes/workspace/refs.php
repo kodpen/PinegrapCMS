@@ -2625,7 +2625,30 @@ function ws_refs_resolve($viewer, $tokens)
         }
     }
 
-    return $out;
+    // An application is told a record's name with the scope that reads such
+    // a record (change_scopes.php).
+    return isset($viewer['record_scopes']) ? ws_change_scoped_refs($out, $viewer['record_scopes']) : $out;
+}
+
+/**
+ * Message rows as this reader is given their words. A person reads them as
+ * they stand; for an application (ws_viewer_scoped()) the decision of a
+ * change to a record goes by its scopes. Taken before the tags of the rows
+ * are resolved.
+ *
+ * @param array   $viewer
+ * @param array[] $rows   ws_messages rows, or parts of them with their id
+ * @return array[]
+ */
+function ws_rows_as_read($viewer, $rows)
+{
+    if (!isset($viewer['record_scopes'])) {
+        return $rows;
+    }
+
+    return array_map(function ($row) use ($viewer) {
+        return ws_change_scoped_row($viewer, $row);
+    }, (array) $rows);
 }
 
 /**
@@ -3176,6 +3199,7 @@ function ws_record_refs($viewer, $type, $id, $limit = 20)
 
         $channels = array();
         $senders = ws_record_ref_senders($messages);
+        $messages = ws_rows_as_read($viewer, $messages);
 
         foreach ($messages as $message) {
             $channel_id = (int) $message['channel_id'];
