@@ -20,7 +20,7 @@ module: collection_rows
 - The same editor on a designed site form: `collection-rows-site-form.md`.
 - Delete with the record, History and Load: `collection-rows-delete-history.md`.
 - The API, a Workspace change, Import Submitted Forms: `collection-rows-outside.md`.
-- The list on the record page: `collection-rows-list.md`.
+- The list on the record page: `collection-rows-list.md`; the rows in the record's site search entry: `site-search-record-rows.md`.
 - Code: `includes/fn/collection_rows.php`, `assets/js/pg_collection_rows.js`; tests `tests/collections_rows*_test.php`.
 
 ## Which features were built, and by which PR?
@@ -38,7 +38,6 @@ module: collection_rows
 
 ## What is left out?
 - Rows inside rows; a row's file upload on the parent's form (it opens the row's own screen); a row moved to another record. Each is a later yes from the owner.
-- The rows and fields a record's page shows enter its site search entry (owner, poll 526, `workflow/decisions-made-product-377.md`).
 
 ## Whose look?
 - The rows editor on the record screens is the owner's; the Kind choice and the canvas sample are the architect's.
