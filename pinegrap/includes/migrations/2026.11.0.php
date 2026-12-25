@@ -13557,6 +13557,8 @@ function upgrade_2026_11_0_address_columns_exact() {
 // table; the tables done by then are right and are passed over.
 function upgrade_2026_11_0_exact_columns_put_back() {
 
+	upgrade_2026_11_0_iyzipay_state_time();
+
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/exact_columns.php');
 
 	$now = pg_exact_columns_now();
@@ -13594,7 +13596,7 @@ function upgrade_2026_11_0_exact_columns_put_back() {
 
 		if (install_pass_spent()) {
 
-			install_pause(lang(array('string' => 'Character sets of the columns: {var:1} follows in the next pass', 'vars' => $table)));
+			install_pause(lang(array('string' => 'The upgrade goes on with {var:1} in the next pass', 'vars' => $table)));
 
 		}
 
@@ -13647,5 +13649,64 @@ function upgrade_2026_11_0_exact_columns_put_back() {
 		install_skipped(lang('The character sets of the columns are already right'));
 
 	}
+
+}
+
+// iyzipay_3ds_state.created_at (part of 11.0.NNN). "TIMESTAMP DEFAULT
+// CURRENT_TIMESTAMP" takes NULL or not by the server's
+// explicit_defaults_for_timestamp, so sites had either shape. It is NOT NULL
+// everywhere, with the time of the insert and no ON UPDATE: the default is
+// named, so no server adds one.
+//
+// Rows without a time are deleted first. No reader and no clean-up finds them,
+// and the MODIFY would give them the time of the update, which reads as a
+// payment started this minute. They are asked for only while the column takes
+// NULL: on a NOT NULL column "IS NULL" can match a zero date.
+function upgrade_2026_11_0_iyzipay_state_time() {
+
+	$column = install_column_info('iyzipay_3ds_state', 'created_at');
+
+	if (!$column) {
+
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'iyzipay_3ds_state.created_at')));
+
+		return;
+
+	}
+
+	$takes_null = (strtoupper((string) $column['Null']) === 'YES');
+
+	if (!$takes_null
+		&& (stripos((string) $column['Type'], 'timestamp') === 0)
+		&& (stripos((string) $column['Default'], 'current_timestamp') === 0)
+		&& (stripos((string) $column['Extra'], 'on update') === false)) {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'iyzipay_3ds_state.created_at (NOT NULL)')));
+
+		return;
+
+	}
+
+	if (install_pass_spent()) {
+
+		install_pause(lang(array('string' => 'The upgrade goes on with {var:1} in the next pass', 'vars' => 'iyzipay_3ds_state')));
+
+	}
+
+	if ($takes_null) {
+
+		db("DELETE FROM iyzipay_3ds_state WHERE created_at IS NULL");
+
+		$deleted = (int) mysqli_affected_rows(db::$con);
+
+		if ($deleted > 0) {
+
+			install_ran(lang(array('string' => 'iyzico: {var:1} payment records without a time were deleted', 'vars' => $deleted)));
+
+		}
+
+	}
+
+	install_modify_column('iyzipay_3ds_state', 'created_at', "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP");
 
 }

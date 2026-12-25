@@ -3754,7 +3754,7 @@ CREATE TABLE `iyzipay_3ds_state` (
   `subtotal_cents` int(11) NOT NULL,
   `discount_cents` int(11) DEFAULT 0,
   `installment_charge_cents` int(11) DEFAULT 0,
-  `created_at` timestamp NULL DEFAULT current_timestamp(),
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `base_total_cents` int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `conversation_id` (`conversation_id`),

@@ -241,6 +241,7 @@ upgrade_earlier_site() {
 	done
 
 	db_run "DELETE FROM page_click_daily WHERE id = 'check'"
+	db_run "DELETE FROM iyzipay_3ds_state WHERE conversation_id = 'check-dated'"
 }
 
 # A backup whose columns have older character sets, restored over the site.

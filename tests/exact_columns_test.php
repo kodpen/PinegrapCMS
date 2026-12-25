@@ -248,3 +248,22 @@ function test_exact_columns_step_reads_the_list_last()
 	pg_assert_true(strpos($step, 'pg_exact_columns() as') !== false);
 	pg_assert_true(strpos($step, 'STRICT_ALL_TABLES') !== false, 'a character that cannot be kept stops the statement');
 }
+
+// iyzipay_3ds_state.created_at has one shape on every site: NOT NULL, the time
+// of the insert, never moved by an update. A row without a time goes first, or
+// the MODIFY would give it one.
+function test_iyzipay_state_time_has_one_shape()
+{
+	$baseline = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/install/baseline.sql');
+	$table = substr($baseline, (int) strpos($baseline, 'CREATE TABLE `iyzipay_3ds_state`'), 1200);
+	pg_assert_true(strpos($table, "`created_at` timestamp NOT NULL DEFAULT current_timestamp(),\n") !== false, 'the baseline has the shape');
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$step = (string) strstr($source, "function upgrade_2026_11_0_iyzipay_state_time()");
+	$guard = strpos($step, "=== 'YES'");
+	$delete = strpos($step, 'DELETE FROM iyzipay_3ds_state WHERE created_at IS NULL');
+	$modify = strpos($step, "install_modify_column('iyzipay_3ds_state', 'created_at', \"TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP\")");
+
+	pg_assert_true(($guard !== false) && ($delete !== false) && ($modify !== false), 'the step is there');
+	pg_assert_true(($guard < $delete) && ($delete < $modify), 'only a column that takes NULL loses rows, before it is changed');
+}

@@ -24,7 +24,8 @@
  * earlier-site writes the shape of every table to <file>, then makes the
  * database one that was installed before the installer kept these columns: each
  * table of the list widened as a whole, one column with a character outside
- * ASCII, and config.version at the version before the newest. updated is run
+ * ASCII, iyzipay_3ds_state.created_at taking NULL, with a row that has none,
+ * and config.version at the version before the newest. updated is run
  * after the upgrade: every table must have the shape of <file> again, but for
  * that one column, whose value and one line in the Site Log must be there.
  * Neither is ever run on a site.
@@ -173,6 +174,13 @@ if ($mode === 'earlier-site') {
 
 	db("REPLACE INTO page_click_daily (id, day, area) VALUES ('check', '2026-01-02', '\xc3\xa9')");
 	db("DELETE FROM log WHERE log_description LIKE '%page_click_daily.area%'");
+
+	// the shape a server with explicit_defaults_for_timestamp gave the column
+	db("ALTER TABLE iyzipay_3ds_state MODIFY created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP");
+	db("DELETE FROM iyzipay_3ds_state WHERE conversation_id LIKE 'check-%'");
+	db("INSERT INTO iyzipay_3ds_state (conversation_id, order_id, subtotal_cents) VALUES ('check-none', 0, 0), ('check-dated', 0, 0)");
+	db("UPDATE iyzipay_3ds_state SET created_at = NULL WHERE conversation_id = 'check-none'");
+	db("UPDATE iyzipay_3ds_state SET created_at = '2026-01-02 03:04:05' WHERE conversation_id = 'check-dated'");
 	db("UPDATE config SET version = '" . e($before) . "'");
 
 	echo "The database is one installed earlier, at $before.\n";
@@ -207,6 +215,17 @@ if ($mode === 'updated') {
 		foreach (array_diff($b, $a) as $line) {
 			$wrong[] = "$table has: " . trim($line);
 		}
+	}
+
+	// the row without a time is gone, the other keeps its time through an update
+	db("UPDATE iyzipay_3ds_state SET payment_id = 'check' WHERE conversation_id = 'check-dated'");
+
+	if ((string) db_value("SELECT GROUP_CONCAT(conversation_id, ' ', created_at) FROM iyzipay_3ds_state WHERE conversation_id LIKE 'check-%'") !== 'check-dated 2026-01-02 03:04:05') {
+		$wrong[] = 'the rows of iyzipay_3ds_state are not as they should be';
+	}
+
+	if ((preg_match('/`created_at` timestamp NOT NULL DEFAULT current_timestamp(\(\))?,?$/mi', $now['iyzipay_3ds_state']) !== 1) || (stripos($now['iyzipay_3ds_state'], 'ON UPDATE') !== false)) {
+		$wrong[] = 'iyzipay_3ds_state.created_at has another shape';
 	}
 
 	if ((string) db_value("SELECT HEX(area) FROM page_click_daily WHERE id = 'check'") !== 'C3A9') {

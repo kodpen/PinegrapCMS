@@ -1,6 +1,6 @@
 ---
 name: exact-columns-catch-up
-description: The update step that gives the columns of pg_exact_columns() their character set and comparison back on a site installed, restored or moved before the installer kept them; what it leaves, timings
+description: The update step that gives the columns of pg_exact_columns() their comparison back on a site installed or restored earlier: what it leaves, timings; iyzipay_3ds_state.created_at NOT NULL
 module: exact_columns
 ---
 
@@ -22,6 +22,10 @@ module: exact_columns
 ## How long does it take?
 - 500,000 rows, database in memory: `page_click_daily` 2.4 s (MariaDB 10.6) and 2.8 s (MySQL 8.4), `user` 9.9 s and 12.6 s, the look 0.2 to 0.3 s. A disk is slower.
 - The step pauses between tables (`install_pass_spent()`); the growing tables are in `install_heavy_tables()`. `visitors` and `log` have no such column.
+
+## What does the step do to `iyzipay_3ds_state.created_at`?
+- `TIMESTAMP DEFAULT CURRENT_TIMESTAMP` takes NULL or not by the server's `explicit_defaults_for_timestamp`, so sites had either shape. Now NOT NULL with that default and no `ON UPDATE`, in `baseline.sql` too; a column that is right is skipped.
+- Rows without a time are deleted before the MODIFY, never given one: `payment_current.php` would take them for a payment of this minute.
 
 ## How is it checked?
 - `tools/check_install.sh` (CI, each server): `earlier-site` widens the tables and sets the version back, the command line upgrades twice, `updated` compares every table's `SHOW CREATE TABLE`.
