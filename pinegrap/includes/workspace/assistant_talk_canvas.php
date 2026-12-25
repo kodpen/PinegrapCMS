@@ -741,9 +741,25 @@ function ws_talk_canvas_drawing_parts($row)
  */
 function ws_talk_canvas_design_parts($row)
 {
+    if (!pg_drawing_3d_offered()) {
+        return array();
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
 
     return ws_canvas_design3d_brief((int) ($row['id'] ?? 0));
+}
+
+/**
+ * Whether words name a 3D drawing itself, in Turkish, English or German: only
+ * then is the reason above told. Pure.
+ *
+ * @param string $words
+ * @return bool
+ */
+function ws_canvas_ai_drawing_named($words)
+{
+    return preg_match('/3[ -]?(?:d|boyut)|(?:uc|üç)[ -]?boyut|three[ -]?dimension|dreidimension|render/iu', (string) $words) === 1;
 }
 
 /**
@@ -756,13 +772,13 @@ function ws_talk_canvas_design_parts($row)
  */
 function ws_talk_canvas_no_drawing($row, $words)
 {
-    if (!in_array(ws_assistant_window_of($row), array('talk', 'canvas', 'channel'), true)) {
+    if (!ws_canvas_ai_drawing_named($words) || !in_array(ws_assistant_window_of($row), array('talk', 'canvas', 'channel'), true)) {
         return array();
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php');
 
-    return ws_canvas_ai_drawing_named($words) ? ws_canvas_ai_drawing_closed_told($words, ws_canvas_ai_drawing_closed()) : array();
+    return ws_canvas_ai_drawing_closed_told($words, ws_canvas_ai_drawing_closed());
 }
 
 /**

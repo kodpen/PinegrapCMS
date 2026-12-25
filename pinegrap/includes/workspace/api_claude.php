@@ -2091,7 +2091,7 @@ function ws_api_claude_canvas($params)
     $talk = ws_api_claude_talk_request($viewer, $params['id'], lang('A design is drawn this way only for a request of a task, of a note or of a talk with an assistant; in a channel, use POST /workspace/channels/{id}/canvases.'), array('talk', 'task', 'note'));
     $row = $talk['row'];
     $call = ws_api_claude_canvas_args($params);
-    $field = array('draw_canvas' => isset($params['chart']) ? 'chart' : 'svg', 'read_canvas' => 'message_id', 'edit_canvas' => 'operations')[$call['name']];
+    $field = array('draw_canvas' => isset($params['chart']) ? 'chart' : (isset($params['drawing']) ? 'drawing' : 'svg'), 'read_canvas' => 'message_id', 'edit_canvas' => 'operations')[$call['name']];
 
     if ($call['name'] !== 'read_canvas') {
         api_dry_run_stop(($call['name'] === 'draw_canvas') ? 'drawn' : 'updated', 'workspace_claude_request', array('id' => (int) $row['id']));

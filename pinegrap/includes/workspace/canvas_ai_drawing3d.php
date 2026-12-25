@@ -117,18 +117,6 @@ function ws_canvas_ai_drawing_used_wait(array $context = array())
 }
 
 /**
- * Whether words name a 3D drawing itself, in Turkish, English or German: only
- * then is the reason above told. Pure.
- *
- * @param string $words
- * @return bool
- */
-function ws_canvas_ai_drawing_named($words)
-{
-    return preg_match('/3[ -]?(?:d|boyut)|(?:uc|üç)[ -]?boyut|three[ -]?dimension|dreidimension|render/iu', (string) $words) === 1;
-}
-
-/**
  * The canvas block's line for a request that names a 3D drawing on a site
  * that cannot make one. Pure.
  *
@@ -212,7 +200,8 @@ function ws_canvas_ai_drawing_run($row, &$state, $name, $args, array $context = 
  * channel (ws_canvas_design3d_place()).
  *
  * @param array  $row     the request
- * @param array  $state   by reference: request (its words), images_asked
+ * @param array  $state   by reference: request (its words), images_asked,
+ *                        tools_loaded
  * @param string $name
  * @param array  $args
  * @param array  $context pg_drawing_3d_call()'s; sees: whether the assistant
@@ -237,6 +226,10 @@ function ws_canvas_ai_drawing_answer($row, &$state, $name, $args, array $context
         if (isset($file['canvas_asked']['error'])) {
             return $file['canvas_asked'];
         }
+
+        // "A cover with a cup" calls for the 3D tools alone: what lays the
+        // draft on a canvas comes with it.
+        $state['tools_loaded'] = array_values(array_unique(array_merge((array) ($state['tools_loaded'] ?? array()), array('canvas', 'drawing3d'))));
     }
 
     $closed = ws_canvas_ai_drawing_closed($context);

@@ -352,6 +352,13 @@ function test_canvas_ai_design3d_place()
 		}) + $context);
 		pg_assert_same('not_canvas', $told['code']);
 
+		// The words that call for a drawing need not call for a canvas: the
+		// tools that lay it there come with the draft, not by load_tools.
+		$state = array();
+		ws_canvas_ai_drawing_answer($row, $state, 'draw_3d', array('as' => 'thing', 'scene' => '{"items":[{"id":"shoe","object":"sneaker"}]}'), $context);
+		pg_assert_same(array('canvas', 'drawing3d'), $state['tools_loaded'] ?? null);
+		pg_assert_contains("array('drawing3d')", pg_test_function_source('ws_canvas_ai_tool_run'));
+
 		$told = ws_canvas_ai_drawing_answer($row, $state, 'read_3d_guide', array('message_id' => 5, 'layer' => $doc['layers'][0]['id']), $context);
 		pg_assert_contains('"price-tag"', $told['scene'] ?? json_encode($told));
 	}, $doc);
