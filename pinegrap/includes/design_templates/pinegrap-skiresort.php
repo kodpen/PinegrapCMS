@@ -246,7 +246,7 @@ foreach ($private_lessons as $l) {
 
 return array(
     'name'        => lang('Ski Resort'),
-    'version'     => '1.2.9',
+    'version'     => '1.2.10',
     // The private lessons and the ski school's hours a first Publish makes
     // for the booking page while Settings › Bookings has no service.
     'booking'     => array(

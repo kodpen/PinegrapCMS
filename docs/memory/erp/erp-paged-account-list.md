@@ -14,6 +14,7 @@ module: erp_account_list
 ## Which figures are of every account?
 - The counts in the Show filter (`pg_erp_account_list_counts()`), whatever the list is narrowed to or searched for. Over their credit limit is counted in SQL (`pg_erp_account_list_over_sql()`, the twin of `erp_credit_state()`'s `over`; change both together).
 - Not ready for e-documents is the provider's own PHP rule, so the active customer cards are walked 2,000 at a time and only ids are kept (12,000 accounts: about 0.06 s). The walk runs when the screen opens, for that filter and for a search; plain scrolling skips it (`pg_erp_account_list_page()`).
+- E-mail address is not the contact's: `erp-account-contact-address.md`.
 
 ## What does the search find?
 - What the row shows, as in the browser before: name, tax number, city, type and side by label, "Over limit" and its sentence, the missing e-document fields, and amounts as written ("1.234,56", "$5.260", the foreign figure). Amounts are built in SQL with `FORMAT()` and the panel's separators.

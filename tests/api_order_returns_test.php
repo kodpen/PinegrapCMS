@@ -159,8 +159,8 @@ function test_api_order_returns_present_a_refunded_return()
 	pg_assert_same('123456', $return['carrier_code']);
 	pg_assert_same('YK9876', $return['tracking_number']);
 	pg_assert_same(array(
-		array('order_item_id' => 9009, 'quantity' => 2, 'fit_quantity' => 1, 'fit_location_id' => 4),
-		array('order_item_id' => 9010, 'quantity' => 1, 'fit_quantity' => null, 'fit_location_id' => null),
+		array('order_item_id' => 9009, 'quantity' => 2, 'fit_quantity' => 1, 'fit_location_id' => 4, 'pieces' => null),
+		array('order_item_id' => 9010, 'quantity' => 1, 'fit_quantity' => null, 'fit_location_id' => null, 'pieces' => null),
 	), $return['items'], 'ids and quantities, and where nobody said what is fit for sale, null');
 	pg_assert_same(array(), $return['stock_moves'], 'a read moves nothing');
 	pg_assert_same('2026-10-23T05:00:00Z', $return['requested_at']);
@@ -386,7 +386,7 @@ function test_api_order_returns_create_route()
 	$items = api_order_returns_test_param($route, 'items');
 
 	pg_assert_same('list', $items['type']);
-	pg_assert_same(array('order_item_id' => 'integer', 'quantity' => 'integer'), $items['of']);
+	pg_assert_same(array('order_item_id' => 'integer', 'quantity' => 'integer', 'pieces' => 'integer[]?'), $items['of']);
 	pg_assert_same(PG_RETURN_MAX_LINES, $items['max_items'], 'as many lines as one return may list');
 	pg_assert_true(!empty($items['required']));
 
@@ -478,4 +478,15 @@ function test_api_order_returns_object_is_registered()
 	$catalogue = api_error_catalogue();
 
 	pg_assert_same(503, $catalogue['service_unavailable'][0], 'the answer before the update is a catalogued code');
+}
+
+// Which pieces of a line come back: taken as given, left out as not said.
+function test_api_order_returns_pieces()
+{
+	$lines = api_order_returns_lines(array(array('order_item_id' => 9009, 'quantity' => 2, 'pieces' => array(3, 1)), array('order_item_id' => 9010, 'quantity' => 1)));
+	pg_assert_same(array(9009 => array(1, 3)), $lines['pieces'], 'only the line that names them');
+
+	foreach (array('1', array(0), array(1, 1), array('x'), array(1.5)) as $wrong) {
+		pg_assert_same(false, api_order_returns_lines(array(array('order_item_id' => 9009, 'quantity' => 1, 'pieces' => $wrong)))['ok'], json_encode($wrong));
+	}
 }

@@ -39,7 +39,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `order-cancel-*`: 15 files; start at `order-cancel-overview.md`.
 - `order-completion-*`: 13 files; start at `order-completion.md`.
 - `order-report-*`: 9 files.
-- `order-returns-*`: 21 files; start at `order-returns.md`.
+- `order-returns-*`: 22 files; start at `order-returns.md`.
 - `order-screen-*`: 11 files; start at `order-screen-overview.md`.
 - `order-view-*`: 6 files.
 - `orders-list-*`: 9 files.
@@ -57,7 +57,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `shop-off-*`: 6 files.
 - `stock-locations-*`: 11 files; start at `stock-locations-overview.md`.
 - `store-credit-*`: 9 files.
-- `supplier-feed-*`: 12 files; start at `supplier-feed.md`.
+- `supplier-feed-*`: 13 files; start at `supplier-feed.md`.
 - `tiktok-shop-*`: 9 files.
 - `variant-set-*`: 9 files.
 - `walk-in-*`: 19 files; start at `walk-in-overview.md`.
