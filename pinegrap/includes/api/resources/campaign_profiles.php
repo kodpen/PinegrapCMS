@@ -462,6 +462,12 @@ function api_campaign_profile_prepare($params, $row) {
 
 	}
 
+	if (($values['schedule_base'] === 'calendar_event_end_time') && !pg_email_campaign_profile_end_base_ready()) {
+
+		api_fail(503, 'service_unavailable', lang('Counting from the end of an event waits for the database update that adds it.'), 'schedule_base');
+
+	}
+
 	if (in_array($values['action'], pg_email_campaign_profile_group_actions(), true) && !pg_email_campaign_profile_group_action_ready()) {
 
 		api_fail(503, 'service_unavailable', lang('The contact group action waits for the database update that adds it.'), 'action');

@@ -4957,6 +4957,7 @@
     "Counter sales are still invoiced at the till and marketplace orders from their screen; the e-document is still made official from the order screen.": "Tezgâh satışları yine kasada, pazaryeri siparişleri kendi ekranlarından faturalanır; e-belge yine sipariş ekranından resmîleştirilir.",
     "Counting": "Sayılıyor",
     "Counting could not be turned on. Try again.": "Sayım açılamadı. Yeniden deneyin.",
+    "Counting from the end of an event waits for the database update that adds it.": "Etkinliğin bitişinden sayma, onu ekleyen veritabanı güncellemesini bekliyor.",
     "Counting is on. The first figures appear here after the next visits to the site's pages.": "Sayım açık. İlk rakamlar, sitenin sayfalarına gelecek ilk ziyaretlerden sonra burada görünür.",
     "Counting…": "Sayılıyor…",
     "Countries": "Ülkeler",

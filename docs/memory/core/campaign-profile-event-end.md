@@ -19,7 +19,7 @@ module: email_campaign_schedule
 
 ## Where are the bases listed?
 - `pg_email_campaign_profile_schedule_bases()` (`includes/fn/email_campaign_schedule.php`), the one list of the form, the import and the API. At most 40 characters; a new one needs no migration step.
-- The column was an ENUM and is VARCHAR(40) since step `upgrade_2026_11_0_campaign_base_text()` ([[decisions-made-schema-96]] has the rule). No earlier step adds a value to it and no code reads its type.
+- The column was an ENUM and is VARCHAR(40) since step `upgrade_2026_11_0_campaign_base_text()` ([[decisions-made-schema-96]] has the rule). No earlier step adds a value to it. While the database is behind the files the panel sends everybody to the upgrade; the API answers and refuses the end with 503 (`pg_email_campaign_profile_end_base_ready()`, `varchar(` is a yes).
 
 ## What becomes a flow?
 - Only length 0, "at the end", with or without a time of day: a Wait until `{{trigger.end_at}}` of `calendar_event.reserved`. "N days after" the start or the end stays a profile, as the Wait box counts back from a date, never on; the report says so.

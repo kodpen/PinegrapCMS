@@ -40,6 +40,37 @@ function pg_email_campaign_profile_schedule_bases()
 }
 
 /**
+ * Whether a schedule_base column of this type stores the event's end: a list
+ * from before 2026.11.0 stores it as '', plain text takes it. Pure.
+ *
+ * @param string $type Type of SHOW COLUMNS
+ * @return bool
+ */
+function pg_email_campaign_profile_end_base_stored($type)
+{
+    return preg_match("/^varchar\\(|'calendar_event_end_time'/i", (string) $type) === 1;
+}
+
+/**
+ * pg_email_campaign_profile_end_base_stored() of this database, read once per
+ * request. The panel sends everybody to the upgrade while the database is
+ * behind; the external API answers, so it asks this.
+ *
+ * @return bool
+ */
+function pg_email_campaign_profile_end_base_ready()
+{
+    static $ready = null;
+
+    if ($ready === null) {
+        $column = db_item("SHOW COLUMNS FROM email_campaign_profiles WHERE Field = 'schedule_base'");
+        $ready = is_array($column) && pg_email_campaign_profile_end_base_stored($column['Type'] ?? '');
+    }
+
+    return $ready;
+}
+
+/**
  * Whether a base is a moment of the calendar event itself. Pure.
  *
  * @param string $base

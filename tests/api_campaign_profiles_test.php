@@ -254,3 +254,14 @@ function test_api_campaign_profile_writes_ask_converted()
 	pg_assert_same(3, substr_count($source, 'api_campaign_profile_converted_fail('), 'update and delete refuse a converted profile (definition and two calls)');
 	pg_assert_contains("'campaign_profile_became_flow'", $source, 'a converted profile answers its own error code');
 }
+
+// The API answers while the database waits for its update; the panel does not.
+function test_api_campaign_profiles_end_base_waits_for_the_update()
+{
+	pg_assert_false(pg_email_campaign_profile_end_base_stored("enum('action','calendar_event_start_time')"), 'the list would store it as an empty text');
+	pg_assert_true(pg_email_campaign_profile_end_base_stored('varchar(40)'), 'plain text takes it');
+	pg_assert_false(pg_email_campaign_profile_end_base_stored(''), 'a column that was not read');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/campaign_profiles.php');
+	pg_assert_contains("(\$values['schedule_base'] === 'calendar_event_end_time') && !pg_email_campaign_profile_end_base_ready()", $source, 'refused before it is written');
+}
