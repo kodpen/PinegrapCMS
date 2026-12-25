@@ -68,7 +68,8 @@ function pg_report_view_chart_kind($level)
  * starts with (year, then month, then day), in the query's order, each
  * named by its levels joined ("2026 October 11"). A report by year alone
  * draws its years; one by year, month and day draws its days, so a single
- * year is not a line of one point. Pure.
+ * year is not a line of one point. A year, month or day between two others
+ * with nothing in it is a point at zero. Pure.
  *
  * @param array    $results the report's first level, each group holding
  *                          its next level in 'results'
@@ -93,24 +94,93 @@ function pg_report_view_time_groups($results, $levels, $name)
 
     $groups = array();
     $names = array();
-    $walk = function ($level_groups, $index, $prefix) use (&$walk, &$groups, &$names, $levels, $depth, $name) {
+    $dates = array();
+    $walk = function ($level_groups, $index, $prefix, $date) use (&$walk, &$groups, &$names, &$dates, $levels, $depth, $name) {
         foreach ((array) $level_groups as $group) {
             $text = trim($prefix . ' ' . call_user_func($name, $group['name'] ?? '', $levels[$index]));
+            $own = array_merge($date, array((string) ($group['name'] ?? '')));
 
             if (($index + 1 < $depth) && !empty($group['results'])) {
-                $walk($group['results'], $index + 1, $text);
+                $walk($group['results'], $index + 1, $text, $own);
             } else {
                 $groups[] = $group;
                 $names[] = $text;
+                $dates[] = implode('-', $own);
             }
         }
     };
 
     if ($depth > 0) {
-        $walk($results, 0, '');
+        $walk($results, 0, '', array());
+
+        if (array_slice($levels, 0, $depth) === array_slice(array('year', 'month', 'day'), 0, $depth)) {
+            list($groups, $names) = pg_report_view_time_filled($groups, $names, $dates, $depth, $name);
+        }
     }
 
     return array($groups, $names, ($depth > 0) ? (string) $levels[$depth - 1] : '');
+}
+
+/**
+ * The points a line gets at most once its empty ones are drawn; a longer one
+ * is left with the groups that hold something.
+ */
+define('PG_REPORT_VIEW_LINE_POINTS', 1100);
+
+/**
+ * A line's groups with the empty years, months or days between them put in:
+ * a shop closed from October to April falls to zero there, not on a straight
+ * line from September to May. Groups out of time order (a report sorted by
+ * its totals) or with a name that is no date stay as they are. Pure.
+ *
+ * @param array    $groups in the query's order, keys 0..n-1
+ * @param array    $names  the same keys
+ * @param string[] $dates  the same keys: "2026", "2026-10" or "2026-10-31"
+ * @param int      $depth  1 years, 2 months, 3 days
+ * @param callable $name   (raw name, level) => the name the table prints
+ * @return array array(groups, names)
+ */
+function pg_report_view_time_filled($groups, $names, $dates, $depth, $name)
+{
+    $units = array(1 => 'year', 2 => 'month', 3 => 'day');
+    $formats = array(1 => 'Y', 2 => 'Y-m', 3 => 'Y-m-d');
+    $filled = array(array(), array());
+    $next = null;
+    $after = function ($date) use ($units, $formats, $depth) {
+        return gmdate($formats[$depth], strtotime($date . substr('-01-01', 0, (3 - $depth) * 3) . ' 12:00 UTC +1 ' . $units[$depth]));
+    };
+
+    foreach ($dates as $key => $date) {
+        if (preg_match('/^\d{4}(-\d{2}){' . ($depth - 1) . '}$/', $date) !== 1) {
+            return array($groups, $names);
+        }
+
+        while (($next !== null) && ($next < $date)) {
+            if (count($filled[0]) >= PG_REPORT_VIEW_LINE_POINTS) {
+                return array($groups, $names);
+            }
+
+            $text = array();
+
+            foreach (explode('-', $next) as $index => $part) {
+                $text[] = call_user_func($name, $part, $units[$index + 1]);
+            }
+
+            $filled[0][] = array('name' => $part, 'count' => 0, 'total' => 0);
+            $filled[1][] = implode(' ', $text);
+            $next = $after($next);
+        }
+
+        if (($next !== null) && ($next !== $date)) {
+            return array($groups, $names);
+        }
+
+        $filled[0][] = $groups[$key];
+        $filled[1][] = $names[$key];
+        $next = $after($date);
+    }
+
+    return $filled;
 }
 
 /**
