@@ -8,6 +8,7 @@ module: widgets_account, membership
 - `get_page.php`, `case 'membership'`, asks `pg_sw_sign_in_url()` as the private and registration cases do, with the classic type `membership entrance`. The designed sign-in page (a page carrying the login widget) gets the page as `send_to`.
 - The classic `membership_entrance.php` stays the answer when the site has no designed sign-in page the visitor can open, and for a classic page while the site has a live classic membership entrance page.
 - A page of a visual design goes to the designed sign-in page even when a classic entrance page is live: every new site has one among its sample pages.
+- Whose sign-in page (`pg_sw_sign_in_url()`, private and registration pages too): one with the login widget in the design of the page asked for; else that design's own classic page of the type (a design moved from classic styles has one); else another design's page with the widget; else the classic screen.
 
 ## Which symptom did it fix?
 - Online Courses, Members' library: the visitor landed on the sample site's classic entrance, with another header and English menu words, while "My courses" (a registration folder) opened the design's own sign-in page.
