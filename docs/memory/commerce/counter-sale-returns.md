@@ -10,7 +10,7 @@ module: returns
 - One piece of three may come back; a piece already in a return is refused, as on every order.
 
 ## Which lines are goods?
-- `pg_return_counter_goods()`: a shippable product, or one deleted since. With shipping switched off the product screen never asks, so every product is goods but a donation, a membership, folder access, a subscription and an event ticket (`pg_return_counter_no_goods_columns()`; SQL twin `pg_return_counter_goods_sql()`). Cash on delivery reads the same rule (`cash-on-delivery.md`).
+- `pg_return_counter_goods()`: a shippable product, or one deleted since. With shipping switched off the product screen never asks, so every product is goods but a donation, a membership, folder access, a subscription and an event ticket (staff return a ticket all the same: `order-returns-without-delivery.md`; `pg_return_counter_no_goods_columns()`; SQL twin `pg_return_counter_goods_sql()`). Cash on delivery reads the same rule (`cash-on-delivery.md`).
 - None left: "Nothing on this counter sale can be returned: …".
 
 ## Which steps does it go through?
@@ -25,7 +25,7 @@ module: returns
 - Stock moves only when the form says where the goods go (`order-returns-goods-into-stock.md`).
 
 ## Who cannot record one?
-- The customer: My Account does not offer it, `order_return.php` is refused. An app: `POST /orders/{id}/returns` still answers 409 `no_shipping_address`; the GET routes list such a return.
+- The customer: My Account does not offer it, `order_return.php` is refused. An app may, for the shop: `order-returns-without-delivery.md`.
 
 Tests: `tests/returns_counter_sale_test.php`.
 
