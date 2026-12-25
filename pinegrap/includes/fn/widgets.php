@@ -10333,7 +10333,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // (ECOMMERCE_DEFAULT_TRACKING_PROVIDER), and failing that from the number's
     // own shape (pg_sw_order_parcels(), pg_shipment_view()).
     $tracking_columns = pg_shipment_rows_ready()
-        ? ', shipping_tracking_numbers.carrier, shipping_tracking_numbers.tracking_url, shipping_tracking_numbers.status, shipping_tracking_numbers.status_at, shipping_tracking_numbers.shipped_at, shipping_tracking_numbers.delivered_at'
+        ? ', shipping_tracking_numbers.carrier, shipping_tracking_numbers.tracking_url, shipping_tracking_numbers.status, shipping_tracking_numbers.status_at, shipping_tracking_numbers.shipped_at, shipping_tracking_numbers.delivered_at, shipping_tracking_numbers.source'
         : '';
 
     $tracking_rows = db_items("SELECT shipping_tracking_numbers.number,
@@ -10383,7 +10383,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         }
     }
     // A step says Shipped or Delivered only when a record backs it: a
-    // numbered parcel or a shipped quantity for Shipped, every parcel's
+    // numbered parcel that left the shop (pg_shipment_left_shop(): a bought
+    // label alone did not) or a shipped quantity for Shipped, every parcel's
     // delivered_at for Delivered (pg_shipment_timeline_steps()). Without one
     // the checkout estimate stays an estimate, even after its day has passed.
     // A multi-recipient order is shipped when the first address goes out and
@@ -10404,12 +10405,14 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         $st_lines[(int)$_sq['ship_to_id']][] = $_sq;
     }
     $st_parcels = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
     foreach ((is_array($tracking_rows) ? $tracking_rows : array()) as $_tr) {
         $st_parcels[(int)$_tr['ship_to_id']][] = array(
             'shipped_at'   => isset($_tr['shipped_at']) ? (int)$_tr['shipped_at'] : 0,
             'delivered_at' => isset($_tr['delivered_at']) ? (int)$_tr['delivered_at'] : 0,
             'status'       => isset($_tr['status']) ? (string)$_tr['status'] : '',
             'status_at'    => isset($_tr['status_at']) ? (int)$_tr['status_at'] : 0,
+            'left'         => pg_shipment_left_shop($_tr),
         );
     }
     $st_addresses = array();

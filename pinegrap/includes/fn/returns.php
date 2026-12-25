@@ -820,10 +820,11 @@ function pg_return_refund_deadline($shipped_date, $received_date)
 
 /**
  * Have the goods of a delivery left the shop? Any of the signs the order
- * screens read says so: a tracking number, a quantity marked shipped, or a
- * ship date that has come.
+ * screens read says so: a parcel that left (pg_shipment_left_shop(): a bought
+ * label alone did not), a quantity marked shipped, or a ship date that has
+ * come.
  *
- * @param bool   $has_tracking     a non-empty tracking number on the delivery
+ * @param bool   $has_tracking     a parcel of the delivery left the shop
  * @param int    $shipped_quantity the delivery's lines' shipped quantities
  * @param string $ship_date        Y-m-d
  * @param string $today            Y-m-d
@@ -1367,6 +1368,8 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
     $sent_at = 0;
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_later.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+    $has_left = (bool) array_filter($rows, 'pg_shipment_left_shop');
     $sale = pg_shipment_later_sale((count($rows) > 1) ? pg_shipment_later_parcels($ship_to_id) : array(), (string) $ship_to['delivery_date']);
 
     foreach ($rows as $row) {
@@ -1420,7 +1423,7 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
             'method_code'   => $method_code,
         ),
         'parcels'    => $parcels,
-        'goods_left' => pg_return_goods_left(!empty($parcels), $shipped_quantity, (string) $ship_to['ship_date'], $today),
+        'goods_left' => pg_return_goods_left($has_left, $shipped_quantity, (string) $ship_to['ship_date'], $today),
         'window'     => $window,
     );
 }
@@ -1723,6 +1726,11 @@ function pg_return_create_check($order_id, $ship_to_id, $quantities, $reason, $n
         $breach = pg_return_rule_breach($state);
 
         if ($breach === 'not_sent') {
+            // A bought label closes the customer's cancel too.
+            if ($state['parcels']) {
+                return $refuse(lang('This delivery has not been sent yet. Please contact the shop.'), 'not_sent');
+            }
+
             return $refuse(lang('This delivery has not been sent yet. The order can be cancelled instead.'), 'not_sent');
         }
 

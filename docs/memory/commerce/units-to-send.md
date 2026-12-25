@@ -24,7 +24,8 @@ module: units_to_send
 - "Mark as shipped", the bulk mark and an API call that names the label's number leave the parcel at `created`; they write the shipped quantity, and that counts (the tracking number file: #19747).
 - A label voided takes its number away: the address waits again. A delivery taken back sets `created`, so a label-only number reads as not moved until the carrier answers again.
 - An address with a label that did not move waits to be picked and packed, but is never offered a second label.
-- The customer's timeline, the cancel gate and `pg_return_goods_left()` keep their own test: any number.
+- The customer reads the same rule: the timeline's Shipped step (`pg_shipment_timeline_steps()`, `left` on each parcel), whether a return may be asked for (`pg_return_delivery_state()`), the ship time apps and guests see (`pg_shipment_rows_told()`).
+- A cancel reads it by order (`pg_order_parcels_left()`): the customer's gate, the stock default.
 
 ## When is it not known?
 - Nothing typed and no number that left on an order older than `PG_PICK_WAITING_DAYS` (90) days: `known` is false and `to_send` 0. A newer one waits: its units are still here. A line sold on pre-order counts from its own day (`order_items.preorder_date`) on an order up to 365 days old (#20527).

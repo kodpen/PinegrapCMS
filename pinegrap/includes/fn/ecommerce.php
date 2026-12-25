@@ -14700,8 +14700,8 @@ function get_protected_shipping_method_filter()
  *                                 explicitly confirmed "void the payment".
  *                                 Pass FALSE to suppress it.
  * @param bool|null $put_stock_back NULL (default) puts back what the sale
- *                                 took unless the order has a tracking
- *                                 number (pg_order_cancel_puts_stock_back());
+ *                                 took unless a parcel of the order left
+ *                                 (pg_order_cancel_puts_stock_back());
  *                                 TRUE / FALSE force it. A marketplace's own
  *                                 cancel passes TRUE.
  * @param bool|null $cancel_subscriptions NULL (default) or TRUE cancels the
@@ -15086,7 +15086,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     // Only what the sale took, once: the guarded status write above lets one
     // request through, and the put-back records the units on the line
     // (stock_returned), which a restore takes again. Without a caller's
-    // choice an order with a tracking number keeps its stock: its goods left.
+    // choice an order with a parcel that left keeps its stock.
     $stock_put_back = 0;
     if (pg_order_cancel_puts_stock_back($put_stock_back, _order_has_shipped($order_id))) {
         // A marketplace's own cancel (no user) keeps its source, so the
@@ -16155,7 +16155,8 @@ function pg_gift_card_expiration_before_cancel($notes, $order_number, $templates
  *
  * The operator's workflow is the source of truth here: an order counts as
  * shipped the moment a TRACKING NUMBER is recorded — not when a ship_date is
- * filled in. ship_tos.ship_date is a *planned* dispatch date that gets set at
+ * filled in — and with a label bought here once its parcel moved or was
+ * marked as shipped (pg_order_parcels_left()). ship_tos.ship_date is a *planned* dispatch date that gets set at
  * order time on many configurations, so gating on it blocked cancellation of
  * orders that had not left the building yet. It is deliberately ignored.
  *
@@ -16171,8 +16172,9 @@ function pg_gift_card_expiration_before_cancel($notes, $order_number, $templates
  * placed, and the customer was told "already shipped" when they tried to
  * cancel it.
  *
- * Only the CUSTOMER-facing cancel path consults this. Admins cancel regardless
- * (see process_order_cancellation()).
+ * What a cancel does with the stock asks this
+ * (pg_order_cancel_puts_stock_back()); it blocks no cancel. What a customer
+ * may cancel is pg_customer_order_cancel_answer().
  *
  * @param  int  $order_id
  * @return bool
@@ -16182,22 +16184,17 @@ function _order_has_shipped($order_id)
     $order_id = (int) $order_id;
     if ($order_id <= 0) return false;
 
-    // Blank rows don't count as shipped.
-    $parcels = (int) db_value(
-        "SELECT COUNT(*) FROM shipping_tracking_numbers
-         WHERE order_id = '" . e($order_id) . "'
-           AND TRIM(number) != ''"
-    );
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
 
-    return $parcels > 0;
+    return pg_order_parcels_left($order_id)['left'] !== array();
 }
 
 /**
  * The query of the unpaid bank transfer sweep (job.php): complete Offline
  * Payment orders not paid, placed before the threshold, without an ERP
  * invoice and, with the column, not put on the customer's account; the
- * oldest first. A shipped order (a parcel with a number, as
- * _order_has_shipped() reads it, or a line marked shipped without one) is
+ * oldest first. A shipped order (a parcel with a number, a bought label's
+ * too, or a line marked shipped without one) is
  * left out here, not after the batch is read: the sweep never cancels one,
  * so fifty of them at the front of the list kept every later order from
  * being cancelled. A cash-on-delivery order (pg_order_is_cod_sql()) is left

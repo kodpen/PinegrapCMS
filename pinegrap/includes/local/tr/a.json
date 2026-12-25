@@ -3830,6 +3830,7 @@
     "A shipping cut-off of this arrival date falls outside these dates. Change the dates on the arrival date screen, where the cut-offs are.": "Bu varış tarihinin bir kargo kesim zamanı bu tarihlerin dışında kalıyor. Kesim zamanlarının bulunduğu varış tarihi ekranında tarihleri değiştirin.",
     "A shipping label for order {var:1} could not be created: {var:2}": "{var:1} numaralı sipariş için kargo etiketi oluşturulamadı: {var:2}",
     "A shipping label of order {var:1} was cancelled: {var:2}": "{var:1} numaralı siparişin kargo etiketi iptal edildi: {var:2}",
+    "A shipping label was bought for this order. Cancel it with the carrier.": "Bu sipariş için bir kargo etiketi satın alındı. Etiketi kargo firmasında iptal edin.",
     "A shipping label was created with {var:1} for order {var:2}: {var:3}": "{var:2} numaralı sipariş için {var:1} ile kargo etiketi oluşturuldu: {var:3}",
     "A shipping method is recorded": "Kargo yöntemi kayıtlı",
     "A shipping method was changed": "Bir kargo yöntemi değiştirildi",

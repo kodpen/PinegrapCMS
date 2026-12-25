@@ -66,6 +66,48 @@ function pg_shipment_left_shop_sql($alias, $ready = null)
 }
 
 /**
+ * An order's numbered parcels by whether they left the shop: on 'left' the
+ * parcels that did, on 'label' those with a bought label that has not moved.
+ * A label on an address with units marked as shipped left: somebody said so.
+ * Pure.
+ *
+ * @param array $parcels rows as pg_shipment_left_shop() takes them, with
+ *                       marked (units of the address marked as shipped)
+ * @return array left, label: lists of the rows
+ */
+function pg_order_parcels_split(array $parcels)
+{
+    $out = array('left' => array(), 'label' => array());
+
+    foreach ($parcels as $parcel) {
+        if (trim((string) ($parcel['number'] ?? '')) === '') {
+            continue;
+        }
+
+        $out[(pg_shipment_left_shop($parcel) || ((int) ($parcel['marked'] ?? 0) > 0)) ? 'left' : 'label'][] = $parcel;
+    }
+
+    return $out;
+}
+
+/**
+ * pg_order_parcels_split() of a stored order.
+ *
+ * @param int $order_id
+ * @return array left, label: lists of ship_to_id, number and what the rule reads
+ */
+function pg_order_parcels_left($order_id)
+{
+    return pg_order_parcels_split((array) db_items(
+        "SELECT parcel.ship_to_id, parcel.number" . (pg_shipment_rows_ready() ? ", parcel.source, parcel.status, parcel.delivered_at" : "") . ",
+            (SELECT COALESCE(SUM(order_items.shipped_quantity), 0) FROM order_items
+                WHERE (order_items.order_id = parcel.order_id) AND (order_items.ship_to_id = parcel.ship_to_id)) AS marked
+        FROM shipping_tracking_numbers AS parcel
+        WHERE (parcel.order_id = '" . (int) $order_id . "') AND (TRIM(parcel.number) != '')
+        ORDER BY parcel.id"));
+}
+
+/**
  * The word the Shipped pill (pg_order_view_address_shipping()) reads for a
  * parcel: its status, or 'label' for one that has not left the shop. Pure.
  *

@@ -9826,7 +9826,7 @@
     "The stock location the goods were taken from no longer exists, so {var:1} unit(s) went back to {var:2}: {var:3}.": "Der Lagerort, aus dem die Ware entnommen wurde, besteht nicht mehr, daher gingen {var:1} Stück an {var:2} zurück: {var:3}.",
     "The stock locations could not all be saved.": "Nicht alle Lagerorte konnten gespeichert werden.",
     "The stock of a bundle follows its products and is not set on it.": "Der Bestand eines Bundles folgt seinen Produkten und wird nicht am Bundle festgelegt.",
-    "The stock of orders with no tracking number is put back.": "Der Lagerbestand von Bestellungen ohne Sendungsnummer wird zurückgebucht.",
+    "The stock of orders whose parcel has not left is put back.": "Der Lagerbestand von Bestellungen, deren Paket noch nicht unterwegs ist, wird zurückgebucht.",
     "The stock of these products stayed above the count (counted / stock now), because other stock locations still hold pieces of them: {var:1}. Correct the stock at those locations.": "Der Lagerbestand dieser Produkte blieb über der Zählung (gezählt / Bestand jetzt), da andere Lagerorte noch Stücke davon enthalten: {var:1}. Korrigieren Sie den Bestand an diesen Orten.",
     "The stock of this product changed after the list was drawn: it is now {var:1}. The count you typed was not saved.": "Der Lagerbestand dieses Produkts hat sich nach dem Zeichnen der Liste geändert: Er ist jetzt {var:1}. Die eingegebene Zählung wurde nicht gespeichert.",
     "The stock of this product changed while the screen was open: it is now {var:1}; the count you typed was not saved.": "Der Bestand dieses Produkts hat sich geändert, während die Ansicht geöffnet war: Er beträgt jetzt {var:1}; die eingegebene Zählung wurde nicht gespeichert.",
