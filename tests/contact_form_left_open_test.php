@@ -20,6 +20,10 @@ if (is_file(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php')) {
 }
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
 
+/**
+ * A contact with every box filled. Its end date is a real one, so what an
+ * empty column puts back is asked with pg_contact_left_open_bare_row().
+ */
 function pg_contact_left_open_row($change = array())
 {
 	return array_merge(array_fill_keys(array_keys(pg_contact_form_opened_kinds()), ''), array(
@@ -214,4 +218,65 @@ function test_the_contact_email_mask_leaves_a_stored_value_that_is_no_address()
 	pg_assert_contains('alias="email"', pg_contact_form_email_mask(null));
 	pg_assert_contains('alias="email"', pg_contact_form_email_mask('ada@example.com'));
 	pg_assert_same('', pg_contact_form_email_mask('ada at example'));
+}
+
+/** Every way "no end date" is sent. */
+function pg_contact_left_open_no_end_dates()
+{
+	return array('empty' => '', 'spaces' => ' ', 'null' => null, '0' => '0', 'number 0' => 0, 'zero date' => '0000-00-00', 'zero date and time' => '0000-00-00 00:00:00');
+}
+
+// Edit Contact and Create Contact ask the refusal; a contact without an end
+// date saves unchanged whatever stands for "none", stored or sent.
+function test_no_end_date_is_no_refusal_in_any_shape()
+{
+	foreach (array('0000-00-00', '', null) as $stored) {
+		$row = pg_contact_left_open_bare_row(array('expiration_date' => $stored));
+
+		foreach (pg_contact_left_open_no_end_dates() as $name => $sent) {
+			$name = var_export($stored, true) . ' stored, ' . $name . ' sent';
+			$post = pg_contact_left_open_sent($row, array('expiration_date' => $sent));
+
+			pg_assert_same(array(), pg_contact_form_refusal_at($post), $name . ', checked as a new contact');
+			pg_assert_true(in_array('expiration_date', pg_contact_form_untouched($post, true), true), $name . ', untouched');
+			pg_assert_same(array(), pg_contact_form_refusal_at(pg_contact_form_keep_unchanged($post, $row, true)), $name . ', put back');
+			pg_assert_same('0000-00-00', pg_contact_form_columns($post, 1)['expiration_date'], $name . ', saved');
+		}
+
+		$post = pg_contact_left_open_sent($row);
+		unset($post['expiration_date']);
+		pg_assert_same(array(), pg_contact_form_refusal_at(pg_contact_form_keep_unchanged($post, $row, true)), 'no box sent');
+	}
+}
+
+// What is put back has to pass the checks on its own, for the row the
+// database gives and not one written as the boxes show it.
+function test_what_is_put_back_passes_the_checks_without_the_untouched_list()
+{
+	$opened = pg_contact_left_open_bare_row(array('expiration_date' => '2027-01-10', 'affiliate_commission_rate' => '8.25'));
+
+	foreach (array('0000-00-00', '2028-01-10') as $end) {
+		$now = pg_contact_left_open_bare_row(array('expiration_date' => $end));
+		pg_assert_same(array(), pg_contact_form_refusal_at(pg_contact_form_keep_unchanged(pg_contact_left_open_sent($opened), $now, true)), $end);
+	}
+}
+
+// The doors that do not ask the refusal have a reader of their own: a file's
+// row is saved without an end date (what is no date is told, never a stop),
+// the Site API writes no end date at all, and a Workspace change reads the
+// zero date as none.
+function test_no_end_date_stops_no_other_door()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_import.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/customers.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
+
+	foreach (pg_contact_left_open_no_end_dates() as $name => $sent) {
+		pg_assert_same('0000-00-00', pg_contact_import_value('expiration_date', $sent, 0, 'End')['value'], 'import, ' . $name);
+		pg_assert_same(array("company = 'Kodpen'"), api_customer_set_clauses(array('company' => 'Kodpen', 'expiration_date' => $sent)), 'Site API, ' . $name);
+	}
+
+	foreach (array('', '0000-00-00') as $sent) {
+		pg_assert_same('0000-00-00', ws_change_date_column(ws_change_value(array('date', 0, 'End', 'expiration_date'), $sent)), 'Workspace, ' . $sent);
+	}
 }

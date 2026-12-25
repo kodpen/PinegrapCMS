@@ -76,6 +76,20 @@ function pg_contact_form_number_posted($post, $name)
 }
 
 /**
+ * The posted membership expiration date, trimmed, '' for every way "no end
+ * date" is sent: an empty or a missing box, 0 or the zero date. Pure.
+ *
+ * @param array $post
+ * @return string
+ */
+function pg_contact_form_expiration_posted($post)
+{
+    $text = trim(pg_contact_form_posted($post, 'expiration_date'));
+
+    return preg_match('/^(0|0000-00-00( 00:00(:00)?)?)$/D', $text) ? '' : $text;
+}
+
+/**
  * The column values both screens save from a posted contact: the text
  * columns, the opt-in status, the expiration date, the tax fields (trimmed),
  * the picture (a file id, 0 when none, or an image URL, '' when none) and the
@@ -137,7 +151,7 @@ function pg_contact_form_refusal_at($post, $untouched = array())
         return array('field' => 'first_name', 'message' => pg_contact_identity_message());
     }
 
-    $expiration = trim(pg_contact_form_posted($post, 'expiration_date'));
+    $expiration = pg_contact_form_expiration_posted($post);
 
     if (($expiration !== '') && (pg_date_input_iso($expiration) === '') && !in_array('expiration_date', $untouched, true)) {
         return array('field' => 'expiration_date', 'message' => lang('The membership expiration date is not valid.'));
@@ -1948,7 +1962,7 @@ function pg_contact_form_compared_values($post, $affiliate_on)
 {
     $values = pg_contact_form_columns($post, 0);
     $values['parasut_contact_id'] = trim(pg_contact_form_posted($post, 'parasut_contact_id'));
-    $expiration = trim(pg_contact_form_posted($post, 'expiration_date'));
+    $expiration = pg_contact_form_expiration_posted($post);
 
     if (pg_date_input_iso($expiration) === '') {
         $values['expiration_date'] = $expiration;
