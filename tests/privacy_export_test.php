@@ -753,3 +753,22 @@ function test_privacy_export_names_the_files()
 	pg_assert_true($named['form_submissions']['truncated'], 'the section says it was cut');
 	pg_assert_contains('return pg_privacy_export_name_files($sections, ', pg_test_function_source('pg_privacy_export_collect'), 'the collector names them');
 }
+
+function test_privacy_export_support_mail_names_its_files()
+{
+    $mails = pg_privacy_export_mail_files(
+        array(array('id' => '7', 'subject' => 'Broken lamp'), array('id' => '8', 'subject' => 'Thanks')),
+        array(
+            array('sender_id' => '7', 'file_id' => '41', 'file_name' => 'Fiş Ğ.jpg'),
+            array('sender_id' => '7', 'file_id' => '42', 'file_name' => 'lamp.jpg'),
+            array('sender_id' => '9', 'file_id' => '43', 'file_name' => 'other.pdf'),
+        )
+    );
+
+    pg_assert_same(array(
+        array('file_id' => 41, 'file_name' => 'Fiş Ğ.jpg'),
+        array('file_id' => 42, 'file_name' => 'lamp.jpg'),
+    ), $mails[0]['files'], 'the files sent with the mail');
+    pg_assert_same(array(), $mails[1]['files'], 'a mail without a file says so');
+    pg_assert_same(array(41, 42), pg_privacy_export_file_ids($mails), 'they are named like any other file');
+}
