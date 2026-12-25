@@ -113,7 +113,7 @@ if (class_exists('ZipArchive')) {
     erp_profit_workbook(array(
         'from' => $shop['from'], 'to' => $shop['to'], 'totals' => erp_profit_finish(erp_profit_blank()), 'months' => array(), 'products' => array(), 'accounts' => array(),
         'orders' => array('included' => false), 'expenses' => array('categories' => array()), 'exchange_rows' => 0, 'rounding_rows' => 0, 'uncosted_lines' => 0, 'zero_cost_lines' => 0,
-        'goods_lost' => array('returns' => array('rows' => 0), 'counts' => array('rows' => 0), 'picks' => array('rows' => 0)),
+        'goods_lost' => array('returns' => array('rows' => 0), 'not_back' => array('rows' => 0), 'counts' => array('rows' => 0), 'picks' => array('rows' => 0)),
     ), $path);
     $zip = new ZipArchive();
     $zip->open($path);

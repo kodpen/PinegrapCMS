@@ -86,7 +86,7 @@ function erp_profit_workbook_test_report()
 		'totals' => erp_profit_finish(array('sales' => 90000, 'order_sales' => 20000, 'returns' => 10000, 'cogs' => 30000, 'cogs_estimated' => 500,
 			'goods_lost' => 6000, 'purchase_costs' => 1000, 'expenses' => 2000, 'given_up' => 300, 'exchange_difference' => -400, 'cash_rounding' => 5) + erp_profit_blank()),
 		'orders' => array('included' => true),
-		'goods_lost' => array('returns' => array('rows' => 1, 'amount' => 1000, 'unfit' => 1000, 'held' => 0), 'counts' => array('rows' => 1, 'amount' => 2000, 'id' => 1), 'picks' => array('rows' => 1, 'amount' => 3000)),
+		'goods_lost' => array('returns' => array('rows' => 1, 'amount' => 1000, 'unfit' => 1000, 'held' => 0), 'not_back' => array('rows' => 0), 'counts' => array('rows' => 1, 'amount' => 2000, 'id' => 1), 'picks' => array('rows' => 1, 'amount' => 3000)),
 		'expenses' => array('categories' => array(array('name' => 'Rent', 'code' => '770', 'cost' => 1500), array('name' => 'Other', 'code' => '', 'cost' => 500))),
 		'exchange_rows' => 1,
 		'rounding_rows' => 1,
