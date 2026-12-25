@@ -3117,6 +3117,7 @@
     "Printed at the foot of the document.": "Belgenin altına yazdırılır.",
     "Printed at the foot of the document. The only part of an issued invoice that may still be changed; the figures and the lines cannot.": "Belgenin altına yazdırılır. Kesilmiş bir faturada değiştirilebilen tek alan budur; rakamlar ve satırlar değiştirilemez.",
     "Printed on invoices for internet sales, which have to name it. For example www.example.com.": "İnternet üzerinden yapılan satışların faturasına yazılır; zorunludur. Örneğin www.ornek.com.",
+    "Printed on the customer's invoices.": "Müşterinin faturalarına yazılır.",
     "Printed proofs spread on a table with a loupe": "Masaya yayılmış basılı provalar ve bir büyüteç",
     "Printed under the barcode on your card.": "Kartınızdaki barkodun altında yazar.",
     "Printing": "Baskı",

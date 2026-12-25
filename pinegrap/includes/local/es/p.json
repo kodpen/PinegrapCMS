@@ -3111,6 +3111,7 @@
     "Printed at the foot of the document.": "Se imprime al pie del documento.",
     "Printed at the foot of the document. The only part of an issued invoice that may still be changed; the figures and the lines cannot.": "Se imprime al pie del documento. Es la única parte de una factura emitida que todavía se puede cambiar; las cifras y las líneas no.",
     "Printed on invoices for internet sales, which have to name it. For example www.example.com.": "Se imprime en las facturas de ventas por internet, que deben indicarla. Por ejemplo, www.example.com.",
+    "Printed on the customer's invoices.": "Figura en las facturas del cliente.",
     "Printed proofs spread on a table with a loupe": "Pruebas impresas extendidas sobre una mesa con una lupa",
     "Printed under the barcode on your card.": "Impreso debajo del código de barras de su tarjeta.",
     "Printing": "Impresión",
