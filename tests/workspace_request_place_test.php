@@ -260,7 +260,7 @@ function ws_api_voice_transcript($message) { return ''; }
 function ws_api_request_files($message) { return $message ? array('file of ' . $message['id']) : array(); }
 function ws_api_claude_request_asker($message) { return array('app_id' => 0); }
 function ws_api_reader($viewer) { return $viewer; }
-function ws_change_kind_read($kind, $scopes) { return true; }
+function ws_task_number($id) { return 'T' . $id; }
 function ws_change_viewer_for_id($id) { return ws_viewer_of($id); }
 function pg_user_id_is_disabled($id) { return (int) db_value("SELECT off FROM user WHERE id = " . (int) $id) > 0; }
 function ws_task_delegation_context($asker, $row) { $task = ws_task($row['task_id']); return ($task && ws_can_see_task($asker, $task)) ? array('task' => $task, 'delegated' => true, 'earlier' => array()) : null; }
