@@ -4572,7 +4572,12 @@ function ws_command_away($viewer, $text)
         return array('type' => 'error', 'error' => $result['error']);
     }
 
-    return array('type' => 'ephemeral', 'html' => h(lang(array('string' => 'Leave written on the plan: {var:1}.', 'vars' => ws_command_event_span($data)))));
+    // Bookings already made on those days, when the writer may see them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/leave_bookings.php');
+    $bookings = ws_leave_bookings_html(ws_leave_bookings_saved((int) $result['event_id'], $viewer));
+
+    return array('type' => 'ephemeral', 'html' => h(lang(array('string' => 'Leave written on the plan: {var:1}.', 'vars' => ws_command_event_span($data))))
+        . (($bookings !== '') ? '<br>' . $bookings : ''));
 }
 
 /**

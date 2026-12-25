@@ -653,29 +653,7 @@ if (!$_POST) {
     if ($order_is_local && ($status != 'incomplete')) {
         $counter_erp = defined('ERP_ENABLED') && ERP_ENABLED && waf_table_has_column('orders', 'erp_invoice_id');
         $counter_invoice_id = $counter_erp ? (int) ($head_order['erp_invoice_id'] ?? 0) : 0;
-        $counter_receipts = array();
-
-        // A receipt cancelled in the ERP (its reversal row) took nothing.
-        if ($counter_invoice_id > 0) {
-            $counter_receipts = (array) db_items("SELECT c.id, c.payment_method AS method, s.amount, ca.name AS till
-                FROM erp_settlements s
-                INNER JOIN erp_account_transactions t ON (t.id = s.account_txn_id) AND (t.doc_type = 'collection')
-                INNER JOIN erp_cash_transactions c ON c.id = t.doc_id
-                LEFT JOIN erp_cash_accounts ca ON ca.id = c.cash_account_id
-                WHERE (s.invoice_id = '" . $counter_invoice_id . "')
-                    AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE (r.doc_type = 'cancel') AND (r.doc_id = c.id))
-                ORDER BY c.id");
-        }
-
-        // Cash rounded to a coin: the rows name the cash, the difference has
-        // its own and counts as paid.
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_rounding.php');
-        $counter_rounded = pg_cash_rounding_of(array_column($counter_receipts, 'id'));
-        $counter_rounding = array_sum(array_column($counter_rounded, 'amount'));
-
-        foreach ($counter_receipts as $key => $counter_receipt) {
-            $counter_receipts[$key]['amount'] -= min(0, $counter_rounded[(int) $counter_receipt['id']]['amount'] ?? 0);
-        }
+        list($counter_receipts, $counter_rounding) = pg_order_view_counter_receipts($counter_invoice_id);
 
         $counter_payment = pg_order_view_counter_payment(array(
             'erp' => $counter_erp,

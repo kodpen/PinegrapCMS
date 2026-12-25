@@ -98,6 +98,14 @@ function api_local_sale_line_products($lines) {
 // to another base currency, is no fault of the call: 503, to be tried again.
 function api_local_sale_refusal($result, $line_products, $method) {
 
+	// What stays owed would pass the account's credit limit, as a typed
+	// invoice is refused (422 credit_limit).
+	if (($result['code'] ?? '') === 'credit_limit') {
+
+		return array('status' => 422, 'code' => 'credit_limit', 'field' => 'payment_method', 'message' => (string)$result['message']);
+
+	}
+
 	if (!empty($result['line_errors'])) {
 
 		$line_id = (int)key($result['line_errors']);
@@ -177,6 +185,22 @@ function api_local_sale_priced_rows($rows, $terms) {
 
 }
 
+// The account a sale is billed to as the answer names it: null for none, and
+// for a key that may not read accounts, which learns only existing_account.
+function api_local_sale_account($account_id, $may_read) {
+
+	if (!$may_read || ((int)$account_id <= 0) || !local_sale_erp_on()) {
+
+		return null;
+
+	}
+
+	$account = db_item("SELECT id, title, payment_days FROM erp_accounts WHERE id = '" . (int)$account_id . "' LIMIT 1");
+
+	return is_array($account) ? array('id' => (int)$account['id'], 'title' => (string)$account['title'], 'payment_days' => (int)$account['payment_days']) : null;
+
+}
+
 function api_orders_create($params) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/local_order.php');
@@ -251,9 +275,25 @@ function api_orders_create($params) {
 
 	}
 
+	// Not to the account that already holds the contact's tax number: the
+	// till's "Open a separate account", for who may open accounts.
+	$separate = !empty($params['separate_account']);
+
+	if ($separate) {
+
+		if ($contact_id <= 0) {
+
+			api_fail_validation(lang('separate_account goes with contact_id, and only with it.'), 'separate_account');
+
+		}
+
+		api_require_scope('erp:write');
+
+	}
+
 	if (($contact_id > 0) || ($account_id > 0)) {
 
-		$customer = pg_local_order_customer($contact_id, $account_id);
+		$customer = pg_local_order_customer($contact_id, $account_id, $separate);
 
 		if ($customer === null) {
 
@@ -315,6 +355,8 @@ function api_orders_create($params) {
 
 	}
 
+	$reads_accounts = api_has_scope(api_current_scopes(), 'erp:read');
+
 	// The completion prices the written lines again, for the same account.
 	$input = array(
 		'pay_method'       => $method,
@@ -322,7 +364,11 @@ function api_orders_create($params) {
 		'received'         => isset($params['received']) ? (int)$params['received'] : 0,
 		'pay_parts'        => $parts['parts'],
 		'price_account_id' => $price_account_id,
-		'tax_exempt'       => $tax_exempt
+		'tax_exempt'       => $tax_exempt,
+		// A warning is answered with the sale; the rehearsal says it first.
+		'billing_account_id' => ($customer === null) ? 0 : (int)$customer['account_id'],
+		'credit_seen'      => true,
+		'credit_figures'   => $reads_accounts
 	);
 
 	$lines = pg_local_order_lines($rows, pg_local_order_tax_exempt(($customer === null) ? 0 : (int)$customer['contact_id'], $tax_exempt));
@@ -335,6 +381,7 @@ function api_orders_create($params) {
 	}
 
 	$totals = local_sale_totals($lines);
+	$existing = ($customer !== null) && ($customer['match_id'] > 0) && !$customer['separate'];
 
 	api_dry_run_stop('created', 'order', array(
 		'lines'    => count($lines),
@@ -342,7 +389,10 @@ function api_orders_create($params) {
 		'total'    => api_money($totals['gross']),
 		'cash_to_take' => ($method === 'cash') ? api_money(pg_cash_rounding($totals['gross'])) : null,
 		'customer' => ($customer === null) ? null : $customer['label'],
-		'invoice'  => local_sale_erp_on()
+		'account'  => api_local_sale_account(($customer === null) ? 0 : $customer['account_id'], $reads_accounts),
+		'existing_account' => $existing,
+		'invoice'  => local_sale_erp_on(),
+		'warnings' => ($checked['credit'] === '') ? array() : array($checked['credit'])
 	));
 
 	// 5. Written, then completed. A completion refused on the way (the stock
@@ -370,6 +420,17 @@ function api_orders_create($params) {
 	}
 
 	$result = $done['result'];
+
+	if ($checked['credit'] !== '') {
+
+		$result['warnings'][] = $checked['credit'];
+
+	}
+
+	$result['account'] = $reads_accounts && local_sale_erp_on()
+		? api_local_sale_account((int)db_value("SELECT erp_account_id FROM orders WHERE id = '" . (int)$order_id . "' LIMIT 1"), true)
+		: null;
+	$result['existing_account'] = $existing;
 
 	log_activity(lang(array(
 		'string' => 'Order ({var:1}) was created through the API by the application {var:2} (key {var:3}).',
@@ -407,6 +468,8 @@ function api_local_sale_present($result, $order) {
 		'cash_to_take' => isset($result['cash']) ? api_money($result['cash']) : null,
 		'invoice'  => empty($result['invoice']) ? null : array('id' => (int)$result['invoice']['id'], 'number' => (string)$result['invoice']['number']),
 		'receipts' => $receipts,
+		'account'  => $result['account'] ?? null,
+		'existing_account' => !empty($result['existing_account']),
 		'warnings' => array_values($result['warnings'])
 	);
 
@@ -420,6 +483,8 @@ function api_local_sale_schema() {
 		'cash_to_take' => 'integer?',
 		'invoice'  => 'LocalSaleInvoice?',
 		'receipts' => 'LocalSaleReceipt[]',
+		'account'  => 'LocalSaleAccount?',
+		'existing_account' => 'boolean',
 		'warnings' => 'string[]'
 	);
 
@@ -430,6 +495,16 @@ function api_local_sale_invoice_schema() {
 	return array(
 		'id'     => 'integer',
 		'number' => 'string'
+	);
+
+}
+
+function api_local_sale_account_schema() {
+
+	return array(
+		'id'     => 'integer',
+		'title'  => 'string',
+		'payment_days' => 'integer'
 	);
 
 }

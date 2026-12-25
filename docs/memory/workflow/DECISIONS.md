@@ -777,6 +777,24 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-340.md: What does a form saved for later do when its sender finishes it? (architect, 2026-12-25, after #20181)
 - decisions-made-product-340.md: How long does an account a form opened stay signed in? (architect, 2026-12-25)
 - decisions-made-product-340.md: Who may press a card an assistant left on a task? (architect, 2026-12-25)
+- decisions-made-product-341.md: Who gets a scheduled campaign sent to a group that rules fill? (owner, 2026-12-25, agent channel poll 488, message 7691)
+- decisions-made-product-341.md: How does the online withdrawal function of EU law come? (owner, 2026-12-25, poll 489, message 7704)
+- decisions-made-product-341.md: Do exchanges and orders sent again come? (owner, 2026-12-25, poll 490, message 7705)
+- decisions-made-product-341.md: Is a counter sale past the customer's credit limit stopped? (owner, 2026-12-25, poll 491, message 7719)
+- decisions-made-product-341.md: Does an order line get a proof flow? (owner, 2026-12-25, poll 493)
+- decisions-made-product-342.md: Which ERP account is a counter sale to a firm's second person billed to? (architect, 2026-12-25)
+- decisions-made-product-342.md: Does a buyer in a tax zone of 0 % pay tax on shipping? (architect, 2026-12-25)
+- decisions-made-product-342.md: Which states does a site get? (architect, 2026-12-25)
+- decisions-made-product-342.md: What does "Order again" bring along? (architect, 2026-12-25)
+- decisions-made-product-342.md: What do a file box and a customer's file tell? (architect, 2026-12-25)
+- decisions-made-product-342.md: Does an ERP account follow its contact's new e-mail address? (architect, 2026-12-25)
+- decisions-made-product-342.md: What becomes of a new shop's "Order Shipped" e-mail? (architect, 2026-12-25)
+- decisions-made-product-343.md: Whose orders does an offer count for a guest? (architect, 2026-12-25)
+- decisions-made-product-343.md: What does Edit User say when somebody else's account gets another e-mail address? (architect, 2026-12-25)
+- decisions-made-product-343.md: Who may copy, pack or find a file? (architect, 2026-12-25)
+- decisions-made-product-343.md: Which records does a form's reference field offer a visitor? (architect, 2026-12-25)
+- decisions-made-product-343.md: When is an address or number marked as once shared? (architect, 2026-12-25)
+- decisions-made-product-343.md: What holds for an application's doors? (architect, 2026-12-25)
 - decisions-made-product-35.md: How are templates and designs pictured? (#7258, #7409, #7412, #7419)
 - decisions-made-product-35.md: What does the installer's design step show? (#7409)
 - decisions-made-product-35.md: How does an ACP platform authenticate? (#7455)
@@ -1039,6 +1057,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-106.md: What is an artifact? (architect, 2026-12-24)
 - decisions-made-schema-107.md: Does an order keep the buyer's tax number itself? (owner, 2026-12-24, agent channel poll 484, message 7592)
 - decisions-made-schema-107.md: Does a set ask the product forms of its parts? (owner, 2026-12-24, agent channel poll 486, message 7616)
+- decisions-made-schema-108.md: How is a withdrawal statement stored? (owner, 2026-12-25, agent channel poll 492, message 7726)
+- decisions-made-schema-108.md: Does a form record keep the order line that made it? (owner, 2026-12-25, poll 494)
+- decisions-made-schema-108.md: Can a receipt be marked as a deposit? (owner, 2026-12-25, poll 495)
+- decisions-made-schema-109.md: Which columns does an exchange keep? (owner, 2026-12-25, agent channel poll 496, message 7747)
+- decisions-made-schema-109.md: How are an order line's proofs stored? (owner, 2026-12-25, poll 497, message 7748)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -1751,6 +1774,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/product-picture-fetched.md: What happens to a product picture given as an address on another site, by Import Products or the Site API? The general job fetches it into Files: waiting list, place, tries, failures
 - commerce/product-review-locked.md: A verified buyer's review keeps its own stars and words (architect 2026-12-13, #15330): Edit Comment draws them as text, no panel save or API update writes them
 - commerce/product-reviews-hunt.md: Bug hunt of product reviews (2026-12-13): four faults fixed (moderation stars, the assistant's reply, #15330 locked words, #15331 API reviews), what read clean, what was left
+- commerce/product-shown-in.md: A product on sale in no product group: "Shown in" on Create Product, the sentence and its button after a save and on the product's screen, the view "On sale, in no group", the assistants' card
 - commerce/product-tax-rate.md: How product tax_rate and tax_zones combine, NULL vs 0.000 semantics, line-total tax in order_items.tax_total, deprecated order_items.tax, PayPal Express tax field.
 - commerce/products-file-round-trip.md: Products file round trip: fixed headings win over custom field labels (#13964); a workbook cell over 32,767 characters is cut with a mark the import refuses (#13965)
 - commerce/referral-busy-retry.md: A referral reward whose referrer's lock was busy at completion: kept in config_text referral_pending and tried again by the general job; limits and why only busy orders
@@ -1815,6 +1839,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/walk-in-queue-store.md: Walk-in queue tables waiting_places, waiting_desks, waiting_tickets (11.0.266, WQ1b): what each holds, states, the keep-period clear, erase, export, inventory, contact merge
 - commerce/wholesale.md: Wholesale selling (J1 to J11, built 2026.11.0): offers for a contact group, quantity prices on a product page, an ERP account using another's prices, a minimum order; no table, no Wholesale switch
 - commerce/zone-whole-country.md: A zone listing a country and none of its states covers the whole country (owner, poll 29); a state delete or move drops the country instead of widening (#13535)
+- core/account-email-changed-by-staff.md: Edit User gives somebody else's account another e-mail: the save's notice names its other sign-in methods and offers to remove them; nothing goes by itself; the API answers a warning
 - core/account-email-proven-reset-link.md: The Forgot password link's first proof of a member account's address (user_email_verified_at 0) removes its passkeys, second step and provider links, and says so once on the Set Password screen
 - core/account-email-proven.md: user.user_email_verified_at (11.0.324, #15457): when an account's e-mail address was proven (0 not, 1 counted at the upgrade, a time) and what a provider sign-in tie does with it
 - core/address-shared-once.md: An address an erasure has once found shared stays shared for the personal data requests after it - the mark on the erasure's audit line, who reads it, how long it lasts
@@ -1844,6 +1869,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/content-translation-named-rows.md: Bookable services, shipping methods and mailing lists in the site translation: their groups on the Translations screen, which rows enter, where they are drawn, which saves open a job
 - core/content-translation-record-save-jobs.md: Translate on save for form records: who opens a translation job by saving a record (never a visitor), the records scope, and the save paths that are not hooked
 - core/email-address-one-spelling.md: An e-mail address with a domain in letters that are not Latin (info@例え.jp) is accepted and stored in its xn-- form: the one function of every save, lookup and comparison, what it refuses, the doors
+- core/email-campaign-pick-at-send.md: A campaign to a contact group filled by rules picks that group's people when the send starts, not when the campaign is made; hand-kept groups and typed addresses stay as picked
 - core/email-preferences-list-tick.md: E-mail Preferences: a list ticked switches the campaign opt-in on, the first box cleared stops every list; the deciding function, the preferences_drawn field, the doors
 - core/erased-member-topic-stays.md: Erasing a member keeps the submission other people answered on a public page: when it stays, what is replaced, which copies go, the screens' numbers, the retention rule (#19361)
 - core/form-double-opt-in.md: Double opt-in for custom forms that add to a contact group (11.0.27): the switch, the signed stateless link, confirm_subscription.php, consent_log pending/granted, contacts.opt_in switched on
@@ -1864,6 +1890,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/passkey-passwordless.md: Sign-in with a passkey alone (PR #1882): the switch config.passkey_signin (11.0.41, default off), the button among the sign-in buttons, passkey.php options, the answer handled by index.php
 - core/passkey-sessions.md: Sessions opened with a passkey (PR #2250): auth_tokens.passkey_id (11.0.46), the sign-in mark, the session row on the account page, removing a passkey ends its sessions
 - core/passkey-without-totp.md: An account without TOTP (PR #2226): the e-mailed code (passkey.php email_code) and its purposes, recovery codes from the first passkey and new ones later, removing the last one
+- core/pdf-letters-not-drawn.md: Chinese, Japanese, Korean and Thai letters are empty boxes in an ERP PDF: the shop is told before it sends or downloads one, by part, with the browser's Print beside it; no font is shipped
 - core/personal-data-request-one-person.md: The rule that a personal data request answered for one person never hands out or erases another person's records, and the "Who is meant?" ticks that keep it
 - core/php-regions-eval-and-content.md: get_page_content.php evaluates the assembled page when PHP_REGIONS is on; who may write PHP, where content-level markup is defused with pg_defuse_php_tags(), and the site importer's fetch rules.
 - core/picture-text-animation-parts.md: A translated animation or video (owner 2026-12-09, #14677 to #14726): which file holds each part, the panel's and the server's, and which PR each step id PA1 to PA6 and PS1 to PS6 names
@@ -1883,6 +1910,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/privacy-request-holds-erasure.md: An open privacy request holds a person's erasure (owner, poll 28): status request of pg_privacy_erase(), the erase screen's links, Erase and send, the passive contacts skip; unproven requests deleted
 - core/privacy-requests.md: The Privacy centre's request box (P11, KV4): the privacy_requests table, the 30 days from received_at, the 7-day sweep, the reminders, the Requests view, its drawer
 - core/privacy-rule-site-chats.md: The Privacy centre's "Site chats" rule (off, 60 days) that replaced Chat's unread Chat Retention Period; what it picks and deletes, why the update deletes nothing
+- core/record-import-erasure.md: An erasure of a person's data reaches the files an import of corrected records keeps (data/record_imports): by record id, previews end, restore files keep working for everybody else
 - core/right-to-left-texts-and-icons.md: pg_rtl.css of a page read from right to left: the software's English texts take the direction of their first letter, sideways icons are mirrored, pg-no-flip-rtl keeps one; canvas, preview, e-mail
 - core/sign-in-one-message.md: The sign-in screens give one message for an unknown name and a wrong password, and an unknown name costs the same password_verify() (pg_login_refused_message(), pg_password_dummy_verify())
 - core/software-languages.md: The panel's languages: pg_software_languages() (the shipped list cut to wording on disk), the 17 codes config.software_language's ENUM holds, its readers, the 'tr' tests kept.
@@ -2589,7 +2617,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/picker-overview.md: The one picker for a file or a page as a whole: what it is, the decisions that bind it, its two faces and bridges, which file holds each part, what stays outside it, how a new kind is added
 - ui/picker-pages.md: Pages in the picker dialog (kind page, PK4): rows with address and type, the page type chips, archived and binned marks that cannot be chosen, a caller's own entries (extra)
 - ui/product-ease-second-round.md: Product screen, second ease round ES6 (#15211): Barcode panel title, Details folded, quantity choices apart, send_to_page kept, what was not verified
-- ui/product-list-no-zone.md: Products list: the No zone pill on a shippable product with no allowed zone, the view "Shippable Without a Zone", the one sentence of a store with no shipping zone at all
+- ui/product-list-no-zone.md: Products list: the No zone pill on a shippable product whose allowed zones match no address, the view "Shippable Without a Zone", the one sentence of a store with no shipping zone that has a country
 - ui/product-quantity-groups.md: Product screen: the Product Form's and the Submit Form/Add Comment quantity choices, two settings each in its own group (ES6)
 - ui/record-import-engine.md: Correcting existing submitted forms and collection records from a second file (includes/fn/record_import.php): preview, write in parts, restore file, what each function takes and gives
 - ui/region-name-characters.md: A common, designer or dynamic region name may not hold "<": pg_region_name_refusal() refuses a new or changed one, a stored one still saves; page styles keep their names (#14009)

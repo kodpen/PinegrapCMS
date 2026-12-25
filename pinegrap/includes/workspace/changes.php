@@ -5580,6 +5580,14 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
     $notice = (string) ($done['notice'] ?? '');
     $warnings = ($notice !== '') ? explode("\n", $notice) : array();
 
+    // The bookings a leave falls on are told to who applied it alone
+    // (ws_ai_pk_plan_bookings()).
+    $bookings = $done['bookings'] ?? null;
+
+    if ($bookings !== null) {
+        $warnings[] = $bookings['text'];
+    }
+
     // So is what a task's change altered (task_whole.php).
     if (!empty($done['undo']) && (($by_kind !== '') || in_array($type, ws_ai_tw_undone(), true))) {
         $change['snapshot'] = json_encode(array('task_undo' => $done['undo']), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -5602,7 +5610,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
         ws_change_told_job($change);
         ws_change_new_decided('change:' . (int) $change['id'], 0);
 
-        return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => 0, 'warnings' => $warnings);
+        return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => 0, 'warnings' => $warnings, 'bookings' => $bookings);
     }
 
     $label = (($types[$type]['tag'] === '') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, $record_id) : '';
@@ -5663,7 +5671,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
     ws_change_told_job($change);
     ws_change_new_decided('change:' . (int) $change['id'], (int) $change['message_id']);
 
-    return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => $decision_id, 'warnings' => $warnings);
+    return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => $decision_id, 'warnings' => $warnings, 'bookings' => $bookings);
 }
 
 /**

@@ -871,6 +871,8 @@ function erp_api_accounts_reconciliation($params)
         api_fail(503, 'service_unavailable', lang('The PDF library is not installed.'));
     }
 
+    erp_pdf_letters_api_warn('reconciliation', $account_id, lang('Reconciliation Letter'), $options);
+
     api_ok(erp_api_document_present(erp_reconciliation_file_name($account_id, $options['as_of']) . '.pdf', 'application/pdf', $pdf));
 }
 
@@ -1311,6 +1313,8 @@ function erp_api_invoices_document($params)
     if (trim($file_name, '_') === '') {
         $file_name = 'invoice_' . (int) $row['id'];
     }
+
+    erp_pdf_letters_api_warn('invoice', (int) $row['id'], (string) $row['full_number']);
 
     api_ok(erp_api_document_present($file_name . '.pdf', 'application/pdf', $pdf));
 }
@@ -1965,6 +1969,8 @@ function erp_api_waybills_document($params)
     if (trim($file_name, '_') === '') {
         $file_name = 'waybill_' . (int) $row['id'];
     }
+
+    erp_pdf_letters_api_warn('waybill', (int) $row['id'], (string) $row['full_number']);
 
     api_ok(erp_api_document_present($file_name . '.pdf', 'application/pdf', $pdf));
 }

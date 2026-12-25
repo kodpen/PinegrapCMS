@@ -40,6 +40,20 @@ function erp_cash_payment_methods()
 }
 
 /**
+ * The payment method money usually takes into a till of this kind, the other
+ * way round of the counter sale's choice (tillKinds in add_order.js). Pure.
+ *
+ * @param mixed $kind erp_cash_accounts.kind
+ * @return string one of erp_cash_payment_methods()
+ */
+function erp_till_usual_method($kind)
+{
+    $methods = array('pos' => 'card', 'credit_card' => 'card', 'bank' => 'transfer');
+
+    return $methods[(string) $kind] ?? 'cash';
+}
+
+/**
  * The line under a till picker that offers too few tills for its save: it says
  * what is missing and links to Open a Till. Tills are only opened by hand
  * (add_erp_till.php), so a fresh ERP has none, and the save's refusal ("Choose

@@ -2110,6 +2110,8 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
         return $result;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_upload_folder.php');
+
     $valid_types    = pg_cf_field_types();
     $valid_rss      = pg_cf_rss_fields();
     $valid_contact  = pg_cf_contact_fields();
@@ -2223,15 +2225,10 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
                 pg_coll_field_reference($kind, isset($f['reference_page_id']) ? $f['reference_page_id'] : 0));
         }
 
-        // A folder the operator cannot edit is not a folder they may upload
-        // into - the same check add_field.php makes.
+        // The folder the field already has stays, whoever saves: only a new
+        // one asks for the right to edit it, as on edit_field.php.
         if ($has_upload_col) {
-            $folder = (int)(isset($f['upload_folder']) ? $f['upload_folder'] : 0);
-            if ($folder > 0 && (!db_value("SELECT COUNT(*) FROM folder WHERE folder_id = '$folder'")
-                                || (function_exists('check_edit_access') && !check_edit_access($folder)))) {
-                $folder = 0;
-            }
-            $set['upload_folder_id'] = $folder;
+            $set['upload_folder_id'] = pg_form_upload_folder_for_save($id, isset($f['upload_folder']) ? $f['upload_folder'] : null, $label);
         }
 
         if ($id > 0) {
@@ -3631,7 +3628,9 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
  * The choices a reference, product or page field's control offers
  * (pg_coll_kind_options()), or null when its choices stay the drawn ones:
  * the field has none of those kinds, or the form a reference points into
- * is gone. The row's reference_options, when given, stand for that read.
+ * is gone. A reference offers the records the site shows the visitor
+ * (pg_reference_visitor_options()). The row's reference_options, when given,
+ * stand for that read.
  *
  * @param array $row form_fields row (pg_cf_field_map())
  * @return array|null value => label
@@ -3641,6 +3640,7 @@ function pg_cf_reference_choices_for($row)
     $kind = pg_coll_field_kind(isset($row['collection_kind']) ? $row['collection_kind'] : '', isset($row['type']) ? (string)$row['type'] : '');
     $field = array('kind' => $kind, 'reference_page_id' => isset($row['reference_page_id']) ? (int)$row['reference_page_id'] : 0);
     if (isset($row['reference_options']) && is_array($row['reference_options'])) $field['options'] = $row['reference_options'];
+    elseif ($kind === 'reference' && $field['reference_page_id'] > 0) $field['options'] = pg_reference_visitor_options($field['reference_page_id']);
     return pg_coll_kind_options($field);
 }
 
@@ -5181,9 +5181,9 @@ function _pg_cf_rules_with($rules, $with)
     return $rules;
 }
 
-// The `_cf` record a control carries, with every key present. `wysiwyg` and
-// `translate` are three-state: null when the control does not say (the field
-// row keeps the flag it has), otherwise true or false. `url_param` is kept as
+// The `_cf` record a control carries, with every key present. `wysiwyg`,
+// `translate` and `upload_folder_id` are null when the control does not say
+// (the field row keeps what it has). `url_param` is kept as
 // written; pg_sw_url_param_name() decides where it is used.
 function _pg_cf_node_record($node)
 {
@@ -5196,7 +5196,7 @@ function _pg_cf_node_record($node)
         'contact_field'      => isset($cf['contact_field']) ? (string)$cf['contact_field'] : '',
         'office_use_only'    => !empty($cf['office_use_only']),
         'validation_message' => isset($cf['validation_message']) ? trim((string)$cf['validation_message']) : '',
-        'upload_folder_id'   => (int)(isset($cf['upload_folder_id']) ? $cf['upload_folder_id'] : 0),
+        'upload_folder_id'   => isset($cf['upload_folder_id']) ? (int)$cf['upload_folder_id'] : null,
         'quiz_question'      => !empty($cf['quiz_question']),
         'quiz_answer'        => isset($cf['quiz_answer']) ? (string)$cf['quiz_answer'] : '',
         'wysiwyg'            => array_key_exists('wysiwyg', $cf) ? !empty($cf['wysiwyg']) : null,

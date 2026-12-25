@@ -23871,8 +23871,14 @@
                                 dismiss.disabled = true;
                             }
 
-                            api('ws_ai_change_apply', { change_id: change.id }).then(function () {
-                                toast(t(change.agent ? 'mcp_agent_sent' : 'change_done'), 'success');
+                            api('ws_ai_change_apply', { change_id: change.id }).then(function (answer) {
+                                // A leave over bookings already made says so.
+                                if (answer && answer.bookings) {
+                                    planItemSaved(answer);
+                                } else {
+                                    toast(t(change.agent ? 'mcp_agent_sent' : 'change_done'), 'success');
+                                }
+
                                 self.sync();
                             }).catch(function (error) {
                                 fail(error);

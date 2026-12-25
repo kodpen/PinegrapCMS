@@ -152,3 +152,13 @@ function test_country_words_return_form_names_no_coin()
 {
 	pg_assert_same(false, stripos((string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_return.php'), 'kurus.'));
 }
+
+// The e-mails' footer names address and number in one line.
+function test_country_words_template_footer_number()
+{
+	pg_assert_same('Unit 4, Canal Street · +49 555 000 00 00',
+		pg_design_template_country_words('Unit 4, Canal Street · +90 555 000 00 00', 'VAT', 'VAT', '49'));
+	pg_assert_same('Unit 4 · call +90 555 000 00 00',
+		pg_design_template_country_words('Unit 4 · call +90 555 000 00 00', 'VAT', 'VAT', '49'), 'a number in a sentence');
+	pg_assert_same('Unit 4 · 10:00', pg_design_template_country_words('Unit 4 · 10:00', 'VAT', 'VAT', '49'), 'no number');
+}

@@ -5626,6 +5626,17 @@ textarea.pg-fit-text {
   margin-bottom: 0px;
   padding-bottom: 0px;
 }
+
+/* A message with a button of its own: the form ends the message's paragraph,
+   so no line is drawn between the two and the rest of the paragraph, empty,
+   takes no room. */
+.alert p.warning:has(+ form) {
+  border-bottom-color: transparent;
+  margin-bottom: 0;
+}
+.alert form + p:empty {
+  display: none;
+}
 #product_group_tree {
   min-height: 200px;
   overflow-x: auto;
