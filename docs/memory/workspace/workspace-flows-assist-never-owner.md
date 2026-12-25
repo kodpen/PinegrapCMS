@@ -13,6 +13,7 @@ description: Whose record a change counts for in "Do not touch" of the assistant
 - That one says under which item a job keeps a change and counts it. A page's draft and its publication stay two entries there.
 
 ## What watches it?
-- `tests/workspace_assist_never_owner_test.php` walks the kinds the box's areas name, on a site with every module (`tests/helpers/change_kinds_all.php`): a kind added to an area has no owner there until somebody writes it. A kind no area names is read only for a job.
+- `tests/workspace_assist_never_owner_test.php`. Its main test sends every kind and action of the register, on a site with every module (`tests/helpers/change_kinds_all.php`), through a whole job: the proposal by each door (the models' tool, the outside assistants' route, an MCP agent's answer), the gate and the applying, its record on no list and then listed. The comparing function's test alone is not enough.
+- A kind added to an area has no owner in the test until somebody writes it. A kind no area names is read only for a job.
 
 Related: docs/memory/workspace/workspace-flows-assist-areas.md, docs/memory/workspace/workspace-flows-assist-page-new.md
