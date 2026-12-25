@@ -209,7 +209,7 @@ $status_line = function ($label, $value) {
 $post_form = function ($fields, $button, $class, $attributes = '') use ($statement_id) {
     return '<form method="post" action="erp_bank_statement.php" class="d-inline-flex flex-wrap gap-1 align-items-center"' . $attributes . '>' . get_token_field()
         . '<input type="hidden" name="id" value="' . $statement_id . '" />' . $fields
-        . '<button type="submit" class="btn btn-sm ' . $class . '">' . $button . '</button>'
+        . '<button type="submit" class="' . ((strpos($class, 'pg-button') === 0) ? '' : 'btn btn-sm ') . $class . '">' . $button . '</button>'
         . (($attributes !== '') ? '<span class="pg-text-2" role="status" aria-live="polite" data-erp-send-once-status></span>' : '') . '</form>';
 };
 
@@ -318,7 +318,7 @@ if ((string) $statement['status'] === 'mapping') {
                     <div class="col-6 md:col-2"><label class="form-label small" for="date_order">' . lang('Dates are written') . '</label><select class="form-control form-control-sm" id="date_order" name="date_order"><option value="dmy">' . lang('day first') . '</option><option value="mdy"' . (((string) $chosen('date_order', 'date_order') === 'mdy') ? ' selected' : '') . '>' . lang('month first') . '</option></select></div>
                     <div class="col-12"><div class="form-field"><input class="check" type="checkbox" id="header_row" name="header" value="1"' . (($posted ? !empty($liveform->get_field_value('header')) : !empty($mapping['header'])) ? ' checked' : '') . ' /><label class="" for="header_row">' . lang('The first line is the column names') . '</label></div></div>
                     <div class="col-12 form-text">' . lang('Either one amount column, with money out as a minus, or a money-out and a money-in column. Lines without a date or an amount (totals, balances, headings) are left out.') . '</div>
-                    <div class="col-12 d-flex flex-wrap gap-3 align-items-center"><button type="submit" class="btn btn-solid theme-primary">' . lang('Take the lines in') . '</button><span class="pg-text-2" role="status" aria-live="polite" data-erp-send-once-status></span></div>
+                    <div class="col-12 d-flex flex-wrap gap-3 align-items-center"><button type="submit" class="pg-button pg-button-fill">' . lang('Take the lines in') . '</button><span class="pg-text-2" role="status" aria-live="polite" data-erp-send-once-status></span></div>
                     </div>
                 </div>
             </form>' : '');
@@ -394,7 +394,7 @@ if ((string) $statement['status'] === 'mapping') {
                 }
 
                 $action .= '<div class="mt-1">' . $post_form($hidden . '<input type="hidden" name="erp_action" value="record" /><select class="form-control form-control-sm" data-pg-combobox id="erp_bank_line_account_id" name="account_id" style="max-width:16rem" required aria-label="' . h(lang('Account')) . '"><option value="">' . lang('Choose an account') . '</option>' . $all_accounts . '</select>',
-                    $in ? lang('Record as a collection') : lang('Record as a payment'), 'btn-solid theme-primary')
+                    $in ? lang('Record as a collection') : lang('Record as a payment'), 'pg-button pg-button-sm pg-button-fill')
                     . erp_account_quick_link('#erp_bank_line_account_id', $in ? 'customer' : 'supplier') . '</div>';
                 $output_bank_quick = erp_account_quick_modal();
 
@@ -406,7 +406,7 @@ if ((string) $statement['status'] === 'mapping') {
                         }
                     }
                     $action .= '<div class="mt-1">' . $post_form($hidden . '<input type="hidden" name="erp_action" value="expense" /><select class="form-control form-control-sm" name="category_id" style="max-width:16rem" required aria-label="' . h(lang('Expense category')) . '"><option value="">' . lang('Expense category') . '</option>' . $categories . '</select>',
-                        lang('Record as an expense'), 'btn-outline theme-primary') . '</div>';
+                        lang('Record as an expense'), 'pg-button pg-button-sm pg-button-quiet') . '</div>';
                 }
             } else {
                 $action .= ' <a class="btn btn-sm btn-link" href="erp_bank_statement.php?id=' . $statement_id . '&amp;line=' . (int) $line['id'] . '#line-' . (int) $line['id'] . '">' . lang('Record…') . '</a>';

@@ -1045,7 +1045,7 @@
     "Refund status (Refunded, Refund in progress)": "İade durumu (İade edildi, İade işleniyor)",
     "Refund the Money": "Ücreti İade Et",
     "Refund through {var:1}": "{var:1} üzerinden iade et",
-    "Refund via Iyzico": "İyzico ile İade",
+    "Refund via Iyzico": "iyzico ile İade",
     "Refund via {var:1}": "{var:1} ile İade",
     "Refund warning": "Geri ödeme uyarısı",
     "Refundable": "İade edilebilir",

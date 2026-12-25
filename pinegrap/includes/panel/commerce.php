@@ -163,7 +163,7 @@ function pg_panel_eo_get_installments($request, $action)
     // }
     // Errors return {"status":"error","message":"..."}.
     if (ECOMMERCE_PAYMENT_GATEWAY !== 'Iyzipay') {
-        echo encode_json(array('status'=>'error','message'=>'Iyzipay gateway is not active.'));
+        echo encode_json(array('status'=>'error','message'=>'iyzico gateway is not active.'));
         exit();
     }
     $eo_inst_card  = (isset($request['card']) && is_scalar($request['card']))   ? trim((string)$request['card'])  : '';
@@ -287,7 +287,7 @@ function pg_panel_eo_required_sections($request, $action)
         'eo_billing_country_select' => lang('Country list (filled by backend, 240 countries)'),
         'eo_payment'                => lang('Payment block, whole block (filled by backend)'),
         'eo_payment_methods'        => lang('Payment methods (radio buttons, per site setting)'),
-        'eo_installment'            => lang('Installment picker (Iyzipay BIN lookup)'),
+        'eo_installment'            => lang('Installment picker (iyzico BIN lookup)'),
         'eo_terms'                  => lang('Terms consent (legacy; the new tree uses a real checkbox + modal)'),
         'eo_saved_cart_link'        => lang('Saved cart link (the visitor can return to the cart with the order #)'),
         'eo_upsell_offers'          => lang('Upsell offers (view_offers.php alert strip)'),
