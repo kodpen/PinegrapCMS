@@ -25,6 +25,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/security_settings_fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_existence.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 
@@ -282,6 +283,13 @@ $security_parts['captcha'] = array('html' => $security_card('pgset-captcha', lan
     + pg_security_fold_forms($captcha_checked !== '', $form_limits_ready && $form_spam_blacklist, $security_blocked_emails);
 
 // ── Registration and membership ──
+// What hiding an account costs a site that cannot send e-mail is said under
+// its switch: a sign-up then ends with a link that is mailed.
+$account_existence_switch = !$account_existence_offered ? '' : $security_switch('account_existence_hidden', 'account_existence_hidden', $account_existence_hidden,
+    lang('Do not say whether an address has an account'),
+    lang('Sign-up, forms, the checkout, a change of address and sign-in with a provider then answer every address in the same way.')
+    . (($account_existence_hidden && pg_account_existence_mail_stopped()) ? '<div class="alert theme-warning mt-3 mb-0 py-3 small" role="alert"><i class="bi bi-exclamation-triangle-fill me-3" aria-hidden="true"></i>' . lang('This site cannot send e-mail now, so a sign-up waits for an e-mail that will not arrive.') . ' <a class="pg-link-secondary" href="' . h(pg_settings_link('mail_sending', 'pgset-mail-system')) . '">' . lang('E-mail sending') . '</a></div>' : ''));
+
 $security_parts['membership'] = array('html' => $security_card('pgset-membership', lang('Registration and membership'), '
                     <div class="pg-f-lg">
                         <label for="registration_contact_group_id" class="form-label">' . lang('Registration contact group') . '</label>
@@ -303,6 +311,7 @@ $security_parts['membership'] = array('html' => $security_card('pgset-membership
                         <label for="membership_email_address" class="form-label">' . lang('Membership e-mail address') . '</label>
                         <input type="text" name="membership_email_address" id="membership_email_address" class="form-control" value="' . h($membership_email_address) . '" inputmode="email" data-inputmask-alias="email"/>
                     </div>'
+    . $account_existence_switch
     . $security_switch('membership_expiration_warning_email', 'membership_expiration_warning_email', $membership_expiration_warning_email_checked !== '', lang('Send an expiration warning to members'),
         lang('Sent by the membership job, so it needs that scheduled task to run.'))
     . '
@@ -322,7 +331,7 @@ $security_parts['membership'] = array('html' => $security_card('pgset-membership
                             <input type="text" name="membership_expiration_warning_email_days_before_expiration" id="membership_expiration_warning_email_days_before_expiration" class="form-ghost text-end" value="' . h($membership_expiration_warning_email_days_before_expiration) . '" maxlength="3" inputmode="numeric" data-inputmask-alias="decimal"/>
                         </label>
                     </div>'))
-    + pg_security_fold_membership($membership_expiration_warning_email_checked !== '', $membership_expiration_warning_email_days_before_expiration);
+    + pg_security_fold_membership($membership_expiration_warning_email_checked !== '', $membership_expiration_warning_email_days_before_expiration, $account_existence_hidden);
 
 // ── Audit trail ──
 // How long the trail keeps its lines; the general job removes older ones
