@@ -1616,6 +1616,30 @@ function pg_order_view_kv($label, $value_html)
 }
 
 /**
+ * A recurring line's amounts added to its payment period's sums on My
+ * Account's order page. A recurring product may be saved without a payment
+ * period, and an older order may hold a name no longer offered: such a
+ * period gets its row here instead of a sum over nothing. Pure.
+ *
+ * @param array     $periods period => array(name, exists, subtotal, tax)
+ * @param string    $period  order_items.recurring_payment_period
+ * @param int|float $amount
+ * @param int|float $tax
+ * @return array the periods
+ */
+function pg_order_view_period_add(array $periods, $period, $amount, $tax)
+{
+    $period = (string) $period;
+    $row = ($periods[$period] ?? array()) + array('name' => $period, 'subtotal' => 0, 'tax' => 0);
+    $row['exists'] = true;
+    $row['subtotal'] += $amount;
+    $row['tax'] += $tax;
+    $periods[$period] = $row;
+
+    return $periods;
+}
+
+/**
  * Whether a line's payment schedule (frequency, number of payments, start
  * date) is printed on the order preview, the receipts and My Account's order
  * page: the one the buyer set, and one the product fixes that ends after a
@@ -1651,30 +1675,6 @@ function pg_order_view_period_told($period, $editable, $payments)
     }
 
     return $told . ' (' . lang('Number of Payments') . ': ' . pg_format_number((int) $payments, 0) . ')';
-}
-
-/**
- * A recurring line's amounts added to its payment period's sums on My
- * Account's order page. A recurring product may be saved without a payment
- * period, and an older order may hold a name no longer offered: such a
- * period gets its row here instead of a sum over nothing. Pure.
- *
- * @param array     $periods period => array(name, exists, subtotal, tax)
- * @param string    $period  order_items.recurring_payment_period
- * @param int|float $amount
- * @param int|float $tax
- * @return array the periods
- */
-function pg_order_view_period_add(array $periods, $period, $amount, $tax)
-{
-    $period = (string) $period;
-    $row = ($periods[$period] ?? array()) + array('name' => $period, 'subtotal' => 0, 'tax' => 0);
-    $row['exists'] = true;
-    $row['subtotal'] += $amount;
-    $row['tax'] += $tax;
-    $periods[$period] = $row;
-
-    return $periods;
 }
 
 /**
