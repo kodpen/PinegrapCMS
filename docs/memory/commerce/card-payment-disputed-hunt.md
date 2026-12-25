@@ -4,7 +4,7 @@ description: Bug hunt of a card payment the buyer's bank takes back (2026-12-25)
 ---
 
 ## Which story was walked?
-- Six delivered card orders of one buyer (an offer and shipping; store credit; a subscription; a commission; reward points; a key code with a gift card), paid through Stripe's signed messages with a stand-in for Stripe's API that refuses to refund a charged-back payment.
+- Six delivered card orders of one buyer (an offer and shipping; store credit; a subscription; a commission; reward points; a digital product with an ordered gift card), paid through Stripe's signed messages with a stand-in for Stripe's API that refuses to refund a charged-back payment.
 
 ## How is a case recorded today?
 - Lost: Cancel Order (the stock switch is off for a sent order), then "Mark refund as processed" with the dispute's number. The automatic receipt leaves its till once, commission, points, issued gift card and subscription go back; the documents card then cancels the invoice or issues a return. The bank's fee is an expense by hand.
@@ -28,6 +28,6 @@ description: Bug hunt of a card payment the buyer's bank takes back (2026-12-25)
 
 ## What was left?
 - #20633: My Account of the starter content does not list cancelled orders.
-- Not walked: the bank statement's line (`erp/erp-card-money-hunt.md`), a real Stripe account.
+- Not walked: an event ticket or a key code, the bank statement's line (`erp/erp-card-money-hunt.md`), a real Stripe account.
 
 Related: docs/memory/commerce/payment-dispute-alert.md, docs/memory/erp/erp-auto-receipt-taken-back.md
