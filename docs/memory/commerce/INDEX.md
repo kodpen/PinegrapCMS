@@ -896,6 +896,7 @@
 - product-import-prices.md: Product import price cells (price, extra shipping, compare-at): one reader for spreadsheet numbers and typed figures; a row that is not an amount is named (#749, PR #1262)
 - product-import-row-refusals.md: Product import rows left out and why each list says so (too large, not whole, not a number, in the Recycle Bin); an update finds its product by id (PR #4917)
 - product-import-saved-numbers.md: Import Products and a GTIN, MPN or code a spreadsheet shortened (issue #18001): a product on file keeps its number, a new one is left empty (8,69053E+12); the result names both
+- product-insights-bundle-pieces.md: Edit Product's Performance card says how many pieces of the product went out inside bundles ("Also sold in bundles: N"), beside its own sales; what N counts, when the line stands
 - product-insights-card.md: Edit Product's head and Performance card (#11138): the stored row behind the head, View on site's page, the card's period control, the body the product_insights action draws, the Figure grid recipe
 - product-insights-hunt.md: Bug hunt of Edit Product's Performance card and Carts and interest (2026-12-17): revenue in charged currencies, conversion over 100%, the till's open sale as a cart; what read clean, what is left
 - product-insights-module.md: Readers of Edit Product's Performance card (includes/fn/product_insights.php): periods, the grouped sales read, views, margin, carts, the product_insights action, ten-minute keep
