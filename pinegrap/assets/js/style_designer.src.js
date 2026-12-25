@@ -82477,14 +82477,14 @@ const StyleDesigner = (function () {
                 // `visibleIf`: optional eo_visible_if flag that drops the row.
                 var totalRow = function (label, token, cssExtra, visibleIf) {
                     var rowProps = { tag: 'div',
-                        cssClass: 'd-flex justify-content-between mb-1 ' + (cssExtra || ''),
+                        cssClass: 'd-flex flex-wrap justify-content-between column-gap-2 mb-1 ' + (cssExtra || ''),
                         customName: _sdT('{var} Row', label) };
                     if (visibleIf) rowProps._bindings = { eo_visible_if: visibleIf };
                     return createNode('semantic', rowProps, [
                         createNode('content', { contentType: 'paragraph',
                             text: label, cssClass: 'mb-0 text-muted small' }),
                         createNode('content', { contentType: 'paragraph',
-                            text: _sdMoney(0), cssClass: 'mb-0 small',
+                            text: _sdMoney(0), cssClass: 'mb-0 small ms-auto',
                             _bindings: { text: token } })
                     ]);
                 };
@@ -82636,12 +82636,12 @@ const StyleDesigner = (function () {
                                         totalRow(_sdT('Card surcharge'),'__order_surcharge','', 'has_surcharge'),
                                         createNode('semantic', { tag: 'hr', cssClass: 'my-2' }),
                                         createNode('semantic', { tag: 'div',
-                                            cssClass: 'd-flex justify-content-between',
+                                            cssClass: 'd-flex flex-wrap justify-content-between column-gap-2',
                                             customName: _sdT('Grand Total Row') }, [
                                             createNode('content', { contentType: 'paragraph',
                                                 text: _sdT('Grand Total'), cssClass: 'mb-0 fw-bold' }),
                                             createNode('content', { contentType: 'paragraph',
-                                                text: _sdMoney(0), cssClass: 'mb-0 fw-bold fs-5',
+                                                text: _sdMoney(0), cssClass: 'mb-0 fw-bold fs-5 ms-auto',
                                                 _bindings: { text: '__order_total' } })
                                         ])
                                     ])

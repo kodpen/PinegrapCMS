@@ -10650,6 +10650,10 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // the page, which only the buyer opens.
     $_ov_tree_told .= pg_order_note_mail_html($order_notes, json_encode($tree_decoded), '__order_notes', empty($sw_ctx['email']) ? lang('Your note') : '');
     pg_transfer_html_into_tree($tree_decoded, $_ov_tree_told);
+    // Before the gift card's line, which is made from one of these rows.
+    if (empty($sw_ctx['email'])) {
+        pg_sw_fit_order_totals($tree_decoded);
+    }
     // A gift card's line above the total, where the design has none.
     pg_ov_add_gift_card_row($tree_decoded);
     // A converted classic layout's flags: the order's further columns and

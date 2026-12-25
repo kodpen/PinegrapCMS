@@ -97,3 +97,14 @@ function pg_sw_fit_rows(&$node, array $values)
 
     unset($child);
 }
+
+/**
+ * The rows of the order view's Totals card: a large amount goes under a long
+ * label where the card is narrower than both.
+ *
+ * @param mixed $node the order view's tree, changed in place
+ */
+function pg_sw_fit_order_totals(&$node)
+{
+    pg_sw_fit_rows($node, array('__order_subtotal', '__order_discount', '__order_tax', '__order_shipping', '__order_surcharge', '__order_total'));
+}

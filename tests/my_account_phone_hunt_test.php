@@ -69,3 +69,17 @@ function test_my_account_phone_subscription_name_breaks()
 	pg_assert_contains('<span class="fw-semibold text-break">X</span>', pg_subscription_customer_view_html($view));
 	pg_assert_contains('"fw-semibold text-break"', json_encode(pg_acct_part('subscriptions')));
 }
+
+// The order view's Totals card: a sum of five digits beside "Gesamtsumme"
+// ran into the word and out of the card on a tablet.
+function test_my_account_phone_order_totals_wrap()
+{
+	$tree = _test_maph_node('card-body', array(
+		_test_maph_node('d-flex justify-content-between mb-1', array(_test_maph_node('mb-0'), _test_maph_node('mb-0 small', array(), array('text' => '__order_subtotal')))),
+		_test_maph_node('d-flex justify-content-between', array(_test_maph_node('mb-0 fw-bold'), _test_maph_node('mb-0 fw-bold fs-5', array(), array('text' => '__order_total')))),
+	));
+	pg_sw_fit_order_totals($tree);
+	pg_assert_same('d-flex justify-content-between mb-1 flex-wrap column-gap-2', $tree['children'][0]['props']['cssClass']);
+	pg_assert_same('mb-0 fw-bold fs-5 ms-auto', $tree['children'][1]['children'][1]['props']['cssClass']);
+	pg_assert_contains('pg_sw_fit_order_totals($tree_decoded);', _test_maph_source('includes/fn/widgets.php'));
+}
