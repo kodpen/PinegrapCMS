@@ -287,6 +287,10 @@ function pg_list_table_sort_columns(array $columns)
  *                    shown, never when none is; not for a list with its
  *                    own 'page'), 'all' (true for a small list printed
  *                    whole: the browser sorts and searches it itself),
+ *                    'count_from' (the FROM the rows are counted in while
+ *                    nothing is searched, for a 'from' whose joins add and
+ *                    drop no row: it holds every table 'where', 'id' and
+ *                    'created' name),
  *                    'branches' (instead of 'from': a list of
  *                    array('sql' => one SELECT, 'params') with the same
  *                    columns, read as their UNION ALL; each batch puts the
@@ -333,6 +337,7 @@ function pg_list_table_source(array $spec)
         'columns' => $columns,
         'from' => $from,
         'from_params' => $from_params,
+        'count_from' => $branches ? '' : (string) ($spec['count_from'] ?? ''),
         'branches' => $branches,
         'branch_id' => (string) ($spec['branch_id'] ?? ''),
         'where' => (isset($spec['where']) && (trim((string) $spec['where']) !== '')) ? (string) $spec['where'] : '1 = 1',
@@ -837,6 +842,20 @@ function pg_list_table_search_where(array $source, array $terms)
 }
 
 /**
+ * The FROM a list's rows are counted in: the spec's 'count_from' while
+ * nothing is searched, else the FROM the rows are read from. Joined one row
+ * each, MySQL still looks every one up before it counts. Pure.
+ *
+ * @param array $source   pg_list_table_source()
+ * @param bool  $searched a search term is part of the condition
+ * @return string
+ */
+function pg_list_table_count_from(array $source, $searched)
+{
+    return (!$searched && (($source['count_from'] ?? '') !== '')) ? $source['count_from'] : $source['from'];
+}
+
+/**
  * One batch of a list's rows: the first when there is no cursor, with the
  * count of the condition; else the rows after the cursor, uncounted.
  *
@@ -883,7 +902,7 @@ function pg_list_table_page(array $source, array $terms, $cursor = null, $batch 
         // A list that cannot say when a row was made names the highest id it
         // counted, so a whole-list selection leaves out the rows made later.
         $result = db_q('SELECT COUNT(DISTINCT ' . $source['id'] . ')' . (($source['created'] === '') ? ', MAX(' . $source['id'] . ')' : '')
-            . ' FROM ' . $source['from'] . ' WHERE ' . $where, $params);
+            . ' FROM ' . pg_list_table_count_from($source, $search['sql'] !== '') . ' WHERE ' . $where, $params);
 
         if (!$result) {
             return false;

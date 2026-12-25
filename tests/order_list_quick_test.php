@@ -465,9 +465,9 @@ function test_order_line_shipped_units_agree_with_the_address()
 	pg_assert_same(array(3, 3), $units[391], 'the carrier scanned it: the line went');
 	pg_assert_same(array(1, 0), $units[261], 'the estimates of today ship no unit');
 
-	$report = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_shipping_report.php');
-	pg_assert_contains('pg_order_line_shipped_units_sql()', $report, 'the report counts by it');
-	pg_assert_false(strpos($report, 'order_items.shipped_quantity') !== false, 'and by nothing else');
+	// Its sums are held equal to it by tests/shipping_report_sum_test.php.
+	$report = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipping_report.php');
+	pg_assert_contains('pg_order_line_shipped_units_sql(', $report, 'the report counts by it');
 }
 
 // A line with only a tracking number: every count refunded before the parcel

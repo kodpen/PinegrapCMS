@@ -598,3 +598,20 @@ function test_list_row_menu_is_placed_fixed()
 		pg_assert_true(strpos($source, '<ul class="menu pg-menu-end">') === false, $file . ': no copy of the old absolutely placed menu');
 	}
 }
+
+// Counting a list through the joins that only bring its rows' names took 21
+// seconds on MySQL over 394,000 customers, a third of a second without them.
+function test_list_table_counts_without_the_joins_of_the_names()
+{
+	$source = pg_list_table_source(array('from' => 'a LEFT JOIN b ON b.id = a.b_id', 'count_from' => 'a', 'id' => 'a.id'));
+
+	pg_assert_same('a', pg_list_table_count_from($source, false), 'nothing searched: the table alone');
+	pg_assert_same('a LEFT JOIN b ON b.id = a.b_id', pg_list_table_count_from($source, true), 'a search reads the names');
+	pg_assert_same('a', pg_list_table_count_from(pg_list_table_source(array('from' => 'a', 'id' => 'a.id')), false), 'a list that names none counts what it reads');
+	pg_assert_same('a', pg_list_table_count_from(array('from' => 'a'), false), 'as does a source made by hand');
+
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+	pg_assert_contains("pg_list_table_count_from(\$source, \$search['sql'] !== '')", $page, 'the page counts in it');
+	$rhythm = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/customer_rhythm_report.php');
+	pg_assert_contains("'count_from' => 'customer_rhythm',", $rhythm, 'the Rhythm list says its table');
+}
