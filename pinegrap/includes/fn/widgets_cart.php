@@ -1613,6 +1613,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         }
         // No picture whose file was deleted, asked once for the cart.
         if (is_array($rows)) $rows = pg_shop_rows_pictures($rows, 'product_id');
+        if (is_array($rows)) _pg_cart_item_forms_keep($rows, 'product_has_form');
         // The Preview's case "Long": the lines with the most text first.
         if (is_array($rows)) $rows = pg_preview_as_rows($rows, array('product_name', 'short_description', 'full_description'));
         if (is_array($rows)) {
@@ -3695,6 +3696,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         if (is_array($items)) $items = pg_preorder_label_rows($items, 'product_id');
         // No picture whose file was deleted, asked once for the page.
         if (is_array($items)) $items = pg_shop_rows_pictures($items, 'product_id');
+        if (is_array($items)) _pg_cart_item_forms_keep($items);
     }
     $cart_count = is_array($items) ? count($items) : 0;
 

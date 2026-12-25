@@ -4390,6 +4390,91 @@ function _pg_render_cart_item_form_data($order_item_id, $product_id, $quantity, 
         _pg_cart_item_form($order_item_id, $product_id, $quantity, $product_name, $form_qty_type, $legend), $cart_form_id);
 }
 
+// The reads of _pg_cart_item_form(): the 'fields' of products, the 'answers'
+// of order lines, the 'options' of fields. $with: a column to read besides,
+// by which _pg_cart_item_forms_keep() deals out the rows of many. Pure but
+// for pg_schema_has().
+function _pg_cart_item_form_sql($what, $ids, $with = '')
+{
+    $ids = implode(',', array_map('intval', $ids));
+    if ($what === 'fields') {
+        // `rows` and `cols` are MySQL reserved words → must be backticked.
+        // We alias them to underscore-suffixed names for cleaner PHP access.
+        return "SELECT id, label, type, required, default_value, `rows` AS rows_, `cols` AS cols_,
+                size, maxlength, multiple, information, wysiwyg, contact_field, " . (pg_schema_has('form_fields', 'rules') ? 'rules' : 'NULL AS rules') . $with . "
+             FROM form_fields
+             WHERE (product_id IN ($ids)) AND (form_type = 'product')
+             ORDER BY sort_order ASC, id ASC";
+    }
+    if ($what === 'answers') {
+        return "SELECT form_data.form_field_id, form_data.data, form_data.type AS data_type, form_data.quantity_number,
+                form_data.file_id, files.size AS file_size" . $with . "
+             FROM form_data
+             LEFT JOIN files ON (files.id = form_data.file_id) AND (form_data.file_id > 0)
+             WHERE form_data.order_item_id IN ($ids)
+             ORDER BY form_data.quantity_number ASC, form_data.id ASC";
+    }
+    // The visible text of an option is its `label`.
+    return "SELECT form_field_id, label, value
+             FROM form_field_options
+             WHERE form_field_id IN ($ids)
+             ORDER BY sort_order ASC, id ASC";
+}
+
+// The ids of the fields among $fields whose choices are read. Pure.
+function _pg_cart_item_form_choice_ids($fields)
+{
+    $ids = array();
+    foreach ($fields as $f) {
+        if (in_array($f['type'], array('pick list', 'radio button', 'check box'), true)) {
+            $ids[] = (int)$f['id'];
+        }
+    }
+    return $ids;
+}
+
+// Reads the product forms of all lines at once, so that _pg_cart_item_form()
+// asks nothing for them while the page is drawn (pg_db_keeping()). $items:
+// the lines, with item_id and product_id; $form: their column of the product's
+// `form`.
+function _pg_cart_item_forms_keep($items, $form = 'form')
+{
+    $products = array();
+    $lines = array();
+    foreach ((array)$items as $it) {
+        if (!empty($it[$form]) && ((int)$it['product_id'] > 0) && ((int)$it['item_id'] > 0)) {
+            $products[(int)$it['product_id']] = array();
+            $lines[(int)$it['item_id']] = array();
+        }
+    }
+    if ((count($lines) < 2) || !pg_db_is_keeping()) return;
+    $deal = function ($rows, $column, &$groups) {
+        foreach ($rows as $row) {
+            $id = (int)$row[$column];
+            unset($row[$column]);
+            $groups[$id][] = $row;
+        }
+    };
+    $deal(db_items(_pg_cart_item_form_sql('fields', array_keys($products), ', product_id')), 'product_id', $products);
+    $deal(db_items(_pg_cart_item_form_sql('answers', array_keys($lines), ', form_data.order_item_id')), 'order_item_id', $lines);
+    foreach ($lines as $id => $rows) {
+        pg_db_keep('db_items', _pg_cart_item_form_sql('answers', array($id)), $rows);
+    }
+    $choices = array();
+    foreach ($products as $id => $fields) {
+        pg_db_keep('db_items', _pg_cart_item_form_sql('fields', array($id)), $fields);
+        $choices[$id] = _pg_cart_item_form_choice_ids($fields);
+    }
+    $ids = array_values(array_unique(array_merge(array(), ...array_values($choices))));
+    if (!$ids) return;
+    $options = db_items(_pg_cart_item_form_sql('options', $ids));
+    foreach (array_filter($choices) as $field_ids) {
+        pg_db_keep('db_items', _pg_cart_item_form_sql('options', $field_ids), array_values(array_filter($options, function ($row) use ($field_ids) {
+            return in_array((int)$row['form_field_id'], $field_ids, true);
+        })));
+    }
+}
+
 // The product form of a cart line as blocks of fields with the values its
 // controls show (_pg_cart_item_form_blocks()), read for the line
 // $order_item_id of product $product_id; empty when the product has no
@@ -4397,49 +4482,19 @@ function _pg_render_cart_item_form_data($order_item_id, $product_id, $quantity, 
 function _pg_cart_item_form($order_item_id, $product_id, $quantity, $product_name, $form_qty_type, $legend = '')
 {
     if ($order_item_id <= 0 || $product_id <= 0) return array();
-    // `rows` and `cols` are MySQL reserved words → must be backticked.
-    // We alias them to underscore-suffixed names for cleaner PHP access.
-    $fields = db_items(
-        "SELECT id, label, type, required, default_value, `rows` AS rows_, `cols` AS cols_,
-                size, maxlength, multiple, information, wysiwyg, contact_field, " . (pg_schema_has('form_fields', 'rules') ? 'rules' : 'NULL AS rules') . "
-         FROM form_fields
-         WHERE (product_id = '" . (int)$product_id . "') AND (form_type = 'product')
-         ORDER BY sort_order ASC, id ASC"
-    );
+    $fields = db_items(_pg_cart_item_form_sql('fields', array($product_id)));
     if (!$fields) return array();
 
     // Pre-load existing form_data so we can pre-fill INPUT values on render;
     // an upload's answer brings its file's size.
-    $existing = db_items(
-        "SELECT form_data.form_field_id, form_data.data, form_data.type AS data_type, form_data.quantity_number,
-                form_data.file_id, files.size AS file_size
-         FROM form_data
-         LEFT JOIN files ON (files.id = form_data.file_id) AND (form_data.file_id > 0)
-         WHERE form_data.order_item_id = '" . (int)$order_item_id . "'
-         ORDER BY form_data.quantity_number ASC, form_data.id ASC"
-    );
+    $existing = db_items(_pg_cart_item_form_sql('answers', array($order_item_id)));
 
     // Pre-load options for pick-list / radio / checkbox fields.
     // Single batched query, then index by field_id.
-    $field_ids = array();
-    foreach ($fields as $f) {
-        if (in_array($f['type'], array('pick list', 'radio button', 'check box'), true)) {
-            $field_ids[] = (int)$f['id'];
-        }
-    }
+    $field_ids = _pg_cart_item_form_choice_ids($fields);
     $options_by_field = array();
     if ($field_ids) {
-        $ids_csv = implode(',', $field_ids);
-        // form_field_options stores the visible option text in `label`, not `name`
-        // (the products schema renamed similar columns earlier — this query was
-        // left out of date and threw "Unknown column 'name'" the first time a
-        // cart row with a pick-list / radio / checkbox field tried to render).
-        $opt_rows = db_items(
-            "SELECT form_field_id, label, value
-             FROM form_field_options
-             WHERE form_field_id IN ($ids_csv)
-             ORDER BY sort_order ASC, id ASC"
-        );
+        $opt_rows = db_items(_pg_cart_item_form_sql('options', $field_ids));
         if (is_array($opt_rows)) {
             foreach ($opt_rows as $opt) {
                 $options_by_field[(int)$opt['form_field_id']][] = array(
