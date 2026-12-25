@@ -22,7 +22,11 @@ module: privacy_gift_recipients
 - The audit line keeps `gift_recipients_replaced` and `gift_recipients` (what stays): counts and order ids.
 
 ## When may one be replaced?
-- `pg_privacy_gift_state()` says where the goods are and `pg_privacy_gift_clears()`, alone, whether that is enough: the order is cancelled, or View Order calls that address Delivered. The address counts, not the whole order. Anything else keeps its recipient and the screen says so.
+- `pg_privacy_gift_state()` says where the goods are and `pg_privacy_gift_clears()`, alone, whether that is enough. The address counts, not the whole order.
+- Yes: the order is cancelled, or View Order calls that address Delivered.
+- Architect (2026-12-25): yes also for goods sent with no tracking number. Their row says "Shipped on <day>, arrival not recorded"; whoever ticks it decides, and no number of days is asked for.
+- No: something is still to be sent, or a tracked parcel is on its way or coming back. The recipient stays and the row says so.
+- A tracked parcel the carrier never closes: a Delivery Date typed on View Order marks it delivered, and the row can be ticked then; it says where. Tried on a sandbox (confirmed 1, 2026-12-25).
 
 ## What does the read cost?
 - No index of `ship_tos` serves a name, so the table is read once from end to end, only when a person was chosen. 1,000,000 recipients on a sandbox (MariaDB, 2026-12-25): the read 0.7 to 1.2 s, each screen about 1.1 s with a common name (2,309 namesakes). An index on the names is not used by this search.

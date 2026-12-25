@@ -9,8 +9,8 @@
  * phone number or the full address is too; never by the name alone. Two
  * people can share a name and an address, so staff tick who is meant and
  * nothing is ticked by itself. A ticked recipient gets the replacement the
- * recipients of the person's own orders get, once the goods have arrived or
- * the order is cancelled. The buyer's data stays.
+ * recipients of the person's own orders get, unless the goods are still to
+ * be sent or in a tracked parcel on its way. The buyer's data stays.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -242,14 +242,15 @@ function pg_privacy_gift_state(array $order, array $address)
 
 /**
  * Whether a recipient may be replaced in this state. The only place that
- * says so.
+ * says so. Of goods sent without a tracked parcel nobody can know the
+ * arrival: whoever ticks the recipient decides.
  *
  * @param string $state  pg_privacy_gift_state()
  * @return bool
  */
 function pg_privacy_gift_clears($state)
 {
-    return in_array((string) $state, array('cancelled', 'arrived'), true);
+    return in_array((string) $state, array('cancelled', 'arrived', 'untracked'), true);
 }
 
 /**
@@ -594,6 +595,21 @@ function pg_privacy_gift_entry(array $gifts)
 }
 
 /**
+ * The day goods without a tracked parcel were sent; '' for none and for a
+ * day to come, which is the checkout's estimate. Pure.
+ *
+ * @param array  $row    ship_date
+ * @param string $today  Y-m-d
+ * @return string Y-m-d
+ */
+function pg_privacy_gift_ship_day(array $row, $today)
+{
+    $day = (string) ($row['ship_date'] ?? '');
+
+    return (($day !== '') && ($day !== '0000-00-00') && ($day <= $today)) ? $day : '';
+}
+
+/**
  * What the screen says of a recipient's state.
  *
  * @param array $row   pg_privacy_gift_find()
@@ -607,8 +623,13 @@ function pg_privacy_gift_state_text(array $row, $erase)
         'arrived'   => lang('Delivered'),
         'on_way'    => $erase ? lang('On its way: the recipient is kept') : lang('On its way'),
         'waiting'   => $erase ? lang('Not sent yet: the recipient is kept') : lang('Not sent yet'),
-        'untracked' => $erase ? lang('Sent, arrival not recorded: the recipient is kept') : lang('Sent, arrival not recorded'),
+        'untracked' => lang('Sent, arrival not recorded'),
     );
+    $day = ($row['state'] === 'untracked') ? pg_privacy_gift_ship_day($row, date('Y-m-d')) : '';
+
+    if ($day !== '') {
+        return lang(array('string' => 'Shipped on {var:1}, arrival not recorded', 'vars' => array(get_absolute_time(array('timestamp' => strtotime($day), 'format' => 'plain_text', 'type' => 'date')))));
+    }
 
     return $texts[$row['state']];
 }
@@ -645,6 +666,8 @@ function pg_privacy_gift_html(array $gifts, $mode, $form = '')
         }
 
         $state = pg_privacy_gift_state_text($row, $mode !== 'export');
+        // A parcel the carrier never closes: staff record its arrival.
+        $way = (($mode === 'tick') && ($row['state'] === 'on_way')) ? '<div class="pg-text-meta">' . h(lang('Has it arrived? Type its Delivery Date on the order; it can be ticked then.')) . '</div>' : '';
 
         if (($mode === 'done') && pg_privacy_gift_clears($row['state'])) {
             $state = isset($chosen[$id]) ? lang('Recipient replaced') : lang('Not ticked: the recipient stays');
@@ -653,7 +676,7 @@ function pg_privacy_gift_html(array $gifts, $mode, $form = '')
         $rows .= '
                         <tr>
                             <td><div class="d-flex align-items-start gap-3">' . $box . '<div class="text-break"><a href="view_order.php?id=' . (int) $row['order_id'] . '">' . h($order) . '</a>
-                                <div class="pg-text-meta">' . h($name) . ' · ' . h($by) . '</div></div></div></td>
+                                <div class="pg-text-meta">' . h($name) . ' · ' . h($by) . '</div>' . $way . '</div></div></td>
                             <td class="text-end">' . h($state) . '</td>
                         </tr>';
     }

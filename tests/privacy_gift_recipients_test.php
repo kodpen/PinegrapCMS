@@ -104,9 +104,33 @@ function test_privacy_gift_states()
 	pg_assert_same('waiting', $state('incomplete', array($line), array()), 'a cart');
 	pg_assert_same('untracked', $state('complete', array($sent), array()), 'sent without a tracked parcel');
 
-	foreach (array('cancelled' => true, 'arrived' => true, 'on_way' => false, 'waiting' => false) as $of => $clears) {
+	foreach (array('cancelled' => true, 'arrived' => true, 'untracked' => true, 'on_way' => false, 'waiting' => false) as $of => $clears) {
 		pg_assert_same($clears, pg_privacy_gift_clears($of), $of);
 	}
+}
+
+// Checkout writes its estimate into the ship date: a day to come is no day
+// the goods left.
+function test_privacy_gift_the_row_says_where_the_goods_are()
+{
+	$row = array('state' => 'untracked', 'ship_date' => '2026-12-01');
+
+	pg_assert_same('2026-12-01', pg_privacy_gift_ship_day($row, '2026-12-25'), 'the day it was sent');
+	pg_assert_same('', pg_privacy_gift_ship_day(array('ship_date' => '2026-12-28') + $row, '2026-12-25'), 'an estimate');
+	pg_assert_same('', pg_privacy_gift_ship_day(array('ship_date' => '0000-00-00') + $row, '2026-12-25'), 'no day');
+
+	$gifts = array('rows' => array(), 'ticked' => array(), 'chosen' => array(), 'refused' => array(), 'papers' => array('contracts' => array(), 'waybills' => array()));
+
+	foreach (array(1 => 'untracked', 2 => 'on_way', 3 => 'waiting') as $id => $state) {
+		$gifts['rows'][$id] = array('state' => $state, 'ship_date' => '2026-12-01', 'by' => array('phone' => true, 'address' => false), 'order_id' => 50 + $id, 'order_number' => '', 'ship_to_name' => '') + privacy_gift_test_recipient();
+	}
+
+	$html = pg_privacy_gift_html($gifts, 'tick');
+	pg_assert_same(1, substr_count($html, 'name="gift_recipients[]"'), 'one box');
+	pg_assert_true(strpos($html, 'value="1"') !== false, 'for the one sent without a tracked parcel');
+	pg_assert_same(0, substr_count($html, ' checked'), 'not ticked');
+	pg_assert_same(1, substr_count($html, h(lang('Has it arrived? Type its Delivery Date on the order; it can be ticked then.'))), 'the way out of a parcel nobody closes');
+	pg_assert_same(0, substr_count(pg_privacy_gift_html($gifts, 'export'), 'gift_recipients'), 'the export has no boxes');
 }
 
 function test_privacy_gift_ticks_that_are_no_match_are_refused()
