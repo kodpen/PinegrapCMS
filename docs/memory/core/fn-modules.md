@@ -353,6 +353,7 @@ description: Generated from the module field of the memory files: each includes/
 - `encryption_key`: [[encryption-key-config-write]], [[encryption-key-reseal-hunt]], [[encryption-key-reset-links]], [[settings-security-cards]], [[site-key-at-the-update]], [[site-key-own-marks]]
 - `erp_account_address`: [[erp-account-contact-address]]
 - `erp_account_list`: [[erp-paged-account-list]], [[list-card-balance-and-date]]
+- `erp_account_postal`: [[erp-account-postal-address]]
 - `erp_accountant_access`: [[erp-accountant-access-row]]
 - `erp_notice_texts`: [[erp-mail-failed-bell]], [[erp-notice-texts]]
 - `erp_openings`: [[erp-start-mid-year-hunt]], [[typed-whole-amounts]]
