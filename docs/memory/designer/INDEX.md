@@ -1382,6 +1382,7 @@
 - multi-page-designer-editor.md: Editor screen code, save flow, JSON api.php body, the dirty check and unchanged pages, tab switching/menu/rename DOM rules, toolbar overflow, palette order and designer texts.
 - my-library-hunt.md: Bug hunt of the designer's My library (2026-11-26): an item saved, inserted as a copy, managed, exported and imported as a file; what was fixed, what read clean, what was left [decision: here]
 - new-design-feature-pages.md: The feature pages (sign-in, account, password, search; cart, checkout, order with the shop) a new design's first save writes from hello-pinegrap when the site has none; my_account.php without the page
+- new-design-in-site-search.md: The site search finds a published design template's pages and articles within seconds: pages without an index line are noted, the editor or the installer asks for a run for them alone (#21017)
 - new-design-template-tab-hunt.md: Bug hunt of New design › Template (2026-12-10): live picture queue, the still's cache and its address stamp, design_preview.php; one fix, what read clean, what is left
 - new-design-window.md: The New design window (#sdStartModal): the grouped rail of starts, one icon a start, each pane and its head, the foot's button, ?start=, how a later start is added [decision: decisions-made-product-151.md]
 - no-form-in-form.md: No form inside a form in the designer: semantic forms at any depth, widgets the server wraps in a form (_SD_FORM_WIDGET_TYPES), blocks, widgets and components that bring one.

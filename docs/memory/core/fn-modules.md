@@ -948,6 +948,7 @@ description: Generated from the module field of the memory files: each includes/
 - `site_push_order`: [[visitor-push-order]]
 - `site_push_panel`: [[busy-news-day-hunt]], [[visitor-push-panel]]
 - `site_search`: [[busy-news-day-hunt]], [[help-centre-grows-hunt]], [[search-results-folder-and-article-suggest]], [[site-search-document-text]], [[site-search-index-text]], [[site-search-query-and-freshness]], [[site-search-skipped-pages]], [[site-search-terms-on-visit]], [[site-search-turkish-i]], [[tree-list-records-found]]
+- `site_search_new_pages`: [[new-design-in-site-search]]
 - `site_search_order`: [[search-results-order]], [[shop-search-name-first]]
 - `site_search_rows`: [[site-search-record-rows]]
 - `site_search_stats`: [[dashboard-v2-sitesearch-card]], [[site-search-rollup]], [[site-search-stats-hunt]], [[site-search-term-turkish-i]]
