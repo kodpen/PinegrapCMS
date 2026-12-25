@@ -2037,19 +2037,19 @@ function pg_order_view_stock_put_back_text($units)
  * The receipts a counter sale's invoice was paid with, for the order screen
  * and the printed order alike. A receipt cancelled in the ERP (its reversal
  * row) took nothing and is left out. Cash rounded to a coin: the row names the
- * cash, the difference is told apart and counts as paid. A cancelled sale
- * whose invoice was cancelled too has its receipts tied to the order, less
- * what of them pays another invoice.
+ * cash, the difference is told apart and counts as paid. A sale whose invoice
+ * was cancelled has its receipts tied to the order, less what of them pays
+ * another invoice.
  *
- * @param int $invoice_id   orders.erp_invoice_id, 0 for none
- * @param int $cancelled_id the order's id once it is cancelled, 0 before
+ * @param int $invoice_id orders.erp_invoice_id, 0 for none
+ * @param int $order_id
  * @return array [list of ['id', 'method', 'amount' minor units, 'till'],
  *               the rounding, minor units]
  */
-function pg_order_view_counter_receipts($invoice_id, $cancelled_id = 0)
+function pg_order_view_counter_receipts($invoice_id, $order_id)
 {
     if ((int) $invoice_id <= 0) {
-        return array((((int) $cancelled_id > 0) && pg_order_cancel_received_ready()) ? (array) db_items(pg_order_view_counter_tied_sql($cancelled_id)) : array(), 0);
+        return array(pg_order_cancel_received_ready() ? (array) db_items(pg_order_view_counter_tied_sql($order_id)) : array(), 0);
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_rounding.php');
@@ -2072,22 +2072,27 @@ function pg_order_view_counter_receipts($invoice_id, $cancelled_id = 0)
 }
 
 /**
- * The receipts tied to a cancelled counter sale, in the currency it was
- * invoiced in, as pg_order_cancel_received_sql() adds them up. Pure.
+ * The receipts tied to a counter sale whose invoice was cancelled, in the
+ * currency it was invoiced in (another one at the invoice's rate), as
+ * pg_order_cancel_received_sql() adds them up. Pure.
  *
  * @param int $order_id
  * @return string SQL: id, method, amount, till
  */
 function pg_order_view_counter_tied_sql($order_id)
 {
-    return "SELECT * FROM (SELECT c.id, c.payment_method AS method, ca.name AS till,
-            c.amount - (SELECT COALESCE(SUM(s.amount), 0) FROM erp_settlements s
+    $spent = "SELECT COALESCE(SUM(s.%s), 0) FROM erp_settlements s
                 INNER JOIN erp_account_transactions t ON (t.id = s.account_txn_id) AND (t.doc_type = 'collection')
-                WHERE t.doc_id = c.id) AS amount
+                WHERE t.doc_id = c.id";
+
+    return "SELECT * FROM (SELECT c.id, c.payment_method AS method, ca.name AS till,
+            CASE WHEN c.currency = bill.currency THEN c.amount - (" . sprintf($spent, 'amount') . ")
+                ELSE ROUND((c.amount_base - (" . sprintf($spent, 'amount_base') . ")) / NULLIF(bill.exchange_rate, 0)) END AS amount
         FROM erp_cash_transactions c
+        INNER JOIN erp_invoices bill ON bill.id = (SELECT MAX(last_bill.id) FROM erp_invoices last_bill
+            WHERE (last_bill.order_id = '" . (int) $order_id . "') AND (last_bill.direction = 'sales') AND (last_bill.doc_type = 'invoice'))
         LEFT JOIN erp_cash_accounts ca ON ca.id = c.cash_account_id
         WHERE (c.order_id = '" . (int) $order_id . "') AND (c.direction = 'in') AND (c.doc_type = 'collection')
-            AND EXISTS (SELECT 1 FROM erp_invoices bill WHERE (bill.order_id = c.order_id) AND (bill.direction = 'sales') AND (bill.currency = c.currency))
             AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE (r.doc_type = 'cancel') AND (r.doc_id = c.id))) tied
         WHERE tied.amount > 0
         ORDER BY tied.id";

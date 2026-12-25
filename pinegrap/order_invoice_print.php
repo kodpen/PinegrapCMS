@@ -186,6 +186,10 @@ $seller_lines = pg_order_summary_seller_lines($company);
 
 // Whether the order's prices hold their tax: it is then said, not added.
 $include_tax = pg_order_include_tax($order_id);
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+$tax_amount = function ($cents) use ($fmt, $include_tax) {
+    return pg_order_tax_words($include_tax, $cents, '<bdi dir="ltr">' . h($fmt($cents)) . '</bdi>');
+};
 
 // The captions of the totals rows (pg_order_print_totals()); a gift card row
 // brings its own.
@@ -342,7 +346,13 @@ header('Content-Type: text/html; charset=utf-8');
         <?php foreach (pg_order_print_totals($order, pg_credit_order_totals_lines((int) $order['id'], (int) $order['gift_card_discount'])) as $total_row):
             $total_amount = '<bdi dir="ltr">' . ($total_row['negative'] ? '-' : '') . h($fmt($total_row['amount'])) . '</bdi>';
         ?>
-            <div class="row<?= $total_row['grand'] ? ' grand' : '' ?>"><span><?= h($total_row['label'] ?? $total_labels[$total_row['key']]) ?></span><span><?= ($total_row['key'] === 'tax') ? pg_order_tax_words($include_tax, $total_row['amount'], $total_amount) : $total_amount ?></span></div>
+            <?php if ($total_row['key'] === 'tax'):
+                foreach (pg_tax_rows(pg_order_tax_lines($order_id, $total_row['amount']), $total_labels['tax'], $tax_amount($total_row['amount']), $tax_amount) as $tax_row): ?>
+            <div class="row"><span><?= $tax_row['label_html'] ?></span><span><?= $tax_row['amount'] ?></span></div>
+            <?php endforeach;
+                continue;
+            endif; ?>
+            <div class="row<?= $total_row['grand'] ? ' grand' : '' ?>"><span><?= h($total_row['label'] ?? $total_labels[$total_row['key']]) ?></span><span><?= $total_amount ?></span></div>
         <?php endforeach; ?>
         <?php if ((int)$order['payment_installment'] > 1): ?>
             <div class="row" style="font-size:.85rem;color:#6c757d">

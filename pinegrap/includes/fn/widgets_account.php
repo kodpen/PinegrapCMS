@@ -2195,10 +2195,9 @@ function _pg_acct_invoices_more_note($tree)
 {
     if (strpos((string)json_encode($tree), '__documents_note') !== false) return $tree;
 
-    return _pg_acct_invoices_note_above($tree, array('type' => 'semantic', 'props' => array(
-        'tag' => 'div', 'cssClass' => 'small text-muted mb-2', 'text' => '',
-        '_bindings' => array('text' => '__documents_note', 'eo_visible_if' => 'has_more_documents'),
-    ), 'children' => array()));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_newest.php');
+
+    return _pg_acct_invoices_note_above($tree, pg_acct_newest_element('__documents_note', 'has_more_documents'));
 }
 
 /**
@@ -2211,25 +2210,12 @@ function _pg_acct_invoices_more_note($tree)
  */
 function _pg_acct_invoices_note_above($tree, $note)
 {
-    $lists = function ($node) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_newest.php');
+
+    $tree = pg_acct_newest_above($tree, $note, function ($node) {
         $flag = isset($node['props']['_bindings']['eo_visible_if']) ? (string)$node['props']['_bindings']['eo_visible_if'] : '';
         return ($flag === 'has_documents') || ($flag === 'no_documents') || (isset($node['type']) && $node['type'] === 'loop_area');
-    };
-    $placed = false;
-    $place = function ($node) use (&$place, &$placed, $lists, $note) {
-        if ($placed || !is_array($node) || empty($node['children'])) return $node;
-        foreach ($node['children'] as $i => $child) {
-            if ($placed || !is_array($child)) break;
-            if ($lists($child)) {
-                array_splice($node['children'], $i, 0, array($note));
-                $placed = true;
-                break;
-            }
-            $node['children'][$i] = $place($child);
-        }
-        return $node;
-    };
-    $tree = $place($tree);
+    }, false, $placed);
 
     if (!$placed) $tree['children'] = array_merge(isset($tree['children']) ? (array)$tree['children'] : array(), array($note));
 
@@ -2303,7 +2289,11 @@ function _pg_acct_staff_url($staff_page_id)
 // say (pg_volunteer_account_programmes(), the opened section's lists). 'bookings': the booking lists' rows
 // (pg_booking_customer_view_rows()); 'subscriptions'
 // (pg_subscription_customer_view_rows()) and 'store_credit'
-// (pg_credit_account_view(): balance_info, cards) likewise.
+// (pg_credit_account_view(): balance_info, cards) likewise. 'notes': the sentence of each list that holds only the newest rows
+// (^^__orders_note^^, ^^__subscriptions_note^^, ^^__tickets_note^^, else ''),
+// with the flags has_more_orders, has_more_subscriptions and has_more_tickets
+// (pg_acct_newest_note()); a tree without the value gets a line above the list
+// (pg_acct_newest_place()).
 function _pg_my_account_extras($logged_in, $cfg = array())
 {
     $shop  = defined('ECOMMERCE') && ECOMMERCE;
@@ -2335,11 +2325,20 @@ function _pg_my_account_extras($logged_in, $cfg = array())
                                   'has_upcoming_bookings' => false, 'has_past_bookings' => false, 'has_store_credit' => false,
                                   'has_store_credit_cards' => false, 'has_subscriptions' => false, 'has_tickets' => false,
                                   'has_referral' => false, 'can_refer' => false, 'referral_no_order' => false, 'referral_affiliate' => false,
-                                  'has_referrals' => false, 'no_referrals' => false, 'has_volunteering' => false, 'has_requests' => false),
+                                  'has_referrals' => false, 'no_referrals' => false, 'has_volunteering' => false, 'has_requests' => false,
+                                  'has_more_orders' => false, 'has_more_subscriptions' => false, 'has_more_tickets' => false),
+                 'notes' => array('__orders_note' => '', '__subscriptions_note' => '', '__tickets_note' => ''),
                  'orders' => array(), 'order_view_url' => '', 'bookings' => array('upcoming' => array(), 'past' => array()),
                  'subscriptions' => array(), 'store_credit' => array('balance_info' => '', 'cards' => array()), 'tickets' => array(),
                  'volunteering' => array(), 'volunteer_programmes' => array(), 'requests_note' => '', 'requests_confirm' => '');
     if (!$logged_in) return $out;
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_newest.php');
+    // What a list of $listed rows out of $total says, and its flag.
+    $newest = function ($kind, $listed, $total) use (&$out) {
+        $out['notes']['__' . $kind . '_note'] = pg_acct_newest_note($kind, $listed, $total);
+        $out['flags']['has_more_' . $kind] = ($total > $listed);
+    };
 
     $links['__profile_url']           = _pg_acct_page_url(0, 'my account profile');
     $links['__email_preferences_url'] = _pg_acct_page_url(0, 'email preferences');
@@ -2396,10 +2395,11 @@ function _pg_my_account_extras($logged_in, $cfg = array())
     if (($viewer['id'] > 0) && pg_shop_part_open('orders')) {
         // The site orders and the counter sales made to the member; the
         // user_id of a counter sale is the cashier.
+        $history_sql = pg_order_history_sql($viewer['id']);
         $orders = (array)db_items(
             "SELECT id, order_number, order_date, (total / 100) AS total, status"
              . (pg_order_charged_ready() ? ', charged_currency' : '') . " FROM orders
-             WHERE " . pg_order_history_sql($viewer['id']) . "
+             WHERE " . $history_sql . "
              ORDER BY order_date DESC, id DESC LIMIT 50");
         if ($orders) {
             $view = _pg_acct_page_url(0, 'view order');
@@ -2409,6 +2409,7 @@ function _pg_my_account_extras($logged_in, $cfg = array())
                     return (pg_order_currency_code($o['charged_currency'] ?? '') !== '') ? pg_sw_list_account_order_total($o) : $o['total'];
                 }, $orders));
             $out['orders']         = $orders;
+            $newest('orders', count($orders), pg_acct_newest_total(count($orders), 50, "SELECT COUNT(*) FROM orders WHERE " . $history_sql));
             $out['order_view_url'] = $view;
             $out['flags']['has_orders'] = true;
             $out['flags']['no_orders']  = false;
@@ -2443,6 +2444,7 @@ function _pg_my_account_extras($logged_in, $cfg = array())
             isset($_SESSION['software']['token']) ? (string)$_SESSION['software']['token'] : '');
         $out['sections']['subscriptions'] = pg_subscription_customer_view_html($out['subscriptions']);
         $out['flags']['has_subscriptions'] = !empty($out['subscriptions']);
+        $newest('subscriptions', count($out['subscriptions']), pg_subscription_customer_count($viewer['id'], count($out['subscriptions'])));
     }
     if (($viewer['id'] > 0) && pg_shop_part_open('orders')) {
         // Orders that hold event tickets, each with its signed tickets link.
@@ -2451,6 +2453,7 @@ function _pg_my_account_extras($logged_in, $cfg = array())
         $out['tickets'] = $tickets['view'];
         $out['sections']['tickets'] = $tickets['section'];
         $out['flags']['has_tickets'] = $tickets['has'];
+        $newest('tickets', count($tickets['view']), $tickets['total']);
     }
     if ($shop && ($viewer['id'] > 0)) {
         // The referral part: the link while the customer can refer, else why not.
@@ -2612,6 +2615,11 @@ function pg_acct_part($section)
         if ($value !== '') $param['value'] = $value;
         return array('_bindings' => array('show_if' => $token), '_bindParams' => array('show_if' => $param));
     };
+    // Stands above the list while it holds only the newest rows.
+    $newest = function ($kind) {
+        return pg_sw_part_el('div', 'small text-muted mb-2', lang('Newest rows only'),
+            array('_bindings' => array('text' => '__' . $kind . '_note', 'eo_visible_if' => 'has_more_' . $kind)));
+    };
     if ($section === 'order_history') {
         $inner = function () use ($bound, $when) {
             return array(
@@ -2625,7 +2633,7 @@ function pg_acct_part($section)
             );
         };
         $cls = 'list-group-item d-flex justify-content-between align-items-center';
-        return array(pg_sw_part_el('div', 'list-group pg-sw-order-history', lang('Orders of the member'), array(), array(
+        return array($newest('orders'), pg_sw_part_el('div', 'list-group pg-sw-order-history', lang('Orders of the member'), array(), array(
             $list('account.orders', array(
                 // A link while the site has a view order page, else a plain item.
                 pg_sw_part_el('a', $cls . ' list-group-item-action', lang('Order'), array_merge_recursive(array('href' => '#',
@@ -2691,7 +2699,7 @@ function pg_acct_part($section)
             $bound('div', 'd-flex flex-wrap gap-2 mt-2', lang('Pause, resume, cancel and card update forms'), '__subscription_actions_html',
                 $when('__subscription_has_actions', 'not_empty')),
         ));
-        return array(pg_sw_part_el('div', 'list-group pg-sw-subscriptions', lang('Subscriptions of the member'),
+        return array($newest('subscriptions'), pg_sw_part_el('div', 'list-group pg-sw-subscriptions', lang('Subscriptions of the member'),
             array('_bindings' => array('eo_visible_if' => 'has_subscriptions')), array($list('account.subscriptions', array($item)))));
     }
     if ($section === 'store_credit') {
@@ -2752,7 +2760,7 @@ function pg_acct_part($section)
         return pg_sw_part_el('span', '', lang('Separator'), array('text' => ' · '));
     };
     if ($section === 'tickets') {
-        return array(pg_sw_part_el('div', 'list-group pg-sw-tickets', lang('Tickets of the member'),
+        return array($newest('tickets'), pg_sw_part_el('div', 'list-group pg-sw-tickets', lang('Tickets of the member'),
             array('_bindings' => array('eo_visible_if' => 'has_tickets')), array($list('account.tickets', array(
                 $row(lang('Order'), '__tickets_url', $bound('span', 'fw-semibold', lang('Events and products'), '__tickets_events'), array(
                     pg_sw_part_sentence('span', '', lang('Order number'), '#{var:1}', '__tickets_order_no'),

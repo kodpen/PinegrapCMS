@@ -95,6 +95,8 @@ function pg_data_view_widget_format($description, $language)
         $description['format'] = (strtolower($language) === 'tr') ? 'tr' : 'en';
         $sample = in_array(strtolower($language), array('en', 'tr'), true) ? '' : pg_tr_number_sample($language);
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw_data.php');
+
         if (pg_image_draw_data_separators($sample) !== null) {
             $description['format'] = $sample;
         }

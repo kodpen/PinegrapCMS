@@ -15,6 +15,7 @@ module: returns_stock, returns_stock_form
 ## Where is it kept?
 - `pg_stock_change()` alone, reason `return`, ref `return:<return>:<line>` or `return_unfit:<return>:<line>`. Where the units stand is read back from there; nowhere = said, and no unfit move. `stock_moves.ref` has no index: ask with `product_id`.
 - `fit_quantity` of a set counts complete sets fit; the pieces of each part are in the moves only.
+- The reason is written beside the units that are not fit ("Lamp: 1 not for sale at Damaged goods (Glass cracked); Mug: 1 for sale at Main warehouse"), on the card and in the audit trail (`pg_return_stock_line_text()`). Before, it ended the line and stood beside a set's part that was fit (bug #20978).
 - The reason of units that went nowhere stands in the audit trail and the site log alone.
 
 ## What of a site without stock locations?

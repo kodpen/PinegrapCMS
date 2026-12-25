@@ -1,6 +1,6 @@
 ---
 name: erp-my-invoices-count
-description: My Invoices counts every document of the customer and says when it lists only the newest ones (#20757): token, flag, the note of a widget saved before, which sibling lists still stop without a word
+description: My Invoices counts every document of the customer and says when it lists only the newest ones (#20757): token, flag, the note of a widget saved before, which sibling lists say it
 ---
 
 ## What does My Invoices say when there are more documents than it lists?
@@ -11,11 +11,12 @@ description: My Invoices counts every document of the customer and says when it 
 
 ## How does it reach a widget saved before?
 - A tree without `__documents_note` gets the sentence as small text right above its documents (`_pg_acct_invoices_more_note()`), placed by the helper the held money note uses (`_pg_acct_invoices_note_above()`).
+- The counting, the sentence and the placing are shared with My Account's lists: `includes/fn/my_account_newest.php` (`commerce/my-account-lists-newest.md`).
 
 ## Is there paging or a filter by year?
 - No. No My Account list pages, so this one does not either. The statement ("Download the statement") covers the current year whatever the list shows.
 
-## Which sibling lists still stop without a word?
-- My Account's order history (50), subscriptions (50) and tickets (50 orders). Referrals stop at 50 rows too, but their counts and the credit cover every row.
+## Do the sibling lists say it too?
+- My Account's order history, subscriptions and tickets do (`commerce/my-account-lists-newest.md`). Referrals stop at 50 rows and say nothing, but their counts and the credit cover every row.
 
 Related: docs/memory/erp/erp-storefront-hunt.md, docs/memory/erp/erp-held-money-named.md

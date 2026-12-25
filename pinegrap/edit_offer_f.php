@@ -433,71 +433,155 @@ function _pg_offer_load($offer_id)
         return false;
     }
 
-    $conditions = array();
+    $rule = null;
+    $product_ids = array();
     if ($offer['offer_rule_id'] > 0) {
         $rule = db_item("SELECT * FROM offer_rules WHERE id = '" . e($offer['offer_rule_id']) . "'");
         if ($rule) {
-            $conditions = _pg_offer_rule_row_conditions($rule, db_values(
+            $product_ids = db_values(
                 "SELECT product_id FROM offer_rules_products_xref
-                WHERE offer_rule_id = '" . e($rule['id']) . "'"));
+                WHERE offer_rule_id = '" . e($rule['id']) . "'");
         }
     }
 
+    $condition_rows = array();
     if (_pg_offer_conditions_table()) {
-        $rows = db_items(
+        $condition_rows = (array) db_items(
             "SELECT type, int_value, text_value
             FROM offer_conditions
             WHERE offer_id = '" . e($offer_id) . "'
             ORDER BY id");
-        if ($rows) {
-            foreach ($rows as $row) {
-                if ($row['type'] == 'product group') {
-                    $group_ids = array_values(array_filter(array_map('intval', explode(',', (string) $row['text_value']))));
-                    $conditions[] = array(
-                        'type'      => 'product group',
-                        'group_ids' => $group_ids,
-                        'quantity'  => ((int) $row['int_value'] > 0) ? (int) $row['int_value'] : 1);
-                } elseif ($row['type'] == 'cart quantity') {
-                    $conditions[] = array(
-                        'type'     => 'cart quantity',
-                        'quantity' => ((int) $row['int_value'] > 0) ? (int) $row['int_value'] : 1);
-                } elseif ($row['type'] == 'usage limit') {
-                    $conditions[] = array(
-                        'type'           => 'usage limit',
-                        'total_limit'    => max(0, (int) $row['int_value']),
-                        'customer_limit' => max(0, (int) $row['text_value']));
-                } elseif ($row['type'] == 'new customer') {
-                    $conditions[] = array(
-                        'type' => 'new customer',
-                        'mode' => ($row['text_value'] != '') ? $row['text_value'] : 'no_orders',
-                        'days' => ((int) $row['int_value'] > 0) ? (int) $row['int_value'] : 30);
-                } elseif ($row['type'] == 'contact group') {
-                    $conditions[] = _pg_offer_contact_group_condition($row);
-                }
+    }
+
+    $actions = array();
+    foreach ((array) db_items(
+        "SELECT offer_actions.*
+        FROM offers_offer_actions_xref
+        INNER JOIN offer_actions ON offers_offer_actions_xref.offer_action_id = offer_actions.id
+        WHERE offers_offer_actions_xref.offer_id = '" . e($offer_id) . "'
+        ORDER BY offer_actions.id") as $row) {
+        $actions[] = _pg_offer_action_from_row($row);
+    }
+
+    return _pg_offer_state($offer, $rule, $product_ids, $condition_rows, $actions);
+}
+
+// The states of many offers, as array(offer id => what _pg_offer_load()
+// returns for it): one query a table for all of them, so a list costs the
+// same with one offer as with a hundred. $offers holds whole offers rows.
+function _pg_offer_load_many($offers)
+{
+    $offer_ids = array();
+    $rule_ids = array();
+    foreach ($offers as $offer) {
+        $offer_ids[(int) $offer['id']] = true;
+        if ((int) $offer['offer_rule_id'] > 0) {
+            $rule_ids[(int) $offer['offer_rule_id']] = true;
+        }
+    }
+    if (!$offer_ids) {
+        return array();
+    }
+    $in = '(' . implode(', ', array_keys($offer_ids)) . ')';
+
+    $rules = array();
+    $rule_products = array();
+    if ($rule_ids) {
+        $rule_in = '(' . implode(', ', array_keys($rule_ids)) . ')';
+        foreach ((array) db_items("SELECT * FROM offer_rules WHERE id IN $rule_in") as $row) {
+            $rules[(int) $row['id']] = $row;
+        }
+        if ($rules) {
+            foreach ((array) db_items("SELECT offer_rule_id, product_id FROM offer_rules_products_xref WHERE offer_rule_id IN $rule_in") as $row) {
+                $rule_products[(int) $row['offer_rule_id']][] = $row['product_id'];
             }
+        }
+    }
+
+    $condition_rows = array();
+    if (_pg_offer_conditions_table()) {
+        foreach ((array) db_items("SELECT offer_id, type, int_value, text_value FROM offer_conditions WHERE offer_id IN $in ORDER BY id") as $row) {
+            $condition_rows[(int) $row['offer_id']][] = $row;
+        }
+    }
+
+    $action_rows = (array) db_items(
+        "SELECT offers_offer_actions_xref.offer_id, offer_actions.*
+        FROM offers_offer_actions_xref
+        INNER JOIN offer_actions ON offers_offer_actions_xref.offer_action_id = offer_actions.id
+        WHERE offers_offer_actions_xref.offer_id IN $in
+        ORDER BY offer_actions.id");
+    $shipping_ids = array();
+    foreach ($action_rows as $row) {
+        if ($row['type'] == 'discount shipping') {
+            $shipping_ids[(int) $row['id']] = array();
+        }
+    }
+    if ($shipping_ids) {
+        foreach ((array) db_items(
+            "SELECT offer_action_id, shipping_method_id FROM offer_actions_shipping_methods_xref
+            WHERE offer_action_id IN (" . implode(', ', array_keys($shipping_ids)) . ")") as $row) {
+            $shipping_ids[(int) $row['offer_action_id']][] = (int) $row['shipping_method_id'];
+        }
+    }
+    $actions = array();
+    foreach ($action_rows as $row) {
+        $actions[(int) $row['offer_id']][] = _pg_offer_action_from_row($row, $shipping_ids[(int) $row['id']] ?? array());
+    }
+
+    $states = array();
+    foreach ($offers as $offer) {
+        $offer_id = (int) $offer['id'];
+        $rule_id = (int) $offer['offer_rule_id'];
+        $states[$offer_id] = _pg_offer_state(
+            $offer,
+            $rules[$rule_id] ?? null,
+            $rule_products[$rule_id] ?? array(),
+            $condition_rows[$offer_id] ?? array(),
+            $actions[$offer_id] ?? array());
+    }
+    return $states;
+}
+
+// The editor state put together from the rows of one offer: its offers row,
+// its offer_rules row (none: null) with the products that rule requires, its
+// offer_conditions rows by id and its results (_pg_offer_action_from_row()).
+function _pg_offer_state($offer, $rule, $product_ids, $condition_rows, $actions)
+{
+    $conditions = $rule ? _pg_offer_rule_row_conditions($rule, $product_ids) : array();
+    foreach ($condition_rows as $row) {
+        if ($row['type'] == 'product group') {
+            $group_ids = array_values(array_filter(array_map('intval', explode(',', (string) $row['text_value']))));
+            $conditions[] = array(
+                'type'      => 'product group',
+                'group_ids' => $group_ids,
+                'quantity'  => ((int) $row['int_value'] > 0) ? (int) $row['int_value'] : 1);
+        } elseif ($row['type'] == 'cart quantity') {
+            $conditions[] = array(
+                'type'     => 'cart quantity',
+                'quantity' => ((int) $row['int_value'] > 0) ? (int) $row['int_value'] : 1);
+        } elseif ($row['type'] == 'usage limit') {
+            $conditions[] = array(
+                'type'           => 'usage limit',
+                'total_limit'    => max(0, (int) $row['int_value']),
+                'customer_limit' => max(0, (int) $row['text_value']));
+        } elseif ($row['type'] == 'new customer') {
+            $conditions[] = array(
+                'type' => 'new customer',
+                'mode' => ($row['text_value'] != '') ? $row['text_value'] : 'no_orders',
+                'days' => ((int) $row['int_value'] > 0) ? (int) $row['int_value'] : 30);
+        } elseif ($row['type'] == 'contact group') {
+            $conditions[] = _pg_offer_contact_group_condition($row);
         }
     }
 
     // The ladder belongs to the offer but is edited on the order-discount
     // row, so it is handed to the first one.
     $tiers = array();
-    if (_pg_offer_conditions_table()) {
-        $tier_row = db_item("SELECT text_value FROM offer_conditions WHERE offer_id = '" . e($offer_id) . "' AND type = 'tiers' LIMIT 1");
-        if ($tier_row) {
-            $tiers = _pg_offer_tiers_parse($tier_row['text_value']);
-        }
-    }
-
-    $actions = array();
-    $rows = db_items(
-        "SELECT offer_actions.*
-        FROM offers_offer_actions_xref
-        INNER JOIN offer_actions ON offers_offer_actions_xref.offer_action_id = offer_actions.id
-        WHERE offers_offer_actions_xref.offer_id = '" . e($offer_id) . "'
-        ORDER BY offer_actions.id");
-    if ($rows) {
-        foreach ($rows as $row) {
-            $actions[] = _pg_offer_action_from_row($row);
+    foreach ($condition_rows as $row) {
+        if ($row['type'] == 'tiers') {
+            $tiers = _pg_offer_tiers_parse($row['text_value']);
+            break;
         }
     }
     $actions = _pg_offer_actions_with_tiers($actions, $tiers);
@@ -549,7 +633,9 @@ function _pg_offer_audit_state($offer_id)
 // a pair of amount/percentage columns. The storefront reads the amount column
 // first (functions.php, apply_offers_to_cart), so a row with both filled shows
 // its amount here and loses the percentage on the next save.
-function _pg_offer_action_from_row($row)
+// $shipping_method_ids: the methods of a shipping discount when the caller has
+// read them for many rows; null reads them here.
+function _pg_offer_action_from_row($row, $shipping_method_ids = null)
 {
     $action = array(
         'id'                  => (int) $row['id'],
@@ -604,10 +690,12 @@ function _pg_offer_action_from_row($row)
             break;
         case 'discount shipping':
             $action['value'] = (int) $row['discount_shipping_percentage'];
-            $ids = db_values(
-                "SELECT shipping_method_id FROM offer_actions_shipping_methods_xref
-                WHERE offer_action_id = '" . e($row['id']) . "'");
-            $action['shipping_method_ids'] = $ids ? array_map('intval', $ids) : array();
+            if ($shipping_method_ids === null) {
+                $shipping_method_ids = db_values(
+                    "SELECT shipping_method_id FROM offer_actions_shipping_methods_xref
+                    WHERE offer_action_id = '" . e($row['id']) . "'");
+            }
+            $action['shipping_method_ids'] = $shipping_method_ids ? array_map('intval', $shipping_method_ids) : array();
             break;
     }
     return $action;
@@ -2111,10 +2199,8 @@ function _pg_offer_sentence($state, $products, $shipping_methods)
 
 // The summary sentence for many offers at once, as array(offer_id => sentence).
 //
-// _pg_offer_load() is four queries per offer, which is fine for one editor
-// screen and wrong for a dashboard tile listing sixty. This reads the same
-// tables once each and assembles the states in memory, so the cost does not
-// grow with the number of offers.
+// The offers are read together (_pg_offer_load_many()), so the cost of a
+// dashboard tile does not grow with the number of offers it lists.
 function _pg_offer_sentences($offer_ids)
 {
     $ids = array();
@@ -2129,104 +2215,16 @@ function _pg_offer_sentences($offer_ids)
     }
     $in = "('" . implode("', '", array_map('e', array_keys($ids))) . "')";
 
-    $offers = array();
-    foreach ((array) db_items("SELECT id, code, require_code, offer_rule_id FROM offers WHERE id IN $in") as $row) {
-        $offers[(int) $row['id']] = $row;
-    }
-    if (!$offers) {
+    $states = _pg_offer_load_many((array) db_items("SELECT * FROM offers WHERE id IN $in"));
+    if (!$states) {
         return array();
-    }
-
-    // Rules, and the products each rule requires.
-    $rule_ids = array();
-    foreach ($offers as $row) {
-        if ((int) $row['offer_rule_id'] > 0) {
-            $rule_ids[(int) $row['offer_rule_id']] = true;
-        }
-    }
-    $rules = array();
-    $rule_products = array();
-    if ($rule_ids) {
-        $rule_in = "('" . implode("', '", array_map('e', array_keys($rule_ids))) . "')";
-        foreach ((array) db_items("SELECT id, required_subtotal, required_quantity FROM offer_rules WHERE id IN $rule_in") as $row) {
-            $rules[(int) $row['id']] = $row;
-        }
-        foreach ((array) db_items("SELECT offer_rule_id, product_id FROM offer_rules_products_xref WHERE offer_rule_id IN $rule_in") as $row) {
-            $rule_products[(int) $row['offer_rule_id']][] = (int) $row['product_id'];
-        }
-    }
-
-    // Conditions that live outside the rule row.
-    $extra = array();
-    if (_pg_offer_conditions_table()) {
-        foreach ((array) db_items("SELECT offer_id, type, int_value, text_value FROM offer_conditions WHERE offer_id IN $in ORDER BY id") as $row) {
-            $extra[(int) $row['offer_id']][] = $row;
-        }
-    }
-
-    // Actions.
-    $actions = array();
-    foreach ((array) db_items(
-        "SELECT offers_offer_actions_xref.offer_id, offer_actions.*
-        FROM offers_offer_actions_xref
-        INNER JOIN offer_actions ON offers_offer_actions_xref.offer_action_id = offer_actions.id
-        WHERE offers_offer_actions_xref.offer_id IN $in
-        ORDER BY offer_actions.id") as $row) {
-        $actions[(int) $row['offer_id']][] = _pg_offer_action_from_row($row);
     }
 
     $products = _pg_offer_products();
     $shipping_methods = _pg_offer_shipping_methods();
 
     $out = array();
-    foreach ($offers as $offer_id => $row) {
-        $conditions = array();
-        $rule_id = (int) $row['offer_rule_id'];
-        if ($rule_id > 0 && isset($rules[$rule_id])) {
-            $conditions = _pg_offer_rule_row_conditions($rules[$rule_id],
-                isset($rule_products[$rule_id]) ? $rule_products[$rule_id] : array());
-        }
-        if (isset($extra[$offer_id])) {
-            foreach ($extra[$offer_id] as $condition_row) {
-                if ($condition_row['type'] == 'product group') {
-                    $conditions[] = array(
-                        'type'      => 'product group',
-                        'group_ids' => array_values(array_filter(array_map('intval', explode(',', (string) $condition_row['text_value'])))),
-                        'quantity'  => ((int) $condition_row['int_value'] > 0) ? (int) $condition_row['int_value'] : 1);
-                } elseif ($condition_row['type'] == 'cart quantity') {
-                    $conditions[] = array(
-                        'type'     => 'cart quantity',
-                        'quantity' => ((int) $condition_row['int_value'] > 0) ? (int) $condition_row['int_value'] : 1);
-                } elseif ($condition_row['type'] == 'usage limit') {
-                    $conditions[] = array(
-                        'type'           => 'usage limit',
-                        'total_limit'    => max(0, (int) $condition_row['int_value']),
-                        'customer_limit' => max(0, (int) $condition_row['text_value']));
-                } elseif ($condition_row['type'] == 'new customer') {
-                    $conditions[] = array(
-                        'type' => 'new customer',
-                        'mode' => ($condition_row['text_value'] != '') ? $condition_row['text_value'] : 'no_orders',
-                        'days' => ((int) $condition_row['int_value'] > 0) ? (int) $condition_row['int_value'] : 30);
-                } elseif ($condition_row['type'] == 'contact group') {
-                    $conditions[] = _pg_offer_contact_group_condition($condition_row);
-                }
-            }
-        }
-        $offer_actions = isset($actions[$offer_id]) ? $actions[$offer_id] : array();
-        if (isset($extra[$offer_id])) {
-            foreach ($extra[$offer_id] as $condition_row) {
-                if ($condition_row['type'] == 'tiers') {
-                    $offer_actions = _pg_offer_actions_with_tiers($offer_actions, _pg_offer_tiers_parse($condition_row['text_value']));
-                    break;
-                }
-            }
-        }
-        $state = array(
-            'offer'      => array(
-                'code'         => (string) $row['code'],
-                'require_code' => (int) $row['require_code']),
-            'conditions' => $conditions,
-            'actions'    => $offer_actions);
+    foreach ($states as $offer_id => $state) {
         $out[$offer_id] = _pg_offer_sentence($state, $products, $shipping_methods);
     }
     return $out;
@@ -2264,9 +2262,22 @@ function _pg_offer_status_label($status)
 
 // An offer that is saved but cannot do anything at checkout: the list marks
 // these so the operator does not go looking for the reason in the storefront.
-// A product or product group deleted since counts as none chosen.
-function _pg_offer_is_incomplete($state)
+// A product or product group deleted since counts as none chosen. $products
+// (_pg_offer_products()) answers which products exist for a caller that holds
+// the list; without it each product is looked up.
+function _pg_offer_is_incomplete($state, $products = null)
 {
+    $exists = function ($product_id) use ($products) {
+        if ($products === null) {
+            return (bool) db_value("SELECT COUNT(*) FROM products WHERE id = '" . e($product_id) . "'");
+        }
+        foreach ($products as $product) {
+            if ($product['id'] == $product_id) {
+                return true;
+            }
+        }
+        return false;
+    };
     if (!$state['actions']) {
         return true;
     }
@@ -2297,7 +2308,7 @@ function _pg_offer_is_incomplete($state)
         $group_target = (($action['type'] == 'discount product')
             && (_pg_offer_action_targets_group($action) || (isset($action['target']) && ($action['target'] == 'cheapest'))));
         if ((!$group_target) && (($action['type'] == 'discount product') || ($action['type'] == 'add product'))
-            && (($action['product_id'] <= 0) || !db_value("SELECT COUNT(*) FROM products WHERE id = '" . e($action['product_id']) . "'"))) {
+            && (($action['product_id'] <= 0) || !$exists($action['product_id']))) {
             return true;
         }
         if (($action['type'] == 'discount product') && _pg_offer_action_targets_group($action)

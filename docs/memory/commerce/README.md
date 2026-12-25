@@ -38,16 +38,17 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `marketplace-order-*`: 6 files.
 - `order-cancel-*`: 16 files; start at `order-cancel-overview.md`.
 - `order-completion-*`: 13 files; start at `order-completion.md`.
-- `order-line-*`: 7 files.
+- `order-line-*`: 8 files.
 - `order-report-*`: 9 files.
 - `order-returns-*`: 27 files; start at `order-returns.md`.
 - `order-screen-*`: 12 files; start at `order-screen-overview.md`.
-- `order-view-*`: 6 files.
+- `order-view-*`: 7 files.
 - `orders-list-*`: 9 files.
 - `payment-driver-*`: 11 files; start at `payment-drivers.md`.
 - `payment-iyzico-*`: 7 files.
 - `pick-pack-*`: 15 files; start at `pick-pack.md`.
-- `product-attribute-*`: 6 files.
+- `prices-with-*`: 6 files.
+- `product-attribute-*`: 7 files.
 - `product-bundles-*`: 10 files; start at `product-bundles.md`.
 - `product-feed-*`: 6 files; start at `product-feeds.md`.
 - `product-form-*`: 8 files.
@@ -57,7 +58,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `sales-watch-*`: 6 files; start at `sales-watch.md`.
 - `shipment-label-*`: 10 files; start at `shipment-labels.md`.
 - `shop-off-*`: 8 files.
-- `stock-locations-*`: 11 files; start at `stock-locations-overview.md`.
+- `stock-locations-*`: 12 files; start at `stock-locations-overview.md`.
 - `store-credit-*`: 9 files.
 - `subscriptions-renewal-*`: 6 files; start at `subscriptions-renewal.md`.
 - `supplier-feed-*`: 14 files; start at `supplier-feed.md`.

@@ -613,7 +613,7 @@ function test_account_blocks_request_wiring()
 	pg_assert_contains("\n        'account.requests': [", $js, 'a second sample row');
 	pg_assert_contains("extra: { listSource: 'account.requests' }", $js, 'in the palette');
 	pg_assert_contains("if (source === 'account.requests') return _sdAccountPart('requests')[0];", $js, 'a new list is the part');
-	pg_assert_contains("if (source === 'account.tickets') return _sdAccountPart('tickets')[0];", $js);
+	pg_assert_contains("if (source === 'account.tickets') return _sdAccountPart('tickets')[1];", $js);
 	pg_assert_contains("'l:account.requests': {", $js, 'found by its words');
 	$account = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_support_requests.php');
 	pg_assert_contains('pg_support_request_account_shown($user_id, $view);', $account, 'the account read hands its rows on');

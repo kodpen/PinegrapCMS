@@ -15,7 +15,7 @@ description: What a request to an assistant shows of its place (channel, note, t
 
 ## Who asks it?
 - The agents' API: `ws_api_claude_request_present()`; every call on one open request (`ws_api_claude_request_for_caller()`, the claim, brief, answer and progress of an application agent, the design routes a request is named to) stops in `ws_api_request_place_stop()`: 409 `closed` with the reason.
-- `ws_ai_briefing()`, and Pinegrap AI's and a model assistant's loop before every model call (`ws_ai_step()`) and before an answer is written (`ws_ai_deliver()`). `ws_claude_dispatch()` starts no run for closed ones.
+- `ws_ai_briefing()`, and Pinegrap AI's and a model assistant's loop before each step (`request-rights-each-step.md`). `ws_claude_dispatch()` starts no run for closed ones.
 - "The latest requests" of Site Settings › Assistants and agents (`ws_requests_as_read_by()`): where the reader may not read the place, "A channel" stands for the name and the state is said without the closing words, as on the Agents card.
 - An MCP server's own agent has the same question in `ws_mcp_agent_context()`.
 
@@ -26,4 +26,4 @@ description: What a request to an assistant shows of its place (channel, note, t
 ## What must a new place column do?
 - `tests/workspace_request_place_test.php` reads the table's columns from the upgrade steps: a new one gets its access function in `request_place.php` or a line saying what it holds. A new kind of tagged item without one ends its request.
 
-Related: workspace-note-lock-readers.md, agent-request-closed-by-site.md, workspace-note-lock-gate.md
+Related: request-rights-each-step.md, workspace-note-lock-readers.md, agent-request-closed-by-site.md, workspace-note-lock-gate.md
