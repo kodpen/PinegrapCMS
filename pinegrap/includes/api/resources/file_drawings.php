@@ -429,7 +429,7 @@ function api_file_drawings_create($params) {
 
 		if (!$laid) {
 
-			api_fail(503, 'service_unavailable', lang('The 3D drawing\'s picture could not be fetched. Nothing was made. Try again later.'));
+			api_fail(503, 'service_unavailable', lang('This 3D draft\'s picture could not be fetched. Nothing was made. Try again later.'));
 
 		}
 
