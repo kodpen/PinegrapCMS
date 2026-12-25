@@ -3056,12 +3056,20 @@ if (!$_POST) {
     // The Payment card (board O1, mark 4): its title carries the payment
     // pill; how it was paid on the left, the totals on the right (stacked
     // when the card is narrow).
-    $order_tax_text = pg_order_tax_words($head_order['prices_include_tax'] ?? 0, $head_order['tax'], $order_amount($tax));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+    $order_tax_text = function ($cents) use ($head_order, $order_amount) {
+        return pg_order_tax_words($head_order['prices_include_tax'] ?? 0, $cents, $order_amount($cents / 100));
+    };
+    $output_tax_rows = '';
+
+    foreach (pg_tax_rows(pg_order_tax_lines($id, $head_order['tax'], ($status == 'incomplete') ? $head_order['discount'] : null), lang('Tax'), $order_tax_text($head_order['tax']), $order_tax_text) as $tax_row) {
+        $output_tax_rows .= '<div><dt>' . $tax_row['label_html'] . '</dt><dd>' . $tax_row['amount'] . '</dd></div>';
+    }
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_offer_code.php');
     $output_discount_code = pg_order_discount_code($head_order);
     $output_payment_totals = pg_order_view_kv(lang('Subtotal'), '<span class="pg-tabular">' . $order_amount($subtotal) . '</span>')
         . (($discount > 0) ? '<div><dt>' . h(lang('Discount')) . (($output_discount_code !== '') ? ' <span class="pg-text-meta">' . h($output_discount_code) . '</span>' : '') . '</dt><dd>-' . $order_amount($discount) . '</dd></div>' : '')
-        . pg_order_view_kv(lang('Tax'), $order_tax_text)
+        . $output_tax_rows
         . pg_order_view_kv(lang('Shipping'), $order_amount($shipping))
         . $output_gift_card_discount_row
         . $output_surcharge_row

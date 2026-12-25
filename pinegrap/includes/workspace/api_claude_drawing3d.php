@@ -72,6 +72,7 @@ function ws_claude_drawing_api_routes()
                 array('name' => 'from', 'in' => 'body', 'type' => 'string', 'max_length' => 80, 'description' => 'Instead of scene: the drawing to change, a draft of this answer (d1) or a 3D drawing of the canvas by its layer\'s id or name.'),
                 array('name' => 'change', 'in' => 'body', 'type' => 'string', 'max_length' => 60000, 'description' => 'With from: only what changes, a JSON object written as a text. Left out, a draft that was still being drawn is asked for again.'),
                 array('name' => 'message_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The message of the design of this talk the drawing goes on or is changed in: ground then takes the shape of its board, and from may name its layer. Left out for the open canvas and for a new design.'),
+                array('name' => 'turning', 'in' => 'body', 'type' => 'bool', 'description' => 'True only when the person asked for something that turns: the first thing of a cut-out is then also drawn from all sides after it is placed, so that a page can turn it. A day has room for very few of these. Left out with from, the draft keeps its own.'),
             ),
         ),
 
@@ -247,7 +248,7 @@ function ws_api_claude_drawing_draft($params)
     }
 
     $state = array();
-    $args = array_intersect_key($params, array('as' => 1, 'scene' => 1, 'from' => 1, 'change' => 1, 'message_id' => 1));
+    $args = array_intersect_key($params, array('as' => 1, 'scene' => 1, 'from' => 1, 'change' => 1, 'message_id' => 1, 'turning' => 1));
     $told = ws_api_claude_drawing_run($asked, $state, 'draw_3d', $args);
 
     // Cancelled or answered while the drawing was waited for: nobody places

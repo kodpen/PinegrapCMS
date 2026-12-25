@@ -34,6 +34,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_parity_claude.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 /**
@@ -73,7 +74,7 @@ function assistant_windows_load()
 		'ws_canvas_ai_drawing_closed'  => 'return "";',
 	);
 
-	foreach (array('ws_ai_request_proposes', 'ws_mail_ready', 'ws_mail_ai_scope_held', 'ws_search_ai_scope_held', 'ws_runs_ai_scope_held', 'ws_flows_ready', 'ws_can_schedule', 'ws_changes_ready',
+	foreach (array('ws_ai_request_proposes', 'ws_ai_talk_holds', 'ws_mail_ready', 'ws_mail_ai_scope_held', 'ws_search_ai_scope_held', 'ws_runs_ai_scope_held', 'ws_flows_ready', 'ws_can_schedule', 'ws_changes_ready',
 		'ws_scheduled_draft_ready', 'pg_file_versions_ready', 'ws_assistant_writer', 'pg_design_ai_ready', 'pg_design_ai_user_may', 'ws_design_ai', 'ws_ai_vision',
 		'ws_bulk_ready', 'ws_voice_speech_ready', 'ws_change_allowed', 'ws_personal_plans_ready', 'ws_ai_screen_watching', 'ws_ai_feedback_shown', 'ws_ai_channel_asked',
 		'ws_ai_loop_channel_allowed', 'pg_drawing_3d_offered', 'ws_can_read_channel', 'ws_report_ai_erp_on') as $yes) {

@@ -29,6 +29,18 @@ if ((isset($_GET['install_action'])) && ($_GET['install_action'] === 'design_tem
 
 }
 
+// The request after it: the site search lines of the pages the template brought. See
+// includes/install_search_index.php.
+if ((isset($_GET['install_action'])) && ($_GET['install_action'] === 'search_index')) {
+
+	define('PG_INSTALL_SEARCH_INDEX', true);
+
+	require(dirname(__FILE__) . '/../includes/install_search_index.php');
+
+	exit();
+
+}
+
 // "Set up your site" on a new installation's last screen. It signs in as the site does
 // (init.php), so it is handed over the same way. See includes/install_first_sign_in.php.
 if ((isset($_GET['install_action'])) && ($_GET['install_action'] === 'first_sign_in')) {
@@ -3286,6 +3298,16 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				data: { key: holder.attr("data-key") }
 			}).done(function(answer) {
 				if ((answer) && (answer.ok)) {
+					// The new pages are written into the site search behind the finished screen;
+					// the request goes on when the screen is left (keepalive).
+					if ((answer.search) && (window.fetch)) {
+						window.fetch(window.location.pathname + "?install_action=search_index", {
+							method: "POST",
+							credentials: "same-origin",
+							keepalive: true,
+							body: new URLSearchParams({ key: answer.search })
+						}).catch(function() {});
+					}
 					pg_install_design_row("design_1", "' . escape_javascript(lang('Installed the design template')) . '",
 						answer.design + (answer.look ? " · " + answer.look : "") + (answer.palette ? " · " + answer.palette : "") + " · " + "' . escape_javascript(lang('{var:1} pages')) . '".replace("{var:1}", answer.pages) + (answer.home ? " · ' . escape_javascript(lang('Home Page')) . ': " + answer.home : ""), "ok");
 					// a site from the baseline had no starter pages to take away

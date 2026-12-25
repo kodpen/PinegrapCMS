@@ -4546,16 +4546,18 @@ function pg_design_ai_proposal_create($args)
 /**
  * A proposal as the editor, the workspace and the API show it.
  *
- * @param array $row
- * @param bool  $with_ops
+ * @param array      $row
+ * @param bool       $with_ops
+ * @param array|null $page     the page's row (page_name) where it was read
+ *                             already, an empty one for a page that is gone
  * @return array
  */
-function pg_design_ai_proposal_present($row, $with_ops = false)
+function pg_design_ai_proposal_present($row, $with_ops = false, $page = null)
 {
     $steps = json_decode((string) $row['steps'], true);
     $steps = is_array($steps) ? $steps : array();
     $component_id = pg_design_ai_proposal_component_id($row);
-    $page = ($component_id > 0) ? null : db_item("SELECT page_name, page_style FROM page WHERE page_id = '" . (int) $row['page_id'] . "' LIMIT 1");
+    $page = (($component_id > 0) || is_array($page)) ? $page : db_item("SELECT page_name, page_style FROM page WHERE page_id = '" . (int) $row['page_id'] . "' LIMIT 1");
     $ops = json_decode((string) $row['ops'], true);
     $pictures = pg_design_ai_pictures_present(is_array($ops) ? $ops : array());
 
@@ -4564,7 +4566,7 @@ function pg_design_ai_proposal_present($row, $with_ops = false)
         'request_id'  => (int) $row['request_id'],
         'agent'       => (string) $row['agent'],
         'page_id'     => (int) $row['page_id'],
-        'page_name'   => is_array($page) ? (string) $page['page_name'] : '',
+        'page_name'   => is_array($page) ? (string) ($page['page_name'] ?? '') : '',
         'style_id'    => (int) $row['style_id'],
         'node_id'     => (string) $row['node_id'],
         'summary'     => (string) $row['summary'],
@@ -5657,6 +5659,12 @@ function pg_design_ai_linked_request($viewer, $proposal_id, $page_id)
         return null;
     }
 
+    // The words of a task, a note or a talk are read by the person who asked.
+    if (((int) $request['requested_by'] !== (int) $viewer['id'])
+        && (((int) ($request['note_id'] ?? 0) > 0) || ((int) ($request['task_id'] ?? 0) > 0) || ws_channel_is_assistant_talk(ws_channel((int) $row['channel_id'])))) {
+        return null;
+    }
+
     return pg_design_ai_request_present($request, (int) $viewer['id']);
 }
 
@@ -6060,7 +6068,9 @@ function pg_design_ai_tools_allowed($row, $asker)
         return true;
     }
 
-    if ((int) ($row['note_id'] ?? 0) > 0) {
+    // On a task and in a note the proposal stands in the asker's talk
+    // (assistant_page_proposals.php).
+    if ((((int) ($row['note_id'] ?? 0) > 0) || ((int) ($row['task_id'] ?? 0) > 0)) && !ws_ai_talk_holds($row, $asker)) {
         return false;
     }
 

@@ -2644,13 +2644,13 @@ function upgrade_2026_11_0_comment_author_index() {
 //   - every counter row of such a page that still counts comments the record
 //     no longer has there (its last comment there was deleted), which the
 //     first walk never meets.
-// Each rebuild reads the comments again, so the step can run any number of
-// times. Once the pass has used its time budget it pauses and goes on where
-// it stopped: in the same request from memory, in a new one from a file in
-// data/temp written before every pause. The file also keeps a done marker,
-// so when a later step of this version pauses and the version runs again,
-// the recount is not started over. A file older than ten minutes belongs to
-// a run that was given up on and is not read.
+// What is done is read from the database: a pair is written only when its
+// counter row says something else than the comments do, and a run that finds
+// no such pair is done. So the step can run any number of times, after a cut,
+// when a later step of this version pauses and the version runs again, or on
+// a database restored from a backup, and no marker outside the database says
+// what may be skipped. Once a pass has used its time budget it pauses; the
+// next one reads from the start again and goes on with what is still wrong.
 
 function upgrade_2026_11_0_comment_record_counts() {
 
@@ -2664,37 +2664,25 @@ function upgrade_2026_11_0_comment_record_counts() {
 
 	$progress = &upgrade_2026_11_0_comment_record_counts_progress();
 
-	if (empty($progress['done'])) {
+	$progress['pass'] = 0;
+	$progress['failed'] = 0;
+	$progress['started'] = install_pass_seconds();
 
-		if ($progress['phase'] === 'comments') {
-
-			upgrade_2026_11_0_comment_record_counts_commented();
-
-			$progress['phase'] = 'stale';
-			$progress['page_id'] = 0;
-			$progress['item_id'] = 0;
-
-		}
+	if (upgrade_2026_11_0_comment_record_counts_commented()) {
 
 		upgrade_2026_11_0_comment_record_counts_stale();
 
-		$progress['done'] = true;
+	}
 
-		if ($progress['failed'] > 0) {
+	if ($progress['failed'] > 0) {
 
-			install_log('2026.11.0 comment record counts: ' . $progress['failed'] . ' (page, record) pair(s) could not be counted again');
-
-		}
+		install_log('2026.11.0 comment record counts: ' . $progress['failed'] . ' (page, record) pair(s) could not be counted again');
 
 	}
 
-	// Kept, not deleted: a later step of the version that pauses runs the
-	// version again from its first step, and the marker skips this one.
-	upgrade_2026_11_0_comment_record_counts_progress_save();
-
 	if (($progress['rebuilt'] + $progress['failed']) === 0) {
 
-		install_note('Comments: no form record shown on a page built in the visual designer has comments to count again.');
+		install_note('Comments: the comment counts of the form records shown on pages built in the visual designer are right, none had to be counted again.');
 
 		return;
 
@@ -2706,13 +2694,15 @@ function upgrade_2026_11_0_comment_record_counts() {
 }
 
 // Walk 1: the pairs with record comments on a page that is not a classic
-// form item view page, page by page and record by record, from where the
-// last pass stopped. The records of one page are read in batches through
-// idx_thread's (page_id, item_type, item_id) prefix, so a big comments table
-// is not read whole again for every batch.
+// form item view page, page by page and record by record. The records of one
+// page are read in batches through idx_thread's (page_id, item_type, item_id)
+// prefix, so a big comments table is not read whole again for every batch.
+// What a batch's comments say (the rule of pg_comment_refresh_record_info())
+// and what its counter rows say are read with one grouped query each: asked
+// record by record, the newest comment makes the server read all comments of
+// the page. False when the step has to stop
+// (upgrade_2026_11_0_comment_record_counts_one()).
 function upgrade_2026_11_0_comment_record_counts_commented() {
-
-	$progress = &upgrade_2026_11_0_comment_record_counts_progress();
 
 	$pages = db_values(
 		"SELECT DISTINCT comments.page_id
@@ -2722,14 +2712,13 @@ function upgrade_2026_11_0_comment_record_counts_commented() {
 			(comments.item_type = 'submitted_form')
 			AND (comments.item_id > 0)
 			AND (page.page_type <> 'form item view')
-			AND (comments.page_id >= '" . (int) $progress['page_id'] . "')
 		ORDER BY comments.page_id");
 
 	foreach ($pages as $page) {
 
 		$page = (int) $page;
 
-		$after = ($page === (int) $progress['page_id']) ? (int) $progress['item_id'] : 0;
+		$after = 0;
 
 		do {
 
@@ -2743,11 +2732,74 @@ function upgrade_2026_11_0_comment_record_counts_commented() {
 				ORDER BY item_id
 				LIMIT 500");
 
+			if (!$items) {
+
+				break;
+
+			}
+
+			$last = (int) end($items);
+
+			$comments = array();
+
+			// The newest comment is the one with the latest time, the higher
+			// id where two share it: both padded to one text, its last ten
+			// digits are the id.
+			foreach (db_items(
+				"SELECT
+					item_id,
+					COUNT(*) AS total,
+					MAX(CONCAT(LPAD(created_timestamp, 10, '0'), LPAD(id, 10, '0'))) AS newest
+				FROM comments
+				WHERE
+					(page_id = '" . $page . "')
+					AND (item_type = 'submitted_form')
+					AND (item_id > '" . $after . "')
+					AND (item_id <= '" . $last . "')
+					AND (published = '1')
+				GROUP BY item_id") as $row) {
+
+				$comments[(int) $row['item_id']] = array((int) $row['total'], (int) substr($row['newest'], 10));
+
+			}
+
+			$stored = array();
+
+			foreach (db_items(
+				"SELECT
+					submitted_form_id AS item_id,
+					COUNT(*) AS total,
+					MAX(number_of_comments) AS comments,
+					MAX(newest_comment_id) AS newest
+				FROM submitted_form_info
+				WHERE
+					(page_id = '" . $page . "')
+					AND (submitted_form_id > '" . $after . "')
+					AND (submitted_form_id <= '" . $last . "')
+				GROUP BY submitted_form_id") as $row) {
+
+				// Several rows for one record are never right as they are.
+				$stored[(int) $row['item_id']] = ((int) $row['total'] === 1) ? array((int) $row['comments'], (int) $row['newest']) : null;
+
+			}
+
 			foreach ($items as $item) {
 
 				$after = (int) $item;
 
-				upgrade_2026_11_0_comment_record_counts_one($page, $after);
+				$right = isset($comments[$after]) ? $comments[$after] : array(0, 0);
+
+				if (isset($stored[$after]) && ($stored[$after] === $right)) {
+
+					continue;
+
+				}
+
+				if (!upgrade_2026_11_0_comment_record_counts_one($page, $after)) {
+
+					return false;
+
+				}
 
 			}
 
@@ -2755,19 +2807,20 @@ function upgrade_2026_11_0_comment_record_counts_commented() {
 
 	}
 
+	return true;
+
 }
 
 // Walk 2: the counter rows of such pages that still count comments the record
 // no longer has there. Its last comment there was deleted, so walk 1 never
-// meets the pair. In batches, each after the last pair the walk reached.
+// meets the pair. In batches, each after the last pair the walk reached, so a
+// pair that cannot be rebuilt is met once a pass.
 function upgrade_2026_11_0_comment_record_counts_stale() {
 
-	$progress = &upgrade_2026_11_0_comment_record_counts_progress();
+	$page = 0;
+	$item = 0;
 
 	do {
-
-		$page = (int) $progress['page_id'];
-		$item = (int) $progress['item_id'];
 
 		$rows = db_items(
 			"SELECT DISTINCT
@@ -2796,18 +2849,29 @@ function upgrade_2026_11_0_comment_record_counts_stale() {
 
 		foreach ($rows as $row) {
 
-			upgrade_2026_11_0_comment_record_counts_one((int) $row['page_id'], (int) $row['item_id']);
+			$page = (int) $row['page_id'];
+			$item = (int) $row['item_id'];
+
+			if (!upgrade_2026_11_0_comment_record_counts_one($page, $item)) {
+
+				return false;
+
+			}
 
 		}
 
 	} while (count($rows) === 500);
 
+	return true;
+
 }
 
-// Rebuilds one pair and moves the place on to it. The time is asked after
-// the work, so every pass rebuilds at least one pair. The rebuild's queries
-// do not raise the runner's statement count, so the clock is asked rather
-// than install_pass_spent().
+// Rebuilds one pair. The time is asked after the work, and only a pass that
+// put at least one pair right pauses, so the passes come to an end. When this
+// step itself has used a whole budget without a single success it answers
+// false and the step gives up; the time earlier steps took does not count.
+// The rebuild's queries do not raise the runner's statement count, so the
+// clock is asked rather than install_pass_spent().
 function upgrade_2026_11_0_comment_record_counts_one($page_id, $item_id) {
 
 	$progress = &upgrade_2026_11_0_comment_record_counts_progress();
@@ -2815,6 +2879,7 @@ function upgrade_2026_11_0_comment_record_counts_one($page_id, $item_id) {
 	if (pg_comment_refresh_record_info($page_id, 'submitted_form', $item_id)) {
 
 		$progress['rebuilt']++;
+		$progress['pass']++;
 
 	} else {
 
@@ -2822,86 +2887,30 @@ function upgrade_2026_11_0_comment_record_counts_one($page_id, $item_id) {
 
 	}
 
-	$progress['page_id'] = (int) $page_id;
-	$progress['item_id'] = (int) $item_id;
+	if (install_pass_seconds() < install_pause_budget()) {
 
-	if (install_pass_seconds() >= install_pause_budget()) {
-
-		upgrade_2026_11_0_comment_record_counts_progress_save();
-
-		install_pause('Comments: counting the comments of form records on designed pages again, up to page ' . (int) $page_id . ', record ' . (int) $item_id . '.');
+		return true;
 
 	}
 
-}
+	if ($progress['pass'] === 0) {
 
-// Where the recount got to: the walk (phase), the last pair it reached, the
-// counts of the final note and whether it is done. In the same request it
-// lives in memory; across requests in the file below, written before every
-// pause and at the end. The file is read only while it is under ten minutes
-// old: an older one belongs to a run that was given up on, and the counters
-// may have been restored from a backup since. Sites that share one software
-// directory (a custom CONFIG_FILE_PATH) share its data/temp, so the file is
-// named after the database, as the upgrade lock is (install_lock_name()):
-// one site's place or done marker is never read by another's upgrade.
-function upgrade_2026_11_0_comment_record_counts_progress_file() {
-
-	static $file = null;
-
-	if ($file === null) {
-
-		$database = defined('DB_DATABASE') ? DB_DATABASE . '@' . (defined('DB_HOST') ? DB_HOST : '') : (string) db_value("SELECT DATABASE()");
-
-		$file = PG_FUNCTIONS_DIR . '/data/temp/upgrade_comment_record_counts_' . md5($database) . '.json';
+		return (install_pass_seconds() - $progress['started']) < install_pause_budget();
 
 	}
 
-	return $file;
+	install_pause('Comments: ' . $progress['pass'] . ' form record(s) on designed pages counted again in this pass, up to page ' . (int) $page_id . ', record ' . (int) $item_id . '.');
 
 }
 
+// The counts of the notes: rebuilt in this request, and rebuilt and failed in
+// this pass, and the second of the pass the step began at. They never decide
+// which records are left to do.
 function &upgrade_2026_11_0_comment_record_counts_progress() {
 
-	static $progress = null;
-
-	if ($progress === null) {
-
-		$progress = array('done' => false, 'phase' => 'comments', 'page_id' => 0, 'item_id' => 0, 'rebuilt' => 0, 'failed' => 0);
-
-		$saved = @json_decode((string) @file_get_contents(upgrade_2026_11_0_comment_record_counts_progress_file()), true);
-
-		if (is_array($saved) && isset($saved['time'], $saved['progress']) && is_array($saved['progress']) && ((time() - (int) $saved['time']) < 600)) {
-
-			$stored = $saved['progress'];
-
-			$progress['done'] = !empty($stored['done']);
-			$progress['phase'] = (isset($stored['phase']) && ($stored['phase'] === 'stale')) ? 'stale' : 'comments';
-
-			foreach (array('page_id', 'item_id', 'rebuilt', 'failed') as $key) {
-
-				$progress[$key] = (isset($stored[$key]) && is_scalar($stored[$key])) ? max(0, (int) $stored[$key]) : 0;
-
-			}
-
-		}
-
-	}
+	static $progress = array('rebuilt' => 0, 'pass' => 0, 'failed' => 0, 'started' => 0);
 
 	return $progress;
-
-}
-
-function upgrade_2026_11_0_comment_record_counts_progress_save() {
-
-	$file = upgrade_2026_11_0_comment_record_counts_progress_file();
-
-	if (!is_dir(dirname($file))) {
-
-		@mkdir(dirname($file), 0755, true);
-
-	}
-
-	@file_put_contents($file, json_encode(array('time' => time(), 'progress' => upgrade_2026_11_0_comment_record_counts_progress())), LOCK_EX);
 
 }
 

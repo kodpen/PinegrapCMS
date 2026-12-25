@@ -299,6 +299,7 @@ function pg_design_ai_picture_doc($bw, $bh, $background, $base, $layers, $catalo
             $op['font'] = 'Roboto';
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layer_write.php');
         $layer = ws_canvas_write_layer($doc, $op, null, $catalog);
 
         if (!is_array($layer)) {
