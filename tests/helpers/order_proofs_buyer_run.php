@@ -74,6 +74,12 @@ function pg_order_mail_button_drawn($id) { return true; }
 function pg_order_receipt_bcc_list($store, array $products) { return array_values(array_unique(array_filter(array_merge(array($store), $products)))); }
 function pg_staff_lang(callable $build) { return in_language('staff', $build); }
 function pg_order_mail_lang(array $order, callable $build) { return in_language($order['legal_acceptance'] ?: 'site', $build); }
+// What is sent, refunded and returned: order_proofs_run.php reads it for real.
+function pg_shipment_rows_ready() { return false; }
+function pg_shipment_left_shop_sql($alias, $ready = null) { return "(TRIM(" . $alias . ".number) <> '')"; }
+function pg_order_line_refunded_sql($line) { return ''; }
+function pg_returns_ready() { return false; }
+function pg_order_touch_sql() { return 'last_modified_timestamp = 1'; }
 function email($mail) { db::$mails[] = $mail; return !db::$mail_fails; }
 
 function in_language($language, callable $build)
@@ -98,6 +104,7 @@ function db_q($sql, array $params = array())
 	return $statement;
 }
 
+function db($sql) { return db_q($sql); }
 function db_items($sql) { return db_q($sql)->fetchAll(\PDO::FETCH_ASSOC); }
 function db_item($sql) { return db_q($sql)->fetch(\PDO::FETCH_ASSOC) ?: null; }
 function db_values($sql) { return db_q($sql)->fetchAll(\PDO::FETCH_COLUMN); }
@@ -119,9 +126,11 @@ db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
 // 12 is cancelled. Line 102 is marked and has no proof, 103 has none and no
 // mark.
 foreach (array(
-	"CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, order_number INT, reference_code TEXT, user_id INT, contact_id INT DEFAULT 0, type TEXT DEFAULT '', billing_first_name TEXT DEFAULT 'Ada', billing_last_name TEXT DEFAULT 'Berg', billing_country TEXT DEFAULT 'DE', billing_email_address TEXT, legal_acceptance TEXT)",
+	"CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, order_number INT, reference_code TEXT, user_id INT, contact_id INT DEFAULT 0, type TEXT DEFAULT '', billing_first_name TEXT DEFAULT 'Ada', billing_last_name TEXT DEFAULT 'Berg', billing_country TEXT DEFAULT 'DE', billing_email_address TEXT, legal_acceptance TEXT, last_modified_timestamp INT DEFAULT 0)",
 	"CREATE TABLE products (id INTEGER PRIMARY KEY, short_description TEXT, proof_required INT, order_receipt_bcc_email_address TEXT)",
-	"CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT DEFAULT 0, product_id INT, product_name TEXT, saved_for_later INT DEFAULT 0, proof_required INT DEFAULT 0)",
+	"CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT DEFAULT 0, product_id INT, product_name TEXT, saved_for_later INT DEFAULT 0, proof_required INT DEFAULT 0, quantity INT DEFAULT 1, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0)",
+	"CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, order_id INT, ship_date TEXT DEFAULT '0000-00-00')",
+	"CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT)",
 	"CREATE TABLE files (id INTEGER PRIMARY KEY, name TEXT)",
 	"CREATE TABLE order_item_proofs (id INTEGER PRIMARY KEY, order_id INT, order_item_id INT, version INT, file_id INT, note TEXT, status TEXT, sent_by INT DEFAULT 0, sent_at INT DEFAULT 0, answered_by INT DEFAULT 0, answer_name TEXT DEFAULT '', answer_note TEXT, answered_at INT DEFAULT 0, reminded_at INT DEFAULT 0, reminders INT DEFAULT 0, updated_at INT DEFAULT 0, UNIQUE (order_item_id, version))",
 	"INSERT INTO orders (id, status, order_number, reference_code, user_id, billing_email_address, legal_acceptance) VALUES (10, 'complete', 1010, 'R10', 9, 'ada@example.test', 'de'), (11, 'complete', 1011, 'R11', 0, '', ''), (12, 'cancelled', 1012, 'R12', 9, 'ada@example.test', '')",
