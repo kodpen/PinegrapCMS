@@ -24,6 +24,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_plan.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/list_export.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_stock_plan');
@@ -195,6 +196,8 @@ if ($can_order) {
     }
 }
 
+$closed_note = pg_stock_closed_note(pg_stock_closed_sum()['pieces']);
+
 $empty_text = empty($all_rows)
     ? (($marks['planned'] === '') ? lang('The plan is worked out every night once the daily record has begun; come back tomorrow.') : lang('No product that tracks stock is planned yet.'))
     : lang('No product matches the filters.');
@@ -231,6 +234,7 @@ pg_page_shell([
                 ' . ($list_rows ? pg_list_table_html($list['source'], $list['page'], lang('Stock Planning'), '')
                     : '<p class="text-center fg-secondary py-7 mb-0">' . h($empty_text) . '</p>') . '
                 <div class="form-text px-5 pb-5">' . h(lang('To order covers the lead time, the safety days and the cover days, less the stock and what open purchase orders still bring. A product without a lead time has no order-by day.')) . '</div>
+                ' . (($closed_note !== '') ? '<div class="form-text px-5 pb-5">' . h($closed_note) . '</div>' : '') . '
             </div>
         </div>
         <div class="col-12 lg:col-4 2xl:col-3 order-2">

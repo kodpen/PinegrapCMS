@@ -62,7 +62,7 @@ function get_order_form($properties) {
                 products.number_of_payments,
                 products.payment_period,
                 products.inventory,
-                products.inventory_quantity,
+                " . pg_stock_web_sql('products') . " AS inventory_quantity,
                 products.backorder,
                 products.out_of_stock_message
             FROM products_groups_xref

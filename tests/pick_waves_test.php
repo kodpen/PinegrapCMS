@@ -231,9 +231,44 @@ function test_pick_waves_units_count_a_bundle_as_its_products()
 // recipient's name tells their boxes apart.
 function test_pick_waves_addresses_name_their_recipient()
 {
-	pg_assert_contains(' AS recipient', pg_test_function_source('pg_pick_wave_addresses'), 'read with the address');
+	pg_assert_contains("\$rows[\$i]['recipient'] = pg_pick_recipient_name(\$row);", pg_test_function_source('pg_pick_wave_addresses'), 'read with the address');
+	$row = array('first_name' => 'János', 'last_name' => 'Nagy', 'country' => 'HU', 'ship_to_name' => 'myself');
+	pg_assert_same('Nagy János', pg_pick_recipient_name($row), 'the family name first in Hungary');
+	pg_assert_same('János Nagy', pg_pick_recipient_name(array('country' => 'DE') + $row));
+	pg_assert_same('myself', pg_pick_recipient_name(array('first_name' => ' ', 'last_name' => null) + $row), 'else the name given in the cart');
 	pg_assert_contains("\$row['recipient']", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/pick_wave.php'), 'shown under the order number');
 	pg_assert_same(false, strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/pick_waves.php'), "address['recipient']"), 'the site API answers without a name');
+}
+
+// A caterer sends to thirty firms: the firm stands beside the person, in the
+// order the address of that country is written in on the packing slip.
+function test_pick_waves_recipient_names_the_firm()
+{
+	$row = array('first_name' => 'Ann', 'last_name' => 'Lee', 'company' => 'Blue Catering Ltd', 'address_1' => '1 High Street', 'city' => 'Leeds', 'state' => '', 'country' => 'GB', 'ship_to_name' => 'Office');
+
+	pg_assert_same('Ann Lee · Blue Catering Ltd', pg_pick_recipient_name($row), 'the person, then the firm, as the address block');
+	pg_assert_same('Ann Lee · Blue Catering Ltd', pg_pick_recipient_name(array('country' => 'DE') + $row));
+	pg_assert_same('Blue Catering Ltd · Ann Lee', pg_pick_recipient_name(array('country' => 'AU') + $row), 'the firm first where the slip prints it first');
+	pg_assert_same('青空株式会社 · 山田 太郎', pg_pick_recipient_name(array('first_name' => '太郎', 'last_name' => '山田', 'company' => '青空株式会社', 'address_1' => '銀座1-2-3', 'city' => '中央区', 'state' => '東京都', 'country' => 'JP') + $row), 'an address in Japanese letters');
+
+	pg_assert_same('Ann Lee', pg_pick_recipient_name(array('company' => '') + $row), 'no firm');
+	pg_assert_same('Ann Lee', pg_pick_recipient_name(array('company' => null) + $row));
+	pg_assert_same('Ann Lee', pg_pick_recipient_name(array('company' => " \u{00A0}\u{3000}\t ") + $row), 'a firm of spaces is none');
+	pg_assert_same('Ann Lee', pg_pick_recipient_name(array('company' => "ANN \u{00A0} LEE ") + $row), 'a firm that is the person');
+	pg_assert_same('Işık Çelik', pg_pick_recipient_name(array('first_name' => 'Işık', 'last_name' => 'Çelik', 'company' => 'IŞIK ÇELİK', 'country' => 'TR') + $row), 'also in Turkish letters');
+	pg_assert_same('Ann Lee · Blue Catering Ltd', pg_pick_recipient_name(array('company' => " Blue \n Catering  Ltd ") + $row), 'on one line');
+
+	$firm = array('first_name' => ' ', 'last_name' => null) + $row;
+	pg_assert_same('Blue Catering Ltd', pg_pick_recipient_name(array('ship_to_name' => '') + $firm), 'the firm alone');
+	pg_assert_same('Blue Catering Ltd', pg_pick_recipient_name(array('ship_to_name' => 'Myself') + $firm), 'the buyer\'s own word names nobody beside a firm');
+	pg_assert_same('Blue Catering Ltd', pg_pick_recipient_name(array('ship_to_name' => 'BLUE catering ltd') + $firm), 'not twice');
+	pg_assert_same('Office · Blue Catering Ltd', pg_pick_recipient_name($firm), 'two addresses of one firm stay apart by the name of the cart');
+	pg_assert_same('', pg_pick_recipient_name(array('company' => ' ', 'ship_to_name' => ' ') + $firm), 'nothing at all');
+
+	pg_assert_same(' · Ann Lee', pg_pick_recipient_beside('Ann Lee'), 'beside an order number');
+	pg_assert_same(" · \u{2068}مطعم 7\u{2069}", pg_pick_recipient_beside('مطعم 7'), 'a right-to-left name keeps the date after it out');
+	pg_assert_same('', pg_pick_recipient_beside(''));
+	pg_assert_contains('ship_tos.company', pg_pick_recipient_columns(), 'every reader has the firm');
 }
 
 function test_pick_waves_print_one_code_per_order()
@@ -261,6 +296,6 @@ function test_pick_waves_pack_screen_names_the_recipient()
 
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/pack.php');
 	pg_assert_contains("\$choice['recipient']", $screen, 'in the select');
-	pg_assert_contains("\$address['recipient']", $screen, 'above the opened address');
+	pg_assert_contains("pg_rtl_isolate(h(\$address['recipient']))", $screen, 'above the opened address, whole: the top bar cuts its heading');
 	pg_assert_contains('pg_pick_recipients($ids)', $screen, 'on the choices after a scan');
 }

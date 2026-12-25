@@ -34,7 +34,7 @@ function _canvas_other_samples_run($script)
 	pg_assert_true($b !== false, '_sdLoopPosition is found');
 	$b = strpos($js, "\n    }\n", $b) + 6;
 	$stubs = "function _sdT(s, v) { v = v || []; return String(s).replace(/\\{var(?::(\\d+))?\\}/g, function (m, n) { return v[(n || 1) - 1]; }); }\n"
-		. "function _sdMoney(n) { return String(n); }\nfunction _sdDateSample() { return 'DAY'; }\nfunction _sdSiteWord() { return ''; }\n";
+		. "var _SD_SHORT_LABEL_TOKENS = {};\nfunction _sdMoney(n) { return String(n); }\nfunction _sdDateSample() { return 'DAY'; }\nfunction _sdSiteWord() { return ''; }\n";
 	$file = @tempnam(sys_get_temp_dir(), 'pgother');
 	if ($file === false) return null;
 	file_put_contents($file, $stubs . substr($js, $a, $b - $a) . $script);

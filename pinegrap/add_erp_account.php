@@ -73,7 +73,7 @@ if (!$_POST) {
                 ? db_item("SELECT * FROM orders WHERE id = '" . $from_order . "' AND contact_id = '" . $from_contact . "' LIMIT 1")
                 : null;
 
-            // Without the contacts right the form names the contact and no
+            // A contact the viewer may not open is named on the form and no
             // more; the order's own billing block still fills it for who may
             // open the order. The save takes the rest from the contact.
             if (erp_contact_search_scope($user, $from_contact) === 'all') {

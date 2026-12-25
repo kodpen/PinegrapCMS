@@ -1359,11 +1359,11 @@ function ws_model_agent_run($agent, $budget)
     }
 
     if (function_exists('ignore_user_abort')) {
-        @ignore_user_abort(true);
+        pg_ignore_user_abort(true);
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(ws_ai_call_timeout() + 60);
+        pg_time_limit(ws_ai_call_timeout() + 60);
     }
 
     // The lock is let go and the running assistant put down also when a step
@@ -1598,7 +1598,7 @@ function ws_model_agent_test($id)
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(WS_AI_CALL_TIMEOUT + 30);
+        pg_time_limit(WS_AI_CALL_TIMEOUT + 30);
     }
 
     $started = microtime(true);

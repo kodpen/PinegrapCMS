@@ -23,8 +23,9 @@ module: custom_form
 - A visitor whose first try opened an account and who comes back signed out gets no private access until they sign in: a typed address is no proof of being that account, on any form.
 
 ## Which ways of storing a submission give at all?
-- Only `custom_form.php`: the classic form and the designed widget, with steps or without (steps send one post).
-- The panel's add, edit and import screens, a draft completed on its record, the Site API and MCP, and the submission an order line makes give nothing, passed or not: staff editing a record gives and takes nothing.
+- `custom_form.php`: the classic form and the designed widget, with steps or without (steps send one post).
+- A draft its sender finishes on its record: all of it, once, to a passing score (`custom-form-finished-later.md`).
+- The panel's add, edit and import screens, a draft staff complete, the Site API and MCP, and the submission an order line makes give nothing, passed or not: staff editing a record gives and takes nothing.
 
 Tests: `tests/form_quiz_test.php`.
 Related: docs/memory/designer/custom-form-quiz.md, docs/memory/commerce/course-blocks.md

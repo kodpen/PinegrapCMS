@@ -253,6 +253,15 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
         'Network error.' => lang('Network error.'),
         'Please allow pop-up windows for this site to print barcodes.' => lang('Please allow pop-up windows for this site to print barcodes.'),
         'Barcode preview' => lang('Barcode preview'),
+        // The Label Designer's element kinds, fields and choices.
+        'Barcode' => lang('Barcode'),
+        'Rectangle' => lang('Rectangle'),
+        'Price' => lang('Price'),
+        'Left' => lang('Left'),
+        'Center' => lang('Center'),
+        'Right' => lang('Right'),
+        'Normal' => lang('Normal'),
+        'Bold' => lang('Bold'),
         'Image' => lang('Image'),
         'Add Text' => lang('Add Text'),
         'Add Rect' => lang('Add Rect'),
@@ -264,10 +273,8 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
         // The shipping cut-off rows of the arrival date form.
         'Shipping Method' => lang('Shipping Method'),
         'Cut-off Date & Time' => lang('Cut-off Date & Time'),
-        'X (mm)' => lang('X (mm)'),
-        'Y (mm)' => lang('Y (mm)'),
-        'W (mm)' => lang('W (mm)'),
-        'H (mm)' => lang('H (mm)'),
+        'Left (mm)' => lang('Left (mm)'),
+        'Top (mm)' => lang('Top (mm)'),
         'Font size' => lang('Font size'),
         'Color' => lang('Color'),
         'Align' => lang('Align'),
@@ -5896,6 +5903,7 @@ function output_menu($properties = false)
         case 'edit_country.php':
         case 'view_states.php':
         case 'add_state.php':
+        case 'add_country_states.php':
         case 'edit_state.php':
             $active_menu = 15;
             break;

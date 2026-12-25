@@ -553,7 +553,8 @@ function erp_openings_screen($user)
 /**
  * The FROM and WHERE of the products whose stock has no purchase behind it:
  * they track stock, wait in no Recycle Bin and no purchase invoice has set
- * their last cost.
+ * their last cost. A bundle's cost is its parts', so it is not asked for one:
+ * its row stays only while a cost typed before can be taken away.
  *
  * @param string $search  Part of the name or of a code (pg_product_search_sql())
  * @return string
@@ -563,6 +564,7 @@ function erp_openings_costs_sql($search = '')
     return "FROM products p
         LEFT JOIN erp_product_costs c ON c.product_id = p.id
         WHERE p.inventory = '1' AND COALESCE(c.last_move_id, 0) = 0" . pg_catalog_bin_live_sql('p')
+        . (pg_bundles_ready() ? ' AND (p.bundle = 0 OR COALESCE(c.avg_cost, 0) > 0)' : '')
         . (((string) $search !== '') ? ' AND ' . pg_product_search_sql($search, 'p') : '');
 }
 
@@ -653,7 +655,8 @@ function erp_openings_costs_save(array $costs)
 }
 
 /**
- * One product's row: its name and code, the stock on hand and the cost box.
+ * One product's row: its name and code, the stock on hand (what lies closed to
+ * sale too: it cost as much) and the cost box.
  *
  * @param array       $product  product_id, product_name, product_sku, inventory_quantity, avg_cost
  * @param string|null $typed    What was posted, null for the stored cost
@@ -671,7 +674,7 @@ function erp_openings_cost_row($product, $typed, $error)
                             <div class="row g-3 align-items-center">
                                 <div class="col-12 md:col text-break">' . h($title)
         . ((trim((string) $product['product_sku']) !== '') ? '<div class="pg-text-meta font-monospace">' . h($product['product_sku']) . '</div>' : '') . '</div>
-                                <div class="col-5 md:col-3 md:text-end pg-text-2 fg-secondary">' . h(lang(array('string' => '{var:1} on hand', 'vars' => erp_quantity_text($product['inventory_quantity'])))) . '</div>
+                                <div class="col-5 md:col-3 md:text-end pg-text-2 fg-secondary">' . h(lang(array('string' => '{var:1} on hand', 'vars' => erp_quantity_text((int) $product['inventory_quantity'] + (int) ($product['closed_quantity'] ?? 0))))) . '</div>
                                 <div class="col-7 md:col-3">
                                     <label class="form-control form-adorn form-adorn-end' . $wrong['class'] . '">
                                         <span class="form-adorn-text" aria-hidden="true">' . h(erp_base_currency()) . '</span>
@@ -733,8 +736,9 @@ function erp_openings_costs_screen($user)
         ORDER BY COALESCE(c.avg_cost, 0) > 0, COALESCE(NULLIF(p.short_description, ''), p.name) ASC, p.id ASC
         LIMIT " . erp_openings_limit());
     $rows = '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
 
-    foreach ($products as $product) {
+    foreach (pg_stock_closed_attach($products) as $product) {
         $id = (int) $product['product_id'];
         $rows .= erp_openings_cost_row($product, isset($posted[$id]) ? (string) $posted[$id] : null, $errors[$id] ?? '');
     }

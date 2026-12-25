@@ -59,6 +59,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/returns.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pdf_letters.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/document.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/waybills.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/movement_words.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/reconciliation.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/cashflow.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/export.php');

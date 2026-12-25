@@ -27,7 +27,7 @@ module: importers
 - `GET_LOCK('pg_import_<id>', 0)`: one request works an import; a busy answer makes the screen wait 3 s.
 
 ## What does the report keep?
-- Counts per writer kind; skipped and failed lines with reason up to 2000 (`PG_IMPORT_REPORT_LINES`), the rest as `more`. Made rows are not listed unless the writer gave a note.
+- Counts per writer kind; skipped and failed lines with reason up to 2000 (`PG_IMPORT_REPORT_LINES`), the rest as `more`. Made rows are listed only with a note; `counted`: `import-sms-consent.md`.
 - A run's lines live in its cursor file until it finishes; a run stopped by Undo or ended by a lost upload saves them to the row (`pg_import_stopped_report()`). Before #15156 they were lost.
 
 ## How does undo work?

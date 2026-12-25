@@ -3711,7 +3711,7 @@ function erp_edoc_parasut_allow_time()
     $limit = (int) ini_get('max_execution_time');
 
     if (($limit > 0) && function_exists('set_time_limit')) {
-        @set_time_limit(max(60, $limit));
+        pg_time_limit(max(60, $limit));
     }
 }
 

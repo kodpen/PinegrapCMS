@@ -50,6 +50,12 @@ function pg_explorer_handle_paste($type, $request, $user)
     // Other people's direct-message folders: not shown to this person, so
     // neither one nor a file in it is copied when named by id.
     $hidden_folders = pg_explorer_direct_folders_hidden();
+    // A copy belongs to nothing the original belonged to, so it is made only
+    // for who may open the original (pg_file_open()): the files chosen are
+    // asked about together, a folder's where it is copied.
+    $refused = pg_explorer_refused_files($items, $user);
+    $left_out = array();
+    $left_out_inside = 0;
 
     foreach ($items as $item) {
 
@@ -82,16 +88,18 @@ function pg_explorer_handle_paste($type, $request, $user)
                 }
 
                 // A copy of the signing key would carry another name,
-                // and get_file.php serves it under that name; a copy of a
-                // team chat attachment is no attachment any more, so only
-                // whoever may open the original copies it.
+                // and get_file.php serves it under that name.
                 if (
                     (check_edit_access($file['folder']) == false)
                     || (($file['design'] == 1) && ($user['role'] > 1))
                     || pg_file_withheld($file['name'])
-                    || pg_chat_attachment_refused($file['id'], $user)
                 ) {
                     $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => $file['name']));
+                    break;
+                }
+
+                if (in_array((int) $file['id'], $refused, true)) {
+                    $left_out[] = $file['name'];
                     break;
                 }
 
@@ -166,7 +174,7 @@ function pg_explorer_handle_paste($type, $request, $user)
                 }
 
                 $created_before = count($created);
-                $copied += pg_explorer_copy_folder($item_id, $target_id, $user, $errors, $created, 0, $copies);
+                $copied += pg_explorer_copy_folder($item_id, $target_id, $user, $errors, $created, 0, $copies, $left_out_inside);
 
                 // The copied folder is the first row the copy added.
                 if (isset($created[$created_before]) && ($created[$created_before]['kind'] === 'folder')) {
@@ -238,6 +246,12 @@ function pg_explorer_handle_paste($type, $request, $user)
 
     if ($copies['page']) {
         pg_page_copy_relink($copies['page'], $copies['folder']);
+    }
+
+    $left_out_count = count($left_out) + $left_out_inside;
+
+    if ($left_out_count > 0) {
+        $errors[] = pg_files_left_out_message($left_out_count, $left_out ? $left_out[0] : '');
     }
 
     respond(array(

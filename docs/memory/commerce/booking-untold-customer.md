@@ -5,7 +5,7 @@ module: booking_messages
 ---
 
 ## What does the customer read after moving a booking?
-- "Your booking has been moved. An e-mail with the new time is on its way." only when that e-mail was made, else "Your booking has been moved. Keep the address of this page: an earlier link no longer opens the booking." (`pg_booking_manage_moved_text()`, #20220, #20250). Before, the e-mail was promised always; a site set up by a design template has a profile for the confirmation alone, so none came.
+- "Your booking has been moved. An e-mail with the new time is on its way." only when that e-mail was made, else "Your booking has been moved. The link you have opens it as before." (`pg_booking_manage_moved_text()`, #20220, #20250). Before, the e-mail was promised always; a site set up by a design template has a profile for the confirmation alone, so none came.
 
 ## What do the staff read?
 - Edit Booking, after a move with "Tell the customer" ticked, a cancel or a request confirmed: the warning "No e-mail or text message was sent to the customer. Please tell them yourself." when neither was made (`pg_booking_untold_text()`). Before, the save said nothing, and the learner of an ill instructor came all the same.

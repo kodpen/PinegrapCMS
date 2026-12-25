@@ -9,7 +9,7 @@ description: Bug hunt of Workspace task time logs and sub-tasks (task_time.php, 
 ## What did it fix?
 - Drawer, timer: a person taken off a task while their timer ran on it got no Stop there (the whole row hung on `can_log`); the timer ran on until `/timer stop` or a start elsewhere. `ws_task_time_detail()` now sends `timer_offer` (`ws_task_time_timer_offer()`: stop while the reader's timer runs here, start for one who may log, else none).
 - My time: the running line said "Starting it here stops that one", the drawer's sentence, on a screen with no Start; it now reads "Your timer is running on T-n." (`tt_running_on`).
-- Drawer, Add time and the edit form on a phone: three fields a third of the drawer each cut the duration's hint ("1s 30d, 90, 1:30"); now Duration and Date share a line and Note (and Whose time) take their own below md.
+- Drawer, Add time and the edit form on a phone: three fields a third of the drawer each cut the duration's hint ("1h 30m, 90, 1:30"); now Duration and Date share a line and Note (and Whose time) take their own below md.
 
 - Later (2026-12-16): Add time and the edit form refused "2 hours", "30 mins" and "45 minutes", words a task's estimate takes (`ws_parse_estimate_words()`); `ws_task_time_parse()` now reads hour(s), hrs, mins and minute(s) too. Days stay refused.
 

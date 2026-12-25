@@ -9,8 +9,7 @@
  *
  * Read by pg_install_region_data() (includes/fn/install_region.php), which
  * writes it into a database loaded from includes/install/baseline.sql; what
- * its parts mean is said in regions/tr.php. The United States' states are
- * those of regions/default.php, as on every site.
+ * its parts mean is said in regions/tr.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -47,7 +46,7 @@ foreach ($names as $code => $name) {
 
 return array(
     'country' => 'CA',
-    'states' => array_merge(pg_install_region_data('default')['states'], $states),
+    'states' => $states,
     'currencies' => array(
         array('code' => 'CAD', 'name' => array('string' => 'Canadian dollar'), 'symbol' => '$', 'exchange_rate' => '1.00000', 'base' => 1),
     ),

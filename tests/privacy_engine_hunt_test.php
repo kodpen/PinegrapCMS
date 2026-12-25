@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/email_sql.php');
+
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // A counter sale keeps the cashier in user_id, and a submission entered in
@@ -25,7 +27,7 @@ function test_privacy_export_reads_only_the_persons_orders_and_forms()
 {
 	$orders = pg_privacy_export_orders_where(array(7), array(12), array('ali@example.com'), true);
 
-	pg_assert_same("((`user_id` IN (7) AND (type <> 'local')) OR `contact_id` IN (12) OR `billing_email_address` IN ('ali@example.com'))", $orders, 'counter sales by contact or address only');
+	pg_assert_same("((`user_id` IN (7) AND (type <> 'local')) OR `contact_id` IN (12) OR `billing_email_address` = 'ali@example.com')", pg_test_email_sql_plain($orders), 'counter sales by contact or address only');
 	pg_assert_same('(`user_id` IN (7))', pg_privacy_export_orders_where(array(7), array(), array(), false), 'a site without the type column');
 	pg_assert_same('', pg_privacy_export_orders_where(array(), array(), array(), true), 'nothing to look for');
 
@@ -67,16 +69,16 @@ function test_privacy_passive_contacts_rule_reads_bookings_and_messages()
 	$checks = array();
 
 	foreach (pg_privacy_rule_activity_checks($scope) as $check) {
-		$checks[$check[0] . '.' . $check[1]] = $check[2];
+		$checks[$check[0] . '.' . $check[1]] = pg_test_email_sql_plain($check[2]);
 	}
 
 	foreach (array('bookings.created_at', 'bookings.start_at') as $key) {
-		pg_assert_same("(`user_id` IN (9) OR `email` IN ('a@example.com'))", $checks[$key] ?? '', $key);
+		pg_assert_same("(`user_id` IN (9) OR `email` = 'a@example.com')", $checks[$key] ?? '', $key);
 	}
 
-	pg_assert_same("(`party_email` IN ('a@example.com') OR `initiator_user_id` IN (9))", $checks['chat_conversations.last_message_at'] ?? '', 'a chat on the site');
+	pg_assert_same("(`party_email` = 'a@example.com' OR `initiator_user_id` IN (9))", $checks['chat_conversations.last_message_at'] ?? '', 'a chat on the site');
 	pg_assert_same("(`from_number` IN ('905321112233') OR `contact_id` IN (7))", $checks['whatsapp_inbox.received_at'] ?? '', 'a WhatsApp message received');
-	pg_assert_same("(`customer_email` IN ('a@example.com') OR `contact_id` IN (7) OR `user_id` IN (9))", $checks['ws_mail_conversations.last_in_at'] ?? '', 'a mail received');
+	pg_assert_same("(`customer_email` = 'a@example.com' OR `contact_id` IN (7) OR `user_id` IN (9))", $checks['ws_mail_conversations.last_in_at'] ?? '', 'a mail received');
 	pg_assert_same("(`contact_id` IN (7) OR `person_hash` IN ('abc'))", $checks['feedback_responses.answered_at'] ?? '', 'a survey answered');
 }
 

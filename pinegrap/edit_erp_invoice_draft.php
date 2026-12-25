@@ -277,6 +277,10 @@ if (!$_POST) {
             $liveform_document->add_warning(h($credit_warning));
         }
 
+        if (($twice_warning = erp_supplier_invoice_twice_warning($invoice_id)) !== '') {
+            $liveform_document->add_warning($twice_warning);
+        }
+
         foreach (array_merge(erp_stock_sale_short_warnings($invoice_id), erp_stock_fraction_warnings($invoice_id)) as $stock_warning) {
             $liveform_document->add_warning($stock_warning);
         }
@@ -298,6 +302,10 @@ if (!$_POST) {
 
     $liveform->remove_form();
     $liveform->add_notice(lang('The draft has been saved. It has no number yet; issue it when it is ready.'));
+
+    if (($twice_warning = erp_supplier_invoice_twice_warning($invoice_id)) !== '') {
+        $liveform->add_warning($twice_warning);
+    }
 
     go($self_url);
 }

@@ -19,6 +19,6 @@ module: order_completion, calendar_writes, reservation_spots
 - Places back on cancel and restore and a refunded return (`pg_order_event_places_sql()`, never below 0, refunded units left out), the waiting list state and answers, the cart's spots and quantity lowering, the reservation and ticket API routes (status filter, cursor, counts, customer gate).
 
 ## What was left?
-- An order screen or receipt line of a deleted event reads offsets of `false` (blank name, PHP warning); cosmetic, not changed.
+- Nothing open: what an order line says of a deleted event is `order-screen-deleted-event.md`.
 
 Related: docs/memory/commerce/calendar-reserve-occurrence.md, docs/memory/commerce/event-tickets.md

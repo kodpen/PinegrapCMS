@@ -991,6 +991,15 @@ function pg_contact_form_detail_cards($values, $work_extra, $groups_html, $sourc
     // its letters has to fit (contacts.tax_number is VARCHAR(20)).
     $store_country = strtoupper((string) $store_country);
 
+    if ($store_country === 'TR') {
+        $tax_number_hint = lang('11-digit TCKN for individuals, 10-digit VKN for companies.');
+    } elseif (($store_country === '') || pg_vat_eu_member($store_country)) {
+        $tax_number_hint = lang('An EU VAT id with its country prefix, for example DE123456789.');
+    } else {
+        // An EU VAT id decides nothing in a store outside the EU.
+        $tax_number_hint = lang('Printed on the customer\'s invoices.');
+    }
+
     $output_work =
         pg_contact_form_text_field($values, 'company', lang('Company'), 50, '', 'col-12 md:col-6') .
         pg_contact_form_text_field($values, 'title', lang('Job Title'), 50, '', 'col-12 md:col-6') .
@@ -999,7 +1008,7 @@ function pg_contact_form_detail_cards($values, $work_extra, $groups_html, $sourc
                                                 <div class="col-12 md:col-6 my-3">
                                                     <label for="tax_number" class="form-label pg-field-label">' . h(pg_vat_tax_number_label($store_country)) . '</label>
                                                     <input value="' . pg_contact_form_value($values, 'tax_number') . '" type="text" name="tax_number" id="tax_number" class="pg-input" maxlength="' . pg_vat_tax_number_width($store_country) . '"' . (($store_country === 'TR') ? ' inputmode="numeric"' : '') . ' aria-describedby="tax_number_hint" />
-                                                    <div class="pg-field-help" id="tax_number_hint">' . h(($store_country === 'TR') ? lang('11-digit TCKN for individuals, 10-digit VKN for companies.') : lang('An EU VAT id with its country prefix, for example DE123456789.')) . '</div>
+                                                    <div class="pg-field-help" id="tax_number_hint">' . h($tax_number_hint) . '</div>
                                                 </div>
                                                 <div class="col-12 md:col-6 my-3">
                                                     <label for="tax_office" class="form-label pg-field-label">' . lang('Tax Office') . '</label>
@@ -1548,7 +1557,7 @@ function pg_contact_form_sync_opt_in($contact_id, $email_address, $opt_in)
     $audit_address = pg_audit_fetch_by('contacts', 'email_address', $email_address);
     unset($audit_address[(int) $contact_id]);
 
-    db_q("UPDATE contacts SET opt_in = ?" . pg_contact_answered_sql() . " WHERE email_address = ?", array((string) $opt_in, (string) $email_address));
+    db_q("UPDATE contacts SET opt_in = ?" . pg_contact_answered_sql() . " WHERE " . pg_email_address_sql('email_address', $email_address), array((string) $opt_in));
 
     pg_audit_record_many('update', 'contacts', $audit_address);
 }
@@ -1634,8 +1643,8 @@ function pg_contact_bulk_set_opt_in($user, $contact_ids, $opt_in)
 
     foreach (pg_contact_bulk_opt_in_targets($contacts) as $contact) {
         $result = db_q(
-            "SELECT id, opt_in FROM contacts WHERE (id = ?) OR ((email_address = ?) AND (email_address != ''))",
-            array((string) $contact['id'], $contact['email_address'])) or output_error('Query failed.');
+            "SELECT id, opt_in FROM contacts WHERE (id = ?) OR ((" . pg_email_address_sql('email_address', $contact['email_address']) . ") AND (email_address != ''))",
+            array((string) $contact['id'])) or output_error('Query failed.');
 
         while ($row = mysqli_fetch_assoc($result)) {
             $before[(int) $row['id']] = $row['opt_in'];

@@ -89,7 +89,8 @@ function migration_shape_events($source)
  * @param  string $source the file's text
  * @return array[] table, name, op, reason (missing, other shape, dropped,
  *                 unread),
- *                 step, line, created_line
+ *                 step, line, and of what brought it first created_op
+ *                 (create or add_column), created_step, created_line
  */
 function migration_shape_findings($source)
 {
@@ -153,11 +154,60 @@ function migration_shape_findings($source)
 			'reason' => $reason,
 			'step' => $event['step'],
 			'line' => $event['line'],
+			'created_op' => $from['op'],
+			'created_step' => $from['step'],
 			'created_line' => $from['line'],
 		);
 	}
 
 	return array_values($findings);
+}
+
+/**
+ * The findings as a text for whoever has to act on them: a line for each,
+ * with the place that changes the table and the place that creates it, and
+ * what to do about them.
+ *
+ * @param  array[] $findings what migration_shape_findings() answers
+ * @param  string  $file     the migration file's name
+ * @return string  '' when there is no finding
+ */
+function migration_shape_message($findings, $file)
+{
+	if (count($findings) === 0) {
+		return '';
+	}
+
+	$reasons = array(
+		'missing' => 'missing in the creating step',
+		'other shape' => 'another shape in the creating step',
+		'dropped' => 'dropped later, so the creating step leaves it out',
+		'unread' => 'not readable, the source does not show its shape: write it plainly',
+	);
+	$done = array(
+		'add_column' => 'added', 'add_index' => 'added', 'modify_column' => 'changed',
+		'drop_column' => 'dropped', 'drop_index' => 'dropped', 'drop_table' => 'dropped', 'rename' => 'renamed',
+	);
+	$lines = array($file . ' changes in a later step what it creates itself:');
+
+	foreach ($findings as $finding) {
+		$what = 'table ' . $finding['table'];
+
+		if ($finding['name'] !== '') {
+			$kind = in_array($finding['op'], array('add_index', 'drop_index'), true) ? 'index ' : 'column ';
+			$what = $kind . $finding['table'] . '.' . str_replace(MIGRATION_SHAPE_UNKNOWN, '(name not readable)', $finding['name']);
+		}
+
+		$reason = ($finding['op'] === 'rename') ? 'renamed later, so the creating step uses the new name' : $reasons[$finding['reason']];
+
+		$lines[] = '- ' . $what . ': ' . $reason
+			. '; ' . $done[$finding['op']] . ' by ' . $finding['step'] . '(), line ' . $finding['line']
+			. '; ' . (($finding['created_op'] === 'create') ? 'CREATE TABLE in ' : 'first added in ') . $finding['created_step'] . '(), line ' . $finding['created_line'];
+	}
+
+	$lines[] = 'The change belongs into the creating step, with the catch-up step in the same PR for sites that installed a beta: docs/memory/release/open-version-creates-last-shape.md';
+
+	return implode("\n", $lines);
 }
 
 /**
@@ -313,7 +363,9 @@ function migration_shape_statement($sql)
 			$changes[] = array('add_column', $match[1], $m[1], $m[2]);
 		} elseif (preg_match('/^MODIFY\s+(?:COLUMN\s+)?`?([\w\x00]+)`?\s+(.*)$/is', $part, $m)) {
 			$changes[] = array('modify_column', $match[1], $m[1], $m[2]);
-		} elseif (preg_match('/^(?:CHANGE|RENAME)\b/i', $part)) {
+		} elseif (preg_match('/^(?:CHANGE\s+(?:COLUMN\s+)?|RENAME\s+COLUMN\s+)`?([\w\x00]+)/i', $part, $m)) {
+			$changes[] = array('rename', $match[1], $m[1], $part);
+		} elseif (preg_match('/^RENAME\b/i', $part)) {
 			$changes[] = array('rename', $match[1], '', $part);
 		} elseif (preg_match('/^DROP\s+PRIMARY KEY/i', $part)) {
 			$changes[] = array('drop_index', $match[1], 'PRIMARY', '');
@@ -762,8 +814,11 @@ function migration_shape_note(&$run, $function, $arguments, $line)
 			break;
 
 		case 'install_rename_column':
-		case 'install_rename_table':
 			$changes[] = array('rename', $text[0], $text[1], $text[2]);
+			break;
+
+		case 'install_rename_table':
+			$changes[] = array('rename', $text[0], '', $text[1]);
 			break;
 
 		case 'db':

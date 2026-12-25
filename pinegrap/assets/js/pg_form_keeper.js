@@ -42,6 +42,9 @@
     // no reason to keep a save back: the form is sent and the server decides.
     var ASK_MS = 6000;
 
+    // How far the start of the page that answers a send may lie from it.
+    var SEND_MS = 10000;
+
     // Whether a control's value counts as the person's work.
     //   control: {name, type, id, disabled}
     //   edited:  whether a rich text or code editor holds the control's text
@@ -130,7 +133,140 @@
         return !away && (String(text).trim() !== '');
     }
 
-    var rules = { HOLD_MS: HOLD_MS, tellsError: tellsError, counts: counts, read: read, snapshot: snapshot, decide: decide, heard: heard };
+    // A short digest: enough to tell two forms apart, nothing to read back.
+    function digest(text) {
+        var sum = 2166136261;
+
+        for (var i = 0; i < text.length; i++) {
+            sum = Math.imul(sum ^ text.charCodeAt(i), 16777619);
+        }
+
+        return (sum >>> 0).toString(36);
+    }
+
+    // What a form is known by when its page is drawn anew: its id, its
+    // address and its hidden and submit fields. Names stay readable, values
+    // (the query of the address too) are digests; the form token and what a
+    // person types in are left out.
+    //   form: {id, to: path and query it is sent to, controls}
+    function markOf(form) {
+        var to = form.to.split('?');
+        var names = [];
+        var values = [digest(to.slice(1).join('?'))];
+
+        Array.prototype.forEach.call(form.controls, function (control) {
+            if (control.name && (control.name !== 'token') && ((control.type === 'hidden') || (control.type === 'submit'))) {
+                names.push(control.name);
+                values.push(digest(String(control.value)));
+            }
+        });
+
+        return { id: form.id, to: to[0], names: names.join(' '), values: values };
+    }
+
+    // Forms of one kind: a row's form and the next row's.
+    function alike(a, b) {
+        return (a.id === b.id) && (a.to === b.to) && (a.names === b.names) && (a.values.length === b.values.length);
+    }
+
+    function equal(a, b) {
+        return alike(a, b) && (a.values.join() === b.values.join());
+    }
+
+    // The mark of the form that is sent, with how many of its page are of
+    // its kind, how many equal it, and its place among the equal ones.
+    function sentMark(marks, index) {
+        var mine = marks[index];
+        var same = function (mark) {
+            return equal(mine, mark);
+        };
+
+        return {
+            id: mine.id,
+            to: mine.to,
+            names: mine.names,
+            values: mine.values,
+            kind: marks.filter(function (mark) {
+                return alike(mine, mark);
+            }).length,
+            same: marks.filter(same).length,
+            place: marks.slice(0, index).filter(same).length
+        };
+    }
+
+    // The place of the sent form among the marks of the page now, or -1.
+    function findSent(sent, marks) {
+        var all = marks.map(function (mark, index) {
+            return index;
+        });
+        var hits = all.filter(function (index) {
+            return sent.id && (marks[index].id === sent.id);
+        });
+
+        if (hits.length === 1) {
+            return hits[0];
+        }
+
+        hits = all.filter(function (index) {
+            return alike(sent, marks[index]);
+        });
+
+        // A value all of them share (the way back, a count) may have changed
+        // with the new page and tells no form from another. With fewer forms
+        // than before the sent one may be gone, so every value has to agree.
+        var fewer = hits.length < sent.kind;
+        var telling = sent.values.map(function (value, at) {
+            return fewer || hits.some(function (index) {
+                return marks[index].values[at] !== marks[hits[0]].values[at];
+            });
+        });
+
+        hits = hits.filter(function (index) {
+            return sent.values.every(function (value, at) {
+                return !telling[at] || (marks[index].values[at] === value);
+            });
+        });
+
+        return (hits.length === sent.same) ? hits[sent.place] : -1;
+    }
+
+    // The forms of the page, by their place, that hold the refused work: the
+    // one that was sent. When it is not there any more, those on screen
+    // beside the error, else none.
+    //   sent:  sentMark() of the page before, null when not known
+    //   forms: [{mark, shown, near: whether it stands beside an error}]
+    function refusedForms(sent, forms) {
+        if (forms.length === 1) {
+            return [0];
+        }
+
+        var found = sent ? findSent(sent, forms.map(function (form) {
+            return form.mark;
+        })) : -1;
+
+        if (found !== -1) {
+            return [found];
+        }
+
+        return forms.map(function (form, index) {
+            return (form.shown && form.near) ? index : -1;
+        }).filter(function (index) {
+            return index !== -1;
+        });
+    }
+
+    // Whether a page was opened by the send itself. Its age counts from the
+    // moment the send began, however slow the server was; a page opened later
+    // on (the send was a download, its tab was closed) is another visit.
+    //   when: time of the send; now: time now; age: ms since the page's start
+    function answersSend(when, now, age) {
+        return Math.abs(now - age - when) < SEND_MS;
+    }
+
+    var rules = {
+        HOLD_MS: HOLD_MS, tellsError: tellsError, markOf: markOf, sentMark: sentMark, refusedForms: refusedForms, answersSend: answersSend,
+        counts: counts, read: read, snapshot: snapshot, decide: decide, heard: heard
+    };
 
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = rules;
@@ -153,11 +289,14 @@
     var delivered = 0;
     var REFUSED = 'pg_form_sent';
 
+    // The changed form that was sent last from this page.
+    var last = null;
+
     function record(form) {
         var it = kept.get(form);
 
         if (!it) {
-            it = { baseline: null, sent: false, refused: false, asking: false, until: 0, keyed: new WeakSet() };
+            it = { baseline: null, mark: null, sent: false, refused: false, asking: false, until: 0, keyed: new WeakSet() };
             kept.set(form, it);
         }
 
@@ -231,9 +370,46 @@
         return it.refused || ((it.baseline !== null) && (read_form(form, it) !== it.baseline)) || richChanged(form);
     }
 
+    // As the page was drawn: scripts and buttons add hidden fields later.
+    function mark(form) {
+        var it = record(form);
+
+        if (!it.mark) {
+            var to = form.getAttribute('action') || root.location.pathname;
+
+            try {
+                to = new URL(to, root.location.href);
+                to = to.pathname + to.search;
+            } catch (e) {}
+
+            it.mark = markOf({ id: form.getAttribute('id') || '', to: to, controls: form.elements });
+        }
+
+        return it.mark;
+    }
+
+    // The mark a send left in this tab for this address, or null.
+    function left() {
+        try {
+            var kept = JSON.parse(root.sessionStorage.getItem(REFUSED));
+
+            return (kept && (kept.at === root.location.pathname)) ? kept : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function forget() {
+        try {
+            root.sessionStorage.removeItem(REFUSED);
+        } catch (e) {}
+    }
+
     function baselines() {
         forms().forEach(function (form) {
             var it = record(form);
+
+            mark(form);
 
             if (it.baseline === null) {
                 it.baseline = read_form(form, it);
@@ -309,19 +485,41 @@
         return send.apply(this, arguments);
     };
 
+    function elsewhere(form, submitter) {
+        var target = (submitter && submitter.getAttribute('formtarget')) || form.getAttribute('target');
+
+        return !!target && (target.toLowerCase() !== '_self');
+    }
+
     // The form goes to the server now.
     function leaves(form) {
         if (!takesPart(form)) {
             return;
         }
 
-        var was = changed(form);
+        var it = record(form);
+        // Sent once more as it is: still the same work on its way.
+        var was = changed(form) || (it.sent && (last === form));
 
-        record(form).sent = true;
+        it.sent = true;
+
+        // The answer opens in another window or frame; this page stays.
+        if (elsewhere(form)) {
+            return;
+        }
+
+        last = was ? form : null;
+        forget();
 
         if (was) {
+            var list = forms();
+
             try {
-                root.sessionStorage.setItem(REFUSED, root.location.pathname);
+                root.sessionStorage.setItem(REFUSED, JSON.stringify({
+                    at: root.location.pathname,
+                    when: Date.now(),
+                    form: sentMark(list.map(mark), list.indexOf(form))
+                }));
             } catch (e) {}
         }
     }
@@ -471,9 +669,7 @@
             return;
         }
 
-        var target = (e.submitter && e.submitter.getAttribute('formtarget')) || form.getAttribute('target');
-
-        if (target && (target.toLowerCase() !== '_self')) {
+        if (elsewhere(form, e.submitter)) {
             return;
         }
 
@@ -515,20 +711,18 @@
             return;
         }
 
-        var refused = false;
+        var refused = left();
 
-        try {
-            refused = root.sessionStorage.getItem(REFUSED) === root.location.pathname;
-            root.sessionStorage.removeItem(REFUSED);
-        } catch (error) {}
+        forget();
 
         forms().forEach(function (form) {
             var it = record(form);
 
             it.until = 0;
 
-            // Straight back from the page the save was refused on.
-            if (refused && it.sent) {
+            // Straight back from the page the save was refused on. Another
+            // form a script had stored before is not part of it.
+            if (refused && it.sent && (form === last)) {
                 it.sent = false;
                 it.refused = true;
             }
@@ -545,9 +739,19 @@
 
     // A page that says its form was stored ([data-pg-form-saved], the sheet
     // with an application's new key) reports a fault beside the save, not of it.
-    function showsError() {
-        return !doc.querySelector('[data-pg-form-saved]') && Array.prototype.some.call(doc.querySelectorAll('.software_error, .alert.theme-danger, .invalid-feedback.d-block'), function (box) {
+    function errors() {
+        return doc.querySelector('[data-pg-form-saved]') ? [] : Array.prototype.filter.call(doc.querySelectorAll('.software_error, .alert.theme-danger, .invalid-feedback.d-block'), function (box) {
             return tellsError(box.textContent, !!box.closest('.d-none, [hidden]'));
+        });
+    }
+
+    // A field of the form is marked wrong, or an error box stands in the
+    // form or in the same window or card.
+    function near(form, boxes) {
+        return !!form.querySelector('.is-invalid, [aria-invalid="true"]') || boxes.some(function (box) {
+            var part = box.closest('dialog, .card');
+
+            return form.contains(box) || (!!part && part.contains(form));
         });
     }
 
@@ -565,20 +769,23 @@
         // Back on the screen its own form was sent from, with an error on it,
         // or by the browser's Back from the error page the save answered
         // with: what the fields hold was refused, so it is still unsaved.
-        try {
-            var here = root.sessionStorage.getItem(REFUSED) === root.location.pathname;
+        var sent = left();
+        var boxes = errors();
 
-            if (here && list.length && (cameBack() || showsError())) {
-                list.forEach(function (form) {
-                    record(form).refused = true;
-                });
-            }
+        list.forEach(mark);
 
-            // The error page has no form; the mark waits for the way back.
-            if (!here || list.length) {
-                root.sessionStorage.removeItem(REFUSED);
-            }
-        } catch (e) {}
+        if (sent && (cameBack() || (boxes.length && answersSend(sent.when, Date.now(), root.performance.now())))) {
+            refusedForms(sent.form, list.map(function (form) {
+                return { mark: mark(form), shown: shown(form), near: near(form, boxes) };
+            })).forEach(function (index) {
+                record(list[index]).refused = true;
+            });
+        }
+
+        // The error page has no form; the mark waits for the way back.
+        if (!sent || list.length) {
+            forget();
+        }
 
         if (early) {
             baselines();

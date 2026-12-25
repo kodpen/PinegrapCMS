@@ -28,7 +28,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `carrier-label-*`: 21 files; start at `carrier-label-overview.md`.
 - `carrier-webhook-*`: 6 files; start at `carrier-webhook.md`.
 - `cart-recovery-*`: 6 files.
-- `counter-sale-*`: 17 files; start at `counter-sale-overview.md`.
+- `counter-sale-*`: 19 files; start at `counter-sale-overview.md`.
 - `customer-rhythm-*`: 11 files; start at `customer-rhythm.md`.
 - `customer-value-*`: 6 files.
 - `delivery-tower-*`: 9 files; start at `delivery-tower.md`.
@@ -39,17 +39,18 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `order-cancel-*`: 15 files; start at `order-cancel-overview.md`.
 - `order-completion-*`: 13 files; start at `order-completion.md`.
 - `order-report-*`: 9 files.
-- `order-returns-*`: 21 files; start at `order-returns.md`.
+- `order-returns-*`: 23 files; start at `order-returns.md`.
 - `order-screen-*`: 11 files; start at `order-screen-overview.md`.
 - `order-view-*`: 6 files.
 - `orders-list-*`: 9 files.
 - `payment-driver-*`: 11 files; start at `payment-drivers.md`.
 - `payment-iyzico-*`: 7 files.
-- `pick-pack-*`: 13 files; start at `pick-pack.md`.
+- `pick-pack-*`: 15 files; start at `pick-pack.md`.
+- `product-attribute-*`: 6 files.
 - `product-bundles-*`: 10 files; start at `product-bundles.md`.
 - `product-feed-*`: 6 files; start at `product-feeds.md`.
 - `product-form-*`: 8 files.
-- `product-group-*`: 6 files.
+- `product-group-*`: 7 files.
 - `product-price-*`: 7 files.
 - `product-review-*`: 8 files.
 - `sales-watch-*`: 6 files; start at `sales-watch.md`.
@@ -57,9 +58,9 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `shop-off-*`: 6 files.
 - `stock-locations-*`: 11 files; start at `stock-locations-overview.md`.
 - `store-credit-*`: 9 files.
-- `supplier-feed-*`: 12 files; start at `supplier-feed.md`.
+- `supplier-feed-*`: 13 files; start at `supplier-feed.md`.
 - `tiktok-shop-*`: 9 files.
-- `variant-set-*`: 9 files.
+- `variant-set-*`: 11 files; start at `variant-set-overview.md`.
 - `walk-in-*`: 19 files; start at `walk-in-overview.md`.
 
 ## Files

@@ -90,7 +90,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $quantities,
         isset($_POST['reason']) ? (string) $_POST['reason'] : '',
         isset($_POST['note']) ? (string) $_POST['note'] : '',
-        array('notify' => !empty($_POST['notify']), 'user_id' => (int) $user['id'], 'stock' => ($ship_to_id === 0) ? $_POST : array()));
+        array('notify' => !empty($_POST['notify']), 'user_id' => (int) $user['id'], 'pieces' => pg_return_pieces_posted($lines, $_POST), 'stock' => ($ship_to_id === 0) ? $_POST : array()));
 
     if (!$recorded['ok']) {
         $refusal = pg_return_staff_refusal($recorded['code'], $recorded['error']);
@@ -278,7 +278,8 @@ if ($order_id <= 0) {
 
         $output_lines .= '
                                 <tr>
-                                    <td class="text-break" style="min-width:6.5rem">' . h((string) $line['name']) . ((($line['code'] !== '') && ($line['code'] !== $line['name'])) ? '<div class="small fg-secondary">' . h((string) $line['code']) . '</div>' : '') . '</td>
+                                    <td class="text-break" style="min-width:6.5rem">' . h((string) $line['name']) . ((($line['code'] !== '') && ($line['code'] !== $line['name'])) ? '<div class="small fg-secondary">' . h((string) $line['code']) . '</div>' : '')
+                                        . pg_return_pieces_form_html($line, pg_return_pieces_kept($line, $liveform), true) . '</td>
                                     <td class="text-end">' . (int) $line['quantity'] . '</td>
                                     <td class="text-end">' . (((int) $line['held'] > 0) ? (int) $line['held'] : '<span class="fg-secondary">0</span>') . '</td>
                                     <td style="width:8rem">' . $output_box . '</td>

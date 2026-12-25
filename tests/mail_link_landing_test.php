@@ -47,14 +47,14 @@ function test_mail_link_pages_end_with_a_way_on()
 function test_mail_link_booking_whose_time_has_passed()
 {
 	$end = 1790000000;
-	$token = pg_booking_manage_token(7, $end, 'key');
-	$stored = hash('sha256', $token);
+	$row = array('id' => 7, 'end_at' => $end, 'manage_token' => str_repeat('b', 64));
+	$token = pg_booking_manage_token(7, $row['manage_token'], 'key');
 
-	pg_assert_true(pg_booking_manage_token_ended($token, $stored, $end, $end + 1), 'the right link, a past booking');
-	pg_assert_false(pg_booking_manage_token_ended($token, $stored, $end, $end), 'not over yet');
-	pg_assert_false(pg_booking_manage_token_ended(str_repeat('a', 64), $stored, $end, $end + 1), 'a wrong link learns nothing');
-	pg_assert_false(pg_booking_manage_token_ended($token, '', $end, $end + 1), 'no link kept');
-	pg_assert_false(pg_booking_manage_token_valid($token, $stored, $end, $end + 1), 'and the link still opens nothing');
+	pg_assert_true(pg_booking_manage_token_ended($token, $row, 'key', $end + 1), 'the right link, a past booking');
+	pg_assert_false(pg_booking_manage_token_ended($token, $row, 'key', $end), 'not over yet');
+	pg_assert_false(pg_booking_manage_token_ended(str_repeat('a', 64), $row, 'key', $end + 1), 'a wrong link learns nothing');
+	pg_assert_false(pg_booking_manage_token_ended($token, array('manage_token' => '') + $row, 'key', $end + 1), 'no link kept');
+	pg_assert_false(pg_booking_manage_token_valid($token, $row, 'key', $end + 1), 'and the link still opens nothing');
 }
 
 function test_mail_link_invoice_refusal_is_a_page_and_one_answer()

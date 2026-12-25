@@ -407,7 +407,7 @@ function pg_legal_document_cart_order(array $order, array $lines, array $ship_to
     $order_discount = max(0, min($order_discount, max(0, $subtotal)));
 
     if (($order_discount > 0) && ($subtotal > 0)) {
-        $tax = pg_order_charged_tax($charged, $order_discount, $step);
+        $tax = pg_order_charged_tax($charged, $order_discount, $step, $seen['include'] ?? 0);
     }
 
     // Where the shipping holds tax on the order's invoice it is a minor unit
@@ -415,10 +415,10 @@ function pg_legal_document_cart_order(array $order, array $lines, array $ship_to
     // checkout shows and submit_order.php charges it
     // (pg_order_charges_reachable()).
     if (!empty($seen['settle_rates']) && ($shipping > 0)) {
-        $shipping = pg_order_charges_reachable($charged, $order_discount, array('shipping' => $shipping), $step)['shipping'];
+        $shipping = pg_order_charges_reachable($charged, $order_discount, array('shipping' => $shipping), $step, $seen['include'] ?? 0)['shipping'];
     }
 
-    $goods = $subtotal - $order_discount + $tax;
+    $goods = $subtotal - $order_discount + pg_order_tax_added($seen['include'] ?? 0, $tax);
     $before = $goods + $shipping;
     $total = (isset($seen['total']) && is_int($seen['total']) && ($seen['total'] >= 0)) ? $seen['total'] : $before;
     $discount = $order_discount;
@@ -1253,6 +1253,7 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
         }
 
         $seen['step'] = pg_order_money_step($order_id);
+        $seen['include'] = pg_order_include_tax($order_id);
         $lines = pg_order_shipping_apart($order_id, array_filter($lines, function ($line) {
             return $line['charged'];
         })) + $lines;

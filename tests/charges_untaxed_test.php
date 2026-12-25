@@ -115,23 +115,78 @@ function test_charges_untaxed_surcharge_and_instalments_follow_the_amount()
 
 function test_charges_untaxed_who_pays_no_tax()
 {
-	$in_area = function ($country) {
-		return in_array($country, array('DE', 'FR'), true);
-	};
+	// Pays no tax, mode, country, zone rate as the database gives it, the rates of the goods.
 	$cases = array(
-		'the box, in the shop\'s own country' => array(true, 'exempt', 'DE'),
-		'reverse charge, abroad' => array(true, 'reverse_charge', 'FR'),
-		'reverse charge, goods kept in the shop\'s country' => array(false, 'reverse_charge', 'DE'),
-		'outside the tax area' => array(true, 'taxed', 'ch'),
-		'a listed country' => array(false, 'taxed', 'FR'),
-		'the shop\'s own country in no zone' => array(false, 'taxed', 'DE'),
-		'no address yet' => array(false, 'taxed', ''),
-		'no address yet, with a VAT id' => array(false, 'reverse_charge', ''),
+		'the box, in the shop\'s own country' => array(true, 'exempt', 'DE', '19.000', array(0.0)),
+		'reverse charge, abroad' => array(true, 'reverse_charge', 'FR', '20.000', array(0.0)),
+		'reverse charge, goods kept in the shop\'s country' => array(false, 'reverse_charge', 'DE', '19.000', array(19.0)),
+		'outside the tax area' => array(true, 'taxed', 'ch', false, array(0.0)),
+		'a listed country' => array(false, 'taxed', 'FR', '20.000', array(20.0)),
+		'a listed country, a book of 0 %' => array(false, 'taxed', 'FR', '20.000', array(0.0)),
+		'the shop\'s own country in no zone' => array(false, 'taxed', 'DE', false, array(0.0)),
+		'no address yet' => array(false, 'taxed', '', false, array(0.0)),
+		'no address yet, with a VAT id' => array(false, 'reverse_charge', '', false, array(0.0)),
+		'no address yet, a zone of 0 %' => array(false, 'taxed', '', '0.000', array(0.0)),
+		'a zone of 0 %' => array(true, 'taxed', 'NO', '0.000', array(0.0, 0.0)),
+		'a zone of 0 % for a state of the shop\'s country' => array(true, 'taxed', 'DE', '0.000', array(0.0)),
+		'a zone of 0 %, a product taxed at its own rate' => array(false, 'taxed', 'NO', '0.000', array(19.0)),
+		'a zone of 0 %, one of two products taxed' => array(false, 'taxed', 'NO', '0.000', array(0.0, 19.0)),
 	);
 
 	foreach ($cases as $what => $case) {
-		pg_assert_same($case[0], pg_recipient_pays_no_tax($case[1], 4, $case[2], '', 'DE', $in_area), $what);
+		pg_assert_same($case[0], pg_recipient_pays_no_tax($case[1], 4, $case[2], 'DE', $case[3], $case[4]), $what);
 	}
+}
+
+// The rate the goods are charged at, asked by the checkout's tax pass and by
+// the shipping.
+function test_charges_untaxed_line_rate_of_a_buyer()
+{
+	$rate = function ($mode, $country, $zone_rate, $product_rate = null, $list_country = '', $class = 'standard') {
+		return pg_buyer_line_tax_rate(array('taxable' => 1, 'tax_rate' => $product_rate, 'tax_class' => $class), $mode, 4, $country, 'DE', $zone_rate, $list_country, '2026-12-25', true);
+	};
+
+	pg_assert_same(0.0, $rate('taxed', 'NO', '0.000'), 'a zone of 0 %');
+	pg_assert_same(19.0, $rate('taxed', 'NO', '0.000', '19.000'), 'the product\'s own rate stands in a zone of 0 %');
+	pg_assert_same(0.0, $rate('taxed', 'CH', false, '19.000'), 'and not outside every zone');
+	pg_assert_same(20.0, $rate('taxed', 'FR', '20.000'));
+	pg_assert_same(0.0, $rate('taxed', 'FR', 20.0, null, 'FR', 'zero'), 'a class of 0 on the list');
+	pg_assert_same(0.0, $rate('exempt', 'DE', '19.000'));
+	pg_assert_same(0.0, $rate('reverse_charge', 'FR', '20.000'));
+	pg_assert_same(19.0, $rate('reverse_charge', 'DE', '19.000'));
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+	$goods = substr($source, strpos($source, 'function update_order_item_taxes('), 12000);
+	pg_assert_contains('pg_buyer_line_tax_rate(', $goods, 'the goods ask it');
+	pg_assert_false(strpos($goods, 'pg_tax_class_line_rate('), 'and nothing beside it');
+}
+
+function test_charges_untaxed_zone_of_zero()
+{
+	$zones = array('DE' => '19.000', 'NO' => '0.000');
+	$to = array(array('id' => 4, 'country' => 'NO'));
+
+	$norway = charges_untaxed_test_run(array('zones' => $zones, 'ship_tos' => $to));
+	pg_assert_same(array(array('4' => 706), 'No tax: this charge is without tax.'), array($norway['costs'], $norway['text']));
+
+	$own = charges_untaxed_test_run(array('zones' => $zones, 'ship_tos' => $to, 'lines' => array(array('tax_rate' => '19.000'))));
+	pg_assert_same(array(array('4' => 840), ''), array($own['costs'], $own['text']), 'its goods are taxed at their own rate');
+
+	$mixed = charges_untaxed_test_run(array('zones' => $zones, 'ship_tos' => $to, 'lines' => array(array(), array('tax_rate' => '19.000'))));
+	pg_assert_same(array(array('4' => 840), ''), array($mixed['costs'], $mixed['text']), 'shared by the goods as typed');
+
+	// A shop that keeps its rates on the products and its own zone at 0.
+	foreach (array(null, '19.000') as $rate) {
+		$home = charges_untaxed_test_run(array('zones' => array('DE' => '0.000'), 'ship_tos' => array(array('id' => 4, 'country' => 'DE')), 'lines' => array(array('tax_rate' => $rate))));
+		pg_assert_same(array(array('4' => 840), ''), array($home['costs'], $home['text']), 'the own buyer pays as typed');
+	}
+
+	$both = charges_untaxed_test_run(array('zones' => $zones,
+		'ship_tos' => array(array('id' => 4, 'country' => 'NO'), array('id' => 5, 'country' => 'DE')),
+		'lines' => array(array(), array('ship_to_id' => 5, 'charged_rate' => '19.000')),
+	));
+	pg_assert_same(array('4' => 706, '5' => 840), $both['costs']);
+	pg_assert_same(array('1' => 706, '2' => null), $both['apart']);
 }
 
 function test_charges_untaxed_whole_orders()
@@ -187,6 +242,42 @@ function test_charges_untaxed_each_recipient_for_itself()
 	pg_assert_same(array('4' => 785, '5' => 840), $both['costs'], 'the Swiss one by its own goods, at 7 %');
 	pg_assert_same('No tax: a part of this charge is without tax.', $both['text']);
 	pg_assert_same(array('1' => 785, '2' => null), $both['apart']);
+}
+
+// What is taken out of a charge is the rate this product carries for a buyer
+// at the shop's own address, never the home zone's as such: a product at 0
+// at home holds no tax.
+function test_charges_untaxed_takes_out_what_the_home_buyer_is_charged()
+{
+	$date = '2026-12-25';
+	$zero = array();
+
+	foreach (array('19.000', '0.000', false) as $zone) {
+		foreach (array(true, false) as $by_country) {
+			$own = pg_shop_own_tax_state_for($zone, 'DE', $by_country, $date);
+			$home = array(pg_tax_buyer_zone_rate($zone, 'DE', $by_country, $date), pg_tax_buyer_list_country($zone, 'DE', $by_country, $date));
+
+			foreach (array('standard', 'reduced', 'zero') as $class) {
+				foreach (array(null, '', '0.000', '7.000', '19.000') as $rate) {
+					foreach (array(1, 0) as $taxable) {
+						$product = array('taxable' => $taxable, 'tax_rate' => $rate, 'tax_class' => $class);
+						$charged = pg_buyer_line_tax_rate($product, 'taxed', 4, 'DE', 'DE', $home[0], $home[1], $date, true);
+						$what = json_encode(array($zone, $by_country, $product));
+
+						pg_assert_same($charged, pg_order_line_tax_rate(true, $taxable, pg_shop_own_product_rate($own, $rate, $class), $own['zone_rate']), $what);
+
+						if ($taxable && ($rate === null)) {
+							$zero[json_encode($zone) . ' ' . json_encode($by_country) . ' ' . $class] = $charged;
+						}
+					}
+				}
+			}
+		}
+	}
+
+	pg_assert_same(array(19.0, 7.0, 0.0), array($zero['false true standard'], $zero['false true reduced'], $zero['false true zero']), 'the list alone: by the class');
+	pg_assert_same(19.0, $zero['"19.000" true zero'], 'under a zone the class is not read, at home either');
+	pg_assert_same(0.0, $zero['false false standard'], 'no rate at home');
 }
 
 // The invoice of such an order: 7.06 at 0 for the one, 8.40 as 7.06 and 1.34

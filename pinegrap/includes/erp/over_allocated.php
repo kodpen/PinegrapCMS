@@ -292,10 +292,12 @@ function erp_over_allocated_account($account_id)
     }
 
     $held = array();
+    $kind = (string) db_value("SELECT kind FROM erp_accounts WHERE id = '" . (int) $account_id . "' LIMIT 1");
 
     foreach ($currencies as $currency) {
         foreach (array(true, false) as $is_sales) {
             $row = erp_account_open_deposits((int) $account_id, $currency, $is_sales);
+            $row['total'] = erp_over_allocated_account_held($kind, $is_sales, (int) $row['total'], (int) $row['named']);
 
             if ((int) $row['total'] > 0) {
                 $held[] = $row + array(
@@ -308,6 +310,25 @@ function erp_over_allocated_account($account_id)
     }
 
     return $held;
+}
+
+/**
+ * How much of an account's credit is money that somebody holds. What a firm
+ * still owes a supplier from before (an opening balance) is a credit on the
+ * account too, and no money the supplier left there; a customer's opening
+ * debt is the same the other way round. On the side an account does not have,
+ * only money that came or went by a receipt or payment counts. Pure.
+ *
+ * @param string $kind      customer, supplier or both
+ * @param bool   $is_sales  the money a customer has with the firm; false: the
+ *                          firm's with a supplier
+ * @param int    $total     erp_account_open_deposits()
+ * @param int    $named     the part of it on receipts or payments
+ * @return int
+ */
+function erp_over_allocated_account_held($kind, $is_sales, $total, $named)
+{
+    return ((string) $kind === ($is_sales ? 'supplier' : 'customer')) ? min((int) $total, (int) $named) : (int) $total;
 }
 
 /* ---------------------------------------------------------------- freeing it */

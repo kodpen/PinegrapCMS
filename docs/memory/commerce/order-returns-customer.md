@@ -4,9 +4,10 @@ description: Customer side of returns in My Account's order view: the switch, __
 ---
 
 ## When can a customer ask?
-- `ECOMMERCE_ORDER_RETURNS_ALLOWED` in data/config.php (off by default, like `ECOMMERCE_ORDER_CANCEL_ALLOWED`; documented in `data/config(default).php`) and the tables: `pg_returns_customer_enabled()`.
+- While "Customers can ask for a return from their account" (Site Settings › E-Commerce › Store) is on: `config_text` row `customer_returns`, `pg_customer_returns_on()`, off until switched on; `pg_returns_customer_enabled()` asks for the tables too.
+- Step 11.0.381 copied a true `ECOMMERCE_ORDER_RETURNS_ALLOWED` (data/config.php) into it. Off is written `'0'`, so a rerun keeps it.
 - Only the signed-in owner, on a `complete`/`exported` order, per delivery whose goods left and whose window is open, while something is left on a line: `pg_return_customer_view()`, the same rules `pg_return_create()` applies to source `customer`.
-- Built with PR #677 (scope: order-returns-scope.md). Staff answer the requests on the panel (PR #808): commerce/order-returns-panel.md.
+- Scope: order-returns-scope.md. Staff answer the requests on the panel (PR #808): commerce/order-returns-panel.md.
 
 ## What does the order view widget give?
 - `__returns`: every request of the order with its status badge, lines, reason, both notes, the carrier and return code once approved, the tracking number, the refund due date and the customer's moves. `__return_form`: one form per delivery, a quantity box per line up to what is left, the reason, a note. Pre-built HTML from `pg_returns_list_html()` / `pg_return_form_html()` (pure, `tests/returns_test.php`).
@@ -17,7 +18,7 @@ description: Customer side of returns in My Account's order view: the switch, __
 ## What does order_return.php do?
 - POST with the CSRF token: `action=request` (ship_to_id, `qty[<order item>]`, reason, note), `withdraw` and `shipped` (return_id, tracking_number). Owner check on `orders.user_id`; anybody else gets one answer whether or not the order exists; a return of another order is "not found"; a move the customer may no longer make is refused in plain words.
 - Answers through liveform `order_receipt`, the widget's messages node, with `h()` on every message; goes back to `send_to` through `pg_safe_redirect_path()`.
-- An emptied quantity box (`qty[<id>]=`) counts as 0 in `pg_return_check_lines()`; it used to refuse the whole request with "İade edilecek adedi tam sayı olarak girin." (#857).
+- An emptied quantity box (`qty[<id>]=`) counts as 0 in `pg_return_check_lines()` (#857). Pieces: order-returns-pieces.md.
 - Ten actions an hour per customer (`waf_rate_exceeded('return|<user id>', 'order_return', 10, 3600)`): a withdrawn request can be made again, and each one mails and rings.
 
 ## What does the same form sent twice do?

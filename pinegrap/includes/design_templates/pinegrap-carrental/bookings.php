@@ -454,7 +454,7 @@ $booking_widgets = array(
                     lang('Any desk takes the car back at no charge.'))), '6'),
                 $col(array($field('cr-bk-pickup-date', lang('Pick-up day'), $input('cr-bk-pickup-date', 'date', 'pickup_date', 'off', true, $not_before_today))), '6', '3'),
                 $col(array($field('cr-bk-pickup-time', lang('Pick-up time'), $select('cr-bk-pickup-time', 'pickup_time', '', $time_choices, true, $time_choices[3]))), '6', '3'),
-                $col(array($field('cr-bk-return-date', lang('Return day'), $input('cr-bk-return-date', 'date', 'return_date', 'off', true, $not_before_today))), '6', '3'),
+                $col(array($field('cr-bk-return-date', lang('Return day'), $input('cr-bk-return-date', 'date', 'return_date', 'off', true, array('rules' => array('min_date' => 'today', 'not_before' => array('field' => 'pickup_date', 'same_day' => true)))))), '6', '3'),
                 $col(array($field('cr-bk-return-time', lang('Return time'), $select('cr-bk-return-time', 'return_time', '', $time_choices, true, $time_choices[3]))), '6', '3'),
             ), '3'),
             $field('cr-bk-flight', lang('Flight number'), $input('cr-bk-flight', 'text', 'flight', 'off', false), 'mb-3',

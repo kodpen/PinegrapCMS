@@ -1471,7 +1471,7 @@ function ws_assist_kick_later()
         }
 
         if (function_exists('ignore_user_abort')) {
-            @ignore_user_abort(true);
+            pg_ignore_user_abort(true);
         }
 
         ws_ai_kick(WS_AI_BUDGET);

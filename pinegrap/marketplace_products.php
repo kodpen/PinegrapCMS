@@ -105,13 +105,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 		if (function_exists('ignore_user_abort')) {
 
-			@ignore_user_abort(true);
+			pg_ignore_user_abort(true);
 
 		}
 
 		if (function_exists('set_time_limit')) {
 
-			@set_time_limit(120);
+			pg_time_limit(120);
 
 		}
 

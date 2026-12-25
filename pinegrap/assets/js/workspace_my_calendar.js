@@ -425,7 +425,7 @@
                 if (hot) {
                     chip.appendChild(h.stateDot(task.priority === 'urgent' ? 'pg-tone-rose' : 'pg-tone-amber', hotWord));
                 }
-                chip.appendChild(el('span', 'ws-cal-task-title', (task.time ? task.time + ' ' : '') + task.title));
+                chip.appendChild(el('span', 'ws-cal-task-title', (task.time ? window.PGWsDates.clock(task.time) + ' ' : '') + task.title));
             }
 
             chip.title = (task.upcoming ? task.repeat : task.number + ' · ' + h.statusName(task.status)) + ' · ' + task.title
@@ -493,7 +493,7 @@
                 item.appendChild(repeatIcon);
             }
 
-            item.appendChild(document.createTextNode((event.time && !event.continues ? event.time + ' ' : '') + event.title));
+            item.appendChild(document.createTextNode((event.time && !event.continues ? window.PGWsDates.clock(event.time) + ' ' : '') + event.title));
 
             // A plan with a roadmap: how many of its steps are done.
             if (event.steps_total && window.PGWsRoadmap) {
@@ -758,7 +758,7 @@
             day.events.forEach(function (event) {
                 section.appendChild(movable(listRow(el('span', 'ws-cal-event-dot ws-kind-' + event.kind), event.title,
                     event.plan_id ? (event.owner ? s('plan_of').replace('{1}', event.owner) : s('my_plan')) + (event.repeat_label ? ' · ' + event.repeat_label : '') + (planSpan(event) ? ' · ' + planSpan(event) : '') + (event.steps_total && window.PGWsRoadmap ? ' · ' + window.PGWsRoadmap.label(event, s) : '') : (event.layer || (event.readonly ? s('own_calendar') : (h.cfg.event_kinds && h.cfg.event_kinds[event.kind]) || '')) + (planSpan(event) ? ' · ' + planSpan(event) : ''),
-                    event.continues && event.time ? '' : (event.time || h.t('all_day')),
+                    event.continues && event.time ? '' : (window.PGWsDates.clock(event.time) || h.t('all_day')),
                     (event.url || event.plan_id || !event.readonly) ? function () { openEvent(event); } : null), { plan: event }, function () { openEvent(event); }));
             });
 
@@ -766,7 +766,7 @@
                 section.appendChild(movable(listRow(task.upcoming ? h.icon('bi-arrow-repeat') : el('span', 'ws-status-dot ws-s-' + task.status),
                     (task.upcoming ? '' : task.number + ' · ') + task.title,
                     task.upcoming ? task.repeat : h.statusName(task.status) + (task.span_start ? ' · ' + h.dmy(task.span_start) + ' – ' + h.dmy(task.span_end) : ''),
-                    task.time || '', function () { openTask(task); },
+                    window.PGWsDates.clock(task.time), function () { openTask(task); },
                     (task.open ? '' : ' is-read') + (task.overdue ? ' ws-mycal-late' : '')), { task: task }, function () { openTask(task); }));
             });
 

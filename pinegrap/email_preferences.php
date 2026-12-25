@@ -395,8 +395,8 @@ if (!$_POST) {
         $lists_posted);
     
     // get all contacts with e-mail address, so they can be updated
-    $query = "SELECT id, first_name FROM contacts WHERE email_address = ?";
-    $result = db_q($query, array((string) $current_email_address)) or output_error('Query failed.');
+    $query = "SELECT id, first_name FROM contacts WHERE " . pg_email_address_sql('email_address', $current_email_address);
+    $result = db_q($query, array()) or output_error('Query failed.');
     
     $contacts = array();
     
@@ -471,6 +471,8 @@ if (!$_POST) {
     if ($opt_in_shown) {
         $stored_opt_in = 1;
     }
+
+    pg_contact_left_behind_batch(true);
 
     // loop through all contacts in order to update them
     foreach ($contacts as $contact) {
@@ -555,6 +557,8 @@ if (!$_POST) {
             }
         }
     }
+
+    pg_contact_left_behind_batch(false);
     
     if ($user_id > 0) {
         pg_email_move_waiting_mail($current_email_address, $liveform->get_field_value('email_address'));

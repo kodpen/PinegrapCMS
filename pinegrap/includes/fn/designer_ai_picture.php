@@ -709,16 +709,18 @@ function pg_design_ai_picture_summary($doc)
  * @param int   $file_id
  * @param int   $version
  * @param mixed $picture the PNG as a data: address
+ * @param bool  $asked   the caller knows the person asked for this very
+ *                       picture, so no right on its folder is asked
  * @return array ok, error
  */
-function pg_design_ai_picture_take($user, $file_id, $version, $picture)
+function pg_design_ai_picture_take($user, $file_id, $version, $picture, $asked = false)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas.php');
 
     $refuse = array('ok' => false, 'error' => lang('Invalid request.'));
     $file = db_item("SELECT name, folder FROM files WHERE id = '" . (int) $file_id . "'");
 
-    if (!$file || !pg_file_versions_ready() || !check_edit_access((int) $file['folder'])) {
+    if (!$file || !pg_file_versions_ready() || (!$asked && !check_edit_access((int) $file['folder']))) {
         return $refuse;
     }
 

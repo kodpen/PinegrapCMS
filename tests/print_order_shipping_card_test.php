@@ -80,3 +80,16 @@ function test_print_order_prints_card_per_real_recipient()
 	pg_assert_false(strpos($source, '$output_shipping_details') !== false, 'no card built and dropped');
 	pg_assert_false(strpos($source, 'pg-link-secondary pg-print-none" href="\' . h($shipping_tracking_url)') !== false, 'tracking numbers are not hidden on paper');
 }
+
+// The card stands in a cell across the items table, which is wider than a
+// phone: it is held to the box the table scrolls in, on screen alone.
+function test_print_order_card_keeps_to_the_scrolling_box()
+{
+	$source = print_order_shipping_card_source();
+
+	pg_assert_same(1, preg_match('/\n@media screen \{\n(    [^\n]*\n)+\}\n/', $source, $match), 'a block for the screen alone');
+	pg_assert_contains('.print-order-items { container-type: inline-size; }', $match[0], 'the box is what the card measures');
+	pg_assert_contains('.print-order-shipping-card { position: sticky; inset-inline-start: 0; max-width: calc(100cqi - 8px); }', $match[0]);
+	pg_assert_contains('.print-order-answers > td > div { max-width: 62cqi; }', $source, 'the personalised texts and gift cards of a line');
+	pg_assert_same(1, substr_count($source, '100cqi'), 'nothing of it for paper');
+}

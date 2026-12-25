@@ -96,7 +96,9 @@ function test_explorer_bin_entry()
 
 	// A direct message's folder this person is not in is left out of the map.
 	$hidden = pg_explorer_bin_entry(array('item_type' => 'file', 'deleted_at' => $now, 'original_parent_id' => '30'), 30, $map, $now, 50, 1, array(30));
-	pg_assert_same('Stays in the Recycle Bin: it came from a folder you cannot open.', $hidden['origin_name'], 'from a hidden folder: Restore refuses it');
+	pg_assert_same('A folder you cannot open', $hidden['origin_name'], 'a file goes back to a hidden folder, unnamed');
+	$hidden_folder = pg_explorer_bin_entry(array('item_type' => 'folder', 'deleted_at' => $now, 'original_parent_id' => '30'), 30, $map, $now, 50, 1, array(30));
+	pg_assert_same('Stays in the Recycle Bin: it came from a folder you cannot open.', $hidden_folder['origin_name'], 'Restore refuses anything else');
 	pg_assert_same(array('deleted_at', 'days_left', 'origin_name'), array_keys($hidden), 'nothing else tells of the hidden folder');
 
 	pg_assert_same('Photos',

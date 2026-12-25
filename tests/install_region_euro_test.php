@@ -139,11 +139,10 @@ function test_install_region_euro_only_spain_has_states_of_its_own()
 		pg_assert_true(isset($provinces[$name]), $name);
 	}
 
-	// The United States' states stay in every region.
-	$default = pg_install_region_data('default')['states'];
-
+	// No region lists another country's.
 	foreach (array_keys(install_region_euro_test_zones()) as $country) {
-		pg_assert_same($default, array_slice(pg_install_region_for_country($country)['states'], 0, count($default)), $country);
+		$data = pg_install_region_for_country($country);
+		pg_assert_same(count(install_region_euro_test_states($data)), count($data['states']), $country);
 	}
 }
 

@@ -990,7 +990,7 @@ function pg_feedback_periodic_page($channel, $since, $after)
     );
 
     if (function_exists('pg_booking_ready') && pg_booking_ready()) {
-        $active[] = "EXISTS (SELECT 1 FROM bookings WHERE bookings.email = contacts.email_address AND contacts.email_address <> '' AND bookings.status = 'done' AND bookings.start_at >= '" . $since . "')";
+        $active[] = "EXISTS (SELECT 1 FROM bookings WHERE " . pg_email_address_columns_sql('bookings.email', 'contacts.email_address') . " AND contacts.email_address <> '' AND bookings.status = 'done' AND bookings.start_at >= '" . $since . "')";
     }
 
     if (function_exists('pg_course_ready') && pg_course_ready()) {

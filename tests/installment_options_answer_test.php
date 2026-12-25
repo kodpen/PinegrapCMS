@@ -75,6 +75,7 @@ class InstallmentOptionsHttp implements \Iyzipay\HttpClient
 }
 \Iyzipay\ApiResource::setHttpClient(new InstallmentOptionsHttp());
 
+require $pg_dir . '/includes/fn/order_currency.php';
 require $pg_dir . '/includes/panel/commerce.php';
 
 ob_start();

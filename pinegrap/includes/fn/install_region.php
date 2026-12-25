@@ -141,16 +141,15 @@ function pg_install_region_timezone($asked, $own)
 }
 
 // The region of a country that has no file: the country selected, its
-// currency as the only one, its time zone, the United States' states as every
-// site has them, and no tax zone, shipping zone or shipping method, as a rate
+// currency as the only one, its time zone, its own states where
+// its addresses need one (pg_install_region_filled()), and no tax zone, shipping zone or shipping method, as a rate
 // nobody read or a carrier nobody has would be worse than none. An empty array
 // for a country the table does not hold.
 function pg_install_region_build($country)
 {
     $countries = pg_install_countries_data();
-    $default = pg_install_region_data('default');
 
-    if (!isset($countries['countries'][$country], $default['states'])) {
+    if (!isset($countries['countries'][$country])) {
         return array();
     }
 
@@ -162,7 +161,7 @@ function pg_install_region_build($country)
 
     return pg_install_region_filled(array(
         'country' => $country,
-        'states' => $default['states'],
+        'states' => array(),
         'currencies' => array(
             array('code' => $code, 'name' => $currency['name'], 'symbol' => $currency['symbol'], 'exchange_rate' => '1.00000', 'base' => 1),
         ),
@@ -256,11 +255,19 @@ function pg_install_region_data($region)
 }
 
 // A region's data with the parts a file may leave out: without transit_days
-// no country adds a day.
+// no country adds a day, and the states of a country whose addresses require
+// one are the shipped ones (pg_country_states()) where the file lists none. No
+// zone names them: a zone that lists a country and none of its states covers
+// the whole country (pg_zone_address_zones()).
 function pg_install_region_filled($data)
 {
     if (!isset($data['transit_days'])) {
         $data['transit_days'] = array_fill_keys(array_keys(pg_install_countries_data()['countries']), 0);
+    }
+
+    if (isset($data['country'], $data['states']) && !in_array($data['country'], array_column($data['states'], 'country'), true)) {
+        require_once PG_FUNCTIONS_DIR . '/includes/fn/country_states.php';
+        $data['states'] = array_merge($data['states'], pg_country_states($data['country']));
     }
 
     return $data;

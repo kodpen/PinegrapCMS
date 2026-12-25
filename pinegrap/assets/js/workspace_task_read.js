@@ -124,7 +124,7 @@
 
     // A time field's "16:05" on the site's clock; '' for none.
     function clockText(value) {
-        return value ? window.PGWsDates.text(Date.parse('2000-01-01T' + value.slice(0, 5) + ':00Z') / 1000, 'time', 'UTC') : '';
+        return window.PGWsDates.clock(value ? value.slice(0, 5) : '');
     }
 
     // ── The chips and "Add to the task" (pure) ───────────────────────────

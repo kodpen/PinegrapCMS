@@ -316,7 +316,7 @@ function pg_image_draw_data_check($d)
 
     $out['format'] = $has('format') ? $d['format'] : 'en';
 
-    if (($out['format'] !== 'en') && ($out['format'] !== 'tr')) {
+    if (!in_array($out['format'], array('en', 'tr'), true) && (pg_image_draw_data_separators($out['format']) === null)) {
         return $fail('data_format');
     }
 
@@ -429,6 +429,27 @@ function pg_image_draw_data_text($v)
 }
 
 /**
+ * The decimal and thousands marks of a format: en, tr, or how the page's
+ * language writes 1234.56 ("1 234,56"), which the Data widget hands over.
+ * Pure.
+ *
+ * @param mixed $format
+ * @return string[]|null null for no format
+ */
+function pg_image_draw_data_separators($format)
+{
+    if (($format === 'en') || ($format === 'tr')) {
+        return ($format === 'tr') ? array(',', '.') : array('.', ',');
+    }
+
+    if (!is_string($format) || !preg_match('/^1([., \x{00A0}\x{202F}\']?)234([.,])56$/u', $format, $m) || ($m[1] === $m[2])) {
+        return null;
+    }
+
+    return array($m[2], ($m[1] === ' ') ? "\u{00A0}" : $m[1]);
+}
+
+/**
  * A number as the chart writes it (M.dataFormat(), ws_canvas_chart_number()):
  * whole below 10,000 with a decimal when it has one, else with one suffix
  * per step of a thousand (en K, M, B, T; tr B, Mn, Mr, Tn) and one
@@ -437,7 +458,7 @@ function pg_image_draw_data_text($v)
  * gridline.
  *
  * @param float  $n
- * @param string $format en | tr
+ * @param string $format en | tr, or a sample (pg_image_draw_data_separators())
  * @param bool   $full
  * @param bool   $axis
  * @return string
@@ -445,6 +466,7 @@ function pg_image_draw_data_text($v)
 function pg_image_draw_data_format($n, $format, $full = false, $axis = false)
 {
     $tr = ($format === 'tr');
+    $marks = pg_image_draw_data_separators($format) ?: array('.', ',');
     $minus = ($n < 0) ? '-' : '';
     $a = abs($n);
     $short = !$full && ($a >= 10000);
@@ -469,10 +491,10 @@ function pg_image_draw_data_format($n, $format, $full = false, $axis = false)
 
     $places = (floor($a) == $a) ? 0 : ((pg_image_draw_data_js_round($a * 10) / 10 == $a) ? 1 : 2);
     $parts = explode('.', number_format($a, $places, '.', ''));
-    $whole = (string) preg_replace('/\B(?=(\d{3})+(?!\d))/', $tr ? '.' : ',', $parts[0]);
+    $whole = (string) preg_replace('/\B(?=(\d{3})+(?!\d))/', $marks[1], $parts[0]);
     $suffixes = $tr ? array(' B', ' Mn', ' Mr', ' Tn') : array('K', 'M', 'B', 'T');
 
-    return $minus . $whole . (isset($parts[1]) ? ($tr ? ',' : '.') . $parts[1] : '') . ($short ? $suffixes[$step] : '');
+    return $minus . $whole . (isset($parts[1]) ? $marks[0] . $parts[1] : '') . ($short ? $suffixes[$step] : '');
 }
 
 /**

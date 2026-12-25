@@ -1,11 +1,16 @@
 ---
 name: membership-by-member-number
-description: A membership is activated through the address on file (link, confirm_membership.php, membership_activations, staff's answer); a verified account links one by member number
+description: A membership is activated through the address on file (link, confirm_membership.php, membership_activations, staff's answer); a verified account links one by member number, and which end date it gets
 module: membership_link, membership_activation
 ---
 
 ## How does an account link a membership?
 - An account with a verified e-mail address links a membership to itself by member number when the membership's contact has the same address.
+
+## Which end date does the account's contact get?
+- Its own contact has no member ID: the linked membership's own end. An old Expiration Date still on it is no membership (`pg_order_membership_counted_end()`, `membership-one-year-hunt.md`). Before, the later of the two dates won, so the person stayed a member until the old one.
+- It has the same member ID: the later end. A linked membership without an end is lifetime, and so is an own one.
+- `pg_membership_link_end()` holds this for the entrance page, the Membership widget and staff's "Confirm the account". Dates already stored stay as they are.
 
 ## How is a membership activated?
 - A membership is activated, and a contact's address changed by it, only through the address on file.

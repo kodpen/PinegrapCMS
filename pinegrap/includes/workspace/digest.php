@@ -500,7 +500,7 @@ function ws_digest_fold($digest, $writer_ready, $channel_name, $problem = '')
     }
 
     return array(
-        'line'      => lang(array('string' => 'Every day at {var:1}', 'vars' => sprintf('%02d:00', (int) $digest['hour']))) . ' · ' . $writer . ' · #' . $channel_name,
+        'line'      => lang(array('string' => 'Every day at {var:1}', 'vars' => pg_form_output_time(sprintf('%02d:00', (int) $digest['hour'])))) . ' · ' . $writer . ' · #' . $channel_name,
         'pill'      => array(lang('On'), 'pg-tone-teal'),
         'attention' => false,
     );
@@ -626,7 +626,7 @@ function ws_digest_settings_card_html($v, $admin)
     $hours = '';
 
     for ($hour = 0; $hour <= 23; $hour++) {
-        $hours .= '<option value="' . $hour . '"' . (((int) $digest['hour'] === $hour) ? ' selected' : '') . '>' . sprintf('%02d:00', $hour) . '</option>';
+        $hours .= '<option value="' . $hour . '"' . (((int) $digest['hour'] === $hour) ? ' selected' : '') . '>' . pg_form_output_time(sprintf('%02d:00', $hour)) . '</option>';
     }
 
     // Channel: where any ready writer may be asked; the save checks it

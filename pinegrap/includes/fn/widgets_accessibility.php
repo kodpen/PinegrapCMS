@@ -378,9 +378,9 @@ function pg_a11y_statement_html($parts)
         return '<p>' . nl2br(h($text), false) . '</p>';
     };
 
-    $html = '<!DOCTYPE html><html lang="' . h(lang(array('info' => ''))) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+    $html = '<!DOCTYPE html><html lang="' . h(lang(array('info' => ''))) . '"' . pg_tr_dir_attr(lang(array('info' => ''))) . '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
         . '<title>' . h(lang('Accessibility Statement')) . '</title><style>body{font-family:system-ui,sans-serif;line-height:1.5;color:#212529;max-width:48rem;margin:2rem auto;padding:0 1rem}'
-        . 'h1{font-size:1.75rem}h2{font-size:1.25rem;margin-top:1.75rem}table{border-collapse:collapse;width:100%}th,td{border:1px solid #adb5bd;padding:.25rem .5rem;text-align:left}</style></head><body><main>'
+        . 'h1{font-size:1.75rem}h2{font-size:1.25rem;margin-top:1.75rem}table{border-collapse:collapse;width:100%}th,td{border:1px solid #adb5bd;padding:.25rem .5rem;text-align:left}' . pg_rtl_paper_css('p,h1,th,td') . '</style></head><body><main>'
         . '<h1>' . h(lang(array('string' => 'Accessibility Statement for {var:1}', 'vars' => array($t['__a11y_organisation'])))) . '</h1>'
         . $p(lang(array('string' => '{var:1} is committed to ensuring digital accessibility for people with disabilities. This statement applies to: {var:2}.', 'vars' => array($t['__a11y_organisation'], $t['__a11y_scope']))))
         . '<h2>' . h(lang('Conformance status')) . '</h2>'
