@@ -158,7 +158,7 @@ function test_erp_profit_goods_lost_of_counts_and_short_picks()
 
 	pg_assert_same(18000, $figures['api']['totals']['goods_lost']);
 	pg_assert_same(-6000, $figures['api']['months'][5]['goods_lost']);
-	pg_assert_same(array('returns' => 0, 'returns_in_cogs' => 0, 'stock_counts' => 12000, 'short_picks' => 6000), $figures['api']['goods_lost_parts']);
+	pg_assert_same(array('returns' => 0, 'returns_in_cogs' => 0, 'without_goods' => 0, 'without_goods_in_cogs' => 0, 'stock_counts' => 12000, 'short_picks' => 6000), $figures['api']['goods_lost_parts']);
 	pg_assert_contains('Goods lost', $figures['workbook']);
 	pg_assert_contains('Goods lost', $figures['workbook_months']);
 }
@@ -186,6 +186,32 @@ function test_erp_profit_goods_lost_covers_the_oldest_first()
 
 	$held = erp_profit_goods_lost_held(array(array('received_at' => 20) + $line, array('received_at' => 10) + $line), array('sales' => array(9 => 4), 'taken' => array(4 => array(1 => 2))));
 	pg_assert_same(array(2, 0), array_column($held, 'held'), 'older by the day received, wherever the line stands');
+}
+
+// Refunded without the goods: every unit is lost, in the month of the refund,
+// and never beside the cost of the sale that is still in the report.
+function test_erp_profit_goods_lost_refunded_without_the_goods()
+{
+	$refunded = array('id' => 5, 'order_id' => 1, 'status' => 'refunded', 'received_at' => 0, 'refunded_at' => erp_profit_goods_lost_test_time('2026-04-10'));
+	$shop = array('order_returns' => array($refunded), 'order_return_items' => array(array('id' => 7, 'return_id' => 5, 'order_item_id' => 11, 'quantity' => 2)))
+		+ erp_profit_goods_lost_test_order();
+	$figures = erp_profit_goods_lost_test_shop($shop);
+
+	if ($figures === null) {
+		return;
+	}
+
+	$report = $figures['lost']['invoices'];
+	pg_assert_same(array(12000, 12000), array($report['totals']['goods_lost'], $report['months']['2026-04']['goods_lost']));
+	pg_assert_same(array('amount' => 12000, 'rows' => 1, 'unfit' => 12000, 'held' => 0), $report['parts']['not_back']);
+	pg_assert_same(array(0, 0), array($report['parts']['returns']['rows'], $figures['returns_screen']), 'nothing came back');
+
+	$all = $figures['lost']['all'];
+	pg_assert_same(array(18000, 0, 12000), array($all['totals']['cogs'], $all['totals']['goods_lost'], $all['parts']['not_back']['held']), 'the sale holds the cost');
+
+	// Still approved: no money went back yet, so nothing is lost yet.
+	$shop['order_returns'] = array(array('status' => 'approved', 'refunded_at' => 0) + $refunded);
+	pg_assert_same(0, erp_profit_goods_lost_test_shop($shop)['lost']['invoices']['totals']['goods_lost']);
 }
 
 // Two returns of one sale: the return invoice took the older one's unit back.

@@ -21,15 +21,15 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
 
 /**
  * The count the menu's query gives on a sample: products as
- * array(out_of_stock, recycled), a variant being a row of its own.
+ * array(out_of_stock, recycled, enabled), a variant being a row of its own.
  */
 function _product_oos_menu_count($catalog_bin)
 {
 	$db = new PDO('sqlite::memory:');
-	$db->exec('CREATE TABLE products (id INTEGER PRIMARY KEY, out_of_stock TEXT, recycled TEXT, seo_score INT, seo_analysis_current INT, seo_flags INT)');
+	$db->exec('CREATE TABLE products (id INTEGER PRIMARY KEY, out_of_stock TEXT, recycled TEXT, enabled TEXT, seo_score INT, seo_analysis_current INT, seo_flags INT)');
 
-	foreach (array(array('1', '0'), array('1', '0'), array('0', '0'), array('1', '1'), array('0', '1')) as $p) {
-		$db->prepare('INSERT INTO products (out_of_stock, recycled) VALUES (?, ?)')->execute($p);
+	foreach (array(array('1', '0', '1'), array('1', '0', '1'), array('0', '0', '1'), array('1', '1', '1'), array('0', '1', '1'), array('1', '0', '0')) as $p) {
+		$db->prepare('INSERT INTO products (out_of_stock, recycled, enabled) VALUES (?, ?, ?)')->execute($p);
 	}
 
 	$result = $db->query(pg_product_out_of_stock_menu_sql($catalog_bin));
@@ -41,8 +41,8 @@ function _product_oos_menu_count($catalog_bin)
 // The list's own out-of-stock condition, without the Recycle Bin once it exists.
 function test_product_out_of_stock_menu_sql()
 {
-	pg_assert_same(2, _product_oos_menu_count(true), 'the one in the bin is left out');
-	pg_assert_same(3, _product_oos_menu_count(false), 'no bin, every flagged product');
+	pg_assert_same(2, _product_oos_menu_count(true), 'the one in the bin and the one off sale are left out');
+	pg_assert_same(3, _product_oos_menu_count(false), 'no bin, every flagged product on sale');
 
 	$filters = pg_product_list_filters();
 	pg_assert_contains($filters['out_of_stock_products']['where'], pg_product_out_of_stock_menu_sql(true), 'the view\'s condition, not a copy');
@@ -100,8 +100,8 @@ require_once $pg_dir . '/includes/fn/product_list.php';
 $out = array('seo_before' => function_exists('pg_seo_schema_ready'));
 
 $db = new PDO('sqlite::memory:');
-$db->exec('CREATE TABLE products (id INTEGER PRIMARY KEY, out_of_stock TEXT, recycled TEXT)');
-$db->exec("INSERT INTO products (out_of_stock, recycled) VALUES ('1', '0'), ('1', '1'), ('0', '0')");
+$db->exec('CREATE TABLE products (id INTEGER PRIMARY KEY, out_of_stock TEXT, recycled TEXT, enabled TEXT)');
+$db->exec("INSERT INTO products (out_of_stock, recycled, enabled) VALUES ('1', '0', '1'), ('1', '1', '1'), ('0', '0', '1'), ('1', '0', '0')");
 $out['count'] = (int) $db->query(pg_product_out_of_stock_menu_sql(true))->fetchColumn();
 $out['seo_after'] = function_exists('pg_seo_schema_ready');
 

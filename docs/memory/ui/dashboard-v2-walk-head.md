@@ -14,7 +14,7 @@ description: Logic walk of the new dashboard's head (greeting chips and tiles, b
 - Tests: `tests/dashboard_v2_figures_test.php`.
 
 ## What went to the architect?
-- The Pending forms tile and "Forms · N" count every submission of the last 24 hours, answered ones too, and open the bare forms list; Next up's Reply row counts the not-answered ones. After a reply Next up says 4, the tile stays at 5.
+- The Pending forms tile and "Forms · N" count what visitors sent in the last 24 hours, answered ones too, and open the list on them (`greeting-forms-from-visitors.md`); Next up's Reply row counts the not-answered ones. After a reply Next up says 4, the tile stays at 5.
 - A comment count (the brief's "N comments waiting", Next up's Moderate, the Comments shortcut) opens the Comments list, which has no filter for comments waiting for approval.
 
 ## What was held and found right?

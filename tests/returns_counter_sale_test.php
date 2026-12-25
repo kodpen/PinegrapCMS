@@ -131,7 +131,7 @@ function test_returns_counter_sale_is_recorded_received()
 	$check = pg_test_function_source('pg_return_create_check');
 	$create = pg_test_function_source('pg_return_create');
 
-	pg_assert_contains("(\$ship_to_id > 0) || (\$result['source'] === 'panel')", $check);
+	pg_assert_contains("(\$ship_to_id > 0) || (!\$by_customer && ", $check, 'never by the customer');
 	pg_assert_contains("\$counter ? 'received' : 'requested'", $create);
 	pg_assert_contains("pg_return_announce('order.return.received', \$return_id)", $create);
 	pg_assert_contains('pg_return_reminder_job_switch_on()', $create);

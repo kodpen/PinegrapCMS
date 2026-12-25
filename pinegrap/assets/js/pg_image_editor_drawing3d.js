@@ -4,13 +4,14 @@
  * Image editor: a 3D drawing as a picture layer. Its pixels are a free
  * photo's; the layer's field drawing3d keeps what they were made from:
  *
- *   { scene, kind, id, name, size, names, items, free, beside, want }
+ *   { scene, kind, id, name, size, names, items, free, beside, want, change }
  *
  * scene is the recipe's JSON text, kind the size shown (draft or final), id
  * the drawing shown, name its first thing's name by language, size its
  * picture's in pixels, names the things' words are laid on, items, free
  * and beside where its things and its empty sides are, want the id of a
- * full size still to come. A draft is drawn at once; the full size is
+ * full size still to come, change what a person changed in the recipe and is
+ * not drawn yet (pg_image_editor_drawing3dhand.js). A draft is drawn at once; the full size is
  * ordered when the drawing is left (another layer chosen, the panel closed,
  * the canvas saved or exported) and takes the draft's place in the same
  * layer and the same undo step.
@@ -149,6 +150,12 @@
 
             if (e.src) {
                 drawing3dLaid(l, e);
+
+                // What is not drawn yet is still wanted of the full size.
+                if (d.change) {
+                    l.drawing3d.change = d.change;
+                }
+
                 n++;
             } else if ((d.want || '') !== (e.want || '')) {
                 if (e.want) {
@@ -665,6 +672,14 @@
         return !!X.config().drawing3d && !!this.drawing3d && !this.drawing3d.off;
     };
 
+    // What the parts bundled after this one ask the site with.
+    X.drawing3d = { ask: ask, follow: follow, pixels: pixels, pause: pause, HOLD: HOLD, PAUSE: PAUSE };
+
+    // The draft layer l waits for, or how its last one ended; null for none.
+    Editor.prototype.drawing3dJob = function (l) {
+        return this.drawing3d.drafts[l.id] || null;
+    };
+
     // ---- the full size ----
 
     // The full size of layer l's draft, ordered once: a promise that is
@@ -673,7 +688,8 @@
     Editor.prototype.drawing3dFinal = function (l, again) {
         var self = this, st = this.drawing3d, from = l.drawing3d.id, job = st.jobs[from];
 
-        if (!this.drawing3dOffered() || (l.drawing3d.kind === 'final')) {
+        // A changed drawing is drawn as a draft first.
+        if (!this.drawing3dOffered() || (l.drawing3d.kind === 'final') || l.drawing3d.change) {
             return Promise.resolve();
         }
 
@@ -736,7 +752,7 @@
     // undo step. A promise of whether it was drawn; a later draft of the
     // layer makes an earlier one count for nothing.
     Editor.prototype.drawing3dDraw = function (id, o) {
-        var self = this, st = this.drawing3d, l = this.layer(id), body, job;
+        var self = this, st = this.drawing3d, l = this.layer(id), body, job, change;
 
         o = o || {};
 
@@ -746,8 +762,11 @@
 
         body = { action: 'drawing3d_order', kind: 'draft', scene: o.scene || l.drawing3d.scene };
 
-        if (o.change) {
-            body.change = o.change;
+        // What was changed by hand and is not drawn yet goes with it.
+        change = (l.drawing3d.change && !o.scene) ? M.drawing3dJoined(l.drawing3d.change, o.change) : o.change;
+
+        if (change) {
+            body.change = change;
         }
 
         job = st.drafts[id] = { state: 'running', message: '', details: '', redo: o };
@@ -792,7 +811,7 @@
     // The drawing of layer id is left: its full size is ordered, unless a
     // draft is still being drawn for it or its last try ended without one.
     Editor.prototype.drawing3dLeave = function (id) {
-        var l = this.layer(id), draft = this.drawing3d.drafts[id];
+        var l = this.layer(id), draft = drawing3dOn(l) ? this.drawing3dJob(l) : null;
 
         if (drawing3dOn(l) && !(draft && (draft.state === 'running'))) {
             this.drawing3dFinal(l);
@@ -875,7 +894,7 @@
             return drawing3dLayers(self.doc).filter(function (l) {
                 var job = st.jobs[l.drawing3d.id];
 
-                return (l.drawing3d.kind !== 'final') && (!job || (job.state === 'running'));
+                return (l.drawing3d.kind !== 'final') && !l.drawing3d.change && (!job || (job.state === 'running'));
             });
         };
 
@@ -995,8 +1014,8 @@
         }
 
         vr = this.viewRect();
-        Object.keys(st.drafts).forEach(function (id) {
-            var l = self.layer(id), g = (self.layerGroups || {})[id], on = !!l && !l.hidden && (st.drafts[id].state === 'running');
+        this.doc.layers.filter(drawing3dOn).forEach(function (l) {
+            var job = self.drawing3dJob(l), g = (self.layerGroups || {})[l.id], on = !!job && !l.hidden && (job.state === 'running');
 
             if (g) {
                 g.classList.toggle('pgie-d3wait', on);
@@ -1072,6 +1091,25 @@
 
     Editor.prototype.drawing3dActing = function (more) {
         return Object.assign({ layout: Editor.prototype.textLayout, hint: t('textPlaceholder'), plain: !this.drawing3dOffered() }, more || {});
+    };
+
+    // New places laid into the layers without a change() of their own: the
+    // words on them go along, in the open scene (before is the document as
+    // it was) and in a closed one's list of layers.
+    Editor.prototype.drawing3dRefit = function (before) {
+        var was = acting;
+
+        acting = this.drawing3dActing(this.textEdit ? { typing: this.textEdit.id } : {});
+
+        try {
+            M.attachKeep(before, this.doc, this.attachFit.bind(this));
+        } finally {
+            acting = was;
+        }
+    };
+
+    Editor.prototype.drawing3dRefitClosed = function (was, layers) {
+        drawing3dKeepWords(was, layers, this.drawing3dActing({}));
     };
 
     var changeKept = Editor.prototype.change;
@@ -1241,7 +1279,7 @@
     // The part "3D drawing": how the drawing stands, then what kept it from
     // being drawn.
     Editor.prototype.drawing3dPanel = function (l) {
-        var self = this, st = this.drawing3d, draft = st.drafts[l.id], final = (l.drawing3d.kind === 'final');
+        var self = this, st = this.drawing3d, draft = this.drawing3dJob(l), final = (l.drawing3d.kind === 'final');
         var full = final ? null : (st.jobs[l.drawing3d.id] || null), going = function (job) { return !!job && (job.state === 'running'); };
         var runs = going(draft) || going(full), job = going(draft) ? null : (draft || (going(full) ? null : full)), rows;
         var state = t(going(draft) ? 'drawing3dDrawing' : (going(full) ? 'drawing3dFinal' : (final ? 'drawing3dFull' : 'drawing3dDraft')));
@@ -1480,6 +1518,7 @@
                 if (!self.finished && (st.held === told)) {
                     st.held = null;
                     self.drawing3dTiles();
+                    self.drawing3dShow();
                 }
             });
         }
@@ -1605,7 +1644,7 @@
         body.appendChild(X.part(t('drawing3dThings'), rows));
 
         if (this.assistOffered && this.assistOffered()) {
-            body.appendChild(X.part(null, [el('button', { type: 'button', class: 'pgie-rowbtn', onclick: function () { self.assistShow('assistant'); } }, [
+            body.appendChild(X.part(null, [el('button', { type: 'button', class: 'pgie-rowbtn', onclick: function () { self.drawing3dAskScene(); } }, [
                 el('span', { text: t('drawing3dAsk') }), X.icon('bubble')
             ])]));
         }
@@ -1835,4 +1874,187 @@
         this.d3things = { search: '', group: '', page: 1, wanted: 1, serial: 0, started: false, left: false, things: [], groups: [], more: false, status: '', answers: {}, held: null, told: null, details: false, places: [],
             ghosts: null, grid: null, moreBtn: null, pick: null };
     });
+
+    // ---- the assistant's drawings ----
+
+    // The recipes and places of the drawings a line's outline names, beside
+    // it: the assistant changes a drawing by its recipe and lays words on
+    // its things. Together at most as many bytes as the server takes
+    // (WS_CANVAS_AI_RECIPES, canvas_ai_drawing3d.php).
+    var RECIPES = 96 * 1024;
+    var assistOutline = M.assistOutline, assistApply = M.assistApply;
+
+    M.assistOutline = function (doc) {
+        var out = assistOutline.apply(this, arguments), layers = byId(doc.layers), room = RECIPES, drawings = {};
+
+        (X.config().drawing3d ? out.layers : []).forEach(function (told) {
+            var d = drawing3dOn(layers[told.id]) ? layers[told.id].drawing3d : null, one = d ? { scene: d.scene, items: d.items || {}, free: d.free || {}, beside: d.beside || {} } : null;
+
+            if (one && ((room -= weight(one)) >= 0)) {
+                drawings[told.id] = one;
+            }
+        });
+
+        if (Object.keys(drawings).length) {
+            out.drawings = drawings;
+        }
+
+        return out;
+    };
+
+    // Whether a layer hides the board: a picture or a filled shape as large
+    // as it.
+    function fillsBoard(l, board) {
+        var b = M.bounds([l]);
+
+        return !!b && !l.hidden && (l.type !== 'text') && (l.fill !== 'none') && (b.x <= board.x + 1) && (b.y <= board.y + 1) && (b.x + b.w >= board.x + board.w - 1) && (b.y + b.h >= board.y + board.h - 1);
+    }
+
+    // An answer's 3D drawing as a layer: over the whole board (cover), under
+    // everything but what lies as a ground there already, or as a cut-out in
+    // the box asked for, its own shape kept.
+    function assistAdd(doc, op, request, make) {
+        var board = M.saveBox(doc), nat = op.natural, n = 0, w = Number(op.w) || 0, h = Number(op.h) || 0, k, box, r, l;
+
+        if (!drawing3dFits(doc, op.drawing3d)) {
+            return { ok: false, reason: 'noroom', did: 'add', name: '' };
+        }
+
+        if (op.cover) {
+            k = Math.max(board.w / nat[0], board.h / nat[1]);
+        } else if (w || h) {
+            k = Math.min(w ? w / nat[0] : Infinity, h ? h / nat[1] : Infinity);
+        } else {
+            k = Math.min(1, THING_SHARE * board.w / nat[0], THING_SHARE * board.h / nat[1]);
+        }
+
+        w = nat[0] * k;
+        h = nat[1] * k;
+        // A picture's sides are whole pixels: a ground of the board's shape
+        // is as large as the board.
+        w = (op.cover && (Math.abs(w - board.w) < 0.01 * board.w)) ? board.w : w;
+        h = (op.cover && (Math.abs(h - board.h) < 0.01 * board.h)) ? board.h : h;
+        box = { x: board.x + (board.w - w) / 2, y: board.y + (board.h - h) / 2, w: w, h: h };
+        ['x', 'y'].forEach(function (at) {
+            if (!op.cover && isFinite(op[at]) && (op[at] !== null) && (op[at] !== undefined)) {
+                box[at] = op[at];
+            }
+        });
+        r = assistApply(doc, Object.assign({}, op, { type: 'image', x: 0, y: 0, w: undefined, h: undefined }), request, make);
+
+        if (!r.ok) {
+            return r;
+        }
+
+        l = doc.layers[doc.layers.length - 1];
+        delete l.fileId;
+        Object.assign(l, box, { drawing3d: M.clone(op.drawing3d) });
+
+        if (op.title) {
+            l.fileName = l.alt = op.title;
+        }
+
+        if (op.cover) {
+            doc.layers.pop();
+
+            while ((n < doc.layers.length) && fillsBoard(doc.layers[n], board)) {
+                n++;
+            }
+
+            doc.layers.splice(n, 0, l);
+        }
+
+        return Object.assign(r, { name: (make && make.name) ? make.name(l) : r.name, layer: l.id });
+    }
+
+    // A text or a picture laid on a thing of a drawing: fitted there, a text
+    // in the ink that reads on it unless a colour was asked for.
+    function assistOn(doc, op, request, make) {
+        var on = op.on, id = on.layer || (((make && make.drawn) || {})[on.id] || ''), drawing = byId(doc.layers)[id], p = drawing ? drawing3dPlace(drawing, on.item, on.n) : null, r, l;
+
+        if (!p) {
+            return { ok: false, reason: drawing ? 'noplace' : 'gone', did: 'add', name: drawing ? ((make && make.name) ? make.name(drawing) : '') : String(on.item) };
+        }
+
+        r = assistApply(doc, Object.assign({}, op, { on: undefined }), request, make);
+
+        if (!r.ok) {
+            return r;
+        }
+
+        l = doc.layers[doc.layers.length - 1];
+        l.att = id;
+        l.on = { layer: id, item: on.item, n: on.n || 0, fit: true };
+
+        if (l.type === 'text') {
+            ['bg', 'bgGrad', 'arc'].forEach(function (key) {
+                if (op[key] === undefined) {
+                    delete l[key];
+                }
+            });
+            l.align = op.align || 'center';
+            l.color = (!op.color && /^#[0-9a-f]{6}$/i.test(p.ink)) ? p.ink : l.color;
+
+            if (op.size > 0) {
+                l.on.size = op.size;
+            }
+        }
+
+        if (!drawing3dLay(l, p, make && make.layout)) {
+            doc.layers.pop();
+
+            return { ok: false, reason: 'nofit', did: 'add', name: r.name };
+        }
+
+        return r;
+    }
+
+    M.assistApply = function (doc, op, request, make) {
+        var adds = !!op && (op.op === 'add');
+
+        if (adds && (op.type === 'drawing3d')) {
+            return (op.src && op.drawing3d && Array.isArray(op.natural)) ? assistAdd(doc, op, request, make) : { ok: false, reason: 'nofit', did: 'add', name: '' };
+        }
+
+        return (adds && op.on) ? assistOn(doc, op, request, make) : assistApply(doc, op, request, make);
+    };
+
+    // The draft's pixels read before the answer's steps run: a promise of a
+    // copy of the step, marked failed when they did not come.
+    Editor.prototype.assistDrawing = function (op) {
+        var self = this, copy = M.clone(op);
+
+        return pixels(this, { id: op.drawing3d.id, field: op.drawing3d }).then(function (made) {
+            return self.picture(made.src).then(function (img) {
+                copy.src = made.src;
+                copy.title = made.name;
+                copy.natural = (img && img.naturalWidth && img.naturalHeight) ? [img.naturalWidth, img.naturalHeight] : op.natural;
+
+                return copy;
+            });
+        }).catch(function () {
+            copy.drawingFailed = true;
+
+            return copy;
+        });
+    };
+
+    // The drawings an answer laid are left at once: their full sizes.
+    Editor.prototype.assistDrawn = function (ids) {
+        var self = this;
+
+        drawing3dLayers(this.doc).filter(function (l) { return ids.indexOf(l.id) >= 0; }).forEach(function (l) { self.drawing3dFinal(l); });
+    };
+
+    // "Ask the assistant for a scene": the tab, its field begun with words
+    // the person finishes. What stood there stays.
+    Editor.prototype.drawing3dAskScene = function () {
+        this.assistShow('assistant');
+
+        if (this.assistTalk && this.assistTalk.begin) {
+            this.assistTalk.begin(t('drawing3dAskWords'));
+        } else {
+            this.assistBegin = t('drawing3dAskWords');
+        }
+    };
 }(window.PgImageEditor.parts));

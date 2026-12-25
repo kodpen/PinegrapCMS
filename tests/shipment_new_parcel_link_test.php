@@ -34,7 +34,8 @@ function test_shipment_notice_links_to_the_parcel_it_is_about()
 // The text and WhatsApp messages take the first of the numbers they are handed.
 function test_shipment_text_links_to_the_first_number_it_is_handed()
 {
-	$source = pg_test_function_source('pg_sms_order_shipped_fields') . <<<'PHP'
+	$source = 'define(\'PG_FUNCTIONS_DIR\', ' . var_export(dirname(__DIR__) . '/pinegrap', true) . ');' . "\n"
+		. pg_test_function_source('pg_sms_order_shipped_fields') . <<<'PHP'
 
 function pg_shipment_methods($ids) { return array(7 => ''); }
 function pg_shipping_default_carrier() { return ''; }

@@ -12237,6 +12237,13 @@ function _render_system_widget_calendar_event_view($tree_json, $widget_id, $cfg 
     if (!$shown) {
         $values['__not_found_message'] = (!empty($cfg['not_found_message']) && is_string($cfg['not_found_message']))
             ? $cfg['not_found_message'] : lang('The requested calendar event could not be found.');
+        // An address that names an event or a date that is not there is a 404,
+        // as a record's is; the bare page only stays out of the index.
+        if (isset($_GET['id']) && is_scalar($_GET['id']) && trim((string)$_GET['id']) !== '') {
+            pg_sw_item_missing(true);
+        } else {
+            pg_sw_item_view_bare(true);
+        }
     } else {
         $start_ts = strtotime($event['start_date_and_time']);
         $end_ts   = strtotime($event['end_date_and_time']);
