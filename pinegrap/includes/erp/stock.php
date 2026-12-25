@@ -1438,7 +1438,9 @@ function erp_stock_effect_text($move)
 }
 
 /**
- * The products that have a cost, with their stock, for the stock screen.
+ * The products that have a cost, with their stock, for the stock screen. A
+ * bundle with a cost from before it became one is left out: its stock is
+ * worked out from its parts, which are listed themselves.
  *
  * @return array rows; closed_quantity: the units at locations closed to sale
  */
@@ -1453,7 +1455,8 @@ function erp_stock_costed_products()
     return pg_stock_closed_attach((array) db_items("SELECT c.product_id, c.avg_cost, c.costed_quantity, c.last_cost, c.last_cost_date,
             p.name AS product_sku, p.short_description AS product_name, p.inventory, p.inventory_quantity, p.enabled
         FROM erp_product_costs c
-        INNER JOIN products p ON p.id = c.product_id
+        INNER JOIN products p ON p.id = c.product_id"
+        . (pg_bundles_ready() ? ' WHERE p.bundle = 0' : '') . "
         ORDER BY COALESCE(NULLIF(p.short_description, ''), p.name) ASC, p.id ASC"));
 }
 

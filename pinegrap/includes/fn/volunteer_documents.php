@@ -318,8 +318,9 @@ function pg_volunteer_doc_form_html(array $form, array $c, array $volunteer, arr
         $options .= '<option value="' . h((string) $kind) . '">' . h((string) $kind) . '</option>';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
     $limits = pg_upload_limits();
-    $accept = '.' . implode(',.', pg_volunteer_doc_types()) . ',application/pdf,image/jpeg,image/png,image/webp';
+    $takes = pg_file_box_takes(pg_volunteer_doc_types(), pg_volunteer_doc_cap($limits['file_max']), $limits);
 
     return '<details class="mt-3"><summary class="' . $c['quiet'] . '">' . h(lang('Upload a new one')) . '</summary>'
         . '<form method="post" action="' . h($form['action']) . '" enctype="multipart/form-data" class="mt-3">' . $form['hidden']
@@ -331,7 +332,8 @@ function pg_volunteer_doc_form_html(array $form, array $c, array $volunteer, arr
         . '<div class="mb-3"><label class="' . $c['field_label'] . '" for="' . $id . '_until">' . h(lang('Valid until')) . '</label>'
         . '<input class="' . $c['input'] . '" type="date" data-pg-date id="' . $id . '_until" name="valid_until" min="' . h(date('Y-m-d')) . '" required></div>'
         . '<div class="mb-3"><label class="' . $c['field_label'] . '" for="' . $id . '_file">' . h(lang('File')) . '</label>'
-        . '<input class="' . $c['input'] . '" type="file" id="' . $id . '_file" name="file" accept="' . h($accept) . '" required>'
-        . '<p class="' . $c['meta'] . ' mt-2 mb-0">' . h(lang(array('string' => 'A PDF or a picture, at most {var:1}. Only you and the coordinators can open it.', 'vars' => array(convert_bytes_to_string(pg_volunteer_doc_cap($limits['file_max']), 1))))) . '</p></div>'
+        . '<input class="' . $c['input'] . '" type="file" id="' . $id . '_file" name="file"' . pg_file_box_attributes_html($takes, $id . '_file') . ' required>'
+        . pg_file_box_line_html($takes, $id . '_file', $c['meta'] . ' mt-2')
+        . '<p class="' . $c['meta'] . ' mt-1 mb-0">' . h(lang('Only you and the coordinators can open it.')) . '</p></div>'
         . '<button type="submit" class="' . $c['fill'] . '">' . h(lang('Upload')) . '</button></form></details>';
 }

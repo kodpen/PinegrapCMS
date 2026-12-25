@@ -45,6 +45,9 @@ function test_wine_shop_opening_costs_ask_nothing_for_a_bundle()
 	$body = wine_shop_stock_value_function('includes/fn/erp_openings.php', 'erp_openings_costs_sql');
 	pg_assert_contains("(pg_bundles_ready() ? ' AND (p.bundle = 0 OR COALESCE(c.avg_cost, 0) > 0)' : '')", $body, 'a cost typed before can still be taken away');
 
+	$body = wine_shop_stock_value_function('includes/erp/stock.php', 'erp_stock_costed_products');
+	pg_assert_contains("(pg_bundles_ready() ? ' WHERE p.bundle = 0' : '')", $body, 'nor is a cost from before it became a bundle counted beside its parts');
+
 	$body = wine_shop_stock_value_function('includes/erp/stock.php', 'erp_stock_uncosted_count');
 	pg_assert_contains("(pg_bundles_ready() ? ' AND p.bundle = 0' : '')", $body);
 }

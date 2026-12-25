@@ -4945,9 +4945,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         if ($comments_file_field_on) {
                             // A review takes a photo only.
                             $file_label = $review_photo_thread ? lang('Add a Photo') : lang('Attach a File');
+                            require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
+                            $file_takes = pg_file_box_for_comment($review_photo_thread);
+                            $file_attributes = pg_file_box_attributes($file_takes, 'comment_file');
                             $output_file_attachment_field = $cm_bs
-                                ? '<div class="mb-3"><label class="file_upload_label form-label" for="comment_file">' . $file_label . '</label>' . $liveform->output_field(array('type'=>'file', 'name'=>'file', 'id'=>'comment_file', 'class'=>$cm_file)) . '</div>'
-                                : '<div style="margin-bottom: 1em"><label class="file_upload_label" for="comment_file" style="' . $comment_label_style . '">' . $file_label . ': </label>' . $liveform->output_field(array('type'=>'file', 'name'=>'file', 'id'=>'comment_file', 'class'=>'software_input_file')) . '</div>';
+                                ? '<div class="mb-3"><label class="file_upload_label form-label" for="comment_file">' . $file_label . '</label>' . $liveform->output_field(array('type'=>'file', 'name'=>'file', 'id'=>'comment_file', 'class'=>$cm_file) + $file_attributes) . pg_file_box_line_html($file_takes, 'comment_file') . '</div>'
+                                : '<div style="margin-bottom: 1em"><label class="file_upload_label" for="comment_file" style="' . $comment_label_style . '">' . $file_label . ': </label>' . $liveform->output_field(array('type'=>'file', 'name'=>'file', 'id'=>'comment_file', 'class'=>'software_input_file') + $file_attributes) . pg_file_box_line_html($file_takes, 'comment_file') . '</div>';
 						}
                         
                         $output_publish = '';

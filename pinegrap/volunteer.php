@@ -127,6 +127,10 @@ $vo_content .= ($vo_view !== null)
     ), pg_volunteer_page_secure_classes())
     : '<p>' . h(lang('This link cannot be used. Please open the link in your latest e-mail from the coordinator, or contact us.')) . '</p>';
 
+// The check of a chosen file, where a form for a document is drawn.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
+$vo_content = pg_file_box_inject($vo_content);
+
 print output_header_secure(array('title' => $vo_title))
     . '<main class="container py-7 md:py-12" style="max-width: 44rem;">'
     . '<h1 class="h4 mb-7"><i class="bi bi-person-heart me-3" aria-hidden="true"></i>' . h($vo_title) . '</h1>'

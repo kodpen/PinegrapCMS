@@ -17,6 +17,7 @@ module: sms, order_page_list, order_report, picker, event_check_in, event_check_
 | Add Order, quote from a cart, Workspace customer search | contact, account | yes |
 | Orders list: Phone boxes, billing and shipping | `orders`, `ship_tos` | since #20088 |
 | Order Report: Phone filters | the same | since #20088 |
+| API and MCP: `GET /customers?phone=` | contact's phones | since #20408 (`api/api-customers-phone.md`) |
 | ERP account picker | account's phone | since #20088 |
 | Ticket check-in: search | buyer's phone, form phones | since #20088 |
 | Assistant's agenda: booking by phone | `bookings.phone` | since #20088; an all-digit number was read only as a booking's id |

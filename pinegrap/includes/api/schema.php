@@ -1738,6 +1738,7 @@ function api_schema() {
 			'params'  => array(
 				array('name' => 'search',        'in' => 'query', 'type' => 'string', 'max_length' => 190, 'description' => 'Every word has to be found in the name, the email address or the member number, as the contact list searches; "quoted words" are one word.'),
 				array('name' => 'email',         'in' => 'query', 'type' => 'string', 'max_length' => 190),
+				array('name' => 'phone',         'in' => 'query', 'type' => 'string', 'max_length' => 40, 'description' => 'Only the customers one of whose phone numbers (mobile, business or home) is this one, however either is written: +44 20 7946 0958 finds 020 7946 0958. At least seven digits, else 422 validation_failed.'),
 				array('name' => 'affiliate',     'in' => 'query', 'type' => 'enum', 'values' => array('approved', 'not_approved'), 'description' => 'Only the affiliates (approved), or only the contacts with an affiliate record that is not approved: those who applied and wait, and those a person switched off, which the record does not tell apart. 409 affiliate_program_off while the affiliate program is off.'),
 				array('name' => 'limit',         'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
 				array('name' => 'cursor',        'in' => 'query', 'type' => 'string', 'max_length' => 200),

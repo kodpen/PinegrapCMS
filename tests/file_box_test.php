@@ -288,3 +288,35 @@ JS;
 	pg_assert_same('', $r['fits']);
 	pg_assert_true(!$r['sent']);
 }
+
+// A review takes a photo, any other thread any file, as add_comment.php does.
+function test_file_box_comment_attachment()
+{
+	pg_assert_same(pg_review_photo_extensions(), pg_file_box_for_comment(true, _file_box_limits(8, 16))['extensions']);
+	pg_assert_same('JPG, PNG, GIF or WebP, up to 8 MB', pg_file_box_line(pg_file_box_for_comment(true, _file_box_limits(8, 16))));
+	pg_assert_same('Up to 8 MB', pg_file_box_line(pg_file_box_for_comment(false, _file_box_limits(8, 16))));
+
+	$classic = pg_test_read_source('pinegrap/get_page_content.php');
+	pg_assert_same(2, substr_count($classic, "+ \$file_attributes) . pg_file_box_line_html(\$file_takes, 'comment_file')"), 'both classic looks');
+
+	$widget = pg_test_read_source('pinegrap/includes/fn/widgets_comments.php');
+	pg_assert_contains("'file_takes' => \$settings['attachments'] ? pg_file_box_for_comment(!empty(\$read['review'])) : null", $widget);
+	pg_assert_contains("pg_file_box_draw(\$tree, isset(\$form['file_takes']) ? array('file' => \$form['file_takes']) : array());", $widget);
+}
+
+function test_file_box_comment_widget_gets_the_line()
+{
+	$tree = _file_box_el('form', '', array(_file_box_el('div', 'mb-3', array(_file_box_input('file', 'comment_file')))));
+	pg_file_box_draw($tree, array('file' => pg_file_box_for_comment(true, _file_box_limits(8, 16))));
+	$field = $tree['children'][0]['children'];
+	pg_assert_same('comment_file-takes', $field[1]['props']['id']);
+	pg_assert_same('JPG, PNG, GIF or WebP, up to 8 MB', $field[1]['props']['text']);
+	pg_assert_contains('"types":["jpg"', _pg_cf_node_attrs($field[0])['data-pg-file-box']);
+
+	$html = _render_tree_node($tree, 0, 0);
+	pg_assert_contains('data-pg-file-box="{&quot;types&quot;', $html, 'drawn as an attribute');
+
+	$tree = _file_box_el('div', '', array(_file_box_own_line()));
+	pg_file_box_draw($tree, array());
+	pg_assert_same('', $tree['children'][0]['props']['text'], 'no box, no words');
+}

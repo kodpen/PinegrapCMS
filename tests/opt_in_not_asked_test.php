@@ -200,3 +200,19 @@ function test_opt_in_not_asked_custom_form_undrawn_field()
 	pg_assert_contains('pg_form_opt_in_undrawn_field($rendered, pg_cf_field_map($form_page_id))',
 		opt_in_not_asked_test_function_source('includes/fn/widgets.php', '_render_system_widget_custom_form'), 'the widget');
 }
+
+// A classic custom form's own layout: the field the server put in names the
+// questions the layout leaves out, and goes when it draws them all.
+function test_opt_in_not_asked_classic_custom_form_layout()
+{
+	$fields = array('11' => array('id' => '11', 'contact_field' => 'first_name', 'office_use_only' => '0'), '12' => array('id' => '12', 'contact_field' => 'opt_in', 'office_use_only' => '0'));
+	$form = '<form><input type="hidden" name="opt_in_not_drawn" value=""><input type="text" name="11">';
+
+	pg_assert_same('<form><input type="hidden" name="opt_in_not_drawn" value="12"><input type="text" name="11"></form>', pg_form_opt_in_undrawn_marker($form . '</form>', $fields), 'left out');
+	pg_assert_same('<form><input type="text" name="11"><input type="checkbox" name="12" value="1"></form>', pg_form_opt_in_undrawn_marker($form . '<input type="checkbox" name="12" value="1"></form>', $fields), 'drawn');
+	pg_assert_same('<form><input type="text" name="11"></form>', pg_form_opt_in_undrawn_marker($form . '</form>', array('11' => $fields['11'])), 'no such field');
+
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_custom_form_screen_content.php');
+	pg_assert_contains('<input type="hidden" name="opt_in_not_drawn" value="">', $screen, 'the field is put in');
+	pg_assert_contains('$output = pg_form_opt_in_undrawn_marker(pg_cf_save_button_unchecked($form->prepare($output)), $fields);', $screen, 'and made true to the layout');
+}

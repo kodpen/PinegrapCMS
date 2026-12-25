@@ -24,7 +24,7 @@ module: privacy, contact_unasked
 - A box a layout adds by script is not seen: it counts as not asked and its tick is not written.
 - `pg_sign_up_opt_in_asked($_POST)` reads it for an entrance post without `pg_widget_id`. No such field at all (a page opened before the update, a form a site wrote by hand): asked only with a ticked box, so no refusal is written that nobody gave. A hand-written form that wants its unticked box recorded posts the field itself.
 - The field only says that the question was there: the yes is still the ticked box, and "true" without a tick is a no.
-- Custom form: `opt_in_not_drawn` (`consent-log-writer-gaps.md`).
+- Custom form, designed or classic with a layout of its own: `opt_in_not_drawn` (`consent-log-writer-gaps.md`).
 
 ## What stays as it was?
 - `orders.opt_in` still follows the old rule (no box with 'false' is 1, a designed order without the box is 0).

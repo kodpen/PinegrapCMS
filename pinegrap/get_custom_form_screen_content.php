@@ -342,6 +342,7 @@ function get_custom_form_screen_content($properties) {
                             label,
                             type,
                             contact_field,
+                            office_use_only,
                             default_value,
                             use_folder_name_for_default_value,
                             multiple,
@@ -693,7 +694,9 @@ function get_custom_form_screen_content($properties) {
 
                         <input type="hidden" name="page_id" value="' . h($current_page_id) . '">
                         <input type="hidden" name="send_to" value="' . h(pg_market_link_strip(REQUEST_URL)) . '">' .
-                        pg_cf_issued_field();
+                        pg_cf_issued_field() .
+                        // Which e-mail questions the layout leaves out, known once it is drawn.
+                        '<input type="hidden" name="opt_in_not_drawn" value="">';
 
                     if (!$connect_to_contact) {
                         $system .= '<input type="hidden" name="connect_to_contact" value="false">';
@@ -811,7 +814,7 @@ function get_custom_form_screen_content($properties) {
                         'save' => $save,
                         'submit_button_label' => $submit_button_label));
 
-                    $output = pg_cf_save_button_unchecked($form->prepare($output));
+                    $output = pg_form_opt_in_undrawn_marker(pg_cf_save_button_unchecked($form->prepare($output)), $fields);
 
                 }
             

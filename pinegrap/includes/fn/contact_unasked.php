@@ -222,9 +222,9 @@ function pg_sign_up_opt_in_asked(array $post)
 }
 
 /**
- * The hidden field a designed custom form posts for the e-mail questions it
- * holds but does not draw: a field deleted from the design is kept while it
- * has answers. '' when every one of them is drawn. Pure.
+ * The hidden field a custom form posts for the e-mail questions it holds but
+ * does not draw: a field deleted from the design is kept while it has
+ * answers, and a classic form's own layout may leave one out. '' when every one of them is drawn. Pure.
  *
  * @param string $html   the rendered form
  * @param array  $fields form_fields rows (id, contact_field, office_use_only)
@@ -248,6 +248,23 @@ function pg_form_opt_in_undrawn_field($html, array $fields)
     }
 
     return $ids ? '<input type="hidden" name="opt_in_not_drawn" value="' . implode(',', $ids) . '">' : '';
+}
+
+/**
+ * A classic custom form drawn by a layout of its own, with the empty
+ * opt_in_not_drawn the server put into it naming the e-mail questions the
+ * layout leaves out; with every one drawn the field goes. A box a layout adds
+ * by script is not seen here. Pure.
+ *
+ * @param string $html   the layout after the form filled its values in
+ * @param array  $fields form_fields rows (id, contact_field, office_use_only)
+ * @return string
+ */
+function pg_form_opt_in_undrawn_marker($html, array $fields)
+{
+    $html = (string) $html;
+
+    return preg_replace('/<input\b[^>]*\sname="opt_in_not_drawn"[^>]*>/i', pg_form_opt_in_undrawn_field($html, $fields), $html) ?? $html;
 }
 
 /**

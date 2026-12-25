@@ -1280,7 +1280,7 @@ function api_validate_value($param, $raw) {
 
 		default:
 
-			$value = trim((string)$raw);
+			$value = (($name === 'phone') && (($param['in'] ?? '') === 'query')) ? api_phone_from_query($raw) : trim((string)$raw);
 
 			// An address with a domain like 例え.jp is kept, looked for and
 			// measured in its one spelling.
@@ -1302,5 +1302,13 @@ function api_validate_value($param, $raw) {
 			return $value;
 
 	}
+
+}
+
+// A phone number of a query string. A + that was not encoded arrives as a
+// space, so one space before the number's first digit is the + it was. Pure.
+function api_phone_from_query($text) {
+
+	return trim((string)preg_replace('/^ (?=[1-9])/', '+', (string)$text));
 
 }

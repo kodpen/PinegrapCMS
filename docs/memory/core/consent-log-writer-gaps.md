@@ -11,7 +11,7 @@ description: What the e-mail consent log writers leave unrecorded or record unas
 ## Which refusals were never asked?
 - Not a registration or membership entrance whose layout draws no box: its form posts `opt_in_displayed` "true" only when the rendered layout holds a control named `opt_in`, '' otherwise, and '' counts as not asked (`pg_layout_opt_in_marker()`, `pg_sign_up_opt_in_asked()`; `opt-in-not-asked.md`). Before, every post without `pg_widget_id` counted as asked.
 - Not a designed custom form that no longer draws its `opt_in` field (a deleted field with answers is kept): the widget posts its id in `opt_in_not_drawn`, and without a value the contact is not written (`pg_form_opt_in_undrawn()`). Before, an empty value was saved as a refusal.
-- Still open: a classic custom form whose own layout (`get_custom_form_screen_content.php`) leaves the `opt_in` field out posts no such field, so the contact gets 0 and a `refused` row.
+- Not a classic custom form whose own layout leaves the `opt_in` field out (#20408): `pg_form_opt_in_undrawn_marker()` names it in the same `opt_in_not_drawn`. Before, the contact got 0 and a `refused` row.
 - Not the checkout: billing information and express order look at the rendered layout and post `opt_in_displayed` '' where it has no `opt_in` control (`pg_layout_opt_in_marker()`); before, each such order counted as a refusal. '' and not 'false', which writes `orders.opt_in` 1. A box a layout adds by script counts as not asked: its tick is not written.
 - Rows written before that cannot be told from real refusals. Step 5 must not take such rows as answers.
 
