@@ -1007,8 +1007,34 @@ if (!$_POST) {
             || ($user['id'] == $form_editor_user_id)
         );
 
+        // A visitor's save writes the fields the page offers. Any other one
+        // reads as it is stored, for the checks and the page's hook code.
+        $not_offered = array();
+        $page_layouts = $submitted_forms_manager ? null : pg_submitted_form_page_layouts($_POST['form_item_view_page_id']);
+
+        if ($page_layouts !== null) {
+            foreach ($fields as $field) {
+                if (pg_submitted_form_page_offers($field, $page_layouts)) {
+                    continue;
+                }
+
+                $not_offered[] = $field['id'];
+                $untouched_answers[] = $field['id'];
+                $liveform->assign_field_value('rows_' . $field['id'], '');
+
+                if (($field['type'] != 'file upload') && ($field['type'] != 'signature')) {
+                    $stored_answer = $stored_answers[(int) $field['id']] ?? array('');
+                    $liveform->assign_field_value($field['id'], pg_submitted_form_shown_answer($field, (count($stored_answer) > 1) ? $stored_answer : $stored_answer[0]));
+                }
+            }
+        }
+
         // Before the checks: the address name's reads the slug and the title.
         foreach ($fields as $field) {
+            if (in_array($field['id'], $not_offered, true)) {
+                continue;
+            }
+
             $stored_answer = $stored_answers[(int) $field['id']] ?? array();
 
             if (!$stored_answer || ($field['type'] == 'file upload') || ($field['type'] == 'signature')) {
@@ -1026,7 +1052,7 @@ if (!$_POST) {
 
         // The questions the form's own rules hide for these answers: their
         // sender never saw them, so none of them is a missing answer.
-        $posted_answers = pg_submitted_form_posted_answers($liveform, $fields, $submitted_forms_manager);
+        $posted_answers = pg_submitted_form_posted_answers($liveform, $fields, $submitted_forms_manager, $not_offered);
         $rule_hidden = pg_submitted_form_rule_hidden($page_id, $id, $posted_answers);
 
         // What the form's visitor rules compare an edit from a record page with.
@@ -1034,6 +1060,10 @@ if (!$_POST) {
 
         // Loop through fields in order to validate them.
         foreach ($fields as $field) {
+            if (in_array($field['id'], $not_offered, true)) {
+                continue;
+            }
+
             $not_asked = false;
 
             if (($field['type'] != 'file upload') && ($field['type'] != 'signature')) {
@@ -1265,7 +1295,7 @@ if (!$_POST) {
                     // If field is a file upload type then save data in a certain way.
                     if ($field['type'] == 'file upload') {
                         // If this field appeared on the form, then determine if we need to save data for it.
-                        if (isset($_FILES[$field['id']]) == true) {
+                        if ((isset($_FILES[$field['id']]) == true) && !in_array($field['id'], $not_offered, true)) {
                             // If a new file was uploaded, then deal with that.
                             if ($_FILES[$field['id']]['name'] != '') {
                                 $user_id = '';

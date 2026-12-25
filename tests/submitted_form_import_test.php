@@ -126,7 +126,7 @@ function test_submitted_form_import_screen_reads_rows_without_a_length_cap()
 	$source = submitted_form_import_test_source();
 
 	pg_assert_true(strpos($source, 'fgetcsv(') === false, 'the screen reads no row through a capped fgetcsv()');
-	pg_assert_true(substr_count($source, 'pg_submitted_form_import_row($handle, $separator)') === 2, 'the header and the records are read with pg_submitted_form_import_row()');
+	pg_assert_true(substr_count($source, 'pg_submitted_form_import_row($handle, $separator') === 2, 'the header and the records are read with pg_submitted_form_import_row()');
 }
 
 function test_submitted_form_import_heading_never_fills_an_information_block()
@@ -205,6 +205,7 @@ function test_submitted_form_import_screen_says_the_date_order()
 	$source = submitted_form_import_test_source();
 
 	pg_assert_same(1, substr_count($source, 'pg_import_dates_line()'), 'the line of the other imports, once');
+	pg_assert_same(2, substr_count($source, '$liveform->clear_warnings();'), 'what an import warned of is not said on the next visit');
 	pg_assert_contains("isset(\$_POST['read_dates'])", $source, 'the screen answers its form before the import');
 	pg_assert_same(1, substr_count($source, 'pg_submitted_form_import_map('), 'the import reads the headings with the map');
 	pg_assert_same(2, substr_count(submitted_form_import_test_map_source(), 'pg_submitted_form_import_map('), 'and so does the answer');
@@ -224,4 +225,243 @@ function test_submitted_form_import_says_when_seconds_are_left_out()
 
 	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/import_submitted_forms.php');
 	pg_assert_contains("(\$field['type'] === 'time') && pg_submitted_form_import_seconds(\$shown)", $source, 'the screen names the line');
+}
+
+function submitted_form_import_test_field($id, $name, $label, $type = 'text box')
+{
+	return array('id' => (string) $id, 'name' => $name, 'label' => $label, 'type' => $type);
+}
+
+// What pg_submitted_form_import_columns() makes of $headings, the database's
+// comparison of names done by case alone.
+function submitted_form_import_test_columns($headings, $fields, $labels = true, $rows_ids = array())
+{
+	$named = array();
+
+	foreach ($headings as $key => $heading) {
+		$matches = array_values(array_filter($fields, function ($field) use ($heading) {
+			return mb_strtolower($field['name'], 'UTF-8') === mb_strtolower($heading, 'UTF-8');
+		}));
+		$named[$key] = array('heading' => $heading, 'field' => pg_submitted_form_import_field($matches, $heading), 'known' => (bool) $matches);
+	}
+
+	$columns = pg_submitted_form_import_columns($named, $fields, function ($field) use ($rows_ids) {
+		return in_array($field['id'], $rows_ids, true);
+	}, $labels);
+	$columns['fields'] = array_map(function ($field) {
+		return $field['name'];
+	}, $columns['fields']);
+
+	return $columns;
+}
+
+function test_submitted_form_import_heading_is_the_label_of_the_form()
+{
+	foreach (array(
+		array('Date of birth', 'Date of birth'),
+		array('  DATE  of birth * ', 'Date of birth:'),
+		array('Date of birth', "<b>Date</b>&nbsp;of<br>birth&#58; <span class=\"r\">*</span>"),
+		array('Fees & dues', 'Fees &amp; dues'),
+		array('Doğum tarihi', 'DOĞUM TARİHİ'),
+		array('DOGUM TARIHI', 'Doğum tarihi'),
+		array('KAPI NO', 'Kapı no'),
+		array('Téléphone', "T\u{65}\u{301}l\u{65}\u{301}phone"),
+		array('الاسم الكامل', 'الاسم الكامل:'),
+		array('الاسم', 'الاِسْم'),
+		array('生年月日', '生年月日：'),
+		array('メール', 'メール＊'),
+		array('Дата рождения', 'ДАТА РОЖДЕНИЯ'),
+		array('ΟΝΟΜΑ ΧΡΗΣΤΗΣ', 'Όνομα χρήστης'),
+	) as $pair) {
+		$fields = array(submitted_form_import_test_field(1, 'other', 'Something else'), submitted_form_import_test_field(2, 'the_field', $pair[1]));
+		$columns = submitted_form_import_test_columns(array($pair[0]), $fields);
+		pg_assert_same(array(0 => 'the_field'), $columns['fields'], $pair[0] . ' is ' . $pair[1]);
+		pg_assert_same(array(trim(preg_replace('/\s+/u', ' ', $pair[0])) . ' (the_field)'), $columns['labels'], 'and the screen says so');
+	}
+}
+
+// A mark that makes another letter keeps two labels apart, and no text at
+// all is no label.
+function test_submitted_form_import_label_that_says_something_else()
+{
+	foreach (array(array('か', 'が'), array('', ''), array('*', ':'), array('Phone 2', 'Phone'), array('Имя', '')) as $pair) {
+		$columns = submitted_form_import_test_columns(array($pair[0]), array(submitted_form_import_test_field(1, 'the_field', $pair[1])));
+		pg_assert_same(array(), $columns['fields'], '"' . $pair[0] . '" is not "' . $pair[1] . '"');
+		pg_assert_same(array($pair[0]), $columns['unknown']);
+	}
+}
+
+function test_submitted_form_import_name_comes_before_a_label()
+{
+	$fields = array(
+		submitted_form_import_test_field(1, 'phone', 'Mobile'),
+		submitted_form_import_test_field(2, 'mobile', 'Phone'),
+		submitted_form_import_test_field(3, 'born', 'Date of birth', 'date'),
+		submitted_form_import_test_field(4, 'notice', 'Notice', 'information'),
+		submitted_form_import_test_field(5, 'about', 'Notice'),
+	);
+
+	$columns = submitted_form_import_test_columns(array('Phone', 'Mobile'), $fields);
+	pg_assert_same(array('phone', 'mobile'), $columns['fields'], 'each by its name');
+	pg_assert_same(array(), $columns['labels']);
+
+	$columns = submitted_form_import_test_columns(array('Date of birth', 'born'), $fields);
+	pg_assert_same(array(1 => 'born'), $columns['fields'], 'the column of the name, though it comes later');
+	pg_assert_same(array('Date of birth'), $columns['repeated']);
+
+	$columns = submitted_form_import_test_columns(array('Date of birth', 'DATE OF BIRTH'), $fields);
+	pg_assert_same(array(0 => 'born'), $columns['fields'], 'the first of two labels');
+	pg_assert_same(array('DATE OF BIRTH'), $columns['repeated']);
+
+	$columns = submitted_form_import_test_columns(array('notice'), $fields);
+	pg_assert_same(array(), $columns['fields'], 'the name of a block that takes no column is not read as another field\'s label');
+	pg_assert_same(array('notice'), $columns['unknown']);
+
+	pg_assert_same(array(), submitted_form_import_test_columns(array('Date of birth'), $fields, false)['fields'], 'a stored name is never read as a label');
+}
+
+function test_submitted_form_import_label_of_two_fields_fills_neither()
+{
+	$fields = array(
+		submitted_form_import_test_field(1, 'phone_home', 'Phone'),
+		submitted_form_import_test_field(2, 'phone_work', 'Phone:'),
+		submitted_form_import_test_field(3, 'olum', 'Ölüm'),
+		submitted_form_import_test_field(4, 'olum2', 'Olum'),
+	);
+	$columns = submitted_form_import_test_columns(array('Phone', 'phone_home', 'Ölüm'), $fields);
+
+	pg_assert_same(array(1 => 'phone_home', 2 => 'olum'), $columns['fields'], 'a label written exactly is the one meant');
+	pg_assert_same(array('Phone (phone_home, phone_work)'), $columns['double']);
+	pg_assert_same(array('olum', 'olum2'), array_column(pg_submitted_form_import_by_label($fields, 'olüm'), 'name'), 'no label is written so');
+}
+
+function test_submitted_form_import_rows_field_by_its_label()
+{
+	$columns = submitted_form_import_test_columns(array('Guests', 'Name'), array(submitted_form_import_test_field(1, 'guest_rows', 'Guests'), submitted_form_import_test_field(2, 'n', 'Name')), true, array('1'));
+
+	pg_assert_same(array(1 => 'n'), $columns['fields']);
+	pg_assert_same(array('Guests'), $columns['rows']);
+}
+
+// An exported file's headings are names: neither its record columns nor the
+// column of a field renamed since goes into the field labelled so. A value
+// put back is asked for by the stored name.
+function test_submitted_form_import_reads_no_label_where_the_heading_is_a_stored_name()
+{
+	$map = submitted_form_import_test_map_source();
+
+	pg_assert_contains('$labels && !$fixed_columns', $map);
+	pg_assert_contains("array(\$field['name']), array(), false)", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/record_import.php'));
+}
+
+function test_submitted_form_import_notes_name_each_heading_left_out()
+{
+	$map = array('fields' => array(array('id' => 1)), 'unknown' => array('Colour', ' '), 'double' => array('Phone (a, b)'), 'repeated' => array('City'), 'rows' => array('Guests'), 'labels' => array());
+	$notes = pg_submitted_form_import_notes($map);
+
+	pg_assert_same(4, count($notes));
+
+	foreach (array('Colour', 'Phone (a, b)', 'City', 'Guests') as $index => $heading) {
+		pg_assert_true(substr($notes[$index], -strlen(': ' . $heading)) === ': ' . $heading, $notes[$index]);
+	}
+
+	pg_assert_same(array(), pg_submitted_form_import_notes(array('fields' => array(), 'unknown' => array(''))), 'a column without a heading is not named');
+}
+
+function test_submitted_form_import_tells_the_columns_before_the_import()
+{
+	$fields = array(submitted_form_import_test_field(1, 'date_of_birth', '<b>Date of birth</b>*'));
+	$fits = array('fields' => array(array('id' => 1)), 'unknown' => array(), 'double' => array(), 'repeated' => array(), 'rows' => array(), 'labels' => array('Date of birth (date_of_birth)'));
+	$none = array('fields' => array(), 'unknown' => array('<i>Colour</i>'), 'labels' => array()) + $fits;
+
+	$calm = pg_submitted_form_import_columns_html(array(array('name' => '', 'records' => 1234, 'map' => $fits)), $fields);
+	pg_assert_contains('theme-primary', $calm);
+	pg_assert_contains(pg_format_number(1234, 0) . ' record(s)', $calm);
+	pg_assert_contains('Date of birth (date_of_birth)', $calm);
+	pg_assert_false(strpos($calm, 'theme-warning'));
+
+	$bad = pg_submitted_form_import_columns_html(array(array('name' => '', 'records' => 3, 'map' => $none)), $fields);
+	pg_assert_contains('theme-warning', $bad);
+	pg_assert_contains('&lt;i&gt;Colour&lt;/i&gt;', $bad);
+	pg_assert_contains('date_of_birth', $bad, 'an example of a name');
+	pg_assert_contains('Date of birth', $bad, 'and of its label');
+
+	$sheets = pg_submitted_form_import_columns_html(array(array('name' => 'A & B', 'records' => 3, 'map' => $fits), array('name' => 'Old', 'records' => 0, 'map' => $fits)), $fields);
+	pg_assert_contains('A &amp; B', $sheets, 'the sheets of a workbook by name');
+	pg_assert_same('', pg_submitted_form_import_columns_html(array(), $fields), 'a file that cannot be read says so when it is sent');
+}
+
+// One reading of the file answers both questions.
+function test_submitted_form_import_counts_the_records_of_the_file()
+{
+	$path = tempnam(sys_get_temp_dir(), 'pgsfi');
+	file_put_contents($path, "\xEF\xBB\xBFname;born\r\n\"C:\\\";05.04.2026\r\n;\r\n\r\n\"two\r\nlines\";06.04.2026\r\nlast;\r\n");
+	$told = pg_import_dates_told(pg_import_dates_tables($path, 'club.csv', 'pg_submitted_form_import_row'), function ($headings) {
+		return pg_submitted_form_import_date_readers(array(1 => 'date'));
+	}, array('/'));
+	unlink($path);
+
+	pg_assert_same(array('/'), $told['marks'], 'the dates of the row after the backslash are read');
+	pg_assert_same(array(array('name' => '', 'headings' => array('name', 'born'), 'records' => 3)), $told['tables'], 'blank lines are no records');
+}
+
+// A line of cells as a spreadsheet writes them: a quote doubled, nothing else.
+function submitted_form_import_test_plain_line($cells, $end = "\n", $quote_all = true)
+{
+	return implode(',', array_map(function ($cell) use ($quote_all) {
+		return ($quote_all || preg_match('/[",\r\n]/', $cell)) ? '"' . str_replace('"', '""', $cell) . '"' : $cell;
+	}, $cells)) . $end;
+}
+
+// The files of a spreadsheet, of the export before pg_csv_export_line() and
+// after it: every cell as it was written, whatever stands beside a quote.
+function test_submitted_form_import_reads_a_backslash_as_written()
+{
+	// A line break right beside a backslash and a quote can end a row in both
+	// ways of writing; no reader can tell those apart.
+	$pieces = array('\\', '\\', '"', '"', ',', "x\ny", 'a', 'ş', ' b', '\\"', '\\\\');
+	$rows = array(array('C:\\dir\\', 'next', 'last'), array('say \\"hi\\"', '{"a":"b\\"c"}', 'x\\'), array('a, b\\', '', 'c'), array('<p title=\\"a\\">1, 2</p>', "two\nlines\\", '\\'));
+	mt_srand(20461);
+
+	for ($i = 0; $i < 1500; $i++) {
+		$row = array('r' . $i);
+
+		for ($c = 0; $c < 3; $c++) {
+			$cell = '';
+
+			for ($n = mt_rand(0, 6); $n > 0; $n--) {
+				$cell .= $pieces[mt_rand(0, count($pieces) - 1)];
+			}
+
+			$row[] = 'v' . $cell;
+		}
+
+		$rows[] = $row;
+	}
+
+	$writers = array(
+		'Excel' => function ($row) { return submitted_form_import_test_plain_line($row, "\r\n", false); },
+		'LibreOffice, every text quoted' => 'submitted_form_import_test_plain_line',
+		'the export' => function ($row) { return pg_sheet_import_csv_line($row, ','); },
+	);
+
+	foreach ($writers as $name => $writer) {
+		$handle = fopen('php://temp', 'w+');
+		fwrite($handle, implode('', array_map($writer, $rows)));
+		rewind($handle);
+		$wrong = array();
+
+		foreach ($rows as $row) {
+			$read = pg_submitted_form_import_row($handle, ',', count($row));
+
+			if ($read !== $row) {
+				$wrong[] = array($row, $read);
+				break;
+			}
+		}
+
+		pg_assert_same(array(), $wrong, $name);
+		pg_assert_same(false, pg_submitted_form_import_row($handle, ','), $name . ': the end of the file');
+		fclose($handle);
+	}
 }
