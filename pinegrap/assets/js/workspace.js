@@ -45483,7 +45483,19 @@
 
         // The channels, groups, discussions and inbox count came with the
         // page when the menu's list printed them: not read twice.
-        api('ws_bootstrap', inline ? { lean: 1 } : {}).then(function (data) {
+        // On a record's screen a start-up without an answer is told in the
+        // drawer, and asked again from its "Try again" (workspace_record.js).
+        function boot() {
+            return api('ws_bootstrap', inline ? { lean: 1 } : {}).catch(function (error) {
+                if ((CFG.mode !== 'record') || !window.PGWsRecordFailed) {
+                    throw error;
+                }
+
+                return window.PGWsRecordFailed(error.lost ? '' : error.message).then(boot);
+            });
+        }
+
+        boot().then(function (data) {
             BOOT = data;
 
             if (inline) {
@@ -45562,7 +45574,7 @@
             });
 
             // On a record's screen this script is fetched by the click on its
-            // Workspace button (ws_record_loader(), screen.php): from here on
+            // Workspace button (workspace_record.js): from here on
             // the listener above answers, and the click that brought the
             // script in is answered now.
             window.PGWsRecordReady = true;
