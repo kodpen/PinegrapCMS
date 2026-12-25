@@ -1,6 +1,7 @@
 ---
 name: privacy-copied-texts
 description: Personal data erasure and the texts the software copied by itself (a payment's words from the bank line, site log, product audit lines, import reports), the card "Where the name may still stand"
+module: privacy_copied_texts, privacy_names_left
 ---
 
 ## Which copied texts lose the name?

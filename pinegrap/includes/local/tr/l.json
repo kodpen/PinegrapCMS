@@ -1325,6 +1325,7 @@
     "Lines in the file": "Dosyadaki satırlar",
     "Lines kept {var:1} year{suffix:1}": "Satırlar {var:1} yıl saklanır",
     "Lines of Code": "Kod Satırı",
+    "Lines of invoices": "Fatura satırları",
     "Lines of open carts": "Açık sepetlerin satırları",
     "Lines of products with no cost known (profit overstated)": "Maliyeti bilinmeyen ürün satırları (kâr olduğundan yüksek)",
     "Lines of services and digital products without a cost (counted as 0)": "Maliyeti girilmemiş hizmet ve dijital ürün satırları (0 sayıldı)",

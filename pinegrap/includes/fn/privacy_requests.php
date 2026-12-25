@@ -910,7 +910,8 @@ function pg_privacy_request_input(array $request, array $choice = array())
  *                out as they name nobody), lists (pg_privacy_request_gather_lists()),
  *                raw and own (what the lists were made of: the answer names
  *                them again in the person's language),
- *                unsure_forms (pg_privacy_unsure_forms()),
+ *                unsure_forms (pg_privacy_unsure_forms()), names_left (for
+ *                an erasure, pg_privacy_names_left_html()),
  *                requests (the other open requests, for an erasure), links
  *                (the requests whose live link holds it)
  */
@@ -925,7 +926,8 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
         $dry = pg_privacy_erase($input, $operator, false, (int) $request['id']);
 
         return array('people' => $dry['found']['people'] ?? array(), 'choice' => $choice, 'left' => (int) ($dry['left'] ?? 0), 'mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry, 1), 'raw' => array('tables' => $dry['tables'] ?? array()), 'own' => 1, 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array(),
-            'threads' => $dry['threads'], 'bookings' => $dry['bookings'], 'unsure_forms' => $dry['unsure_forms']);
+            'threads' => $dry['threads'], 'bookings' => $dry['bookings'], 'unsure_forms' => $dry['unsure_forms'],
+            'names_left' => !empty($dry['names_left']) ? pg_privacy_names_left_html($dry['names_left'], $dry['scope'], (int) ($operator['role'] ?? 3), array(), false) : '');
     }
 
     $found = pg_privacy_export_find($input);
@@ -1378,6 +1380,12 @@ function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
     if (is_array($gathered) && !empty($gathered['unsure_forms'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_forms.php');
         $left .= '<div class="alert theme-warning small py-3">' . pg_privacy_unsure_forms_html($gathered['unsure_forms'], $erase ? 'erase' : 'export', time()) . '</div>';
+    }
+
+    // Where the name may still stand after "Erase and send"; the audit
+    // trail's line of the erasure keeps the same list.
+    if (is_array($gathered) && !empty($gathered['names_left'])) {
+        $left .= '<div class="card overflow-hidden mb-5"><div class="card-header bg-reset border-0 pg-title-section">' . h(lang('Where the name may still stand')) . '</div>' . $gathered['names_left'] . '</div>';
     }
 
     if (!is_array($gathered)) {

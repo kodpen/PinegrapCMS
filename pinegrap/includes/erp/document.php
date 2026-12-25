@@ -620,7 +620,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
             'state' => (string) ($invoice['account_state'] ?? ''),
             'country' => (string) $invoice['account_country_code'],
             'postcode' => (string) ($invoice['account_postcode'] ?? ''),
-            'email' => (string) $invoice['account_email'],
+            'email' => pg_privacy_shown_address($invoice['account_email']),
             'phone' => (string) $invoice['live_phone'],
         );
     } else {
@@ -635,7 +635,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
             'state' => (string) ($invoice['live_state'] ?? ''),
             'country' => (string) $invoice['live_country_code'],
             'postcode' => (string) $invoice['live_postcode'],
-            'email' => (string) $invoice['live_email'],
+            'email' => pg_privacy_shown_address($invoice['live_email']),
             'phone' => (string) $invoice['live_phone'],
         );
     }

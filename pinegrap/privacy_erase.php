@@ -155,8 +155,6 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
     $privacy_erase_categories = pg_privacy_inventory_categories();
     $privacy_erase_rows = array('delete' => '', 'anonymise' => '');
     $privacy_erase_threads = pg_privacy_thread_notes($privacy_erase_result['threads']);
-    // Said once, under the kept records or else under the deleted ones.
-    $privacy_erase_notes = pg_privacy_erase_left_notes($privacy_erase_result['tables'], $privacy_erase_result['erp_audit_left']);
 
     foreach ($privacy_erase_result['tables'] as $privacy_erase_table => $privacy_erase_done_table) {
         // What a kept section replaces, by the inventory's categories.
@@ -178,12 +176,8 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
             continue;
         }
 
-        // What happens to the threads under the submissions, then the notes.
+        // What happens to the threads under the submissions.
         $privacy_erase_said = array_values(array_filter(array($privacy_erase_threads[($privacy_erase_action === 'delete') ? 'gone' : 'kept']), 'strlen'));
-
-        if (($privacy_erase_action === 'anonymise') || ($privacy_erase_rows['anonymise'] === '')) {
-            $privacy_erase_said = array_merge($privacy_erase_said, $privacy_erase_notes);
-        }
 
         $privacy_erase_body .= '
             <div class="card overflow-hidden mb-12">
@@ -206,6 +200,9 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
             </div>';
     }
 
+    // What the erasure leaves for the reader to finish: first once it has run.
+    $privacy_erase_left = pg_privacy_names_left_card($privacy_erase_result, (int) $user['role'], $privacy_erase_done);
+    $privacy_erase_body = $privacy_erase_done ? $privacy_erase_left . $privacy_erase_body : $privacy_erase_body . $privacy_erase_left;
     $privacy_erase_body .= pg_privacy_erase_bookings_card($privacy_erase_result['bookings'], $privacy_erase_done);
     $privacy_erase_body .= pg_privacy_erase_wtables_card($privacy_erase_result['wtables'], $privacy_erase_done);
     $privacy_erase_body .= pg_privacy_unsure_forms_card($privacy_erase_result['unsure_forms'], $privacy_erase_done ? 'erased' : 'erase', time());
