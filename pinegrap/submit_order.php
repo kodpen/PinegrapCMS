@@ -888,6 +888,10 @@ function submit_order($type) {
     if (ECOMMERCE_TAX == true) {
         update_order_item_taxes();
     }
+
+    // The rule the cart is priced by, whether its prices hold their tax: its
+    // totals are taken by it and the order keeps it.
+    $include_tax = pg_order_include_tax((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
     
     // get all products in cart
     $query = pg_order_lines_sql();
@@ -1014,7 +1018,7 @@ function submit_order($type) {
     // (pg_order_charged_tax(); never below zero). A discount is only above
     // zero when the subtotal is.
     if ($discount && ($subtotal > 0)) {
-        $tax = pg_order_charged_tax($charged_lines, $discount, $money_step);
+        $tax = pg_order_charged_tax($charged_lines, $discount, $money_step, $include_tax);
     }
     
     // get shipping total for all ship tos
@@ -1031,7 +1035,7 @@ function submit_order($type) {
     // covers them; its cost is lowered when the order is placed (below), so
     // the order's pages read what was charged.
     if (($shipping > 0) && pg_order_charges_settle_rates()) {
-        $settled = pg_order_charges_reachable($charged_lines, $discount, array('shipping' => $shipping), $money_step);
+        $settled = pg_order_charges_reachable($charged_lines, $discount, array('shipping' => $shipping), $money_step, $include_tax);
 
         if ($settled['shipping'] < $shipping) {
             foreach (array_reverse($shipping_costs, true) as $ship_to_id => $ship_to_cost) {
@@ -1044,7 +1048,7 @@ function submit_order($type) {
         }
     }
 
-    $total = $subtotal - $discount + $tax + $shipping;
+    $total = $subtotal - $discount + pg_order_tax_added($include_tax, $tax) + $shipping;
 
     $gift_card_discount = 0;
 
@@ -1053,7 +1057,7 @@ function submit_order($type) {
     // is not gift card lines, so no applied card ever buys a new gift card
     // (pg_gift_card_applied_discount()).
     if ($total > 0) {
-        $gift_card_discount = pg_gift_card_applied_discount($total, pg_gift_card_lines_part($charged_lines, $discount, $money_step),
+        $gift_card_discount = pg_gift_card_applied_discount($total, pg_gift_card_lines_part($charged_lines, $discount, $money_step, $include_tax),
             $credit_balance, $gift_card_balance - $credit_balance, $money_step)['discount'];
     }
     
@@ -1084,7 +1088,7 @@ function submit_order($type) {
             // Like the shipping, a minor unit lower where it would leave a
             // rate's total no amount reaches (pg_order_charges_reachable()).
             if (pg_order_charges_settle_rates()) {
-                $surcharge = pg_order_charges_reachable($charged_lines, $discount, array('shipping' => $shipping, 'surcharge' => (int) $surcharge), $money_step)['surcharge'];
+                $surcharge = pg_order_charges_reachable($charged_lines, $discount, array('shipping' => $shipping, 'surcharge' => (int) $surcharge), $money_step, $include_tax)['surcharge'];
             }
 
             $total = $total + $surcharge;
@@ -3967,6 +3971,7 @@ function submit_order($type) {
             'order_date' => $order_date,
             'user_id' => $user_id,
         )
+        + (pg_schema_has('orders', 'prices_include_tax') ? array('prices_include_tax' => $include_tax) : array())
         + $special_offer_values
         + array(
             'last_modified_timestamp' => $order_date,
@@ -4146,7 +4151,7 @@ function submit_order($type) {
 
             $price = $product['price'] * $product['quantity'];
             $tax = $product['tax_total'];
-            $amount = $price + $tax;
+            $amount = $price + pg_order_tax_added($include_tax, $tax);
             
             // prepare values in a certain way for several payment gateways
             if (

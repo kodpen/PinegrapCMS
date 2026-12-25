@@ -33,7 +33,7 @@ function pg_order_complete_columns()
     return array(
         'payment_method', 'erp_on_account', 'erp_account_id',
         'card_type', 'card_number', 'expiration_month', 'expiration_year', 'cardholder', 'card_verification_number',
-        'subtotal', 'discount', 'tax', 'shipping', 'gift_card_discount', 'surcharge', 'total',
+        'subtotal', 'discount', 'tax', 'prices_include_tax', 'shipping', 'gift_card_discount', 'surcharge', 'total',
         'payment_installment', 'installment_charges', 'commission', 'order_date', 'user_id', 'special_offer_code',
         'last_modified_timestamp', 'transaction_id', 'paid_at', 'authorization_code', 'tracking_code',
         'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'affiliate_code', 'ip_address',

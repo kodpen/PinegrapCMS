@@ -21,8 +21,7 @@ module: tax_inside
 - Once, half away from zero, on the exact quotient. In a currency without decimals `$step` (100) is part of the divisor: 367 yen at 8.1 % hold 27.4995, so 27; rounded to hundredths first it would be 28.
 - The tax is worked out once a rate on the sum of its lines and shared by `pg_tax_spread()`, so a refund's pieces share a line's tax the same way and add up.
 
-## What do the next steps find?
-- `pg_order_charged_tax()` and `pg_order_line_charged_taxes()` (includes/fn/ecommerce.php) take the tax again after an order discount through `pg_tax_by_rate()`: they need the rule handed in, or a discounted order is taxed on top.
-- No reader of a cart or an order calls the module yet, so every shop's figures are the same as before it.
+## Who reads it?
+- The cart and the checkout (`commerce/prices-with-tax-cart.md`). The papers, counter sales, the ERP and the API do not yet.
 
-Related: docs/memory/plans/shop-prices-with-tax-rules.md, docs/memory/commerce/order-totals-overview.md, docs/memory/commerce/tax-automatic-rules.md
+Related: docs/memory/commerce/prices-with-tax-cart.md, docs/memory/plans/shop-prices-with-tax-rules.md, docs/memory/commerce/order-totals-overview.md, docs/memory/commerce/tax-automatic-rules.md

@@ -1356,7 +1356,7 @@ function get_express_order_content($properties) {
                             $discounted = TRUE;
                         }
                         
-                        $output_product_price = prepare_price_for_output(pg_market_cart_line_list($original_product_price * 100, $product_id, $product_price * 100, $discounted), $discounted, $product_price * 100, 'html');
+                        $output_product_price = prepare_price_for_output(pg_market_cart_line_list($original_product_price * 100, $product_id, $product_price * 100, $discounted, $order_item_id), $discounted, $product_price * 100, 'html');
                     }
                     
                     $total_price = $product_price * $quantity;
@@ -2392,12 +2392,12 @@ function get_express_order_content($properties) {
                     $grand_tax = 0;
                 }
                 
-                $grand_total = $grand_total + $grand_tax;
+                $grand_total = $grand_total + (pg_order_include_tax((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) ? 0 : $grand_tax);
                 
                 $output_grand_tax =
                     '<tr class="order_totals data">
                         <td class="mobile_left" colspan="4" style="text-align: right">' . h(lang('Tax')) . ':</td>
-                        <td class="mobile_right" style="text-align: right">' . prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'html') . '</td>
+                        <td class="mobile_right" style="text-align: right">' . pg_order_tax_amount_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'html'), (int) round($grand_tax * 100)) . '</td>
                         <td class="mobile_hide">&nbsp;</td>
                     </tr>';
             } else {
@@ -2551,12 +2551,12 @@ function get_express_order_content($properties) {
                                 $payment_period['tax'] = 0;
                             }
 
-                            $payment_period_total = $payment_period['subtotal'] + $payment_period['tax'];
+                            $payment_period_total = $payment_period['subtotal'] + (pg_order_include_tax((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) ? 0 : $payment_period['tax']);
 
                             $output_payment_periods .=
                                 '<tr class="payment data">
                                     <td class="mobile_left" colspan="5" style="text-align: right">' . h(lang($payment_period_name)) . ' ' . h(lang('Tax')) . ':</td>
-                                    <td class="mobile_right" style="text-align: right">' . prepare_price_for_output($payment_period['tax'] * 100, FALSE, $discounted_price = '', 'html') . '</td>
+                                    <td class="mobile_right" style="text-align: right">' . pg_order_tax_amount_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), prepare_price_for_output($payment_period['tax'] * 100, FALSE, $discounted_price = '', 'html'), (int) round($payment_period['tax'] * 100), false) . '</td>
                                     <td class="mobile_hide">&nbsp;</td>
                                 </tr>';
 
@@ -5056,7 +5056,7 @@ function get_express_order_content($properties) {
 
                     // If this item is not a donation then prepare price.
                     if ($item['selection_type'] != 'donation') {
-                        $item['price_info'] = prepare_price_for_output(pg_market_cart_line_list($item['product_price'] * 100, $item['product_id'], $item['price'] * 100, $item['discounted']), $item['discounted'], $item['price'] * 100, 'html');
+                        $item['price_info'] = prepare_price_for_output(pg_market_cart_line_list($item['product_price'] * 100, $item['product_id'], $item['price'] * 100, $item['discounted'], $item['id']), $item['discounted'], $item['price'] * 100, 'html');
                     }
 
                     // If this item is a donation, then prepare donation amount field.
@@ -5174,9 +5174,10 @@ function get_express_order_content($properties) {
                     $tax = 0;
                 }
 
-                $total += $tax;
+                $total += pg_order_include_tax((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) ? 0 : $tax;
 
-                $tax_info = prepare_price_for_output($tax * 100, false, $discounted_price = '', 'html');
+                $tax_info = pg_order_tax_amount_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0),
+                    prepare_price_for_output($tax * 100, false, $discounted_price = '', 'html'), (int) round($tax * 100));
             }
 
             if ($shippable_items) {
@@ -5324,9 +5325,10 @@ function get_express_order_content($properties) {
                                 $payment_period['tax'] = 0;
                             }
 
-                            $payment_period['total'] += $payment_period['tax'];
+                            $payment_period['total'] += pg_order_include_tax((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) ? 0 : $payment_period['tax'];
 
-                            $payment_period['tax_info'] = prepare_price_for_output($payment_period['tax'] * 100, false, $discounted_price = '', 'html');
+                            $payment_period['tax_info'] = pg_order_tax_amount_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0),
+                                prepare_price_for_output($payment_period['tax'] * 100, false, $discounted_price = '', 'html'), (int) round($payment_period['tax'] * 100), false);
                             
                         }
 
