@@ -754,7 +754,7 @@ function pg_order_export_order_cells(array $order, array $answers, array $look, 
     foreach (array('custom_field_1', 'custom_field_2', 'billing_salutation', 'billing_first_name', 'billing_last_name', 'billing_email_address',
         'billing_company', 'billing_address_1', 'billing_address_2', 'billing_city', 'billing_state', 'billing_zip_code', 'billing_country',
         'billing_phone_number', 'billing_fax_number', 'payment_method', 'card_type', 'cardholder') as $name) {
-        $cells[] = csv_cell($order[$name]);
+        $cells[] = csv_cell(($name === 'billing_email_address') ? pg_privacy_shown_address($order[$name], 'words') : $order[$name]);
     }
 
     array_push($cells,

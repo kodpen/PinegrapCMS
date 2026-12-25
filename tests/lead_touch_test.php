@@ -441,15 +441,6 @@ function pg_lead_ready() { return true; }
 function pg_schema_has($table, $column = null) { return true; }
 function e($value) { return (string) $value; }
 
-function db_values($sql)
-{
-	if (strpos($sql, 'FROM user WHERE user_contact') !== false) {
-		return array();
-	}
-
-	throw new Exception('unexpected db_values: ' . $sql);
-}
-
 function db_value($sql)
 {
 	if (strpos($sql, 'GET_LOCK') !== false || strpos($sql, 'RELEASE_LOCK') !== false) {
@@ -475,6 +466,10 @@ function db_value($sql)
 
 function db_items($sql)
 {
+	if (strpos($sql, 'user.user_contact') !== false) {
+		return array();
+	}
+
 	if (strpos($sql, 'FROM lead_visits') === false || !preg_match("/started_at <= '(\\d+)'/", $sql, $match)) {
 		throw new Exception('unexpected db_items: ' . $sql);
 	}
@@ -674,15 +669,6 @@ function pg_lead_ready() { return true; }
 function pg_schema_has($table, $column = null) { return true; }
 function e($value) { return (string) $value; }
 
-function db_values($sql)
-{
-	if (strpos($sql, 'FROM user WHERE user_contact') !== false) {
-		return array();
-	}
-
-	throw new Exception('unexpected db_values: ' . $sql);
-}
-
 function db_value($sql)
 {
 	if (strpos($sql, 'GET_LOCK') !== false || strpos($sql, 'RELEASE_LOCK') !== false) {
@@ -698,6 +684,10 @@ function db_value($sql)
 
 function db_items($sql)
 {
+	if (strpos($sql, 'user.user_contact') !== false) {
+		return array();
+	}
+
 	if (strpos($sql, 'FROM lead_visits') === false || !preg_match("/started_at <= '(\\d+)'/", $sql, $match)) {
 		throw new Exception('unexpected db_items: ' . $sql);
 	}
