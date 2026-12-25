@@ -370,6 +370,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_returns_choices();        // 11.0.381
 	upgrade_2026_11_0_market_price_history();   // 11.0.382
 	upgrade_2026_11_0_campaign_base_text();     // 11.0.383
+	upgrade_2026_11_0_contact_tax_exemptions(); // 11.0.384
 
 }
 
@@ -13254,5 +13255,30 @@ function upgrade_2026_11_0_campaign_base_text() {
 	install_modify_column('email_campaign_profiles', 'schedule_base', "VARCHAR(40)"
 		. ((preg_match('/^\w+$/', $collation) === 1) ? ' COLLATE ' . $collation : '')
 		. " NOT NULL DEFAULT 'action'");
+
+}
+
+// 11.0.384 - A contact's tax exemption certificates: contact_tax_exemptions,
+// read by pg_contact_tax_exempt() alone (includes/fn/tax_exemption.php). An
+// empty country holds everywhere, an empty state in the whole country;
+// valid_until is the last day it holds, NULL for no end. The table starts
+// empty, and a contact without a row is taxed as before.
+function upgrade_2026_11_0_contact_tax_exemptions() {
+
+	install_create_table('contact_tax_exemptions', "CREATE TABLE contact_tax_exemptions (
+		id                 INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		contact_id         INT UNSIGNED NOT NULL DEFAULT 0,
+		country            VARCHAR(50) NOT NULL DEFAULT '',
+		state              VARCHAR(50) NOT NULL DEFAULT '',
+		certificate_number VARCHAR(100) NOT NULL DEFAULT '',
+		valid_until        DATE NULL DEFAULT NULL,
+		note               VARCHAR(255) NOT NULL DEFAULT '',
+		created_at         INT UNSIGNED NOT NULL DEFAULT 0,
+		created_user_id    INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_contact (contact_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note(lang('Contacts: a tax exemption certificate has a place of its own, with the country and state it holds for and its last day. Nobody becomes exempt by the update.'));
 
 }

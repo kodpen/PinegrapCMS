@@ -2319,6 +2319,7 @@
     "{var:1} of {var:2} linked products have a title and a description ({var:3} are missing one or both)": "{var:1} von {var:2} verknüpften Produkten haben Titel und Beschreibung ({var:3} fehlt eines oder beides)",
     "{var:1} of {var:2} mails · {var:3} of {var:2} texts": "{var:1} von {var:2} E-Mails · {var:3} von {var:2} SMS",
     "{var:1} of {var:2} messages on": "{var:1} von {var:2} Nachrichten an",
+    "{var:1} of {var:2} on a note": "{var:1} von {var:2} auf einem Lieferschein",
     "{var:1} of {var:2} pages are drafts": "{var:1} von {var:2} Seiten sind Entwürfe",
     "{var:1} of {var:2} pages checked.": "{var:1} von {var:2} Seiten geprüft.",
     "{var:1} of {var:2} pages done": "{var:1} von {var:2} Seiten erledigt",

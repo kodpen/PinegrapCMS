@@ -6726,6 +6726,17 @@ function ws_change_write_order($viewer, $action, $record, $values)
         return function_exists('ws_order_ship_write') ? ws_order_ship_write($viewer, $record, $values) : array('ok' => false, 'error' => lang('Invalid request.'), 'id' => 0);
     }
 
+    // An unfinished order somebody is paying keeps its billing details.
+    $billing_asked = ((string) $record['status'] === 'incomplete') && array_intersect_key($values, array('po_number' => 1, 'custom_field_1' => 1, 'custom_field_2' => 1));
+
+    if ($billing_asked) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_under_payment.php');
+
+        if (pg_order_under_payment((int) $record['id']) === 'open') {
+            return array('ok' => false, 'error' => lang('This order is being paid for right now, so its billing details cannot be changed. Please try again later.'), 'id' => 0);
+        }
+    }
+
     $status = $values['status'] ?? null;
     $notice = '';
     $move = ($status === null) ? 'none' : pg_order_status_move((string) $record['status'], (string) $status);
@@ -6813,6 +6824,10 @@ function ws_change_write_order($viewer, $action, $record, $values)
 
     if (!empty($set)) {
         db("UPDATE orders SET " . implode(', ', $set) . ", " . pg_order_touch_sql() . " WHERE id = '" . (int) $record['id'] . "' LIMIT 1");
+    }
+
+    if ($billing_asked) {
+        pg_payment_order_unlock((int) $record['id']);
     }
 
     // Through the order screen's own save: new numbers are announced to
