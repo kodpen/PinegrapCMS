@@ -17,10 +17,10 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-function db_kept_reads_test_run($lines)
+function db_kept_reads_test_run($lines, $max = null)
 {
 	$output = array();
-	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/db_kept_reads_run.php') . ' ' . (int) $lines . ' 2>&1', $output);
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/db_kept_reads_run.php') . ' ' . (int) $lines . (($max === null) ? '' : (' ' . (int) $max)) . ' 2>&1', $output);
 	$answer = json_decode(implode("\n", $output), true);
 	pg_assert_true(is_array($answer), 'the cart is drawn: ' . (is_array($answer) ? '' : implode("\n", $output)));
 
@@ -45,6 +45,40 @@ function test_db_kept_reads_change_no_answer_and_do_not_grow_with_the_lines()
 	$countries = array_filter($many['kept_ran'], function ($sql) { return strpos($sql, "SELECT id FROM countries WHERE code = 'US'") === 0; });
 	pg_assert_same(1, count($countries), 'a country is looked up once');
 	pg_assert_same(0, $many['left'], 'nothing is kept after the page');
+}
+
+function test_db_kept_reads_stop_at_the_limit_with_the_same_answers()
+{
+	$rows = pg_db_keeping(function () {
+		for ($i = 1; $i <= PG_DB_KEPT_MAX + 5; $i++) {
+			pg_db_keep('db_value', 'SELECT a FROM b WHERE id = ' . $i, $i);
+		}
+
+		// A question already kept takes its other answers and a newer one.
+		pg_db_keep('db_item', 'SELECT a FROM b WHERE id = 1', array('a' => 1));
+		pg_db_keep('db_value', 'SELECT a FROM b WHERE id = 2', 'new');
+
+		return array(count(pg_db_kept()['answers']), pg_db_kept_answer('db_value', 'SELECT a FROM b WHERE id = ' . PG_DB_KEPT_MAX),
+			pg_db_kept_answer('db_value', 'SELECT a FROM b WHERE id = ' . (PG_DB_KEPT_MAX + 1)), pg_db_kept_answer('db_item', 'SELECT a FROM b WHERE id = 1'),
+			pg_db_kept_answer('db_value', 'SELECT a FROM b WHERE id = 2'));
+	});
+
+	pg_assert_same(array(PG_DB_KEPT_MAX, array(PG_DB_KEPT_MAX), null, array(array('a' => 1)), array('new')), $rows, 'nothing more is kept past the limit');
+
+	if (!in_array('sqlite', class_exists('PDO') ? PDO::getAvailableDrivers() : array(), true)) {
+		return;
+	}
+
+	// The cart of 40 lines with room for 5 answers, and with room for none.
+	foreach (array(5, 0) as $max) {
+		$run = db_kept_reads_test_run(40, $max);
+		pg_assert_same($max, $run['held'], 'answers held with a limit of ' . $max);
+		pg_assert_same($run['plain'], $run['kept'], 'the same answers with a limit of ' . $max);
+		pg_assert_same(array(true, '8.250', '9.000', 'Changed', '40', '39'), $run['saved'], 'a save is seen with a limit of ' . $max);
+	}
+
+	$run = db_kept_reads_test_run(40);
+	pg_assert_true($run['held'] < PG_DB_KEPT_MAX, 'a cart of 40 lines stays under the limit');
 }
 
 function test_db_kept_reads_do_not_outlive_a_write()

@@ -6,7 +6,7 @@
  * and of the products, the tax rate, the product forms) over a mixed cart in
  * an in-memory SQLite database, once as a page draws (pg_db_keeping()) and
  * once with nothing kept, and prints the answers and the statements of both
- * as JSON. The functions are the product's own, read from its files; only
+ * as JSON. A second argument takes the place of PG_DB_KEPT_MAX. The functions are the product's own, read from its files; only
  * mysqli_*() is replaced. A process of its own, because the test runner has
  * the real db_*().
  *
@@ -28,6 +28,12 @@ set_error_handler(function ($severity, $message, $file, $line) {
 });
 
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
+
+if (isset($argv[2])) {
+	define('PG_DB_KEPT_MAX', (int) $argv[2]);
+} elseif (preg_match("/^define\('PG_DB_KEPT_MAX', (\d+)\);/m", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/core.php'), $found)) {
+	define('PG_DB_KEPT_MAX', (int) $found[1]);
+}
 
 class db { public static $con = true; }
 
@@ -166,7 +172,12 @@ $draw = function () use ($lines) {
 
 $answer = array('plain' => $draw(), 'plain_ran' => $ran);
 $ran = array();
-$answer['kept'] = pg_db_keeping($draw);
+$answer['kept'] = pg_db_keeping(function () use ($draw, &$answer) {
+	$page = $draw();
+	$answer['held'] = count(pg_db_kept()['answers']);
+
+	return $page;
+});
 $answer['kept_ran'] = $ran;
 $answer['left'] = count(pg_db_kept()['answers']);
 

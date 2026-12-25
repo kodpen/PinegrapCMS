@@ -410,7 +410,12 @@ function db_q($sql, array $params = array())
 // plain, and a lock (another visitor may have written while it was waited for),
 // drops them all. Outside pg_db_keeping() nothing is kept: a long job sees what
 // other requests write. A write through mysqli_query() itself is not seen here:
-// what a page draws writes with these helpers or db_q().
+// what a page draws writes with these helpers or db_q(). Where it may stand:
+// docs/memory/core/pg-db-keeping.md.
+
+// The most questions whose answers are kept. A cart of 40 lines keeps up to
+// 140 (0.4 MB), one of 100 lines 194; past it a read asks the database.
+define('PG_DB_KEPT_MAX', 500);
 
 function &pg_db_kept()
 {
@@ -523,7 +528,8 @@ function pg_db_kept_drop($query)
 
 /**
  * Keeps the answer of a read ahead of its question: a page that reads the
- * rows of all its lines at once hands each line its own.
+ * rows of all its lines at once hands each line its own. Past PG_DB_KEPT_MAX
+ * questions no new one is kept.
  *
  * @param string $kind   the helper that will ask, 'db_items' for db_q_rows()
  * @param string $query  the text it will ask with
@@ -533,7 +539,7 @@ function pg_db_keep($kind, $query, $answer)
 {
     $kept = &pg_db_kept();
 
-    if (($kept['open'] > 0) && pg_db_keepable($query)) {
+    if (($kept['open'] > 0) && (isset($kept['answers'][$query]) || (count($kept['answers']) < PG_DB_KEPT_MAX)) && pg_db_keepable($query)) {
         $kept['answers'][$query][$kind] = $answer;
     }
 }
