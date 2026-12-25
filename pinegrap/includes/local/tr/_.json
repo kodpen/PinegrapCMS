@@ -1119,6 +1119,7 @@
     "{var:1} came in for this order and the store owes it back.": "Bu sipariş için {var:1} tahsil edildi ve müşteriye geri ödenmesi gerekiyor.",
     "{var:1} came in for this order and the store owes it back. Once the money has gone, record which till or bank it left.": "Bu sipariş için {var:1} tahsil edildi ve müşteriye geri ödenmesi gerekiyor. Para gönderildiğinde hangi kasa veya bankadan çıktığını kaydedin.",
     "{var:1} came in this week, and the people who filled them in are waiting to hear back.": "Bu hafta {var:1} geldi; dolduranlar sizden haber bekliyor.",
+    "{var:1} came in this week, and the person who filled it in is waiting to hear back.": "Bu hafta {var:1} geldi; dolduran kişi sizden haber bekliyor.",
     "{var:1} campaign profile(s) now send under the new organization name.": "{var:1} kampanya profili artık yeni kuruluş adıyla gönderiyor.",
     "{var:1} campaign profile(s) still send as before, beside the flows.": "{var:1} kampanya profili akışların yanında eskisi gibi göndermeye devam ediyor.",
     "{var:1} campaign profile(s) were left as they are because the file changes nothing in them.": "Dosya {var:1} kampanya profilinde bir şey değiştirmediği için bunlara dokunulmadı.",

@@ -955,9 +955,9 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
             'vars'   => pg_format_number($greeting_forms_count, 0),
             'suffix' => array(($greeting_forms_count == 1) ? '' : 's'))));
 
-        $greeting_options[] = array('tier' => 2, 'topic' => 'forms', 'text' => lang(array(
-            'string' => '{var:1} came in this week, and the people who filled them in are waiting to hear back.',
-            'vars' => $greeting_forms_link)));
+        $greeting_options[] = array('tier' => 2, 'topic' => 'forms', 'text' => ($greeting_forms_count === 1)
+            ? lang(array('string' => '{var:1} came in this week, and the person who filled it in is waiting to hear back.', 'vars' => $greeting_forms_link))
+            : lang(array('string' => '{var:1} came in this week, and the people who filled them in are waiting to hear back.', 'vars' => $greeting_forms_link)));
         $greeting_options[] = array('tier' => 2, 'topic' => 'forms', 'text' => lang(array(
             'string' => 'Somebody is waiting on an answer to the {var:1} sent in this week.',
             'vars' => $greeting_forms_link)));

@@ -101,6 +101,8 @@ function test_form_visitor_one_rule_for_the_count_and_the_list()
 	pg_assert_contains('pg_form_visitor_count($greeting_week_start, $greeting_now - 86400)', $brief);
 	pg_assert_contains('pg_form_visitor_list_url($greeting_week_start, $greeting_now)', $brief);
 
+	pg_assert_contains("(\$greeting_forms_count === 1)\n            ? lang(array('string' => '{var:1} came in this week, and the person who filled it in is waiting to hear back.'", str_replace("\r\n", "\n", $brief), 'one form has one sender');
+
 	$figures = $read('includes/dashboard/v2/figures.php');
 	pg_assert_contains('pg_form_visitor_count($since)', $figures, 'the chip');
 
