@@ -700,6 +700,7 @@ function pg_look_examples_patterns($prefix = 'light')
     );
 
     $patterns[] = pg_look_examples_form_drawer_pattern($p);
+    $patterns[] = pg_look_examples_form_window_pattern($p);
     // The Workspace's screens: the bar with "Filter" and the empty screen.
     $patterns = array_merge($patterns, pg_look_examples_ws_screen_patterns($p));
     $patterns[] = pg_look_examples_timeline_pattern();
@@ -771,14 +772,14 @@ function pg_look_examples_talk_pattern($p)
     return array(
         'id'      => 'pattern-assistant-talk',
         'title'   => lang('Assistant talk'),
-        'classes' => array('.pg-look-talk', 'pgAssistantTalk.mount()', 'pgAssistantCards.under()', 'pgAssistantCards.steps()', 'pgAssistantCards.picker()', 'pgAssistantContext.attach()'),
+        'classes' => array('.pg-look-talk', 'pgAssistantTalk.mount()', 'pgAssistantCards.under()', 'pgAssistantCards.steps()', 'pgAssistantCards.picker()', 'pgAssistantContext.attach()', 'pgAssistantPermission.card()'),
         'html'    => '<div class="pg-look-stack">'
             . $host('rest', lang('At rest: the job\'s cards and Send'))
             . $host('running', lang('While a request runs: a piece drawn in the background and Stop'))
             . '</div>'
             . '<p class="pg-text-meta">' . h(lang('From the panel\'s Assistant column, also the Studio\'s and the Artifact Canvas\'s Assistant tab and the Workspace\'s talk. Under an answer: its steps folded, the leave card above the first proposal, the pictures, then the design, the video and the document, the proposals with "Apply all" while two or more wait; under a later answer the leave\'s quiet line. The writing box: "+", the assistant\'s name that picks the other, the context ring and Send, which is Stop while a request runs.')) . '</p>'
             . '<p class="pg-text-meta">' . h(lang('Drawn live by the talk\'s own script with sample answers: a button answers "A sample: nothing is sent." and reaches no talk.'))
-            . ' <code>pgAssistantTalk.mount()</code> <code>pgAssistantCards.under()</code> <code>pgAssistantCards.steps()</code> <code>pgAssistantCards.picker()</code> <code>pgAssistantContext.attach()</code></p>',
+            . ' <code>pgAssistantTalk.mount()</code> <code>pgAssistantCards.under()</code> <code>pgAssistantCards.steps()</code> <code>pgAssistantCards.picker()</code> <code>pgAssistantContext.attach()</code> <code>pgAssistantPermission.card()</code></p>',
     );
 }
 
@@ -788,7 +789,8 @@ function pg_look_examples_talk_pattern($p)
  * ws_talk_line(), ws_talk_work_rows(), ws_talk_leave_state(),
  * ws_talk_picture_card(), ws_talk_design_card(), ws_talk_video_card(),
  * ws_talk_document_card(), ws_talk_change_card(), ws_talk_bulk(),
- * ws_talk_piece_rows() and ws_talk_context_view(). The pictures and the
+ * ws_talk_piece_rows(), ws_talk_context_view() and, for the card "Permission
+ * needed", ws_ai_permission_card(). The pictures and the
  * video are the panel's own images; no file, talk or change is read.
  *
  * @param int $now
@@ -876,8 +878,14 @@ function pg_look_examples_talk_samples($now)
         });
     }
 
+    // An answer its application's missing permission stopped, with the card
+    // that asks for it.
+    $stopped = $line(6, false, lang('I cannot see the orders yet: the permission is missing, and the card below asks for it.'), 30);
+    $stopped['permission'] = pg_look_examples_permission_card($now);
+
     $rest = $talk + array(
-        'lines'   => array($line(1, true, lang('Get the ceramic mug ready for the winter campaign.'), 660), $answer, $line(3, true, lang('Raise its stock to 120.'), 180), $later),
+        'lines'   => array($line(1, true, lang('Get the ceramic mug ready for the winter campaign.'), 660), $answer, $line(3, true, lang('Raise its stock to 120.'), 180), $later,
+            $line(5, true, lang('How many mugs were ordered today?'), 60), $stopped),
         'running' => false,
         'work'    => array(),
         'context' => $context(17000),
@@ -896,6 +904,28 @@ function pg_look_examples_talk_samples($now)
     );
 
     return array('rest' => $rest, 'running' => $running, 'said' => lang('A sample: nothing is sent.'));
+}
+
+/**
+ * The card "Permission needed" of the sample talk, as
+ * ws_ai_permission_card() builds a real one: an application that lacks
+ * "Orders · Read only", seen by a person who may give it. Reads no
+ * application; the API's pure files alone name the permission.
+ *
+ * @param int $now
+ * @return array
+ */
+function pg_look_examples_permission_card($now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_gate.php');
+    pg_api_panel_require('scopes');
+    pg_api_panel_require('missing_permission');
+
+    $app = array('id' => 1, 'name' => 'Pinegrap AI', 'status' => 'active', 'owner_user_id' => 1, 'scopes' => array('products:read'));
+    $kept = array('scopes' => array('orders:read'), 'app_id' => 1, 'by' => 'ai', 'state' => 'asked', 'at' => $now);
+
+    return ws_ai_permission_card(5, $kept, $app, api_scope_groups(), true);
 }
 
 /**
@@ -1012,14 +1042,68 @@ function pg_look_examples_picture_tiles_pattern()
 
 
 /**
- * The form drawer as Application Access' application drawer
- * (includes/api/app_drawer_view.php, #api_drawer) puts it together: the head
- * with the thing's tile, kind and state pill; the tabs as the segmented
- * control; the first tab's groups under their labels, what few people change
- * folded as "Advanced" (pg_settings_fold_row(), closed); the danger group
- * last; the foot with Cancel and the one filled Save. Under it the in-place
- * confirm the danger button opens. Drawn in the standing frame at the
- * drawer's width, without the dialog.
+ * The words of the danger row of the form patterns: what Delete does.
+ *
+ * @return string HTML
+ */
+function pg_look_examples_form_delete_text()
+{
+    return '<div class="flex-grow-1 min-w-0"><div class="pg-list-row-title">' . h(lang('Delete the application')) . '</div>'
+        . '<div class="pg-text-meta">' . h(lang('Any integration using this key stops working immediately. This cannot be undone.')) . '</div></div>';
+}
+
+/**
+ * The first tab of the form patterns, the drawer's and the window's: its
+ * groups under their labels, Advanced folded, the danger group last.
+ *
+ * @param string $id the prefix of its field ids
+ * @return string HTML
+ */
+function pg_look_examples_form_body($id)
+{
+    $advanced = '<div class="form-field"><label class="form-label pg-field-label" for="' . $id . '_rate">' . h(lang('Requests per minute')) . '</label>'
+        . '<input type="number" class="form-control form-control-sm" id="' . $id . '_rate" min="1" max="6000">'
+        . '<div class="form-text">' . h(lang('When an application asks for more than this in one minute, the rest of that minute is refused and it is told how long to wait.')) . '</div></div>';
+
+    return ''
+        . '<div class="pg-text-meta mb-2">' . h(lang('Details')) . '</div>'
+        . '<div class="row g-5 mb-5">'
+        . '<div class="col-12 sm:col-6 form-field"><label class="form-label pg-field-label" for="' . $id . '_name">' . h(lang('Application name')) . '</label>'
+        . '<input type="text" class="form-control form-control-sm" id="' . $id . '_name" value="Trendyol sync"></div>'
+        . '<div class="col-12 sm:col-6 form-field"><label class="form-label pg-field-label" for="' . $id . '_description">' . h(lang('Description')) . ' <span class="fg-2 fw-normal">' . h(lang('optional')) . '</span></label>'
+        . '<input type="text" class="form-control form-control-sm" id="' . $id . '_description"></div>'
+        . '</div>'
+        . '<div class="pg-card-inner mb-5"><div class="pg-card-inner-row"><div class="flex-grow-1 min-w-0">'
+        . '<label class="pg-list-row-title d-block" for="' . $id . '_status">' . h(lang('Active')) . '</label>'
+        . '<div class="pg-text-meta">' . h(lang('Turning it off refuses the key at once; the settings stay.')) . '</div></div>'
+        . '<input type="checkbox" class="pg-switch" id="' . $id . '_status" checked></div></div>'
+        . '<div class="pg-text-meta mb-2">' . h(lang('Summary')) . '</div>'
+        . '<div class="pg-card-inner mb-5"><div class="pg-card-inner-row flex-wrap">'
+        . '<span class="pg-icon-tile pg-tone-blue" aria-hidden="true"><i class="bi bi-shield-check"></i></span>'
+        . '<div class="flex-grow-1 min-w-0"><div class="pg-list-row-title">' . h(lang('Permissions')) . '</div>'
+        . '<div class="pg-text-meta">' . h(lang(array('string' => '{var:1} of {var:2} chosen', 'vars' => array(12, 31)))) . '</div></div>'
+        . '<button type="button" class="pg-button pg-button-ghost pg-button-sm ms-auto">' . h(lang('Go to permissions')) . '<i class="bi bi-chevron-right" aria-hidden="true"></i></button></div>'
+        . pg_settings_fold_row(array(
+            'key'  => str_replace('_', '-', $id) . '-advanced',
+            'name' => lang('Advanced'),
+            'icon' => 'bi-sliders',
+            'tone' => 'pg-tone-gray',
+            'line' => lang('IP list, end date and rate limit'),
+            'pill' => null,
+            'html' => $advanced,
+        ), false)
+        . '</div>'
+        . '<div class="pg-text-meta fg-danger mb-2">' . h(lang('Danger')) . '</div>'
+        . '<div class="pg-card-inner"><div class="pg-card-inner-row">' . pg_look_examples_form_delete_text()
+        . '<button type="button" class="pg-button pg-button-danger pg-button-sm"><i class="bi bi-trash" aria-hidden="true"></i>' . h(lang('Delete')) . '</button></div></div>';
+}
+
+/**
+ * The form drawer, for a form that stays in a drawer: the head with its tile,
+ * kind line and state pill, the tabs as the segmented control, the body of
+ * pg_look_examples_form_body(), the foot with Cancel and the one filled Save.
+ * Under it the in-place confirm the danger button opens. Drawn in the standing
+ * frame at the drawer's width, without the dialog.
  *
  * @param string $p the pane's id prefix, already cleaned
  * @return array array('id', 'title', 'classes', 'html')
@@ -1032,13 +1116,6 @@ function pg_look_examples_form_drawer_pattern($p)
             . h($label) . (($count !== '') ? ' <span class="pg-seg-count">' . h($count) . '</span>' : '') . '</button>';
     };
 
-    $delete_text = '<div class="flex-grow-1 min-w-0"><div class="pg-list-row-title">' . h(lang('Delete the application')) . '</div>'
-        . '<div class="pg-text-meta">' . h(lang('Any integration using this key stops working immediately. This cannot be undone.')) . '</div></div>';
-
-    $advanced = '<div class="form-field"><label class="form-label pg-field-label" for="' . $p . '_look_form_rate">' . h(lang('Requests per minute')) . '</label>'
-        . '<input type="number" class="form-control form-control-sm" id="' . $p . '_look_form_rate" min="1" max="6000">'
-        . '<div class="form-text">' . h(lang('When an application asks for more than this in one minute, the rest of that minute is refused and it is told how long to wait.')) . '</div></div>';
-
     $drawer = '<div class="pg-card overflow-hidden d-flex flex-column" style="max-width:760px">'
         . '<div class="drawer-header p-5 pb-1 d-block"><div class="d-flex align-items-start gap-3">'
         . '<span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" aria-hidden="true"><i class="bi bi-key"></i></span>'
@@ -1047,39 +1124,10 @@ function pg_look_examples_form_drawer_pattern($p)
         . '<span class="pg-pill pg-tone-teal">' . h(lang('Active')) . '</span>'
         . '<button type="button" class="btn-close" aria-label="' . h(lang('Close')) . '"></button></div></div>'
         . '<div class="px-5 pt-3"><div class="pg-seg pg-list-seg" role="tablist">'
-        . $tab(lang('Overview'), true) . $tab(lang('Connect'), false) . $tab(lang('Permissions'), false, '12') . $tab(lang('Events'), false) . $tab(lang('Logs'), false)
+        . $tab(lang('Overview'), true) . $tab(lang('Connect'), false) . $tab(lang('Permissions'), false, '12') . $tab((lang(array('string' => 'Events (technical)', 'if_known' => true)) ?? lang('Events')), false) . $tab(lang('Logs'), false)
         . '</div></div>'
         . '<div class="drawer-body p-5" role="tabpanel" id="' . $p . '_look_form_pane" aria-labelledby="' . $p . '_look_form_tab">'
-        . '<div class="pg-text-meta mb-2">' . h(lang('Details')) . '</div>'
-        . '<div class="row g-5 mb-5">'
-        . '<div class="col-12 sm:col-6 form-field"><label class="form-label pg-field-label" for="' . $p . '_look_form_name">' . h(lang('Application name')) . '</label>'
-        . '<input type="text" class="form-control form-control-sm" id="' . $p . '_look_form_name" value="Trendyol sync"></div>'
-        . '<div class="col-12 sm:col-6 form-field"><label class="form-label pg-field-label" for="' . $p . '_look_form_description">' . h(lang('Description')) . ' <span class="fg-2 fw-normal">' . h(lang('optional')) . '</span></label>'
-        . '<input type="text" class="form-control form-control-sm" id="' . $p . '_look_form_description"></div>'
-        . '</div>'
-        . '<div class="pg-card-inner mb-5"><div class="pg-card-inner-row"><div class="flex-grow-1 min-w-0">'
-        . '<label class="pg-list-row-title d-block" for="' . $p . '_look_form_status">' . h(lang('Active')) . '</label>'
-        . '<div class="pg-text-meta">' . h(lang('Turning it off refuses the key at once; the settings stay.')) . '</div></div>'
-        . '<input type="checkbox" class="pg-switch" id="' . $p . '_look_form_status" checked></div></div>'
-        . '<div class="pg-text-meta mb-2">' . h(lang('Summary')) . '</div>'
-        . '<div class="pg-card-inner mb-5"><div class="pg-card-inner-row">'
-        . '<span class="pg-icon-tile pg-tone-blue" aria-hidden="true"><i class="bi bi-shield-check"></i></span>'
-        . '<div class="flex-grow-1 min-w-0"><div class="pg-list-row-title">' . h(lang('Permissions')) . '</div>'
-        . '<div class="pg-text-meta">' . h(lang(array('string' => '{var:1} of {var:2} chosen', 'vars' => array(12, 31)))) . '</div></div>'
-        . '<button type="button" class="pg-button pg-button-ghost pg-button-sm">' . h(lang('Go to permissions')) . '<i class="bi bi-chevron-right" aria-hidden="true"></i></button></div>'
-        . pg_settings_fold_row(array(
-            'key'  => $p . '-look-form-advanced',
-            'name' => lang('Advanced'),
-            'icon' => 'bi-sliders',
-            'tone' => 'pg-tone-gray',
-            'line' => lang('IP list, end date and rate limit'),
-            'pill' => null,
-            'html' => $advanced,
-        ), false)
-        . '</div>'
-        . '<div class="pg-text-meta fg-danger mb-2">' . h(lang('Danger')) . '</div>'
-        . '<div class="pg-card-inner"><div class="pg-card-inner-row">' . $delete_text
-        . '<button type="button" class="pg-button pg-button-danger pg-button-sm"><i class="bi bi-trash" aria-hidden="true"></i>' . h(lang('Delete')) . '</button></div></div>'
+        . pg_look_examples_form_body($p . '_look_form')
         . '</div>'
         . '<div class="drawer-footer border-top p-5 d-flex align-items-center gap-3">'
         . '<a class="pg-text-meta fg-2 text-decoration-none" href="connections.php"><i class="bi bi-link-45deg me-1" aria-hidden="true"></i>' . h(lang('For the services the site reaches: Connections')) . '</a>'
@@ -1090,7 +1138,7 @@ function pg_look_examples_form_drawer_pattern($p)
 
     // The danger row once Delete is pressed: the button gives way to Cancel
     // and the danger button that does it, in the same row.
-    $confirm = '<div class="pg-card-inner" style="max-width:760px"><div class="pg-card-inner-row">' . $delete_text
+    $confirm = '<div class="pg-card-inner" style="max-width:760px"><div class="pg-card-inner-row">' . pg_look_examples_form_delete_text()
         . '<span class="text-nowrap"><button type="button" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Cancel')) . '</button>'
         . '<button type="button" class="pg-button pg-button-danger pg-button-sm ms-2">' . h(lang('Yes, delete')) . '</button></span></div></div>';
 
@@ -1100,7 +1148,54 @@ function pg_look_examples_form_drawer_pattern($p)
         'phone'   => true,
         'classes' => array('drawer-header', '.pg-seg', '.pg-list-seg', '.pg-seg-item', '.pg-seg-count', 'role="tablist"', 'role="tab"', 'aria-selected="true"', 'role="tabpanel"', '.pg-pill', '.pg-text-meta', '.pg-field-label', '.pg-card-inner', '.pg-card-inner-row', '.pg-switch', '.pg-set-fold-item', '.pg-set-fold-head', '.pg-set-fold-body', '.pg-button-danger', 'drawer-footer', '.pg-button-quiet', '.pg-button-fill'),
         'html'    => '<div class="pg-look-stack">' . $drawer . $confirm . '</div>'
-            . '<p class="pg-text-meta">' . h(lang('From Application Access\' application drawer: tabs as the segmented control, the first tab\'s groups under their labels, Advanced folded, the danger group last; Cancel and the one filled Save in the foot. Delete asks in its own row. A confirm that names what goes with it is "Confirm with its effects".')) . '</p>',
+            . '<p class="pg-text-meta">' . h(lang('A form that stays in a drawer: tabs as the segmented control, the first tab\'s groups under their labels, Advanced folded, the danger group last; Cancel and the one filled Save in the foot. Delete asks in its own row. A confirm that names what goes with it is "Confirm with its effects".')) . '</p>',
+    );
+}
+
+/**
+ * "Form window": an application's form in a dialog, the drawer's body in a
+ * wider frame. The tab whose fields differ from what is stored carries a dot,
+ * the foot says the count before Cancel and the one filled Save.
+ *
+ * @param string $p the pane's id prefix, already cleaned
+ * @return array array('id', 'title', 'classes', 'html')
+ */
+function pg_look_examples_form_window_pattern($p)
+{
+    $tab = function ($label, $selected, $count = '', $unsaved = false) use ($p) {
+        return '<button type="button" class="pg-seg-item' . ($selected ? ' active' : '') . '" role="tab" aria-selected="' . ($selected ? 'true' : 'false') . '"'
+            . ($selected ? ' id="' . $p . '_look_window_tab" aria-controls="' . $p . '_look_window_pane"' : ' tabindex="-1"') . '>'
+            . h($label) . (($count !== '') ? ' <span class="pg-seg-count">' . h($count) . '</span>' : '')
+            . ($unsaved ? ' <span class="d-inline-block rounded-circle ms-1" style="width:.4375rem;height:.4375rem;background:var(--pg-accent)" title="' . h(lang('Unsaved changes')) . '"><span class="visually-hidden">' . h(lang('Unsaved changes')) . '</span></span>' : '')
+            . '</button>';
+    };
+
+    $window = '<div class="pg-card overflow-hidden d-flex flex-column" style="max-width:980px">'
+        . '<div class="dialog-header p-5 align-items-start gap-3">'
+        . '<span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" aria-hidden="true"><i class="bi bi-key"></i></span>'
+        . '<div class="flex-grow-1 min-w-0"><h5 class="dialog-title mb-0">Trendyol sync</h5>'
+        . '<p class="small fg-2 mb-0 mt-1">' . h(lang('Integration')) . ' &middot; ' . h(lang('key and secret')) . ' &middot; ' . h(lang('Acts as:')) . ' <b>' . h(lang('the application itself')) . '</b></p></div>'
+        . '<span class="pg-pill pg-tone-teal">' . h(lang('Active')) . '</span>'
+        . '<button type="button" class="btn-close" aria-label="' . h(lang('Close')) . '"></button></div>'
+        . '<div class="pg-sm-drawer-bar"><div class="pg-seg pg-list-seg" role="tablist">'
+        . $tab(lang('General'), true, '', true) . $tab(lang('Permissions'), false, '12') . $tab((lang(array('string' => 'Events (technical)', 'if_known' => true)) ?? lang('Events')), false) . $tab(lang('Connect'), false) . $tab(lang('Logs'), false)
+        . '</div></div>'
+        . '<div class="dialog-body p-5" role="tabpanel" id="' . $p . '_look_window_pane" aria-labelledby="' . $p . '_look_window_tab">'
+        . pg_look_examples_form_body($p . '_look_window')
+        . '</div>'
+        . '<div class="dialog-footer border-top p-5 d-flex align-items-center gap-3">'
+        . '<span class="pg-text-meta me-auto">' . h(lang(array('string' => '{var:1} of {var:2} permissions', 'vars' => array(12, 31)))) . '</span>'
+        . '<button type="button" class="pg-button pg-button-quiet">' . h(lang('Cancel')) . '</button>'
+        . '<button type="button" class="pg-button pg-button-fill">' . h(lang('Save')) . '</button></div>'
+        . '</div>';
+
+    return array(
+        'id'      => 'pattern-form-window',
+        'title'   => lang('Form window'),
+        'phone'   => true,
+        'classes' => array('dialog-header', 'dialog-title', '.pg-sm-drawer-bar', '.pg-seg', '.pg-list-seg', '.pg-seg-item', '.pg-seg-count', 'role="tab"', 'role="tabpanel"', 'dialog-body', 'dialog-footer', '.pg-text-meta', '.pg-button-quiet', '.pg-button-fill'),
+        'html'    => $window
+            . '<p class="pg-text-meta">' . h(lang('From Application Access: a form with tabs in a window of 980 px, a full sheet on a phone. A tab with a change that is not saved carries a dot, and closing then asks once. A tab with nothing to save shows Close alone.')) . '</p>',
     );
 }
 

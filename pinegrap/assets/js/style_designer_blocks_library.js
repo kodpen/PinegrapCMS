@@ -75,7 +75,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     };
     // A line with an icon in front.
     var tick = function (icon, text) {
-        return kit.tag('li', 'd-flex align-items-center gap-2', _sdT('Item'), [
+        return kit.tag('li', 'd-flex align-items-center gap-2', _sdT('List Item'), [
             kit.icon(icon, 'text-primary'),
             kit.h('span', text)
         ]);

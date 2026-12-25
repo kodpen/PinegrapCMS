@@ -1149,6 +1149,24 @@ function pg_comment_signed_by_site($conversation, $name_mode, $writer_user_id, $
 }
 
 /**
+ * The account a record's conversation is with, as pg_comment_signed_by_site()
+ * asks it: forms.user_id, and 0 when that account is the writer's own and
+ * filled the form in for somebody else (pg_comment_form_filled_for_other()),
+ * as staff do who take a request at the counter.
+ *
+ * @param mixed $form_id           forms.id
+ * @param mixed $submitter_user_id forms.user_id
+ * @param mixed $writer_user_id    0 or null for a guest
+ * @return int
+ */
+function pg_comment_conversation_sender($form_id, $submitter_user_id, $writer_user_id)
+{
+    $own = ((int) $writer_user_id > 0) && ((int) $writer_user_id === (int) $submitter_user_id);
+
+    return ($own && pg_comment_form_filled_for_other((int) $form_id, (int) $writer_user_id)) ? 0 : (int) $submitter_user_id;
+}
+
+/**
  * The site's name as a comment carries it: the organization name (Site
  * Settings), else the host, cut to the size of comments.name. Pure.
  *

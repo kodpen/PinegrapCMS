@@ -3217,7 +3217,23 @@ function pg_account_email_has_link($body, $token)
     return (bool)preg_match('/[?&;]k=' . preg_quote($token, '/') . '(?![A-Za-z0-9])/', $body);
 }
 
-// The e-mail page drawn for the member, in the visitor's language.
+// The subject and the drawn page of an account's e-mail, both in the
+// language of the account ($role, pg_outside_mail_account_lang()). $subject is
+// the widget's own, $fallback (a lang() text) stands in for an empty one.
+function pg_account_email_drawn($role, $page_id, $ctx, $subject, $fallback)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/outside_mail_language.php');
+    pg_auto_campaign_renderer_language();
+
+    return pg_outside_mail_account_lang($role, function () use ($page_id, $ctx, $subject, $fallback) {
+        return array(
+            pg_account_email_subject(function_exists('pg_tr_text') ? pg_tr_text($subject) : $subject, lang($fallback)),
+            pg_account_email_body($page_id, $ctx),
+        );
+    });
+}
+
+// The e-mail page drawn for the member, in the language spoken.
 function pg_account_email_body($page_id, $ctx)
 {
     require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
@@ -3240,13 +3256,12 @@ function pg_account_email_send_welcome($user_id, $type, $widget_id)
         }
         return false;
     }
-    $to = (string)db_value("SELECT user_email FROM user WHERE user_id = '" . $user_id . "' LIMIT 1");
+    $user = db_item("SELECT user_email, user_role FROM user WHERE user_id = '" . $user_id . "' LIMIT 1");
+    $to = is_array($user) ? (string)$user['user_email'] : '';
     if ($to === '') return false;
 
-    $body = pg_account_email_body($set['page_id'], array('kind' => 'welcome', 'user_id' => $user_id));
-    $subject = pg_account_email_subject(
-        function_exists('pg_tr_text') ? pg_tr_text($set['subject']) : $set['subject'],
-        lang(array('string' => 'Welcome to {var:1}', 'vars' => ORGANIZATION_NAME)));
+    list($subject, $body) = pg_account_email_drawn($user['user_role'], $set['page_id'], array('kind' => 'welcome', 'user_id' => $user_id),
+        $set['subject'], array('string' => 'Welcome to {var:1}', 'vars' => ORGANIZATION_NAME));
 
     return email(array(
         'to'                 => $to,
@@ -3276,24 +3291,24 @@ function pg_account_session_label($row)
 function pg_account_email_reset_unsent($set)
 {
     if (!is_array($set) || empty($set['page_id']) || (int)$set['page_id'] <= 0) return;
-    pg_account_email_body((int)$set['page_id'], array('kind' => ''));
+    pg_account_email_drawn(3, (int)$set['page_id'], array('kind' => ''), $set['subject'], 'Reset Password');
 }
 
 // The designed password reset e-mail. $set is the request's forgot_password
 // pg_account_email_setting(), $to the account's stored address, $link the
-// reset link with $token in it. True once the designed page was sent (even
+// reset link with $token in it, $role the account's user_role. True once the designed page was sent (even
 // when the mail server refused it, so the member never gets two e-mails);
 // false when the caller sends the built-in e-mail: no page chosen, the page
 // cannot be sent, or its body does not carry the link.
-function pg_account_email_send_reset($user_id, $to, $link, $token, $set)
+function pg_account_email_send_reset($user_id, $to, $link, $token, $set, $role = 3)
 {
     if (!is_array($set) || empty($set['page_id']) || (int)$set['page_id'] <= 0) return false;
 
-    $body = pg_account_email_body($set['page_id'], array(
+    list($subject, $body) = pg_account_email_drawn($role, $set['page_id'], array(
         'kind'             => 'password_reset',
         'user_id'          => (int)$user_id,
         'set_password_url' => (string)$link,
-    ));
+    ), $set['subject'], 'Reset Password');
     if (!pg_account_email_has_link($body, $token)) {
         log_activity(pg_log_lang(array('string' => 'The password reset e-mail page shows no set password link, so the built-in e-mail was sent.')));
         return false;
@@ -3303,9 +3318,7 @@ function pg_account_email_send_reset($user_id, $to, $link, $token, $set)
         'to'                 => (string)$to,
         'from_name'          => ORGANIZATION_NAME,
         'from_email_address' => EMAIL_ADDRESS,
-        'subject'            => pg_account_email_subject(
-            function_exists('pg_tr_text') ? pg_tr_text($set['subject']) : $set['subject'],
-            lang('Reset Password')),
+        'subject'            => $subject,
         'format'             => 'html',
         'body'               => $body,
         'queue'              => true,

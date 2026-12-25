@@ -9,11 +9,13 @@ description: Start file of the e-mail campaign screen notes: campaigns (create, 
 ## Which note holds what?
 - Campaign create and edit share one form: `email-campaign-shared-form.md`; a refused create keeps what was written: `email-campaign-create-refusals.md`.
 - Recipients picked by purpose (transactional skips opt-in): `email-campaign-recipients-by-purpose.md`.
+- Recipients taken from an earlier campaign, "Send a correction": `email-campaign-to-those-who-got-one.md`.
 - The Send E-mail Campaign pop-up and its batches: `email-campaign-send-window.md`.
 - Campaign profile create and edit share one form: `email-campaign-profile-shared-form.md`; how its values are checked: `email-campaign-profile-row-rules.md`.
 - A profile that would follow itself: `email-campaign-profile-follow-ring.md`; a profile whose trigger item is gone: `email-campaign-profile-gone-trigger.md`.
 - Import Campaign Profiles: `email-campaign-profile-import-rows.md`.
 - What the bug hunt of Edit Campaign Profile and Duplicate fixed and read clean: `email-campaign-profile-edit-hunt.md`.
+- A group filled by rules is picked at the send; the texts and the estimate: `core/email-campaign-pick-at-send.md`.
 
 ## How is a new part added?
 - A screen rule goes into the note of its screen above; a new screen gets its own note and joins this list.

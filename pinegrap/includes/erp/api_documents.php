@@ -836,7 +836,7 @@ function erp_api_invoices_issue($params)
         api_fail_validation($refusal[0], $refusal[1]);
     }
 
-    $grand_total_base = ($currency === $base) ? (int) $built['totals']['grand_total'] : erp_to_base((int) $built['totals']['grand_total'], $rate);
+    $grand_total_base = ($currency === $base) ? (int) $built['totals']['grand_total'] : erp_home_value((int) $built['totals']['grand_total'], $rate);
 
     if (((string) $invoice['direction'] === 'sales') && function_exists('erp_credit_refusal')
         && (($refusal = erp_credit_refusal($account, (int) $grand_total_base)) !== '')) {
@@ -1163,6 +1163,10 @@ function erp_api_invoices_email($params)
     }
 
     $official = erp_mail_invoice_official($invoice);
+
+    if (!$official) {
+        erp_pdf_letters_api_warn('invoice', (int) $invoice['id'], (string) $invoice['full_number']);
+    }
 
     api_dry_run_stop('sent', 'erp_invoice_email', array(
         'invoice_id' => (int) $invoice['id'],
@@ -1622,6 +1626,8 @@ function erp_api_quotes_document($params)
         api_fail(503, 'service_unavailable', lang('The PDF library is not installed.'));
     }
 
+    erp_pdf_letters_api_warn('quote', (int) $quote['id'], (string) $quote['full_number']);
+
     api_ok(erp_api_document_present(erp_quote_file_name($quote) . '.pdf', 'application/pdf', $pdf));
 }
 
@@ -1799,6 +1805,8 @@ function erp_api_quotes_email($params)
     if (erp_reconciliation_sender() === '') {
         api_fail_validation(lang('The store has no e-mail address to send from. Set one under Settings.'));
     }
+
+    erp_pdf_letters_api_warn('quote', (int) $quote['id'], (string) $quote['full_number']);
 
     api_dry_run_stop('sent', 'erp_quote_email', array('quote_id' => (int) $quote['id'], 'to' => $addresses['addresses']));
 

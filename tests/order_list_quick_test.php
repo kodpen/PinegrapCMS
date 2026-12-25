@@ -816,3 +816,133 @@ function test_order_list_cod_needs_a_line_to_ship()
 	pg_assert_same(array(1), $ids(true), 'goods paid at the door; a download is not');
 	pg_assert_same(array(), $ids(false), 'the event off: both wait for their money');
 }
+
+/**
+ * The filters over an order's goods as the list asked them before the state
+ * of an order was read in one pass: slow, and the answer to keep.
+ */
+function _order_list_goods_former_sql($code, $status_ready, $refunds_known)
+{
+	$parcel = "FROM shipping_tracking_numbers AS p WHERE p.order_id = orders.id AND p.ship_to_id = a.ship_to_id AND TRIM(p.number) <> ''";
+	$line = "FROM order_items AS l WHERE l.order_id = orders.id AND l.ship_to_id = a.ship_to_id";
+	$address = "FROM order_items AS a WHERE a.order_id = orders.id AND a.ship_to_id > 0";
+	$left = "l.quantity > l.shipped_quantity" . ($refunds_known
+		? " AND l.quantity + " . pg_order_line_returned_sql() . " > l.shipped_quantity + " . pg_order_line_refunded_sql()
+		: '');
+	$all_are = function ($status) use ($parcel, $status_ready) {
+		return $status_ready ? "(EXISTS (SELECT 1 " . $parcel . ") AND NOT EXISTS (SELECT 1 " . $parcel . " AND p.status <> '" . $status . "'))" : '(1 = 0)';
+	};
+	$delivered = "(" . $all_are('delivered') . " AND NOT EXISTS (SELECT 1 " . $line . " AND (l.show_shipped_quantity <> 0 OR l.shipped_quantity > 0) AND " . $left . "))";
+	$shipped = "(EXISTS (SELECT 1 " . $parcel . " AND " . pg_shipment_left_shop_sql('p', (bool) $status_ready) . ")"
+		. " OR (EXISTS (SELECT 1 " . $line . " AND l.shipped_quantity > 0) AND NOT EXISTS (SELECT 1 " . $line . " AND " . $left . ")))";
+	$waits = "(NOT " . $shipped . " AND EXISTS (SELECT 1 " . $line . " AND " . $left . "))";
+	$unshipped = "EXISTS (SELECT 1 " . $address . " AND " . $waits . ")";
+	$sent = "(EXISTS (SELECT 1 " . $address . " AND " . $shipped . ") AND NOT " . $unshipped . ")";
+	$every = function ($state) use ($address, $waits, $shipped) {
+		return "EXISTS (SELECT 1 " . $address . " AND " . $state . ")"
+			. " AND NOT EXISTS (SELECT 1 " . $address . " AND NOT " . $state . " AND (" . $shipped . " OR " . $waits . "))";
+	};
+	$filters = array(
+		'unshipped' => $unshipped,
+		'sent' => $sent,
+		'shipped' => $sent . " AND EXISTS (SELECT 1 " . $address . " AND " . $shipped . " AND NOT " . $delivered . ")",
+		'delivered' => $every($delivered),
+		'returned' => $every($all_are('returned')),
+	);
+
+	return $filters[$code];
+}
+
+/** Orders of every kind at random, the same ones on each run. */
+function _order_list_goods_seeded($count)
+{
+	$seed = 20261122;
+	$pick = function (array $from) use (&$seed) {
+		$seed = ($seed * 1103515245 + 12345) % 2147483648;
+
+		return $from[intdiv($seed, 65536) % count($from)];
+	};
+	$orders = array();
+
+	for ($id = 1; $id <= $count; $id++) {
+		$order = array('refund_notes' => array(), 'returned' => array(), 'status' => $pick(array('complete', 'complete', 'exported', 'cancelled', 'incomplete')),
+			'payment_method' => $pick(array('Credit/Debit Card', 'Offline Payment')), 'transaction_id' => '', 'paid_at' => $pick(array(0, 1, 1)), 'total' => $pick(array(0, 1000, 1000)), 'addresses' => array());
+
+		for ($place = 1, $places = $pick(array(0, 1, 1, 1, 2, 2, 3)); $place <= $places; $place++) {
+			$ship_to_id = $id * 10 + $place;
+			$address = array('ship_date' => '0000-00-00', 'delivery_date' => '0000-00-00', 'lines' => array(), 'parcels' => array());
+
+			for ($index = 0, $lines = $pick(array(1, 1, 2, 3)); $index < $lines; $index++) {
+				$quantity = $pick(array(0, 1, 1, 2, 3));
+				$address['lines'][] = array('quantity' => $quantity, 'shipped_quantity' => $pick(array(0, 0, 0, 1, $quantity, $quantity)), 'show_shipped_quantity' => $pick(array(0, 0, 1)));
+
+				if ($pick(array(0, 0, 0, 1))) {
+					$order['refund_notes'][] = $pick(array('lines:', 'points:5 lines:', 'lines@9:3=1 points-lines:')) . _order_list_quick_line_id($ship_to_id, $index) . '=' . $pick(array(1, 1, 2));
+
+					if (!$order['returned'] && $pick(array(0, 1))) {
+						$order['returned'][_order_list_quick_line_id($ship_to_id, $index)] = 1;
+					}
+				}
+			}
+
+			for ($parcel = 0, $parcels = $pick(array(0, 0, 1, 1, 2)); $parcel < $parcels; $parcel++) {
+				$address['parcels'][$pick(array('T', 'T', 'T', 'LBL', ' ')) . ($pick(array(0, 1, 1, 1)) ? $parcel : '')] = $pick(array('created', 'in_transit', 'delivered', 'delivered', 'delivered', 'returned', 'returned', 'mystery', ''));
+			}
+
+			$order['addresses'][$ship_to_id] = $address;
+		}
+
+		$orders[$id] = $order;
+	}
+
+	return $orders;
+}
+
+// The state read in one pass keeps the same orders as the nested questions
+// it took the place of.
+function test_order_list_goods_filters_keep_the_former_answer()
+{
+	foreach (array(_order_list_quick_samples(), _order_list_quick_states()[0], _order_list_goods_seeded(600)) as $set => $orders) {
+		$db = _order_list_quick_db($orders);
+
+		if ($db === null) {
+			pg_assert_true(true, 'no pdo_sqlite on this runner');
+			return;
+		}
+
+		$db->exec('CREATE INDEX lines ON order_items (order_id)');
+		$db->exec('CREATE INDEX parcels ON shipping_tracking_numbers (order_id, ship_to_id)');
+		$db->exec('CREATE INDEX refunds ON order_refunds (order_id)');
+
+		foreach (array(true, false) as $status_ready) {
+			foreach (array(true, false) as $refunds_known) {
+				foreach (array('unshipped', 'sent', 'shipped', 'delivered', 'returned') as $code) {
+					$ids = function ($where) use ($db) {
+						return array_map('intval', $db->query('SELECT orders.id FROM orders WHERE ' . $where . ' ORDER BY orders.id')->fetchAll(PDO::FETCH_COLUMN));
+					};
+					$kept = $ids(_order_list_goods_former_sql($code, $status_ready, $refunds_known));
+					$case = $code . ', set ' . $set . ($status_ready ? '' : ', no parcel status') . ($refunds_known ? '' : ', no refunds');
+
+					pg_assert_same($kept, $ids(pg_order_list_quick_sql($code, '2026-11-22', true, $status_ready, false, false, false, $refunds_known)), $case);
+
+					if (($set === 2) && ($status_ready || !in_array($code, array('delivered', 'returned'), true))) {
+						pg_assert_true((count($kept) > 5) && (count($kept) < 560), $case . ': the seeded orders hold both answers');
+					}
+				}
+			}
+		}
+	}
+}
+
+// Each order's lines are walked once for Shipped and Delivered together, and
+// a parcel is never asked for by the outer order: over 100,000 orders the
+// four counts took eight seconds.
+function test_order_list_counts_read_each_order_once()
+{
+	$sql = pg_order_list_quick_counts_sql('SELECT id FROM orders', '2026-11-22', true, true, true);
+
+	pg_assert_same(1, substr_count($sql, 'SELECT MAX(CASE WHEN NOT '), 'one reading for both');
+	pg_assert_contains('GROUP BY orders.id', $sql, 'the reading is kept, not run for each sum');
+	pg_assert_same(false, strpos($sql, 'p.order_id = orders.id'), 'no parcel by the outer order');
+	pg_assert_same(false, strpos(pg_order_to_ship_menu_sql('2026-11-22', true, true, true), 'p.order_id = orders.id'), 'nor in the menu\'s count');
+}

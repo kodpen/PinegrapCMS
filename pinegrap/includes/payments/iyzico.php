@@ -79,9 +79,24 @@ function pg_payment_iyzico_renewal_result($subscription, $sent)
     return pg_payment_iyzico_renewal_result_with($subscription, $sent, pg_payment_iyzico_settings(true));
 }
 
+function pg_payment_iyzico_renewal_payment($subscription, $number)
+{
+    return pg_payment_iyzico_renewal_payment_with($subscription, $number, pg_payment_iyzico_settings(true));
+}
+
 function pg_payment_iyzico_update_card($subscription)
 {
     return pg_payment_iyzico_update_card_with($subscription, pg_payment_iyzico_settings());
+}
+
+function pg_payment_iyzico_new_card($subscription)
+{
+    return pg_payment_iyzico_new_card_with($subscription, pg_payment_iyzico_settings());
+}
+
+function pg_payment_iyzico_new_card_result($subscription, $page)
+{
+    return pg_payment_iyzico_new_card_result_with($subscription, $page, pg_payment_iyzico_settings());
 }
 
 function pg_payment_iyzico_subscription_cancel($subscription)
@@ -3431,26 +3446,15 @@ function pg_payment_iyzico_renewal_result_with($subscription, $sent, $settings)
     $amount = ($amount > 0) ? $amount : (int) ($subscription['amount'] ?? 0);
     $money = pg_payment_iyzico_renewal_money($amount, strtoupper((string) ($subscription['currency'] ?? '')), $settings);
 
-    $unclear = function ($message, $raw = array()) {
-        return array(
-            'success' => false,
-            'unclear' => true,
-            'error'   => lang(array(
-                'string' => 'No clear answer came from the payment service ({var:1}). Check the payment on the service\'s own screen before trying again.',
-                'vars'   => array(((string) $message !== '') ? (string) $message : lang('no answer')))),
-            'raw'     => $raw + array('message' => (string) $message),
-        );
-    };
-
     if (($reference === '') || ($id <= 0) || ($money === null)) {
-        return $unclear('');
+        return pg_payment_iyzico_renewal_unclear('');
     }
 
     $options = pg_payment_iyzico_options($settings);
     $asked = pg_payment_iyzico_ask_card($reference, $settings, $options);
 
     if (!$asked['answered']) {
-        return $unclear($asked['message'], array('unreached' => true));
+        return pg_payment_iyzico_renewal_unclear($asked['message'], array('unreached' => true));
     }
 
     if ($asked['unknown']) {
@@ -3460,20 +3464,100 @@ function pg_payment_iyzico_renewal_result_with($subscription, $sent, $settings)
     $payment = $asked['payment'];
 
     if (!in_array($asked['result'], array('SUCCESS', 'FAILURE'), true)) {
-        return $unclear($asked['message']);
+        return pg_payment_iyzico_renewal_unclear($asked['message']);
     }
 
+    return pg_payment_iyzico_renewal_payment_answer($payment, $asked['result'], $subscription, $amount, $money, $options);
+}
+
+/**
+ * A renewal's charge iyzico said nothing certain about.
+ *
+ * @param string $message
+ * @param array  $raw
+ * @return array an answer
+ */
+function pg_payment_iyzico_renewal_unclear($message, $raw = array())
+{
+    return array(
+        'success' => false,
+        'unclear' => true,
+        'error'   => lang(array(
+            'string' => 'No clear answer came from the payment service ({var:1}). Check the payment on the service\'s own screen before trying again.',
+            'vars'   => array(((string) $message !== '') ? (string) $message : lang('no answer')))),
+        'raw'     => $raw + array('message' => (string) $message),
+    );
+}
+
+/**
+ * The payment with a number the staff read on iyzico's screen, when it paid a
+ * renewal of this subscription.
+ *
+ * @param array  $subscription pg_subscription_driver_row()
+ * @param string $number       iyzico's payment id
+ * @param array  $settings     pg_payment_iyzico_settings(true)
+ * @return array an answer: paid, or a failure with raw.misfit; without it
+ *               iyzico did not answer
+ */
+function pg_payment_iyzico_renewal_payment_with($subscription, $number, $settings)
+{
+    $amount = (int) ($subscription['amount'] ?? 0);
+    $money = pg_payment_iyzico_renewal_money($amount, strtoupper((string) ($subscription['currency'] ?? '')), $settings);
+
+    if (((int) ($subscription['id'] ?? 0) <= 0) || ($money === null)) {
+        return pg_payment_iyzico_renewal_unclear('');
+    }
+
+    if (preg_match('/^[0-9]{1,20}$/D', (string) $number) !== 1) {
+        return pg_payment_renewal_misfit('unknown');
+    }
+
+    $options = pg_payment_iyzico_options($settings);
+    $detail = pg_payment_iyzico_detail((string) $number, '', $settings, $options);
+
+    if (!$detail['answered']) {
+        return pg_payment_iyzico_renewal_unclear($detail['message'], array('unreached' => true));
+    }
+
+    if (($detail['payment'] === null) || ((string) $detail['payment']->getPaymentId() !== (string) $number)) {
+        return pg_payment_renewal_misfit('unknown');
+    }
+
+    $result = strtoupper(trim((string) $detail['payment']->getPaymentStatus()));
+
+    return in_array($result, array('SUCCESS', 'FAILURE'), true)
+        ? pg_payment_iyzico_renewal_payment_answer($detail['payment'], $result, $subscription, $amount, $money, $options)
+        : pg_payment_renewal_misfit('status');
+}
+
+/**
+ * What a payment iyzico named says about a renewal: its basket is the
+ * subscription's, its amount and currency are the renewal's, and it was not
+ * given back.
+ *
+ * @param object           $payment      the SDK's
+ * @param string           $result       SUCCESS or FAILURE
+ * @param array            $subscription
+ * @param int              $amount       hundredths of the subscription's currency
+ * @param array            $money        pg_payment_iyzico_renewal_money()
+ * @param \Iyzipay\Options $options
+ * @return array an answer: paid, a refusal, or unclear; raw.misfit says what
+ *               does not fit
+ */
+function pg_payment_iyzico_renewal_payment_answer($payment, $result, $subscription, $amount, $money, $options)
+{
+    $id = (int) ($subscription['id'] ?? 0);
     $payment_id = (string) $payment->getPaymentId();
 
     if ((string) $payment->getBasketId() !== 'subscription-' . $id) {
-        return $unclear(pg_log_lang(array('string' => 'payment {var:1} is not this renewal\'s', 'vars' => array(($payment_id !== '') ? $payment_id : '-'))));
+        return pg_payment_iyzico_renewal_unclear(pg_log_lang(array('string' => 'payment {var:1} is not this renewal\'s', 'vars' => array(($payment_id !== '') ? $payment_id : '-'))), array('misfit' => 'customer'));
     }
 
-    if (($asked['result'] === 'FAILURE') || ($payment->getFraudStatus() === -1)) {
+    if (($result === 'FAILURE') || ($payment->getFraudStatus() === -1)) {
         $message = (string) $payment->getErrorMessage();
 
         return array('success' => false, 'charge' => 'refused', 'error' => ($message !== '') ? $message : lang('The payment was not accepted.'),
-            'raw' => array('message' => $message, 'code' => (string) $payment->getErrorCode()));
+            'raw' => array('message' => $message, 'code' => (string) $payment->getErrorCode(), 'misfit' => 'status'));
     }
 
     // In the protected currency the rate of the charge's day may differ a
@@ -3481,20 +3565,26 @@ function pg_payment_iyzico_renewal_result_with($subscription, $sent, $settings)
     $paid = (int) round((float) $payment->getPaidPrice() * 100);
     $tolerance = ($money[1] === strtoupper((string) ($subscription['currency'] ?? ''))) ? 0 : (int) ceil($money[0] * 0.05);
 
-    if (($payment_id === '') || (pg_order_currency_code($payment->getCurrency()) !== $money[1]) || (abs($paid - $money[0]) > $tolerance)) {
-        return $unclear(pg_log_lang(array('string' => 'payment {var:1} is not this renewal\'s', 'vars' => array(($payment_id !== '') ? $payment_id : '-'))));
+    $paid_in = pg_order_currency_code($payment->getCurrency());
+
+    if (($payment_id === '') || ($paid_in !== $money[1]) || (abs($paid - $money[0]) > $tolerance)) {
+        return pg_payment_iyzico_renewal_unclear(pg_log_lang(array('string' => 'payment {var:1} is not this renewal\'s', 'vars' => array(($payment_id !== '') ? $payment_id : '-'))), array(
+            'misfit'   => ($payment_id === '') ? 'unknown' : (($paid_in !== $money[1]) ? 'currency' : 'amount'),
+            'found'    => array($paid, $paid_in),
+            'expected' => $money,
+        ));
     }
 
     // Its detail stays SUCCESS after it was given back; the report says so.
     $report = pg_payment_iyzico_report($payment_id, '', $options);
 
     if (!$report['answered']) {
-        return $unclear($report['message'], array('unreached' => true));
+        return pg_payment_iyzico_renewal_unclear($report['message'], array('unreached' => true));
     }
 
     if (($report['payment'] !== null) && (!empty($report['payment']->cancels)
         || in_array((string) ($report['payment']->paymentRefundStatus ?? ''), array('PARTIALLY_REFUNDED', 'TOTALLY_REFUNDED'), true))) {
-        return $unclear(pg_log_lang(array('string' => 'payment {var:1} was given back', 'vars' => array($payment_id))));
+        return pg_payment_iyzico_renewal_unclear(pg_log_lang(array('string' => 'payment {var:1} was given back', 'vars' => array($payment_id))), array('misfit' => 'refunded'));
     }
 
     return array(
@@ -3532,6 +3622,20 @@ function pg_payment_iyzico_update_card_with($subscription, $settings)
         return pg_payment_failure(lang('The subscription has no stored card.'));
     }
 
+    return pg_payment_iyzico_card_page($subscription, $card[0], $settings);
+}
+
+/**
+ * Asks iyzico for its card management page.
+ *
+ * @param array  $subscription pg_subscription_driver_row(), order, return_url
+ * @param string $user_key     the customer's cardUserKey; '' for one iyzico
+ *                             does not know, who gets a wallet by the page
+ * @param array  $settings     pg_payment_iyzico_settings()
+ * @return array an answer: redirect to iyzico's page, state.page its token
+ */
+function pg_payment_iyzico_card_page($subscription, $user_key, $settings)
+{
     $return_url = (string) ($subscription['return_url'] ?? '');
 
     if (($return_url === '') && defined('URL_SCHEME') && defined('HOSTNAME_SETTING') && defined('PATH')) {
@@ -3546,12 +3650,16 @@ function pg_payment_iyzico_update_card_with($subscription, $settings)
         'conversationId'    => (string) pg_payment_iyzico_conversation_id(),
         'externalId'        => 'subscription-' . (int) ($subscription['id'] ?? 0),
         'email'             => (string) pg_payment_iyzico_order_value($subscription['order'] ?? array(), 'billing_email_address'),
-        'cardUserKey'       => $card[0],
+        'cardUserKey'       => $user_key,
         'callbackUrl'       => $return_url,
         'addNewCardEnabled' => true,
         'validateNewCard'   => true,
         'debitCardAllowed'  => true,
     );
+
+    if ($user_key === '') {
+        unset($fields['cardUserKey']);
+    }
 
     $request = new class($fields) extends \Iyzipay\Request {
         private $fields;
@@ -3594,7 +3702,117 @@ function pg_payment_iyzico_update_card_with($subscription, $settings)
         'success'      => true,
         'status'       => 'redirect',
         'redirect_url' => (string) ($data['cardPageUrl'] ?? ''),
+        'state'        => array('page' => (isset($data['token']) && is_scalar($data['token'])) ? (string) $data['token'] : ''),
     );
+}
+
+/**
+ * iyzico's card management page for a subscription another service charged
+ * until now. No cardUserKey is sent: the customer gets a wallet of their own
+ * for it, in which the card entered there stands alone. validateNewCard has
+ * the bank confirm the card while the customer is there.
+ *
+ * @param array $subscription pg_subscription_driver_row(), order, return_url
+ * @param array $settings     pg_payment_iyzico_settings()
+ * @return array an answer: redirect to iyzico's page, state.page its token
+ */
+function pg_payment_iyzico_new_card_with($subscription, $settings)
+{
+    $answer = pg_payment_iyzico_card_page(is_array($subscription) ? $subscription : array(), '', $settings);
+
+    // Without the page's token nobody could ask what was entered there.
+    if (!empty($answer['success']) && (preg_match('/^[A-Za-z0-9_-]{1,100}$/', $answer['state']['page']) !== 1)) {
+        return pg_payment_failure(lang('The payment service gave no answer.'));
+    }
+
+    return $answer;
+}
+
+/**
+ * What was entered on the page pg_payment_iyzico_new_card_with() opened: the
+ * cards of the wallet the page stands for, read by its token.
+ *
+ * iyzico's documentation signs a request by its path and the body sent, and
+ * a GET sends none; iyzico's own Java library signs the request's fields as
+ * well. A request refused for its signature is asked once more the second way.
+ *
+ * @param array  $subscription pg_subscription_driver_row(); cards_elsewhere:
+ *                             the card_refs of the customer's other
+ *                             subscriptions here, '' for one that cannot be read
+ * @param string $page         the page's token
+ * @param array  $settings     pg_payment_iyzico_settings()
+ * @return array an answer: saved with card_ref, none, or a failure when
+ *               iyzico did not say
+ */
+function pg_payment_iyzico_new_card_result_with($subscription, $page, $settings)
+{
+    $subscription = is_array($subscription) ? $subscription : array();
+
+    if (preg_match('/^[A-Za-z0-9_-]{1,100}$/', (string) $page) !== 1) {
+        return array('success' => true, 'status' => 'none');
+    }
+
+    pg_payment_iyzico_sdk();
+
+    $path = '/v1/card-management/pages/' . $page . '/cards';
+    $fields = array('locale' => $settings['locale'], 'conversationId' => (string) pg_payment_iyzico_conversation_id());
+    $body = array();
+
+    foreach (array('', (string) json_encode(array('pageToken' => (string) $page) + $fields)) as $signed) {
+        $random = uniqid();
+        $raw = (string) \Iyzipay\ApiResource::httpClient()->getV2($settings['base_url'] . $path . '?' . http_build_query($fields, '', '&'), array(
+            'Accept: application/json',
+            'Content-type: application/json',
+            'Authorization: IYZWSv2 ' . \Iyzipay\IyziAuthV2Generator::generateAuthContent($path . $signed, $settings['api_key'], $settings['secret_key'], $random),
+            'x-iyzi-rnd: ' . $random,
+            'x-iyzi-client-version: iyzipay-php-2.0.59',
+        ));
+        $body = json_decode($raw, true);
+        $body = is_array($body) ? $body : array();
+
+        if ((($body['status'] ?? '') === 'success') || (pg_payment_iyzico_keys_raw($body['errorCode'] ?? '') === array())) {
+            break;
+        }
+    }
+
+    $refusal = pg_payment_iyzico_refusal((string) ($body['status'] ?? ''), (string) ($body['errorCode'] ?? ''), (string) ($body['errorMessage'] ?? ''));
+
+    if ($refusal !== null) {
+        // Only asked: never unclear.
+        unset($refusal['unclear']);
+
+        return $refusal;
+    }
+
+    $data = (isset($body['data']) && is_array($body['data'])) ? $body['data'] : $body;
+    $user_key = (string) ($data['cardUserKey'] ?? '');
+    $elsewhere = (array) ($subscription['cards_elsewhere'] ?? array());
+    $known = in_array('', $elsewhere, true);
+    $cards = array();
+
+    foreach ($elsewhere as $other) {
+        $known = $known || ((string) strstr((string) $other, '|', true) === $user_key);
+    }
+
+    foreach ((array) ($data['cardDetails'] ?? array()) as $detail) {
+        $card_ref = pg_payment_iyzico_card_ref($user_key, is_array($detail) ? ($detail['cardToken'] ?? '') : '');
+
+        if (($card_ref !== '') && !in_array($card_ref, $elsewhere, true)) {
+            $cards[] = array('card_ref' => $card_ref, 'card_last4' => (string) ($detail['lastFourDigits'] ?? ''));
+        }
+    }
+
+    $external_id = (string) ($data['externalId'] ?? '');
+
+    // In a wallet made by this page every card was entered for this
+    // subscription. In one another subscription is charged from, a card that is
+    // one of several is not guessed.
+    if (!$cards || ($known && (count($cards) > 1))
+        || (($external_id !== '') && ($external_id !== 'subscription-' . (int) ($subscription['id'] ?? 0)))) {
+        return array('success' => true, 'status' => 'none');
+    }
+
+    return array('success' => true, 'status' => 'saved') + end($cards);
 }
 
 /**

@@ -44,6 +44,11 @@
  * dragged onto the field puts its tag there the same way
  * (workspace_ref_drag.js, PGWsRefDrag.intoTalk()).
  *
+ * window.pgAssistantPanel.guide(guide, from) opens it with what the talk
+ * says first and examples that fill its field ({text, examples}): New flow's
+ * card on the Flows screen (workspace_flow.js). aside() shuts it where it
+ * lies over the page or covers it, unless its field holds words.
+ *
  * Opening puts the focus in the field, closing gives it back to the
  * button. Escape shuts the column only where it lies over the page or
  * covers it (below 1200 px), never where it is docked. Where it covers the
@@ -170,6 +175,8 @@
         // A record's tag waiting for the field: put there once the talk is
         // drawn (ask()).
         var tagWanted = null;
+        // The guide the talk is to open with, until it is drawn.
+        var guideWanted = null;
         // The assistant chosen in the picker; the server keeps it too.
         var chosen = "";
         // The assistant whose talk is drawn.
@@ -820,6 +827,10 @@
                     talk.focus();
                 }
                 focusWanted = false;
+                if (talk && guideWanted) {
+                    talk.guide(guideWanted);
+                }
+                guideWanted = null;
                 if (talk && tagWanted) {
                     putTag();
                 }
@@ -960,6 +971,24 @@
                 if (state === "drawn" && talk) {
                     putTag();
                 }
+            },
+            guide: function (guide, from) {
+                guideWanted = guide || null;
+                window.pgAssistantPanel.open(from, false);
+                if (state === "drawn" && talk && guideWanted) {
+                    talk.guide(guideWanted);
+                    guideWanted = null;
+                }
+            },
+            aside: function () {
+                var field = column.querySelector(".pg-assistant-field");
+
+                if (!isOpen() || host() || !covering || !covering.matches || (field && field.value.trim())) {
+                    return false;
+                }
+                shut();
+
+                return true;
             }
         };
 

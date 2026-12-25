@@ -10,11 +10,12 @@ module: office
 
 ## How are the character set and the separator guessed?
 - A UTF-16 byte order mark (Excel's and other programs' "Unicode" export, tabs between the cells): converted to UTF-8 first (`pg_csv_utf16_mark_encoding()`), whichever set is chosen above the sheet; the answer's `csv` says utf-8. Before, it was read as Windows-1254: one cell a line with a NUL after each letter.
-- Character set (`pg_office_csv_encoding()`): a UTF-8 byte order mark, or bytes that are all valid UTF-8, read as UTF-8; anything else as Windows-1254, which Excel and older programs on a Turkish Windows save in, converted by the code page's table (`pg_mail_single_byte_to_utf8()`). The mark is never shown; a byte that is not UTF-8, read as UTF-8, shows as U+FFFD.
+- Character set (`pg_office_csv_encoding()`): a UTF-8 byte order mark, or bytes that are all valid UTF-8, read as UTF-8; anything else in the code page of the site's own language (`core/text-file-code-pages.md`). The mark is never shown; a byte that is not UTF-8, read as UTF-8, shows as U+FFFD.
 - Separator (`pg_office_csv_delimiter()`): of comma, semicolon and tab, the one that splits the first 20 records (of the first 64 KB) into the same number of cells, two or more, most often; then the one giving more cells; then the name's own, tab for .tsv and comma otherwise, which is also the answer for one column. A separator inside quotes is not counted, so Turkish Excel's semicolon file with decimal commas reads as semicolon.
 
 ## What does the choice above the sheet do?
-- Two segmented controls, Separator (Comma, Semicolon, Tab) and Character set (UTF-8, Windows-1254 (Turkish)), pressed on what the sheet was read with (the answer's `csv`). A press asks the same door again with `delimiter` (comma, semicolon, tab) and `encoding` (utf-8, windows-1254), read by `pg_office_csv_choice()`; a value not offered is guessed. Nothing is stored: the next opening guesses again.
+- Two segmented controls, Separator (Comma, Semicolon, Tab) and Character set (UTF-8 and the set the file was guessed to be in, for a UTF-8 file the page of the site's own language: `pg_office_csv_other_set()`, sent as `csv_other`), pressed on what the sheet was read with (the answer's `csv`).
+- A press asks the same door again with `delimiter` (comma, semicolon, tab) and `encoding` (utf-8 or `csv_other`'s), read by `pg_office_csv_choice()`; a value not offered is guessed. Nothing is stored: the next opening guesses again.
 - The window gives `pgOfficeView.render()` an `options.reread(choice, done)`; without it no choice is drawn. The File Manager's side panel gives none: its 280 px box held only the choice, the tab and the find bar, no row (PR #15028); Quick Look and the file window offer it. A refusal is shown under the choice and the sheet stays.
 
 ## How are the cells read, and how much?

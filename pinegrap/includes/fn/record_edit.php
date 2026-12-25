@@ -383,6 +383,10 @@ function pg_rec_edit_fields($record)
     foreach ($fields as $id => $field) {
         $fields[$id]['value'] = pg_rec_edit_stored($field['control'], $rows[$id] ?? array(), $field['separator']);
 
+        if (($field['control'] === 'reference') && ($field['reference_page_id'] > 0)) {
+            $fields[$id]['options'] = pg_reference_visitor_options($field['reference_page_id'], array_column($rows[$id] ?? array(), 'data'));
+        }
+
         if ($field['control'] === 'rich') {
             $fields[$id]['value'] = pg_rec_edit_rich_out($fields[$id]['value'], PATH);
         }
@@ -401,8 +405,9 @@ function pg_rec_edit_fields($record)
 /**
  * The fields of choices with their options, as value => label in the
  * form's order: a choice or check box field its option rows, a reference
- * field the records of the collection it points into
- * (pg_coll_reference_options()). A choice or check box field with no
+ * field the records of the collection it points into that the site shows
+ * (pg_reference_visitor_options(); pg_rec_edit_fields() adds the stored
+ * ones). A choice or check box field with no
  * option rows (a lone box) has nothing to choose and is left out.
  *
  * @param int   $page_id  the form's page
@@ -433,7 +438,7 @@ function pg_rec_edit_with_options($page_id, $fields)
 
     foreach ($fields as $id => $field) {
         if ($field['control'] === 'reference') {
-            $fields[$id]['options'] = ($field['reference_page_id'] > 0) ? pg_coll_reference_options($field['reference_page_id']) : array();
+            $fields[$id]['options'] = ($field['reference_page_id'] > 0) ? pg_reference_visitor_options($field['reference_page_id']) : array();
         } elseif (in_array($field['control'], array('choice', 'check'), true) && !$field['options']) {
             unset($fields[$id]);
         }
@@ -725,6 +730,11 @@ function pg_rec_edit_check($record, $fields, $write)
         }
 
         pg_submitted_form_check_field($liveform, $field, $record['page_id'], $pretty_urls, (string) $record['id']);
+
+        // A reference takes what the read offered.
+        if (($field['control'] === 'reference') && ($field['reference_page_id'] > 0) && !$liveform->check_field_error($id)) {
+            pg_coll_check_field($liveform, $field, array((int) $id => array('kind' => 'reference', 'reference_page_id' => (int) $field['reference_page_id'], 'options' => $field['options'])));
+        }
 
         if (in_array($field['control'], array('choice', 'check'), true) && !$liveform->check_field_error($id)) {
             $error = pg_rec_edit_option_refusal($field, $value);

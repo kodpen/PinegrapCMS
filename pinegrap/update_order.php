@@ -404,13 +404,13 @@ function update_order($request, $locked = false) {
     // the save.
     foreach ($order['recipients'] as $shipped_recipient) {
 
-        if (empty($shipped_recipient['new_tracking_number'])) {
+        $flows_only = pg_order_ship_flows_only($shipped_recipient, $mails_customer);
+
+        if (empty($shipped_recipient['new_tracking_number']) && !$flows_only) {
             continue;
         }
 
-        require_once(dirname(__FILE__) . '/includes/api/outbound/webhooks.php');
-
-        pg_announce('order.shipped', array(
+        $shipped_payload = array(
             'id'               => (int) $order['id'],
             'order_number'     => $order['order_number'],
             'ship_to_id'       => (int) $shipped_recipient['id'],
@@ -419,7 +419,19 @@ function update_order($request, $locked = false) {
                 : array(),
             'ship_date'        => pg_shipment_event_ship_date($shipped_recipient['ship_date'] ?? null),
             'parcels'          => pg_shipment_api_parcels((int) $shipped_recipient['id']),
-        ) + pg_shipment_event_values(pg_shipment_mail_fields(array((int) $shipped_recipient['id']))), array('listeners' => false));
+        ) + pg_shipment_event_values(pg_shipment_mail_fields(array((int) $shipped_recipient['id'])));
+
+        // Marked shipped without a new number: told to the flows whose start
+        // box asks for it, as the shipping e-mail goes then too. No webhook,
+        // text or WhatsApp message, which say a number was recorded.
+        if ($flows_only) {
+            pg_event_record('order.shipped', $shipped_payload + array('untracked' => 1));
+            continue;
+        }
+
+        require_once(dirname(__FILE__) . '/includes/api/outbound/webhooks.php');
+
+        pg_announce('order.shipped', $shipped_payload, array('listeners' => false));
 
         // The customer's text and WhatsApp messages, held back like the
         // e-mail when the caller says the customer is not to be told.

@@ -1485,7 +1485,7 @@ function pg_a11y_report_html($summary, $rows, $pages, $last_run, $site, $checked
 
     // A comment or text before the charset meta makes dompdf read the page
     // as Latin-1 (core/dompdf-embedding.md).
-    $html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' . h(lang('Accessibility report')) . '</title><style>'
+    $html = '<!DOCTYPE html><html' . pg_pdf_rtl_mirror_attr(lang(array('info' => ''))) . '><head><meta charset="utf-8"><title>' . h(lang('Accessibility report')) . '</title><style>'
         . 'body{font-family:"DejaVu Sans",sans-serif;font-size:9pt;color:#212529}h1{font-size:15pt;margin:0 0 4pt}h2{font-size:11pt;margin:14pt 0 4pt}'
         // A fixed layout with breaking words keeps a long page name or image
         // address inside its column: an automatic one widened the findings

@@ -20,6 +20,7 @@ include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/iys/client.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_send.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_pick.php');
 
 // The window is drawn once and its script sends the next batches through the
 // JSON mode (?format=json), which answers {sent, total, done, error}. A JSON
@@ -156,6 +157,14 @@ $claim_token = null;
 
 if ($retry_ready && !$already_complete) {
     db(pg_email_campaign_stale_claim_query($id));
+
+    // The first batch of a campaign to a group filled by rules picks who
+    // meets the rules now, as the job does.
+    $pick_refusal = pg_email_campaign_pick_refusal(pg_email_campaign_pick_at_send($id, $_SESSION['sessionusername']));
+
+    if ($pick_refusal !== '') {
+        output_error_in_popup(h($pick_refusal));
+    }
 }
 
 // get next 10 e-mail recipients to send e-mail campaign to
@@ -712,6 +721,12 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
     $next_attempt_text = ($delivery_problem['next_attempt_at'] > time()) ? pg_short_time_text($delivery_problem['next_attempt_at'], 'time') : '';
 
     $summary = pg_email_campaign_send_summary($number_of_email_recipients, $number_of_delivered_email_recipients, $number_of_failed_email_recipients, $number_of_waiting_email_recipients, $number_of_suppressed_email_recipients, email_campaign_job_enabled(), $next_attempt_text);
+
+    // Nobody left has another reason than an opt-out when rules pick them.
+    if (((int) $number_of_email_recipients === 0) && (pg_email_campaign_pick_time($id) === 'sent')) {
+        $summary['message'] = pg_email_campaign_nobody_text('complete', 0);
+    }
+
     $problem_line = $summary['all_sent'] ? '' : pg_email_campaign_problem_line($delivery_problem['error'], $delivery_problem['count']);
 
     // Site Settings › E-mail sending is where a refused delivery is usually

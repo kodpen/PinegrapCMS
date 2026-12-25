@@ -665,6 +665,37 @@ function pg_pick_recipients($ship_to_ids)
 }
 
 /**
+ * A wave's addresses by the ship-by day of now. The day is kept when the wave
+ * is made; staff may move an address's ship date after that, and Pack and a
+ * new wave already read the new one. A closed wave and an address that left
+ * tell the day they had. Pure.
+ *
+ * @param array $rows ship_to_id, order_id, ship_by, removed_at, wave_status
+ * @param array $days ship_to_id => pg_pick_waiting_addresses()'s ship_by
+ * @return array the rows, by day; no day after the others, those that left last
+ */
+function pg_pick_wave_days_now(array $rows, array $days)
+{
+    foreach ($rows as $i => $row) {
+        $id = (int) $row['ship_to_id'];
+
+        if (isset($days[$id]) && ((int) $row['removed_at'] === 0) && ((int) $row['wave_status'] !== PG_WAVE_CLOSED)) {
+            $rows[$i]['ship_by'] = (int) $days[$id];
+        }
+    }
+
+    $place = function ($row) {
+        return array((int) $row['removed_at'] > 0, (int) $row['ship_by'] === 0, (int) $row['ship_by'], (int) $row['order_id'], (int) $row['ship_to_id']);
+    };
+
+    usort($rows, function ($a, $b) use ($place) {
+        return $place($a) <=> $place($b);
+    });
+
+    return $rows;
+}
+
+/**
  * A wave's addresses for its Addresses view: ship-by day first, those that
  * left the wave last.
  *
@@ -693,8 +724,16 @@ function pg_pick_wave_addresses($wave_id)
         LEFT JOIN orders ON orders.id = wave_row.order_id
         LEFT JOIN order_packs ON order_packs.ship_to_id = wave_row.ship_to_id
         LEFT JOIN ship_tos ON ship_tos.id = wave_row.ship_to_id
-        WHERE wave_row.wave_id = '" . (int) $wave_id . "'
-        ORDER BY (wave_row.removed_at > 0), (wave_row.ship_by = 0), wave_row.ship_by, wave_row.order_id, wave_row.ship_to_id");
+        WHERE wave_row.wave_id = '" . (int) $wave_id . "'");
+    $open = array();
+
+    foreach ($rows as $row) {
+        if (((int) $row['removed_at'] === 0) && ((int) $row['wave_status'] !== PG_WAVE_CLOSED)) {
+            $open[] = (int) $row['ship_to_id'];
+        }
+    }
+
+    $rows = pg_pick_wave_days_now($rows, $open ? array_column(pg_pick_waiting_addresses($open), 'ship_by', 'ship_to_id') : array());
     $units = pg_pack_addresses_units(array_column($rows, 'ship_to_id'));
 
     foreach ($rows as $i => $row) {

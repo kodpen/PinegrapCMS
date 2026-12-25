@@ -383,8 +383,8 @@ function erp_event_purchase_order($order_id, $event)
 }
 
 /**
- * Announce a stock count that was applied: the store's stock of every product
- * on it was set to what was counted.
+ * Announce a stock count that was applied: the store's stock of the products
+ * on it was set to what was counted, moved as erp_stock_count_target() says.
  *
  * @param int $count_id
  * @param int $changed  How many products' stock it changed

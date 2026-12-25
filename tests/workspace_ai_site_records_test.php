@@ -30,7 +30,7 @@ function workspace_ai_site_records_source($file, $function)
 
 function workspace_ai_site_records_all_ready()
 {
-	return array('comment' => true, 'campaign' => true, 'return' => true, 'subscription' => true);
+	return array('comment' => true, 'campaign' => true, 'return' => true, 'subscription' => true, 'subscription_address' => true);
 }
 
 // Each kind under the scope of its API routes.
@@ -43,7 +43,7 @@ function test_workspace_ai_site_records_scopes()
 	// event locations from ai_campaign_kinds.php, ads, auto dialogs, regions and
 	// designs from ai_design_kinds.php, gift cards, commissions
 	// and cart quotes from ai_store_kinds.php.
-	pg_assert_same(array('comment', 'campaign', 'return', 'subscription', 'menu_item', 'short_link', 'folder', 'calendar', 'booking', 'contact_group', 'event_location',
+	pg_assert_same(array('comment', 'campaign', 'return', 'subscription', 'subscription_address', 'menu_item', 'short_link', 'folder', 'calendar', 'booking', 'contact_group', 'event_location',
 		'ad', 'ad_region', 'auto_dialog', 'common_region', 'design', 'gift_card', 'commission', 'cart_quote', 'product_attribute',
 		'shipping_method', 'shipping_zone', 'tax_zone', 'country', 'state', 'arrival_date', 'ship_date_adjustment', 'verified_address', 'referral_source', 'currency'), array_keys($info));
 	pg_assert_same('contact_groups:read', $info['contact_group']['scope']);
@@ -55,6 +55,7 @@ function test_workspace_ai_site_records_scopes()
 	pg_assert_same('campaigns:read', $info['campaign']['scope']);
 	pg_assert_same('orders:read', $info['return']['scope']);
 	pg_assert_same('customers:read', $info['subscription']['scope']);
+	pg_assert_same('customers:addresses', $info['subscription_address']['scope'], 'a customer\'s address book has a permission of its own');
 
 	$staff = array('role' => 2, 'emails' => true, 'ecommerce' => true, 'contacts' => true);
 	$all = array('comments:read', 'campaigns:read', 'orders:read', 'customers:read');
@@ -63,6 +64,9 @@ function test_workspace_ai_site_records_scopes()
 	pg_assert_same(array('comment', 'campaign', 'return', 'subscription'), array_keys(ws_record_site_kinds_of($row, $all, $staff, workspace_ai_site_records_all_ready())));
 	pg_assert_same(array('campaign', 'return', 'subscription'), array_keys(ws_record_site_kinds_of($row, array('campaigns:read', 'orders:read', 'customers:read'), $staff, workspace_ai_site_records_all_ready())), 'the key lacks comments:read');
 	pg_assert_same(array(), ws_record_site_kinds_of($row, array('workspace:read'), $staff, workspace_ai_site_records_all_ready()));
+
+	pg_assert_same(array('subscription_address'), array_keys(ws_record_site_kinds_of($row, array('customers:addresses'), $staff, workspace_ai_site_records_all_ready())), 'offered only with it');
+	pg_assert_same(array(), ws_record_site_kinds_of($row, array('customers:addresses'), array('ecommerce' => false) + $staff, workspace_ai_site_records_all_ready()), 'and to who opens the Subscriptions screen');
 
 	$ready = workspace_ai_site_records_all_ready();
 	$ready['return'] = false;

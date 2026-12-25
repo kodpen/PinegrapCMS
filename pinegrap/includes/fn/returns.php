@@ -791,6 +791,54 @@ function pg_return_returnable($quantity, $held, $gift_card = false)
 }
 
 /**
+ * The quantities a customer typed into the boxes of the return form: a whole
+ * number, or one grouped the site's way ("1.250" where thousands take a
+ * point), becomes that number; an empty box and anything else ("1,5") stays
+ * as it was typed for pg_return_check_lines() to judge. The API does not pass
+ * here: its figures follow no site's separators.
+ *
+ * @param mixed      $posted     order item id => text
+ * @param array|null $separators pg_number_separators() (null: the site's)
+ * @return mixed
+ */
+function pg_return_posted_quantities($posted, $separators = null)
+{
+    if (!is_array($posted)) {
+        return $posted;
+    }
+
+    foreach ($posted as $id => $typed) {
+        if (is_string($typed)) {
+            $count = pg_cart_posted_quantity($typed, $separators);
+            $posted[$id] = ($count !== null) ? $count : trim($typed);
+        }
+    }
+
+    return $posted;
+}
+
+/**
+ * What a quantity box of the return form shows, and whether it is marked: a
+ * refused request brings back what was typed, and the boxes that hold no
+ * whole number or more than may go back are the ones to fix.
+ *
+ * @param string|null $typed pg_return_form_sent()'s quantity, null when the
+ *                           request named nothing for the line
+ * @param int         $left  what may still go back
+ * @return array value, invalid
+ */
+function pg_return_quantity_box($typed, $left)
+{
+    if (($typed === null) || ($typed === '')) {
+        return array('value' => '0', 'invalid' => false);
+    }
+
+    $count = pg_cart_posted_quantity($typed);
+
+    return array('value' => $typed, 'invalid' => ($count === null) || ($count > $left));
+}
+
+/**
  * The lines a request names, checked against the lines of the delivery.
  *
  * A line is named by its order_items id with a whole, non-negative quantity;
@@ -815,6 +863,10 @@ function pg_return_check_lines($requested, $lines)
 
     foreach ($requested as $id => $quantity) {
 
+        $not_whole = isset($lines[(int) $id]['name'])
+            ? lang(array('string' => '{var:1}: enter the number of items to return as a whole number.', 'vars' => array((string) $lines[(int) $id]['name'])))
+            : lang('Enter the number of items to return as a whole number.');
+
         if (is_int($quantity)) {
             $count = $quantity;
         } elseif (is_string($quantity) && (preg_match('/^\s*\d{1,9}\s*$/', $quantity) === 1)) {
@@ -824,11 +876,11 @@ function pg_return_check_lines($requested, $lines)
             // for on that line, like 0.
             $count = 0;
         } else {
-            return $refuse(lang('Enter the number of items to return as a whole number.'));
+            return $refuse($not_whole);
         }
 
         if ($count < 0) {
-            return $refuse(lang('Enter the number of items to return as a whole number.'));
+            return $refuse($not_whole);
         }
 
         if ($count === 0) {
@@ -2035,7 +2087,8 @@ function pg_return_present($return, $enabled, $format_date)
     $lines = array();
 
     foreach ((array) (isset($return['items']) ? $return['items'] : array()) as $item) {
-        $lines[] = array('name' => (string) $item['name'], 'quantity' => (int) $item['quantity']);
+        // Translated here: the page prints it in one text with its quantity.
+        $lines[] = array('name' => (string) pg_tr_data_text((string) $item['name']), 'quantity' => (int) $item['quantity']);
     }
 
     $requested = $day($return['requested_at']);
@@ -2164,7 +2217,7 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
 
         foreach ($lines as $line) {
             $left += $line['returnable'];
-            $shown[] = array('id' => $line['id'], 'name' => $line['name'], 'quantity' => $line['quantity'], 'returnable' => $line['returnable'], 'gift_card' => !empty($line['gift_card']));
+            $shown[] = array('id' => $line['id'], 'name' => (string) pg_tr_data_text((string) $line['name']), 'quantity' => $line['quantity'], 'returnable' => $line['returnable'], 'gift_card' => !empty($line['gift_card']));
         }
 
         if ($left > 0) {
@@ -2190,8 +2243,8 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
  * @param mixed $stored   the kept value
  * @param int   $order_id the order the page shows; another order's values
  *                        are ignored
- * @return array ship_to_id, qty (order item id => quantity, whole numbers,
- *               else '0'), reason (a code of pg_return_reasons() or ''), note
+ * @return array ship_to_id, qty (order item id => what was typed, at most 20
+ *               characters; '0' for an empty box), reason (a code of pg_return_reasons() or ''), note
  *               (at most PG_RETURN_NOTE_MAX characters); array() when nothing
  *               was kept for this order
  */
@@ -2203,7 +2256,7 @@ function pg_return_form_sent($stored, $order_id)
     foreach ((isset($stored['qty']) && is_array($stored['qty'])) ? $stored['qty'] : array() as $item => $n) {
         if ((int)$item <= 0 || (string)(int)$item !== (string)$item) continue;
         $n = is_scalar($n) ? trim((string)$n) : '';
-        $qty[(int)$item] = (strlen($n) <= 6 && ctype_digit($n)) ? (string)(int)$n : '0';
+        $qty[(int)$item] = ($n !== '') ? mb_substr($n, 0, 20, 'UTF-8') : '0';
     }
     $reason = (isset($stored['reason']) && is_string($stored['reason'])) ? $stored['reason'] : '';
     $note = (isset($stored['note']) && is_string($stored['note'])) ? $stored['note'] : '';
@@ -2224,7 +2277,10 @@ function pg_return_form_sent($stored, $order_id)
  * @param array $form       action (the endpoint), send_to (back to this
  *                          page), token (the CSRF field), order_id, sent
  *                          (optional, pg_return_form_sent(): the delivery a
- *                          refused request named gets its values back)
+ *                          refused request named gets its values back),
+ *                          classic (optional: a site's own theme need not
+ *                          know is-invalid, so a marked box takes the red
+ *                          border liveform draws on the classic pages)
  * @return string HTML, or '' when there is nothing to ask for
  */
 function pg_return_form_html($deliveries, $form)
@@ -2257,8 +2313,9 @@ function pg_return_form_html($deliveries, $form)
 
             if ($left > 0) {
                 $any = true;
-                $cell = '<input type="number" class="form-control form-control-sm text-end" id="pg-ov-return-qty-' . $id . '"'
-                    . ' name="qty[' . $id . ']" min="0" max="' . $left . '" step="1" value="' . h(($mine && isset($sent['qty'][$id])) ? (string) $sent['qty'][$id] : '0') . '" inputmode="numeric"'
+                $box = pg_return_quantity_box(($mine && isset($sent['qty'][$id])) ? (string) $sent['qty'][$id] : null, $left);
+                $cell = '<input type="text" inputmode="numeric" autocomplete="off" class="form-control form-control-sm text-end' . ($box['invalid'] ? ' is-invalid' : '') . '" id="pg-ov-return-qty-' . $id . '"'
+                    . ' name="qty[' . $id . ']" value="' . h($box['value']) . '"' . ($box['invalid'] ? ' aria-invalid="true"' . (!empty($form['classic']) ? ' style="border: red 1px solid"' : '') : '')
                     . ' aria-label="' . h(lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string) $line['name'])))) . '">';
             } elseif (!empty($line['gift_card'])) {
                 // Never returnable (pg_return_returnable()), not in a return.
@@ -2673,7 +2730,7 @@ function pg_return_classic_view_html($view, $form)
 
     $deliveries = ($enabled && !empty($view['can_request']) && isset($view['deliveries'])) ? $view['deliveries'] : array();
 
-    return pg_return_classic_block_html(pg_returns_list_html($returns, $form), pg_return_form_html($deliveries, $form));
+    return pg_return_classic_block_html(pg_returns_list_html($returns, $form), pg_return_form_html($deliveries, array('classic' => true) + $form));
 }
 
 /**
@@ -4047,13 +4104,15 @@ function pg_return_staff_deliveries($lines, $states, $today)
  * line has its own box, qty_<order item id>: liveform refills a flat name
  * after a refusal, never qty[<id>]. Only the delivery's own lines are read; a
  * box that is missing or not one value counts as empty, which
- * pg_return_check_lines() takes as 0.
+ * pg_return_check_lines() takes as 0. A figure grouped the site's way is one
+ * number (pg_cart_posted_quantity()); "1,5" stays as typed and is refused.
  *
- * @param array $lines  pg_return_order_lines() of the delivery
- * @param array $posted the posted fields
- * @return array order item id => quantity as posted (text)
+ * @param array      $lines      pg_return_order_lines() of the delivery
+ * @param array      $posted     the posted fields
+ * @param array|null $separators pg_number_separators() (null: the site's)
+ * @return array order item id => quantity (text)
  */
-function pg_return_staff_quantities($lines, $posted)
+function pg_return_staff_quantities($lines, $posted, $separators = null)
 {
     $quantities = array();
     $posted = is_array($posted) ? $posted : array();
@@ -4061,10 +4120,35 @@ function pg_return_staff_quantities($lines, $posted)
     foreach ((array) $lines as $line) {
         $id = (int) $line['id'];
         $value = isset($posted['qty_' . $id]) ? $posted['qty_' . $id] : null;
-        $quantities[$id] = is_scalar($value) ? (string) $value : '';
+        $value = is_scalar($value) ? trim((string) $value) : '';
+        $count = pg_cart_posted_quantity($value, $separators);
+        $quantities[$id] = ($count !== null) ? (string) $count : $value;
     }
 
     return $quantities;
+}
+
+/**
+ * The boxes of the staff form that hold no whole number, each with the
+ * sentence that names its product. Pure.
+ *
+ * @param array $lines      pg_return_order_lines() of the delivery
+ * @param array $quantities pg_return_staff_quantities()
+ * @return array field (qty_<order item id>) => text, not yet escaped
+ */
+function pg_return_staff_quantity_errors($lines, $quantities)
+{
+    $errors = array();
+
+    foreach ((array) $lines as $line) {
+        $typed = (string) ($quantities[(int) $line['id']] ?? '');
+
+        if (($typed !== '') && !ctype_digit($typed)) {
+            $errors['qty_' . (int) $line['id']] = lang(array('string' => '{var:1}: enter the number of items to return as a whole number.', 'vars' => array((string) $line['name'])));
+        }
+    }
+
+    return $errors;
 }
 
 /**
@@ -4325,6 +4409,10 @@ function pg_return_amount_cents($value)
  * goods in proportion to their price, as the ERP brings it back
  * (erp_return_credit_quantities()).
  *
+ * The pieces that go back take the difference between what all pieces given
+ * back so far come to with them and without them, so the refunds of an order
+ * add up to what its goods cost however the pieces are split.
+ *
  * An order in a currency without decimals ($step 100) is given back in whole
  * units: pg_return_refund_estimate_whole().
  *
@@ -4334,26 +4422,31 @@ function pg_return_amount_cents($value)
  * @param array    $quantities order item id => how many go back
  * @param int      $discount   orders.discount
  * @param int      $step       pg_order_money_step() of the order
- * @param int|null $order_tax  orders.tax
+ * @param int|null $order_tax  orders.tax; null when it is not known
  * @param array    $earlier    order item id => how many earlier refunds gave back
  * @return int minor units, never below zero
  */
 function pg_return_refund_estimate($lines, $quantities, $discount, $step = 1, $order_tax = null, $earlier = array())
 {
     $lines = is_array($lines) ? $lines : array();
+    $quantities = (array) $quantities;
+    $earlier = (array) $earlier;
     $discount = max(0, (int) $discount);
 
     if ((int) $step > 1) {
         $step = pg_money_step_kept($step, array_merge(array($discount, (int) $order_tax), array_column($lines, 'price'), array_column($lines, 'tax_total')));
 
         if ($step > 1) {
-            return pg_return_refund_estimate_whole($lines, (array) $quantities, $discount, $step, $order_tax, (array) $earlier);
+            return pg_return_refund_estimate_whole($lines, $quantities, $discount, $step, $order_tax, $earlier);
         }
     }
 
     $subtotal = 0;
+    $charged = (int) $order_tax - $discount;
 
     foreach ($lines as $line) {
+        $charged += (int) $line['price'] * max(1, (int) $line['quantity']);
+
         if (empty($line['donation'])) {
             $subtotal += (int) $line['price'] * max(0, (int) $line['quantity']);
         }
@@ -4377,43 +4470,60 @@ function pg_return_refund_estimate($lines, $quantities, $discount, $step = 1, $o
         return $base - $share + $tax;
     };
 
-    $amount = 0;
-    $chosen = array();
+    // What the pieces given back so far come to, $counts of each line.
+    $upto = function ($counts) use ($lines, $worth, $charged, $order_tax) {
+        $amount = 0;
+        $goods = 0;
+        $back = 0;
+        $whole = true;
 
-    foreach ((array) $quantities as $id => $count) {
-        if (!isset($lines[$id])) {
-            continue;
-        }
-
-        $count = min(max(0, (int) $count), max(1, (int) $lines[$id]['quantity']));
-
-        if ($count > 0) {
-            $chosen[$id] = $count;
-            $amount += $worth($lines[$id], $count);
-        }
-    }
-
-    $goods = 0;
-    $back = 0;
-
-    foreach ($lines as $id => $line) {
-        if ((int) $line['price'] > 0) {
-            $goods += (int) $line['price'] * max(0, (int) $line['quantity']);
-            $back += isset($chosen[$id]) ? (int) $line['price'] * $chosen[$id] : 0;
-        }
-    }
-
-    if (($back > 0) && ($goods > 0)) {
         foreach ($lines as $id => $line) {
-            if (((int) $line['price'] < 0) && !isset($chosen[$id])) {
-                $amount += (int) round($worth($line, max(1, (int) $line['quantity'])) * $back / $goods);
+            if ($counts[$id] > 0) {
+                $amount += $worth($line, $counts[$id]);
+            }
+
+            if ((int) $line['price'] > 0) {
+                $goods += (int) $line['price'] * max(0, (int) $line['quantity']);
+                $back += (int) $line['price'] * $counts[$id];
+            }
+
+            // A line below zero left out comes back with the goods.
+            if (($counts[$id] < max(1, (int) $line['quantity'])) && (((int) $line['price'] >= 0) || ($counts[$id] > 0))) {
+                $whole = false;
             }
         }
+
+        if (($back > 0) && ($goods > 0)) {
+            foreach ($lines as $id => $line) {
+                if (((int) $line['price'] < 0) && ($counts[$id] === 0)) {
+                    $amount += (int) round($worth($line, max(1, (int) $line['quantity'])) * $back / $goods);
+                }
+            }
+        }
+
+        // Everything back is what the order charged for it: each line rounds
+        // its share of the discount and of the tax, the order rounded once.
+        if ($whole && ($order_tax !== null) && (abs($charged - $amount) <= count($lines))) {
+            $amount = $charged;
+        }
+
+        // A return of credit lines alone gives nothing back, never a refund
+        // below zero.
+        return max(0, $amount);
+    };
+
+    $before = array();
+    $after = array();
+
+    foreach ($lines as $id => $line) {
+        $sold = max(1, (int) $line['quantity']);
+        $before[$id] = min($sold, max(0, (int) ($earlier[$id] ?? 0)));
+        $after[$id] = $before[$id] + min($sold - $before[$id], max(0, (int) ($quantities[$id] ?? 0)));
     }
 
-    // A return of credit lines alone gives nothing back, never a refund
-    // below zero.
-    return max(0, $amount);
+    // Pieces rounded each on its own would come to a cent or two more or
+    // less than the order charged once they are all back.
+    return max(0, $upto($after) - $upto($before));
 }
 
 /**
@@ -4493,13 +4603,20 @@ function pg_return_refund_estimate_whole($lines, $quantities, $discount, $step, 
 /**
  * What the other returns of an order whose refund was made gave back.
  *
- * @param int $order_id
- * @param int $return_id  the return left out
+ * @param int  $order_id
+ * @param int  $return_id  the return left out, 0 for none
+ * @param bool $paid       only the returns that paid money: one marked
+ *                         refunded with 0 was paid back on the order screen,
+ *                         which keeps its own note of the lines
  * @return array order item id => quantity
  */
-function pg_return_refunded_quantities($order_id, $return_id)
+function pg_return_refunded_quantities($order_id, $return_id, $paid = false)
 {
     $given = array();
+
+    if (!pg_returns_ready() || ($paid && !pg_schema_has('order_returns', 'refund_amount'))) {
+        return $given;
+    }
 
     foreach ((array) db_items(
         "SELECT order_return_items.order_item_id, SUM(order_return_items.quantity) AS quantity
@@ -4507,7 +4624,7 @@ function pg_return_refunded_quantities($order_id, $return_id)
         JOIN order_return_items ON order_return_items.return_id = order_returns.id
         WHERE (order_returns.order_id = '" . (int) $order_id . "')
             AND (order_returns.id != '" . (int) $return_id . "')
-            AND (order_returns.refunded_at > 0)
+            AND (order_returns.refunded_at > 0)" . ($paid ? " AND (order_returns.refund_amount > 0)" : "") . "
         GROUP BY order_return_items.order_item_id") as $row) {
         $given[(int) $row['order_item_id']] = (int) $row['quantity'];
     }
@@ -4789,7 +4906,7 @@ function pg_return_refund_plan($return)
     $lines = pg_order_discount_order_lines($lines, (int) $order['id']);
     $step = pg_order_money_step((int) $order['id']);
     $estimate = pg_return_refund_estimate($lines, $quantities, isset($order['discount']) ? (int) $order['discount'] : 0, $step,
-        (int) ($order['tax'] ?? 0), ($step > 1) ? pg_return_refunded_quantities((int) $order['id'], (int) $return['id']) : array());
+        (int) ($order['tax'] ?? 0), pg_return_refunded_quantities((int) $order['id'], (int) $return['id']));
     $erp = array('invoice_id' => 0, 'invoice_number' => '', 'quantities' => array());
 
     if (defined('ERP_ENABLED') && ERP_ENABLED) {
@@ -4810,7 +4927,7 @@ function pg_return_refund_plan($return)
         }
 
         if (!empty($chosen)) {
-            $built = erp_order_refund_amount($source, $chosen);
+            $built = erp_order_refund_rest($source, $chosen);
 
             if ($built['error'] === '') {
                 $estimate = (int) $built['amount'];
@@ -5120,7 +5237,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         return $fail(lang('The refund amount must be greater than 0.'), 'amount');
     }
 
-    $refusal = pg_order_refund_amount_refusal($plan['order'], $amount, array($plan['remaining'], $plan['gift_card_owed']));
+    $refusal = pg_return_refund_fraction_refusal($plan, $amount);
 
     if ($refusal !== '') {
         $release();

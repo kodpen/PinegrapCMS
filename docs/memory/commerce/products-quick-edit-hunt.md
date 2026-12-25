@@ -22,6 +22,5 @@ module: product_list
 ## What was left, and why?
 - A bundle's stock cell and a summed bundle's price cell still open as fields and are refused on save with a clear message: the list's read (`pg_product_list_select()`) carries no bundle columns, and drawing them as text is a screen change of its own.
 - A compare-at price below the price is saved, as on the product screen; no screen holds the two against each other.
-- Selection type Donation or Recurring Payment can be set on a bundle's component, as on the product screen; `pg_bundle_component_problem()` is read only when a bundle's contents are saved.
 
-Related: docs/memory/commerce/product-stock-edit-was.md, docs/memory/ui/list-table-quick-edit-values.md, docs/memory/commerce/catalog-edit-hunt.md
+Related: docs/memory/commerce/product-bundle-part-switched.md, docs/memory/commerce/product-stock-edit-was.md, docs/memory/ui/list-table-quick-edit-values.md, docs/memory/commerce/catalog-edit-hunt.md
