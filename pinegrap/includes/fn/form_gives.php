@@ -58,9 +58,11 @@ function pg_form_gives(array $form, array $sender, array $answers)
  */
 function pg_form_gives_later(array $form, array $sender, array $answers)
 {
-    $wait = pg_form_gives_waiting($form, $sender, $answers, pg_form_offer_open($form, (string) $sender['email']));
+    $wait = pg_form_gives_waiting($form, $sender, $answers,
+        pg_form_offer_open($form, (string) $sender['email']),
+        !empty($form['complete']) ? pg_volunteer_open_programme_ids($form['page_id']) : array());
     $contact_id = pg_form_contact_part(
-        array('contact_group_id' => 0, 'double_opt_in' => 0, 'membership' => 0) + $form,
+        array('contact_group_id' => 0, 'double_opt_in' => 0, 'membership' => 0, 'volunteer_programmes' => array()) + $form,
         array('contact_groups' => array()) + $sender,
         $answers);
 
@@ -81,9 +83,10 @@ function pg_form_gives_later(array $form, array $sender, array $answers)
  * @param array $sender
  * @param array $answers
  * @param bool  $offer   pg_form_offer_open()
+ * @param array $programmes pg_volunteer_open_programme_ids() of a completed form
  * @return array empty when nothing waits
  */
-function pg_form_gives_waiting(array $form, array $sender, array $answers, $offer)
+function pg_form_gives_waiting(array $form, array $sender, array $answers, $offer, array $programmes)
 {
     $member = ((int) $form['membership'] === 1) && ((int) $form['membership_days'] > 0) && !empty($sender['connect']);
     $folder = !empty($form['private']) ? (int) $form['private_folder_id'] : 0;
@@ -99,6 +102,7 @@ function pg_form_gives_waiting(array $form, array $sender, array $answers, $offe
         'offer'         => $offer ? (int) $form['offer_id'] : 0,
         'offer_days'    => $offer ? (int) $form['offer_days'] : 0,
         'offer_new'     => ($offer && ($form['offer_eligibility'] === 'new_contacts')) ? 1 : 0,
+        'volunteer'     => implode(',', array_map('intval', $programmes)),
     ));
 
     if (!$wait) {
@@ -250,7 +254,7 @@ function pg_form_gives_paid(array $record)
 function pg_form_gives_paid_form(array $wait, array $record)
 {
     $wait += array('member_days' => 0, 'member_page' => 0, 'group' => 0, 'double_opt_in' => 0, 'folder' => 0,
-        'folder_days' => 0, 'folder_page' => 0, 'offer' => 0, 'offer_days' => 0);
+        'folder_days' => 0, 'folder_page' => 0, 'offer' => 0, 'offer_days' => 0, 'volunteer' => '');
 
     return array(
         'page_id'                  => (int) $record['page_id'],
@@ -270,6 +274,7 @@ function pg_form_gives_paid_form(array $wait, array $record)
         'private_folder_id'        => (int) $wait['folder'],
         'private_days'             => (int) $wait['folder_days'],
         'private_start_page_id'    => (int) $wait['folder_page'],
+        'volunteer_programmes'     => array_filter(array_map('intval', explode(',', (string) $wait['volunteer']))),
     );
 }
 
@@ -480,7 +485,10 @@ function pg_form_give_private(array $form, $user_id)
  *                       membership, membership_days, membership_start_page_id
  *                       (0 for what this submission is not given);
  *                       after_payment (the contact was written at the send,
- *                       only what the form gives is added)
+ *                       only what the form gives is added);
+ *                       volunteer_programmes (the programmes that get the
+ *                       application, none while a fee is owed; without it
+ *                       those open now)
  * @param array $sender  user_id; contact_id (theirs, '' for none or for a
  *                       form filled in for somebody else); connect (false for
  *                       ?connect_to_contact=false); for_someone_else;
@@ -643,8 +651,8 @@ function pg_form_contact_part(array $form, array $sender, array $answers)
     
     // A completed entry on a volunteer programme's form becomes an
     // application of that contact (includes/fn/volunteer_programmes.php).
-    if ($contact_id && $complete && !$after_payment) {
-        pg_volunteer_application_record($page_id, $form_id, (int) $contact_id);
+    if ($contact_id && $complete) {
+        pg_volunteer_application_record($page_id, $form_id, (int) $contact_id, $form['volunteer_programmes'] ?? null);
     }
 
     // if there is a contact, then add contact to contact groups and connect contact to submitted form

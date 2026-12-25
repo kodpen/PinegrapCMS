@@ -645,8 +645,9 @@ function pg_form_finish_staff_keep($page_id, $form_id, array $record, $contact_i
 
     $settings['quiz_need'] = ((int) $settings['quiz'] === 1) ? (int) $settings['quiz_pass_percentage'] : 0;
 
+    // As at the sender's own finish (pg_form_finish_give()).
     if (!pg_cf_quiz_passed(pg_cf_quiz_rescore($form_id), $settings['quiz_need'])) {
-        return;
+        $settings = array('membership' => 0, 'contact_group_id' => 0, 'offer_id' => 0, 'private' => 0) + $settings;
     }
 
     $connect = (int) db_value(
@@ -662,7 +663,7 @@ function pg_form_finish_staff_keep($page_id, $form_id, array $record, $contact_i
         'connect'          => $connect,
         'for_someone_else' => ($contact_id > 0) && ($contact_id !== (int) $sender['user_contact']),
         'contact_groups'   => array(),
-    ), array('opt_in_asked' => true), pg_form_offer_open($form, (string) $sender['user_email'])));
+    ), array('opt_in_asked' => true), pg_form_offer_open($form, (string) $sender['user_email']), pg_volunteer_open_programme_ids($page_id)));
 }
 
 /**

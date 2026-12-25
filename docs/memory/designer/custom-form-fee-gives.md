@@ -12,7 +12,7 @@ module: form_gives, form_payments, form_finish
 
 ## Where does it wait?
 - In the record's own column `forms.gives_waiting` (TEXT, JSON; NULL while nothing waits), owner (2026-12-25). `pg_form_gives()` with `fee_owed` writes it; `pg_form_gives_keep()` is the one writer, `pg_form_gives_kept()` the one reader. No audit line carries it.
-- It holds setting ids, days and flags as they stood at the send (quiz rule and offer's eligibility decided then) and the time of keeping; no name, address or answer.
+- It holds setting ids, days and flags as they stood at the send (quiz rule, offer's eligibility and the open volunteer programmes decided then: one paused since still gets the application) and the time of keeping; no name, address or answer.
 - It is part of the record: in the personal data export, emptied on a record an erasure keeps, not shown by the API.
 - Settings changed after the send do not matter; a group, offer, folder or start page deleted since is left out.
 - A record with nothing in it gives nothing when paid: it was sent before the rule and gave at the send, or has nothing to give.

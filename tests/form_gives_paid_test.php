@@ -41,6 +41,7 @@ function _form_gives_load()
 		function pg_folder_private_access($folder_id, $user_id, $role) { return array("access" => $GLOBALS["_gives"]["access"]); }
 		function pg_consent_log_ready() { return true; }
 		function pg_log_lang($text) { return $text; }
+		function pg_volunteer_open_programme_ids($page_id) { return $GLOBALS["_gives"]["programmes"]; }
 		function log_activity($text) { $GLOBALS["_gives"]["log"][] = $text; }
 		function e($text) { return addslashes((string) $text); }
 		function pg_cf_quiz_address_known($email, $page_id, $need) { return $GLOBALS["_gives"]["known"]; }
@@ -85,7 +86,7 @@ function _form_gives_load()
 function _form_gives_state(array $state = array())
 {
 	_form_gives_load();
-	$GLOBALS['_gives'] = $state + array('writes' => true, 'known' => false, 'kept' => array(), 'folder' => 137, 'record' => null, 'access' => false, 'refused' => 0, 'other_codes' => 0,
+	$GLOBALS['_gives'] = $state + array('writes' => true, 'known' => false, 'kept' => array(), 'folder' => 137, 'record' => null, 'access' => false, 'refused' => 0, 'other_codes' => 0, 'programmes' => array(),
 		'users' => array(5 => 80, 9 => 90), 'contacts' => array(80, 90), 'codes' => array(), 'folders' => array(), 'parts' => array(), 'log' => array());
 }
 
@@ -208,8 +209,8 @@ function test_form_gives_double_opt_in_asks_after_the_payment()
 	pg_assert_same(array(7, 1), array($GLOBALS['_gives']['parts'][0]['form']['contact_group_id'], $GLOBALS['_gives']['parts'][0]['form']['double_opt_in']), 'the group still waits for the click');
 }
 
-// custom_form.php hands over a submission that did not pass its quiz with
-// nothing to give.
+// custom_form.php hands over a submission that did not pass its quiz without
+// membership, folder, group and offer.
 function test_form_gives_keeps_the_quiz_rule_of_the_send()
 {
 	_form_gives_state();
@@ -217,6 +218,90 @@ function test_form_gives_keeps_the_quiz_rule_of_the_send()
 	pg_assert_same(array(), array_filter($GLOBALS['_gives']['kept']));
 	_form_gives_pay();
 	pg_assert_same(array(array(), array(), array()), array($GLOBALS['_gives']['codes'], $GLOBALS['_gives']['folders'], $GLOBALS['_gives']['parts']));
+}
+
+// The volunteer application of a completed form waits with the rest, for the
+// programmes that were open at the send.
+function test_form_gives_the_volunteer_application_at_the_payment()
+{
+	_form_gives_state(array('programmes' => array(4, 9)));
+	_form_gives_send(true);
+	pg_assert_same(array(), $GLOBALS['_gives']['parts'][0]['form']['volunteer_programmes'], 'no application at the send');
+	$GLOBALS['_gives']['programmes'] = array();
+	_form_gives_pay();
+	pg_assert_same(array(4, 9), $GLOBALS['_gives']['parts'][0]['form']['volunteer_programmes'], 'paused since, and still given');
+	_form_gives_pay();
+	pg_assert_same(array(), $GLOBALS['_gives']['parts'], 'a second payment gives none');
+
+	$nothing = array('membership' => 0, 'private' => 0, 'contact_group_id' => 0, 'offer_id' => 0);
+
+	_form_gives_state(array('programmes' => array(4)));
+	_form_gives_send(true, $nothing, array('contact_groups' => array()));
+	_form_gives_pay();
+	pg_assert_same(array(4), $GLOBALS['_gives']['parts'][0]['form']['volunteer_programmes'], 'the application alone');
+
+	_form_gives_state(array('programmes' => array(4)));
+	_form_gives_send(true, array('complete' => false) + $nothing, array('contact_groups' => array()));
+	pg_assert_same(array(), array_filter($GLOBALS['_gives']['kept']), 'an incomplete form applies for nothing');
+
+	_form_gives_state(array('programmes' => array(4)));
+	_form_gives_send(false);
+	pg_assert_false(isset($GLOBALS['_gives']['parts'][0]['form']['volunteer_programmes']), 'without a fee those open now, at once');
+}
+
+// The product's own contact part and application, with a database that keeps
+// the programmes asked for.
+function test_form_gives_applies_to_the_programmes_it_was_handed()
+{
+	if (!function_exists('PgFormGivesPart\\pg_form_contact_part')) {
+		eval('namespace PgFormGivesPart;
+			const MEMBERSHIP_CONTACT_GROUP_ID = 0;
+			function pg_volunteer_ready() { return true; }
+			function pg_volunteer_programme_decode($row) { return $row; }
+			function pg_volunteer_application_values($answers, $fields) { return array("skills" => array(), "hours" => array()); }
+			function pg_application_entry_answers($rows) { return array(); }
+			function pg_volunteer_announce($event, $id) { }
+			function pg_lead_tie($kind, $contact_id, $id) { }
+			function pg_lead_became($kind, $contact_id, $id) { }
+			function pg_fs_ask_by_mail($held, $asked, $may) { return false; }
+			function pg_fs_global_opt_out($contact_id) { return false; }
+			function pg_fs_resubscribe($double, $group, $own, $in) { return false; }
+			function pg_fs_group_opt_in($contact_id, $group) { return null; }
+			function output_error($text) { throw new \\RuntimeException($text); }
+			function mysqli_insert_id($con) { return 1; }
+			class db { public static $con = null; }
+			function db_value($sql) { return 0; }
+			function db_q($sql, $params) {
+				if (strpos($sql, "INSERT INTO volunteers") !== false) { $GLOBALS["_gives_part"][] = array($params[0], $params[1], $params[2]); }
+				return true;
+			}
+			function db_items($sql) {
+				if (strpos($sql, "volunteer_programmes") === false) { return array(); }
+				$rows = array(4 => "paused", 9 => "open", 12 => "open");
+				$found = array();
+				foreach ($rows as $id => $state) {
+					$asked = preg_match("/id IN \\(([0-9, ]+)\\)/", $sql, $in) ? in_array((string) $id, explode(", ", $in[1]), true) : ((strpos($sql, "state = \'open\'") !== false) && ($state === "open"));
+					if ($asked) { $found[] = array("id" => $id, "form_fields" => array()); }
+				}
+				return $found;
+			}
+			' . pg_test_function_source('pg_form_contact_part') . pg_test_function_source('pg_volunteer_application_record'));
+	}
+
+	foreach (array(
+		'no fee: those open now'            => array(array(9, 12), array('complete' => true)),
+		'a fee is owed: none'               => array(array(), array('complete' => true, 'volunteer_programmes' => array())),
+		'paid: those of the send, paused too' => array(array(4, 9), array('complete' => true, 'after_payment' => true, 'volunteer_programmes' => array(4, 9))),
+		'paid, none was open at the send'   => array(array(), array('complete' => true, 'after_payment' => true, 'volunteer_programmes' => array())),
+		'an incomplete form'                => array(array(), array('complete' => false)),
+	) as $what => $case) {
+		$GLOBALS['_gives_part'] = array();
+		\PgFormGivesPart\pg_form_contact_part($case[1] + array('page_id' => 4, 'form_id' => 31, 'reference_code' => 'AB12', 'contact_group_id' => 0, 'double_opt_in' => 0,
+			'membership' => 0, 'membership_days' => 0, 'membership_start_page_id' => 0),
+			array('user_id' => 5, 'contact_id' => 80, 'contact_groups' => array()),
+			array('sql' => '', 'opt_in_asked' => false, 'sms_opt_in_asked' => false, 'sms_opt_in' => ''));
+		pg_assert_same(array_map(function ($id) { return array($id, 80, 31); }, $case[0]), $GLOBALS['_gives_part'], $what);
+	}
 }
 
 function test_form_gives_an_offer_to_whom_it_was_for_at_the_send()
