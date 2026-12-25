@@ -708,7 +708,7 @@ function pg_import_unwrite_record($form_id)
 
     // The fee order staff gave it since the import; nobody is e-mailed.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_fee_delete.php');
-    $fees = pg_form_fee_delete_read(array($form_id));
+    $fees = function_exists('pg_form_payment_ready') ? pg_form_fee_delete_read(array($form_id)) : array();
 
     db_q("DELETE FROM forms WHERE id = ?", array((string) $form_id));
     db_q("DELETE FROM form_data WHERE (form_id = ?) AND (form_id != '0')", array((string) $form_id));

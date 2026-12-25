@@ -185,7 +185,7 @@ function test_form_fee_delete_ends_the_order_under_the_locks()
 
 	$locked = pg_test_function_source('process_order_cancellation_locked');
 	pg_assert_contains("(!empty(\$ask['unpaid_only']) && pg_schema_has('orders', 'paid_at')) ? \" AND paid_at = 0\"", $locked, 'in the statement that cancels');
-	pg_assert_contains("((\$ask['mail'] ?? null) !== false) && pg_order_cancellation_mails_customer(\$order)", $locked);
+	pg_assert_contains("&& ((\$ask['mail'] ?? null) !== false);", $locked);
 
 	$record = pg_test_function_source('pg_order_record_payment');
 	pg_assert_true(strpos($record, 'pg_order_cancel_lock(') < strpos($record, 'SELECT payment_method'), 'Payment Received waits for a cancel');

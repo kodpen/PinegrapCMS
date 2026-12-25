@@ -23,7 +23,7 @@ function test_edit_submitted_form_uses_the_checked_id_only()
 	pg_assert_same(2, substr_count($source, "\$_REQUEST['id']"), 'only the one read takes $_REQUEST id');
 	pg_assert_same(false, strpos($source, "\$_POST['id']") !== false, 'no posted id read after the check');
 	pg_assert_same(false, strpos($source, "\$_GET['id']") !== false, 'no query-string id read after the check');
-	pg_assert_contains('$deleted_files = pg_submitted_form_delete($id);', $source, 'the delete removes the checked record');
+	pg_assert_contains('$deleted_files = pg_submitted_form_delete($id, $fee_ask);', $source, 'the delete removes the checked record');
 }
 
 // The screen fills its fields from the record unless its own save came back

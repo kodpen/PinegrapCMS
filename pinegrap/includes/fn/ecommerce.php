@@ -14742,9 +14742,9 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
 
     // ── Customer email notification ─────────────────────────────────────
     // Defensive: a flaky SMTP server must not block the cancel itself.
-    $email_enabled = !defined('ECOMMERCE_CANCEL_EMAIL_NOTIFICATION')
-        || ECOMMERCE_CANCEL_EMAIL_NOTIFICATION !== false;
-    if ($email_enabled && (($ask['mail'] ?? null) !== false) && pg_order_cancellation_mails_customer($order)) {
+    $email_enabled = (!defined('ECOMMERCE_CANCEL_EMAIL_NOTIFICATION')
+        || ECOMMERCE_CANCEL_EMAIL_NOTIFICATION !== false) && (($ask['mail'] ?? null) !== false);
+    if ($email_enabled && pg_order_cancellation_mails_customer($order)) {
         try {
             _send_order_cancellation_email($order, $mail_reason, $refund_status_outcome);
         } catch (\Throwable $e) {

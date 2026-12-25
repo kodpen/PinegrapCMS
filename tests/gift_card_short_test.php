@@ -148,7 +148,7 @@ function test_gift_card_short_one_press_records_one_payment()
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 	$start = strpos($source, 'function pg_order_record_payment(');
 	$body = ($start === false) ? '' : substr($source, $start, strpos($source, "\n}\n", $start) - $start);
-	pg_assert_contains("if (\$plan === 'gift_card_short') {\n        return pg_order_gift_card_short_paid(\$order_id, \$user_id) > 0;\n    }", $body);
+	pg_assert_contains("if (\$plan === 'gift_card_short') {\n            return pg_order_gift_card_short_paid(\$order_id, \$user_id) > 0;\n        }", $body);
 }
 
 // The amount is written in the order's own currency, never the base symbol.
