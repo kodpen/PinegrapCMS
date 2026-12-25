@@ -3348,7 +3348,7 @@ function pg_gift_card_line_quantity_error()
  *
  * @param array $product products row: name, short_description, gift_card,
  *                       form, form_quantity_type, selection_type, and for a
- *                       $reader maximum_quantity, inventory,
+ *                       $reader id, maximum_quantity, inventory,
  *                       inventory_quantity, backorder
  * @param int    $quantity the quantity the line would hold
  * @param string $reader 'cart', 'quote' or 'staff' where a smaller limit of a product
@@ -3391,10 +3391,11 @@ function pg_order_item_quantity_refusal($order_item_id, $quantity, $reader = '')
         return '';
     }
 
-    // The counter sells from its own stock, not what one web order can take.
+    // The counter counts its own location from the total
+    // (pg_product_form_smaller_limit()), not what one web order can take.
     $stock = ($reader === 'staff') ? 'products.inventory_quantity' : pg_stock_web_sql('products');
     $product = db_item(
-        "SELECT products.name, products.short_description, products.gift_card, products.form, products.form_quantity_type,
+        "SELECT products.id, products.name, products.short_description, products.gift_card, products.form, products.form_quantity_type,
             products.selection_type, products.maximum_quantity, products.inventory, " . $stock . " AS inventory_quantity, products.backorder
         FROM order_items
         JOIN products ON products.id = order_items.product_id
