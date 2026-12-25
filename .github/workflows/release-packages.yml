@@ -324,6 +324,8 @@ jobs:
             echo
             echo "| Largest entries | Packed | Unpacked |"
             echo "|---|---:|---:|"
+            # The dollar signs are PHP's.
+            # shellcheck disable=SC2016
             php -r '
               $zip = new ZipArchive();
               if ($zip->open($argv[1]) !== true) { exit(1); }
