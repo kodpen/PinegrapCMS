@@ -315,6 +315,7 @@
 - job-web-run-anonymous.md: A web run of the general job (job.php, opened by hand) signs nobody in: role read from the session, session closed before any work, dispatched passes render as a visitor (#14610)
 - kiosk-mode.md: kiosk.php: what its query string sets in the session, how logout restarts it (token and kiosk mode required), what of the last visitor the reset removes (cookies, browser storage), the keep-alive
 - kiosk-warning-and-tabs.md: Kiosk mode's page script (software.kiosk, frontend.src.js): the time-out warning as a modal dialog with real buttons, one activity clock and one reset for all tabs, what counts as activity
+- landlord-rents-flats-hunt.md: Bug hunt of a small firm that lets flats (2026-12-24, #20235): the list of free flats, viewings, monthly rents and late payers, a rent that goes up, moving out; what was fixed, read clean, left
 - language-address-prefix.md: A target language's address prefix (/en/, /pt-br/): lower case everywhere, fallback to the lower-cased code, collision check in the languages save, router matching [decision: decisions-made-product-299.md]
 - language-old-addresses.md: Short links the languages save writes for the old addresses of a language switched off, removed or given another prefix, and how it tells its own
 - language-redirect-choice-cache.md: The automatic language redirect's remembered choice (pg_language cookie) and the page cache: a language switch is never answered from a stored copy; what the 2026-12-18 hunt of the redirect read clean

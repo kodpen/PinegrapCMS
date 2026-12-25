@@ -914,6 +914,7 @@
 - product-screen-typed-figures.md: What the Tax Rate, variant Unit Price and bundle discount boxes of Create / Edit Product read and refuse, and which quick edits of the Products list queue the marketplaces
 - product-screen-units-and-commission.md: Product screen weight and dimensions (lb/in stored, shown in the site's units), the commission rate limit (decimal(5,2), #2056), stored "no limit" zeros shown blank, boxes sized to their columns [decision: decisions-made-schema-60.md]
 - product-shipping-zones-default.md: Shipping zones of a new product or variant whose maker names none (every zone, pg_pb_new_product_zone_ids()); zone_ids in the API and a product change; finding products in no zone
+- product-shown-in.md: A product on sale in no product group: "Shown in" on Create Product, the sentence and its button after a save and on the product's screen, the view "On sale, in no group", the assistants' card [decision: here]
 - product-stock-edit-was.md: Edit Product writes the stock count only when it was changed on the screen, and only over the count it opened with; a count that moved meanwhile is kept and the operator is told
 - product-stock-flag-on-create.md: The out-of-stock mark the product screens work out (pg_pb_apply_stock_flag()): tracked with an empty quantity counts as 0, so a created product is marked at once (#4079, PR #4124)
 - product-tax-class.md: A product's VAT rate class (products.tax_class, 11.0.285): the EU reduced rate it takes under Rates by the buyer's country, which reduced rate the list holds, the Rate Class field [decision: decisions-made-schema-55.md]
@@ -949,6 +950,7 @@
 - refund-money-used-elsewhere.md: A refund of an order's money that already pays another ERP invoice asks once more: every door, API 409 refund_money_elsewhere and confirm_money_elsewhere, what counts as elsewhere (#19908) [decision: here]
 - rental-shop-hunt.md: Bug hunt of a shop that lends things out for days and takes them back (2026-12-23): which ways Pinegrap offers for it, what was fixed, what read clean, what was left
 - reservation-spots-write.md: The one write path of a calendar event date's remaining places (pg_reservation_spots_write()): take, give, retake, set, the named lock, several rows reduced to one, the errors it fixed [decision: decisions-made-product-292.md, decisions-made-schema-83.md]
+- return-record-quantity-boxes.md: Record a Return Request (add_return.php): the To return boxes are read as typed, "1,5" is refused with the product named, "1.250" is 1250 where the site groups that way
 - returned-parcel-no-estimate.md: What the designed Order View says of a parcel the carrier brings back: no estimated delivery, a "Returned to sender" step; one address of several; which other pages name no estimate
 - reward-points-store-credit-hunt.md: Bug hunt of reward points and store credit (2026-12-11): what the screen hunt fixed on My Account's classic template, what read clean, what was left
 - right-to-left-shop-hunt.md: Bug hunt of a shop in Arabic and Hebrew with English beside it (2026-12-24, #19828): direction of the page, the shop, the mails and papers, digits; what was fixed, what read clean, what is left
@@ -1132,6 +1134,7 @@
 - tiktok-shop-search-products.md: How the TikTok Shop connector reads Search Products by seller SKU: every page by next_page_token up to ten, why (a deleted product keeps its SKUs), who uses it
 - tiktok-shop-shipment.md: TikTok Shop parcel reported with Ship Package (self_shipment): the package's delivery option, its shipping provider matched from the parcel's carrier, the refusals and their reasons
 - tiktok-shop-stock-price.md: TikTok Shop stock and price through the queue: SKU ids looked up by seller SKU, Update Inventory and Update Price one product a call, paced by 429 and Retry-After
+- to-ship-count-speed.md: Why the To ship count of the main menu and the quick filter counts of All Orders are cheap over 100,000 orders: which rows the SQL reads, in which order, and what keeps the answer equal to the pills
 - tr-district-carriers.md: What sends and writes ship_tos.district (#3654): the four Turkish carrier drivers (district first, city fallback), the needs-district hook, the n11 and Trendyol imports [decision: decisions-made-product-12.md]
 - tr-district-plate-code.md: ship_tos.district and states.plate_code (step 11.0.134, decision #3569): the district as free text, the plate fill by province name, the readiness probe, what reads them so far [decision: here]
 - tr-place-list.md: The Turkish place list (includes/geo/places/TR.json, 81 provinces, 973 districts): lookup, the city box suggester, the spelling written at save, the order screen's note for an unlisted district [decision: decisions-made-product-17.md]
