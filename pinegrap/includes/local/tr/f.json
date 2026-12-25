@@ -1714,6 +1714,7 @@
     "For a signed-in user, remembers whether pages show their editing tools.": "Oturum açmış kullanıcı için sayfaların düzenleme araçlarıyla gösterilip gösterilmeyeceğini hatırlar.",
     "For a signed-in visitor the field is filled from the contact record, and submitting updates that record.": "Giriş yapmış ziyaretçide alan rehber kaydından dolar; gönderince kaydı günceller.",
     "For a site under development only.": "Yalnızca geliştirilmekte olan bir site için.",
+    "For a site under development there is also {var:1}, in {var:2}.": "Geliştirilen bir site için ayrıca {var:1} vardır; yeri: {var:2}.",
     "For a small shop that is seconds, for a large one some minutes. A payment that has started goes through.": "Bu, küçük bir mağazada saniyeler, büyük bir mağazada birkaç dakika sürer. Başlamış bir ödeme tamamlanır.",
     "For a supplier: days from a purchase order to its goods. Stock Planning uses it until it can measure them from the supplier's own orders and invoices. 0 is not set.": "Tedarikçi için: satın alma siparişinden malın gelişine kadar geçen gün. Stok Planlama, tedarikçinin kendi sipariş ve faturalarından ölçebilene kadar bunu kullanır. 0 girilmemiş demektir.",
     "For a text file or web page whose letters come out wrong: choose the set it was saved in. A file in UTF-8 is read as it is.": "Harfleri yanlış çıkan bir metin dosyası veya web sayfası için: dosyanın kaydedildiği karakter setini seçin. UTF-8 olan bir dosya olduğu gibi okunur.",

@@ -2350,8 +2350,7 @@ function pg_form_page_schema_type($form_page_id)
  */
 function pg_merchant_jsonld_configured()
 {
-    return defined('MERCHANT_COUNTRY')
-        && (MERCHANT_COUNTRY !== '')
+    return (pg_merchant_country() !== '')
         && ((defined('MERCHANT_SHIPPING_RATE') && MERCHANT_SHIPPING_RATE >= 0)
             || (pg_return_period_told() >= 0));
 }
@@ -2374,7 +2373,9 @@ function pg_product_merchant_jsonld_parts($shippable)
 {
     $parts = array();
 
-    if (((int) $shippable) != 1 || !defined('MERCHANT_COUNTRY') || MERCHANT_COUNTRY === '') {
+    $country = (((int) $shippable) === 1) ? pg_merchant_country() : '';
+
+    if ($country === '') {
         return $parts;
     }
 
@@ -2388,7 +2389,7 @@ function pg_product_merchant_jsonld_parts($shippable)
             ),
             'shippingDestination' => array(
                 '@type'          => 'DefinedRegion',
-                'addressCountry' => MERCHANT_COUNTRY,
+                'addressCountry' => $country,
             ),
             'deliveryTime' => array(
                 '@type' => 'ShippingDeliveryTime',
@@ -2407,7 +2408,7 @@ function pg_product_merchant_jsonld_parts($shippable)
     if ($return_days >= 0) {
         $return_policy = array(
             '@type'             => 'MerchantReturnPolicy',
-            'applicableCountry' => MERCHANT_COUNTRY,
+            'applicableCountry' => $country,
         );
 
         // Zero is an answer, not an omission: returns are not accepted, and

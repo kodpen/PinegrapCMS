@@ -42,6 +42,7 @@ function pg_schema_has($table, $column = '') { return in_array($table, array('sh
 function pg_transliterate_to_ascii($text) { return (string) $text; }
 function pg_config_text($name) { return ''; }
 function pg_address_country_code($country) { return $country; }
+function pg_shop_country_code($country) { return trim((string) $country); }
 function pg_person_name($first, $last, $country = '') { return trim($first . ' ' . $last); }
 
 require PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php';
