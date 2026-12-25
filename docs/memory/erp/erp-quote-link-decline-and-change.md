@@ -1,6 +1,6 @@
 ---
 name: erp-quote-link-decline-and-change
-description: The quote guest page's "Decline the quote" and "Ask for a change" (#20556): the row lock, where the customer's note is kept, the limit, who is told, erp.quote.change_requested, customer_answer in the API
+description: The quote guest page's "Decline the quote" and "Ask for a change" (#20556): the lock, where the note is kept, the limit, who is told, erp.quote.change_requested, customer_answer in the API
 ---
 
 ## What may a customer do on a quote's page besides signing? (#20556)

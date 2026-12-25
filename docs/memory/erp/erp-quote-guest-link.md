@@ -4,7 +4,7 @@ description: Sales quote guest link (#3761, 2026.11.0 step 11.0.64): erp_quote_l
 ---
 
 ## What is it? (#3671, #3761)
-- A customer without an account opens a sales quote by link (`erp_quote.php?t=`), reads it and accepts it with a drawn signature, declines it or asks for a change (erp-quote-link-decline-and-change.md). No payment on the page (erp-not-built-on-purpose.md).
+- A customer without an account opens a sales quote by link (`erp_quote.php?t=`), reads it and accepts it with a drawn signature, declines it or asks for a change (erp-quote-link-decline-and-change.md). No payment (erp-not-built-on-purpose.md).
 - Code: `includes/erp/quote_links.php` (loaded by the ERP bootstrap), page `erp_quote.php` (root, URL-called), buttons on `edit_erp_quote.php`.
 
 ## What does the table keep? (`erp_quote_links`, `upgrade_2026_11_0_erp_quote_links()`, in `get_tables()`)
@@ -21,7 +21,6 @@ description: Sales quote guest link (#3761, 2026.11.0 step 11.0.64): erp_quote_l
 
 ## How is a quote accepted?
 - `erp_quote_link_accept()` runs in one transaction under the quote's row lock (`SELECT … FOR UPDATE`, as `erp_quote_to_invoice()`); details and why: erp-quote-link-accept-lock.md. Order: state open, refusal asked, posted `d` matches (`erp_quote_link_shown_matches()`), claim (`used_at = 0 AND revoked_at = 0`, one row), `erp_signature_store()`, `erp_quote_set_status(…, 'accepted', 0)`; any refusal rolls all back. Never a bare status write.
-- The panel's signature card says "through the guest link" for `user_id` 0.
 
 ## What does the page show on each line?
 - Description, quantity, unit price, discount, VAT % and line total (with taxes) from `erp_quote_line_amounts()`. A second tax has its own total (`erp_quote_tax_split()`).
