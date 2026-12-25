@@ -12,6 +12,8 @@ module: widgets_booking
 - A hold that ran out is booked anyway when the day still offers its time; otherwise `expired`, and a direct insert refused on the key is `taken`. Both send the visitor back to the day's times, read again.
 - The notes start with the page's `?about=` value (200 characters; `Widget.about()`, #20235): the page of a home, room or car sends its record's title (`__page_link`, param `about`), so staff read what the booking is for. The visitor may change it.
 
+- Any other named field a design puts into the form (an animal's name, a number plate) goes with the details as `answers` (label and answer, `ownAnswers()` in `pg_booking.js`) and stands before the notes, a line each, "Animal's name: Rex" (`pg_booking_widget_answer_lines()`, 30 at most). Before (#20381) it was asked, even as a required field, and lost. A file is not uploaded: its line says "(the file was not sent)".
+
 ## Who gets the link that changes the booking?
 - The visitor whose request made the booking, on the confirmation, with or without an e-mail (decided in `workflow/decisions-made-product-284.md`, #17785): the answer carries `manage` (`url`, `label`; `pg_booking_widget_manage()`), and `pg_booking.js` (`close()`) draws it under the closing words, "Change or cancel your booking"; in the last step when the design has no `booking_done` part.
 - Once only: a confirmation sent again gets the booking's words without it, the page and the session never hold the token, and the answer is `private, no-store`. A reload starts the widget anew.
