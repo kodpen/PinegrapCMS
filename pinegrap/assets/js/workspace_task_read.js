@@ -1035,10 +1035,14 @@
                 var face = h.el('span', 'ws-tr-person');
 
                 face.appendChild(h.avatar(member));
-                face.appendChild(document.createTextNode(member.name));
 
                 if (member.left) {
-                    face.appendChild(h.el('span', 'pg-text-meta', h.t('person_left')));
+                    var told = h.el('span', 'ws-tr-person-left', member.name);
+
+                    told.appendChild(h.el('span', 'pg-text-meta', h.t('person_left')));
+                    face.appendChild(told);
+                } else {
+                    face.appendChild(document.createTextNode(member.name));
                 }
 
                 list.appendChild(option(ctx, face, chosen.indexOf(member.id) !== -1, function () {
