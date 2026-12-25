@@ -504,7 +504,7 @@
     "Give the value it compares with.": "Indiquez la valeur de comparaison.",
     "Give this address to an AI application that speaks MCP, such as Claude or ChatGPT. It is the server's own file, so it works on every server.": "Donnez cette adresse à une application d’IA qui parle MCP, comme Claude ou ChatGPT. C’est le propre fichier du serveur ; elle fonctionne donc sur tout serveur.",
     "Give this address to an AI application that speaks MCP. In Claude it is the URL of a custom connector.": "Donnez cette adresse à une application d’IA qui parle MCP. Dans Claude, c’est l’URL d’un connecteur personnalisé.",
-    "Give this import up? The rows that are done stay. The rest is not imported, and the file sent again begins anew.": "Abandonner cet import ? Les lignes faites restent. Le reste n’est pas importé et le fichier, s’il est renvoyé, reprend du début.",
+    "Give this import up? The rows that are done stay. The rest is not imported, and the file sent again begins anew.": "Abandonner cet import ? Les lignes faites restent. Le reste n’est pas importé et le fichier, s’il est renvoyé, reprend du début.",
     "Give to Conservation": "Donner à la conservation",
     "Give to This Campaign": "Donner à cette campagne",
     "Give to the Observatory": "Donner à l’observatoire",
