@@ -381,7 +381,9 @@ function pg_order_proof_line($order_item_id)
             order_items.order_id,
             orders.status AS order_status,
             orders.order_number,
-            orders.reference_code
+            orders.reference_code,
+            orders.billing_email_address,
+            orders.billing_first_name
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
         WHERE (order_items.id = '" . (int) $order_item_id . "')" . pg_order_item_active_sql());
@@ -780,7 +782,8 @@ function pg_order_proof_notify_staff($order_id)
 /**
  * The mark a line's link carries: an HMAC of the line and its order under the
  * site's own key. The order's reference code is in it, so an order that later
- * gets the same ids is not opened by an old link. Pure.
+ * gets the same ids is not opened by an old link; nor is the order of a
+ * person erased since. Pure but for the panel's words.
  *
  * @param array  $line pg_order_proof_line()
  * @param string $key  pg_encryption_key_own()
@@ -792,7 +795,8 @@ function pg_order_proof_link_token(array $line, $key)
         return '';
     }
 
-    return hash_hmac('sha256', "order-line-proof\n" . (int) $line['order_id'] . "\n" . (int) $line['id'] . "\n" . (string) ($line['reference_code'] ?? ''), (string) $key);
+    return hash_hmac('sha256', "order-line-proof\n" . (int) $line['order_id'] . "\n" . (int) $line['id'] . "\n" . (string) ($line['reference_code'] ?? '')
+        . (pg_privacy_order_erased($line) ? "\nerased" : ''), (string) $key);
 }
 
 /**

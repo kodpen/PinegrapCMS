@@ -66,7 +66,7 @@ function pg_order_proof_panel_data($order_id)
     $data[$order_id] = array(
         'ready' => $order && pg_order_proofs_ready() && ((string) $order['status'] !== 'incomplete'),
         'open' => $order && pg_order_proof_order_open($order['status']),
-        'email' => $order && (trim((string) $order['billing_email_address']) !== ''),
+        'email' => $order && (trim(pg_privacy_shown_address($order['billing_email_address'])) !== ''),
         'waits' => $proofs['waits'],
         'lines' => $proofs['lines'],
         'files' => $files,

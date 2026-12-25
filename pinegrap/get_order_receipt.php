@@ -151,7 +151,7 @@ function get_order_receipt_content($properties) {
     $billing_country = pg_geo_country_label($row['billing_country'] ?? '', $billing_country_code);
     $billing_phone_number = $row['billing_phone_number'];
     $billing_fax_number = $row['billing_fax_number'];
-    $billing_email_address = $row['billing_email_address'];
+    $billing_email_address = pg_privacy_shown_address($row['billing_email_address'], 'words');
     $custom_field_1 = $row['custom_field_1'];
     $custom_field_2 = $row['custom_field_2'];
     $po_number = $row['po_number'];

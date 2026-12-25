@@ -5605,7 +5605,7 @@ function ws_api_approval_guest_present($guest, $staff)
     return array(
         'id'              => (int) $guest['id'],
         'name'            => (string) $guest['name'],
-        'email'           => $staff ? (string) $guest['email'] : null,
+        'email'           => $staff ? pg_privacy_shown_address($guest['email'], 'api') : null,
         'decision'        => (string) $guest['decision'],
         'note'            => ((string) $guest['note'] !== '') ? (string) $guest['note'] : null,
         'decided_at'      => api_time($guest['decided_at']),

@@ -99,6 +99,31 @@ function test_privacy_left_site_log_address_and_user_name()
 	pg_assert_contains('log_timestamp < (UNIX_TIMESTAMP() - ' . PG_PRIVACY_SITE_LOG_KEEP . ')', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/forms.php'), 'the period is the log\'s own');
 }
 
+// The PDFs kept with the person's documents are named, each by its record.
+function test_privacy_left_kept_pdfs()
+{
+	$file = function ($id, $type, $doc_id) {
+		return array('id' => $id, 'name' => 'x.pdf', 'erp_doc_type' => $type, 'erp_doc_id' => $doc_id);
+	};
+	$out = privacy_copied_texts_test_run(array(
+		'scope' => array('account_ids' => array(5)),
+		'titles' => array('Defne Örnek'),
+		'tables' => array(
+			'erp_invoices' => array(array('id' => 70, 'account_id' => 5, 'gib_number' => ''), array('id' => 71, 'account_id' => 6, 'gib_number' => '')),
+			'erp_waybills' => array(array('id' => 70, 'account_id' => 6), array('id' => 71, 'account_id' => 5)),
+			'erp_reconciliation_log' => array(array('id' => 3, 'account_id' => 5)),
+			'files' => array($file(1, 'invoice', 70), $file(2, 'edoc', 70), $file(3, 'invoice', 71), $file(4, 'waybill', 70), $file(5, 'waybill', 71), $file(6, 'reconciliation', 3), $file(7, 'expense', 70), $file(8, '', 0)),
+		),
+	));
+	$of = function ($kind) use ($out) {
+		return array((int) $out['left1'][$kind]['rows'], array_map('intval', $out['left1'][$kind]['ids']));
+	};
+
+	pg_assert_same(array(2, array(70)), $of('kept_invoices'), 'the invoice and the provider\'s copy');
+	pg_assert_same(array(1, array(71)), $of('kept_waybills'), 'the waybill');
+	pg_assert_same(array(1, array(5)), $of('kept_letters'), 'the letter, by its account');
+}
+
 function privacy_left_test_event($id, $event, $data, $webhook_id = 3)
 {
 	return array('id' => $id, 'webhook_id' => $webhook_id, 'event' => $event, 'attempts' => 0, 'next_attempt_at' => 5,

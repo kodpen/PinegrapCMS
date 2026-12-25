@@ -70,6 +70,7 @@ function privacy_erase_test_scope()
 		'product_audit_ids' => array(107),
 		'import_report_ids' => array(108),
 		'webhook_event_ids' => array(109),
+		'public_addresses' => array(),
 		'bank_ledger_ids'  => array(109),
 		'bank_cash_ids'    => array(110),
 		'flow_event_ids'   => array(108),
@@ -102,7 +103,7 @@ function test_privacy_erase_tables_are_pinned()
 	pg_assert_same(
 		array(
 			'ship_tos' => 'anonymise', 'order_documents' => 'anonymise',
-			'order_returns' => 'anonymise', 'shipment_labels' => 'anonymise', 'ad_conversion_events' => 'delete', 'gift_cards' => 'anonymise', 'order_item_gift_cards' => 'anonymise', 'store_credit' => 'anonymise', 'subscriptions' => 'anonymise', 'site_log' => 'anonymise', 'product_audit' => 'anonymise', 'import_reports' => 'anonymise', 'webhook_queue' => 'anonymise', 'erp_audit_log' => 'anonymise', 'erp_bank_ledger' => 'anonymise', 'erp_bank_cash' => 'anonymise', 'erp_accounts' => 'anonymise',
+			'order_returns' => 'anonymise', 'shipment_labels' => 'anonymise', 'ad_conversion_events' => 'delete', 'gift_cards' => 'anonymise', 'order_item_gift_cards' => 'anonymise', 'store_credit' => 'anonymise', 'subscriptions' => 'anonymise', 'site_log' => 'anonymise', 'product_audit' => 'anonymise', 'public_addresses' => 'delete', 'import_reports' => 'anonymise', 'webhook_queue' => 'anonymise', 'erp_audit_log' => 'anonymise', 'erp_bank_ledger' => 'anonymise', 'erp_bank_cash' => 'anonymise', 'erp_accounts' => 'anonymise',
 			'erp_invoices' => 'anonymise', 'erp_quotes' => 'anonymise', 'erp_waybills' => 'anonymise', 'erp_cash_transactions' => 'anonymise', 'erp_cheques' => 'anonymise', 'erp_document_mails' => 'anonymise',
 			'comments' => 'anonymise', 'prototype_comments' => 'anonymise', 'prototype_verdicts' => 'anonymise', 'prototype_link_approvers' => 'anonymise', 'remote_comments' => 'delete', 'ap_followers' => 'delete', 'ap_reactions' => 'delete', 'consent_log' => 'anonymise', 'ws_approval_guests' => 'anonymise', 'ws_events' => 'anonymise', 'ws_personal_plans' => 'anonymise', 'cart_quotes' => 'anonymise', 'privacy_requests' => 'anonymise',
 			'audit_log' => 'anonymise', 'ws_events_in' => 'delete', 'ws_scheduled_queue' => 'delete', 'ws_flow_runs_open' => 'anonymise', 'ws_flow_runs' => 'anonymise', 'ws_wtable_added' => 'delete', 'ws_wtable_bin_added' => 'delete', 'record_revisions' => 'delete', 'record_imports' => 'delete', 'list_imports' => 'delete', 'files' => 'delete', 'form_data_cells' => 'anonymise',
@@ -230,6 +231,7 @@ function test_privacy_erase_find_columns_are_pinned()
 			'subscriptions' => array('user_id' => 'user_ids', 'order_id' => 'order_ids'),
 			'site_log' => array('log_id' => 'site_log_ids'),
 			'product_audit' => array('id' => 'product_audit_ids'),
+			'public_addresses' => array('id' => 'public_addresses'),
 			'import_reports' => array('id' => 'import_report_ids'),
 			'webhook_queue' => array('id' => 'webhook_event_ids'),
 			'erp_audit_log' => array('id' => 'erp_audit_ids'),

@@ -6161,6 +6161,7 @@
     "Addresses people ask for that are not there, each with Redirect": "İstenen ama olmayan adresler, her biri Yönlendir ile",
     "Addresses ready to be sent and not packed yet, oldest ship-by day first, at most 200.": "Gönderilmeye hazır, henüz paketlenmemiş adresler; gönderim günü en eski olan önce, en çok 200.",
     "Addresses that get both an acceptance and a refusal: {var:1}": "Hem kabul hem ret e-postası alacak adres sayısı: {var:1}",
+    "Addresses that open their papers without signing in, taken out of use": "Belgelerini oturum açmadan açan, kullanımdan kaldırılan adresler",
     "Addresses that see the site": "Siteyi görecek adresler",
     "Addresses this application asked to be told at": "Bu uygulamanın haber verilmesini istediği adresler",
     "Addresses visitors asked for that no page, file or short link answers, kept for 90 days after they were last asked for. Bots are not counted; search engine crawlers the firewall verified are counted on their own.": "Ziyaretçilerin istediği ama hiçbir sayfanın, dosyanın veya kısa bağlantının karşılamadığı adresler; son istendikleri günden itibaren 90 gün tutulur. Botlar sayılmaz; güvenlik duvarının doğruladığı arama motoru tarayıcıları ayrıca sayılır.",

@@ -165,7 +165,7 @@ if (!empty($_POST['orders'])) {
                 $contact_cells[$i_obj_2] = array(
                     'A' => (string) $customer_billing_name,     // FİRMA ADI MÜŞTERİ ÜNVANI*
                     'C' => 'M',                                 // MÜŞTERİ/TEDARİKÇİ*
-                    'D' => (string) $billing_email_address,     // E-POSTA
+                    'D' => pg_privacy_shown_address($billing_email_address), // E-POSTA
                     'E' => 'Pinegrap CMS',                      // KATEGORİ
                     'F' => (string) $billing_combined_address,  // ADRES
                     'G' => (string) $billing_city,              // İLÇE

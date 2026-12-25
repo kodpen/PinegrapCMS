@@ -60,7 +60,7 @@ function api_booking_present($row, $services, $staff) {
 		'staff_name'   => isset($staff[$staff_id]) ? $text($staff[$staff_id]['name']) : null,
 		'user_id'      => ((int)$row['user_id'] > 0) ? (int)$row['user_id'] : null,
 		'name'         => (string)$row['name'],
-		'email'        => $text($row['email']),
+		'email'        => pg_privacy_shown_address($text($row['email']), 'api') ?: null,
 		'phone'        => $text($row['phone']),
 		'notes'        => $text($row['notes']),
 		'start_at'     => api_time($row['start_at']),

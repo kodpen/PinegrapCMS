@@ -1103,12 +1103,12 @@ if (!empty($state['counter']) && ($customer === '')) {
 // where the customer has another one since.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
 $mail_to = $order ? pg_order_mail_address((int) $order['id']) : '';
-$order_address = $order ? trim((string) $order['billing_email_address']) : '';
+$order_address = $order ? trim(pg_privacy_shown_address($order['billing_email_address'], 'words')) : '';
 $output_mail_to = '';
 
 if ($mail_to !== '') {
     $output_mail_to = '<div class="text-break"><a href="mailto:' . h($mail_to) . '">' . h($mail_to) . '</a></div>'
-        . ((($order_address !== '') && (mb_strtolower($order_address, 'UTF-8') !== mb_strtolower($mail_to, 'UTF-8')))
+        . ((($order_address !== '') && !pg_privacy_is_person_token($order['billing_email_address']) && (mb_strtolower($order_address, 'UTF-8') !== mb_strtolower($mail_to, 'UTF-8')))
             ? '<div class="fg-secondary text-break">' . h(lang(array('string' => 'E-mails about this return go to this address. The order was placed with {var:1}.', 'vars' => array($order_address)))) . '</div>' : '');
 } elseif ($order_address !== '') {
     $output_mail_to = '<div class="text-break">' . h($order_address) . '</div>';

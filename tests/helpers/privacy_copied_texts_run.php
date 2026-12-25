@@ -89,6 +89,9 @@ state::$pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
 $tables = array(
 	'erp_accounts'             => 'id, title, notes',
 	'erp_bank_statements'      => 'id, status, raw_rows',
+	'files'                    => 'id, name, erp_doc_type, erp_doc_id',
+	'erp_waybills'             => 'id, account_id, notes',
+	'erp_reconciliation_log'   => 'id, account_id',
 	'erp_accountant_packages'  => 'id, period_from, period_to',
 	'api_webhook_queue'        => 'id, webhook_id, event, payload, attempts, next_attempt_at',
 	'erp_cash_transactions'    => 'id, cash_account_id, doc_date, direction, amount, account_id, doc_type, doc_id, description',

@@ -54,6 +54,7 @@ function lang($value)
 
 	return is_array($value) ? $value['string'] : $value;
 }
+function pg_privacy_order_erased($order) { return strlen((string) ($order['billing_email_address'] ?? '')) === 64; }
 function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
 function pg_schema_has($table, $column = '') { return true; }
 function pg_order_item_active_sql($table = 'order_items') { return ' AND (' . $table . '.saved_for_later = 0)'; }

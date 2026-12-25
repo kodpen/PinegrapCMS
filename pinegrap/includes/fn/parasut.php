@@ -3300,7 +3300,7 @@ function parasut_order_contact_attributes($order, $id_number, $country = null)
         'account_type' => 'customer',
         'contact_type' => $contact_type,
         'name' => $name,
-        'email' => $order['billing_email_address'] ?? '',
+        'email' => pg_privacy_shown_address($order['billing_email_address'] ?? ''),
         'phone' => $order['billing_phone_number'] ?? '',
     ];
 

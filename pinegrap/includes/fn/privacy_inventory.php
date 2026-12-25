@@ -375,6 +375,9 @@ function pg_privacy_inventory()
             'purpose' => 'Proof of cookie and marketing consents', 'ground' => 'legal_obligation', 'retention' => 'consent_history', 'person' => array('person_token', 'text')),
         'log' => array('categories' => array('identity', 'contact', 'ip_cookie'), 'subjects' => array('staff', 'customer', 'visitor'),
             'purpose' => 'The site log of what was done', 'ground' => 'legitimate_interest', 'retention' => 'site_log'),
+        // Links, not a table: the erasure counts them.
+        'public_addresses' => array('categories' => array('identity', 'order_payment'), 'subjects' => array('customer'),
+            'purpose' => 'Links that open an invoice, a quote, tickets or a proof without signing in', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
         'api_webhook_queue' => array('categories' => array('identity', 'contact', 'messages'), 'subjects' => array('customer', 'visitor'),
             'purpose' => 'Events waiting to be sent to connected applications', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
         'imports' => array('categories' => array('identity', 'contact'), 'subjects' => array('customer'),

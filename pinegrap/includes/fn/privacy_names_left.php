@@ -89,6 +89,15 @@ function pg_privacy_names_left_kinds(array $scope)
             'tied' => $account, 'ref' => 'id', 'url' => 'erp_cheque.php?id=', 'area' => 'erp'),
         'edocuments' => array('label' => lang('E-documents already sent'), 'table' => 'erp_invoices', 'texts' => array(), 'all' => true,
             'tied' => $account, 'where' => "gib_number <> ''", 'ref' => 'id', 'url' => 'edit_erp_invoice.php?id=', 'area' => 'erp'),
+        // The PDFs kept as the documents were issued stay by law, as the
+        // documents do.
+        'kept_invoices' => array('label' => lang('PDFs kept with invoices; they stay by law'), 'table' => 'files', 'texts' => array(), 'all' => true,
+            'tied' => pg_schema_has('files', 'erp_doc_type') ? $of('erp_doc_id', 'erp_invoices') : '', 'where' => "erp_doc_type IN ('invoice', 'edoc')", 'ref' => 'erp_doc_id', 'url' => 'edit_erp_invoice.php?id=', 'area' => 'erp'),
+        'kept_waybills' => array('label' => lang('PDFs kept with waybills; they stay by law'), 'table' => 'files', 'texts' => array(), 'all' => true,
+            'tied' => pg_schema_has('files', 'erp_doc_type') ? $of('erp_doc_id', 'erp_waybills') : '', 'where' => "erp_doc_type = 'waybill'", 'ref' => 'erp_doc_id', 'url' => 'edit_erp_waybill.php?id=', 'area' => 'erp'),
+        'kept_letters' => array('label' => lang('Reconciliation letters kept as they were sent'), 'table' => 'files', 'texts' => array(), 'all' => true,
+            'tied' => pg_schema_has('files', 'erp_doc_type') && pg_schema_has('erp_reconciliation_log', 'account_id') ? $of('erp_doc_id', 'erp_reconciliation_log') : '', 'where' => "erp_doc_type = 'reconciliation'",
+            'ref' => '(SELECT account_id FROM erp_reconciliation_log WHERE id = files.erp_doc_id)', 'url' => 'edit_erp_account.php?id=', 'area' => 'erp'),
         'incoming_documents' => array('label' => lang('Incoming e-invoices'), 'table' => 'erp_edoc_inbox', 'texts' => array('supplier_title'),
             'tied' => $account, 'ref' => 'id', 'url' => 'erp_inbox_document.php?id=', 'area' => 'erp'),
         'accounts' => array('label' => lang('Other current accounts with this name'), 'table' => 'erp_accounts', 'texts' => array('title', 'notes'),
