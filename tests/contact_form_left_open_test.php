@@ -64,3 +64,147 @@ function test_a_contact_form_without_the_field_stays_as_posted()
 	$post = array('first_name' => 'Ada');
 	pg_assert_same($post, pg_contact_form_keep_unchanged($post, pg_contact_left_open_row(array('first_name' => 'Adele')), true));
 }
+
+/** A contact as the database holds it with nothing filled in but the first name. */
+function pg_contact_left_open_bare_row($change = array())
+{
+	return array_merge(array_fill_keys(pg_contact_form_text_columns(), null), array(
+		'first_name' => 'Ada', 'description' => '', 'tax_number' => '', 'tax_office' => '', 'image' => null,
+		'parasut_contact_id' => '', 'affiliate_name' => '', 'affiliate_code' => '', 'expiration_date' => '0000-00-00',
+		'file_id' => '0', 'affiliate_approved' => '0', 'affiliate_commission_rate' => '0.00',
+	), $change);
+}
+
+/** What the browser posts for a contact drawn from $row, with the boxes the person changed. */
+function pg_contact_left_open_sent($row, $change = array())
+{
+	$post = array('opened_values' => pg_form_opened_text($row, pg_contact_form_opened_kinds()));
+
+	foreach (array_diff_key($row, array_flip(array('image', 'file_id', 'affiliate_approved'))) as $column => $value) {
+		$post[$column] = (string) $value;
+	}
+
+	if ((int) $row['file_id'] > 0) {
+		$post['file_id'] = (string) $row['file_id'];
+	} elseif ((string) $row['image'] !== '') {
+		$post += array('file_id' => '0', 'image_url' => $row['image']);
+	}
+
+	if ((string) $row['affiliate_approved'] === '1') {
+		$post['affiliate_approved'] = '1';
+	}
+
+	$post['expiration_date'] = ($row['expiration_date'] === '0000-00-00') ? '' : $row['expiration_date'];
+	$post['affiliate_commission_rate'] = pg_contact_form_commission_rate_value($row['affiliate_commission_rate']);
+
+	return array_merge($post, $change);
+}
+
+/** The box a save would be refused on, '' when it goes through. */
+function pg_contact_left_open_refused($post, $stored)
+{
+	$untouched = pg_contact_form_untouched($post, true);
+	$refusal = pg_contact_form_refusal_at(pg_contact_form_keep_unchanged($post, $stored, true), $untouched);
+
+	return $refusal ? $refusal['field'] : '';
+}
+
+function test_a_contact_with_a_name_only_is_saved()
+{
+	$row = pg_contact_left_open_bare_row();
+
+	pg_assert_same('', pg_contact_left_open_refused(pg_contact_left_open_sent($row), $row), 'nothing touched');
+
+	$post = pg_contact_left_open_sent($row, array('company' => 'Kodpen'));
+	pg_assert_same('', pg_contact_left_open_refused($post, $row), 'a company written');
+
+	$kept = pg_contact_form_keep_unchanged($post, $row, true);
+	pg_assert_same($post, $kept, 'every box stays as it was posted');
+	pg_assert_same('0000-00-00', pg_contact_form_columns($kept, 1)['expiration_date']);
+}
+
+function test_every_contact_column_left_empty_goes_back_as_an_empty_box()
+{
+	$filled = pg_contact_left_open_bare_row(array_merge(array_fill_keys(pg_contact_form_text_columns(), 'x'), array(
+		'expiration_date' => '2027-01-10', 'affiliate_approved' => '1', 'affiliate_commission_rate' => '8.25',
+		'affiliate_code' => 'ADA', 'affiliate_name' => 'Ada', 'tax_number' => '1', 'tax_office' => 'x', 'parasut_contact_id' => '7',
+		'file_id' => '7',
+	)));
+	// Emptied by somebody else while the form was open.
+	$kept = pg_contact_form_keep_unchanged(pg_contact_left_open_sent($filled), pg_contact_left_open_bare_row(), true);
+
+	foreach (array_keys(pg_contact_form_opened_kinds()) as $column) {
+		pg_assert_same(($column === 'first_name') ? 'Ada' : '', $kept[($column === 'image') ? 'image_url' : $column] ?? '', $column);
+	}
+
+	pg_assert_same(array(), pg_contact_form_refusal_at($kept));
+}
+
+function test_a_contact_date_is_checked_only_when_it_was_changed()
+{
+	$row = pg_contact_left_open_bare_row(array('expiration_date' => '2027-01-10'));
+
+	pg_assert_same('', pg_contact_left_open_refused(pg_contact_left_open_sent($row), $row), 'left alone');
+	pg_assert_same('', pg_contact_left_open_refused(pg_contact_left_open_sent($row, array('expiration_date' => '')), $row), 'emptied');
+	pg_assert_same('0000-00-00', pg_contact_form_columns(pg_contact_form_keep_unchanged(pg_contact_left_open_sent($row, array('expiration_date' => '')), $row, true), 1)['expiration_date']);
+	pg_assert_same('expiration_date', pg_contact_left_open_refused(pg_contact_left_open_sent($row, array('expiration_date' => '32/13/2027')), $row), 'no date');
+
+	// The box as the site's date order draws it.
+	$drawn = (defined('DATE_FORMAT') && (DATE_FORMAT == 'month_day')) ? '1/10/2027' : '10/1/2027';
+	$post = pg_contact_left_open_sent($row, array('expiration_date' => $drawn));
+	pg_assert_true(in_array('expiration_date', pg_contact_form_untouched($post, true), true), 'the same date in the site\'s order');
+	pg_assert_same($drawn, pg_contact_form_keep_unchanged($post, $row, true)['expiration_date'], 'drawn again as typed after a refusal');
+
+	// A date the column took before the save checked it.
+	$old = pg_contact_left_open_bare_row(array('expiration_date' => '2027-00-10'));
+	pg_assert_same('', pg_contact_left_open_refused(pg_contact_left_open_sent($old), $old), 'a stored date that is none');
+}
+
+function test_a_stored_contact_value_nobody_touched_is_not_checked()
+{
+	$row = pg_contact_left_open_bare_row(array('affiliate_commission_rate' => '150.00', 'affiliate_code' => 'ADA', 'affiliate_approved' => '1', 'email_address' => 'ada at example'));
+
+	pg_assert_same('', pg_contact_left_open_refused(pg_contact_left_open_sent($row), $row), 'an old rate above 100');
+	pg_assert_same('affiliate_commission_rate', pg_contact_left_open_refused(pg_contact_left_open_sent($row, array('affiliate_commission_rate' => '160')), $row), 'a new one');
+
+	$admin = array('role' => 0);
+	$post = pg_contact_left_open_sent($row);
+	pg_assert_same('email_address', pg_contact_form_problem($admin, array(), $post, 0)['field'], 'an address that is none, given now');
+
+	pg_assert_true(pg_contact_form_affiliate_code_kept($post, pg_contact_form_untouched($post, true)), 'the code was not touched');
+
+	$changed = pg_contact_left_open_sent($row, array('affiliate_code' => 'EVE'));
+	pg_assert_false(pg_contact_form_affiliate_code_kept($changed, pg_contact_form_untouched($changed, true)), 'another code');
+
+	$waiting = array_merge($row, array('affiliate_approved' => '0'));
+	$approved = pg_contact_left_open_sent($waiting, array('affiliate_approved' => '1'));
+	pg_assert_false(pg_contact_form_affiliate_code_kept($approved, pg_contact_form_untouched($approved, true)), 'approved with this save');
+}
+
+function test_untouched_contact_columns_are_not_written()
+{
+	$row = pg_contact_left_open_bare_row(array('expiration_date' => '2027-00-10', 'affiliate_code' => ' ADA'));
+	$post = pg_contact_left_open_sent($row, array('company' => 'Kodpen'));
+	$columns = pg_contact_form_columns($post, 1) + pg_contact_form_affiliate_columns($post, 'ADA');
+	$kept = pg_contact_form_kept_columns($columns, $row, pg_contact_form_untouched($post, true));
+
+	pg_assert_same(array('company', 'opt_in', 'user'), array_values(array_diff(array_keys($columns), array_keys($kept))));
+	pg_assert_same('2027-00-10', $kept['expiration_date']);
+
+	// A code made for a contact approved without one is written.
+	$row = pg_contact_left_open_bare_row();
+	$post = pg_contact_left_open_sent($row, array('affiliate_approved' => '1'));
+	$kept = pg_contact_form_kept_columns(pg_contact_form_affiliate_columns($post, 'GEN123'), $row, pg_contact_form_untouched($post, true));
+	pg_assert_false(isset($kept['affiliate_code']));
+}
+
+function test_a_contact_picture_nobody_touched_stays()
+{
+	foreach (array(array('file_id' => '7'), array('image' => 'https://example.com/a.png'), array()) as $picture) {
+		$row = pg_contact_left_open_bare_row($picture);
+		$post = pg_contact_left_open_sent($row, array('company' => 'Kodpen'));
+
+		pg_assert_same($post, pg_contact_form_keep_unchanged($post, $row, true));
+		pg_assert_same(array(), array_diff(array('file_id', 'image'), pg_contact_form_untouched($post, true)));
+	}
+}
