@@ -216,9 +216,9 @@ if ($_POST) {
             } elseif ($body_kind === 'design') {
                 // "Take the design again": the page as it is drawn now, which
                 // the save below stores.
-                $design_folder = (($type == 'manual') && !empty($_POST['take_design'])) ? db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $row['page_id'] . "'") : null;
+                $design_folder = (($type == 'manual') && !empty($_POST['take_design'])) ? db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $row['page_id'] . "'") : '';
 
-                if (($design_folder !== null) && check_view_access($design_folder)) {
+                if (((string) $design_folder !== '') && check_view_access($design_folder)) {
                     $taken_design_body = pg_email_campaign_design_body($row['page_id']);
                 }
 
