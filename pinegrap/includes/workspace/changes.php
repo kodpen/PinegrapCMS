@@ -2347,6 +2347,9 @@ function ws_change_current_value($field, $row)
         case 'sale_values':
             return is_array($raw) ? $raw : array();
 
+        case 'email':
+            return trim(pg_privacy_shown_address($raw));
+
         default:
             return trim((string) $raw);
     }
@@ -4442,6 +4445,13 @@ function ws_change_enum_label($type, $value)
     if ($type === 'campaign') {
         $labels = array('commercial' => lang('Commercial'), 'transactional' => lang('Transactional'),
             'ready' => lang('Ready to Send'), 'paused' => lang('Paused')) + $labels;
+    }
+
+    // An attribute's kind, use and meaning in the words of its screens; the
+    // plain color, size and off read alike in each.
+    if ($type === 'product_attribute') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds_write.php');
+        $labels = pg_product_attribute_words();
     }
 
     // A booking's status as the agenda names it.

@@ -178,7 +178,8 @@ function ws_agent_question_answer($options, $votes)
 }
 
 /**
- * The answer in one line: the labels chosen, then the "Other" words. Pure.
+ * The answer in words: the labels chosen, then the "Other" words with their
+ * line breaks. Pure.
  *
  * @param array $answer ws_agent_question_answer()
  * @return string
@@ -196,7 +197,7 @@ function ws_agent_question_answer_text($answer)
 
 /**
  * The decision line an answered agent question gives the memory index:
- * question — answer (who). Pure.
+ * question — answer (who), the answer on one line. Pure.
  *
  * @param string $question as plain text
  * @param string $answer   ws_agent_question_answer_text()
@@ -205,7 +206,7 @@ function ws_agent_question_answer_text($answer)
  */
 function ws_agent_question_decision_line($question, $answer, $who)
 {
-    $line = trim((string) $question) . ' — ' . trim((string) $answer);
+    $line = trim((string) $question) . ' — ' . trim((string) preg_replace('/\s+/u', ' ', (string) $answer));
 
     return (trim((string) $who) !== '') ? $line . ' (' . trim((string) $who) . ')' : $line;
 }

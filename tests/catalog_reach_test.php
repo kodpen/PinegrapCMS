@@ -104,10 +104,10 @@ function _catalog_reach_remove($folder)
 }
 
 /** One request of the site by the visitor: what each door opens. */
-function _catalog_reach_ask($site, $visitor)
+function _catalog_reach_ask($site, $visitor, $asks = '')
 {
 	$out = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/catalog_reach_run.php')
-		. ' ' . escapeshellarg($site[0]) . ' ' . $visitor . ' 2>&1');
+		. ' ' . escapeshellarg($site[0]) . ' ' . $visitor . ' ' . $asks . ' 2>&1');
 	$answer = json_decode($out, true);
 	pg_assert_true(is_array($answer), $out);
 
@@ -455,5 +455,165 @@ function test_catalog_reach_is_asked_at_every_door()
 		'_render_system_widget_catalog_item_view' => 'pg_catalog_group_closed(',
 	) as $function => $ask) {
 		pg_assert_true(strpos(pg_test_function_source($function), $ask) !== false, $function);
+	}
+}
+
+/** What the panel tells the person of each product and group, without 'asked'. */
+function _catalog_reach_notices($site, $visitor)
+{
+	$answer = _catalog_reach_ask($site, $visitor, 'notice');
+	unset($answer['asked']);
+	ksort($answer);
+
+	return $answer;
+}
+
+/** The notice of a product (or group) naming the page, and how many more. */
+function _catalog_reach_line($page_id, $name, $what, $more = 0, $place = '')
+{
+	return 'Only people who may open the page <a class="text-break" href="edit_page.php?id=' . $page_id . '">' . $name . '</a>' . ($more ? ' and ' . $more . ' more' : '') . ' see this ' . $what . '.'
+		. ($place ? ' That page is in ' . $place . ' and still counts there; this ends when it is erased, made open or the product group is taken off it.' : '');
+}
+
+// The private page 101 and 106 in the bin list 3, which 4 and 5 hang in; the
+// private 104 lists 8. 24, 25, 26 and 27 are open.
+function test_catalog_reach_notice_names_the_page_that_closes_it()
+{
+	$site = _catalog_reach_site();
+	$site[1]->exec('DELETE FROM page WHERE page_id = 106');
+	$expected = array('g3' => 101, 'g4' => 101, 'g5' => 101, 'g8' => 104, 'p21' => 101, 'p22' => 101, 'p23' => 101, 'p28' => 104, 'p29' => 101);
+
+	foreach ($expected as $key => $page_id) {
+		$expected[$key] = _catalog_reach_line($page_id, ($page_id === 101) ? 'club' : 'club-form', ($key[0] === 'g') ? 'product group' : 'product');
+	}
+
+	pg_assert_same($expected, _catalog_reach_notices($site, 'staff'));
+	pg_assert_same(array(), _catalog_reach_notices($site, 'stranger'), 'a person without the folder is told nothing');
+	pg_assert_same(array(), _catalog_reach_notices($site, 'member'), 'who may only view it cannot open its edit screen');
+
+	$site[1]->exec("INSERT INTO aclfolder VALUES (8, 10, 2, '0000-00-00')");
+	pg_assert_same($expected, _catalog_reach_notices($site, 'stranger'), 'with the right to edit the folder');
+
+	$site[1]->exec('UPDATE products SET enabled = 0 WHERE id = 21');
+	$site[1]->exec('UPDATE product_groups SET enabled = 0 WHERE id = 8');
+	$site[1]->exec('UPDATE config SET page_cache_generation = 2');
+	$off = _catalog_reach_notices($site, 'staff');
+	pg_assert_false(isset($off['p21']), 'nobody sees a product that is off');
+	pg_assert_false(isset($off['g8']), 'nor a group that is off');
+
+	$site[1]->exec("UPDATE folder SET folder_access_control_type = 'guest' WHERE folder_id = 10");
+	pg_assert_same(array(), _catalog_reach_notices($site, 'staff'), 'the page is open');
+}
+
+function test_catalog_reach_notice_of_several_pages()
+{
+	$site = _catalog_reach_site();
+	list(, $pdo) = $site;
+	$notices = _catalog_reach_notices($site, 'staff');
+	pg_assert_same(_catalog_reach_line(101, 'club', 'product', 1), $notices['p21'], 'the page on the site before the one in the bin');
+
+	$pdo->exec("INSERT INTO aclfolder VALUES (8, 10, 2, '0000-00-00')");
+	$notices = _catalog_reach_notices($site, 'stranger');
+	pg_assert_same(_catalog_reach_line(101, 'club', 'product'), $notices['p21'], 'a page the person may not see is not counted');
+
+	// 29 is in the private order form's group too.
+	$pdo->exec('INSERT INTO products_groups_xref (product, product_group) VALUES (29, 8)');
+	$notices = _catalog_reach_notices($site, 'staff');
+	pg_assert_same(_catalog_reach_line(101, 'club', 'product', 2), $notices['p29'], 'the pages of each of its groups');
+
+	// A page that lists a group alone does not reach what hangs in it.
+	$pdo->exec('UPDATE order_form_pages SET product_group_id = 3');
+	$pdo->exec('UPDATE config SET page_cache_generation = 2');
+	$notices = _catalog_reach_notices($site, 'staff');
+	pg_assert_same(_catalog_reach_line(101, 'club', 'product', 2), $notices['p21'], 'the order form lists the group');
+	pg_assert_same(_catalog_reach_line(101, 'club', 'product', 1), $notices['p22'], 'and not the one below it');
+
+	// A widget of the whole catalog, on the private page.
+	$pdo->exec("UPDATE shared_components SET system_region_config = '" . json_encode(array('regionType' => 'catalog_listing')) . "' WHERE id = 50");
+	$pdo->exec('UPDATE config SET page_cache_generation = 3');
+	$notices = _catalog_reach_notices($site, 'staff');
+	pg_assert_same(_catalog_reach_line(101, 'club', 'product'), $notices['p26'], 'a product in no group');
+	pg_assert_same(_catalog_reach_line(101, 'club', 'product group'), $notices['g7'], 'a group no page names');
+	pg_assert_same(_catalog_reach_line(101, 'club', 'product', 2), $notices['p21'], 'beside the pages of its group');
+	pg_assert_false(isset($notices['p20']), 'an open page lists it');
+}
+
+function test_catalog_reach_notice_of_a_page_put_away()
+{
+	$site = _catalog_reach_site();
+	list(, $pdo) = $site;
+	$save = function (array $statements) use ($pdo) {
+		foreach ($statements as $sql) {
+			$pdo->exec($sql);
+		}
+
+		$pdo->exec('UPDATE config SET page_cache_generation = page_cache_generation + 1');
+	};
+	$of_28 = function ($visitor = 'staff') use ($site) {
+		$notices = _catalog_reach_notices($site, $visitor);
+
+		return isset($notices['p28']) ? $notices['p28'] : '';
+	};
+	$save(array("INSERT INTO aclfolder VALUES (8, 10, 2, '0000-00-00')"));
+	pg_assert_same(_catalog_reach_line(104, 'club-form', 'product'), $of_28('stranger'));
+
+	// In Drafts, not known to have been on the site, and known to have been.
+	$save(array('INSERT INTO page_drafts VALUES (104, 10)', 'UPDATE page SET page_folder = 91 WHERE page_id = 104'));
+	pg_assert_same(_catalog_reach_line(104, 'club-form', 'product', 0, 'Drafts'), $of_28(), 'a draft');
+	pg_assert_same('', $of_28('stranger'), 'who may not see Drafts');
+
+	$save(array("INSERT INTO page_revisions VALUES (104, '" . json_encode(array('page_folder' => 10)) . "')"));
+	pg_assert_same(_catalog_reach_line(104, 'club-form', 'product', 0, 'Drafts'), $of_28(), 'taken off the site');
+
+	// Another page beside a draft: only one that was on the site counts.
+	$save(array("UPDATE page SET page_type = 'catalog', page_folder = 10 WHERE page_id = 105", 'INSERT INTO catalog_pages VALUES (105, 8)'));
+	pg_assert_same(_catalog_reach_line(105, 'plain', 'product', 1), $of_28(), 'beside a page on the site');
+	$save(array('DELETE FROM page_revisions'));
+	pg_assert_same(_catalog_reach_line(105, 'plain', 'product'), $of_28(), 'a draft that never was there does not count');
+	$save(array('DELETE FROM catalog_pages WHERE page_id = 105'));
+
+	// Two drafts, one meant for an open folder: that one closes nothing.
+	$save(array('INSERT INTO catalog_pages VALUES (105, 8)', 'INSERT INTO page_drafts VALUES (105, 1)', 'UPDATE page SET page_folder = 91 WHERE page_id = 105'));
+	pg_assert_same(_catalog_reach_line(104, 'club-form', 'product', 0, 'Drafts'), $of_28(), 'a draft for an open folder is not named');
+	$save(array('DELETE FROM catalog_pages WHERE page_id = 105', 'DELETE FROM page_drafts'));
+
+	// The bin.
+	$save(array("INSERT INTO recycle_bin VALUES (2, 'page', 104, 10)", "UPDATE page SET page_folder = 90, page_name = 'club-form-parked' WHERE page_id = 104"));
+	pg_assert_same(_catalog_reach_line(104, 'club-form', 'product', 0, 'the Recycle Bin'), $of_28(), 'in the bin, by its own name');
+	pg_assert_same('', $of_28('stranger'), 'who may not see the bin');
+	$save(array("INSERT INTO aclfolder VALUES (8, 90, 2, '0000-00-00')"));
+	pg_assert_same(_catalog_reach_line(104, 'club-form', 'product', 0, 'the Recycle Bin'), $of_28('stranger'), 'who may');
+
+	$save(array('UPDATE order_form_pages SET product_group_id = 0'));
+	pg_assert_same('', $of_28(), 'the group taken off it');
+}
+
+// The kept answer holds no page, and a product in many groups asks no more
+// than one in a single group.
+function test_catalog_reach_notice_costs_the_same_for_every_group()
+{
+	$site = _catalog_reach_site();
+	list(, $pdo) = $site;
+	$pdo->exec('DELETE FROM products WHERE id <> 29');
+	$one = _catalog_reach_ask($site, 'staff', 'notice');
+	pg_assert_true(isset($one['p29']));
+
+	for ($id = 200; $id < 240; $id++) {
+		$pdo->exec("INSERT INTO product_groups (id, name, parent_id, enabled, display_type) VALUES ($id, 'Many', 3, 1, 'browse')");
+		$pdo->exec("INSERT INTO products_groups_xref (product, product_group) VALUES (29, $id)");
+		$pdo->exec("INSERT INTO page VALUES ($id, 'form$id', '', 91, 'order form', 0, '')");
+		$pdo->exec("INSERT INTO page_drafts VALUES ($id, 10)");
+		$pdo->exec("INSERT INTO order_form_pages VALUES ($id, $id)");
+	}
+
+	$pdo->exec('UPDATE config SET page_cache_generation = 2');
+	$many = _catalog_reach_ask($site, 'staff', 'notice');
+	pg_assert_same($one['p29'], $many['p29']);
+	pg_assert_true($many['asked'] <= $one['asked'] + 1, $one['asked'] . ' and ' . $many['asked'] . ' queries');
+
+	$kept = json_decode((string) file_get_contents($site[0] . '/data/cache/catalog-reach.json'), true);
+
+	foreach ($kept['map']['listers'] as $row) {
+		pg_assert_same(4, count($row), 'a kept row names no page');
 	}
 }
