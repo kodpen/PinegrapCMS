@@ -143,6 +143,58 @@ function pg_units_to_send(array $order, array $lines, $now, $waiting_days)
 }
 
 /**
+ * Whether some of these lines' units have left the shop while others are
+ * still to send. Pure.
+ *
+ * False where nothing is recorded as sent: a shop that types a delivery date
+ * alone says that all of it arrived.
+ *
+ * @param array $units pg_units_to_send(), the lines asked about
+ * @return bool
+ */
+function pg_units_part_sent(array $units)
+{
+    return (array_sum(array_column($units, 'sent')) > 0) && (array_sum(array_column($units, 'to_send')) > 0);
+}
+
+/**
+ * The addresses of an order that got a part of their goods and wait for the
+ * rest (pg_units_part_sent()).
+ *
+ * @param int $order_id
+ * @return int[] ship_tos ids
+ */
+function pg_order_part_sent_addresses($order_id)
+{
+    $order_id = (int) $order_id;
+    $units = ($order_id > 0) ? (pg_orders_units_to_send(array($order_id))[$order_id] ?? array()) : array();
+
+    if (!pg_units_part_sent($units)) {
+        return array();
+    }
+
+    $addresses = array();
+
+    foreach ((array) db_items("SELECT id, ship_to_id FROM order_items WHERE (order_id = '" . $order_id . "') AND (ship_to_id > 0)") as $line) {
+        if (isset($units[(int) $line['id']])) {
+            $addresses[(int) $line['ship_to_id']][] = $units[(int) $line['id']];
+        }
+    }
+
+    return array_keys(array_filter($addresses, 'pg_units_part_sent'));
+}
+
+/**
+ * @param int $order_id
+ * @param int $ship_to_id
+ * @return bool this address waits for the rest of its goods
+ */
+function pg_ship_to_part_sent($order_id, $ship_to_id)
+{
+    return in_array((int) $ship_to_id, pg_order_part_sent_addresses($order_id), true);
+}
+
+/**
  * pg_units_to_send() of stored orders: their lines in the order (not those
  * saved for later).
  *
