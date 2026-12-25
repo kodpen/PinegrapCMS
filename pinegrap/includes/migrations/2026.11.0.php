@@ -375,6 +375,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_named_taxes();            // 11.0.386
 	upgrade_2026_11_0_order_item_proofs();      // 11.0.387
 	upgrade_2026_11_0_index_of_shown_fields();  // 11.0.388
+	upgrade_2026_11_0_form_gives_waiting();     // 11.0.391
 
 }
 
@@ -13496,5 +13497,29 @@ function upgrade_2026_11_0_index_of_shown_fields() {
 	db_q("INSERT INTO config_text (name, value) VALUES ('index_of_shown_fields', 'done') ON DUPLICATE KEY UPDATE value = VALUES(value)", array());
 
 	install_ran(lang('Site search: the index is built again at the next scheduled run'));
+
+}
+
+// 11.0.391 - What a form with a fee gives waits for its payment on the record:
+// forms.gives_waiting, JSON of setting ids, days and flags as they stood at
+// the send, NULL while nothing waits (includes/fn/form_gives.php). It is
+// written at the send and emptied by the payment. The records there are keep
+// NULL: they gave at the send. The column goes in place where the server can,
+// else it copies the table, as 11.0.158 does.
+function upgrade_2026_11_0_form_gives_waiting() {
+
+	if (!install_add_columns_instant('forms', array('gives_waiting' => "TEXT DEFAULT NULL"))) {
+
+		if (install_pass_spent() && !install_column_exists('forms', 'gives_waiting')) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'forms.gives_waiting')));
+
+		}
+
+		install_add_column('forms', 'gives_waiting', "TEXT DEFAULT NULL");
+
+	}
+
+	install_note(lang('Forms: what a form with a fee gives is given when its payment is recorded. The submissions you already have keep what they were given.'));
 
 }
