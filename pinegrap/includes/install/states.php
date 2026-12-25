@@ -87,8 +87,8 @@ function pg_install_ui_cut_unowned()
 // installation was cut after they were added and before the site was ready.
 function pg_install_ui_cut_unready()
 {
-    return pg_install_ui_notice('warning', 'bi-exclamation-triangle-fill', '<b>' . h(lang('The installation of this site was cut off before it was finished.')) . '</b>'
-        . '<div>' . h(lang('Its texts, region or design may be missing. If the window it was started in is still open, go on there. Otherwise install the site again below.')) . '</div>', 'pg_install_cut_notice');
+    return '<div class="mb-7">' . pg_install_ui_notice('warning', 'bi-exclamation-triangle-fill', '<b>' . h(lang('The installation of this site was cut off before it was finished.')) . '</b>'
+        . '<div>' . h(lang('Its texts, region or design may be missing. If the window it was started in is still open, go on there. Otherwise install the site again below.')) . '</div>', 'pg_install_cut_notice') . '</div>';
 }
 
 // The answer a demonstration site gives to a submitted form.

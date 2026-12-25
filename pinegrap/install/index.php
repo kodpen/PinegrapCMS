@@ -764,8 +764,15 @@ function write_install_design_template_note($template_id, $language, $starters, 
 
 	}
 
-	// a note an earlier installation left behind is of no use to this one
+	// What a killed run of the same template had already put in place stays known: the request
+	// with the new key then only answers. A note of an earlier installation is of no use.
+	$taken = json_decode((string) (is_file($path . '.running') ? @file_get_contents($path . '.running') : ''), true);
+
+	$written = ((is_array($taken)) && (isset($taken['written'], $taken['template'])) && ($taken['template'] === $template_id)) ? $taken['written'] : null;
+
 	@unlink($path . '.running');
+
+	@unlink($path . '.done');
 
 	$key = bin2hex(random_bytes(16));
 
@@ -780,6 +787,12 @@ function write_install_design_template_note($template_id, $language, $starters, 
 		'baseline' => (bool) $baseline,
 		'created' => time()
 	);
+
+	if ($written !== null) {
+
+		$note['written'] = $written;
+
+	}
 
 	if (@file_put_contents($path, json_encode($note, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX) === false) {
 
@@ -2106,16 +2119,30 @@ if (pg_restore_continuation_refused($_POST, $install_locked) == true) {
 
 	}
 
+	// What the installation screen will say: there is nobody to sign in as yet, the site was cut
+	// before it was ready, or signing in is enough.
+	$install_cut_unowned = install_cut_run_without_administrator();
+
+	if ($install_cut_unowned == true) {
+
+		$install_cut_words = lang('Your session expired or the installation waited too long, and its administrator was not added yet. The installation screen says how to start again.');
+
+	} elseif (install_cut_run_is_new_site() == true) {
+
+		$install_cut_words = lang('Your session expired or the installation waited too long. Sign in on the installation screen as an administrator: it says how to go on.');
+
+	} else {
+
+		$install_cut_words = lang('Your session expired or the installation waited too long. What was done is kept: sign in on the installation screen as an administrator, and it goes on from where it stopped.');
+
+	}
+
 	print '
 	<div id="pg_stream_result">
 		' . pg_install_ui_fault(
 			lang('This installation can no longer be continued from this window.'),
-			(install_cut_run_without_administrator() == true)
-				? '<div class="small mt-1">' . h(lang('Your session expired or the installation waited too long, and its administrator was not added yet. The installation screen says how to start again.')) . '</div>'
-				: '<div class="small mt-1">' . h(lang('Your session expired or the installation waited too long. What was done is kept: sign in on the installation screen as an administrator, and it goes on from where it stopped.')) . '</div>',
-			(install_cut_run_without_administrator() == true)
-				? '<a class="pg-button pg-button-fill" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/" target="_top"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . h(lang('Installation')) . '</a>'
-				: '<a class="pg-button pg-button-fill" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/" target="_top"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>' . h(lang('Sign in')) . '</a>'
+			'<div class="small mt-1">' . h($install_cut_words) . '</div>',
+			'<a class="pg-button pg-button-fill" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/" target="_top"><i class="bi ' . (($install_cut_unowned == true) ? 'bi-arrow-left' : 'bi-box-arrow-in-right') . '" aria-hidden="true"></i>' . h(($install_cut_unowned == true) ? lang('Installation') : lang('Sign in')) . '</a>'
 		) . '
 	</div>
 	<script>pg_install_stream_complete();</script>' . get_footer();
@@ -2979,9 +3006,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 	// with it is gone: said above the way to install it again.
 	$output_install_cut = '';
 
-	$install_cut_state = ($install_site_exists == true) ? pg_restore_state_read() : null;
-
-	if (pg_install_cut_told($install_cut_state, pg_install_cut_new_site_here($install_cut_state, array_keys(get_starter_site_folders())), time()) == true) {
+	if (($install_site_exists == true) && (pg_install_cut_told(pg_restore_state_read(), install_cut_run_is_new_site(), time()) == true)) {
 
 		$output_install_cut = pg_install_ui_cut_unready();
 
@@ -7938,15 +7963,21 @@ function get_unique_backup_folder_name($backups_path, $folder_name) {
 
 // The answer a demonstration site gives to a submitted form: the wizard can be walked
 // through to its last step, but installing is not something it does.
+// Whether the site in the connected database is a new installation that was cut before it was
+// ready (includes/fn/install_cut_run.php).
+function install_cut_run_is_new_site() {
+
+	return pg_install_cut_new_site_here(pg_restore_state_read(), array_keys(get_starter_site_folders()));
+
+}
+
 // Whether this request posts the form of the window that started the installation of the site
-// in the connected database (includes/fn/install_cut_run.php).
+// in the connected database.
 function install_cut_run_continues() {
 
-	$state = pg_restore_state_read();
-
 	return pg_install_cut_continues(
-		$state,
-		pg_install_cut_new_site_here($state, array_keys(get_starter_site_folders())),
+		pg_restore_state_read(),
+		install_cut_run_is_new_site(),
 		$_POST,
 		(isset($_SESSION['software']['install']['continue_id'])) ? $_SESSION['software']['install']['continue_id'] : '',
 		time());
@@ -7957,7 +7988,7 @@ function install_cut_run_continues() {
 // administrator was added: the lock screen has nobody to ask for.
 function install_cut_run_without_administrator() {
 
-	return pg_install_cut_new_site_here(pg_restore_state_read(), array_keys(get_starter_site_folders())) && pg_install_cut_without_administrator();
+	return (install_cut_run_is_new_site() == true) && (pg_install_cut_without_administrator() == true);
 
 }
 
