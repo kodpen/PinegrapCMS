@@ -199,6 +199,40 @@ function local_sale_account_buys($account, $walkin_id)
 }
 
 /**
+ * The contacts a counter sale may be made to, as a condition to append: every
+ * contact from the manager role up, those filed in a contact group given to
+ * the person for the user role (pg_contact_owner_sql()).
+ *
+ * @param array  $user    the operator, or the owner of the API application (id, role)
+ * @param string $column  the contact id column of the caller's query
+ * @return string '' or " AND (...)"
+ */
+function pg_local_order_contact_scope_sql($user, $column)
+{
+    if ((int) ($user['role'] ?? 3) < 3) {
+        return '';
+    }
+
+    return ' AND (' . pg_contact_owner_sql((int) ($user['id'] ?? 0), $column) . ')';
+}
+
+/**
+ * Whether a counter sale of this person may be made to a contact
+ * (pg_local_order_contact_scope_sql()).
+ *
+ * @param array $user
+ * @param int   $contact_id
+ * @return bool
+ */
+function pg_local_order_contact_open($user, $contact_id)
+{
+    $scope = pg_local_order_contact_scope_sql($user, 'contacts.id');
+
+    return ($scope === '')
+        || ((int) db_value("SELECT COUNT(*) FROM contacts WHERE contacts.id = '" . (int) $contact_id . "'" . $scope) > 0);
+}
+
+/**
  * The customer a sale is recorded for: a contact (with the ERP account it is
  * linked to) or, with the ERP on, an account. null when neither is found.
  *
