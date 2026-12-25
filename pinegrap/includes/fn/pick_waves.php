@@ -636,25 +636,75 @@ function pg_pick_pack_pill($status)
     return '<span class="pg-pill pg-tone-amber">' . h(lang('Waiting')) . '</span>';
 }
 
-// The columns pg_pick_recipient_name() reads.
+// The columns pg_pick_recipient_name() reads: the names, and what tells in
+// which order the address's country writes them.
 function pg_pick_recipient_columns()
 {
-    return 'ship_tos.first_name, ship_tos.last_name, ship_tos.country, ship_tos.ship_to_name';
+    return 'ship_tos.first_name, ship_tos.last_name, ship_tos.company, ship_tos.address_1, ship_tos.city, ship_tos.state, ship_tos.country, ship_tos.ship_to_name';
 }
 
 /**
- * The name an address of ship_tos is told by: the full name in the order of
- * the address's country, else the name it was given in the cart ("Ship to"),
- * '' without one. Pure but for the site's country.
+ * The name an address of ship_tos is told by, on one line: the person and
+ * the firm ("Ann Lee · Blue Catering Ltd") in the order the address block and
+ * the packing slip write them for the address's country. Without a person the
+ * name given in the cart ("Ship to") stands for them, but for the buyer's own
+ * word ("myself") beside a firm. A firm that is the same name is not written
+ * twice, whatever the letter case and spaces. '' without any. Pure but for
+ * the site's country.
  *
  * @param array $row pg_pick_recipient_columns()
- * @return string
+ * @return string plain text
  */
 function pg_pick_recipient_name(array $row)
 {
-    $name = pg_person_name($row['first_name'], $row['last_name'], $row['country']);
+    $line = function ($text) {
+        return trim((string) preg_replace('/[\s\p{Z}\p{Cc}]+/u', ' ', is_scalar($text) ? (string) $text : ''));
+    };
+    $name = $line(pg_person_name($row['first_name'], $row['last_name'], $row['country']));
+    $firm = $line($row['company'] ?? '');
 
-    return ($name !== '') ? $name : (string) $row['ship_to_name'];
+    if ($name === '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_own_recipient.php');
+        $name = $line($row['ship_to_name']);
+
+        if (($firm !== '') && (pg_own_recipient_is($name) || (pg_list_search_fold($name) === pg_list_search_fold($firm)))) {
+            return $firm;
+        }
+    }
+
+    if (($name === '') || ($firm === '') || (pg_list_search_fold($name) === pg_list_search_fold($firm))) {
+        return ($name !== '') ? $name : $firm;
+    }
+
+    $names = array();
+
+    foreach (pg_address_rows(array('name' => $name, 'company' => $firm) + $row, 'panel') as $address_line) {
+        foreach (array_intersect_key($address_line['parts'], array('N' => 1, 'O' => 1)) as $part) {
+            $names[] = $part;
+        }
+    }
+
+    return implode(' · ', $names);
+}
+
+/**
+ * A recipient after an order number or "Address 1" in plain text (a heading,
+ * a list's entry, a label a screen reader says): with the dot before it, and
+ * set apart (U+2068, U+2069) where the directions of the letters differ, or
+ * the date and the number after an Arabic name are laid out as part of it.
+ *
+ * @param string $recipient pg_pick_recipient_name()
+ * @return string plain text, '' for no recipient
+ */
+function pg_pick_recipient_beside($recipient)
+{
+    $recipient = (string) $recipient;
+
+    if ($recipient === '') {
+        return '';
+    }
+
+    return ' · ' . (pg_rtl_apart($recipient) ? "\u{2068}" . $recipient . "\u{2069}" : $recipient);
 }
 
 /**
