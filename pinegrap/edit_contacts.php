@@ -264,6 +264,8 @@ if ($contact_ids) {
                     $query = "DELETE FROM opt_in WHERE contact_id = ?";
                     $result = db_q($query, array((string) $contact_id)) or output_error('Query failed.');
 
+                    pg_tax_exemptions_contact_deleted(array($contact_id));
+
                     $number_of_contacts++;
                 }
             }

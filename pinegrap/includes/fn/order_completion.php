@@ -690,7 +690,7 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
     }
 
     $commission = ($affiliate_rate !== null)
-        ? pg_order_commission(pg_order_mark_donations($charged['nonrecurring'], $order_id), $affiliate_rate, (int) $order['discount'], (int) $order['subtotal'], (int) $order['gift_card_discount'], (int) $order['total'] - (int) $order['surcharge'])
+        ? pg_order_commission(pg_order_mark_donations($charged['nonrecurring'], $order_id), $affiliate_rate, (int) $order['discount'], (int) $order['subtotal'], (int) $order['gift_card_discount'], (int) $order['total'] - (int) $order['surcharge'], pg_order_include_tax($order_id))
         : '';
 
     $key_code = pg_order_key_code($order['special_offer_code']);
@@ -6073,21 +6073,38 @@ function pg_order_commission_rate(array $product, $affiliate_rate)
 }
 
 /**
+ * What a line earns its commission on: its price times its quantity, without
+ * the tax the price holds. Pure.
+ *
+ * @param array $product quantity, price, tax_total
+ * @param mixed $include orders.prices_include_tax
+ * @return int minor units
+ */
+function pg_order_commission_amount(array $product, $include)
+{
+    return pg_line_amount_without_tax($include, $product['quantity'] * $product['price'], $product['tax_total'] ?? 0);
+}
+
+/**
  * The commission of the order's non-recurring commissionable lines, less the
  * order discount's and the gift cards' share, rounded to a minor unit. A line
- * marked 'donation' takes no share of the order discount. Pure.
+ * marked 'donation' takes no share of the order discount. Where the prices
+ * hold their tax a line earns on its amount without it, so one sale pays the
+ * same under either rule. Pure.
  *
  * @param array $products                nonrecurring lines: commissionable,
  *                                       commission_rate_limit, quantity, price,
+ *                                       tax_total (read under $include only),
  *                                       donation (pg_order_mark_donations())
  * @param mixed $affiliate_rate
  * @param int   $discount                the order discount, minor units
  * @param int   $subtotal                minor units
  * @param int   $gift_card_discount      minor units
  * @param int   $total_without_surcharge minor units, after the gift cards
+ * @param mixed $include                 orders.prices_include_tax
  * @return float
  */
-function pg_order_commission(array $products, $affiliate_rate, $discount, $subtotal, $gift_card_discount, $total_without_surcharge)
+function pg_order_commission(array $products, $affiliate_rate, $discount, $subtotal, $gift_card_discount, $total_without_surcharge, $include = 0)
 {
     $discount_base = $subtotal;
 
@@ -6116,7 +6133,7 @@ function pg_order_commission(array $products, $affiliate_rate, $discount, $subto
             continue;
         }
 
-        $product_commission = $product['quantity'] * $product['price'] * (pg_order_commission_rate($product, $affiliate_rate) / 100);
+        $product_commission = pg_order_commission_amount($product, $include) * (pg_order_commission_rate($product, $affiliate_rate) / 100);
 
         if ($discount && empty($product['donation'])) {
             $product_commission = $product_commission - ($product_commission * $discount_percentage);
@@ -6181,7 +6198,7 @@ function pg_order_recurring_commission_start($period, $start_date, $now)
  * @param float  $commission         pg_order_commission()
  * @param array  $recurring_products recurring lines: commissionable,
  *                                   commission_rate_limit, quantity, price,
- *                                   recurring_payment_period,
+ *                                   tax_total, recurring_payment_period,
  *                                   recurring_start_date, order_item_id,
  *                                   recurring_number_of_payments,
  *                                   product_name, short_description
@@ -6207,6 +6224,7 @@ function pg_order_complete_commission($order_id, $affiliate_code, $affiliate_rat
     $base = ($old === null) ? null : $old['new'];
 
     $commission = pg_order_commission_base($commission, $charged, $base);
+    $include = ($recurring_products !== array()) ? pg_order_include_tax($order_id) : 0;
 
     if ($commission > 0) {
         db_q(
@@ -6241,7 +6259,7 @@ function pg_order_complete_commission($order_id, $affiliate_code, $affiliate_rat
             continue;
         }
 
-        $product_commission = pg_order_commission_base($product['quantity'] * $product['price'] * (pg_order_commission_rate($product, $affiliate_rate) / 100), $charged, $base);
+        $product_commission = pg_order_commission_base(pg_order_commission_amount($product, $include) * (pg_order_commission_rate($product, $affiliate_rate) / 100), $charged, $base);
 
         db_q(
             "INSERT INTO recurring_commission_profiles (

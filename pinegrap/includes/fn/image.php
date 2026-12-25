@@ -1410,6 +1410,17 @@ function pg_img_responsive($src)
         return null;
     }
 
+    // The views of a turning object lie in one picture several times as wide
+    // as its box: a copy as wide as the box would show each view in a sixth
+    // of it.
+    if (stripos($name, '-turn') !== false) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/turning_object.php');
+
+        if (pg_turning_object_set($name)) {
+            return null;
+        }
+    }
+
     $rows = pg_img_file_rows(array($name));
     $row = $rows[$name];
 

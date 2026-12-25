@@ -141,8 +141,8 @@ function ws_claude_api_routes()
             'mcp'         => false,
             'dry_run'     => true,
             'returns'     => 'WorkspaceClaudeDocument',
-            'summary'     => 'Write a document under the answer in a talk, a channel or on a task',
-            'description' => 'For a request asked in the person\'s talk with Claude, in a channel or on a task, as Pinegrap AI\'s write_document: a document the person asked for (a report, a letter, a list, a plan) stands as its own card under the answer, where they read it, save it as a note or send it to a channel. Markdown is kept. It is kept with the request alone, never as a file or a record, until the person presses a button on its card; the work list under the answer gets the line "Wrote a document". Do not repeat its text in the answer: say in one short sentence what you wrote. An answer shows the newest four. 422 on text when it is empty or longer than 20,000 characters; 409 when the request is closed or of a note.',
+            'summary'     => 'Write a document under the answer in a talk, a channel, on a task or for a note',
+            'description' => 'For a request asked in the person\'s talk with Claude, in a channel, on a task or in a note, as Pinegrap AI\'s write_document: a document the person asked for (a report, a letter, a list, a plan) stands as its own card under the answer, where they read it, save it as a note or send it to a channel. Markdown is kept. It is kept with the request alone, never as a file or a record, until the person presses a button on its card; the work list under the answer gets the line "Wrote a document". Do not repeat its text in the answer: say in one short sentence what you wrote. An answer shows the newest four. Asked in a note, it is kept in the asker\'s own talk and shown there under a line that names the note; the site ends the note\'s answer with the link. 422 on text when it is empty or longer than 20,000 characters; 409 when the request is closed.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'title', 'in' => 'body', 'type' => 'string', 'max_length' => 120, 'description' => 'The document\'s title, short, in the language of the request; its first line when left out.'),
@@ -305,7 +305,7 @@ function ws_claude_api_routes()
             'dry_run'     => true,
             'returns'     => 'WorkspaceClaudePicture',
             'summary'     => 'Draw a picture for a request',
-            'description' => 'Draws a picture in the Artifact Canvas for a request Claude answers: a file (attached or chosen) or a background colour, with text and shapes over it, saved as a canvas the person opens with its layers. Asked in the person\'s talk with Claude, it is saved in the talk\'s own folder, which only that person opens, and shown as a card under the answer; asked in a channel, a discussion or a direct message, it is saved in the channel\'s own folder, with the asker\'s right to add files there, for everybody who reads the channel: say in the answer where it lies; asked on a task, it is attached to the task as a file, with the same right. To give it to a record, name the file in the record\'s pictures (images) when you propose the change: a public copy is made only when the change is applied. Asked in the Page Design Studio, it is drawn for an element of the request\'s page (page_id, node) and saved in the design\'s folder; put its url in that element with POST /design/pages/{id}/proposals. The person draws with their own rights: 422 with the sentence to tell them when they may not add files, when a side is out of range or the file is not a usable picture; 409 when the request is closed or of a note. pending true: this server could not draw every part, and a browser of the person finishes it; on a task file_id is 0 until then.',
+            'description' => 'Draws a picture in the Artifact Canvas for a request Claude answers: a file (attached or chosen) or a background colour, with text and shapes over it, saved as a canvas the person opens with its layers. Asked in the person\'s talk with Claude, it is saved in the talk\'s own folder, which only that person opens, and shown as a card under the answer; asked in a channel, a discussion or a direct message, it is saved in the channel\'s own folder, with the asker\'s right to add files there, for everybody who reads the channel: say in the answer where it lies; asked on a task, it is attached to the task as a file, with the same right; asked in a note, it is kept in the asker\'s own talk with Claude and shown there. To give it to a record, name the file in the record\'s pictures (images) when you propose the change: a public copy is made only when the change is applied. Asked in the Page Design Studio, it is drawn for an element of the request\'s page (page_id, node) and saved in the design\'s folder; put its url in that element with POST /design/pages/{id}/proposals. The person draws with their own rights: 422 with the sentence to tell them when they may not add files, when a side is out of range or the file is not a usable picture; 409 when the request is closed or of a note. pending true: this server could not draw every part, and a browser of the person finishes it; on a task file_id is 0 until then.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'page_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Studio only: the page, the request\'s own when left out.'),
@@ -329,8 +329,8 @@ function ws_claude_api_routes()
             'mcp'         => false,
             'dry_run'     => true,
             'returns'     => 'WorkspaceClaudeCanvas',
-            'summary'     => 'Draw, read or edit a design in a talk or on a task',
-            'description' => 'For a request asked in the person\'s talk with Claude or on a task: draws a design on the Artifact Canvas (action draw: svg, or chart, as POST /workspace/channels/{id}/canvases takes them), reads one (action read, message_id) or changes it in place (action edit: message_id, version as read gave it, operations as POST /workspace/messages/{id}/canvas/edit takes them; an add of type photo with source and id places a free photo of GET /workspace/claude/requests/{id}/canvas-photos with its credit, at most six an answer). A drawing is kept in the talk\'s own folder, which only that person opens, and stands as a card under the answer: Open, Download (PNG, PDF, .pptx with two scenes or more) and Send to channel; an edit draws the same card again. On a task it is attached to the task as a file, with the asker\'s right to add files, for whoever may see the task. Read and edit reach only a canvas of this talk, on a task one of the task\'s channel. The same checks and limits as Pinegrap AI\'s draw_canvas, read_canvas and edit_canvas: a refusal is 422 with the sentence to act on; 409 conflict when the canvas changed since it was read; 409 when the request is closed or of neither (in a channel, draw with POST /workspace/channels/{id}/canvases under the request\'s message). To change the canvas the person has open, use POST /workspace/claude/requests/{id}/canvas-steps instead.',
+            'summary'     => 'Draw, read or edit a design in a talk, on a task or for a note',
+            'description' => 'For a request asked in the person\'s talk with Claude, on a task or in a note: draws a design on the Artifact Canvas (action draw: svg, or chart, as POST /workspace/channels/{id}/canvases takes them), reads one (action read, message_id) or changes it in place (action edit: message_id, version as read gave it, operations as POST /workspace/messages/{id}/canvas/edit takes them; an add of type photo with source and id places a free photo of GET /workspace/claude/requests/{id}/canvas-photos with its credit, at most six an answer). A drawing is kept in the talk\'s own folder, which only that person opens, and stands as a card under the answer: Open, Download (PNG, PDF, .pptx with two scenes or more) and Send to channel; an edit draws the same card again. On a task it is attached to the task as a file, with the asker\'s right to add files, for whoever may see the task. Asked in a note, it is kept in the asker\'s own talk and shown there under a line that names the note; the site ends the note\'s answer with the link. Read and edit reach only a canvas of this talk, on a task one of the task\'s channel, for a note one made from it. The same checks and limits as Pinegrap AI\'s draw_canvas, read_canvas and edit_canvas: a refusal is 422 with the sentence to act on; 409 conflict when the canvas changed since it was read; 409 when the request is closed or of neither (in a channel, draw with POST /workspace/channels/{id}/canvases under the request\'s message). To change the canvas the person has open, use POST /workspace/claude/requests/{id}/canvas-steps instead.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'action', 'in' => 'body', 'type' => 'enum', 'values' => array('draw', 'read', 'edit'), 'required' => true),
@@ -355,8 +355,8 @@ function ws_claude_api_routes()
             'mcp'         => false,
             'dry_run'     => true,
             'returns'     => 'WorkspaceClaudePage',
-            'summary'     => 'Make, read or change a live page on a task',
-            'description' => 'For a request asked on a task: makes a live page (action make: html, as POST /workspace/channels/{id}/pages takes it), reads one of the task\'s channel (action read: message_id, from) or changes it (action edit: message_id, version as read gave it, and html or replacements). A new page is attached to the task as a file, with the right of the person who asked to add files, and stands as a card under the answer; it opens for whoever reads the task\'s channel. 422 with the sentence to tell the person when it cannot be attached; 409 conflict when the page changed since it was read; 409 when the request is closed or not of a task.',
+            'summary'     => 'Make, read or change a live page on a task or for a note',
+            'description' => 'For a request asked on a task or in a note: makes a live page (action make: html, as POST /workspace/channels/{id}/pages takes it), reads one of the task\'s channel (action read: message_id, from) or changes it (action edit: message_id, version as read gave it, and html or replacements). A new page is attached to the task as a file, with the right of the person who asked to add files, and stands as a card under the answer; it opens for whoever reads the task\'s channel. Asked in a note, it is kept in the asker\'s own talk and shown there under a line that names the note; the site ends the note\'s answer with the link. 422 with the sentence to tell the person when it cannot be attached; 409 conflict when the page changed since it was read; 409 when the request is closed or of neither.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'action', 'in' => 'body', 'type' => 'enum', 'values' => array('make', 'read', 'edit'), 'required' => true),
@@ -411,8 +411,8 @@ function ws_claude_api_routes()
             'handler'     => 'ws_api_claude_canvas_photos',
             'mcp'         => false,
             'returns'     => array('source' => 'string', 'q' => 'string', 'page' => 'integer', 'more' => 'boolean', 'photos' => array(array('id' => 'string', 'preview' => 'string', 'width' => 'integer', 'height' => 'integer', 'author' => 'string', 'license' => 'string', 'credit' => 'string'))),
-            'summary'     => 'Search free photos for a talk\'s or a task\'s canvas',
-            'description' => 'For a request asked in the person\'s talk with Claude or on a task: a page of free photos, the list Pinegrap AI\'s find_photos reads: openverse (free photos of Openverse, Pixabay and any other source whose photos the site may keep a copy of, q needed) or unsplash (where the site has its Unsplash access key, its popular photos without q). On openverse a photo has to match every word: a first page that finds none is searched by fewer of the words, and q of the answer is the words that found the photos, to ask the next page with. Each has its id, a preview address, its size, author, license and the credit line it keeps. Add one by source and id with an add of type photo: to the open canvas with POST /workspace/claude/requests/{id}/canvas-steps, to a design of the talk with POST /workspace/claude/requests/{id}/canvas (action edit); at most six photos an answer. 422 on source or q; 503 when the source is busy or does not answer; 409 when the request is closed or of neither.',
+            'summary'     => 'Search free photos for a canvas of a talk, a task or a note',
+            'description' => 'For a request asked in the person\'s talk with Claude, on a task or in a note: a page of free photos, the list Pinegrap AI\'s find_photos reads: openverse (free photos of Openverse, Pixabay and any other source whose photos the site may keep a copy of, q needed) or unsplash (where the site has its Unsplash access key, its popular photos without q). On openverse a photo has to match every word: a first page that finds none is searched by fewer of the words, and q of the answer is the words that found the photos, to ask the next page with. Each has its id, a preview address, its size, author, license and the credit line it keeps. Add one by source and id with an add of type photo: to the open canvas with POST /workspace/claude/requests/{id}/canvas-steps, to a design of the talk with POST /workspace/claude/requests/{id}/canvas (action edit); at most six photos an answer. 422 on source or q; 503 when the source is busy or does not answer; 409 when the request is closed or of none of them.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'source', 'in' => 'query', 'type' => 'enum', 'values' => array('openverse', 'unsplash'), 'default' => 'openverse', 'description' => 'openverse for the free photos, or unsplash.'),
@@ -462,7 +462,7 @@ function ws_claude_api_routes()
             'returns'     => 'WorkspaceChannelContext',
             'summary'     => 'What a channel is about, in one call',
             'description' => 'The channel\'s summary, its latest decisions and notes, its latest messages (oldest first, tags spelled out) and its open tasks: what to read before answering in the channel. The open tasks need tasks:read; without it open_tasks is empty and left_out names the scope. For a discussion, thread holds the channel it was started in and the message it talks over; it is null for a channel. The application chosen for Claude also reads a channel its owner is not in while a request to Claude asked there is open, as the asker reads it.',
-            'details'     => 'Each message names its files (message_id, file_id, name, kind, api_url, as a request\'s message.files; [] for none): a file shared before a request is part of what to read. thread.message is null when that message was deleted. The application chosen for Claude reads a channel or a discussion its owner is not in while a request to Claude asked there, or a run on one of its tasks, is open: as the person who asked reads it.',
+            'details'     => 'Each message names its files (message_id, file_id, name, kind, api_url, as a request\'s message.files; [] for none): a file shared before a request is part of what to read. thread.message is null when that message was deleted. The application chosen for Claude reads a channel or a discussion its owner is not in while a request to Claude asked there, or a run on one of its tasks, is open: as the person who asked reads it. A record a tag names is spelled out with the scope that reads such a record (customers:read for a contact, tasks:read for a task), else by kind and number (Contact #12). The decision of a record\'s change follows the same rule: the fields that changed, no value.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'limit', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 100, 'default' => 50),
@@ -684,7 +684,7 @@ function ws_api_claude_request_present($viewer, $row)
     // A request written as a reply (to one of Claude's answers, say): the
     // message it answers.
     $parent = ($message && ((int) $message['parent_id'] > 0)) ? ws_message($message['parent_id']) : null;
-    $parent = ($parent && ((int) $parent['deleted_at'] === 0)) ? $parent : null;
+    $parent = ($parent && ((int) $parent['deleted_at'] === 0)) ? ws_rows_as_read($viewer, array($parent))[0] : null;
 
     // A request written in a note (4.110): the line that asked, and the note
     // as it is now, figures worked out, as the context.
@@ -897,7 +897,7 @@ function ws_api_claude_task_present($row)
     }
 
     // A disabled account stands for nobody: nothing of the task is read.
-    $asker = pg_user_id_is_disabled((int) $row['requested_by']) ? null : ws_change_viewer_for_id((int) $row['requested_by']);
+    $asker = pg_user_id_is_disabled((int) $row['requested_by']) ? null : ws_api_reader(ws_change_viewer_for_id((int) $row['requested_by']));
     $context = $asker ? ws_task_delegation_context($asker, $row) : null;
 
     if (!$context) {
@@ -1226,7 +1226,7 @@ function ws_api_claude_brief($params)
         api_ok(array('request_id' => (int) $row['id'], 'text' => $briefing['text']));
     }
 
-    $asker = ws_ai_viewer((int) $row['requested_by']);
+    $asker = ws_api_reader(ws_ai_viewer((int) $row['requested_by']));
 
     if (!$asker) {
         api_fail(409, 'closed', lang('The person who asked is no longer a member of the workspace.'));
@@ -1264,7 +1264,7 @@ function ws_api_claude_talk($params)
         api_fail_not_found(lang('Request'));
     }
 
-    $asker = ws_ai_viewer((int) $row['requested_by']);
+    $asker = ws_api_reader(ws_ai_viewer((int) $row['requested_by']));
 
     if (($refused === 'closed') || !ws_talk_asker_reads($asker, $channel)) {
         api_fail(409, 'closed', lang('The request can no longer read the talk it was asked in.'));
@@ -1294,7 +1294,7 @@ function ws_api_claude_talk_card($params)
         api_fail_not_found(lang('Request'));
     }
 
-    $asker = ws_ai_viewer((int) $row['requested_by']);
+    $asker = ws_api_reader(ws_ai_viewer((int) $row['requested_by']));
 
     if (($refused === 'closed') || !ws_talk_asker_reads($asker, $channel)) {
         api_fail(409, 'closed', lang('The request can no longer read the talk it was asked in.'));
@@ -1902,8 +1902,14 @@ function ws_api_claude_picture($params)
     $asker = ws_ai_viewer((int) $row['requested_by']);
     $studio = ((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row);
 
-    if (!$asker || (!$studio && (ws_ai_made_window($row) === ''))) {
-        api_fail(409, 'not_talk', lang('A picture is drawn only for a request of a channel, of a task, of a talk with an assistant or of the Page Design Studio.'));
+    $note = ((int) ($row['note_id'] ?? 0) > 0);
+
+    if (!$asker || (!$studio && !$note && (ws_ai_made_window($row) === ''))) {
+        api_fail(409, 'not_talk', lang('A picture is drawn only for a request of a channel, of a task, of a note, of a talk with an assistant or of the Page Design Studio.'));
+    }
+
+    if ($note) {
+        ws_api_claude_note_guard($row, $asker);
     }
 
     $args = array();
@@ -1927,7 +1933,9 @@ function ws_api_claude_picture($params)
         $drawn = pg_design_ai_picture_draw($asker, $page, pg_design_ai_base_tree($row, $page), $args);
         pg_design_ai_work_tool($row, 'draw_picture', $args, $drawn);
     } else {
-        $drawn = ws_talk_picture_draw($asker, $row, $args);
+        $drawn = ws_ai_note_made_run($row, $asker, 'draw_picture', $args, function ($asked) use ($asker, $args) {
+            return ws_talk_picture_draw($asker, $asked, $args);
+        });
     }
 
     if (isset($drawn['error'])) {
@@ -1958,6 +1966,23 @@ function ws_api_claude_picture_schema()
 }
 
 /**
+ * Refuses a call for a note's request that can make nothing now: the reason
+ * of ws_ai_note_made_refusal(), before a dry run ends.
+ *
+ * @param array $row   ws_ai_requests, of a note
+ * @param array $asker
+ */
+function ws_api_claude_note_guard($row, $asker)
+{
+    ws_ai_cards_load();
+    $refused = ws_ai_note_made_refusal($row, $asker);
+
+    if ($refused !== '') {
+        api_fail(403, 'forbidden', $refused);
+    }
+}
+
+/**
  * An open request of the person's talk with Claude, for this caller, with
  * the person who asked and the talk; 409 when it is closed or asked in a
  * window the route does not serve.
@@ -1965,8 +1990,8 @@ function ws_api_claude_picture_schema()
  * @param array  $viewer ws_api_claude_guard()
  * @param int    $id
  * @param string $refusal what a request outside a talk is told
- * @param string[] $windows the windows served (ws_ai_made_window())
- * @return array row, asker, channel (null for a task)
+ * @param string[] $windows the windows served (ws_ai_made_window(), and note)
+ * @return array row, asker, channel (null for a task and a note)
  */
 function ws_api_claude_talk_request($viewer, $id, $refusal, $windows = array('talk'))
 {
@@ -1988,10 +2013,15 @@ function ws_api_claude_talk_request($viewer, $id, $refusal, $windows = array('ta
     $asker = ws_ai_viewer((int) $row['requested_by']);
     $channel = ((int) ($row['channel_id'] ?? 0) > 0) ? ws_channel((int) $row['channel_id']) : null;
 
-    $served = in_array(ws_channel_is_assistant_talk($channel) ? 'talk' : ws_ai_made_window($row, $channel), $windows, true);
+    $note = ((int) ($row['note_id'] ?? 0) > 0);
+    $served = in_array($note ? 'note' : (ws_channel_is_assistant_talk($channel) ? 'talk' : ws_ai_made_window($row, $channel)), $windows, true);
 
-    if (!$asker || !$served || ((int) ($row['page_id'] ?? 0) > 0) || ((int) ($row['note_id'] ?? 0) > 0)) {
+    if (!$asker || !$served || ((int) ($row['page_id'] ?? 0) > 0)) {
         api_fail(409, 'not_talk', $refusal);
+    }
+
+    if ($note) {
+        ws_api_claude_note_guard($row, $asker);
     }
 
     return array('row' => $row, 'asker' => $asker, 'channel' => $channel);
@@ -2043,14 +2073,15 @@ function ws_api_claude_canvas_by()
 
 /**
  * POST /workspace/claude/requests/{id}/canvas: draw_canvas, read_canvas and
- * edit_canvas for Claude in the person's talk or on a task, run by Pinegrap
+ * edit_canvas for Claude in the person's talk, on a task or for a note, run by Pinegrap
  * AI's own runner (canvas_ai.php) through Claude's application; in a talk
  * inside its answer reach (its one person writes).
  */
 function ws_api_claude_canvas($params)
 {
+    ws_ai_cards_load();
     $viewer = ws_api_claude_guard('workspace.claude.requests.canvas');
-    $talk = ws_api_claude_talk_request($viewer, $params['id'], lang('A design is drawn this way only for a request of a task or of a talk with an assistant; in a channel, use POST /workspace/channels/{id}/canvases.'), array('talk', 'task'));
+    $talk = ws_api_claude_talk_request($viewer, $params['id'], lang('A design is drawn this way only for a request of a task, of a note or of a talk with an assistant; in a channel, use POST /workspace/channels/{id}/canvases.'), array('talk', 'task', 'note'));
     $row = $talk['row'];
     $call = ws_api_claude_canvas_args($params);
     $field = array('draw_canvas' => isset($params['chart']) ? 'chart' : 'svg', 'read_canvas' => 'message_id', 'edit_canvas' => 'operations')[$call['name']];
@@ -2064,7 +2095,9 @@ function ws_api_claude_canvas($params)
     $state = array();
     $asker = $talk['asker'];
     $run = function () use ($row, &$state, $call, $asker) {
-        return ws_canvas_ai_tool_run($row, $state, $call['name'], $call['args'], $asker, ws_claude_app(), ws_api_claude_canvas_by());
+        return ws_ai_note_made_run($row, $asker, $call['name'], $call['args'], function ($asked) use (&$state, $call, $asker) {
+            return ws_canvas_ai_tool_run($asked, $state, $call['name'], $call['args'], $asker, ws_claude_app(), ws_api_claude_canvas_by());
+        });
     };
     $result = is_array($talk['channel']) ? ws_talk_answering($talk['channel'], $run) : $run();
 
@@ -2145,13 +2178,14 @@ function ws_api_claude_page_args($params)
 
 /**
  * POST /workspace/claude/requests/{id}/page: make_live_page, read_live_page
- * and edit_live_page for Claude on a task, run by Pinegrap AI's own runner
+ * and edit_live_page for Claude on a task or for a note, run by Pinegrap AI's own runner
  * (page_ai.php) through Claude's application.
  */
 function ws_api_claude_page($params)
 {
+    ws_ai_cards_load();
     $viewer = ws_api_claude_guard('workspace.claude.requests.page');
-    $asked = ws_api_claude_talk_request($viewer, $params['id'], lang('A live page is made this way only for a request of a task; in a channel or a talk, use POST /workspace/channels/{id}/pages.'), array('task'));
+    $asked = ws_api_claude_talk_request($viewer, $params['id'], lang('A live page is made this way only for a request of a task or of a note; in a channel or a talk, use POST /workspace/channels/{id}/pages.'), array('task', 'note'));
     $row = $asked['row'];
     $call = ws_api_claude_page_args($params);
     $reads = ($call['name'] === 'read_live_page');
@@ -2161,7 +2195,10 @@ function ws_api_claude_page($params)
     }
 
     $state = array();
-    $result = ws_page_ai_tool_run($row, $state, $call['name'], $call['args'], $asked['asker'], ws_claude_app(), ws_api_claude_canvas_by());
+    $asker = $asked['asker'];
+    $result = ws_ai_note_made_run($row, $asker, $call['name'], $call['args'], function ($asked) use (&$state, $call, $asker) {
+        return ws_page_ai_tool_run($asked, $state, $call['name'], $call['args'], $asker, ws_claude_app(), ws_api_claude_canvas_by());
+    });
 
     if (isset($result['error'])) {
         // The runner names its own tool, which Claude does not have.
@@ -2260,7 +2297,7 @@ function ws_api_claude_canvas_picture($params)
 function ws_api_claude_canvas_photos($params)
 {
     $viewer = ws_api_claude_guard('workspace.claude.requests.canvas_photos');
-    ws_api_claude_talk_request($viewer, $params['id'], lang('Free photos are searched this way only for a request of a task or of a talk with an assistant; elsewhere use GET /workspace/canvas/photos.'), array('talk', 'task'));
+    ws_api_claude_talk_request($viewer, $params['id'], lang('Free photos are searched this way only for a request of a task, of a note or of a talk with an assistant; elsewhere use GET /workspace/canvas/photos.'), array('talk', 'task', 'note'));
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_photos.php');
 
@@ -2786,7 +2823,7 @@ function ws_api_assistant_channel_reader($id)
     $channel = ws_channel((int) $id);
 
     $viewer = ($channel && ws_api_is_claude() && ws_claude_channel_allowed($channel) && !ws_app_reads_channel($owner, $channel))
-        ? ws_claude_channel_asker($channel)
+        ? ws_api_reader(ws_claude_channel_asker($channel))
         : null;
 
     if (!$viewer) {
@@ -2815,7 +2852,9 @@ function ws_api_channel_context($params)
     $parent = ws_channel_is_thread($channel) ? ws_thread_parent_channel($channel) : null;
     $thread_row = $parent ? ws_thread($channel['id']) : null;
     $about = $thread_row ? ws_message((int) $thread_row['message_id']) : null;
-    $about = ($about && ((int) $about['deleted_at'] === 0)) ? $about : null;
+    $about = ($about && ((int) $about['deleted_at'] === 0)) ? ws_rows_as_read($viewer, array($about))[0] : null;
+    $rows = ws_rows_as_read($viewer, $rows);
+    $decided = ws_rows_as_read($viewer, $decided);
 
     $tokens = ws_tokens((string) $channel['summary']);
 

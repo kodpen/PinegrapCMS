@@ -24,7 +24,7 @@ module: record_import
 
 ## What does the write do?
 - Per record, under the lock of the Preview's own save: rights again, the record's hash against the preview, the checks again, the answers in one transaction, last modified, address, page cache, History (`edit`, `restore`), log, translations. A quiz is not scored again, as on the edit screen.
-- A request cut in between goes on from its place; a record already saved is finished, a new line is never added twice.
+- A request cut in between goes on from its place: `record-import-cut-off.md`.
 
 ## How is it undone?
 - The restore file (the export's shape, one column a changed field) is made before the first write; if it cannot be made, nothing is written. Records the run skipped are taken out at the end.

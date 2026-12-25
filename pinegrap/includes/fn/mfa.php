@@ -1024,7 +1024,9 @@ function pg_mfa_recovery_forget($user_id)
  * does) races the browser's own requests in flight: one that still carries
  * the old cookie finds its token gone and ends the session - with the
  * recovery codes the account screen was about to show in it. The person
- * just proved the second factor in this browser, so its token stays.
+ * just proved the second factor in this browser, so its token stays. A
+ * member's own change of the account's e-mail address ends the others the
+ * same way (pg_account_address_end_sessions()).
  *
  * @param int $user_id
  */

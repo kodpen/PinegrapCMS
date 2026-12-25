@@ -365,6 +365,8 @@ function test_order_under_payment_billing_of_a_drawn_page()
 			'look'   => function () use ($look) { return pg_payment_answer('look', $look); },
 			'kept'   => function () { return ''; },
 			'keep'   => function () { return true; },
+			'let_go' => function () { return true; },
+			'mine'   => function () { return pg_order_payment_is_ours(42, $_SESSION['ecommerce'] ?? array()); },
 		));
 
 		return array($wrote, $did);

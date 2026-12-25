@@ -484,6 +484,9 @@ function pg_assistant_panel_words()
         'download_busy' => lang('Drawing the file…'),
         'download_done' => lang(array('string' => 'Drawing the file · {var:1} / {var:2}', 'vars' => array('{n}', '{t}'))),
         'download_failed' => lang('The file could not be made.'),
+        // A live page's card (assistant_talk_design.php).
+        'page'          => lang('Live page'),
+        'page_open'     => lang('Open page'),
         // The picker: {t} is the time of the talk's newest line.
         'pick'          => lang('Choose the assistant'),
         'last'          => lang(array('string' => 'Last line {var:1}', 'vars' => '{t}')),

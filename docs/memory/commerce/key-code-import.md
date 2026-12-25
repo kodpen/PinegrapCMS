@@ -29,6 +29,6 @@ description: Key code CSV import and export (import_key_codes.php, view_key_code
 - "Line n" is the file line the row starts on (breaks inside a quoted note count).
 
 ## How was it checked?
-- Sandbox: re-import keeps a used code used; an Excel-style file reads; the export imports back unchanged.
+- Sandbox: a used code stays used; an export imports unchanged.
 
-Related: docs/memory/commerce/key-code-form-checks.md
+Related: docs/memory/core/list-import-key-codes-and-forms.md, docs/memory/commerce/key-code-form-checks.md

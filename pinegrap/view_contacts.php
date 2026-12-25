@@ -569,6 +569,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
             $result = db_q($query, array((string) $contact['id'])) or output_error('Query failed.');
         }
 
+        pg_tax_exemptions_contact_deleted(array_column($chunk, 'id'));
         pg_audit_record_many('delete', 'contacts', $audit_before);
         pg_contact_left_behind($audit_before);
     }

@@ -1422,6 +1422,8 @@ function ws_agent_brief($agent, $row, $scopes)
     // their id is kept, over a viewer with no rights.
     $asker = pg_user_id_is_disabled((int) $row['requested_by']) ? null : ws_change_viewer_for_id((int) $row['requested_by']);
     $asker = $asker ? $asker : (array('id' => (int) $row['requested_by']) + ws_viewer(array()));
+    // The brief goes to the agent's application: it names records by its scopes.
+    $asker = ws_viewer_scoped($asker, $scopes);
     $channel = ((int) $row['channel_id'] > 0) ? ws_channel($row['channel_id']) : null;
     $wake = ws_agent_wake_of($row);
     $name = trim((string) $agent['name']);

@@ -42,7 +42,9 @@ function erp_stock_count_value($cost, $diff, $currency)
 
 /**
  * The average costs of a count's products in one read, for a caller that
- * goes over every line (erp_stock_cost() reads one product at a time).
+ * goes over every line (erp_stock_cost() reads one product at a time). A
+ * product whose count is a supplier's has none here: the pieces that miss
+ * from it are no loss of the shop's.
  *
  * @param int $count_id
  * @return array product id => row with avg_cost, as erp_stock_cost() gives it
@@ -55,10 +57,12 @@ function erp_stock_count_costs($count_id)
         return $costs;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_supplier_held.php');
+
     foreach ((array) db_items("SELECT c.product_id, c.avg_cost
         FROM erp_stock_count_items i
         INNER JOIN erp_product_costs c ON c.product_id = i.product_id
-        WHERE i.count_id = '" . (int) $count_id . "'") as $row) {
+        WHERE i.count_id = '" . (int) $count_id . "' AND NOT " . pg_stock_supplier_held_where('c.product_id')) as $row) {
         $costs[(int) $row['product_id']] = $row;
     }
 
