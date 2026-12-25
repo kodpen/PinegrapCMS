@@ -110,10 +110,7 @@ function ws_ai_permission_reach($row, $asker)
 
     $reach = array('records' => array(), 'reports' => array(), 'page' => array());
 
-    // A request of the Studio has its page's tools alone.
-    if (((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row)) {
-        return $read[$key] = $reach;
-    }
+    $studio = ((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row);
 
     foreach (array_keys(ws_ref_types($asker)) as $type) {
         $reach['records'][$type] = ws_ai_type_scope($type);
@@ -138,6 +135,14 @@ function ws_ai_permission_reach($row, $asker)
 
     foreach (ws_report_ai_keys_for($person, ws_report_ai_erp_on()) as $report) {
         $reach['reports'][$report] = (string) $catalogue[$report]['scope'];
+    }
+
+    // The Studio reads its page's figures alone, and its page tools ask for
+    // their permission before a request is taken (pg_design_ai_agents()).
+    if ($studio) {
+        $reach['reports'] = array_intersect_key($reach['reports'], array('page' => 1));
+
+        return $read[$key] = $reach;
     }
 
     // On a task and in a note a page's proposal needs the asker's talk.

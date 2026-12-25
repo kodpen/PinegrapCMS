@@ -5,7 +5,7 @@ description: Start file of the assistant talk: one private talk between a person
 
 ## What is it?
 - A person has one private talk with each assistant (Pinegrap AI, Claude). The panel's docked Assistant column, the Studio's and the Artifact Canvas's Assistant tab, the Workspace's group "Assistants" and the dashboard's Assistant card show that same talk.
-- In it the assistant reads and proposes with the asker's rights, applies a job's steps under a leave, knows the screen, changes the open canvas, and makes pictures, designs, videos and documents to open, download, save or send. Built in 2026.11.0 (#15467 to #15939).
+- In it the assistant reads and proposes with the asker's rights, applies a job's steps under a leave, knows the screen, changes the open canvas, and makes pictures, designs, videos and documents to open, download, save or send.
 
 ## Which decisions bind it?
 - Owner (2026-12-14, `workflow/decisions-made-product-233.md`): one talk, private to its person; a docked column in the panel; no conversation for each page in the Studio; New conversation resets the memory and deletes nothing; a channel asks once before it remembers.
@@ -21,7 +21,7 @@ description: Start file of the assistant talk: one private talk between a person
 - The panel's column: `ui/assistant-panel.md` (states and actions `-talk.md`, Context row and commands `-context.md`, cards and picker `-cards.md`, "Apply all" `-cards-all.md`, what a screen names `-screen.md`); the writing box: `ui/assistant-writing-box.md`; the dashboard's field: `ui/dashboard-v2-ai-card-ask.md`.
 - The Studio's tab: `designer/assistant-page-conversation.md`; a page's design asked in a talk: `designer/assistant-talk-page-design.md`.
 - The Artifact Canvas's tab: `ui/image-editor-assistant.md`, its steps `ui/image-editor-assistant-steps.md`; the outline and `change_canvas`: `assistant-talk-canvas.md`.
-- Leave for a job: `assistant-job-leave.md`. What it makes: a picture `assistant-picture-card.md`, a video and a document `assistant-result-cards.md`, a design and Download `assistant-design-card.md`; drawn in the background: `assistant-background-pieces.md`. In a channel: `assistant-channel-made-cards.md`; on a task: `assistant-task-made-cards.md`; from a note: `assistant-note-made-cards.md`.
+- Leave for a job: `assistant-job-leave.md`. What it makes: a picture `assistant-picture-card.md`, a video and a document `assistant-result-cards.md`, a design and Download `assistant-design-card.md`; drawn in the background: `assistant-background-pieces.md`. In a channel: `assistant-channel-made-cards.md`; on a task: `assistant-task-made-cards.md`; from a note: `assistant-note-made-cards.md`. The Studio: `assistant-studio-records.md`.
 - On Design examples: `ui/look-design-examples-talk.md`.
 - The right: `core/assistant-right.md`; "Use by person": `assistant-use-by-person.md`. The drawing: `ui/assistant-talk-drawing.md`.
 

@@ -237,7 +237,7 @@ function test_designer_ai_set_pinegrap_ai_loop_reaches_the_site_tools()
 {
 	$ai = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 
-	pg_assert_contains('return array_merge($tools, pg_design_ai_tools($row));', $ai, 'the editor request\'s tools are chosen by its row');
+	pg_assert_contains('return ws_ai_studio_tools_with(array_merge($tools, pg_design_ai_tools($row)), ', $ai, 'the editor request\'s tools are chosen by its row');
 	pg_assert_contains("|| (ws_design_ai() && in_array(\$name, array_merge(pg_design_ai_tool_names(), pg_design_ai_site_tool_names(), pg_design_ai_console_tool_names(), array('draw_picture')), true))) {\n        if (!ws_design_ai()) {", $ai, 'the site tools run through the designer');
 	pg_assert_contains('$result = pg_design_ai_tool_run($row, $state, $name, $args, $asker);', $ai, 'the designer runs them');
 

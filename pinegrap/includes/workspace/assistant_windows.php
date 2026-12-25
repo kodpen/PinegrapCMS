@@ -135,24 +135,11 @@ function ws_assistant_window_kinds()
     return array(
         'talk'    => $talk + $studio + $canvas,
         'canvas'  => $talk + $studio,
+        // Its page tools at once, the rest through load_tools
+        // (assistant_studio_records.php).
         'studio'  => $talk + $canvas + $drawing + array(
-            'records'      => 'owed: records, tasks and files cannot be searched or read from here',
-            'look_picture' => 'owed: an older picture of the talk cannot be looked at from here',
-            'change'       => 'owed: a change to a record cannot be proposed from here',
-            'bulk'         => 'owed: one change for many records cannot be proposed from here',
-            'task'         => 'owed: a task or a note on a task cannot be proposed from here',
-            'schedule'     => 'owed: a scheduled action cannot be drafted from here',
-            'flow'         => 'owed: a flow cannot be read or drafted from here',
-            'runs'         => 'owed: a flow\'s runs and what waits for the person cannot be read from here',
-            'mail'         => 'owed: e-mail conversations cannot be read from here',
-            'module'       => 'owed: the records of the site\'s modules cannot be read from here',
-            'site'         => 'owed: store and content records cannot be read from here',
-            'post'         => 'owed: the site\'s posts cannot be read or drafted from here',
-            'messages'     => 'owed: messages of the channels cannot be searched from here',
-            'screen'       => 'owed: a screen of the panel cannot be found and linked from here',
             'screen_look'  => 'left_out: the page being designed is read with read_page and the Console',
-            'own_plans'    => 'owed: the person\'s own plans cannot be read from here',
-            'feedback'     => 'owed: a message to Kodpen cannot be drafted from here',
+            'own_plans'    => 'owed: the person\'s own plans cannot be read from here: their switch and its sign stand in the talk\'s other windows',
             'allowance'    => 'left_out: the tab\'s Context row shows the allowance (workspace-ai-allowance-left)',
             'voice'        => 'owed: a voice message cannot be made from here',
             'page_start'   => 'left_out: the page tools themselves are here',
@@ -236,7 +223,7 @@ function ws_assistant_claude_routes()
         'workspace.claude.requests.canvas_photos' => array('ability' => 'photos', 'kinds' => array('talk', 'canvas', 'task', 'note')),
         'workspace.claude.requests.work'          => array('ability' => '', 'kinds' => $talk),
         'workspace.claude.requests.document'      => array('ability' => 'document', 'kinds' => array('talk', 'canvas', 'channel', 'task', 'note')),
-        'workspace.claude.requests.feedback'      => array('ability' => 'feedback', 'kinds' => $talk),
+        'workspace.claude.requests.feedback'      => array('ability' => 'feedback', 'kinds' => array('talk', 'canvas', 'studio')),
     );
 }
 

@@ -311,16 +311,14 @@ function test_assistant_windows_wired()
 	}
 }
 
-// A task's and a note's answer may link a screen; the Studio's may not.
+// Every window's answer may link a screen.
 function test_assistant_windows_screens()
 {
 	$kinds = ws_assistant_window_kinds();
 
-	foreach (array('talk', 'canvas', 'channel', 'task', 'note') as $kind) {
+	foreach (array('talk', 'canvas', 'studio', 'channel', 'task', 'note') as $kind) {
 		pg_assert_true(!isset($kinds[$kind]['screen']), $kind . ' finds screens');
 	}
-
-	pg_assert_true(isset($kinds['studio']['screen']));
 }
 
 // A tool that is not offered is refused when it is called by its name, by the
