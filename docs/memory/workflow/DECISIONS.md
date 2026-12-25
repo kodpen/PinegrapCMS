@@ -931,6 +931,27 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-371.md: What does an affiliate's commission start from in a shop whose prices include tax? (architect, 2026-12-25)
 - decisions-made-product-372.md: What does View Order's refund by lines take back? (architect, 2026-12-25)
 - decisions-made-product-372.md: What does an application with `workspace:read` alone read of a change? (architect, 2026-12-25)
+- decisions-made-product-373.md: How much does a return give back on an order paid in part? (architect, 2026-12-25, #20688)
+- decisions-made-product-373.md: What does a return show while the order's payment is not recorded? (architect, 2026-12-25, #20697)
+- decisions-made-product-373.md: What does a purchase returned whole do to the average cost? (architect, 2026-12-25, #20692)
+- decisions-made-product-373.md: Is a supplier feed's stock the shop's in the books? (architect, 2026-12-25, #20731)
+- decisions-made-product-373.md: Which address does a quote or a purchase order go to? (architect, 2026-12-25, #20699)
+- decisions-made-product-373.md: How does Stock Planning read the weeks after a closed season? (architect, 2026-12-25, #20704)
+- decisions-made-product-374.md: Which page counts as a checkout? (architect, 2026-12-25, #20683)
+- decisions-made-product-374.md: Which return period do the checkout's default terms name? (architect, 2026-12-25, #20693)
+- decisions-made-product-374.md: What happens to the shipping method when the buyer changes the arrival date? (architect, 2026-12-25)
+- decisions-made-product-374.md: How does the customer rhythm treat a shop closed for a season? (architect, 2026-12-25, #20703)
+- decisions-made-product-374.md: Does a list's filter find records that carry a choice's earlier name? (architect, 2026-12-25, #20707)
+- decisions-made-product-374.md: What else was settled the same day? (architect, 2026-12-25)
+- decisions-made-product-375.md: What does a channel's decision line tell a reader who lacks the right to the record? (architect, 2026-12-25)
+- decisions-made-product-375.md: Who may move a task to another channel? (architect, 2026-12-25)
+- decisions-made-product-375.md: Does a form field of kind slug follow the office-only address rule? (architect, 2026-12-25)
+- decisions-made-product-375.md: What does a sample page of the classic starter say of its author? (architect, 2026-12-25, #20589)
+- decisions-made-product-375.md: Do a product's custom fields print for the buyer? (architect, 2026-12-25)
+- decisions-made-product-376.md: Who opens a file sent in a chat? (architect, 2026-12-25)
+- decisions-made-product-376.md: What does an erasure replace in texts nobody typed? (architect, 2026-12-25)
+- decisions-made-product-376.md: What does an erasure leave, and how is that said? (architect, 2026-12-25)
+- decisions-made-product-376.md: What do a screen, a paper and the API show where an erased value was? (architect, 2026-12-25)
 - decisions-made-product-38.md: What does a translated page's index verdict count under "reviewed"? (2026-11-09)
 - decisions-made-product-39.md: When is a backup's age a warning? (2026-11-09)
 - decisions-made-product-39.md: How do carrier label services take part in checkout? (2026-11-09)
@@ -2491,6 +2512,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/binned-file-keeps-its-rule.md: Who may open a file in the Recycle Bin: the rule of the place it came from, deleting it gives nobody a right; how the place is found, the strictest case, who restores it and where to
 - platform/ca-store-choice.md: pg_ca_bundle_effective() chooses the CA store: the CURL_CA_BUNDLE override, the shipped data/cacert.pem when PHP has no store or the probe failed, else the server's store; the probe record.
 - platform/campaign-hold-late.md: A bulk e-mail or SMS campaign more than 24 hours late is held (paused, bell, Send now / Cancel); a message set to go before a calendar event is closed once the event has begun
+- platform/chat-attachment-access.md: Panel team chat attachments open only for the conversation's sides or a role-0 administrator, served private, no-store, whatever their folder allows (#5973)
 - platform/clean-up-tool-folder-rows.md: Clean Up shows what a retired folder holds before deleting it (architect, 2026-12-18, hunt #16241): the row's file count, the names on opening, the list key, the fix's confirmation
 - platform/cloudflare-keys-drawing.md: The drawing of the Unsplash and Cloudflare rows on Connections and of the narrowed Cloudflare Tools page (plan config-keys-to-settings, CK1 to CK4): one sheet of eight boards; what it settles
 - platform/consent-anonymous-counts.md: The one cookie notice check of the anonymous counts (clicks and scroll depth, a pop-up's events): counted unless statistics were refused; why it is not pg_consent_allows()

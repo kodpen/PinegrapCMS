@@ -4,7 +4,7 @@
 
 - account-form-hunt.md: Bug hunt of the Create Account and Edit Account screens (2026-12-18, PR #16175): the five faults fixed, what read clean, what was left
 - accounting-settings-rows-hunt.md: Bug hunt of Site Settings › Accounting folded rows (2026-12-06, #13898): the four faults fixed and what read clean
-- building-firm-progress-hunt.md: Bug hunt (2026-12-25, #20678) of a building firm that renovates a school kitchen and invoices by progress, with withholding, a held-back part and a late payer: fixed, clean, left
+- building-firm-progress-hunt.md: Bug hunt (2026-12-25, #20678) of a building firm that renovates a school kitchen and invoices by progress, with withholding, a held-back part and a late payer: fixed, clean, left [decision: decisions-made-product-373.md]
 - car-dealer-hunt.md: Bug hunt of a car dealer's month (2026-12-25, #20434): stock, test drives, trade-in, finance, a deal with a part payment, a car bought in euro, a return; what was fixed, read clean, left [decision: decisions-made-product-351.md]
 - erp-account-contact-address.md: An ERP account whose e-mail address is not its linked contact's: the notice with Use this address, the Accounts filter, the overdue digest, the API's contact_email [decision: here]
 - erp-account-contact-link.md: ERP account to contact/user link: contact_id is the truth, mirror column, link function, account form card, prefilled add screen, an account opened from an order, bulk opening.
@@ -349,8 +349,8 @@
 - erp-stock-plan-owed-units.md: Where Stock Planning reads the units sold on back order and still owed to customers: the lines goods coming in are given to (pg_stock_waiting_lines()), 90 days, no new column [decision: here]
 - erp-stock-plan-returns.md: Why a customer's return is not taken off the units sold in Stock Planning: the speed is demand, and units put back are in the stock already [decision: here]
 - erp-stock-plan-screen.md: Stock Planning screen (erp_stock_plan.php, #10693): filters, columns, dead stock value, settings card in config_text, the account card's Lead time, New purchase order per supplier by POST
-- erp-stock-plan-season-end.md: Stock Planning in the last days of a season: when last year's coming weeks sold next to nothing the season factor is 0.5, not 1; when it stays 1
-- erp-stock-planning.md: Stock Planning (Accounting › Stock Planning): what it is, the owner's and architect's decisions, its parts and which file holds each, the defaults, what is left out; PRs #10612, #10654, #10693, #10687 [decision: decisions-made-product-80.md, decisions-made-schema-30.md]
+- erp-stock-plan-season-end.md: Stock Planning in the last days of a season: when last year's coming weeks sold next to nothing the season factor is 0.5, not 1; when it stays 1 [decision: decisions-made-product-373.md]
+- erp-stock-planning.md: Stock Planning (Accounting › Stock Planning): what it is, the owner's and architect's decisions, its parts and which file holds each, the defaults, what is left out; PRs #10612, #10654, #10693, #10687 [decision: decisions-made-product-373.md, decisions-made-product-80.md, decisions-made-schema-30.md]
 - erp-stock-return-cost-rounding.md: A line returned in parts takes back exactly the cost and quantity its stock move recorded: each return's share is the difference of rounded running totals.
 - erp-stock-shortage-message.md: A return or a cancel that takes goods out of the stock says, per product, how many pieces the stock no longer held and names Stock counts; the stock is not corrected by itself (#18859) [decision: decisions-made-product-317.md]
 - erp-stock-undo.md: A cancelled or returned ERP invoice changes the stock by no more than its own move did; where that figure is kept (stock history, or stock_changed on the move)

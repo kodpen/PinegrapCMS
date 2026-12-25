@@ -525,7 +525,7 @@
 - graph-canvas-core-several.md: Graph canvas core, several boxes (FE7, #11289): the several() hook, Shift+click, the Shift+drag rectangle (pgc-lasso), Ctrl+A, a set dragged together, chosen() and choose(), inRect() and toggle()
 - graph-canvas-core-sizes-ports.md: Graph canvas core for the Prototype view: size per box, lower zoom, Fit to a start corner, zoomTo() one box, named ports, spread arrow ends, other targets, stable arrow ids, partial redraw, thumbnails
 - greeting-counts.md: Counts in the dashboard greeting, the Workspace channel greeting and the Ecommerce card: a key for one, nominative vs accusative link phrases, counts inside one key
-- greeting-forms-from-visitors.md: What counts as a form a visitor sent: the dashboard greeting, Pending forms, Form entries goals, First week, the pipeline, a flow's new form submissions, "Sent by visitors" on Submitted Forms
+- greeting-forms-from-visitors.md: What counts as a form a visitor sent: the dashboard greeting, Pending forms, Form entries goals, First week, the pipeline, a flow's new form submissions, "Sent by visitors" on Submitted Forms [decision: decisions-made-product-375.md]
 - grid-column-min-width.md: CSS pitfall - a .row column taken off Bootstrap's width (width auto, max-width none) needs min-width 0, or a value that does not wrap widens the whole page past the window
 - guided-tour.md: The guided tour engine (assets/js/pg_tour.js, pg_tour.css): who uses it, how steps are counted, Back at the start, how a step is read out, where focus goes at the end, the bubble's size
 - guided-tours-hunt.md: Bug hunt of the panel's guided tours (includes/fn/tour.php, assets/js/pg_tour.js, pg_tour.css): what was fixed, what read clean, what was left [decision: here]
@@ -586,6 +586,7 @@
 - image-editor-detach-sound.md: Artifact Canvas Detach sound where the hand is: the bar over a clip, a clip row's menu on the tracks, Detach from a video under Add sound; the reasons it is refused [decision: here]
 - image-editor-devices.md: Artifact Canvas device frames (ML14): the Devices chip, a photo frame whose shape names a device, M.devicePath(), tone and address, both renderers, opened SVG and the server's draw
 - image-editor-draw.md: The Artifact Canvas's Draw tool: nine kinds and the eraser's size, drawn layers as boxes with their drawing inside, line ends, corner radius, style fields, turns and flips
+- image-editor-drawing-3d-hand.md: A 3D drawing changed by hand on the Artifact Canvas: Thing, Colors, Turn, Room for words, Scene and Reset of its panel; the field change, when a draft is ordered, what a refusal does
 - image-editor-drawing-3d-mode.md: The Artifact Canvas Photo item's 3D mode: "Search 3D things", the groups, tiles, what a press places and how it is taken back, "Ask the assistant for a scene", the action drawing3d_things
 - image-editor-drawing-3d-words.md: Words and pictures laid on a thing of a 3D drawing: the field on, how a place is turned into the canvas, how a text is fitted into it, what a redraw does with it, its room in a translation
 - image-editor-drawing-3d.md: A 3D drawing on the Artifact Canvas: a picture layer that keeps its recipe, the draft first and the full size in its place, what drops the recipe, the panel part "3D drawing"
