@@ -403,6 +403,7 @@ function erp_profit_blank()
         'revenue' => 0,
         'cogs' => 0,
         'cogs_estimated' => 0,
+        'goods_lost' => 0,
         'gross' => 0,
         'purchase_costs' => 0,
         'expenses' => 0,
@@ -422,7 +423,7 @@ function erp_profit_blank()
 function erp_profit_finish($figures)
 {
     $figures['revenue'] = $figures['sales'] + $figures['order_sales'] - $figures['returns'];
-    $figures['gross'] = $figures['revenue'] - $figures['cogs'];
+    $figures['gross'] = $figures['revenue'] - $figures['cogs'] - $figures['goods_lost'];
     $figures['net'] = $figures['gross'] - $figures['purchase_costs'] - $figures['expenses'] - $figures['given_up']
         + $figures['exchange_difference'] + $figures['cash_rounding'];
 
