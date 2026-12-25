@@ -212,7 +212,7 @@ function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function api_fail($status, $code) { throw new Answered(json_encode(array($status, $code))); }
 function api_fail_not_found($what) { api_fail(404, 'not_found', $what); }
 function api_ok($data) { throw new Answered(json_encode($data['order_number'])); }
-function api_ok_list($rows, $limit, $next, $total) { throw new Answered(json_encode(array(array_column($rows, 'order_number'), $next, $total))); }
+function api_ok_list($rows, $limit, $next, $total) { throw new Answered(json_encode(array(array_map('intval', array_column($rows, 'order_number')), $next, $total))); }
 function api_storefront_customer() { global $user; return array('kind' => 'customer', 'user_id' => $user, 'contact_id' => 0, 'order_id' => 0); }
 function api_orders_cursor_parts($cursor, $order) { return ($cursor === 'bad') ? null : $cursor; }
 function api_orders_cursor_mark($order) { return ''; }
