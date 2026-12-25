@@ -92,6 +92,7 @@
 - book-launch-hunt.md: Bug hunt of a writer who brings out a book (#19349): advance orders in pick waves, the automatic label and the Google and OpenAI feeds; what read clean and what was left
 - booking-buffers.md: Buffers between two bookings (#10805): the larger of the two sides counts, in either order; a Workspace event or holiday keeps only the new service's buffers [decision: decisions-made-schema-105.md]
 - booking-calendar-uid.md: The UID of a booking's .ics keeps the Hostname the booking was made under (config_text booking_uid_hosts, #17988); why a list and not one fixed domain; which other calendar files were checked
+- booking-contact.md: Settings › Bookings › Contact for bookings: whom a customer reaches once a booking can no longer be changed online; what page, mails and texts say then; start reminders 48 and 2
 - booking-deposit-gateway-return.md: A booking deposit paid with a gateway that posts the visitor back keeps the session: the cookie is re-issued as SameSite=None before authorize() (issue #12570, PR #12588)
 - booking-deposit-given-back.md: A booking whose deposit order was refunded or cancelled (#19474): Deposit refunded, Deposit partly refunded, Deposit order cancelled, and the switch "Also cancel the booking" on the order's cancel [decision: here]
 - booking-deposit-late-payment.md: A booking deposit paid after its hold ran out (#10378): booked again under the staff lock while free, else an open request, deposit awaiting refund, honest widget text [decision: here]
@@ -103,6 +104,7 @@
 - booking-disabled-staff.md: A disabled panel account takes no new bookings: widget staff query, New booking, external API, manage move; a booking already made can still be cancelled
 - booking-group-rules.md: Contact group rules about bookings (Last visit, Came for a service, Has a booking ahead, Did not come): what a visit is, whose contact a booking is, when a rule rests (no booking and no service on)
 - booking-link-code.md: A staff member's meeting link (SL1): the code from the staff row and site key, one 404 for a wrong code or a member out of booking, its services and free times, ws_profiles.meeting_url
+- booking-link-lasts.md: A booking's link (booking_manage.php) is good for the booking's whole life, through every move; what its token is drawn from, when it changes, which older links go on working
 - booking-link-page.md: The meeting link's page book_with.php (SL2): checks before reading, hold and confirm with source link, the one 404, the done card; the meeting address in the mails and the .ics
 - booking-links-hunt.md: The bug hunt of booking links (2026-12-18): the meeting link page, the manage page's move and cancel, the link screen and the agenda's helpers; what it fixed and what read clean
 - booking-manage-meeting-address.md: The customer's manage page booking_manage.php shows the meeting address of a booking made through a meeting link, drawn by the same helper as the link's done card (issue #15172)
@@ -164,6 +166,7 @@
 - carrier-label-track-not-scanned.md: Label drivers' track() for a shipment the carrier has not scanned yet: success with status created via pg_label_track_not_scanned(), never a failure that stops the tracking job's driver (#10660)
 - carrier-lists-and-reports.md: The delivery problems list, its filter, the API's shipment list, the carrier scorecard and the measured times read the carrier View Order names: a PHP walk or one SQL expression
 - carrier-origin.md: What USPS, UPS and FedEx must know about where a parcel is sent from before they are asked; what owner and buyer see when it is missing; countries without postal codes
+- carrier-rates-united-states.md: The built-in UPS and USPS rates are for parcels sent from the United States, in US dollars: where the owner reads it, what a shop elsewhere uses instead, a rate in another currency than the shop's [decision: here]
 - carrier-webhook-basitkargo.md: Basit Kargo's side of the carrier webhook (#3645): added by hand in its panel, two unsigned messages (status change, movement), latest trace by time
 - carrier-webhook-drivers.md: The carrier webhook's Shippo (#3407), Sendcloud (#3431) and Kargonomi (#3633) sides: what each reader takes, the signature checks, how each registers and removes its webhook
 - carrier-webhook-geliver.md: Geliver's side of the carrier webhook (#3245): the TRACK_UPDATED message read, registration and removal, no signature, what is unverified
@@ -573,6 +576,7 @@
 - only-required-fields-hunt.md: Bug hunt of records saved with only their required fields (#18528): names shown for a product with only its SKU, an offer without a message, an order without a name; what was left
 - open-amount-donation-search-engines.md: A donation whose amount the visitor types (price 0) has no offers in the Product JSON-LD and no item in the catalog RSS feed; one with a suggested price keeps both
 - open-cart-tax-switches.md: Tax or Allow tax-exempt switched off while carts are open: the Commerce save takes the stored tax and the ticked exemption off them (pg_open_cart_tax_clear()), which carts are left alone and why
+- optician-hunt.md: Bug hunt of an optician with an online shop (2026-12-25): the gift card line and pickup place of the designed order page, a refunded product on the pick list; what read clean, what was left
 - order-access-account.md: Access an order sells (private folder, membership days): the account it opens (#17809), the checkout's lines, the staff's notice and bell row while it waits [decision: decisions-made-product-283.md, decisions-made-product-300.md, decisions-made-product-301.md, decisions-made-product-304.md]
 - order-access-after-sale.md: What the buyer of access reads after paying (#18612): the receipt while it waits or once cancelled, the closed page's last day, My Account's Purchased Access list
 - order-access-contact.md: An order's rights are its buyer's (pg_order_rights_user_id()); whose membership an order renews: the contact of the account it went to, not the one made at checkout (pg_order_rights_contact_id()) [decision: decisions-made-product-301.md]
@@ -965,6 +969,7 @@
 - reservation-spots-write.md: The one write path of a calendar event date's remaining places (pg_reservation_spots_write()): take, give, retake, set, the named lock, several rows reduced to one, the errors it fixed [decision: decisions-made-product-292.md, decisions-made-schema-83.md]
 - return-record-quantity-boxes.md: Record a Return Request (add_return.php): the To return boxes are read as typed, "1,5" is refused with the product named, "1.250" is 1250 where the site groups that way
 - returned-parcel-no-estimate.md: What the designed Order View says of a parcel the carrier brings back: no estimated delivery, a "Returned to sender" step; one address of several; which other pages name no estimate
+- returns-goods-report.md: What returns brought back, on the Returns screen and Edit Product's Performance card: units fit, not fit, not said, the cost of the unfit ones, the money given back; how sets and old returns count
 - reward-points-store-credit-hunt.md: Bug hunt of reward points and store credit (2026-12-11): what the screen hunt fixed on My Account's classic template, what read clean, what was left
 - right-to-left-shop-hunt.md: Bug hunt of a shop in Arabic and Hebrew with English beside it (2026-12-24, #19828): direction of the page, the shop, the mails and papers, digits; what was fixed, what read clean, what is left
 - sale-by-weight-hunt.md: Bug hunt of a farm shop selling by weight (2026-12-24): ERP documents take a fraction of a unit, the cart, till, orders and stock only whole units; what was fixed and left
@@ -1043,6 +1048,7 @@
 - spare-parts-shop-hunt.md: Bug hunt of a shop that sells spare parts (2026-12-24): codes with dashes, slashes and blanks in the searches, parts and machines, a replaced part; what was fixed, read clean, left
 - sports-studio-two-months-hunt.md: Bug hunt of a small sports studio's two months: weekly classes with places, a trial class, a monthly membership, a trainer who is ill, a class that moves, a closed day, the month's end
 - staff-store-credit-card.md: Store Credit card on Edit User: the answer on the card, typed values kept, Void asked after the reason check, the Voided state in every language, Source and Last day
+- stock-closed-in-reports.md: Units at a stock location closed to sale in the reports: counted apart in every figure of what the stock is worth, left out and named in what can be sold or ordered; every reader listed [decision: here]
 - stock-holds-hunt.md: The first bug hunt of stock holds (2026-12-17): the completion that counted taken units twice, what read clean, what was left
 - stock-holds-placing.md: Where submit_order.php places the stock hold before the payment (SH3), the way back when units are not free, a payment's return, and the releases on a failed payment and at the cart [decision: decisions-made-product-292.md]
 - stock-holds-record.md: The stock_holds table (11.0.253) and stock_holds.php: units free, the cart checks reading them, placing under a lock, release at completion, the daily sweep (SH1 #10711, SH2 #10759, SH3)
