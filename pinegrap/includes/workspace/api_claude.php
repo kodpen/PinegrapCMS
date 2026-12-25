@@ -1025,6 +1025,7 @@ function ws_api_claude_change_type_present($key, $type)
         'actions'       => array_values((array) $type['actions']),
         'fields'        => ws_api_claude_change_fields_present($type['fields']),
         'create_fields' => ws_api_claude_change_fields_present($type['create'] ?? array()),
+        'update_fields' => ws_api_claude_change_fields_present($type['update'] ?? array()),
         'member_fields' => ws_api_claude_change_fields_present($type['members'] ?? array()),
         'required'      => array_values((array) ($type['required'] ?? array())),
     );
@@ -1040,6 +1041,7 @@ function ws_api_claude_change_type_schema()
         'actions'       => 'string[]',
         'fields'        => $field,
         'create_fields' => $field,
+        'update_fields' => $field,
         'member_fields' => $field,
         'required'      => 'string[]',
     );

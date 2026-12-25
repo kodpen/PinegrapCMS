@@ -66,6 +66,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_ws_writes.php');
 // The fields that are moves rather than stored values.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_moves.php');
 
+// A variant set that is there: variants added or taken out, options added.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_variant_set.php');
+
 // The line of a product that goes on sale without a picture.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_picture_line.php');
 
@@ -419,6 +422,8 @@ function ws_change_types()
                 'meta_description'  => array('text', 255, lang('Meta description'), 'meta_description'),
                 'meta_keywords'     => array('text', 2000, lang('Meta keywords'), 'meta_keywords'),
                 'keywords'          => array('text', 255, lang('Search keywords'), 'keywords'),
+                // The first is the cover (includes/fn/product_group_pictures.php).
+                'images'            => array('images', array(30, 100), lang('Pictures'), '__images'),
                 'enabled'           => array('bool', 0, lang('Enabled'), 'enabled'),
             ),
             'create'   => array(
@@ -432,14 +437,17 @@ function ws_change_types()
         // A variant set: one 'select' product group and a product per row,
         // added whole and written by the catalogue's set writer
         // (pg_catalog_variant_set_create()), as the product screen's group
-        // mode and POST /product-groups/variant-sets write one. Once made it
-        // is a product group and its products, changed as those.
+        // mode and POST /product-groups/variant-sets write one. An update adds
+        // variants or options to a set and takes variants out
+        // (change_variant_set.php); the rest of it is a product group and its
+        // products, changed as those.
         'variant_set' => array(
             'label'    => lang('Variant set'),
             'right'    => 'ecommerce',
             'tag'      => 'product_group',
             'table'    => 'product_groups',
-            'actions'  => array('create'),
+            'actions'  => array('create', 'update'),
+            'guide'    => 'An update takes, with the id of the set\'s product group, only these: variants (the ones to add, as for a new one; one is enough; at most 100 a change, 250 in a set), axes (options to add to an attribute the set varies on: {name, options}), remove (list of product ids to take out of the set: the product, its stock, orders and listings stay), and weight, length, width, height of the variants added. A variant added has one option of every attribute the set varies on; an option the shop lacks is made with it, so axes is only for an option no variant has yet. It takes over what the set\'s variants have alike; its price may be left out only where the set keeps price rules. Give variants before remove. Its name, texts, pictures and sale are changed as product_group, a variant\'s price or stock as product and stock',
             'required' => array('name'),
             'names'    => array('short_description', 'name'),
             'fields'   => array(
@@ -480,6 +488,17 @@ function ws_change_types()
                 'price_rules' => array('price_rules', 0, lang('Price rules'), ''),
                 // [at most, longest SKU or short description].
                 'variants'    => array('variants', array(100, 100), lang('Variants'), ''),
+            ),
+            // What a set that is there takes; the measures are those of the
+            // variants added.
+            'update'   => array(
+                'variants' => array('variants', array(100, 100), lang('Variants'), ''),
+                'axes'     => array('axes', 20, lang('Options'), ''),
+                'remove'   => array('ids', 'product', lang('Variants to take out'), ''),
+                'weight'   => array('decimal', array(0, 99999999, 4, false), lang('Weight'), ''),
+                'length'   => array('decimal', array(0, 99999999, 4, false), lang('Length'), ''),
+                'width'    => array('decimal', array(0, 99999999, 4, false), lang('Width'), ''),
+                'height'   => array('decimal', array(0, 99999999, 4, false), lang('Height'), ''),
             ),
         ),
         'channel' => array(
@@ -956,6 +975,11 @@ function ws_change_fields_for($type, $action)
         return $type['fields'] + ($type['create'] ?? array());
     }
 
+    // An update with fields of its own, where the record is another kind's.
+    if (($action === 'update') && isset($type['update'])) {
+        return $type['update'];
+    }
+
     if (($action === 'add') || ($action === 'remove')) {
         return $type['members'] ?? array();
     }
@@ -982,7 +1006,7 @@ function ws_change_fields_for($type, $action)
  */
 function ws_change_field($type, $name)
 {
-    return $type['fields'][$name] ?? ($type['create'][$name] ?? ($type['members'][$name] ?? ($type['ship'][$name] ?? null)));
+    return $type['fields'][$name] ?? ($type['create'][$name] ?? ($type['members'][$name] ?? ($type['ship'][$name] ?? ($type['update'][$name] ?? null))));
 }
 
 /**
@@ -2357,6 +2381,10 @@ function ws_change_record($type, $id)
         $row = ws_pf_record(ws_pr_record($row));
     }
 
+    if ($type === 'product_group') {
+        $row['__images'] = pg_product_group_pictures($row);
+    }
+
     // The people on a task, in the order of their ids; its labels the same
     // way, its due time as HH:MM.
     if ($type === 'task') {
@@ -2944,6 +2972,11 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 return lang('This product is a bundle: its stock follows the products in it. Change their stock instead.');
             }
 
+            // A group's pictures are held as a new product's.
+            if (($type === 'product_group') && !empty($values['images'])) {
+                return ws_pr_check($viewer, 'create', null, array('images' => $values['images']));
+            }
+
             if ($type !== 'product') {
                 return '';
             }
@@ -3232,7 +3265,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
             return ($action === 'invoice') ? ws_change_erp_quote_invoice_refusal($record) : ws_change_erp_quote_refusal($values);
 
         case 'variant_set':
-            return ws_change_variant_set_refusal($viewer, $values);
+            return ($action === 'update') ? ws_change_vs_refusal($viewer, $record, (array) $values) : ws_change_variant_set_refusal($viewer, $values);
 
         case 'task_note':
             foreach ((array) ($values['task_id'] ?? array()) as $task_id) {
@@ -4827,43 +4860,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 continue;
             }
 
-            if ($field[0] === 'axes') {
-                continue;
-            }
-
-            if ($field[0] === 'variants') {
-                $plan = pg_variant_whole_plan(ws_change_variant_set_words($values));
-                $laid = pg_variant_whole_lay($values, $plan);
-                $matrix = ws_change_variant_set_matrix(array('price_rules' => $plan['price_rules']) + $laid, ws_change_variant_set_labels($plan));
-                $more = ws_change_variant_set_more($values['variants']);
-                $made = pg_variant_whole_new_lines($plan);
-                $cells = array();
-
-                foreach ($matrix['rows'] as $index => $variant) {
-                    $cells[] = array('sku' => $variant['sku'], 'options' => $variant['options'], 'price' => ws_money_out($variant['price']), 'manual' => $variant['manual'],
-                        'stock' => ($variant['stock'] === null) ? '—' : (string) $variant['stock'], 'more' => $more['cells'][$index]);
-                }
-
-                if ($made) {
-                    $items[] = array('label' => lang('New with this set'), 'from' => '', 'to' => implode(' · ', $made), 'html' => '');
-                }
-
-                $items[] = array(
-                    'label'  => $field[2],
-                    'from'   => '',
-                    'to'     => ws_change_show($type, $name, $item['to'] ?? array()),
-                    'html'   => '',
-                    'matrix' => array(
-                        'head'   => array_merge($matrix['axes'], array(lang('SKU'), lang('Price'), lang('Stock')), $more['head']),
-                        'rows'   => $cells,
-                        // The column of the prices; the stock is the next.
-                        'price'   => count($matrix['axes']) + 1,
-                        'count'   => lang(array('string' => '{var:1} variants', 'vars' => array(count($cells)))),
-                        'compare' => lang('Compare'),
-                        'manual' => lang('Price typed for this variant'),
-                    ),
-                );
-
+            if (in_array($field[0], array('axes', 'variants'), true)) {
+                $items = array_merge($items, ws_change_vs_card_rows($action, (int) $row['record_id'], $values, $name, $field));
                 continue;
             }
 
@@ -4971,6 +4969,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $warning = ws_change_calendar_event_dates_warning((int) $row['record_id'], $values);
         } elseif ($sees && ($row['status'] === 'pending') && ws_pr_goes_on_sale($type, $action, $values)) {
             $warning = lang('The product goes on sale in the shop as soon as this is applied.');
+        } elseif ($sees && $pending && ($type === 'variant_set') && ($action === 'update')) {
+            $warning = ws_change_vs_warning((int) $row['record_id'], $values);
         } elseif ($sees && $pending && (ws_ai_tw_warning($type) !== '')) {
             $warning = ws_ai_tw_warning($type);
         } elseif ($sees && ($board['warning'] !== '')) {
@@ -7242,6 +7242,18 @@ function ws_change_write_product_group($viewer, $action, $record, $values)
 {
     $fields = ws_change_types()['product_group']['fields'];
 
+    // A picture drawn in the person's talk is copied to a public folder
+    // first; when it cannot be, nothing of the change is written.
+    if (!empty($values['images']) && function_exists('ws_talk_picture_publish')) {
+        $published = ws_talk_picture_publish($viewer, (array) $values['images']);
+
+        if (!$published['ok']) {
+            return array('ok' => false, 'error' => $published['error'], 'id' => (int) ($record['id'] ?? 0));
+        }
+
+        $values['images'] = $published['names'];
+    }
+
     if ($action === 'create') {
         // The catalogue's one group writer, which POST /product-groups shares:
         // the row, its products, the search clouds, the SEO score and the
@@ -7250,6 +7262,10 @@ function ws_change_write_product_group($viewer, $action, $record, $values)
 
         if ($id <= 0) {
             return array('ok' => false, 'error' => lang('The product group could not be created.'), 'id' => 0);
+        }
+
+        if (!empty($values['images'])) {
+            pg_product_group_pictures_save($id, $values['images']);
         }
 
         ws_change_log(lang(array('string' => 'product group ({var:1}) was created', 'vars' => $values['name'])));
@@ -7333,6 +7349,13 @@ function ws_change_write_product_group($viewer, $action, $record, $values)
             continue;
         }
 
+        // The cover is a column of the group, the others rows of their own.
+        if ($name === 'images') {
+            $set[] = "image_name = '" . e((string) ($value[0] ?? '')) . "'";
+            pg_product_group_pictures_more_save($id, $value);
+            continue;
+        }
+
         if (($name === 'full_description') && function_exists('prepare_rich_text_editor_content_for_input')) {
             $value = prepare_rich_text_editor_content_for_input($value);
         }
@@ -7388,13 +7411,17 @@ function ws_change_write_product_group($viewer, $action, $record, $values)
  * with it (pg_variant_whole_write()).
  *
  * @param array      $viewer
- * @param string     $action create
+ * @param string     $action create, or update (ws_change_vs_write())
  * @param array|null $record
  * @param array      $values
  * @return array ok, error, id (the group)
  */
 function ws_change_write_variant_set($viewer, $action, $record, $values)
 {
+    if ($action === 'update') {
+        return ws_change_vs_write($viewer, $record, $values);
+    }
+
     if (!function_exists('pg_pb_new_product_zone_ids')) {
         require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
     }

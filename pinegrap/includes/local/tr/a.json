@@ -4467,6 +4467,8 @@
     "A variable's name may hold at most {var:1} characters.": "Bir değişkenin adı en çok {var:1} karakter olabilir.",
     "A variant keeps classes and options only. Choose “Done” to add, remove or move an element.": "Bir varyant yalnızca sınıfları ve seçenekleri tutar. Öğe eklemek, kaldırmak ya da taşımak için “Bitti”yi seçin.",
     "A variant of this experiment is no longer a draft.": "Bu deneyin bir varyantı artık taslak değil.",
+    "A variant set holds at most {var:1} variants; with this change it would hold {var:2}.": "Bir varyant setinde en çok {var:1} varyant olur; bu değişiklikle {var:2} olurdu.",
+    "A variant set keeps at least one variant. To take all of them away, delete the product group.": "Bir varyant setinde en az bir varyant kalır. Hepsini kaldırmak için ürün grubunu silin.",
     "A variant set needs at least two variants.": "Bir varyant setinde en az iki varyant olmalıdır.",
     "A variant without a price needs price rules to be priced by.": "Fiyatı olmayan bir varyantın fiyatlanması için fiyat kuralları gerekir.",
     "A vase of seasonal flowers on a kitchen table": "Mutfak masasında bir vazo mevsim çiçeği",

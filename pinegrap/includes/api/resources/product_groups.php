@@ -81,6 +81,7 @@ function api_product_group_present($row, $extras = array(), $full = false, $with
 		$out['meta_description'] = $row['meta_description'];
 		$out['meta_keywords']    = $row['meta_keywords'];
 		$out['keywords']         = $row['keywords'];
+		$out['images']           = array_map('pg_product_picture_url', pg_product_group_pictures($row));
 
 	}
 
@@ -474,6 +475,16 @@ function api_product_groups_update($params) {
 
 	}
 
+	// The whole list of pictures, the cover first: a column for the cover,
+	// rows of their own for the others.
+	$images = api_products_images($params);
+
+	if ($images !== null) {
+
+		$set[] = "image_name = '" . escape(isset($images[0]) ? $images[0] : '') . "'";
+
+	}
+
 	// Publishing is not one column. It runs down the tree, so it is only sent
 	// on when the value actually changes - the same check the group screen
 	// makes before calling the same function.
@@ -533,6 +544,12 @@ function api_product_groups_update($params) {
 				timestamp = UNIX_TIMESTAMP()
 			WHERE id = '" . $id . "'
 			LIMIT 1");
+
+		if ($images !== null) {
+
+			pg_product_group_pictures_more_save($id, $images, array('api' => true));
+
+		}
 
 	}
 
@@ -770,6 +787,8 @@ function api_product_groups_create($params) {
 		? api_product_group_product_ids($params['product_ids'], 'product_ids')
 		: array();
 
+	$images = api_products_images($params);
+
 	api_dry_run_stop('created', 'product_group', array('name' => $name, 'parent_id' => $parent_id, 'products' => count($product_ids)));
 
 	$id = pg_catalog_group_create(api_product_group_create_data($params, $name, $parent_id, $product_ids), $app['owner'], array('api' => true));
@@ -777,6 +796,12 @@ function api_product_groups_create($params) {
 	if ($id <= 0) {
 
 		api_fail_server(lang('The product group could not be created.'));
+
+	}
+
+	if ($images) {
+
+		pg_product_group_pictures_save($id, $images, array('api' => true));
 
 	}
 
@@ -1568,6 +1593,7 @@ function api_product_group_schema() {
 		'meta_description' => 'string',
 		'meta_keywords'    => 'string',
 		'keywords'         => 'string',
+		'images'           => 'string[]',
 		'child_ids'        => 'integer[]',
 		'affected'         => array('groups' => 'integer', 'products' => 'integer'),
 		'added'            => 'integer',

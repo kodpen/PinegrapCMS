@@ -210,3 +210,16 @@ function test_variant_set_change_shares_the_screens_columns()
 	pg_assert_same(array(), array_values(array_diff($screen, $shared, $own)), 'a column the screen shares and a new variant would lose');
 	pg_assert_same($shared, array_values(array_unique($shared)), 'each once');
 }
+
+// Read again after it was applied, the change meets the variants it made:
+// their prices are still told, and one no rule can price has none.
+function test_variant_set_change_prices_a_variant_already_there()
+{
+	$plan = pg_variant_change_resolve(array('variants' => array(
+		variant_set_change_test_row('T-RED-S', array('Size' => 'S', 'Colour' => 'Red'), 2490),
+		variant_set_change_test_row('T-RED-M', array('Size' => 'M', 'Colour' => 'Red'), null),
+	)), variant_set_change_test_set());
+
+	pg_assert_contains('same options', $plan['error'], 'the first refusal stands');
+	pg_assert_same(array(2490, null), $plan['prices']);
+}

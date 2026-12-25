@@ -139,8 +139,8 @@ function pg_variant_change_rules($set)
  */
 function pg_variant_change_price($row, $pairs, $axes, $set, $rules)
 {
-    $fail = function ($string, $vars) {
-        return array('price' => 0, 'error' => lang(array('string' => $string, 'vars' => $vars)));
+    $fail = function ($error) {
+        return array('price' => 0, 'error' => $error);
     };
 
     if (!empty($row['price_manual'])) {
@@ -149,7 +149,7 @@ function pg_variant_change_price($row, $pairs, $axes, $set, $rules)
     }
 
     if (!$rules) {
-        return $fail('{var:1} needs a price: this variant set keeps no price rules its variants still follow.', array($row['name']));
+        return $fail(lang(array('string' => '{var:1} needs a price: this variant set keeps no price rules its variants still follow.', 'vars' => array($row['name']))));
     }
 
     $choice = array_column($pairs, 'option_id', 'attribute_id');
@@ -160,13 +160,13 @@ function pg_variant_change_price($row, $pairs, $axes, $set, $rules)
 
         // An option neither priced nor worn yet would be sold at the base.
         if (isset($choice[$id]) && !in_array($choice[$id], $worn, true)) {
-            return $fail('{var:1} needs a price: the price rules of this variant set say nothing of {var:2}.', array($row['name'], $axes[$id]['title'] . ': ' . $axes[$id]['options'][$choice[$id]]));
+            return $fail(lang(array('string' => '{var:1} needs a price: the price rules of this variant set say nothing of {var:2}.', 'vars' => array($row['name'], $axes[$id]['title'] . ': ' . $axes[$id]['options'][$choice[$id]]))));
         }
     }
 
     $priced = pg_variant_price_compute($rules['base'], $rules['rules'], $choice);
 
-    return $priced['too_large'] ? $fail('The price rules give {var:1} a price that is too large.', array($row['name'])) : array('price' => $priced['cents'], 'error' => '');
+    return $priced['too_large'] ? $fail(lang(array('string' => 'The price rules give {var:1} a price that is too large.', 'vars' => array($row['name'])))) : array('price' => $priced['cents'], 'error' => '');
 }
 
 /**
@@ -179,7 +179,8 @@ function pg_variant_change_price($row, $pairs, $axes, $set, $rules)
  *                      (pg_variant_whole_shop()), options (product id =>
  *                      attribute id => option id), names, prices (product id
  *                      => ...), base and rules (kept with the group)
- * @return array pg_variant_whole_resolve() with prices (of the new variants),
+ * @return array pg_variant_whole_resolve() with prices (of the new variants,
+ *               null for one that cannot be priced),
  *               remove (product id => SKU), total (variants after it)
  */
 function pg_variant_change_resolve($change, $set)
@@ -187,9 +188,9 @@ function pg_variant_change_resolve($change, $set)
     $change += array('axes' => array(), 'variants' => array(), 'remove' => array());
     $error = '';
     $field = 'variants';
-    $fail = function ($string, $vars, $where) use (&$error, &$field) {
+    $fail = function ($refusal, $where) use (&$error, &$field) {
         if ($error === '') {
-            $error = lang(array('string' => $string, 'vars' => $vars));
+            $error = $refusal;
             $field = $where;
         }
     };
@@ -200,7 +201,7 @@ function pg_variant_change_resolve($change, $set)
         if (isset($set['names'][(int) $id])) {
             $remove[(int) $id] = (string) $set['names'][(int) $id];
         } else {
-            $fail('Product {var:1} is not a variant of this set.', array((int) $id), 'remove');
+            $fail(lang(array('string' => 'Product {var:1} is not a variant of this set.', 'vars' => array((int) $id))), 'remove');
         }
     }
 
@@ -215,7 +216,7 @@ function pg_variant_change_resolve($change, $set)
     }
 
     if (!$axes && ($change['axes'] || $change['variants'])) {
-        $fail('The variants of this set are told apart by no attribute: give them their attributes on the product screen first.', array(), 'variants');
+        $fail(lang('The variants of this set are told apart by no attribute: give them their attributes on the product screen first.'), 'variants');
     }
 
     $foreign = function ($side, $where) use ($own, $set, $fail) {
@@ -223,9 +224,9 @@ function pg_variant_change_resolve($change, $set)
         $found = $id ? (isset($own[$id]) ? array($id) : array()) : pg_variant_whole_named($side['attribute'], $own);
 
         if (!$found) {
-            $fail('This variant set does not vary on {var:1}. Its attributes are: {var:2}.', array(
+            $fail(lang(array('string' => 'This variant set does not vary on {var:1}. Its attributes are: {var:2}.', 'vars' => array(
                 $id ? trim(($set['shop'][$id]['title'] ?? '') . ' #' . $id) : $side['attribute'], implode(', ', array_column($own, 'title')),
-            ), $where);
+            ))), $where);
         }
 
         return $found;
@@ -267,13 +268,19 @@ function pg_variant_change_resolve($change, $set)
         $fit = pg_variant_set_member_fit($plan['variants'][$index]['attributes'], $set['attributes'], $left);
 
         if (isset($fit['clash'])) {
-            $fail('{var:1} has the same options as {var:2}, a variant already in this set.', array($row['name'], $set['names'][$fit['clash']] ?? '#' . $fit['clash']), 'variants');
+            $fail(lang(array('string' => '{var:1} has the same options as {var:2}, a variant already in this set.', 'vars' => array($row['name'], $set['names'][$fit['clash']] ?? '#' . $fit['clash']))), 'variants');
         }
 
-        $priced = ($error === '') ? pg_variant_change_price($row, $plan['variants'][$index]['attributes'], $plan['axes'], $set, $rules) : array('price' => (int) ($row['price'] ?? 0), 'error' => '');
-        $prices[] = $priced['price'];
+        // A change already made meets its own variants: they are priced all
+        // the same, so that its card still tells what they cost. An option
+        // that could not be read has no price.
+        $pairs = $plan['variants'][$index]['attributes'];
+        $priced = (count(array_filter(array_column($pairs, 'option_id'))) === count($row['attributes']))
+            ? pg_variant_change_price($row, $pairs, $plan['axes'], $set, $rules)
+            : array('price' => 0, 'error' => '?');
+        $prices[] = ($priced['error'] === '') ? $priced['price'] : null;
 
-        if ($priced['error'] !== '') {
+        if (($error === '') && ($priced['error'] !== '')) {
             $error = $priced['error'];
             $field = 'variants';
         }
@@ -281,16 +288,16 @@ function pg_variant_change_resolve($change, $set)
 
     if (!$change['variants'] && !$remove && !$made) {
         $change['axes']
-            ? $fail('The attribute already has these options: add a variant that has one of them.', array(), 'axes')
-            : $fail('Name a variant to add, a variant to take out or an option to add.', array(), 'variants');
+            ? $fail(lang('The attribute already has these options: add a variant that has one of them.'), 'axes')
+            : $fail(lang('Name a variant to add, a variant to take out or an option to add.'), 'variants');
     }
 
     if ($total < 1) {
-        $fail('A variant set keeps at least one variant. To take all of them away, delete the product group.', array(), 'remove');
+        $fail(lang('A variant set keeps at least one variant. To take all of them away, delete the product group.'), 'remove');
     }
 
     if ($change['variants'] && ($total > PG_VARIANT_CHANGE_MAX)) {
-        $fail('A variant set holds at most {var:1} variants; with this change it would hold {var:2}.', array(PG_VARIANT_CHANGE_MAX, $total), 'variants');
+        $fail(lang(array('string' => 'A variant set holds at most {var:1} variants; with this change it would hold {var:2}.', 'vars' => array(PG_VARIANT_CHANGE_MAX, $total))), 'variants');
     }
 
     return array('error' => $error, 'field' => $field, 'prices' => $prices, 'remove' => $remove, 'total' => $total) + $plan;
