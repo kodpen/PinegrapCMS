@@ -168,3 +168,12 @@ function test_gym_members_product_details_hold_for_every_product()
 	$map = pg_test_language_map('tr');
 	foreach ($details as $line) pg_assert_true(!empty($map[$line]), "Turkish for '$line'");
 }
+
+// The order's e-mail goes out for every order, also one of a gift card alone.
+function test_gym_order_mail_holds_for_every_order()
+{
+	$mail = (string) json_encode(_test_gym_load()['part']['widgets']['email_order'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	pg_assert_true(strpos($mail, 'Your membership is ready') === false && strpos($mail, 'Üyeliğiniz hazır') === false, 'a gift card is no membership, and an unpaid one is not ready');
+	pg_assert_contains(lang('A membership you bought starts once the payment is confirmed. Create an account or sign in with this e-mail address, open the membership with its Member ID, and say your name at the front desk on your first visit.'), $mail, 'who the step is for and what opens the membership');
+	pg_assert_contains(lang('A gift card goes to its recipient in its own e-mail.'), $mail, 'the gift card');
+}
