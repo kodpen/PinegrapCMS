@@ -3041,8 +3041,10 @@ if (!$_POST) {
     // pill; how it was paid on the left, the totals on the right (stacked
     // when the card is narrow).
     $order_tax_text = pg_order_tax_words($head_order['prices_include_tax'] ?? 0, $head_order['tax'], $order_amount($tax));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_offer_code.php');
+    $output_discount_code = pg_order_discount_code($head_order);
     $output_payment_totals = pg_order_view_kv(lang('Subtotal'), '<span class="pg-tabular">' . $order_amount($subtotal) . '</span>')
-        . (($discount > 0) ? '<div><dt>' . h(lang('Discount')) . (((string) $special_offer_code !== '') ? ' <span class="pg-text-meta">' . h($special_offer_code) . '</span>' : '') . '</dt><dd>-' . $order_amount($discount) . '</dd></div>' : '')
+        . (($discount > 0) ? '<div><dt>' . h(lang('Discount')) . (($output_discount_code !== '') ? ' <span class="pg-text-meta">' . h($output_discount_code) . '</span>' : '') . '</dt><dd>-' . $order_amount($discount) . '</dd></div>' : '')
         . pg_order_view_kv(lang('Tax'), $order_tax_text)
         . pg_order_view_kv(lang('Shipping'), $order_amount($shipping))
         . $output_gift_card_discount_row
@@ -3751,7 +3753,8 @@ if (!$_POST) {
     // "Mark as shipped" on a shipment card: that one address gets what "Mark
     // Shipped Selected" writes (today's ship date, every line shipped, the
     // customer's shipping e-mail) with the tracking numbers typed on the
-    // card, through update_order(). The order opens again with a notice and
+    // card, through update_order(); a shipped quantity typed beside a line is
+    // sent as typed. The order opens again with a notice and
     // the saved values; nothing else typed on the screen is written.
     } elseif ((string) $liveform->get_field_value('submit_mark_shipped') !== '') {
 
@@ -3778,16 +3781,37 @@ if (!$_POST) {
             go($back);
         }
 
+        // An address sent in part stays offered: a second press from a screen
+        // opened before the first one would write over its quantities and
+        // tell the customer again. The order opens with what is stored.
+        if (pg_order_opened_shipped_older($_POST, $ship_mark['items'])) {
+            pg_order_ship_mark_unlock($order_id);
+            $liveform->remove_form();
+            $liveform->mark_error('_error', h(lang('This shipment can no longer be marked shipped.')));
+            go($back);
+        }
+
         // The numbers typed on the card with the carriers chosen in their
         // selects, as Save sends them: a parcel recorded since the screen was
         // opened stays.
         $ship_mark_tracking = pg_order_opened_tracking_request($_POST, $ship_to_id, pg_shipment_rows($ship_to_id));
 
+        // A shipped quantity typed beside a line is what goes today; a line
+        // nobody touched goes in full.
+        $ship_mark_typed = pg_order_opened_shipped_request($_POST, $ship_mark['items']);
+
+        if ($ship_mark_typed['error'] !== '') {
+            pg_order_ship_mark_unlock($order_id);
+            $liveform->mark_error($ship_mark_typed['field'], $ship_mark_typed['error']);
+            go($back);
+        }
+
         $ship_mark_request = pg_order_ship_mark_request(
             $ship_mark['recipient'],
             $ship_mark['items'],
             date('Y-m-d'),
-            $ship_mark_tracking['tracking_numbers'] ?? array());
+            $ship_mark_tracking['tracking_numbers'] ?? array(),
+            $ship_mark_typed['items']);
 
         if (isset($ship_mark_request['tracking_numbers'], $ship_mark_tracking['tracking_numbers_shown'])) {
             $ship_mark_request['tracking_numbers_shown'] = $ship_mark_tracking['tracking_numbers_shown'];

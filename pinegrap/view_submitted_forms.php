@@ -1001,6 +1001,10 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         lang('Custom Form') => $view_forms_name,
     ));
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/lone_box_people.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/lone_box_people_screen.php');
+    $output_ticked_consents = pg_lone_box_entry_html($user);
+
     $output .=
     pg_page_shell(
         array(
@@ -1051,6 +1055,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
                 ' . $liveform->output_errors() . '
                 ' . $liveform->get_warnings() . '
                 ' . $liveform->output_notices() . '
+                ' . $output_ticked_consents . '
                 ' . pg_screen_toolbar(array(
                     'primary'   => $output_create_button,
                     'secondary' => array(

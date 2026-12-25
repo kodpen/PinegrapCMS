@@ -1063,6 +1063,12 @@ function api_folders_update($params) {
 
 	}
 
+	if (($new_own !== $own) && pg_folders_right_refused_ids(array($id), array('id' => (int)$app['owner']['id']))) {
+
+		api_fail(403, 'forbidden', pg_folder_right_refused_message($row['folder_name']));
+
+	}
+
 	if ($new_parent !== $parent) {
 
 		$level = (int)api_value("SELECT folder_level FROM folder WHERE folder_id = '" . $new_parent . "'") + 1;

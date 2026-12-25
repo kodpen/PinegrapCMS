@@ -73,6 +73,8 @@ function pg_audience_door_join($contact_id, $group_id)
 function pg_order_log_number($order) { return (string) $order['order_number']; }
 function pg_order_access_notify($order_id, $number) { db::$notified[] = (int) $order_id; }
 function create_notification($row) { db::$bell[] = array($row['action'], $row['title'], $row['order_id']); return 1; }
+// No folder here was a deleted note's or conversation's.
+function pg_folders_right_refused_ids() { return array(); }
 function pg_order_receipt_audience() { return db::$audience; }
 function escape($value) { return e($value); }
 function generate_gift_card_code() { static $next = 0; return 'CARD' . (++$next); }

@@ -94,6 +94,19 @@ if (pg_schema_has('config_text')) {
     );
 }
 
+// Tax-exempt for customers with a certificate only (tax_exemption.php): a
+// config_text row under Allow tax-exempt, drawn and saved the same way.
+$tax_exempt_certificate_row = pg_schema_has('config_text')
+    ? pg_commerce_settings_switch(
+        PG_TAX_EXEMPT_NEEDS_CERTIFICATE,
+        pg_tax_exempt_needs_certificate(),
+        lang('Only for customers with a certificate'),
+        lang('The tax-exempt box is then shown only to a signed-in customer whose contact has a valid tax exemption certificate, and hidden for everybody else.'),
+        '',
+        '
+                        <input type="hidden" name="' . PG_TAX_EXEMPT_NEEDS_CERTIFICATE . '_card" value="1"/>')
+    : '';
+
 // Free products ordered on their own (pg_free_products_alone_on()): a
 // config_text row, drawn and saved the same way.
 $free_products_alone_row = pg_schema_has('config_text')
@@ -168,7 +181,8 @@ $commerce_parts['store'] = array('html' => '
                     . ($commerce_tax_set ? '' : '
                     <div class="col-12 form-text mt-0">' . lang('No tax zone covers a country yet, so no tax is charged, not even a product\'s own rate.') . ' <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_tax_zones.php') . '">' . lang('All Tax Zones') . '</a></div>')
                     . $tax_by_country_row
-                    . pg_commerce_settings_switch('ecommerce_tax_exempt', $ecommerce_tax_exempt_checked !== '', lang('Allow tax-exempt')) . '
+                    . pg_commerce_settings_switch('ecommerce_tax_exempt', $ecommerce_tax_exempt_checked !== '', lang('Allow tax-exempt'))
+                    . $tax_exempt_certificate_row . '
                     <div class="pg-f-md">
                         <label for="ecommerce_tax_exempt_label" class="form-label">' . lang('Tax-exempt label') . '</label>
                         <input type="text" name="ecommerce_tax_exempt_label" id="ecommerce_tax_exempt_label" class="form-control" value="' . h($ecommerce_tax_exempt_label) . '" maxlength="255"/>
