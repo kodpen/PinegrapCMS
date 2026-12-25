@@ -1369,6 +1369,7 @@
 - stored-times-site-order.md: Subscriptions, Firewall log rows, short link state lines and the Paraşüt connection line print stored times through get_absolute_time(), not date()
 - style-usage-counts.md: How the styles list counts the folders and pages that use each style, inherited desktop and mobile styles included
 - sub-fold-row.md: The folded sub-row, a part inside an opened row folded under its name with its state and a chevron in an edge: pg_sub_fold(), its CSS, its Design examples section, who uses it
+- submission-for-the-customer.md: The "For the customer" box of Add a submission: staff confirm the contact a typed submission belongs to; what is tied, what is made, who reads it, what stays with the member of staff [decision: here]
 - submitted-form-add-delete.md: Add Submitted Form reads the pressed button from the request, its e-mail box, Delete Selected skipping missing forms, and the field filter labels of the Forms screen
 - submitted-form-delete-contacts.md: Submitted Forms, Delete Selected: how many contacts the forms name, the switch "Delete them too" (off), which contacts and accounts go, what keeps one and the closing message (#19139)
 - submitted-form-edit-look.md: Edit Submitted Form in look A (FD3): its pills, status lines (pg-kv), field parts, file box and History card, which old classes stay for scripts and errors, what was left

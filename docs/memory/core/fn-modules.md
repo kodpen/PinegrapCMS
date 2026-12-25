@@ -930,6 +930,7 @@ description: Generated from the module field of the memory files: each includes/
 - `style_list_edit`: [[list-table-quick-edit-styles]]
 - `style_usage`: [[style-copy-delete-binned-pages]], [[style-usage-counts]]
 - `sub_fold`: [[sub-fold-row]]
+- `submission_customer`: [[submission-for-the-customer]]
 - `submitted_form_contacts`: [[submitted-form-delete-contacts]]
 - `submitted_form_import`: [[city-run-hunt]], [[collection-number-as-typed]], [[csv-import-full-temporary-folder]], [[custom-form-quiz-panel-import]], [[submitted-form-import-headings]], [[submitted-forms-import-date-order]], [[submitted-forms-import-hunt]]
 - `submitted_form_list`: [[caterer-feeds-firms-hunt]], [[filter-on-form-data-rows]], [[forms-counted-hunt]], [[forms-list-by-name]], [[forms-screen-create-menu]], [[list-card-balance-and-date]], [[list-table-driver-lists]], [[listing-until-sold-hunt]], [[submitted-form-filter-gone-pages]], [[submitted-form-import-export]], [[submitted-form-import-status-words]], [[submitted-forms-answer-columns]], [[submitted-forms-export-columns]], [[submitted-forms-option-filter]], [[visitor-enquiry-hunt]]
