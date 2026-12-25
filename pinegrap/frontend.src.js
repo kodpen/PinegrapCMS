@@ -5180,6 +5180,11 @@ var software = {
                 (matched_products.length == 1) ? (matched_products[0].preorder_label || '') : ''
             );
 
+            // What only the chosen product is (its options of an attribute a product can have several of).
+            software_$('.software_catalog_detail [data-pg-quality-of]').each(function() {
+                this.hidden = (matched_products.length != 1) || (this.getAttribute('data-pg-quality-of') != matched_products[0].id);
+            });
+
             // If there is only one matched product, and it is different from the
             // current matched product, then get product info.
             if (

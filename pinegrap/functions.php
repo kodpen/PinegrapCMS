@@ -59,6 +59,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/featured_new_items.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attributes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_several.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_several_options.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/measure_units.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/link_resolve.php');

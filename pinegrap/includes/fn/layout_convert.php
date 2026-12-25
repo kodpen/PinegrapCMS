@@ -1207,6 +1207,10 @@ function _pg_lc_catalog_detail_map($none)
             // The classic cross-sell script (the HTML converter leaves the
             // script out): its container is the widget's cross-sell part.
             'json_encode($page_id)' => 'none',
+            // The lines of attributes a product can have several of: printed
+            // only where the shop has one, and then said to be left out (the
+            // widget's attribute list shows them).
+            '$qualities' => pg_product_attribute_several_ids() ? 'drop:value' : 'none',
         ),
         'if' => array(
             '$available_products' => array('becomes' => 'flag', 'flag' => 'has_products'),

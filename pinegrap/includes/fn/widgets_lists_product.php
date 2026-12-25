@@ -267,18 +267,10 @@ function pg_sw_list_product_read($products, $sources, $detail_page_id = 0, $bund
         }
     }
     if (isset($sources['product.attributes'])) {
-        $by = array();
-        $rows = db_items(
-            "SELECT pax.product_id, pax.sort_order, pa.name, pa.label, pao.label AS option_label, pao.no_value
-             FROM products_attributes_xref pax
-             INNER JOIN product_attributes pa ON pa.id = pax.attribute_id
-             INNER JOIN product_attribute_options pao ON pao.id = pax.option_id
-             WHERE pax.product_id IN ($ids)
-             ORDER BY pax.product_id ASC, pax.sort_order ASC, pa.id ASC, pao.sort_order ASC"
-        );
-        foreach (is_array($rows) ? $rows : array() as $row) $by[(int)$row['product_id']][] = $row;
+        // An attribute the product has several options of is one row.
+        $by = pg_product_several_rows(array_keys($main));
         foreach (array_keys($main) as $pid) {
-            $out['product.attributes'][$pid] = array_slice(pg_sw_list_product_attr_rows(isset($by[$pid]) ? $by[$pid] : array()), 0, 100);
+            $out['product.attributes'][$pid] = array_slice(pg_sw_list_product_attr_rows(pg_product_several_fold_rows(isset($by[$pid]) ? $by[$pid] : array())), 0, 100);
         }
     }
     // The price before the discount of every related card is read once,
@@ -387,7 +379,8 @@ function pg_sw_list_active_filter_rows($active, $available, $url_without)
             }
         }
         if ($opt === '') $opt = '#' . $oid;
-        $out[] = pg_sw_list_active_filter_row($label . ': ' . $opt, call_user_func($url_without, $aid));
+        // The label may close with a colon of its own ("Color:").
+        $out[] = pg_sw_list_active_filter_row(rtrim($label, ': ') . ': ' . $opt, call_user_func($url_without, $aid));
     }
     return $out;
 }

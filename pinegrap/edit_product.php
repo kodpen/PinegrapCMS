@@ -218,6 +218,9 @@ if ($_POST) {
     // Tracking switched off: what a location closed to sale held.
     $stock_warning = trim($stock_warning . ' ' . h(pg_stock_closed_forgotten_text()));
 
+    // Ticks an attribute no longer takes.
+    $stock_warning = trim($stock_warning . ' ' . h($result['several_note']));
+
     // Units that went to orders that already waited: the count now shown is
     // lower than the one typed.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
