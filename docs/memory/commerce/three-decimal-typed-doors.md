@@ -20,7 +20,7 @@ module: order_currency, returns, minimum_order, market_prices, form_payments, st
 
 ## Workspace flows and scheduled actions?
 - A money box of the canvas (`dinarInput()` in workspace_flow.js) is a text box: 125 hundredths for 1.250; a refused figure is kept as typed, marked, and named among the flow's problems, so it is not published (`ws_flow_condition_money_problems()`, `ws_step_change_money_problems()`).
-- A scheduled action's sum is refused on save. A flow published before with 1.255 runs on with 1.26.
+- A scheduled action's sum is refused on save. A flow published before with 1.255 runs on with the amount it compared with before.
 - Money columns of workflow tables keep the decimals their column says and are not asked.
 
 ## Is "1.250" in a supplier feed 1.25 or 1250?

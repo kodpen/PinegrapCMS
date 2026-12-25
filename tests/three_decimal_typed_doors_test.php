@@ -41,6 +41,13 @@ function three_decimal_doors_shops($files, $code)
 	return ($shops['KWD'] === null) ? array() : $shops;
 }
 
+// What 1.255 rounds to in hundredths: 126, or 125 from PHP 8.4 on, whose round()
+// no longer lifts the float 125.4999... of 1.255 * 100.
+function three_decimal_doors_rounded()
+{
+	return (int) round(1.255 * 100);
+}
+
 // The sentence of a refused 1.255, as each site writes the figure.
 function three_decimal_doors_not($base)
 {
@@ -64,7 +71,7 @@ $out = array(
 		pg_assert_same(pg_round_to_step(30, $step), $got['digits']['prices']['price'] ?? null, $base . ': the digits of a workbook are no third decimal');
 
 		if (!in_array($base, array('KWD', 'TND'), true)) {
-			pg_assert_same(array(pg_round_to_step(126, $step), pg_round_to_step(235, $step)), array_values($got['bad']['prices']), $base . ': rounded as before');
+			pg_assert_same(array(pg_round_to_step(three_decimal_doors_rounded(), $step), pg_round_to_step(235, $step)), array_values($got['bad']['prices']), $base . ': rounded as before');
 			pg_assert_same(array(125000, 123400), array_values($got['comma']['prices']), $base . ': a file written with a comma, as before');
 			pg_assert_false(isset($got['bad']['fractions']), $base . ' is told nothing');
 			continue;
@@ -212,11 +219,11 @@ $out = array(
 		$typed = ($language === 'tr') ? array('1,25', '1,255') : array('1.25', '1.255');
 		pg_assert_same(array(125, 125, 150000), array($got['good'], $got['read'], $got['whole']), $base);
 		pg_assert_same(array(array(), array(), array()), $got['box'], $base);
-		pg_assert_same(126, $got['runs']['rule']['value'] ?? $got['runs'], $base . ': a flow that runs goes on');
+		pg_assert_same(three_decimal_doors_rounded(), $got['runs']['rule']['value'] ?? $got['runs'], $base . ': a flow that runs goes on');
 		pg_assert_same(array(), $got['change'][0], $base);
 
 		if (!in_array($base, array('KWD', 'TND'), true)) {
-			pg_assert_same(array(126, 126, array(), array()), array($got['bad'], $got['read_bad'], $got['box_bad'], $got['change'][1]), $base . ' is asked nothing');
+			pg_assert_same(array(three_decimal_doors_rounded(), three_decimal_doors_rounded(), array(), array()), array($got['bad'], $got['read_bad'], $got['box_bad'], $got['change'][1]), $base . ' is asked nothing');
 			continue;
 		}
 

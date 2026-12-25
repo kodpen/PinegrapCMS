@@ -307,7 +307,7 @@ function ws_flow_condition_check($viewer, $config)
         // the amount it compared with; publishing names it
         // (ws_flow_condition_money_problems()).
         if (is_float($rule['value']) && pg_currency_thousandths(pg_shop_currency_code()) && ws_flow_condition_money($rule)) {
-            $rule['value'] = round($rule['value'], 2);
+            $rule['value'] = round($rule['value'] * 100) / 100;
         }
     }
 
