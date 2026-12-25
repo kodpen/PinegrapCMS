@@ -16710,6 +16710,45 @@ function pg_carrier_number_clean($value)
 }
 
 /**
+ * How long a carrier's tax number may be typed: the 11 digits of a TCKN in
+ * Turkey, elsewhere what the column holds.
+ *
+ * @return int
+ */
+function pg_carrier_number_max()
+{
+    return (pg_erp_store_country() === 'TR') ? 11 : pg_carrier_number_width();
+}
+
+/**
+ * Why a carrier's tax number cannot be kept as it was sent, for a caller
+ * without the form's box, which types no further than its width. Outside
+ * Turkey a character pg_carrier_number_clean() would drop is told too; in
+ * Turkey it keeps the digits of whatever fits.
+ *
+ * @param string $value
+ * @return string '' when it can be kept
+ */
+function pg_carrier_number_refusal($value)
+{
+    $value = trim((string) $value);
+
+    if ($value === '') {
+        return '';
+    }
+
+    if (mb_strlen($value) > pg_carrier_number_max()) {
+        return lang(array('string' => '{var:1} is longer than the {var:2} characters accepted.', 'vars' => array('carrier_tax_number', pg_carrier_number_max())));
+    }
+
+    if ((pg_erp_store_country() !== 'TR') && ($value !== (string) pg_carrier_number_clean($value))) {
+        return lang('A tax number holds letters, digits, spaces, dots, dashes and slashes.');
+    }
+
+    return '';
+}
+
+/**
  * The carrier number field of the shipping method form: label, input and
  * help text for the store's country.
  *
@@ -16725,7 +16764,7 @@ function pg_carrier_number_field($value)
     }
 
     return '<label for="carrier_vkn" class="form-label">' . lang('Carrier tax number') . '</label>
-        <input value="' . $value . '" type="text" name="carrier_vkn" id="carrier_vkn" class="form-control" maxlength="' . pg_carrier_number_width() . '" />
+        <input value="' . $value . '" type="text" name="carrier_vkn" id="carrier_vkn" class="form-control" maxlength="' . pg_carrier_number_max() . '" />
         <div class="form-text">' . lang('The tax number of the carrier, as it prints it on its own invoices.') . '</div>';
 }
 

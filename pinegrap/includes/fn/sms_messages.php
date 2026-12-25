@@ -503,6 +503,15 @@ function pg_sms_marketing_settings_fields()
     $label = ($marketing['label'] !== '') ? $marketing['label'] : pg_sms_marketing_label_default();
     $note = pg_built_in_text_note($marketing['label'], pg_tr_hold_language('en', 'pg_sms_marketing_label_default'));
 
+    // MERSİS is Turkey's trade registry number: elsewhere the box is there
+    // only to read or clear a number kept already.
+    $mersis = ((strtoupper(trim(pg_address_default_country())) === 'TR') || ($marketing['mersis'] !== '')) ? '
+                                        <div class="col-12 md:col-6">
+                                            <label class="form-label" for="sms_mkt_mersis">' . lang('MERSİS Number') . '</label>
+                                            <input type="text" name="sms_mkt_mersis" id="sms_mkt_mersis" value="' . h($marketing['mersis']) . '" maxlength="20" inputmode="numeric" class="form-control"/>
+                                            <div class="form-text">' . lang('16 digits.') . '</div>
+                                        </div>' : '';
+
     return '
                                         <div class="col-12">
                                             <h6 class="fw-bold mb-1">' . lang('Marketing Messages') . '</h6>
@@ -511,12 +520,7 @@ function pg_sms_marketing_settings_fields()
                                         <div class="col-12 md:col-6">
                                             <label class="form-label" for="sms_mkt_trade_name">' . lang('Trade Name') . '</label>
                                             <input type="text" name="sms_mkt_trade_name" id="sms_mkt_trade_name" value="' . h($marketing['trade_name']) . '" maxlength="120" class="form-control"/>
-                                        </div>
-                                        <div class="col-12 md:col-6">
-                                            <label class="form-label" for="sms_mkt_mersis">' . lang('MERSİS Number') . '</label>
-                                            <input type="text" name="sms_mkt_mersis" id="sms_mkt_mersis" value="' . h($marketing['mersis']) . '" maxlength="20" inputmode="numeric" class="form-control"/>
-                                            <div class="form-text">' . lang('16 digits.') . '</div>
-                                        </div>
+                                        </div>' . $mersis . '
                                         <div class="col-12">
                                             <label class="form-label" for="sms_mkt_label">' . lang('Type Label') . '</label>
                                             <input type="text" name="sms_mkt_label" id="sms_mkt_label" value="' . h($label) . '" maxlength="120" class="form-control"/>

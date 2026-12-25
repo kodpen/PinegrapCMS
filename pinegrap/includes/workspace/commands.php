@@ -5512,16 +5512,19 @@ function ws_command_contact($viewer, $channel, $text, $options)
 
 /**
  * The words of /create account: an e-mail address anywhere, then the parts
- * between commas - the first the account's name, a part of 10 digits (a tax
- * number) or 11 not starting with 0 (a Turkish identity number) its tax
- * number, a part of digits with + ( ) - and spaces its phone. Another part
- * stays in the name. "Acme Ltd, 1234567890, info@acme.com" and
+ * between commas - the first the account's name, one its tax number, a part
+ * of digits with + ( ) - and spaces its phone. In a Turkish store the tax
+ * number is a part of 10 digits, or 11 not starting with 0 (an identity
+ * number); elsewhere what ws_command_account_tax_number() knows as one.
+ * Another part stays in the name. "Acme Ltd, 1234567890, info@acme.com" and
  * "info@acme.com Acme Ltd, 0555 123 45 67" read alike. Pure.
  *
  * @param string $text
+ * @param string $country the store's country, two letters, '' when it names none
+ * @param string $label   the store's word for a tax number (erp_tax_id_label())
  * @return array title, tax_number, email, phone (each '' when not written)
  */
-function ws_command_parse_account($text)
+function ws_command_parse_account($text, $country, $label = '')
 {
     $text = trim((string) preg_replace('/\s+/u', ' ', (string) $text));
     $out = array('title' => '', 'tax_number' => '', 'email' => '', 'phone' => '');
@@ -5534,11 +5537,18 @@ function ws_command_parse_account($text)
     $name = array();
 
     foreach (array_values(array_filter(array_map('trim', explode(',', $text)), 'strlen')) as $index => $part) {
-        $digits = preg_replace('/\s+/u', '', $part);
+        if (($index > 0) && ($out['tax_number'] === '')) {
+            $digits = preg_replace('/\s+/u', '', $part);
 
-        if (($index > 0) && ($out['tax_number'] === '') && preg_match('/^(?:[0-9]{10}|[1-9][0-9]{10})$/', $digits)) {
-            $out['tax_number'] = $digits;
-            continue;
+            if ($country === 'TR') {
+                $out['tax_number'] = preg_match('/^(?:[0-9]{10}|[1-9][0-9]{10})$/', $digits) ? $digits : '';
+            } else {
+                $out['tax_number'] = ws_command_account_tax_number($part, $country, $label);
+            }
+
+            if ($out['tax_number'] !== '') {
+                continue;
+            }
         }
 
         if (($index > 0) && ($out['phone'] === '') && preg_match('/^\+?[0-9 ()\-]+$/', $part) && (strlen(preg_replace('/[^0-9]/', '', $part)) >= 7)) {
@@ -5552,6 +5562,96 @@ function ws_command_parse_account($text)
     $out['title'] = implode(', ', $name);
 
     return $out;
+}
+
+/**
+ * The tax number a part of a /create account line holds in a store outside
+ * Turkey, as it was typed (erp_tax_number_check() keeps it so), '' when it
+ * holds none. A part that names itself is one ("VAT 123456789", "Tax ID:
+ * 12-3456789"), without the word; so is a form no name and no phone has: a
+ * VAT id with its country's letters (DE123456789, "DE 123 456 789",
+ * CHE-123.456.789), the store's country's own form without them when a
+ * letter is in it (B12345678 in Spain), a GSTIN, a CNPJ, in the United
+ * States an EIN (12-3456789). Digits alone may be a phone and are not taken.
+ * Pure.
+ *
+ * @param string $part
+ * @param string $country the store's country, two letters
+ * @param string $label   the store's word for a tax number
+ * @return string
+ */
+function ws_command_account_tax_number($part, $country, $label = '')
+{
+    // The characters erp_tax_number_check() keeps outside Turkey.
+    $holds = '/^[\p{L}\p{N}][\p{L}\p{N} .\/-]*$/u';
+    $words = array(
+        'vat registration', 'vat reg', 'vat id', 'vat', 'tax registration', 'tax id', 'tax', 'tin', 'ein', 'gstin', 'gst', 'abn', 'ust-idnr', 'ust-id', 'uid', 'steuernummer',
+        'tva', 'btw', 'partita iva', 'p.iva', 'iva', 'nif', 'cif', 'rfc', 'cnpj', 'cpf', 'nip',
+    );
+
+    if (trim((string) $label) !== '') {
+        array_unshift($words, trim((string) $label));
+    }
+
+    $words = implode('|', array_map(function ($word) {
+        return preg_quote($word, '/');
+    }, $words));
+
+    if (preg_match('/^(?:' . $words . ')(?![\p{L}\p{N}])\.?(?:\s*(?:number|no|nr)(?![\p{L}\p{N}])\.?)?\s*[:#-]?\s*(.+)$/iu', $part, $match)) {
+        $number = $match[1];
+        $length = strlen((string) preg_replace('/[^A-Za-z0-9]/', '', $number));
+
+        // Every word of it holds a digit, but the country's letters before
+        // it and a Swiss or Norwegian ending: "VAT Advisers 24" is a name.
+        if (preg_match($holds, $number) && ($length <= 20) && (preg_match_all('/[0-9]/', $number) >= 5)
+            && preg_match('/^(?:[A-Z]{2,3} )?(?:\S*[0-9]\S*)(?: \S*[0-9]\S*)*(?: (?:MWST|TVA|IVA|MVA))?$/iu', $number)) {
+            return $number;
+        }
+
+        return '';
+    }
+
+    $key = strtoupper((string) preg_replace('/[\s.\/-]+/u', '', $part));
+
+    if (!preg_match($holds, $part) || (preg_match_all('/[0-9]/', $key) < 6)) {
+        return '';
+    }
+
+    if (preg_match('/^[0-9]{2}\.[0-9]{3}\.[0-9]{3}\/[0-9]{4}-[0-9]{2}$/', $part)
+        || (($country === 'US') && preg_match('/^[0-9]{2}-[0-9]{7}$/', $part))) {
+        return $part;
+    }
+
+    if (!preg_match('/[A-Z]/', $key)) {
+        return '';
+    }
+
+    if (preg_match('/^(?:GB(?:[0-9]{9}|[0-9]{12})|CHE[0-9]{9}(?:MWST|TVA|IVA)?|NO[0-9]{9}MVA|[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]Z[0-9A-Z])$/', $key)) {
+        return $part;
+    }
+
+    // Without its country's letters only in one piece: "T 1234567" is no id.
+    $own = preg_match('/^[A-Z]{2}/', $key) ? '' : (preg_match('/\s/u', $part) ? '' : $country);
+
+    return (pg_vat_id_clean($part, $own)['error'] === '') ? $part : '';
+}
+
+/**
+ * The tax number the /create account example shows, in the form the store's
+ * country writes one, which the command reads back as it stands. Pure.
+ *
+ * @param string $country the store's country, two letters
+ * @return string
+ */
+function ws_command_account_sample($country)
+{
+    $samples = array('TR' => '1234567890', 'US' => '12-3456789', 'GB' => 'GB123456789', 'IN' => '22AAAAA0000A1Z5', 'FR' => 'FR12345678901', 'AT' => 'ATU12345678');
+
+    if (isset($samples[$country])) {
+        return $samples[$country];
+    }
+
+    return pg_vat_eu_member($country) ? 'DE123456789' : 'Tax ID 123456789';
 }
 
 /**
@@ -5579,7 +5679,9 @@ function ws_command_account($viewer, $channel, $text, $options)
         return array('type' => 'error', 'error' => lang('Write the account as plain text.'));
     }
 
-    $fields = array_filter(ws_command_parse_account($text), 'strlen');
+    $country = pg_erp_store_country();
+    $label = function_exists('erp_tax_id_label') ? erp_tax_id_label($country) : '';
+    $fields = array_filter(ws_command_parse_account($text, $country, $label), 'strlen');
 
     return ws_command_create_card($viewer, $channel, 'erp_account', $fields, $options);
 }

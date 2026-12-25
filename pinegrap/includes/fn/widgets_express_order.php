@@ -1304,17 +1304,15 @@ function _eo_fit_district_field(&$tree, $ship_rid = 0)
 // digits, a pattern the browser enforces). A store elsewhere takes an EU VAT
 // id with its prefix, which the pattern would refuse: the box loses the
 // pattern, widens to the column, and the digits hint beside it becomes the
-// VAT id hint (pg_vat_tax_number_attrs_fit(), pg_vat_tax_number_hint()).
+// store's (pg_vat_tax_number_attrs_fit(), pg_vat_tax_number_box_hint()).
 function _eo_fit_tax_number_field(&$tree, $store_country = null)
 {
     if (!is_array($tree)) return;
     if ($store_country === null) {
         $store_country = function_exists('pg_erp_store_country') ? (string) pg_erp_store_country() : '';
     }
-    $hint = pg_vat_tax_number_hint($store_country);
+    $hint = pg_vat_tax_number_box_hint($store_country);
     if ($hint === '') return;
-    // A VAT id says nothing to a buyer of a store outside the EU.
-    if (!pg_vat_tax_boxes_offered($store_country)) $hint = lang('Your tax number, printed on the invoice.');
     $source = '11 digits for a person, 10 for a company.';
     $digits_hints = array($source, lang($source));
     $walk = function (&$node) use (&$walk, $store_country, $hint, $digits_hints) {
