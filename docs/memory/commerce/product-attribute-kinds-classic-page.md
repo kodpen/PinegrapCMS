@@ -9,11 +9,12 @@ description: The classic product page (Catalog Detail page type) draws a choice 
 - A page with only text attributes prints the same markup, loads no further file and asks no further query (`tests/product_choices_classic_test.php`).
 
 ## Why is `software.init_product_attributes()` not changed?
-- It already refills each select with the options that exist with the other choices and triggers `attribute_update` on the body. The new script reads that state: an option missing from the select is struck. So the script every site loads stays the size it was.
+- It refills each select with the options that exist with all other choices and triggers `attribute_update` on the body. The new script follows that event and works out for itself what to strike. So the script every site loads stays the size it was.
 
 ## When is an option struck through, and how does a shopper get out?
-- When the select no longer holds it. Its name says "Not available with {option}": the first chosen option no product has beside it, or all chosen ones where only together they leave none.
-- A choice the script made itself (the only option left) strikes others too; the row's Clear button frees them, as it did with the selects.
+- When no product has it with the options chosen in the attributes before its own, in the page's order; the designed page has the same rule. The first attribute is never struck, so no Clear is needed: with Red in S only and Blue in L only, all options against all others would lock the shopper in.
+- Its name says "Not available with {option}": the first of those options no product has beside it, or all of them where only together they leave none.
+- Choosing an option drops a later choice that does not exist with it (`free()`); the page then picks a later option itself when one is left, as with the selects.
 - An option out of stock is not struck.
 
 ## What happens with a site's own layout file?

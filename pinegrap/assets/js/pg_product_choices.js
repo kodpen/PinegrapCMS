@@ -30,25 +30,30 @@
             || (!own.length && String(option.no_value) === '1');
     }
 
-    /**
-     * The chosen options an option does not exist with: the first one no
-     * product has beside it, or all of them where only together they leave none.
-     *
-     * @param {Object} attribute the option's
-     * @param {Object} option
-     * @param {Array}  chosen    [{attribute, option}] of the shown attributes
-     * @param {Array}  products  each with attributes: [{id, option_id}]
-     * @return {String} the labels, '' where nothing else is chosen
-     */
-    function against(attribute, option, chosen, products) {
-        var others = chosen.filter(function (one) { return one.attribute !== attribute; });
-        var alone = others.filter(function (one) {
-            return !products.some(function (product) {
-                return has(product, attribute, option) && has(product, one.attribute, one.option);
-            });
+    // Whether one product has all of the options, each {attribute, option}.
+    function together(products, ones) {
+        return products.some(function (product) {
+            return ones.every(function (one) { return has(product, one.attribute, one.option); });
         });
+    }
 
-        return (alone.length ? [alone[0]] : others).map(function (one) { return one.option.label; }).join(', ');
+    /**
+     * The options chosen before one that it does not exist with: the first one
+     * no product has beside it, or all of them where only together they leave none.
+     *
+     * @param {Object} one      {attribute, option}
+     * @param {Array}  before   the options chosen in the attributes before its own
+     * @param {Array}  products each with attributes: [{id, option_id}]
+     * @return {String} the labels, '' where a product has it with them
+     */
+    function against(one, before, products) {
+        if (!before.length || together(products, before.concat(one))) {
+            return '';
+        }
+
+        var alone = before.filter(function (other) { return !together(products, [other, one]); });
+
+        return (alone.length ? [alone[0]] : before).map(function (other) { return other.option.label; }).join(', ');
     }
 
     /**
@@ -135,9 +140,62 @@
             item.focus();
 
             if (made.select.value !== id) {
-                made.select.value = id;
+                free(made.attribute, made.attribute.options[made.items.indexOf(item)]);
+                put(made.select, id);
                 $(made.select).trigger('change');
             }
+        }
+
+        // The drop-down holds only what exists with every other choice, the
+        // later ones too, so the value may have to be added to it. The change
+        // that follows fills it anew.
+        function put(field, id) {
+            if (field.options && !Array.prototype.some.call(field.options, function (option) { return option.value === id; })) {
+                field.add(new Option('', id));
+            }
+
+            field.value = id;
+        }
+
+        function field_of(attribute) {
+            return document.querySelector('[name="attribute_' + attribute.id + '"]');
+        }
+
+        // What is chosen in the shown attributes, up to one of them.
+        function chosen_before(attribute) {
+            var chosen = [];
+
+            properties.attributes.slice(0, properties.attributes.indexOf(attribute)).forEach(function (other) {
+                var field = field_of(other);
+                var option = (field && other.enabled !== false) ? find(other.options, field.value) : null;
+
+                if (option) {
+                    chosen.push({ attribute: other, option: option });
+                }
+            });
+
+            return chosen;
+        }
+
+        // An option is held against the choices before it alone, so a later
+        // choice that does not exist with it gives way.
+        function free(attribute, option) {
+            var kept = chosen_before(attribute).concat({ attribute: attribute, option: option });
+
+            properties.attributes.slice(properties.attributes.indexOf(attribute) + 1).forEach(function (later) {
+                var field = field_of(later);
+                var own = (field && later.enabled !== false) ? find(later.options, field.value) : null;
+
+                if (!own) {
+                    return;
+                }
+
+                if (together(properties.products, kept.concat({ attribute: later, option: own }))) {
+                    kept.push({ attribute: later, option: own });
+                } else {
+                    put(field, '');
+                }
+            });
         }
 
         // The arrows go round the options that can be chosen and choose; Space chooses.
@@ -155,28 +213,17 @@
         }
 
         function show() {
-            var chosen = [];
-
-            properties.attributes.forEach(function (attribute) {
-                var field = document.querySelector('[name="attribute_' + attribute.id + '"]');
-                var option = (field && attribute.enabled !== false) ? find(attribute.options, field.value) : null;
-
-                if (option) {
-                    chosen.push({ attribute: attribute, option: option });
-                }
-            });
-
             rows.forEach(function (made) {
                 var value = made.select.value;
                 var picked = find(made.attribute.options, value);
-                var there = Array.prototype.map.call(made.select.options, function (option) { return option.value; });
+                var before = chosen_before(made.attribute);
                 var stop = null;
 
                 made.attribute.options.forEach(function (option, index) {
                     var item = made.items[index];
-                    var exists = there.indexOf(String(option.id)) >= 0;
-                    var on = exists && (String(option.id) === value);
-                    var other = exists ? '' : against(made.attribute, option, chosen, properties.products);
+                    var other = against({ attribute: made.attribute, option: option }, before, properties.products);
+                    var exists = !other;
+                    var on = String(option.id) === value;
                     var note = other ? missing.split('{option}').join(other) : '';
 
                     item.setAttribute('aria-checked', on ? 'true' : 'false');

@@ -131,6 +131,7 @@ function product_choices_classic_test_node($code)
 function El(tag) { this.tag = tag; this.nodeType = tag === '#text' ? 3 : 1; this.attrs = {}; this.children = []; this.style = {}; this.on = {}; this.own = ''; this.value = ''; }
 El.prototype = {
 	setAttribute: function (n, v) { this.attrs[n] = String(v); }, getAttribute: function (n) { return n in this.attrs ? this.attrs[n] : null; },
+	add: function (o) { this.options.push(o); },
 	appendChild: function (c) { c.parentNode = this; this.children.push(c); return c; },
 	insertBefore: function (c, b) { c.parentNode = this; this.children.splice(this.children.indexOf(b), 0, c); return c; },
 	addEventListener: function (n, f) { this.on[n] = f; }, closest: function () { return null; }, focus: function () { document.activeElement = this; },
@@ -138,6 +139,7 @@ El.prototype = {
 	get lastChild() { return this.children[this.children.length - 1]; },
 	get textContent() { return this.own + this.children.map(function (c) { return c.textContent; }).join(''); }, set textContent(t) { this.own = t; }
 };
+function Option(t, v) { this.value = v; }
 var boxes = {}, listeners = [];
 function box(id, title, field) {
 	var row = boxes[id] = new El('div'), label = row.appendChild(new El('label')), text = label.appendChild(new El('#text')), select = row.appendChild(new El(field));
@@ -189,7 +191,10 @@ out = [same, said('2'), said('4'), field('2').style.display, group('2').getAttri
 group('2').children[0].on.click();
 out.push(field('2').value, boxes['2'].children[0].textContent, said('2'), said('4'));
 group('4').children[1].on.click();
-out.push(field('4').value, boxes['9'].children.length, boxes['9'].children[1].style.display === undefined);
+out.push(field('4').value);
+group('4').children[0].on.click(); out.push(field('4').value);
+group('2').children[1].on.click(); out.push(field('2').value, field('4').value, said('2'), said('4'));
+out.push(boxes['9'].children.length, boxes['9'].children[1].style.display === undefined);
 JS
 	);
 
@@ -200,8 +205,8 @@ JS
 	pg_assert_same(array(
 		true, 'Red@ | Blue', 'S@ | M', 'none', 'radiogroup Color',
 		'20', 'Color: Red', 'Red*@ | Blue', 'S@ | M, Not available with Red-',
-		'', 2, true,
-	), $got, 'the drop-down is the field sent; a struck option is not taken; a row without a drop-down is left alone');
+		'', '40', '21', '', 'Red | Blue*@', 'S, Not available with Blue- | M@', 2, true,
+	), $got, 'the drop-down is the field sent; a struck option is not taken; a later choice gives way to an earlier one; a row without a drop-down is left alone');
 }
 
 function test_product_choices_classic_script_keyboard()
