@@ -18,10 +18,10 @@ module: privacy_retention
 
 ## How does a rule run?
 - First `pg_privacy_rule_dry_run()`: total, the first 200 checked (counts, skips), five sample ids. A yes (`pg_privacy_rule_approve()`) lets the nightly pass run it.
-- `job.php`: `pg_privacy_rules_due()` (midnight to six, site time; a rule on, approved, past its interval or under way), `pg_privacy_rules_run(5)`: 25 ids a query from the last done, a row at a time; state saved after each rule.
+- `job.php`: `pg_privacy_rules_due()` (midnight to six, site time; a rule on, approved, past its interval or under way), `pg_privacy_rules_run(5)`: 25 ids a query from the last done, a row at a time; state saved per rule.
 - Each row goes through `pg_privacy_erase_run($scope, $apply, pg_privacy_rule_entries($key))`, the erasure's own entries and actions: contacts as the whole person (`pg_privacy_erase_scope()`); forms the submission with files, revisions, comment thread, bell rows, application entry and its reviews; carts the `ship_tos` and `orders` entries (row kept, the orders entry's own field set, `pg_privacy_rule_cart_fields()`); orders `ship_tos`, `order_returns`, `shipment_labels`, `orders`.
 - One others answered on a public page stays: `erased-member-topic-stays.md`.
-- No rule reaches `pg_privacy_rules_never_entries()`: ERP accounts, invoices, quotes, waybills, receipts, cheques, `order_documents`.
+- None reaches `pg_privacy_rules_never_entries()`: ERP accounts, invoices, quotes, waybills, receipts, cheques, `order_documents`.
 - Carts and orders are picked only while still personal (`pg_privacy_rule_pending_where()`): an anonymised row is not taken again.
 
 ## Who is skipped (P8)?
