@@ -730,6 +730,43 @@ function erp_profit_margin_text($margin)
 }
 
 /**
+ * The ERP accounts among the By account rows. Pure.
+ *
+ * @param array $accounts  rows with account_id, 0 for a customer without an account
+ * @return int[]
+ */
+function erp_profit_account_ids($accounts)
+{
+    return array_values(array_unique(array_filter(array_map('intval', array_column($accounts, 'account_id')), function ($id) {
+        return $id > 0;
+    })));
+}
+
+/**
+ * The By account rows named by the account card.
+ *
+ * A row adds up all documents of one account, so it cannot take the name of
+ * one of them: a document keeps the name it was issued to, also after the
+ * account was renamed. An account that is gone keeps that name. Pure.
+ *
+ * @param array $accounts  key => row with account_id and title
+ * @param array $cards     account id => title
+ * @return array
+ */
+function erp_profit_accounts_titled($accounts, $cards)
+{
+    foreach ($accounts as $key => $account) {
+        $title = (string) ($cards[(int) $account['account_id']] ?? '');
+
+        if ($title !== '') {
+            $accounts[$key]['title'] = $title;
+        }
+    }
+
+    return $accounts;
+}
+
+/**
  * The report.
  *
  * @param string $from     Y-m-d
@@ -1031,10 +1068,6 @@ function erp_profit_report($from, $to, $options = array())
     $orders_info = erp_profit_uninvoiced_orders($from, $to);
     $orders_info['included'] = !empty($options['orders']);
 
-    // The account rows an order opened: titled by the account card below,
-    // not by the order's billing name.
-    $order_accounts = array();
-
     if ($orders_info['included'] && ($orders_info['count'] > 0)) {
         foreach (erp_profit_order_lines($from, $to) as $line) {
             if ($line['gift_card']) {
@@ -1095,10 +1128,6 @@ function erp_profit_report($from, $to, $options = array())
 
             if (!isset($accounts[$account_key])) {
                 $accounts[$account_key] = array('account_id' => max(0, $line['account_id']), 'title' => $line['customer'], 'documents' => array(), 'revenue' => 0, 'cost' => 0, 'estimated' => 0);
-
-                if ($line['account_id'] > 0) {
-                    $order_accounts[$line['account_id']] = $line['account_id'];
-                }
             }
 
             $accounts[$account_key]['documents']['o' . $line['order_id']] = true;
@@ -1175,13 +1204,14 @@ function erp_profit_report($from, $to, $options = array())
         $products[$key]['margin'] = erp_profit_margin($products[$key]['profit'], $product['revenue']);
     }
 
-    foreach (array_chunk(array_values($order_accounts), 500) as $chunk) {
-        foreach ((array) db_items("SELECT id, title FROM erp_accounts WHERE id IN (" . implode(',', array_map('intval', $chunk)) . ")") as $card) {
-            if (isset($accounts[(int) $card['id']]) && ((string) $card['title'] !== '')) {
-                $accounts[(int) $card['id']]['title'] = (string) $card['title'];
-            }
+    $cards = array();
+    foreach (array_chunk(erp_profit_account_ids($accounts), 500) as $chunk) {
+        foreach ((array) db_items("SELECT id, title FROM erp_accounts WHERE id IN (" . implode(',', $chunk) . ")") as $card) {
+            $cards[(int) $card['id']] = (string) $card['title'];
         }
     }
+
+    $accounts = erp_profit_accounts_titled($accounts, $cards);
 
     foreach ($accounts as $key => $account) {
         $accounts[$key]['documents'] = count($account['documents']);
