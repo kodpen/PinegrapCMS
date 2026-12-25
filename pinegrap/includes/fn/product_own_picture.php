@@ -137,6 +137,19 @@ function pg_product_on_sale_no_picture_where()
 }
 
 /**
+ * The condition of the products list's view "Picture on another site": the
+ * main picture or one of the gallery is an address (pg_product_picture_outside()),
+ * on sale or not.
+ *
+ * @return string SQL condition on products
+ */
+function pg_product_outside_picture_where()
+{
+    return '(' . pg_product_picture_address_sql('products.image_name') . '
+        OR (products.id IN (SELECT gallery.product FROM products_images_xref AS gallery WHERE ' . pg_product_picture_address_sql('gallery.file_name') . ')))';
+}
+
+/**
  * Those of some products that have no picture of their own, on sale or not,
  * with what is wrong.
  *
