@@ -7,6 +7,7 @@ description: The first sheet of the Profit and loss workbook says every row of t
 - Every row the statement of `erp_profit.php` draws, in its order, with its words and figures, and none that the screen leaves out: `erp_profit_summary_rows()` (`includes/erp/profit.php`). A row added to the screen's statement is added there too.
 - Only when they have something, as on the screen: Completed orders without an invoice (when they are counted), Gift cards sold, the estimated part of the cost, Goods lost with its parts, Small remainders given up, Exchange difference, Cash rounding.
 - The rows drawn small on the screen (Gift cards sold, the parts of the goods lost, the expense categories) start with four spaces: they open the row above and are not added to the sum.
+- The estimated part of the cost is a note under Cost of goods sold on the screen and a row of its own here, at the same place.
 - The margins the screen prints beside Gross profit and Net profit are the third column.
 - Symptom it fixed (#19897): a shop that sold gift cards read "Gift cards sold, not in net sales" on the screen and nothing in the workbook, so the difference from the Order Report had no reason there. The workbook also wrote rows of 0.00 the screen leaves out, and the parts of the goods lost after Net profit.
 
