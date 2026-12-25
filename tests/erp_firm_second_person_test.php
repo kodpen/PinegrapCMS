@@ -78,7 +78,8 @@ function db_item($sql) {
 	return $row ? $row + array('id' => (int) $m[2], 'email_address' => '', 'business_city' => '') : array();
 }
 function db_value($sql) {
-	if (strpos($sql, 'erp_credit_limit_mode') !== false) { return $GLOBALS['mode']; }
+	if (strpos($sql, 'erp_credit_counter_mode') !== false) { return $GLOBALS['mode']; }
+	if (strpos($sql, 'erp_on_account = 1') !== false) { return $GLOBALS['pending'] ?? 0; }
 	if (strpos($sql, 'SELECT type FROM orders') === 0) { return $GLOBALS['order_type']; }
 	if (preg_match("/SELECT tax_number FROM contacts WHERE id = '(\d+)'/", $sql, $m)) { return $GLOBALS['contacts'][$m[1]]['tax_number'] ?? ''; }
 	if (preg_match("/FROM erp_accounts WHERE contact_id = '(\d+)'/", $sql, $m)) {
@@ -86,6 +87,7 @@ function db_value($sql) {
 	}
 	return '';
 }
+require PG_FUNCTIONS_DIR . '/includes/fn/config_text.php';
 require PG_FUNCTIONS_DIR . '/includes/local_sale.php';
 local_sale_erp_on();
 $_SESSION = array();
@@ -168,7 +170,7 @@ function test_erp_firm_second_person_credit_limit_before_the_sale()
 $GLOBALS["mode"] = "%s";
 function firm_check($user, $contact, $method, $total, $with = array()) {
 	$c = pg_local_order_customer($contact, 0);
-	$credit = pg_local_order_credit($c["account_id"], pg_local_order_owed($method, $total, $with["split"] ?? null), local_sale_can_erp($user));
+	$credit = pg_local_order_credit($c["account_id"], pg_local_order_owed($method, $total, $with["split"] ?? null), local_sale_can_erp($user), erp_credit_counter_mode());
 	return array($credit["text"] !== "", $credit["block"], $credit["key"], (bool) preg_match("/\d/", $credit["text"]));
 }
 $out = array(
@@ -187,6 +189,21 @@ $out = array(
 		pg_assert_same('10-11000', $out[4][2] ?? null, 'what the parts leave');
 		pg_assert_same(array(true, $block, '10-10001', false), $out[5] ?? null, 'a cashier reads no figure');
 	}
+}
+
+function test_erp_firm_second_person_credit_answers_by_the_mode_it_is_given()
+{
+	$account = array('credit_limit' => 1000, 'balance' => 600);
+	$answer = function ($pending, $owed, $mode, $with = array()) use ($account) {
+		return pg_local_order_credit_answer($with + $account, $pending, $owed, $mode)['answer'];
+	};
+
+	pg_assert_same('', $answer(0, 400, 'block'), 'reached exactly');
+	pg_assert_same('warn', $answer(0, 401, 'warn'));
+	pg_assert_same('refuse', $answer(0, 401, 'block'));
+	pg_assert_same('refuse', $answer(1, 400, 'block'), 'orders on account not invoiced yet count, as at checkout');
+	pg_assert_same('', $answer(0, 0, 'block', array('balance' => 5000)), 'nothing stays owed');
+	pg_assert_same('', $answer(0, 9999, 'block', array('credit_limit' => 0)), 'no limit');
 }
 
 function test_erp_firm_second_person_credit_is_asked_before_the_claim()

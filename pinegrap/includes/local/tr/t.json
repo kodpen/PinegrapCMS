@@ -2390,6 +2390,7 @@
     "The account with the buyer's e-mail address has not verified it, so the order was not joined to it. Give the access by hand on the user's screen once you know the account is the buyer's.": "Alıcının e-posta adresini kullanan hesap bu adresi doğrulamamış, bu yüzden sipariş o hesaba bağlanmadı. Hesabın alıcıya ait olduğundan emin olduğunuzda erişimi kullanıcının ekranından elle verin.",
     "The account with this tax number. The purchase invoice is written to it.": "Bu vergi numarasının carisi. Alış faturası buna yazılır.",
     "The account's credit limit is {var:1}; with this invoice it would owe {var:2}, {var:3} over.": "Carinin kredi limiti {var:1}; bu faturayla borcu {var:2} olur, limit {var:3} aşılır.",
+    "The account's credit limit is {var:1}; with this sale it would owe {var:2}, {var:3} over.": "Carinin kredi limiti {var:1}; bu satışla borcu {var:2} olur, limit {var:3} aşılır.",
     "The account's discount was saved.": "Carinin iskontosu kaydedildi.",
     "The account's discount: {var:1}": "Cari iskontosu: {var:1}",
     "The account's own price (list price {var:1})": "Cari fiyatı (liste fiyatı {var:1})",

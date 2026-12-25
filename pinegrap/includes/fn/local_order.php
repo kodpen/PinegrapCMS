@@ -287,18 +287,41 @@ function pg_local_order_owed($pay_method, $total, $split)
 }
 
 /**
- * What a sale left owed does to the credit limit of the account it is billed
- * to, weighed as an invoice typed in the ERP is (includes/erp/credit.php)
- * and settled by the same setting (config.erp_credit_limit_mode): refused, or
- * said and sold.
+ * What a sale past the credit limit does in a mode: 'warn', 'refuse', or ''
+ * within the limit. Reaching the limit exactly is within it, and an account
+ * without a limit has none to pass. Pure.
  *
- * @param int  $account_id  0 for an account not opened yet
- * @param int  $owed        pg_local_order_owed()
- * @param bool $figures     the reader may see accounts: the text gives the limit and the balance
+ * @param array  $account  erp_accounts row: credit_limit, balance
+ * @param int    $pending  what its orders on account not invoiced yet come to
+ * @param int    $owed     pg_local_order_owed()
+ * @param string $mode     'warn' or 'block'
+ * @return array  answer, and with one: limit, after (what the account would owe)
+ */
+function pg_local_order_credit_answer($account, $pending, $owed, $mode)
+{
+    $limit = (int) ($account['credit_limit'] ?? 0);
+    $after = (int) ($account['balance'] ?? 0) + max(0, (int) $pending) + max(0, (int) $owed);
+
+    if (($limit <= 0) || ((int) $owed <= 0) || ($after <= $limit)) {
+        return array('answer' => '', 'limit' => $limit, 'after' => $after);
+    }
+
+    return array('answer' => ($mode === 'block') ? 'refuse' : 'warn', 'limit' => $limit, 'after' => $after);
+}
+
+/**
+ * What a sale left owed does to the credit limit of the account it is billed
+ * to (pg_local_order_credit_answer()) and the words for it. The orders put on
+ * the account at checkout and not invoiced yet count, as they do there.
+ *
+ * @param int    $account_id  0 for an account not opened yet
+ * @param int    $owed        pg_local_order_owed()
+ * @param bool   $figures     the reader may see accounts: the text gives the limit and what would be owed
+ * @param string $mode        erp_credit_counter_mode()
  * @return array  text ('' within the limit), block (bool), key (what the
  *                screen sends back once it showed the text)
  */
-function pg_local_order_credit($account_id, $owed, $figures)
+function pg_local_order_credit($account_id, $owed, $figures, $mode)
 {
     $none = array('text' => '', 'block' => false, 'key' => '');
 
@@ -307,22 +330,30 @@ function pg_local_order_credit($account_id, $owed, $figures)
     }
 
     $account = db_item("SELECT credit_limit, balance FROM erp_accounts WHERE id = '" . (int) $account_id . "' LIMIT 1");
-    $state = is_array($account) ? erp_credit_state($account, $owed) : null;
 
-    if (($state === null) || !$state['over_after']) {
+    if (!is_array($account) || ((int) ($account['credit_limit'] ?? 0) <= 0)) {
         return $none;
     }
 
-    $block = (erp_credit_mode() === 'block');
+    $credit = pg_local_order_credit_answer($account, erp_storefront_on_account_pending((int) $account_id), $owed, $mode);
 
-    if ($figures) {
-        $text = $block ? erp_credit_refusal($account, $owed) : erp_credit_warning($account, $owed);
-    } else {
-        $text = lang('What this sale leaves owed takes the account it is billed to past its credit limit.') . ' '
-            . ($block ? lang('Take the payment now, or ask the ERP manager.') : lang('It can still be completed.'));
+    if ($credit['answer'] === '') {
+        return $none;
     }
 
-    return array('text' => $text, 'block' => $block, 'key' => (int) $account_id . '-' . (int) $owed);
+    $refused = ($credit['answer'] === 'refuse');
+
+    if ($figures) {
+        $text = lang(array(
+            'string' => 'The account\'s credit limit is {var:1}; with this sale it would owe {var:2}, {var:3} over.',
+            'vars' => array(erp_money_out($credit['limit']), erp_money_out($credit['after']), erp_money_out($credit['after'] - $credit['limit'])),
+        )) . ' ' . ($refused ? lang('Take a payment first, or raise the limit on the account card.') : lang('It can still be completed.'));
+    } else {
+        $text = lang('What this sale leaves owed takes the account it is billed to past its credit limit.') . ' '
+            . ($refused ? lang('Take the payment now, or ask the ERP manager.') : lang('It can still be completed.'));
+    }
+
+    return array('text' => $text, 'block' => $refused, 'key' => (int) $account_id . '-' . (int) $owed);
 }
 
 /**
@@ -721,7 +752,8 @@ function pg_local_order_check($user, $order_id, $lines, $input)
     // claimed: refused, or said on the screen once and completed next.
     $credit = pg_local_order_credit((int) ($input['billing_account_id'] ?? 0),
         pg_local_order_owed(pg_local_order_pay_method($input['pay_method'] ?? 'cash'), $total, $split),
-        (bool) ($input['credit_figures'] ?? local_sale_can_erp($user)));
+        (bool) ($input['credit_figures'] ?? local_sale_can_erp($user)),
+        local_sale_erp_on() ? erp_credit_counter_mode() : 'warn');
 
     if ($credit['block']) {
         return local_sale_fail($credit['text'], array('code' => 'credit_limit', 'level' => 'warning'));
@@ -830,7 +862,7 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
 
     // Two sales on one account, each within its limit alone: the second waits
     // until the first is invoiced (the lock goes with the request).
-    if (($input['billing_account_id'] > 0) && local_sale_erp_on() && (erp_credit_mode() === 'block')
+    if (($input['billing_account_id'] > 0) && local_sale_erp_on() && (erp_credit_counter_mode() === 'block')
         && in_array(pg_local_order_pay_method($input['pay_method'] ?? 'cash'), array('later', 'split'), true)) {
         if (!erp_credit_lock($input['billing_account_id'])) {
             db_value("SELECT RELEASE_LOCK(" . $lock . ")");

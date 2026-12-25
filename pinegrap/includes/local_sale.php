@@ -1863,7 +1863,7 @@ function local_sale_render_match($user)
 function local_sale_credit_note($user, $totals)
 {
     $credit = local_sale_customer()
-        ? pg_local_order_credit(local_sale_billing_account(), pg_local_order_owed('later', $totals['gross'], null), local_sale_can_erp($user))
+        ? pg_local_order_credit(local_sale_billing_account(), pg_local_order_owed('later', $totals['gross'], null), local_sale_can_erp($user), local_sale_erp_on() ? erp_credit_counter_mode() : 'warn')
         : array('text' => '', 'key' => '');
 
     return array(
