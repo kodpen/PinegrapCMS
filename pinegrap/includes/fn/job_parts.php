@@ -107,11 +107,11 @@ function pg_job_part_failed($thrown)
         if ($place['helper'] && is_object(db::$con) && (($errno = mysqli_errno(db::$con)) !== 0)) {
             $message .= ' (MySQL ' . $errno . ')';
         }
-
-        pg_job_part_give_back();
     } catch (Throwable $closed) {
-        // A connection the part closed holds nothing.
+        // The part closed its connection.
     }
+
+    pg_job_part_give_back();
 
     $failure = pg_job_stop_record(
         pg_job_part_current(),
@@ -125,6 +125,8 @@ function pg_job_part_failed($thrown)
     pg_job_stop_state(function ($state) use ($failure, $thrown) {
         return pg_job_stop_log_once($state, $failure, 'error', pg_error_trace_short($thrown->getTrace()));
     });
+
+    echo pg_job_part_answer($failure, PHP_SAPI !== 'cli');
 }
 
 /**
@@ -153,37 +155,58 @@ function pg_job_thrown_place($file, $line, array $trace)
 }
 
 /**
- * What a failed part may still hold on the connection, given back in this
- * order: an open transaction first, as UNLOCK TABLES commits one. Pure.
- *
- * @return string[] SQL
- */
-function pg_job_part_give_back_sql()
-{
-    return array('ROLLBACK', 'UNLOCK TABLES', 'SELECT RELEASE_ALL_LOCKS()');
-}
-
-/**
- * Gives back what the end of the process would have: without it the next
- * part would work inside the failed part's transaction, and its own START
- * TRANSACTION would commit that part's half-done work. MariaDB before 10.5
- * has no RELEASE_ALL_LOCKS(); that failure is ignored.
+ * Gives back what the end of the process would have. A failed part can leave
+ * an open transaction, table and named locks, session settings and user
+ * variables on the connection; the next part would work inside them, and its
+ * own START TRANSACTION would commit the failed part's half-done work. The
+ * transaction is undone and the next part gets a new connection, which has
+ * none of the rest. With no new connection to be had the run ends here.
  *
  * @return void
  */
 function pg_job_part_give_back()
 {
-    if (!is_object(db::$con)) {
+    if (!function_exists('pg_db_guard_reopen') || !is_object(db::$con)) {
         return;
     }
 
-    foreach (pg_job_part_give_back_sql() as $sql) {
-        $result = @mysqli_query(db::$con, $sql);
+    $held = db::$con;
 
-        if ($result instanceof mysqli_result) {
-            mysqli_free_result($result);
-        }
+    try {
+        @mysqli_query($held, 'ROLLBACK');
+    } catch (Throwable $closed) {
+        // A connection the part closed holds nothing.
     }
+
+    // Opened before the old one is closed: when it cannot be, the shutdown
+    // handlers still have a connection to give their locks back on.
+    if (!pg_db_guard_reopen()) {
+        pg_db_guard_unavailable();
+    }
+
+    try {
+        @mysqli_close($held);
+    } catch (Throwable $closed) {
+        // Closed already.
+    }
+}
+
+/**
+ * The line the job itself answers for a failed part: cron mails it, and a
+ * manager who runs the job by hand reads it. Pure but for lang().
+ *
+ * @param array $record pg_job_stop_record()
+ * @param bool  $html   a web run
+ * @return string
+ */
+function pg_job_part_answer(array $record, $html)
+{
+    $text = lang(array(
+        'string' => 'General job: the part {var:1} failed: {var:2} The other parts go on; the Site Log has the details.',
+        'vars'   => array($record['part'], $record['message']),
+    ));
+
+    return $html ? '<div>' . h($text) . '</div>' . "\n" : $text . "\n";
 }
 
 /**

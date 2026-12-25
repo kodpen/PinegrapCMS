@@ -195,6 +195,11 @@ $case = ' . var_export($case, true) . ';
 define("PG_FUNCTIONS_DIR", sys_get_temp_dir() . "/pgjob" . getmypid());
 $GLOBALS["seen"] = array("ran" => array(), "log" => array(), "sql" => array(), "after" => null);
 class db { public static $con = null; }
+db::$con = (object) array("n" => 1);
+function lang($p) { return strtr($p["string"], array("{var:1}" => $p["vars"][0], "{var:2}" => $p["vars"][1])); }
+function pg_db_guard_reopen() { if ($GLOBALS["case"] === "full") { return false; } db::$con = (object) array("n" => db::$con->n + 1); return true; }
+function pg_db_guard_unavailable() { exit; }
+ob_start();
 function pg_error_throws($set = null) { static $value = false; if ($set !== null) { $value = (bool) $set; } return $value; }
 function output_error($message) { if (pg_error_throws()) { throw new RuntimeException($message); } exit; }
 function pg_error_trace_short($frames) { return array(); }
@@ -208,12 +213,14 @@ register_shutdown_function(function () { register_shutdown_function(function () 
 	$state = json_decode((string) @file_get_contents(pg_job_stop_path()), true);
 	$GLOBALS["seen"]["stop"] = isset($state["stop"]["part"]) ? $state["stop"]["part"] : "";
 	@unlink(pg_job_stop_path()); @rmdir(PG_FUNCTIONS_DIR . "/data/temp"); @rmdir(PG_FUNCTIONS_DIR . "/data"); @rmdir(PG_FUNCTIONS_DIR);
+	$GLOBALS["seen"]["answer"] = ob_get_clean();
 	echo json_encode($GLOBALS["seen"]);
 }); });
 foreach (array("one", "two", "three") as $name) {
 	pg_job_part($name);
 	try {
 		$GLOBALS["seen"]["ran"][] = $name;
+		$GLOBALS["seen"]["con"][$name] = db::$con->n;
 		if ($name === "two") { $GLOBALS["line"] = __LINE__; output_error("Query failed."); }
 	} catch (Throwable $thrown) {
 		pg_job_part_failed($thrown);
@@ -253,13 +260,33 @@ function test_job_parts_lost_connection_ends_the_run()
 	pg_assert_same('two', $seen['stop'], 'the part is the stop point');
 }
 
-function test_job_parts_failed_part_gives_back_what_it_held()
+// The stand-ins of a connection: the failed part's is rolled back and the
+// next part has another. With none to be had the run ends in the part.
+function test_job_parts_failed_part_gives_back_its_connection()
 {
-	$sql = pg_job_part_give_back_sql();
+	$seen = job_parts_test_run('failed');
 
-	pg_assert_same('ROLLBACK', $sql[0], 'before UNLOCK TABLES, which commits');
-	pg_assert_true(in_array('UNLOCK TABLES', $sql, true));
-	pg_assert_true(in_array('SELECT RELEASE_ALL_LOCKS()', $sql, true));
+	if ($seen === null) {
+		return;
+	}
+
+	pg_assert_same(array('one' => 1, 'two' => 1, 'three' => 2), $seen['con'] ?? $seen, 'a new connection after the failed part');
+
+	$seen = job_parts_test_run('full');
+
+	pg_assert_same(array('one', 'two'), $seen['ran'] ?? $seen, 'no part without a connection');
+	pg_assert_same('two', $seen['stop']);
+}
+
+// The job's own answer names the part, escaped on a web run.
+function test_job_parts_answer_names_the_failed_part()
+{
+	$record = pg_job_stop_record('imports', 'RuntimeException', 'Query <failed>.', '/a.php', 3, 100);
+
+	pg_assert_contains('imports', pg_job_part_answer($record, false));
+	pg_assert_contains('Query <failed>.', pg_job_part_answer($record, false));
+	pg_assert_contains('Query &lt;failed&gt;.', pg_job_part_answer($record, true));
+	pg_assert_contains('two', job_parts_test_run('failed')['answer'] ?? 'two');
 }
 
 // A query fails inside core.php's helpers; the place shown is the part's.

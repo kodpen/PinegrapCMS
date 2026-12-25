@@ -120,6 +120,7 @@
     "General information, not legal advice for your own matter.": "Genel bilgidir, kendi konunuz için hukuki tavsiye değildir.",
     "General job": "Genel görev",
     "General job command": "Genel görev komutu",
+    "General job: the part {var:1} failed: {var:2} The other parts go on; the Site Log has the details.": "Genel görev: {var:1} bölümü başarısız oldu: {var:2} Diğer bölümler devam ediyor; ayrıntılar Site Günlüğü'nde.",
     "General knowledge and computers": "Genel bilgi ve bilgisayar",
     "General memory": "Genel bellek",
     "General memory updated": "Genel bellek güncellendi",
