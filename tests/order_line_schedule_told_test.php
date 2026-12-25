@@ -47,3 +47,12 @@ function test_order_line_period_told_before_the_order()
 		pg_assert_same(2, substr_count($source, 'pg_order_view_period_told('), $file);
 	}
 }
+
+function test_order_line_period_in_the_visitors_language()
+{
+	foreach (array('get_order_preview.php', 'get_order_receipt.php', 'get_view_order_screen_content.php') as $file) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_same(0, preg_match('/<td[^>]*>\' \. (h\()?\$recurring_payment_period\b/', $source), $file . ': the period is printed through lang()');
+	}
+}

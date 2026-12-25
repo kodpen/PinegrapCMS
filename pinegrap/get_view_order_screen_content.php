@@ -595,7 +595,7 @@ function get_view_order_screen_body($properties)
                                     <table>
                                         <tr>
                                             <td>' . h(lang('Frequency')) . ':</td>
-                                            <td>' . $recurring_payment_period . '</td>
+                                            <td>' . h(lang($recurring_payment_period)) . '</td>
                                         </tr>
                                         <tr>
                                             <td>' . h(lang('Number of Payments')) . ':</td>
@@ -860,7 +860,7 @@ function get_view_order_screen_body($properties)
                             '<tr class="products data row_' . ($row_count % 2) . '">
                                 <td class="mobile_left" style="vertical-align: top">' . h($name) . '</td>
                                 <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . ($in_nonrecurring ? '' : pg_order_receipt_line_html($line_notes, $order_item['id'])) . '</td>
-                                <td class="mobile_left" style="vertical-align: top">' . $recurring_payment_period . '</td>
+                                <td class="mobile_left" style="vertical-align: top">' . h(lang($recurring_payment_period)) . '</td>
                                 <td class="mobile_left" style="vertical-align: top; text-align: center">' . $output_quantity . '</td>
                                 <td class="mobile_right" style="vertical-align: top; text-align: right; white-space: nowrap; margin-left: .5em">' . $output_product_price . '</td>
                                 <td class="mobile_right" style="vertical-align: top; text-align: right">' . prepare_price_for_output($total_price * 100, FALSE, $discounted_price = '', 'html') . '</td>
