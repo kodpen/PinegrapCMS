@@ -61,6 +61,9 @@ $row = mysqli_fetch_assoc($result);
 $status = $row['status'];
 $order_number = $row['order_number'] ?? '';
 $order_date = get_absolute_time(array('timestamp' => $row['order_date']));
+// The company the order was placed with, as it was on that day.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
+$company = pg_company_at((int) $row['order_date']);
 $subtotal = $row['subtotal'] / 100;
 $discount = $row['discount'] / 100;
 $tax = $row['tax'] / 100;
@@ -1729,8 +1732,8 @@ legend { font-size: .9em; font-weight: bold; }
                 <div>' . lang('Status') . ': ' . lang(ucwords($status)) . $output_status_note . '</div>
             </td>
             <td style="text-align:right;vertical-align:top">
-                <strong>' . h(ORGANIZATION_NAME) . '</strong>
-                <div>' . pg_organization_address_html(pg_organization_address(), pg_order_view_country(ORGANIZATION_COUNTRY)) . '</div>
+                <strong>' . h($company['name']) . '</strong>
+                <div>' . pg_organization_address_html($company, pg_order_view_country($company['country'])) . '</div>
             </td>
         </tr>
     </table>
