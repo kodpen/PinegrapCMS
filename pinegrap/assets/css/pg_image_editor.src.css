@@ -4666,18 +4666,24 @@ a.pgie-langthumb:focus-visible {
 /* -- Fill (pg_image_editor_fill.js) -- */
 
 /* The fill's kind tiles: each draws its own fill, 68 px high so a long name
-   takes two lines. */
+   takes two lines. A tile whose longest word needs more than a quarter of
+   the row ("Transparent") takes it from the others. */
+.pgie-ratios.pgie-kinds4 {
+  grid-template-columns: repeat(4, minmax(min-content, 1fr));
+}
+
 .pgie-ratios.pgie-kinds4 .pgie-ratio {
   height: 68px;
   grid-template-rows: 28px 1fr;
   line-height: 1.12;
 }
 
-/* A long name takes a second line instead of an ellipsis. */
+/* A long name takes a second line instead of an ellipsis, broken between
+   its words; hidden overflow would keep it from widening its tile. */
 .pgie .pgie-kinds4 .pgie-ratio > span:last-child {
+  overflow: visible;
   white-space: normal;
   text-align: center;
-  overflow-wrap: anywhere;
 }
 
 .pgie-ratio-shape i.pgie-fk {
@@ -4729,7 +4735,7 @@ a.pgie-langthumb:focus-visible {
 }
 
 .pgie .pgie-kinds5 .pgie-ratio > span:last-child {
-  overflow-wrap: normal;
+  overflow: hidden;
 }
 
 /* Glass's tile: the layer's colour seen through a light pane with a lit
