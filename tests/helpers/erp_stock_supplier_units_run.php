@@ -25,9 +25,11 @@ $shop = json_decode((string) $argv[1], true);
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
 define('PG_ERP_ENTRY', true);
 
-$pdo = new PDO('sqlite::memory:');
+// PHP 8.5 deprecates the function PDO had for it.
+$sqlite = class_exists('Pdo\\Sqlite') ? 'Pdo\\Sqlite' : 'PDO';
+$pdo = new $sqlite('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pdo->sqliteCreateFunction('IF', function ($condition, $yes, $no) {
+$pdo->{($sqlite === 'PDO') ? 'sqliteCreateFunction' : 'createFunction'}('IF', function ($condition, $yes, $no) {
     return $condition ? $yes : $no;
 }, 3);
 
