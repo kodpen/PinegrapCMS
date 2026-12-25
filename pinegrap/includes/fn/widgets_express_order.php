@@ -788,7 +788,7 @@ function _eo_compute_item_tokens($item, $widget_id, $form_id, $fmt, $lf, $gc_dat
         // The accessible name of the row's quantity box, or of its amount
         // box on a donation (_eo_control_fallback_name()).
         '^^__item_qty_label^^'            => h((($item['selection_type'] ?? '') === 'donation') ? pg_sw_amount_label($title) : pg_sw_quantity_label($title)),
-        '^^__item_price^^'      => $fmt($price),
+        '^^__item_price^^'      => $fmt($price) . pg_tax_note_cart_html((int)($_SESSION['ecommerce']['order_id'] ?? 0), $iid, (int)($item['product_id'] ?? 0)),
         '^^__item_total^^' => $fmt($line),
         '^^__item_image^^'                => h($img_url),
         '^^__item_url^^'           => h($detail_url),
@@ -3163,6 +3163,7 @@ function _eo_render_cart_summary($items, $widget_id, $form_id, $fmt, $lf = null,
           .   '</td>'
           .   '<td class="text-start text-lg-end d-block d-lg-table-cell">'
           .     '<span class="d-lg-none text-muted small me-2">' . h(lang('Price')) . '</span>' . $fmt($price)
+          .     pg_tax_note_cart_html((int)($_SESSION['ecommerce']['order_id'] ?? 0), $iid, (int)($it['product_id'] ?? 0))
           .   '</td>'
           .   '<td class="text-start text-lg-end fw-semibold d-block d-lg-table-cell">'
           .     '<span class="d-lg-none text-muted small fw-normal me-2">' . h(lang('Amount')) . '</span>' . $fmt($line)
