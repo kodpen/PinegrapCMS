@@ -18,13 +18,14 @@ module: shop_switch
 - Every product off sale, Commerce on (sandbox, 79 pages as a visitor): order forms offer nothing, a product's address and the search give nothing. A cart filled before was not tried here (`cart-product-changes-hunt.md`).
 - In the code: the cart recovery mail and "time to reorder" ask for a product on sale; back in stock, access ending and expiring credit notices wait with the shop off; Sales watch is silent; supplier feeds do not run; ERP jobs do nothing with the ERP off.
 - Shop off: the classic View Order page still shows an old order; Orders, one order, Gift Cards with their open balance and the reports open for staff by address.
+- Shop off: a customer who asks to be erased is: the account goes, their subscriptions end without a charge, the order keeps its number and total without the name (sandbox).
 - The site's structured data holds no opening hours, so nothing goes on saying "open".
 
 ## What was left?
 - What is still owed cannot be done with Commerce off (subscriptions, returns, refund reminders, parcel tracking, the customer's old orders): needs a decision, #20623.
 - A product a supplier feed closed itself (stock 0) is put back on sale when the feed has stock again, also when staff meant every product to stay off: its feed is to be paused before the closing.
 - Not there, so no fault: a "stop selling" state beside the switch, ending many subscriptions at once, paying a gift card's balance out in money.
-- Not tried: a real card charge or payment service, a marketplace account, a carrier, the Workspace's flows and assistants, scheduled posts, booking, chat, the closing of tills and the accountant's yearly look in the ERP; a person's erasure (a query error of the day stood in the way, repaired by #20529 and #20538).
+- Not tried: a real card charge or payment service, a marketplace account, a carrier, the Workspace's flows and assistants, scheduled posts, booking, chat, the closing of tills and the accountant's yearly look in the ERP.
 
 Tests: `tests/shop_closes_down_test.php`.
 
