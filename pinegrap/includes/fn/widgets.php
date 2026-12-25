@@ -1541,14 +1541,18 @@ function pg_sw_url_param_value($request, $name)
 // The query parameters a list's URL filters read: the visitor's address,
 // except when the page is drawn as an e-mail body, inside another request
 // (the SEO pass, the editor's preview) or by the search indexer, where no
-// address belongs to the page and every URL filter is left out.
+// address belongs to the page and every URL filter is left out. The record
+// such a render draws (?r=, a reserved name no URL filter reads) stays, as
+// the page's record view reads it there too: a list "of the shown record"
+// then lists what a visitor of that record's page sees.
 function pg_sw_filter_request()
 {
     $ctx = pg_sw_render_context();
     if (!empty($ctx['email'])) return array();
-    if (function_exists('pg_seo_rendering') && pg_seo_rendering()) return array();
-    if (defined('UPDATE_SEARCH_INDEX') && UPDATE_SEARCH_INDEX === true) return array();
-    return is_array($_GET) ? $_GET : array();
+    $get = is_array($_GET) ? $_GET : array();
+    if (function_exists('pg_seo_rendering') && pg_seo_rendering()) return array_intersect_key($get, array('r' => true));
+    if (defined('UPDATE_SEARCH_INDEX') && UPDATE_SEARCH_INDEX === true) return array_intersect_key($get, array('r' => true));
+    return $get;
 }
 
 // The page title of a list page whose URL filters found records: the
@@ -2410,6 +2414,10 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     $requested_page = isset($_GET[$page_param]) ? $_GET[$page_param] : null;
     // The parameters the URL filters read; none in an e-mail or a preview.
     $request      = pg_sw_filter_request();
+    // A record's rows are no part of its text in the site search. Nothing is
+    // drawn there: the list's own words for "no rows" would be stored for,
+    // and found on, every record.
+    if (defined('UPDATE_SEARCH_INDEX') && UPDATE_SEARCH_INDEX === true && pg_coll_rows_lists_shown(isset($cfg['filters']) ? $cfg['filters'] : array())) return '';
     $search_query = ($search_enabled && isset($_GET[$query_param]) && is_scalar($_GET[$query_param])) ? trim((string)$_GET[$query_param]) : '';
     if (mb_strlen($search_query, 'UTF-8') > 100) $search_query = mb_substr($search_query, 0, 100, 'UTF-8');
 
@@ -2666,10 +2674,12 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     if ($search_active) {
         $search_day_format = pg_sw_default_date_format('date');
         $search_references = pg_sw_list_search_visitor_references($custom_form_page_id, $search_field_ids);
-        $search_found = pg_sw_list_search_conditions($search_query, function ($text) use ($search_field_ids, $search_columns, $search_references, $custom_form_page_id, $cfg, $search_day_format) {
+        $search_rows = pg_sw_list_search_rows_fields($search_field_ids, pg_coll_field_kinds($custom_form_page_id), 'pg_sw_list_search_title_field');
+        $search_text_ids = pg_sw_list_search_text_ids($search_field_ids, pg_coll_field_kinds($custom_form_page_id));
+        $search_found = pg_sw_list_search_conditions($search_query, function ($text) use ($search_field_ids, $search_text_ids, $search_columns, $search_references, $search_rows, $custom_form_page_id, $cfg, $search_day_format) {
             $search_or = array();
             if ($search_field_ids) {
-                $sf_in  = implode(',', $search_field_ids);
+                $sf_in  = implode(',', $search_text_ids);
                 // A typed backslash, % or _ is a plain character, not a LIKE escape.
                 $q_found = pg_list_search_text_sql('fd_q.data', $text);
                 // Dates are stored as 2027-03-04 and typed as the page prints them.
@@ -2690,6 +2700,15 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
             $title_sql = $search_references
                 ? pg_sw_list_search_reference_sql($search_references, pg_list_search_text_sql('title_q.data', $text))
                 : array();
+            if ($search_rows) {
+                $title_sql = array_merge($title_sql, pg_sw_list_search_rows_sql(
+                    $search_rows,
+                    pg_list_search_text_sql('title_q.data', $text),
+                    empty($cfg['translate_records']) ? null : function ($field) use ($text) {
+                        return pg_tr_search_list_records($field['form'], array($field['title']), $text);
+                    }
+                ));
+            }
             if (($record_or || $title_sql) && $search_field_ids) {
                 $record_or = array_merge($record_or, array_slice($search_or, 1));
                 $search_or = array(pg_sw_list_search_union_sql($custom_form_page_id, $sf_in, $q_found, $record_or, $title_sql));
