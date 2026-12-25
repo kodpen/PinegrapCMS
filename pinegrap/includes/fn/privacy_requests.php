@@ -789,7 +789,7 @@ function pg_privacy_request_send_gathers($kind, $refuse)
  */
 function pg_privacy_request_site()
 {
-    return (defined('ORGANIZATION_NAME') && (trim((string) ORGANIZATION_NAME) !== '')) ? (string) ORGANIZATION_NAME : (string) HOSTNAME_SETTING;
+    return (defined('ORGANIZATION_NAME') && (trim((string) ORGANIZATION_NAME) !== '')) ? (string) ORGANIZATION_NAME : (defined('HOSTNAME_SETTING') ? (string) HOSTNAME_SETTING : '');
 }
 
 /**
