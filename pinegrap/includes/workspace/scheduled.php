@@ -2174,6 +2174,10 @@ function ws_scheduled_action_input($viewer, $action, $channel_id = 0, $self_id =
             if ($verb === 'update') {
                 $allowed = ws_change_fields_for($types[$record_type], 'update');
 
+                // Who goes on seeing a submitted form is a person's answer,
+                // given with the address they change.
+                unset($allowed['remove_sender']);
+
                 foreach ((array) ($action['fields'] ?? array()) as $name => $value) {
                     $name = (string) $name;
 

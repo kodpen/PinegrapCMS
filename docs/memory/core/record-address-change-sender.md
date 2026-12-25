@@ -23,6 +23,7 @@ module: record_sender
 | API `forms.submission_update`, MCP | `remove_sender`, refused without a new address in `values`; left out, the sender stays. The answer's `sender_removed` says whether it moved |
 | Workspace, assistant (`form`, update) | `remove_sender` beside `answers`; not on its own, and such a change has no Undo |
 | Correcting records from a file, Find & Replace | stays, and both say so |
+| A change of many records at once, a step of a flow | refuses `remove_sender`: the sender stays |
 | The Preview, a restored revision over the API | stays |
 
 ## Who reads the sender after it moved?

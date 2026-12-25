@@ -201,6 +201,11 @@ function test_record_sender_doors()
 	pg_assert_same(null, ws_agent_undo_reverse(array('record_type' => 'form', 'action' => 'update', 'record_id' => 3,
 		'fields' => json_encode(array(array('name' => 'answers', 'from' => array('E' => 'a'), 'to' => array('E' => 'b')), array('name' => 'remove_sender', 'from' => null, 'to' => true)))), ws_change_types()), 'no Undo that would bring back half of it');
 
+	$bulk = ws_change_fields_for($form, 'update')['remove_sender'];
+	pg_assert_same('', $bulk[3], 'no column of its own, so a change of many records at once refuses it');
+	pg_assert_contains("(\$field === null) || (\$field[3] === '')", $read('includes/workspace/bulk.php'));
+	pg_assert_contains("unset(\$allowed['remove_sender']);", $read('includes/workspace/scheduled.php'), 'nor does a step of a flow take it');
+
 	$notes = $read('includes/fn/record_import_screen.php');
 	pg_assert_contains("if (!empty(\$state['address'])) {", $notes);
 	pg_assert_contains('$address_rows', $read('find_and_replace.php'));
