@@ -821,6 +821,8 @@
     "Left carts the messages brought back, by channel": "Mesajların geri getirdiği terk edilmiş sepetler, kanala göre",
     "Left empty or at 0, it comes back with the goods in proportion.": "Boş ya da 0 bırakılırsa mallarla orantılı olarak geri gelir.",
     "Left empty, a priority has the first answer's time above, which is Normal's.": "Boş bırakılırsa öncelik, yukarıdaki ilk yanıt süresini (Normal'inkini) kullanır.",
+    "Left empty, customers are given the reply address of the confirmation e-mail, else the site's address.": "Boş bırakılırsa müşterilere onay e-postasının yanıt adresi, o da yoksa sitenin adresi verilir.",
+    "Left empty, customers are given {var:1}.": "Boş bırakılırsa müşterilere {var:1} verilir.",
     "Left empty, every member of the channel gets the list.": "Boş bırakılırsa kanalın her üyesi listeyi alır.",
     "Left empty, everybody who is on an open task gets their list.": "Boş bırakılırsa açık bir görevde adı olan herkes kendi listesini alır.",
     "Left empty, it never expires. An expired entry leaves the agents' list and is deleted 30 days later.": "Boş bırakılırsa süresi dolmaz. Süresi dolan kayıt ajanların listesinden çıkar ve 30 gün sonra silinir.",

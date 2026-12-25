@@ -16,7 +16,7 @@ module: encryption_key, booking_link_again
 - A site without its own key makes the hashes first: no link is accepted there until the key is written, and one made before must not open after it.
 
 ## How do staff give a new link?
-- Booking: "Send the link again" on the booking's page, while the booking is confirmed, ahead and has an e-mail address. `pg_booking_link_again_send()` stores the link under the present key and mails the confirmation to the booking's address; the trail says it was sent, without the address.
+- Booking: "Send the link again" on the booking's page, while the booking is confirmed, ahead and has an e-mail address. `pg_booking_link_again_send()` gives a link to a booking that has none, leaves the one it has, and mails the confirmation to the booking's address; the trail says it was sent, without the address.
 - The language is that of the deposit's order, else of the last mail about the booking, else the site's.
 - With no e-mail campaign profile on for confirmed bookings nothing goes out, and staff are told so. A requested booking gets its link when staff confirm it.
 - The button has a form of its own on the page: Enter in a field saves the booking, it does not send.

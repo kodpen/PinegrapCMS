@@ -13,7 +13,7 @@ module: encryption_key
 - A mark that opens nothing: counters, share card addresses, form fill time, an idempotency hash. Certificates and event tickets go on being made and checked with `pg_encryption_key_now()`; the Encryption key card says what a reset ends.
 
 ## What about links kept as a hash?
-- `bookings.manage_token`, `waiting_tickets.token_hash`, `volunteers.link_hash`, `application_reviewers.token_hash`, a signed `user.token` and the launch summary's link are checked by their stored hash alone.
+- `bookings.manage_token`, `waiting_tickets.token_hash`, `volunteers.link_hash`, `application_reviewers.token_hash`, a signed `user.token` and the launch summary's link are checked by their stored hash alone; a booking's by that hash and the key (`commerce/booking-link-lasts.md`).
 - `pg_encryption_key_links_remake($old, $new)` makes those hashes under the new key for a first key and for every reset (`encryption-key-reset-links.md` has the order); the link the site writes again (a reminder, My Account) then opens. Running it twice gives the same. A new kind goes into `pg_encryption_key_link_kinds()`.
 - A unique hash column is emptied with NULL, the others with ''.
 - A random "Forgot password" token does not come from the key and stays.

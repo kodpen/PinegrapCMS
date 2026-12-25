@@ -3955,6 +3955,7 @@
     "Shown as a link in the Visitors menu. Start it with https://.": "Ziyaretçiler menüsünde bağlantı olarak gösterilir. https:// ile başlayın.",
     "Shown as plain text on purpose: a password-type box invites the browser's password manager to overwrite it, which silently replaces the key on save.": "Bilerek düz metin gösteriliyor: parola tipi bir kutuyu tarayıcının parola yöneticisi doldurabiliyor ve kaydettiğinizde anahtarı sessizce değiştiriyor.",
     "Shown as text on your page, for example example.com.": "Sayfanızda yazı olarak gösterilir, örneğin example.com.",
+    "Shown as you type it. With the country code, customers abroad can call it too.": "Yazdığınız gibi gösterilir. Ülke koduyla yazarsanız yurt dışındaki müşteriler de arayabilir.",
     "Shown at the gate on the day of your visit.": "Ziyaret gününüzde kapıda gösterilir.",
     "Shown before the name in the lists, the same for everybody. A private, guest or customer channel keeps its mark in the corner of the icon.": "Listelerde adın önünde, herkese aynı görünür. Özel, misafir ya da müşteri kanalı kendi işaretini ikonun köşesinde korur.",
     "Shown beside a box the customer may leave unticked; the answer is kept with the order, or in the consent log on sign-up. Leave it empty for no box.": "Müşterinin işaretlemeden bırakabileceği bir kutunun yanında gösterilir; yanıt siparişle birlikte, üyelikte ise rıza kayıtlarında saklanır. Kutu istemiyorsanız boş bırakın.",
