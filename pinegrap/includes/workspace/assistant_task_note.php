@@ -313,7 +313,7 @@ function ws_ai_note_line_words($row, $count, $made = 0)
     if ((int) $made > 0) {
         return ((int) $count > 0)
             ? lang(array('string' => 'In the talk of {var:1} with {var:2}: proposals ({var:3}) and what was made ({var:4})', 'vars' => $vars))
-            : lang(array('string' => 'What was made stands in the talk of {var:1} with {var:2}: {var:3}', 'vars' => array($vars[0], $vars[1], (int) $made)));
+            : lang(array('string' => 'Made in the talk of {var:1} with {var:2}: {var:3}', 'vars' => array($vars[0], $vars[1], (int) $made)));
     }
 
     return ((int) $count > 0)

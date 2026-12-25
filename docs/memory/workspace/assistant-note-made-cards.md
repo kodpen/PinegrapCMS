@@ -5,7 +5,7 @@ description: What an assistant draws when asked in a note (picture, canvas, vide
 
 ## What can be drawn from a note, and where does it stand?
 - A picture, a canvas (with free photos), a video, a document and a live page, by Pinegrap AI and by Claude (Claude makes no video anywhere, `../api/api-makes-media.md`).
-- A note stays text: the file lies in the folder of the asker's own talk with that assistant and its card stands there, under the line "Asked in the note ...". The note's answer ends with one link line, "What was made stands in the talk of ... with ...: 2"; with proposals too, one line names both (`assistant-task-note-proposals.md`).
+- A note stays text: the file lies in the folder of the asker's own talk with that assistant and its card stands there, under the line "Asked in the note ...". The note's answer ends with one link line, "Made in the talk of ... with ...: 2"; with proposals too, one line names both (`assistant-task-note-proposals.md`).
 - The link opens nothing for another reader: the Workspace says the channel is not found, the files answer 403 and 404.
 
 ## How does it run?

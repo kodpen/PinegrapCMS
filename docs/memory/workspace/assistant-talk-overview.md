@@ -5,7 +5,7 @@ description: Start file of the assistant talk: one private talk between a person
 
 ## What is it?
 - A person has one private talk with each assistant (Pinegrap AI, Claude). The panel's docked Assistant column, the Studio's and the Artifact Canvas's Assistant tab, the Workspace's group "Assistants" and the dashboard's Assistant card show that same talk.
-- In it the assistant reads and proposes with the asker's rights, applies a job's steps under a leave, knows the screen it is asked on, changes the open canvas, and makes pictures, designs, videos and documents to open, download, save or send. Built in 2026.11.0 (#15467 to #15939).
+- In it the assistant reads and proposes with the asker's rights, applies a job's steps under a leave, knows the screen, changes the open canvas, and makes pictures, designs, videos and documents to open, download, save or send. Built in 2026.11.0 (#15467 to #15939).
 
 ## Which decisions bind it?
 - Owner (2026-12-14, `workflow/decisions-made-product-233.md`): one talk, private to its person; a docked column in the panel; no conversation for each page in the Studio; New conversation resets the memory and deletes nothing; a channel asks once before it remembers.
@@ -26,7 +26,7 @@ description: Start file of the assistant talk: one private talk between a person
 - The right: `core/assistant-right.md`; "Use by person": `assistant-use-by-person.md`. The drawing: `ui/assistant-talk-drawing.md`.
 
 ## What was left out?
-- An application or model assistant, a talk of three, a delete of the history; for Claude, a video.
+- An application or model assistant, a talk of three, a delete of the history; Claude, a video.
 - Link buttons in the Studio's tab; a question's options as buttons; an API route that opens a person's own talk to their session; a sweep of the request files under `data/assistant_talk/`.
 
 ## How is a part added?
