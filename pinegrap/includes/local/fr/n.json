@@ -2121,6 +2121,7 @@
     "No guides yet. Contribute the first one.": "Aucun guide pour l’instant. Proposez le premier.",
     "No header": "Sans en-tête",
     "No heading": "Aucun titre",
+    "No heading of the file fills a field of the form, so nothing can be imported. The first line must name the columns: a heading is the name of a field, or its label as the form shows it.": "Aucun en-tête du fichier ne remplit un champ du formulaire, rien ne peut donc être importé. La première ligne doit nommer les colonnes : un en-tête est le nom d’un champ, ou son libellé tel que le formulaire l’affiche.",
     "No headings were found": "Aucun titre n’a été trouvé",
     "No health plan requests yet.": "Aucune demande de formule santé pour l’instant.",
     "No health plans on sale online right now: send a sign-up request instead.": "Aucune formule santé en vente en ligne pour le moment : envoyez plutôt une demande d’inscription.",

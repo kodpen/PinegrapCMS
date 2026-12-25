@@ -105,11 +105,14 @@ function pg_import_dates_marks($tables, $readers, $marks)
  * one for a CSV file, one a sheet for a workbook, whose sheet is chosen
  * after the upload. A file that cannot be read gives none.
  *
- * @param string $path the file on disk
- * @param string $name its name
- * @return Generator of iterables of rows
+ * @param string        $path     the file on disk
+ * @param string        $name     its name
+ * @param callable|null $read_row (handle, separator, number of headings, 0
+ *                                for their own row) => the next row of a CSV
+ *                                file, for a screen that reads its rows itself
+ * @return Generator of iterables of rows, by the sheet's name ('' for a CSV)
  */
-function pg_import_dates_tables($path, $name)
+function pg_import_dates_tables($path, $name, $read_row = null)
 {
     $kind = pg_sheet_import_content_kind($path, $name);
 
@@ -118,19 +121,22 @@ function pg_import_dates_tables($path, $name)
 
         if ($handle) {
             $separator = pg_csv_read_separator($handle);
-            $rows = function () use ($handle, $separator) {
-                while ($row = fgetcsv($handle, 0, $separator, '"', '\\')) {
+            $rows = function () use ($handle, $separator, $read_row) {
+                $width = 0;
+
+                while ($row = $read_row ? $read_row($handle, $separator, $width) : fgetcsv($handle, 0, $separator, '"', '\\')) {
+                    $width = ($width > 0) ? $width : count($row);
                     yield $row;
                 }
             };
-            yield $rows();
+            yield '' => $rows();
             fclose($handle);
         }
 
         return;
     }
 
-    foreach (array_keys(pg_sheet_names($path, $kind, $error)) as $sheet) {
+    foreach (pg_sheet_names($path, $kind, $error) as $sheet => $sheet_name) {
         $rows = function () use ($path, $kind, $sheet) {
             $started = false;
 
@@ -144,8 +150,53 @@ function pg_import_dates_tables($path, $name)
                 }
             }
         };
-        yield $rows();
+        yield $sheet_name => $rows();
     }
+}
+
+/**
+ * The marks of pg_import_dates_marks() and, from the same reading of the
+ * file, the headings and the number of records of each table; a table
+ * without a row is none. Pure but for the readers.
+ *
+ * @param iterable $tables  pg_import_dates_tables()
+ * @param callable $readers headings => column index => reader of its cells
+ * @param array    $marks   the marks the screen has a line for
+ * @return array 'marks', 'tables' => list of 'name', 'headings', 'records'
+ */
+function pg_import_dates_told($tables, $readers, $marks)
+{
+    $found = array();
+    $told = array();
+
+    foreach ($tables as $name => $rows) {
+        $table = array('name' => (string) $name, 'headings' => null, 'records' => 0);
+        $counted = (function () use ($rows, &$table) {
+            foreach ($rows as $row) {
+                if ($table['headings'] === null) {
+                    $table['headings'] = $row;
+                } elseif (!pg_csv_row_blank($row)) {
+                    $table['records']++;
+                }
+
+                yield $row;
+            }
+        })();
+        $found = array_merge($found, pg_import_dates_marks(array($counted), $readers, $marks));
+
+        // The dates are known before the end of the file, its length is not.
+        while ($counted->valid()) {
+            $counted->next();
+        }
+
+        if ($table['headings'] !== null) {
+            $told[] = $table;
+        }
+
+        unset($table);
+    }
+
+    return array('marks' => array_values(array_intersect($marks, $found)), 'tables' => $told);
 }
 
 /**
@@ -153,11 +204,14 @@ function pg_import_dates_tables($path, $name)
  * request: 'marks' are the lines to show. The token is checked here, as a
  * refusal must be JSON as well.
  *
- * @param callable $readers headings => column index => reader of its cells
- * @param array    $marks   the marks the screen has a line for
+ * @param callable      $readers  headings => column index => reader of its cells
+ * @param array         $marks    the marks the screen has a line for
+ * @param callable|null $read_row pg_import_dates_tables()
+ * @param callable|null $tell     the tables of pg_import_dates_told() => HTML
+ *                                about the file, answered as 'told'
  * @return void
  */
-function pg_import_dates_answer($readers, $marks = array('/'))
+function pg_import_dates_answer($readers, $marks = array('/'), $read_row = null, $tell = null)
 {
     $session_token = (string) ($_SESSION['software']['token'] ?? '');
     $token = (isset($_POST['token']) && is_string($_POST['token'])) ? $_POST['token'] : '';
@@ -177,10 +231,16 @@ function pg_import_dates_answer($readers, $marks = array('/'))
         exit();
     }
 
-    echo json_encode(array(
-        'status' => 'success',
-        'marks' => pg_import_dates_marks(pg_import_dates_tables($upload['tmp_name'], (string) $upload['name']), $readers, $marks),
-    ));
+    $tables = pg_import_dates_tables($upload['tmp_name'], (string) $upload['name'], $read_row);
+
+    if ($tell === null) {
+        $answer = array('status' => 'success', 'marks' => pg_import_dates_marks($tables, $readers, $marks));
+    } else {
+        $told = pg_import_dates_told($tables, $readers, $marks);
+        $answer = array('status' => 'success', 'marks' => $told['marks'], 'told' => $tell($told['tables']));
+    }
+
+    echo json_encode($answer);
     exit();
 }
 
@@ -209,10 +269,15 @@ function pg_import_dates_line($lines = null)
  *                       pg_import_dates_answer()
  * @param string $picker id of a select the answer depends on, sent under its
  *                       name; without a choice nothing is asked. '' for none
+ * @param string $told   id of the box that shows the answer's 'told', '' for
+ *                       a screen that says nothing more
  * @return string HTML
  */
-function pg_import_dates_script($url, $picker = '')
+function pg_import_dates_script($url, $picker = '', $told = '')
 {
+    $tell = ($told === '') ? '' : '
+                        document.getElementById("' . escape_javascript($told) . '").innerHTML = ';
+
     return '<script>
                 // Asks the server whether the chosen file has dates that can
                 // be read both ways, and shows the line that names the date
@@ -233,7 +298,7 @@ function pg_import_dates_script($url, $picker = '')
                     var ask = function () {
                         var turn = ++asked;
                         var file = (box.files && box.files.length) ? box.files[0] : null;
-                        draw([]);
+                        draw([]);' . (($tell === '') ? '' : $tell . '"";') . '
                         if (!file || (picker && (picker.value === ""))) { return; }
                         var data = new FormData();
                         data.append("token", box.form.elements.token.value);
@@ -243,7 +308,8 @@ function pg_import_dates_script($url, $picker = '')
                         fetch("' . escape_javascript($url) . '", { method: "POST", body: data, credentials: "same-origin" }).then(function (response) {
                             return response.json();
                         }).then(function (answer) {
-                            if (turn === asked) { draw(Array.isArray(answer.marks) ? answer.marks : null); }
+                            if (turn === asked) { draw(Array.isArray(answer.marks) ? answer.marks : null); }' . (($tell === '') ? '' : '
+                            if (turn !== asked) { return; }' . $tell . 'answer.told || "";') . '
                         }).catch(function () {
                             if (turn === asked) { draw(null); }
                         });
