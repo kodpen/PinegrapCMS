@@ -4767,6 +4767,12 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
     $new_cards = ws_change_new_cards($rows);
     $rows = $new_cards['rows'];
 
+    // Their records, a kind at a time, for a reader held to some of them.
+    if (((int) $viewer['role'] >= 3) && array_intersect(array_column($rows, 'record_type'), ws_change_asked_together())) {
+        ws_change_open_load();
+        $rows = ws_change_rows_reached($viewer, $rows);
+    }
+
     foreach ($rows as $row) {
         $people_ids[] = (int) $row['requested_by'];
         $people_ids[] = (int) $row['decided_by'];
@@ -5062,7 +5068,13 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 $entry = array_merge($entry, $shown);
             }
 
-            if (ws_change_reader_field($type, $name)) {
+            if (($type === 'calendar_event') && ws_change_reader_field($type, $name)) {
+                // The numbers go to the API's answer, which names them by the
+                // application's scopes.
+                ws_change_open_load();
+                $entry['ids'] = ws_change_calendars_of($viewer, $item['to'] ?? array(), $asker);
+                $entry['to'] = empty($entry['ids']) ? lang('None of your calendars') : ws_change_calendar_names($entry['ids']);
+            } elseif (ws_change_reader_field($type, $name)) {
                 $entry['to'] = ws_ai_cn_groups_show($viewer, $item['to'] ?? array());
                 $entry['from'] = ($entry['from'] !== '') ? ws_ai_cn_groups_show($viewer, $item['from'] ?? array()) : '';
             }
@@ -5096,14 +5108,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             }
         }
 
-        // A customer's name is one of the values the reader may not see, and
-        // so is the name of a record only some people open.
-        if (!$sees && ws_change_name_held($type, $right)) {
-            $label = '';
-        }
-
-        // Nor are the names on a board they do not read.
-        if (!$sees && isset(ws_ai_bk_scopes()[$type])) {
+        // A name is one of the values the reader may not see.
+        if (!$sees) {
             $label = '';
         }
 
@@ -5182,6 +5188,19 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $label = '';
         }
 
+        // What the reader may not open is headed by its kind and what is done
+        // to it, which the chip need not repeat; so is a record whose tag
+        // the kind's right keeps from the reader.
+        if (!$sees && ($types[$type]['right'] !== '')) {
+            $record_html = '';
+        }
+
+        $said = !$sees && ($record_html === '') && ($type !== 'setting');
+
+        if ($said) {
+            $label = ws_change_kind_said($types[$type]['label'], $action, (string) $row['status'], ws_change_binned($type));
+        }
+
         // The site's settings: headed by the card, with the gear, a quiet line
         // that the whole site changes, and applied each on its own.
         $setting = ($type === 'setting') ? ws_change_setting_heading(array_map(function ($item) {
@@ -5206,7 +5225,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             'note'         => ($setting !== '') ? lang('Changes the whole site.') : ($sees ? $design['note'] : ''),
             'alone'        => ($setting !== '') || ws_change_person_only($type, $types),
             'action'       => $action,
-            'action_label' => ($design['action'] !== '') ? $design['action'] : ($action_labels[$action] ?? ''),
+            'action_label' => $said ? '' : (($design['action'] !== '') ? $design['action'] : ($action_labels[$action] ?? '')),
             'record_html'  => $record_html,
             'record_label' => $label,
             'fields'       => $items,

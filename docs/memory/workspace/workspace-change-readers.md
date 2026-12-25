@@ -4,17 +4,17 @@ description: Who reads a change card's values, also of a bulk change and of a jo
 ---
 
 ## Who reads the values on a change's card?
-- `ws_change_sees()` (`includes/workspace/change_names.php`). A kind with a right: whoever holds it; one of `ws_change_right_narrowed()` also asks its record, below. A kind without one: whoever may open the record the change is on. Who asked and the managers read all. The others see its kind in plain words ("A product was added") and its state: no name (`ws_change_name_held()`), value, reason or words of a refusal.
+- `ws_change_sees()` (`includes/workspace/change_names.php`). A kind with a right: whoever holds it; one of `ws_change_right_narrowed()` also asks its record, below. A kind without one: whoever may open the record the change is on. Who asked and the managers read all. The others see its kind in plain words (`ws_change_kind_said()`) and its state: no name, tag, value, reason or refusal. A guest is given no change cards.
 - The rule is `channel-readers-open-record.md`'s: the card and the decision ask one function, `ws_change_people_open()` (`change_open.php`), of one reader or of all.
 
 ## Which kinds ask their record beside their right?
 - `ws_change_right_narrowed()`, each by its screen's own rule for the user role; managers: all.
 - A submitted form, its translation and its review date: the edit right of the form's folder.
 - A contact: a contact group given to the reader. A contact group and its members: that group. A campaign: its maker. A calendar: given to the reader. An event location, a new contact, contact group or calendar: the managers.
-- A calendar event: one of the reader's calendars, a new one the calendars it names. Its card names the reader's own calendars alone (`ws_change_reader_field()`), with no word of others.
+- A calendar event: one of the reader's calendars, a new one the calendars it names. Its card names the reader's own calendars alone (`ws_change_reader_field()`).
 
 ## Who reads the card of a bulk change?
-- `ws_change_sees_many()`: the kind's right; for a kind that asks its record, and for pages and files, every record it reaches (`ws_bulk_reached()`: applied, those it was on; waiting, those it would reach now; and those its rows name), in as many queries for 1,000 records as for 1. Else the kind and the number alone.
+- `ws_change_sees_many()`: the kind's right; for a kind that asks its record, and for pages and files, every record it reaches (`ws_bulk_reached()`: applied, those it was on; waiting, those it would reach now; and those its rows name), in as many queries for 1,000 records as for 1. A page of single cards asks a kind once (`ws_change_rows_reached()`). Else kind and number.
 - E-mail conversations, tasks and plan items: the rows the reader sees (`ws_ai_mk_sample_for()`, `ws_bulk_work_rows_for()`).
 
 ## Who reads the rows of a job's card?

@@ -137,9 +137,10 @@ function ws_change_people_open($people, $type, $ids)
 
 /**
  * Which of these records each of these people of the user role opens, in the
- * same few queries however many there are: a calendar event in one of their
- * calendars, what lies in a folder where they may edit it, a review date
- * where the item is theirs as well (view_content_review.php).
+ * same few queries however many there are: what they were given
+ * (ws_change_given_sql()), what lies in a folder where they may edit it, a
+ * review date where the item is theirs as well (view_content_review.php).
+ * The event locations are the managers' (view_calendar_event_locations.php).
  *
  * @param int[]  $user_ids people below the managers
  * @param string $type
@@ -152,11 +153,15 @@ function ws_change_opened($user_ids, $type, $ids)
     $ids = array_values(array_unique(array_map('intval', $ids)));
     $opened = array_fill_keys($user_ids, array());
 
-    if ((string) $type === 'calendar_event') {
-        foreach ((array) db_items("SELECT DISTINCT u.user_id, x.calendar_event_id FROM calendar_events_calendars_xref x
-            INNER JOIN users_calendars_xref u ON u.calendar_id = x.calendar_id
-            WHERE x.calendar_event_id IN (" . implode(',', $ids) . ") AND u.user_id IN (" . implode(',', $user_ids) . ")") as $row) {
-            $opened[(int) $row['user_id']][] = (int) $row['calendar_event_id'];
+    if ((string) $type === 'event_location') {
+        return $opened;
+    }
+
+    $given = ws_change_given_sql($type, implode(',', $user_ids), implode(',', $ids));
+
+    if ($given !== '') {
+        foreach ((array) db_items($given) as $row) {
+            $opened[(int) $row['user_id']][] = (int) $row['record_id'];
         }
 
         return $opened;
@@ -188,6 +193,114 @@ function ws_change_opened($user_ids, $type, $ids)
 }
 
 /**
+ * The rows of a channel's changes with 'reached' on each whose record is
+ * asked: whether the reader opens it. A kind is asked once however many of
+ * its cards stand in the channel; ws_change_place_reached() reads the answer
+ * and asks for itself where there is none.
+ *
+ * @param array   $viewer
+ * @param array[] $rows   ws_ai_changes
+ * @return array[] the same rows in the same order
+ */
+function ws_change_rows_reached($viewer, $rows)
+{
+    $asked = array();
+
+    foreach ($rows as $key => $row) {
+        if (((int) $row['record_id'] > 0) && ((string) ($row['action'] ?? '') !== 'bulk') && ((int) $row['requested_by'] !== (int) $viewer['id'])
+            && in_array((string) $row['record_type'], ws_change_asked_together(), true)) {
+            $asked[(string) $row['record_type']][$key] = (int) $row['record_id'];
+        }
+    }
+
+    foreach ($asked as $type => $ids) {
+        $right = (string) (ws_change_types()[$type]['right'] ?? '');
+
+        // Without the kind's right the record is not asked at all.
+        if (($right !== '') && empty($viewer[$right])) {
+            continue;
+        }
+
+        $opened = ws_change_opened(array((int) $viewer['id']), $type, $ids);
+
+        if ($opened === null) {
+            continue;
+        }
+
+        foreach ($ids as $key => $id) {
+            $rows[$key]['reached'] = in_array($id, $opened[(int) $viewer['id']] ?? array(), true);
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * The calendars of an event's change its reader is told of: all of them for
+ * the managers and for who asked, else the ones given to the reader. What is
+ * left out is not said to be there.
+ *
+ * @param array $viewer
+ * @param mixed $ids   calendar ids
+ * @param bool  $asker whether the reader asked for the change
+ * @return int[]
+ */
+function ws_change_calendars_of($viewer, $ids, $asker)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', array_filter((array) $ids, 'is_scalar')))));
+
+    if ($asker || ((int) $viewer['role'] < 3) || empty($ids)) {
+        return $ids;
+    }
+
+    $given = ws_change_opened(array((int) $viewer['id']), 'calendar', $ids)[(int) $viewer['id']] ?? array();
+
+    return array_values(array_intersect($ids, $given));
+}
+
+/**
+ * The records of a kind that belong to people of the user role, as SQL giving
+ * user_id and record_id. A calendar and an event are theirs by the calendars
+ * given to them (validate_calendar_access()), a contact group, its members and
+ * a contact by the contact groups (validate_contact_group_access(),
+ * pg_contact_owner_sql()), a campaign by having made it (email_campaigns.php).
+ *
+ * @param string $type
+ * @param string $user_ids whole numbers, comma separated
+ * @param string $ids      whole numbers, comma separated
+ * @return string '' for a kind nobody is given
+ */
+function ws_change_given_sql($type, $user_ids, $ids)
+{
+    switch ((string) $type) {
+        case 'calendar_event':
+            return "SELECT DISTINCT u.user_id, x.calendar_event_id AS record_id FROM calendar_events_calendars_xref x
+                INNER JOIN users_calendars_xref u ON u.calendar_id = x.calendar_id
+                WHERE x.calendar_event_id IN (" . $ids . ") AND u.user_id IN (" . $user_ids . ")";
+
+        case 'calendar':
+            return "SELECT DISTINCT user_id, calendar_id AS record_id FROM users_calendars_xref
+                WHERE calendar_id IN (" . $ids . ") AND user_id IN (" . $user_ids . ")";
+
+        case 'contact':
+            return "SELECT DISTINCT u.user_id, x.contact_id AS record_id FROM contacts_contact_groups_xref x
+                INNER JOIN users_contact_groups_xref u ON u.contact_group_id = x.contact_group_id
+                WHERE x.contact_id IN (" . $ids . ") AND u.user_id IN (" . $user_ids . ")";
+
+        case 'contact_group':
+        case 'group_members':
+            return "SELECT DISTINCT user_id, contact_group_id AS record_id FROM users_contact_groups_xref
+                WHERE contact_group_id IN (" . $ids . ") AND user_id IN (" . $user_ids . ")";
+
+        case 'campaign':
+            return "SELECT created_user_id AS user_id, id AS record_id FROM email_campaigns
+                WHERE id IN (" . $ids . ") AND created_user_id IN (" . $user_ids . ")";
+    }
+
+    return '';
+}
+
+/**
  * Which of a job's records (ws_assist_items) a reader does not open, of the
  * kinds whose card asks the record: its row on the job's card is then
  * without the name and the words.
@@ -199,7 +312,7 @@ function ws_change_opened($user_ids, $type, $ids)
  */
 function ws_change_closed($viewer, $type, $ids)
 {
-    if (!in_array((string) $type, array('page', 'file', 'comment', 'form', 'folder', 'calendar_event', 'redirect'), true)
+    if (!in_array((string) $type, array_merge(array('page', 'file', 'comment', 'folder', 'redirect'), ws_change_right_narrowed()), true)
         || !$ids || ws_change_people_open(array($viewer), $type, $ids)) {
         return array();
     }
@@ -386,6 +499,7 @@ function ws_change_records_folders($type, $ids)
     switch ((string) $type) {
         case 'form':
         case 'record_new':
+        case 'record_translation':
         case 'record_review_date':
             $sql = "SELECT f.id AS id, p.page_folder AS folder FROM forms f INNER JOIN page p ON p.page_id = f.page_id WHERE f.id IN (" . $in . ")";
             break;
