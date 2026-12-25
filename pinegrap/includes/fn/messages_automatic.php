@@ -110,7 +110,7 @@ function pg_messages_sends_words($sends)
  *
  * @param array[] $flows  ws_flows rows (id, status, …)
  * @param array   $graphs flow id => graph (ws_flows_start_graphs())
- * @return array[] each flow, sends
+ * @return array[] each flow, sends, graph
  */
 function pg_messages_automatic_rows($flows, $graphs)
 {
@@ -125,7 +125,7 @@ function pg_messages_automatic_rows($flows, $graphs)
         }
 
         $status = (string) ($flow['status'] ?? '');
-        $groups[isset($groups[$status]) ? $status : 'draft'][] = array('flow' => $flow, 'sends' => $sends);
+        $groups[isset($groups[$status]) ? $status : 'draft'][] = array('flow' => $flow, 'sends' => $sends, 'graph' => $graphs[$id]);
     }
 
     return array_merge($groups['live'], $groups['paused'], $groups['draft']);
@@ -303,7 +303,8 @@ function pg_messages_sends_cell_html($sends)
 
 /**
  * The recipes card: the ready recipes that send a message, each a link
- * that opens the quick setup with it, and the quick setup's own button.
+ * that opens the quick setup with it, with when it writes and the live flow
+ * it would write beside; and the quick setup's own button.
  *
  * @param array[] $recipes pg_messages_send_recipes()
  * @return string '' without a recipe
@@ -326,7 +327,10 @@ function pg_messages_recipes_html($recipes)
 
         $cards .= '<a class="pg-card-inner pg-messages-recipe" href="' . h(pg_messages_quick_url((string) $recipe['key'])) . '">'
             . '<span class="pg-messages-recipe-title">' . h((string) $recipe['title']) . '</span>'
-            . '<span class="pg-messages-recipe-chain">' . $chain . '</span></a>';
+            . '<span class="pg-messages-recipe-chain">' . $chain . '</span>'
+            . (((string) ($recipe['help'] ?? '') !== '') ? '<span class="pg-text-2">' . h((string) $recipe['help']) . '</span>' : '')
+            . (((string) ($recipe['note'] ?? '') !== '') ? '<span class="pg-text-2 fg-body">' . h((string) $recipe['note']) . '</span>' : '')
+            . '</a>';
     }
 
     return '<section class="pg-card pg-messages-card mt-5 mb-5">'
@@ -417,11 +421,13 @@ function pg_messages_automatic_list($user, $levels)
         $status = pg_messages_automatic_status((string) $flow['status']);
         $count = $today[$id] ?? null;
         $name = ((string) $flow['name'] !== '') ? h((string) $flow['name']) : '[' . h(lang('No name')) . ']';
+        $days = ws_flow_quick_after_order_days($row['graph']);
+        $said = ($days > 0) ? '<div class="small fg-secondary text-wrap">' . h(lang(array('string' => 'Writes again {var:1} days after the order, delivered or not.', 'vars' => array($days)))) . '</div>' : '';
 
         $list_rows[] = array(
             'id' => $id,
             'cells' => array(
-                'name' => pg_list_cell('<a href="workspace_flows.php?flow=' . $id . '" data-pg-open>' . $name . '</a>'),
+                'name' => pg_list_cell('<a href="workspace_flows.php?flow=' . $id . '" data-pg-open>' . $name . '</a>' . $said),
                 'start' => pg_list_cell(h((string) ($starts[$id]['text'] ?? ''))),
                 'sends' => pg_list_cell(pg_messages_sends_cell_html($row['sends']), 'align-middle', array('data-pg-sort-value' => array_sum($row['sends']))),
                 'status' => pg_list_cell(pg_messages_sends_pill(lang($status['label']), $status['tone']), 'align-middle', array('data-pg-sort-value' => (int) array_search((string) $flow['status'], array('live', 'paused', 'draft'), true))),

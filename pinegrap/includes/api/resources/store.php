@@ -1221,6 +1221,14 @@ function api_store_shipping_method_columns($row, $params) {
 
 		$number = trim((string)$params['carrier_tax_number']);
 
+		$refusal = pg_carrier_number_refusal($number);
+
+		if ($refusal !== '') {
+
+			return $fail('carrier_tax_number', $refusal);
+
+		}
+
 		$columns['carrier_vkn'] = ($number === '') ? '' : (string)pg_carrier_number_clean($number);
 
 	}

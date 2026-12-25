@@ -443,7 +443,7 @@ function pg_product_insights_revenue_sql($expr, $base, $has_type, $charged_ready
 
 /**
  * Units, revenue and orders of the period, the earlier period and the chart.
- * Revenue sums every line in base units
+ * Revenue sums every line without its tax in base units
  * (pg_product_insights_revenue_sql()); units and orders count every order;
  * web_orders, for the conversion, counts only orders placed on the site
  * (pg_product_insights_web_order_sql()).
@@ -458,7 +458,8 @@ function pg_product_insights_sales($product_id, $window)
     $slot = "INTERVAL(orders.order_date, " . implode(', ', array_map('intval', $bounds)) . ")";
     $from = ((int) $window['prev_start'] > 0) ? (int) $window['prev_start'] : 0;
     $has_type = pg_schema_has('orders', 'type');
-    $revenue = pg_product_insights_revenue_sql(pg_order_line_charged_sql('CAST(order_items.price AS SIGNED) * CAST(order_items.quantity AS SIGNED)', $from),
+    $revenue = pg_product_insights_revenue_sql(pg_order_line_charged_sql(
+            pg_line_amount_without_tax_sql('CAST(order_items.price AS SIGNED) * CAST(order_items.quantity AS SIGNED)', 'order_items.tax_total'), $from),
         defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', $has_type, pg_order_charged_ready());
 
     $result = db_q("SELECT " . $slot . " AS slot, SUM(order_items.quantity) AS units,
@@ -775,7 +776,7 @@ function pg_product_insights_margin($product_id, $window)
 
         foreach (erp_profit_mark_costless(erp_profit_mark_gift_cards(db_items("SELECT order_items.id, order_items.order_id, order_items.product_id, order_items.quantity,
                 order_items.price, order_items.tax_total, order_items.recurring_payment_period,
-                order_items.recurring_start_date, products.start AS product_start
+                order_items.recurring_start_date, products.start AS product_start" . pg_line_include_tax_select_sql() . "
             FROM order_items
             LEFT JOIN products ON products.id = order_items.product_id
             WHERE order_items.order_id IN (" . $in . ")" . pg_order_item_active_sql('order_items') . "

@@ -495,6 +495,10 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
 
     $number_of_forms = 0;
 
+    // Thousands of forms, each with its files, comments and bell rows, as
+    // under Delete Selected: cut off half way, nothing said what was gone.
+    pg_time_limit(0);
+
     foreach ($forms as $form) {
         // The record with its files, signatures, views and comment thread.
         if (pg_submitted_form_delete($form['id'], array('mail' => !empty($_GET['tell_customer']))) === false) {

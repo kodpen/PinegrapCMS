@@ -86,6 +86,9 @@ function lang($text)
 	return $text;
 }
 
+require $pg_dir . '/includes/fn/tax_inside.php';
+require $pg_dir . '/includes/fn/cart_tax_inside.php';
+require $pg_dir . '/includes/fn/tax_shop_rate.php';
 require $pg_dir . '/includes/fn/ecommerce.php';
 require $pg_dir . '/includes/fn/order_completion.php';
 require $pg_dir . '/includes/fn/preorder.php';

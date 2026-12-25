@@ -62,7 +62,7 @@ function pg_dashboard_v2_goal_sql($metric, $since, $only, $base, $cards = array(
     $in_group = "order_items.product_id IN (SELECT product FROM products_groups_xref WHERE product_group = " . $only . ")";
     // The group's goods: its lines but the sold gift cards.
     $goods = $in_group . ($cards ? " AND order_items.product_id NOT IN (" . implode(',', array_map('intval', $cards)) . ")" : '');
-    $line = pg_order_line_charged_sql("order_items.price * order_items.quantity", $since);
+    $line = pg_order_line_charged_sql(pg_line_amount_without_tax_sql("order_items.price * order_items.quantity", "order_items.tax_total"), $since);
 
     switch ((string) $metric) {
         case 'customers':

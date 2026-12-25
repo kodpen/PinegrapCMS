@@ -560,6 +560,13 @@ function test_check_in_undo_hands_the_survey_to_another_ticket_that_came()
 // A series' first day stays in the list until a day after its end and stood
 // above today's date, chosen already on a telephone left open: a guest of
 // day two was told "Already checked in".
+function test_event_check_in_reads_the_country_the_name_is_written_by()
+{
+	// A Hungarian buyer is asked for at the door as their ticket names them.
+	pg_assert_same('Kovács Anna', pg_check_in_guest_name(array(), array('billing_first_name' => 'Anna', 'billing_last_name' => 'Kovács', 'billing_country' => 'HU')));
+	pg_assert_contains('orders.billing_country', PG_CHECK_IN_TICKET_COLUMNS, 'read with the ticket');
+}
+
 function test_check_in_a_date_that_ended_says_so()
 {
 	$at = function ($text) { return strtotime($text); };

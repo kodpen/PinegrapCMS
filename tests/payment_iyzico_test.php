@@ -713,6 +713,31 @@ function test_payment_iyzico_protected_currency_converts_every_amount()
 	pg_assert_same($legacy, payment_iyzico_test_without_conversation($body));
 }
 
+// Free goods with a delivery to pay: iyzico refuses a price of 0.00, so the
+// price is the delivery, the basket its one item, an instalment charge left out.
+function test_payment_iyzico_only_the_delivery_is_charged()
+{
+	$lines = array(array('id' => '19', 'product_name' => 'FREE', 'short_description' => 'Hediye', 'price' => '0', 'quantity' => '1'));
+	$payment = payment_iyzico_test_payment(array('subtotal' => 0, 'discount' => 0, 'lines' => $lines));
+	$paid = payment_iyzico_test_success(array('paymentId' => '1', 'fraudStatus' => 1));
+
+	$http = payment_iyzico_test_http(array('/payment/auth' => $paid));
+	pg_payment_iyzico_authorize_with(payment_iyzico_test_order(), 4990, $payment, payment_iyzico_test_settings(), function () {});
+	$body = $http->posts[0]['body'];
+	pg_assert_same(array('49.9', '49.9', array('49.9')), array($body['price'], $body['paidPrice'], array_column($body['basketItems'], 'price')));
+
+	$quote = payment_iyzico_test_success(array('installmentDetails' => array(array('installmentPrices' => array(array('installmentNumber' => 3, 'totalPrice' => 52.0))))));
+	$http = payment_iyzico_test_http(array('/payment/iyzipos/installment' => $quote, '/payment/auth' => $paid));
+	pg_payment_iyzico_authorize_with(payment_iyzico_test_order(), 4990, array('installment' => 3) + $payment, payment_iyzico_test_settings(), function () {});
+	$body = $http->posts[1]['body'];
+	pg_assert_same(array('49.9', '52.0', array('49.9')), array($body['price'], $body['paidPrice'], array_column($body['basketItems'], 'price')), 'in instalments');
+
+	$http = payment_iyzico_test_http();
+	pg_payment_pay_with_iyzico_authorize_with(payment_iyzico_test_order(), 4990, $payment, payment_iyzico_test_settings());
+	$body = $http->posts[0]['body'];
+	pg_assert_same(array('49.9', '49.9', array('49.9')), array($body['price'], $body['paidPrice'], array_column($body['basketItems'], 'price')), 'Pay With Iyzico');
+}
+
 // With no exchange rate for the protected currency (the currency was deleted,
 // its rate is 0) every amount converted to 0.00: iyzico was asked for a free
 // payment and refused it in words the store could not trace. Nothing is sent

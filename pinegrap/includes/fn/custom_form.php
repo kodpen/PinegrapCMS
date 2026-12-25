@@ -286,6 +286,54 @@ function pg_cf_sms_answers($asked, $number, $posted, $country = '')
 }
 
 /**
+ * What a visitor reads who sends a form that closed while it was open before
+ * them: that nothing was saved, or an application programme's own text, and
+ * the way back to the page the form stood on. Pure but for lang().
+ *
+ * @param string $page_url the page's path (pg_safe_redirect_path())
+ * @param string $text     the programme's text, '' for the form switched off
+ * @return string HTML for output_error()
+ */
+function pg_cf_late_refusal_html($page_url, $text = '')
+{
+    if ((string)$text === '') $text = lang('This form was closed before your answers arrived, so they were not saved.');
+    return h($text) . ' <a class="pg-error-link" href="' . h($page_url) . '">' . h(lang('Back to the page')) . '</a>';
+}
+
+/**
+ * The answer of a check box that is its field's only one, as one value. A
+ * designed form posts every check box as a list, so the answer of a lone box
+ * bound to a contact column was taken for a group's, which writes nothing.
+ * A group's list, and anything that is no list of one, is returned as it is.
+ * Pure.
+ *
+ * @param mixed $value   the posted value
+ * @param int   $options how many options the field has stored
+ * @return mixed
+ */
+function pg_cf_lone_box_value($value, $options)
+{
+    if (!is_array($value) || (count($value) !== 1) || ((int)$options > 1)) return $value;
+    $only = reset($value);
+    return is_scalar($only) ? (string)$only : $value;
+}
+
+/**
+ * What an answer says to a marketing question (a field bound to opt_in or
+ * opt_in_sms): a ticked check box is a yes whatever its value is, but for a
+ * value of 0. Any other field answers by its value. Pure.
+ *
+ * @param array $field a form_fields row with type and contact_field
+ * @param mixed $value the answer as stored
+ * @return mixed
+ */
+function pg_cf_opt_in_answer($field, $value)
+{
+    if (((string)$field['type'] !== 'check box') || !in_array((string)$field['contact_field'], array('opt_in', 'opt_in_sms'), true) || !is_scalar($value)) return $value;
+    return in_array(trim((string)$value), array('', '0'), true) ? $value : '1';
+}
+
+/**
  * Whether a signed-in person's form submission is about somebody else: the
  * e-mail address the form writes to the contact (a field wired to the
  * contact's email_address) is none of the addresses that person has. Only
@@ -2153,6 +2201,7 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     $sources_before = pg_cf_address_sources($page_id);
 
     $kept         = array();
+    $leaves_index = false;
     $seen_names   = array();
     $written_list = array();
     $order        = 0;
@@ -2249,6 +2298,7 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
         }
 
         if ($id > 0) {
+            if (pg_form_field_leaves_index($existing[$id]['office_use_only'], $set['office_use_only'])) $leaves_index = true;
             $pairs = array();
             foreach ($set as $col => $val) {
                 $pairs[] = '`' . $col . '` = ' . (($val === null && $col === 'rules') ? 'NULL' : "'" . e($val) . "'");
@@ -2322,6 +2372,8 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     }, $existing), $kept));
 
     $result['addresses'] = pg_cf_refresh_address_names($page_id, $was_pretty, $sources_before);
+
+    if ($leaves_index) pg_search_index_rebuild_soon();
 
     return $result;
 }

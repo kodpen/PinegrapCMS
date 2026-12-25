@@ -80,6 +80,7 @@ function _confirm_load()
 			return array("Welcome", str_replace("{link}", "<a href=\"" . ($ctx["set_password_url"] ?? "") . "\">", $GLOBALS["_confirm"]["drawn"]));
 		}
 		function pg_account_email_has_link($body, $token) { return \pg_account_email_has_link($body, $token); }
+		function pg_account_email_confirm_secret($body, $layout, $token) { return \pg_account_email_confirm_secret($body, $layout, $token); }
 		' . $source . $welcome);
 }
 

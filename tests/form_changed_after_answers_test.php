@@ -127,5 +127,5 @@ function test_a_question_never_asked_is_not_required_of_staff()
 	pg_assert_true(!pg_submitted_form_not_asked('Web', array()), 'answered now');
 
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
-	pg_assert_contains('!($not_asked and $complete and $submitted_forms_manager)', $screen, 'staff on a complete submission only');
+	pg_assert_contains('|| ($not_asked && $complete && $submitted_forms_manager);', $screen, 'staff on a complete submission only');
 }

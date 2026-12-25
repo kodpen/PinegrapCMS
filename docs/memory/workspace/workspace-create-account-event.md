@@ -4,7 +4,7 @@ description: /create account (/oluştur cari) and /create event (/oluştur etkin
 ---
 
 ## What does /create account do? (CC8, PR #10262)
-- `/oluştur cari Acme Ltd, 1234567890, info@acme.com` (also `account`): `ws_command_parse_account()` takes an e-mail anywhere, then the parts between commas: the first the name (`title`), 10 digits or 11 not starting with 0 the tax number, digits with `+ ( ) -` the phone; another part stays in the name.
+- `/oluştur cari Acme Ltd, 1234567890, info@acme.com` (also `account`): `ws_command_parse_account()` takes an e-mail anywhere, then the parts between commas: the first the name (`title`), in a Turkish store 10 digits or 11 not starting with 0 the tax number (elsewhere a VAT id, GSTIN or a part that names itself: `commerce/store-country-tax-number-doors.md`), digits with `+ ( ) -` the phone; another part stays in the name.
 - `ws_command_account()` hands them to `ws_command_create_card()`: the card of the /create contact model (rows, decision tick, Create, "All fields", Cancel; no "On sale" tick).
 - Create alone writes, through `ws_quick_create_save()` and the catalogue's `ws_change_write_erp_account()`, which saves with `erp_account_save()` (add_erp_account.php's save) and refuses a tax number that fails `erp_tax_number_check()` or an active account holds. It opens as a company customer, active; the rest is on the account card.
 

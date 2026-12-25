@@ -285,6 +285,10 @@ function pg_field_quick_update($id, $field, $value, array $context)
     db_q("UPDATE form_fields SET `" . $field . "` = ?, user = ?, timestamp = UNIX_TIMESTAMP() WHERE id = ?",
         array($value, (string) (int) $context['user_id'], (string) (int) $id)) or output_error('Query failed.');
 
+    if (($field === 'office_use_only') && ($context['form_type'] === 'custom') && pg_form_field_leaves_index($row['office_use_only'], $value)) {
+        pg_search_index_rebuild_soon();
+    }
+
     // The e-mails, view layouts and programmes that name the field follow.
     if (($field === 'name') && ($context['form_type'] === 'custom')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_field_rename.php');

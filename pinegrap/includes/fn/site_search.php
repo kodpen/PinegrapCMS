@@ -653,6 +653,19 @@ function pg_search_index_refresh_soon()
 }
 
 /**
+ * Have the whole index written again from the next scheduled tick, a pass
+ * under way included: it starts over.
+ *
+ * @return bool true when the job was made due
+ */
+function pg_search_index_rebuild_soon()
+{
+    pg_search_index_state_write(array('done' => true));
+
+    return pg_search_index_refresh_soon();
+}
+
+/**
  * The text the search index stores for a drawn page: the page's own content,
  * so a word that appears only in the shared regions does not find every page
  * of the site. Pure.
