@@ -476,6 +476,22 @@ function pg_consent_log_changes(array $current, array $answers)
 }
 
 /**
+ * Where a set of answers came from: the screen, or staff who act as the
+ * person ("Log in as this user"), whose address and browser are not the
+ * person's. Pure.
+ *
+ * @param string $source    a pg_consent_log_sources() value
+ * @param mixed  $software  $_SESSION['software']
+ * @return array  source, and ip and user_agent (empty) for staff
+ */
+function pg_consent_answer_origin($source, $software)
+{
+    return pg_consent_staff_session($software)
+        ? array('source' => 'panel', 'ip' => '', 'user_agent' => '')
+        : array('source' => (string) $source);
+}
+
+/**
  * Record the answers a person gave on one screen. The person's rows are read
  * once and only the answers that differ from the last recorded ones are
  * written, so a form sent again, a second one-click unsubscribe or a save that
@@ -484,7 +500,8 @@ function pg_consent_log_changes(array $current, array $answers)
  * a person with no identifier (the last answer could not be read).
  *
  * ip and user_agent are this request's (pg_consent_log_record()): the person
- * answers in their own request.
+ * answers in their own request, unless staff act as them
+ * (pg_consent_answer_origin()).
  *
  * @param array  $person   any of email (the address after the save),
  *                         person_token, user_id, contact_id, and
@@ -509,6 +526,7 @@ function pg_consent_log_answers(array $person, array $answers, $source)
 
     $changes = pg_consent_log_changes(pg_consent_log_current(pg_consent_log_rows($person)), $answers);
     $written = 0;
+    $origin = pg_consent_answer_origin($source, $_SESSION['software'] ?? null);
 
     // Only a write that proves the address is the person's own lifts a
     // bounce or complaint block: anyone can type any address into a public
@@ -516,7 +534,7 @@ function pg_consent_log_answers(array $person, array $answers, $source)
     $proves = in_array((string) $source, pg_consent_log_proving_sources(), true) && function_exists('pg_mail_bounce_clear');
 
     foreach ($changes as $change) {
-        if (pg_consent_log_record($change + array('source' => (string) $source) + $stored) > 0) {
+        if (pg_consent_log_record($change + $origin + $stored) > 0) {
             $written++;
 
             // The person's own yes to e-mail marketing is an explicit

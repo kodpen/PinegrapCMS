@@ -106,3 +106,30 @@ function test_checkout_staff_session_handlers_ask_the_rule()
 		pg_assert_same(2, substr_count($source, 'pg_consent_checkout_box('), $file . ': both layouts');
 	}
 }
+
+// Staff who change the customer's e-mail preferences for them are staff: the
+// row says so and carries no address or browser as the customer's.
+function test_checkout_staff_session_preferences_are_staffs()
+{
+	$mark = function (array $software, $source) {
+		return pg_consent_answer_origin($source, $software);
+	};
+
+	pg_assert_same(array('source' => 'account'), $mark(array(), 'account'), 'the customer');
+	pg_assert_same(array('source' => 'panel', 'ip' => '', 'user_agent' => ''), $mark(array('logged_in_as_different_user' => true), 'account'), 'staff');
+	pg_assert_same(array('source' => 'panel', 'ip' => '', 'user_agent' => ''), $mark(array('ghost' => true), 'unsubscribe'), 'a ghost session');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy.php');
+	pg_assert_contains('pg_consent_answer_origin($source, $_SESSION[\'software\'] ?? null)', $source, 'the writer asks the rule');
+}
+
+// The browser is the staff member's: its cookie answer and its notifications
+// are not the customer's.
+function test_checkout_staff_session_browser_is_staffs()
+{
+	foreach (array('consent_answer.php', 'includes/fn/site_push.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_contains('!pg_consent_staff_session($_SESSION[\'software\'] ?? null)', $source, $file);
+		pg_assert_false(strpos($source, "empty(\$_SESSION['software']['ghost'])"), $file . ': not the ghost session alone');
+	}
+}
