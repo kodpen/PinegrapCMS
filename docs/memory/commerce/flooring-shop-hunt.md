@@ -16,6 +16,8 @@ module: order_ship_mark, order_opened_earlier, order_view
 ## What read clean?
 - The same figures (19 × 825.64, tax, shipping of 374 kg, total 24,717.49) on the cart, the receipt, View Order, Print Order, My Account, the ERP invoice and the API; the return's 2,972.30 on the card and on the return invoice; the quote's 113,644.88 on the editor, the customer's page, the invoice and the API.
 - Goods that came in went to the waiting order first, 3 then 4, later 24; Pack and the second delivery note listed the rest alone; the stock value and Profit and loss counted 16 boxes after the return.
+- In yen: 93,946 in whole units on the checkout, the receipt and the invoice; three boxes back suggest 11,297.
+- Two people pressing "Mark as shipped" at once: one is stored, the other refused (`order-screen-opened-earlier.md`).
 - The sample's limit of 2, "37,5" refused in the quantity box, Reorder, an account's agreed price in the quote editor.
 - Ten panel screens and the customer's pages at 390 px: none is wider than the phone.
 
@@ -25,6 +27,6 @@ module: order_ship_mark, order_opened_earlier, order_view
 - The Profit card keeps the cost of returned goods by rule (`erp/erp-order-profit-record.md`), so it says less than Profit and loss after a return.
 
 ## What was not walked?
-- A designed product page and cart, a carrier's live rate and containers, a card payment, a currency without cents, e-mails as delivered (the sandbox has no mail server), two people at once.
+- A designed product page and cart, a carrier's live rate and containers, a card payment, e-mails as delivered (the sandbox has no mail server).
 
 Related: docs/memory/commerce/order-sent-in-parts.md, docs/memory/commerce/sale-by-weight-hunt.md, docs/memory/erp/erp-goods-bought-in-parts-hunt.md
