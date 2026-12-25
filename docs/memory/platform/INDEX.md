@@ -317,6 +317,7 @@
 - install-seed-words.md: IB3: includes/fn/install_seed.php writes a new site's words and its 240 country names through lang() in the Language step's language; site name wins [decision: here]
 - install-site-name.md: The installer's "Site name" field on the Administrator step (2026-11-28): its check, the two config values it writes, when it is not asked
 - install-starter-leftovers.md: ND10: which starter menu items, common regions and folders a template at installation takes after the starter's pages, and what keeps each
+- install-starter-samples-owner.md: Who the classic starter's sample posts, team members and tickets belong to after an installation (the administrator, not counted as sent by visitors), and why its public layouts name no author [decision: decisions-made-data.md]
 - install-starter-turkish-old-name.md: turkish_default left the package (IB7, PR #14979): the command line takes PG_INSTALL_STARTER=turkish_default as an old name, the tests read its dump from tests/fixtures, what still names the folder [decision: decisions-made-product-206.md]
 - install-wizard-hunt.md: Bug hunt of the installer's steps (2026-12-15): administrator field limits, a server refusal shown in the run area, the replaced site's status caches
 - integrity-beta-build-update.md: Integrity check and Security Scan across a beta-to-beta update (PR #17242): reference, refresh, when the result turned to missing_or_tampered_files, the update_replacing mark
