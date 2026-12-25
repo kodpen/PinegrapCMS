@@ -5,8 +5,9 @@
  * Tests that an address whose accounts are all disabled is not asked to come
  * back: no review request, abandoned cart or store credit reminder
  * (includes/fn/email_campaign_send.php), no satisfaction survey
- * (includes/fn/feedback_sends.php) and no reorder reminder
- * (includes/fn/customer_rhythm_tell.php). No database.
+ * (includes/fn/feedback_sends.php), no reorder reminder
+ * (includes/fn/customer_rhythm_tell.php) and no run of a flow about customers
+ * who stopped ordering (includes/workspace/flow_no_order.php). No database.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -21,6 +22,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_send.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/feedback_sends.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_rhythm_tell.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_no_order.php');
 
 function test_campaign_to_a_disabled_account_is_dropped()
 {
@@ -89,4 +91,24 @@ function test_reorder_reminder_skips_contacts_of_disabled_accounts()
 		array('id' => '44', 'email_address' => 'guest@example.com'),
 	), $accounts), 'only the contact whose accounts are all disabled');
 	pg_assert_same(array(), pg_customer_rhythm_disabled_contacts(array(array('id' => '43', 'email_address' => '')), $accounts), 'no address, nothing to ask');
+}
+
+function test_no_order_flow_skips_contacts_of_disabled_accounts()
+{
+	$accounts = function ($user_ids, $addresses) {
+		return array(array('user_id' => 1, 'user_email' => 'margaret@example.com', 'user_disabled_at' => 1700000000));
+	};
+	$last = array(
+		41 => array('contact_id' => 41, 'id' => 7),
+		42 => array('contact_id' => 42, 'id' => 8),
+		43 => array('contact_id' => 43, 'id' => 9),
+	);
+	$contacts = array(
+		array('id' => 41, 'email_address' => 'margaret@example.com'),
+		array('id' => 42, 'email_address' => 'peter@example.com'),
+	);
+
+	pg_assert_same(array(42, 43), array_keys(ws_flow_no_order_enabled($last, $contacts, $accounts)), 'only the disabled account is left out');
+	pg_assert_same(array(), ws_flow_no_order_enabled(array(), array(), $accounts), 'nobody');
+	pg_assert_same(2, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/flow_no_order.php'), 'ws_flow_no_order_enabled('), 'the scan asks');
 }
