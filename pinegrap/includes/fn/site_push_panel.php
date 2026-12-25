@@ -253,7 +253,7 @@ function pg_site_push_pick_records($like, array $found)
             }
 
             $texts = pg_sw_search_index_record_texts($open['view'], (array) db_items(
-                "SELECT form_fields.name, form_fields.rss_field, form_data.data, form_data.type
+                "SELECT form_fields.name, form_fields.rss_field, form_fields.office_use_only, form_data.data, form_data.type
                 FROM form_data
                 LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
                 WHERE form_data.form_id = '" . $record['id'] . "'

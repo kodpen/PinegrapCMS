@@ -1119,12 +1119,13 @@ function pg_customer_rhythm_customer_orders($row)
     }
 
     // The row holds no address: the last order has it, or when that one has
-    // none, another order of its contact.
+    // none, another order of its contact. DISTINCT goes by the bytes: two
+    // addresses may differ by an accent alone.
     $last = pg_customer_rhythm_select("SELECT billing_email_address, contact_id FROM orders WHERE id = ?", array((int) $row['last_order_id']));
     $found = $last;
 
     if ($last && (trim((string) $last[0]['billing_email_address']) === '') && ((int) $last[0]['contact_id'] > 0)) {
-        $found = pg_customer_rhythm_select("SELECT DISTINCT billing_email_address FROM orders WHERE (contact_id = ?) AND (billing_email_address <> '')", array((int) $last[0]['contact_id']));
+        $found = pg_customer_rhythm_select("SELECT DISTINCT CAST(billing_email_address AS BINARY) AS billing_email_address FROM orders WHERE (contact_id = ?) AND (billing_email_address <> '')", array((int) $last[0]['contact_id']));
     }
 
     $address = '';

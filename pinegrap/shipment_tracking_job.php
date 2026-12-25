@@ -38,9 +38,10 @@ if (function_exists('set_time_limit')) {
 
 $result = array('asked' => 0, 'changed' => 0, 'delivered' => 0, 'failed' => 0);
 
-// E-commerce switched off is not a failure: the run is recorded so the
-// scheduled-task health indicator stays green, and nothing else happens.
-if (defined('ECOMMERCE') && (ECOMMERCE === true)) {
+// Parcels sent before the shop was switched off are still followed. With
+// none the run is recorded all the same, so the scheduled-task health
+// indicator stays green, and nothing else happens.
+if (pg_shop_part_open('parcels')) {
     // Capped by what is left of the general job's time limit when dispatched
     // (pg_cron_time_left()): a host runner that stops job.php at its limit
     // kills the run outright, and its lock then kept every light job out for

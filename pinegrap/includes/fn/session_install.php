@@ -211,6 +211,21 @@ function pg_session_install_open()
 }
 
 /**
+ * Goes on in a fresh, empty session under an id of its own and leaves the
+ * open one as it is, for a request that already waits for its lock.
+ *
+ * @return bool
+ */
+function pg_session_install_open_fresh()
+{
+    session_write_close();
+    $_SESSION = array();
+    session_id(session_create_id());
+
+    return pg_session_install_open();
+}
+
+/**
  * Whether install/index.php?automated_upgrade=true shows the plain upgrade
  * screen, where an administrator signs in, in place of refusing. An older
  * release's updater sends the administrator to that address, and in a

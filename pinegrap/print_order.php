@@ -30,6 +30,7 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM orders WHERE id = '" . $i
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_fields_printed.php');
 $liveform = new liveform('view_order');
 
 // The payment period, number of payments and start date columns only when
@@ -815,29 +816,29 @@ if ($ship_to_exists == true) {
 
         $output_custom_field_1_heading = '';
 
-        // If the first custom product field is active, then output heading for it.
-        if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL != '') {
+        // If the first custom product field prints for the buyer, then output heading for it.
+        if (pg_product_field_printed(1)) {
             $output_custom_field_1_heading = '<th scope="col">' . h(ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL) . '</th>';
         }
 
         $output_custom_field_2_heading = '';
 
-        // If the second custom product field is active, then output heading for it.
-        if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL != '') {
+        // If the second custom product field prints for the buyer, then output heading for it.
+        if (pg_product_field_printed(2)) {
             $output_custom_field_2_heading = '<th scope="col">' . h(ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL) . '</th>';
         }
 
         $output_custom_field_3_heading = '';
 
-        // If the third custom product field is active, then output heading for it.
-        if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL != '') {
+        // If the third custom product field prints for the buyer, then output heading for it.
+        if (pg_product_field_printed(3)) {
             $output_custom_field_3_heading = '<th scope="col">' . h(ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL) . '</th>';
         }
 
         $output_custom_field_4_heading = '';
 
-        // If the fourth custom product field is active, then output heading for it.
-        if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL != '') {
+        // If the fourth custom product field prints for the buyer, then output heading for it.
+        if (pg_product_field_printed(4)) {
             $output_custom_field_4_heading = '<th scope="col">' . h(ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL) . '</th>';
         }
         
@@ -1004,23 +1005,23 @@ if ($ship_to_exists == true) {
                     </div>';
             }
             $output_custom_field_1_cell = '';
-            // If the first custom product field is active, then output cell for it.
-            if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL != '') {
+            // If the first custom product field prints for the buyer, then output cell for it.
+            if (pg_product_field_printed(1)) {
                 $output_custom_field_1_cell = '<td>' . h($order_item['custom_field_1']) . '</td>';
             }
             $output_custom_field_2_cell = '';
-            // If the second custom product field is active, then output cell for it.
-            if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL != '') {
+            // If the second custom product field prints for the buyer, then output cell for it.
+            if (pg_product_field_printed(2)) {
                 $output_custom_field_2_cell = '<td>' . h($order_item['custom_field_2']) . '</td>';
             }
             $output_custom_field_3_cell = '';
-            // If the third custom product field is active, then output cell for it.
-            if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL != '') {
+            // If the third custom product field prints for the buyer, then output cell for it.
+            if (pg_product_field_printed(3)) {
                 $output_custom_field_3_cell = '<td>' . h($order_item['custom_field_3']) . '</td>';
             }
             $output_custom_field_4_cell = '';
-            // If the fourth custom product field is active, then output cell for it.
-            if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL != '') {
+            // If the fourth custom product field prints for the buyer, then output cell for it.
+            if (pg_product_field_printed(4)) {
                 $output_custom_field_4_cell = '<td>' . h($order_item['custom_field_4']) . '</td>';
             }
             $output_gift_cards = '';
@@ -1156,19 +1157,19 @@ if ($ship_to_exists == true) {
             if (($output_forms != '') || ($output_gift_cards != '')) {
                 $colspan = $print_order_recurring ? 8 : 5;
                 // If there is an extra column for the first custom product field, the add one to the colspan.
-                if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL != '') {
+                if (pg_product_field_printed(1)) {
                     $colspan++;
                 }
                 // If there is an extra column for the second custom product field, the add one to the colspan.
-                if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL != '') {
+                if (pg_product_field_printed(2)) {
                     $colspan++;
                 }
                 // If there is an extra column for the third custom product field, the add one to the colspan.
-                if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL != '') {
+                if (pg_product_field_printed(3)) {
                     $colspan++;
                 }
                 // If there is an extra column for the fourth custom product field, the add one to the colspan.
-                if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL != '') {
+                if (pg_product_field_printed(4)) {
                     $colspan++;
                 }
                 $output_form_row =
@@ -1222,23 +1223,23 @@ if ($ship_to_exists == true) {
 // else a real ship to does not exist
 } else {
     $output_custom_field_1_heading = '';
-    // If the first custom product field is active, then output heading for it.
-    if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL != '') {
+    // If the first custom product field prints for the buyer, then output heading for it.
+    if (pg_product_field_printed(1)) {
         $output_custom_field_1_heading = '<th scope="col">' . h(ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL) . '</th>';
     }
     $output_custom_field_2_heading = '';
-    // If the second custom product field is active, then output heading for it.
-    if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL != '') {
+    // If the second custom product field prints for the buyer, then output heading for it.
+    if (pg_product_field_printed(2)) {
         $output_custom_field_2_heading = '<th scope="col">' . h(ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL) . '</th>';
     }
     $output_custom_field_3_heading = '';
-    // If the third custom product field is active, then output heading for it.
-    if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL != '') {
+    // If the third custom product field prints for the buyer, then output heading for it.
+    if (pg_product_field_printed(3)) {
         $output_custom_field_3_heading = '<th scope="col">' . h(ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL) . '</th>';
     }
     $output_custom_field_4_heading = '';
-    // If the fourth custom product field is active, then output heading for it.
-    if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL != '') {
+    // If the fourth custom product field prints for the buyer, then output heading for it.
+    if (pg_product_field_printed(4)) {
         $output_custom_field_4_heading = '<th scope="col">' . h(ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL) . '</th>';
     }
 
@@ -1377,23 +1378,23 @@ if ($ship_to_exists == true) {
                 </div>';
         }
         $output_custom_field_1_cell = '';
-        // If the first custom product field is active, then output cell for it.
-        if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL != '') {
+        // If the first custom product field prints for the buyer, then output cell for it.
+        if (pg_product_field_printed(1)) {
             $output_custom_field_1_cell = '<td>' . h($order_item['custom_field_1']) . '</td>';
         }
         $output_custom_field_2_cell = '';
-        // If the second custom product field is active, then output cell for it.
-        if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL != '') {
+        // If the second custom product field prints for the buyer, then output cell for it.
+        if (pg_product_field_printed(2)) {
             $output_custom_field_2_cell = '<td>' . h($order_item['custom_field_2']) . '</td>';
         }
         $output_custom_field_3_cell = '';
-        // If the third custom product field is active, then output cell for it.
-        if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL != '') {
+        // If the third custom product field prints for the buyer, then output cell for it.
+        if (pg_product_field_printed(3)) {
             $output_custom_field_3_cell = '<td>' . h($order_item['custom_field_3']) . '</td>';
         }
         $output_custom_field_4_cell = '';
-        // If the fourth custom product field is active, then output cell for it.
-        if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL != '') {
+        // If the fourth custom product field prints for the buyer, then output cell for it.
+        if (pg_product_field_printed(4)) {
             $output_custom_field_4_cell = '<td>' . h($order_item['custom_field_4']) . '</td>';
         }
         $output_gift_cards = '';
@@ -1531,19 +1532,19 @@ if ($ship_to_exists == true) {
         if (($output_forms != '') || ($output_gift_cards != '')) {
             $colspan = $print_order_recurring ? 7 : 4;
             // If there is an extra column for the first custom product field, the add one to the colspan.
-            if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL != '') {
+            if (pg_product_field_printed(1)) {
                 $colspan++;
             }
             // If there is an extra column for the second custom product field, the add one to the colspan.
-            if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL != '') {
+            if (pg_product_field_printed(2)) {
                 $colspan++;
             }
             // If there is an extra column for the third custom product field, the add one to the colspan.
-            if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL != '') {
+            if (pg_product_field_printed(3)) {
                 $colspan++;
             }
             // If there is an extra column for the fourth custom product field, the add one to the colspan.
-            if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL != '') {
+            if (pg_product_field_printed(4)) {
                 $colspan++;
             }
             $output_form_row =

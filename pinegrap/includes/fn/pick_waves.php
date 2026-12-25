@@ -50,18 +50,15 @@ function pg_pick_waves_ready()
 
 /**
  * Whether a user may open the pick wave screens: Manager and up, the orders
- * right, or the "Packing only" right; the store must be on.
+ * right, or the "Packing only" right; the store must be on, or hold orders
+ * still to be packed from before it was switched off.
  *
  * @param array $user validate_user()'s row
  * @return bool
  */
 function pg_pick_user_can(array $user)
 {
-    if (!defined('ECOMMERCE') || ECOMMERCE !== true) {
-        return false;
-    }
-
-    return ((int) $user['role'] < 3) || !empty($user['manage_ecommerce']) || !empty($user['manage_packing']);
+    return (((int) $user['role'] < 3) || !empty($user['manage_ecommerce']) || !empty($user['manage_packing'])) && pg_shop_part_open('orders');
 }
 
 /**

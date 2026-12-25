@@ -9964,9 +9964,9 @@ function pg_ov_layout_flags_named($tree_json)
 //   ^^__item_contents^^         "Contents: 2 × …", what a bundle held when it was sold
 //   ^^__item_booking^^          the booking a deposit holds: service, day, hour, person, status
 //
-// Note: while the shop is off (ECOMMERCE) only the order this session has just
-// completed is drawn, without the parts whose endpoints refuse then (cancel,
-// invoice, returns); anything else returns empty. With no order id, no such
+// Note: while the shop is off (ECOMMERCE) an order is drawn without Cancel,
+// whose endpoint refuses then; a shop that holds no placed order returns empty
+// (pg_shop_off_order_drawn()). With no order id, no such
 // order, or an order that is not the visitor's, the widget draws the not-found
 // message with a My Account link and the page answers 404 with noindex
 // (pg_sw_item_missing()).
@@ -10032,6 +10032,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     }
 
     $shop_off = pg_shop_off();
+    $shop_orders = pg_shop_part_open('orders');
     // The checkout sends the receipt e-mail before the session names the order
     // as completed, so the e-mail counts as asking for its own order.
     if (!pg_shop_off_order_drawn($order_id, ($email_order_id > 0) ? $email_order_id : ($_SESSION['ecommerce']['completed_order_id'] ?? 0))) return '';
@@ -10648,10 +10649,10 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // re-checks ownership server-side). For guest orders the URL still
     // surfaces but the endpoint will refuse access.
     $invoice_print_url = '';
-    if (!$shop_off && defined('OUTPUT_PATH') && (int)$order['id'] > 0) {
+    if ($shop_orders && defined('OUTPUT_PATH') && (int)$order['id'] > 0) {
         $invoice_print_url = OUTPUT_PATH . SOFTWARE_DIRECTORY . '/order_invoice_print.php?order_id=' . (int)$order['id'];
     }
-    $can_print_invoice = (!$shop_off && $current_user_id > 0 && $current_user_id === (int)$order['user_id']);
+    $can_print_invoice = ($shop_orders && $current_user_id > 0 && $current_user_id === (int)$order['user_id']);
 
     // ── Legal documents ───────────────────────────────────────────────
     // The pre-information form, the distance sales contract and the KVKK
@@ -10726,7 +10727,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // (pg_customer_returns_on(), the goods sent, the window open).
     // Both post to order_return.php, whose answer comes back through this
     // widget's messages node (liveform 'order_receipt').
-    $_ov_returns      = (!$shop_off && $is_owner && empty($sw_ctx['email'])) ? pg_return_customer_view($order_id, $fmt_gc_date) : null;
+    $_ov_returns      = ($shop_orders && $is_owner && empty($sw_ctx['email'])) ? pg_return_customer_view($order_id, $fmt_gc_date) : null;
     $_ov_return_form  = '';
     $_ov_return_rows  = array('order.returns' => array(), 'order.return_lines' => array(),
                               'order.return_deliveries' => array(), 'order.return_delivery_lines' => array());
@@ -11131,7 +11132,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         '__order_invoice_pdf_url'   => h($invoice_print_url),
         // The classic page's buttons: order again (the handler checks the
         // owner and the token) and back to My Account. None in an e-mail.
-        '__reorder_url'             => empty($sw_ctx['email']) && defined('OUTPUT_PATH') && strpos($_ov_tree_json, '__reorder_url') !== false
+        '__reorder_url'             => !$shop_off && empty($sw_ctx['email']) && defined('OUTPUT_PATH') && strpos($_ov_tree_json, '__reorder_url') !== false
             ? OUTPUT_PATH . SOFTWARE_DIRECTORY . '/order_history_reorder.php?id=' . (int)$order['id'] . get_token_query_string_field() : '',
         '__my_account_url'          => (empty($sw_ctx['email']) && strpos($_ov_tree_json, '__my_account_url') !== false && function_exists('_pg_acct_page_url')) ? h(_pg_acct_page_url(0, 'my account')) : '',
 

@@ -995,24 +995,66 @@ function pg_order_addresses_units(array $addresses, array $units)
  */
 function pg_order_line_refunded_sql($line = 'l')
 {
-    // ",31=2,32=1": every pair starts with a comma.
-    $list = "REPLACE(SUBSTR(r.notes, INSTR(r.notes, 'lines:') + 5), ':', ',')";
+    // ",31=2,32=1,": every pair stands between commas, and only its digits are
+    // cast: an UPDATE under a strict sql_mode refuses "2,32=1" as a number.
+    $list = "CONCAT(REPLACE(REPLACE(REPLACE(SUBSTR(r.notes, INSTR(r.notes, 'lines:') + 5), ':', ','), ' ', ','), '.', ','), ',')";
     $mark = "CONCAT(',', " . $line . ".id, '=')";
+    $rest = "SUBSTR(" . $list . ", INSTR(" . $list . ", " . $mark . ") + LENGTH(" . $mark . "))";
 
     return "(SELECT COALESCE(SUM(CASE WHEN INSTR(" . $list . ", " . $mark . ") > 0"
-        . " THEN CAST(SUBSTR(" . $list . ", INSTR(" . $list . ", " . $mark . ") + LENGTH(" . $mark . ")) AS UNSIGNED) ELSE 0 END), 0)"
+        . " THEN CAST(SUBSTR(" . $rest . ", 1, INSTR(" . $rest . ", ',') - 1) AS UNSIGNED) ELSE 0 END), 0)"
         . " FROM order_refunds AS r WHERE r.order_id = " . $line . ".order_id AND r.refund_type = 'refund' AND r.notes LIKE '%lines:%')";
 }
 
 /**
- * The units of the line l that refunded returns brought back.
+ * The units of the line l that refunded returns brought back: a return counts
+ * once its money went back (refunded_at > 0, which a refund the payment
+ * service refused clears, and a return closed after its refund keeps).
  *
- * @param string $line the order_items row's alias in the query
+ * @param string $line  the order_items row's alias in the query
+ * @param string $which '' for all, 'paid' for the returns refunded with money,
+ *                      'recorded' for those recorded as refunded with 0
  * @return string
  */
-function pg_order_line_returned_sql($line = 'l')
+function pg_order_line_returned_sql($line = 'l', $which = '')
 {
-    return "(SELECT COALESCE(SUM(ri.quantity), 0) FROM order_return_items AS ri INNER JOIN order_returns AS rt ON rt.id = ri.return_id WHERE ri.order_item_id = " . $line . ".id AND rt.refunded_at > 0)";
+    $amount = array('paid' => ' AND rt.refund_amount > 0', 'recorded' => ' AND rt.refund_amount = 0');
+
+    return "(SELECT COALESCE(SUM(ri.quantity), 0) FROM order_return_items AS ri INNER JOIN order_returns AS rt ON rt.id = ri.return_id WHERE ri.order_item_id = " . $line . ".id AND rt.refunded_at > 0" . ($amount[$which] ?? '') . ")";
+}
+
+/**
+ * The units of the line l its refunds gave back, by returns and by lines on
+ * the order screen, a unit both name once: pg_credit_points_units_taken() in
+ * SQL, without its cap at the line's quantity.
+ *
+ * @param string    $line         the order_items row's alias in the query
+ * @param bool|null $returns      the returns tables exist; null asks
+ * @param bool|null $notes        order_refunds.notes exists; null asks
+ * @param bool|null $amount_known order_returns.refund_amount exists; null
+ *                                asks. Without it every return counts as paid.
+ * @return string '' when nothing records a refund of a line
+ */
+function pg_order_line_given_back_sql($line = 'l', $returns = null, $notes = null, $amount_known = null)
+{
+    $returns = ($returns === null) ? pg_returns_ready() : (bool) $returns;
+    $notes = ($notes === null) ? pg_schema_has('order_refunds', 'notes') : (bool) $notes;
+
+    if (!$returns) {
+        return $notes ? pg_order_line_refunded_sql($line) : '';
+    }
+
+    if (!$notes) {
+        return pg_order_line_returned_sql($line);
+    }
+
+    $amount_known = ($amount_known === null) ? pg_schema_has('order_returns', 'refund_amount') : (bool) $amount_known;
+
+    if (!$amount_known) {
+        return "(" . pg_order_line_returned_sql($line) . " + " . pg_order_line_refunded_sql($line) . ")";
+    }
+
+    return "(" . pg_order_line_returned_sql($line, 'paid') . " + GREATEST(" . pg_order_line_refunded_sql($line) . ", " . pg_order_line_returned_sql($line, 'recorded') . "))";
 }
 
 /**

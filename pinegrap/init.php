@@ -899,7 +899,7 @@ if (version_compare(PHP_VERSION, '5.1.3', '>=') == true) {
     }
 
     // Update timezone in MySQL to match PHP timezone.
-    db("SET time_zone='" . date('P') . "'");
+    pg_site_session_zone_set();
 
     // Otherwise this is a site with an old PHP version, so just set the server timezone to empty string.
 } else {

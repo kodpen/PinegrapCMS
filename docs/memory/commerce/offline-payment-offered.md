@@ -13,6 +13,8 @@ module: offline_payment_offer
 - Before (issue #20577), every view wrote 1 while offline payments were on: the box had no effect there.
 - Architect (2026-12-25): the page's flag is the truth; no setting of a running shop is changed. A new shop starts with the box off (`baseline.sql` and the classic sample site).
 
+- A page that is no checkout any more (widget taken off, type changed, Recycle Bin, draft) says nothing, though its row stays: `checkout-page-no-longer.md`. A draft opened by staff draws what its submit is given (`pg_checkout_page_drawn_always()`); the designer's Preview draws the page as it will be on the site.
+
 ## What does the designer's switch do?
 - Express Order Settings › Offline payment. The widget holds `offline_payment_always_allowed` only once somebody used the switch: no key means never touched, and the page's row decides; the switch then shows what the open page's row says (`list_all_pages`, `offline_always`).
 - A key wins over the row at once, for the submit too (`pg_checkout_page_offline_always()`), so a page left open in a browser is refused after the switch was turned off; the next view writes it into the row. The Order Preview widget's setting is read the same way.
@@ -22,7 +24,7 @@ module: offline_payment_offer
 
 ## What else follows the flag?
 - A copy of a designed checkout page takes its original's whole row, its Terms Page too (`pg_page_copy_type_settings()`); an imported design has none and starts by the box.
-- Payment methods in Site Settings › Ecommerce names, with a link, the pages that offer it on every order while the box is on (`pg_offline_payment_always_pages()`).
+- Payment methods in Site Settings › Ecommerce names, with a link, the pages that offer it on every order while the box is on (`pg_offline_payment_always_pages()`, which asks `pg_checkout_page_offline_always()` for each).
 - The designed checkout has no box for staff: `express_order.php` leaves the order's own permission as it is there. Before, a member of staff who submitted the order took it away.
 
 Tests: `tests/offline_payment_offer_test.php`.

@@ -88,6 +88,8 @@ function get_shopping_cart_content($properties) {
     $_SESSION['ecommerce']['billing_information_page_id'] = $next_page_id_without_shipping;
     
     $form = new liveform('shopping_cart');
+
+    pg_checkout_gone_tell($form);
     
     // If a reference code was passed in the query string, then retrieve order.
 
@@ -2736,6 +2738,7 @@ function get_shopping_cart_content($properties) {
                                                 WHERE
                                                     page_id = '" . $submitted_form['page_id'] . "'
                                                     AND (rss_field = 'title')
+                                                    AND (office_use_only = 0)
                                                 ORDER BY sort_order");
 
                                             $title = get_submitted_form_title($submitted_form['id']);
