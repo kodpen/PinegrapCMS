@@ -303,6 +303,12 @@ function ws_talk_work_label($tool)
         return lang('Not drawn: no panel tab was open.');
     }
 
+    // Asked for in a note and stopped, or its asker lost the right
+    // (assistant_note_cards.php).
+    if (in_array($tool, array('piece_refused_video', 'piece_refused_picture'), true)) {
+        return lang('Not kept: the request was stopped or the right to it was taken back.');
+    }
+
     if (in_array($tool, array('piece_failed_video', 'piece_failed_picture'), true)) {
         return lang('Not drawn: the panel tab could not draw it.');
     }
@@ -880,7 +886,7 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
     $made = array();
 
     foreach ($files as $id => $file) {
-        if (!empty($file['videos']) || !empty($file['documents']) || !empty($file['designs'])) {
+        if (!empty($file['videos']) || !empty($file['documents']) || !empty($file['designs']) || !empty($file['pages'])) {
             $made[$id] = $file;
         }
     }
@@ -902,6 +908,12 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
 
     // The designs each request drew (assistant_talk_design.php).
     $drawn = ($made && function_exists('ws_talk_design_cards')) ? ws_talk_design_cards($made) : array();
+    $live = $made ? ws_talk_page_cards($viewer, $made) : array();
+    // The requests with a piece still to be drawn: the open talk reads their
+    // answers again when it is (pg_assistant_talk.js).
+    $drawing = array_column(array_filter(ws_talk_pieces_read((int) $viewer['id']), function ($piece) {
+        return (string) ($piece['state'] ?? '') === 'waiting';
+    }), 'request', 'request');
     $refs = ws_refs_resolve($viewer, call_user_func_array('array_merge', array_merge(array(array()), array_values($tokens))));
     $icons = empty($changes) ? array() : ws_talk_change_icons($viewer);
     $screens = ws_talk_report_screens();
@@ -970,6 +982,8 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         $lines[$index]['videos'] = (array) ($results[$id]['videos'] ?? array());
         $lines[$index]['documents'] = (array) ($results[$id]['documents'] ?? array());
         $lines[$index]['designs'] = (array) ($drawn[$id] ?? array());
+        $lines[$index]['drawing'] = isset($drawing[$requests[$id] ?? 0]);
+        $lines[$index]['pages'] = (array) ($live[$id] ?? array());
         // The message to Kodpen it drafted (ai_feedback.php).
         $lines[$index]['feedback'] = function_exists('ws_ai_feedback_card_of') ? ws_ai_feedback_card_of($requests[$id] ?? 0, $files[$id]) : null;
         // A permission its application lacked (assistant_permission_card.php).

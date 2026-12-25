@@ -754,6 +754,13 @@ function ws_talk_piece_video_keep($user_id, $piece, $path)
         return true;
     }
 
+    // Asked for in a note, and stopped or no longer allowed meanwhile.
+    if (ws_ai_note_piece_refusal($user_id, $piece) !== '') {
+        ws_talk_piece_close($user_id, $piece, 'piece_refused');
+
+        return true;
+    }
+
     // The channel was closed, the asker left it or the answer was deleted
     // meanwhile: the piece ends here, and no tab is left to draw it again.
     if (!$task && !ws_ai_made_may_keep($user_id, $piece)) {
@@ -1003,6 +1010,14 @@ function ws_talk_piece_picture_take($user, $id, $picture)
         }
     }
 
+    $refused = $task ? '' : ws_ai_note_piece_refusal((int) $user['id'], $piece);
+
+    if ($refused !== '') {
+        ws_talk_piece_close((int) $user['id'], $piece, 'piece_refused');
+
+        return array('ok' => false, 'error' => $refused);
+    }
+
     $channel = ws_channel((int) $piece['channel']);
 
     if (!$task && !ws_ai_made_may_keep((int) $user['id'], $piece)) {
@@ -1011,9 +1026,9 @@ function ws_talk_piece_picture_take($user, $id, $picture)
         return array('ok' => false, 'error' => lang('You cannot post in that channel.'));
     }
 
-    // A member who only reads the channel's folder may finish the picture
-    // they asked for there.
-    $taken = pg_design_ai_picture_take($user, (int) $piece['file_id'], (int) $piece['version'], $picture, $task || (is_array($channel) && !ws_channel_is_assistant_talk($channel)));
+    // A member who only reads the channel's folder, or their own talk's, may
+    // finish the picture they asked for there.
+    $taken = pg_design_ai_picture_take($user, (int) $piece['file_id'], (int) $piece['version'], $picture, $task || is_array($channel));
 
     if ($taken['ok']) {
         ws_talk_piece_close((int) $user['id'], $piece, 'piece_drawn');

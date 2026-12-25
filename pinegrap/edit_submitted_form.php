@@ -44,6 +44,7 @@ $query =
         forms.page_id,
         forms.form_editor_user_id,
         custom_form_pages.form_name,
+        custom_form_pages.enabled AS form_enabled,
         forms.reference_code,
         forms.complete,
         forms.address_name,
@@ -67,6 +68,7 @@ $custom_form_page_id = $row['page_id'];
 $submitter_id = $row['user_id'];
 $form_editor_user_id = $row['form_editor_user_id'];
 $form_name = $row['form_name'];
+$form_enabled = $row['form_enabled'];
 $reference_code = $row['reference_code'];
 $complete = $row['complete'];
 $old_address_name = $row['address_name'];
@@ -143,13 +145,20 @@ if (
                 'user_id'             => $submitter_id,
                 'complete'            => $complete,
                 'form_editor_user_id' => $form_editor_user_id,
+                'enabled'             => $form_enabled,
             ),
-            $user['id']);
+            $user['id'],
+            isset($_POST['delete_button']));
 
         // If the form_item_view page does not belong to the custom form being submitted, output error
         if ($item_view_refusal === 'mismatch') {
             log_activity(lang('access denied to edit form submission'), $_SESSION['sessionusername']);
             output_error(lang('Access denied. The submitted form item view page does not match the custom form id.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        }
+
+        // The form is switched off: its sent answers stay as they are.
+        if ($item_view_refusal === 'closed') {
+            output_error(h(pg_form_answers_closed_sentence()) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
         }
 
         if ($item_view_refusal !== '') {
@@ -1048,6 +1057,30 @@ if (!$_POST) {
             }
         }
 
+        // A visitor's rows are written from the posted list alone: a rows
+        // field drawn as a text box of its codes stays as it is stored.
+        if (!$submitted_forms_manager) {
+            $rows_kinds = pg_coll_field_kinds((int) $page_id);
+
+            foreach ($fields as $field) {
+                if (!pg_coll_is_rows_field($field['id'], $rows_kinds) || in_array($field['id'], $not_offered, true)) {
+                    continue;
+                }
+
+                if (
+                    (($field['office_use_only'] == 0) || $office_use_only_access)
+                    && (pg_coll_rows_posted($liveform->get_field_value('rows_' . $field['id'])) === null)
+                    && pg_submitted_form_sends_change($liveform, $field, $stored_answers[(int) $field['id']] ?? array(), $page_id, $id)
+                ) {
+                    $refused_changes[] = $field;
+                }
+
+                $untouched_answers[] = $field['id'];
+            }
+
+            pg_coll_rows_visitor_values($liveform, $page_id, (string) $id);
+        }
+
         // Before the checks: the address name's reads the slug and the title.
         foreach ($fields as $field) {
             if (in_array($field['id'], $not_offered, true)) {
@@ -1070,15 +1103,25 @@ if (!$_POST) {
         }
 
         // The questions the form's own rules hide for these answers: their
-        // sender never saw them, so none of them is a missing answer.
-        $posted_answers = pg_submitted_form_posted_answers($liveform, $fields, $submitted_forms_manager, $not_offered);
+        // sender never saw them, so none of them is a missing answer. An
+        // answer this save does not write counts as it is stored, whatever
+        // was posted for it.
+        $not_written = array();
+
+        foreach ($fields as $field) {
+            if ((($field['office_use_only'] != 0) && !$office_use_only_access) || !pg_submitted_form_edit_writes_field($field)) {
+                $not_written[] = $field['id'];
+            }
+        }
+
+        $posted_answers = pg_submitted_form_posted_answers($liveform, $fields, $submitted_forms_manager, array_merge($not_offered, $not_written));
         $rule_hidden = pg_submitted_form_rule_hidden($page_id, $id, $posted_answers);
 
         // What the form's visitor rules compare an edit from a record page with.
         $rule_stored = $office_use_only_access ? array() : pg_submitted_form_rule_stored($id, $fields);
 
-        // The fields staff are not asked for, id => whether nobody was ever
-        // asked: the rows fields' own check below reads them.
+        // The fields this save does not ask for, id => whether nobody was
+        // ever asked: the rows fields' own check below reads them.
         $spared_fields = array();
 
         // Loop through fields in order to validate them.
@@ -1103,7 +1146,7 @@ if (!$_POST) {
 
             $spared = isset($rule_hidden[(string) $field['id']]) || ($not_asked && $complete && $submitted_forms_manager);
 
-            if ($spared && $submitted_forms_manager) {
+            if ($spared) {
                 $spared_fields[(int) $field['id']] = $not_asked;
             }
 
@@ -1609,8 +1652,8 @@ if (!$_POST) {
                 }
                 
                 // remove edit submitted form name and value from send to query string, because we don't want to send the user to edit the submitted form
-                $send_to = str_replace('&edit_submitted_form=true', '', $send_to);
-                $send_to = str_replace('?edit_submitted_form=true', '', $send_to);
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_destination.php');
+                $send_to = pg_submitted_form_send_to_without_edit($send_to);
                 
                 header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($send_to));
                 

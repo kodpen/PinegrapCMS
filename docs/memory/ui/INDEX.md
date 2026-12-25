@@ -377,6 +377,7 @@
 - duplicate-page-layout-write.md: A page whose layout file cannot be copied (full disk, folder not writable) is not duplicated: the copy is taken back and a sentence says so; the layout editor's Save keeps the stored layout
 - duplicate-products-options.md: Duplicate Products (duplicate_products.php) copy options as a titled card of labelled form-field boxes above the list (step B11, #7552)
 - dynamic-region-shared-form.md: The dynamic region create and edit screens share includes/forms/dynamic_region_form.php: what it holds, the label fix, what stays in the screens
+- edit-contact-query-count.md: Cost of opening Edit Contact: how many queries the card runs for a bare contact and for one with many orders, forms, bookings and groups, which part asks them, what is read once
 - edit-contact-return-key.md: Return in an Edit Contact field saves through a hidden nameless first submit; before, with the address suppressed, it pressed Allow again, lifted the block and dropped the edits
 - edit-design-file-retired.md: Edit Design File (edit_design_file.php) is retired; the Design Files list, widget 7 and the code editors open the file window (view_folders.php?file=N&window=1) [decision: here]
 - edit-file-retired.md: Edit File (edit_file.php) is retired; every link to it opens the File Manager's file window at view_folders.php?file=N&window=1; what moved, what the Cleanup tool deletes, which tests went [decision: here]
@@ -587,6 +588,7 @@
 - image-editor-devices.md: Artifact Canvas device frames (ML14): the Devices chip, a photo frame whose shape names a device, M.devicePath(), tone and address, both renderers, opened SVG and the server's draw
 - image-editor-draw.md: The Artifact Canvas's Draw tool: nine kinds and the eraser's size, drawn layers as boxes with their drawing inside, line ends, corner radius, style fields, turns and flips
 - image-editor-drawing-3d-hand.md: A 3D drawing changed by hand on the Artifact Canvas: Thing, Colors, Turn, Room for words, Scene and Reset of its panel; the field change, when a draft is ordered, what a refusal does
+- image-editor-drawing-3d-loop.md: A 3D drawing that moves on the Artifact Canvas: the fold Movement, "Make the loop", a video layer over the still or a -loop file beside the canvas, what ends a loop, reduced motion on a page
 - image-editor-drawing-3d-mode.md: The Artifact Canvas Photo item's 3D mode: "Search 3D things", the groups, tiles, what a press places and how it is taken back, "Ask the assistant for a scene", the action drawing3d_things
 - image-editor-drawing-3d-words.md: Words and pictures laid on a thing of a 3D drawing: the field on, how a place is turned into the canvas, how a text is fitted into it, what a redraw does with it, its room in a translation
 - image-editor-drawing-3d.md: A 3D drawing on the Artifact Canvas: a picture layer that keeps its recipe, the draft first and the full size in its place, what drops the recipe, the panel part "3D drawing"
@@ -791,6 +793,7 @@
 - list-table-quick-edit-hunt.md: Bug hunt of list table quick edit (2026-12-18, includes/fn/list_table_edit.php, pg_list_table_edit.js): what was fixed, what read clean, what was left
 - list-table-quick-edit-key-codes.md: All Key Codes list quick edit (includes/fn/key_code_list_edit.php): the fields, the key code screen's own check and save, notes on several lines, who may change them
 - list-table-quick-edit-menus.md: All Menus list quick edit (includes/fn/menu_list_edit.php): the fields, the classes as the chips post them, the menu screen's own check and save, who may change them
+- list-table-quick-edit-notices.md: What a quick edit's save says beside the cell (notice, notice_html), and how a value applied to the selected rows gives one toast for all of them (notice_ids)
 - list-table-quick-edit-offers.md: All Offers list quick edit (offer_list_edit.php): the fields, the editor's whole-offer check and save behind each change, dates and open-ended offers, the row's chip data after a save
 - list-table-quick-edit-orders.md: All Orders list quick edit (view_orders.php): the status between complete and exported only; why every other column stays text
 - list-table-quick-edit-pages.md: Pages list quick edit (includes/fn/list_table_edit.php): which cells are fields for whom, where the choices come from, how name, folder, style, type, form fields and switches are written
@@ -1155,6 +1158,7 @@
 - product-variant-table-width.md: When do the rows of "Variants to Create" on Create Product become blocks? By the width of the card (container query), not of the window, so the open Assistant column folds them too
 - progressbar-names.md: Names of panel progress bars (role="progressbar"): the sentence goes on the bar as aria-label, the hover title is only for the mouse; which Workspace bars are named, which are not yet
 - range-value-bubble.md: Panel sliders as the Bootstrap 6 Range with a value bubble (step B9e, #2207): markup, pgUI.range.bubble(), data-pg-range, where it is used, the site Range that stays v5
+- record-import-cut-off.md: Correct existing records cut off: Continue, the same file sent again, Give Up, and how a new line is added once and whole (PR #20709)
 - record-import-engine.md: Correcting existing submitted forms and collection records from a second file (includes/fn/record_import.php): preview, write in parts, restore file, what each function takes and gives [decision: here]
 - record-import-screen.md: Import Submitted Forms, "Correct existing records": the choice, the preview, the write in parts, the result, the restore files, which request does what (includes/fn/record_import_screen.php)
 - referral-report-hunt.md: Bug hunt of the Referrals Report (2026-12-06): months, rewards, money, top referrers, time zone, access; top referrers named and linked by contact rights, one issue opened
@@ -1327,6 +1331,7 @@
 - shipping-lists-saved-notice.md: All Shipping Methods and All Shipping Arrival Dates say what was created, saved or deleted; how the sentence reaches the list, what replaces it, which neighbouring list is still silent
 - shipping-method-ease-round.md: Ease round ER5 of Create and Edit Shipping Method: what stopped "a courier with a flat price, free over an amount, not on Sundays", the cards now, what is left [decision: here]
 - shipping-method-no-zone-and-fee-help.md: Shipping methods: a method with no zone is marked No zone on the form, after a save and on the list; the fee, Skip the first item and Protected help lines (#12874)
+- shipping-method-rename-warning.md: Edit Shipping Method, Display Name: changed on a method orders already use, a line says old orders and their papers show the new name too and a new carrier gets a method of its own (#20756) [decision: decisions-made-product-383.md]
 - shipping-method-service-picker.md: The Service field of the shipping method form offers only carriers that are set up, keeps a stored service the picker does not offer, and is left out with no carrier
 - shipping-method-shared-form.md: The shipping method create and edit screens share includes/forms/shipping_method_form.php
 - shipping-zones-add-hunt.md: Bug hunt of the create screens of shipping zones, tax zones, shipping methods and ship date adjustments against their edit twins (2026-12-10): two shipping method amount faults fixed
@@ -1390,7 +1395,8 @@
 - submitted-form-page-edit-was.md: A form item view page's edit form posts "_was" values and keeps a colleague's change, hook code still writes; a pick list with several choices can be emptied (#18914, #18913)
 - submitted-form-replaced-change.md: Two people change the same field of one record: the last save wins and its author is told the field, the colleague and where the replaced text is; every door's own way (#19357) [decision: here]
 - submitted-form-reply-card.md: Edit Submitted Form's "Reply" card: who sees it, its three states, the plain text e-mail at once, the row written after the mailer took it, a refusal kept in the box [decision: decisions-made-product-123.md]
-- submitted-form-save-destination.md: Where Edit Submitted Form goes after a save when the record's address name changed (only the record's own address in send_to is renamed), and when staff are not asked for a required rows field
+- submitted-form-rows-field-hidden.md: A rows field on an edit of a submitted form: when a rule hides a required one, when its empty list is not written, and which rows a visitor's save changes
+- submitted-form-save-destination.md: Where Edit Submitted Form goes after a save: the record's changed address name, the edit form's parameter taken out; and when staff are not asked for a required rows field
 - submitted-form-shared-form.md: The submitted form create and edit screens share includes/forms/submitted_form_form.php
 - submitted-form-writes-hunt.md: Bug hunt of Add and Edit Submitted Form, Delete Selected and their write path (includes/fn/submitted_form_writes.php), 2026-12-19: what was fixed, what read clean, what was left
 - submitted-forms-answer-columns.md: Submitted Forms narrowed to one form offers its answers in the Columns menu, hidden at first: which fields, headings, how a value is shown, who sees it, the queries it costs [decision: decisions-made-product-326.md]

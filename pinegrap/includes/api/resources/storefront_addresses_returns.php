@@ -319,6 +319,7 @@ function api_storefront_returns_present($view, $rows, $titles, $reasons, $site) 
 					'name'          => isset($titles[$line['id']]) ? $titles[$line['id']] : (string)$line['name'],
 					'quantity'      => (int)$line['quantity'],
 					'returnable'    => (int)$line['returnable'],
+					'sent'          => isset($line['sent']) ? (int)$line['sent'] : null,
 					'pieces'        => $pieces
 				);
 
@@ -607,6 +608,7 @@ function api_storefront_return_options_schema() {
 				'name'          => 'string',
 				'quantity'      => 'integer',
 				'returnable'    => 'integer',
+				'sent'          => 'integer?',
 				'pieces'        => array(array('number' => 'integer', 'label' => 'string'))
 			))
 		))

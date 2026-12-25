@@ -1432,6 +1432,7 @@ if ($liveform->check_form_errors() == false) {
         'private_folder_id'        => $private_folder_id,
         'private_days'             => $private_days,
         'private_start_page_id'    => $private_start_page_id,
+        'fee_owed'                 => ($form_fee !== null),
     ), array(
         'user_id'             => $user_id,
         'contact_id'          => $contact_id,
@@ -1441,6 +1442,7 @@ if ($liveform->check_form_errors() == false) {
         'existing_user_found' => $auto_registration_existing_user_found,
         'contact_groups'      => $contact_groups,
         'address_over'        => ($form_address_outcome !== ''),
+        'own_contact'         => USER_LOGGED_IN && !$contact_for_someone_else,
     ), array(
         'sql'              => $sql_update_contact,
         'opt_in_asked'     => $contact_opt_in_asked,

@@ -1096,9 +1096,10 @@ function pg_contact_form_lead_source_field($values, $sources)
  * @param string $groups_html The contact group cells (pg_contact_form_group_cells())
  * @param array|null $sources Referral sources (pg_referral_sources()), read when null
  * @param string $store_country ISO code of the seller (pg_erp_store_country())
+ * @param string $under_addresses A card of the screen's own under Home and work
  * @return string
  */
-function pg_contact_form_detail_cards($values, $work_extra, $groups_html, $sources = null, $store_country = '')
+function pg_contact_form_detail_cards($values, $work_extra, $groups_html, $sources = null, $store_country = '', $under_addresses = '')
 {
     $sources = ($sources === null) ? pg_referral_sources() : $sources;
     // A Turkish store's card asks a VKN or TCKN; elsewhere an EU VAT id with
@@ -1162,7 +1163,7 @@ function pg_contact_form_detail_cards($values, $work_extra, $groups_html, $sourc
                                         </section>
                                     </div>
                                 </div>
-                            </div>
+                            </div>' . $under_addresses . '
                             ' . pg_contact_form_groups_card($groups_html) . '
                             <div class="card pg-card mb-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Additional Notes') . '</h2>
@@ -1318,19 +1319,22 @@ function pg_contact_form_more_card($values)
 }
 
 /**
- * The contact groups the user may put a contact in, by name.
+ * The contact groups the user may put a contact in, by name:
+ * validate_contact_group_access()'s answer for each, with the user's own
+ * groups read once for the whole list.
  *
  * @param array $user
  * @return array  Rows of id, name, email_subscription, kind
  */
 function pg_contact_form_groups($user)
 {
-    $result = mysqli_query(db::$con, "SELECT id, name, email_subscription, " . pg_contact_form_kind_column() . " FROM contact_groups ORDER BY name") or output_error('Query failed.');
+    $open = ($user['role'] < 3) ? null : array_flip(array_map('intval', (array) db_values(
+        "SELECT contact_group_id FROM users_contact_groups_xref WHERE user_id = '" . (int) $user['id'] . "'")));
 
     $contact_groups = array();
 
-    while ($row = mysqli_fetch_assoc($result)) {
-        if (validate_contact_group_access($user, $row['id']) == true) {
+    foreach ((array) db_items("SELECT id, name, email_subscription, " . pg_contact_form_kind_column() . " FROM contact_groups ORDER BY name") as $row) {
+        if (($open === null) || isset($open[(int) $row['id']])) {
             $contact_groups[] = $row;
         }
     }
@@ -1340,7 +1344,8 @@ function pg_contact_form_groups($user)
 
 /**
  * Whether a stored contact is in each group and opted in to it: opted in
- * when the group's opt-in row is missing or set.
+ * when the group's opt-in row is missing or set. Two reads, however many
+ * groups there are.
  *
  * @param int|string $contact_id
  * @param array $contact_groups Rows of pg_contact_form_groups()
@@ -1348,21 +1353,30 @@ function pg_contact_form_groups($user)
  */
 function pg_contact_form_group_states($contact_id, $contact_groups)
 {
+    if (!$contact_groups) {
+        return array();
+    }
+
+    $in = array_flip(array_map('intval', (array) db_values(
+        "SELECT contact_group_id FROM contacts_contact_groups_xref WHERE contact_id = '" . (int) $contact_id . "'")));
+    $opt_ins = array();
+
+    if (in_array(1, array_map('intval', array_column($contact_groups, 'email_subscription')), true)) {
+        foreach ((array) db_items("SELECT contact_group_id, opt_in FROM opt_in WHERE contact_id = '" . (int) $contact_id . "'") as $row) {
+            // The table has no unique key: of several rows of a group the
+            // first counts.
+            $opt_ins += array((int) $row['contact_group_id'] => ((int) $row['opt_in'] === 1));
+        }
+    }
+
     $states = array();
 
     foreach ($contact_groups as $contact_group) {
-        $result = db_q("SELECT contact_id FROM contacts_contact_groups_xref WHERE (contact_id = ?) AND (contact_group_id = ?)", array((string) $contact_id, (string) $contact_group['id'])) or output_error('Query failed.');
-        $in = (mysqli_num_rows($result) > 0);
-
-        $opt_in = true;
-
-        if ($contact_group['email_subscription'] == 1) {
-            $result = db_q("SELECT opt_in FROM opt_in WHERE (contact_id = ?) AND (contact_group_id = ?)", array((string) $contact_id, (string) $contact_group['id'])) or output_error('Query failed.');
-            $row = mysqli_fetch_assoc($result);
-            $opt_in = ((mysqli_num_rows($result) == 0) || ($row['opt_in'] == 1));
-        }
-
-        $states[$contact_group['id']] = array('in' => $in, 'opt_in' => $opt_in);
+        $id = (int) $contact_group['id'];
+        $states[$contact_group['id']] = array(
+            'in'     => isset($in[$id]),
+            'opt_in' => ((int) $contact_group['email_subscription'] !== 1) || ($opt_ins[$id] ?? true),
+        );
     }
 
     return $states;

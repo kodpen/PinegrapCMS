@@ -20,8 +20,8 @@ module: order_search, order_summary_sheet
 - The invoice and delivery note drawn in German for a German buyer; the summary at 390 px and as PDF; a statement of a past year.
 
 ## What was left?
-- A renamed product's new name on old orders: #20468. The code under an ERP line of a paper drawn anew is today's (`erp/erp-line-product-code.md`).
-- Issues: #20755 (designed order page, converted totals), #20756 (a renamed shipping method on old papers), #20757 (My Invoices stops at 50 without a word).
+- A renamed shipping method on old papers: the screen warns (`ui/shipping-method-rename-warning.md`). A renamed product's new name on old orders: #20468. The code under an ERP line of a paper drawn anew is today's (`erp/erp-line-product-code.md`).
+- Issues: #20755 (designed order page, converted totals), #20757 (My Invoices stops at 50 without a word).
 - Not walked: the Workspace mail and WhatsApp side, serial numbers and lots, the accountant's package, a real e-document service, a card service, the API.
 
 Tests: `tests/order_currency_test.php`, `tests/order_search_own_test.php`, `tests/order_view_return_kept_test.php`.

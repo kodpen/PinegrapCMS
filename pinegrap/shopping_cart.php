@@ -120,8 +120,10 @@ if (!empty($_POST['quick_add'])) {
             WHERE id = ?";
         $result = db_q($query, array((string) ($_POST['quick_add_product_id'] ?? ''))) or output_error('Query failed.');
         
-        // if quick add product was found, continue
-        if (mysqli_num_rows($result) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+
+        // if quick add product was found and the visitor may open it, continue
+        if ((mysqli_num_rows($result) > 0) && !pg_catalog_product_closed($_POST['quick_add_product_id'])) {
             $row = mysqli_fetch_assoc($result);
             
             $name = $row['name'];
@@ -293,6 +295,9 @@ foreach (array('quantity', 'donations') as $pg_post_field) {
 // The product form fields of all lines, read once.
 $pg_form_fields = pg_cart_form_fields(pg_cart_form_item_ids($order_items, 'product_id'));
 
+// The recipients whose shipping changes with a quantity.
+$pg_shipping_due = array();
+
 // loop through all order items in order
 foreach ($order_items as $order_item) {
     // assume that the new quantity is equal to the old quantity until we find out otherwise
@@ -392,10 +397,9 @@ foreach ($order_items as $order_item) {
             $ship_to_id = $row['ship_to_id'];
             $complete = $row['complete'];
                 
-            // if there is a ship to and ship to is complete, then update shipping cost for ship to
+            // if there is a ship to and ship to is complete, then its shipping cost is updated after the last line
             if ($ship_to_id && ($complete == 1)) {
-                require_once(dirname(__FILE__) . '/shipping.php');
-                update_shipping_cost_for_ship_to($ship_to_id);
+                $pg_shipping_due[] = $ship_to_id;
             }
         }
     }
@@ -769,6 +773,11 @@ foreach ($order_items as $order_item) {
             pg_cart_form_answers_store($_SESSION['ecommerce']['order_id'] ?? '', $order_item['id'], $pg_form_answers) or output_error('Query failed.');
         }
     }
+}
+
+if ($pg_shipping_due) {
+    require_once(dirname(__FILE__) . '/shipping.php');
+    pg_shipping_costs_update($pg_shipping_due);
 }
 
 // if a special offer code field existed

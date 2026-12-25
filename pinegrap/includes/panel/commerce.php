@@ -336,7 +336,8 @@ function pg_panel_delete_order($request, $action)
  * out with (erp_order_refund_amount()). The order screen's refund dialog
  * asks as its quantities change: the taxes of lines given back in part are
  * taken per group of the return, so the whole is not the sum of the lines
- * priced one by one. Read only; open to whoever the dialog is shown to.
+ * priced one by one. With them what the lines take back from the buyer
+ * (pg_order_refund_back_texts()). Read only; open to whoever the dialog is shown to.
  */
 function pg_panel_erp_refund_preview($request, $action)
 {
@@ -372,7 +373,15 @@ function pg_panel_erp_refund_preview($request, $action)
         respond(array('status' => 'error', 'message' => $refund['error']));
     }
 
-    respond(array('status' => 'success', 'data' => array('amount' => $refund['amount'], 'lines' => $refund['lines'])));
+    // What the chosen lines take back from the buyer besides the money.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_rights.php');
+    $back = pg_order_refund_back_texts((int) $request['order_id'], $source, (array) $refund['quantities']);
+
+    if ($back['refusal'] !== '') {
+        respond(array('status' => 'error', 'message' => $back['refusal']));
+    }
+
+    respond(array('status' => 'success', 'data' => array('amount' => $refund['amount'], 'lines' => $refund['lines'], 'back' => $back['texts'])));
 }
 
 function pg_panel_get_cross_sell_items($request, $action)
@@ -514,8 +523,10 @@ function pg_panel_get_product($request, $action)
     // A missing or unknown id answers in JSON before any field is read. So
     // does a product that is switched off or in the Recycle Bin (binning
     // switches it off): it is not on the site, every variant chooser lists
-    // enabled products only, and its texts, price and stock stay unread.
-    if (!$product_raw || ((int) ($product_raw['enabled'] ?? 0) !== 1)) {
+    // enabled products only, and its texts, price and stock stay unread. So is
+    // one that only pages closed to the visitor list.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+    if (!$product_raw || ((int) ($product_raw['enabled'] ?? 0) !== 1) || pg_catalog_product_closed($product_id)) {
         echo encode_json(array('status' => 'error', 'message' => lang('Product not found.')));
         exit();
     }

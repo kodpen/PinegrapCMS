@@ -9,6 +9,7 @@ description: Who may edit or delete a submitted form from a site's form item vie
 - A page with submitter security edits only a record it shows the person (`pg_submitted_form_item_view_sees_record()`, the rule the page itself asks): before, a member could edit or delete any record of such a page set editable by registered users.
 - Then any signed-in user when the page is set editable by registered users; otherwise the submitter of an incomplete record, the submitter when the page lets submitters edit, and the record's form editor.
 - Whoever edits a record on the site's page is not asked about its sender when they change the address; staff are, on Edit Submitted Form ([[record-address-change-sender]]).
+- While the form is switched off a page's edit rights change no sent answer ('closed'), a Form Editor goes on: `form-item-view-closed-form.md`.
 - Delete follows the same gate; a form editor still edits but never deletes.
 - After a delete they go to the list the address names (`send_to`, a classic list's links carry it), else to a page listing the form's records on this item page that they may open, their own list first (`pg_submitted_form_deleted_list_page()`), else to the home page; never to the panel.
 

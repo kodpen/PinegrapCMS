@@ -104,6 +104,7 @@
 - catalog-detail-open-blocks.md: Catalog detail closed blocks opened (CB6a1, #9849): the Breadcrumb node drawn as its crumbs part and converted into it, the product carousel and the Checkout Options rows drawn true on the canvas
 - catalog-detail-variant-price-blocks.md: Catalog detail closed blocks a variant switch redraws (CB6a2): the price block and the Variant Attribute node drawn on the canvas as the site prints them, settings only, why neither is a tree
 - catalog-filter-group-cards.md: Which group cards a Catalog List keeps while the price, stock or attribute filter is on: only a group with a matching product in its tree; the card's range and count, search and filter together
+- catalog-filter-into-groups.md: The filter a visitor chose in a Catalog List (price, stock, attributes, sort) goes along in its links to groups; what stays behind, the stock box, the chip of an attribute the group lacks
 - catalog-item-checkout-options-tab.md: The product page starter's Checkout Options tab (catalog_item_view) is bound to the store's switched-on payment methods, with real fees, or not drawn (#4556); saved trees untouched
 - catalog-listing-open-blocks.md: Catalog listing blocks opened (CB6b): the category tree and the filters offcanvas drawn on the canvas from twins of pure PHP builders, settings only
 - catalog-listing-subtree-sort.md: Catalog listing widget's catalog-order sort while a search or filter spans the group subtree: the product's lowest sort order, not an arbitrary group row.
@@ -149,7 +150,7 @@
 - collection-rows-outside.md: Collection "Rows" field outside its editor: the API read (codes, rows, kind), the check of an API or Workspace write, the import leaving the column out
 - collection-rows-site-form.md: The rows editor on a designed site form: Bootstrap 5.3.8 look, the list checked before the record is written and written after it, the 256 KB bound
 - collection-rows-writer.md: Collection "Rows" field kind: rows as child collection records, codes in order on the parent, the spec, the writer and its order of writes, the 100-row limit
-- collection-rows.md: Start file of the collection "Record rows" field (Kind "Rows"): rows of a record as child records, decisions, file map, R1 to R19 with PRs, open items [decision: here]
+- collection-rows.md: Start file of the collection "Record rows" field (Kind "Rows"): rows of a record as child records, decisions, file map, R1 to R19 with PRs, open items [decision: decisions-made-product-377.md]
 - collection-switch.md: Where a form's "Use as a collection" switch is drawn (Custom Form, Form List View and Form Item View widgets, System Region, legacy page), who may turn it, the convert fix
 - collection-template-refs.md: A template's reference into another tab's form (_cf.ref tab:<key>): Publish, forms target first, sample references by label, blog categories, export (C6b1, C6b2)
 - collection-with-pages-folder.md: Where "New collection with pages" (DO23) puts what it makes: the collection's page in its collections' private folder ("Content collections"), the two pages as drafts, the upload folder [decision: here]
@@ -249,6 +250,7 @@
 - custom-form-contact-width.md: A custom form answer connected to a contact field is refused when it is longer than the contacts column: where the width is read, the box's maxlength, which answers are not held to it
 - custom-form-email-and-confirmation-fallbacks.md: Custom form submit fallbacks (empty plain text body -> field list without hidden fields for the submitter; missing or binned next page -> message) and what the legacy page screen refuses (#1209).
 - custom-form-fee-ended.md: A form fee that went back (refunded or cancelled order): what Edit Submitted Form, the Paid field of the form views and the submissions API (paid, fee_ended) say; part refund, restore
+- custom-form-fee-gives.md: What a form with a fee gives (membership, group, folder, key code, volunteer application), it gives when the payment is recorded: where it waits, to whom and how it is given once [decision: here]
 - custom-form-fee-record-deleted.md: Deleting a submitted form whose fee order is unpaid: the order goes with it, what stays, the question and its e-mail switch, what each door does, a payment that comes for a deleted record [decision: here]
 - custom-form-field-name-fold.md: The designer's Field name box refuses a name another field of the form has as the database compares it (no case, no diacritics), through _cfNameFold() (#11453)
 - custom-form-field-rules.md: Visitor rules of a designed form field (form_fields.rules, step 11.0.135, PR #3737): "Not before today" and "Required when", where they are written and checked, the staff exemption, Cafe and Clinic. [decision: decisions-made-product-9.md]
@@ -411,6 +413,7 @@
 - design-template-coworking-pages.md: Coworking template's pages: home, plans and amenities on the palette blocks, the plans and guest tickets listed from the shop, the map on Getting Here, builders, motion, tests
 - design-template-coworking-theme.md: Coworking template 2.1.1: its fonts only under its own look (modern-sharp) and with no look, no pill buttons or badges; what keeps a fixed colour and why
 - design-template-coworking.md: Coworking template (pinegrap-coworking): spaces and events as collections, tour, office and event requests, meeting rooms booked online, memberships in the shop, pcw- look, tests.
+- design-template-dark-screenshot.md: Menu links and the search icon black on a dark header in a screenshot: taken inside Bootstrap's 0.15 s colour transition, not a fault of the template
 - design-template-day.md: The shipped templates and their tests count sample dates from one moment per request (pg_design_template_now(), pg_design_template_today()), so a run across midnight agrees with itself
 - design-template-dealership-booking-map.md: Car Dealership 2.1.0 (TR17, #13468): test drives and service visits booked at a free time on book_online, the Map of places over Showroom Places, features, sample services
 - design-template-dealership-pages.md: Car Dealership 2.2.0 (dealership-2, #13939): stock lists, vehicle, service and finance pages on the Dealership and general blocks with motion; theme check; test
@@ -585,6 +588,7 @@
 - design-template-restaurant-pages.md: Restaurant template 2.0.0: home, tasting menus, chef's table and reservation on the Restaurant blocks, motion on the menu, events, wine and private dining; builders, limits, test
 - design-template-restaurant-theme.md: Restaurant template 2.0.2: fonts only under its own look (elegant), no pill buttons or badges, diet tags on the palette, aligned wine prices, footer hours, card edges
 - design-template-restaurant.md: Restaurant template (pinegrap-restaurant): menu and events as collections, reservation requests, chef's table, private dining enquiries, gift cards and vouchers in the shop, the map, prt- look, tests.
+- design-template-return-words.md: The design templates name no fixed number of return days: what their texts say instead, which numbers stay, the test that reads every template [decision: decisions-made-product-374.md]
 - design-template-salon-pages.md: Beauty Salon template 1.4.0 (salon-2): the home on the In Today Hero and Treatment Timeline, aftercare on the services page, motion on the signature pages, what stayed, the theme check, the test
 - design-template-salon-shop-map.md: Salon template 1.3.0 (TR1): gift cards sold with the shop on the services page, the Map of places block over the Salon Places list on the contact page, its features, why the walk-in queue is left out
 - design-template-salon-theme.md: Beauty Salon template 1.3.1, 1.4.0 and 1.4.2 (fonts under its own look only, no pill buttons or badges): what follows the palette and the look, fixed colours, what was opened
@@ -796,6 +800,7 @@
 - designer-blocks-store.md: Online Store block family (store-, own group): campaign hero with two offers, shop the look with numbered pins, bought together set; blocks placed instead; test
 - designer-blocks-theatre.md: The Theatre block family (theatre- prefix): curtain up with tonight's running order, season playbill, seat plan in price bands, cast and creatives; blocks placed instead; tests
 - designer-blocks-travel.md: The Travel block family (travel- prefix, own palette group): day-by-day itinerary, destination guide; general blocks placed instead; rules, test
+- designer-blocks-turkish-prices.md: Prices of the ready blocks in Turkish: the marketplace basket and spotlight in lira, sums that must add up, which price keys several blocks share
 - designer-blocks-veterinary.md: The Veterinary block family (veterinary- prefix): pet picker hero, pet health passport, pet age chart with life stages; general blocks placed instead; rules, test
 - designer-blocks-wedding.md: The Wedding block family (wedding- prefix, its own palette group): invitation hero, real wedding story, planning checklist; the general blocks a wedding site places instead; rules and test
 - designer-blocks-zoo.md: The Zoo block family (zoo- prefix, its own palette group): the four blocks, what each draws, the blocks reused instead, its pg-zoo-* rules, motion and test
@@ -1228,6 +1233,7 @@
 - form-mail-absolute-dates.md: Which date an e-mail prints for ^^field^^%%relative%%: the absolute date and time in the site's zone; only a page being drawn prints "2 minutes ago"
 - form-new-fields-drawing.md: Drawing of the six new form fields in words, boards N1 to N6: star rating, scale, table question, ranking, picture choice and the "Other" option, with what each stores [decision: decisions-made-product-161.md]
 - form-one-answer.md: A form that takes one answer of each member keeps that promise when two devices post at once and when a saved form is sent later; what refuses a draft (#20724)
+- form-option-renamed-lists.md: A designed list, record page and feed after a choice is renamed: address and fixed filters, order, search, conditions, files, what is left [decision: decisions-made-product-374.md]
 - form-option-renamed.md: An option of a form field given another value keeps its earlier answers (rules.earlier): the writers, a rename told from a new option, a swap, the readers, what the save says
 - form-payment-step-hunt.md: Bug hunt of a form's payment step (2026-12-18): designer fee bounds, fee order billing address, held mail confirmation link; what read clean, what was left
 - form-payments-hunt.md: Bug hunt of a designed form's fee (includes/fn/form_payments.php, 2026-12-06): the over-large typed amount fixed, what was read clean, what was left
@@ -1659,6 +1665,7 @@
 - site-search-hunt.md: Bug hunt of the site's own search for visitors (2026-12-11): promoted and section results listed twice, the legacy page's untranslated prompt; what read clean and what was left
 - site-search-index-text.md: What text the site search index stores for a drawn page: main content only, no cookie window, shared header/menu/footer or link addresses (#4096)
 - site-search-query-and-freshness.md: Site search: the query text in MATCH, the binned and archived page filter (advanced and simple), record and file labels, the index made due after a template install (#3550, #3551, #3552)
+- site-search-record-rows.md: Site search finds a record by the Record rows its page shows (#20706): what the entry holds, what is left out, when a changed or deleted row renews it, other languages, cost [decision: here]
 - site-search-skipped-pages.md: Visual-editor pages site search never lists as items (bare product, record, error, checkout and order pages): pg_search_index_skipped_widget_types() (#9053)
 - site-search-translated.md: What the site search reads on a page served in another language (pages, products and groups, form records, a list's own search box), the words and ı/i, the order, the fences, and what it leaves out [decision: decisions-made-product-50.md]
 - site-search-turkish-i.md: Advanced site search finds "kahvaltı" for KAHVALTI and kahvalti: each word with i, I, ı or İ is searched in its i/ı readings (#4352); the simple LIKE search in the source language does not fold yet [decision: decisions-made-product-10.md]
@@ -1740,6 +1747,7 @@
 - tree-search-find-replace.md: Find & Replace over designer trees: the Designer Pages, Visual Designs and Shared Components scopes, how each writer saves a tree, pages held in the designer
 - tree-search-text-pieces.md: How Find & Replace and site search read one designer text in pieces: inline words and worded attributes, entities as shown, a sentence around its places (PR #16221)
 - tree-search.md: Site search (simple mode) and Find & Replace read designer page trees and shared component trees: which texts, how a replace writes a tree, what is left out
+- turning-object.md: The "Turning object" palette component (TH12): one picture with all views of a thing, turned by mouse, finger or keys; its file name rule, markup, script, picker kind, odd cases
 - typed-submission-fee.md: A submission staff type in on Add Submitted Form for a form with a fee: its fee order is written unpaid as an offline payment, what waits until the payment is recorded, which other ways in write none
 - unread-segment-404.md: A path segment after the page name that no widget reads (/about/xyz) answers 404 into the 404 log; which widgets mark it read and where the check runs (#4826)
 - url-to-absolute-hunt.md: Bug hunt of url_to_absolute.php (third-party RFC 3986 resolver) and its callers: what was read, the six faults fixed, what was changed in the library, what was left

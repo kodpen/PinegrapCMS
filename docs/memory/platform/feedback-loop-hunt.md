@@ -13,7 +13,6 @@ description: Bug hunt of the satisfaction survey loop (sends, answer page, follo
 
 ## What was left open?
 - #15007: the "Don't ask me again" link expires with the answer link after 30 days (`pg_feedback_token_check()`); how long it should hold needs a decision.
-- A fully refunded order keeps its status, so the record verdict still says send; only the queued row is cancelled (`pg_return_refund()`). A reminder after a full refund still goes.
 
 ## What read clean?
 - `feedback.php`: headers, form token on every post, GET writes nothing, the score-only write never overwrites, the stop page's POST.

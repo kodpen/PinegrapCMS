@@ -18,16 +18,13 @@ module: order_proofs_buyer, order_proofs_mail
 - Only a file with `files.attachment = 1` is asked about: every sender of a proof must write that mark (`pg_pfu_copy_file()` and `pg_pfu_place()` do).
 
 ## Which mails are there, and who calls them?
-- `pg_order_proof_mail_sent($proof_id)`: whoever called `pg_order_proof_send()`. `pg_order_proof_mail_approved($proof_id)`: whoever called `pg_order_proof_answer()` as staff. Both false when no mail went (no address, no way to the page): tell the person.
+- `pg_order_proof_mail_sent($proof_id)`: whoever called `pg_order_proof_send()`. `pg_order_proof_mail_approved($proof_id)`: whoever called `pg_order_proof_answer()` as staff. Both false when no mail went; `pg_order_proof_mail_problem($proof_id)` says why (`address`, `page`, `closed`): tell the person.
+- `pg_order_proof_mail_reminder($proof_id)`: the general job alone, which counts it first ([[order-line-proofs-reminder]]).
 - `pg_order_proof_mail_answer($proof_id)`: the page itself, to the addresses the receipt is copied to (Commerce e-mail address, the product's receipt BCC), in the staff's language.
 - The buyer's go to `pg_order_mail_address()` in the order's language; the link carries it.
 - A site without a key of its own mails the unsigned address, which asks for the order's account; without one no mail goes.
 
 ## What does the order's page show?
-- The classic order view has the block "Proofs" before "Returns", for the order's account alone. `pg_order_proof_buyer_rows()` gives the rows; a second reader takes the same ones.
+- The classic order view has the block "Proofs" before "Returns", for the order's account alone. `pg_order_proof_buyer_rows()` gives the rows; the designed order view reads the same ones ([[order-line-proofs-widget]]).
 
-## What is still open?
-- The order view widget: a list `order.proofs` with its card as a default part (PHP and the editor's twin).
-- The reminder of the general job and the card "Proofs" on Site Settings › Commerce (3 days, 2 reminders; a saved 0 is off, a blank box is refused). Ask `waits` of `pg_order_proofs_of_orders()`, and count a reminder with a conditional UPDATE before its mail goes, so two runs send one.
-
-Related: docs/memory/commerce/order-line-proofs-model.md, docs/memory/platform/file-copy-chat-attachments.md
+Related: docs/memory/commerce/order-line-proofs-reminder.md, docs/memory/commerce/order-line-proofs-widget.md, docs/memory/commerce/order-line-proofs-model.md, docs/memory/platform/file-copy-chat-attachments.md

@@ -223,8 +223,13 @@ function ws_talk_design_card($design, $name, $doc, $version, $base, $site)
     return array(
         'file_id' => $file_id,
         'name'    => pg_row_own_name((string) $name, $file_id),
-        // The version in the address: an edit draws the picture anew.
-        'url'     => $site . (function_exists('encode_url_path') ? encode_url_path((string) $name) : rawurlencode((string) $name)) . '?v=' . (int) $version,
+        // The version in the address, and whether its picture is still to be
+        // drawn: an edit, and the picture that comes in, are asked for anew.
+        'url'     => ws_canvas_picture_url($site . (function_exists('encode_url_path') ? encode_url_path((string) $name) : rawurlencode((string) $name)), array(
+            'version_no' => (int) $version,
+            'pending'    => ((string) ($doc['picture'] ?? '') === 'pending'),
+            'server'     => ((string) ($doc['picture'] ?? '') === 'server'),
+        )),
         'size'    => ($scenes > 1) ? $size . ' · ' . lang(array('string' => '{var:1} pages', 'vars' => array($scenes))) : $size,
         'scenes'  => $scenes,
         'pending' => ((string) ($doc['picture'] ?? '') === 'pending'),
@@ -280,6 +285,40 @@ function ws_talk_design_cards($files)
 
             if ($card) {
                 $out[(int) $answer_id][] = $card;
+            }
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The live pages of the answers whose work files ws_talk_extras() has read,
+ * each as the frame that runs it (live_page.php): only one the reader still
+ * reads the message of.
+ *
+ * @param array $viewer ws_viewer()
+ * @param array $files  answer id => ws_talk_work_file()
+ * @return array answer id => card[]: file_id, name, frame, sandbox
+ */
+function ws_talk_page_cards($viewer, $files)
+{
+    $out = array();
+
+    foreach ((array) $files as $answer_id => $file) {
+        foreach ((array) ($file['pages'] ?? array()) as $page) {
+            $message = ws_message((int) ($page['message_id'] ?? 0));
+            $name = $message ? (string) db_value("SELECT name FROM files WHERE id = '" . (int) $message['file_id'] . "'") : '';
+
+            if (($name === '') || ((int) $message['deleted_at'] > 0) || !ws_can_read_channel($viewer, ws_channel((int) $message['channel_id']))) {
+                continue;
+            }
+
+            $card = ws_page_card((int) $message['id'], (int) $message['file_id'], false);
+
+            if ($card) {
+                $out[(int) $answer_id][] = array('file_id' => (int) $message['file_id'], 'name' => pg_row_own_name($name, (int) $message['file_id']))
+                    + array_intersect_key($card, array('frame' => 1, 'sandbox' => 1));
             }
         }
     }

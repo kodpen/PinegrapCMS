@@ -30,7 +30,7 @@ module: tax_exemption, tax_exemption_box
 - `tax_exempt` true without such a certificate is 422 on that field while the setting is on.
 
 ## What about a renewal?
-- It follows its own line: one that was taxed in a partly exempt order renews with tax (`pg_tax_exempt_line_order()`). An exempt line still renews exempt after the last day until the plan's step TE5.
+- It follows its own line: one that was taxed in a partly exempt order renews with tax (`pg_tax_exempt_line_order()`). An exempt line renews exempt while the certificate holds (`subscriptions-renewal-certificate.md`).
 
 Tests: `tests/tax_exemption_checkout_test.php`, `tests/tax_exemption_test.php`, `tests/counter_sale_tax_exempt_test.php`.
 

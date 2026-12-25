@@ -1136,6 +1136,10 @@ function pg_return_check_lines($requested, $lines)
 
         $returnable = isset($lines[$id]['returnable']) ? (int) $lines[$id]['returnable'] : 0;
 
+        if (($count > $returnable) && !empty($lines[$id]['limited'])) {
+            return $refuse(pg_return_sent_refusal($lines[$id]));
+        }
+
         if ($count > $returnable) {
             return $refuse(lang(array(
                 'string' => '{var:1}: at most {var:2} can be returned.',
@@ -1364,12 +1368,18 @@ function pg_return_counter_goods($product, $shipping_on)
  * @return array order item id => id, ship_to_id (0 without a delivery),
  *               product_id, name, code,
  *               quantity, price, shipped_quantity, held, gift_card,
- *               returnable (0 on a gift card line), and its pieces
+ *               returnable (0 on a gift card line; without $staff at most
+ *               what was sent), sent, refunded, limited
+ *               (pg_return_sent_lines()), and its pieces
  *               (pg_return_pieces_lines())
  */
 function pg_return_order_lines($order_id, $ship_to_id = 0, $staff = false)
 {
     $order_id = (int) $order_id;
+
+    if ($staff) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+    }
     $ship_to_id = (int) $ship_to_id;
 
     $rows = db_items(
@@ -1434,7 +1444,9 @@ function pg_return_order_lines($order_id, $ship_to_id = 0, $staff = false)
         );
     }
 
-    return pg_return_pieces_lines($lines);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_sent.php');
+
+    return pg_return_pieces_lines(pg_return_sent_lines($order_id, $lines, $staff));
 }
 
 /**
@@ -1496,6 +1508,7 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
         $sale = db_item("SELECT type, order_date FROM orders WHERE id = '" . $order_id . "'");
 
         if ($sale && ((string) $sale['type'] !== 'local')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
             return pg_return_undelivered_state();
         }
 
@@ -1819,6 +1832,8 @@ function pg_return_find_repeat($order_id, $ship_to_id, $source, $user_id, $reaso
  */
 function pg_return_create_check($order_id, $ship_to_id, $quantities, $reason, $note, $options = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+
     $order_id = (int) $order_id;
     $ship_to_id = (int) $ship_to_id;
     $now = isset($options['time']) ? (int) $options['time'] : time();
@@ -1983,6 +1998,8 @@ function pg_return_create_check($order_id, $ship_to_id, $quantities, $reason, $n
  */
 function pg_return_create($order_id, $ship_to_id, $quantities, $reason, $note, $options = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+
     $refuse = function ($error, $code, $field = '') {
         return array('ok' => false, 'error' => $error, 'id' => 0, 'repeat' => false, 'field' => $field, 'code' => $code);
     };
@@ -2504,7 +2521,8 @@ function pg_return_label_url($order_id, $return_id)
  * @param string   $today       Y-m-d, or '' for today
  * @return array enabled, deliveries (ship_to_id, label, deadline, shipping
  *               (who pays for sending the goods back, a sentence), lines of
- *               id, name, quantity, returnable and its pieces), returns
+ *               id, name, quantity, returnable, sent, held, refunded and its
+ *               pieces), returns
  *               (pg_return_present()), can_request, has_returns; a line's
  *               gift_card says it is never returnable
  */
@@ -2528,8 +2546,10 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
     $labelled = pg_shipment_label_labelled_returns($order_id);
     $order = (array) db_item("SELECT * FROM orders WHERE id = '" . $order_id . "'");
     $order_open = pg_return_refund_order_open((string) ($order['status'] ?? ''));
+    $payment = null;
 
     foreach (pg_returns_of_order($order_id) as $return) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
         $return['items'] = pg_return_tickets_lines(pg_return_pieces_lines($return['items']), 0, false);
 
         // "Money refunded" would be told to someone who never paid.
@@ -2564,6 +2584,17 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
         // refund of the return falls due.
         if (!$order_open) {
             $shown['refund_deadline'] = '';
+        }
+
+        // Nor does one while no payment is recorded: nothing is said in its
+        // place, since only the shop can tell whether the money came.
+        if ($shown['refund_deadline'] !== '') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_payment.php');
+            $payment = $payment ?? (pg_return_order_payments(array($order_id))[$order_id]['payment'] ?? '');
+
+            if (pg_return_payment_unrecorded($return, $payment)) {
+                $shown['refund_deadline'] = '';
+            }
         }
 
         if (!$shown['without_goods'] && pg_shipment_label_customer_offered($shown['status'], in_array($shown['id'], $labelled, true))) {
@@ -2608,7 +2639,7 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
         }
 
         foreach ($lines as $at => $line) {
-            $shown[$at] += array_intersect_key($line, array('forms' => 0, 'texts' => 0, 'pieces_held' => 0));
+            $shown[$at] += array_intersect_key($line, array('forms' => 0, 'texts' => 0, 'pieces_held' => 0, 'sent' => 0, 'held' => 0, 'refunded' => 0));
         }
 
         if ($left > 0) {
@@ -2683,6 +2714,8 @@ function pg_return_form_html($deliveries, $form)
         return '';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_sent.php');
+
     $several = (count($deliveries) > 1);
     $sent = (isset($form['sent']) && is_array($form['sent'])) ? $form['sent'] : array();
     $sent_id = isset($sent['ship_to_id']) ? (int) $sent['ship_to_id'] : 0;
@@ -2711,14 +2744,11 @@ function pg_return_form_html($deliveries, $form)
                 $cell = '<input type="text" inputmode="numeric" autocomplete="off" class="form-control form-control-sm text-end' . ($box['invalid'] ? ' is-invalid' : '') . '" id="pg-ov-return-qty-' . $id . '"'
                     . ' name="qty[' . $id . ']" value="' . h($box['value']) . '"' . ($box['invalid'] ? ' aria-invalid="true"' . (!empty($form['classic']) ? ' style="border: red 1px solid"' : '') : '')
                     . ' aria-label="' . h(lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string) $line['name'])))) . '">';
-            } elseif (!empty($line['gift_card'])) {
-                // Never returnable (pg_return_returnable()), not in a return.
-                $cell = '<span class="small text-muted">' . h(lang('Gift cards cannot be returned')) . '</span>';
             } else {
-                $cell = '<span class="small text-muted">' . h(lang('Already in a return')) . '</span>';
+                $cell = '<span class="small text-muted">' . h(pg_return_none_text($line)) . '</span>';
             }
 
-            $rows .= '<tr><td>' . h((string) $line['name']) . pg_return_pieces_form_html($line, $mine ? ($sent['pieces'][$id] ?? array()) : array()) . '</td>'
+            $rows .= '<tr><td>' . h((string) $line['name']) . pg_return_sent_html($line, 'small text-muted') . pg_return_pieces_form_html($line, $mine ? ($sent['pieces'][$id] ?? array()) : array()) . '</td>'
                 . '<td class="text-end">' . (int) $line['quantity'] . '</td>'
                 . '<td class="text-end">' . $cell . '</td></tr>';
         }
@@ -3308,6 +3338,8 @@ function pg_return_send_request_mail($return_id)
  */
 function pg_return_mail_context($return_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+
     $return = pg_return_load($return_id);
 
     if (!$return) {
@@ -3374,7 +3406,8 @@ function pg_return_mail_lines(array $lines)
  * is built by pg_notification_display().
  *
  * @param int    $return_id
- * @param string $event requested, shipped, refund_due or refund_overdue
+ * @param string $event requested, shipped, refund_due, refund_overdue or
+ *                      refund_unrecorded (either date, no payment recorded)
  * @return int|false the notification id
  */
 function pg_return_notify_staff($return_id, $event)
@@ -3395,7 +3428,7 @@ function pg_return_notify_staff($return_id, $event)
         'title'       => ((string) $row['order_number'] !== '') ? (string) $row['order_number'] : (string) (int) $row['order_id'],
         'order_id'    => (int) $row['order_id'],
         'form_id'     => (int) $row['id'],
-        'order_total' => in_array($event, array('shipped', 'refund_due', 'refund_overdue'), true) ? $event : 'requested',
+        'order_total' => in_array($event, array('shipped', 'refund_due', 'refund_overdue', 'refund_unrecorded'), true) ? $event : 'requested',
     ));
 }
 
@@ -3552,7 +3585,7 @@ function pg_returns_panel_rows($statuses, $limit = PG_RETURN_PANEL_LIMIT)
 
     foreach ($rows as $index => $row) {
         $rows[$index]['customer'] = pg_return_customer_name($row);
-        $rows[$index]['email'] = (string) $row['billing_email_address'];
+        $rows[$index]['email'] = pg_privacy_shown_address($row['billing_email_address'], 'words');
         $rows[$index]['items'] = isset($items[(int) $row['id']]) ? $items[(int) $row['id']] : array();
     }
 
@@ -4694,6 +4727,8 @@ function pg_returns_panel_card_html($rows, $add_url = '')
  */
 function pg_returns_panel_card($order_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+
     $order_id = (int) $order_id;
     $add_url = '';
 
@@ -4792,6 +4827,8 @@ function pg_return_kept_hint($returns)
  */
 function pg_return_staff_deliveries($lines, $states, $today)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+
     $deliveries = array();
 
     foreach ((array) $lines as $line) {
@@ -6479,12 +6516,9 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         pg_booking_deposit_order_refunded($return['order_id']);
     }
 
-    // And the folder access those lines granted.
-    pg_order_folder_access_lines_refunded($return['order_id'], $returned_quantities);
-
-    // And the membership days they sold.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_membership_back.php');
-    pg_order_membership_take_back($return['order_id'], $returned_quantities);
+    // And the folder access and the membership days those lines gave.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_rights.php');
+    pg_order_refund_rights_back($return['order_id'], $returned_quantities, array('id' => (int) $return['id'], 'amount' => (int) $amount));
 
     // The returned units' event tickets become void and their places come
     // back; a return reopened later does not give them back.
@@ -6910,7 +6944,8 @@ function pg_return_reminder_stamp_column($stage)
 /**
  * Rings the staff's bell for each return whose refund is due within
  * PG_RETURN_REMIND_DAYS days, and again once it is overdue: once per return
- * and stage. The stage is stamped on the return itself (step 11.0.25) before
+ * and stage. While the order's payment is not recorded the bell asks for that
+ * to be checked instead. The stage is stamped on the return itself (step 11.0.25) before
  * the bell rings, and only the run whose UPDATE claimed the row rings it: a
  * notification row that staff delete from the bell ("Delete all") is gone
  * for everyone and cannot be the memory of what was already said. A bell
@@ -6957,7 +6992,11 @@ function pg_return_remind_refunds($today = '')
             continue;
         }
 
-        if (pg_return_notify_staff($row['id'], 'refund_' . $stage)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_payment.php');
+        $order_id = (int) $row['order_id'];
+        $unrecorded = pg_return_payment_unrecorded($row, pg_return_order_payments(array($order_id))[$order_id]['payment'] ?? '');
+
+        if (pg_return_notify_staff($row['id'], $unrecorded ? 'refund_unrecorded' : 'refund_' . $stage)) {
             $result[$stage]++;
         } else {
             db("UPDATE order_returns SET " . $column . " = 0 WHERE id = '" . (int) $row['id'] . "'");

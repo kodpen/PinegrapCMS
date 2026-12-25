@@ -2050,9 +2050,9 @@ function pg_cron_inactive_jobs()
  * ended cards are still closed), 'access_ending_notice' (the mails before
  * bought access ends, pg_access_ending_mails_run()), 'stock_notify'
  * (back-in-stock notices and the event waiting list,
- * includes/fn/stock_notify.php) and
- * 'volunteer_calls' (shift calls and day-before reminders,
- * pg_volunteer_job_run()).
+ * includes/fn/stock_notify.php), 'volunteer_calls' (shift calls and
+ * day-before reminders, pg_volunteer_job_run()) and 'order_proof_reminder'
+ * (proofs their buyer has not answered, pg_order_proof_reminders_run()).
  *
  * The abandoned-cart e-mails are e-mail campaigns, sent by
  * email_campaign_job. Housekeeping, backups, syncs, order import, İYS,
@@ -2074,6 +2074,7 @@ function pg_cron_maintenance_waiting()
         'access_ending_notice',
         'stock_notify',
         'volunteer_calls',
+        'order_proof_reminder',
     );
 }
 
@@ -2094,7 +2095,8 @@ function pg_cron_waits_in_maintenance($name, $maintenance)
 /**
  * Whether a pass waits because the shop is switched off: the back-in-stock
  * notices, the expiring store credit mails and those before bought access
- * ends call a customer to a product or a checkout that is not there. Passed
+ * ends call a customer to a product or a checkout that is not there, and a
+ * reminder of a proof to a page the shop's switch closes. Passed
  * over as in maintenance, so the first run with the shop on again sends what
  * is still true. Pure.
  *
@@ -2104,7 +2106,7 @@ function pg_cron_waits_in_maintenance($name, $maintenance)
  */
 function pg_cron_waits_for_shop($name, $shop_on)
 {
-    return !$shop_on && in_array((string) $name, array('stock_notify', 'store_credit_notice', 'access_ending_notice'), true);
+    return !$shop_on && in_array((string) $name, array('stock_notify', 'store_credit_notice', 'access_ending_notice', 'order_proof_reminder'), true);
 }
 
 /**

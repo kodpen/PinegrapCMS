@@ -242,7 +242,8 @@ function ws_assist_card_tile($type, $question = false)
  * @param array[] $items   ws_assist_items, in their order
  * @param array[] $changes ws_ai_changes of the job (id, record_type, record_id, status, error)
  * @param array   $entries change id => ws_changes_map() entry for this reader
- * @param array   $reader  sees (record type => bool), may_stop, run_url, actor (name),
+ * @param array   $reader  sees (record type => bool), closed (record type => ids
+ *                         not theirs to open), may_stop, run_url, actor (name),
  *                         stopped_by (name)
  * @param int     $now
  * @return array
@@ -286,7 +287,9 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
     foreach ($items as $item) {
         $status = (string) $item['status'];
         $type = (string) $item['record_type'];
-        $title = !empty($sees[$type]) ? (string) $item['title'] : lang('A record');
+        // A record of a kind the reader sees, and one they could open.
+        $seen = !empty($sees[$type]) && !in_array((int) $item['record_id'], (array) ($reader['closed'][$type] ?? array()), true);
+        $title = $seen ? (string) $item['title'] : lang('A record');
         $done += in_array($status, array('queued', 'running'), true) ? 0 : 1;
 
         if ($status === 'running') {
@@ -301,7 +304,7 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
 
         // A question answered on the card (assist_answers.php): "Answer:
         // <choice>" and what came of it.
-        $answer = !empty($sees[$type]) ? (string) ($item['answer'] ?? '') : '';
+        $answer = $seen ? (string) ($item['answer'] ?? '') : '';
         $said = ($answer !== '') ? lang(array('string' => 'Answer: {var:1}', 'vars' => $answer)) : '';
 
         if (($said !== '') && empty($by_record[$type . ':' . (int) $item['record_id']]) && ($status !== 'question')) {
@@ -329,7 +332,7 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
                 $entry['edited'] = true;
             }
 
-            $row = ws_assist_card_change_row($state, $title, $type, $change, $entry, !empty($sees[$type]));
+            $row = ws_assist_card_change_row($state, $title, $type, $change, $entry, $seen);
 
             // "Winter care · EN, DE", "Translation written".
             if (isset(ws_assist_tr_kinds()[(string) $change['record_type']])) {
@@ -339,6 +342,10 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
                     $row['line'] = lang('Translation written') . (($approved !== '') ? ' · ' . $approved : '');
                 }
             }
+
+            // What is said beside the row of a record the reader could not
+            // open stays off it (assist_second.php, assist_record_new.php).
+            $row['closed'] = !$seen;
 
             if ($said !== '') {
                 $row['tile'] = ws_assist_card_tile($type, true);
@@ -363,8 +370,8 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
                 // box's deciders (assist_answers.php).
                 'may_answer' => !empty($reader['answers'][(int) ($item['id'] ?? 0)]),
                 'title'      => $title,
-                'text'    => !empty($sees[$type]) ? (string) ($question['text'] ?? '') : '',
-                'choices' => !empty($sees[$type]) ? array_values((array) ($question['choices'] ?? array())) : array(),
+                'text'    => $seen ? (string) ($question['text'] ?? '') : '',
+                'choices' => $seen ? array_values((array) ($question['choices'] ?? array())) : array(),
             );
             continue;
         }
@@ -372,7 +379,7 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         $card['rows'][] = array(
             'kind'   => 'item',
             'title'  => $title,
-            'line'   => !empty($sees[$type]) ? (($status === 'question') ? (string) ($question['text'] ?? '') : (string) ($item['note'] ?? '')) : '',
+            'line'   => $seen ? (($status === 'question') ? (string) ($question['text'] ?? '') : (string) ($item['note'] ?? '')) : '',
             'tile'   => ws_assist_card_tile($type, $status === 'question'),
             'pill'   => ($status === 'question') ? array('label' => lang('Question'), 'tone' => 'violet')
                 : (($status === 'failed') ? array('label' => lang('Failed'), 'tone' => 'rose') : array('label' => ws_assist_state_label($status), 'tone' => 'gray')),
@@ -832,6 +839,7 @@ function ws_assist_cards_map($viewer, $ids, $changes)
         $entries = ws_assist_decide_entries($viewer, $job, $entries);
         $reader = ws_assist_card_reader($viewer, $job);
         $reader['sees'] = $sees;
+        $reader['closed'] = ws_assist_card_closed($viewer, $job, $items[(int) $job['id']] ?? array());
         $reader['answers'] = array();
 
         // Who answers each open question (assist_answers.php).
@@ -861,6 +869,36 @@ function ws_assist_cards_map($viewer, $ids, $changes)
     }
 
     return $out;
+}
+
+/**
+ * The records of a job a reader could not open: its card names them by their
+ * kind alone, without what was asked and noted of them. The person the job
+ * asks for reads them all.
+ *
+ * @param array   $viewer
+ * @param array   $job
+ * @param array[] $items ws_assist_items of the job
+ * @return array record type => ids
+ */
+function ws_assist_card_closed($viewer, $job, $items)
+{
+    if (((int) $job['actor_id'] === (int) $viewer['id']) || ((int) ($viewer['role'] ?? 9) < 3)) {
+        return array();
+    }
+
+    ws_change_open_load();
+    $ids = array();
+
+    foreach ($items as $item) {
+        $ids[(string) $item['record_type']][] = (int) $item['record_id'];
+    }
+
+    foreach ($ids as $type => $of_type) {
+        $ids[$type] = ws_change_closed($viewer, $type, $of_type);
+    }
+
+    return $ids;
 }
 
 /**

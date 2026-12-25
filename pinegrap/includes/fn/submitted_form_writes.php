@@ -193,13 +193,22 @@ function pg_submitted_form_create_check($liveform, $fields, $page_id, $complete,
  * @param bool   $send_notifications  Only for a completed record
  * @param array|null $customer  the confirmed customer the record is typed in
  *                          for (pg_submission_customer_check()), null for none
+ * @param string $begun_code the reference code a caller has kept for this
+ *                          record before: one that is there was cut off
+ *                          while it was written, and is written to its end
  * @return array|false  id, reference_code and contact_id (0 for none), false when the record could not be written
  */
-function pg_submitted_form_create($liveform, $fields, $page_id, $complete, $user_id, $office_use_only_access, $pretty_urls, $files, $send_notifications, $customer = null)
+function pg_submitted_form_create($liveform, $fields, $page_id, $complete, $user_id, $office_use_only_access, $pretty_urls, $files, $send_notifications, $customer = null, $begun_code = '')
 {
-    $reference_code = generate_form_reference_code();
+    $reference_code = ($begun_code !== '') ? $begun_code : generate_form_reference_code();
+    $begun = ($begun_code !== '') ? db_item("SELECT id, contact_id, submitted_timestamp, last_modified_timestamp FROM forms WHERE reference_code = '" . e($begun_code) . "'") : null;
 
-    $result = db_q(
+    // Somebody has saved it since: theirs stays.
+    if ($begun && ((int) $begun['last_modified_timestamp'] !== (int) $begun['submitted_timestamp'])) {
+        return array('id' => (int) $begun['id'], 'reference_code' => $reference_code, 'contact_id' => (int) $begun['contact_id']);
+    }
+
+    $result = $begun ? db_q("DELETE FROM form_data WHERE form_id = ?", array((string) $begun['id'])) : db_q(
         "INSERT INTO forms (
             page_id,
             complete,
@@ -215,7 +224,7 @@ function pg_submitted_form_create($liveform, $fields, $page_id, $complete, $user
         return false;
     }
 
-    $form_id = (int) mysqli_insert_id(db::$con);
+    $form_id = $begun ? (int) $begun['id'] : (int) mysqli_insert_id(db::$con);
     pg_record_revisions_forget($form_id);
 
     // The signatures drawn on the form, stored after the loop.
@@ -645,6 +654,13 @@ function pg_submitted_form_delete($form_id, array $fee_ask = array())
     }
 
     db_q("DELETE FROM form_data WHERE (form_id = ?) AND (form_id != '0')", array((string) $form_id));
+
+    // A record that lists it as one of its rows still has its text in the
+    // site search.
+    if ($record) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search_rows.php');
+        pg_search_rows_deleted($record['page_id'], $record['reference_code']);
+    }
 
     // Its e-mails and WhatsApp message that have not left yet.
     pg_submitted_form_mails_drop(array($form_id));

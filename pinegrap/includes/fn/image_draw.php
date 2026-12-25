@@ -793,6 +793,12 @@ function pg_image_draw_plan($doc, $can, $picture = null, $until = 0.0, $data = n
         }
 
         $type = (string) ($layer['type'] ?? '');
+
+        // A 3D drawing's loop plays over the drawing, which is the still.
+        if (($type === 'video') && !empty($layer['loop3d'])) {
+            continue;
+        }
+
         $item = array(
             'kind'    => $type,
             'x'       => pg_image_draw_number($layer, 'x', -100000, 100000),
@@ -2329,7 +2335,7 @@ function pg_image_draw_film_release(&$tiles)
  */
 function pg_image_draw_film_clip_box($layer)
 {
-    $own = array('fileId', 'src', 'length', 'width', 'height', 'sound', 'from', 'to', 'start', 'speed', 'volume', 'muted', 'row', 'fx', 'transition', 'radius', 'border');
+    $own = array('fileId', 'src', 'length', 'width', 'height', 'sound', 'from', 'to', 'start', 'speed', 'volume', 'muted', 'row', 'fx', 'transition', 'radius', 'border', 'loop3d');
     $box = array();
 
     foreach (array('x', 'y', 'w', 'h') as $key) {

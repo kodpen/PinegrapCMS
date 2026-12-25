@@ -99,8 +99,7 @@ function test_tax_zone_quick_change_uses_the_screen_checks()
 	pg_assert_false(pg_tax_zone_quick_change($stored, 'name', '  ')['ok'], 'blank name refused');
 	pg_assert_false(pg_tax_zone_quick_change($stored, 'tax_rate', '1.2.3')['ok'], 'unreadable rate refused');
 
-	$change = pg_tax_zone_quick_change($stored, 'tax_rate', '150');
-	pg_assert_true($change['ok'] && abs($change['tax_rate'] - 100) < 0.0001, 'rate capped at 100 like the screen');
+	pg_assert_false(pg_tax_zone_quick_change($stored, 'tax_rate', '150')['ok'], 'a rate over 100 is refused as the screen refuses it, not saved as 100');
 }
 
 function test_tax_zone_quick_saved_redraws_the_row()

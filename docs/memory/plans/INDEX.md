@@ -58,7 +58,7 @@
 - canvas-3d-drawings-steps-2.md: TH4 and TH5 of plans/canvas-3d-drawings.md: words and pictures laid on a thing, moved with it and fitted in every language; the tools read_3d_guide and draw_3d of both assistants on the open canvas
 - canvas-3d-drawings-steps-3.md: TH6-TH8 of plans/canvas-3d-drawings.md: a talk's design and a channel's canvas with later changes, the API, MCP and a picture for Files, the editor's 3D mode where a person finds a thing and places it
 - canvas-3d-drawings-steps-4.md: TH9-TH11 of plans/canvas-3d-drawings.md: a drawing changed by hand, the trial through the live address, the switch Turning object that has a thing drawn from all sides
-- canvas-3d-drawings-steps-5.md: TH12-TH14 of plans/canvas-3d-drawings.md: the page component that turns a thing with the mouse, short loops, the close-out; what the plan leaves out and what is open
+- canvas-3d-drawings-steps-5.md: TH12, TH13a, TH13b, TH14 of plans/canvas-3d-drawings.md: the page component that turns a thing with the mouse, short loops, the close-out; what the plan leaves out and what is open
 - canvas-3d-drawings-steps.md: TH1-TH3 of plans/canvas-3d-drawings.md: the client of the /3d address with its stand-in for sandboxes, the 3D drawings page on Connections, a drawing as a picture layer that waits and is replaced
 - canvas-3d-drawings.md: Plan (owner 2026-12-24): 3D drawings on the Artifact Canvas: a recipe goes to the Kodpen API, a picture comes back, words stay text layers; assistants, editor, API, pages; steps TH1-TH14
 - canvas-drawing-quality-recipe.md: How the trial scenes get their soft, three-dimensional look in plain SVG, in numbers: ground, light, volume, shadows, depth, words, no filter; what CQ9 writes into the drawing guide

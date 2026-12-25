@@ -13409,6 +13409,11 @@
 
         end = c.start + (c.to - c.from) / c.speed;
 
+        // A 3D drawing's loop starts again until the timeline ends.
+        if (l && l.loop3d && (t >= end) && (end > c.start)) {
+            t = c.start + (t - c.start) % (end - c.start);
+        }
+
         if ((t < c.start) || (t >= end)) {
             return null;
         }
@@ -14182,6 +14187,12 @@
     // over the first ms of the next one; no clip's span changes.
     function clipShowAt(layers, l, t) {
         var at = clipAt(l, t), other, ms, p, states, idx;
+
+        // The loop of a 3D drawing shows nothing over the drawing at rest,
+        // nor over a hidden one.
+        if (l.loop3d && (layers || []).some(function (o) { return o && (o.id === l.loop3d) && ((t === null) || (t === undefined) || !!o.hidden); })) {
+            return { at: null, state: null };
+        }
 
         if ((t === null) || (t === undefined)) {
             return { at: at, state: null };

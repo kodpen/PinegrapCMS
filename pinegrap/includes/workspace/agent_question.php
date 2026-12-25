@@ -418,7 +418,8 @@ function ws_agent_question_wake($viewer, $poll)
     $state = ws_agent_question_request_state(array(
         'poll_id'    => (int) $poll['id'],
         'message_id' => (int) $poll['message_id'],
-        'question'   => ws_plain_text($viewer, $body),
+        // Read by the application that asked: records by its scopes.
+        'question'   => ws_plain_text(ws_viewer_of_app($viewer, (array) db_item("SELECT scopes FROM api_apps WHERE id = '" . $app_id . "'")), $body),
         'answer'     => ws_agent_question_answer_text(ws_agent_question_answer_of((int) $poll['id'])),
         'by'         => ws_person_name($viewer['id']),
     ));

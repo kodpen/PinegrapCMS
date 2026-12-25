@@ -718,6 +718,15 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             $content = pg_page_scroll_inject($content);
         }
 
+        // ── Turning object ──────────────────────────────────────────────────────────
+        // Its box carries data-pg-turn and no script; the page brings it
+        // (pg_turning_object_inject()), checked once everything is drawn in. The
+        // module loads only for such a page. Not in an e-mail.
+        if (!$email && stripos($content, 'data-pg-turn') !== false) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/turning_object.php');
+            $content = pg_turning_object_inject($content);
+        }
+
         // ── Listen ──────────────────────────────────────────────────────────────────
         // A "Listen" block carries data-pg-listen and no script; the page brings
         // the script and its labels (pg_listen_inject()), checked once everything
@@ -7009,6 +7018,13 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // it shows.
     if (!$email && ($mode != 'edit') && function_exists('pg_img_place_html')) {
         $content = pg_img_place_html($content);
+
+        // A moving picture stands still where less motion is asked for
+        // (pg_picture_loop_page()). The module loads only for such a page.
+        if (stripos($content, '-loop') !== false) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_loop.php');
+            $content = pg_picture_loop_page($content);
+        }
     }
 
     // The regions are filled in: the cookie notice is drawn, and what waits

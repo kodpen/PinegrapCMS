@@ -375,6 +375,12 @@ if ($_POST) {
             foreach (erp_stock_shortage_warnings($invoice_id) as $stock_warning) {
                 $liveform->add_warning($stock_warning);
             }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_measure.php');
+
+            if (($measure_notice = erp_stock_measure_notice($invoice_id)) !== '') {
+                $liveform->add_notice($measure_notice);
+            }
         } else {
             $liveform->mark_error('_error', h($result['error']));
         }
@@ -623,18 +629,20 @@ if (function_exists('erp_stock_ready') && erp_stock_ready() && ((string) $invoic
 
     $stock_moves = erp_stock_document_moves($invoice_id);
     $stock_kinds = erp_stock_kinds();
+    $costless = erp_profit_costless_products(array_column($stock_moves, 'product_id'));
     $stock_rows = '';
 
     foreach ($stock_moves as $move) {
         $product_name = (trim((string) $move['product_name']) !== '') ? (string) $move['product_name'] : (string) $move['product_sku'];
+        $cost_texts = erp_stock_move_cost_texts($move, $costless);
 
         $stock_rows .= '
                         <tr>
                             <td class="align-middle text-break" style="min-width:10rem">' . h($product_name) . ((trim((string) $move['product_sku']) !== '') ? '<div class="small fg-secondary font-monospace">' . h($move['product_sku']) . '</div>' : '') . '</td>
                             <td class="align-middle">' . h($stock_kinds[(string) $move['kind']] ?? (string) $move['kind']) . '</td>
                             <td class="align-middle">' . h(erp_stock_effect_text($move)) . '</td>
-                            <td class="align-middle text-end text-nowrap" data-sort="' . (int) $move['unit_cost'] . '">' . h(erp_money_out((int) $move['unit_cost'])) . '</td>
-                            <td class="align-middle text-end text-nowrap" data-sort="' . (int) $move['cost_total'] . '">' . h(erp_money_out((int) $move['cost_total'])) . '</td>
+                            <td class="align-middle text-end text-nowrap" data-sort="' . (int) $move['unit_cost'] . '">' . h($cost_texts['unit']) . '</td>
+                            <td class="align-middle text-end text-nowrap" data-sort="' . (int) $move['cost_total'] . '">' . h($cost_texts['total']) . '</td>
                         </tr>';
     }
 
@@ -1155,6 +1163,9 @@ if (((string) $invoice['direction'] === 'sales')
         ? ' <span class="badge theme-warning">' . h((string) $edoc_environment['label']) . '</span>'
         : '';
     $empty = '<span class="fg-secondary">&mdash;</span>';
+    $edoc_left_text = ($edoc_carrier === 'parasut')
+        ? erp_edoc_parasut_left_text((int) $invoice['grand_total'], erp_edoc_parasut_invoice_left($invoice, $lines), (string) $invoice['currency'])
+        : '';
 
     $output_edoc_buttons = '';
 
@@ -1451,6 +1462,7 @@ if (((string) $invoice['direction'] === 'sales')
                             <div class="' . (in_array($edoc_status, array('error', 'rejected'), true) ? 'fg-danger' : '') . '">' . h($invoice['edoc_error']) . '</div>
                         </div>'
                             : '') . '
+                        ' . (($edoc_left_text !== '') ? '<div class="col-12 my-3"><div class="form-text">' . h($edoc_left_text) . '</div></div>' : '') . '
                         ' . ((!$edoc_gate['ok'] && in_array($edoc_status, array('none', 'error'), true))
                             ? '<div class="col-12 my-3"><div class="form-text">' . h($edoc_gate['reason']) . '</div></div>'
                             : '') . '
@@ -1549,7 +1561,7 @@ if (($mail_invoice !== null) && ((string) $invoice['direction'] === 'sales') && 
         $mail_rows .= '
             <tr>
                 <td class="text-nowrap" data-sort="' . (int) $mail['created_at'] . '">' . h(prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $mail['created_at']), 'date and time')) . '</td>
-                <td class="text-break" style="min-width:14rem">' . h((string) $mail['to_address']) . '
+                <td class="text-break" style="min-width:14rem">' . h(pg_privacy_shown_address($mail['to_address'], 'words')) . '
                     ' . (((string) $mail['attachments'] !== '') ? '<div class="small fg-secondary"><i class="bi bi-paperclip" aria-hidden="true"></i> ' . h((string) $mail['attachments']) . '</div>' : '') . '
                     ' . (((string) $mail['error'] !== '') ? '<div class="small fg-danger">' . h((string) $mail['error']) . '</div>' : '') . '</td>
                 <td>' . (((string) $mail['mode'] === 'auto') ? lang('On its own') : h(((string) $mail['created_by_name'] !== '') ? (string) $mail['created_by_name'] : '—')) . '</td>

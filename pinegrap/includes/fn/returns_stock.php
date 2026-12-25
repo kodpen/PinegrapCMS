@@ -586,6 +586,8 @@ function pg_return_stock_posted(array $lines, array $post, $separators = null)
  */
 function pg_return_stock_short($order_id, array $quantities, $reason, array $post)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+
     $into = (isset($post['fit_into']) && is_scalar($post['fit_into'])) ? trim((string) $post['fit_into']) : '';
     $unfit_into = (isset($post['unfit_into']) && is_scalar($post['unfit_into'])) ? (int) $post['unfit_into'] : 0;
     $why = (isset($post['unfit_reason']) && is_scalar($post['unfit_reason'])) ? trim((string) $post['unfit_reason']) : '';

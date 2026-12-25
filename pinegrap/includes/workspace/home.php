@@ -539,7 +539,7 @@ function ws_home_digest($viewer, $channels, $limit = 5)
 
         if (is_array($row)) {
             $sender = ws_message_row_sender($row, $people, $mail);
-            $text = ws_plain_line($viewer, $row['body']);
+            $text = ws_plain_line($viewer, ws_rows_as_read($viewer, array($row))[0]['body']);
 
             if (mb_strlen($text) > 120) {
                 $text = rtrim(mb_substr($text, 0, 119)) . '…';
@@ -660,6 +660,7 @@ function ws_home_talk($viewer, $limit = 5)
         }
     }
 
+    $kept = ws_rows_as_read($viewer, $kept);
     $refs = ws_refs_resolve($viewer, $tokens);
     list($people, $mail) = ws_message_rows_senders($kept);
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace.php';

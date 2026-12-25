@@ -3658,6 +3658,15 @@ function submit_order($type) {
                     $paypal_express_checkout_token = (isset($_GET['token']) && is_string($_GET['token'])) ? $_GET['token'] : '';
                     $paypal_express_checkout_payer_id = (isset($_GET['PayerID']) && is_string($_GET['PayerID'])) ? $_GET['PayerID'] : '';
 
+                    // Asked again on the row read under the payment lock: money is
+                    // taken only for the token the order holds now.
+                    if (!pg_payment_is_current($payment_order, $paypal_express_checkout_token)) {
+                        $liveform->mark_error('paypal_express_checkout', h(pg_payment_not_current_sentence()));
+                        pg_stock_hold_release($stock_hold_order_id);
+                        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . get_page_name($page_id));
+                        exit();
+                    }
+
                     $post_data =
                         'METHOD=DoExpressCheckoutPayment&' .
                         'VERSION=85.0&' .
@@ -3736,7 +3745,9 @@ function submit_order($type) {
                         $paypal_express_checkout_url = 'https://www.paypal.com/webscr&cmd=_express-checkout&useraction=commit&token=';
                     }
                     
-                    // The visitor's return is known by this token.
+                    // The visitor's return is known by this token, which the order
+                    // holds as its payment.
+                    pg_payment_express_hold($payment_order_id, $response['TOKEN'] ?? '');
                     $_SESSION['ecommerce']['paypal_express_totals'] = pg_payment_express_totals($_SESSION['ecommerce']['paypal_express_totals'] ?? null, $response['TOKEN'] ?? '', $total);
                     $_SESSION['ecommerce']['paypal_express'] = pg_payment_express_kept($_SESSION['ecommerce']['paypal_express'] ?? null, (int) ($_SESSION['ecommerce']['order_id'] ?? 0), $response['TOKEN'] ?? '');
 
@@ -3850,7 +3861,7 @@ function submit_order($type) {
     }
 
     if ($affiliate_rate !== null) {
-        $commission = pg_order_commission(pg_order_mark_donations($nonrecurring_products, (int) ($_SESSION['ecommerce']['order_id'] ?? 0)), $affiliate_rate, $discount, $subtotal, $gift_card_discount, $total_without_surcharge);
+        $commission = pg_order_commission(pg_order_mark_donations($nonrecurring_products, (int) ($_SESSION['ecommerce']['order_id'] ?? 0)), $affiliate_rate, $discount, $subtotal, $gift_card_discount, $total_without_surcharge, $include_tax);
     }
     
     // if Credit/Debit Card payment method was selected, then prepare to update fields in order table for Credit/Debit Card

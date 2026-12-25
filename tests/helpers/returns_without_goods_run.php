@@ -134,8 +134,7 @@ function pg_credit_refund_possible($user_id) { return true; }
 function pg_credit_refund_issue() { return array('card_id' => 31, 'credit' => 2259); }
 function pg_credit_points_lines_refunded($order_id, $lines, $return) { db::$followed['points'] = $lines; }
 function pg_referral_order_refunded($order_id) { db::$followed['referral'] = (int) $order_id; }
-function pg_order_folder_access_lines_refunded($order_id, $lines) {}
-function pg_order_membership_take_back($order_id, $lines) {}
+function pg_order_refund_rights_back($order_id, $lines, $return) { db::$followed['rights'] = $lines; }
 function pg_event_tickets_return_refunded($order_id, $lines, $return) { db::$followed['tickets'] = $lines; }
 function pg_review_refresh_products($ids) {}
 function pg_return_order_fully_refunded($order_id) { return false; }
@@ -184,6 +183,9 @@ function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; 
 
 // The modules ask function_exists(), which names the global one.
 eval('function pg_announce() {}');
+// return_payment.php is loaded as it is: with no order read, the payment
+// counts as recorded.
+eval('function pg_order_list_ids($ids) { return array(); }');
 
 foreach (array('returns', 'return_pieces') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));

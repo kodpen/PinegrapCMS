@@ -303,7 +303,7 @@ function pg_privacy_inventory()
             'files' => 'pg_record_import_files_kept'),
         // Files in data/list_imports, not a table.
         'list_imports' => array('categories' => array('identity', 'contact', 'address'), 'subjects' => array('customer', 'visitor', 'staff'),
-            'purpose' => 'Rows of a contact or user import that was cut off, so that it can go on; offered to whoever started it, and an erasure reaches them', 'ground' => 'legitimate_interest', 'retention' => array('list_imports', 'until_erased'),
+            'purpose' => 'Rows of a contact, user, key code or submitted form import that was cut off, so that it can go on; offered to whoever started it, and an erasure reaches them', 'ground' => 'legitimate_interest', 'retention' => array('list_imports', 'until_erased'),
             'files' => 'pg_list_run_files_kept'),
         'watchers' => array('categories' => array('contact'), 'subjects' => array('customer', 'staff'),
             'purpose' => 'People told of a record\'s changes', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => array('email_address', 'text')),
@@ -375,6 +375,11 @@ function pg_privacy_inventory()
             'purpose' => 'Proof of cookie and marketing consents', 'ground' => 'legal_obligation', 'retention' => 'consent_history', 'person' => array('person_token', 'text')),
         'log' => array('categories' => array('identity', 'contact', 'ip_cookie'), 'subjects' => array('staff', 'customer', 'visitor'),
             'purpose' => 'The site log of what was done', 'ground' => 'legitimate_interest', 'retention' => 'site_log'),
+        // Links, not a table: the erasure counts them.
+        'public_addresses' => array('categories' => array('identity', 'order_payment'), 'subjects' => array('customer'),
+            'purpose' => 'Links that open an invoice, a quote, tickets or a proof without signing in', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
+        'api_webhook_queue' => array('categories' => array('identity', 'contact', 'messages'), 'subjects' => array('customer', 'visitor'),
+            'purpose' => 'Events waiting to be sent to connected applications', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
         'imports' => array('categories' => array('identity', 'contact'), 'subjects' => array('customer'),
             'purpose' => 'Reports of imports from another platform', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
         'audit_log' => array('categories' => array('identity', 'ip_cookie', 'security'), 'subjects' => array('staff', 'customer'),

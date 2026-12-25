@@ -171,15 +171,16 @@ function pg_catalog_groups_with_match($subtree, $rows)
 // Depth cap of 6 prevents infinite recursion if cycles ever appear in the
 // data (shouldn't, but defensive).
 // ============================================================================
-function _pg_render_catalog_group_tree($parent_id, $listing_path_base, $listing_root_url, $active_group_id, $detail_url_prefix, $depth = 0)
+function _pg_render_catalog_group_tree($parent_id, $listing_path_base, $listing_root_url, $active_group_id, $detail_url_prefix, $depth = 0, $filter_query = '')
 {
     if ($depth > 6) return '';
-    $rows = db_items(pg_catalog_child_groups_sql($parent_id, 'id, name, address_name, display_type'));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+    $rows = db_items(pg_catalog_child_groups_sql($parent_id, 'id, name, address_name, display_type', pg_catalog_open_below_sql($parent_id)['groups']));
     if (!$rows) return '';
     return pg_catalog_group_tree_level($rows, $listing_path_base, $active_group_id, $detail_url_prefix, $depth,
-        function ($group_id, $next_depth) use ($listing_path_base, $listing_root_url, $active_group_id, $detail_url_prefix) {
-            return _pg_render_catalog_group_tree($group_id, $listing_path_base, $listing_root_url, $active_group_id, $detail_url_prefix, $next_depth);
-        });
+        function ($group_id, $next_depth) use ($listing_path_base, $listing_root_url, $active_group_id, $detail_url_prefix, $filter_query) {
+            return _pg_render_catalog_group_tree($group_id, $listing_path_base, $listing_root_url, $active_group_id, $detail_url_prefix, $next_depth, $filter_query);
+        }, $filter_query);
 }
 
 /**
@@ -195,9 +196,10 @@ function _pg_render_catalog_group_tree($parent_id, $listing_path_base, $listing_
  * @param string   $detail_url_prefix the detail page's address, or ''
  * @param int      $depth             0 for the top level
  * @param callable $children          function ($group_id, $depth): string
+ * @param string   $filter_query      the filter a browse group opens under (pg_catalog_group_filter_query())
  * @return string
  */
-function pg_catalog_group_tree_level($rows, $listing_path_base, $active_group_id, $detail_url_prefix, $depth, $children)
+function pg_catalog_group_tree_level($rows, $listing_path_base, $active_group_id, $detail_url_prefix, $depth, $children, $filter_query = '')
 {
     $lvl_cls = ($depth === 0) ? 'pg-sw-cl-tree pg-sw-cl-tree-root list-unstyled mb-0' : 'pg-sw-cl-tree-sub list-unstyled ms-3';
     $out = '<ul class="' . $lvl_cls . '">';
@@ -207,7 +209,7 @@ function pg_catalog_group_tree_level($rows, $listing_path_base, $active_group_id
         //      select → variant-chooser detail page.
         $url = '#';
         if ($r['display_type'] === 'browse' && !empty($r['address_name'])) {
-            $url = $listing_path_base . encode_url_path((string)$r['address_name']);
+            $url = pg_catalog_group_link($listing_path_base . encode_url_path((string)$r['address_name']), $filter_query);
         } elseif ($r['display_type'] === 'select' && $detail_url_prefix !== '' && !empty($r['address_name'])) {
             $url = $detail_url_prefix . encode_url_path((string)$r['address_name']);
         }
@@ -220,6 +222,76 @@ function pg_catalog_group_tree_level($rows, $listing_path_base, $active_group_id
     }
     $out .= '</ul>';
     return $out;
+}
+
+/**
+ * The filter a visitor chose in the catalog listing, as the query string its
+ * links to groups carry. Built from the values the listing read and checked,
+ * so nothing else of the address (page number, search text, a filter the
+ * widget does not offer) goes along. Pure.
+ *
+ * @param float|null $pmin  pg_catalog_price_filter_amount()
+ * @param float|null $pmax  the same
+ * @param bool|null  $stock "In stock only" as the visitor set it, null when it was not touched
+ * @param array      $attrs attribute id => option id
+ * @param string     $sort  the sort key, or ''
+ * @return string           unescaped, without '?'; '' for no filter
+ */
+function pg_catalog_group_filter_query($pmin, $pmax, $stock, $attrs, $sort)
+{
+    $params = array();
+    foreach (array('pmin' => $pmin, 'pmax' => $pmax) as $name => $amount) {
+        // With a point and no thousands mark, whatever the page's language is.
+        if ($amount !== null) $params[$name] = number_format($amount, (round($amount) == $amount) ? 0 : 2, '.', '');
+    }
+    if ($stock !== null) $params['stock'] = $stock ? '1' : '0';
+    foreach ($attrs as $attribute_id => $option_id) $params['pg_attr_' . (int)$attribute_id] = (int)$option_id;
+    if ((string)$sort !== '') $params['sort'] = (string)$sort;
+    return http_build_query($params, '', '&');
+}
+
+/**
+ * A group's address on a listing page (/shop/shoes, or /?cat=shoes on the
+ * home page) with the filter it opens under. Pure.
+ *
+ * @param string $url          the address, unescaped
+ * @param string $filter_query pg_catalog_group_filter_query()
+ * @return string
+ */
+function pg_catalog_group_link($url, $filter_query)
+{
+    if ($filter_query === '') return $url;
+    return $url . ((strpos($url, '?') === false) ? '?' : '&') . $filter_query;
+}
+
+/**
+ * The value of ?stock= a click on "In stock only" asks for: '' where the
+ * widget's default already is what the click wants. Pure.
+ *
+ * @param bool $active  whether only stocked products are shown now
+ * @param bool $default whether the widget shows only those by itself
+ * @return string '1', '0' or ''
+ */
+function pg_catalog_stock_toggle_value($active, $default)
+{
+    if ((bool)$active !== (bool)$default) return '';
+    return $active ? '0' : '1';
+}
+
+/**
+ * The chosen attribute options no product of the open group has, so that the
+ * group's own filter list does not name them. Pure.
+ *
+ * @param array $active    attribute id => option id
+ * @param array $available attribute id => attr_label, options (option_id, option_label)
+ * @return array           the part of $active without a name
+ */
+function pg_catalog_filter_options_unnamed($active, $available)
+{
+    return array_filter($active, function ($option_id, $attribute_id) use ($available) {
+        return !isset($available[$attribute_id])
+            || !in_array((int)$option_id, array_map('intval', array_column($available[$attribute_id]['options'], 'option_id')), true);
+    }, ARRAY_FILTER_USE_BOTH);
 }
 
 /**
@@ -2128,6 +2200,9 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                AND enabled = 1
              LIMIT 1"
         );
+        // A group that only pages closed to the visitor list is not there.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+        if (pg_catalog_group_closed($found_id)) $found_id = 0;
         if ($found_id > 0) {
             $active_group_id  = $found_id;
             $url_drill_active = true;
@@ -2200,6 +2275,12 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // Decode + split the widget tree into static + loop-template halves.
     $tree_decoded = json_decode($tree_json, true);
     if (!is_array($tree_decoded)) return '';
+
+    // The filter chosen here goes along into a group: its card gives the
+    // price range of the matching products, so the click shows those.
+    $group_filter_query = pg_catalog_group_filter_query($pmin_param, $pmax_param,
+        ($stock_filter_enabled && isset($_GET['stock'])) ? $stock_filter_active : null, $active_attr_filters, $sort_url_key);
+
     // Messages: liveform 'catalog_detail' — a card's add-to-cart posts to
     // catalog_detail.php, which sends a refusal (out of stock, bad quantity)
     // back to this page under that name. An unnamed node would take the
@@ -2447,6 +2528,10 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                               ON xref.product = products.id
                              AND xref.product_group = '" . (int)$active_group_id . "'";
         }
+        // In the join, so that every query of the list reads it.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+        $_pg_open_products = pg_catalog_open_below_sql($active_group_id)['products'];
+        if ($_pg_open_products !== '') $group_join .= " AND $_pg_open_products";
         $group_where = '';
     } elseif ($order_join_xref) {
         $group_join = "LEFT JOIN products_groups_xref xref ON xref.product = products.id";
@@ -3152,9 +3237,9 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // Stock filter checkbox --------------------------------------------------
     $stock_filter_html = '';
     if ($stock_filter_enabled) {
-        // Toggle is rendered as a same-page link instead of a form so a click
-        // produces a clean URL without "0" sentinel values when toggling off.
-        $stock_target = $stock_filter_active ? '' : '1';
+        // A same-page link, not a form: going back to the widget's default
+        // leaves the parameter out.
+        $stock_target = pg_catalog_stock_toggle_value($stock_filter_active, $stock_filter_default);
         $stock_link_query = _pg_sw_build_query('stock', $stock_target, $page_param, '');
         $stock_filter_html = pg_catalog_stock_filter_html($widget_id, $stock_filter_active, $stock_link_query);
     }
@@ -3289,7 +3374,11 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         }
         $has_breadcrumb = '1';
         if (pg_sw_list_wanted('crumbs')) {
-            pg_sw_list_publish('crumbs', array('catalog.crumbs' => array(1 => pg_sw_list_crumb_rows_listing($crumbs, $listing_root_url, $group_link_base))));
+            $_pg_crumb_rows = pg_sw_list_crumb_rows_listing($crumbs, $listing_root_url, $group_link_base);
+            foreach ($_pg_crumb_rows as $_pg_ci => $_pg_crumb) {
+                if ($_pg_crumb['__crumb_url'] !== '') $_pg_crumb_rows[$_pg_ci]['__crumb_url'] = pg_catalog_group_link($_pg_crumb['__crumb_url'], $group_filter_query);
+            }
+            pg_sw_list_publish('crumbs', array('catalog.crumbs' => array(1 => $_pg_crumb_rows)));
         }
     }
 
@@ -3317,7 +3406,9 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             $group_link_base,
             $listing_root_url,
             $active_group_id,
-            $detail_url_prefix
+            $detail_url_prefix,
+            0,
+            $group_filter_query
         );
         if ($group_tree_inner_html !== '') {
             $group_tree_html = '<nav class="pg-sw-cl-group-tree" aria-label="' . h(lang('Categories')) . '">'
@@ -3358,6 +3449,9 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         $_pg_group_columns = 'id, name, address_name, image_name, short_description, display_type, sort_order,
                         full_description, details, keywords, featured, new_date';
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+        $_pg_open_groups = pg_catalog_open_below_sql($_pg_parent_filter)['groups'];
+
         // Search-aware group filter: while the visitor searches, only the
         // groups whose own name, description or address matches are shown.
         // The product list already spans the whole subtree during a search
@@ -3367,7 +3461,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         // matching items' — it read as a result that did not match.
         if ($search_active) {
             $_q_sql = pg_catalog_listing_search_sql($search_query, array('product_groups.name', 'product_groups.short_description', 'product_groups.address_name'), pg_list_search_connection_charset());
-            $children = db_items(pg_catalog_child_groups_sql($_pg_parent_filter, $_pg_group_columns, $_q_sql));
+            $children = db_items(pg_catalog_child_groups_sql($_pg_parent_filter, $_pg_group_columns, $_q_sql . (($_pg_open_groups !== '') ? ' AND ' . $_pg_open_groups : '')));
             // The groups too: the name that carries the text first.
             if ($children && $_pg_best_first) {
                 $_pg_groups_by_id = array_column($children, null, 'id');
@@ -3375,7 +3469,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                 foreach (pg_shop_search_ids($_pg_groups_by_id, $search_query) as $_pg_gid) $children[] = $_pg_groups_by_id[$_pg_gid];
             }
         } else {
-            $children = db_items(pg_catalog_child_groups_sql($_pg_parent_filter, $_pg_group_columns));
+            $children = db_items(pg_catalog_child_groups_sql($_pg_parent_filter, $_pg_group_columns, $_pg_open_groups));
         }
         // No picture whose file was deleted, asked once for the groups.
         $children = pg_shop_rows_pictures($children, '');
@@ -3448,7 +3542,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                 //      select → variant-chooser detail page.
                 $cg_url = '#';
                 if ($cg['display_type'] === 'browse' && !empty($cg['address_name'])) {
-                    $cg_url = $group_link_base . encode_url_path((string)$cg['address_name']);
+                    $cg_url = pg_catalog_group_link($group_link_base . encode_url_path((string)$cg['address_name']), $group_filter_query);
                 } elseif ($cg['display_type'] === 'select' && $detail_url_prefix !== '' && !empty($cg['address_name'])) {
                     $cg_url = $detail_url_prefix . encode_url_path((string)$cg['address_name']);
                 }
@@ -3581,7 +3675,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     if ($url_drill_active && $active_group_id > 0) {
         $chips[] = array(
             'label' => lang(array('string' => 'Category: {var:1}', 'vars' => array($active_group_name ?: '#' . $active_group_id))),
-            'href'  => $listing_root_url,
+            'href'  => pg_catalog_group_link($listing_root_url, $group_filter_query),
         );
     }
     if ($search_active) {
@@ -3624,7 +3718,28 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // (widgets_parts.php); the offcanvas still prints them as markup.
     $_attr_chip_rows = array();
     if ($attr_filter_enabled && $active_attr_filters) {
-        $_attr_chip_rows = pg_sw_list_active_filter_rows($active_attr_filters, $available_attrs, function ($aid) use ($page_param) {
+        // A filter brought into a group with no such product keeps its name,
+        // so its chip says what to take off.
+        $_pg_chip_attrs = $available_attrs;
+        $_pg_unnamed = pg_catalog_filter_options_unnamed($active_attr_filters, $available_attrs);
+        $_pg_named = $_pg_unnamed ? db_items(
+            "SELECT pa.id AS attr_id, pa.name AS attr_name, pa.label AS attr_label, pao.id AS option_id, pao.label AS option_label
+             FROM product_attribute_options pao
+             INNER JOIN product_attributes pa ON pa.id = pao.product_attribute_id
+             WHERE pao.id IN (" . implode(',', array_map('intval', $_pg_unnamed)) . ")
+               AND EXISTS (SELECT 1 FROM products_attributes_xref _pax
+                           INNER JOIN products _p ON _p.id = _pax.product_id AND _p.enabled = 1
+                           WHERE _pax.option_id = pao.id)"
+        ) : array();
+        foreach (is_array($_pg_named) ? $_pg_named : array() as $_nr) {
+            // An address may name an option under an attribute that is not its own.
+            if (!isset($_pg_unnamed[(int)$_nr['attr_id']]) || $_pg_unnamed[(int)$_nr['attr_id']] !== (int)$_nr['option_id']) continue;
+            $_pg_chip_attrs[(int)$_nr['attr_id']] = array(
+                'attr_label' => pg_product_attribute_title($_nr['attr_label'], $_nr['attr_name']),
+                'options'    => array(array('option_id' => (int)$_nr['option_id'], 'option_label' => (string)$_nr['option_label'])),
+            );
+        }
+        $_attr_chip_rows = pg_sw_list_active_filter_rows($active_attr_filters, $_pg_chip_attrs, function ($aid) use ($page_param) {
             return '?' . _pg_sw_build_query('pg_attr_' . $aid, '', $page_param, '');
         });
         $_attr_cs = '';
@@ -4183,12 +4298,17 @@ function _civ_breadcrumb_rows($p, $select_group_id, $select_group_name, $catalog
     if ($select_group_id > 0) {
         $start_group_id = (int)$select_group_id;
     } elseif (is_array($p) && !empty($p['id'])) {
-        $start_group_id = (int)db_value(
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+        // The first one the visitor may open.
+        foreach ((array)db_values(
             "SELECT product_group FROM products_groups_xref
              WHERE product = '" . (int)$p['id'] . "'
-             ORDER BY sort_order ASC, product_group ASC
-             LIMIT 1"
-        );
+             ORDER BY sort_order ASC, product_group ASC"
+        ) as $_civ_group_id) {
+            if (pg_catalog_group_closed($_civ_group_id)) continue;
+            $start_group_id = (int)$_civ_group_id;
+            break;
+        }
     }
 
     // Walk parent_id upward, collecting groups (excluding the configured root).
@@ -4270,6 +4390,91 @@ function _pg_render_cart_item_form_data($order_item_id, $product_id, $quantity, 
         _pg_cart_item_form($order_item_id, $product_id, $quantity, $product_name, $form_qty_type, $legend), $cart_form_id);
 }
 
+// The reads of _pg_cart_item_form(): the 'fields' of products, the 'answers'
+// of order lines, the 'options' of fields. $with: a column to read besides,
+// by which _pg_cart_item_forms_keep() deals out the rows of many. Pure but
+// for pg_schema_has().
+function _pg_cart_item_form_sql($what, $ids, $with = '')
+{
+    $ids = implode(',', array_map('intval', $ids));
+    if ($what === 'fields') {
+        // `rows` and `cols` are MySQL reserved words → must be backticked.
+        // We alias them to underscore-suffixed names for cleaner PHP access.
+        return "SELECT id, label, type, required, default_value, `rows` AS rows_, `cols` AS cols_,
+                size, maxlength, multiple, information, wysiwyg, contact_field, " . (pg_schema_has('form_fields', 'rules') ? 'rules' : 'NULL AS rules') . $with . "
+             FROM form_fields
+             WHERE (product_id IN ($ids)) AND (form_type = 'product')
+             ORDER BY sort_order ASC, id ASC";
+    }
+    if ($what === 'answers') {
+        return "SELECT form_data.form_field_id, form_data.data, form_data.type AS data_type, form_data.quantity_number,
+                form_data.file_id, files.size AS file_size" . $with . "
+             FROM form_data
+             LEFT JOIN files ON (files.id = form_data.file_id) AND (form_data.file_id > 0)
+             WHERE form_data.order_item_id IN ($ids)
+             ORDER BY form_data.quantity_number ASC, form_data.id ASC";
+    }
+    // The visible text of an option is its `label`.
+    return "SELECT form_field_id, label, value
+             FROM form_field_options
+             WHERE form_field_id IN ($ids)
+             ORDER BY sort_order ASC, id ASC";
+}
+
+// The ids of the fields among $fields whose choices are read. Pure.
+function _pg_cart_item_form_choice_ids($fields)
+{
+    $ids = array();
+    foreach ($fields as $f) {
+        if (in_array($f['type'], array('pick list', 'radio button', 'check box'), true)) {
+            $ids[] = (int)$f['id'];
+        }
+    }
+    return $ids;
+}
+
+// Reads the product forms of all lines at once, so that _pg_cart_item_form()
+// asks nothing for them while the page is drawn (pg_db_keeping()). $items:
+// the lines, with item_id and product_id; $form: their column of the product's
+// `form`.
+function _pg_cart_item_forms_keep($items, $form = 'form')
+{
+    $products = array();
+    $lines = array();
+    foreach ((array)$items as $it) {
+        if (!empty($it[$form]) && ((int)$it['product_id'] > 0) && ((int)$it['item_id'] > 0)) {
+            $products[(int)$it['product_id']] = array();
+            $lines[(int)$it['item_id']] = array();
+        }
+    }
+    if ((count($lines) < 2) || !pg_db_is_keeping()) return;
+    $deal = function ($rows, $column, &$groups) {
+        foreach ($rows as $row) {
+            $id = (int)$row[$column];
+            unset($row[$column]);
+            $groups[$id][] = $row;
+        }
+    };
+    $deal(db_items(_pg_cart_item_form_sql('fields', array_keys($products), ', product_id')), 'product_id', $products);
+    $deal(db_items(_pg_cart_item_form_sql('answers', array_keys($lines), ', form_data.order_item_id')), 'order_item_id', $lines);
+    foreach ($lines as $id => $rows) {
+        pg_db_keep('db_items', _pg_cart_item_form_sql('answers', array($id)), $rows);
+    }
+    $choices = array();
+    foreach ($products as $id => $fields) {
+        pg_db_keep('db_items', _pg_cart_item_form_sql('fields', array($id)), $fields);
+        $choices[$id] = _pg_cart_item_form_choice_ids($fields);
+    }
+    $ids = array_values(array_unique(array_merge(array(), ...array_values($choices))));
+    if (!$ids) return;
+    $options = db_items(_pg_cart_item_form_sql('options', $ids));
+    foreach (array_filter($choices) as $field_ids) {
+        pg_db_keep('db_items', _pg_cart_item_form_sql('options', $field_ids), array_values(array_filter($options, function ($row) use ($field_ids) {
+            return in_array((int)$row['form_field_id'], $field_ids, true);
+        })));
+    }
+}
+
 // The product form of a cart line as blocks of fields with the values its
 // controls show (_pg_cart_item_form_blocks()), read for the line
 // $order_item_id of product $product_id; empty when the product has no
@@ -4277,49 +4482,19 @@ function _pg_render_cart_item_form_data($order_item_id, $product_id, $quantity, 
 function _pg_cart_item_form($order_item_id, $product_id, $quantity, $product_name, $form_qty_type, $legend = '')
 {
     if ($order_item_id <= 0 || $product_id <= 0) return array();
-    // `rows` and `cols` are MySQL reserved words → must be backticked.
-    // We alias them to underscore-suffixed names for cleaner PHP access.
-    $fields = db_items(
-        "SELECT id, label, type, required, default_value, `rows` AS rows_, `cols` AS cols_,
-                size, maxlength, multiple, information, wysiwyg, contact_field, " . (pg_schema_has('form_fields', 'rules') ? 'rules' : 'NULL AS rules') . "
-         FROM form_fields
-         WHERE (product_id = '" . (int)$product_id . "') AND (form_type = 'product')
-         ORDER BY sort_order ASC, id ASC"
-    );
+    $fields = db_items(_pg_cart_item_form_sql('fields', array($product_id)));
     if (!$fields) return array();
 
     // Pre-load existing form_data so we can pre-fill INPUT values on render;
     // an upload's answer brings its file's size.
-    $existing = db_items(
-        "SELECT form_data.form_field_id, form_data.data, form_data.type AS data_type, form_data.quantity_number,
-                form_data.file_id, files.size AS file_size
-         FROM form_data
-         LEFT JOIN files ON (files.id = form_data.file_id) AND (form_data.file_id > 0)
-         WHERE form_data.order_item_id = '" . (int)$order_item_id . "'
-         ORDER BY form_data.quantity_number ASC, form_data.id ASC"
-    );
+    $existing = db_items(_pg_cart_item_form_sql('answers', array($order_item_id)));
 
     // Pre-load options for pick-list / radio / checkbox fields.
     // Single batched query, then index by field_id.
-    $field_ids = array();
-    foreach ($fields as $f) {
-        if (in_array($f['type'], array('pick list', 'radio button', 'check box'), true)) {
-            $field_ids[] = (int)$f['id'];
-        }
-    }
+    $field_ids = _pg_cart_item_form_choice_ids($fields);
     $options_by_field = array();
     if ($field_ids) {
-        $ids_csv = implode(',', $field_ids);
-        // form_field_options stores the visible option text in `label`, not `name`
-        // (the products schema renamed similar columns earlier — this query was
-        // left out of date and threw "Unknown column 'name'" the first time a
-        // cart row with a pick-list / radio / checkbox field tried to render).
-        $opt_rows = db_items(
-            "SELECT form_field_id, label, value
-             FROM form_field_options
-             WHERE form_field_id IN ($ids_csv)
-             ORDER BY sort_order ASC, id ASC"
-        );
+        $opt_rows = db_items(_pg_cart_item_form_sql('options', $field_ids));
         if (is_array($opt_rows)) {
             foreach ($opt_rows as $opt) {
                 $options_by_field[(int)$opt['form_field_id']][] = array(
@@ -4950,7 +5125,8 @@ function _civ_expand_variant_attr_markers($html, $vattrs, $defaults = array())
 function _civ_get_cross_sell_items($product_id, $catalog_detail_pid, $count = 4, $with_references = true)
 {
     $items = array();
-    if ($product_id <= 0) return $items;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+    if ($product_id <= 0 || pg_catalog_product_closed($product_id)) return $items;
 
     if (!function_exists('get_cross_sell_items')) {
         $cs_path = PG_FUNCTIONS_DIR . '/get_cross_sell_items.php';
@@ -4996,7 +5172,14 @@ function _civ_get_cross_sell_items($product_id, $catalog_detail_pid, $count = 4,
 
     // ── Tier 2: same-group siblings ─────────────────────────────────────
     if (empty($items)) {
-        $rows = db_items(_civ_xsell_sibling_sql($product_id, $count, $in_cart));
+        // Read again without the closed ones, so that others take their place.
+        for ($left_out = $in_cart, $try = 0; $try < 5; $try++) {
+            $rows = db_items(_civ_xsell_sibling_sql($product_id, $count, $left_out));
+            $closed = is_array($rows) ? pg_catalog_closed_products(array_column($rows, 'id')) : array();
+            if (!$closed) break;
+            $left_out += $closed;
+            $rows = pg_catalog_open_items($rows);
+        }
         if (is_array($rows)) {
             $rows = pg_shop_rows_pictures($rows);
             pg_market_prices_read($rows);
@@ -5218,7 +5401,8 @@ function _civ_list_part_html($sid, $product_id, $source)
     $node = is_array($tree) ? _civ_list_part_mark($tree, $source) : null;
     if ($node === null) return '';
     $p = db_item("SELECT id, price FROM products WHERE id = '" . (int)$product_id . "' AND enabled = 1 LIMIT 1");
-    if (!$p) return '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+    if (!$p || pg_catalog_product_closed($p['id'])) return '';
     $read = pg_sw_list_product_read(array($p), array($source => true));
     $rows = isset($read[$source][(int)$p['id']]) ? $read[$source][(int)$p['id']] : array();
     return $rows ? _civ_list_part_draw($node, (int)$sid, (int)$p['id'], $source, $rows) : '';
@@ -6750,6 +6934,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     $select_group_id         = 0;
     $select_group_name       = '';
     $select_group_short_desc = '';
+    $select_by_address       = false;
 
     $_civ_rating_cols = _pg_catalog_rating_columns(pg_reviews_ready());
     // The AI marks of the product's texts (^^__ai_generated^^), read only
@@ -6797,7 +6982,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                    AND pg.display_type = 'select'
                  LIMIT 1"
             );
-            if (is_array($_pg_owning_group)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+            if (is_array($_pg_owning_group) && !pg_catalog_group_closed($_pg_owning_group['id'])) {
                 $is_select_group         = true;
                 $select_group_id         = (int)$_pg_owning_group['id'];
                 $select_group_name       = (string)$_pg_owning_group['name'];
@@ -6822,6 +7008,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             );
             if (is_array($_pg_grp_row)) {
                 $is_select_group         = true;
+                $select_by_address       = true;
                 $select_group_id         = (int)$_pg_grp_row['id'];
                 $select_group_name       = (string)$_pg_grp_row['name'];
                 $select_group_short_desc = (string)$_pg_grp_row['short_description'];
@@ -6875,6 +7062,17 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                $group_filter
              LIMIT 1"
         );
+    }
+
+    // What only pages closed to the visitor list is not there: the set when
+    // the address names one, the product otherwise.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+    if ($p && (($select_group_id > 0 && $select_by_address) ? pg_catalog_group_closed($select_group_id) : pg_catalog_product_closed($p['id']))) {
+        $p = null;
+        $is_select_group         = false;
+        $select_group_id         = 0;
+        $select_group_name       = '';
+        $select_group_short_desc = '';
     }
 
     // Tell visitor tracking which product this system widget resolved. The
@@ -8367,7 +8565,8 @@ function _pg_catalog_listing_resolve_active_group($product_group_id, $page_slug_
         $found = (int)db_value(
             "SELECT id FROM product_groups WHERE address_name = '" . e($segment) . "' AND enabled = 1 LIMIT 1"
         );
-        if ($found > 0) $active_group_id = $found;
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+        if ($found > 0 && !pg_catalog_group_closed($found)) $active_group_id = $found;
     }
     return $active_group_id;
 }
@@ -8490,6 +8689,9 @@ function _pg_catalog_listing_rss_products($active_group_id, $order_by_field = 's
         $group_join = "INNER JOIN products_groups_xref xref
                           ON xref.product = products.id
                          AND xref.product_group IN ($id_list)";
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+        $open_products = pg_catalog_open_below_sql($active_group_id)['products'];
+        if ($open_products !== '') $group_join .= " AND $open_products";
         // A product can sit in several groups of the same subtree, so the
         // per-group sort_order has to be aggregated rather than read raw —
         // otherwise which row wins is arbitrary.
@@ -8581,6 +8783,13 @@ function _pg_catalog_item_resolve_product($product_group_id)
              WHERE products.enabled = 1 AND pgx.product_group = '" . $product_group_id . "'
              ORDER BY pgx.sort_order ASC, products.id ASC LIMIT 1"
         );
+    }
+
+    // Asked for by its address; the group chosen for the page is the page's
+    // own to show.
+    if ($p && ($product_address_name !== '' || $product_id_direct > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+        if (!empty($grp_id) ? pg_catalog_group_closed($grp_id) : pg_catalog_product_closed($p['id'])) $p = null;
     }
     return $p;
 }

@@ -16,7 +16,7 @@ module: order_part_payment
 - The open amount carries a Record a Receipt link for who may record one (`erp_can_record_receipt()`), and the save returns to the order. The receipt that closes the invoice takes the open amount away; the order keeps its paid date and the steps of a paid order do not run a second time (`pg_order_mark_paid()` writes only while `paid_at` is 0).
 
 ## And a cancelled order?
-- The Payment card names only what came in; there is no payment pill and nothing is asked of the customer.
+- The Payment card names only what came in; there is no payment pill and nothing is asked of the customer. What came in is owed back in full: `commerce/order-cancel-deposit-owed.md`.
 
 ## Do the order lists and the customer's order view say it?
 - Yes: the Payment pill of All Orders and of a contact's orders, the list's search and the status text of the designer's Order View widget and the printed order summary read "Partially paid" (#18944, PR #20247). Before, they read "Awaiting bank transfer" or "Awaiting Payment".

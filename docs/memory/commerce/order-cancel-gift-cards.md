@@ -11,7 +11,7 @@ description: Gift cards on cancel and restore, REFUND ACTION REQUIRED for cards 
 - `pg_order_restore_gift_cards($order_id, $order_number, $cancelled_at)` (view_order.php restore) puts back the date from the note (`pg_gift_card_expiration_before_cancel()`), only for cards whose expiration is still the day before `cancelled_at`.
 - A line counts only when it is, after trimming, the cancellation template itself filled with the order number (and the ISO date in it): English, the current language, Turkish, the software language (`pg_gift_card_cancel_note_templates()`).
 - Notes are free text, so an operator line naming the order ("Customer called about #1042", "#1042 refund promised by 2026-11-05") is skipped; it used to set that date or make the card non-expiring. A template line with an impossible date restores nothing. The last matching line wins (cancelled, restored, cancelled again).
-- A card that had expired on its own, or whose date was changed after the cancel, stays as it is. A card cancelled before this note existed (old line without the order number) is not reopened: change its date in Gift Cards.
+- A card that had expired on its own, or whose date was changed after the cancel, stays as it is. A card cancelled before this note existed is not reopened: change its date in Gift Cards.
 - Symptom it fixed (#733, #962): restore made every past-dated card of the order non-expiring, also cards expired before the cancel.
 
 ## What about gift cards that paid the order?
@@ -19,7 +19,7 @@ description: Gift cards on cancel and restore, REFUND ACTION REQUIRED for cards 
 - `refund_status` keeps what the payment step reported (a successful void stays `refunded`); the gift cards set `manual_required` only when the payment step left no outcome. `orders.total` has the gift card part taken off already (#733). Crediting the card automatically would need restore to take it again from a balance that may be spent; not done.
 
 ## How much does a cancelled order still owe?
-- `pg_order_cancel_refund_owed($row)`: `payment` = `total - refunded_amount` (min 0), but 0 when cancelled before the payment arrived (`Offline Payment` or a pending-payment method with `paid_at = 0`; no `paid_at` column counts as paid); `gift_card` = what the cards gave less gift card returns, never `gift_card_discount` (`order-gift-card-owed.md`, #10260); `total` both. `pg_order_cancel_refund_owed_sql()` is the SUM form.
+- `pg_order_cancel_refund_owed($row)`: `payment` = `total - refunded_amount` (min 0), but 0 when cancelled before the payment arrived (`Offline Payment` or a pending-payment method with `paid_at = 0`, and no receipt: `order-cancel-deposit-owed.md`; no `paid_at` column counts as paid); `gift_card` = what the cards gave less gift card returns, never `gift_card_discount` (`order-gift-card-owed.md`, #10260); `total` both. `pg_order_cancel_refund_owed_sql()` is the SUM form.
 - Read by the view_order.php banner, dialog, provider sentence (only when `payment > 0` or no gift card part) and cancel notice, cancel_order.php, the orders list Refund Pending card and the dashboard lane. Cancel notices: `order-cancel-card-parts.md`. Fixed #4161 (PR #4221).
 
 ## How do order log lines name the order?

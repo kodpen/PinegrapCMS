@@ -176,12 +176,13 @@ function pg_express_order_quantity_steps($was, $now, $ship_to_id, $complete)
  * express_order.php wrote its quantity. Before, the page kept the files and
  * gift card recipients of units the line no longer held, and drew a
  * recipient's shipping for the old quantity, so the next "Complete Order"
- * was refused for a total that had changed.
+ * was refused for a total that had changed. The recipient is only named:
+ * pg_shipping_costs_update() charges each once, after the last line.
  *
  * @param int $order_item_id
  * @param int $was
  * @param int $now
- * @return void
+ * @return int the recipient whose shipping is due, 0 for none
  */
 function pg_express_order_quantity_written($order_item_id, $was, $now)
 {
@@ -190,8 +191,9 @@ function pg_express_order_quantity_written($order_item_id, $was, $now)
          FROM order_items
          LEFT JOIN ship_tos ON order_items.ship_to_id = ship_tos.id
          WHERE order_items.id = '" . (int) $order_item_id . "'");
+    $due = 0;
     if (!is_array($line)) {
-        return;
+        return $due;
     }
     foreach (pg_express_order_quantity_steps($was, $now, $line['ship_to_id'] ?? 0, $line['complete'] ?? 0) as $step) {
         if ($step === 'drop_units') {
@@ -201,10 +203,10 @@ function pg_express_order_quantity_written($order_item_id, $was, $now)
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_recipients.php');
             pg_order_item_gift_cards_trim($order_item_id, $now);
         } elseif ($step === 'shipping') {
-            require_once(PG_FUNCTIONS_DIR . '/shipping.php');
-            update_shipping_cost_for_ship_to($line['ship_to_id']);
+            $due = (int) $line['ship_to_id'];
         }
     }
+    return $due;
 }
 
 /**
@@ -4038,20 +4040,24 @@ function _eo_render_terms_section($lf)
 // outer div carries `eo_visible_if='can_cancel'` so the visibility walker
 // removes it from the tree when site policy / order state disallows cancel.
 // $needs_refund is pg_order_cancel_leaves_refund(): staff will have to give
-// the payment back, and the form says so.
-function _eo_render_cancel_order_form($order_id, $needs_refund)
+// the payment back, and the form says so. $cards_text is
+// pg_order_cancel_cards_text(): what it says of gift card and store credit
+// money, '' for nothing.
+function _eo_render_cancel_order_form($order_id, $needs_refund, $cards_text = '')
 {
     $base_path = defined('PATH') ? PATH : '/';
     $sw_dir    = defined('SOFTWARE_DIRECTORY') ? SOFTWARE_DIRECTORY : 'software';
     $action    = $base_path . $sw_dir . '/cancel_order.php';
     $send_to   = isset($_SERVER['REQUEST_URI']) ? (string)$_SERVER['REQUEST_URI'] : $base_path;
     $token_field = function_exists('get_token_field') ? get_token_field() : '';
-    $warning_html = $needs_refund
-        ? '<div class="alert alert-warning small mb-3" role="alert">'
-        .   '<i class="bi bi-exclamation-triangle me-1"></i>'
-        .   h(lang('Payment refunds are processed manually. Please contact us for refund status.'))
-        . '</div>'
-        : '';
+    $warning_html = '';
+    foreach (array($needs_refund ? lang('Payment refunds are processed manually. Please contact us for refund status.') : '', (string)$cards_text) as $warning) {
+        if ($warning === '') continue;
+        $warning_html .= '<div class="alert alert-warning small mb-3" role="alert">'
+            . '<i class="bi bi-exclamation-triangle me-1"></i>'
+            . h($warning)
+            . '</div>';
+    }
     // The form sits inside a card with a destructive accent border (Bootstrap
     // border-danger). On submit it confirms via inline JS (window.confirm)
     // before the POST goes through — visitor double-opt-in for a destructive

@@ -469,7 +469,8 @@ function ws_task_files_resolve($viewer, $file_ids)
         $resolved['file:' . (int) $row['id']] = array('label' => pg_row_own_name($row['name'], $row['id']), 'url' => PATH . encode_url_path($row['name']), 'known' => true) + $resolved['file:' . (int) $row['id']];
     }
 
-    return $resolved;
+    // An application is told a file's name with the scope that reads files.
+    return isset($viewer['record_scopes']) ? ws_change_scoped_refs($resolved, $viewer['record_scopes']) : $resolved;
 }
 
 /**

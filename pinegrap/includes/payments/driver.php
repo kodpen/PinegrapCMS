@@ -1229,6 +1229,16 @@ function pg_payment_call($key, $operation, $args = array())
         $args[0] = $priced + $returned;
     }
 
+    // Money is taken only for the payment the order holds now, whoever calls
+    // (a checkout, a form's fee, a deposit).
+    if (($operation === 'complete') && isset($returned['transaction_id'])) {
+        $reference = pg_payment_return_reference($key, $args[3], $args[2]);
+
+        if (($reference !== '') && !pg_payment_is_current($returned, $reference)) {
+            return pg_payment_answer($operation, pg_payment_not_current_answer($key, $returned, (int) ($returned['id'] ?? 0), $reference));
+        }
+    }
+
     // Before the driver is asked: a request that ends in the middle has started
     // the payment all the same.
     if ($operation === 'authorize') {

@@ -7,11 +7,20 @@
  * tables, tax_zone_taxes and order_tax_parts; whoever needs them calls:
  *
  *   pg_zone_taxes()          the named taxes of a zone, in their order
+ *   pg_zone_taxes_by_zone()  the same of every zone, for a list
+ *   pg_zone_taxes_typed()    a zone's taxes as typed or sent, checked
+ *   pg_zone_taxes_text()     the names with their rates in one line
  *   pg_zone_taxes_rate()     the rate they come to, for tax_zones.tax_rate
  *   pg_tax_parts_split()     a line's tax spread over the names
  *   pg_tax_parts_share()     each name's share of a tax given back
  *   pg_order_tax_parts()     what an order was charged under each name
+ *   pg_order_line_tax_parts_save()  the names of an order's lines, written by
+ *                            every door that writes the lines' tax
  *   pg_zone_taxes_save(), pg_order_tax_parts_save() and the two deletes
+ *   pg_zone_taxes_seed_sql() the taxes of a zone a new site starts with
+ *
+ * The parts of an order's charges and of what is given back are worked out in
+ * tax_parts_order.php, which is loaded where it is asked.
  *
  * The sums stay where they are and stay right without this module:
  * tax_zones.tax_rate, order_items.tax_total and orders.tax. A tax is counted
@@ -48,6 +57,105 @@ function pg_zone_taxes($tax_zone_id)
     }
 
     return (array) db_items("SELECT name, rate FROM tax_zone_taxes WHERE tax_zone_id = '" . (int) $tax_zone_id . "' ORDER BY position, id");
+}
+
+/**
+ * The named taxes of every zone that has them, read once for a list.
+ *
+ * @return array  zone id => pg_zone_taxes()
+ */
+function pg_zone_taxes_by_zone()
+{
+    $zones = array();
+
+    if (!pg_schema_has('tax_zone_taxes')) {
+        return $zones;
+    }
+
+    foreach ((array) db_items("SELECT tax_zone_id, name, rate FROM tax_zone_taxes ORDER BY tax_zone_id, position, id") as $row) {
+        $zones[(int) $row['tax_zone_id']][] = array('name' => (string) $row['name'], 'rate' => (string) $row['rate']);
+    }
+
+    return $zones;
+}
+
+/**
+ * A zone's taxes as a person typed them or an application sent them, checked
+ * for pg_zone_taxes_save(): each rate from 0 to 100 (parse_tax_rate(), a comma
+ * is a decimal point), a name for each of two or more, no name twice, and no
+ * more than 100 % together. Pure but for lang().
+ *
+ * @param array $rows  of ['name' => string, 'rate' => string|float]
+ * @return array  'taxes' => what to save, empty for one tax without a name;
+ *                'rate' => string, what they come to; 'errors' => of
+ *                ['row' => int, 'field' => 'name'|'rate', 'message' => string],
+ *                empty when the two others can be saved
+ */
+function pg_zone_taxes_typed($rows)
+{
+    $rows = array_values((array) $rows);
+    $taxes = array();
+    $errors = array();
+    $names = array();
+
+    foreach ($rows as $key => $row) {
+        $name = (is_array($row) && is_scalar($row['name'] ?? null)) ? trim((string) $row['name']) : '';
+        $typed = (is_array($row) && is_scalar($row['rate'] ?? null)) ? (string) $row['rate'] : '';
+        $rate = (pg_tax_rate_problem($typed) === '') ? parse_tax_rate($typed) : NULL;
+        $same = mb_strtolower($name, 'UTF-8');
+
+        if (($name === '') && (count($rows) > 1)) {
+            $errors[] = array('row' => $key, 'field' => 'name', 'message' => lang('Enter a name: each of two or more taxes needs one.'));
+        } elseif (mb_strlen($name, 'UTF-8') > 50) {
+            $errors[] = array('row' => $key, 'field' => 'name', 'message' => lang(array('string' => '"{var:1}" is longer than 50 characters.', 'vars' => array($name))));
+        } elseif (isset($names[$same])) {
+            $errors[] = array('row' => $key, 'field' => 'name', 'message' => lang('Another tax of this zone has this name.'));
+        }
+
+        if ($rate === NULL) {
+            $errors[] = array('row' => $key, 'field' => 'rate', 'message' => lang('Enter a tax rate between 0 and 100.'));
+        }
+
+        $names[$same] = true;
+        $taxes[] = array('name' => $name, 'rate' => (string) $rate);
+    }
+
+    if (!$rows) {
+        $errors[] = array('row' => 0, 'field' => 'rate', 'message' => lang('Enter a tax rate between 0 and 100.'));
+    }
+
+    $total = pg_zone_taxes_rate($taxes);
+
+    if (!$errors && (pg_tax_parts_units($total) > 100000)) {
+        $errors[] = array('row' => count($rows) - 1, 'field' => 'rate', 'message' => lang('The taxes of a zone cannot come to more than 100%.'));
+    }
+
+    return array(
+        'taxes'  => ((count($taxes) === 1) && ($taxes[0]['name'] === '')) ? array() : $taxes,
+        'rate'   => $total,
+        'errors' => $errors,
+    );
+}
+
+/**
+ * The names with their rates in one line, as the tax zone list writes them:
+ * "GST 5%, QST 9.975%", each rate with the decimals it has, the panel's
+ * separators and the sign where the language puts it. Pure but for lang().
+ *
+ * @param array $taxes  pg_zone_taxes()
+ * @return string  plain text, '' for a zone without names
+ */
+function pg_zone_taxes_text($taxes)
+{
+    $texts = array();
+
+    foreach ((array) $taxes as $tax) {
+        $rate = format_tax_rate($tax['rate']);
+        $decimals = (strpos($rate, '.') === false) ? 0 : strlen($rate) - strpos($rate, '.') - 1;
+        $texts[] = trim($tax['name'] . ' ' . lang(array('string' => '{var:1}%', 'vars' => array(pg_format_number($rate, $decimals)))));
+    }
+
+    return implode(', ', $texts);
 }
 
 /**
@@ -95,6 +203,27 @@ function pg_zone_taxes_save($tax_zone_id, $taxes)
     }
 
     return true;
+}
+
+/**
+ * The statement that gives the tax zone the statement before it wrote its
+ * named taxes, for a new site's region (pg_install_region_statements()). One
+ * INSERT, because every row reads the zone's id from LAST_INSERT_ID() and the
+ * rows get ids of their own; so it comes after the zone's links too. Pure.
+ *
+ * @param array    $taxes  of ['name' => string, 'rate' => string percent], not empty
+ * @param callable $quote  a value => its SQL literal
+ * @return string
+ */
+function pg_zone_taxes_seed_sql($taxes, $quote)
+{
+    $rows = array();
+
+    foreach (array_values($taxes) as $position => $tax) {
+        $rows[] = '(LAST_INSERT_ID(), ' . $quote($tax['name']) . ', ' . $quote($tax['rate']) . ', ' . $position . ')';
+    }
+
+    return 'INSERT INTO tax_zone_taxes (tax_zone_id, name, rate, position) VALUES ' . implode(', ', $rows);
 }
 
 /**
@@ -251,6 +380,137 @@ function pg_order_tax_parts_delete($order_id)
 {
     return !pg_schema_has('order_tax_parts')
         || (bool) db_q("DELETE FROM order_tax_parts WHERE order_id = ?", array((int) $order_id));
+}
+
+/**
+ * Splits the tax of an order's lines over the names of the zone each is taxed
+ * in and puts them in place of what the order's lines had. Called by every
+ * door that writes order_items.tax_total, with the same figures and all of the
+ * order's lines, so a line that left takes its parts with it. A line charged
+ * no tax at a rate of 0 (an exempt one) and a line taxed in no zone or in one
+ * without names has none. Nothing is written when nothing changed. The
+ * charges' parts are left as they are.
+ *
+ * @param int   $order_id
+ * @param array $lines  order_items id => ['rate' => float percent, 'place' => [country, state]
+ *                      whose zone taxes it, missing for a line that pays no tax]
+ * @param array $taxes  order_items id => int minor units, as written to tax_total
+ * @param int   $step   the order currency's smallest unit in hundredths
+ * @return bool  false when a query failed
+ */
+function pg_order_line_tax_parts_save($order_id, array $lines, array $taxes, $step = 1)
+{
+    $order_id = (int) $order_id;
+
+    if (($order_id < 1) || !pg_schema_has('order_tax_parts')) {
+        return true;
+    }
+
+    $rows = array();
+
+    foreach (pg_tax_parts_of_lines($lines, $taxes, $step) as $line_id => $parts) {
+        foreach ($parts as $part) {
+            $rows[] = array($order_id, (int) $line_id, $part['name'], $part['rate'], $part['amount'], $part['position']);
+        }
+    }
+
+    $stored = array();
+
+    foreach (pg_order_tax_parts($order_id) as $part) {
+        if ($part['order_item_id'] !== null) {
+            $stored[] = array($order_id, $part['order_item_id'], $part['name'], $part['rate'], $part['amount'], $part['position']);
+        }
+    }
+
+    if ($rows === $stored) {
+        return true;
+    }
+
+    if ($stored && !db_q("DELETE FROM order_tax_parts WHERE (order_id = ?) AND (order_item_id IS NOT NULL)", array($order_id))) {
+        return false;
+    }
+
+    foreach (array_chunk($rows, 200) as $chunk) {
+        if (!db_q("INSERT INTO order_tax_parts (order_id, order_item_id, name, rate, amount, position) VALUES "
+            . implode(', ', array_fill(0, count($chunk), '(?, ?, ?, ?, ?, ?)')), array_merge(...$chunk))) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * The parts of these lines by the zones of now, in the order of their ids. The
+ * zones' names are read once, and a place's zone once and only while a zone
+ * has names.
+ *
+ * @param array $lines  as for pg_order_line_tax_parts_save()
+ * @param array $taxes
+ * @param int   $step
+ * @return array  order_items id => pg_tax_parts_split(), the lines with parts alone
+ */
+function pg_tax_parts_of_lines(array $lines, array $taxes, $step = 1)
+{
+    $named = $lines ? pg_zone_taxes_by_zone() : array();
+    $zones = array();
+    $parts = array();
+
+    if (!$named) {
+        return $parts;
+    }
+
+    ksort($lines);
+
+    foreach ($lines as $id => $line) {
+        $tax = (int) ($taxes[$id] ?? 0);
+
+        if (empty($line['place']) || (($tax === 0) && ((float) $line['rate'] <= 0))) {
+            continue;
+        }
+
+        $place = implode('/', $line['place']);
+
+        if (!isset($zones[$place])) {
+            // The zone get_tax_rate_for_address() takes the rate of.
+            $zones[$place] = (int) (pg_zone_address_zone_ids('tax', $line['place'][0], $line['place'][1])[0] ?? 0);
+        }
+
+        if (isset($named[$zones[$place]])) {
+            $parts[$id] = pg_tax_parts_split($tax, $named[$zones[$place]], $line['rate'], $step);
+        }
+    }
+
+    return $parts;
+}
+
+/**
+ * Removes the parts of lines that leave their order.
+ *
+ * @param int|int[] $order_item_ids
+ * @return bool  false when the query failed
+ */
+function pg_tax_parts_lines_left($order_item_ids)
+{
+    $ids = array_filter(array_map('intval', (array) $order_item_ids));
+
+    return !$ids || !pg_schema_has('order_tax_parts')
+        || (bool) db_q("DELETE FROM order_tax_parts WHERE order_item_id IN (" . implode(', ', $ids) . ")");
+}
+
+/**
+ * Removes the parts of open carts' lines that hold no tax any more, once the
+ * shop's tax was switched off (pg_open_cart_tax_clear()).
+ *
+ * @return bool  false when the query failed
+ */
+function pg_tax_parts_open_carts_clear()
+{
+    return !pg_schema_has('order_tax_parts')
+        || (bool) db_q("DELETE order_tax_parts FROM order_tax_parts
+            INNER JOIN order_items ON order_items.id = order_tax_parts.order_item_id
+            INNER JOIN orders ON orders.id = order_items.order_id
+            WHERE (orders.status = 'incomplete') AND (order_items.tax_total = 0)");
 }
 
 /**

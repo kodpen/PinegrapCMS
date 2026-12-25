@@ -148,10 +148,10 @@ function ws_status_facts($viewer, $channel)
 
     $decisions = array();
 
-    foreach ((array) db_items("SELECT id, body FROM ws_messages
+    foreach (ws_rows_as_read($viewer, (array) db_items("SELECT id, body FROM ws_messages
         WHERE channel_id = '" . $channel_id . "' AND kind = 'decision' AND deleted_at = 0
             AND GREATEST(marked_at, created_at) >= '" . $week_ago . "'
-        ORDER BY id DESC LIMIT 5") as $row) {
+        ORDER BY id DESC LIMIT 5")) as $row) {
         $lines = preg_split('/\r?\n/', trim((string) $row['body']));
         $line = ws_plain_excerpt($viewer, (string) $lines[0], 160);
 

@@ -17764,7 +17764,7 @@ const StyleDesigner = (function () {
             { __option_label: _sdT('Cream'), __option_value: 'cream', __option_id: 'thread-cream', __option_checked: '' }
         ],
         'order.return_delivery_lines': [
-            { __return_item_id: '2', __return_item_name: _sdT('Ceramic Mug'), __return_item_ordered: '1', __return_item_left: '1', __return_item_gift_card: '',
+            { __return_item_id: '2', __return_item_name: _sdT('Ceramic Mug'), __return_item_ordered: '1', __return_item_left: '1', __return_item_gift_card: '', __return_item_none: '',
               __return_item_qty_label: _sdT('How many to return: {var:1}', _sdT('Ceramic Mug')), __return_item_qty: '0', __return_item_qty_invalid: '', __return_item_pieces_html: '' }
         ],
         // The rest of a week after the card's Monday: a month grid draws its
@@ -17827,7 +17827,7 @@ const StyleDesigner = (function () {
         'order.item_forms': 1, 'cart.item_forms': 1, 'order.shipments': 1, 'checkout.recipients': 1,
         'checkout.ship_tos': 1, 'checkout.line_gift_cards': 1,
         'order.item_gift_cards': 1, 'cart.item_gift_cards': 1, 'cart.item_schedule': 1, 'cart.periods': 1,
-        'order.returns': 1, 'order.return_lines': 1, 'order.return_deliveries': 1, 'order.offers': 1
+        'order.returns': 1, 'order.return_lines': 1, 'order.return_deliveries': 1, 'order.offers': 1, 'order.proofs': 1
     };
     var _SD_ORDER_LINE_LISTS = { 'order.items': 1, 'cart.items': 1 };
 
@@ -18864,6 +18864,14 @@ const StyleDesigner = (function () {
                 dz.textContent = getDropText(node);
                 setupDzEvents(dz, node);
                 innerEl.appendChild(dz);
+            }
+            // A turning object without its picture: the page draws nothing
+            // for it, the canvas its square and where the picture is chosen.
+            if (_sdTurnBox(node) === node && !_sdTurnImage(node)) {
+                var turnPh = doc.createElement('div');
+                turnPh.className = 'sd-region-ph sd-editor-ph h-100 d-flex align-items-center justify-content-center';
+                turnPh.innerHTML = '<span class="bi bi-arrow-repeat" aria-hidden="true"></span>' + esc(_sdT('Choose the picture of the turning object in the Options panel.'));
+                innerEl.appendChild(turnPh);
             }
             // Section-binding placeholder — when a semantic node is bound to
             // a system widget section (group_tree, filter_chips,
@@ -22222,9 +22230,16 @@ const StyleDesigner = (function () {
             __return_code: 'RT-4821', __return_tracking_number: 'TRK-000456', __return_refund_deadline: day,
             __return_can_mark_sent: '1', __return_can_withdraw: '1', __return_label_url: '#', __return_has_label: '1',
             __return_line_name: _sdT('Linen Shirt'), __return_line_qty: '1',
+            // A proof of one of its lines (order.proofs).
+            __proof_id: '3', __proof_product: _sdT('Linen Shirt'), __proof_version: '2', __proof_version_label: _sdT('Version {var:1}', '2'),
+            __proof_sent: day, __proof_newest: '1', __proof_status: 'sent', __proof_status_label: _sdT('Waiting for proof approval'),
+            __proof_file_name: 'proof.pdf', __proof_file_url: '#', __proof_file_gone: '',
+            __proof_note: _sdT('The monogram stands on the left cuff now.'), __proof_note_html: _sdT('The monogram stands on the left cuff now.'),
+            __proof_answer: '', __proof_answer_note: '', __proof_answer_note_html: '',
+            __proof_page_url: '#', __proof_page_label: _sdT('Look at the proof and answer'),
             __return_delivery_id: '1', __return_delivery_label: _sdT('Delivery 1'), __return_delivery_several: '',
             __return_delivery_deadline: day, __return_delivery_shipping: _sdT('You pay nothing for sending the goods back.'), __return_item_id: '1', __return_item_name: _sdT('Linen Shirt'),
-            __return_item_ordered: '2', __return_item_left: '2', __return_item_gift_card: '',
+            __return_item_ordered: '2', __return_item_left: '2', __return_item_gift_card: '', __return_item_none: '',
             __return_item_qty_label: _sdT('How many to return: {var:1}', _sdT('Linen Shirt')), __return_item_qty: '0', __return_item_qty_invalid: '', __return_item_pieces_html: '',
             __return_delivery_note: ''
         };
@@ -22364,7 +22379,7 @@ const StyleDesigner = (function () {
             // drawn here so it can be placed and styled.
             __passkey_count: '1', __passkey_notice: _sdT('Passkeys work at {var:1} only. Open the site there and try again.', ['www.example.com']),
             // Account invoices: the open invoice is the loop's card.
-            __account_title: bill[2], __document_count: '2',
+            __account_title: bill[2], __document_count: '180', __documents_note: _sdT('Showing the newest {var:1} of {var:2} documents.', ['50', '180']),
             __balance: _sdMoney(m.open), __overdue_total: _sdMoney(m.open), __held_money: _sdT('Your account holds money that is not yet matched to an invoice. Please let us know what this money is for.'),
             __invoice_number: 'INV-2026-0042', __invoice_kind: _sdT('Invoice'), __invoice_date: day, __invoice_due_date: day,
             __invoice_total: _sdMoney(m.open), __invoice_open: _sdMoney(m.open),
@@ -23339,11 +23354,12 @@ const StyleDesigner = (function () {
                 // <a> is innerEl itself — edit directly, no span wrapper
                 editableTargets.push({ el: innerEl, prop: 'text' });
             }
-        } else if (node.type === 'semantic' && !_sdIsSentence(node) && !/^(video|audio)$/i.test(String(node.props.tag || '')) &&
+        } else if (node.type === 'semantic' && !_sdIsSentence(node) && !/^(video|audio)$/i.test(String(node.props.tag || '')) && !_sdTurnBox(node) &&
                    (node.props.text !== undefined || !(node.children && node.children.length))) {
             // A player is left out: text typed into it is fallback content
             // no current browser shows, and a double-click on it belongs to
-            // its own controls.
+            // its own controls. So is a turning object: a screen reader hears
+            // its box as one slider, and its text would cover the thing.
             // A sentence with values is written in the panel: typing across
             // it would take its values' words for its own.
             // Semantic elements with direct text (e.g. <button>, <a> with text
@@ -24530,6 +24546,11 @@ const StyleDesigner = (function () {
         if (tgtTag === 'video' || tgtTag === 'audio') {
             return srcTag === 'source' || srcTag === 'track';
         }
+
+        // Rule 8: a turning object holds its picture of views alone: what
+        // else lay in the box would cover the thing, unread by a screen
+        // reader, which hears one slider.
+        if (_sdTurnBox(target)) return false;
 
         // ────────────────────────────────────────────────────────────────────
 
@@ -30287,6 +30308,15 @@ const StyleDesigner = (function () {
                     ]);
                 }
 
+                // Turning object: the box, empty until its panel picks
+                // its picture (propsTurnOptions()). data-pg-turn brings
+                // assets/js/pg_turning_object.js to the page and the Preview
+                // (pg_turning_object_inject()); the canvas shows the first view.
+                if (ctype === 'turning-object') {
+                    return createNode('semantic', { tag: 'div', cssClass: 'pg-turn mx-auto', customName: _sdT('Turning object'),
+                        _attrs: [{ name: 'data-pg-turn', value: '' }] }, []);
+                }
+
                 if (ctype === 'carousel') {
                     var crId = 'cr_' + Math.random().toString(36).substr(2, 6);
                     // 3 slides with distinct gradient hero backgrounds + title/desc/button — _crId lets
@@ -33245,7 +33275,8 @@ const StyleDesigner = (function () {
                 // "metadata" loads the first frame and the length, not the
                 // film; playsinline keeps it in the page on a phone.
                 { label: _sdT('Video'), type: 'semantic', icon: 'bi-camera-video', extra: { tag: 'video', cssClass: 'd-block w-100 h-auto',
-                    customName: _sdT('Video'), _attrs: [{ name: 'controls', value: '' }, { name: 'preload', value: 'metadata' }, { name: 'playsinline', value: '' }] } }
+                    customName: _sdT('Video'), _attrs: [{ name: 'controls', value: '' }, { name: 'preload', value: 'metadata' }, { name: 'playsinline', value: '' }] } },
+                { label: _sdT('Turning object'), type: 'component', icon: 'bi-arrow-repeat', extra: { componentType: 'turning-object' } }
             ])},
             // Plain form controls. Each lands as <div class="mb-5"><label><control>
             // (a group as <fieldset><legend>…) with a Turkish default label
@@ -33281,6 +33312,7 @@ const StyleDesigner = (function () {
                 { label: _sdT('Parcels of the order'), type: 'loop_area', icon: 'bi-truck', extra: { listSource: 'order.parcels' } },
                 { label: _sdT('Steps of the order'), type: 'loop_area', icon: 'bi-signpost-split', extra: { listSource: 'order.steps' } },
                 { label: _sdT('Offers applied to the order'), type: 'loop_area', icon: 'bi-tag', extra: { listSource: 'order.offers' } },
+                { label: _sdT('Proofs of the order'), type: 'loop_area', icon: 'bi-check2-square', extra: { listSource: 'order.proofs' } },
                 { label: _sdT('Orders of the member'), type: 'loop_area', icon: 'bi-receipt', extra: { listSource: 'account.orders' } },
                 { label: _sdT('Upcoming bookings of the member'), type: 'loop_area', icon: 'bi-calendar-check', extra: { listSource: 'account.upcoming_bookings' } },
                 { label: _sdT('Past bookings of the member'), type: 'loop_area', icon: 'bi-calendar', extra: { listSource: 'account.past_bookings' } },
@@ -46527,6 +46559,7 @@ const StyleDesigner = (function () {
             'order.parcels':      _sdT('One row for every tracking number of the order; inside a list of the recipients, that recipient\'s. A parcel whose carrier is not known has no tracking link: a condition on "Shipment tracking link" shows the number without one.'),
             'order.steps':        _sdT('One row for every step of the order: created, paid, shipped, delivered, cancelled. A shipping or delivery date still to come is estimated; a condition on "Estimated" marks it.'),
             'order.offers':       _sdT('One row for every offer applied to the order, as its receipt names them: also an offer that has ended since. An offer without a message shows its code.'),
+            'order.proofs':       _sdT('One row for every version of a proof of the order, for its owner signed in: line by line, the newest first. An item that waits for its first proof is one row without a version.'),
             'order.item_forms':   _sdT('One row for every product form of the item the row stands in: one per unit when the product asks for a form per quantity. Put a list of the form\'s fields inside the row.'),
             'order.item_form_fields': _sdT('One row for every field of the product form the row stands in, with the buyer\'s answer; an information field gives its text. A condition on "Information field" tells them apart.'),
             'order.item_gift_cards': _sdT('One row for every gift card of the item the row stands in that was filled in: its amount, recipient, sender, message and delivery date.'),
@@ -48019,7 +48052,7 @@ const StyleDesigner = (function () {
                 systemSection += sect('bi-receipt-cutoff', _sdT('My Invoices Settings'),
                     row(_sdT('Documents to list'),
                         '<input type="number" class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="max_results" data-sw-cfg-kind="int" min="1" max="500" value="' + _aiMax + '">' +
-                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('The newest documents first. The statement covers the whole year whatever the list shows.')) + '</div>'
+                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('The newest documents first; when there are more, the list says so. The statement covers the whole year whatever the list shows.')) + '</div>'
                     )
                 );
             }
@@ -52481,6 +52514,7 @@ const StyleDesigner = (function () {
         '__comment_message_html', '__comment_seller_reply_html',
         '__field_value_html', '__field_info_html', '__gift_card_message_html',
         '__return_customer_note_html', '__return_decision_note_html', '__return_actions_html',
+        '__proof_note_html', '__proof_answer_note_html',
         '__volunteer_shift_actions_html', '__volunteer_offer_actions_html', '__volunteer_hours_form_html',
         '__volunteer_document_form_html', '__volunteer_calls_form_html', '__volunteer_moves_html',
         '__subscription_actions_html', '__schedule_period_options_html', '__field_options_html', '__return_reason_options_html',
@@ -53972,7 +54006,8 @@ const StyleDesigner = (function () {
             ['__balance',              _sdT('Balance (what is owed today, or the credit in the customer\'s favour)')],
             ['__overdue_total',        _sdT('Overdue total')],
             ['__held_money',           _sdT('Money the account holds that no invoice has taken (a sentence)')],
-            ['__document_count',       _sdT('Number of documents listed')]
+            ['__document_count',       _sdT('Number of all documents, listed or not')],
+            ['__documents_note',       _sdT('How many of the documents are listed (a sentence; empty when all are)')]
         ]},
         { label: _sdT('Document (loop_area)'), tokens: [
             ['__invoice_number',       _sdT('Document number')],
@@ -59000,6 +59035,68 @@ const StyleDesigner = (function () {
         ])];
     }
 
+    // The proofs card (pg_sw_part_order_proofs()), in a new order view and
+    // from the palette's lists.
+    var SD_PROOF_BADGE_CLASSES = {
+        to_send: 'badge text-bg-secondary',
+        sent: 'badge text-bg-warning',
+        changes: 'badge text-bg-info',
+        approved: 'badge text-bg-success',
+        replaced: 'badge text-bg-light border'
+    };
+    /* @pg-site-output */
+    function _sdPartOrderProofs() {
+        var badges = Object.keys(SD_PROOF_BADGE_CLASSES).map(function (status) {
+            return _sdPartEl('span', SD_PROOF_BADGE_CLASSES[status], _sdT('Status') + ': ' + status, {
+                text: _sdT('Waiting for proof approval'),
+                _bindings: { text: '__proof_status_label', show_if: '__proof_status' },
+                _bindParams: { show_if: { op: 'eq', value: status } }
+            });
+        });
+        var version = _sdPartWhen('__proof_version', 'not_empty');
+        version.text = '^^__proof_version_label^^ · ^^__proof_sent^^';
+        var file = _sdPartValue('__proof_file_name', 'proof.pdf', 'not_empty');
+        file._bindings.href = '__proof_file_url';
+        file.href = '#';
+        file.target = '_blank';
+        file.rel = 'noopener';
+        var button = _sdPartWhen('__proof_page_url', 'not_empty');
+        button._bindings.href = '__proof_page_url';
+        button._bindings.text = '__proof_page_label';
+        button.text = _sdT('Look at the proof and answer');
+        button.href = '#';
+        return [_sdPartEl('div', 'card mb-3 pg-ov-proofs', _sdT('Proofs'), { _bindings: { eo_visible_if: 'has_proofs' } }, [
+            _sdPartEl('div', 'card-header', _sdT('Card header'), {}, [
+                _sdPartEl('h6', 'mb-0 fw-semibold', _sdT('Heading'), { text: _sdT('Proofs') })
+            ]),
+            _sdPartEl('div', 'card-body', _sdT('Card body'), {}, [
+                createNode('loop_area', { source: 'order.proofs' }, [
+                    _sdPartEl('div', 'pg-ov-proof border rounded p-3 mb-3', _sdT('Proof'), {}, [
+                        _sdPartEl('div', 'd-flex flex-wrap justify-content-between align-items-start gap-2 mb-2', _sdT('Heading'), {}, [
+                            _sdPartEl('div', '', _sdT('Heading'), {}, [
+                                _sdPartEl('div', 'fw-semibold', _sdT('Product'), _sdPartValue('__proof_product', _sdT('Example product'))),
+                                _sdPartEl('div', 'small text-muted', _sdT('Version'), version)
+                            ])
+                        ].concat(badges)),
+                        _sdPartEl('div', 'small mb-1', _sdT('File'), {}, [
+                            _sdPartEl('a', '', _sdT('File'), file),
+                            _sdPartEl('span', 'text-muted', _sdT('File gone'), _sdPartValue('__proof_file_gone', '', 'not_empty'))
+                        ]),
+                        _sdPartEl('div', 'small mb-1', _sdT('Note from the shop'), _sdPartWhen('__proof_note', 'not_empty'), [
+                            _sdPartEl('span', 'text-muted', _sdT('Label'), { text: _sdT('Note from the shop') + ':' }),
+                            _sdPartEl('span', '', _sdT('Note from the shop'), _sdPartValue('__proof_note_html', ''))
+                        ]),
+                        _sdPartEl('div', 'small mb-1', _sdT('Answer'), _sdPartWhen('__proof_answer', 'not_empty'), [
+                            _sdPartEl('div', 'fw-semibold', _sdT('Who answered and when'), _sdPartValue('__proof_answer', '')),
+                            _sdPartEl('div', '', _sdT('The buyer\'s words'), _sdPartValue('__proof_answer_note_html', ''))
+                        ]),
+                        _sdPartEl('a', 'btn btn-sm btn-primary mt-2', _sdT('Proof page'), button)
+                    ])
+                ])
+            ])
+        ])];
+    }
+
     // One line of the legal documents card (pg_sw_part_order_legal_link()).
     function _sdPartOrderLegalLink(label, token, flag) {
         return _sdPartEl('li', '', label, { _bindings: { eo_visible_if: flag } }, [
@@ -59231,6 +59328,7 @@ const StyleDesigner = (function () {
             ['show_returns_card',       _sdT('Returns are on, and there is a return to follow or one can be requested')],
             ['can_request_return',      _sdT('A return can be requested')],
             ['has_returns',             _sdT('The order has return requests')],
+            ['has_proofs',              _sdT('The order has proofs, or waits for one')],
             ['has_gift_card_discount',  _sdT('Gift cards pay part of the order')],
             ['has_po_number',           _sdT('A PO number was given')],
             ['is_tax_exempt',           _sdT('The order is tax-exempt')],
@@ -59538,6 +59636,7 @@ const StyleDesigner = (function () {
         account_invoices: [
             ['has_documents',      _sdT('There are documents to list')],
             ['no_documents',       _sdT('There are no documents yet')],
+            ['has_more_documents', _sdT('Only the newest documents are listed')],
             ['has_balance',        _sdT('The customer owes a balance')],
             ['has_credit',         _sdT('The balance is in the customer\'s favour')],
             ['no_balance',         _sdT('The balance is zero')],
@@ -62717,6 +62816,7 @@ const StyleDesigner = (function () {
                (isTableRow ? propsTableRowOptions(n) : '') +
                (isTableCell ? propsTableCellOptions(n) : '') +
                (String(n.props.tag || '').toLowerCase() === 'video' ? propsVideoOptions(n) : '') +
+               (_sdTurnBox(n) ? propsTurnOptions(_sdTurnBox(n)) : '') +
                rowSection +
                colSection +
                stateSection +
@@ -62878,6 +62978,89 @@ const StyleDesigner = (function () {
             row(_sdT('Novalidate'),       swAttr('data-form-bool-attr="novalidate"',              ha('novalidate'))) +
             row('needs-validation', swAttr('data-util-toggle="needs-validation"',           cls.indexOf('needs-validation') !== -1)) +
             row('was-validated',    swAttr('data-util-toggle="was-validated"',              cls.indexOf('was-validated') !== -1))
+        );
+    }
+
+    // ── Turning Object Options ────────────────────────────────────────────────
+    // A box (data-pg-turn="<views>") and in it one picture that holds all
+    // the views in rows. How many views is said by the file's name; the
+    // picture is as wide as its columns, so the box shows the first view.
+
+    // What an address says of a set of views: { views, columns, rows }, or
+    // null. Twin of pg_turning_object_set() (includes/fn/turning_object.php).
+    var _SD_TURN_ENDING = /-turn([89]|[1-6][0-9]|7[0-2])(\[[0-9]+\])?\.(webp|png|jpg|jpeg)$/;
+    function _sdTurnSet(src) {
+        var name = String(src || '').replace(/[?#].*$/, '');
+        try { name = decodeURIComponent(name); } catch (e) {}
+        var m = _SD_TURN_ENDING.exec(name.toLowerCase());
+        if (!m) return null;
+        var views = parseInt(m[1], 10), columns = Math.ceil(Math.sqrt(views));
+        return { views: views, columns: columns, rows: Math.ceil(views / columns) };
+    }
+
+    // The box a node is or whose picture it is, or null.
+    function _sdTurnBox(n) {
+        if (!n || !n.props) return null;
+        if (_sdAttr(n, 'data-pg-turn') !== null) return n;
+        if (String(n.props.tag || '').toLowerCase() !== 'img' && n.props.contentType !== 'image') return null;
+        var at = _sdAnyParent(n);
+        return at && at.parent && at.parent.props && _sdAttr(at.parent, 'data-pg-turn') !== null ? at.parent : null;
+    }
+
+    // The box's picture, or null: an <img>, or the Image element pasted
+    // markup may bring.
+    function _sdTurnImage(box) {
+        return (box.children || []).filter(function (c) {
+            return c && c.props && (c.props.contentType === 'image' || String(c.props.tag || '').toLowerCase() === 'img');
+        })[0] || null;
+    }
+    function _sdTurnGet(img, name) {
+        return img ? String(getNodeAttr(img, name) || img.props[name] || '') : '';
+    }
+
+    // Puts the picture at `src` into the box, '' takes it out. The words for
+    // it stay. A picture that is no set of views is shown whole.
+    /* @pg-site-output */
+    function _sdTurnWrite(box, src) {
+        var old = _sdTurnImage(box), set = _sdTurnSet(src);
+        _sdSetAttrOn(box, 'data-pg-turn', set ? String(set.views) : '');
+        if (!src) { box.children = []; return; }
+        var alt = old ? _sdTurnGet(old, 'alt') : _sdT('Turning object');
+        var img = old && old.type === 'semantic' ? old
+            : createNode('semantic', { tag: 'img', cssClass: '', customName: _sdT('Picture') }, []);
+        delete img.props.src;
+        delete img.props.alt;
+        _sdSetAttrOn(img, 'src', src);
+        _sdSetAttrOn(img, 'alt', alt);
+        _sdSetAttrOn(img, 'loading', 'lazy');
+        _sdSetAttrOn(img, 'style', set ? 'width: ' + set.columns * 100 + '%; height: ' + set.rows * 100 + '%'
+            : 'width: 100%; height: 100%; object-fit: contain');
+        box.children = [img];
+    }
+
+    // The words a screen reader names the slider by. It needs some: an
+    // emptied field takes the component's own name back.
+    function _sdTurnSetAlt(box, text) {
+        var img = _sdTurnImage(box);
+        if (!img) return;
+        delete img.props.alt;
+        _sdSetAttrOn(img, 'alt', String(text || '').trim() || _sdT('Turning object'));
+    }
+
+    function propsTurnOptions(box) {
+        var img = _sdTurnImage(box), src = _sdTurnGet(img, 'src'), set = _sdTurnSet(src);
+        var note = function (t) { return '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(t) + '</div>'; };
+        return sect('bi-arrow-repeat', _sdT('Turning object'),
+            row(_sdT('Picture'), '<div class="sd-pick-group">' +
+                '<input type="text" class="form-control form-control-sm" id="sd-prop-turn-src" data-sd-turn="src" value="' + esc(src) + '" placeholder="/lamp-turn36.webp">' +
+                '<button class="btn btn-sm btn-outline theme-secondary sd-pick-btn" type="button" onclick="window.sdOpenFilePicker(\'sd-prop-turn-src\',\'src\',\'turning\')">' + esc(_sdT('Select')) + '</button>' +
+                '</div>' +
+                note(set ? _sdT('{var:1} views of the thing', set.views)
+                    : (src ? _sdT('This picture does not turn: its name has to end in -turn and the number of its views, such as lamp-turn36.webp.')
+                        : _sdT('One picture with the thing from all sides, 8 to 72 square views in rows. Its name ends in -turn and the number of views, such as lamp-turn36.webp.')))) +
+            (img ? row(_sdT('Alternative text'), '<input type="text" class="form-control form-control-sm" data-sd-turn="alt" value="' + esc(_sdTurnGet(img, 'alt')) + '">' +
+                note(_sdT('Say what the thing is: a screen reader names it by these words.'))) : '') +
+            row(_sdT('Turn once when it comes into view'), swAttr('data-sd-turn="once"', _sdAttr(box, 'data-pg-turn-once') !== null))
         );
     }
 
@@ -70517,6 +70700,22 @@ const StyleDesigner = (function () {
             if (host) _sdSharedMarkEdited(host); else _sdSharedMarkEdited(selectedNode);
             if (this.checked) _sdEnsureBlockStyles(['pg-video-toggle']);
             render();
+        });
+
+        // ── Turning object (propsTurnOptions()) ──
+        document.querySelectorAll('#sd-properties [data-sd-turn]').forEach(function (el) {
+            el.addEventListener('change', function () {
+                var box = selectedNode && _sdTurnBox(selectedNode);
+                if (!box) return;
+                saveState();
+                var part = this.getAttribute('data-sd-turn');
+                if (part === 'src') _sdTurnWrite(box, this.value.trim());
+                else if (part === 'alt') _sdTurnSetAlt(box, this.value);
+                else setNodeBoolAttr(box, 'data-pg-turn-once', this.checked);
+                _sdSharedMarkEdited(box);
+                if (!_sdAnyParent(selectedNode)) selectedNode = box;
+                render();
+            });
         });
 
         // ── Input ID field (data-form-input-id: sets both _attrs.id and node.props.id) ──
@@ -78173,6 +78372,31 @@ const StyleDesigner = (function () {
                 ['__offer_text', _sdT('Offer text')]
             ]
         },
+        'order.proofs': {
+            label: _sdT('Proofs of the order'),
+            arg: '', argRequired: false,
+            kinds: ['order_view'],
+            rows: [
+                ['__proof_id',                  _sdT('Proof version ID')],
+                ['__proof_product',             _sdT('Product name')],
+                ['__proof_version',             _sdT('Number of the version, empty while none was sent')],
+                ['__proof_version_label',       _sdT('Version (Version 2)')],
+                ['__proof_sent',                _sdT('Date sent')],
+                ['__proof_newest',              _sdT('The newest version of its item (1 or empty)')],
+                ['__proof_status',              _sdT('Status code (to_send, sent, changes, approved, replaced)')],
+                ['__proof_status_label',        _sdT('Status')],
+                ['__proof_file_name',           _sdT('File name')],
+                ['__proof_file_url',            _sdT('File address')],
+                ['__proof_file_gone',           _sdT('Text for a file that is no longer there')],
+                ['__proof_note',                _sdT('Note from the shop')],
+                ['__proof_note_html',           _sdT('Note from the shop (HTML)')],
+                ['__proof_answer',              _sdT('Who answered and when')],
+                ['__proof_answer_note',         _sdT('The buyer\'s words')],
+                ['__proof_answer_note_html',    _sdT('The buyer\'s words (HTML)')],
+                ['__proof_page_url',            _sdT('Address of the page that shows and answers the proof')],
+                ['__proof_page_label',          _sdT('Label of the button to that page')]
+            ]
+        },
         'order.item_forms': {
             label: _sdT('Product forms of the item'),
             arg: '', argRequired: false,
@@ -78270,6 +78494,7 @@ const StyleDesigner = (function () {
                 ['__return_item_ordered',   _sdT('Ordered')],
                 ['__return_item_left',      _sdT('How many may go back')],
                 ['__return_item_gift_card', _sdT('Gift card (1 or empty)')],
+                ['__return_item_none',      _sdT('Why nothing may go back')],
                 ['__return_item_qty_label', _sdT('Label of the quantity box')],
                 ['__return_item_qty',       _sdT('Quantity entered')],
                 ['__return_item_qty_invalid', _sdT('Error class of the quantity box')],
@@ -79251,6 +79476,8 @@ const StyleDesigner = (function () {
         if (source === 'account.volunteering') return _sdAccountVolunteeringList(bs);
         // The offers of a placed order as the checkout draws its own.
         if (source === 'order.offers') return _sdCheckoutListStarter(source, bs);
+        // The proofs as the order view's own card.
+        if (source === 'order.proofs') return _sdPartOrderProofs()[0];
         if (source.indexOf('order.') === 0 || source.indexOf('account.') === 0 || source === 'cart.items') return _sdOrderListStarter(source, bs);
         if (source.indexOf('checkout.') === 0) return _sdCheckoutListStarter(source, bs);
         // The offers and the recurring totals as the cart's parts draw them.
@@ -79524,7 +79751,7 @@ const StyleDesigner = (function () {
             return !_sdListsAbove(node).some(function (l) { return l.props.source === key; })
                 && ((key !== 'order.items' && key !== 'cart.items') || !_sdInMainLoopAt(node));
         }
-        if (source !== 'order.shipments' && source !== 'order.steps' && source !== 'order.offers' && source !== 'order.returns' && source !== 'order.return_deliveries') return false;
+        if (source !== 'order.shipments' && source !== 'order.steps' && source !== 'order.offers' && source !== 'order.proofs' && source !== 'order.returns' && source !== 'order.return_deliveries') return false;
         return _sdListsAbove(node).some(function (l) { return l.props.source === 'order.shipments'; });
     }
 
@@ -83340,7 +83567,10 @@ const StyleDesigner = (function () {
                                                 customName: _sdT('Return request form') }, _sdPartOrderReturnForm())
                                         ])
                                     ])
-                                ])
+                                ]),
+
+                                // ── Proofs — only on an order with one ───
+                                createNode('semantic', { tag: 'div', cssClass: 'mt-3', customName: _sdT('Proofs') }, _sdPartOrderProofs())
                             ]),
 
                             // RIGHT COL: totals + payment + shipping summary
@@ -84586,6 +84816,8 @@ const StyleDesigner = (function () {
                         _bindings: { text: '__held_money', eo_visible_if: 'has_held_money' } }),
                     createNode('content', { contentType: 'paragraph', text: _sdT('You have no invoices yet.'), cssClass: 'text-muted mb-0',
                         _bindings: { eo_visible_if: 'no_documents' } }),
+                    createNode('semantic', { tag: 'div', cssClass: 'small text-muted mb-2', text: _sdT('Showing the newest {var:1} of {var:2} documents.', ['50', '180']), customName: _sdT('Newest Documents Only'),
+                        _bindings: { text: '__documents_note', eo_visible_if: 'has_more_documents' } }),
                     createNode('semantic', { tag: 'div', cssClass: 'list-group', customName: _sdT('Documents'),
                         _bindings: { eo_visible_if: 'has_documents' } }, [aiLoop])
                 ], true);
@@ -89309,14 +89541,16 @@ const StyleDesigner = (function () {
     // same file to the published page:
     // pg_theme_switcher_inject(), pg_bs_tips_inject() (its expression is
     // pg_bs_tips_pattern()), pg_scroller_inject() (pg_scroller_pattern()),
-    // pg_page_scroll_inject() (pg_page_scroll_pattern()) and pg_fx_inject()
-    // (pg_fx_pattern()).
+    // pg_page_scroll_inject() (pg_page_scroll_pattern()),
+    // pg_turning_object_inject() (pg_turning_object_pattern()) and
+    // pg_fx_inject() (pg_fx_pattern()).
     // A new row here needs its server step too.
     var _SD_PAGE_SCRIPTS = [
         { test: /data-pg-theme-switcher/, file: 'assets/js/pg_theme_switcher.js' },
         { test: /data-bs-toggle\s*=\s*["']?(?:tooltip|popover|tab|pill|list)\b/i, file: 'assets/js/pg_bs_tips.js' },
         { test: /\sdata-pg-scroller(?=[\s=>\/])/i, file: 'assets/js/pg_scroller.js' },
         { test: /\sdata-pg-(?:to-top|scroll-progress|scrolled|spy)(?=[\s=>\/])/i, file: 'assets/js/pg_page_scroll.js' },
+        { test: /\sdata-pg-turn(?=[\s=>\/])/i, file: 'assets/js/pg_turning_object.js' },
         { test: /\sdata-pg-fx(?=[\s=>\/])/i, files: function () { return _sdFxScriptUrls(); } },
         { test: /\sdata-pg-listen(?=[\s=>\/])/i, file: 'assets/js/pg_listen.js' },
         { test: /\sdata-pg-map(?=[\s=>\/])/i, file: 'assets/js/pg_map.js' },
@@ -103662,6 +103896,13 @@ const StyleDesigner = (function () {
     // img-fluid, so a wide photo stays in its column there too.
     function _sdAiPicturePut(node, res) {
         var p = node.props;
+        // A turning object's picture: its box follows the new file's name.
+        var turn = _sdTurnBox(node);
+        if (turn) {
+            _sdTurnWrite(turn, res.url);
+            if (res.alt) _sdTurnSetAlt(turn, res.alt);
+            return;
+        }
         // A bare <img> has its address, words and size in its attributes.
         var bare = node.type === 'semantic';
         if (bare) {
@@ -107771,6 +108012,18 @@ const StyleDesigner = (function () {
                            '.pg-variant-pills .pg-variant-choice:has(.pg-variant-pick:focus-visible) .pg-variant-label { outline: 2px dashed var(--bs-emphasis-color); outline-offset: 3px; }\n' +
                            '@media (prefers-reduced-motion: reduce) { .pg-variant.pg-variant .pg-variant-shot { animation: none; } }',
 
+        // Turning object: a square box that shows one view of its picture.
+        // 32rem: a view is at most 512 px wide in a set the software
+        // draws, a wider box would blur it; the Styles panel sets another width.
+        // left, not start: the first view is the picture's left end on a
+        // right-to-left page too. The slider role comes with the script, so
+        // without it nothing looks as if it could be turned.
+        'pg-turn':         '.pg-turn { position: relative; width: 100%; max-width: 32rem; aspect-ratio: 1; overflow: hidden; }\n' +
+                           '.pg-turn:empty { display: none; }\n' +
+                           '.pg-turn img { position: absolute; top: 0; left: 0; max-width: none; pointer-events: none; }\n' +
+                           '.pg-turn[role="slider"] { cursor: grab; touch-action: pan-y pinch-zoom; -webkit-user-select: none; user-select: none; }\n' +
+                           '.pg-turn[role="slider"]:active { cursor: grabbing; }',
+
         'pg-brand-center': '@media (min-width: 992px) { .pg-brand-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; z-index: 1; } }',
 
         // Back to top and Scroll progress sit above a fixed navbar (1030)
@@ -107797,6 +108050,7 @@ const StyleDesigner = (function () {
         'progress':             ['pg-progress-18'],
         'back-to-top':          ['pg-to-top'],
         'scroll-progress':      ['pg-scroll-progress'],
+        'turning-object':       ['pg-turn'],
         'faq-categorized':      ['pg-sticky-1'],
         'timeline-horizontal':  ['pg-circle-60'],
         'alert-success-toast':  ['pg-circle-40'],
@@ -108024,6 +108278,8 @@ const StyleDesigner = (function () {
                                     d: _sdT('A picture from the file manager or from an address.') },
             's:video':            { v: 'video', h: '<video controls>', k: 'video movie film clip mp4 webm player media',
                                     d: _sdT('A video from the file manager, with a poster and playback controls. It does not play by itself.') },
+            'c:turning-object':   { v: 'turning-object', h: '<div data-pg-turn="36">', k: 'turning object turn rotate spin 360 degree 3d view product picture drag',
+                                    d: _sdT('A thing drawn from all sides that the visitor turns with the mouse, a finger or the arrow keys.') },
             't:divider':          { v: 'divider', h: '<hr>', k: 'divider hr line separator rule',
                                     d: _sdT('A horizontal line.') },
             't:spacer':           { v: 'spacer', k: 'spacer gap space margin blank',
@@ -108179,6 +108435,8 @@ const StyleDesigner = (function () {
                                     d: _sdT('Repeats its row for each step of the order, from placed to delivered.') },
             'l:order.offers': { v: 'l-offers', k: 'applied offers discounts order receipt list repeat loop',
                                     d: _sdT('Repeats its row for each applied offer of the order, in the words the offer shows.') },
+            'l:order.proofs': { v: 'l-steps', k: 'proofs proof approval versions made to order print list repeat loop',
+                                    d: _sdT('Repeats its row for each version of a proof of the order, with its file and answer.') },
             'l:account.orders': { v: 'l-account-orders', k: 'member orders history account list repeat loop',
                                     d: _sdT('Repeats its row for each order of the signed-in member.') },
             'l:account.upcoming_bookings': { v: 'l-steps', k: 'member bookings appointments upcoming account list repeat loop',
@@ -108602,6 +108860,10 @@ const StyleDesigner = (function () {
             'scroll-progress': function () {
                 return R(0, 0, 200, 110, W) + R(0, 0, 200, 4, G) + R(0, 0, 120, 4, P) + Hd(14, 16, 70) + L(14, 30, 150) + L(14, 38, 160) +
                     L(14, 46, 130) + L(14, 60, 150) + L(14, 68, 110) + L(14, 82, 140) + R(192, 14, 3, 90, G, 1.5) + R(192, 50, 3, 24, S, 1.5);
+            },
+            'turning-object': function () {
+                return R(0, 0, 200, 110, W) + R(80, 24, 40, 44, PL, 4) + R(88, 32, 24, 28, P, 3) +
+                    Pa('M52 66c0 12 21 22 48 22s48 -10 48 -22M141 72l7 -7 7 7M59 72l-7 -7 -7 7', S, 1.8);
             },
             'modal': function () {
                 return R(0, 0, 200, 110, W) + L(10, 10, 120) + L(10, 20, 150) + L(10, 30, 100) + R(0, 0, 200, 110, '#000', 0, '', DIM) +
@@ -112203,13 +112465,15 @@ const StyleDesigner = (function () {
         return false;
     }
 
-    // kind 'page' (a page or a short link) or 'file' opens that picker; a
+    // kind 'page' (a page or a short link), 'file' or 'turning' (a picture
+    // of a turning object's views) opens that picker; a
     // link field without one asks which (pgEditorPicker.link()).
     window.sdOpenFilePicker = function (fieldId, propName, kind) {
         var inp = document.getElementById(fieldId);
         if (!inp || !_sdPickerReady()) return;
         var picker = window.pgEditorPicker;
-        var pick = (kind === 'page') ? picker.page(inp.value) : ((kind === 'file') ? picker.file() : picker.link(inp.value));
+        var pick = (kind === 'page') ? picker.page(inp.value) : ((kind === 'file') ? picker.file() :
+            ((kind === 'turning') ? picker.turning(inp.value) : picker.link(inp.value)));
         pick.then(function (url) { _sdWritePick(inp, url); });
     };
 
@@ -112298,7 +112562,8 @@ const StyleDesigner = (function () {
         if (node.type === 'semantic' && String(node.props.tag || '').toLowerCase() === 'img') {
             var cur = '';
             (node.props._attrs || []).forEach(function (a) { if (a && a.name === 'src') cur = a.value || ''; });
-            return { url: cur, set: function (u) { setNodeAttr(node, 'src', u); } };
+            var turn = _sdTurnBox(node);
+            return { url: cur, set: function (u) { if (turn) _sdTurnWrite(turn, u); else setNodeAttr(node, 'src', u); } };
         }
         var raw = getAttrStyleProp(node, 'background-image');
         if (raw && /^url\(/i.test(raw)) {
@@ -112313,10 +112578,11 @@ const StyleDesigner = (function () {
      * content node or a bare <img>, whose address the save takes
      * (_pg_dm_take_image_src() in includes/designer_access.php). An inline
      * background-image is formatting; the save keeps the stored one, so it
-     * is not offered there.
+     * is not offered there. Nor is a turning object's: its box says how many
+     * views the picture holds, and the save keeps the stored box.
      */
     function _sdNodeContentImage(node) {
-        if (!node || !node.props) return null;
+        if (!node || !node.props || _sdTurnBox(node)) return null;
         var picture = (node.type === 'content' && node.props.contentType === 'image')
             || (node.type === 'semantic' && String(node.props.tag || '').toLowerCase() === 'img');
         return picture ? _sdNodeImage(node) : null;
