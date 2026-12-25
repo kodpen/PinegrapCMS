@@ -6,7 +6,7 @@ module: file_box, product_form_uploads
 
 ## Where does a visitor read which file a form takes?
 - Under the box, before the upload: "PDF, JPG or PNG, up to 10 MB"; a box that takes any file says the size alone, "Up to 10 MB" (#20280). Before, only the refusal after the upload said it.
-- Boxes: product forms (cart and express order, designed and classic), custom forms (designed, classic, a newly generated layout), the correction page of an application (`application_fix.php`), a submitted form edited on its Form Item View page.
+- Boxes: product forms (cart and express order, designed and classic), custom forms (designed, classic, a newly generated layout), the correction page of an application (`application_fix.php`), a submitted form edited on its Form Item View page, comment attachments and a volunteer's documents ([[file-box-comments-volunteers]]).
 - More than six names (`PG_FILE_BOX_NAMES`): five and "and 3 more types"; the refusal names them all. `jpg`/`jpeg` are JPG, `doc`/`docx` Word.
 
 ## Where do the types and the size come from?
@@ -29,6 +29,6 @@ module: file_box, product_form_uploads
 - Types, sizes and file names are set apart with U+2068/U+2069 (`pg_file_box_apart()`), or "PDF, JPG" and "10 MB" would read turned round.
 
 ## What was left?
-- Comment attachments, a volunteer's documents and the panel's upload boxes: other checks, not these functions.
+- The panel's upload boxes: other checks, not these functions.
 
 Tests: `tests/file_box_test.php`. Related: docs/memory/platform/upload-limits-and-empty-post.md, docs/memory/commerce/product-form-upload-field.md, docs/memory/platform/heic-photo-refused.md, docs/memory/designer/form-field-errors-before-sending.md
