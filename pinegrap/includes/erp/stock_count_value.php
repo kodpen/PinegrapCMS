@@ -106,8 +106,8 @@ function erp_stock_count_value_format($value, array $marks, $decimals)
     $value = (int) $value;
     $separators = erp_number_separators();
 
-    return (($value > 0) ? '+' : (($value < 0) ? '-' : ''))
-        . $marks['symbol'] . number_format(abs($value) / 100, (int) $decimals, $separators['decimal'], $separators['thousands']) . $marks['suffix'];
+    return pg_money_placed(number_format(abs($value) / 100, (int) $decimals, $separators['decimal'], $separators['thousands']),
+        $marks['symbol'], $marks['suffix'], ($value > 0) ? '+' : (($value < 0) ? '-' : ''));
 }
 
 /**

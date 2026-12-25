@@ -7219,6 +7219,8 @@
     "Always Use HTTPS": "Her Zaman HTTPS Kullan",
     "Always Use HTTPS toggle failed": "Her Zaman HTTPS Kullan ayarı değiştirilemedi",
     "Always Use HTTPS updated to {var:1}.": "Her Zaman HTTPS Kullan ayarı {var:1} olarak güncellendi.",
+    "Always after the amount": "Her zaman tutarın arkasında",
+    "Always before the amount": "Her zaman tutarın önünde",
     "Always learning": "Hep öğrenerek",
     "Always let in": "Her zaman içeri al",
     "Always on": "Her zaman açık",

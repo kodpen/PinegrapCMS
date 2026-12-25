@@ -16,7 +16,7 @@ module: lang, ecommerce, geo
 - With no source language chosen in Settings > Languages and Translation the pages are in the panel's language (`TRANSLATION_SOURCE_CHOSEN` in `init.php`): config.php may enforce another one than the config row names.
 
 ## Where do the separators come from?
-- `pg_number_separators()`: in the panel's own language from the language file's "1,234.56"; for every other language `pg_tr_number_sample()`, the site's own number format of that language, else `pg_tr_known_languages()`. No second list. What another language decides by itself (the place of the currency sign) belongs beside the number in that table.
+- `pg_number_separators()`: in the panel's own language from the language file's "1,234.56"; for every other language `pg_tr_number_sample()`, the site's own number format of that language, else `pg_tr_known_languages()`. No second list. The place of the currency sign stands in the same table ([[currency-sign-by-language]]).
 - Asked by it: every PHP writer and reader of a figure, `software_money_format` (what the page's scripts write and read back), the quantity, offer amount and donation boxes, the percent sign's side (`erp_percent_text()`, `pg_outside_mail_percent()`), country names and the order of names (`pg_geo_country_label()`, `pg_geo_label_compare()`).
 
 ## What did it look like before?
@@ -24,8 +24,8 @@ module: lang, ecommerce, geo
 
 ## What does not follow it?
 - Stored values, feeds, structured data, the API, webhooks and payment requests: machine format, no display writer in their files (the test reads them).
-- Dates: their order is a setting. The currency sign's place.
-- The Data widget writes two forms only, Turkish and English: a Greek or German page gets the English one unless the widget names a format.
+- Dates: their order is a setting.
+- The Data widget: its figures follow the page's language, unless the widget names a format (`en`, `tr`); its dates and the short K, M, B of a chart are English on any page but a Turkish one.
 
 ## How is a new visitor script kept in it?
 - Add it to `pg_tr_request_scripts()`: `tests/page_language_figures_test.php` fails for a root script that writes or reads a figure and is on no list.

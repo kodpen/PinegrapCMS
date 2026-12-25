@@ -147,8 +147,11 @@ function pg_erp_account_list_amount_sql($amount, $symbol, $suffix, array $separa
 function pg_erp_account_list_search(array $context)
 {
     $separators = $context['separators'];
-    $symbol = pg_erp_account_list_text_sql($context['base']['symbol']);
-    $suffix = pg_erp_account_list_text_sql($context['base']['suffix']);
+    // What stands before and after a figure in a currency.
+    $around = function ($marks) {
+        return array_map('pg_erp_account_list_text_sql', explode('|', pg_money_placed('|', $marks['symbol'], $marks['suffix'])));
+    };
+    list($symbol, $suffix) = $around($context['base']);
     $sides = array('1' => lang('owes you'), '-1' => lang('you owe'));
 
     $columns = array(
@@ -183,8 +186,9 @@ function pg_erp_account_list_search(array $context)
         foreach ($context['foreign'] as $code => $marks) {
             $literal = pg_erp_account_list_text_sql($code);
             $codes[] = $literal;
-            $foreign_symbol .= ' WHEN ' . $literal . ' THEN ' . pg_erp_account_list_text_sql($marks['symbol']);
-            $foreign_suffix .= ' WHEN ' . $literal . ' THEN ' . pg_erp_account_list_text_sql($marks['suffix']);
+            list($before, $after) = $around($marks);
+            $foreign_symbol .= ' WHEN ' . $literal . ' THEN ' . $before;
+            $foreign_suffix .= ' WHEN ' . $literal . ' THEN ' . $after;
         }
 
         $shown = 'erp_accounts.currency IN (' . implode(', ', $codes) . ')';

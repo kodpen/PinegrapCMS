@@ -1180,9 +1180,9 @@ function erp_money_out_currency($kurus, $currency_code, $show_sign = true)
     $suffix = $marks['suffix'];
 
     $separators = erp_number_separators();
-    $output = $symbol . number_format(abs($kurus) / 100, pg_money_decimals($kurus / 100, $currency_code), $separators['decimal'], $separators['thousands']) . $suffix;
+    $figure = number_format(abs($kurus) / 100, pg_money_decimals($kurus / 100, $currency_code), $separators['decimal'], $separators['thousands']);
 
-    return (($kurus < 0) && $show_sign) ? ('-' . $output) : $output;
+    return pg_money_placed($figure, $symbol, $suffix, (($kurus < 0) && $show_sign) ? '-' : '');
 }
 
 /**

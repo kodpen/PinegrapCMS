@@ -2265,6 +2265,8 @@
     "By label": "Etikete göre",
     "By land": "Karadan",
     "By landing page": "Giriş sayfasına göre",
+    "By language": "Dile göre",
+    "By language, an amount reads 1.234,56 € on a German page, € 1.234,56 on a Dutch one and €1,234.56 on an English one. It applies to the pages, e-mails and documents, and to the panel in its own language.": "Dile göre seçildiğinde bir tutar Almanca sayfada 1.234,56 €, Felemenkçe sayfada € 1.234,56, İngilizce sayfada €1,234.56 olarak yazılır. Sayfalar, e-postalar ve belgeler için, panelde ise panelin diline göre geçerlidir.",
     "By letter": "Harf harf",
     "By location only": "Yalnızca konuma göre",
     "By member state and rate": "Üye devlete ve orana göre",

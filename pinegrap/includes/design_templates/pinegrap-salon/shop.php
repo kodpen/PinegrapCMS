@@ -41,9 +41,9 @@ $shop_money    = function (array $prices) use ($shop_currency, $shop_symbol) {
 // setting may hold (&#8378;).
 $shop_mail_symbol = html_entity_decode($shop_symbol, ENT_QUOTES, 'UTF-8');
 $shop_card_email = array(
-    'subject' => sprintf(lang('Your %s gift card for the salon'), $shop_mail_symbol . '^^amount^^'),
+    'subject' => sprintf(lang('Your %s gift card for the salon'), pg_money_placed('^^amount^^', $shop_mail_symbol)),
     'body'    => implode("\n\n", array(
-        sprintf(lang('Someone treated you: a %s gift card for the salon.'), $shop_mail_symbol . '^^amount^^'),
+        sprintf(lang('Someone treated you: a %s gift card for the salon.'), pg_money_placed('^^amount^^', $shop_mail_symbol)),
         lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
         lang('Your code') . ': ^^code^^',
         lang('Book a visit and show this code when you pay at the salon.'),

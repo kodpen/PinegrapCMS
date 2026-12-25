@@ -663,7 +663,9 @@ function pg_sms_order_fields($order, $money)
     return array(
         'order_number' => (string) $order['order_number'],
         'name'         => (string) $order['billing_first_name'],
-        'total'        => pg_money_text(((int) $order['total']) / 100, (string) $money['symbol'], (string) $money['suffix'], $money['code'] ?? null),
+        // A plain space beside the sign ("12,50 €"): the no-break one would put
+        // the message into the alphabet of 70 places a part instead of 160.
+        'total'        => str_replace("\u{00A0}", ' ', pg_money_text(((int) $order['total']) / 100, (string) $money['symbol'], (string) $money['suffix'], $money['code'] ?? null)),
     );
 }
 

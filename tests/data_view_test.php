@@ -421,7 +421,8 @@ function test_data_view_takes_the_page_language_form()
 	$cfg = array('table' => 7, 'show' => 'table', 'columns' => array(11, 12, 16));
 
 	pg_assert_same('tr', pg_data_view_widget_format($cfg, 'tr')['format'], 'a Turkish page writes the Turkish form');
-	pg_assert_same('en', pg_data_view_widget_format($cfg, 'de')['format'], 'any other language the English one');
+	pg_assert_same('en', pg_data_view_widget_format($cfg, 'en')['format'], 'an English page the English one');
+	pg_assert_same('en', pg_data_view_widget_format($cfg, 'xx')['format'], 'a language nobody knows too');
 	pg_assert_same('en', pg_data_view_widget_format(array('format' => 'en') + $cfg, 'tr')['format'], 'a description\'s own format stays');
 
 	$tr = pg_data_view_html(pg_data_view_widget_format($cfg, 'tr'), 0, false, data_view_test_reader(), data_view_test_table());
@@ -430,6 +431,13 @@ function test_data_view_takes_the_page_language_form()
 	pg_assert_contains('01.12.2026', $tr, 'tr: a date');
 	pg_assert_contains('15,250', $en, 'en: a figure');
 	pg_assert_contains('Dec 1, 2026', $en, 'en: a date');
+
+	foreach (array('de' => '15.250', 'pl' => "15\u{00A0}250", 'ja' => '15,250') as $language => $figure) {
+		$format = pg_data_view_widget_format($cfg, $language);
+		pg_assert_contains($figure, pg_data_view_html($format, 0, false, data_view_test_reader(), data_view_test_table()), $language . ': a figure');
+		pg_assert_same(str_replace('15', '12', $figure) . (($language === 'ja') ? '.5' : ',5'), pg_data_view_cell_text('number', 12250.5, $format['format']), $language . ': a decimal');
+		pg_assert_same(($language === 'ja') ? '1.5M' : '1,5M', pg_image_draw_data_format(1500000, $format['format']), $language . ': a chart\'s figure');
+	}
 
 	$chart = pg_data_view_html(pg_data_view_widget_format(array('table' => 7, 'label' => 11, 'values' => array(12)), 'tr'), 0, false, data_view_test_reader(), data_view_test_table());
 	pg_assert_true(preg_match('/>\d{1,3}\.\d{3}</', $chart) === 1, 'tr: a chart\'s axis');

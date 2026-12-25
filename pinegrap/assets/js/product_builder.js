@@ -3299,9 +3299,8 @@
     }
 
     /* Formatted the way prepare_amount() formats, because that is what the
-       storefront and every other screen print: number_format($amount, 2) with
-       PHP's defaults, so a dot for the decimal and a comma for thousands, and
-       the currency symbol in front.
+       storefront and every other screen print, the currency symbol where the
+       panel's language writes it.
 
        Not toLocaleString with the browser's language: with the separators
        the server hands over (pg_number_separators()), the same ones the
@@ -3313,9 +3312,8 @@
         var seps  = cfg.moneySeparators || { decimal: '.', thousands: ',' };
         var parts = moneyParts(Math.abs(value || 0));
         var whole = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, seps.thousands);
-        var sign  = (value < 0) ? '-' : '';
 
-        return sign + $('<div>').html(symbol).text() + whole + (parts[1] ? seps.decimal + parts[1] : '');
+        return window.pgMoneyPlaced(cfg.moneySign, whole + (parts[1] ? seps.decimal + parts[1] : ''), $('<div>').html(symbol).text(), '', value < 0);
     }
 
     /* What a visitor is shown. One price with one product; with a matrix, the
