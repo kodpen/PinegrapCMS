@@ -704,6 +704,24 @@ function ws_ai_agenda_form_page($form_id)
 }
 
 /**
+ * What a form goes by: its form name, else its page's; its number when it is
+ * gone.
+ *
+ * @param int $form_id the form's page
+ * @return string
+ */
+function ws_ai_agenda_form_name($form_id)
+{
+    $form = ws_ai_agenda_form_page($form_id);
+
+    if ($form === null) {
+        return '#' . (int) $form_id;
+    }
+
+    return ((string) $form['form_name'] !== '') ? (string) $form['form_name'] : pg_row_own_name((string) $form['page_name'], (int) $form_id);
+}
+
+/**
  * ws_change_check() of a submission made or deleted: the form is one the
  * person may edit the folder of, and the answers fit its text fields.
  *
@@ -835,7 +853,7 @@ function ws_ai_agenda_form_write($viewer, $action, $record, $values)
         pg_announce('form.submitted', array(
             'id'             => (int) $created['id'],
             'form_id'        => $form_id,
-            'form_name'      => ((string) $form['form_name'] !== '') ? (string) $form['form_name'] : pg_row_own_name((string) $form['page_name'], $form_id),
+            'form_name'      => ws_ai_agenda_form_name($form_id),
             'reference_code' => $created['reference_code'],
             'contact_id'     => null,
             'source'         => 'workspace',

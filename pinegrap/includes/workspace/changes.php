@@ -4542,6 +4542,11 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
                 return (string) ws_order_ship_show($type, $name, $value);
             }
 
+            // The form a new submission is made on, by its name.
+            if (($type === 'form') && ($name === 'form_id') && function_exists('ws_ai_agenda_form_name')) {
+                return ws_ai_agenda_form_name((int) $value);
+            }
+
             return (string) (int) $value;
 
         // An order's parcels: "number (carrier)".
