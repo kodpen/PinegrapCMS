@@ -3479,6 +3479,7 @@
     "Shipping cost": "Costo de envío",
     "Shipping cost (HTML)": "Costo de envío (HTML)",
     "Shipping cost (with symbol, struck through when an offer lowers it)": "Costo de envío (con símbolo, tachado cuando una oferta lo rebaja)",
+    "Shipping e-mails still leave by PHP mail()": "Los correos de envío aún salen por PHP mail()",
     "Shipping fee in search results": "Tarifa de envío en los resultados de búsqueda",
     "Shipping info for order ({var:1}) was updated.": "Se actualizó la información de envío del pedido ({var:1}).",
     "Shipping information can only be gathered during the checkout process.": "La información de envío solo se puede recopilar durante el proceso de compra.",
