@@ -1026,9 +1026,9 @@ function ws_talk_piece_picture_take($user, $id, $picture)
         return array('ok' => false, 'error' => lang('You cannot post in that channel.'));
     }
 
-    // A member who only reads the channel's folder may finish the picture
-    // they asked for there.
-    $taken = pg_design_ai_picture_take($user, (int) $piece['file_id'], (int) $piece['version'], $picture, $task || (is_array($channel) && !ws_channel_is_assistant_talk($channel)));
+    // A member who only reads the channel's folder, or their own talk's, may
+    // finish the picture they asked for there.
+    $taken = pg_design_ai_picture_take($user, (int) $piece['file_id'], (int) $piece['version'], $picture, $task || is_array($channel));
 
     if ($taken['ok']) {
         ws_talk_piece_close((int) $user['id'], $piece, 'piece_drawn');

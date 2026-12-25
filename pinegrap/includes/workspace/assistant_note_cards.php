@@ -103,11 +103,12 @@ function ws_ai_note_made_refusal($row, $asker)
 /**
  * Why a piece asked for in a note may not be kept now, '' when it may, and
  * for a piece of any other request: the run was stopped, or the asker may no
- * longer use the assistants or add files. The note itself is not asked: what
- * was made lies in the asker's own talk.
+ * longer use the assistants, or add the video's file. A picture's file is in
+ * the talk already, and its folder is asked where it is taken. The note
+ * itself is not asked: what was made lies in the asker's own talk.
  *
  * @param int   $user_id
- * @param array $piece   request
+ * @param array $piece   request, kind
  * @return string
  */
 function ws_ai_note_piece_refusal($user_id, $piece)
@@ -125,7 +126,7 @@ function ws_ai_note_piece_refusal($user_id, $piece)
     $asker = ws_ai_viewer((int) $user_id);
     $refused = ws_ai_note_talk_refusal($row, $asker);
 
-    return ($refused !== '') ? $refused : ws_talk_picture_refusal((int) $asker['role'], ((int) $asker['role'] !== 3) || no_acl_check((int) $asker['id']));
+    return (($refused !== '') || ((string) $piece['kind'] !== 'video')) ? $refused : ws_talk_picture_refusal((int) $asker['role'], ((int) $asker['role'] !== 3) || no_acl_check((int) $asker['id']));
 }
 
 /**

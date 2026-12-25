@@ -21,13 +21,12 @@ description: Start file of the assistant talk: one private talk between a person
 - The panel's column: `ui/assistant-panel.md` (states and actions `-talk.md`, Context row and commands `-context.md`, cards and picker `-cards.md`, "Apply all" `-cards-all.md`, what a screen names `-screen.md`); the writing box: `ui/assistant-writing-box.md`; the dashboard's field: `ui/dashboard-v2-ai-card-ask.md`.
 - The Studio's tab: `designer/assistant-page-conversation.md`; a page's design asked in a talk: `designer/assistant-talk-page-design.md`.
 - The Artifact Canvas's tab: `ui/image-editor-assistant.md`, its steps `ui/image-editor-assistant-steps.md`; the outline and `change_canvas`: `assistant-talk-canvas.md`.
-- Leave for a job: `assistant-job-leave.md`. What it makes: a picture `assistant-picture-card.md`, a video and a document `assistant-result-cards.md`, a design and Download `assistant-design-card.md`; drawn in the background: `assistant-background-pieces.md`. The same in a channel: `assistant-channel-made-cards.md`; on a task: `assistant-task-made-cards.md`.
+- Leave for a job: `assistant-job-leave.md`. What it makes: a picture `assistant-picture-card.md`, a video and a document `assistant-result-cards.md`, a design and Download `assistant-design-card.md`; drawn in the background: `assistant-background-pieces.md`. In a channel: `assistant-channel-made-cards.md`; on a task: `assistant-task-made-cards.md`; from a note: `assistant-note-made-cards.md`.
 - On Design examples: `ui/look-design-examples-talk.md`.
 - The right: `core/assistant-right.md`; "Use by person": `assistant-use-by-person.md`. The drawing: `ui/assistant-talk-drawing.md`.
 
 ## What was left out?
-- An application or model assistant in a talk, a talk of three, a delete of the history.
-- For Claude: a video.
+- An application or model assistant, a talk of three, a delete of the history; for Claude, a video.
 - Link buttons in the Studio's tab; a question's options as buttons; an API route that opens a person's own talk to their session; a sweep of the request files under `data/assistant_talk/`.
 
 ## How is a part added?

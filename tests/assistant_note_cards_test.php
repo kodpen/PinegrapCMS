@@ -183,7 +183,7 @@ function test_assistant_note_cards_refusal()
 // asker's own: the note may be gone by then.
 function test_assistant_note_cards_piece()
 {
-	$piece = array('request' => 9);
+	$piece = array('request' => 9, 'kind' => 'video');
 
 	assistant_note_cards_site(array('note' => null));
 	$GLOBALS['anc']['row']['status'] = 'answered';
@@ -193,6 +193,9 @@ function test_assistant_note_cards_piece()
 		assistant_note_cards_site($over);
 		pg_assert_true(anc_ws_ai_note_piece_refusal(3, $piece) !== '', $why);
 	}
+
+	assistant_note_cards_site(array('upload' => false));
+	pg_assert_same('', anc_ws_ai_note_piece_refusal(3, array('kind' => 'picture') + $piece), 'the picture of a canvas already in the talk');
 
 	assistant_note_cards_site();
 	$GLOBALS['anc']['row']['status'] = 'cancelled';
@@ -280,4 +283,11 @@ function test_assistant_note_cards_picture_address()
 	$talk = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
 	pg_assert_contains('lines.some(waits)', $talk, 'an open talk reads the answer again once its piece is drawn');
 	pg_assert_contains("['drawing'] =", pg_test_function_source('ws_talk_extras'));
+}
+
+// A basic member only reads their own talk's folder: the picture of a canvas
+// they asked for there is still theirs to finish.
+function test_assistant_note_cards_basic_member()
+{
+	pg_assert_contains('$picture, $task || is_array($channel))', pg_test_function_source('ws_talk_piece_picture_take'));
 }
