@@ -293,6 +293,7 @@
 - install-existing-site-warning.md: The installer on a database that holds a Pinegrap site warns above the first step, not on the run that applies owed last steps (#12655); first card "Language" [decision: decisions-made-product-327.md]
 - install-five-steps.md: The installer in five steps (#12678): Language with a new site or a backup, Database, Administrator, Design, Summary; a backup skips Design; no starter folder shown [decision: decisions-made-product-151.md]
 - install-language-date-format.md: A new site's date order and clock by its language (pg_software_language_catalog(), CLDR); an English site's date order by its country (month_first in countries.php) [decision: decisions-made-product-295.md]
+- install-load-failure.md: The installer when loading the starter site or a backup fails (no CREATE right, full disk): the form returns with the server's reason and statement; the site log line never ends the request
 - install-memory-limit.md: The installer under the default memory_limit of 128 MB: the index of the templates the Design step reads (index.json), who builds it, the measured peaks, the test that warns early
 - install-new-path-hunt.md: Bug hunt of the installer's new path (2026-12-11): the URL scheme a baseline site lacked, what was installed through the screen and read clean, what was left for a decision
 - install-new-site-hunt.md: Bug hunt of installing a new site from the baseline (2026-12-12): what was fixed, what read clean, what was left as an issue
