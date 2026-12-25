@@ -281,13 +281,18 @@ if (!$_POST) {
         // stored address, so it comes before user_email in the SET.
         $sql_clear_reset_link = pg_user_reset_link_clear_sql((string) $liveform->get_field_value('email_address'));
 
+        $user_before = pg_audit_fetch('user', (int) $user_id);
+
         // update user
         $query = "UPDATE user SET $sql_clear_reset_link user_email = ?,$sql_update_username user_contact = ? WHERE user_id = ?";
         $result = db_q($query, array_merge(
             array((string) $liveform->get_field_value('email_address')),
             $sql_update_username_values,
             array((string) $contact_id, (string) $user_id))) or output_error('Query failed.');
-        
+
+        // Staff see on the account that its address changed, and by whom.
+        pg_audit_site_record('update', 'user', (int) $user_id, $user_before);
+
         pg_email_move_bookings((int) $user_id, $current_email_address, $liveform->get_field_value('email_address'));
 
         // if username was changed
