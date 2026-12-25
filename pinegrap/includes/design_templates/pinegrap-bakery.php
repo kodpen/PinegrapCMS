@@ -209,7 +209,7 @@ $bakery_css = implode("\n", array(
 
 return array(
     'name'        => lang('Bakery'),
-    'version'     => '1.3.7',
+    'version'     => '1.3.8',
     'framework'   => 'bootstrap5',
     'order'       => 139,
     'icon'        => 'bi-cake2',

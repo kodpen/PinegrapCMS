@@ -134,8 +134,9 @@ function test_shipment_recipient_names_are_the_buyers_own_text()
 	}
 }
 
-// The flow's start box and the webhook carry what they carried.
-function test_shipment_recipient_names_stay_out_of_the_events()
+// The values every receiver of the event gets, a webhook too, name no person;
+// a flow gets the names from pg_event_workspace_payload().
+function test_shipment_recipient_names_stay_out_of_the_webhook()
 {
 	pg_assert_same(array('tracking_numbers_text', 'carrier_name', 'tracking_url'), array_keys(pg_shipment_event_values(pg_shipment_merge_fields(array(), 'Ava Miller'))));
 	pg_assert_same(false, strpos(json_encode(pg_shipment_event_values(pg_shipment_merge_fields(array(), 'Ava Miller'))), 'Ava'));

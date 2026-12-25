@@ -1074,7 +1074,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     } else if (($page_type == 'error')
         || (function_exists('pg_sw_error_context') && (pg_sw_error_context() !== null))) {
         
-        $path = REQUEST_URL;
+        $path = pg_market_link_strip(REQUEST_URL);
 
     // Otherwise figure out the path and query string.
     } else {
@@ -2901,10 +2901,6 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 $jsonld['gtin'] = $item['gtin'];
                             }
 
-                            // In stock, out of stock (an oversold product
-                            // too) or on back order.
-                            $availability = pg_product_jsonld_availability($item['inventory'], $item['inventory_quantity'], $item['backorder']);
-
                             // The offer price everybody gets is the price
                             // the page shows.
                             $jsonld_offer_ends = array();
@@ -2923,8 +2919,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                     'priceCurrency'   => $jsonld_price['currency'],
                                     'price'           => sprintf('%01.2f', $jsonld_price['cents'] / 100),
                                     'itemCondition'   => 'https://schema.org/NewCondition',
-                                    'availability'    => $availability,
-                                );
+                                ) + pg_product_jsonld_stock($item, date('Y-m-d'));
 
                                 // Google's merchant listing facts (shipping, returns)
                                 // ride on the offer; site-wide values from Settings,
@@ -4907,7 +4902,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 $comment_conversation = pg_comment_is_conversation($item_type, $comments_record, ($comments_record !== null) ? 0
                                     : db_value("SELECT submitter_security FROM form_item_view_pages WHERE (page_id = '" . (int) $system_region_properties['page_id'] . "') AND (collection = 'a')"));
 
-                                if (pg_comment_signed_by_site($comment_conversation, 'typed', $user['id'], $form_submitter_user_id)) {
+                                if (pg_comment_signed_by_site($comment_conversation, 'typed', $user['id'], pg_comment_conversation_sender($item_id, $form_submitter_user_id, $user['id']))) {
                                     $comment_name_hint = pg_comment_name_hint();
                                 }
                             }
@@ -6532,10 +6527,14 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         // widget. A form whose schema type is None describes its records
         // with nothing but the page's own JSON-LD below.
         if (!empty($pg_blog_form_id) && (($pg_blog_schema_type ?? 'BlogPosting') !== 'none')) {
+            // The language pass draws the head's tags and leaves scripts as
+            // they are, so the block takes the same words here.
+            $pg_jsonld_title = pg_tr_data_text($page_title, 'text', 'seo');
+            $pg_jsonld_description = pg_tr_data_text($page_meta_description, 'text', 'seo');
             $pg_jsonld_out .= "\n" . '<script type="application/ld+json">' . pg_jsonld_script_json(pg_build_blogposting_jsonld(array(
                 'type'        => $pg_blog_schema_type ?? 'BlogPosting',
-                'headline'    => $page_title,
-                'description' => $page_meta_description,
+                'headline'    => $pg_jsonld_title,
+                'description' => $pg_jsonld_description,
                 'url'         => $canonical_url,
                 'image'       => pg_og_image_share_copy((!empty($pg_og_image_candidate)) ? $pg_og_image_candidate : pg_og_default_image()),
                 'published'   => $pg_og_article['published'] ?? 0,
@@ -6557,12 +6556,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
             if ($pg_list_page && !$pg_list_page['home']) {
                 $pg_breadcrumb_items[] = array(
-                    'name' => $pg_list_page['name'],
+                    'name' => pg_tr_data_text($pg_list_page['name'], 'text', 'seo'),
                     'url'  => URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path($pg_list_page['page_name']),
                 );
             }
 
-            $pg_breadcrumb_items[] = array('name' => $page_title, 'url' => $canonical_url);
+            $pg_breadcrumb_items[] = array('name' => $pg_jsonld_title, 'url' => $canonical_url);
 
             $pg_jsonld_out .= "\n" . '<script type="application/ld+json">' . pg_jsonld_script_json(pg_build_breadcrumb_jsonld($pg_breadcrumb_items)) . '</script>';
         }

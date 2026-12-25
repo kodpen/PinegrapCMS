@@ -742,15 +742,17 @@ function get_form_item_view($properties) {
             if (!$submitted_form['complete']) {
                 $output_buttons =
                     '<button type="submit" name="save_for_later_button" value="Save for Later" class="software_input_submit_secondary">' . lang('Save for Later') . '</button>&nbsp;&nbsp;
-                    <button type="submit" name="complete_button" value="Complete" class="software_input_submit_primary save_button">' . lang('Complete') . '</button>&nbsp;&nbsp;';
+                    <button type="submit" name="complete_button" value="Complete" class="software_input_submit_primary save_button">' . lang('Submit') . '</button>&nbsp;&nbsp;';
 
             // Otherwise the form is complete, so show different buttons.
             } else {
                 $output_buttons =
                     '<button type="submit" name="save_button" value="Save" class="software_input_submit_primary save_button">' . lang('Save') . '</button>&nbsp;&nbsp;
-                    <button type="submit" name="incomplete_button" value="Incomplete" class="software_input_submit_secondary">' . lang('Incomplete') . '</button>&nbsp;&nbsp;';
+                    <button type="submit" name="incomplete_button" value="Incomplete" class="software_input_submit_secondary">' . lang('Convert Incomplete') . '</button>&nbsp;&nbsp;';
             }
             
+            $output_delete_button = '';
+
             // if the user has access to delete the submitted form, then output delete button
             if ($delete_access == TRUE) {
                 // Example code desc.: Standardize confirmation via native browser confirm modal
@@ -759,9 +761,8 @@ function get_form_item_view($properties) {
             
             $output = 
                 $output_wysiwyg_javascript . '
-                ' . $liveform->output_errors() . '
-                ' . $liveform->output_notices() . '
-                <form' . $output_enctype . ' action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_submitted_form.php" method="post" style="margin: 0px">
+                ' . $liveform->get_messages() . '
+                <form' . $output_enctype . ' action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_submitted_form.php?form_item_view_page_id=' . (int) $page_id . '" method="post" style="margin: 0px">
                     ' . get_token_field() . '
                     <input type="hidden" name="id" value="' . $submitted_form['id'] . '" />
                     <input type="hidden" name="form_item_view_page_id" value="' . $page_id . '" />

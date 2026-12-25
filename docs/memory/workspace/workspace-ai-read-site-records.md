@@ -9,6 +9,7 @@ description: Pinegrap AI's record kinds comment, campaign, return and subscripti
 
 ## Who reads which kind?
 - Offered while Pinegrap AI's key holds the API routes' scope and the asker holds the panel right behind it (`ws_record_site_right()`, as `api_owner_scopes()` gives the scope): comment `comments:read`, roles 0-2; campaign `campaigns:read`, the e-mail right; return `orders:read`, the store's right; subscription `customers:read`, the contacts right. Returns and subscriptions only with their tables.
+- subscription_address (the entries a subscription can be sent to, by its number): `customers:addresses`, the contacts and the store right; `commerce/subscriptions-address-shop.md`.
 - At each call: `api_load_owner()` of the asker, the key's scopes narrowed by `api_effective_scopes()` (`ws_report_ai_scopes()`), the scope and right asked again; a request in a channel closed to Pinegrap AI or the answering model assistant reads none (`ws_report_ai_channel_passes()`).
 - Rows through the API's selects and row rules with the asker as owner: a user-role account reaches only the campaigns it made (`api_campaign_owner_filter()`) and its contact groups' subscriptions (`api_subscriptions_where()`); the buyer's name, e-mail and card digits only where the narrowed scopes hold `orders:read`. A form reply is never a comment.
 

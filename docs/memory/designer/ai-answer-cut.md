@@ -1,6 +1,6 @@
 ---
 name: ai-answer-cut
-description: An AI answer cut at its length: pg_ai_chat()'s cut key; what "Describe it", the Sketch tool, "Sort it for me" and a flow say instead of "could not be made"
+description: An AI answer cut at its length: pg_ai_chat()'s cut key; what "Describe it", the Sketch tool and "Sort it for me" say instead of "could not be made"
 module: site_plan, sketch_ai, document_sort
 ---
 
@@ -12,7 +12,6 @@ module: site_plan, sketch_ai, document_sort
 - Plan of pages ("Describe it", `pg_site_plan_unread()`): "The answer was cut short: the plan came out too long for this many pages." with `hint` "Try again with fewer pages.", drawn under it on the footer line (`say()` in `assets/js/designer_describe.js`).
 - Sketch tool (`pg_sketch_ai_unread()`): "Describe the page" says "… the sketch came out too long. Try again with a shorter description."; "Write the texts" says "… the texts came out too long. Try again with fewer boxes." The editor shows the server's message as it did; `style_designer.src.js` was not changed.
 - "Sort it for me" (`pg_document_sort_unread()`): "… there was too much to sort at once. Try again with fewer sections.", after "The sections are as they were."
-- A flow from a description (`ws_flow_ai_sketch_draft()`): "… the flow came out too long. Try again with a shorter sentence that asks for fewer steps." A cut unreadable answer is not sent back for the second try: the retry carries the whole conversation and would be cut again.
 - An answer that is not cut keeps each feature's old sentence.
 
 ## How much room does the plan of pages ask for?

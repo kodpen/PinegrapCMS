@@ -36,9 +36,10 @@
 //
 // 'moves_money_path' => true marks a route that moves money on one path only
 // (an ERP expense paid as it is recorded, or a paid one cancelled; an order
-// cancelled with its payment voided): it stays a tool, and its handler
+// cancelled with its payment voided; the payment of an order whose gift
+// cards wait for it): it stays a tool, and its handler
 // refuses that path to the same callers (erp_api_till_path_gate(),
-// api_orders_cancel_money_gate()).
+// api_orders_cancel_money_gate(), api_orders_payment_cards_gate()).
 //
 // 'makes_media' => true marks a route that makes a picture, a video or a
 // sound with an AI model (the voice message): the MCP server closes it to
@@ -139,6 +140,7 @@ function api_schema() {
 				array('name' => 'search',        'in' => 'query', 'type' => 'string', 'max_length' => 190, 'description' => 'Matches the name, the short description, the MPN, the GTIN or a barcode, whole or word by word; the dashes, slashes and blanks of a code do not matter.'),
 				array('name' => 'enabled',       'in' => 'query', 'type' => 'bool',   'description' => 'Limit to published or unpublished products.'),
 				array('name' => 'in_stock',      'in' => 'query', 'type' => 'bool',   'description' => 'Limit to products that are or are not out of stock.'),
+				array('name' => 'without_zone',  'in' => 'query', 'type' => 'bool',   'description' => 'true: only shippable products no address can get, as none of their shipping zones has a country. false: the others.'),
 				array('name' => 'limit',         'in' => 'query', 'type' => 'int',    'min' => 1, 'max' => 250, 'default' => 50, 'description' => 'Rows per page.'),
 				array('name' => 'cursor',        'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor from the previous page.'),
 				array('name' => 'sort',          'in' => 'query', 'type' => 'enum', 'values' => array('oldest', 'newest'), 'default' => 'oldest', 'description' => 'oldest (the default) walks the last change oldest first; newest walks it newest first. The next page keeps the sort its cursor was made under; a cursor of the other sort is 400 invalid_cursor.'),
@@ -411,7 +413,7 @@ function api_schema() {
 			'scope'   => 'products:write',
 			'handler' => 'api_products_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'recycled' => 'boolean'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'recycled' => 'boolean', 'warnings' => 'string[]'),
 			'summary' => 'Delete a product',
 			'description' => 'Moves the product to the catalogue\'s Recycle Bin, where an operator can put it back: it is switched off, leaves the listing and stays readable by id with recycled=true. permanent=true deletes it outright, which cannot be undone. 409 recycle_bin_unavailable on a site without the bin, 409 already_recycled for a product already in it. On IIS use POST /products/{id}/delete, which does the same.',
 			'details' => 'permanent=true runs the whole cleanup the product screen performs. Both send product.deleted, with recycled saying which it was. A default IIS install answers DELETE itself before PHP is reached; POST /products/{id}/delete always arrives.',
@@ -428,7 +430,7 @@ function api_schema() {
 			'scope'   => 'products:write',
 			'handler' => 'api_products_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'recycled' => 'boolean'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'recycled' => 'boolean', 'warnings' => 'string[]'),
 			'summary' => 'Delete a product, addressed as a POST',
 			'description' => 'The same deletion as DELETE /products/{id}, for clients and servers that cannot send DELETE. It has an address of its own because POST /products/{id} is already the update.',
 			'params'  => array(
@@ -454,6 +456,77 @@ function api_schema() {
 				array('name' => 'quantity', 'in' => 'body', 'type' => 'int', 'min' => -1000000, 'max' => 1000000, 'required' => true, 'description' => 'For set: the new quantity, from 0; a negative one is stored as 0. For adjust: the change, such as 5 or -5; the stock stops at 0.'),
 				array('name' => 'location', 'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => 'On a site that keeps stock per location: the location whose units change (left out or 0: the default location). An adjust stops at 0 there and takes nothing from another location; the product\'s quantity is the sum of its locations. A site without locations refuses any other value with 422 location.'),
 				array('name' => 'shelf',    'in' => 'body', 'type' => 'string', 'max_length' => 40, 'nullable' => true, 'description' => 'The shelf address at that location, such as A-03-2, written with the stock change; empty or null removes it, left out leaves it as it is. Pick lists walk the shelves in this order.')
+			)
+		),
+
+		array(
+			'id'      => 'products.sale_settings',
+			'method'  => 'GET',
+			'path'    => '/products/{id}/sale-settings',
+			'scope'   => 'products:read',
+			'handler' => 'api_products_sale_settings_get',
+			'returns' => 'ProductSaleSettings',
+			'summary' => 'Read a product\'s sale settings',
+			'description' => 'What the product screen settles about a sale beside the price: the recurring payment and its free trial, Email Gift Card, the required product, the affiliate commission, the e-mails and the contact group after the order, Submit Form, Add Comment and the product form.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'products.sale_settings_update',
+			'method'  => 'PATCH',
+			'also_accepts' => array('POST'),
+			'path'    => '/products/{id}/sale-settings',
+			'scope'   => 'products:write',
+			'handler' => 'api_products_sale_settings_update',
+			'dry_run' => true,
+			'mcp_brief' => array(
+				'recurring_schedule_editable_by_customer' => '',
+				'submit_form_update_fields' => '',
+				'email_bcc' => ''
+			),
+			'returns' => 'ProductSaleSettings',
+			'summary' => 'Change a product\'s sale settings',
+			'description' => 'Only the settings sent are written: subscription with free trial, gift card, required product, commission, e-mails and contact group after the order, Submit Form, Add Comment, product form. For a new product: create it first, then this. Prices stay in the shop\'s base currency. 422 names the setting the product screen would not save or does not show on this site. Use POST, not PATCH, on IIS.',
+			'details' => 'A value the product already has always passes, so what GET answered can be sent back. An id of 0 or null takes the page, product or group off. When another custom form is chosen, send the field lists of that form with it. gift_card settings need gift cards on, the commission settings the affiliate programme on, in the commerce settings. The tax of a product made a gift card stays as it was; tax is taken when the card is spent, so send taxable false to PATCH /products/{id} too. A product that a bundle holds is refused gift_card and recurring. Private access and the image code are set on the product screen only.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'recurring', 'in' => 'body', 'type' => 'bool', 'description' => 'Recurring Payment: a subscription. Needs payment_period.'),
+				array('name' => 'recurring_schedule_editable_by_customer', 'in' => 'body', 'type' => 'bool', 'description' => 'The customer may choose the schedule.'),
+				array('name' => 'start_days', 'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => 'Days until the first payment: the free trial.'),
+				array('name' => 'number_of_payments', 'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => '0: until it is cancelled.'),
+				array('name' => 'payment_period', 'in' => 'body', 'type' => 'enum', 'values' => array('Monthly', 'Weekly', 'Every Two Weeks', 'Twice every Month', 'Every Four Weeks', 'Quarterly', 'Twice every Year', 'Yearly')),
+				array('name' => 'gift_card', 'in' => 'body', 'type' => 'bool', 'description' => 'Email Gift Card: worth the price paid.'),
+				array('name' => 'gift_card_email_subject', 'in' => 'body', 'type' => 'string', 'max_length' => 255),
+				array('name' => 'gift_card_email_format', 'in' => 'body', 'type' => 'enum', 'values' => array('plain_text', 'html')),
+				array('name' => 'gift_card_email_body', 'in' => 'body', 'type' => 'string', 'max_length' => 60000, 'description' => 'For plain_text.'),
+				array('name' => 'gift_card_email_page_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'The page sent, for html.'),
+				array('name' => 'required_product_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'A product the buyer must have in the cart.'),
+				array('name' => 'commissionable', 'in' => 'body', 'type' => 'bool'),
+				array('name' => 'commission_rate_limit', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 999.99, 'description' => 'Percent of the price, no amount; 0: no limit.'),
+				array('name' => 'order_receipt_bcc_email_address', 'in' => 'body', 'type' => 'string', 'max_length' => 100),
+				array('name' => 'email_page_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'A page e-mailed to the customer after the order.'),
+				array('name' => 'email_bcc', 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'A blind copy of that page.'),
+				array('name' => 'contact_group_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'The group a buyer joins.'),
+				array('name' => 'submit_form', 'in' => 'body', 'type' => 'bool'),
+				array('name' => 'submit_form_custom_form_page_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'The custom form page a purchase writes to.'),
+				array('name' => 'submit_form_create', 'in' => 'body', 'type' => 'bool'),
+				array('name' => 'submit_form_create_fields', 'in' => 'body', 'type' => 'list', 'of' => array('form_field_id' => 'integer', 'value' => 'string'), 'max_items' => 100, 'description' => 'The whole list.'),
+				array('name' => 'submit_form_update', 'in' => 'body', 'type' => 'bool'),
+				array('name' => 'submit_form_update_fields', 'in' => 'body', 'type' => 'list', 'of' => array('form_field_id' => 'integer', 'value' => 'string'), 'max_items' => 100, 'description' => 'The whole list.'),
+				array('name' => 'submit_form_update_where_field', 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'Which submitted form: reference_code or a form field id.'),
+				array('name' => 'submit_form_update_where_value', 'in' => 'body', 'type' => 'string', 'max_length' => 255),
+				array('name' => 'submit_form_quantity_type', 'in' => 'body', 'type' => 'enum', 'values' => array('One Form per Quantity', 'One Form per Product')),
+				array('name' => 'add_comment', 'in' => 'body', 'type' => 'bool'),
+				array('name' => 'add_comment_page_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true),
+				array('name' => 'add_comment_name', 'in' => 'body', 'type' => 'string', 'max_length' => 100),
+				array('name' => 'add_comment_message', 'in' => 'body', 'type' => 'string', 'max_length' => 60000),
+				array('name' => 'add_comment_only_for_submit_form_update', 'in' => 'body', 'type' => 'bool'),
+				array('name' => 'product_form', 'in' => 'body', 'type' => 'bool', 'description' => 'Enable Product Form; its questions are drawn on the product screen.'),
+				array('name' => 'form_name', 'in' => 'body', 'type' => 'string', 'max_length' => 100),
+				array('name' => 'form_label_column_width', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 100, 'description' => 'Percent; 0: automatic.'),
+				array('name' => 'form_quantity_type', 'in' => 'body', 'type' => 'enum', 'values' => array('One Form per Quantity', 'One Form per Product'))
 			)
 		),
 
@@ -781,7 +854,7 @@ function api_schema() {
 			'scope'   => 'products:write',
 			'handler' => 'api_product_groups_update',
 			'dry_run' => true,
-			'returns' => 'ProductGroup',
+			'returns' => 'ProductGroupUpdated',
 			'summary' => 'Change a product group',
 			'description' => 'The text a group is found by and the published switch. The tree itself - the parent and the order - is not writable here: it is the shop\'s own navigation, and moving a group from outside moves pages on a live site. Publishing is not one row either: it runs down to the child groups and the products in them, and the answer reports how many records it reached. A product that is also published in an enabled group elsewhere in the catalogue is left alone when unpublishing, exactly as on the group screen. A group in the Recycle Bin: 409 already_recycled.',
 			'params'  => array(
@@ -852,7 +925,7 @@ function api_schema() {
 				array('name' => 'mpn',               'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'google_product_category', 'in' => 'body', 'type' => 'string', 'max_length' => 255),
 				array('name' => 'notes',             'in' => 'body', 'type' => 'string', 'max_length' => 2000),
-				array('name' => 'taxable',           'in' => 'body', 'type' => 'bool'),
+				array('name' => 'taxable',           'in' => 'body', 'type' => 'bool',   'description' => 'On by default.'),
 				array('name' => 'tax_rate',          'in' => 'body', 'type' => 'decimal', 'nullable' => true, 'min' => 0, 'max' => 100, 'description' => 'Percent; left out follows the tax zone.'),
 				array('name' => 'shippable',         'in' => 'body', 'type' => 'bool'),
 				array('name' => 'free_shipping',     'in' => 'body', 'type' => 'bool'),
@@ -1066,11 +1139,12 @@ function api_schema() {
 			'returns' => 'LocalSale',
 			'summary' => 'Record a counter sale',
 			'description' => 'A local sale (type local, no shipping address), as Add Local Order completes it: the products at the customer\'s price with their VAT, or without tax (tax_exempt). A product switched off, or more units than a stock-tracked product has, is refused with 422 and nothing is written. The order is numbered and the stock goes down; with the ERP module on, the invoice is issued and the payment recorded when the owner holds the ERP cash right. A failed invoice or payment comes back in warnings, with the order. Send an Idempotency-Key so a retry does not sell twice.',
-			'details' => 'The sale is rung up by the application\'s owner. The lines are checked the way the till checks its cart: lines of one product are counted together, and the 422 names the product. A line takes the catalogue price, or with the ERP module on the price agreed with the customer\'s account when that is lower. order.created is announced; walk-in sales are invoiced to the walk-in account, and the money goes to the till or bank account given. Once the order exists it stays complete. A field a line does not take, such as price, is not read and is named in warnings. A retried call with the same Idempotency-Key answers the first sale. A 503 service_unavailable means the sale could not be made right now: no order number could be taken, another sale is still being completed, or the shop is changing its base currency (then with Retry-After). Nothing is left written and the stock is untouched, so send the call again with the same Idempotency-Key. A dry run makes every check and answers the line count, units, total and customer.',
+			'details' => 'The sale is rung up by the application\'s owner. The lines are checked the way the till checks its cart: lines of one product are counted together, and the 422 names the product. A line takes the catalogue price, or with the ERP module on the price agreed with the customer\'s account when that is lower. order.created is announced; walk-in sales are invoiced to the walk-in account, and the money goes to the till or bank account given. Once the order exists it stays complete. A field a line does not take, such as price, is not read and is named in warnings. A retried call with the same Idempotency-Key answers the first sale. A 503 service_unavailable means the sale could not be made right now: no order number could be taken, another sale is still being completed, or the shop is changing its base currency (then with Retry-After). Nothing is left written and the stock is untouched, so send the call again with the same Idempotency-Key. A contact with no account of its own is billed to the one active customer account that has the tax number of its card, at that account\'s prices and term: existing_account is then true, and account names the account to a key with erp:read. What a sale leaves owed (later, split) is weighed against the account\'s credit limit: past it the sale is refused with 422 credit_limit, or made with a warning, as the ERP settings say. A dry run makes every check and answers the line count, units, total, customer, account and warnings.',
 			'params'  => array(
 				array('name' => 'items',          'in' => 'body', 'type' => 'list', 'of' => array('product_id' => 'integer', 'quantity' => 'integer'), 'max_items' => 100, 'required' => true, 'description' => 'Objects of {product_id, quantity}: quantity a whole number from 1 to 9999. A product named twice is one line of both quantities.'),
 				array('name' => 'contact_id',     'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The customer (GET /customers). Left out with account_id, the sale is a walk-in sale.'),
 				array('name' => 'account_id',     'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'An ERP account to bill instead of a contact; only with the ERP module on.'),
+				array('name' => 'separate_account', 'in' => 'body', 'type' => 'bool', 'description' => 'With contact_id: true opens the contact\'s own account even when another account already has the same tax number (a VAT group). Left out or false, a contact with no account is sold to the one active customer account of that number. Needs erp:write.'),
 				array('name' => 'tax_exempt',     'in' => 'body', 'type' => 'bool', 'description' => 'true sells without tax to a buyer who is exempt, as the Tax-Exempt switch of the till: every line at 0 and the order marked tax_exempt. Left out or false, tax is taken. true is refused with 422 while Allow tax-exempt is off in the Commerce settings.'),
 				array('name' => 'payment_method', 'in' => 'body', 'type' => 'enum', 'values' => array('cash', 'card', 'transfer', 'cheque', 'other', 'later', 'split'), 'description' => 'How the customer paid; later (the default) records no money. With the ERP module off it is not recorded anywhere.'),
 				array('name' => 'till_id',        'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The ERP till or bank account the payment goes to; without it the invoice stays open with a warning.'),
@@ -1147,11 +1221,12 @@ function api_schema() {
 			'path'    => '/orders/{id}/payment',
 			'scope'   => 'orders:write',
 			'handler' => 'api_orders_payment_record',
+			'moves_money_path' => true,
 			'dry_run' => true,
 			'returns' => 'OrderPayment',
 			'summary' => 'Record a payment that arrived',
-			'description' => 'Records that the money an order waits for arrived, as Payment Received on the order screen does: a bank transfer, cash on delivery, a pending payment, or the part its gift cards did not cover. It moves no money. The customer gets the store\'s payment e-mail (customer_notice says so) and what waits for a paid order starts, such as its automatic invoice. A repeat answers changed false and does nothing. Send amount to have it checked: another amount than the awaited one is refused with 409 amount_mismatch and nothing is recorded.',
-			'details' => 'One call records one payment. recorded names it: part (payment, the order\'s own; gift_card_short, what its gift cards did not cover), amount and currency; still_awaited is the payment the order waits for after the call, null when none. While both wait, part is required (422 without it) and the gift cards\' part goes first (409 gift_card_part_first). The awaited amount leaves out what receipts on the order\'s ERP invoice brought already. The panel has no way to leave the payment e-mail out, and neither has this call: do not use it to mark old orders in bulk. customer_notice: email (the payment e-mail is sent), none (the order has no e-mail address or the site no sender address), marketplace (the marketplace tells its buyer), still_awaiting (another payment is awaited, so the e-mail waits) or nothing_new (the call recorded nothing). 409 order_cancelled, 409 order_incomplete (a basket), 409 not_awaiting_payment (the store does not know whether this old order was paid), 409 currency_mismatch, 409 order_busy (the order is being cancelled or restored: send it again).',
+			'description' => 'Records, as Payment Received does, that the money an order waits for arrived: a bank transfer, cash on delivery, a pending payment, or the part its gift cards did not cover. It makes and mails gift cards that wait for it: a sign-in connection then gets 403 moves_money_closed. The customer gets the store\'s payment e-mail (see customer_notice) and what waits for a paid order starts. A repeat answers changed false. Send amount to have it checked: another than the awaited one is refused with 409 amount_mismatch.',
+			'details' => 'One call records one payment and moves no money itself. recorded names it: part (payment, the order\'s own; gift_card_short, what its gift cards did not cover), amount and currency; still_awaited is the payment the order waits for after the call, null when none. While both wait, part is required (422 without it) and the gift cards\' part goes first (409 gift_card_part_first). The awaited amount leaves out what receipts on the order\'s ERP invoice brought already. The panel has no way to leave the payment e-mail out, and neither has this call: do not use it to mark old orders in bulk. customer_notice: email (the payment e-mail is sent), none (the order has no e-mail address or the site no sender address), marketplace (the marketplace tells its buyer), still_awaiting (another payment is awaited, so the e-mail waits) or nothing_new (the call recorded nothing). 409 order_cancelled, 409 order_incomplete (a basket), 409 not_awaiting_payment (the store does not know whether this old order was paid), 409 currency_mismatch, 409 order_busy (the order is being cancelled or restored: send it again).',
 			'params'  => array(
 				array('name' => 'id',       'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'amount',   'in' => 'body', 'type' => 'money', 'min' => 1, 'max' => 2147483647, 'description' => 'What arrived, to be checked against what the order waits for; left out, the awaited payment is recorded whole. In hundredths, as totals.total of the order, whatever decimals the currency has: 5000 yen is 500000.'),
@@ -1185,16 +1260,22 @@ function api_schema() {
 			'moves_money_path' => true,
 			'dry_run' => true,
 			'returns' => 'OrderRefund',
-			'summary' => 'Record a cancelled order\'s refund',
-			'description' => 'For a cancelled order that still owes money (refund_status manual_required, failed or pending), as Mark refund as processed on the order screen. method manual records that you gave the money back outside the store, with your reference: it moves no money and mails nobody. method store_credit gives what is owed to the customer\'s account and mails them; it is closed to an app connected by sign-in over MCP (403 moves_money_closed). A repeat answers changed false. Another amount than the owed one is refused with 409 amount_mismatch.',
-			'details' => 'owed_before and owed_after name what the order owes: payment (payment money not given back yet), gift_card (what its gift cards paid) and total. Everything owed is recorded at once; there is no part record. refunded_amount of the order keeps counting only money the store itself gave back, so the manual record does not change it. store_credit is the card made: its amount is in the store\'s base currency and holds the site\'s bonus on refunds given as store credit. The refund through the payment service is made when the order is cancelled, or on the order screen before that, never here. customer_notice: email, none or nothing_new. 409 refund_money_elsewhere (part of the money already pays another ERP invoice, named in message: ask the person, then send confirm_money_elsewhere true, which also takes it off that invoice, see the field), 409 no_refund_waiting (the order owes no refund), 409 store_credit_unavailable (a guest order, or the exchange rate of the order\'s currency is not known), 409 refund_refused (the reason is in the message), 409 currency_mismatch. For a return use POST /returns/{id}.',
+			'summary' => 'Refund an order',
+			'description' => 'method service sends an amount of an order that is not cancelled back through its payment service, as Refund on the order screen: money moves. For a cancelled order that still owes money: manual records that you gave it back outside the store and mails nobody; store_credit gives it to the customer\'s account and mails them. service and store_credit are closed to an app connected by sign-in over MCP (403 moves_money_closed). service_refund.unclear true: the service may have sent the money; the person looks there before another call.',
+			'details' => 'service: send amount, or with the ERP on lines (left out, 422 lists each open line_id in errors; amount is then only compared); refunded_was is required, so a call sent twice is refused with 409 refund_changed. held_before and held_after of service_refund are what the order held of its payment. Refunding all that is left cancels the order. unclear true is answered 200 with changed false: nothing was recorded, the service may have sent the money, and an Idempotency-Key keeps that answer; another refund of the order is refused within the hour with 409 refund_unclear unless confirm_unclear is true. return_invoice_id is the ERP invoice a return is due on, with the same line ids (POST /erp/invoices/{id}/return). 409 order_cancelled, order_incomplete, refund_unavailable (the payment service cannot refund it from here), amount_exceeds_remaining, amount_mismatch, refund_busy (another refund of the order is being sent), refund_refused (the service\'s own words). manual and store_credit: owed_before and owed_after name what the order owes: payment (payment money not given back yet), gift_card (what its gift cards paid) and total. Everything owed is recorded at once; there is no part record, a repeat answers changed false. refunded_amount of the order keeps counting only money the store itself gave back, so the manual record does not change it. store_credit is the card made: its amount is in the store\'s base currency and holds the site\'s bonus on refunds given as store credit. customer_notice: email, cancellation_email (the order was cancelled with the refund and that mail goes), marketplace, failed (the refund stands, tell the customer another way), none or nothing_new. 409 refund_money_elsewhere (part of the money already pays another ERP invoice, named in message: ask the person, then send confirm_money_elsewhere true, which also takes it off that invoice, see the field), 409 no_refund_waiting (the order owes no refund), 409 store_credit_unavailable (a guest order, or the exchange rate of the order\'s currency is not known), 409 currency_mismatch. For a return use POST /returns/{id}.',
 			'params'  => array(
 				array('name' => 'id',        'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'method',    'in' => 'body', 'type' => 'enum', 'values' => array('manual', 'store_credit'), 'required' => true, 'description' => 'manual: the money went back outside the store, recorded. store_credit: given to the customer\'s account now.'),
+				array('name' => 'method',    'in' => 'body', 'type' => 'enum', 'values' => array('manual', 'store_credit', 'service'), 'required' => true, 'description' => 'service: sent back through the order\'s payment service, order not cancelled. manual: a cancelled order\'s money went back outside the store, recorded. store_credit: a cancelled order\'s money given to the customer\'s account now.'),
 				array('name' => 'reference', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'manual: a reference of the transfer, kept on the order.'),
-				array('name' => 'amount',    'in' => 'body', 'type' => 'money', 'min' => 1, 'max' => 2147483647, 'description' => 'What went back, to be checked against what the order owes; left out, everything owed is recorded. In hundredths, as totals.total of the order, whatever decimals the currency has.'),
+				array('name' => 'amount',    'in' => 'body', 'type' => 'money', 'min' => 1, 'max' => 2147483647, 'description' => 'service: how much to send back, at most total less refunded_amount. manual, store_credit: what went back, to be checked against what the order owes; left out, everything owed is recorded. In hundredths, as totals.total of the order, whatever decimals the currency has.'),
 				array('name' => 'currency',  'in' => 'body', 'type' => 'string', 'max_length' => 3, 'description' => 'The currency of amount, such as EUR, to be checked against the order\'s.'),
-				array('name' => 'confirm_money_elsewhere', 'in' => 'body', 'type' => 'bool', 'description' => 'true once the person confirmed the refund of money that already pays another ERP invoice, after a 409 refund_money_elsewhere, whose message names the invoice, the amount and the currency. The confirmed call also takes that amount off the invoice named, when it may record ERP receipts and payments (erp_cash:write) and the allocation is not dated in the closed period. Left out, nothing is recorded; a dry run refuses it the same way.')
+				array('name' => 'refunded_was', 'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'service, required: the order\'s refunded_amount as you read it.'),
+				array('name' => 'lines',     'in' => 'body', 'type' => 'list', 'max_items' => 200, 'of' => array('line_id' => 'integer', 'quantity' => 'number'), 'description' => 'service with the ERP on: objects of {line_id, quantity}, what is given back; the amount is worked out from them. Shipping and a surcharge are lines too.'),
+				array('name' => 'notify',    'in' => 'body', 'type' => 'bool', 'description' => 'service: false does not mail the customer about a part refund. Left out they are mailed.'),
+				array('name' => 'message',   'in' => 'body', 'type' => 'string', 'max_length' => 300, 'description' => 'service: a sentence for the customer, printed in that mail.'),
+				array('name' => 'cancel_booking', 'in' => 'body', 'type' => 'bool', 'description' => 'service, a refund of all that is left on an order that is a booking\'s deposit: true cancels the booking still to come too, as cancel_booking of an order\'s cancel; it needs bookings:write (403 forbidden). Left out, the booking stays and its staff member is told.'),
+				array('name' => 'confirm_unclear', 'in' => 'body', 'type' => 'bool', 'description' => 'service: true once the person looked on the payment service\'s own screen and the refund that got no clear answer is not there, after a 409 refund_unclear.'),
+				array('name' => 'confirm_money_elsewhere', 'in' => 'body', 'type' => 'bool', 'description' => 'true once the person confirmed the refund of money that already pays another ERP invoice, after a 409 refund_money_elsewhere, whose message names the invoice, the amount and the currency. The confirmed call also takes that amount off the invoice named, when it may record ERP receipts and payments (erp_cash:write) and the allocation is not dated in the closed period. Left out, nothing is refunded or recorded; a dry run refuses it the same way.')
 			)
 		),
 
@@ -2751,6 +2832,7 @@ function api_schema() {
 			'returns' => array('list' => 'Campaign'),
 			'summary' => 'E-mail campaigns',
 			'description' => 'Newest first, cursor paged, with how far sending has got (recipients: total, sent, failed - the job gave up after its retries - and pending). status: ready (waiting for send_at, or being sent), paused, cancelled or complete. type: manual (sent to contact groups) or automatic (made by a campaign profile when an order, reservation or form came in; profile_id, action and action_item_id say which). An account with the e-mail right but the user role sees only the campaigns it created, as on the campaign screens.',
+			'details' => 'recipients.estimate is true while a campaign to a group filled by rules waits: who gets it is picked when the send starts, and the counts are those of today.',
 			'params'  => array(
 				array('name' => 'status',        'in' => 'query', 'type' => 'enum', 'values' => array('ready', 'paused', 'cancelled', 'complete')),
 				array('name' => 'type',          'in' => 'query', 'type' => 'enum', 'values' => array('manual', 'automatic')),
@@ -2785,7 +2867,7 @@ function api_schema() {
 			'handler' => 'api_campaigns_recipients',
 			'returns' => array('list' => 'CampaignRecipient'),
 			'summary' => 'Who a campaign goes to',
-			'description' => 'In the order the job sends them, cursor paged: the address, the contact it came from, sent, pending or failed, how many attempts were made and why the last one did not go through.',
+			'description' => 'In the order the job sends them, cursor paged. While recipients.estimate of the campaign is true these are the ones picked when it was made; the send picks them again. The address, the contact it came from, sent, pending or failed, how many attempts were made and why the last one did not go through.',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('sent', 'pending', 'failed')),
@@ -2804,7 +2886,7 @@ function api_schema() {
 			'returns' => 'Campaign',
 			'status'  => 201,
 			'summary' => 'Make a plain-text campaign, kept as a draft',
-			'description' => 'Builds a manual campaign as the create screen does: the addresses of contact_group_ids (opted-in contacts only when commercial), less those of excluded_contact_group_ids, plus email_address, each once. It is kept paused and nothing is sent: POST /campaigns/{id}/schedule releases it. Plain text only. 422 for a group that does not exist or was not given to a user-role account, and for groups holding no address it may go to.',
+			'description' => 'Builds a manual campaign as the create screen does: the addresses of contact_group_ids (opted-in contacts only when commercial), less those of excluded_contact_group_ids, plus email_address, each once. The people of a group filled by rules are picked again when it is sent (recipients.estimate). It is kept paused and nothing is sent: POST /campaigns/{id}/schedule releases it. Plain text only. 422 for a group that does not exist or was not given to a user-role account, and for groups holding no address it may go to.',
 			'details' => 'An HTML campaign is made from a page on the create screen. An entered address nobody has yet becomes a contact that is not opted in, for an account above the user role, as on the screen.',
 			'params'  => array(
 				array('name' => 'subject',                    'in' => 'body', 'type' => 'string', 'max_length' => 255, 'required' => true),
@@ -3014,6 +3096,7 @@ function api_schema() {
 			'status'  => 201,
 			'summary' => 'Create a campaign profile',
 			'description' => 'Adds a profile with the checks of the profile screen: a value the screen refuses is 422, and so is a calendar event, custom form, followed profile, product or page that does not exist or the owner may not pick (a user-role account: a calendar it was given, a form in a folder it may edit, a profile it created), a profile that would follow one that follows it, and one that would follow a profile a flow was made of. A name another profile has is 409 campaign_profile_name_taken.',
+			'details' => 'schedule_length and purpose left out start as on the profile screen. A notice of the person\'s own visit, shipment, subscription or credit (booking_*, calendar_event_reserved, order_shipped, order_delivered, subscription_*, credit_*) starts at 0, sent at once, and transactional; the other actions at 1 day and commercial. access_ending and a reservation counted from its event start at 1 day and transactional.',
 			'params'  => array(
 				array('name' => 'name',            'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true, 'description' => 'No other profile may have it.'),
 				array('name' => 'enabled',         'in' => 'body', 'type' => 'bool', 'description' => 'Whether it makes campaigns. A new profile is enabled.'),
@@ -3028,11 +3111,11 @@ function api_schema() {
 				array('name' => 'reply_to',        'in' => 'body', 'type' => 'string', 'max_length' => 100, 'nullable' => true, 'description' => 'An empty string removes it.'),
 				array('name' => 'bcc',             'in' => 'body', 'type' => 'string', 'max_length' => 100, 'nullable' => true, 'description' => 'An empty string removes it.'),
 				array('name' => 'schedule_time',   'in' => 'body', 'type' => 'string', 'max_length' => 5, 'nullable' => true, 'description' => 'HH:MM on the 24-hour clock, site time: the campaign waits for this time of day. An empty string means any time.'),
-				array('name' => 'schedule_length', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 999999999, 'description' => 'How many days or hours after (or before) the base; for access_ending, before the last day of the access.'),
+				array('name' => 'schedule_length', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 999999999, 'description' => 'How many days or hours after (or before) the base; for access_ending, before the last day of the access. Left out: 0 for a notice, else 1 day.'),
 				array('name' => 'schedule_unit',   'in' => 'body', 'type' => 'enum', 'values' => array('days', 'hours')),
 				array('name' => 'schedule_period', 'in' => 'body', 'type' => 'enum', 'values' => array('before', 'after'), 'description' => 'calendar_event_reserved only; every other action sends after the action, access_ending before the last day of the access whatever is sent here.'),
 				array('name' => 'schedule_base',   'in' => 'body', 'type' => 'enum', 'values' => array('action', 'calendar_event_start_time'), 'description' => 'calendar_event_reserved only: counted from the reservation or from the event\'s start. before with action is refused.'),
-				array('name' => 'purpose',         'in' => 'body', 'type' => 'enum', 'values' => array('commercial', 'transactional'), 'description' => 'commercial (a new profile\'s) goes only to contacts who opted in.')
+				array('name' => 'purpose',         'in' => 'body', 'type' => 'enum', 'values' => array('commercial', 'transactional'), 'description' => 'commercial goes only to contacts who opted in, transactional to every customer. Left out: by the action.')
 			)
 		),
 
@@ -3066,7 +3149,7 @@ function api_schema() {
 				array('name' => 'schedule_unit',   'in' => 'body', 'type' => 'enum', 'values' => array('days', 'hours')),
 				array('name' => 'schedule_period', 'in' => 'body', 'type' => 'enum', 'values' => array('before', 'after'), 'description' => 'calendar_event_reserved only; every other action sends after the action, access_ending before the last day of the access whatever is sent here.'),
 				array('name' => 'schedule_base',   'in' => 'body', 'type' => 'enum', 'values' => array('action', 'calendar_event_start_time'), 'description' => 'calendar_event_reserved only: counted from the reservation or from the event\'s start. before with action is refused.'),
-				array('name' => 'purpose',         'in' => 'body', 'type' => 'enum', 'values' => array('commercial', 'transactional'), 'description' => 'commercial (a new profile\'s) goes only to contacts who opted in.')
+				array('name' => 'purpose',         'in' => 'body', 'type' => 'enum', 'values' => array('commercial', 'transactional'), 'description' => 'commercial goes only to contacts who opted in, transactional to every customer.')
 			)
 		),
 
@@ -4194,8 +4277,8 @@ function api_schema() {
 			'handler' => 'api_customers_subscriptions',
 			'returns' => array('list' => 'Subscription'),
 			'summary' => 'A customer\'s subscriptions',
-			'description' => 'The subscriptions the store charges for the site accounts linked to this customer record, newest first: product, amount in minor units and currency, period, status (active, past_due, paused, cancelled, ended), next charge and actions, the moves the customer could make now. next_charge_at charges amount, or new_amount when new_amount_date is not after it. card_last4, customer_name and customer_email are null unless the key also holds orders:read. Cursor paged. A user-role owner reaches only its contact groups\' customers, 404 for the rest.',
-			'details' => 'For a cancelled subscription next_charge_at is the day it runs until; it is null for an ended one, one cancelled with a payment due, and while a renewal payment is being settled. new_amount is a price change the customer was told of and that is not charged yet: the amount of one period, in minor units of currency, from new_amount_date on (a day in the site\'s time zone). new_amount_reason is vat_id_not_confirmed when VIES no longer confirms the buyer\'s VAT id, so VAT is charged, vat_id_confirmed when it does again, null for a changed price or tax rate. All three are null when none is announced and for a cancelled or ended subscription; for a paused one new_amount is what is charged if it is resumed. actions are the moves the Subscriptions section of My Account offers. card_last4, customer_name and customer_email are payment and order data. Subscriptions of the older card gateways\' recurring profiles are not listed. A site without subscriptions answers an empty list. Changes are announced as subscription.renewed, subscription.failed, subscription.cancelled, subscription.paused and subscription.resumed.',
+			'description' => 'The subscriptions the store charges for the site accounts linked to this customer record, newest first: product, amount in minor units and currency, period, status (active, past_due, paused, cancelled, ended), next charge and actions, the moves the customer could make now. next_charge_at charges amount, or new_amount when new_amount_date is not after it. card_last4, customer_name, customer_email and delivery_address are null unless the key also holds orders:read. Cursor paged. A user-role owner reaches only its contact groups\' customers, 404 for the rest.',
+			'details' => 'For a cancelled subscription next_charge_at is the day it runs until; it is null for an ended one, one cancelled with a payment due, and while a renewal payment is being settled. new_amount is a price change the customer was told of and that is not charged yet: the amount of one period, in minor units of currency, from new_amount_date on (a day in the site\'s time zone). new_amount_reason is vat_id_not_confirmed when VIES no longer confirms the buyer\'s VAT id, so VAT is charged, vat_id_confirmed when it does again, null for a changed price or tax rate. All three are null when none is announced and for a cancelled or ended subscription; for a paused one new_amount is what is charged if it is resumed. actions are the moves the Subscriptions section of My Account offers. card_last4, customer_name, customer_email and delivery_address are payment and order data; customer_email is the account\'s current address, where the receipts go. delivery_address is where the next renewal goes: source chosen (an entry of the customer\'s address book, its address_book_id) or first_order, fell_back when the entry chosen before is gone; null when nothing is sent. Subscriptions of the older card gateways\' recurring profiles are not listed. A site without subscriptions answers an empty list. Changes are announced as subscription.renewed, subscription.failed, subscription.cancelled, subscription.paused and subscription.resumed.',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
@@ -4325,6 +4408,40 @@ function api_schema() {
 		),
 
 		array(
+			'id'      => 'customers.subscriptions.addresses',
+			'method'  => 'GET',
+			'path'    => '/customers/{id}/subscriptions/{subscription_id}/addresses',
+			'scope'   => 'customers:addresses',
+			'handler' => 'api_customers_subscriptions_addresses',
+			'returns' => array('list' => 'SubscriptionAddressChoice'),
+			'summary' => 'The addresses a subscription can be delivered to',
+			'description' => 'The entries of the customer\'s address book this subscription can be sent to, for POST /customers/{id}/subscriptions/{subscription_id}/address. An entry it cannot be sent to is left out. Needs a permission of its own, customers:addresses; without it a person finds the numbers on the Subscriptions screen of the panel. Empty when nothing is sent for the subscription: a digital product, a pickup, a cancelled or ended one. 404 for a subscription that is not this customer\'s.',
+			'details' => 'label is the name the customer gave the address. The customers row rule applies, 404 outside it. The address the next renewal goes to is delivery_address of the subscription; what an address does to the amount is said by the move with dry_run.',
+			'params'  => array(
+				array('name' => 'id',              'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'subscription_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'customers.subscriptions.address',
+			'method'  => 'POST',
+			'path'    => '/customers/{id}/subscriptions/{subscription_id}/address',
+			'scope'   => 'customers:write',
+			'handler' => 'api_customers_subscriptions_address',
+			'dry_run' => true,
+			'returns' => 'SubscriptionAddressChange',
+			'summary' => 'Deliver a subscription to another address',
+			'description' => 'The next renewals go to this entry of the customer\'s address book; 0 goes back to the address of the first order. An address with another tax changes the amount: the customer is told by e-mail and pays the new one from new_amount_date on; dry_run says it before. 422 for a number that cannot be chosen for this subscription, whatever the reason; 409 subscription_move_refused when it is cancelled or ended or nothing is sent for it; 404 for a subscription that is not this customer\'s.',
+			'details' => 'The entry is chosen, not copied: one the customer corrects later gives the next renewal its corrected text. Written to the subscription\'s history under this application\'s name, without the address. changed is false when it already goes there. new_amount is null when the amount does not change; new_amount_date is null while the day is not known, as for a paused subscription. amount_stays: a change told before is taken back. Not announced.',
+			'params'  => array(
+				array('name' => 'id',              'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'subscription_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'address_book_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 4294967295, 'required' => true, 'description' => 'From GET /customers/{id}/subscriptions/{subscription_id}/addresses, or from the Subscriptions screen of the panel; 0 for the address of the first order.')
+			)
+		),
+
+		array(
 			'id'      => 'customers.create',
 			'method'  => 'POST',
 			'path'    => '/customers',
@@ -4397,8 +4514,8 @@ function api_schema() {
 			'handler' => 'api_subscriptions_list',
 			'returns' => array('list' => 'Subscription'),
 			'summary' => 'Subscriptions',
-			'description' => 'Every subscription the store charges from a stored card, with the fields of GET /customers/{id}/subscriptions and customer_id (the account\'s contact record, null when none). customer_name, customer_email and card_last4 are null unless the key also holds orders:read. Cursor paged by last change (status, renewal, card), so updated_since picks up what moved. A user-role owner sees only its contact groups\' customers. Moves: POST /customers/{id}/subscriptions/{subscription_id}/pause, /resume, /cancel. next_charge_at charges amount, or new_amount when new_amount_date is not after it.',
-			'details' => 'new_amount and new_amount_date name a price change told to the customer but not charged yet, null for none; for a paused subscription, what is charged if it is resumed. new_amount_reason is vat_id_not_confirmed when VIES no longer confirms the buyer\'s VAT id, so VAT is charged, vat_id_confirmed when it does again, null for a changed price or tax rate. An announcement alone does not move updated_at. customer_name and customer_email are those of the first order; they and card_last4 are order and payment data. The customers row rule applies: an application whose owner has the user role reaches only the subscriptions of the customers in the contact groups given to that account. Subscriptions of the older card gateways\' recurring profiles are not listed; a site without subscriptions answers an empty list.',
+			'description' => 'Every subscription the store charges from a stored card, with the fields of GET /customers/{id}/subscriptions. customer_name, customer_email, card_last4 and delivery_address are null unless the key also holds orders:read. Cursor paged by last change (status, renewal, card), so updated_since picks up what moved. A user-role owner sees only its contact groups\' customers. Moves: POST /customers/{id}/subscriptions/{subscription_id}/pause, /resume, /cancel, /address. next_charge_at charges amount, or new_amount when new_amount_date is not after it.',
+			'details' => 'customer_id is the account\'s contact record, null when none. new_amount and new_amount_date name a price change told to the customer but not charged yet, null for none; for a paused subscription, what is charged if it is resumed. new_amount_reason is vat_id_not_confirmed when VIES no longer confirms the buyer\'s VAT id, so VAT is charged, vat_id_confirmed when it does again, null for a changed price or tax rate. An announcement alone does not move updated_at. customer_name is the first order\'s, customer_email the account\'s current address, where the receipts go; they, card_last4 and delivery_address (where the next renewal goes, null when nothing is sent) are order and payment data. The customers row rule applies: an application whose owner has the user role reaches only the subscriptions of the customers in the contact groups given to that account. Subscriptions of the older card gateways\' recurring profiles are not listed; a site without subscriptions answers an empty list.',
 			'params'  => array(
 				array('name' => 'status',        'in' => 'query', 'type' => 'enum', 'values' => array('active', 'past_due', 'paused', 'cancelled', 'ended')),
 				array('name' => 'customer_id',   'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the subscriptions of this customer record.'),
@@ -4493,9 +4610,10 @@ function api_schema() {
 			'scope'   => 'users:write',
 			'handler' => 'api_users_update',
 			'dry_run' => true,
-			'returns' => 'User',
+			'returns' => 'UserUpdated',
 			'summary' => 'Change a panel user',
-			'description' => 'Only the fields you send are changed, with the Edit User screen\'s rules. An administrator\'s account and the owner\'s own are refused with 403; a role is given only below the owner\'s. disabled switches the account off (it can no longer sign in and its remembered devices are signed out) or back on. No password, password hint, second factor or folder access is written here. 409 username_taken or email_taken as on create. Sends user.updated.',
+			'description' => 'Only the fields you send are changed, with the Edit User screen\'s rules. An administrator\'s account and the owner\'s own are refused with 403; a role is given only below the owner\'s. disabled switches the account off (it can no longer sign in and its remembered devices are signed out) or back on; the bookings ahead that stay with it are named in warnings when the owner and the key (bookings:read) may read them. No password, password hint, second factor or folder access is written here. 409 username_taken or email_taken as on create. Sends user.updated.',
+			'details' => 'When email changes and the account has sign-in methods beside the password, warning names them (the providers, how many passkeys, two-step sign-in); it is null otherwise. Nothing is removed: Edit User offers that.',
 			'params'  => array(
 				array('name' => 'id',            'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'username',      'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'Signs in, as the e-mail address does: neither may be another account\'s username or address (409 username_taken).'),

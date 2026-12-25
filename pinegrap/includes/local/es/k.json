@@ -259,6 +259,7 @@
     "Keyboard shortcuts": "Atajos de teclado",
     "Keyboard shortcuts (?)": "Atajos de teclado (?)",
     "Keyframe at {time}": "Fotograma clave en {time}",
+    "Keyframe at {time}, easing into it: {ease}. Drag to move it, Delete removes it.": "Fotograma clave en {time}, suavizado hasta él: {ease}. Arrástrelo para moverlo; Supr lo elimina.",
     "Keyframe at {time}. Drag to move it, Delete removes it.": "Fotograma clave en {time}. Arrástrelo para moverlo; Supr lo elimina.",
     "Keyframes": "Fotogramas clave",
     "Keynote": "Conferencia principal",
