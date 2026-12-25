@@ -1275,6 +1275,18 @@ function erp_stock_apply_pending($limit = 200)
                 'quantity' => (int) $stock,
                 'out_of_stock' => ((int) $stock <= 0),
             ));
+
+            // Low in stock, once on the crossing, as every other writer says it.
+            $line = pg_product_stock_low_line_of((int) $product_id);
+
+            if (pg_product_stock_low_crossed($line, $before_moves[$product_id], (int) $stock)) {
+                pg_announce('stock.low', array(
+                    'product_id' => (int) $product_id,
+                    'name' => (string) db_value("SELECT name FROM products WHERE id = '" . (int) $product_id . "' LIMIT 1"),
+                    'quantity' => (int) $stock,
+                    'threshold' => $line,
+                ));
+            }
         }
     }
 

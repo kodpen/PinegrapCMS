@@ -3011,7 +3011,6 @@
     "A product that can be ordered is not a donation": "Un produit que l’on peut commander n’est pas un don",
     "A product that cannot be bought": "Un produit que l’on ne peut pas acheter",
     "A product that creates or updates a submitted form cannot be part of a bundle.": "Un produit qui crée ou met à jour un formulaire envoyé ne peut pas faire partie d’un lot.",
-    "A product that falls to the site's low-stock threshold becomes a task to restock it.": "Un produit qui tombe au seuil de stock bas du site devient une tâche de réapprovisionnement.",
     "A product that gives tickets cannot be part of a bundle.": "Un produit qui donne des billets ne peut pas faire partie d’un lot.",
     "A product that grants private access cannot be part of a bundle.": "Un produit qui accorde un accès privé ne peut pas faire partie d’un lot.",
     "A product that is disabled, out of stock or outside its minimum and maximum when the link is used is left out or adjusted in the cart.": "Un produit désactivé, en rupture ou hors de son minimum et maximum à l’utilisation du lien est omis ou ajusté dans le panier.",

@@ -2700,6 +2700,8 @@
     "No product attributes found.": "Ürün özelliği bulunamadı.",
     "No product carries that barcode or SKU.": "Bu barkod ya da stok kodunu taşıyan ürün yok.",
     "No product carries the code {var:1}.": "{var:1} koduna sahip ürün yok.",
+    "No product counts as low in stock yet: fill in “Low in stock at” under Site Settings › Ecommerce › Store, or give products their own minimum under ERP › Minimum stock.": "Henüz hiçbir ürün stoğu azalmış sayılmıyor: Site Ayarları › E-Ticaret › Mağaza altındaki “Stok azaldı sayılan adet” kutusunu doldurun ya da ERP › Minimum stok ekranında ürünlere kendi minimumunu verin.",
+    "No product counts as low in stock yet: fill in “Low in stock at” under Site Settings › Ecommerce › Store.": "Henüz hiçbir ürün stoğu azalmış sayılmıyor: Site Ayarları › E-Ticaret › Mağaza altındaki “Stok azaldı sayılan adet” kutusunu doldurun.",
     "No product detail page exists yet: products stay out of the search results until the site has one.": "Henüz bir ürün detay sayfası yok: site bir tane edinene kadar ürünler arama sonuçlarına girmez.",
     "No product found with this barcode or product code.": "Bu barkod ya da ürün koduyla ürün bulunamadı.",
     "No product found with this barcode/sku/id.": "Bu barkod/sku/id ile ürün bulunamadı.",

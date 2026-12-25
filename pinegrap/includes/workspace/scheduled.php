@@ -612,15 +612,15 @@ function ws_scheduled_record_types()
 /**
  * The counts a rule can wait on and a summary can list. Each is one indexed
  * read of a table the site keeps anyway; the visitor counts come from the
- * hourly rollup, never from the raw log. "Since the last run" counts from the
- * action's previous run, or the last day for one that has not run.
+ * hourly rollup, never from the raw log. since: the count is of what came
+ * "since the last run", in the bounds ws_scheduled_count_bounds() gives.
  *
  * kind: count | money | minutes. scope: '' | channel (a channel's tasks only) |
  * threshold (a number the count is measured against). right: what the
  * creator must be able to see. help: what is counted, for a count its label
  * does not tell.
  *
- * @return array key => label, kind, scope, right, group, help (optional)
+ * @return array key => label, kind, scope, right, group, since, help (both optional)
  */
 function ws_scheduled_metrics()
 {
@@ -635,7 +635,7 @@ function ws_scheduled_metrics()
         'tasks_overdue'     => array('label' => lang('Overdue tasks'), 'kind' => 'count', 'scope' => 'channel', 'right' => '', 'group' => 'work'),
         'tasks_due_today'   => array('label' => lang('Tasks due today'), 'kind' => 'count', 'scope' => 'channel', 'right' => '', 'group' => 'work'),
         'tasks_done_today'  => array('label' => lang('Tasks done today'), 'kind' => 'count', 'scope' => 'channel', 'right' => '', 'group' => 'work'),
-        'forms_new'         => array('label' => lang('New form submissions since the last run'), 'kind' => 'count', 'scope' => '', 'right' => 'forms', 'group' => 'web',
+        'forms_new'         => array('label' => lang('New form submissions since the last run'), 'kind' => 'count', 'scope' => '', 'right' => 'forms', 'group' => 'web', 'since' => true,
             'help' => lang('What visitors and customers sent. A record staff made or imported is not counted, unless it was made for a customer.')),
         'comments_pending'  => array('label' => lang('Comments waiting for approval'), 'kind' => 'count', 'scope' => '', 'right' => '', 'group' => 'web'),
         'visitors_yesterday' => array('label' => lang('Visitors yesterday'), 'kind' => 'count', 'scope' => '', 'right' => '', 'group' => 'web'),
@@ -649,7 +649,7 @@ function ws_scheduled_metrics()
 
     if (defined('ECOMMERCE') && (ECOMMERCE === true)) {
         $metrics += array(
-            'orders_new'    => array('label' => lang('New orders since the last run'), 'kind' => 'count', 'scope' => '', 'right' => 'ecommerce', 'group' => 'shop'),
+            'orders_new'    => array('label' => lang('New orders since the last run'), 'kind' => 'count', 'scope' => '', 'right' => 'ecommerce', 'group' => 'shop', 'since' => true),
             'orders_today'  => array('label' => lang('Orders today'), 'kind' => 'count', 'scope' => '', 'right' => 'ecommerce', 'group' => 'shop'),
             'sales_today'   => array('label' => lang('Sales today'), 'kind' => 'money', 'scope' => '', 'right' => 'ecommerce', 'group' => 'shop'),
             'stock_low'     => array('label' => lang('Products low in stock'), 'kind' => 'count', 'scope' => 'threshold', 'right' => 'ecommerce', 'group' => 'shop'),
@@ -716,16 +716,39 @@ function ws_scheduled_metric_channel_sql($metric, $param, $agents)
 }
 
 /**
+ * The moments a "since the last run" count is counted between. A box of a
+ * flow counts in its run's window (ws_flow_count_window()); anything else
+ * from the second after the action's previous run on, or the last day for one
+ * that has not run.
+ *
+ * @param array $row the action, or what a box writes as (ws_step_action_row())
+ * @return int[] the first second in; the first one past the end, 0 for no end
+ */
+function ws_scheduled_count_bounds($row)
+{
+    $window = !empty($row['count_of']) ? ws_flow_count_window($row['count_of']) : null;
+
+    if ($window !== null) {
+        return array($window['from'], $window['before']);
+    }
+
+    $last = (int) ($row['last_run_at'] ?? 0);
+
+    return array((($last > 0) ? $last : time() - 86400) + 1, 0);
+}
+
+/**
  * One count now.
  *
  * @param array  $viewer the creator: a count they may not see, or one of a
  *                       channel they do not read, is refused
  * @param string $key
  * @param int    $param  a channel (scope channel) or a threshold
- * @param int    $since  the action's previous run, 0 for the last day
+ * @param array  $row    what counts, for a count since its last run
+ *                       (ws_scheduled_count_bounds())
  * @return array ok, value (int: a number, or minor units for money), text, error
  */
-function ws_scheduled_metric_value($viewer, $key, $param = 0, $since = 0)
+function ws_scheduled_metric_value($viewer, $key, $param = 0, $row = array())
 {
     $metrics = ws_scheduled_metrics();
     $metric = $metrics[$key] ?? null;
@@ -748,7 +771,7 @@ function ws_scheduled_metric_value($viewer, $key, $param = 0, $since = 0)
         }
     }
 
-    $since = ((int) $since > 0) ? (int) $since : time() - 86400;
+    list($from, $before) = !empty($metric['since']) ? ws_scheduled_count_bounds((array) $row) : array(0, 0);
     $today = date('Y-m-d');
     $midnight = strtotime($today . ' 00:00:00');
     $channel = ws_scheduled_metric_channel_sql($metric, $param, function_exists('ws_tasks_agent_channels') ? ws_tasks_agent_channels() : array());
@@ -778,9 +801,9 @@ function ws_scheduled_metric_value($viewer, $key, $param = 0, $since = 0)
             break;
 
         case 'forms_new':
-            // What visitors sent, counted from the second after the last run.
+            // What visitors sent.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_visitor.php');
-            $value = pg_form_visitor_count($since + 1)['count'];
+            $value = pg_form_visitor_count($from, 0, $before)['count'];
             break;
 
         case 'comments_pending':
@@ -795,7 +818,8 @@ function ws_scheduled_metric_value($viewer, $key, $param = 0, $since = 0)
             break;
 
         case 'orders_new':
-            $value = (int) db_value("SELECT COUNT(*) FROM orders WHERE status IN ('complete', 'exported') AND order_date > '" . $since . "'");
+            $value = (int) db_value("SELECT COUNT(*) FROM orders WHERE status IN ('complete', 'exported') AND order_date >= '" . $from . "'"
+                . (($before > 0) ? " AND order_date < '" . $before . "'" : ''));
             break;
 
         case 'orders_today':
@@ -1006,7 +1030,7 @@ function ws_scheduled_fill($text, $context)
                 continue;
             }
 
-            $count = ws_scheduled_metric_value($viewer, $match[1], (int) ($match[2] ?? 0), (int) ($row['last_run_at'] ?? 0));
+            $count = ws_scheduled_metric_value($viewer, $match[1], (int) ($match[2] ?? 0), $row);
             $values[$match[0]] = $count['ok'] ? $count['text'] : '?';
         }
     }
@@ -4697,7 +4721,7 @@ function ws_scheduled_rules_hold($viewer, $rules, $row = array())
                     return array('ok' => false, 'reason' => lang('The shop is moving to another base currency; amounts are compared again when it is complete.'));
                 }
 
-                $count = ws_scheduled_metric_value($viewer, $rule['metric'], (int) ($rule['param'] ?? 0), (int) ($row['last_run_at'] ?? 0));
+                $count = ws_scheduled_metric_value($viewer, $rule['metric'], (int) ($rule['param'] ?? 0), $row);
 
                 if (!$count['ok']) {
                     return array('ok' => false, 'reason' => $count['error']);
@@ -5678,7 +5702,7 @@ function ws_scheduled_summary($viewer, $row, $action, $context)
 
     foreach ((array) $action['metrics'] as $item) {
         $param = (int) ($item['param'] ?? 0);
-        $count = ws_scheduled_metric_value($viewer, $item['key'], $param, (int) ($row['last_run_at'] ?? 0));
+        $count = ws_scheduled_metric_value($viewer, $item['key'], $param, $row);
 
         // A refused count of a channel is named without the channel; a
         // threshold is still given.
