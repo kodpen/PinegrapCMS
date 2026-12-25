@@ -215,7 +215,7 @@ function legacy_recurring_profile_test_checkout($gateway, array $answers)
 			function pg_recurring_profile_secrets($card, $code) { return array($card, $code, "SECRETKEY"); }
 			function pg_recurring_profile_tell($order_id, $message) { kept("told", $message); }
 			function run($recurring_gateway) {
-				$recurring_transaction = true; $liveform = new Form; $order_number = "1044"; $card_number = "4111111111111111";
+				$recurring_transaction = true; $include_tax = 0; $liveform = new Form; $order_number = "1044"; $card_number = "4111111111111111";
 				$expiration_month = "09"; $expiration_year = "2031"; $credit_card_type = "Visa"; $payment_gateway_host = "stand-in"; $payment_gateway_user = "login";
 				$payment_gateway_communication_method = "curl"; $sage_transaction_type = "01"; $clearcommerce_mode = "Y"; $clearcommerce_type = "Auth"; $clearcommerce_currency_code = "978";
 				$first_data_global_gateway_type = "SALE"; $first_data_global_gateway_mode = "LIVE";
