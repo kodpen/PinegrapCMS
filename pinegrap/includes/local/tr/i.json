@@ -1948,6 +1948,7 @@
     "It waits longer than a flow's Wait box may.": "Bir akışın Bekle kutusunun izin verdiğinden uzun bekliyor.",
     "It waits on its queue: it reads its requests itself, and it has not read it yet.": "Yoklama: kendi kuyruğunu bekler ve isteklerini kendisi okur; kuyruğunu henüz okumadı.",
     "It waits on its queue: it reads its requests itself, last {var:1}.": "Yoklama: kendi kuyruğunu bekler ve isteklerini kendisi okur; kuyruğunu son okuması {var:1}.",
+    "It was closed before it was decided.": "Karar verilmeden kapatıldı.",
     "It was deleted from the mail queue before it was sent.": "Gönderilmeden önce e-posta kuyruğundan silindi.",
     "It was deleted from the queue before it was sent.": "Gönderilmeden önce kuyruktan silindi.",
     "It was made after the update.": "Güncellemeden sonra oluşturuldu.",

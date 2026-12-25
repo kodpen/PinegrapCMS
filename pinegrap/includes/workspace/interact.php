@@ -1716,7 +1716,7 @@ function ws_poll_close($viewer, $poll)
         // A disabled account keeps its role and rights, so it is still a
         // member here; nothing is written in its name.
         if ($asker['member'] && !pg_user_id_is_disabled((int) $poll['created_by']) && ws_can_post_channel($asker, $channel)) {
-            $sent = ws_message_send($asker, $channel, $body, array('kind' => 'decision', 'parent_id' => (int) $poll['message_id'], 'app_id' => $app_id));
+            $sent = ws_message_send($asker, $channel, $body, array('kind' => 'decision', 'parent_id' => (int) $poll['message_id'], 'app_id' => $app_id, 'unattended' => true));
             $result_id = $sent['ok'] ? (int) $sent['message_id'] : 0;
         }
 
