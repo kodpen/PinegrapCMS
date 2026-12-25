@@ -5896,6 +5896,7 @@ function output_menu($properties = false)
         case 'edit_country.php':
         case 'view_states.php':
         case 'add_state.php':
+        case 'add_country_states.php':
         case 'edit_state.php':
             $active_menu = 15;
             break;

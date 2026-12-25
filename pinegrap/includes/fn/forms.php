@@ -3531,6 +3531,16 @@ function pg_zone_address_zone_ids($kind, $country_code, $state_code)
         $result = db_q("SELECT id FROM states WHERE (code = ?) AND (country_id = ?)", array((string) $state_code, $country_id)) or output_error(lang('Query failed.'));
         $row = mysqli_fetch_assoc($result);
         $state_id = isset($row['id']) ? (int) $row['id'] : 0;
+
+        // An address saved before the country had a list, or sent by an
+        // application, may hold the state's name.
+        if ($state_id === 0) {
+            $result = db_q("SELECT id, code, name FROM states WHERE country_id = ?", array($country_id)) or output_error(lang('Query failed.'));
+
+            while (($state_id === 0) && ($row = mysqli_fetch_assoc($result))) {
+                $state_id = pg_state_is($row, $state_code) ? (int) $row['id'] : 0;
+            }
+        }
     }
 
     return pg_zone_address_zones($country_zones, $state_id);
