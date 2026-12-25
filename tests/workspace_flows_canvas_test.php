@@ -5143,7 +5143,7 @@ function test_workspace_flows_canvas_email_line_leads_with_the_subject()
 	preg_match('/^    var VALUE_TOKEN = .*;$/m', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js'), $token);
 
 	$result = ws_flows_canvas_test_node(
-		array('metaOf', 'valueLabel', 'mailRecipientMeta', 'mailSubjectLine', 'mailGroupMeta'),
+		array('metaOf', 'mailRecipientMeta', 'mailSubjectLine', 'mailGroupMeta'),
 		($token[0] ?? '') . "\n" . <<<'JS'
 var BOOT = { channels: [] };
 var FL = {};

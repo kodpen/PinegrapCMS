@@ -968,7 +968,7 @@
         }
 
         if (node.kind === 'email') {
-            return mailSubjectLine(config.subject, mailRecipientMeta(config, node));
+            return mailSubjectLine(config.subject, mailRecipientMeta(config));
         }
 
         if (node.kind === 'sms') {
@@ -976,7 +976,7 @@
                 return t((config.purpose === 'marketing') ? 'fl_email_person_marketing' : 'fl_email_person_info');
             }
 
-            return config.to ? t('fl_email_meta', valueLabel(node, config.to)) : t('fl_sms_no_to');
+            return config.to ? t('fl_email_meta', config.to) : t('fl_sms_no_to');
         }
 
         if (node.kind === 'whatsapp') {
@@ -984,7 +984,7 @@
                 return t('fl_wa_no_template');
             }
 
-            return (config.recipient === 'record_person') ? t('fl_email_person_info') : (config.to ? t('fl_email_meta', valueLabel(node, config.to)) : t('fl_sms_no_to'));
+            return (config.recipient === 'record_person') ? t('fl_email_person_info') : (config.to ? t('fl_email_meta', config.to) : t('fl_sms_no_to'));
         }
 
         if (node.kind === 'notify') {
@@ -1003,7 +1003,7 @@
             }
 
             if (node.kind === 'report') {
-                return place ? t('fl_post_meta', place.name) : (valueLabel(node, config.to) || t('fl_report_nowhere'));
+                return place ? t('fl_post_meta', place.name) : (config.to || t('fl_report_nowhere'));
             }
 
             return place ? t('fl_post_meta', place.name) : t('fl_post_no_channel');
@@ -13339,7 +13339,7 @@
 
     // Its contact group, by name.
     // Whom an e-mail box writes to, as its card's short line says it.
-    function mailRecipientMeta(config, node) {
+    function mailRecipientMeta(config) {
         if (config.recipient === 'group') {
             return mailGroupMeta(config);
         }
@@ -13348,7 +13348,7 @@
             return t((config.purpose === 'marketing') ? 'fl_email_person_marketing' : 'fl_email_person_info');
         }
 
-        return config.to ? t('fl_email_meta', valueLabel(node, config.to)) : t('fl_email_no_to');
+        return config.to ? t('fl_email_meta', config.to) : t('fl_email_no_to');
     }
 
     // An e-mail box's short line: its subject on one line, a value or a

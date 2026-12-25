@@ -2198,14 +2198,7 @@ function ws_scheduled_action_input($viewer, $action, $channel_id = 0, $self_id =
             }
 
             $allowed = ws_change_allowed($viewer, $record_type, $id);
-            $gone = false;
-
-            // A page or a file that is gone has no folder left to ask for the
-            // right. Only roles 0 to 2, who reach every folder, are told so:
-            // a member hears the same of a record they do not reach.
-            if ($allowed || (in_array($record_type, array('page', 'file'), true) && ((int) ($viewer['role'] ?? 9) <= 2) && ws_change_allowed($viewer, $record_type))) {
-                $gone = ($id > 0) && (ws_change_record($record_type, $id) === null);
-            }
+            $gone = ws_scheduled_change_gone($viewer, $record_type, $id, $allowed);
 
             if (!$allowed && !$gone) {
                 return $fail(lang('You may not change a record of this kind.'));
@@ -5856,6 +5849,32 @@ function ws_scheduled_change_said($types, $type, $action, $fields, $values, $rec
             ? lang(array('string' => '{var:1} changed', 'vars' => $plain_name))
             : lang(array('string' => '{var:1} changed ({var:2})', 'vars' => array($plain_name, $plain_lines))),
     );
+}
+
+/**
+ * Is the record a change step names gone, as far as this person may be told?
+ * Whoever may change it is told; a page or a file that is gone has no folder
+ * left to ask for the right, so for those roles 0 to 2, who reach every
+ * folder, are told too. A member hears the same of a record that is gone and
+ * of one they do not reach.
+ *
+ * @param array  $viewer
+ * @param string $type
+ * @param int    $id      0 for a record not named (yet)
+ * @param bool   $allowed ws_change_allowed() of the record
+ * @return bool
+ */
+function ws_scheduled_change_gone($viewer, $type, $id, $allowed)
+{
+    if ((int) $id <= 0) {
+        return false;
+    }
+
+    if (!$allowed && (!in_array((string) $type, array('page', 'file'), true) || ((int) ($viewer['role'] ?? 9) > 2) || !ws_change_allowed($viewer, $type))) {
+        return false;
+    }
+
+    return ws_change_record($type, (int) $id) === null;
 }
 
 /**

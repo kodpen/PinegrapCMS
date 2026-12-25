@@ -134,7 +134,7 @@ define('WS_MESSAGE_MAX', 4000);
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_moves.php');
 
-foreach (array('changes' => array('ws_changes_input'), 'scheduled' => array('ws_scheduled_action_input', 'ws_scheduled_change_held', 'ws_scheduled_change'), 'steps' => array('ws_step_change_ask')) as $box_file => $box_functions) {
+foreach (array('changes' => array('ws_changes_input'), 'scheduled' => array('ws_scheduled_action_input', 'ws_scheduled_change_gone', 'ws_scheduled_change_held', 'ws_scheduled_change'), 'steps' => array('ws_step_change_ask')) as $box_file => $box_functions) {
 	$box_source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $box_file . '.php'));
 
 	foreach ($box_functions as $box_function) {

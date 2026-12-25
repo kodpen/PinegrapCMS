@@ -163,7 +163,7 @@ function ws_flow_change_record_test_meta($calls, $picker = array('dateFormat' =>
 		. "function t(key) { return [key].concat([].slice.call(arguments, 1)).join('|'); }\n"
 		. $day[0] . "\nvar K = { dmy: dmy }, BOOT = {}, FL = {}, state = { run: null };\n"
 		. "function stepLists() { return { changes: { contact: { label: 'Contact' } }, reads: [{ key: 'contact', label: 'Contact' }], repeats: { workdays: 'Every working day' } }; }\n"
-		. "function valueNames() { return { '{{trigger.record_id}}': { label: 'Start › Record number' }, '{{trigger.email}}': { label: 'Start › E-mail' }, '{{node.constants_1.no}}': { label: 'Constants › no' }, '{{var.shop}}': { label: 'Variables › shop' } }; }\n"
+		. "function valueNames() { return { '{{trigger.record_id}}': { label: 'Start › Record number' }, '{{node.constants_1.no}}': { label: 'Constants › no' } }; }\n"
 		. "function recordRead() { return { label: 'Contact' }; } function recordForm() { return null; }\n";
 
 	foreach (array('VALUE_TOKEN', 'VAR_TOKEN') as $name) {
@@ -171,7 +171,7 @@ function ws_flow_change_record_test_meta($calls, $picker = array('dateFormat' =>
 		$script .= $match[0] . "\n";
 	}
 
-	foreach (array('tokenBare', 'valueLabel', 'mailSubjectLine', 'mailRecipientMeta', 'recordGetMeta', 'conditionMeta', 'stepOf', 'metaOf') as $name) {
+	foreach (array('tokenBare', 'valueLabel', 'recordGetMeta', 'conditionMeta', 'stepOf', 'metaOf') as $name) {
 		pg_assert_same(1, preg_match('/^    function ' . $name . '\(.*?^    }$/ms', $source, $match), $name);
 		$script .= $match[0] . "\n";
 	}
@@ -196,6 +196,7 @@ function test_workspace_flow_change_box_names_its_value()
 		'metaOf(' . sprintf($box, "'update'", '12') . ')',
 		'metaOf(' . sprintf($box, "'update'", '0') . ')',
 		'metaOf(' . sprintf($box, "'update'", "'{{node.gone.no}}'") . ')',
+		'metaOf(' . sprintf($box, "'update'", "'{{node.constants_1.no|0}}'") . ')',
 		"metaOf({ id: 'a', kind: 'record_get', config: { record: 'contact', id: '{{trigger.record_id}}' } })",
 	)) . ']');
 
@@ -209,6 +210,7 @@ function test_workspace_flow_change_box_names_its_value()
 		'Contact #12',
 		'Contact',
 		'fl_record_meta|Contact|…',
+		'fl_record_meta|Contact|Constants › no',
 		'fl_record_meta|Contact|Start › Record number',
 	), $metas);
 }
@@ -221,19 +223,6 @@ function test_workspace_flow_change_box_shows_the_number_a_run_changed()
 	if ($metas !== null) {
 		pg_assert_same(array('Contact #42', 'fl_record_meta|Contact|Start › Record number'), $metas, 'the number once the box has one');
 	}
-}
-
-// The addresses of the sending boxes take values too.
-function test_workspace_flow_sending_boxes_name_their_values()
-{
-	$metas = ws_flow_change_record_test_meta("['email', 'sms', 'whatsapp', 'report'].map(function (kind) { return metaOf({ id: 'a', kind: kind, config: { template: 'x', to: '{{trigger.email|nobody}}, {{var.shop}}, a@example.com' } }); })");
-
-	if ($metas === null) {
-		return;
-	}
-
-	$to = 'Start › E-mail, Variables › shop, a@example.com';
-	pg_assert_same(array('fl_email_meta|' . $to, 'fl_email_meta|' . $to, 'fl_email_meta|' . $to, $to), $metas);
 }
 
 function test_workspace_flow_start_box_follows_the_sites_dates()
