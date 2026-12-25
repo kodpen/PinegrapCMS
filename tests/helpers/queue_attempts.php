@@ -64,7 +64,8 @@ function db_q($sql, array $params = array())
 		return true;
 	}
 
-	$result = db::$con->prepare($sql);
+	// MySQL's clock and its larger of two, as SQLite writes them.
+	$result = db::$con->prepare(str_replace(array('UNIX_TIMESTAMP()', 'GREATEST('), array((string) db::$now, 'MAX('), $sql));
 	$result->execute(array_values($params));
 
 	if (!preg_match('/^\s*SELECT\b/', $sql)) {
@@ -249,8 +250,6 @@ function start(array $queue, array $answer)
 {
 	db::$con = new \PDO('sqlite::memory:');
 	db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
-	db::$con->sqliteCreateFunction('UNIX_TIMESTAMP', function () { return db::$now; }, 0);
-	db::$con->sqliteCreateFunction('GREATEST', function ($a, $b) { return max((int) $a, (int) $b); }, 2);
 	db::$now = 1800000000;
 	db::$refuse = '';
 	db::$throws = false;
