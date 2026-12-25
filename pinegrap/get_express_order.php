@@ -123,6 +123,14 @@ function get_express_order_content($properties) {
     update_order_item_prices();
     
     // if tax is on, apply taxes to order
+    // The tax-exempt box is opened first: a certificate decides which lines are.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_exemption_box.php');
+    $exempt_open = pg_checkout_exempt_open($_SESSION['ecommerce']['order_id'] ?? 0);
+
+    if (!empty($exempt_open['changed'])) {
+        $form->assign_field_value('tax_exempt', $exempt_open['ticked']);
+    }
+
     if (ECOMMERCE_TAX == true) {
         update_order_item_taxes();
     }
@@ -2997,7 +3005,7 @@ function get_express_order_content($properties) {
             if (USER_LOGGED_IN and !$ghost) {
                 // If tax exempt area is going to be outputted below this area,
                 // then just output a little bottom margin.
-                if ((ECOMMERCE_TAX == true) && (ECOMMERCE_TAX_EXEMPT == true)) {
+                if (!empty($exempt_open['shown'])) {
                     $output_margin_bottom = '.7em';
 
                 // Otherwise the tax exempt area is not going to be outputted,
@@ -3021,7 +3029,7 @@ function get_express_order_content($properties) {
             $output_tax_exempt = '';
 
             // if tax is on and tax-exempt is allowed, prepare tax-exempt checkbox
-            if ((ECOMMERCE_TAX == true) && (ECOMMERCE_TAX_EXEMPT == true)) {
+            if (!empty($exempt_open['shown'])) {
                 if (ECOMMERCE_TAX_EXEMPT_LABEL) {
                     $output_tax_exempt_label = ECOMMERCE_TAX_EXEMPT_LABEL;
                 } else {
@@ -3848,7 +3856,7 @@ function get_express_order_content($properties) {
             ' . $access_account_line . '
             ' . $output_special_offers . '
             ' . $output_quick_add . '
-            ' . $output_express_order . '
+            ' . pg_tax_exempt_box_finish($output_express_order, $exempt_open, $_SESSION['ecommerce']['order_id'] ?? 0) . '
             ' . get_update_currency_form();
         
         $form->remove();
@@ -5693,7 +5701,7 @@ function get_express_order_content($properties) {
             }
             
             // If tax is on and tax-exempt is allowed, prepare tax-exempt checkbox.
-            if (ECOMMERCE_TAX && ECOMMERCE_TAX_EXEMPT) {
+            if (!empty($exempt_open['shown'])) {
                 $tax_exempt = true;
 
                 if (ECOMMERCE_TAX_EXEMPT_LABEL != '') {
@@ -6297,6 +6305,7 @@ function get_express_order_content($properties) {
 
         $content = pg_layout_opt_in_marker($form->prepare($content));
         $content = pg_checkout_update_contact_marker($content);
+        $content = pg_tax_exempt_box_finish($content, $exempt_open, $_SESSION['ecommerce']['order_id'] ?? 0);
 
         $form->remove();
 

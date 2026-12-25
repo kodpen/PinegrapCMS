@@ -1132,6 +1132,7 @@ function pg_subscription_renewal_first_order($row)
         return null;
     }
 
+    $order = pg_tax_exempt_line_order($order, $item['tax_total']);
     $item['include_tax'] = (int) ($order['prices_include_tax'] ?? 0);
     $item['today'] = pg_subscription_price_today($row);
     $item = pg_subscription_address_tax_places($row, $item);
@@ -2691,6 +2692,8 @@ function pg_subscription_price_today($row)
     if (!$sale || (((int) $sale['ship_to_id'] > 0) && ((int) $sale['recipient_id'] <= 0))) {
         return null;
     }
+
+    $sale = pg_tax_exempt_line_order($sale, $sale['tax_total']);
 
     $today = array(
         'price' => (string) $sale['price'],

@@ -20,13 +20,13 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // Asks pg_contact_tax_exempt() in a process of its own over the given rows.
-function tax_exemption_test_ask(array $rows, array $ask, $table = true)
+function tax_exemption_test_ask(array $rows, array $ask, $table = true, $needs = false)
 {
 	$lines = array();
 
 	exec(
 		escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/tax_exemption_run.php') . ' '
-			. escapeshellarg(json_encode(array('table' => $table, 'rows' => $rows, 'ask' => $ask))) . ' 2>&1',
+			. escapeshellarg(json_encode(array('table' => $table, 'needs' => $needs, 'rows' => $rows, 'ask' => $ask))) . ' 2>&1',
 		$lines
 	);
 
@@ -112,6 +112,21 @@ function test_tax_exemption_read_from_the_contact()
 	));
 
 	pg_assert_same(array(true, false, false, false, true), $ran['answers'], 'one of several, ended, ended elsewhere, a contact without rows, everywhere');
+}
+
+// "Only for customers with a certificate": a yes counts with one behind it.
+function test_tax_exemption_needs_a_certificate()
+{
+	$ran = tax_exemption_test_ask(array(tax_exemption_test_row('US', 'TX', '2026-12-31')), array(
+		array(7, 'US', 'TX', '2026-12-31', true, true),
+		array(7, 'US', 'TX', '2027-01-01', true, true),
+		array(7, 'US', 'CA', '2026-12-31', true, true),
+		array(0, 'US', 'TX', '2026-12-31', true, true),
+		array(7, 'US', 'TX', '2026-12-31', false, true),
+		array(7, 'US', 'TX', '2026-12-31', null, true),
+	), true, true);
+
+	pg_assert_same(array(true, false, false, false, false, true), $ran['answers'], 'its last day, the day after, another state, a walk-in, switched off, nobody asked');
 }
 
 function test_tax_exemption_box_and_setting_come_first()

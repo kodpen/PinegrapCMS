@@ -433,6 +433,11 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         pg_return_period_save($return_period_checked['rows']);
     }
 
+    // Tax-exempt for customers with a certificate only: a config_text row too.
+    if (post_value(PG_TAX_EXEMPT_NEEDS_CERTIFICATE . '_card') && pg_schema_has('config_text')) {
+        pg_config_text_save(PG_TAX_EXEMPT_NEEDS_CERTIFICATE, post_value(PG_TAX_EXEMPT_NEEDS_CERTIFICATE) ? '1' : '');
+    }
+
     // Rates by the buyer's country: a config_text row, '1' on, '' (no row)
     // off; written only when the Store card drew the switch.
     if (post_value('ecommerce_tax_by_country_card') && pg_schema_has('config_text')) {

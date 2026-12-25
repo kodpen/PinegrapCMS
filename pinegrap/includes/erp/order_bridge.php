@@ -2277,7 +2277,7 @@ function erp_order_invoice_notes($order, $turkish = null)
 
     return (string) pg_order_mail_lang($order, function () use ($order, $exempt, $outside) {
         if ($exempt) {
-            return lang('Tax-Exempt');
+            return pg_order_exempt_in_part((int) ($order['id'] ?? 0)) ? pg_order_exempt_in_part_note() : lang('Tax-Exempt');
         }
 
         $note = pg_vat_order_note($order);

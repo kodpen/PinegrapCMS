@@ -3355,6 +3355,7 @@
     "Without insurance, the fees on the services page apply; ask at reception how you can pay.": "Sigortanız yoksa hizmetler sayfasındaki ücretler geçerlidir; nasıl ödeyebileceğinizi danışmaya sorun.",
     "Without it, your feedback carries no site address.": "İşaretlenmezse geri bildiriminizle site adresi gönderilmez.",
     "Without multiple recipients (a single ship_to in the cart) this area is still rendered, but only once. To show it only for multiple recipients, add the <code>eo_visible_if=is_multi_recipient</code> visibility binding to its parent.": "Çoklu alıcı yokken (sepette tek ship_to varsa) bu alan yine çizilir, ancak yalnızca bir kez. Sadece çoklu alıcıda göstermek için üst öğesine <code>eo_visible_if=is_multi_recipient</code> görünürlük bağlaması ekleyin.",
+    "Without tax only where the tax exemption certificate holds; the other items are taxed.": "Yalnızca vergi muafiyeti belgesinin geçerli olduğu yerde vergisizdir; diğer ürünlerden vergi alınır.",
     "Without tax, added at the total (sales-tax countries)": "Vergisiz, toplamda eklenir (satış vergisi uygulanan ülkeler)",
     "Without the person": "Kişi bilgisi olmadan",
     "Without the rows of visit, view and request records, which backups leave out. The whole database is {var:1}.": "Yedeğe girmeyen ziyaret, görüntüleme ve istek kayıtlarının satırları hariç. Veritabanının tamamı {var:1}.",
