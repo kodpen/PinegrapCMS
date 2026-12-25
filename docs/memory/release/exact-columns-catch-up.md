@@ -5,7 +5,7 @@ module: exact_columns
 ---
 
 ## Which step puts the exact columns of an earlier site right?
-- `upgrade_2026_11_0_exact_columns_put_back()` (#20834). It reads `pg_exact_columns()`, so a column a later PR adds to the list is put back too; nothing is written in the step for it.
+- `upgrade_2026_11_0_exact_columns_put_back()` (11.0.392, #20834). It reads `pg_exact_columns()`, so a column a later PR adds to the list is put back too; nothing is written in the step for it.
 - Only listed columns that differ, on tables and columns that exist: one `ALTER TABLE` a table, each definition from `SHOW CREATE TABLE`. A right table is not altered. The table's default and the other columns stay.
 - The restore of a current backup by the earlier installer left none of the 85 columns exact and `user_passkeys.public_key` as `mediumtext`; after the update no table differed from a new site.
 

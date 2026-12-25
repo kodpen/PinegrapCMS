@@ -57,6 +57,7 @@ function pg_exact_columns()
         'page_bundle_item' => array('live_state' => 'ascii_bin', 'status' => 'ascii_bin', 'written_state' => 'ascii_bin'),
         'page_click_daily' => array('id' => 'ascii_bin', 'area' => 'ascii_bin', 'role' => 'ascii_bin', 'url' => 'utf8mb4_bin', 'label' => 'utf8mb4_bin'),
         'page_vitals_hourly' => array('id' => 'ascii_bin'),
+        'product_attribute_options' => array('color' => 'ascii_general_ci', 'color2' => 'ascii_general_ci'),
         'prototype_comments' => array('node_id' => 'ascii_bin'),
         'prototype_links' => array('token_hash' => 'ascii_bin'),
         'prototype_verdicts' => array('verdict' => 'ascii_bin', 'fingerprint' => 'ascii_bin'),

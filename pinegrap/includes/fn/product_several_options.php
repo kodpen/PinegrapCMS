@@ -2,8 +2,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The options a product has of an attribute marked "A product can have
- * several of these" (product_attribute_several.php): what a save of the
+ * The options a product has of an attribute it may hold several of
+ * (pg_product_attribute_hold_ids()): what a save of the
  * product screen leaves in products_attributes_xref, and the line "Fits: A,
  * B, C" the product page and the product lists print. The ticks themselves
  * are drawn by includes/forms/product_several_form.php.
@@ -135,8 +135,9 @@ function pg_product_options_screen_write($product_id, $plain, $post)
     $product_id = (int) $product_id;
     $posted = pg_product_several_posted($post);
     $locked = pg_product_attribute_several_ready() && pg_product_attribute_several_lock();
-    $marked = pg_product_attribute_several_ids(true);
-    $stored = db_items("SELECT attribute_id, option_id FROM products_attributes_xref WHERE product_id = '" . $product_id . "' ORDER BY sort_order, attribute_id, option_id");
+    $marked = pg_product_attribute_hold_ids(true);
+    $views = array_flip(pg_product_attribute_role_ids(PG_ATTRIBUTE_ROLE_VIEW));
+    $stored = db_items("SELECT attribute_id, option_id" . (pg_product_attribute_kinds_ready() ? ", image_name" : "") . " FROM products_attributes_xref WHERE product_id = '" . $product_id . "' ORDER BY sort_order, attribute_id, option_id");
 
     // Not read, nothing is known to keep: the options stay as they are.
     if (!is_array($stored)) {
@@ -146,6 +147,16 @@ function pg_product_options_screen_write($product_id, $plain, $post)
 
         return '';
     }
+
+    // A way to look at the product is not drawn on the screen: its options
+    // stay with their pictures, whatever a card drawn before it became one
+    // posts.
+    $no_view = function ($pair) use ($views) {
+        return !isset($views[(int) $pair['attribute_id']]);
+    };
+    $kept = array_diff_key($stored, array_filter($stored, $no_view));
+    $stored = array_values(array_filter($stored, $no_view));
+    $plain = ($plain === null) ? null : array_values(array_filter($plain, $no_view));
 
     // The ticked options that still exist, and the order marked ones are
     // kept in: the attribute's own.
@@ -186,11 +197,11 @@ function pg_product_options_screen_write($product_id, $plain, $post)
         }, array_merge($plain, array_values($several)));
     };
 
-    $after = pg_product_options_after($stored, $plain, $picked, $posted['shown'], $posted['were'], $marked);
+    $after = pg_product_options_after($stored, $plain, array_diff_key($picked, $views), $posted['shown'], $posted['were'], $marked);
     $pairs = $in_order($after['pairs']);
 
     if ($pairs !== $in_order($stored)) {
-        foreach (pg_product_options_statements($product_id, $pairs) as $sql) {
+        foreach (pg_product_options_statements($product_id, array_merge($pairs, $kept)) as $sql) {
             db($sql);
         }
     }
@@ -222,8 +233,8 @@ define('PG_PRODUCT_OPTIONS_MOST', 1000);
 
 /**
  * The options of a list as a product can hold them: a second option only of
- * a marked attribute, whose option named again is one. Pure when the marked
- * attributes are given.
+ * an attribute it may hold several of, whose option named again is one. Pure
+ * when those attributes are given.
  *
  * @param array      $pairs  each attribute_id, option_id
  * @param int[]|null $marked null for the site's
@@ -232,7 +243,7 @@ define('PG_PRODUCT_OPTIONS_MOST', 1000);
  */
 function pg_product_options_held($pairs, $marked = null)
 {
-    $marked = ($marked === null) ? pg_product_attribute_several_ids() : $marked;
+    $marked = ($marked === null) ? pg_product_attribute_hold_ids() : $marked;
     $held = array();
     $twice = array();
     $seen = array();
@@ -267,7 +278,7 @@ function pg_product_options_locked($pairs, $write)
     $locked = $pairs && pg_product_attribute_several_ready() && pg_product_attribute_several_lock();
 
     try {
-        return $write(pg_product_options_held($pairs, pg_product_attribute_several_ids(true))['pairs']);
+        return $write(pg_product_options_held($pairs, pg_product_attribute_hold_ids(true))['pairs']);
     } finally {
         if ($locked) {
             pg_product_attribute_several_unlock();
@@ -301,22 +312,27 @@ function pg_product_several_join($labels, $language = null)
 }
 
 /**
- * The attribute rows of one product with one row for each marked attribute,
- * after the plain ones: its options joined in the attribute's own order.
+ * The attribute rows of one product with one row for each quality, after
+ * the choices, and none for a way to look at it, which is no property: its options joined in the attribute's own order.
  * Title and options are taken in the page's language here, since the joined
- * line is no text of the Translations screen. Without a marked attribute the
- * rows come back as they are.
+ * line is no text of the Translations screen. Without a quality the rows come
+ * back as they are.
  *
  * @param array $rows each attribute_id, name, label, option_id, option_label, option_sort, no_value, sort_order
  * @return array
  */
 function pg_product_several_fold_rows($rows)
 {
-    $marked = pg_product_attribute_several_ids();
+    $marked = pg_product_attribute_role_ids(PG_ATTRIBUTE_ROLE_QUALITY);
+    $views = pg_product_attribute_role_ids(PG_ATTRIBUTE_ROLE_VIEW);
     $plain = array();
     $several = array();
 
     foreach ((array) $rows as $row) {
+        if (in_array((int) $row['attribute_id'], $views, true)) {
+            continue;
+        }
+
         if (!in_array((int) $row['attribute_id'], $marked, true)) {
             $plain[] = $row;
         } elseif (empty($row['no_value']) && (trim((string) $row['option_label']) !== '')) {
@@ -368,7 +384,7 @@ function pg_product_several_rows($product_ids)
 }
 
 /**
- * One product's options as "Title: option", a marked attribute once with all
+ * One product's options as "Title: option", a quality once with all
  * of its options ("Fits: A, B, C"); a "nothing selected" option is none.
  *
  * @param array $rows the product's of pg_product_several_rows()
@@ -389,7 +405,7 @@ function pg_product_option_texts($rows)
 
 /**
  * One product's options as a product feed takes them: the attribute's title
- * => its option, the options of a marked attribute in one value.
+ * => its option, the options of a quality in one value.
  *
  * @param array $rows the product's of pg_product_several_rows()
  * @return array
@@ -408,14 +424,14 @@ function pg_product_option_values($rows)
 }
 
 /**
- * One product's marked attributes as "Fits: A, B, C".
+ * One product's qualities as "Fits: A, B, C".
  *
  * @param array $rows the product's of pg_product_several_rows()
  * @return string[] plain text
  */
 function pg_product_several_lines_of($rows)
 {
-    $marked = pg_product_attribute_several_ids();
+    $marked = pg_product_attribute_role_ids(PG_ATTRIBUTE_ROLE_QUALITY);
     $lines = array();
 
     foreach (pg_product_several_fold_rows($rows) as $row) {
@@ -465,7 +481,7 @@ function pg_product_several_lines_html($lines, $names, $chosen)
 
 /**
  * pg_product_several_lines_html() for the products a classic page shows, ''
- * on a site with no marked attribute.
+ * on a site with no quality.
  *
  * @param array $products each id, name, short_description
  * @param bool  $chosen
@@ -473,7 +489,7 @@ function pg_product_several_lines_html($lines, $names, $chosen)
  */
 function pg_product_several_page_html($products, $chosen)
 {
-    if (!pg_product_attribute_several_ids()) {
+    if (!pg_product_attribute_role_ids(PG_ATTRIBUTE_ROLE_QUALITY)) {
         return '';
     }
 

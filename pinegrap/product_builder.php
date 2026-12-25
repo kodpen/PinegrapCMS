@@ -3177,9 +3177,11 @@ function pg_pb_render_preview($show_summary = TRUE)
  */
 function pg_pb_render_dimensions($selected_option_ids = array(), $default_option_ids = array(), $single_choice = FALSE)
 {
-    // An attribute a product can have several of is no choice between
-    // variants: it has a list of its own (pg_product_several_fields_html()).
-    $attributes = pg_product_attribute_without_several(pg_pb_attributes());
+    // Create Product makes variants of what is ticked, so only shoppers'
+    // choices are drawn. Edit Product describes one product: a quality with
+    // one option is drawn too, but an attribute it may hold several of has a
+    // list of its own (pg_product_several_fields_html()).
+    $attributes = $single_choice ? array_diff_key(pg_pb_attributes(), array_flip(pg_product_attribute_hold_ids())) : pg_product_attribute_without_several(pg_pb_attributes());
 
     $output   = '';
     $rendered = 0;

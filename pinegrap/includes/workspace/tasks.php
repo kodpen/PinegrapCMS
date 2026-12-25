@@ -964,6 +964,25 @@ function ws_task_ref_tokens($refs)
 }
 
 /**
+ * Keeps the bell from ringing for each task while a person's work is handed
+ * over: whoever does it tells the colleague once (work_handed.php). Webhooks
+ * and flows still hear of every task.
+ *
+ * @param bool|null $on null asks alone
+ * @return bool
+ */
+function ws_task_given_hold($on = null)
+{
+    static $held = false;
+
+    if ($on !== null) {
+        $held = (bool) $on;
+    }
+
+    return $held;
+}
+
+/**
  * Replaces the people on a task and tells the ones who were added, and in
  * the bell those somebody else took off it (task_taken.php).
  *
@@ -992,7 +1011,7 @@ function ws_task_set_assignees($viewer, $task_id, $user_ids, $is_new = false)
         db("INSERT IGNORE INTO ws_task_assignees (task_id, user_id, assigned_by, assigned_at)
             VALUES ('" . $task_id . "', '" . (int) $user_id . "', '" . (int) $viewer['id'] . "', '" . $now . "')");
 
-        if ((int) $user_id !== (int) $viewer['id']) {
+        if (((int) $user_id !== (int) $viewer['id']) && !ws_task_given_hold()) {
             ws_notify($user_id, 'assigned', array('task_id' => $task_id, 'actor_id' => $viewer['id']));
         }
     }

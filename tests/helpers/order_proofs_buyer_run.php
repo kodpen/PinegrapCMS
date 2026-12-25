@@ -38,6 +38,7 @@ define('ENCRYPTION_KEY', 'a key of the test');
 
 class db
 {
+	public static $told = array();
 	public static $con = null;
 	public static $changed = 0;
 	public static $language = 'site';
@@ -84,6 +85,7 @@ function pg_shipment_rows_ready() { return false; }
 function pg_shipment_left_shop_sql($alias, $ready = null) { return "(TRIM(" . $alias . ".number) <> '')"; }
 function pg_order_line_refunded_sql($line) { return ''; }
 function pg_returns_ready() { return false; }
+function pg_announce($event, $data) { db::$told[] = array($event, $data); }
 function pg_order_touch_sql() { return 'last_modified_timestamp = 1'; }
 function pg_encryption_key_own() { return db::$key; }
 function pg_config_text($name) { return db::$texts[$name] ?? ''; }

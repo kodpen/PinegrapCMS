@@ -134,6 +134,8 @@ function test_ws_agent_question_decision_lines()
 {
 	pg_assert_same('How is a plan drawn? — Bar (Erdal Güral)', ws_agent_question_decision_line(' How is a plan drawn? ', 'Bar', 'Erdal Güral'));
 	pg_assert_same('Q — A', ws_agent_question_decision_line('Q', 'A', ''));
+	pg_assert_same('Q — "a b" (E)', ws_agent_question_decision_line('Q', ws_agent_question_answer_text(array('other_text' => "a\n\nb")), 'E'), 'one line');
+	pg_assert_same("X, \"a\nb\"", ws_agent_question_answer_text(array('labels' => array('X'), 'other_text' => "a\nb")), 'the agent reads the lines');
 
 	$merged = ws_agent_question_decisions_merge(
 		array(array('body' => 'd1', 'marked_at' => 30), array('body' => 'd2', 'marked_at' => 10)),
