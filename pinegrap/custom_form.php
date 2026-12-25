@@ -1350,9 +1350,9 @@ if ($liveform->check_form_errors() == false) {
                 pg_session_sign_in($user_id, $username);
                 pg_form_account_mark($user_id);
 
-                // Bind this fresh session to a device token while the device
-                // limit is on, so it counts toward the limit and can be signed
-                // out from another device. No-op when the limit is off.
+                // Bind this fresh session to a device token, so it is in the
+                // session lists, counts toward the device limit and can be signed
+                // out from another device.
                 pg_login_set_device_cookie((int) $_SESSION['sessionuserid'], false);
 
                 require_once(dirname(__FILE__) . '/connect_user_to_order.php');
