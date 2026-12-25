@@ -159,7 +159,8 @@ function pg_privacy_export_seed(array $input)
 
 /**
  * A Fediverse account address as comments.remote_actor holds it: an http or
- * https address without its fragment, at most 255 characters. Pure.
+ * https address without its fragment, at most 255 characters, its host
+ * lower-case as the follower and reaction rows hold it. Pure.
  *
  * @param mixed $value
  * @return string '' when it is not one
@@ -177,7 +178,9 @@ function pg_privacy_normalize_actor($value)
         return '';
     }
 
-    return $value;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub.php');
+
+    return pg_ap_address($value);
 }
 
 /**

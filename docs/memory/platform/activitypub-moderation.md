@@ -6,13 +6,14 @@ module: activitypub_moderation
 
 ## What does a block do?
 - `pg_ap_block_add($kind, $value)` writes an `ap_blocks` row (`INSERT IGNORE` on kind and value) and calls `pg_ap_forget_actor()` for every known actor it covers: its `ap_followers` row, its `ap_reactions` and its comments go.
-- A domain block also drops the `ap_outbox` rows not yet sent (queued or failed) for inboxes on that domain; an account block drops those for the follower's own inbox, read before its row goes. Before, a failed row stayed and "Try again" posted it to the blocked server. Blocking again writes no second row and removes what arrived since.
+- A domain block also drops the `ap_outbox` rows not yet sent (queued or failed) for inboxes on that domain; an account block drops those for the follower's own inbox, read before its row goes. Before, a failed row stayed and "Try again" posted it to the blocked server. Blocking again writes no second row (`written` false, "was already blocked") and removes what arrived since.
 - `pg_ap_outbox_run()` drops a due delivery whose inbox a block covers (`pg_ap_delivery_blocked_ids()`, pure) instead of posting it.
 - From then on the inbox refuses the actor before its key is fetched (`pg_ap_blocked()`, `platform/activitypub-inbox.md`). Lifting a block (`pg_ap_block_remove($id)`) brings nothing back.
 - A domain covers its subdomains (`eu.spam.example` under `spam.example`), never a look-alike (`notspam.example`, `spam.example.org`). Known actors are read with a `LIKE` prefilter and decided by `pg_ap_block_actors()` (pure).
 
 ## How is a value stored?
-- `pg_ap_block_normalize()`: an actor is its http(s) address without the fragment; a domain is a lowercase host with at least one dot, typed as a host, an address on it or a handle `@user@host` (port and path dropped). A name typed in its own letters (`bücher.example`) is stored in its ASCII form (`xn--bcher-kva.example`) with `idn_to_ascii()`, as servers send it; without the intl extension it is refused. Anything else is '' and not saved.
+- `pg_ap_block_normalize()`: an actor is its http(s) address without the fragment, the host in lower case and the path as it is (`activitypub-exact-addresses.md`).
+- A domain is a lowercase host with at least one dot, typed as a host, an address on it or a handle `@user@host` (port and path dropped). A name typed in its own letters (`bücher.example`) is stored in its ASCII form (`xn--bcher-kva.example`) with `idn_to_ascii()`, as servers send it; without the intl extension it is refused. Anything else is '' and not saved.
 - An actor block matches the address however its host is cased, with a trailing dot or `:443` (`pg_ap_actor_block_form()`); another port is another server.
 
 ## How are a remote actor's comments removed?

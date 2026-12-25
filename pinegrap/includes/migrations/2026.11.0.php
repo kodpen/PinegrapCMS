@@ -376,6 +376,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_order_item_proofs();      // 11.0.387
 	upgrade_2026_11_0_index_of_shown_fields();  // 11.0.388
 	upgrade_2026_11_0_address_columns_exact();  // 11.0.389
+	upgrade_2026_11_0_fediverse_addresses_exact(); // 11.0.NNN
 
 }
 
@@ -5616,7 +5617,7 @@ function upgrade_2026_11_0_activitypub() {
 
 	install_create_table('ap_followers', "CREATE TABLE ap_followers (
 		id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
-		actor_id     VARCHAR(255) NOT NULL DEFAULT '',
+		actor_id     VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
 		inbox        VARCHAR(255) NOT NULL DEFAULT '',
 		shared_inbox VARCHAR(255) NOT NULL DEFAULT '',
 		name         VARCHAR(100) NOT NULL DEFAULT '',
@@ -5629,7 +5630,7 @@ function upgrade_2026_11_0_activitypub() {
 	install_create_table('ap_outbox', "CREATE TABLE ap_outbox (
 		id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		activity_id VARCHAR(255) NOT NULL DEFAULT '',
-		inbox       VARCHAR(255) NOT NULL DEFAULT '',
+		inbox       VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
 		body        MEDIUMTEXT NULL,
 		attempts    TINYINT UNSIGNED NOT NULL DEFAULT 0,
 		next_at     INT UNSIGNED NOT NULL DEFAULT 0,
@@ -5642,7 +5643,7 @@ function upgrade_2026_11_0_activitypub() {
 	install_create_table('ap_blocks', "CREATE TABLE ap_blocks (
 		id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		kind       ENUM('actor','domain') NOT NULL DEFAULT 'actor',
-		value      VARCHAR(255) NOT NULL DEFAULT '',
+		value      VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
 		created_at INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		UNIQUE KEY idx_block (kind, value(191))
@@ -5803,7 +5804,7 @@ function upgrade_2026_11_0_ap_reactions() {
 	install_create_table('ap_reactions', "CREATE TABLE ap_reactions (
 		id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		kind         ENUM('like','announce') NOT NULL DEFAULT 'like',
-		actor_id     VARCHAR(255) NOT NULL DEFAULT '',
+		actor_id     VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
 		object_id    VARCHAR(255) NOT NULL DEFAULT '',
 		activity_id  VARCHAR(255) NOT NULL DEFAULT '',
 		reaction_key CHAR(40) NOT NULL DEFAULT '',
@@ -13540,5 +13541,76 @@ function upgrade_2026_11_0_address_columns_exact() {
 	}
 
 	install_note(lang('E-mail addresses that differ only in an accent are now told apart in the returned mail record, among application reviewers and among the blocked senders of the Workspace.'));
+
+}
+
+// 11.0.NNN - The addresses of Fediverse accounts compare exactly
+// (includes/fn/activitypub_inbox.php, activitypub_outbox.php,
+// activitypub_moderation.php): ap_blocks.value, ap_followers.actor_id,
+// ap_reactions.actor_id and ap_outbox.inbox.
+//
+// The host of an address has no letter case and is written in lower case
+// (pg_ap_address()); the path is the account's own, so two that differ in a
+// letter's case or accent are two accounts. The steps that create the tables
+// have the same columns; this one is for a database that ran them before. The
+// keys are rebuilt by the MODIFY; rows that differed under the looser
+// collation differ under the exact one, so no key can refuse a row.
+//
+// Rows stored with capitals in the host are written over in lower case, or
+// the exact comparison would not find them. A reaction's key is made of its
+// actor's address, so it is made again. A row whose lower-case twin is there
+// (the same account, kind and object) goes. The second run finds none.
+function upgrade_2026_11_0_fediverse_addresses_exact() {
+
+	foreach (array('ap_followers' => 'actor_id', 'ap_reactions' => 'actor_id', 'ap_blocks' => 'value', 'ap_outbox' => 'inbox') as $table => $name) {
+
+		if (!install_table_exists($table)) {
+
+			continue;
+
+		}
+
+		$column = db_item("SHOW FULL COLUMNS FROM " . $table . " WHERE Field = '" . $name . "'");
+
+		if (is_array($column) && isset($column['Collation']) && ($column['Collation'] === 'utf8mb4_bin')) {
+
+			install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => $table . '.' . $name . ' (utf8mb4_bin)')));
+
+		} else {
+
+			install_modify_column($table, $name, "VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT ''");
+
+		}
+
+		// Scheme, host and port: all before the third slash.
+		$host = "SUBSTRING_INDEX(old." . $name . ", '/', 3)";
+		$lower = "CONCAT(LOWER(" . $host . "), SUBSTRING(old." . $name . ", CHAR_LENGTH(" . $host . ") + 1))";
+		$capitals = "(old." . $name . " LIKE '%://%') AND (" . $host . " NOT LIKE '%?%') AND (BINARY " . $host . " <> BINARY LOWER(" . $host . "))";
+		$twin = "new." . $name . " = " . $lower;
+		$key = '';
+
+		if ($table === 'ap_reactions') {
+
+			$twin = "new.reaction_key = SHA1(CONCAT(old.kind, '\n', " . $lower . ", '\n', old.object_id))";
+			$key = "old.reaction_key = SHA1(CONCAT(old.kind, '\n', " . $lower . ", '\n', old.object_id)), ";
+
+		} elseif ($table === 'ap_blocks') {
+
+			$twin .= " AND new.kind = old.kind";
+
+		}
+
+		db("UPDATE IGNORE " . $table . " AS old SET " . $key . "old." . $name . " = " . $lower . " WHERE " . $capitals);
+
+		// A delivery has no twin: its table has no unique key.
+		if ($table !== 'ap_outbox') {
+
+			db("DELETE old FROM " . $table . " AS old INNER JOIN " . $table . " AS new ON " . $twin . " AND new.id <> old.id WHERE " . $capitals);
+
+		}
+
+	}
+
+	install_note(lang('Fediverse accounts whose addresses differ only in a letter\'s case or accent are now told apart among followers, reactions, blocks and deliveries.'));
 
 }

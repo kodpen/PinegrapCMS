@@ -3271,6 +3271,8 @@
     "{var:1} was added.": "{var:1} eklendi.",
     "{var:1} was added. {var:2}": "{var:1} eklendi. {var:2}",
     "{var:1} was allowed to send e-mail by itself from {var:2}, at most {var:3} a day": "{var:1} uygulamasına {var:2} kutusundan kendi başına, günde en fazla {var:3} e-posta gönderme izni verildi",
+    "{var:1} was already blocked.": "{var:1} zaten engelliydi.",
+    "{var:1} was already blocked; what the site kept of it has been deleted.": "{var:1} zaten engelliydi; sitede ondan kalanlar silindi.",
     "{var:1} was already renamed to {var:2}": "{var:1} zaten {var:2} olarak yeniden adlandırılmış",
     "{var:1} was asked in this discussion": "Bu tartışmada {var:1} çağrıldı",
     "{var:1} was asked on {var:2} and gave no clear answer. Look at the payment on its own screen, then say here what you saw.": "{var:1} hizmetine {var:2} tarihinde soruldu, açık bir yanıt gelmedi. Ödemeye hizmetin kendi ekranında bakın, sonra gördüğünüzü burada belirtin.",

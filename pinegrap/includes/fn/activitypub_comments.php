@@ -351,7 +351,7 @@ function pg_ap_reply_receive($note, $actor, $site)
         return 'reply not stored: no text';
     }
 
-    $sender = pg_ap_comments_row("SELECT name FROM ap_followers WHERE actor_id = ?", array($actor));
+    $sender = pg_ap_comments_row("SELECT name FROM ap_followers WHERE actor_id = ?", array(pg_ap_address($actor)));
 
     if (!$sender) {
         $sender = pg_ap_remote_actor($actor);
@@ -580,7 +580,7 @@ function pg_ap_reply_send($comment_id)
         return false;
     }
 
-    $follower = pg_ap_comments_row("SELECT inbox FROM ap_followers WHERE actor_id = ?", array($parent['remote_actor']));
+    $follower = pg_ap_comments_row("SELECT inbox FROM ap_followers WHERE actor_id = ?", array(pg_ap_address($parent['remote_actor'])));
     $inbox = $follower ? (string) $follower['inbox'] : '';
 
     if ($inbox === '') {

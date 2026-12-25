@@ -33,6 +33,10 @@ function pg_exact_columns()
 {
     return array(
         'ai_fetch_daily' => array('id' => 'ascii_bin'),
+        'ap_blocks' => array('value' => 'utf8mb4_bin'),
+        'ap_followers' => array('actor_id' => 'utf8mb4_bin'),
+        'ap_outbox' => array('inbox' => 'utf8mb4_bin'),
+        'ap_reactions' => array('actor_id' => 'utf8mb4_bin'),
         'application_entries' => array('fix_token_hash' => 'ascii_bin'),
         'application_reviewers' => array('email' => 'utf8mb4_bin', 'token_hash' => 'ascii_bin'),
         'auth_tokens' => array('kind' => 'ascii_general_ci'),

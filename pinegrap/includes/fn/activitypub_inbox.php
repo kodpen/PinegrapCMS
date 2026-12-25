@@ -114,18 +114,19 @@ function pg_ap_host($url)
 }
 
 /**
- * An actor address in the form an actor block compares: lower-case (the
- * database compares the stored addresses without regard to case), without
- * its fragment, the host's trailing dot or the scheme's default port. A
- * server that writes its actor's host in capitals, with a dot or with :443
- * names the same account.
+ * An actor address in the form an actor block compares: the scheme and the
+ * host lower-case (pg_ap_address()), the path as it is, without its
+ * fragment, the host's trailing dot or the scheme's default port. A server
+ * that writes its actor's host in capitals, with a dot or with :443 names
+ * the same account; two paths that differ in a letter's case or accent are
+ * two accounts.
  *
  * @param string $url
  * @return string
  */
 function pg_ap_actor_block_form($url)
 {
-    $url = strtolower(preg_replace('/#.*$/', '', trim((string) $url)));
+    $url = pg_ap_address(preg_replace('/#.*$/', '', trim((string) $url)));
 
     if (!preg_match('~^(https?)://([^/?#]*)(.*)$~s', $url, $match)) {
         return $url;
@@ -470,6 +471,10 @@ function pg_ap_inbox_apply($actions, $site)
     $now = time();
 
     foreach ($actions as $action) {
+        // The form the address columns hold; the document is asked for, and
+        // the answer sent, with the address as the sender writes it.
+        $address = pg_ap_address(isset($action['actor']) ? $action['actor'] : '');
+
         switch ($action['do']) {
             case 'follow':
                 $remote = pg_ap_remote_actor($action['actor']);
@@ -482,7 +487,7 @@ function pg_ap_inbox_apply($actions, $site)
                 db_q(
                     "INSERT INTO ap_followers (actor_id, inbox, shared_inbox, name, avatar, followed_at) VALUES (?, ?, ?, ?, ?, ?)
                      ON DUPLICATE KEY UPDATE inbox = VALUES(inbox), shared_inbox = VALUES(shared_inbox), name = VALUES(name), avatar = VALUES(avatar)",
-                    array($action['actor'], $remote['inbox'], $remote['shared_inbox'], $remote['name'], $remote['avatar'], $now)
+                    array($address, $remote['inbox'], $remote['shared_inbox'], $remote['name'], $remote['avatar'], $now)
                 );
 
                 pg_ap_queue($action['accept'], $remote['inbox']);
@@ -490,7 +495,7 @@ function pg_ap_inbox_apply($actions, $site)
                 break;
 
             case 'unfollow':
-                db_q("DELETE FROM ap_followers WHERE actor_id = ?", array($action['actor']));
+                db_q("DELETE FROM ap_followers WHERE actor_id = ?", array($address));
                 $done[] = 'unfollow';
                 break;
 
@@ -501,7 +506,7 @@ function pg_ap_inbox_apply($actions, $site)
                 db_q(
                     "INSERT INTO ap_reactions (kind, actor_id, object_id, activity_id, reaction_key, created_at) VALUES (?, ?, ?, ?, ?, ?)
                      ON DUPLICATE KEY UPDATE activity_id = VALUES(activity_id)",
-                    array($action['kind'], $action['actor'], $action['object'], $action['activity'], pg_ap_reaction_key($action['kind'], $action['actor'], $action['object']), $now)
+                    array($action['kind'], $address, $action['object'], $action['activity'], pg_ap_reaction_key($action['kind'], $address, $action['object']), $now)
                 );
                 $done[] = $action['kind'];
 
@@ -515,15 +520,15 @@ function pg_ap_inbox_apply($actions, $site)
                 if (($action['kind'] !== '') && ($action['object'] !== '') && ($action['activity'] === '')) {
                     db_q(
                         "DELETE FROM ap_reactions WHERE actor_id = ? AND reaction_key = ?",
-                        array($action['actor'], pg_ap_reaction_key($action['kind'], $action['actor'], $action['object']))
+                        array($address, pg_ap_reaction_key($action['kind'], $address, $action['object']))
                     );
                 } elseif (($action['kind'] !== '') && ($action['object'] !== '')) {
                     db_q(
                         "DELETE FROM ap_reactions WHERE actor_id = ? AND (activity_id = ? OR reaction_key = ?)",
-                        array($action['actor'], $action['activity'], pg_ap_reaction_key($action['kind'], $action['actor'], $action['object']))
+                        array($address, $action['activity'], pg_ap_reaction_key($action['kind'], $address, $action['object']))
                     );
                 } else {
-                    db_q("DELETE FROM ap_reactions WHERE actor_id = ? AND activity_id = ?", array($action['actor'], $action['activity']));
+                    db_q("DELETE FROM ap_reactions WHERE actor_id = ? AND activity_id = ?", array($address, $action['activity']));
                 }
 
                 $done[] = 'undo';
@@ -577,14 +582,15 @@ function pg_ap_inbox_apply($actions, $site)
  * (pg_ap_block_add()) come here.
  *
  * @param string $actor_id
- * @param bool   $exact    match the address byte for byte (pg_ap_actor_condition())
+ * @param bool   $exact    match the comments' address byte for byte too
+ *                         (pg_ap_actor_condition()); the other two always do
  */
 function pg_ap_forget_actor($actor_id, $exact = false)
 {
-    $condition = pg_ap_actor_condition('actor_id', $actor_id, $exact);
+    $address = pg_ap_address($actor_id);
 
-    db_q("DELETE FROM ap_followers WHERE " . $condition[0], $condition[1]);
-    db_q("DELETE FROM ap_reactions WHERE " . $condition[0], $condition[1]);
+    db_q("DELETE FROM ap_followers WHERE actor_id = ?", array($address));
+    db_q("DELETE FROM ap_reactions WHERE actor_id = ?", array($address));
 
     if (function_exists('pg_ap_forget_comments')) {
         pg_ap_forget_comments($actor_id, $exact);
@@ -592,10 +598,11 @@ function pg_ap_forget_actor($actor_id, $exact = false)
 }
 
 /**
- * A condition that selects one actor's rows by an address column. The
- * columns compare without regard to case; an exact condition also compares
- * the bytes, so a differently cased address selects nothing. The plain
- * equality stays first so the column's index is still used.
+ * A condition that selects one actor's rows by an address column that
+ * compares without regard to case (comments.remote_actor); an exact
+ * condition also compares the bytes, so a differently cased address selects
+ * nothing. The plain equality stays first so the column's index is still
+ * used.
  *
  * @param string $column a trusted column name
  * @param string $actor_id
@@ -617,9 +624,9 @@ function pg_ap_actor_condition($column, $actor_id, $exact)
 }
 
 /**
- * The addresses the site keeps for an actor, as stored, found without
- * regard to case: follower rows, reactions and Fediverse comments
- * (pg_ap_comment_actor_ids(), loaded with activitypub_moderation.php).
+ * The addresses the site keeps for an actor, as stored: follower rows and
+ * reactions, found exactly, and Fediverse comments, found without regard to
+ * case (pg_ap_comment_actor_ids(), loaded with activitypub_moderation.php).
  *
  * @param string $actor_id
  * @return string[]
@@ -633,7 +640,7 @@ function pg_ap_stored_actor_ids($actor_id)
     );
 
     foreach ($queries as $sql) {
-        $result = db_q($sql, array((string) $actor_id));
+        $result = db_q($sql, array(pg_ap_address($actor_id)));
 
         while ($result && ($row = mysqli_fetch_assoc($result))) {
             $ids[] = (string) $row['id'];
@@ -649,9 +656,9 @@ function pg_ap_stored_actor_ids($actor_id)
 
 /**
  * Whether an unsigned Delete of a gone actor names an address the site
- * keeps exactly, byte for byte. Without a signature the address is all
- * there is to go by, and the database would match it without regard to
- * case.
+ * keeps: the host in any letter case, the path byte for byte. Without a
+ * signature the address is all there is to go by, and the comments' column
+ * would match it without regard to case.
  *
  * @param string   $actor
  * @param string[] $stored_ids pg_ap_stored_actor_ids()
@@ -664,7 +671,7 @@ function pg_ap_inbox_gone_actor_matches($actor, $stored_ids)
     }
 
     foreach ((array) $stored_ids as $id) {
-        if (is_string($id) && ($id === $actor)) {
+        if (is_string($id) && (pg_ap_address($id) === pg_ap_address($actor))) {
             return true;
         }
     }

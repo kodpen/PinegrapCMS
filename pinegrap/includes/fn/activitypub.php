@@ -495,6 +495,23 @@ function pg_ap_keys_open($stored)
 }
 
 /**
+ * A web address in the form the address columns hold (ap_followers.actor_id,
+ * ap_reactions.actor_id, ap_blocks.value, ap_outbox.inbox): the scheme and
+ * the host lower-case, because they have no letter case, and the rest as it
+ * is, because a path does. Text that is no web address is given back as it
+ * is. Pure.
+ *
+ * @param mixed $url
+ * @return string
+ */
+function pg_ap_address($url)
+{
+    return (string) preg_replace_callback('~^https?://[^/?#]*~i', function ($match) {
+        return function_exists('mb_strtolower') ? mb_strtolower($match[0], 'UTF-8') : strtolower($match[0]);
+    }, (string) $url);
+}
+
+/**
  * The headers that sign a request: Host, Date, Digest (with a body) and
  * Signature over (request-target), host, date and digest, rsa-sha256.
  *

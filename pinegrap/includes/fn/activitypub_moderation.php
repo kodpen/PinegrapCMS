@@ -28,7 +28,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_inbox.php');
 
 /**
  * The value a block is stored with: an actor's address (http or https,
- * without its fragment) or a lowercase host name. A domain may be typed as
+ * its host lower-case, without its fragment) or a lowercase host name. A domain may be typed as
  * a host, an address on it, or a handle (`@user@host`).
  *
  * @param string $kind  'actor' or 'domain'
@@ -50,7 +50,7 @@ function pg_ap_block_normalize($kind, $value)
             return '';
         }
 
-        return $value;
+        return pg_ap_address($value);
     }
 
     if ($kind !== 'domain') {
@@ -127,22 +127,35 @@ function pg_ap_block_list()
 /**
  * Blocks an actor or a domain and removes what the site keeps of the
  * actors it covers. Blocking again what is already blocked writes no second
- * row and removes anything that arrived since.
+ * row (written is false) and removes anything that arrived since. A value
+ * the unique key refuses for another one it takes for the same is not
+ * blocked, and nothing is removed.
  *
  * @param string $kind  'actor' or 'domain'
  * @param mixed  $value
- * @return array ok, value (as stored), actors (how many were removed)
+ * @return array ok (it is blocked now), written (a row was added), value (as
+ *               stored), actors (how many were removed)
  */
 function pg_ap_block_add($kind, $value)
 {
     $value = pg_ap_block_normalize($kind, $value);
 
     if ($value === '') {
-        return array('ok' => false, 'value' => '', 'actors' => 0);
+        return array('ok' => false, 'written' => false, 'value' => '', 'actors' => 0);
     }
 
     if (!db_q("INSERT IGNORE INTO ap_blocks (kind, value, created_at) VALUES (?, ?, ?)", array($kind, $value, (string) time()))) {
-        return array('ok' => false, 'value' => $value, 'actors' => 0);
+        return array('ok' => false, 'written' => false, 'value' => $value, 'actors' => 0);
+    }
+
+    $written = mysqli_affected_rows(db::$con) > 0;
+
+    if (!$written) {
+        $there = db_q("SELECT id FROM ap_blocks WHERE kind = ? AND value = ?", array($kind, $value));
+
+        if (!$there || !mysqli_fetch_assoc($there)) {
+            return array('ok' => false, 'written' => false, 'value' => $value, 'actors' => 0);
+        }
     }
 
     $block = array('kind' => $kind, 'value' => $value);
@@ -155,7 +168,7 @@ function pg_ap_block_add($kind, $value)
         $follower = $follower ? mysqli_fetch_assoc($follower) : null;
 
         if ($follower && ((string) $follower['inbox'] !== '')) {
-            db_q("DELETE FROM ap_outbox WHERE state != 'sent' AND inbox = ?", array((string) $follower['inbox']));
+            db_q("DELETE FROM ap_outbox WHERE state != 'sent' AND inbox = ?", array(pg_ap_address($follower['inbox'])));
         }
     }
 
@@ -178,7 +191,7 @@ function pg_ap_block_add($kind, $value)
         }
     }
 
-    return array('ok' => true, 'value' => $value, 'actors' => count($actors));
+    return array('ok' => true, 'written' => $written, 'value' => $value, 'actors' => count($actors));
 }
 
 /**

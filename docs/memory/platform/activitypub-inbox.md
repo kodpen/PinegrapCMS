@@ -6,9 +6,9 @@ module: activitypub_inbox
 
 ## Which checks does a delivery pass?
 - `ap_inbox.php` (inbox and shared inbox, no session) calls `pg_ap_inbox_receive()`: 404 while off, 405 for anything but POST, 413 above `PG_AP_INBOX_MAX_BODY` (256 KB), 400 for a body that is no activity.
-- Blocks first: the activity's actor and the signature's key id against `ap_blocks` (`pg_ap_blocked()`: an actor row by its address in `pg_ap_actor_block_form()`, lower-case, no trailing dot or `:443`; a domain row by the host, trailing dot dropped, or any subdomain), 403 before any key is fetched; the verified key's owner is checked again after.
+- Blocks first: the activity's actor and the signature's key id against `ap_blocks` (`pg_ap_blocked()`: an actor row by `pg_ap_actor_block_form()`: host lower-case, path exact, no trailing dot or `:443`; a domain row by the host, trailing dot dropped, or any subdomain), 403 before any key is fetched; the verified key's owner is checked again after.
 - `pg_ap_verify()` (`platform/activitypub-actor.md`), then `pg_ap_inbox_authorized()`: the key's owner (else the key id without its fragment) must be the activity's `actor`, or 401. Refusals are logged (`ap-inbox-blocked`, `-signature`, `-actor`).
-- A deleted account's key is gone with it: a Delete of the actor that does not verify is honoured only when the actor's address answers 404 or 410 and the site keeps that address byte for byte (`pg_ap_inbox_gone_actor_matches()`); rows go by an exact match (`pg_ap_forget_actor($actor, true)`). Otherwise it is answered 202 and kept.
+- A deleted account's key is gone with it: a Delete of the actor that does not verify is honoured only when the actor's address answers 404 or 410 and the site keeps that address, the path byte for byte (`pg_ap_inbox_gone_actor_matches()`); rows go by an exact match (`pg_ap_forget_actor($actor, true)`). Otherwise it is answered 202 and kept.
 
 ## What does each activity do?
 - `pg_ap_inbox_plan($activity, $site)` (pure) reads it into actions; `pg_ap_inbox_apply()` runs them. Follow of our actor: the follower's document is fetched (`pg_ap_remote_actor()`, signed GET, its `id` must match), an `ap_followers` row is upserted (inbox, shared inbox, name, avatar; `followed_at` kept) and an Accept queued for the follower's own inbox with `pg_ap_queue()`. 
