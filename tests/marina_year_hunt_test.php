@@ -83,3 +83,20 @@ function test_marina_year_hunt_return_names_the_running_repeat()
 
 	pg_assert_contains('erp_invoice_recurring_returned_html(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_return.php'), 'the return says it');
 }
+
+// A berth's electricity is read in kilowatt hours: the document names the
+// unit, and İşbaşı is not told "Adet".
+function test_marina_year_hunt_electricity_has_its_unit()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/waybills.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/isbasi.php');
+
+	pg_assert_same(lang('kilowatt hour'), erp_waybill_unit_codes()['KWH'] ?? '', 'offered in the unit box');
+	pg_assert_same(lang('kilowatt hour'), erp_waybill_unit_label('KWH'), 'read on the document');
+	pg_assert_same('kWh', erp_edoc_isbasi_unit_name('KWH'), 'sent to İşbaşı');
+
+	// Every code offered has a name of its own there.
+	foreach (array_diff(array_keys(erp_waybill_unit_codes()), array('C62')) as $code) {
+		pg_assert_true(erp_edoc_isbasi_unit_name($code) !== 'Adet', $code);
+	}
+}

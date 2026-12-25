@@ -364,6 +364,7 @@ function erp_waybill_unit_codes()
         'MTK' => lang('square metre'),
         'MTQ' => lang('cubic metre'),
         'LTR' => lang('litre'),
+        'KWH' => lang('kilowatt hour'),
         'HUR' => lang('hour'),
         'DAY' => lang('day'),
         'MON' => lang('month'),
