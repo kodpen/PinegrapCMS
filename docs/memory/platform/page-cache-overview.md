@@ -14,5 +14,5 @@ module: page_cache
 - Which address keeps a copy, case and slash: `page-cache-own-address.md`; a record's page and an unsent form's CAPTCHA in the session: `page-cache-record-address.md`.
 - What makes copies old: `page-cache-invalidation.md`; jobs without a signed-in request: `page-cache-background-writers.md`.
 - Feeds: `page-cache-feeds.md`. A CDN or proxy in front: `page-cache-proxy-rules.md`.
-- What the shipped templates' sites keep: `page-cache-starter-sites.md`.
+- What the shipped templates' sites keep, and keeping pages with forms after the release: `page-cache-starter-sites.md`; figures a template: `page-cache-starter-figures.md`.
 - The hunt's findings: `page-cache-hunt.md`. A language switch: `language-redirect-choice-cache.md`. Counting a visit answered from a copy: `visitors/page-view-beacon.md`.
