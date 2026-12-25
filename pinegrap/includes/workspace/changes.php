@@ -4868,12 +4868,16 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 $sees = !empty($bulk['sample']);
             }
 
+            // New variant sets: every set on the card, its variants with it
+            // (bulk_variant_sets.php).
+            $sets = ws_bulk_sets_is($spec);
             $may = $asker && $sees && ws_change_allowed($viewer, $type, 0);
             $items = array();
 
             foreach ($sees ? $bulk['sample'] : array() as $sample) {
                 $items[] = array('label' => (string) $sample['label'], 'from' => (string) $sample['from'], 'to' => (string) $sample['to'], 'html' => '')
-                    + ($work ? array_intersect_key($sample, array('row' => 1, 'state' => 1, 'mark' => 1, 'why' => 1)) : array());
+                    + ($work ? array_intersect_key($sample, array('row' => 1, 'state' => 1, 'mark' => 1, 'why' => 1)) : array())
+                    + ($sets ? array_intersect_key($sample, array('matrix' => 1)) : array());
             }
 
             $out[(int) $row[$by]][] = array(
@@ -4898,7 +4902,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                     'progress' => $bulk['progress'],
                     'mine'     => $asker,
                     // The rows "Compare" shows its asker (ws_talk_change_table()).
-                    'rows'     => ($sees && $asker) ? $bulk['rows'] : array(),
+                    'rows'     => ($sees && $asker && !$sets) ? $bulk['rows'] : array(),
+                    'sets'     => $sets,
                     'undone'   => $bulk['undone'],
                 ) + ($work ? ws_bulk_work_entry($bulk, $pending && $may && !empty($can_post[$place]), (int) ($row['assist_job_id'] ?? 0) > 0) : array()),
                 'status'       => (string) $row['status'],
