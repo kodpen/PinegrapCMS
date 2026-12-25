@@ -4382,6 +4382,7 @@
     "The customer's note": "Müşterinin notu",
     "The customer's reason in their words. Needed with \"Another reason\". The customer can see it on their order page and in the e-mail.": "Müşterinin nedeni, kendi sözleriyle. \"Başka bir neden\" seçildiğinde gerekli. Müşteri bunu sipariş sayfasında ve e-postada görebilir.",
     "The customer, from their account": "Müşteri, kendi hesabından",
+    "The customers are e-mailed before.": "Müşterilere önceden e-posta gider.",
     "The customers behind {var:1} are still waiting for a parcel.": "Hâlâ kargosunu bekleyen {var:1} var.",
     "The customers whose payment is late.": "Ödemesi geciken müşteriler.",
     "The cut was applied: {var:1} entries are shortlisted.": "Eşik uygulandı: {var:1} başvuru kısa listede.",
