@@ -306,28 +306,34 @@ function pg_commission_list_cancelled_badge($order_status)
  */
 function pg_commission_order_refund_sql($ready)
 {
-    return $ready ? ', orders.total AS order_total, orders.refunded_amount AS order_refunded' : '';
+    return $ready ? ', orders.total AS order_total, orders.refunded_amount AS order_refunded, ' . pg_order_refund_cards_select_sql() : '';
 }
 
 /**
  * The badge of a commission whose order's money went back in full or in
- * part, '' otherwise. A partial refund moves no commission, so whoever pays
+ * part, by the payment or by gift cards, '' otherwise. A partial refund moves no commission, so whoever pays
  * it sees that the sale it was worked out on got smaller; the refund that
  * gives back the last of the money through Returns voids it
  * (pg_order_cancel_commissions()). A cancelled order has its own badge. Pure.
  *
- * @param array $record order_status, order_total, order_refunded (minor units)
+ * @param array $record order_status, order_total, order_refunded (minor units),
+ *                      gift_card_redeemed, gift_card_owed
  * @return string escaped
  */
 function pg_commission_list_refunded_badge($record)
 {
-    $refunded = (int) round((float) ($record['order_refunded'] ?? 0));
+    $refund = pg_order_refund_state(array(
+        'total' => $record['order_total'] ?? 0,
+        'refunded_amount' => $record['order_refunded'] ?? 0,
+        'gift_card_redeemed' => $record['gift_card_redeemed'] ?? 0,
+        'gift_card_owed' => $record['gift_card_owed'] ?? 0,
+    ));
 
-    if (($refunded <= 0) || ((string) ($record['order_status'] ?? '') === 'cancelled')) {
+    if (($refund === '') || ((string) ($record['order_status'] ?? '') === 'cancelled')) {
         return '';
     }
 
-    $label = ($refunded >= (int) round((float) ($record['order_total'] ?? 0))) ? lang('Refunded order') : lang('Partly refunded order');
+    $label = ($refund === 'refunded') ? lang('Refunded order') : lang('Partly refunded order');
 
     return ' <span class="badge badge-subtle theme-warning border fw-light">' . h($label) . '</span>';
 }

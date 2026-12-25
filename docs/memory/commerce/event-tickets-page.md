@@ -23,7 +23,7 @@ module: event_tickets_page, widgets_event_tickets
 ## What does My Account show?
 - Section `tickets` and flag `has_tickets` in `_pg_my_account_extras()` (shop sites, signed in): the buyer's orders holding tickets (counter sales too), newest 50 (`pg_event_tickets_account_rows()`), each linking to its signed page, named by event, product or order line. Built even with the switch off, so tickets sold before still open.
 - List `account.tickets` (key `account_id`): `__tickets_order_no`, `__tickets_order_date`, `__tickets_events`, `__tickets_count`, `__tickets_count_label`, `__tickets_valid`, `__tickets_state_label`, `__tickets_tone` (success or secondary), `__tickets_url`. Filed by `pg_sw_list_account_ticket_rows()`.
-- Designer twins: `_sdAccountTicketsHtml()` (the section's canvas sample), `_sdAccountPart('tickets')` (the opened list, a badge per tone). In no starter; "Convert to design elements" opens it ([[account-tickets-requests-open-blocks]]).
+- Designer twins: `_sdAccountTicketsHtml()` (the section's canvas sample), `_sdAccountPart('tickets')` (the opened list, a badge per tone). In a starter only in the Theatre template (#20494), above My Orders; "Convert to design elements" opens it ([[account-tickets-requests-open-blocks]]).
 - The account part is site output (Bootstrap 5.3.8) in `includes/fn/widgets_event_tickets.php`; the page's in `includes/fn/event_tickets_page.php`.
 
 Test: `tests/event_tickets_page_test.php`.

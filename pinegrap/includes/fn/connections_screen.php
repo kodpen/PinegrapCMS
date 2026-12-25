@@ -246,6 +246,7 @@ function pg_connections_screen_reader_file($function)
 {
     $files = array(
         'pg_ap_enabled' => 'includes/fn/activitypub.php',
+        'pg_drawing_3d_offered' => 'includes/fn/drawing_3d.php',
     );
 
     return isset($files[$function]) ? $files[$function] : '';
@@ -898,7 +899,7 @@ function pg_connections_screen_name_translated($id)
 {
     return in_array((string) $id, array(
         'stripe_classic', 'openai_feed', 'microsoft_mail', 'signin_google', 'signin_microsoft', 'signin_apple',
-        'google_calendar', 'outlook_calendar', 'google_reviews', 'pinegrap',
+        'google_calendar', 'outlook_calendar', 'google_reviews', 'pinegrap', 'drawing_3d',
     ), true);
 }
 
@@ -1339,6 +1340,10 @@ function pg_connections_screen_page_cards($id, $can)
         $cards[] = 'details';
     } elseif (($id === 'cloudflare') && !empty($can['cloudflare'])) {
         $cards[] = 'details';
+    } elseif ($id === 'drawing_3d') {
+        // The day's numbers: figures, no settings, so for everybody who may
+        // open the page.
+        $cards[] = 'details';
     } elseif ((pg_connections_screen_mcp_connector($id) !== '') && !empty($can['mcp'])) {
         $cards[] = 'details';
     }
@@ -1369,7 +1374,7 @@ function pg_connections_screen_page_here($id, $extra)
 
     return in_array($id, (array) $extra, true)
         || in_array($id, array('indexnow', 'google_analytics', 'google_translate', 'whatsapp', 'iys', 'mailchimp', 'netgsm', 'iletimerkezi', 'twilio',
-            'signin_apple', 'turnstile', 'hcaptcha', 'google_reviews', 'slack', 'teams', 'telegram', 'claude', 'figma', 'unsplash', 'cloudflare', 'xero', 'quickbooks'), true)
+            'signin_apple', 'turnstile', 'hcaptcha', 'google_reviews', 'slack', 'teams', 'telegram', 'claude', 'figma', 'unsplash', 'cloudflare', 'xero', 'quickbooks', 'drawing_3d'), true)
         || in_array($id, pg_connections_screen_commerce_pages(), true)
         || in_array($id, pg_connections_screen_accounting_pages(), true)
         || (pg_connections_screen_mcp_connector($id) !== '');

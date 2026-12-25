@@ -84767,7 +84767,7 @@ const StyleDesigner = (function () {
                     createNode('semantic', { tag: 'div', cssClass: 'list-group-item d-flex flex-wrap justify-content-between align-items-start gap-3', customName: _sdT('Product') }, [
                         createNode('semantic', { tag: 'div', cssClass: 'flex-grow-1', customName: _sdT('Details') }, [
                             createNode('content', { contentType: 'heading', tag: 'h6', text: _sdT('Product name'), cssClass: 'mb-1',
-                                _bindings: { text: '__name' } }),
+                                _bindings: { text: '__short_description' } }),
                             createNode('semantic', { tag: 'div', cssClass: 'small text-muted', text: _sdT('Description (long)'), customName: _sdT('Description'),
                                 _bindings: { text: '__description' } }),
                             createNode('semantic', { tag: 'div', cssClass: 'small text-danger', text: _sdT('Out of stock message'), customName: _sdT('Out of Stock'),

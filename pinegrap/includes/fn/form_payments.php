@@ -461,8 +461,8 @@ function pg_form_payment_state($row)
 
 /**
  * How a record's fee order ended, for a query over the forms table:
- * 'refunded' once the whole payment went back, with or without a
- * cancellation, 'cancelled' for a cancelled order whose money did not (or
+ * 'refunded' once the whole of what was paid went back, by the payment and
+ * by gift cards (pg_order_refund_state_sql()), with or without a cancellation, 'cancelled' for a cancelled order whose money did not (or
  * was never paid), '' for any other. forms.paid_at keeps the time the fee
  * was paid, so it says neither; an order that is restored reads '' again.
  * A part refunded leaves the fee paid. Pure; the caller checks
@@ -474,7 +474,7 @@ function pg_form_payment_state($row)
 function pg_form_payment_ended_sql($table = 'forms')
 {
     return "COALESCE((SELECT CASE"
-        . " WHEN (orders.refund_status = 'refunded') OR ((orders.total > 0) AND (orders.refunded_amount >= orders.total)) THEN 'refunded'"
+        . " WHEN " . pg_order_refund_state_sql(array('refunded_amount' => true, 'refund_status' => true, 'paid_at' => true, 'order_refunds' => true)) . " = 'refunded' THEN 'refunded'"
         . " WHEN orders.status = 'cancelled' THEN 'cancelled'"
         . " ELSE '' END FROM orders WHERE orders.id = " . $table . ".order_id), '')";
 }

@@ -162,7 +162,7 @@ function pg_offline_payment_always_pages()
 
     foreach (array('express_order' => 'express order', 'order_preview' => 'order preview') as $type_value => $page_type) {
         $rows = (array) db_items(
-            "SELECT page.page_id, page.page_name, page.page_type, settings.offline_payment_always_allowed AS stored
+            "SELECT page.page_id, page.page_name, page.page_type, settings.offline_payment_always_allowed AS page_always
              FROM " . $type_value . "_pages AS settings
              INNER JOIN page ON page.page_id = settings.page_id
              WHERE page.page_name <> ''" . $away);
@@ -177,7 +177,7 @@ function pg_offline_payment_always_pages()
 
             $choice = pg_offline_payment_widget_choice($widget);
 
-            if ((($choice !== null) ? $choice : (int) $row['stored']) === 1) {
+            if ((($choice !== null) ? $choice : (int) $row['page_always']) === 1) {
                 $pages[$page_id] = array('page_id' => $page_id, 'page_name' => (string) $row['page_name']);
             }
         }

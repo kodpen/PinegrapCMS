@@ -120,13 +120,13 @@ function test_booking_mail_gives_the_contact_once_closed()
 	pg_assert_same('Riverside Clinic: desk@example.com', pg_booking_message_values(array('start_at' => 1, 'end_at' => 2), array('contact' => booking_contact_test_contact(array('phone' => ''))))['contact']);
 }
 
-// The line replaced is the one Publish writes into the profile.
+// The line replaced is the one the site's profiles are made with.
 function test_booking_mail_line_is_the_templates()
 {
-	require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_booking.php');
-
-	$body = pg_design_template_booking_mail_profile('Clinic', 'a@example.com')['body'];
-	pg_assert_true($body !== pg_booking_mail_body($body, true, booking_contact_test_contact()));
+	foreach (array('booking_confirmed', 'booking_reminder', 'booking_rescheduled') as $action) {
+		$body = pg_booking_mail_profile($action, 'Clinic', 'a@example.com')['body'];
+		pg_assert_true($body !== pg_booking_mail_body($body, true, booking_contact_test_contact()), $action);
+	}
 }
 
 function test_booking_text_gives_one_way_once_closed()
@@ -148,7 +148,7 @@ function test_booking_contact_every_mail_asks()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_link_again.php');
 
-	foreach (array('pg_booking_message_send', 'pg_booking_link_again_send', 'pg_campaign_present_text') as $name) {
+	foreach (array('pg_booking_message_write', 'pg_booking_link_again_send', 'pg_campaign_present_text') as $name) {
 		pg_assert_contains('pg_booking_mail_body(', pg_test_function_source($name), $name);
 	}
 

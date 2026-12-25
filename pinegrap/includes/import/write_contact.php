@@ -225,7 +225,7 @@ function pg_import_contact_sms_record($answer, $values, $contact_id)
         return 'no_number';
     }
 
-    if ($answer && pg_marketing_refused_before($values['email_address'], 'sms', true)) {
+    if ($answer && pg_marketing_refused_before($values['email_address'], 'sms', true, pg_sms_number($phone, $values['business_country']))) {
         return 'refused';
     }
 

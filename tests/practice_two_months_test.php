@@ -104,7 +104,7 @@ function test_practice_messages_are_taken_back_before_the_new_one()
 
 function test_practice_no_reminder_of_a_booking_that_began()
 {
-	$send = pg_test_function_source('pg_booking_message_send');
+	$send = pg_test_function_source('pg_booking_message_write');
 	pg_assert_contains("(\$event === 'reminder') ? (int) \$row['start_at'] : 0", $send, 'the text expires at the start');
 
 	$queue = pg_test_function_source('pg_sms_message_queue');
