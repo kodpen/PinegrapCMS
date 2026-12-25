@@ -946,7 +946,7 @@ description: Generated from the module field of the memory files: each includes/
 - `system_info`: [[system-info-page]]
 - `system_status`: [[dashboard-v2-status-later]], [[integrity-beta-build-update]], [[refused-form-reason]], [[system-status-hunt]], [[system-status-webhooks-tile]]
 - `tax_eu_rates`: [[product-tax-class]], [[tax-eu-standard-rate]], [[tax-line-rate-renewal-import]]
-- `tax_exemption`: [[counter-sale-tax-exempt]]
+- `tax_exemption`: [[contact-tax-exemptions-table]], [[counter-sale-tax-exempt]]
 - `tax_inside`: [[prices-with-tax-rule]]
 - `tax_oss_report`: [[site-grown-large-hunt]], [[tax-oss-report]], [[tax-zones-hunt]]
 - `tax_shop_rate`: [[shop-own-tax-rate]]
