@@ -18,10 +18,10 @@ module: form_paid_link, form_account_mails
 
 ## Who is refused?
 - Signed out: asked to sign in, and brought back to the link. A session only a form opened, or staff's "log in as", is no proof: asked to sign out and in again.
-- Everything else gets one sentence that names no reason: another account, a changed signature, a deleted record, a fee not paid, cancelled or refunded in full. `pg_form_paid_link_state()` alone decides.
+- Everything else gets one sentence that names no reason: another account, a changed signature, a deleted record, a fee not paid, cancelled or refunded in full, or one whose order had Take Back Payment Received (`pg_form_payment_taken_back_sql()`; `forms.paid_at` stays then). Recorded again, the same link gives. `pg_form_paid_link_state()` alone decides.
 
 ## How is it given once?
-- `pg_form_paid_link_give()`: one UPDATE writes the account to `forms.user_id` while it is 0 and the fee still paid; the request that changed the row gives, with the same writers as a payment, then empties the column. Opened again it says that the account was already given it.
+- `pg_form_paid_link_give()`: one UPDATE writes the account to `forms.user_id` while it is 0 and the fee still paid; the request that changed the row gives, with the same writers as a payment, then empties the column. Opened again it says that the account was already given it. A folder left behind is not given: the page asks to write to the site, and staff read why (docs/memory/designer/custom-form-fee-gives.md).
 - Days count from the day the link is used, and the e-mail and the page say so before (`pg_form_gives_has_days()`).
 
 ## What if staff gave it by hand meanwhile?

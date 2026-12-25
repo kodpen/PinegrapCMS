@@ -434,6 +434,7 @@ function test_form_account_paid_form_waits_for_the_account()
 		'not paid'                      => array('', array('paid_at' => 0), array()),
 		'refunded'                      => array('', array('fee_ended' => 'refunded'), array()),
 		'cancelled'                     => array('', array('fee_ended' => 'cancelled'), array()),
+		'its payment taken back'        => array('', array('taken_back' => 1), array()),
 		'no fee'                        => array('', array('order_id' => 0), array()),
 		'sent by an account'            => array('', array('user_id' => 5), array()),
 		'a form that opens no accounts' => array('', array('auto_registration' => 0), array()),
@@ -518,6 +519,31 @@ function test_form_account_given_by_hand_uses_the_link_up()
 
 	$run = _form_account_known(array('forms' => array(), 'fee' => $fee, 'kept' => json_encode($folder), 'enabled' => false));
 	pg_assert_same('', $run['staff'], 'a disabled account that has nothing is not said to have it');
+}
+
+// Staff read what the payment or the link had to leave out, and why.
+function test_form_account_staff_read_what_was_not_given()
+{
+	$fee = array('auto_registration' => 1, 'user_id' => 5, 'order_id' => 9, 'paid_at' => time(), 'private' => 0, 'private_folder_id' => 0, 'private_days' => 0,
+		'membership' => 0, 'membership_days' => 0, 'quiz' => 0, 'quiz_pass_percentage' => 0, 'quiz_score' => null);
+	$staff = function (array $kept, array $case = array(), array $change = array()) use ($fee) {
+		return _form_account_known(array('forms' => array(), 'fee' => $change + $fee, 'kept' => json_encode($kept + array('at' => 5))) + $case)['staff'];
+	};
+
+	pg_assert_contains('the offer SPRING of this form was switched off or over', $staff(array('offer_off' => 3)));
+	pg_assert_contains('deleted note or conversation', $staff(array('folder_left' => 4)));
+	pg_assert_false(strpos($staff(array('folder_left' => 4)), 'Give it by hand'), 'nobody can');
+	pg_assert_same('', $staff(array('offer_off' => 3), array('offer' => '')), 'an offer deleted since has no name to tell');
+	pg_assert_same('', $staff(array('offer_off' => 3, 'folder_left' => 4), array(), array('fee_ended' => 'refunded')), 'the payment went back');
+
+	$folder = array('folder' => 4, 'folder_days' => 0, 'for_account' => 1);
+	$signed_out = array('user_id' => 0);
+	pg_assert_contains('deleted note or conversation', $staff($folder, array('left' => true), $signed_out), 'told while it still waits for the account');
+	pg_assert_false(strpos($staff($folder, array(), $signed_out), 'deleted note'), 'an ordinary folder');
+
+	$both = $staff($folder + array('offer_off' => 3), array(), $signed_out);
+	pg_assert_contains('waits for the sender', $both);
+	pg_assert_contains('SPRING', $both, 'both in one text');
 }
 
 function test_form_account_staff_line_goes_inside_the_page()

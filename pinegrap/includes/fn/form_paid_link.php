@@ -113,7 +113,7 @@ function pg_form_paid_link_viewer($session, $signed_in, $user_id)
  * sign_out: signed in without a proof
  * give:     the button may give
  * given:    the account has it already
- * broken:   the giving began and did not end
+ * broken:   the giving began and did not end, or its folder was left behind
  *
  * @param array|null $link   pg_form_paid_link_parse()
  * @param array      $gift   pg_form_account_fee_gift()
@@ -143,7 +143,7 @@ function pg_form_paid_link_state($link, array $gift, array $viewer, $key)
     }
 
     if ($gift['owner_id'] > 0) {
-        return $gift['kept'] ? 'broken' : 'given';
+        return ($gift['kept'] || isset($gift['not_given']['folder_left'])) ? 'broken' : 'given';
     }
 
     if (!$gift['kept']) {
@@ -160,7 +160,9 @@ function pg_form_paid_link_state($link, array $gift, array $viewer, $key)
  * (pg_form_account_gift_missing()).
  *
  * @param array $gift pg_form_account_fee_gift(), in the state 'give'
- * @return bool false when another request gave it, or the payment went back
+ * @return string 'done'; 'broken' when the folder is one left behind, so it
+ *                was not given; '' when another request gave it, or the
+ *                payment went back
  */
 function pg_form_paid_link_give(array $gift)
 {
@@ -170,13 +172,14 @@ function pg_form_paid_link_give(array $gift)
 
     $claimed = db_q(
         "UPDATE forms SET user_id = ?
-        WHERE (id = ?) AND (user_id = 0) AND (paid_at > 0) AND (gives_waiting IS NOT NULL) AND (" . pg_form_payment_ended_sql('forms') . " = '')",
+        WHERE (id = ?) AND (user_id = 0) AND (paid_at > 0) AND (gives_waiting IS NOT NULL) AND (" . pg_form_payment_ended_sql('forms') . " = '') AND NOT " . pg_form_payment_taken_back_sql('forms'),
         array((string) $user_id, (string) $form_id));
 
     if (!$claimed || (mysqli_affected_rows(db::$con) !== 1)) {
-        return false;
+        return '';
     }
 
+    $not_given = pg_form_gives_column($form_id)['not_given'];
     $form = pg_form_gives_paid_form(array('group' => 0, 'offer' => 0, 'double_opt_in' => 0) + $gift['wait'], $record);
 
     if ($form['membership']) {
@@ -199,17 +202,18 @@ function pg_form_paid_link_give(array $gift)
     }
 
     // A folder deleted since is not written on the account.
-    if ($form['private'] && ((int) db_value("SELECT folder_id FROM folder WHERE folder_id = '" . $form['private_folder_id'] . "'") > 0)) {
-        pg_form_give_private($form, $user_id);
+    if ($form['private'] && ((int) db_value("SELECT folder_id FROM folder WHERE folder_id = '" . $form['private_folder_id'] . "'") > 0)
+        && !pg_form_give_private($form, $user_id)) {
+        $not_given['folder_left'] = $form['private_folder_id'];
     }
 
-    pg_form_gives_keep($form_id, (string) $record['reference_code'], array());
+    pg_form_gives_keep($form_id, (string) $record['reference_code'], $not_given);
 
     log_activity(pg_log_lang(array(
         'string' => 'The submitted form {var:1} gave what it gives through the link in the payer\'s e-mail.',
         'vars'   => array((string) $record['reference_code']))));
 
-    return true;
+    return isset($not_given['folder_left']) ? 'broken' : 'done';
 }
 
 /**

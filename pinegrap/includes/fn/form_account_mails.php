@@ -372,7 +372,8 @@ function pg_form_account_given_since($end, $days, $paid_day)
  *               address, 0 for none), owner_id (the record's own account), wait
  *               (without a part the account was given since), kept, waits (the
  *               account lacks it), had (it lacks nothing, or was given it
- *               since); empty without such a record
+ *               since), not_given (pg_form_gives_column()); empty without
+ *               such a record
  */
 function pg_form_account_fee_gift($form_id)
 {
@@ -383,7 +384,7 @@ function pg_form_account_fee_gift($form_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_gives.php');
 
     $row = db_item(
-        "SELECT forms.id, forms.page_id, forms.reference_code, forms.contact_id, forms.user_id, forms.order_id, forms.paid_at, forms.quiz_score, " . pg_form_payment_ended_sql('forms') . " AS fee_ended,
+        "SELECT forms.id, forms.page_id, forms.reference_code, forms.contact_id, forms.user_id, forms.order_id, forms.paid_at, forms.quiz_score, " . pg_form_payment_ended_sql('forms') . " AS fee_ended, " . pg_form_payment_taken_back_sql('forms') . " AS taken_back,
             custom_form_pages.auto_registration, custom_form_pages.membership, custom_form_pages.membership_days,
             custom_form_pages.private, custom_form_pages.private_folder_id, custom_form_pages.private_days,
             custom_form_pages.quiz, custom_form_pages.quiz_pass_percentage
@@ -416,7 +417,8 @@ function pg_form_account_fee_gift($form_id)
 
     $address = trim(pg_cf_record_submitter_address($contact_value, '', $values));
     $user_id = ($address === '') ? 0 : (int) db_value("SELECT user_id FROM user WHERE " . pg_email_address_sql('user_email', $address));
-    $wait = pg_form_gives_kept($form_id);
+    $column = pg_form_gives_column($form_id);
+    $wait = $column['waits'];
     $kept = !empty($wait['for_account']);
     $had = false;
 
@@ -469,7 +471,7 @@ function pg_form_account_fee_gift($form_id)
 
     return array(
         'record'   => $row,
-        'paid'     => pg_form_payment_state($row) === 'paid',
+        'paid'     => (pg_form_payment_state($row) === 'paid') && empty($row['taken_back']),
         'paid_at'  => (int) $row['paid_at'],
         'address'  => $address,
         'user_id'  => $user_id,
@@ -478,6 +480,7 @@ function pg_form_account_fee_gift($form_id)
         'kept'     => $kept || ($wait && ((int) $row['user_id'] > 0)),
         'waits'    => ($user_id > 0) && $waits,
         'had'      => $had,
+        'not_given' => $column['not_given'],
     );
 }
 
@@ -625,16 +628,65 @@ function pg_form_account_gift_missing($form_id)
 }
 
 /**
- * The same for staff, on the submission's screen and in their copy.
+ * What the payment or the link could not give, and why: an offer that was
+ * switched off or over, and a folder left behind, which nobody gives a right
+ * on. The folder is not named: its name is the note's or conversation's.
+ *
+ * @param array $gift pg_form_account_fee_gift()
+ * @return string plain text, '' when nothing was left out
+ */
+function pg_form_account_not_given_line(array $gift)
+{
+    if (!$gift || !$gift['paid']) {
+        return '';
+    }
+
+    $lines = array();
+    $offer_code = isset($gift['not_given']['offer_off'])
+        ? (string) db_value("SELECT code FROM offers WHERE id = '" . (int) $gift['not_given']['offer_off'] . "'")
+        : '';
+
+    if ($offer_code !== '') {
+        $lines[] = lang(array(
+            'string' => 'No key code was created: the offer {var:1} of this form was switched off or over when the fee was paid.',
+            'vars' => array($offer_code)));
+    }
+
+    // One that still waits for the account is asked now.
+    $folder_id = (int) ($gift['not_given']['folder_left'] ?? 0);
+    $waiting_id = ($gift['owner_id'] <= 0) ? (int) ($gift['wait']['folder'] ?? 0) : 0;
+
+    if (($folder_id > 0) || (($waiting_id > 0) && (pg_folders_right_refused_ids(array($waiting_id), array('id' => 0)) !== array()))) {
+        $lines[] = lang('No access to the private folder was given: the folder of this form belonged to a deleted note or conversation.');
+    }
+
+    return implode(' ', $lines);
+}
+
+/**
+ * The same for staff, on the submission's screen and in their copy, with
+ * what could not be given.
  *
  * @param int $form_id
- * @return string plain text, '' when nothing waits
+ * @return string plain text, '' when there is nothing to tell
  */
 function pg_form_account_staff_line($form_id)
 {
-    $address = pg_form_account_fee_waits($form_id);
-
     $gift = pg_form_account_fee_gift($form_id);
+
+    return trim(pg_form_account_waits_line($form_id, $gift) . ' ' . pg_form_account_not_given_line($gift));
+}
+
+/**
+ * The part of pg_form_account_staff_line() about what waits or broke off.
+ *
+ * @param int   $form_id
+ * @param array $gift    pg_form_account_fee_gift()
+ * @return string plain text, '' when nothing waits
+ */
+function pg_form_account_waits_line($form_id, array $gift)
+{
+    $address = pg_form_account_fee_waits($form_id);
 
     if ($address === '') {
         if ($gift && $gift['paid'] && ($gift['owner_id'] <= 0) && $gift['had']) {

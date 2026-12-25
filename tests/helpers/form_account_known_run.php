@@ -21,7 +21,7 @@ if (PHP_SAPI !== 'cli') {
 	exit;
 }
 
-$case = json_decode(base64_decode($argv[1]), true) + array('access' => false, 'binned' => false, 'enabled' => true, 'member' => '', 'member_end' => '', 'folder_end' => '', 'pass' => 0, 'fee' => null, 'account' => 5, 'kept' => '', 'folder' => 4);
+$case = json_decode(base64_decode($argv[1]), true) + array('access' => false, 'binned' => false, 'enabled' => true, 'member' => '', 'member_end' => '', 'folder_end' => '', 'pass' => 0, 'fee' => null, 'account' => 5, 'kept' => '', 'folder' => 4, 'left' => false, 'offer' => 'SPRING');
 
 foreach (array('PG_FUNCTIONS_DIR' => dirname(dirname(__DIR__)) . '/pinegrap', 'PATH' => '/', 'SOFTWARE_DIRECTORY' => 'pinegrap', 'URL_SCHEME' => 'https://',
 	'HOSTNAME_SETTING' => 'shop.example.com', 'ORGANIZATION_NAME' => 'Shop', 'EMAIL_ADDRESS' => 'shop@example.com') as $name => $value) {
@@ -46,6 +46,7 @@ function get_absolute_time($time) { return date('Y-m-d', $time['timestamp']); }
 function pg_order_mail_lang($order, $build) { return $build(); }
 function pg_form_payment_ready() { return true; }
 function pg_form_payment_ended_sql($table = 'forms') { return "''"; }
+function pg_form_payment_taken_back_sql($table = 'forms') { return '0'; }
 function pg_email_address_sql($column, $address) { return $column . " = '" . $address . "'"; }
 function pg_schema_has($table, $column) { return true; }
 function pg_encryption_key_own() { return 'key'; }
@@ -64,10 +65,15 @@ function db_value($sql)
 		return state::$case['folder'];
 	}
 
+	if (strpos($sql, 'FROM offers') !== false) {
+		return state::$case['offer'];
+	}
+
 	return (strpos($sql, "'k@example.com'") !== false) ? state::$case['account'] : '';
 }
 function pg_site_lang($build, $own = false) { return $build(); }
 function pg_user_enabled_sql($alias = '') { return ''; }
+function pg_folders_right_refused_ids($ids, $person) { return state::$case['left'] ? $ids : array(); }
 function pg_folder_binned($folder_id) { return state::$case['binned']; }
 function pg_folder_private_access($folder_id, $user_id, $role) { return array('access' => state::$case['access'], 'expired' => false); }
 function get_page_name($page_id) { return 'newsletter'; }
@@ -126,8 +132,8 @@ foreach (array('form_account_mails', 'form_gives', 'form_paid_link', 'form_mails
 }
 
 foreach (array('pg_form_account_private_left_out', 'pg_form_account_left_out', 'pg_form_account_known_turn', 'pg_form_account_known_mail',
-	'pg_form_payment_state', 'pg_cf_quiz_passed', 'pg_cf_record_submitter_address', 'pg_form_gives_ready', 'pg_form_gives_kept', 'pg_form_gives_has_days', 'pg_form_account_fee_gift', 'pg_form_account_member_left_out', 'pg_form_account_given_since', 'pg_cf_private_expiry_date',
-	'pg_form_account_fee_waits', 'pg_form_account_paid_link', 'pg_form_account_paid_mail', 'pg_form_account_gift_missing', 'pg_form_account_staff_line', 'pg_form_paid_link_token', 'pg_form_paid_link_url', 'pg_form_paid_link_state') as $name) {
+	'pg_form_payment_state', 'pg_cf_quiz_passed', 'pg_cf_record_submitter_address', 'pg_form_gives_ready', 'pg_form_gives_column', 'pg_form_gives_kept', 'pg_form_gives_has_days', 'pg_form_account_fee_gift', 'pg_form_account_member_left_out', 'pg_form_account_given_since', 'pg_cf_private_expiry_date',
+	'pg_form_account_fee_waits', 'pg_form_account_paid_link', 'pg_form_account_paid_mail', 'pg_form_account_gift_missing', 'pg_form_account_staff_line', 'pg_form_account_waits_line', 'pg_form_account_not_given_line', 'pg_form_paid_link_token', 'pg_form_paid_link_url', 'pg_form_paid_link_state') as $name) {
 	if (preg_match('/^function ' . $name . '\(.*?^\}$/ms', $sources, $match)) {
 		eval('namespace PgFormAccountKnown; ' . $match[0]);
 	}

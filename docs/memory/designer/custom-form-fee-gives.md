@@ -21,6 +21,10 @@ module: form_gives, form_payments, form_finish
 - The column is emptied after the giving (for a known address sent signed out it keeps the account's part, see docs/memory/core/form-paid-link.md), so a paid record that still has it was not given. Staff read "The fee is paid, but the sender did not get what this form gives." in their copy and under "Access" until account and contact have the folder and membership (`pg_form_account_gift_missing()`).
 - When the column could not be written at the send, only the Site Log tells it.
 
+## What if the offer is off or over, or the folder left behind?
+- Only that part is left out. A mark stays in the column (`offer_off`, `folder_left`), and staff read what was not given and why (`pg_form_account_not_given_line()`).
+- The folder is not named: its name is the note's or conversation's (docs/memory/platform/left-folder-rights.md).
+
 ## How is it given, and once?
 - `pg_form_gives_paid()`, called only by `pg_form_payment_mark_paid()` behind the UPDATE that sets `forms.paid_at` from 0, before `form.paid` and the e-mails. A second message or press finds no row to mark.
 - Group, key code and volunteer application of a known address sent signed out are given; its membership and folder wait for the link.

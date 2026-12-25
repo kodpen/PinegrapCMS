@@ -40,10 +40,10 @@ $pg_pl_gift = (($pg_pl_link !== null) && $pg_pl_viewer['proven']) ? pg_form_acco
 $pg_pl_state = pg_form_paid_link_state($pg_pl_link, $pg_pl_gift, $pg_pl_viewer, pg_encryption_key_own());
 
 if ($pg_pl_post && ($pg_pl_state === 'give')) {
-    if (pg_form_paid_link_give($pg_pl_gift)) {
-        $pg_pl_state = 'done';
-    } else {
-        // Given by another press meanwhile, or the payment went back.
+    $pg_pl_state = pg_form_paid_link_give($pg_pl_gift);
+
+    // Given by another press meanwhile, or the payment went back.
+    if ($pg_pl_state === '') {
         $pg_pl_state = pg_form_paid_link_state($pg_pl_link, pg_form_account_fee_gift($pg_pl_link['f']), $pg_pl_viewer, pg_encryption_key_own());
     }
 }

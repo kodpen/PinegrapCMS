@@ -89,6 +89,8 @@ function test_form_paid_link_opened_twice()
 	pg_assert_same('given', _form_paid_link_state(array('owner_id' => 5, 'waits' => false, 'kept' => false)));
 	pg_assert_same('given', _form_paid_link_state(array('waits' => false)), 'given by hand since');
 	pg_assert_same('broken', _form_paid_link_state(array('owner_id' => 5, 'waits' => false)), 'the giving broke off');
+	pg_assert_same('broken', _form_paid_link_state(array('owner_id' => 5, 'waits' => false, 'kept' => false, 'not_given' => array('folder_left' => 137))), 'the folder could not be given');
+	pg_assert_same('given', _form_paid_link_state(array('owner_id' => 5, 'waits' => false, 'kept' => false, 'not_given' => array('offer_off' => 3))), 'an offer is no part of the link');
 	pg_assert_same('refused', _form_paid_link_state(array('kept' => false)), 'nothing is kept for the account');
 }
 
@@ -139,13 +141,15 @@ function _form_paid_link_give(array $state = array(), array $wait = array())
 			class db { public static $con = null; }
 			function mysqli_affected_rows($con) { return $GLOBALS["_paid_link"]["claimed"]; }
 			function pg_form_payment_ended_sql($table) { return "\'\'"; }
+			function pg_form_payment_taken_back_sql($table) { return "taken_back"; }
 			function pg_log_lang($text) { return $text; }
 			function log_activity($text) { $GLOBALS["_paid_link"]["log"][] = $text; }
 			function e($text) { return addslashes((string) $text); }
 			function pg_email_address_sql($column, $address) { return $column . " = \'" . $address . "\'"; }
 			function db_q($sql, $params) { $GLOBALS["_paid_link"]["writes"][] = array($sql, $params); return true; }
 			function db_value($sql) { return (strpos($sql, "FROM contacts") !== false) ? $GLOBALS["_paid_link"]["free_contact"] : $GLOBALS["_paid_link"]["contact"]; }
-			function pg_form_give_private(array $form, $user_id) { $GLOBALS["_paid_link"]["gave"][] = array("folder", $user_id, $form["private_folder_id"], $form["private_days"]); }
+			function pg_form_give_private(array $form, $user_id) { $GLOBALS["_paid_link"]["gave"][] = array("folder", $user_id, $form["private_folder_id"], $form["private_days"]); return !$GLOBALS["_paid_link"]["folder_left"]; }
+			function pg_form_gives_column($form_id) { return array("waits" => array(), "not_given" => $GLOBALS["_paid_link"]["not_given"]); }
 			function pg_form_contact_part(array $form, array $sender, array $answers) {
 				$GLOBALS["_paid_link"]["programmes"] = $form["volunteer_programmes"] ?? null;
 				$GLOBALS["_paid_link"]["gave"][] = array("member", $sender["user_id"], $sender["contact_id"], $form["membership_days"], $form["contact_group_id"], $answers["sql"]);
@@ -155,7 +159,7 @@ function _form_paid_link_give(array $state = array(), array $wait = array())
 			' . $code);
 	}
 
-	$GLOBALS['_paid_link'] = $state + array('claimed' => 1, 'contact' => 70, 'free_contact' => 0, 'writes' => array(), 'gave' => array(), 'log' => array());
+	$GLOBALS['_paid_link'] = $state + array('claimed' => 1, 'folder_left' => false, 'not_given' => array(), 'contact' => 70, 'free_contact' => 0, 'writes' => array(), 'gave' => array(), 'log' => array());
 
 	return \PgFormPaidLink\pg_form_paid_link_give(array(
 		'record' => array('id' => 31, 'page_id' => 4, 'reference_code' => 'AB12', 'contact_id' => 80),
@@ -165,15 +169,19 @@ function _form_paid_link_give(array $state = array(), array $wait = array())
 
 function test_form_paid_link_gives_once()
 {
-	pg_assert_true(_form_paid_link_give());
+	pg_assert_same('done', _form_paid_link_give());
 	$state = $GLOBALS['_paid_link'];
 	pg_assert_same(array(array('folder', 5, 137, 60), array('kept', 31, array())), $state['gave'], 'the folder, then what was kept is emptied');
 	pg_assert_contains('user_id = 0', $state['writes'][0][0], 'taken by one request alone');
 	pg_assert_contains('paid_at > 0', $state['writes'][0][0], 'and only while it is paid');
+	pg_assert_contains('AND NOT taken_back', $state['writes'][0][0], 'by its order too');
 	pg_assert_same(array('5', '31'), $state['writes'][0][1]);
 
-	pg_assert_false(_form_paid_link_give(array('claimed' => 0)), 'the second of two at once');
+	pg_assert_same('', _form_paid_link_give(array('claimed' => 0)), 'the second of two at once');
 	pg_assert_same(array(), $GLOBALS['_paid_link']['gave']);
+
+	pg_assert_same('broken', _form_paid_link_give(array('folder_left' => true, 'not_given' => array('offer_off' => 3))), 'the page does not say that it is open');
+	pg_assert_same(array('kept', 31, array('offer_off' => 3, 'folder_left' => 137)), $GLOBALS['_paid_link']['gave'][1], 'staff can read what was left out');
 }
 
 function test_form_paid_link_gives_a_membership_to_the_accounts_contact()
