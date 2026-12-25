@@ -3486,6 +3486,22 @@ function pg_order_gift_card_expiration($delivery_date, $validity_days, $now)
 }
 
 /**
+ * A gift card's value as its e-mail writes it (^^amount^^): without a sign,
+ * and without its decimals when they are all 0.
+ *
+ * @param int $value minor units of the shop's own currency
+ * @return string
+ */
+function pg_gift_card_mail_amount($value)
+{
+    $value = (int) $value;
+
+    return ($value % 100 === 0)
+        ? pg_format_number($value / 100, 0)
+        : pg_format_number($value / 100, max(2, pg_money_decimals($value / 100, pg_shop_currency_code())));
+}
+
+/**
  * The balance, in base minor units, of a gift card an order issues: the
  * line's price, which is in the order's currency, at the order's rate
  * (pg_order_card_to_base()), so the card pays that price again in a cart of
@@ -3624,12 +3640,9 @@ function pg_order_complete_line_gift_cards(array $line, $order_id, $created_user
             'data' => output_gift_card_code($code),
             'type' => '');
 
-        // We remove ".00" (",00") from the end of the value if it exists.
-        $gift_card_separators = pg_number_separators();
-
         $fields[] = array(
             'name' => 'amount',
-            'data' => preg_replace('~' . preg_quote($gift_card_separators['decimal'], '~') . '0+$~', '', pg_format_number($value / 100, 2)),
+            'data' => pg_gift_card_mail_amount($value),
             'type' => '');
 
         $fields[] = array(

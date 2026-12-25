@@ -855,7 +855,7 @@ function mp_products_pricing_html($account, $row) {
 
 	}
 
-	$own_value = ($figures['own_price'] > 0) ? pg_format_number($figures['own_price'] / 100, 2) : '';
+	$own_value = ($figures['own_price'] > 0) ? pg_format_number($figures['own_price'] / 100, max(2, pg_money_decimals($figures['own_price'] / 100, pg_shop_currency_code()))) : '';
 
 	// The last buybox read where the marketplace answers one, and the
 	// robot's last change of this listing.

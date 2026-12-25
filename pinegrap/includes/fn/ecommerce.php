@@ -17259,7 +17259,8 @@ function pg_products_import_price_cents($value)
  *
  * With $comma, the file writes its decimals with a comma
  * (pg_products_import_comma_prices()), so a point groups thousands: 1.234 is
- * 1234, not 1.23.
+ * 1234, not 1.23, and 1,250 is one and a quarter in a currency counted in
+ * thousandths (pg_products_import_comma_cell()).
  *
  * @param mixed $value
  * @param bool  $comma
@@ -17271,8 +17272,8 @@ function pg_products_import_price_read($value, $comma = false)
     $too_large = array('cents' => null, 'too_large' => true);
     $value = trim((string) $value);
 
-    if ($comma && preg_match('/^[1-9]\d{0,2}(\.\d{3})+$/D', $value)) {
-        $value = str_replace('.', '', $value);
+    if ($comma) {
+        $value = pg_products_import_comma_cell($value, pg_shop_currency_code());
     }
 
     if (preg_match('/^\d+(\.\d+)?([eE][+-]?\d+)?$/', $value)) {
@@ -17316,6 +17317,30 @@ function pg_products_import_price_read($value, $comma = false)
 }
 
 /**
+ * A price cell of a file written with a decimal comma as a plain figure where
+ * its three digits would be read the other way: 1.234 is 1234, and in a
+ * currency counted in thousandths 1,250 is 1.250. Any other cell comes back as
+ * it is. Pure.
+ *
+ * @param string $value
+ * @param string $currency the currency the cell is in
+ * @return string
+ */
+function pg_products_import_comma_cell($value, $currency)
+{
+    if (preg_match('/^[1-9]\d{0,2}(\.\d{3})+$/D', $value)) {
+        return str_replace('.', '', $value);
+    }
+
+    if (pg_currency_thousandths($currency)
+        && preg_match('/^[\p{Sc}\p{L}\s\x{00A0}\x{202F}]*(\d+),(\d{3,})[\p{Sc}\p{L}\s\x{00A0}\x{202F}]*$/Du', $value, $parts)) {
+        return $parts[1] . '.' . $parts[2];
+    }
+
+    return $value;
+}
+
+/**
  * Whether the prices of a CSV file are written with a decimal comma: one of
  * them is (59,90 or 1.299,00) and none has a decimal point (59.90, 1799.988).
  * Excel saves such a file where the comma is the country's decimal mark, and a
@@ -17347,7 +17372,9 @@ function pg_products_import_comma_prices($cells)
 // extra_shipping_cost, compare_at_price) to its position. Returns
 // array('prices' => array(column => minor units), 'refused' => bool,
 // 'too_large' => bool, 'rounded' => bool): 'rounded' tells that an amount had
-// a fraction the shop's currency does not have and was rounded. An empty cell
+// a fraction the shop's currency does not have and was rounded. A third
+// decimal in a currency counted in thousandths refuses the row too, with a
+// sentence for each such cell in 'fractions'. An empty cell
 // (or spaces alone) is left out, as is a compare_at_price that starts with a minus sign, which leaves the stored one
 // alone; a cell that is not an amount, or is one the price columns cannot
 // hold ('too_large'), refuses the whole row.
@@ -17361,7 +17388,9 @@ function pg_products_import_row_prices($row, $money_positions, $comma = false)
 {
     $prices = array();
     $rounded = false;
+    $fractions = array();
     $step = pg_shop_money_step();
+    $currency = pg_shop_currency_code();
 
     foreach ($money_positions as $money_column => $money_position) {
         $cell = trim(pg_products_import_row_value($row, $money_position));
@@ -17376,8 +17405,18 @@ function pg_products_import_row_prices($row, $money_positions, $comma = false)
             return array('prices' => array(), 'refused' => true, 'too_large' => $read['too_large'], 'rounded' => false);
         }
 
+        $fraction = pg_money_cell_refusal((string) $money_column, $comma ? pg_products_import_comma_cell($cell, $currency) : $cell, $currency);
+
+        if ($fraction !== '') {
+            $fractions[] = $fraction;
+        }
+
         $prices[$money_column] = pg_round_to_step($read['cents'], $step);
         $rounded = $rounded || ($prices[$money_column] !== $read['cents']);
+    }
+
+    if ($fractions) {
+        return array('prices' => array(), 'refused' => true, 'too_large' => false, 'rounded' => false, 'fractions' => $fractions);
     }
 
     return array('prices' => $prices, 'refused' => false, 'too_large' => false, 'rounded' => $rounded);

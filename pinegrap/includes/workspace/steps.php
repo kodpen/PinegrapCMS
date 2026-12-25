@@ -839,6 +839,8 @@ function ws_step_config_problems($kind, $config, $name, $joined = false)
                 $problems[] = lang(array('string' => 'The box {var:1} needs a field and its new value.', 'vars' => $name));
             }
 
+            $problems = array_merge($problems, ws_step_change_money_problems($config));
+
             break;
 
         // An approval is asked in a channel, of its people.
@@ -964,6 +966,34 @@ function ws_step_config_problems($kind, $config, $name, $joined = false)
     }
 
     return $problems;
+}
+
+/**
+ * The amounts of a change box with a third decimal in a currency counted in
+ * thousandths, which the canvas keeps as they were typed; any other amount is
+ * in minor units, with no decimals.
+ *
+ * @param array $config ws_step_config_normalize('change')
+ * @return string[]
+ */
+function ws_step_change_money_problems($config)
+{
+    $code = pg_shop_currency_code();
+    $problems = array();
+
+    if (!pg_currency_thousandths($code) || !function_exists('ws_change_types')) {
+        return $problems;
+    }
+
+    $fields = ws_change_types()[(string) ($config['record'] ?? '')]['fields'] ?? array();
+
+    foreach ((array) ($config['fields'] ?? array()) as $name => $value) {
+        if ((($fields[$name][0] ?? '') === 'money') && is_string($value)) {
+            $problems[] = pg_money_thousandth_refusal(ws_change_measure_label($fields[$name], false), $value, $code);
+        }
+    }
+
+    return array_values(array_filter($problems));
 }
 
 /**

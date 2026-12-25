@@ -4458,15 +4458,24 @@ function pg_return_staff_record($order_id, $ship_to_id, $quantities, $reason, $n
    --------------------------------------------------------------------------- */
 
 /**
- * An amount of money as typed ("120", "120.5", "120,50") in minor units.
+ * An amount of money as typed ("120", "120.5", "120,50") in minor units. In a
+ * currency counted in thousandths three digits after the site's decimal mark
+ * are read too ("1.250"); a third one other than 0 is rounded here, and
+ * refused by pg_money_fraction_refusal() with the text as it was typed.
  *
- * @param mixed $value
+ * @param mixed  $value
+ * @param string $currency the currency it is in
  * @return int -1 when the value is not an amount
  */
-function pg_return_amount_cents($value)
+function pg_return_amount_cents($value, $currency = '')
 {
     if (is_int($value)) {
         return ($value >= 0) ? $value * 100 : -1;
+    }
+
+    if (is_string($value) && pg_currency_thousandths($currency) && (preg_match('/^\s*\d{1,9}[.,]\d{3,}\s*$/', $value) === 1)
+        && (strpos(pg_amount_typed_figure($value), '.') !== false)) {
+        return (int) round(pg_parse_amount($value) * 100);
     }
 
     if (!is_string($value) || (preg_match('/^\s*(\d{1,9})(?:[.,](\d{1,2}))?\s*$/', $value, $parts) !== 1)) {

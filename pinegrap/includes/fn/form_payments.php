@@ -75,7 +75,8 @@ function pg_form_fee_settings_clean($raw)
  * null: the form asks for no payment (no fee product, or a product priced
  * 0). Otherwise array('ok', 'amount', 'product_id', 'offline', 'error'),
  * where a refused amount has ok false and error 'no_amount' (nothing
- * positive could be read), 'below_min' or 'above_max' (also a figure past
+ * positive could be read), 'fraction' (a third decimal in a currency counted
+ * in thousandths), 'below_min' or 'above_max' (also a figure past
  * PG_FORM_FEE_MAX, which no order can hold). A figure outside the
  * bounds is refused, never moved to the bound: the visitor sees what is
  * charged.
@@ -137,6 +138,8 @@ function pg_form_fee($settings, $values)
         $fee['error'] = 'above_max';
     } elseif ($amount <= 0) {
         $fee['error'] = 'no_amount';
+    } elseif (pg_money_thousandth_refusal('', $raw, pg_shop_currency_code()) !== '') {
+        $fee['error'] = 'fraction';
     } elseif ($clean['amount_min'] > 0 && $amount < $clean['amount_min']) {
         $fee['error'] = 'below_min';
     } elseif ($clean['amount_max'] > 0 && $amount > $clean['amount_max']) {

@@ -183,12 +183,14 @@ function ws_flow_condition_problems($config, $name)
             return (($rule['from'] === '') || ($rule['to'] === '')) ? array(lang(array('string' => 'The box {var:1} needs the hours it holds in.', 'vars' => $name))) : array();
 
         case 'metric':
-            return ($rule['metric'] === '') ? array(lang(array('string' => 'The box {var:1} needs the count it looks at.', 'vars' => $name))) : array();
+            return ($rule['metric'] === '')
+                ? array(lang(array('string' => 'The box {var:1} needs the count it looks at.', 'vars' => $name)))
+                : ws_flow_condition_money_problems($rule, $name);
 
         case 'record':
             return (($rule['record'] === '') || ((int) $rule['id'] <= 0) || ($rule['field'] === ''))
                 ? array(lang(array('string' => 'The box {var:1} needs the record and the field it looks at.', 'vars' => $name)))
-                : array();
+                : ws_flow_condition_money_problems($rule, $name);
 
         case 'value':
             if ($rule['ref'] === '') {
@@ -214,6 +216,46 @@ function ws_flow_condition_problems($config, $name)
     }
 
     return array();
+}
+
+/**
+ * Whether a condition compares money: a count kept in money, or a record's
+ * amount.
+ *
+ * @param array $rule ws_flow_condition_normalize()'s rule
+ * @return bool
+ */
+function ws_flow_condition_money($rule)
+{
+    if (($rule['type'] ?? '') === 'metric') {
+        $metrics = function_exists('ws_scheduled_metrics') ? ws_scheduled_metrics() : array();
+
+        return ($metrics[$rule['metric'] ?? '']['kind'] ?? '') === 'money';
+    }
+
+    $types = (($rule['type'] ?? '') === 'record') && function_exists('ws_scheduled_record_types') ? ws_scheduled_record_types() : array();
+
+    return ($types[$rule['record'] ?? '']['fields'][$rule['field'] ?? ''][0] ?? '') === 'money';
+}
+
+/**
+ * What a money condition cannot be compared with: an amount with a third
+ * decimal in a currency counted in thousandths, which the canvas keeps as it
+ * was typed. Any other amount of a record is in minor units, with no decimals.
+ *
+ * @param array  $rule
+ * @param string $name the box's name
+ * @return string[]
+ */
+function ws_flow_condition_money_problems($rule, $name)
+{
+    if (!pg_currency_thousandths(pg_shop_currency_code()) || !ws_flow_condition_money($rule)) {
+        return array();
+    }
+
+    $refusal = pg_money_thousandth_refusal($name, $rule['value'] ?? '', pg_shop_currency_code());
+
+    return ($refusal === '') ? array() : array($refusal);
 }
 
 /**
@@ -260,6 +302,13 @@ function ws_flow_condition_check($viewer, $config)
     if ($rule['type'] === 'metric') {
         $number = ws_flow_condition_count_number($rule['value'] ?? '');
         $rule['value'] = is_numeric($number) ? (float) $number : $number;
+
+        // A flow published before a third decimal was refused runs on with
+        // the amount it compared with; publishing names it
+        // (ws_flow_condition_money_problems()).
+        if (is_float($rule['value']) && pg_currency_thousandths(pg_shop_currency_code()) && ws_flow_condition_money($rule)) {
+            $rule['value'] = round($rule['value'], 2);
+        }
     }
 
     return ws_scheduled_rule_input($viewer, $rule);

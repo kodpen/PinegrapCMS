@@ -2173,6 +2173,7 @@
     "Buy price": "Alış fiyatı",
     "Buy price x (1 + margin) + fixed amount; never under buy price plus the minimum margin.": "Alış fiyatı x (1 + kâr marjı) + sabit tutar; alış fiyatı artı en düşük marjın altına hiç inmez.",
     "Buy price {var:1} → {var:2}": "Alış fiyatı {var:1} → {var:2}",
+    "Buy prices that are not taken": "Alınmayan alış fiyatları",
     "Buy the book": "Kitabı satın al",
     "Buy the club's home and away shirts, a training top or a scarf online; every sale supports the teams.": "Kulübün iç ve dış saha formalarını, antrenman üstünü ya da atkısını çevrimiçi alın; her satış takımlara destek olur.",
     "Buy the course": "Kursu satın al",
