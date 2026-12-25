@@ -4384,7 +4384,7 @@ function ws_ai_changes_guide($asker, $channel_id)
             case 'images':
                 return ' (a JSON list of file names, the main picture first, at most ' . (int) $field[1][0] . ': the whole list, [] for none)';
             case 'options':
-                return ' (a JSON list of {attribute_id, option_id}, one per attribute: the whole list, [] for none)';
+                return ' (a JSON list of {attribute_id, option_id}, one per attribute, or a row for each option of an attribute a product can have several of: the whole list, [] for none)';
             case 'market_prices':
                 return ' (a JSON object of market id => minor units, only the markets to change; null takes a market\'s own price off)';
             case 'address':
@@ -4518,7 +4518,7 @@ function ws_ai_variant_attributes_guide()
 
         $name = pg_product_attribute_title($attribute['label'], $attribute['name']);
         $parts[] = $name . ' (attribute_id ' . (int) $attribute['id'] . '; option_id: ' . implode(', ', $options) . ')'
-            . (in_array((int) $attribute['id'], pg_product_attribute_several_ids(), true) ? ', a quality of a product and never an option of a variant' : '');
+            . (in_array((int) $attribute['id'], pg_product_attribute_several_ids(), true) ? ', a quality a product can have several options of, never an option of a variant' : '');
     }
 
     return 'An attribute or option the shop has not is named by its word and made with the set; use the shop\'s own where one fits. The shop\'s attributes: ' . implode('; ', $parts);

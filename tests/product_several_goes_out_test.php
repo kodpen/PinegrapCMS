@@ -19,11 +19,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
 // The gasket's shop asked in a process of its own; null without SQLite.
-function product_several_goes_out_test_shop($marked, $definitions = array(), $chosen = array())
+function product_several_goes_out_test_shop($marked, $more = array())
 {
 	$output = shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/product_several_goes_out_run.php') . ' '
-		. escapeshellarg((string) json_encode(array('marked' => $marked, 'definitions' => $definitions, 'chosen' => $chosen))) . ' 2>&1');
+		. escapeshellarg((string) json_encode($more + array('marked' => $marked, 'definitions' => array(), 'chosen' => array(), 'sent' => array()))) . ' 2>&1');
 	$seen = json_decode((string) $output, true);
 
 	pg_assert_true(is_array($seen), (string) $output);
@@ -56,4 +58,104 @@ function test_product_several_goes_out_unmarked_as_before()
 
 	pg_assert_same(array('Fits: C', 'Fits: A', 'Color: Red', 'Fits: B'), $seen['pack'][7], 'a line for each row, in the rows\' order');
 	pg_assert_same(array('B', 'Red'), array_values($seen['feed'][7]), 'the last of them');
+}
+
+// Two variant attributes of a marketplace: one of the marked attribute's name,
+// one that knows its options by their words.
+function product_several_goes_out_test_definitions()
+{
+	$definition = function ($id, $name, $values) {
+		return array('attribute_id' => $id, 'name' => $name, 'is_variant' => '1', 'mandatory' => '0', 'values' => array_map(function ($value) {
+			return array('id' => 'v-' . $value, 'value' => $value);
+		}, $values));
+	};
+
+	return array($definition('301', 'Fits', array('A', 'B', 'C')), $definition('302', 'Machine', array('A', 'B', 'C')), $definition('303', 'color-code', array('Red', 'Blue')));
+}
+
+function test_product_several_goes_out_listing_sends_no_marked_attribute()
+{
+	$ids = function ($seen) {
+		return array_map(function ($attribute) {
+			return $attribute['id'] . '=' . $attribute['value_id'];
+		}, $seen['listing']);
+	};
+	$definitions = array('definitions' => product_several_goes_out_test_definitions());
+	$seen = product_several_goes_out_test_shop(array(9), $definitions);
+
+	if ($seen === null) {
+		return;
+	}
+
+	pg_assert_same(array('303=v-Red'), $ids($seen), 'neither by its name nor by one of its options');
+	pg_assert_same(array('301=v-A', '303=v-Red'), $ids(product_several_goes_out_test_shop(array(9), $definitions + array('chosen' => array('301' => 'v-A')))), 'the answer given for the article stays');
+	pg_assert_same(array('301=v-C', '302=v-C', '303=v-Red'), $ids(product_several_goes_out_test_shop(array(), $definitions)), 'unmarked, as before');
+}
+
+function test_product_several_goes_out_lists_sent_by_api_and_workspace()
+{
+	$lists = array('sent' => array(
+		'as_read' => array(array(9, 93), array(9, 91), array(1, 10), array(9, 92)),
+		'again'   => array(array(9, 91), array(9, 91)),
+		'plain'   => array(array(1, 10), array(1, 10)),
+		'foreign' => array(array(9, 91), array(9, 10)),
+		'none'    => array(),
+	));
+	$seen = product_several_goes_out_test_shop(array(9), $lists);
+
+	if ($seen === null) {
+		return;
+	}
+
+	$sent = $seen['sent'];
+	pg_assert_same(array(array(9, 93), array(9, 91), array(1, 10), array(9, 92)), $sent['as_read']['api'], 'the rows a product is read with are taken back');
+	pg_assert_same($sent['as_read']['api'], $sent['as_read']['workspace']);
+	pg_assert_same('', $sent['as_read']['refused']);
+	pg_assert_same('Fits: C, A, B · color-code: Red', $sent['as_read']['shown'], 'a card names the attribute once');
+	pg_assert_same(array(array(9, 91)), $sent['again']['api'], 'the same option twice is one');
+	pg_assert_contains('attributes: Attribute 1 was sent twice', $sent['plain']['api']);
+	pg_assert_same(null, $sent['plain']['workspace']);
+	pg_assert_contains('Attribute 1 was sent twice', $sent['plain']['refused']);
+	pg_assert_contains('Option 10 does not belong to attribute 9', $sent['foreign']['api']);
+	pg_assert_contains('Option 10 does not belong to attribute 9', $sent['foreign']['refused']);
+	pg_assert_same(array(), $sent['none']['api']);
+
+	pg_assert_same(array('93', '91', '10', '92'), array_map('strval', $seen['written']));
+	pg_assert_same('GET_LOCK DELETE INSERT INSERT INSERT INSERT RELEASE_LOCK', $seen['steps'], 'written under the lock');
+
+	$plain = product_several_goes_out_test_shop(array(), $lists)['sent']['as_read'];
+	pg_assert_contains('attributes: Attribute 9 was sent twice', $plain['api'], 'unmarked, a second option is refused');
+	pg_assert_same(null, $plain['workspace']);
+
+	$gone = product_several_goes_out_test_shop(array(9), array('mark_gone' => true));
+	pg_assert_same(array('93', '10'), array_map('strval', $gone['written']), 'the mark taken off meanwhile leaves one option');
+}
+
+function test_product_several_goes_out_workspace_object_of_options()
+{
+	pg_assert_same(array(array('attribute_id' => 1, 'option_id' => 10), array('attribute_id' => 9, 'option_id' => 91), array('attribute_id' => 9, 'option_id' => 92)),
+		ws_pr_options_value(array('1' => 10, '9' => array(91, 92)), 20, array(9)));
+	pg_assert_same(null, ws_pr_options_value(array('1' => array(10, 11)), 20, array(9)));
+
+	$many = array_map(function ($option_id) {
+		return array('attribute_id' => 9, 'option_id' => $option_id);
+	}, range(1, PG_PRODUCT_OPTIONS_MOST));
+	pg_assert_same($many, ws_pr_options_value($many, 20, array(9)), 'the limit of 20 counts attributes');
+	pg_assert_same(null, ws_pr_options_value(array_merge($many, array(array('attribute_id' => 9, 'option_id' => 5000))), 20, array(9)));
+}
+
+// POST and PATCH /products declare as many rows as a product can be read with.
+function test_product_several_goes_out_api_schema_takes_every_row()
+{
+	$seen = 0;
+
+	foreach (api_schema() as $endpoint) {
+		if (in_array($endpoint['id'], array('products.create', 'products.update'), true)) {
+			$seen++;
+			$params = array_column($endpoint['params'], null, 'name');
+			pg_assert_same(PG_PRODUCT_OPTIONS_MOST, $params['attributes']['max_items'], $endpoint['id']);
+		}
+	}
+
+	pg_assert_same(2, $seen);
 }

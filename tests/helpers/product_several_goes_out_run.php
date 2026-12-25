@@ -5,10 +5,13 @@
  * What leaves the shop of a gasket (product 7) that has the plain attribute
  * Color and the marked attribute Fits with three options, out of a small shop
  * in SQLite: the feed's values, the pack and pick sheets' texts, the facts an
- * assistant writes from and a marketplace listing's attributes, as JSON. A
- * process of its own, because the test runner has the real db_items().
+ * assistant writes from and a marketplace listing's attributes, as JSON; and
+ * what the API and a change of the Workspace make of lists of options sent to
+ * them. A process of its own, because the test runner has the real db_items().
  * Usage: php product_several_goes_out_run.php <json: marked (attribute ids),
- *        definitions (a marketplace category's), chosen (the article's answers)>
+ *        definitions (a marketplace category's), chosen (the article's
+ *        answers), sent (lists of [attribute id, option id], name => list),
+ *        mark_gone (the marks go between the check and the write)>
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -35,6 +38,7 @@ if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attributes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_several.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_several_options.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_members.php');
 
 $pg_shop = new PDO('sqlite::memory:');
 $pg_shop->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
@@ -58,10 +62,45 @@ function pg_tr_data_text($text) { return $text; }
 function mp_match_text_pick($texts, $wanted) { $at = array_search(mb_strtolower(trim((string) $wanted)), array_map('mb_strtolower', array_values($texts)), true); return ($at === false) ? null : $at; }
 function e($value) { return str_replace("'", "''", (string) $value); }
 function db_items($sql) { global $pg_shop; return $pg_shop->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
+function db($sql) { global $pg_shop, $pg_steps; $pg_steps[] = strtok($sql, ' '); return $pg_shop->exec($sql); }
 function db_values($sql) { return array_map('current', db_items($sql)); }
+
+function api_rows($sql) { return db_items($sql); }
+function api_fail_validation($message, $field) { throw new UnexpectedValueException($field . ': ' . $message); }
+function ws_pr_load() {}
+
+function db_value($sql)
+{
+	global $pg_steps;
+
+	if (preg_match('/GET_LOCK|RELEASE_LOCK/', $sql, $found)) {
+		$pg_steps[] = $found[0];
+
+		return 1;
+	}
+
+	$rows = db_values($sql);
+
+	return $rows ? $rows[0] : '';
+}
+
+function lang($text)
+{
+	if (!is_array($text)) {
+		return $text;
+	}
+
+	foreach (array_values((array) $text['vars']) as $index => $value) {
+		$text['string'] = str_replace('{var:' . ($index + 1) . '}', (string) $value, $text['string']);
+	}
+
+	return $text['string'];
+}
 
 // The readers asked, without the files' other needs.
 foreach (array('fn/pack' => array('pg_pack_product_facts'), 'fn/ai_write' => array('pg_ai_write_facts'),
+	'api/resources/products' => array('api_products_create_attributes', 'api_products_bundle_whole'),
+	'workspace/product_reach' => array('ws_pr_field_names', 'ws_pr_options_value', 'ws_pr_check', 'ws_pr_show'),
 	'api/outbound/listings' => array('mp_listing_attributes', 'mp_listing_attributes_of', 'mp_listing_variant_value', 'mp_listing_value')) as $file => $names) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/' . $file . '.php'));
 
@@ -85,7 +124,44 @@ $rows = pg_product_several_rows(array(7, 8));
 $pack = pg_pack_product_facts(array(7, 8));
 $facts = pg_ai_write_facts('product', 7);
 
+$sent = array();
+
+foreach ($input['sent'] as $name => $list) {
+	$list = array_map(function ($pair) {
+		return array('attribute_id' => $pair[0], 'option_id' => $pair[1]);
+	}, $list);
+
+	try {
+		$api = api_products_create_attributes(array('attributes' => $list));
+	} catch (UnexpectedValueException $refused) {
+		$api = $refused->getMessage();
+	}
+
+	$value = ws_pr_options_value($list, 20);
+	$sent[$name] = array(
+		'api'       => is_array($api) ? array_map('array_values', $api) : $api,
+		'workspace' => ($value === null) ? null : array_map('array_values', $value),
+		'refused'   => ws_pr_check(array('id' => 1), 'update', array('id' => 3), array('options' => $list)),
+		'shown'     => ws_pr_show(array('options'), $list),
+	);
+}
+
+// The list as it was read, written back.
+$read = db_items('SELECT attribute_id, option_id FROM products_attributes_xref WHERE product_id = 7 AND option_id != 94 ORDER BY sort_order');
+
+if (!empty($input['mark_gone'])) {
+	$pg_shop->exec('UPDATE product_attributes SET several = 0');
+}
+
+$pg_steps = array();
+pg_product_options_locked($read, function ($held) {
+	pg_product_options_write(7, $held);
+});
+
 echo json_encode(array(
+	'sent'    => $sent,
+	'steps'   => implode(' ', $pg_steps),
+	'written' => array_map('current', db_items('SELECT option_id FROM products_attributes_xref WHERE product_id = 7 ORDER BY sort_order')),
 	'feed'    => array_map('pg_product_option_values', $rows),
 	'pack'    => array(7 => $pack[7]['options'], 8 => $pack[8]['options']),
 	'facts'   => $facts['attributes'],

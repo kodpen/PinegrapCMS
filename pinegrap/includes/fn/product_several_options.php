@@ -214,6 +214,68 @@ function pg_product_options_screen_write($product_id, $plain, $post)
 }
 
 /* ------------------------------------------------------------------ *
+ * A whole list sent by the API or a change of the Workspace
+ * ------------------------------------------------------------------ */
+
+/** The most options one list may name: a part can fit hundreds of models. */
+define('PG_PRODUCT_OPTIONS_MOST', 1000);
+
+/**
+ * The options of a list as a product can hold them: a second option only of
+ * a marked attribute, whose option named again is one. Pure when the marked
+ * attributes are given.
+ *
+ * @param array      $pairs  each attribute_id, option_id
+ * @param int[]|null $marked null for the site's
+ * @return array pairs, and twice: the plain attributes named again (their
+ *               first option is the one in pairs)
+ */
+function pg_product_options_held($pairs, $marked = null)
+{
+    $marked = ($marked === null) ? pg_product_attribute_several_ids() : $marked;
+    $held = array();
+    $twice = array();
+    $seen = array();
+
+    foreach ($pairs as $pair) {
+        $attribute_id = (int) $pair['attribute_id'];
+        $option_id = (int) $pair['option_id'];
+
+        if (!isset($seen[$attribute_id]) || (in_array($attribute_id, $marked, true) && !isset($seen[$attribute_id][$option_id]))) {
+            $held[] = array('attribute_id' => $attribute_id, 'option_id' => $option_id);
+        } elseif (!in_array($attribute_id, $marked, true)) {
+            $twice[$attribute_id] = $attribute_id;
+        }
+
+        $seen[$attribute_id][$option_id] = true;
+    }
+
+    return array('pairs' => $held, 'twice' => array_values($twice));
+}
+
+/**
+ * Runs a write of a product's options under the lock a change of a mark
+ * takes, with the marks read again: an attribute that lost its mark since the
+ * list was checked keeps the first option named.
+ *
+ * @param array    $pairs
+ * @param callable $write takes the pairs to write
+ * @return mixed what $write returns
+ */
+function pg_product_options_locked($pairs, $write)
+{
+    $locked = $pairs && pg_product_attribute_several_ready() && pg_product_attribute_several_lock();
+
+    try {
+        return $write(pg_product_options_held($pairs, pg_product_attribute_several_ids(true))['pairs']);
+    } finally {
+        if ($locked) {
+            pg_product_attribute_several_unlock();
+        }
+    }
+}
+
+/* ------------------------------------------------------------------ *
  * What a visitor reads
  * ------------------------------------------------------------------ */
 
