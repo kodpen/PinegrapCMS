@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
 
 // The mark: no page, the submission's item type, a submission id.
@@ -560,4 +561,153 @@ function test_form_reply_request_answered_meanwhile()
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
 	$asks = strpos($screen, 'pg_form_reply_request_newer(');
 	pg_assert_true(($asks !== false) && ($asks < strpos($screen, 'pg_form_reply_send($id')), 'the screen asks before it mails');
+}
+
+// "Answered" over the two places a submission is answered from, run on real
+// rows: what each case's last word is, and what the condition says.
+function test_form_reply_answered_in_either_place()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	$db = new PDO('sqlite::memory:');
+	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$db->exec('CREATE TABLE forms (id INTEGER, user_id INTEGER)');
+	$db->exec('CREATE TABLE comments (id INTEGER PRIMARY KEY, item_type TEXT, item_id INTEGER, published TEXT, created_user_id INTEGER, created_timestamp INTEGER)');
+	$db->exec('CREATE TABLE ws_mail_conversations (id INTEGER, source TEXT, source_id INTEGER, customer_email TEXT, last_in_at INTEGER, last_out_at INTEGER)');
+	$db->exec('CREATE TABLE ws_mail_items (conversation_id INTEGER, direction TEXT, user_id INTEGER, send_state TEXT, to_list TEXT, cc_list TEXT, sent_at INTEGER, created_at INTEGER)');
+
+	// name => the request's (last_in_at, last_out_at) or null, comments
+	// (user, time), outgoing items (user, state, sent_at, created_at), answered.
+	$cases = array(
+		'nobody wrote'                                => array(array(100, 0), array(), array(), 0),
+		'answered from the request'                   => array(array(100, 200), array(), array(array(5, 'sent', 200, 200)), 1),
+		'the customer mailed after it'                => array(array(300, 200), array(), array(array(5, 'sent', 200, 200)), 0),
+		'replied from the card'                       => array(array(100, 0), array(array(5, 200)), array(), 1),
+		'the customer mailed after the reply'         => array(array(300, 0), array(array(5, 200)), array(), 0),
+		'a visitor wrote on the site after an answer' => array(array(100, 200), array(array(0, 300)), array(), 0),
+		'the request answered after the visitor'      => array(array(100, 400), array(array(0, 300)), array(), 1),
+		'an answer of the same second'                => array(array(200, 200), array(), array(), 1),
+		'an answer waiting for its time'              => array(array(100, 200), array(), array(array(5, 'later', 0, 200)), 0),
+		'an answer in the queue'                      => array(array(100, 200), array(), array(array(5, 'queued', 0, 200)), 0),
+		'one left, a later one waits'                 => array(array(100, 300), array(), array(array(5, 'sent', 200, 200), array(5, 'later', 0, 300)), 1),
+		'an automatic answer, another waits'          => array(array(100, 300), array(), array(array(0, 'sent', 150, 150), array(5, 'later', 0, 300)), 0),
+		'no request, no word'                         => array(null, array(), array(), 0),
+		'no request, a reply'                         => array(null, array(array(5, 200)), array(), 1),
+		'no request, the visitor last'                => array(null, array(array(5, 200), array(0, 300)), array(), 0),
+	);
+	$id = 0;
+
+	foreach ($cases as $case) {
+		$id++;
+		$db->exec("INSERT INTO forms VALUES ($id, 0)");
+
+		foreach ($case[1] as $comment) {
+			$db->exec("INSERT INTO comments (item_type, item_id, published, created_user_id, created_timestamp) VALUES ('submitted_form', $id, '1', $comment[0], $comment[1])");
+		}
+
+		if ($case[0] !== null) {
+			$db->exec("INSERT INTO ws_mail_conversations VALUES ($id + 1000, 'form', $id, 'a@example.com', {$case[0][0]}, {$case[0][1]})");
+		}
+
+		foreach ($case[2] as $item) {
+			$db->exec("INSERT INTO ws_mail_items VALUES ($id + 1000, 'out', $item[0], '$item[1]', 'a@example.com', '', $item[2], $item[3])");
+		}
+	}
+
+	// SQLite spells two of the functions otherwise.
+	$run = function ($sql) use ($db) {
+		return $db->query(preg_replace(array('/\bGREATEST\(/', '/\bIF\(/'), array('MAX(', 'IIF('), $sql))->fetchAll(PDO::FETCH_COLUMN);
+	};
+	$said = $run('SELECT ' . pg_form_answered_sql('forms', true) . ' FROM forms ORDER BY id');
+	$waiting = $run('SELECT id FROM forms WHERE NOT ' . pg_form_answered_sql('forms', true));
+
+	foreach (array_keys($cases) as $i => $name) {
+		pg_assert_same($cases[$name][3], (int) $said[$i], $name);
+		pg_assert_same($cases[$name][3] === 0, in_array($i + 1, array_map('intval', $waiting), true), $name . ', the filter');
+	}
+}
+
+// A site without the Workspace's mail tables is asked for its comments alone.
+function test_form_reply_answered_without_requests()
+{
+	pg_assert_false(strpos(pg_form_answered_sql('forms', false), 'ws_mail') !== false, 'no table that may be missing');
+	pg_assert_same(pg_form_answered_sql('forms', false), pg_form_answered_sql(), 'no schema known, no request');
+	pg_assert_contains('request_word.source_id = f.id', pg_form_answered_sql('f', true), 'the forms alias');
+}
+
+// The mailbox the customer's answer comes to: only one that is still read.
+function test_form_reply_request_address()
+{
+	pg_assert_same('help@example.com', pg_form_reply_request_address(array('enabled' => '1', 'address' => ' help@example.com ')), 'read');
+	pg_assert_same('', pg_form_reply_request_address(array('enabled' => '0', 'address' => 'help@example.com')), 'switched off');
+	pg_assert_same('', pg_form_reply_request_address(array('enabled' => '1', 'address' => '+441632960000')), 'no e-mail address');
+	pg_assert_same('', pg_form_reply_request_address(null), 'removed');
+}
+
+// A reply from the card stands in the request too; the person who wrote it
+// is not held back by it, an answer from the request holds them.
+function test_form_reply_own_copy_holds_nobody()
+{
+	$request = array('id' => 4, 'status' => 'waiting', 'last_out_at' => 300, 'answered_at' => 100, 'url' => '');
+	pg_assert_false(pg_form_reply_request_newer($request, '100'), 'only the copy is newer');
+	pg_assert_true(pg_form_reply_request_newer(array('answered_at' => 400) + $request, '100'), 'answered from the request');
+	pg_assert_contains('name="request_seen" value="100"', form_reply_test_card(array('request' => $request))['form'], 'the card posts the same time');
+}
+
+// One e-mail: the reply is mailed once, threaded into the request, and the
+// request gets the row, the line and the state without sending anything.
+function test_form_reply_send_writes_the_request()
+{
+	$send = pg_test_function_source('pg_form_reply_send');
+	pg_assert_same(1, substr_count($send, 'email(array('), 'one e-mail');
+	pg_assert_true(strpos($send, 'pg_form_reply_request_write(') > strpos($send, 'pg_form_reply_write('), 'the request after the mail and the reply');
+
+	$result = pg_test_php_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+define('EMAIL_ADDRESS', 'shop@example.co.uk');
+$GLOBALS['sql'] = array(); $GLOBALS['lines'] = array(); $GLOBALS['card'] = array('id' => 9, 'channel_id' => 3, 'deleted_at' => 0); $GLOBALS['archived'] = 0;
+class db { public static $con; }
+function db($sql) { $GLOBALS['sql'][] = $sql; return true; }
+function db_q($sql, $values) { $GLOBALS['sql'][] = $sql . ' ' . json_encode($values); return true; }
+function mysqli_insert_id_stub() { return 77; }
+function ws_mail_hash($id, $other) { return 'h'; }
+function ws_person_name($id) { return 'Ann'; }
+function ws_channel($id) { return array('id' => 3, 'archived_at' => $GLOBALS['archived']); }
+function ws_message($id) { return $GLOBALS['card']; }
+function ws_mail_message_body($text) { return $text; }
+function ws_mail_message_write($channel, $parent, $item, $body, $file, $name, $now) { $GLOBALS['lines'][] = array($channel, $parent, $item, $body); return 5; }
+function ws_mail_notice_answered($conversation) {}
+function ws_message_touch($id) {}
+$source = file_get_contents($pg_dir . '/includes/fn/form_reply.php');
+eval('?>' . str_replace('mysqli_insert_id(db::$con)', 'mysqli_insert_id_stub()', $source));
+$request = array('conversation' => array('id' => 4, 'box_id' => 2, 'channel_id' => 3, 'message_id' => 9), 'box' => null, 'reply_to' => '');
+$thread = array('message_id' => 'pg.f1.a@example.co.uk', 'answered' => null, 'headers' => array());
+$out = array('id' => pg_form_reply_request_write($request, $thread, 5, 'a@example.com', 'Re: Contact [#T4]', 'Hello'));
+$out['sql'] = implode("\n", $GLOBALS['sql']);
+$out['lines'] = $GLOBALS['lines'];
+$GLOBALS['lines'] = array(); $GLOBALS['card']['deleted_at'] = 1;
+pg_form_reply_request_write($request, $thread, 5, 'a@example.com', 'Re', 'Hello');
+$GLOBALS['card']['deleted_at'] = 0; $GLOBALS['archived'] = 1;
+pg_form_reply_request_write($request, $thread, 5, 'a@example.com', 'Re', 'Hello');
+$out['hidden'] = $GLOBALS['lines'];
+$GLOBALS['archived'] = 0; $GLOBALS['card']['channel_id'] = 8;
+pg_form_reply_request_write($request, $thread, 5, 'a@example.com', 'Re', 'Moved');
+$out['moved'] = $GLOBALS['lines'];
+echo json_encode($out);
+PHP
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(77, $result['id'] ?? ($result['error'] ?? ''), 'the item');
+	pg_assert_same(array(array(3, 9, 77, 'Hello')), $result['lines'], 'the typed text under the card');
+	pg_assert_contains("status = 'waiting', closed_at = 0", $result['sql'], 'waits for the customer, a closed one too');
+	pg_assert_contains('first_reply_at = IF(first_reply_at = 0', $result['sql'], 'the first answer once');
+	pg_assert_contains('"Ann"', $result['sql'], 'who wrote it');
+	pg_assert_same(array(), $result['hidden'], 'no line under a deleted card or in an archived channel');
+	pg_assert_same(array(array(3, 0, 77, 'Moved')), $result['moved'], 'a request moved away from its card: the line stands in its channel now');
 }
