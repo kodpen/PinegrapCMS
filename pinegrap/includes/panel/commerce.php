@@ -337,7 +337,8 @@ function pg_panel_delete_order($request, $action)
  * asks as its quantities change: the taxes of lines given back in part are
  * taken per group of the return, so the whole is not the sum of the lines
  * priced one by one. With them what the lines take back from the buyer
- * (pg_order_refund_back_texts()). Read only; open to whoever the dialog is shown to.
+ * (pg_order_refund_back_texts()); with recordable, for a box that also records a
+ * refund that went out, a used gift card is told beside them. Read only; open to whoever the dialog is shown to.
  */
 function pg_panel_erp_refund_preview($request, $action)
 {
@@ -375,13 +376,13 @@ function pg_panel_erp_refund_preview($request, $action)
 
     // What the chosen lines take back from the buyer besides the money.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_rights.php');
-    $back = pg_order_refund_back_texts((int) $request['order_id'], $source, (array) $refund['quantities']);
+    $back = pg_order_refund_back_texts((int) $request['order_id'], $source, (array) $refund['quantities'], !empty($request['recordable']));
 
-    if ($back['refusal'] !== '') {
+    if (($back['refusal'] !== '') && empty($request['recordable'])) {
         respond(array('status' => 'error', 'message' => $back['refusal']));
     }
 
-    respond(array('status' => 'success', 'data' => array('amount' => $refund['amount'], 'lines' => $refund['lines'], 'back' => $back['texts'])));
+    respond(array('status' => 'success', 'data' => array('amount' => $refund['amount'], 'lines' => $refund['lines'], 'back' => $back['texts'], 'refusal' => $back['refusal'])));
 }
 
 function pg_panel_get_cross_sell_items($request, $action)
