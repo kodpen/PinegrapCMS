@@ -10061,17 +10061,15 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // Unicode glyph by the time it hits h(). ENT_QUOTES | ENT_HTML5 covers
     // numeric (&#8378;), hex (&#x20BA;), and named (&#nbsp;) entities.
     $currency_symbol = html_entity_decode((string)$currency_symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-    // An order kept in another currency than the base, a market's order, and
-    // any order a visitor in a market reads print as charged
-    // (pg_order_money()); any other in the visitor's currency.
+    // A placed order is a record: its amounts print in the currency the order
+    // is kept in, as on its printed summary, whatever currency the visitor
+    // picked. The widget's own symbol stands for the base currency's.
     $order_charged = pg_order_kept_in($order['id']);
-    $order_own_currency = pg_order_prints_as_kept($order_charged, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', pg_market_pricing());
-    $fmt_money = function ($cents) use ($currency_symbol, $order_charged, $order_own_currency) {
-        if ($order_own_currency) {
-            return pg_order_money($order_charged, (int)$cents);
-        }
-        // Shown in the visitor's currency like the legacy order screens.
-        return pg_visitor_money((int)$cents / 100, $currency_symbol);
+    $order_symbol = (!empty($cfg['currency_symbol']) && is_string($cfg['currency_symbol']))
+        ? $currency_symbol
+        : html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '', ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $fmt_money = function ($cents) use ($order_charged, $order_symbol) {
+        return pg_order_money($order_charged, (int)$cents, $order_symbol);
     };
 
     // 'YYYY-MM-DD' → display string, honouring cfg.date_format (including the
@@ -10205,6 +10203,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                     . ($_ov_prod_want ? pg_sw_entity_select('product', 'p') : '');
     $_ov_entity_ctx = array(
         'currency_symbol' => $currency_symbol,
+        'order_symbol'    => $order_symbol,
         'format_stamp'    => function ($ts) use ($fmt_gc_date) { return $fmt_gc_date(date('Y-m-d', $ts)); },
     );
     $_ov_line_preorder = pg_order_item_preorder_ready();
@@ -10554,7 +10553,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 WHERE order_id = '" . (int)$order['id'] . "' ORDER BY id"),
             $_ov_refunded_at ? (array)db_item("SELECT refund_status, refunded_at FROM orders WHERE id = '" . (int)$order['id'] . "'") : array(),
             function ($ts) use ($_fmt_ts) { return $_fmt_ts($ts, true); },
-            function ($minor) use ($order_charged) { return pg_order_money($order_charged, $minor); }
+            $fmt_money
         ));
     }
     // Drawn by the order.steps list of the timeline part (widgets_parts.php):
@@ -10938,11 +10937,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         '__order_no'         => h((string)$order['order_number']),
         '__order_date'       => h($order_date),
         '__order_status'     => h((string)$order['status']),
-        '__order_total'      => pg_order_total_with_charged(
-            $fmt_money((int)$order['total']),
-            pg_order_money($order_charged, (int)$order['total']),
-            !$order_own_currency && pg_order_display_converts()
-        ),
+        '__order_total'      => h($fmt_money((int)$order['total'])),
         '__shipping_address' => h($shipping_address),
         '__not_found_message'        => '',
 
@@ -10955,11 +10950,11 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         '__order_status_stage' => $status_stage,
 
         // ── Totals breakdown (raw + formatted) ────────────────────────
-        '__order_subtotal'   => $fmt_money((int)$order['subtotal']),
-        '__order_discount'   => $fmt_money((int)$order['discount']),
-        '__order_tax'        => pg_order_tax_words(pg_order_include_tax($order['id']), (int)$order['tax'], $fmt_money((int)$order['tax'])),
-        '__order_shipping'   => $fmt_money((int)$order['shipping']),
-        '__order_surcharge'  => $fmt_money((int)$order['surcharge']),
+        '__order_subtotal'   => h($fmt_money((int)$order['subtotal'])),
+        '__order_discount'   => h($fmt_money((int)$order['discount'])),
+        '__order_tax'        => h(pg_order_tax_words(pg_order_include_tax($order['id']), (int)$order['tax'], $fmt_money((int)$order['tax']))),
+        '__order_shipping'   => h($fmt_money((int)$order['shipping'])),
+        '__order_surcharge'  => h($fmt_money((int)$order['surcharge'])),
 
         // ── Counts ────────────────────────────────────────────────────
         '__order_item_count' => (string)$item_count,
@@ -11003,12 +10998,12 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         '__tracking_codes'        => $tracking_codes_html,
         // Installment info (Iyzipay 3DS only; PayPal/Offline always = 1).
         '__installment_count'     => (string)(int)$order['payment_installment'],
-        '__installment_charges'   => $fmt_money((int)$order['installment_charges']),
+        '__installment_charges'   => h($fmt_money((int)$order['installment_charges'])),
         // Per-month amount when paying in installments: total ÷ count (the
         // order total already carries the installment charge).
         // Renders empty for single-payment orders (avoids dividing by 1 noise).
         '__installment_per_month' => ((int)$order['payment_installment'] > 1
-            ? $fmt_money((int)round((int)$order['total'] / (int)$order['payment_installment']))
+            ? h($fmt_money((int)round((int)$order['total'] / (int)$order['payment_installment'])))
             : ''),
         // Notes/member_id resolved separately (legacy schema may lack them).
         '__order_notes'           => pg_order_note_html($order_notes),
@@ -11086,8 +11081,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // other dates read.
     if (pg_sw_entity_wanted('order', pg_sw_cond_tree_json($tree_decoded))) {
         $static_values += array_map('h', pg_sw_entity_values('order', pg_sw_entity_order_read((int)$order['id']), array(
-            'currency_symbol' => $currency_symbol,
-            'format_stamp'    => function ($ts) use ($_fmt_ts) { return $_fmt_ts($ts, false); },
+            'order_symbol' => $order_symbol,
+            'format_stamp' => function ($ts) use ($_fmt_ts) { return $_fmt_ts($ts, false); },
         )));
     }
     // The first recipient's allow-listed values (pg_sw_entity_fields(

@@ -79,6 +79,11 @@ const StyleDesigner = (function () {
         return (typeof software_money_format !== 'undefined' && software_money_format && software_money_format.symbol)
             ? software_money_format.symbol : '$';
     }
+    // The shop's own currency's symbol: what a placed order is kept in.
+    function _sdBaseCurrencySymbol() {
+        var f = (typeof software_money_format !== 'undefined') ? software_money_format : null;
+        return (f && f.base && f.base.symbol) ? f.base.symbol : _sdCurrencySymbol();
+    }
     // As pg_money_placed() writes it. symbol: another one than the visitor's.
     function _sdMoney(amount, symbol) {
         var f = (typeof software_money_format !== 'undefined' && software_money_format)
@@ -17863,7 +17868,7 @@ const StyleDesigner = (function () {
             if (cfg.regionType === 'data_view') return _sdDataViewCopyRows(node, cfg);
             if (_SD_GHOST_TYPES[kind] || _SD_GHOST_TYPES[cfg.regionType] || kind === 'comments' || kind === 'comments_recent' || _sdLoopIsSingle(cfg)) return [];
             // The order family's item loop: the sample order's second line.
-            if (_SD_ORDER_SAMPLE_REGIONS[cfg.regionType]) return [_sdOrderSampleLineTwo()];
+            if (_SD_ORDER_SAMPLE_REGIONS[cfg.regionType]) return [_sdOrderSampleLineTwo(cfg.regionType)];
             return _SD_REGION_LOOP_ROWS[kind] ? _SD_REGION_LOOP_ROWS[kind]() : [{}, {}];
         }
         var src = SW_LIST_SOURCES[node.props.source];
@@ -17871,7 +17876,7 @@ const StyleDesigner = (function () {
         var name = node.props.source;
         // A chart's legend: the series read after the card's, else samples.
         var series = (name === 'data.series') ? _sdDataViewSeriesRows(node) : null;
-        var rows = series ? series.slice(1) : _SD_ORDER_LINE_LISTS[name] ? [_sdOrderSampleLineTwo()]
+        var rows = series ? series.slice(1) : _SD_ORDER_LINE_LISTS[name] ? [_sdOrderSampleLineTwo((_sysWidgetRenderCfg || {}).regionType)]
             : (_SD_ONE_ROW_LISTS[name] ? [] : (SD_LIST_SAMPLE_ROWS[name] || [{}, {}]));
         var limit = parseInt(node.props.limit, 10);
         return (limit > 0) ? rows.slice(0, limit - 1) : rows;
@@ -22067,7 +22072,13 @@ const StyleDesigner = (function () {
                  subtotal: 1050, discount: 105, shipping: 49.9, tax: 189, total: 1183.9,
                  gift: 75, due: 1108.9 };
     }
-    var _sdOrderSampleMap = null;
+    var _sdOrderSampleMaps = {};
+    // Money as the region's page prints it: a placed order in the currency it
+    // is kept in (the base), whatever currency was picked on the site.
+    function _sdOrderSampleMoney(region) {
+        var symbol = (region === 'order_view') ? _sdBaseCurrencySymbol() : '';
+        return function (amount) { return _sdMoney(amount, symbol); };
+    }
 
     // The two addresses, as lines: [first, last, company, line 1, line 2,
     // city, state, zip, country, phone].
@@ -22090,22 +22101,23 @@ const StyleDesigner = (function () {
     }
 
     // The second line of the sample order: the sample row of the item loop.
-    function _sdOrderSampleLineTwo() {
-        var m = _sdOrderAmounts();
+    function _sdOrderSampleLineTwo(region) {
+        var m = _sdOrderAmounts(), money = _sdOrderSampleMoney(region);
         return {
             __item_id: '2', __item_name: 'PRD-1002', __item_number: 'PRD-1002',
             __item_short_description: _sdT('Ceramic Mug'), __item_image_alt: _sdT('Ceramic Mug'),
             __item_qty: '1', __item_quantity: '1', __item_shipped_qty: '1',
-            __item_price: _sdMoney(m.price2), __item_total: _sdMoney(m.total2),
+            __item_price: money(m.price2), __item_total: money(m.total2),
             __item_original_price: '', __item_original_total: '',
-            __item_vat: _sdMoney(25), __item_has_form_data: '', __item_has_gift_card: ''
+            __item_vat: money(25), __item_has_form_data: '', __item_has_gift_card: ''
         };
     }
 
     // Token → sample value of the sample order (built once).
-    function _sdOrderSample() {
-        if (_sdOrderSampleMap) return _sdOrderSampleMap;
-        var m = _sdOrderAmounts();
+    function _sdOrderSample(region) {
+        var kept = (region === 'order_view') ? 'kept' : 'shown';
+        if (_sdOrderSampleMaps[kept]) return _sdOrderSampleMaps[kept];
+        var m = _sdOrderAmounts(), money = _sdOrderSampleMoney(region);
         var bill = _sdOrderAddress('billing'), ship = _sdOrderAddress('shipping');
         var day = _sdDateSample(false), stamp = _sdDateSample(true);
         var out = {
@@ -22115,7 +22127,7 @@ const StyleDesigner = (function () {
             __order_status: _sdT('Shipped'), __order_status_text: _sdT('Shipped'), __order_status_stage: 'shipped',
             __order_item_count: '2', __order_unit_count: '3', __member_id: 'M-1042',
             __special_offer_code: 'WELCOME10', __reference_code: 'ABC123XYZ',
-            __installment_count: '3', __installment_charges: _sdMoney(0), __installment_per_month: _sdMoney(394.63),
+            __installment_count: '3', __installment_charges: money(0), __installment_per_month: money(394.63),
             __tracking_codes: 'TRK-000123',
             __withdrawal_text: _sdT('Last day of the right of withdrawal: {var:1}', day),
             __access_waiting_text: _sdT('What you bought is not open yet. The shop has been told; write to them with your order number if it takes long.'),
@@ -22125,19 +22137,19 @@ const StyleDesigner = (function () {
             __item_booking: '',
             __order_po_number: 'PO-7781', __order_custom_field_1_label: _sdT('Tax office'), __order_custom_field_1: _sdT('Springfield'),
             __order_custom_field_2_label: _sdT('Tax number'), __order_custom_field_2: '1234567890',
-            __order_gift_card_discount: _sdMoney(0), __order_currency: 'TRY', __order_paid_date: stamp,
+            __order_gift_card_discount: money(0), __order_currency: 'TRY', __order_paid_date: stamp,
             __order_cancelled_date: stamp, __order_cancellation_reason: _sdT('Ordered by mistake'),
-            __order_refund_status: _sdT('Not refunded'), __order_refunded_amount: _sdMoney(0), __order_refunded_date: stamp,
+            __order_refund_status: _sdT('Not refunded'), __order_refunded_amount: money(0), __order_refunded_date: stamp,
             __order_is_tax_exempt: '',
             __order_vat_note: _sdT('Reverse charge: VAT id {var:1} confirmed by VIES.').replace('{var:1}', 'DE123456789'),
             // The totals.
-            __order_subtotal: _sdMoney(m.subtotal), __order_discount: _sdMoney(m.discount), __order_tax: _sdMoney(m.tax),
-            __order_shipping: _sdMoney(m.shipping), __order_surcharge: _sdMoney(0), __order_total: _sdMoney(m.total),
-            __cart_subtotal: _sdMoney(m.subtotal), __cart_discount: _sdMoney(m.discount), __cart_tax: _sdMoney(m.tax),
-            __cart_shipping: _sdMoney(m.shipping), __cart_gift_card_discount: _sdMoney(m.gift), __cart_surcharge: _sdMoney(0),
-            __cart_total: _sdMoney(m.due), __cart_total_with_surcharge: _sdMoney(m.due), __cart_total_charged: _sdMoney(m.due),
-            __cart_total_with_surcharge_charged: _sdMoney(m.due),
-            __cart_today_total: _sdMoney(m.due), __cart_recurring_total: _sdMoney(0),
+            __order_subtotal: money(m.subtotal), __order_discount: money(m.discount), __order_tax: money(m.tax),
+            __order_shipping: money(m.shipping), __order_surcharge: money(0), __order_total: money(m.total),
+            __cart_subtotal: money(m.subtotal), __cart_discount: money(m.discount), __cart_tax: money(m.tax),
+            __cart_shipping: money(m.shipping), __cart_gift_card_discount: money(m.gift), __cart_surcharge: money(0),
+            __cart_total: money(m.due), __cart_total_with_surcharge: money(m.due), __cart_total_charged: money(m.due),
+            __cart_total_with_surcharge_charged: money(m.due),
+            __cart_today_total: money(m.due), __cart_recurring_total: money(0),
             __cart_subtotal_cents: String(Math.round(m.subtotal * 100)), __cart_total_cents: String(Math.round(m.due * 100)),
             __cart_total_with_surcharge_cents: String(Math.round(m.due * 100)),
             __cart_count: '3', __cart_count_label: _sdT('3 items'), __surcharge_percentage: '0%',
@@ -22183,15 +22195,15 @@ const StyleDesigner = (function () {
             __custom_form_title: _sdT('Delivery Details'), __arrival_date_id: '1', __arrival_date_name: _sdT('Standard delivery'),
             __arrival_date_description: _sdT('Arrives in 2-4 working days.'), __requested_arrival_date: day,
             __shipping_method: _sdT('Standard Shipping'), __shipping_method_name: _sdT('Standard Shipping'),
-            __shipping_method_description: _sdT('Arrives in 2-4 working days.'), __shipping_method_cost: _sdMoney(m.shipping),
+            __shipping_method_description: _sdT('Arrives in 2-4 working days.'), __shipping_method_cost: money(m.shipping),
             __no_shipping_methods_message: _sdT('No shipping method serves this address.'),
             // Line one (the card of the item loop).
             __item_id: '1', __item_name: 'PRD-1001', __item_number: 'PRD-1001',
             __item_short_description: _sdT('Linen Shirt'), __item_image_alt: _sdT('Linen Shirt'),
             __item_qty: '2', __item_quantity: '2', __item_shipped_qty: '2',
-            __item_price: _sdMoney(m.price1), __item_total: _sdMoney(m.total1),
-            __item_original_price: _sdMoney(m.was1), __item_original_total: _sdMoney(m.wasTotal1),
-            __item_vat: _sdMoney(150), __item_ship_to: _sdOrderAddressLine(ship),
+            __item_price: money(m.price1), __item_total: money(m.total1),
+            __item_original_price: money(m.was1), __item_original_total: money(m.wasTotal1),
+            __item_vat: money(150), __item_ship_to: _sdOrderAddressLine(ship),
             __item_has_form_data: '1', __item_has_gift_card: '',
             __item_out_of_stock: '', __item_is_donation: '', __item_added_by_offer: '', __item_discounted_by_offer: '',
             __item_starts_recipient: '', __item_ship_to_name: ship[0] + ' ' + ship[1], __item_is_recurring: '', __item_starts_recurring: '',
@@ -22213,7 +22225,7 @@ const StyleDesigner = (function () {
             __option_label: _sdT('Navy'), __option_value: 'navy', __option_id: 'thread-navy', __option_name: 'thread',
             __option_type: 'radio', __option_checked: '1', __option_required: '',
             // A gift card of a line (order.item_gift_cards, cart.item_gift_cards).
-            __gift_card_number: '1', __gift_card_count: '1', __gift_card_amount: _sdMoney(100),
+            __gift_card_number: '1', __gift_card_count: '1', __gift_card_amount: money(100),
             __gift_card_email: _sdT('recipient@example.com'), __gift_card_from_name: bill[0] + ' ' + bill[1],
             __gift_card_message_html: _sdT('Happy birthday!'), __gift_card_message: _sdT('Happy birthday!'),
             __gift_card_delivery: day, __gift_card_delivery_date: day, __gift_card_field: 'recipient_email_address',
@@ -22236,7 +22248,7 @@ const StyleDesigner = (function () {
             __return_item_qty_label: _sdT('How many to return: {var:1}', _sdT('Linen Shirt')), __return_item_qty: '0', __return_item_qty_invalid: '', __return_item_pieces_html: '',
             __return_delivery_note: ''
         };
-        _sdOrderSampleMap = out;
+        _sdOrderSampleMaps[kept] = out;
         return out;
     }
 
@@ -22536,7 +22548,7 @@ const StyleDesigner = (function () {
     function _sdSampleRecord(node) {
         var cfg = node ? _sdSystemWidgetCfgOf(node) : null;
         if (!cfg) return null;
-        if (_SD_ORDER_SAMPLE_REGIONS[cfg.regionType]) return _sdOrderSample();
+        if (_SD_ORDER_SAMPLE_REGIONS[cfg.regionType]) return _sdOrderSample(cfg.regionType);
         if (_SD_PRODUCT_SAMPLE_REGIONS[cfg.regionType]) return _sdProductSample();
         if (_SD_ACCOUNT_SAMPLE_REGIONS[cfg.regionType]) return _sdAccountSample();
         return _sdRegionSample(_swKindOf(cfg)) || _sdRegionSample(cfg.regionType);
@@ -48969,7 +48981,7 @@ const StyleDesigner = (function () {
                         '</select>'
                     ) +
                     row(_sdT('Currency symbol'),
-                        '<input type="text" class="form-control form-control-sm" id="sd-sw-ov-currency" data-sw-id="' + sid + '" value="' + esc(_ovCurrencySymbol) + '" maxlength="10" placeholder="' + esc(_sdT('{var:1} (from the site setting)', [_sdCurrencySymbol()])) + '">'
+                        '<input type="text" class="form-control form-control-sm" id="sd-sw-ov-currency" data-sw-id="' + sid + '" value="' + esc(_ovCurrencySymbol) + '" maxlength="10" placeholder="' + esc(_sdT('{var:1} (from the site setting)', [_sdBaseCurrencySymbol()])) + '">'
                     ) +
                     row(_sdT('Order not found message'),
                         '<input type="text" class="form-control form-control-sm" id="sd-sw-ov-not-found" data-sw-id="' + sid + '" value="' + esc(_ovNotFound) + '" maxlength="255">'
