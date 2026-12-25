@@ -15,7 +15,8 @@
 //
 // A product list repeats what one product holds: its images, its attribute
 // values, the products bought with it, the contents of a bundle, its
-// quantity prices (the detail view only). The catalog detail and listing
+// quantity prices, lines and keywords (the last three in the detail view
+// only). The catalog detail and listing
 // renderers read the rows of the sources their tree lists
 // (pg_sw_list_wanted()) for the products they show and publish them
 // (pg_sw_list_publish('product', …)); the finish pass draws each span from
@@ -100,6 +101,33 @@ function pg_sw_list_product_sources()
                 array('__qty_break_quantity', lang('Smallest quantity')),
                 array('__qty_break_price', lang('Price of one piece')),
                 array('__qty_break_label', lang('Quantity and price')),
+            ),
+        ),
+        // The catalog detail's opened parts (pg_civ_part()); the renderer
+        // files their rows from what it has read, not
+        // pg_sw_list_product_read().
+        'product.lines' => array(
+            'family'       => 'product',
+            'key'          => '__id',
+            'label'        => lang('Product lines'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__product_line_name', lang('Product name (shown in the store)')),
+                array('__product_line_price_html', lang('Price (HTML)')),
+                array('__product_line_stock', lang('Out of stock message')),
+                array('__product_line_preorder', lang('Pre-order note')),
+            ),
+        ),
+        'product.keywords' => array(
+            'family'       => 'product',
+            'key'          => '__id',
+            'label'        => lang('Keywords of the product'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__keyword_text', lang('Keyword')),
+                array('__keyword_url', lang('Address of its search')),
             ),
         ),
     );
