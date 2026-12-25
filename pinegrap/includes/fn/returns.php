@@ -2170,19 +2170,47 @@ function pg_return_panel_badge_class($status)
 }
 
 /**
- * Whether a return marked as refunded gave no money back: its order was put
- * on the customer's account, a refund of 0 was recorded and none was made on
- * the order screen. The return invoice is its credit. Pure.
+ * Whether a return marked as refunded gave no money back: a refund of 0 was
+ * recorded, none was made on the order screen, and the order was put on the
+ * customer's account (the return invoice is its credit) or its payment had
+ * not arrived when the return was closed. Pure.
  *
  * @param array $return order_returns row
- * @param array $order  orders row: erp_on_account, refunded_amount
+ * @param array $order  orders row: erp_on_account, refunded_amount, total,
+ *                      status, payment_method, transaction_id, paid_at
  * @return bool
  */
 function pg_return_without_money($return, $order)
 {
-    return ((string) ($return['status'] ?? '') === 'refunded')
-        && ((string) ($return['refund_method'] ?? '') === 'manual') && ((int) ($return['refund_amount'] ?? 0) === 0)
-        && ((int) ($order['erp_on_account'] ?? 0) === 1) && ((int) ($order['refunded_amount'] ?? 0) === 0);
+    if (((string) ($return['status'] ?? '') !== 'refunded')
+        || ((string) ($return['refund_method'] ?? '') !== 'manual') || ((int) ($return['refund_amount'] ?? 0) !== 0)
+        || ((int) ($order['refunded_amount'] ?? 0) !== 0)
+    ) {
+        return false;
+    }
+
+    return ((int) ($order['erp_on_account'] ?? 0) === 1) || pg_return_closed_before_payment($return, $order);
+}
+
+/**
+ * Whether an order's payment had not arrived when its return was closed. One
+ * paid or cancelled since does not change what the return gave back. Pure.
+ *
+ * @param array $return order_returns row: refunded_at
+ * @param array $order  orders row, as pg_return_without_money()'s
+ * @return bool
+ */
+function pg_return_closed_before_payment($return, $order)
+{
+    if (!isset($order['paid_at'], $order['total'])) {
+        return false;
+    }
+
+    if ((int) $order['paid_at'] > 0) {
+        return ((int) ($return['refunded_at'] ?? 0) > 0) && ((int) $order['paid_at'] > (int) $return['refunded_at']);
+    }
+
+    return pg_return_refund_payment_waiting(array('status' => 'complete') + $order);
 }
 
 /**

@@ -344,7 +344,8 @@ $order = db_item(
     "SELECT id, order_number, status, (total + gift_card_discount) AS order_money, payment_method, order_date, user_id, contact_id,
         billing_first_name, billing_last_name, billing_company, billing_email_address, billing_phone_number"
         . (pg_order_charged_ready() ? ', charged_currency' : '')
-        . (pg_schema_has('orders', 'erp_on_account') ? ', erp_on_account' : '') . ", refunded_amount
+        . (pg_schema_has('orders', 'erp_on_account') ? ', erp_on_account' : '')
+        . (pg_schema_has('orders', 'paid_at') ? ', paid_at' : '') . ", total, type, transaction_id, refunded_amount
     FROM orders
     WHERE id = '" . (int) $return['order_id'] . "'");
 
@@ -870,7 +871,9 @@ if (((int) $return['refunded_at'] > 0) && array_key_exists('refund_method', $ret
         $output_refund = '
                         <div class="mt-5 small">
                             <p class="mb-1">' . h(pg_return_without_money($return, $order ? $order : array())
-                                ? lang('No money was given back: the order stands on the customer\'s account, and the return invoice takes the goods off it.')
+                                ? (((int) ($order['erp_on_account'] ?? 0) === 1)
+                                    ? lang('No money was given back: the order stands on the customer\'s account, and the return invoice takes the goods off it.')
+                                    : lang('No money was given back: the payment of this order had not arrived.'))
                                 : lang('Marked as refunded: the money went back from the order screen.')) . '</p>
                             ' . (($refund_reference !== '') ? '<div class="row">
                                 <span class="col fg-secondary">' . h(lang('Refund reference')) . ':</span>
