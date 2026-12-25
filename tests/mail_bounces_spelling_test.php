@@ -94,16 +94,10 @@ function test_mail_bounce_spelling_contact_conditions()
 {
 	$aliases = array('ali@münchen.de' => 'hard', "o'neil@xn--mnchen-3ya.de" => 'complaint');
 
-	pg_assert_same(
-		"(EXISTS (SELECT 1 FROM mail_bounces WHERE (mail_bounces.address = contacts.email_address) AND (mail_bounces.suppressed = 1))"
-		. " OR (contacts.email_address IN ('ali@münchen.de', 'o\\'neil@xn--mnchen-3ya.de')))",
-		pg_mail_bounce_suppressed_sql('contacts.email_address', $aliases)
-	);
-	pg_assert_same(
-		"COALESCE((SELECT mail_bounces.kind FROM mail_bounces WHERE (mail_bounces.address = contacts.email_address) AND (mail_bounces.suppressed = 1) LIMIT 1),"
-		. " CASE contacts.email_address WHEN 'ali@münchen.de' THEN 'hard' WHEN 'o\\'neil@xn--mnchen-3ya.de' THEN 'complaint' END)",
-		pg_mail_bounce_status_sql('contacts.email_address', $aliases)
-	);
+	$address = pg_mail_bounce_column_sql('contacts.email_address');
+
+	pg_assert_contains(' OR (' . $address . " IN ('ali@münchen.de', 'o\\'neil@xn--mnchen-3ya.de')))", pg_mail_bounce_suppressed_sql('contacts.email_address', $aliases));
+	pg_assert_contains(' WHEN ' . $address . " = 'ali@münchen.de' THEN 'hard' WHEN " . $address . " = 'o\\'neil@xn--mnchen-3ya.de' THEN 'complaint' END)", pg_mail_bounce_status_sql('contacts.email_address', $aliases));
 
 	if (_mail_bounce_spelling_intl()) {
 		pg_assert_same(array('ali@münchen.de' => 'hard'), pg_mail_bounce_alias_rows(array(array('address' => 'ali@xn--mnchen-3ya.de', 'kind' => 'hard'))));
@@ -111,6 +105,7 @@ function test_mail_bounce_spelling_contact_conditions()
 	}
 
 	pg_assert_same(array(), pg_mail_bounce_alias_rows(array(array('address' => 'ann@example.com', 'kind' => 'hard'))));
+	pg_assert_same(array('şen@example.com' => 'hard'), pg_mail_bounce_alias_rows(array(array('address' => 'Şen@example.com', 'kind' => 'hard'))), 'an old row with a capital letter');
 }
 
 // Every reader that looks an address up goes through the spellings.

@@ -274,7 +274,7 @@ function pg_application_reviewer_add(array $program, $user_id, $name, $email, $c
         return 0;
     }
 
-    $id = (int) db_value("SELECT id FROM application_reviewers WHERE program_id = '" . (int) $program['id'] . "' AND user_id = '" . $user_id . "' AND email = '" . e($email) . "'");
+    $id = (int) db_value("SELECT id FROM application_reviewers WHERE program_id = '" . (int) $program['id'] . "' AND user_id = '" . $user_id . "' AND " . pg_email_address_sql('email', $email));
 
     if ($id) {
         pg_audit('reviewer_add', 'application_program', (int) $program['id'], array(), array('reviewer_id' => $id, 'user_id' => $user_id, 'categories' => $categories), $program['name']);

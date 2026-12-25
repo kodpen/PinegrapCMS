@@ -2217,7 +2217,9 @@ function _pg_privacy_export_in($column, array $values)
         return $plain;
     }
 
-    $exact = pg_email_addresses_sql($column, $addresses);
+    // mail_bounces.address compares exactly, and an old row of it may hold a
+    // capital letter that is not Latin.
+    $exact = ($column === '`address`') ? pg_mail_bounce_address_sql($addresses, $column) : pg_email_addresses_sql($column, $addresses);
 
     return $list ? '(' . $plain . ' OR ' . $exact . ')' : $exact;
 }

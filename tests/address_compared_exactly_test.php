@@ -7,7 +7,8 @@
  * pg_email_addresses_sql() for several addresses. Every comparison of an
  * address column written beside it is listed here with its reason, so a new
  * lookup that misses the function fails. Two address columns are put together
- * by pg_email_address_columns_sql() and nowhere beside it. SQLite stands in for
+ * by pg_email_address_columns_sql() and nowhere beside it; the address of
+ * mail_bounces and of application_reviewers is exact in the column itself. SQLite stands in for
  * the database, with a collation that takes an accent for its letter.
  *
  * @author      Erdal Güral (Kodpen)
@@ -57,8 +58,6 @@ function test_address_exact_every_lookup_asks_the_function()
 	$left = array(
 		// The name a new account gets: one that only looks taken is numbered.
 		'includes/fn/core.php'                  => 1,
-		// The row the insert above it wrote or met by its unique key.
-		'includes/fn/application_reviewers.php' => 1,
 		// A list staff read: where the company's old address is still in use.
 		'includes/fn/company_address_left.php'  => 1,
 		// The rows of one request; pg_support_request_item_visible() then
@@ -181,9 +180,13 @@ function address_exact_test_db(array $statements)
 	return $db;
 }
 
-/** The first column of a query's rows; SQLite reads BINARY as a number type. */
+/**
+ * The first column of a query's rows; SQLite reads BINARY as a number type and
+ * has no CONVERT ... USING. Its own BINARY collation is utf8mb4_bin here.
+ */
 function address_exact_test_column(PDO $db, $sql)
 {
+	$sql = preg_replace('/CONVERT\((.*?) USING utf8mb4\) COLLATE utf8mb4_bin/', '($1) COLLATE BINARY', $sql);
 	$result = $db->query(str_replace('AS BINARY)', 'AS BLOB)', $sql));
 	pg_assert_true($result !== false, 'runs: ' . $sql);
 
@@ -247,4 +250,83 @@ function test_address_exact_mailchimp_opt_out_keeps_both()
 	}, address_exact_test_column($db, $query . ' ORDER BY out_contact.id'));
 
 	pg_assert_same(array('rene@x.test', 'jose@x.test', 'josé@x.test'), pg_mailchimp_opt_out_addresses($rows), 'a look-alike\'s opt-in keeps nobody subscribed');
+}
+
+/** The collation a migration step or the baseline gives a column of a table. */
+function address_exact_test_collation($source, $table, $column)
+{
+	$found = preg_match('/CREATE TABLE `?' . $table . '`? \(.*?\n\s*`?' . $column . '`?\s+([^\n]+)\n/s', $source, $match);
+
+	return ($found && preg_match('/COLLATE (\w+)/', $match[1], $name)) ? $name[1] : '';
+}
+
+function test_address_exact_columns_of_two_tables_are_exact()
+{
+	foreach (array('2026.11.0.php' => 'migrations', 'baseline.sql' => 'install') as $file => $folder) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/' . $folder . '/' . $file);
+
+		pg_assert_same('utf8mb4_bin', address_exact_test_collation($source, 'mail_bounces', 'address'), $file);
+		pg_assert_same('utf8mb4_bin', address_exact_test_collation($source, 'application_reviewers', 'email'), $file);
+	}
+}
+
+/** What SQLite's own LOWER() leaves: a capital letter that is not Latin. */
+function address_exact_test_lower(PDO $db)
+{
+	$define = (get_class($db) === 'PDO') ? 'sqliteCreateFunction' : 'createFunction';
+	$db->$define('LOWER', function ($text) {
+		return ($text === null) ? null : mb_strtolower($text, 'UTF-8');
+	}, 1);
+}
+
+function test_address_exact_returned_mail_leaves_the_look_alike_free()
+{
+	$db = address_exact_test_db(array(
+		'CREATE TABLE mail_bounces (address TEXT NOT NULL UNIQUE, kind TEXT, suppressed INT)',
+		'CREATE TABLE contacts (id INTEGER PRIMARY KEY, email_address TEXT COLLATE FOLDED)',
+		"INSERT INTO contacts VALUES (1, 'josé@x.test'), (2, 'jose@x.test'), (3, 'JOSÉ@x.test'), (4, 'şen@x.test'), (5, 'sen@x.test')",
+	));
+	address_exact_test_lower($db);
+	$insert = $db->prepare("INSERT INTO mail_bounces VALUES (?, 'hard', 1)");
+	// The second is a row from before the key was lower-cased.
+	$insert->execute(array(pg_mail_bounce_address('José@x.test')));
+	$insert->execute(array('Şen@x.test'));
+	$blocked = function ($address) use ($db) {
+		return count(address_exact_test_column($db, 'SELECT address FROM mail_bounces WHERE ' . pg_mail_bounce_address_sql(pg_mail_bounce_spellings($address))));
+	};
+
+	pg_assert_same(0, $blocked('jose@x.test'), 'the look-alike is free');
+	pg_assert_same(1, $blocked('josé@x.test'));
+	pg_assert_same(1, $blocked('José@x.test'), 'letter case does not count');
+	pg_assert_same(1, $blocked('JOSÉ@X.TEST'));
+	pg_assert_same(1, $blocked('şen@x.test'), 'an old row with a capital letter');
+	pg_assert_same(0, $blocked('sen@x.test'));
+
+	$aliases = pg_mail_bounce_alias_rows(array(array('address' => 'josé@x.test', 'kind' => 'hard'), array('address' => 'Şen@x.test', 'kind' => 'hard')));
+
+	pg_assert_same(array('1', '3', '4'), address_exact_test_column($db, 'SELECT id FROM contacts WHERE ' . pg_mail_bounce_suppressed_sql('contacts.email_address', $aliases) . ' ORDER BY id'), 'the Suppressed view');
+	pg_assert_same(array('hard', '', 'hard', 'hard', ''), address_exact_test_column($db, 'SELECT ' . pg_mail_bounce_status_sql('contacts.email_address', $aliases) . ' FROM contacts ORDER BY id'), 'the export column');
+	// The erasure and the personal data export read the same rows.
+	pg_assert_same(array('Şen@x.test'), address_exact_test_column($db, 'SELECT address FROM mail_bounces WHERE ' . _pg_privacy_export_in('address', pg_mail_bounce_spellings_of(array('şen@x.test')))));
+}
+
+function test_address_exact_reviewers_leave_the_look_alike_free()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/application_reviewers.php');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/application_reviewers.php');
+	pg_assert_contains("mb_strtolower(mb_substr(pg_email_one_spelling(trim((string) \$email)), 0, 190))", $source, 'the writer folds the address');
+	pg_assert_contains("pg_email_address_sql('email', \$email)", $source, 'the reader asks the function');
+
+	$db = address_exact_test_db(array(
+		"CREATE TABLE application_reviewers (id INTEGER PRIMARY KEY, program_id INT, user_id INT, email TEXT NOT NULL DEFAULT '', UNIQUE (program_id, user_id, email))",
+		"INSERT INTO application_reviewers VALUES (1, 7, 0, 'josé@x.test')", "INSERT INTO application_reviewers VALUES (2, 7, 0, 'jose@x.test')", "INSERT INTO application_reviewers VALUES (3, 7, 5, '')",
+	));
+	$ids = function ($email) use ($db) {
+		return address_exact_test_column($db, 'SELECT id FROM application_reviewers WHERE program_id = 7 AND ' . pg_email_address_sql('email', $email));
+	};
+
+	pg_assert_same(array('2'), $ids('jose@x.test'), 'invited beside the look-alike');
+	pg_assert_same(array('1'), $ids('José@x.test'), 'letter case does not count');
+	pg_assert_same(array('3'), $ids(''), 'a panel user has no address here');
 }

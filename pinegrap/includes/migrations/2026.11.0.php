@@ -369,6 +369,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_order_prices_with_tax();  // 11.0.380
 	upgrade_2026_11_0_returns_choices();        // 11.0.381
 	upgrade_2026_11_0_market_price_history();   // 11.0.382
+	upgrade_2026_11_0_address_columns_exact();  // 11.0.384
 
 }
 
@@ -4957,7 +4958,7 @@ function upgrade_2026_11_0_mail_bounces() {
 
 	install_create_table('mail_bounces', "CREATE TABLE mail_bounces (
 		id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
-		address     VARCHAR(191) NOT NULL DEFAULT '',
+		address     VARCHAR(191) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
 		kind        ENUM('hard','soft','complaint','manual') NOT NULL DEFAULT 'hard',
 		source      VARCHAR(40) NOT NULL DEFAULT '',
 		soft_count  SMALLINT UNSIGNED NOT NULL DEFAULT 0,
@@ -8967,7 +8968,7 @@ function upgrade_2026_11_0_application_review() {
 		program_id    INT UNSIGNED NOT NULL DEFAULT 0,
 		user_id       INT UNSIGNED NOT NULL DEFAULT 0,
 		name          VARCHAR(150) NOT NULL DEFAULT '',
-		email         VARCHAR(190) NOT NULL DEFAULT '',
+		email         VARCHAR(190) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
 		token_hash    CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL DEFAULT NULL,
 		categories    TEXT NULL,
 		revoked_at    INT UNSIGNED NOT NULL DEFAULT 0,
@@ -13220,5 +13221,46 @@ function upgrade_2026_11_0_market_price_history() {
 	install_ran('product_price_history: ' . $started . ' fixed price(s) of the markets recorded as the start of their history');
 
 	install_note(lang('Markets: the price history of the fixed prices starts today. The lowest price of the last days is shown for them once those days have passed.'));
+
+}
+
+// The address columns of returned mail and of application reviewers compare
+// exactly (2026.11.0, 11.0.384; includes/fn/mail_bounces.php,
+// application_reviewers.php).
+//
+// Under the tables' accent-blind collation "josé@" and "jose@" were one
+// address: a bounce of one stopped the mail to the other, and a juror invited
+// under one took the other's row. Letter case is folded in the code. The
+// steps that create the tables have the same columns; this one is for a
+// database that ran them before. idx_address and uniq_program_person are
+// rebuilt by the MODIFY; two rows that differed under the looser collation
+// differ under the exact one, so neither key can refuse a row.
+function upgrade_2026_11_0_address_columns_exact() {
+
+	foreach (array('mail_bounces' => array('address', 191), 'application_reviewers' => array('email', 190)) as $table => $address) {
+
+		list($name, $length) = $address;
+
+		if (!install_table_exists($table)) {
+
+			continue;
+
+		}
+
+		$column = db_item("SHOW FULL COLUMNS FROM " . $table . " WHERE Field = '" . $name . "'");
+
+		if (is_array($column) && isset($column['Collation']) && ($column['Collation'] === 'utf8mb4_bin')) {
+
+			install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => $table . '.' . $name . ' (utf8mb4_bin)')));
+
+		} else {
+
+			install_modify_column($table, $name, "VARCHAR(" . $length . ") CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT ''");
+
+		}
+
+	}
+
+	install_note(lang('E-mail addresses that differ only in an accent are now told apart in the returned mail record and among application reviewers.'));
 
 }
