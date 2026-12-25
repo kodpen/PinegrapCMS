@@ -9,6 +9,8 @@ module: checkout_next_page, offline_payment_offer
 - An unpublished version is a page of its own and an earlier revision is not read: the live layout counts. A translation is the same page.
 - Asked once per request; a page's layout is read once.
 
+- Not counted: a checkout widget that reaches the page only through a pop-up, or through a `<cregion>` tag typed into a page region.
+
 ## What does the settings row of such a page say?
 - Nothing. The row stays, so the page has its settings again once the widget, the type or the page is back.
 - Architect (2026-12-25): a submit that names a page which is no checkout is not served by that page's settings at all; it gets the site's rule, as an order with no page does.
@@ -22,6 +24,7 @@ module: checkout_next_page, offline_payment_offer
 ## And an order already at the payment service?
 - It finishes as it began: the visitor's return is served by the page its submit was served by (`placed_by_page_id` in the session), and the service's own message reads the page the order kept.
 - An order already placed keeps its page's receipt settings: a renewal's receipt still reads the row (`checkout-page-settings-row.md`).
+- PayTR's failure address still names the page the order was sent from.
 
 Tests: `tests/checkout_page_no_longer_test.php`, `tests/offline_payment_offer_test.php`.
 
