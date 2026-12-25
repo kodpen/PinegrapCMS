@@ -42,12 +42,13 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `order-report-*`: 9 files.
 - `order-returns-*`: 27 files; start at `order-returns.md`.
 - `order-screen-*`: 12 files; start at `order-screen-overview.md`.
-- `order-view-*`: 6 files.
+- `order-view-*`: 7 files.
 - `orders-list-*`: 9 files.
 - `payment-driver-*`: 11 files; start at `payment-drivers.md`.
 - `payment-iyzico-*`: 7 files.
 - `pick-pack-*`: 15 files; start at `pick-pack.md`.
-- `product-attribute-*`: 6 files.
+- `prices-with-*`: 6 files.
+- `product-attribute-*`: 7 files.
 - `product-bundles-*`: 10 files; start at `product-bundles.md`.
 - `product-feed-*`: 6 files; start at `product-feeds.md`.
 - `product-form-*`: 8 files.
