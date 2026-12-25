@@ -9,7 +9,7 @@ description: Where the answers of a design template's form are read: the staff e
 - Agreement boxes (consent, legal age, rights) are no answers and are left out by their kind.
 
 ## Which answers does no e-mail hold?
-- Health (illness, medicines, allergies, the reason of a visit to a doctor), a date of birth, a document number (an insurance policy, a prescription) with the insurer, a bank detail. A mailbox is copied, forwarded and kept.
+- Health (illness, medicines, allergies, the reason of a visit to a doctor), a date of birth, a document number (an insurance policy, a prescription) with the insurer, a paper that proves an address (Library), a bank detail. A mailbox is copied, forwarded and kept.
 - The staff e-mail prints "Answered, see the record" beside the field's name; the sender's copy, a mailbox too, prints "Your answer has reached us". An empty field prints no line.
 - They stand in full on the detail screen. A new field of these kinds fails the test until it is on the withheld list; a field that only sounds like one goes on the harmless list with its reason.
 - What a team prepares for the day (a meal choice, a ramp, a seat) stays in the e-mail.
