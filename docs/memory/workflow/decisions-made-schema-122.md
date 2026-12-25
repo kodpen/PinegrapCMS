@@ -1,6 +1,6 @@
 ---
 name: decisions-made-schema-122
-description: Decisions made, schema part 122 (2026-12-26, owner): an order line keeps the reason it carries no tax, in order_items.tax_reason, in 2026.11.0
+description: Decisions made, schema part 122 (2026-12-26): an order line keeps the reason it carries no tax (owner, order_items.tax_reason); order_refund_attempts.details (architect)
 ---
 
 ## Where are the rules and the other parts?
@@ -19,4 +19,10 @@ description: Decisions made, schema part 122 (2026-12-26, owner): an order line 
 - An order from before the column stays as it is: no backfill, a paper for it keeps the invoice's title.
 - First readers: the title of a paper for a seller in India (`plans/named-tax-parts-india.md`); then the line "No tax: delivered to …" for orders that carry the reason.
 
-Related: docs/memory/plans/named-tax-parts-india.md, docs/memory/commerce/no-tax-outside-the-tax-area.md, docs/memory/commerce/buyer-pays-no-tax-hunt.md
+## Which column does order_refund_attempts get beside those of part 113? (architect, 2026-12-26)
+- `details` TEXT NULL, JSON: what the refund was for (the lines with quantities and their source, an order or an invoice; whether the buyer is told; the shop's sentence; whether the booking is cancelled too). No amount: the sum stays in `amount`.
+- Why: poll 501 records a refund before the payment service is asked (`decisions-made-schema-113.md`); when the attempt is settled later, by the scheduled run or by "I checked", nothing else says which lines it covered, so their notes, access, membership days, gift cards and the return invoice could not be booked.
+- Emptied in the UPDATE that settles the attempt. It can hold a sentence a person typed: the erase, export and inventory lists know it. One function writes it and one reads it.
+- The table is created in the open version, so the column stands in its CREATE.
+
+Related: docs/memory/workflow/decisions-made-schema-113.md, docs/memory/plans/named-tax-parts-india.md, docs/memory/commerce/no-tax-outside-the-tax-area.md, docs/memory/commerce/buyer-pays-no-tax-hunt.md
