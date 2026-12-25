@@ -634,6 +634,8 @@ function ws_talk_change_card($change, $icon)
         'picture'     => is_array($change['picture'] ?? null) ? $change['picture'] : null,
         // A product switched off that goes on being sold: pieces.
         'off_sale'    => is_array($change['off_sale'] ?? null) ? $change['off_sale'] : null,
+        // The other ways in an account keeps when its e-mail changes: pieces.
+        'ways_in'     => is_array($change['ways_in'] ?? null) ? $change['ways_in'] : null,
         // A quiet line under the rows (a settings change: "Changes the whole
         // site."), and a card that is applied by itself, never with others.
         'note'        => $note,

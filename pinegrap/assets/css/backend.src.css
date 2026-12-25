@@ -6876,6 +6876,7 @@ body.toolbar {
 }
 .pg-assistant-card p {
   margin: 4px 0 0;
+  overflow-wrap: anywhere;
 }
 /* Filled first, quiet second, the ghost at the right; it wraps in a
    narrow column. */
@@ -32528,6 +32529,7 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   margin-top: .35rem;
   font-size: .78rem;
   color: var(--pg-warning-fg-emphasis);
+  overflow-wrap: anywhere;
 }
 .ws-change-action {
   flex: none;
