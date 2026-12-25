@@ -109,15 +109,22 @@ if (pg_schema_has('config_text')) {
 }
 
 // The four labels a product may fill in, numbered as the product form shows
-// them.
-$store_custom_fields = '';
+// them, each with its tick for the papers a buyer gets
+// (includes/fn/product_fields_printed.php), a config_text row: drawn once the
+// table exists and saved only when drawn (product_fields_printed_card).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_fields_printed.php');
+$store_custom_ticks = pg_schema_has('config_text') ? pg_product_fields_printed_read(pg_config_text(PG_PRODUCT_FIELDS_PRINTED)) : array();
+$store_custom_fields = '
+                    <div class="col-12 form-text" id="product_fields_printed_help">' . h(lang('What is written in these fields on a product prints on the packing slip and on the printed order, so the buyer can read it. Clear the tick of a field that should not print. The pages of the site show a field only where their design places it.'))
+    . ($store_custom_ticks ? '<input type="hidden" name="product_fields_printed_card" value="1"/>' : '') . '</div>';
 
 foreach (array(1 => $ecommerce_custom_product_field_1_label, 2 => $ecommerce_custom_product_field_2_label, 3 => $ecommerce_custom_product_field_3_label, 4 => $ecommerce_custom_product_field_4_label) as $store_custom_number => $store_custom_value) {
     $store_custom_name = 'ecommerce_custom_product_field_' . $store_custom_number . '_label';
     $store_custom_fields .= '
                     <div class="pg-f-md">
                         <label class="form-label" for="' . $store_custom_name . '">' . lang(array('string' => 'Custom product field {var:1} label', 'vars' => array('#' . $store_custom_number))) . '</label>
-                        <input class="form-control" type="text" id="' . $store_custom_name . '" name="' . $store_custom_name . '" value="' . h($store_custom_value) . '"/>
+                        <input class="form-control" type="text" id="' . $store_custom_name . '" name="' . $store_custom_name . '" value="' . h($store_custom_value) . '"/>'
+        . ($store_custom_ticks ? pg_product_field_printed_tick($store_custom_number, $store_custom_ticks[$store_custom_number]) : '') . '
                     </div>';
 }
 

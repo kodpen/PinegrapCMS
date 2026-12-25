@@ -422,6 +422,21 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         pg_config_text_save('pack_before_label', post_value('pack_before_label') ? '1' : '');
     }
 
+    // Which custom product fields the buyer's papers print; written only when
+    // the Store card drew the ticks.
+    if (post_value('product_fields_printed_card') && pg_schema_has('config_text')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_fields_printed.php');
+        $product_fields_printed = array();
+
+        for ($product_field_number = 1; $product_field_number <= 4; $product_field_number++) {
+            $product_fields_printed[$product_field_number] = (bool) post_value('product_field_' . $product_field_number . '_printed');
+        }
+
+        if (!pg_product_fields_printed_save($product_fields_printed)) {
+            $liveform->add_warning(lang('Which product fields print on the packing slip and the order could not be saved.'));
+        }
+    }
+
     // What a customer may do from their account: '0' is kept too, so that
     // running the migration step again never turns a switch back on.
     if (post_value('customer_order_switches_card') && pg_schema_has('config_text')) {

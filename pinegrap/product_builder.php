@@ -6196,6 +6196,8 @@ function pg_pb_render_product_screen($values = array(), $context = array())
 
     // Custom product fields are named by the operator in settings; an unnamed one
     // is an unused one and does not appear.
+    // The line under each says whether the buyer's papers print it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_fields_printed.php');
     $output_custom_product_fields = '';
 
     foreach (pg_pb_custom_product_field_labels() as $custom_field_number => $custom_field_label) {
@@ -6207,7 +6209,8 @@ function pg_pb_render_product_screen($values = array(), $context = array())
         $output_custom_product_fields .=
             '<div class="col-12 my-3">
                 <label for="custom_field_' . $custom_field_number . '" class="form-label">' . h($custom_field_label) . '</label>
-                <input class="form-control" type="text" id="custom_field_' . $custom_field_number . '" name="custom_field_' . $custom_field_number . '" value="' . h($v('custom_field_' . $custom_field_number)) . '" maxlength="255" />
+                <input class="form-control" type="text" id="custom_field_' . $custom_field_number . '" name="custom_field_' . $custom_field_number . '" value="' . h($v('custom_field_' . $custom_field_number)) . '" maxlength="255" aria-describedby="custom_field_' . $custom_field_number . '_printed" />
+                <div class="form-text" id="custom_field_' . $custom_field_number . '_printed">' . h(pg_product_field_printed_sentence(pg_product_field_printed($custom_field_number))) . '</div>
             </div>';
     }
 

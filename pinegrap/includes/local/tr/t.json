@@ -3479,6 +3479,7 @@
     "The buybox of a marketplace could not be read": "Bir pazaryerinin buybox bilgisi okunamadı",
     "The buyer and the marketplace will no longer open the PDF at this address. Take it back?": "Alıcı ve pazaryeri PDF'i artık bu adresten açamayacak. Adres geri alınsın mı?",
     "The buyer answered the e-Invoice with a return.": "Alıcı e-Faturaya iade faturasıyla karşılık verdi.",
+    "The buyer can read this: it prints on the packing slip and on the printed order.": "Alıcı bunu okuyabilir: paketleme fişinde ve yazdırılan siparişte çıkar.",
     "The buyer collects it": "Alıcı kendisi teslim alır",
     "The buyer is registered for e-invoice but Parasut returned no address to send it to.": "Alıcı e-fatura mükellefi ancak Paraşüt gönderilecek bir adres döndürmedi.",
     "The buyer is signed in": "Alıcı oturum açmış",
