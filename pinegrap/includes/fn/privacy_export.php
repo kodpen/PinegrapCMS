@@ -689,7 +689,7 @@ function pg_privacy_export_summary_html(array $document)
         foreach ($consents as $key => $row) {
             $html .= '<tr><td>' . h((string) $key) . '</td>'
                 . '<td>' . h(_pg_privacy_export_consent_answer((string) ($row['status'] ?? ''))) . '</td>'
-                . '<td>' . h(_pg_privacy_export_time((int) ($row['created_at'] ?? 0))) . '</td>'
+                . '<td>' . h($row['days'] ?? _pg_privacy_export_time((int) ($row['created_at'] ?? 0))) . '</td>'
                 . '<td>' . h((string) ($row['source'] ?? '')) . '</td></tr>';
         }
 
@@ -1497,6 +1497,8 @@ function pg_privacy_export_collect(array $found)
         ));
 
         $sections['consents'] = _pg_privacy_export_select("SELECT * FROM consent_log WHERE " . $consent_where . " ORDER BY created_at DESC, id DESC", ($consent_where !== '') ? array(1) : array(), array(), array('person_token'));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/lone_box_people.php');
+        $sections['consents']['rows'] = pg_lone_box_days($sections['consents']['rows']);
     }
 
     // The ad services' events of the person's orders, with the ids kept for

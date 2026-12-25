@@ -40,6 +40,7 @@
 - amazon-privacy-rule.md: Privacy centre rule "Amazon orders" (amazon_orders, off, 30 days at most): the day each order counts from, only its own return or refund holds it, the dry run's bases, Amazon's clause [decision: here]
 - amazon-product-types.md: Amazon product types as Listings view categories: a marketplace's whole list under amazon:<marketplace id>, required attributes from the JSON Schema, shapes kept, fields the listing fills
 - amazon-stock-price.md: Amazon stock and price through the queue: one patchListingsItem a SKU, DEFAULT quantity and the price with tax in the marketplace's currency, paced by x-amzn-RateLimit-Limit
+- anniversary-prize-draw-hunt.md: Bug hunt of a toy shop's anniversary week (2026-12-25, #20733): a prize draw by form, a one-use code for every entrant, a gift over a sum that runs out, the lists, the report; fixed, read clean, left
 - api-bulk-inventory-quantity.md: How POST /products/inventory (batch) reads each item's quantity: the same whole-number rule and ±1000000 bound as the single-product endpoint, refused per item instead of rounded or clamped
 - api-bulk-price-bound.md: How POST /products/prices (batch) reads each item's price: whole minor units from 0 to 2147483647, the single-product routes' bound, refused per item instead of rounded or cut by the INT column
 - api-catalog-recycle-bin.md: How the external API treats products and product groups in the catalogue's Recycle Bin: what is listed, what a group's product_ids and in_use count, when a group delete is refused for binned subgroups [decision: decisions-made-product-292.md]
@@ -604,6 +605,7 @@
 - offer-donation-lines.md: Donation lines and offers: never the cheapest item, never discounted by a product offer, not counted toward "cart quantity", their typed amount kept when offers are taken off the cart (#987, PR #1259) [decision: decisions-made-product-307.md]
 - offer-every-n-cheapest.md: The "cheapest item" result of an offer: once for every N pieces, only among the products the conditions name; stored target values, how the pieces are picked and charged [decision: here]
 - offer-gift-lines.md: An offer's gift line ('add product' result): the price it is charged at (never below zero), which recipient it goes to with one or several recipients, the unshipped group 0
+- offer-gift-out-of-stock.md: An offer's gift that runs out while the offer goes on: how many pieces a cart gets, who takes it out and tells the shopper, why no order over the sum could be placed before (#20733)
 - offer-gift-refusal.md: How a removed offer gift stays out of the cart, and when the refusal is forgotten in recipient-scope offers (#7664)
 - offer-group-condition.md: Offer condition "The customer is in the contact group" (WS1, #9986): one offer_conditions row, the signed-in customer's contact, a guest never; a quantity break for a group with the products rule [decision: decisions-made-product-226.md]
 - offer-group-tree.md: An offer on a product group counts the products of the group and of every group under it, variant sets included; the discount, the condition and the offer editor's count read one function (#18975) [decision: here]

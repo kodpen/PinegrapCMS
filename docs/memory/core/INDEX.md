@@ -292,6 +292,7 @@
 - log-line-stored-words.md: A Site Log line of a payment or an e-mail names the payment method and the bounce kind as the panel does, not by the stored value (Offline Payment, hard); the helpers that word them
 - log-warnings-forms-default-screens.md: Form, calendar and default screen warnings of the PHP 8.5 error log fixed by cause (#10304, `error-reporting.md`): what each screen now does when a row, a page or a posted key is missing
 - login-as-sign-out.md: Sign-out after Login as User: the operator lands on Edit User of that account, signed back in by their cookie, with a notice; without one the logout page (#9007)
+- lone-box-people-list.md: Ticked, never subscribed (ticked_consents.php): the people who ticked a lone e-mail consent box on a designed form before it was read; who is listed, what a press writes, how long it stays [decision: here]
 - mail-bounce-key-spelling.md: How an address is keyed in mail_bounces (domain in punycode, both spellings looked up, old Unicode rows still found), müller@ and muller@ apart, and when a record's campaign changes [decision: here]
 - mail-bounce-screens-hunt.md: The bug hunt of the bounced and suppressed address screens (campaign delivery report, Suppressed view, export column, contact card badge and Allow again): what was fixed, what read clean
 - mail-bounce-screens.md: Where the bounce record is shown: campaign delivery counts, the Suppressed contact view and export column, the contact card badge with Allow again, personal data export and erasure
