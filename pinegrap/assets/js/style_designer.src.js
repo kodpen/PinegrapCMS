@@ -94,6 +94,16 @@ const StyleDesigner = (function () {
         });
     }
 
+    // A stored number with the marks of the pages' language, its decimals as
+    // stored; any other text as it is. Twin of pg_sw_fill_figure().
+    function _sdFigure(text) {
+        var f = (typeof software_money_format !== 'undefined' && software_money_format)
+            ? software_money_format : { decimal: '.', thousands: ',' };
+        var m = /^(-?)(0|[1-9][0-9]*)(?:\.([0-9]+))?$/.exec(String(text == null ? '' : text).trim());
+        if (!m) return text;
+        return m[1] + m[2].replace(/\B(?=(\d{3})+$)/g, function () { return f.thousands; }) + (m[3] ? f.decimal + m[3] : '');
+    }
+
     // The site's Units choice (Settings > Commerce > "Units of measure"): the
     // unit of a weight or a size, and the canvas sample of one, given in both
     // units, as pg_sw_entity_measure() prints it.
@@ -15458,7 +15468,7 @@ const StyleDesigner = (function () {
         var b = node.props._bindings || {};
         if (_sdIsSentence(node)) return;
         if (b.text) {
-            var v = _displayValueForBinding('text', b.text, node);
+            var v = _sdBoundText(node);
             if (_sdIsHtmlPreviewToken(b.text) || _SD_OP_MARKUP_ROWS[b.text]) el.insertAdjacentHTML('beforeend', String(v || ''));
             else el.appendChild(doc.createTextNode(String(v || '')));
             return;
@@ -18171,7 +18181,7 @@ const StyleDesigner = (function () {
             var _semText = node.props.text || '';
             var _semIsHtml = false;
             if (node.props._bindings && node.props._bindings.text) {
-                _semText = _displayValueForBinding('text', node.props._bindings.text, node);
+                _semText = _sdBoundText(node);
                 _semIsHtml = _sdIsHtmlPreviewToken(node.props._bindings.text) || !!_SD_OP_MARKUP_ROWS[node.props._bindings.text];
             } else if (_semText && _semText.indexOf && _semText.indexOf('^^') !== -1) {
                 // Literal ^^token^^ embedded in `text` (e.g. order view's
@@ -18855,6 +18865,14 @@ const StyleDesigner = (function () {
                 setupDzEvents(dz, node);
                 innerEl.appendChild(dz);
             }
+            // A turning object without its picture: the page draws nothing
+            // for it, the canvas its square and where the picture is chosen.
+            if (_sdTurnBox(node) === node && !_sdTurnImage(node)) {
+                var turnPh = doc.createElement('div');
+                turnPh.className = 'sd-region-ph sd-editor-ph h-100 d-flex align-items-center justify-content-center';
+                turnPh.innerHTML = '<span class="bi bi-arrow-repeat" aria-hidden="true"></span>' + esc(_sdT('Choose the picture of the turning object in the Options panel.'));
+                innerEl.appendChild(turnPh);
+            }
             // Section-binding placeholder — when a semantic node is bound to
             // a system widget section (group_tree, filter_chips,
             // filters_offcanvas …), show a friendly hint in the canvas so
@@ -19361,7 +19379,7 @@ const StyleDesigner = (function () {
         // Apply text binding: lorem-ipsum preview takes precedence over the literal text prop.
         var _vtText = node.props.text || '';
         if (node.props._bindings && node.props._bindings.text) {
-            _vtText = _displayValueForBinding('text', node.props._bindings.text, node);
+            _vtText = _sdBoundText(node);
         }
         s.textContent = _vtText;
         // Don't let wrapper click-select the parent button on a mousedown inside the virtual.
@@ -22142,6 +22160,8 @@ const StyleDesigner = (function () {
             __billing_form_title: _sdT('Billing Information'), __purchase_now_label: _sdT('Purchase Now'),
             __offline_payment_label: _sdT('Pay by bank transfer'), __tax_exempt_label: _sdT('Tax exempt'),
             __opt_in_label: _sdT('Send me news and offers by e-mail'),
+            // The shop's own sentence, as the checkout draws it now.
+            __return_terms: _sdSiteWord('return_terms') || _sdT('Digital products cannot be returned once downloaded. For physical products the rights the law gives you apply.'),
             // The shipping address (the one recipient).
             __shipping_name: ship[0] + ' ' + ship[1], __shipping_first_name: ship[0], __shipping_last_name: ship[1],
             __shipping_salutation: _sdT('Ms.'), __shipping_company: ship[2], __shipping_phone: ship[9],
@@ -22352,7 +22372,7 @@ const StyleDesigner = (function () {
             // drawn here so it can be placed and styled.
             __passkey_count: '1', __passkey_notice: _sdT('Passkeys work at {var:1} only. Open the site there and try again.', ['www.example.com']),
             // Account invoices: the open invoice is the loop's card.
-            __account_title: bill[2], __document_count: '2',
+            __account_title: bill[2], __document_count: '180', __documents_note: _sdT('Showing the newest {var:1} of {var:2} documents.', ['50', '180']),
             __balance: _sdMoney(m.open), __overdue_total: _sdMoney(m.open), __held_money: _sdT('Your account holds money that is not yet matched to an invoice. Please let us know what this money is for.'),
             __invoice_number: 'INV-2026-0042', __invoice_kind: _sdT('Invoice'), __invoice_date: day, __invoice_due_date: day,
             __invoice_total: _sdMoney(m.open), __invoice_open: _sdMoney(m.open),
@@ -22555,7 +22575,10 @@ const StyleDesigner = (function () {
         if (prop === 'src' || prop === 'poster') return _sdImgPlaceholderForToken(fieldName);
         if (prop === 'href') return '#';
         // A field of a referenced record ('__ref', SW_REF_TOKEN).
-        if ((prop === 'text' || prop === 'alt') && fieldName === '__ref') return _sdT('Example');
+        if ((prop === 'text' || prop === 'alt') && fieldName === '__ref') {
+            var _refNumber = (prop === 'text') ? _sdNumberFieldOf(fieldName, node) : null;
+            return _refNumber ? _sdFormFieldSample(_refNumber) : _sdT('Example');
+        }
         if (prop === 'text' || prop === 'alt') {
             // Adaptive link caption — preview the DETAIL wording, since the
             // canvas always shows a sample product row and products always
@@ -22822,6 +22845,15 @@ const StyleDesigner = (function () {
         return text;
     }
 
+    // The canvas value of the text a node is bound to, a stored number with
+    // the marks of the pages' language where its format asks for them. The
+    // other formats show on the page and in Preview.
+    function _sdBoundText(node) {
+        var shown = _displayValueForBinding('text', node.props._bindings.text, node);
+        var formats = node.props._bindFormats;
+        return (formats && _sdHasFigure(formats.text)) ? _sdFigure(shown) : shown;
+    }
+
     function _propsWithBindings(node) {
         if (!node || !node.props) return node ? node.props : {};
         var hasBindings = !!node.props._bindings;
@@ -22837,7 +22869,7 @@ const StyleDesigner = (function () {
             var richText = node.type === 'content' && _SD_RICH_TEXT_CONTENT[node.props.contentType];
             for (var prop in b) {
                 if (!b[prop]) continue;
-                var shown = _displayValueForBinding(prop, b[prop], node);
+                var shown = (prop === 'text') ? _sdBoundText(node) : _displayValueForBinding(prop, b[prop], node);
                 if (richText && prop === 'text' && _sdCommentsTextToken(b[prop])) shown = esc(shown);
                 out[prop] = (richText && prop === 'text') ? _sdBindTextSlot(node.props.text, shown) : shown;
             }
@@ -23315,11 +23347,12 @@ const StyleDesigner = (function () {
                 // <a> is innerEl itself — edit directly, no span wrapper
                 editableTargets.push({ el: innerEl, prop: 'text' });
             }
-        } else if (node.type === 'semantic' && !_sdIsSentence(node) && !/^(video|audio)$/i.test(String(node.props.tag || '')) &&
+        } else if (node.type === 'semantic' && !_sdIsSentence(node) && !/^(video|audio)$/i.test(String(node.props.tag || '')) && !_sdTurnBox(node) &&
                    (node.props.text !== undefined || !(node.children && node.children.length))) {
             // A player is left out: text typed into it is fallback content
             // no current browser shows, and a double-click on it belongs to
-            // its own controls.
+            // its own controls. So is a turning object: a screen reader hears
+            // its box as one slider, and its text would cover the thing.
             // A sentence with values is written in the panel: typing across
             // it would take its values' words for its own.
             // Semantic elements with direct text (e.g. <button>, <a> with text
@@ -24506,6 +24539,11 @@ const StyleDesigner = (function () {
         if (tgtTag === 'video' || tgtTag === 'audio') {
             return srcTag === 'source' || srcTag === 'track';
         }
+
+        // Rule 8: a turning object holds its picture of views alone: what
+        // else lay in the box would cover the thing, unread by a screen
+        // reader, which hears one slider.
+        if (_sdTurnBox(target)) return false;
 
         // ────────────────────────────────────────────────────────────────────
 
@@ -30263,6 +30301,15 @@ const StyleDesigner = (function () {
                     ]);
                 }
 
+                // Turning object: the box, empty until its panel picks
+                // its picture (propsTurnOptions()). data-pg-turn brings
+                // assets/js/pg_turning_object.js to the page and the Preview
+                // (pg_turning_object_inject()); the canvas shows the first view.
+                if (ctype === 'turning-object') {
+                    return createNode('semantic', { tag: 'div', cssClass: 'pg-turn mx-auto', customName: _sdT('Turning object'),
+                        _attrs: [{ name: 'data-pg-turn', value: '' }] }, []);
+                }
+
                 if (ctype === 'carousel') {
                     var crId = 'cr_' + Math.random().toString(36).substr(2, 6);
                     // 3 slides with distinct gradient hero backgrounds + title/desc/button — _crId lets
@@ -33221,7 +33268,8 @@ const StyleDesigner = (function () {
                 // "metadata" loads the first frame and the length, not the
                 // film; playsinline keeps it in the page on a phone.
                 { label: _sdT('Video'), type: 'semantic', icon: 'bi-camera-video', extra: { tag: 'video', cssClass: 'd-block w-100 h-auto',
-                    customName: _sdT('Video'), _attrs: [{ name: 'controls', value: '' }, { name: 'preload', value: 'metadata' }, { name: 'playsinline', value: '' }] } }
+                    customName: _sdT('Video'), _attrs: [{ name: 'controls', value: '' }, { name: 'preload', value: 'metadata' }, { name: 'playsinline', value: '' }] } },
+                { label: _sdT('Turning object'), type: 'component', icon: 'bi-arrow-repeat', extra: { componentType: 'turning-object' } }
             ])},
             // Plain form controls. Each lands as <div class="mb-5"><label><control>
             // (a group as <fieldset><legend>…) with a Turkish default label
@@ -47995,7 +48043,7 @@ const StyleDesigner = (function () {
                 systemSection += sect('bi-receipt-cutoff', _sdT('My Invoices Settings'),
                     row(_sdT('Documents to list'),
                         '<input type="number" class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="max_results" data-sw-cfg-kind="int" min="1" max="500" value="' + _aiMax + '">' +
-                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('The newest documents first. The statement covers the whole year whatever the list shows.')) + '</div>'
+                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('The newest documents first; when there are more, the list says so. The statement covers the whole year whatever the list shows.')) + '</div>'
                     )
                 );
             }
@@ -51921,6 +51969,30 @@ const StyleDesigner = (function () {
         return null;
     }
 
+    // The Number field whose value the text of `node` shows, bound as
+    // `token`: a field of the widget's form, or the field it shows of the
+    // record a reference points at; null for any other value. The other
+    // form's fields are asked for once, and drawn again when they arrive.
+    function _sdNumberFieldOf(token, node) {
+        var ff = null;
+        if (token === SW_REF_TOKEN) {
+            var spec = _swRefSpec(node && node.props && node.props._bindParams ? node.props._bindParams.text : null);
+            var pid  = (typeof spec.page_id === 'number') ? spec.page_id : 0;
+            if (!pid || !spec.show) return null;
+            var fields = _formFieldsCache[pid];
+            if (!fields && !_sdLabelFieldsAsked[pid]) {
+                _sdLabelFieldsAsked[pid] = true;
+                _fetchFormFields(pid, function () { renderCanvas(); });
+            }
+            for (var i = 0; Array.isArray(fields) && i < fields.length && !ff; i++) {
+                if (_swFormFieldToken(fields[i]).toLowerCase() === spec.show) ff = fields[i];
+            }
+        } else {
+            ff = _sdFormFieldOf(token, node);
+        }
+        return (ff && ff.type === 'text box' && ff.collection_kind === 'number') ? ff : null;
+    }
+
     // A record's answer to form field `ff` on the canvas, of the field's
     // kind: a date, a time, an e-mail address, one of its own choices, a
     // file name, a few sentences for long text, its information text; a
@@ -51953,6 +52025,12 @@ const StyleDesigner = (function () {
         if (type === 'information') {
             var info = String(ff.information || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').replace(/\s+([.,;:!?])/g, '$1').trim();
             return info || label || _sdT('Information');
+        }
+        if (type === 'text box' && ff.collection_kind === 'number') {
+            var num = String(ff.default_value || '').trim();
+            if (/^-?\d+(\.\d+)?$/.test(num)) return num;
+            return /(^|[^a-z])(year(?!s)|yıl|yil)/i.test(label + ' ' + String(ff.name || ''))
+                ? String(new Date().getFullYear()) : '12500.50';
         }
         if (ff.rss_field === 'title') return _sdT('How we restored a 1920s bookshelf');
         if (ff.rss_field === 'description' || type === 'text area') {
@@ -52006,6 +52084,7 @@ const StyleDesigner = (function () {
         ['lower',      _sdT('lower-case letters')],
         ['capitalize', _sdT('First letter capital')],
         ['number',     _sdT('A number, with decimals'), 1],
+        ['figure',     _sdT('By the page language')],
         ['truncate',   _sdT('Shortened to a number of characters'), 1],
         ['yesno',      _sdT('Yes or No')],
         ['nl2br',      _sdT('Line breaks kept')]
@@ -52060,6 +52139,12 @@ const StyleDesigner = (function () {
         return words[0] !== '' && words.every(function (w) { return !!_sdParseFilter(w); });
     }
 
+    // Whether a format is a filter chain that writes the stored number with
+    // the marks of the page's language.
+    function _sdHasFigure(value) {
+        return _sdIsFilterChain(value) && String(value).trim().split(/ +/).indexOf('figure') !== -1;
+    }
+
     // The kind of the widget a node is in, as _swNameKind() reads its
     // settings: a widget saved without one and the old form-list aliases
     // (submitted_forms_list, form_list, blog_list) are form lists, as
@@ -52106,8 +52191,21 @@ const StyleDesigner = (function () {
         // format left from a date field) is shown as it is and kept until
         // another choice.
         var written = (current !== '' && !parsed);
+        // A Number field chooses first how its figure is written; for any
+        // other value that choice is listed only where it is already set.
+        var isNumber = !!_sdNumberFieldOf(token, node);
+        var filters  = _SD_TEXT_FILTERS;
+        if (isNumber) {
+            var figure = filters.filter(function (f) { return f[0] === 'figure'; });
+            filters = [['', _sdT('As stored')]].concat(figure, filters.filter(function (f) { return f[0] !== '' && f[0] !== 'figure'; }));
+            hint = '<div style="font-size:.66rem;color:#888;margin-top:3px">' +
+                       esc(_sdT('The canvas shows this choice too; any other format shows on the page and in Preview. The decimals stay as stored. Keep a year or a lot number as stored. A condition compares the value before its format.')) +
+                   '</div>';
+        } else if (!parsed || parsed.name !== 'figure') {
+            filters = filters.filter(function (f) { return f[0] !== 'figure'; });
+        }
         var opts = '';
-        _SD_TEXT_FILTERS.forEach(function (f) {
+        filters.forEach(function (f) {
             var on = !written && (parsed ? parsed.name : '') === f[0];
             opts += '<option value="' + esc(f[0]) + '"' + (on ? ' selected' : '') + '>' + esc(f[1]) + '</option>';
         });
@@ -52120,7 +52218,7 @@ const StyleDesigner = (function () {
         var arg = '<input type="number" class="form-control form-control-sm mt-1 sd-sw-bindfilter-arg"' +
                     (r ? ' min="' + r.min + '" max="' + r.max + '" value="' + parsed.arg + '" aria-label="' + esc(label) + '"'
                        : ' style="display:none"') + '>';
-        return row(esc(_sdT('Format')),
+        return row(esc(isNumber ? _sdT('Number format') : _sdT('Format')),
             '<select class="form-control form-control-sm sd-sw-bindfilter">' + opts + '</select>' + arg + hint);
     }
 
@@ -53898,7 +53996,8 @@ const StyleDesigner = (function () {
             ['__balance',              _sdT('Balance (what is owed today, or the credit in the customer\'s favour)')],
             ['__overdue_total',        _sdT('Overdue total')],
             ['__held_money',           _sdT('Money the account holds that no invoice has taken (a sentence)')],
-            ['__document_count',       _sdT('Number of documents listed')]
+            ['__document_count',       _sdT('Number of all documents, listed or not')],
+            ['__documents_note',       _sdT('How many of the documents are listed (a sentence; empty when all are)')]
         ]},
         { label: _sdT('Document (loop_area)'), tokens: [
             ['__invoice_number',       _sdT('Document number')],
@@ -54748,7 +54847,8 @@ const StyleDesigner = (function () {
             ['__legal_preinfo_url',               _sdT('Pre-Information Form page URL')],
             ['__legal_contract_url',              _sdT('Distance Sales Contract page URL')],
             ['__legal_kvkk_notice_url',           _sdT('Personal Data Notice page URL')],
-            ['__legal_kvkk_consent_html',         _sdT('Explicit consent sentence (KVKK)')]
+            ['__legal_kvkk_consent_html',         _sdT('Explicit consent sentence (KVKK)')],
+            ['__return_terms',                    _sdT('Return sentence of the order terms')]
         ]},
         // The recipient loop had no entry here at all, so every one of its
         // tokens had to be typed by hand through "Custom".
@@ -57692,7 +57792,7 @@ const StyleDesigner = (function () {
                 return '<details class="pg-sw-subscription-cancel"><summary class="btn btn-sm btn-outline-danger">' + esc(_sdT('Cancel subscription')) + '</summary>'
                     + '<form method="post" action="#" class="mt-2"><p class="small mb-2">' + esc(status !== 'past_due'
                         ? _sdT('No further charges will be made. The subscription runs until the end of the period already paid.')
-                        : _sdT('No further charges will be made and the subscription ends.')) + '</p>'
+                        : _sdT('No further charges will be made and the subscription ends.')) + ' ' + esc(_sdT('This cannot be undone.')) + '</p>'
                     + '<button type="submit" class="btn btn-sm btn-danger">' + esc(_sdT('Yes, cancel')) + '</button></form></details>';
             }
             return '<form method="post" action="#"><button type="submit" class="btn btn-sm btn-outline-secondary">' + esc(labels[a]) + '</button></form>';
@@ -59463,6 +59563,7 @@ const StyleDesigner = (function () {
         account_invoices: [
             ['has_documents',      _sdT('There are documents to list')],
             ['no_documents',       _sdT('There are no documents yet')],
+            ['has_more_documents', _sdT('Only the newest documents are listed')],
             ['has_balance',        _sdT('The customer owes a balance')],
             ['has_credit',         _sdT('The balance is in the customer\'s favour')],
             ['no_balance',         _sdT('The balance is zero')],
@@ -62642,6 +62743,7 @@ const StyleDesigner = (function () {
                (isTableRow ? propsTableRowOptions(n) : '') +
                (isTableCell ? propsTableCellOptions(n) : '') +
                (String(n.props.tag || '').toLowerCase() === 'video' ? propsVideoOptions(n) : '') +
+               (_sdTurnBox(n) ? propsTurnOptions(_sdTurnBox(n)) : '') +
                rowSection +
                colSection +
                stateSection +
@@ -62803,6 +62905,89 @@ const StyleDesigner = (function () {
             row(_sdT('Novalidate'),       swAttr('data-form-bool-attr="novalidate"',              ha('novalidate'))) +
             row('needs-validation', swAttr('data-util-toggle="needs-validation"',           cls.indexOf('needs-validation') !== -1)) +
             row('was-validated',    swAttr('data-util-toggle="was-validated"',              cls.indexOf('was-validated') !== -1))
+        );
+    }
+
+    // ── Turning Object Options ────────────────────────────────────────────────
+    // A box (data-pg-turn="<views>") and in it one picture that holds all
+    // the views in rows. How many views is said by the file's name; the
+    // picture is as wide as its columns, so the box shows the first view.
+
+    // What an address says of a set of views: { views, columns, rows }, or
+    // null. Twin of pg_turning_object_set() (includes/fn/turning_object.php).
+    var _SD_TURN_ENDING = /-turn([89]|[1-6][0-9]|7[0-2])(\[[0-9]+\])?\.(webp|png|jpg|jpeg)$/;
+    function _sdTurnSet(src) {
+        var name = String(src || '').replace(/[?#].*$/, '');
+        try { name = decodeURIComponent(name); } catch (e) {}
+        var m = _SD_TURN_ENDING.exec(name.toLowerCase());
+        if (!m) return null;
+        var views = parseInt(m[1], 10), columns = Math.ceil(Math.sqrt(views));
+        return { views: views, columns: columns, rows: Math.ceil(views / columns) };
+    }
+
+    // The box a node is or whose picture it is, or null.
+    function _sdTurnBox(n) {
+        if (!n || !n.props) return null;
+        if (_sdAttr(n, 'data-pg-turn') !== null) return n;
+        if (String(n.props.tag || '').toLowerCase() !== 'img' && n.props.contentType !== 'image') return null;
+        var at = _sdAnyParent(n);
+        return at && at.parent && at.parent.props && _sdAttr(at.parent, 'data-pg-turn') !== null ? at.parent : null;
+    }
+
+    // The box's picture, or null: an <img>, or the Image element pasted
+    // markup may bring.
+    function _sdTurnImage(box) {
+        return (box.children || []).filter(function (c) {
+            return c && c.props && (c.props.contentType === 'image' || String(c.props.tag || '').toLowerCase() === 'img');
+        })[0] || null;
+    }
+    function _sdTurnGet(img, name) {
+        return img ? String(getNodeAttr(img, name) || img.props[name] || '') : '';
+    }
+
+    // Puts the picture at `src` into the box, '' takes it out. The words for
+    // it stay. A picture that is no set of views is shown whole.
+    /* @pg-site-output */
+    function _sdTurnWrite(box, src) {
+        var old = _sdTurnImage(box), set = _sdTurnSet(src);
+        _sdSetAttrOn(box, 'data-pg-turn', set ? String(set.views) : '');
+        if (!src) { box.children = []; return; }
+        var alt = old ? _sdTurnGet(old, 'alt') : _sdT('Turning object');
+        var img = old && old.type === 'semantic' ? old
+            : createNode('semantic', { tag: 'img', cssClass: '', customName: _sdT('Picture') }, []);
+        delete img.props.src;
+        delete img.props.alt;
+        _sdSetAttrOn(img, 'src', src);
+        _sdSetAttrOn(img, 'alt', alt);
+        _sdSetAttrOn(img, 'loading', 'lazy');
+        _sdSetAttrOn(img, 'style', set ? 'width: ' + set.columns * 100 + '%; height: ' + set.rows * 100 + '%'
+            : 'width: 100%; height: 100%; object-fit: contain');
+        box.children = [img];
+    }
+
+    // The words a screen reader names the slider by. It needs some: an
+    // emptied field takes the component's own name back.
+    function _sdTurnSetAlt(box, text) {
+        var img = _sdTurnImage(box);
+        if (!img) return;
+        delete img.props.alt;
+        _sdSetAttrOn(img, 'alt', String(text || '').trim() || _sdT('Turning object'));
+    }
+
+    function propsTurnOptions(box) {
+        var img = _sdTurnImage(box), src = _sdTurnGet(img, 'src'), set = _sdTurnSet(src);
+        var note = function (t) { return '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(t) + '</div>'; };
+        return sect('bi-arrow-repeat', _sdT('Turning object'),
+            row(_sdT('Picture'), '<div class="sd-pick-group">' +
+                '<input type="text" class="form-control form-control-sm" id="sd-prop-turn-src" data-sd-turn="src" value="' + esc(src) + '" placeholder="/lamp-turn36.webp">' +
+                '<button class="btn btn-sm btn-outline theme-secondary sd-pick-btn" type="button" onclick="window.sdOpenFilePicker(\'sd-prop-turn-src\',\'src\',\'turning\')">' + esc(_sdT('Select')) + '</button>' +
+                '</div>' +
+                note(set ? _sdT('{var:1} views of the thing', set.views)
+                    : (src ? _sdT('This picture does not turn: its name has to end in -turn and the number of its views, such as lamp-turn36.webp.')
+                        : _sdT('One picture with the thing from all sides, 8 to 72 square views in rows. Its name ends in -turn and the number of views, such as lamp-turn36.webp.')))) +
+            (img ? row(_sdT('Alternative text'), '<input type="text" class="form-control form-control-sm" data-sd-turn="alt" value="' + esc(_sdTurnGet(img, 'alt')) + '">' +
+                note(_sdT('Say what the thing is: a screen reader names it by these words.'))) : '') +
+            row(_sdT('Turn once when it comes into view'), swAttr('data-sd-turn="once"', _sdAttr(box, 'data-pg-turn-once') !== null))
         );
     }
 
@@ -70442,6 +70627,22 @@ const StyleDesigner = (function () {
             if (host) _sdSharedMarkEdited(host); else _sdSharedMarkEdited(selectedNode);
             if (this.checked) _sdEnsureBlockStyles(['pg-video-toggle']);
             render();
+        });
+
+        // ── Turning object (propsTurnOptions()) ──
+        document.querySelectorAll('#sd-properties [data-sd-turn]').forEach(function (el) {
+            el.addEventListener('change', function () {
+                var box = selectedNode && _sdTurnBox(selectedNode);
+                if (!box) return;
+                saveState();
+                var part = this.getAttribute('data-sd-turn');
+                if (part === 'src') _sdTurnWrite(box, this.value.trim());
+                else if (part === 'alt') _sdTurnSetAlt(box, this.value);
+                else setNodeBoolAttr(box, 'data-pg-turn-once', this.checked);
+                _sdSharedMarkEdited(box);
+                if (!_sdAnyParent(selectedNode)) selectedNode = box;
+                render();
+            });
         });
 
         // ── Input ID field (data-form-input-id: sets both _attrs.id and node.props.id) ──
@@ -81484,7 +81685,9 @@ const StyleDesigner = (function () {
                             sem('h6', 'mb-3',       _sdT('1. General Terms')),
                             sem('p',  'small',      _sdT('By confirming your order you agree that the amount is charged with the payment method you chose and that the products/services are supplied to you by us.')),
                             sem('h6', 'mb-3 mt-4',  _sdT('2. Cancellation and Refund')),
-                            sem('p',  'small',      _sdT('Digital products cannot be returned once downloaded. For physical products you have the right to withdraw within 14 days of delivery.')),
+                            // Filled at each draw (pg_return_terms_text()).
+                            sem('p',  'small',      _sdT('Digital products cannot be returned once downloaded. For physical products the rights the law gives you apply.'),
+                                { bindings: { text: '__return_terms' } }),
                             sem('h6', 'mb-3 mt-4',  _sdT('3. Delivery')),
                             sem('p',  'small',      _sdT('Delivery time depends on the carrier you choose and on your address. Your tracking number is emailed to you once the order is confirmed.')),
                             sem('h6', 'mb-3 mt-4',  _sdT('4. Protection of Personal Data')),
@@ -84509,6 +84712,8 @@ const StyleDesigner = (function () {
                         _bindings: { text: '__held_money', eo_visible_if: 'has_held_money' } }),
                     createNode('content', { contentType: 'paragraph', text: _sdT('You have no invoices yet.'), cssClass: 'text-muted mb-0',
                         _bindings: { eo_visible_if: 'no_documents' } }),
+                    createNode('semantic', { tag: 'div', cssClass: 'small text-muted mb-2', text: _sdT('Showing the newest {var:1} of {var:2} documents.', ['50', '180']), customName: _sdT('Newest Documents Only'),
+                        _bindings: { text: '__documents_note', eo_visible_if: 'has_more_documents' } }),
                     createNode('semantic', { tag: 'div', cssClass: 'list-group', customName: _sdT('Documents'),
                         _bindings: { eo_visible_if: 'has_documents' } }, [aiLoop])
                 ], true);
@@ -89232,14 +89437,16 @@ const StyleDesigner = (function () {
     // same file to the published page:
     // pg_theme_switcher_inject(), pg_bs_tips_inject() (its expression is
     // pg_bs_tips_pattern()), pg_scroller_inject() (pg_scroller_pattern()),
-    // pg_page_scroll_inject() (pg_page_scroll_pattern()) and pg_fx_inject()
-    // (pg_fx_pattern()).
+    // pg_page_scroll_inject() (pg_page_scroll_pattern()),
+    // pg_turning_object_inject() (pg_turning_object_pattern()) and
+    // pg_fx_inject() (pg_fx_pattern()).
     // A new row here needs its server step too.
     var _SD_PAGE_SCRIPTS = [
         { test: /data-pg-theme-switcher/, file: 'assets/js/pg_theme_switcher.js' },
         { test: /data-bs-toggle\s*=\s*["']?(?:tooltip|popover|tab|pill|list)\b/i, file: 'assets/js/pg_bs_tips.js' },
         { test: /\sdata-pg-scroller(?=[\s=>\/])/i, file: 'assets/js/pg_scroller.js' },
         { test: /\sdata-pg-(?:to-top|scroll-progress|scrolled|spy)(?=[\s=>\/])/i, file: 'assets/js/pg_page_scroll.js' },
+        { test: /\sdata-pg-turn(?=[\s=>\/])/i, file: 'assets/js/pg_turning_object.js' },
         { test: /\sdata-pg-fx(?=[\s=>\/])/i, files: function () { return _sdFxScriptUrls(); } },
         { test: /\sdata-pg-listen(?=[\s=>\/])/i, file: 'assets/js/pg_listen.js' },
         { test: /\sdata-pg-map(?=[\s=>\/])/i, file: 'assets/js/pg_map.js' },
@@ -98661,6 +98868,7 @@ const StyleDesigner = (function () {
         });
         var had = Object.keys(_sharedDirty).filter(function (k) { return !!_sharedDirty[k]; }).length;
         _sdFormAnswersWord = [];
+        _sdFormAnswersKeep = [];
         _flushDirtyShared().catch(function (err) {
             // Stopped at the question about answers: the component stays unsaved.
             if (err !== _sdFormAnswersStop) throw err;
@@ -99026,6 +99234,7 @@ const StyleDesigner = (function () {
         var _asSid = _sdAutosaveSid();
         var _asPageKeys = _pages.filter(function (p) { return !_pgSaveHold[p.key]; }).map(function (p) { return p.key; });
         _sdFormAnswersWord = [];
+        _sdFormAnswersKeep = [];
         if (prepareFormData() === false) { _abandon(); return; }
         var _asSent = _pgSentMark();
         var _asHold = _pgSaveHold;
@@ -99122,6 +99331,7 @@ const StyleDesigner = (function () {
         // form's fields from the widget tree it finds stored.
         var _send = function () {
             fd.set('form_answers', JSON.stringify(_sdFormAnswersWord));
+            fd.set('form_answers_keep', JSON.stringify(_sdFormAnswersKeep));
             return fetch(form.action, {
                 method: 'POST',
                 body: fd,
@@ -103582,6 +103792,13 @@ const StyleDesigner = (function () {
     // img-fluid, so a wide photo stays in its column there too.
     function _sdAiPicturePut(node, res) {
         var p = node.props;
+        // A turning object's picture: its box follows the new file's name.
+        var turn = _sdTurnBox(node);
+        if (turn) {
+            _sdTurnWrite(turn, res.url);
+            if (res.alt) _sdTurnSetAlt(turn, res.alt);
+            return;
+        }
         // A bare <img> has its address, words and size in its attributes.
         var bare = node.type === 'semantic';
         if (bare) {
@@ -105920,11 +106137,14 @@ const StyleDesigner = (function () {
 
     // ── Questions with answers a save would delete
     // The server refuses such a save (code 'form_answers') and names the
-    // pages, the questions and the number of answers in its message. A yes
-    // adds the fields' ids to the word every later request of this save
-    // carries (`form_answers`), so one save asks about a field once. The
-    // word ends with the save (_saveAjaxImpl(), _sdSaveComponentOnly()).
+    // pages, the questions and the number of answers in its message. The
+    // answer adds the fields' ids to the words every later request of this
+    // save carries (`form_answers`: delete the answers, `form_answers_keep`:
+    // the question goes, its answers stay), so one save asks about a field
+    // once. The words end with the save (_saveAjaxImpl(),
+    // _sdSaveComponentOnly()).
     var _sdFormAnswersWord = [];
+    var _sdFormAnswersKeep = [];
     // What a flush the person stopped is rejected with.
     var _sdFormAnswersStop = { formAnswers: true };
 
@@ -105934,18 +106154,46 @@ const StyleDesigner = (function () {
         var others = refusals.some(function (r) {
             return (Array.isArray(r.page_ids) ? r.page_ids : []).some(function (id) { return !here || id !== parseInt(here.page_id, 10); });
         });
-        return sdChoose({
-            title: _sdT('Delete the answers?'),
-            html: '<div class="text-break" style="white-space:pre-line">' + refusals.map(function (r) { return esc(r.message); }).join('\n\n') + '</div>' +
+        // The answers can stay once the site has the column that remembers it.
+        var keep = refusals.every(function (r) { return r.keep && Array.isArray(r.questions); });
+        var questions = keep ? [].concat.apply([], refusals.map(function (r) { return r.questions; })) : [];
+        // Several questions: each has its own answer, kept until said otherwise.
+        var each = questions.length > 1;
+        var body = each
+            ? '<p>' + esc(_sdT('This save takes questions with answers out of a form. The questions are no longer asked; choose what happens to the answers of each.')) + '</p>' +
+              questions.map(function (q) {
+                  var id = 'sdFormAnswers' + parseInt(q.id, 10);
+                  return '<div class="mb-3"><label class="form-label text-break mb-1" for="' + id + '">' + esc(q.text) + '</label>' +
+                         '<select class="form-control form-control-sm" id="' + id + '" data-sd-form-answers data-field="' + parseInt(q.id, 10) + '">' +
+                             '<option value="keep">' + esc(_sdT('Keep the answers')) + '</option>' +
+                             '<option value="delete">' + esc(_sdT('Delete the answers for good')) + '</option>' +
+                         '</select></div>';
+              }).join('')
+            : '<div class="text-break" style="white-space:pre-line">' + refusals.map(function (r) { return esc(r.message); }).join('\n\n') + '</div>';
+        var choices = [{ value: 'cancel', label: _sdT('Cancel'), variant: 'outline-secondary' }];
+        if (each) choices.push({ value: 'save', label: _sdT('Save'), variant: 'primary', icon: 'bi-check-lg' });
+        else {
+            if (keep) choices.push({ value: 'keep', label: _sdT('Take it off the page, keep the answers'), variant: 'primary', icon: 'bi-archive' });
+            choices.push({ value: 'delete', label: _sdT('Save and delete the answers'), variant: 'danger', icon: 'bi-trash' });
+        }
+        var chosen = sdChoose({
+            title: keep ? _sdT('What happens to the answers?') : _sdT('Delete the answers?'),
+            html: body +
                   (others ? '<p class="mt-3 mb-0">' + esc(_sdT('To change the form on this page only, cancel and choose "Make a copy for this page" in the settings of its widget.')) + '</p>' : ''),
-            choices: [
-                { value: 'cancel', label: _sdT('Cancel'), variant: 'outline-secondary' },
-                { value: 'delete', label: _sdT('Save and delete the answers'), variant: 'danger', icon: 'bi-trash' }
-            ]
-        }).then(function (choice) {
-            if (choice !== 'delete') return false;
+            choices: choices
+        });
+        // Read after the choice: the dialog is gone by then, the boxes are not.
+        var boxes = each ? Array.prototype.slice.call(document.querySelectorAll('[data-sd-form-answers]')) : [];
+        return chosen.then(function (choice) {
+            if (choice === 'save') {
+                boxes.forEach(function (box) {
+                    (box.value === 'delete' ? _sdFormAnswersWord : _sdFormAnswersKeep).push(parseInt(box.dataset.field, 10));
+                });
+                return true;
+            }
+            if (choice !== 'delete' && choice !== 'keep') return false;
             refusals.forEach(function (r) {
-                _sdFormAnswersWord = _sdFormAnswersWord.concat(Array.isArray(r.form_answers) ? r.form_answers : []);
+                Array.prototype.push.apply(choice === 'keep' ? _sdFormAnswersKeep : _sdFormAnswersWord, Array.isArray(r.form_answers) ? r.form_answers : []);
             });
             return true;
         });
@@ -105995,7 +106243,7 @@ const StyleDesigner = (function () {
                 body: JSON.stringify({
                     action: 'shared_component', sub_action: contentLevel ? 'content_update' : 'update',
                     id: sid, tree_json: currentJson, token: token,
-                    form_answers: _sdFormAnswersWord
+                    form_answers: _sdFormAnswersWord, form_answers_keep: _sdFormAnswersKeep
                 })
             }).then(function (r) { return r.json(); }).then(function (resp) {
                 if (resp && resp.code === 'form_answers') {
@@ -107660,6 +107908,18 @@ const StyleDesigner = (function () {
                            '.pg-variant-pills .pg-variant-choice:has(.pg-variant-pick:focus-visible) .pg-variant-label { outline: 2px dashed var(--bs-emphasis-color); outline-offset: 3px; }\n' +
                            '@media (prefers-reduced-motion: reduce) { .pg-variant.pg-variant .pg-variant-shot { animation: none; } }',
 
+        // Turning object: a square box that shows one view of its picture.
+        // 32rem: a view is at most 512 px wide in a set the software
+        // draws, a wider box would blur it; the Styles panel sets another width.
+        // left, not start: the first view is the picture's left end on a
+        // right-to-left page too. The slider role comes with the script, so
+        // without it nothing looks as if it could be turned.
+        'pg-turn':         '.pg-turn { position: relative; width: 100%; max-width: 32rem; aspect-ratio: 1; overflow: hidden; }\n' +
+                           '.pg-turn:empty { display: none; }\n' +
+                           '.pg-turn img { position: absolute; top: 0; left: 0; max-width: none; pointer-events: none; }\n' +
+                           '.pg-turn[role="slider"] { cursor: grab; touch-action: pan-y pinch-zoom; -webkit-user-select: none; user-select: none; }\n' +
+                           '.pg-turn[role="slider"]:active { cursor: grabbing; }',
+
         'pg-brand-center': '@media (min-width: 992px) { .pg-brand-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; z-index: 1; } }',
 
         // Back to top and Scroll progress sit above a fixed navbar (1030)
@@ -107686,6 +107946,7 @@ const StyleDesigner = (function () {
         'progress':             ['pg-progress-18'],
         'back-to-top':          ['pg-to-top'],
         'scroll-progress':      ['pg-scroll-progress'],
+        'turning-object':       ['pg-turn'],
         'faq-categorized':      ['pg-sticky-1'],
         'timeline-horizontal':  ['pg-circle-60'],
         'alert-success-toast':  ['pg-circle-40'],
@@ -107913,6 +108174,8 @@ const StyleDesigner = (function () {
                                     d: _sdT('A picture from the file manager or from an address.') },
             's:video':            { v: 'video', h: '<video controls>', k: 'video movie film clip mp4 webm player media',
                                     d: _sdT('A video from the file manager, with a poster and playback controls. It does not play by itself.') },
+            'c:turning-object':   { v: 'turning-object', h: '<div data-pg-turn="36">', k: 'turning object turn rotate spin 360 degree 3d view product picture drag',
+                                    d: _sdT('A thing drawn from all sides that the visitor turns with the mouse, a finger or the arrow keys.') },
             't:divider':          { v: 'divider', h: '<hr>', k: 'divider hr line separator rule',
                                     d: _sdT('A horizontal line.') },
             't:spacer':           { v: 'spacer', k: 'spacer gap space margin blank',
@@ -108491,6 +108754,10 @@ const StyleDesigner = (function () {
             'scroll-progress': function () {
                 return R(0, 0, 200, 110, W) + R(0, 0, 200, 4, G) + R(0, 0, 120, 4, P) + Hd(14, 16, 70) + L(14, 30, 150) + L(14, 38, 160) +
                     L(14, 46, 130) + L(14, 60, 150) + L(14, 68, 110) + L(14, 82, 140) + R(192, 14, 3, 90, G, 1.5) + R(192, 50, 3, 24, S, 1.5);
+            },
+            'turning-object': function () {
+                return R(0, 0, 200, 110, W) + R(80, 24, 40, 44, PL, 4) + R(88, 32, 24, 28, P, 3) +
+                    Pa('M52 66c0 12 21 22 48 22s48 -10 48 -22M141 72l7 -7 7 7M59 72l-7 -7 -7 7', S, 1.8);
             },
             'modal': function () {
                 return R(0, 0, 200, 110, W) + L(10, 10, 120) + L(10, 20, 150) + L(10, 30, 100) + R(0, 0, 200, 110, '#000', 0, '', DIM) +
@@ -112092,13 +112359,15 @@ const StyleDesigner = (function () {
         return false;
     }
 
-    // kind 'page' (a page or a short link) or 'file' opens that picker; a
+    // kind 'page' (a page or a short link), 'file' or 'turning' (a picture
+    // of a turning object's views) opens that picker; a
     // link field without one asks which (pgEditorPicker.link()).
     window.sdOpenFilePicker = function (fieldId, propName, kind) {
         var inp = document.getElementById(fieldId);
         if (!inp || !_sdPickerReady()) return;
         var picker = window.pgEditorPicker;
-        var pick = (kind === 'page') ? picker.page(inp.value) : ((kind === 'file') ? picker.file() : picker.link(inp.value));
+        var pick = (kind === 'page') ? picker.page(inp.value) : ((kind === 'file') ? picker.file() :
+            ((kind === 'turning') ? picker.turning(inp.value) : picker.link(inp.value)));
         pick.then(function (url) { _sdWritePick(inp, url); });
     };
 
@@ -112187,7 +112456,8 @@ const StyleDesigner = (function () {
         if (node.type === 'semantic' && String(node.props.tag || '').toLowerCase() === 'img') {
             var cur = '';
             (node.props._attrs || []).forEach(function (a) { if (a && a.name === 'src') cur = a.value || ''; });
-            return { url: cur, set: function (u) { setNodeAttr(node, 'src', u); } };
+            var turn = _sdTurnBox(node);
+            return { url: cur, set: function (u) { if (turn) _sdTurnWrite(turn, u); else setNodeAttr(node, 'src', u); } };
         }
         var raw = getAttrStyleProp(node, 'background-image');
         if (raw && /^url\(/i.test(raw)) {
@@ -112202,10 +112472,11 @@ const StyleDesigner = (function () {
      * content node or a bare <img>, whose address the save takes
      * (_pg_dm_take_image_src() in includes/designer_access.php). An inline
      * background-image is formatting; the save keeps the stored one, so it
-     * is not offered there.
+     * is not offered there. Nor is a turning object's: its box says how many
+     * views the picture holds, and the save keeps the stored box.
      */
     function _sdNodeContentImage(node) {
-        if (!node || !node.props) return null;
+        if (!node || !node.props || _sdTurnBox(node)) return null;
         var picture = (node.type === 'content' && node.props.contentType === 'image')
             || (node.type === 'semantic' && String(node.props.tag || '').toLowerCase() === 'img');
         return picture ? _sdNodeImage(node) : null;

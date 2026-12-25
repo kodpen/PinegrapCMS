@@ -104,6 +104,7 @@
 - catalog-detail-open-blocks.md: Catalog detail closed blocks opened (CB6a1, #9849): the Breadcrumb node drawn as its crumbs part and converted into it, the product carousel and the Checkout Options rows drawn true on the canvas
 - catalog-detail-variant-price-blocks.md: Catalog detail closed blocks a variant switch redraws (CB6a2): the price block and the Variant Attribute node drawn on the canvas as the site prints them, settings only, why neither is a tree
 - catalog-filter-group-cards.md: Which group cards a Catalog List keeps while the price, stock or attribute filter is on: only a group with a matching product in its tree; the card's range and count, search and filter together
+- catalog-filter-into-groups.md: The filter a visitor chose in a Catalog List (price, stock, attributes, sort) goes along in its links to groups; what stays behind, the stock box, the chip of an attribute the group lacks
 - catalog-item-checkout-options-tab.md: The product page starter's Checkout Options tab (catalog_item_view) is bound to the store's switched-on payment methods, with real fees, or not drawn (#4556); saved trees untouched
 - catalog-listing-open-blocks.md: Catalog listing blocks opened (CB6b): the category tree and the filters offcanvas drawn on the canvas from twins of pure PHP builders, settings only
 - catalog-listing-subtree-sort.md: Catalog listing widget's catalog-order sort while a search or filter spans the group subtree: the product's lowest sort order, not an arbitrary group row.
@@ -683,6 +684,7 @@
 - design-variables-starters.md: How many starter blocks (Blocks tab, core and family files) and palette components (Bootstrap group) read a design's variables and how many carry fixed values, counted at the variables' close-out
 - design-variables-tab.md: The Variables tab of Settings, Theme (DV2): the part 'variables', the file design-variables-<style id>.css found by its name, the save, the canvas, Preview and site loading it after the palette
 - designed-form-answers-kept.md: A page's copy has a form widget of its own, and a save that would delete a form field with answers asks first or is refused, naming the page and the number (#19170)
+- designed-form-question-retired.md: "Take it off the page, keep the answers": a designed form's question no longer asked; where the choice is remembered, where it shows, how it comes back or is deleted for good (#19438)
 - designed-options-posted.md: Designed product page: the options are posted as attribute_<id> and the option seen chosen decides the product added to the cart, with and without scripts (#19180, PR #19520)
 - designed-page-comment-names.md: Which name a signed-in member's comment gets: the contact's display name (else Member) on visual-designer pages, the username on legacy pages; the name select's choices and forged values [decision: here]
 - designer-accessibility-view-drawing.md: The drawing of the designer's accessibility view (built by AV2 #11657 and AV3 #11685): boards V1 the View row and the card, V2 Tab order, V6 folded, nothing found, narrow
@@ -1226,6 +1228,7 @@
 - form-list-viewer-filter.md: A form list's viewer filter (submitter, editor, watcher, ORed): who counts as which; watchers of the detail page, classic or designed with a record view of the list's form
 - form-mail-absolute-dates.md: Which date an e-mail prints for ^^field^^%%relative%%: the absolute date and time in the site's zone; only a page being drawn prints "2 minutes ago"
 - form-new-fields-drawing.md: Drawing of the six new form fields in words, boards N1 to N6: star rating, scale, table question, ranking, picture choice and the "Other" option, with what each stores [decision: decisions-made-product-161.md]
+- form-one-answer.md: A form that takes one answer of each member keeps that promise when two devices post at once and when a saved form is sent later; what refuses a draft (#20724)
 - form-option-renamed.md: An option of a form field given another value keeps its earlier answers (rules.earlier): the writers, a rename told from a new option, a swap, the readers, what the save says
 - form-payment-step-hunt.md: Bug hunt of a form's payment step (2026-12-18): designer fee bounds, fee order billing address, held mail confirmation link; what read clean, what was left
 - form-payments-hunt.md: Bug hunt of a designed form's fee (includes/fn/form_payments.php, 2026-12-06): the over-large typed amount fixed, what was read clean, what was left
@@ -1234,6 +1237,7 @@
 - form-try-canvas.md: "Try the form" on the canvas (board C3, FS4): the switch on a Custom Form's band, the part formtry and its pure runner PgFormTry, the 55 % fade while off, what is never saved [decision: here]
 - forms-counted-hunt.md: Bug hunt of forms counted by name (2026-12-11): shared form name, Submitted Forms and dashboard by name, awaits_reply; fixed, read clean, left
 - frontend-conventions-layers.md: Palette component vs system widget layers and where each is documented, legacy pages as production and yardstick, no dead code in the widget layer, the invariant principles for system widget work. [decision: decisions-made-product.md]
+- general-assembly-hunt.md: Bug hunt of an association's general assembly (2026-12-25, #20724): one answer a member, a saved form sent late, a vote from two devices; what read clean, what a voting module would need
 - google-reviews-hunt.md: Bug hunt of Google reviews (2026-12-06, PR #13869): the reading and cache in google_reviews.php, its Connections page and the widget output; what was fixed and what read clean
 - google-reviews-widget.md: Google Reviews widget (kind google_reviews): Place Details with a Places API key, the settings card, the sealed state and short cache, tokens, attribution, nothing drawn when not set up [decision: decisions-made-product-5.md]
 - header-menu-stacking.md: The account menu (login region) and language list of a template's account bar come down over a sticky header: pg_sw_lift_header_menus(), the 1025 level, the covered first rows it fixed
@@ -1375,6 +1379,7 @@
 - no-form-in-form.md: No form inside a form in the designer: semantic forms at any depth, widgets the server wraps in a form (_SD_FORM_WIDGET_TYPES), blocks, widgets and components that bring one.
 - no-image-placeholder.md: assets/images/no-image.svg, the fallback for a missing or failed image on the page and the canvas (#9199): an icon without words; its address in data-pg-fallback, never in the onerror code
 - node-text-and-whitespace.md: Designer node props.text: innerHTML (content nodes) vs plain text (semantic nodes); whitespace-sensitive tags pre/textarea/code and inline text runs in generateHTML() and _render_tree_node().
+- number-field-figure.md: A text bound to a Number field can be written with the page language's marks (Number format, the figure filter in _bindFormats.text); as stored is the default
 - options-panel-census-bss.md: Options panel census, part 4, as built: what Bootstrap Studio has beside the Page Design Studio, all of it now in ours, with where each lives (DO19 to DO26, Check for issues, component options) [decision: here]
 - options-panel-census-layout.md: Options panel census, part 2, as built: grid tracks and areas, position presets, per size values, hide and sticky by size, scroll snap, aspect ratio, object fit
 - options-panel-census-look.md: Options panel census, part 3, as built: states, transition, easing curve, background layers, filters, transform, text effects, clip shape and mask, cursor
@@ -1530,6 +1535,7 @@
 - prototype-zoom.md: The Prototype view's zoom to a frame (PX1, #10476): a double-click or Enter on a frame shows it whole; Esc or "All" goes back to the view from before; what forgets the zoom [decision: here]
 - publish-check-server-hunt.md: Bug hunt of the designer's Publish check, server side (2026-11-26): three faults fixed in seo_check and the weight measure, what was read clean
 - quantity-box-name.md: The accessible name of a quantity box (screen reader): product page and cart widgets, order form rows, classic cart, express order and order form layouts; which name wins, what is left (#17779)
+- ready-texts-return-days.md: The designer's ready blocks and the Artifact Canvas's ready designs name no number of return days: what they say instead, why, which texts keep a number, the test [decision: decisions-made-product-374.md]
 - recipe-site-hunt.md: Bug hunt of a recipe site with three thousand recipes and thirty thousand ingredient rows (#20685, 2026-12-25): import by name, search in rows and quotes, what the index stored; read clean, left [decision: decisions-made-product-374.md]
 - record-address-beside-product-list.md: Who reads /<page>/<name> on a page with a record view and a product list: pg_sw_record_reads_segment(), the list with group navigation "none" leaves it, a list that opens groups wins (#18309)
 - record-copy-hunt.md: Bug hunt of a record made from a copy (2026-12-23): design copy parts, repeating task parts, product pre-order and upload fields, group names; what read clean
@@ -1546,6 +1552,7 @@
 - record-old-file-address.md: A replaced upload's old address leads to the file the record's field has now: form_old_file, who is sent on, the plain 404, kept names, when the rows go (#19358) [decision: here]
 - record-page-lookup-cost.md: pg_ap_record_page() finds a record page without reading every page tree (record view ids, binary LIKE, decoded tree confirms); Submitted Form screen cost before and after
 - record-page-own-field-and-file-name.md: A form's own order_number or paid field wins over the payment column on record pages, lists and e-mails; the <field>__file_name token of a file upload field, and old links reading it
+- record-texts-visitors-may-read.md: The texts and picture a record gives its page's head, link previews and other places outside its layout come from the fields visitors may read; which folder its search item is filed under [decision: decisions-made-files.md]
 - record-tree-lists.md: Help centre HC9: list sources "Records that point at the record" (a category tree in one widget) and "Path to the record" (breadcrumbs), what they read and show
 - record-update-time-and-video-by-hand.md: How a running News, Magazine or other designed site adds "Updated at" and a video to its articles by hand in the Page Design Studio; template updates never change a running site
 - record-update-time-and-video.md: The field kinds `video` (a YouTube or Vimeo address, a play button by <field>__player) and `updated` (an update time later than the publication); News and Magazine articles [decision: here]
@@ -1734,6 +1741,7 @@
 - tree-search-find-replace.md: Find & Replace over designer trees: the Designer Pages, Visual Designs and Shared Components scopes, how each writer saves a tree, pages held in the designer
 - tree-search-text-pieces.md: How Find & Replace and site search read one designer text in pieces: inline words and worded attributes, entities as shown, a sentence around its places (PR #16221)
 - tree-search.md: Site search (simple mode) and Find & Replace read designer page trees and shared component trees: which texts, how a replace writes a tree, what is left out
+- turning-object.md: The "Turning object" palette component (TH12): one picture with all views of a thing, turned by mouse, finger or keys; its file name rule, markup, script, picker kind, odd cases
 - typed-submission-fee.md: A submission staff type in on Add Submitted Form for a form with a fee: its fee order is written unpaid as an offline payment, what waits until the payment is recorded, which other ways in write none
 - unread-segment-404.md: A path segment after the page name that no widget reads (/about/xyz) answers 404 into the 404 log; which widgets mark it read and where the check runs (#4826)
 - url-to-absolute-hunt.md: Bug hunt of url_to_absolute.php (third-party RFC 3986 resolver) and its callers: what was read, the six faults fixed, what was changed in the library, what was left

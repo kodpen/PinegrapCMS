@@ -230,9 +230,10 @@ function ws_ai_task_picture_keep($asker, $row, $picture)
 }
 
 /**
- * Names what a request drew into the task's channel in its work file, for
- * the cards under the run: a canvas (designs) or a live page (pages). One
- * changed again stands there once, as the newest.
+ * Names what a request drew in its work file, for the cards under the run or
+ * the talk's answer: a canvas (designs) or a live page (pages). One changed
+ * again stands there once, as the newest. A channel's message is its own
+ * card.
  *
  * @param array $row
  * @param array $message ws_messages
@@ -241,7 +242,7 @@ function ws_ai_task_picture_keep($asker, $row, $picture)
  */
 function ws_ai_task_made_kept($row, $message, $list)
 {
-    if ((int) ($row['task_id'] ?? 0) <= 0) {
+    if (((int) ($row['task_id'] ?? 0) <= 0) && !ws_channel_is_assistant_talk(ws_channel((int) ($row['channel_id'] ?? 0)))) {
         return;
     }
 

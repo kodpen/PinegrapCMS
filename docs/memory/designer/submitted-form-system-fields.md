@@ -15,7 +15,7 @@ description: Single record of submitted-form system fields (get_standard_fields_
 - `submitter_name` ("Author Name"): the record's contact (`forms.contact_id`) first + last name, else nickname, '' without; never `user_username`. Rule `pg_contact_display_name()` (`includes/fn/contacts.php`), SQL twin `pg_sw_submitter_name_sql()` (join `contacts AS submitter_contact`); also the BlogPosting author and comment names.
 - A form with its own `submitter_name` field (name or label slug) keeps it, decided per form (`pg_sw_form_yields()`, JS `_swStandardYields`): no contact column, filter or option; a record with no value prints ''.
 - `submitter` / `last_modifier` are login usernames (a member's defaults to the e-mail's local part): staff pages only. No public or member page of a built-in template binds them (`tests/designer_submitter_name_test.php`); their post bylines bind `submitter_name` inside `pg-hide-if-empty`, so a sample signed by the setup account shows no author.
-- Still printing a username: designs opened from a template before 2026.11.0 (stored trees are not rewritten; rebind by hand), comment names of a member who may not choose one on legacy pages (designed pages: [[designed-page-comment-names]]), the default sites (data/backups, frozen).
+- Still printing a username: designs opened from a template before 2026.11.0 (rebind by hand), comment names of a member who may not choose one on legacy pages (designed pages: [[designed-page-comment-names]]), older classic starter sites (`platform/install-starter-samples-owner.md`).
 
 ## Which helpers exist (`includes/fn/widgets.php`)?
 | Function | Job |

@@ -59,6 +59,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_files.php');
 // "Edit the answers" of a line's product form.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_answers.php');
 
+// The block "Proof" of each line.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_panel.php');
+
 // Handle Parasut API actions submitted from the order detail page.
 if (isset($_POST['parasut_action'])) {
     validate_token_field();
@@ -1433,7 +1436,7 @@ if (!$_POST) {
                                     ' . (($output_shipping_tracking_numbers_field !== '') ? $output_shipping_tracking_numbers_field : (($output_shipping_tracking_numbers === '') ? '<span class="form-control-plaintext p-0">&mdash;</span>' : '')) . '
                                 </div>
                             </div>
-                            ' . $output_ship_mark . '
+                            ' . pg_order_proof_hold_html($id, $ship_tos[$key]['ship_to_id']) . $output_ship_mark . '
                             ' . $output_shipping_tracking_numbers . '
                             ' . $output_shipment_labels . '
                         </div>'
@@ -1759,7 +1762,7 @@ if (!$_POST) {
                     'amount_html' => (int) $quantity . ' × ' . $order_amount($product_price),
                     'shipped_html' => pg_order_view_line_shipped($output_shipped_quantity_field, $quantity),
                     'total_html' => $order_amount($product_total),
-                    'parts_html' => $output_gift_cards . $output_forms,
+                    'parts_html' => $output_gift_cards . $output_forms . pg_order_proof_block($id, $order_item_id, pg_order_proof_line_name($order_item)),
                 ));
 
                 if ((int) $ship_tos[$key]['ship_to_id'] > 0) {
@@ -2057,7 +2060,7 @@ if (!$_POST) {
                 )),
                 'amount_html' => (int) $quantity . ' × ' . $order_amount($product_price),
                 'total_html' => $order_amount($product_total),
-                'parts_html' => $output_gift_cards . $output_forms,
+                'parts_html' => $output_gift_cards . $output_forms . pg_order_proof_block($id, $order_item_id, pg_order_proof_line_name($order_item)),
             ));
         }
     }
@@ -3038,8 +3041,10 @@ if (!$_POST) {
     // pill; how it was paid on the left, the totals on the right (stacked
     // when the card is narrow).
     $order_tax_text = pg_order_tax_words($head_order['prices_include_tax'] ?? 0, $head_order['tax'], $order_amount($tax));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_offer_code.php');
+    $output_discount_code = pg_order_discount_code($head_order);
     $output_payment_totals = pg_order_view_kv(lang('Subtotal'), '<span class="pg-tabular">' . $order_amount($subtotal) . '</span>')
-        . (($discount > 0) ? '<div><dt>' . h(lang('Discount')) . (((string) $special_offer_code !== '') ? ' <span class="pg-text-meta">' . h($special_offer_code) . '</span>' : '') . '</dt><dd>-' . $order_amount($discount) . '</dd></div>' : '')
+        . (($discount > 0) ? '<div><dt>' . h(lang('Discount')) . (($output_discount_code !== '') ? ' <span class="pg-text-meta">' . h($output_discount_code) . '</span>' : '') . '</dt><dd>-' . $order_amount($discount) . '</dd></div>' : '')
         . pg_order_view_kv(lang('Tax'), $order_tax_text)
         . pg_order_view_kv(lang('Shipping'), $order_amount($shipping))
         . $output_gift_card_discount_row
@@ -3136,7 +3141,7 @@ if (!$_POST) {
         'title' => pg_order_view_head_title($order_number, $id),
         'copy' => (string) $order_number,
         'copy_label' => lang('Copy the order number'),
-        'pills' => array($head_states['order'], $head_states['payment'], $head_states['shipping']),
+        'pills' => array($head_states['order'], $head_states['payment'], $head_states['shipping'], pg_order_proof_head_pill($id)),
         'meta' => array(
             $order_date,
             lang(h(ucwords($order_type))),
@@ -3257,6 +3262,7 @@ if (!$_POST) {
         // Create Label refused for a carrier that does not collect cash on
         // delivery: asked again here, sent with the confirmation on a yes.
         $output_refund_question .
+        pg_order_proof_dialogs($id) .
         (pg_shipment_labels_ready() ? pg_shipment_label_confirm_markup(pg_shipment_label_confirm_take($id), get_token_field(), pg_send_to_url('')) : '') .
         '<form method="post" action="shipment_label.php" id="shipment-label-form" class="d-none">
             ' . get_token_field() . '
@@ -3275,6 +3281,10 @@ if (!$_POST) {
     // The order row as it was, for the audit trail of whichever action below
     // changes it.
     $audit_before = pg_audit_fetch('orders', $id);
+
+    // Reasons typed on the shipment cards for sending goods before their proof
+    // is approved.
+    pg_order_proof_release_posted($_POST);
     
     // if the operator submitted the cancel modal
     if ($liveform->get_field_value('submit_cancel_order') == 'cancel') {
@@ -3340,18 +3350,15 @@ if (!$_POST) {
         pg_order_group_left_tell($liveform, (int) $order_id);
 
         // Surface the refund outcome so a failed void is never silent. The
-        // provider wording applies only to payment money not refunded before
-        // the cancellation; what gift cards paid is told apart, as it never
+        // provider wording applies only where the cancellation left payment
+        // money to staff; what gift cards paid is told apart, as it never
         // goes back by itself.
         $cancelled_order_row = (array) db_item("SELECT * FROM orders WHERE id = '" . e($order_id) . "'");
-        $cancelled_owed = pg_order_cancel_refund_owed($cancelled_order_row);
-        $cancelled_total_cents     = $cancelled_owed['payment'];
-        $cancelled_gift_card_cents = $cancelled_owed['gift_card'];
+        $cancelled_gift_card_cents = pg_order_cancel_refund_owed($cancelled_order_row)['gift_card'];
 
         if ($response['refund_status'] == 'refunded') {
             $liveform->add_notice(lang('The payment has been refunded.'));
-        } elseif (($response['refund_status'] == 'manual_required' || $response['refund_status'] == 'failed')
-            && ($cancelled_total_cents > 0 || $cancelled_gift_card_cents <= 0)) {
+        } elseif (!empty($response['payment_by_hand'])) {
             $liveform->add_notice(pg_order_refund_instruction($cancelled_order_row['payment_method'] ?? '', pg_payment_provider_name($cancelled_order_row)));
 
             $cancelled_refusal = pg_order_refund_refusal_text(pg_payment_provider_name($cancelled_order_row), $response['refund_refusal'] ?? '');
@@ -3743,7 +3750,8 @@ if (!$_POST) {
     // "Mark as shipped" on a shipment card: that one address gets what "Mark
     // Shipped Selected" writes (today's ship date, every line shipped, the
     // customer's shipping e-mail) with the tracking numbers typed on the
-    // card, through update_order(). The order opens again with a notice and
+    // card, through update_order(); a shipped quantity typed beside a line is
+    // sent as typed. The order opens again with a notice and
     // the saved values; nothing else typed on the screen is written.
     } elseif ((string) $liveform->get_field_value('submit_mark_shipped') !== '') {
 
@@ -3765,7 +3773,21 @@ if (!$_POST) {
         // elsewhere since.
         $ship_mark = pg_order_ship_mark_read($order_id, $ship_to_id);
 
-        if (!is_array($ship_mark) || !$ship_mark['offered']) {
+        // The rest of a pack closed short is marked only from a screen that
+        // showed its box as sent: a second press for the same box, or another
+        // person's, would mail the customer again.
+        if (!is_array($ship_mark) || !$ship_mark['offered']
+            || ($ship_mark['rest'] && !pg_order_ship_mark_seen($ship_mark['items'], $_POST))) {
+            $liveform->mark_error('_error', h(lang('This shipment can no longer be marked shipped.')));
+            go($back);
+        }
+
+        // An address sent in part stays offered: a second press from a screen
+        // opened before the first one would write over its quantities and
+        // tell the customer again. The order opens with what is stored.
+        if (pg_order_opened_shipped_older($_POST, $ship_mark['items'])) {
+            pg_order_ship_mark_unlock($order_id);
+            $liveform->remove_form();
             $liveform->mark_error('_error', h(lang('This shipment can no longer be marked shipped.')));
             go($back);
         }
@@ -3775,11 +3797,22 @@ if (!$_POST) {
         // opened stays.
         $ship_mark_tracking = pg_order_opened_tracking_request($_POST, $ship_to_id, pg_shipment_rows($ship_to_id));
 
+        // A shipped quantity typed beside a line is what goes today; a line
+        // nobody touched goes in full.
+        $ship_mark_typed = pg_order_opened_shipped_request($_POST, $ship_mark['items']);
+
+        if ($ship_mark_typed['error'] !== '') {
+            pg_order_ship_mark_unlock($order_id);
+            $liveform->mark_error($ship_mark_typed['field'], $ship_mark_typed['error']);
+            go($back);
+        }
+
         $ship_mark_request = pg_order_ship_mark_request(
             $ship_mark['recipient'],
             $ship_mark['items'],
             date('Y-m-d'),
-            $ship_mark_tracking['tracking_numbers'] ?? array());
+            $ship_mark_tracking['tracking_numbers'] ?? array(),
+            $ship_mark_typed['items']);
 
         if (isset($ship_mark_request['tracking_numbers'], $ship_mark_tracking['tracking_numbers_shown'])) {
             $ship_mark_request['tracking_numbers_shown'] = $ship_mark_tracking['tracking_numbers_shown'];

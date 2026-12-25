@@ -703,7 +703,8 @@ function ws_flow_records_items($pick, $rows)
     $form_page_id = (int) $pick['form_page_id'];
     $site = URL_SCHEME . HOSTNAME_SETTING;
     $base = defined('OUTPUT_PATH') ? OUTPUT_PATH : '/';
-    $media_field = (int) db_value("SELECT id FROM form_fields WHERE page_id = '" . $form_page_id . "' AND rss_field = 'media' ORDER BY sort_order ASC LIMIT 1");
+    $media_fields = pg_form_list_view_rss_fields((array) db_items("SELECT id, rss_field, office_use_only FROM form_fields WHERE page_id = '" . $form_page_id . "' AND rss_field = 'media' ORDER BY sort_order ASC"), 'media');
+    $media_field = (int) ($media_fields[0]['id'] ?? 0);
     $items = array();
 
     foreach ((array) $rows as $row) {

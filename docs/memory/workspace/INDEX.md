@@ -161,6 +161,7 @@
 - assistant-job-leave-kept.md: Where the leave of an assistant's job is kept (the request's work file, its keys), who writes it, how a change applied under it is marked and undone
 - assistant-job-leave.md: A talk's leave for one job: what a job is ("Go on"), the card that asks, each choice, what always asks, where it is kept, applied_by_kind assist with no job [decision: here]
 - assistant-new-records.md: Several new records in one answer (AA1): the name each has (new), a change that names one before it exists (new:a), what a refused, dismissed or later record does to it, replaces
+- assistant-note-made-cards.md: What an assistant draws when asked in a note (picture, canvas, video, document, live page): kept in the asker's own talk, whose right it needs, what ends it, the note's link line
 - assistant-note-writes.md: Pinegrap AI proposes a note kept in a group, moved, shared to change, deleted or copied; a channel note; a Word file in a channel; note groups (PP5g notes part); the lock; permissions; Claude's routes
 - assistant-own-plan-writes.md: Pinegrap AI drafts a person's own plan (kind own_plan: days, times, repeat, roadmap steps) only in their own talk with "Read my plans" on; its gate, card and Undo [decision: here]
 - assistant-own-plans.md: "Read my plans": Pinegrap AI reads a person's own plans only in their own talk while their switch is on; the switch, the request's mark, read_my_plans, what keeps a plan's words out of channels [decision: here]
@@ -352,6 +353,7 @@
 - channel-notes-written.md: A document in a channel is a note written there: Write a note, POST /workspace/channels/{id}/notes, edit through the channel's share, the card touched on a save, note_card's fields [decision: decisions-made-workspace-42.md]
 - channel-open-items-line.md: A channel's open items on the "Waiting for you" chip (OI1 #9783) and on GET /workspace/channels/{id} (OI2 #9827): open polls, agent questions (only for those asked), the running check-in, approvals [decision: decisions-made-workspace-33.md, decisions-made-workspace-34.md, decisions-made-workspace-82.md]
 - channel-pin-archive-hunt.md: Bug hunt of a Workspace channel's pin, archive switch, reactions and scheduled messages (2026-12-15): a message pinned again stayed closed, archiving again wrote a second line
+- channel-readers-open-record.md: Whether every reader of a channel could open the record a change is on, before a decision names it and gives values: the one function that asks, the list each kind of change stands in [decision: here]
 - channel-settings-drawer.md: The Channel settings drawer (channelForm(), #9616): four tabs, icon and colour popovers by the name, switches at the row end, one versions list; what stays in Channel info [decision: decisions-made-workspace-32.md]
 - channel-stages-hunt.md: Bug hunt of a channel's own board columns (2026-12-08): what was read, the two faults fixed (doubled default columns, a typed work limit lost), what was left and why
 - channel-state-lines.md: The system lines a channel writes when the channel itself changes: name, a discussion's title, topic, customer, department, watch switch, summary, group (#15893) [decision: here]
@@ -611,7 +613,7 @@
 - notice-places-hunt.md: Bug hunt of where Workspace notifications count in the main menu's Workspace list (2026-12-19): a concluded discussion's line stuck on its parent's row; what read clean, what was left
 - notifications-hunt.md: Bug hunt of Workspace notifications (2026-12-17): an edited direct message kept the other person's line, an agent's edit rang as its owner; what read clean, what was left
 - office-inner-site-hunt.md: Bug hunt of an office of forty that uses the site and the Workspace as its inner site for a quarter (2026-12-24): rules to read, requests with a yes, polls, notes, tables, a leaver
-- order-search-own-address.md: Ctrl+K and the Workspace's search find an order by the e-mail address, phone, parcel and payment number it carries itself: which columns, when each is asked, what it costs on 200,000 orders
+- order-search-own-address.md: Ctrl+K and the Workspace's search find an order by its own e-mail address, phone, parcel, payment number, reference code or its invoice's number: when each is asked, what it costs
 - page-bridge-hunt.md: Bug hunt of a live page's data bridge, site end (page_bridge.php, 2026-12-19): what was fixed, what read clean, what was left
 - panel-write-sent-again.md: A Workspace write whose answer was lost is sent again as the same write (send_key, includes/panel/sent_once.php): one message, task, note or file; which actions, where the answer is kept, how long
 - person-card-facts.md: A person's card facts in a channel (person_card.php, PF6a): the ws_person_card action, who may read it, role, title, status, departments and leads, working day, away days, local time, last seen [decision: here]
@@ -659,6 +661,7 @@
 - poll-question-picture.md: A poll question's own picture (poll_picture.php, #9948): carried by the question's message, the image check, ask again carries it, change while unanswered, the API routes, ws_poll.php --file [decision: here]
 - poll-result-names-hunt.md: Bug hunt of a poll's result line (ws_poll_close()): # tags in the question now stay tags drawn per reader; what read clean and what is left open
 - poll-take-back.md: Take back and Ask again on a poll (poll_again.php): the asker (a person or the asking application), withdrawn_at, again_of, panel actions, API withdraw and again routes
+- poll-vote-write.md: How a poll's vote is written: one writer under the poll's named lock, the poll read again before the write, the closing waits for the vote being written (#20724)
 - polls-support-hunt.md: Bug hunt of polls in messages and support requests (2026-12-17): the guest page's poll box, taking a poll back in a race; what read clean
 - product-change-all-fields.md: A product change by Pinegrap AI or Claude takes barcode, HS code, country of origin, pre-order date, gives tickets, bundle, stock by location and shelf, and the shipping, quantity and tax class fields
 - product-pictures-card.md: One card gives many products their pictures (AP5): bulk operation "pictures", add or replace, a row left out, match_product_pictures pairs a folder's files with products by SKU, what is refused
@@ -1482,6 +1485,7 @@
 - workspace-subtasks.md: Sub-tasks (BD8): "Make a task" on an item of a task's own checklist, ws_tasks.parent_task_id, the item following its sub-task, "Part of T-n", subtasks_completed, API parent/children [decision: decisions-made-workspace-55.md, decisions-made-workspace-87.md]
 - workspace-tag-card.md: A Workspace message that is one record tag and nothing else drawn as a card per reader (ws_tag_card_html(), PR #2150): which bodies, what the card shows, rights, where it is drawn, what stays text
 - workspace-task-board-events.md: workspace.task.updated (changed[]) and workspace.board.changed (a column, label or task field made, changed, moved, removed), start_date and parent in task payloads, the board stamp, the Trello hush
+- workspace-task-channel-change.md: Who may change the channel a Workspace task is in, a save naming the same channel, the line the channel left gets, and the open tasks named when somebody leaves a private channel [decision: here]
 - workspace-task-command.md: The /task (/görev) command in the composer: Enter on its preview card creates the task (same text, card on screen, no leave clash), the / picker finds every Turkish and English name, /help is listed
 - workspace-task-cover-select.md: The task menu's "Select a cover…": its Add / Select menu, the cover box, "From the file manager" (the paperclip's picker), how a picture is added and chosen, the toast [decision: decisions-made-workspace-70.md]
 - workspace-task-description-box-kept.md: The task page's open description box stays with its words while a label, a cover, a field or a note is saved (#17681): redraw() carries it, which file tags it takes, what still drops it
@@ -1496,7 +1500,7 @@
 - workspace-task-files-adding.md: How a sent file joins a Workspace task and leaves it (#17579): ws_task_save add_files and files_out, the full description refused before the file is posted, a file that arrives while words are written
 - workspace-task-files-card.md: The task page's "Files" tiles (BD7, TL2): the binned file left out, the name as sent, "Cover" on the cover's tile, the "⋯" menu with its tick at the right, "Add", a message deleted for everyone [decision: here]
 - workspace-task-files-cover.md: A task's files and cover (BD7): the drawer's "Files" from its file tags, "Use as cover", ws_tasks.cover_file_id, the Board card's cover and "Show covers", from the card, the clip, the API [decision: decisions-made-workspace-55.md, decisions-made-workspace-58.md, decisions-made-workspace-68.md]
-- workspace-task-filters.md: My Tasks, planning board and Work Calendar filters (workspace.js): named department selects, My Tasks' views that follow a department pick, pressed week buttons, the announced task count
+- workspace-task-filters.md: My Tasks (by person too), planning board and Work Calendar filters: named department selects, My Tasks' views that follow a department pick, pressed week buttons, the announced task count
 - workspace-task-labels-actions.md: The panel actions behind labels on the task screens: ws_labels, ws_label_save, ws_label_archive, ws_task_labels (a whole set, or add and remove for a drop)
 - workspace-task-labels-places.md: Task labels outside the task screens: "#name" in /task and in a checklist item made into a task, tone dots on My Tasks, Planning Board and Work Calendar, the customer's history
 - workspace-task-labels-screens.md: Task labels on the task screens (BD5): the drawer's "Labels" row and picker, chips on the board card, List row and channel task card, "Label" in Filter, the Board's "By label"

@@ -1414,6 +1414,8 @@ function mp_order_write($account, $package, $map_id) {
 			'user'        => 'system'
 		));
 
+		pg_order_proof_notify_staff($order_id);
+
 	}
 
 	return $order_id;

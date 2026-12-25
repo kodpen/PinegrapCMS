@@ -507,6 +507,7 @@ function pg_submitted_form_contacts_delete(array $contacts, array $user)
         $deleted += max(0, (int) mysqli_affected_rows(db::$con));
         db_q("DELETE FROM contacts_contact_groups_xref WHERE contact_id IN (" . $in . ")") or output_error(lang('Query failed.'));
         db_q("DELETE FROM opt_in WHERE contact_id IN (" . $in . ")") or output_error(lang('Query failed.'));
+        pg_tax_exemptions_contact_deleted($chunk);
 
         pg_audit_record_many('delete', 'contacts', $audit_before);
         pg_contact_left_behind($audit_before);

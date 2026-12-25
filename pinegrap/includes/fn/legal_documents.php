@@ -342,7 +342,7 @@ function pg_legal_document_values(array $order, array $lines, array $ship_tos, a
         'buyer_company'     => (string) ($order['billing_company'] ?? ''),
         'buyer_address'     => $buyer_address,
         'buyer_phone'       => (string) ($order['billing_phone_number'] ?? ''),
-        'buyer_email'       => (string) ($order['billing_email_address'] ?? ''),
+        'buyer_email'       => pg_privacy_shown_address($order['billing_email_address'] ?? ''),
         // A single recipient whose address is not known yet (a download, a
         // service) is delivered to the buyer.
         'delivery_address'  => $deliveries ? implode("\n\n", array_filter($deliveries, 'strlen')) : $buyer_address,

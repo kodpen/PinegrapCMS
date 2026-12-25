@@ -68,6 +68,12 @@ if ($is_gateway_return) {
 
 initialize_order();
 
+// The buyer of a page that is no checkout any more is led back to one that
+// shows the form. submit_order() reads the page the form named itself.
+if (!$is_gateway_return) {
+    $_POST['page_id'] = pg_checkout_back_page_id('order_preview', $_POST['page_id'] ?? '');
+}
+
 // A changed "Use my store credit" choice (or its Update button) shows the
 // page again with the new totals; a purchase is never charged for a total
 // not seen.

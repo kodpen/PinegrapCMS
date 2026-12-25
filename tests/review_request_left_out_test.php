@@ -91,6 +91,8 @@ function pg_order_item_active_sql() { return ' AND (order_items.saved_for_later 
 function pg_sw_catalog_detail_page_name($id) { return 'product'; }
 function pg_auto_campaign_translated() { return false; }
 function pg_tr_data_text($text) { return $text; }
+// So have the units a refund gave back (refunded_units_reviews_test.php).
+function pg_order_line_given_back_sql() { return ''; }
 // The rule of what is bought has its own tests.
 function pg_test_bought_sql() { return "(orders.status = 'complete')"; }
 

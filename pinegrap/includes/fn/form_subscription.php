@@ -633,9 +633,11 @@ function pg_fs_resend_ref($group_id)
  * @param int $form_id
  * @param int $contact_id
  * @param int $group_id
+ * @param bool $by_staff  staff ask for it later: the request's address and
+ *                        browser are theirs, so the row names none
  * @return string  the link, '' when none could be made
  */
-function pg_fs_hold_submission($form_id, $contact_id, $group_id)
+function pg_fs_hold_submission($form_id, $contact_id, $group_id, $by_staff = false)
 {
     $email = pg_fs_contact_email($contact_id);
 
@@ -672,7 +674,7 @@ function pg_fs_hold_submission($form_id, $contact_id, $group_id)
         'source'     => 'form',
         'email'      => $email,
         'contact_id' => (int) $contact_id,
-    ));
+    ) + ($by_staff ? array('ip' => '', 'user_agent' => '') : array()));
 
     if ($pending_id <= 0) {
         log_activity(pg_log_lang(array(

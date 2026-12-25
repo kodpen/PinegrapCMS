@@ -304,7 +304,7 @@ function test_returns_staff_request_screen_gate()
 
 	pg_assert_contains("output_error(lang('The request was too large for this server and arrived empty.'), 413);", $screen);
 	pg_assert_contains("\$user = validate_user();\nvalidate_ecommerce_access(\$user);", $screen);
-	pg_assert_contains("if (!defined('ECOMMERCE') || (ECOMMERCE !== true)) {", $screen);
+	pg_assert_contains("validate_ecommerce_access(\$user);\n\npg_shop_part_refuse('orders');", $screen);
 	pg_assert_contains("\$order_id = is_scalar(\$_REQUEST['order_id'] ?? null) ? (int) \$_REQUEST['order_id'] : 0;", $screen);
 	pg_assert_contains('get_token_field()', $screen);
 	pg_assert_true(strpos($screen, 'validate_token_field();') < strpos($screen, '$recorded = pg_return_staff_record('), 'the token is checked before the write');

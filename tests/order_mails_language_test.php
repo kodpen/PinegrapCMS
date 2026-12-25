@@ -83,7 +83,7 @@ function test_order_mails_language_cancellation_reason_callers()
 	$cancel = pg_test_function_source('process_order_cancellation_locked');
 
 	pg_assert_contains("\$reason = pg_staff_lang(function () use (\$mail_reason) {\n        return pg_order_cancel_reason_text(\$mail_reason);", $cancel, 'the panel\'s language');
-	pg_assert_contains('_send_order_cancellation_email($order, $mail_reason, $refund_status_outcome)', $cancel, 'the e-mail words it itself');
+	pg_assert_contains('_send_order_cancellation_email($order, $mail_reason, $refund_status_outcome, $payment_by_hand)', $cancel, 'the e-mail words it itself');
 
 	$callers = array(
 		'includes/fn/order_refund.php' => "/function \(\) use \(\\\$mail\) \{\s+return trim\(lang\('The full amount was refunded\.'\)/",

@@ -66,7 +66,7 @@ function get_express_order_content($properties) {
     $custom_billing_form_name = $properties['form_name'];
     $custom_billing_form_label_column_width = $properties['form_label_column_width'];
     $card_verification_number_page_id = $properties['card_verification_number_page_id'];
-    $offline_payment_always_allowed = $properties['offline_payment_always_allowed'];
+    $offline_payment_always_allowed = pg_checkout_page_drawn_always($page_id, $properties['offline_payment_always_allowed']);
     $offline_payment_label = $properties['offline_payment_label'];
     $terms_page_id = $properties['terms_page_id'];
     $terms_page_name = get_page_name($properties['terms_page_id']);
@@ -123,6 +123,14 @@ function get_express_order_content($properties) {
     update_order_item_prices();
     
     // if tax is on, apply taxes to order
+    // The tax-exempt box is opened first: a certificate decides which lines are.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_exemption_box.php');
+    $exempt_open = pg_checkout_exempt_open($_SESSION['ecommerce']['order_id'] ?? 0);
+
+    if (!empty($exempt_open['changed'])) {
+        $form->assign_field_value('tax_exempt', $exempt_open['ticked']);
+    }
+
     if (ECOMMERCE_TAX == true) {
         update_order_item_taxes();
     }
@@ -491,12 +499,15 @@ function get_express_order_content($properties) {
                 </script>';
         }
 
+        // The method of a refused submit is the visitor's choice too; it is not stored.
+        $pg_chosen_method_id = (int) $form->get($prefix . 'method') ?: (int) $recipient['shipping_method_id'];
+
         $system .=
             '<script>
                 software.init_shipping({
                     ship_to_id: ' . $recipient['id'] . ',
                     prefix: "' . $prefix . '",
-                    selected_method_id: ' . $recipient['shipping_method_id'] . '})
+                    selected_method_id: ' . $pg_chosen_method_id . '})
             </script>';
 
         // If there is only one recipient or this is the shopper's own one, stored under the word of
@@ -2927,17 +2938,15 @@ function get_express_order_content($properties) {
             
             // assume that the opt in field will not be displayed until we find out otherwise
             $output_opt_in = '';
-            $output_opt_in_displayed_value = 'false';
+            $output_opt_in_displayed_value = pg_consent_checkout_box($contact_id && ($contact['opt_in'] != 0));
             
             // if contact cannot be found or if contact is opted out, we are going to display opt-in field
-            if ((!$contact_id) || ($contact['opt_in'] == 0)) {
+            if ($output_opt_in_displayed_value === 'true') {
                 $output_opt_in =
                     '<tr>
                         <td>&nbsp;</td>
                         <td>' . $form->output_field(array('type'=>'checkbox', 'name'=>'opt_in', 'id'=>'opt_in', 'value' => '1', 'checked'=>'checked', 'class'=>'software_input_checkbox')) . '<label for="opt_in"> ' . h(OPT_IN_LABEL) . '</label></td>
                     </tr>';
-                
-                $output_opt_in_displayed_value = 'true';
             }
 
             // The SMS box beside it, while SMS is on and the buyer has not said yes.
@@ -2997,7 +3006,7 @@ function get_express_order_content($properties) {
             if (USER_LOGGED_IN and !$ghost) {
                 // If tax exempt area is going to be outputted below this area,
                 // then just output a little bottom margin.
-                if ((ECOMMERCE_TAX == true) && (ECOMMERCE_TAX_EXEMPT == true)) {
+                if (!empty($exempt_open['shown'])) {
                     $output_margin_bottom = '.7em';
 
                 // Otherwise the tax exempt area is not going to be outputted,
@@ -3021,7 +3030,7 @@ function get_express_order_content($properties) {
             $output_tax_exempt = '';
 
             // if tax is on and tax-exempt is allowed, prepare tax-exempt checkbox
-            if ((ECOMMERCE_TAX == true) && (ECOMMERCE_TAX_EXEMPT == true)) {
+            if (!empty($exempt_open['shown'])) {
                 if (ECOMMERCE_TAX_EXEMPT_LABEL) {
                     $output_tax_exempt_label = ECOMMERCE_TAX_EXEMPT_LABEL;
                 } else {
@@ -3848,7 +3857,7 @@ function get_express_order_content($properties) {
             ' . $access_account_line . '
             ' . $output_special_offers . '
             ' . $output_quick_add . '
-            ' . $output_express_order . '
+            ' . pg_tax_exempt_box_finish($output_express_order, $exempt_open, $_SESSION['ecommerce']['order_id'] ?? 0) . '
             ' . get_update_currency_form();
         
         $form->remove();
@@ -4944,6 +4953,7 @@ function get_express_order_content($properties) {
                                                 WHERE
                                                     page_id = '" . $submitted_form['page_id'] . "'
                                                     AND (rss_field = 'title')
+                                                    AND (office_use_only = 0)
                                                 ORDER BY sort_order");
 
                                             $title = get_submitted_form_title($submitted_form['id']);
@@ -5632,16 +5642,9 @@ function get_express_order_content($properties) {
             
             // If contact cannot be found or if contact is opted out,
             // we are going to display opt-in field.
-            if (!$contact['id'] || !$contact['opt_in']) {
-                $opt_in = true;
-                $opt_in_label = OPT_IN_LABEL;
-                $opt_in_displayed_value = 'true';
-
-            } else {
-                $opt_in = false;
-                $opt_in_label = '';
-                $opt_in_displayed_value = 'false';
-            }
+            $opt_in_displayed_value = pg_consent_checkout_box($contact['id'] && $contact['opt_in']);
+            $opt_in = ($opt_in_displayed_value === 'true');
+            $opt_in_label = $opt_in ? OPT_IN_LABEL : '';
 
             $system .= '<input type="hidden" name="opt_in_displayed" value="' . $opt_in_displayed_value . '">';
 
@@ -5693,7 +5696,7 @@ function get_express_order_content($properties) {
             }
             
             // If tax is on and tax-exempt is allowed, prepare tax-exempt checkbox.
-            if (ECOMMERCE_TAX && ECOMMERCE_TAX_EXEMPT) {
+            if (!empty($exempt_open['shown'])) {
                 $tax_exempt = true;
 
                 if (ECOMMERCE_TAX_EXEMPT_LABEL != '') {
@@ -6297,6 +6300,7 @@ function get_express_order_content($properties) {
 
         $content = pg_layout_opt_in_marker($form->prepare($content));
         $content = pg_checkout_update_contact_marker($content);
+        $content = pg_tax_exempt_box_finish($content, $exempt_open, $_SESSION['ecommerce']['order_id'] ?? 0);
 
         $form->remove();
 

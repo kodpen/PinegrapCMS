@@ -171,15 +171,15 @@ function pg_catalog_groups_with_match($subtree, $rows)
 // Depth cap of 6 prevents infinite recursion if cycles ever appear in the
 // data (shouldn't, but defensive).
 // ============================================================================
-function _pg_render_catalog_group_tree($parent_id, $listing_path_base, $listing_root_url, $active_group_id, $detail_url_prefix, $depth = 0)
+function _pg_render_catalog_group_tree($parent_id, $listing_path_base, $listing_root_url, $active_group_id, $detail_url_prefix, $depth = 0, $filter_query = '')
 {
     if ($depth > 6) return '';
     $rows = db_items(pg_catalog_child_groups_sql($parent_id, 'id, name, address_name, display_type'));
     if (!$rows) return '';
     return pg_catalog_group_tree_level($rows, $listing_path_base, $active_group_id, $detail_url_prefix, $depth,
-        function ($group_id, $next_depth) use ($listing_path_base, $listing_root_url, $active_group_id, $detail_url_prefix) {
-            return _pg_render_catalog_group_tree($group_id, $listing_path_base, $listing_root_url, $active_group_id, $detail_url_prefix, $next_depth);
-        });
+        function ($group_id, $next_depth) use ($listing_path_base, $listing_root_url, $active_group_id, $detail_url_prefix, $filter_query) {
+            return _pg_render_catalog_group_tree($group_id, $listing_path_base, $listing_root_url, $active_group_id, $detail_url_prefix, $next_depth, $filter_query);
+        }, $filter_query);
 }
 
 /**
@@ -195,9 +195,10 @@ function _pg_render_catalog_group_tree($parent_id, $listing_path_base, $listing_
  * @param string   $detail_url_prefix the detail page's address, or ''
  * @param int      $depth             0 for the top level
  * @param callable $children          function ($group_id, $depth): string
+ * @param string   $filter_query      the filter a browse group opens under (pg_catalog_group_filter_query())
  * @return string
  */
-function pg_catalog_group_tree_level($rows, $listing_path_base, $active_group_id, $detail_url_prefix, $depth, $children)
+function pg_catalog_group_tree_level($rows, $listing_path_base, $active_group_id, $detail_url_prefix, $depth, $children, $filter_query = '')
 {
     $lvl_cls = ($depth === 0) ? 'pg-sw-cl-tree pg-sw-cl-tree-root list-unstyled mb-0' : 'pg-sw-cl-tree-sub list-unstyled ms-3';
     $out = '<ul class="' . $lvl_cls . '">';
@@ -207,7 +208,7 @@ function pg_catalog_group_tree_level($rows, $listing_path_base, $active_group_id
         //      select → variant-chooser detail page.
         $url = '#';
         if ($r['display_type'] === 'browse' && !empty($r['address_name'])) {
-            $url = $listing_path_base . encode_url_path((string)$r['address_name']);
+            $url = pg_catalog_group_link($listing_path_base . encode_url_path((string)$r['address_name']), $filter_query);
         } elseif ($r['display_type'] === 'select' && $detail_url_prefix !== '' && !empty($r['address_name'])) {
             $url = $detail_url_prefix . encode_url_path((string)$r['address_name']);
         }
@@ -220,6 +221,76 @@ function pg_catalog_group_tree_level($rows, $listing_path_base, $active_group_id
     }
     $out .= '</ul>';
     return $out;
+}
+
+/**
+ * The filter a visitor chose in the catalog listing, as the query string its
+ * links to groups carry. Built from the values the listing read and checked,
+ * so nothing else of the address (page number, search text, a filter the
+ * widget does not offer) goes along. Pure.
+ *
+ * @param float|null $pmin  pg_catalog_price_filter_amount()
+ * @param float|null $pmax  the same
+ * @param bool|null  $stock "In stock only" as the visitor set it, null when it was not touched
+ * @param array      $attrs attribute id => option id
+ * @param string     $sort  the sort key, or ''
+ * @return string           unescaped, without '?'; '' for no filter
+ */
+function pg_catalog_group_filter_query($pmin, $pmax, $stock, $attrs, $sort)
+{
+    $params = array();
+    foreach (array('pmin' => $pmin, 'pmax' => $pmax) as $name => $amount) {
+        // With a point and no thousands mark, whatever the page's language is.
+        if ($amount !== null) $params[$name] = number_format($amount, (round($amount) == $amount) ? 0 : 2, '.', '');
+    }
+    if ($stock !== null) $params['stock'] = $stock ? '1' : '0';
+    foreach ($attrs as $attribute_id => $option_id) $params['pg_attr_' . (int)$attribute_id] = (int)$option_id;
+    if ((string)$sort !== '') $params['sort'] = (string)$sort;
+    return http_build_query($params, '', '&');
+}
+
+/**
+ * A group's address on a listing page (/shop/shoes, or /?cat=shoes on the
+ * home page) with the filter it opens under. Pure.
+ *
+ * @param string $url          the address, unescaped
+ * @param string $filter_query pg_catalog_group_filter_query()
+ * @return string
+ */
+function pg_catalog_group_link($url, $filter_query)
+{
+    if ($filter_query === '') return $url;
+    return $url . ((strpos($url, '?') === false) ? '?' : '&') . $filter_query;
+}
+
+/**
+ * The value of ?stock= a click on "In stock only" asks for: '' where the
+ * widget's default already is what the click wants. Pure.
+ *
+ * @param bool $active  whether only stocked products are shown now
+ * @param bool $default whether the widget shows only those by itself
+ * @return string '1', '0' or ''
+ */
+function pg_catalog_stock_toggle_value($active, $default)
+{
+    if ((bool)$active !== (bool)$default) return '';
+    return $active ? '0' : '1';
+}
+
+/**
+ * The chosen attribute options no product of the open group has, so that the
+ * group's own filter list does not name them. Pure.
+ *
+ * @param array $active    attribute id => option id
+ * @param array $available attribute id => attr_label, options (option_id, option_label)
+ * @return array           the part of $active without a name
+ */
+function pg_catalog_filter_options_unnamed($active, $available)
+{
+    return array_filter($active, function ($option_id, $attribute_id) use ($available) {
+        return !isset($available[$attribute_id])
+            || !in_array((int)$option_id, array_map('intval', array_column($available[$attribute_id]['options'], 'option_id')), true);
+    }, ARRAY_FILTER_USE_BOTH);
 }
 
 /**
@@ -2200,6 +2271,12 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // Decode + split the widget tree into static + loop-template halves.
     $tree_decoded = json_decode($tree_json, true);
     if (!is_array($tree_decoded)) return '';
+
+    // The filter chosen here goes along into a group: its card gives the
+    // price range of the matching products, so the click shows those.
+    $group_filter_query = pg_catalog_group_filter_query($pmin_param, $pmax_param,
+        ($stock_filter_enabled && isset($_GET['stock'])) ? $stock_filter_active : null, $active_attr_filters, $sort_url_key);
+
     // Messages: liveform 'catalog_detail' — a card's add-to-cart posts to
     // catalog_detail.php, which sends a refusal (out of stock, bad quantity)
     // back to this page under that name. An unnamed node would take the
@@ -3152,9 +3229,9 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // Stock filter checkbox --------------------------------------------------
     $stock_filter_html = '';
     if ($stock_filter_enabled) {
-        // Toggle is rendered as a same-page link instead of a form so a click
-        // produces a clean URL without "0" sentinel values when toggling off.
-        $stock_target = $stock_filter_active ? '' : '1';
+        // A same-page link, not a form: going back to the widget's default
+        // leaves the parameter out.
+        $stock_target = pg_catalog_stock_toggle_value($stock_filter_active, $stock_filter_default);
         $stock_link_query = _pg_sw_build_query('stock', $stock_target, $page_param, '');
         $stock_filter_html = pg_catalog_stock_filter_html($widget_id, $stock_filter_active, $stock_link_query);
     }
@@ -3289,7 +3366,11 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         }
         $has_breadcrumb = '1';
         if (pg_sw_list_wanted('crumbs')) {
-            pg_sw_list_publish('crumbs', array('catalog.crumbs' => array(1 => pg_sw_list_crumb_rows_listing($crumbs, $listing_root_url, $group_link_base))));
+            $_pg_crumb_rows = pg_sw_list_crumb_rows_listing($crumbs, $listing_root_url, $group_link_base);
+            foreach ($_pg_crumb_rows as $_pg_ci => $_pg_crumb) {
+                if ($_pg_crumb['__crumb_url'] !== '') $_pg_crumb_rows[$_pg_ci]['__crumb_url'] = pg_catalog_group_link($_pg_crumb['__crumb_url'], $group_filter_query);
+            }
+            pg_sw_list_publish('crumbs', array('catalog.crumbs' => array(1 => $_pg_crumb_rows)));
         }
     }
 
@@ -3317,7 +3398,9 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             $group_link_base,
             $listing_root_url,
             $active_group_id,
-            $detail_url_prefix
+            $detail_url_prefix,
+            0,
+            $group_filter_query
         );
         if ($group_tree_inner_html !== '') {
             $group_tree_html = '<nav class="pg-sw-cl-group-tree" aria-label="' . h(lang('Categories')) . '">'
@@ -3448,7 +3531,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                 //      select → variant-chooser detail page.
                 $cg_url = '#';
                 if ($cg['display_type'] === 'browse' && !empty($cg['address_name'])) {
-                    $cg_url = $group_link_base . encode_url_path((string)$cg['address_name']);
+                    $cg_url = pg_catalog_group_link($group_link_base . encode_url_path((string)$cg['address_name']), $group_filter_query);
                 } elseif ($cg['display_type'] === 'select' && $detail_url_prefix !== '' && !empty($cg['address_name'])) {
                     $cg_url = $detail_url_prefix . encode_url_path((string)$cg['address_name']);
                 }
@@ -3581,7 +3664,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     if ($url_drill_active && $active_group_id > 0) {
         $chips[] = array(
             'label' => lang(array('string' => 'Category: {var:1}', 'vars' => array($active_group_name ?: '#' . $active_group_id))),
-            'href'  => $listing_root_url,
+            'href'  => pg_catalog_group_link($listing_root_url, $group_filter_query),
         );
     }
     if ($search_active) {
@@ -3624,7 +3707,28 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // (widgets_parts.php); the offcanvas still prints them as markup.
     $_attr_chip_rows = array();
     if ($attr_filter_enabled && $active_attr_filters) {
-        $_attr_chip_rows = pg_sw_list_active_filter_rows($active_attr_filters, $available_attrs, function ($aid) use ($page_param) {
+        // A filter brought into a group with no such product keeps its name,
+        // so its chip says what to take off.
+        $_pg_chip_attrs = $available_attrs;
+        $_pg_unnamed = pg_catalog_filter_options_unnamed($active_attr_filters, $available_attrs);
+        $_pg_named = $_pg_unnamed ? db_items(
+            "SELECT pa.id AS attr_id, pa.name AS attr_name, pa.label AS attr_label, pao.id AS option_id, pao.label AS option_label
+             FROM product_attribute_options pao
+             INNER JOIN product_attributes pa ON pa.id = pao.product_attribute_id
+             WHERE pao.id IN (" . implode(',', array_map('intval', $_pg_unnamed)) . ")
+               AND EXISTS (SELECT 1 FROM products_attributes_xref _pax
+                           INNER JOIN products _p ON _p.id = _pax.product_id AND _p.enabled = 1
+                           WHERE _pax.option_id = pao.id)"
+        ) : array();
+        foreach (is_array($_pg_named) ? $_pg_named : array() as $_nr) {
+            // An address may name an option under an attribute that is not its own.
+            if (!isset($_pg_unnamed[(int)$_nr['attr_id']]) || $_pg_unnamed[(int)$_nr['attr_id']] !== (int)$_nr['option_id']) continue;
+            $_pg_chip_attrs[(int)$_nr['attr_id']] = array(
+                'attr_label' => pg_product_attribute_title($_nr['attr_label'], $_nr['attr_name']),
+                'options'    => array(array('option_id' => (int)$_nr['option_id'], 'option_label' => (string)$_nr['option_label'])),
+            );
+        }
+        $_attr_chip_rows = pg_sw_list_active_filter_rows($active_attr_filters, $_pg_chip_attrs, function ($aid) use ($page_param) {
             return '?' . _pg_sw_build_query('pg_attr_' . $aid, '', $page_param, '');
         });
         $_attr_cs = '';
@@ -5514,7 +5618,7 @@ function _civ_fill_list(&$node, $token, array $set)
  * one chosen. The entry for a new name says "+ Add new recipient" and keeps
  * the value catalog_detail.php knows it by. Pure.
  *
- * @param array $options get_recipient_options()
+ * @param array $options get_recipient_options(false), names as typed
  * @return string '' without a recipient
  */
 function pg_civ_recipient_options_html(array $options)
@@ -6590,7 +6694,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                              && defined('ECOMMERCE_RECIPIENT_MODE') && ECOMMERCE_RECIPIENT_MODE == 'multi-recipient'
                              && $_civ_pre_p && !empty($_civ_pre_p['shippable']));
         $_civ_recip_opts = ($_civ_multi_recip && function_exists('get_recipient_options'))
-                                ? get_recipient_options() : array();
+                                ? get_recipient_options(false) : array();
         // Carousel gallery — main image + xref images. The path prefix matches
         // legacy templates (OUTPUT_PATH for visitor-facing URLs). Empty file
         // names are filtered out so the carousel doesn't render broken slides.

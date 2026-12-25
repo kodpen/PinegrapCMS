@@ -121,6 +121,8 @@ if ($user['id'] == '') {
 
 pg_login_throttle_pass($shipworks_username);
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_ship.php');
+
 switch ($_REQUEST['action'] ?? '') {
     case 'getmodule':
         print
@@ -168,6 +170,7 @@ switch ($_REQUEST['action'] ?? '') {
             LEFT JOIN orders ON ship_tos.order_id = orders.id
             WHERE
                 " . pg_order_to_ship_sql() . "
+                AND NOT " . pg_order_proof_waits_sql() . "
                 AND (orders.last_modified_timestamp > '$start_timestamp')");
 
         print
@@ -228,6 +231,7 @@ switch ($_REQUEST['action'] ?? '') {
             LEFT JOIN contacts ON orders.contact_id = contacts.id
             WHERE
                 " . pg_order_to_ship_sql() . "
+                AND NOT " . pg_order_proof_waits_sql() . "
                 AND (orders.last_modified_timestamp > '$start_timestamp')
             ORDER BY orders.last_modified_timestamp ASC, orders.id ASC");
 
@@ -626,16 +630,60 @@ switch ($_REQUEST['action'] ?? '') {
             exit();
         }
 
+        // Goods whose proof the buyer has not approved are not in the feed, so
+        // one sent from an order downloaded earlier is refused with its reason.
+        $proof_lines = pg_order_proof_ship_lines($order_id, $ship_to_id);
+
+        if ($proof_lines) {
+            echo
+                '<?xml version="1.0" standalone="yes" ?>
+                <ShipWorks moduleVersion="3.0.0" schemaVersion="1.0.0">
+                    <Error>
+                        <Code>8</Code>
+                        <Description>' . pg_product_feed_xml_text(pg_order_proof_ship_text($proof_lines)) . '</Description>
+                    </Error>
+                </ShipWorks>';
+
+            exit();
+        }
+
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_correction.php');
         $invoice_ship_date = pg_shipment_correction_invoice_date($order_id);
 
+        $tracking_number = isset($_REQUEST['tracking']) ? trim((string) $_REQUEST['tracking']) : '';
+
+        // The lines are read and written under the order's ship mark lock, as
+        // every other report of a parcel does it.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+
+        if (!pg_order_ship_mark_lock((int) $order_id)) {
+            echo
+                '<?xml version="1.0" standalone="yes" ?>
+                <ShipWorks moduleVersion="3.0.0" schemaVersion="1.0.0">
+                    <Error>
+                        <Code>8</Code>
+                        <Description>Another shipment of this order is being recorded. Send the update again in a moment.</Description>
+                    </Error>
+                </ShipWorks>';
+
+            exit();
+        }
+
         // Update shipped quantity for all order items for this recipient
-        // to match the quantity ordered, less what was refunded before it
-        // was sent.
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_import.php');
-        $sent_items = pg_shipping_full_items(pg_pack_items_refunded((array) db_items(
-            "SELECT id, quantity, shipped_quantity FROM order_items WHERE ship_to_id = '$ship_to_id'"), $ship_to_id));
+        // to what the parcel holds (pg_shipping_sent_items()): the quantity
+        // ordered, less what was refunded before it was sent and what a pack
+        // closed short left out. Without a number a second parcel cannot be
+        // told from the first one reported again, so the rest is not counted.
+        $sent_items = ($tracking_number !== '')
+            ? pg_shipping_sent_items_read((int) $order_id, (int) $ship_to_id, array_merge(
+                array_column(pg_shipping_sent_parcels((int) $ship_to_id), 'number'), array($tracking_number)))
+            : array();
+
+        if (!$sent_items) {
+            $sent_pack = pg_shipping_sent_pack((int) $ship_to_id);
+            $sent_items = pg_shipping_mark_items(pg_shipping_mark_lines((array) db_items(
+                "SELECT id, quantity, shipped_quantity FROM order_items WHERE ship_to_id = '$ship_to_id' ORDER BY id"), (int) $ship_to_id, $sent_pack), $sent_pack, false);
+        }
 
         foreach ($sent_items as $sent_item) {
             db(
@@ -645,8 +693,6 @@ switch ($_REQUEST['action'] ?? '') {
                     shipped_quantity = '" . $sent_item['shipped_quantity'] . "'
                 WHERE id = '" . $sent_item['id'] . "'");
         }
-
-        $tracking_number = isset($_REQUEST['tracking']) ? trim((string) $_REQUEST['tracking']) : '';
 
         // If the tracking number is not blank, then record it through the
         // shipment write path. A number already on this recipient stays one
@@ -663,6 +709,7 @@ switch ($_REQUEST['action'] ?? '') {
                 'source'     => 'shipworks',
                 'shipped_at' => ($shipped_at !== false) ? (int) $shipped_at : 0,
             ));
+            pg_order_ship_mark_unlock((int) $order_id);
 
             // The same event the order screen, the API and a marketplace
             // import produce, once per new number. Nothing is mailed and no
@@ -680,6 +727,10 @@ switch ($_REQUEST['action'] ?? '') {
                     'parcels'          => pg_shipment_api_parcels((int) $ship_to_id, null, $recorded['number']),
                 ) + pg_shipment_event_values(pg_shipment_mail_fields(array((int) $ship_to_id))), array('listeners' => false, 'kept' => array('untold' => 1)));
             }
+        }
+
+        if ($tracking_number == '') {
+            pg_order_ship_mark_unlock((int) $order_id);
         }
 
         // An invoice written before the goods left takes the day they went.

@@ -25,6 +25,7 @@ $pg_fmb_input = json_decode((string) $argv[1], true);
 function e($value) { return addslashes((string) $value); }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function db_items($sql) { return $GLOBALS['pg_fmb_input']['fields']; }
+function pg_schema_has($table, $column = '') { return true; }
 function db_value($sql) { return $GLOBALS['pg_fmb_input']['stored']; }
 
 require PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php';

@@ -111,6 +111,10 @@ if (isset($_POST['cancel_question_order'])) {
     exit;
 }
 
+// The moment the list is read, by the clock orders.last_modified_timestamp is
+// written with: Mark Shipped Selected tells by it what the list did not show.
+$list_read_at = (int) db_value('SELECT UNIX_TIMESTAMP()');
+
 // The last opening ended in an error: its filters are not opened again.
 $_SESSION['software'] = pg_order_page_list_drop_failed($_SESSION['software'] ?? array());
 
@@ -623,7 +627,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     $hidden_narrowed = ($quick_filter !== '') || (trim($sql_type_rest) !== '') || ($order_product_id > 0) || $orders_filter['card_data']
         || (($_SESSION['software']['ecommerce']['view_orders']['advanced_filters'] ?? false)
             && pg_advanced_filters_count($_SESSION['software']['ecommerce']['view_orders'] ?? array(), pg_order_advanced_filters_empty(AFFILIATE_PROGRAM == true, ECOMMERCE_MULTICURRENCY === true, ECOMMERCE_SHIPPING == true)) > 0);
-    $output_hidden = pg_order_list_hidden_html($hidden_note, USER_MANAGE_ECOMMERCE, $hidden_narrowed, $list_tab);
+    $output_hidden = pg_order_list_hidden_html($hidden_note, USER_MANAGE_ECOMMERCE && pg_shop_part_open('counter'), $hidden_narrowed, $list_tab);
 
     // The first rows of the list; the browser asks for the rest as the
     // person scrolls (includes/panel/lists.php).
@@ -1217,9 +1221,9 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                 ' . $liveform->get_warnings() . '
                 ' . $liveform->output_notices() . '
                 <nav id="button_bar" class="pg-toolbar pg-toolbar-rows navigation" aria-label="' . h(lang('Button Bar')) . '">
-                    <div class="pg-toolbar-head"><div class="pg-toolbar-part">
+                    ' . (pg_shop_part_open('counter') ? '<div class="pg-toolbar-head"><div class="pg-toolbar-part">
                     <a class="pg-button pg-button-fill" href="add_order.php"><i class="bi bi-cart-plus" aria-hidden="true"></i>' . lang(array('string' => 'Add {var:1}', 'vars' => array(lang('Order')))) . '</a>
-                    </div></div>
+                    </div></div>' : '') . '
                     <div class="pg-toolbar-tools"><div class="pg-toolbar-part">
                     <form id="search" action="view_orders.php" class="disable_shortcut" method="get">
                         ' . get_token_field() . '
@@ -1257,6 +1261,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                     ' . pg_list_tab_field($list_tab) . '
                     <input type="hidden" name="action">
                     <input type="hidden" name="selection">
+                    <input type="hidden" name="list_read_at" value="' . $list_read_at . '" autocomplete="off">
                     ' . (((int) $number_of_results === 0) ? $output_hidden : $output_hidden . pg_list_table_html($list_source, $list_page, lang('View Orders'), '
                                         ' . $output_generate_xlsl_button . '
                                         ' . $output_card_data_button . '

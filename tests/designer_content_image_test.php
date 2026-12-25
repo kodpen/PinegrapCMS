@@ -75,6 +75,7 @@ function designer_content_image_test_run($script)
 
 	$stubs = 'var _collab = { mayEdit: true }; var level = "content"; var area = false;'
 		. 'function _sdIsContentLevel() { return level === "content"; }'
+		. 'function _sdTurnBox() { return null; }'
 		. 'function _sdInClosedShared() { return false; }'
 		. 'function _sdCoLocked() { return false; }'
 		. 'function _sdInEditableArea() { return area; }'

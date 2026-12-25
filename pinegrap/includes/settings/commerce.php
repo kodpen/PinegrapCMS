@@ -94,6 +94,19 @@ if (pg_schema_has('config_text')) {
     );
 }
 
+// Tax-exempt for customers with a certificate only (tax_exemption.php): a
+// config_text row under Allow tax-exempt, drawn and saved the same way.
+$tax_exempt_certificate_row = pg_schema_has('config_text')
+    ? pg_commerce_settings_switch(
+        PG_TAX_EXEMPT_NEEDS_CERTIFICATE,
+        pg_tax_exempt_needs_certificate(),
+        lang('Only for customers with a certificate'),
+        lang('The tax-exempt box is then shown only to a signed-in customer whose contact has a valid tax exemption certificate, and hidden for everybody else.'),
+        '',
+        '
+                        <input type="hidden" name="' . PG_TAX_EXEMPT_NEEDS_CERTIFICATE . '_card" value="1"/>')
+    : '';
+
 // Free products ordered on their own (pg_free_products_alone_on()): a
 // config_text row, drawn and saved the same way.
 $free_products_alone_row = pg_schema_has('config_text')
@@ -122,15 +135,22 @@ if (pg_schema_has('config_text')) {
 }
 
 // The four labels a product may fill in, numbered as the product form shows
-// them.
-$store_custom_fields = '';
+// them, each with its tick for the papers a buyer gets
+// (includes/fn/product_fields_printed.php), a config_text row: drawn once the
+// table exists and saved only when drawn (product_fields_printed_card).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_fields_printed.php');
+$store_custom_ticks = pg_schema_has('config_text') ? pg_product_fields_printed_read(pg_config_text(PG_PRODUCT_FIELDS_PRINTED)) : array();
+$store_custom_fields = '
+                    <div class="col-12 form-text" id="product_fields_printed_help">' . h(lang('What is written in these fields on a product prints on the packing slip and on the printed order, so the buyer can read it. Clear the tick of a field that should not print. The pages of the site show a field only where their design places it.'))
+    . ($store_custom_ticks ? '<input type="hidden" name="product_fields_printed_card" value="1"/>' : '') . '</div>';
 
 foreach (array(1 => $ecommerce_custom_product_field_1_label, 2 => $ecommerce_custom_product_field_2_label, 3 => $ecommerce_custom_product_field_3_label, 4 => $ecommerce_custom_product_field_4_label) as $store_custom_number => $store_custom_value) {
     $store_custom_name = 'ecommerce_custom_product_field_' . $store_custom_number . '_label';
     $store_custom_fields .= '
                     <div class="pg-f-md">
                         <label class="form-label" for="' . $store_custom_name . '">' . lang(array('string' => 'Custom product field {var:1} label', 'vars' => array('#' . $store_custom_number))) . '</label>
-                        <input class="form-control" type="text" id="' . $store_custom_name . '" name="' . $store_custom_name . '" value="' . h($store_custom_value) . '"/>
+                        <input class="form-control" type="text" id="' . $store_custom_name . '" name="' . $store_custom_name . '" value="' . h($store_custom_value) . '"/>'
+        . ($store_custom_ticks ? pg_product_field_printed_tick($store_custom_number, $store_custom_ticks[$store_custom_number]) : '') . '
                     </div>';
 }
 
@@ -161,7 +181,8 @@ $commerce_parts['store'] = array('html' => '
                     . ($commerce_tax_set ? '' : '
                     <div class="col-12 form-text mt-0">' . lang('No tax zone covers a country yet, so no tax is charged, not even a product\'s own rate.') . ' <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_tax_zones.php') . '">' . lang('All Tax Zones') . '</a></div>')
                     . $tax_by_country_row
-                    . pg_commerce_settings_switch('ecommerce_tax_exempt', $ecommerce_tax_exempt_checked !== '', lang('Allow tax-exempt')) . '
+                    . pg_commerce_settings_switch('ecommerce_tax_exempt', $ecommerce_tax_exempt_checked !== '', lang('Allow tax-exempt'))
+                    . $tax_exempt_certificate_row . '
                     <div class="pg-f-md">
                         <label for="ecommerce_tax_exempt_label" class="form-label">' . lang('Tax-exempt label') . '</label>
                         <input type="text" name="ecommerce_tax_exempt_label" id="ecommerce_tax_exempt_label" class="form-control" value="' . h($ecommerce_tax_exempt_label) . '" maxlength="255"/>

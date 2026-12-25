@@ -2,8 +2,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * What Import Contacts and Import Users show and take of a run that was cut
- * off (list_import_run.php): the question whether the same file sent again
+ * What the import forms (pg_list_run_screens()) show and take of a run that
+ * was cut off (list_import_run.php): the question whether the same file sent again
  * goes on or begins again, and the line above the form that offers to
  * continue it or give it up. Only the person who started a run is offered
  * it, behind the screen's own access check.
@@ -20,6 +20,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_rows.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_records.php');
 
 /**
  * The choices of a posted import form, to go on with: neither its token nor
@@ -31,7 +32,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_rows.php');
  */
 function pg_list_run_choices(array $post)
 {
-    return array_diff_key($post, array_flip(array('token', 'pg_sheet', 'pg_sheet_token', 'submit_import', 'list_run', 'list_run_answer', 'encoding')));
+    return array_diff_key($post, array_flip(array('token', 'pg_sheet', 'pg_sheet_token', 'submit_import', 'saved_once_key', 'list_run', 'list_run_answer', 'encoding')));
 }
 
 /**
@@ -83,7 +84,7 @@ function pg_list_run_running_text()
  * Again or Give Up. Continue puts the choices of the first time back into
  * the request, so the screen checks and reads them as it did then.
  *
- * @param string $kind contacts or users
+ * @param string $kind one of pg_list_run_screens()
  * @param array  $user
  * @return array|null null when a file was sent instead; else 'answer' (go,
  *                    again, drop) and 'refusal', plain text, '' for none,
@@ -130,12 +131,29 @@ function pg_list_run_answer($kind, $user)
             return $fail(lang('The date order of the site was changed after this import began, so the rest of its dates would be read the other way round. Change it back to continue, or give the import up.'));
         }
 
+        if (isset($head['numbers']) && ($head['numbers'] !== pg_number_separators())) {
+            return $fail(lang('Numbers are written another way than when this import began, so the rest of the file would be read differently. Choose the panel language of that time to continue, or give the import up.'));
+        }
+
         $_POST = $head['post'] + array('token' => (string) ($_POST['token'] ?? ''));
         $_REQUEST['send_to'] = $head['post']['send_to'] ?? '';
+    } elseif (in_array($kind, array('contacts', 'users'), true)) {
+        $head = array('post' => pg_list_run_choices($_POST), 'date_format' => DATE_FORMAT, 'marks' => pg_list_run_marks($kind)) + $head;
     } else {
-        $head = array('post' => pg_list_run_choices($_POST), 'date_format' => DATE_FORMAT, 'marks' => pg_list_run_marks()) + $head;
+        // The rows as this time's choices read them. A question answered
+        // late, after another one or an erasure, has none.
+        $again = pg_list_run_again_head($token);
+
+        if (!$again || !pg_list_run_same_choices($again['post'], pg_list_run_choices($_POST)) || ($again['date_format'] !== DATE_FORMAT)) {
+            return $fail(lang('Send the file once more to begin again.'));
+        }
+
+        $head = array('marks' => pg_list_run_marks($kind)) + $again;
+        $_POST = $head['post'] + array('token' => (string) ($_POST['token'] ?? ''));
     }
 
+    // A form's fields are read from the request as a whole.
+    $_REQUEST = $_POST + $_REQUEST;
     unset($head['token'], $head['done'], $head['time']);
 
     return array('answer' => $answer, 'refusal' => '', 'token' => $token, 'lock' => $lock, 'head' => $head);
@@ -146,13 +164,13 @@ function pg_list_run_answer($kind, $user)
  * result still waits to be shown: the connection was lost before the answer
  * came, and the file sent again would import every row a second time.
  *
- * @param string $kind  contacts or users
+ * @param string $kind  one of pg_list_run_screens()
  * @param string $token
  * @return bool
  */
 function pg_list_run_unseen($kind, $token)
 {
-    $list = new liveform('view_' . $kind);
+    $list = new liveform(pg_list_run_screens()[$kind]['liveform']);
 
     return (($_SESSION['software']['list_run_done'][$kind] ?? '') === $token) && ($list->get_notices() !== array());
 }
@@ -162,16 +180,19 @@ function pg_list_run_unseen($kind, $token)
  * file was cut off, asks whether to go on or begin again and ends the
  * request; when it was done without its result being seen, shows that.
  *
- * @param string $kind    contacts or users
+ * @param string $kind    one of pg_list_run_screens()
  * @param array  $user
  * @param array  $upload  the file's entry in $_FILES, a CSV by now
  * @param array  $columns its headings
  * @param string $escape  how its backslashes are read
  * @param string $title   the screen's title
  * @param array|null $read what it was read as (pg_csv_read_state())
+ * @param array  $more    what else the screen needs to go on, into the head
+ * @param array  $again   'rows' and 'keys' as for pg_list_run_begin(), kept
+ *                        while the person is asked, for Begin Again
  * @return array as pg_list_run_answer(), 'answer' new
  */
-function pg_list_run_file($kind, $user, $upload, array $columns, $escape, $title, $read = null)
+function pg_list_run_file($kind, $user, $upload, array $columns, $escape, $title, $read = null, array $more = array(), array $again = array())
 {
     $run = array('answer' => 'new', 'refusal' => '', 'token' => '', 'lock' => null, 'head' => array(
         'kind'        => $kind,
@@ -180,10 +201,10 @@ function pg_list_run_file($kind, $user, $upload, array $columns, $escape, $title
         'columns'     => $columns,
         'total'       => 0,
         'date_format' => DATE_FORMAT,
-        'marks'       => pg_list_run_marks(),
+        'marks'       => pg_list_run_marks($kind),
         'post'        => pg_list_run_choices($_POST),
         'read'        => $read,
-    ));
+    ) + $more);
 
     // Without a folder of its own the import runs as one that cannot go on.
     if (pg_list_run_directory() === '') {
@@ -194,9 +215,7 @@ function pg_list_run_file($kind, $user, $upload, array $columns, $escape, $title
     $run['token'] = pg_list_run_token($kind, $user['id'], $upload['tmp_name'], $escape);
 
     if (pg_list_run_unseen($kind, $run['token'])) {
-        $list = new liveform('view_' . $kind);
-        $list->add_notice(h(lang('This file was imported just before; this is its result. Send it once more to import it again.')));
-        go(PATH . SOFTWARE_DIRECTORY . '/view_' . $kind . '.php');
+        pg_list_run_go($kind, lang('This file was imported just before; this is its result. Send it once more to import it again.'));
     }
 
     $run['lock'] = pg_list_run_lock($run['token']);
@@ -210,12 +229,32 @@ function pg_list_run_file($kind, $user, $upload, array $columns, $escape, $title
     $old = pg_list_run_unfinished($run['token']);
 
     if ($old) {
+        if ($again && !pg_list_run_keep_again($run, $again['rows'], $again['keys'])) {
+            $run['refusal'] = pg_csv_open_message('write');
+
+            return $run;
+        }
+
         fclose($run['lock']);
-        echo pg_list_run_question($old, $title, $read);
+        echo pg_list_run_question($old, $title, $read, $again !== array());
         exit();
     }
 
     return $run;
+}
+
+/**
+ * Ends the request on the screen that shows a kind's results.
+ *
+ * @param string $kind
+ * @param string $notice plain text
+ * @return void
+ */
+function pg_list_run_go($kind, $notice)
+{
+    $screen = pg_list_run_screens()[$kind];
+    (new liveform($screen['liveform']))->add_notice(h($notice));
+    go(PATH . SOFTWARE_DIRECTORY . '/' . $screen['list']);
 }
 
 /**
@@ -241,12 +280,14 @@ function pg_list_run_state_text(array $run)
  * @param string $title the screen's title
  * @param array|null $read what the file was read as now; in another set than
  *                         the first time, the rows kept cannot be begun again
+ * @param bool   $again whether the rows as they were read now are kept too
  * @return string HTML
  */
-function pg_list_run_question(array $run, $title, $read = null)
+function pg_list_run_question(array $run, $title, $read = null, $again = false)
 {
     $same_set = pg_list_run_same_set($run['read'] ?? null, $read);
-    $same = pg_list_run_same_choices($run['post'], pg_list_run_choices($_POST));
+    $same = pg_list_run_same_choices($run['post'], pg_list_run_choices($_POST)) && ($same_set || !$again);
+    $same_set = $same_set || $again;
     $url = pg_list_run_url($run['kind']);
 
     return pg_page_shell(array(

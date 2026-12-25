@@ -22,7 +22,7 @@ module: mail_bounces
 - "Allow again": `validate_token_field()`, contact access, address read from the contact, activity line with the user.
 
 ## What was left?
-- Settled in #16911 (`mail-bounce-key-spelling.md`): an IDN domain is keyed in punycode and looked up in both spellings; the Suppressed view matches the other spelling through an alias list. `muller@` / `müller@` sharing one key (accent-insensitive collation) is kept as a known limit.
+- Settled in #16911 (`mail-bounce-key-spelling.md`): an IDN domain is keyed in punycode and looked up in both spellings; the Suppressed view matches the other spelling through an alias list. `muller@` / `müller@` are two keys since #20466.
 - Two reports for a stored row at once still read, compute and update apart; a soft count can miss one. Rare, and no block is lifted by it.
 - A row below the soft limit is not reset by "Allow again" or a resubscribe (`pg_mail_bounce_clear()` acts on a block only).
 

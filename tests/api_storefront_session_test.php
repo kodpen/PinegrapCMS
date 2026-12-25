@@ -33,6 +33,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/devices.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/idempotency.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/storefront_session.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php');
 
 const PG_STOREFRONT_TEST_SCOPES = array('storefront:read', 'storefront:cart', 'storefront:checkout', 'storefront:customer');

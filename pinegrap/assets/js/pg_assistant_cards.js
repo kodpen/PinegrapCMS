@@ -76,6 +76,9 @@
  *   picture, PDF, presentation, video) and "Send to channel" (ghost). A
  *   row's file is drawn by this tab (pgAssistantPieces.download()); the
  *   card's status line counts the pages or frames, or says it failed.
+ * - livePage(): a live page of the talk (line.pages, ws_talk_page_cards()):
+ *   its name and "Open page", which runs it in the card in the guarded
+ *   frame (live_page.php) until it is closed.
  * - made(): what an answer in a channel made: the same picture, video and
  *   document cards with the buttons this reader may press, "Draw again" for
  *   the person who asked (action assistant_channel_again). On a task what a
@@ -1213,6 +1216,53 @@
 
     // A design's card. Its Download menu's rows come from the server; a
     // row's file is drawn by this tab and handed to the browser.
+    // The page runs only once it is opened, and stops when it is closed; the
+    // panel takes nothing from its frame but its height.
+    function livePage(data, words) {
+        var node = el("div", "pg-card-inner pg-assistant-card pg-assistant-picture");
+        var holder = el("div", "pg-assistant-page-frame");
+        var foot = el("div", "pg-assistant-card-foot");
+        var toggle = button("pg-button-fill", words.page_open);
+        var frame = null;
+
+        function sized(event) {
+            if (!frame || !document.contains(frame)) {
+                window.removeEventListener("message", sized);
+                return;
+            }
+            if ((event.source === frame.contentWindow) && event.data && (event.data.pg === "guarded-frame") && isFinite(event.data.height)) {
+                frame.style.height = Math.max(120, Math.min(480, Math.round(event.data.height))) + "px";
+            }
+        }
+
+        toggle.setAttribute("aria-expanded", "false");
+        toggle.addEventListener("click", function () {
+            if (frame) {
+                frame.remove();
+                frame = null;
+                window.removeEventListener("message", sized);
+            } else {
+                frame = document.createElement("iframe");
+                frame.setAttribute("sandbox", data.sandbox);
+                frame.setAttribute("referrerpolicy", "no-referrer");
+                frame.title = data.name;
+                frame.src = data.frame;
+                window.addEventListener("message", sized);
+                holder.appendChild(frame);
+            }
+            toggle.textContent = frame ? words.close : words.page_open;
+            toggle.setAttribute("aria-expanded", frame ? "true" : "false");
+        });
+
+        node.appendChild(holder);
+        node.appendChild(el("div", "pg-assistant-card-title", data.name));
+        node.appendChild(el("p", "pg-text-meta", words.page));
+        foot.appendChild(toggle);
+        node.appendChild(foot);
+
+        return node;
+    }
+
     function design(data, words) {
         var node = el("div", "pg-card-inner pg-assistant-card pg-assistant-picture pg-assistant-design");
         var frame = el("div", "pg-assistant-picture-frame");
@@ -1295,9 +1345,11 @@
         var designs = item.designs || [];
         var videos = item.videos || [];
         var documents = item.documents || [];
+        // A task draws its live pages itself, with the channel's card.
+        var pages = item.task ? [] : (item.pages || []);
         var pieces = window.pgAssistantPieces;
 
-        if (!designs.length && !videos.length && !documents.length) {
+        if (!designs.length && !videos.length && !documents.length && !pages.length) {
             return null;
         }
 
@@ -1305,6 +1357,9 @@
 
         designs.forEach(function (one) {
             box.appendChild(design(one, words));
+        });
+        pages.forEach(function (one) {
+            box.appendChild(livePage(one, words));
         });
         videos.forEach(function (one) {
             box.appendChild(video(one, words, job.again));
