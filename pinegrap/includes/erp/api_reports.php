@@ -840,6 +840,7 @@ function erp_api_dashboard_side_schema()
             'count' => 'integer',
             'oldest_days' => 'integer',
             'total' => 'integer',
+            'unallocated' => 'integer',
             'buckets' => erp_api_aging_buckets_schema(),
         )),
     );
