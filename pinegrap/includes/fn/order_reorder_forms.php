@@ -190,8 +190,9 @@ function pg_order_reorder_form_plan(array $fields, array $answers, $pieces, $off
             continue;
         }
 
-        // The form is asked fewer times now.
-        if ($piece > (int) $pieces) {
+        // The form is asked fewer times now, or a set's part comes to more than
+        // the 100 pieces a line is asked for.
+        if (($piece > (int) $pieces) || ($piece + (int) $offset > 100)) {
             $plan['left'] = $plan['left'] || pg_order_reorder_answered($rows);
             continue;
         }

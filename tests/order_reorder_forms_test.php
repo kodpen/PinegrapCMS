@@ -120,6 +120,10 @@ function test_order_reorder_forms_piece_by_piece()
 	pg_assert_same(array('1:1=One', '1:2=Red'), $short($plan), 'one form for the line now');
 	pg_assert_same(true, $plan['left'], 'the second piece is said');
 
+	$plan = pg_order_reorder_form_plan($fields, $answers, 2, 99, 2);
+	pg_assert_same(array('100:1=One', '100:2=Red'), $short($plan), 'no piece above the 100 a line is asked for');
+	pg_assert_same(true, $plan['left'], 'and that is said');
+
 	$plan = pg_order_reorder_form_plan(array($fields[1]), array($answers[0]), 1, 0, 1);
 	pg_assert_same(array(array(), true), array($plan['rows'], $plan['left']), 'the field is gone');
 }
