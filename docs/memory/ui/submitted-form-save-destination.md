@@ -1,6 +1,7 @@
 ---
 name: submitted-form-save-destination
 description: Where Edit Submitted Form goes after a save when the record's address name changed (only the record's own address in send_to is renamed), and when staff are not asked for a required rows field
+module: submitted_form_destination
 ---
 
 ## Which send_to is changed after a save?
@@ -10,10 +11,11 @@ description: Where Edit Submitted Form goes after a save when the record's addre
 - A record getting its first name had no address of its own by name, so nothing is changed. A record left without a name keeps the old address, which leads on ([[submitted-form-overview]]).
 
 ## What did it fix?
-- The new name replaced the last part of any `send_to` (#20646): a first save opened with `send_to=/home-1` went to `/<new name>`, a 404. The fragment was dropped too, and an address with `r=` anywhere in it (`?order=1`) was never renamed.
+- The new name replaced the last part of any `send_to` (#20646): a first save opened with `send_to=/home-1` went to `/<new name>`, a 404; so did a save opened from the panel's own list. The fragment was dropped too, and an address with `r=` anywhere in it (`?order=1`) was never renamed.
 
 ## When are staff not asked for a required rows field?
 - As for every other field on Edit Submitted Form: the record is complete, it holds no answer row for the field (added after the submission was sent) and the list is still empty; or the form's own rules hide the field for these answers.
+- A required file upload follows the same rule: no answer row means it was added later; a row without a file means the sender left it empty. It was asked of staff before.
 - The empty list of such a field is not written: an empty answer row would read as "asked and left empty", and the next save would refuse it.
 - Still asked: a record completed now, a field the sender left empty, a record staff make on Add Submitted Form, and every edit by a visitor, whatever the rules hide.
 
