@@ -83,3 +83,22 @@ function test_my_account_phone_order_totals_wrap()
 	pg_assert_same('mb-0 fw-bold fs-5 ms-auto', $tree['children'][1]['children'][1]['props']['cssClass']);
 	pg_assert_contains('pg_sw_fit_order_totals($tree_decoded);', _test_maph_source('includes/fn/widgets.php'));
 }
+
+// A line of the classic order pages on a phone, where its cells stand in one
+// row: "1 -$499.95" read as a negative price (the dash says nothing was
+// shipped), "2 (2)$299.95" and "Monthly1" ran together, and a recurring
+// line gave its amount before its price.
+function test_my_account_phone_classic_line_reads_in_order()
+{
+	$view = _test_maph_source('get_view_order_screen_content.php');
+	pg_assert_contains('<td class="mobile_hide" style="vertical-align: top; text-align: center; white-space: nowrap;">-</td>', $view);
+	pg_assert_contains('white-space: nowrap; margin-right: .5em">(\' . pg_format_number($shipped_quantity, 0) . \')</td>', $view);
+
+	foreach (array('get_view_order_screen_content.php', 'get_order_receipt.php', 'get_order_preview.php') as $file) {
+		$source = _test_maph_source($file);
+		$line = substr($source, (int) strpos($source, '$output_recurring_products .='), 1800);
+		pg_assert_contains('<td class="mobile_left" style="vertical-align: top; margin-right: .5em">\' . h(lang($recurring_payment_period)) . \'</td>', $line, $file);
+		pg_assert_contains('<td class="mobile_left" style="vertical-align: top; text-align: center; margin-right: .5em">\' . $output_quantity', $line, $file);
+		pg_assert_contains('<td class="mobile_left" style="vertical-align: top; text-align: right; white-space: nowrap">\' . $output_product_price', $line, $file);
+	}
+}

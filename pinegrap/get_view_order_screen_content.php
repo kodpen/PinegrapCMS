@@ -502,11 +502,11 @@ function get_view_order_screen_body($properties)
                     if ($shipped_quantities_exist == TRUE) {
                         // if this order item has a shipped quantity, then output it
                         if ($show_shipped_quantity == 1) {
-                            $output_shipped_quantity_cell = '<td class="mobile_left" style="vertical-align: top; text-align: center; white-space: nowrap; margin-left: .5em">(' . pg_format_number($shipped_quantity, 0) . ')</td>';
+                            $output_shipped_quantity_cell = '<td class="mobile_left" style="vertical-align: top; text-align: center; white-space: nowrap; margin-right: .5em">(' . pg_format_number($shipped_quantity, 0) . ')</td>';
                             
                         // else this order item does not have a shipped quantity, so output empty cell
                         } else {
-                            $output_shipped_quantity_cell = '<td class="mobile_left" style="vertical-align: top; text-align: center; white-space: nowrap;">-</td>';
+                            $output_shipped_quantity_cell = '<td class="mobile_hide" style="vertical-align: top; text-align: center; white-space: nowrap;">-</td>';
                         }
                     }
 
@@ -860,9 +860,9 @@ function get_view_order_screen_body($properties)
                             '<tr class="products data row_' . ($row_count % 2) . '">
                                 <td class="mobile_left" style="vertical-align: top">' . h($name) . '</td>
                                 <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . ($in_nonrecurring ? '' : pg_order_receipt_line_html($line_notes, $order_item['id'])) . '</td>
-                                <td class="mobile_left" style="vertical-align: top">' . $recurring_payment_period . '</td>
-                                <td class="mobile_left" style="vertical-align: top; text-align: center">' . $output_quantity . '</td>
-                                <td class="mobile_right" style="vertical-align: top; text-align: right; white-space: nowrap; margin-left: .5em">' . $output_product_price . '</td>
+                                <td class="mobile_left" style="vertical-align: top; margin-right: .5em">' . h(lang($recurring_payment_period)) . '</td>
+                                <td class="mobile_left" style="vertical-align: top; text-align: center; margin-right: .5em">' . $output_quantity . '</td>
+                                <td class="mobile_left" style="vertical-align: top; text-align: right; white-space: nowrap">' . $output_product_price . '</td>
                                 <td class="mobile_right" style="vertical-align: top; text-align: right">' . prepare_price_for_output($total_price * 100, FALSE, $discounted_price = '', 'html') . '</td>
                             </tr>
                             ' . $output_recurring_schedule_row . '

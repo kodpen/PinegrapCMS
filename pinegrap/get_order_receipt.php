@@ -733,9 +733,9 @@ function get_order_receipt_content($properties) {
                             '<tr class="products data row_' . ($row_count % 2) . '">
                                 <td class="mobile_left" style="vertical-align: top">' . h($name) . '</td>
                                 <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . pg_order_receipt_frequency_line($recurring_payment_period, $email) . ($in_nonrecurring ? '' : pg_order_receipt_line_html($receipt_notes, $order_item['id'])) . '</td>
-                                ' . ($email ? '' : '<td class="mobile_left" style="vertical-align: top">' . h(lang($recurring_payment_period)) . '</td>') . '
-                                <td class="mobile_left" style="vertical-align: top; text-align: center">' . $output_quantity . '</td>
-                                <td class="mobile_right" style="vertical-align: top; text-align: right; white-space: nowrap; margin-left: .5em">' . $output_product_price . '</td>
+                                ' . ($email ? '' : '<td class="mobile_left" style="vertical-align: top; margin-right: .5em">' . h(lang($recurring_payment_period)) . '</td>') . '
+                                <td class="mobile_left" style="vertical-align: top; text-align: center; margin-right: .5em">' . $output_quantity . '</td>
+                                <td class="mobile_left" style="vertical-align: top; text-align: right; white-space: nowrap">' . $output_product_price . '</td>
                                 <td class="mobile_right" style="vertical-align: top; text-align: right">' . prepare_price_for_output($total_price * 100, FALSE, $discounted_price = '', 'html') . '</td>
                             </tr>
                             ' . $output_recurring_schedule_row . '
