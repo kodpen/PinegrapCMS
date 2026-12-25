@@ -15,7 +15,7 @@ if (PHP_SAPI !== 'cli') {
 	exit;
 }
 
-$site = array('base' => 'https://blog.test/', 'handle' => 'blog');
+$site = array('base' => 'https://blog.test/', 'handle' => 'blog', 'software_directory' => 'pinegrap');
 $object = 'https://blog.test/post';
 $accounts = array('https://a.test/u/bob', 'https://a.test/u/Bob', 'https://a.test/u/jose', 'https://a.test/u/josé');
 $capitals = 'https://A.Test/u/Bob';
@@ -67,5 +67,65 @@ $out['followers_unblocked'] = $rows('ap_followers', 'actor_id');
 $out['reactions_unblocked'] = $rows('ap_reactions', 'actor_id');
 $out['outbox_unblocked'] = $rows('ap_outbox', 'inbox');
 $out['refused'] = array(pg_ap_blocked($capitals, pg_ap_blocks()), pg_ap_blocked('https://a.test/u/josé', pg_ap_blocks()));
+
+// Each account's own comment, one on a note whose address differs from
+// another's in a letter's case alone.
+$fill = function () {
+	db_q('DELETE FROM comments');
+	db_q('DELETE FROM ap_blocks');
+
+	foreach (array('bob' => 'Note', 'Bob' => 'note', 'jose' => 'j1', 'josé' => 'j2') as $name => $note) {
+		db_q("INSERT INTO comments (page_id, item_type, item_id, message, published, remote_actor, remote_id) VALUES ('1', '', '0', 'first', '1', ?, ?)", array('https://a.test/u/' . $name, 'https://a.test/n/' . $note));
+	}
+};
+$sent = function ($do, $name, $note) use ($act) {
+	$note = 'https://A.test/n/' . $note;
+	$act($do, 'https://A.test/u/' . $name, array('object' => $note, 'note' => array('id' => $note, 'content' => '<p>changed</p>')));
+};
+$left = function () {
+	$result = db_q("SELECT remote_actor AS a, message FROM comments ORDER BY id");
+	$found = array();
+
+	while ($row = (function_exists('test_fetch') ? test_fetch($result) : mysqli_fetch_assoc($result))) {
+		$found[] = str_replace('https://a.test/u/', '', $row['a']) . ' ' . $row['message'];
+	}
+
+	return $found;
+};
+
+$fill();
+// Another account's note, then the same address in another case.
+$sent('reply_updated', 'Bob', 'Note');
+$sent('reply_updated', 'josé', 'j1');
+$out['edit_of_another'] = $left();
+$sent('reply_updated', 'Bob', 'note');
+$sent('reply_updated', 'jose', 'j1');
+$out['edit'] = $left();
+
+$sent('note_deleted', 'Bob', 'Note');
+$sent('note_deleted', 'josé', 'j1');
+$out['delete_of_another'] = count($left());
+$sent('note_deleted', 'Bob', 'note');
+$sent('note_deleted', 'jose', 'j1');
+$out['delete'] = $left();
+
+$fill();
+pg_ap_block_add('actor', 'https://A.test/u/Bob');
+pg_ap_block_add('actor', 'https://a.test/u/jose');
+$out['block'] = $left();
+
+$fill();
+$asked = pg_privacy_normalize_actor('https://A.test/u/josé');
+$found = db_q('SELECT remote_actor AS a FROM comments WHERE ' . _pg_privacy_export_in('remote_actor', array($asked)));
+$out['export'] = array();
+
+while ($row = (function_exists('test_fetch') ? test_fetch($found) : mysqli_fetch_assoc($found))) {
+	$out['export'][] = $row['a'];
+}
+
+_pg_privacy_erase_apply_remote_comments('', array(), array('actors' => array($asked, 'https://a.test/u/bob')), 'comments');
+$out['erasure'] = $left();
+$act('actor_gone', 'https://A.test/u/jose');
+$out['actor_gone'] = $left();
 
 echo json_encode($out);

@@ -496,8 +496,8 @@ function pg_ap_keys_open($stored)
 
 /**
  * A web address in the form the address columns hold (ap_followers.actor_id,
- * ap_reactions.actor_id, ap_blocks.value, ap_outbox.inbox): the scheme and
- * the host lower-case, because they have no letter case, and the rest as it
+ * ap_reactions.actor_id, ap_blocks.value, ap_outbox.inbox,
+ * comments.remote_actor and remote_id): the scheme and the host lower-case, because they have no letter case, and the rest as it
  * is, because a path does. Text that is no web address is given back as it
  * is. Pure.
  *

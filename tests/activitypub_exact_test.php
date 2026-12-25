@@ -2,9 +2,10 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests that a Fediverse account's address is compared exactly in the four
- * columns that hold one (ap_followers.actor_id, ap_reactions.actor_id,
- * ap_blocks.value, ap_outbox.inbox): the host in lower case, the path as it
+ * Tests that a Fediverse account's address and a note's are compared exactly
+ * in the columns that hold one (ap_followers.actor_id, ap_reactions.actor_id,
+ * ap_blocks.value, ap_outbox.inbox, comments.remote_actor and remote_id): the
+ * host in lower case, the path as it
  * is. The tables are SQLite's, with the collation the baseline gives them
  * (helpers/activitypub_exact_run.php).
  *
@@ -72,6 +73,30 @@ function test_activitypub_exact_outbox()
 	activitypub_exact_test_same(array('josé/inbox'), 'outbox_unblocked', 'a block drops the deliveries of its own inbox');
 }
 
+function test_activitypub_exact_comment_edit()
+{
+	activitypub_exact_test_same(array('bob first', 'Bob first', 'jose first', 'josé first'), 'edit_of_another', 'an edit changes no other account\'s comment');
+	activitypub_exact_test_same(array('bob first', 'Bob changed', 'jose changed', 'josé first'), 'edit', 'an edit changes its own, the host in capitals or not');
+}
+
+function test_activitypub_exact_comment_delete()
+{
+	activitypub_exact_test_same(4, 'delete_of_another', 'a Delete removes no other account\'s comment');
+	activitypub_exact_test_same(array('bob first', 'josé first'), 'delete', 'a Delete removes its own');
+}
+
+function test_activitypub_exact_comment_block()
+{
+	activitypub_exact_test_same(array('bob first', 'josé first'), 'block', 'a block removes the comments of its own account');
+}
+
+function test_activitypub_exact_comment_export_and_erasure()
+{
+	activitypub_exact_test_same(array('https://a.test/u/josé'), 'export', 'the export names the account\'s own comments');
+	activitypub_exact_test_same(array('Bob first', 'jose first'), 'erasure', 'the erasure removes the same ones');
+	activitypub_exact_test_same(array('Bob first'), 'actor_gone', 'a Delete of the account removes its own');
+}
+
 function test_activitypub_exact_address()
 {
 	pg_assert_same('https://a.test:8443/U/José?Q=A#K', pg_ap_address('HTTPS://A.Test:8443/U/José?Q=A#K'));
@@ -94,14 +119,7 @@ function test_activitypub_exact_every_column_is_exact()
 		pg_assert_same('utf8mb4_bin', isset($list[$table][$column]) ? $list[$table][$column] : '', $table);
 		pg_assert_same(1, preg_match('/CREATE TABLE ' . $table . ' \([^;]*?\n\s*' . $column . '\s+VARCHAR\(255\) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL/', $step), $table . ' is created so');
 	}
-}
 
-// The comment column keeps the address as the sender wrote it, so what is
-// read from it is folded before a follower is looked up.
-function test_activitypub_exact_comments_look_a_follower_up_folded()
-{
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_comments.php');
-
-	pg_assert_same(2, substr_count($source, 'FROM ap_followers WHERE actor_id = ?", array(pg_ap_address('));
-	pg_assert_same(2, substr_count($source, 'FROM ap_followers WHERE actor_id = ?'));
+	pg_assert_same(array('remote_actor' => 'utf8mb4_bin', 'remote_id' => 'utf8mb4_bin'), isset($list['comments']) ? $list['comments'] : null);
+	pg_assert_same(1, preg_match("/'remote_actor' => \"VARCHAR\(255\) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin [^\n]*\n\s*'remote_id'    => \"VARCHAR\(255\) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin /", $step), 'comments gets them so');
 }

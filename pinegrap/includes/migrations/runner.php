@@ -1958,6 +1958,8 @@ function install_heavy_tables() {
 		// visitors.ip_match and its index (11.0.375), and
 		// erp_stock_moves.stock_changed (11.0.376), one row per stock move,
 		// copy their tables where the server cannot add them in place.
+		// comments.remote_actor and remote_id (11.0.NNN) copy the comments of
+		// a site that ran an earlier shape of this version.
 		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book', 'visitors', 'erp_stock_moves'),
 	);
 

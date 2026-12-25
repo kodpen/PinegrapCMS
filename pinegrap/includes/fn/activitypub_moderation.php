@@ -286,25 +286,21 @@ function pg_ap_block_remove($id)
  * pg_ap_forget_actor() for a block and for a Delete of the actor.
  *
  * @param string $actor_id
- * @param bool   $exact    match the address byte for byte
  * @return int how many comments were removed
  */
-function pg_ap_forget_comments($actor_id, $exact = false)
+function pg_ap_forget_comments($actor_id)
 {
-    $actor_id = (string) $actor_id;
+    $actor_id = pg_ap_address($actor_id);
 
     if ($actor_id === '') {
         return 0;
     }
 
-    $condition = pg_ap_actor_condition('remote_actor', $actor_id, $exact);
-
-    return pg_ap_remove_comments($condition[0], $condition[1]);
+    return pg_ap_remove_comments('remote_actor = ?', array($actor_id));
 }
 
 /**
- * The remote_actor values of a remote actor's comments, as stored, found
- * without regard to case.
+ * The remote_actor values of a remote actor's comments, as stored.
  *
  * @param string $actor_id
  * @return string[]
@@ -312,7 +308,7 @@ function pg_ap_forget_comments($actor_id, $exact = false)
 function pg_ap_comment_actor_ids($actor_id)
 {
     $ids = array();
-    $result = db_q("SELECT DISTINCT remote_actor FROM comments WHERE remote_actor = ? LIMIT 50", array((string) $actor_id));
+    $result = db_q("SELECT DISTINCT remote_actor FROM comments WHERE remote_actor = ? LIMIT 50", array(pg_ap_address($actor_id)));
 
     while ($result && ($row = mysqli_fetch_assoc($result))) {
         $ids[] = (string) $row['remote_actor'];

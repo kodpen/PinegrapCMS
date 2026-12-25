@@ -160,7 +160,7 @@ function pg_privacy_export_seed(array $input)
 /**
  * A Fediverse account address as comments.remote_actor holds it: an http or
  * https address without its fragment, at most 255 characters, its host
- * lower-case as the follower and reaction rows hold it. Pure.
+ * lower-case as the stored rows have it. Pure.
  *
  * @param mixed $value
  * @return string '' when it is not one

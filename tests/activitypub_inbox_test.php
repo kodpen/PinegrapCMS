@@ -432,18 +432,6 @@ function test_ap_inbox_unsigned_delete_needs_the_exact_stored_actor()
 	pg_assert_same(false, pg_ap_inbox_gone_actor_matches('https://mastodon.example/users/bob', array()));
 }
 
-function test_ap_inbox_exact_actor_condition_compares_bytes()
-{
-	pg_assert_same(
-		array('actor_id = ?', array('https://mastodon.example/users/bob')),
-		pg_ap_actor_condition('actor_id', 'https://mastodon.example/users/bob', false)
-	);
-	pg_assert_same(
-		array('actor_id = ? AND CAST(actor_id AS BINARY) = CAST(? AS BINARY)', array('https://mastodon.example/users/bob', 'https://mastodon.example/users/bob')),
-		pg_ap_actor_condition('actor_id', 'https://mastodon.example/users/bob', true)
-	);
-}
-
 // Collects the PHP warnings and notices a call raises.
 function ap_inbox_test_warnings($call)
 {

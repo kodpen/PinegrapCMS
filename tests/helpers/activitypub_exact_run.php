@@ -2,8 +2,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Runs the Fediverse inbox, the blocks and the delivery queue on an in-memory
- * SQLite copy of their four tables, whose address columns compare as
+ * Runs the Fediverse inbox, the blocks, the delivery queue, the personal data
+ * export and the erasure on an in-memory SQLite copy of their tables, whose address columns compare as
  * includes/install/baseline.sql says. A process of its own, because the test
  * runner has the real db_q(). Prints one JSON object that
  * tests/activitypub_exact_test.php reads.
@@ -50,10 +50,13 @@ foreach (array(
 	'ap_reactions (id INTEGER PRIMARY KEY, kind, ' . $address('ap_reactions', 'actor_id') . ', object_id, activity_id, reaction_key, created_at, UNIQUE (reaction_key))',
 	'ap_blocks (id INTEGER PRIMARY KEY, kind, ' . $address('ap_blocks', 'value') . ', created_at, UNIQUE (kind, value))',
 	'ap_outbox (id INTEGER PRIMARY KEY, activity_id, ' . $address('ap_outbox', 'inbox') . ', body, attempts, next_at, state, created_at)',
-	'comments (id INTEGER PRIMARY KEY, page_id, item_type, item_id, remote_actor)',
+	"comments (id INTEGER PRIMARY KEY, page_id, item_type, item_id, message, published DEFAULT '1', created_user_id DEFAULT 0, " . $address('comments', 'remote_actor') . ', ' . $address('comments', 'remote_id') . ')',
+	'page (page_id INTEGER PRIMARY KEY)',
 ) as $table) {
 	$pdo->exec('CREATE TABLE ' . $table);
 }
+
+$pdo->exec('INSERT INTO page VALUES (1)');
 
 class db { public static $con = true; }
 class test_rows { public static $affected = 0; }
@@ -76,12 +79,28 @@ function test_count($result) { return count($result); }
 function test_affected() { return test_rows::$affected; }
 function pg_ap_remote_actor($actor) { return array('inbox' => $actor . '/inbox', 'shared_inbox' => '', 'name' => 'x', 'avatar' => ''); }
 function pg_page_cache_mark_dirty() {}
+function pg_comment_likes_forget_ids($ids) {}
+function pg_notification_delete_for_record($column, $ids) {}
+function pg_comments_settings($page) { return array('enabled' => true, 'require_login' => false, 'allow_new' => true, 'auto_publish' => true); }
+function pg_comments_allow_new($page_id, $item_type, $item_id, $allow) { return $allow; }
+function pg_comment_own_save($edit, $text) { return db_q('UPDATE comments SET message = ? WHERE id = ?', array($text, $edit['comment']['id'])); }
+function e($value) { return str_replace("'", "''", (string) $value); }
 
-foreach (array('activitypub.php', 'activitypub_outbox.php', 'activitypub_inbox.php', 'activitypub_moderation.php') as $file) {
+foreach (array('activitypub.php', 'activitypub_outbox.php', 'activitypub_inbox.php', 'activitypub_moderation.php', 'activitypub_comments.php') as $file) {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file);
-	$source = preg_replace('/^require_once\([^\n]*activitypub[^\n]*$/m', '', $source);
+	$source = preg_replace('/^\s*require_once\([^\n]*(?:activitypub|notification_records)[^\n]*$/m', '', $source);
 	$source = str_replace(array('mysqli_fetch_assoc(', 'mysqli_num_rows(', 'mysqli_affected_rows(db::$con)', 'function pg_ap_remote_actor('), array('test_fetch(', 'test_count(', 'test_affected()', 'function test_unused_remote_actor('), $source);
 	eval('?>' . $source);
+}
+
+// The export's condition and the erasure's own way for these comments.
+foreach (array('privacy_export.php' => array('pg_privacy_normalize_actor', '_pg_privacy_export_in'), 'privacy.php' => array('_pg_privacy_erase_apply_remote_comments')) as $file => $names) {
+	$source = str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file));
+
+	foreach ($names as $name) {
+		preg_match('/^function ' . $name . '\(.*?^}/ms', $source, $found);
+		eval(preg_replace('/^\s*require_once\([^\n]*activitypub[^\n]*$/m', '', $found[0]));
+	}
 }
 
 require __DIR__ . '/activitypub_exact_scenario.php';

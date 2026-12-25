@@ -582,10 +582,8 @@ function pg_ap_inbox_apply($actions, $site)
  * (pg_ap_block_add()) come here.
  *
  * @param string $actor_id
- * @param bool   $exact    match the comments' address byte for byte too
- *                         (pg_ap_actor_condition()); the other two always do
  */
-function pg_ap_forget_actor($actor_id, $exact = false)
+function pg_ap_forget_actor($actor_id)
 {
     $address = pg_ap_address($actor_id);
 
@@ -593,40 +591,14 @@ function pg_ap_forget_actor($actor_id, $exact = false)
     db_q("DELETE FROM ap_reactions WHERE actor_id = ?", array($address));
 
     if (function_exists('pg_ap_forget_comments')) {
-        pg_ap_forget_comments($actor_id, $exact);
+        pg_ap_forget_comments($address);
     }
 }
 
 /**
- * A condition that selects one actor's rows by an address column that
- * compares without regard to case (comments.remote_actor); an exact
- * condition also compares the bytes, so a differently cased address selects
- * nothing. The plain equality stays first so the column's index is still
- * used.
- *
- * @param string $column a trusted column name
- * @param string $actor_id
- * @param bool   $exact
- * @return array the condition with ? placeholders, and its values
- */
-function pg_ap_actor_condition($column, $actor_id, $exact)
-{
-    $actor_id = (string) $actor_id;
-
-    if (!$exact) {
-        return array($column . ' = ?', array($actor_id));
-    }
-
-    return array(
-        $column . ' = ? AND CAST(' . $column . ' AS BINARY) = CAST(? AS BINARY)',
-        array($actor_id, $actor_id),
-    );
-}
-
-/**
- * The addresses the site keeps for an actor, as stored: follower rows and
- * reactions, found exactly, and Fediverse comments, found without regard to
- * case (pg_ap_comment_actor_ids(), loaded with activitypub_moderation.php).
+ * The addresses the site keeps for an actor, as stored: follower rows,
+ * reactions and Fediverse comments (pg_ap_comment_actor_ids(), loaded with
+ * activitypub_moderation.php).
  *
  * @param string $actor_id
  * @return string[]
@@ -657,8 +629,7 @@ function pg_ap_stored_actor_ids($actor_id)
 /**
  * Whether an unsigned Delete of a gone actor names an address the site
  * keeps: the host in any letter case, the path byte for byte. Without a
- * signature the address is all there is to go by, and the comments' column
- * would match it without regard to case.
+ * signature the address is all there is to go by.
  *
  * @param string   $actor
  * @param string[] $stored_ids pg_ap_stored_actor_ids()
@@ -732,7 +703,7 @@ function pg_ap_remote_actor($actor_id)
 
     $document = json_decode($answer['body'], true);
 
-    if (!is_array($document) || !isset($document['id']) || ($document['id'] !== $actor_id)) {
+    if (!is_array($document) || !isset($document['id']) || !is_string($document['id']) || (pg_ap_address($document['id']) !== pg_ap_address($actor_id))) {
         return false;
     }
 
@@ -919,7 +890,7 @@ function pg_ap_inbox_receive()
                     pg_ap_inbox_answer(202);
                 }
 
-                pg_ap_forget_actor($actor, true);
+                pg_ap_forget_actor($actor);
                 pg_ap_inbox_log('202 Delete ' . $actor . ': actor gone');
                 pg_ap_inbox_answer(202);
             }

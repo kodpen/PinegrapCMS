@@ -40,6 +40,7 @@ function pg_exact_columns()
         'application_entries' => array('fix_token_hash' => 'ascii_bin'),
         'application_reviewers' => array('email' => 'utf8mb4_bin', 'token_hash' => 'ascii_bin'),
         'auth_tokens' => array('kind' => 'ascii_general_ci'),
+        'comments' => array('remote_actor' => 'utf8mb4_bin', 'remote_id' => 'utf8mb4_bin'),
         'connect_accounts' => array('provider' => 'ascii_bin', 'external_id' => 'ascii_bin'),
         'connect_apps' => array('provider' => 'ascii_bin'),
         'content_review' => array('item_kind' => 'ascii_bin'),

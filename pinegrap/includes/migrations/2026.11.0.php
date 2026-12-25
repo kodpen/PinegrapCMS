@@ -5652,8 +5652,8 @@ function upgrade_2026_11_0_activitypub() {
 	// Instantly where the server can, so a site with many comments does not
 	// wait for a copy of the table; copied otherwise.
 	$remote = array(
-		'remote_actor' => "VARCHAR(255) NOT NULL DEFAULT ''",
-		'remote_id'    => "VARCHAR(255) NOT NULL DEFAULT ''",
+		'remote_actor' => "VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT ''",
+		'remote_id'    => "VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT ''",
 	);
 
 	if (!install_add_columns_instant('comments', $remote)) {
@@ -13544,15 +13544,17 @@ function upgrade_2026_11_0_address_columns_exact() {
 
 }
 
-// 11.0.NNN - The addresses of Fediverse accounts compare exactly
+// 11.0.NNN - The addresses of Fediverse accounts and notes compare exactly
 // (includes/fn/activitypub_inbox.php, activitypub_outbox.php,
 // activitypub_moderation.php): ap_blocks.value, ap_followers.actor_id,
-// ap_reactions.actor_id and ap_outbox.inbox.
+// ap_reactions.actor_id, ap_outbox.inbox, comments.remote_actor and
+// comments.remote_id.
 //
 // The host of an address has no letter case and is written in lower case
 // (pg_ap_address()); the path is the account's own, so two that differ in a
 // letter's case or accent are two accounts. The steps that create the tables
-// have the same columns; this one is for a database that ran them before. The
+// and add the two columns of comments have the same shape; this one is for a
+// database that ran them before, where comments is copied once a column. The
 // keys are rebuilt by the MODIFY; rows that differed under the looser
 // collation differ under the exact one, so no key can refuse a row.
 //
@@ -13562,7 +13564,18 @@ function upgrade_2026_11_0_address_columns_exact() {
 // (the same account, kind and object) goes. The second run finds none.
 function upgrade_2026_11_0_fediverse_addresses_exact() {
 
-	foreach (array('ap_followers' => 'actor_id', 'ap_reactions' => 'actor_id', 'ap_blocks' => 'value', 'ap_outbox' => 'inbox') as $table => $name) {
+	$columns = array(
+		array('ap_followers', 'actor_id'),
+		array('ap_reactions', 'actor_id'),
+		array('ap_blocks', 'value'),
+		array('ap_outbox', 'inbox'),
+		array('comments', 'remote_actor'),
+		array('comments', 'remote_id'),
+	);
+
+	foreach ($columns as $address) {
+
+		list($table, $name) = $address;
 
 		if (!install_table_exists($table)) {
 
@@ -13577,6 +13590,12 @@ function upgrade_2026_11_0_fediverse_addresses_exact() {
 			install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => $table . '.' . $name . ' (utf8mb4_bin)')));
 
 		} else {
+
+			if (install_pass_spent()) {
+
+				install_pause(lang(array('string' => 'Fediverse addresses: {var:1} follows in the next pass', 'vars' => $table . '.' . $name)));
+
+			}
 
 			install_modify_column($table, $name, "VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT ''");
 
@@ -13602,8 +13621,8 @@ function upgrade_2026_11_0_fediverse_addresses_exact() {
 
 		db("UPDATE IGNORE " . $table . " AS old SET " . $key . "old." . $name . " = " . $lower . " WHERE " . $capitals);
 
-		// A delivery has no twin: its table has no unique key.
-		if ($table !== 'ap_outbox') {
+		// A delivery and a comment have no twin: no unique key holds them.
+		if (($table !== 'ap_outbox') && ($table !== 'comments')) {
 
 			db("DELETE old FROM " . $table . " AS old INNER JOIN " . $table . " AS new ON " . $twin . " AND new.id <> old.id WHERE " . $capitals);
 
@@ -13611,6 +13630,6 @@ function upgrade_2026_11_0_fediverse_addresses_exact() {
 
 	}
 
-	install_note(lang('Fediverse accounts whose addresses differ only in a letter\'s case or accent are now told apart among followers, reactions, blocks and deliveries.'));
+	install_note(lang('Fediverse accounts whose addresses differ only in a letter\'s case or accent are now told apart among followers, reactions, comments, blocks and deliveries.'));
 
 }
