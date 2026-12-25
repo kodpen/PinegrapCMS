@@ -858,6 +858,7 @@
 - workspace-app-lines-fold.md: A run of an application's one-line messages folds into its newest line with "+N lines"; the reader picks Folded, All or Hidden per channel in the browser [decision: decisions-made-workspace-10.md]
 - workspace-app-mention-unread-line.md: A person who mentions an application that may not read the channel gets a line only they see; the app learns nothing (PR #8494)
 - workspace-app-mentioned-webhook.md: workspace.app.mentioned (PR #809): an app mentioned with <@app:N> is told through its own subscriptions only, where it may read the channel; self, assistants, expired keys, privacy, payload
+- workspace-app-record-names.md: An application reads a record's name in any Workspace text (tags, decisions, search, briefs, webhooks) with the scope that reads the record: ws_viewer_scoped(), ws_rows_as_read() [decision: here]
 - workspace-approval-decide-checks.md: What ws_approval_decide_check() refuses before a team member's answer to an approval request, shared by the panel, the external API and its dry run
 - workspace-assistant-discussions.md: An assistant asked in a discussion: what it reads about it (Claude's context thread, PR #1121; Pinegrap AI's first message), where it may be asked, following [decision: decisions-made-workspace-12.md]
 - workspace-assistant-keys.md: Create on the Claude and Pinegrap AI cards, Claude's "Reset secret": the row made, scopes, config link, who sees it, one-time window, a key never given a secret [decision: here]
