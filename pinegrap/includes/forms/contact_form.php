@@ -169,17 +169,20 @@ function pg_contact_form_refusal($post)
 }
 
 /**
- * Whether Create Contact draws its "Opt-In Status" switch on: off on a
- * first visit, so a person typed in by staff is no campaign recipient
- * until someone turns it on; after a refused save, the position posted.
- * Pure.
+ * The answer to "Opt-In Status" as Create Contact posts it, and as a refused
+ * save draws it again: '1' agreed, '0' refused, '' not asked yet. A first
+ * visit, a post without the field (a page opened while it was a switch, left
+ * off) and anything else count as not asked, never as a refusal nobody gave;
+ * the switch turned on posted the same '1'. Pure.
  *
- * @param array $sent The fields of a refused save (pg_contact_form_sent_values()), array() on a first visit
- * @return bool
+ * @param array $post The post, or the fields of a refused save (pg_contact_form_sent_values())
+ * @return string
  */
-function pg_contact_form_new_opt_in($sent)
+function pg_contact_form_new_opt_in($post)
 {
-    return $sent ? (pg_contact_form_posted($sent, 'opt_in') === '1') : false;
+    $answer = pg_contact_form_posted($post, 'opt_in');
+
+    return in_array($answer, array('1', '0'), true) ? $answer : '';
 }
 
 /**

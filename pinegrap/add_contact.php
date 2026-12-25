@@ -60,7 +60,7 @@ if (!$_POST) {
                                         </div>
                                         <div class="col-12 my-3">
                                             <div class="d-flex align-items-center gap-3">
-                                                <input type="checkbox" class="pg-switch" id="opt_in" name="opt_in" value="1" aria-describedby="opt_in_hint"' . (pg_contact_form_new_opt_in($sent) ? ' checked="checked"' : '') . '>
+                                                <input type="checkbox" class="pg-switch" id="opt_in" name="opt_in" value="1" aria-describedby="opt_in_hint"' . ((pg_contact_form_new_opt_in($sent) === '1') ? ' checked="checked"' : '') . '>
                                                 <label class="pg-text-2" for="opt_in">' . lang('Opt-In Status') . '</label>
                                             </div>
                                             <div class="pg-field-help" id="opt_in_hint">' . lang('Turn on only for a person who agreed to receive commercial messages.') . '</div>
