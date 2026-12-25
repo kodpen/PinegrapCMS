@@ -28,9 +28,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 $user = validate_user();
 validate_ecommerce_access($user);
 
-if (!defined('ECOMMERCE') || (ECOMMERCE !== true)) {
-    output_error(lang('E-commerce is not enabled on this site.'));
-}
+pg_shop_part_refuse('subscriptions');
 
 $liveform = new liveform('view_subscriptions');
 $subscription_id = is_scalar($_GET['id'] ?? null) ? max(0, (int) $_GET['id']) : 0;

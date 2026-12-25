@@ -446,17 +446,15 @@ function get_billing_information($properties) {
         
         // assume that the opt in field will not be displayed until we find out otherwise
         $output_opt_in = '';
-        $output_opt_in_displayed_value = 'false';
+        $output_opt_in_displayed_value = pg_consent_checkout_box($contact['id'] && ($contact['opt_in'] != 0));
         
         // if contact cannot be found or if contact is opted out, we are going to display opt-in field
-        if ((!$contact['id']) || ($contact['opt_in'] == 0)) {
+        if ($output_opt_in_displayed_value === 'true') {
             $output_opt_in =
                 '<tr>
                     <td>&nbsp;</td>
                     <td>' . $form->output_field(array('type'=>'checkbox', 'name'=>'opt_in', 'id'=>'opt_in', 'value' => '1', 'checked'=>'checked', 'class'=>'software_input_checkbox')) . '<label for="opt_in"> ' . h(OPT_IN_LABEL) . '</label></td>
                 </tr>';
-            
-            $output_opt_in_displayed_value = 'true';
         }
 
         // The SMS box beside it, while SMS is on and the buyer has not said yes.
@@ -760,16 +758,9 @@ function get_billing_information($properties) {
 
         // If contact cannot be found or if contact is opted out,
         // we are going to display opt-in field.
-        if (!$contact['id'] || !$contact['opt_in']) {
-            $opt_in = true;
-            $opt_in_label = OPT_IN_LABEL;
-            $opt_in_displayed_value = 'true';
-
-        } else {
-            $opt_in = false;
-            $opt_in_label = '';
-            $opt_in_displayed_value = 'false';
-        }
+        $opt_in_displayed_value = pg_consent_checkout_box($contact['id'] && $contact['opt_in']);
+        $opt_in = ($opt_in_displayed_value === 'true');
+        $opt_in_label = $opt_in ? OPT_IN_LABEL : '';
 
         // The SMS box: the layout draws it with its own opt_in_sms_shown mark.
         $opt_in_sms = pg_consent_sms_checkout_shown($contact);

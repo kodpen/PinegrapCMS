@@ -4134,13 +4134,15 @@ function pg_designer_screen_post($ctx)
 
     // ── Questions with answers this save would delete ─────────────────────
     // Asked before anything is written: the editor sends the save again with
-    // the fields' ids (`form_answers`) once the person said yes. A content
+    // the fields' ids once the person said what happens to the answers
+    // (`form_answers` to delete, `form_answers_keep` to keep them). A content
     // editor cannot change a form, so nothing is asked of them and nothing
     // is deleted by their save (pg_cf_sync_page_form() keeps the rows).
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
-    $form_answers = array();
+    $form_answers = $form_answers_keep = array();
     if (pg_designer_is_full($user)) {
         $form_answers = pg_form_answers_word(isset($_POST['form_answers']) ? $_POST['form_answers'] : null);
+        $form_answers_keep = pg_form_answers_word(isset($_POST['form_answers_keep']) ? $_POST['form_answers_keep'] : null);
         $answer_losses = array();
         foreach ($pages as $p) {
             $lpid = isset($p['page_id']) ? (int)$p['page_id'] : 0;
@@ -4148,7 +4150,7 @@ function pg_designer_screen_post($ctx)
             $ltree = json_decode(isset($p['tree_json']) ? (string)$p['tree_json'] : '', true);
             foreach (pg_form_answers_page_losses($lpid, _pg_cf_page_form_widgets($lpid, $ltree)) as $loss) $answer_losses[] = $loss;
         }
-        $answer_refusal = pg_form_answers_refusal($answer_losses, $form_answers);
+        $answer_refusal = pg_form_answers_refusal($answer_losses, $form_answers, $form_answers_keep, pg_schema_has('form_fields', 'rules'));
         if ($answer_refusal !== null) {
             $fail(array($answer_refusal['message']), $answer_refusal);
         }
@@ -4415,6 +4417,7 @@ function pg_designer_screen_post($ctx)
     foreach ($cf_plan['order'] as $cf_page_id) {
         $cf_set = pg_designer_resolve_tab_values($cf_jobs[$cf_page_id], $tab_ids);
         $cf_set['__delete_answers'] = $form_answers;
+        $cf_set['__keep_answers'] = $form_answers_keep;
         $cf_res = pg_cf_reconcile_page_form($cf_page_id, $user['id'], $cf_set);
         if (!empty($cf_res['addresses'])) {
             $warnings[] = lang(array(
@@ -4443,6 +4446,7 @@ function pg_designer_screen_post($ctx)
     foreach ($cf_plan['again'] as $cf_page_id) {
         $cf_set = pg_designer_resolve_tab_values($cf_jobs[$cf_page_id], $tab_ids);
         $cf_set['__delete_answers'] = $form_answers;
+        $cf_set['__keep_answers'] = $form_answers_keep;
         pg_cf_reconcile_page_form($cf_page_id, $user['id'], $cf_set);
     }
     foreach (pg_cf_notify_email_refused() as $cf_addresses) {

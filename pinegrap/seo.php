@@ -1243,8 +1243,8 @@ function pg_seo_build_context($type, $ids = null)
             foreach (db_items(
                 "SELECT
                     page_id,
-                    SUM(rss_field = 'title') AS has_title,
-                    SUM(rss_field = 'description') AS has_description
+                    SUM(rss_field = 'title' AND office_use_only = 0) AS has_title,
+                    SUM(rss_field = 'description' AND office_use_only = 0) AS has_description
                 FROM form_fields
                 GROUP BY page_id") as $form_field_row
             ) {

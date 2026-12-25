@@ -5,9 +5,10 @@
  * A timestamp column read in the site's own time by MySQL, daylight saving
  * time included.
  *
- * init.php gives the MySQL session the site's offset at the moment of the
- * request (SET time_zone = date('P')), not a named zone: many hosts have no
- * MySQL time zone tables. FROM_UNIXTIME() therefore reads every timestamp
+ * pg_site_session_zone_set() gives the MySQL session the site's offset at
+ * the moment of the request, not a named zone: many hosts have no MySQL time
+ * zone tables. Where the server refuses that offset the session has the
+ * nearest one it takes (pg_site_session_offset()). FROM_UNIXTIME() therefore reads every timestamp
  * with today's offset, and in a zone with daylight saving time a timestamp
  * from the other season comes out an hour off: a visit at 00:20 summer time
  * on 1 October falls on 30 September under a winter session. PHP's own
@@ -36,6 +37,99 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * The nearest offset to $offset that every supported server takes: MariaDB,
+ * and MySQL before 8.0.19, refuse one outside -12:59 to +13:00. Pure.
+ *
+ * @param int $offset seconds east of UTC
+ * @return int
+ */
+function pg_site_session_offset_nearest($offset)
+{
+    return max(-46740, min(46800, (int) $offset));
+}
+
+/**
+ * An offset as SET time_zone reads it, '+05:45'. Pure.
+ *
+ * @param int $offset seconds east of UTC
+ * @return string
+ */
+function pg_site_session_offset_text($offset)
+{
+    $minutes = intdiv(abs((int) $offset), 60);
+
+    return sprintf('%s%02d:%02d', ($offset < 0) ? '-' : '+', intdiv($minutes, 60), $minutes % 60);
+}
+
+/**
+ * Give the MySQL session the offset PHP's default zone has now. The server
+ * is asked rather than its version read: one that takes the offset gets this
+ * one statement, and only one that refuses an offset past the common range
+ * (Pacific/Kiritimati, Pacific/Chatham in its summer time) gets the nearest
+ * one after it. A refusal never ends the request.
+ *
+ * @param callable|null $send runs a statement, false when refused; the
+ *                            request's connection when null
+ * @param int|null      $now  time() when null
+ * @return bool whether the session has an offset of ours
+ */
+function pg_site_session_zone_set($send = null, $now = null)
+{
+    if ($send === null) {
+        $send = function ($statement) {
+            if (!class_exists('db', false) || !isset(db::$con) || !db::$con) {
+                return false;
+            }
+
+            try {
+                return @mysqli_query(db::$con, $statement);
+            } catch (Throwable $exception) {
+                return false;
+            }
+        };
+    }
+
+    $offset = (int) date('Z', ($now === null) ? time() : (int) $now);
+    $taken = &pg_site_session_offset_taken();
+    $taken = null;
+
+    foreach (array_unique(array($offset, pg_site_session_offset_nearest($offset))) as $try) {
+        if (call_user_func($send, "SET time_zone='" . pg_site_session_offset_text($try) . "'")) {
+            $taken = $try;
+
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The offset the server took from pg_site_session_zone_set(), null before.
+ *
+ * @return int|null by reference
+ */
+function &pg_site_session_offset_taken()
+{
+    static $taken = null;
+
+    return $taken;
+}
+
+/**
+ * The offset the MySQL session has, in seconds: the one the server took, or
+ * the site's own of this moment while none was given.
+ *
+ * @return int
+ */
+function pg_site_session_offset()
+{
+    $taken = pg_site_session_offset_taken();
+
+    return ($taken === null) ? (int) date('Z') : $taken;
+}
+
+/**
  * The shifts a timestamp in [$from, $to] needs so that FROM_UNIXTIME() under
  * the session offset of $now reads it in the zone's own time.
  *
@@ -47,7 +141,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * @param int|null    $from First timestamp of the window
  * @param int|null    $to   Last timestamp of the window
  * @param string|null $zone Time zone name; the site's (PHP's default) when null
- * @param int|null    $now  The moment whose offset the session has; time() when null
+ * @param int|null    $now  The moment of $zone whose offset the session is taken to
+ *                          have; the offset it really has when null
  * @return array List of array('until' => int|null, 'shift' => int)
  */
 function pg_site_time_shifts($from, $to, $zone = null, $now = null)
@@ -74,7 +169,7 @@ function pg_site_time_shifts($from, $to, $zone = null, $now = null)
         return $moment->getOffset();
     };
 
-    $session_offset = $offset_at(($now === null) ? time() : $now);
+    $session_offset = ($now === null) ? pg_site_session_offset() : $offset_at($now);
 
     $segments = array();
     $shift = $offset_at($from) - $session_offset;
@@ -115,7 +210,7 @@ function pg_site_time_shifts($from, $to, $zone = null, $now = null)
  * @param int|null    $from   First timestamp of the window
  * @param int|null    $to     Last timestamp of the window
  * @param string|null $zone   Time zone name; the site's when null
- * @param int|null    $now    The moment whose offset the session has; time() when null
+ * @param int|null    $now    See pg_site_time_shifts()
  * @return string
  */
 function pg_site_time_sql($column, $format, $from, $to, $zone = null, $now = null)
@@ -177,7 +272,7 @@ function pg_site_time_shifted_sql($column, array $segments)
  *
  * @param string      $column SQL expression of a Unix timestamp, not in the future
  * @param string|null $zone   Time zone name; the site's when null
- * @param int|null    $now    The moment whose offset the session has; time() when null
+ * @param int|null    $now    See pg_site_time_shifts()
  * @return string
  */
 function pg_site_datetime_sql($column, $zone = null, $now = null)
@@ -197,7 +292,7 @@ function pg_site_datetime_sql($column, $zone = null, $now = null)
  * @param int         $from   First timestamp of the window the rows lie in
  * @param int         $to     Last timestamp of the window
  * @param string|null $zone   Time zone name; the site's when null
- * @param int|null    $now    The moment whose offset the session has; time() when null
+ * @param int|null    $now    See pg_site_time_shifts()
  * @return string
  */
 function pg_site_unixtime_sql($column, $from, $to, $zone = null, $now = null)

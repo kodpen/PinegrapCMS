@@ -25,6 +25,14 @@ function order_receipt_notes_test_source($path)
 	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 }
 
+// The label of the member number, a setting init.php defines.
+function order_receipt_notes_test_label()
+{
+	if (!defined('MEMBER_ID_LABEL')) {
+		define('MEMBER_ID_LABEL', 'Member ID');
+	}
+}
+
 function order_receipt_notes_test_line($id, $days, $quantity = '1')
 {
 	return array('order_item_id' => (string) $id, 'membership_renewal' => (string) $days, 'quantity' => $quantity);
@@ -188,9 +196,7 @@ function test_order_receipt_member_after_the_order()
 
 function test_order_receipt_notes_texts()
 {
-	if (!defined('MEMBER_ID_LABEL')) {
-		define('MEMBER_ID_LABEL', 'Member ID');
-	}
+	order_receipt_notes_test_label();
 
 	$label = MEMBER_ID_LABEL;
 	$notes = array('no_renewal' => true, 'members' => array(
@@ -212,6 +218,8 @@ function test_order_receipt_notes_texts()
 // A layout written before the member line has no place for it under the item.
 function test_order_receipt_layout_messages()
 {
+	order_receipt_notes_test_label();
+
 	$member = array('members' => array(5 => array('number' => 'M<1', 'where' => 'account', 'url' => '')), 'no_renewal' => false);
 	$words = '<strong>M&lt;1</strong> · ' . h(lang('Your membership is open in your account.')) . '</p>';
 

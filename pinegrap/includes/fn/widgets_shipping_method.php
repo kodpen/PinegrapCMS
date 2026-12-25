@@ -39,25 +39,6 @@ function pg_sm_address_lines($recipient, $country_name = '')
 }
 
 /**
- * The method chosen when the page opens: the one posted before a refused
- * post, else the one stored on the recipient, while it is still offered;
- * the only method when there is one; else none.
- *
- * @param array  $method_ids the offered methods' ids
- * @param string $posted     the liveform's value ('' when none)
- * @param string $stored     ship_tos.shipping_method_id
- * @return string
- */
-function pg_sm_chosen_method($method_ids, $posted, $stored)
-{
-    $ids = array_map('strval', (array)$method_ids);
-    foreach (array((string)$posted, (string)$stored) as $want) {
-        if ($want !== '' && $want !== '0' && in_array($want, $ids, true)) return $want;
-    }
-    return count($ids) === 1 ? $ids[0] : '';
-}
-
-/**
  * The widget's visibility flags.
  *
  * @param bool $has_recipient   a recipient of the visitor's order is shown
@@ -228,7 +209,7 @@ function pg_sm_items_tokens($items)
 //
 // loop_area: one row per method offered, cheapest first. A radio named
 // shipping_method (its value set per row, required) is checked for the
-// method chosen (pg_sm_chosen_method()). Row tokens:
+// method chosen (pg_shipping_method_step_choice()). Row tokens:
 // ^^__shipping_method_name^^, ^^__shipping_method_description^^,
 // ^^__shipping_method_cost^^ (HTML: struck through when an offer lowers it).
 // Row flag: shipping_method_discounted.
@@ -355,9 +336,18 @@ function _render_system_widget_shipping_method($tree_json, $widget_id, $cfg = ar
 
     $ids = array();
     foreach ($methods as $m) $ids[] = (string)$m['id'];
-    $chosen = pg_sm_chosen_method($ids,
-        $lf->field_in_session('shipping_method') ? (string)$lf->get_field_value('shipping_method') : '',
-        $has_recipient ? (string)$recipient['shipping_method_id'] : '');
+    $chosen = '';
+    if ($ids) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_method_choice.php');
+        $chosen = pg_shipping_method_step_choice($lf, $ids, (string)$recipient['shipping_method_id'], array(
+            'ship_to_id'   => $ship_to_id,
+            'address_1'    => (string)$recipient['address_1'],
+            'state'        => (string)$recipient['state'],
+            'zip_code'     => (string)$recipient['zip_code'],
+            'country'      => (string)$recipient['country'],
+            'arrival_date' => (string)$recipient['arrival_date'],
+        ));
+    }
 
     $split = _split_widget_tree($tree);
     $rows = '';

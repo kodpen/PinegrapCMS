@@ -37,6 +37,9 @@ class state
 
 function ask($sql)
 {
+	// SQLite reads BINARY as a number type.
+	$sql = str_replace('AS BINARY)', 'AS BLOB)', $sql);
+
 	state::$reads[] = $sql;
 
 	if ((state::$fail === 'read') && (strpos($sql, 'FROM contacts') !== false)) {

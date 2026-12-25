@@ -24,9 +24,7 @@ if (pg_post_body_discarded()) {
 $user = validate_user();
 validate_ecommerce_access($user);
 
-if (!defined('ECOMMERCE') || (ECOMMERCE !== true)) {
-    output_error(lang('E-commerce is not enabled on this site.'));
-}
+pg_shop_part_refuse('returns');
 
 // One value: one sent as an array counts as not given.
 pg_request_single_values(array('bulk'));

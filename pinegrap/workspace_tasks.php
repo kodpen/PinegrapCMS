@@ -17,6 +17,8 @@ $user = validate_user();
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/my_tasks_people.php');
+
 $viewer = ws_screen_gate($user);
 
 echo
@@ -44,5 +46,7 @@ pg_page_shell([
 ' . ws_screen_assets($viewer, 'tasks', array(
     // Back from connecting an account to an MCP server from a task's drawer.
     'mcp' => function_exists('ws_mcp_screen_config') ? ws_mcp_screen_config($viewer) : null,
+    // Who left while an open task names them, for the filter by person.
+    'people_left' => ws_my_tasks_people_left($viewer),
 )) .
 output_footer();

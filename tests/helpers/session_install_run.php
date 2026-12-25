@@ -45,8 +45,18 @@ foreach ($ask['write'] as $key => $value) {
 	$_SESSION[$key] = $value;
 }
 
+if (!empty($ask['fresh'])) {
+	$answer_fresh = pg_session_install_open_fresh();
+	$fresh_session = $_SESSION;
+	unset($fresh_session[PG_SESSION_INSTALL_KEY]);
+}
+
 $params = session_get_cookie_params();
 $answer = array('open' => $open, 'name' => session_name(), 'path' => $params['path'], 'id' => session_id(), 'session' => $session, 'mark' => $mark);
+if (!empty($ask['fresh'])) {
+	$answer['fresh'] = $answer_fresh;
+	$answer['fresh_session'] = $fresh_session;
+}
 session_write_close();
 
 $file = $ask['store'] . '/sess_' . $ask['id'];
