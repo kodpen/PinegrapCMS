@@ -5318,7 +5318,7 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         // The notes pinned on the canvas ask too: the answer's language and
         // the tools are chosen by their words as well.
         $request_text = ws_talk_canvas_notes_beside($row, $request_text);
-        $asked = array_merge($asked, $claude ? array() : ws_talk_canvas_no_drawing($row, $request_text));
+        $asked = array_merge($asked, ws_talk_canvas_no_drawing($row, $request_text));
 
         // The files it carries, every file sent with it (ws_file_groups.php):
         // Claude fetches them over the API, Pinegrap AI reads them with

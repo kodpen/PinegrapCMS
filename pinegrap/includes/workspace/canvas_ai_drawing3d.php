@@ -156,6 +156,8 @@ function ws_canvas_ai_drawing_tools($tool)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_loop3d.php');
+
     return array(
         $tool('read_3d_guide', 'Read how a 3D drawing is described: the guide, the list of ready things and the recipes of the two finished examples nearest to the request, in one answer. Read it once, before the first draw_3d.', array(
             'part'  => array('type' => 'string', 'enum' => array('movement'), 'description' => 'Only the guide\'s part on movement.'),
@@ -173,6 +175,7 @@ function ws_canvas_ai_drawing_tools($tool)
             'from'   => array('type' => 'string', 'description' => 'Instead of scene: the drawing to change, a draft of yours (d1) or a [3D drawing] layer of the canvas by its id or name.'),
             'change' => array('type' => 'string', 'description' => 'With from: only what changes, a JSON object as a text, such as {"light":"warm","items":{"box":{"turn":20},"star":null}}. Left out, a draft that was still being drawn is asked for again.'),
             'turning' => array('type' => 'boolean', 'description' => 'true only when the person asked for something that turns: the first thing of a cut-out is then also drawn from all sides after it is placed, so that a page can turn it. A day has room for very few of these.'),
+            'seconds' => array('type' => 'integer', 'description' => ws_canvas_loop3d_about()),
         ), array()),
     );
 }
@@ -245,8 +248,10 @@ function ws_canvas_ai_drawing_answer($row, &$state, $name, $args, array $context
         session_write_close();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_loop3d.php');
+
     return ($name === 'draw_3d')
-        ? ws_canvas_ai_drawing_draw($row, $state, $args, $file, $context)
+        ? ws_canvas_loop3d_draw($row, $state, $args, $file, $context)
         : ws_canvas_ai_drawing_guide($args, $file, (string) ($state['request'] ?? ''), $context);
 }
 
@@ -279,8 +284,8 @@ function ws_canvas_ai_drawing_routed($text, $request_id)
 /**
  * What the brief of a request asked from an open canvas says of 3D drawings:
  * the two tools' own descriptions, with the routes in place of the tools;
- * nothing while 3D is not offered, the reason while the day's drafts are
- * used up.
+ * nothing while no drawing can be made (the reason is told by
+ * ws_talk_canvas_no_drawing(), to both assistants).
  *
  * @param int        $request_id
  * @param array|null $tools   ws_canvas_ai_drawing_tools()'s name => description
@@ -293,10 +298,8 @@ function ws_canvas_ai_drawing_brief($request_id, $tools = null, array $context =
         return array();
     }
 
-    $closed = ws_canvas_ai_drawing_closed($context);
-
-    if ($closed !== '') {
-        return array('A 3D drawing cannot be made now: ' . $closed . '. When one is asked for, say so in one plain sentence; never pass a flat drawing off as a 3D one.');
+    if (ws_canvas_ai_drawing_closed($context) !== '') {
+        return array();
     }
 
     $tools = $tools ?? array_column(ws_canvas_ai_drawing_tools(function ($name, $description) {
@@ -308,7 +311,7 @@ function ws_canvas_ai_drawing_brief($request_id, $tools = null, array $context =
         $lines[] = $name . ': ' . $description;
     }
 
-    $lines[] = 'scene and change are sent as a JSON object written as a text. read_3d_guide with layer (a [3D drawing] layer\'s id or name, or d1) gives that drawing\'s recipe. turning true, only when the person asked for something that turns, has the first thing of a cut-out drawn from all sides.';
+    $lines[] = 'scene and change are sent as a JSON object written as a text. read_3d_guide with layer (a [3D drawing] layer\'s id or name, or d1) gives that drawing\'s recipe. turning true, only when the person asked for something that turns, has the first thing of a cut-out drawn from all sides. seconds, 2 to 8 and only when the person asked for something that moves, has a short loop made of the drawing once it is placed: read_3d_guide with part=movement says how a thing is given a move.';
 
     return array(ws_canvas_ai_drawing_routed(implode("\n", $lines), $request_id));
 }
@@ -458,6 +461,10 @@ function ws_canvas_ai_drawings_check($raw, $layers)
 
         foreach (array('items', 'free', 'beside') as $part) {
             $kept[$part] = is_array($one[$part] ?? null) ? $one[$part] : array();
+        }
+
+        if (in_array($one['loop'] ?? null, array('awaited', 'made'), true)) {
+            $kept['loop'] = $one['loop'];
         }
 
         $size += strlen((string) json_encode($kept));
@@ -887,6 +894,11 @@ function ws_canvas_ai_drawings_drawn($file, array $context = array())
         // The canvas orders it once the drawing stands there.
         if ($item !== '') {
             $drawn[$name]['field']['turn'] = array('item' => $item);
+        }
+
+        if (!empty($draft['seconds']) && ($drawn[$name]['field'] !== null)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_loop3d.php');
+            $drawn[$name]['field']['loop'] = ws_canvas_loop3d_field($draft);
         }
     }
 

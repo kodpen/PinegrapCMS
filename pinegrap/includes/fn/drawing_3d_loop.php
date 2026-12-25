@@ -56,6 +56,210 @@ function pg_drawing_3d_loop_fields($scene, $seconds)
 }
 
 /**
+ * The recipe a loop is ordered with: the drawing's, each movement chosen on
+ * the canvas in it (drawing3dLoopScene() of
+ * pg_image_editor_drawing3dloop.js). Pure.
+ *
+ * @param mixed $field the layer's drawing3d: scene, loop
+ * @return stdClass|null null without a recipe
+ */
+function pg_drawing_3d_loop_scene($field)
+{
+    $scene = is_string($field->scene ?? null) ? json_decode($field->scene) : null;
+
+    if (!($scene instanceof stdClass)) {
+        return null;
+    }
+
+    $move = (($field->loop->move ?? null) instanceof stdClass) ? $field->loop->move : new stdClass();
+
+    foreach (is_array($scene->items ?? null) ? $scene->items : array() as $item) {
+        $id = is_string($item->id ?? null) ? $item->id : '';
+
+        if (($id === '') || !property_exists($move, $id)) {
+            continue;
+        }
+
+        if (!empty($move->{$id})) {
+            $item->move = $move->{$id};
+        } else {
+            unset($item->move);
+        }
+    }
+
+    return $scene;
+}
+
+/**
+ * Whether anything of a recipe moves. Pure.
+ *
+ * @param mixed $scene decoded as objects
+ * @return bool
+ */
+function pg_drawing_3d_loop_moves($scene)
+{
+    foreach (is_array($scene->items ?? null) ? $scene->items : array() as $item) {
+        if (!empty($item->move)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether a drawing can be shown moving on a canvas: a video layer is not
+ * cropped, mirrored, faded or filtered (drawing3dLoopPlain() of the editor).
+ * Pure.
+ *
+ * @param stdClass $layer
+ * @return bool
+ */
+function pg_drawing_3d_loop_plain(stdClass $layer)
+{
+    $plain = array('id', 'type', 'name', 'locked', 'hidden', 'x', 'y', 'w', 'h', 'rot', 'src', 'fileId', 'fileName', 'alt', 'credit', 'drawing3d', 'anim', 'grp', 'gfx', 'att', 'opacity', 'shadow');
+
+    foreach (array_diff_key(get_object_vars($layer), array_flip($plain)) as $value) {
+        if (!empty($value) && !(($value instanceof stdClass) && !get_object_vars($value))) {
+            return false;
+        }
+    }
+
+    return (($layer->type ?? '') === 'image') && ((float) ($layer->opacity ?? 1) === 1.0);
+}
+
+/**
+ * Whether a layer awaits or has a loop of what it shows now
+ * (drawing3dLoopStands() of the editor). Pure.
+ *
+ * @param mixed $layer decoded as objects
+ * @return bool
+ */
+function pg_drawing_3d_loop_stands($layer)
+{
+    $field = $layer->drawing3d ?? null;
+
+    return ($field instanceof stdClass) && !empty($field->id) && (($field->loop->of ?? null) === $field->id) && empty($field->change);
+}
+
+/**
+ * A finished loop with a ground laid over its drawing: the video layer the
+ * editor would make of it (drawing3dLoopSync()), right above the drawing. A
+ * page nothing else moves on becomes as long as the loop. Pure.
+ *
+ * @param stdClass $page a document or one of its scenes; changed in place
+ * @param stdClass $layer the drawing among its layers, its loop's made set
+ * @return bool whether a layer was laid; a cropped or faded drawing has none
+ */
+function pg_drawing_3d_loop_lay(stdClass $page, stdClass $layer)
+{
+    $made = $layer->drawing3d->loop->made ?? null;
+    $page->layers = array_values(array_filter($page->layers, function ($one) use ($layer) {
+        return ($one->loop3d ?? null) !== $layer->id;
+    }));
+
+    if (!($made instanceof stdClass) || !empty($made->clear) || empty($made->url) || !pg_drawing_3d_loop_stands($layer) || !pg_drawing_3d_loop_plain($layer)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_motion.php');
+    $ids = array_map(function ($one) {
+        return (string) ($one->id ?? '');
+    }, $page->layers);
+    $id = $layer->id . '-loop';
+
+    while (in_array($id, $ids, true)) {
+        $id .= '2';
+    }
+
+    $length = (int) round($made->seconds * 1000);
+    $box = array('x' => $layer->x, 'y' => $layer->y, 'w' => $layer->w, 'h' => $layer->h);
+
+    if (abs($made->width / $made->height / ($layer->w / $layer->h) - 1) >= 0.02) {
+        $k = min($layer->w / $made->width, $layer->h / $made->height);
+        $box = array('x' => $layer->x + ($layer->w - $made->width * $k) / 2, 'y' => $layer->y + ($layer->h - $made->height * $k) / 2, 'w' => $made->width * $k, 'h' => $made->height * $k);
+    }
+
+    $motion = json_decode((string) json_encode(array('motion' => $page->motion ?? null, 'layers' => $page->layers)), true);
+    $needs = !empty($motion['motion']['duration']) || pg_drawing_3d_loop_animated($motion['layers']);
+
+    if ($length > ($needs ? pg_picture_motion_doc($motion)['duration'] : 0)) {
+        $page->motion = (object) (array('duration' => $length) + (array) ($page->motion ?? array()));
+    }
+
+    $film = (object) (array(
+        'id' => $id, 'type' => 'video', 'loop3d' => $layer->id, 'locked' => true, 'start' => 0, 'speed' => 1, 'volume' => 1, 'muted' => true, 'sound' => false, 'opacity' => 1,
+        'src' => $made->url, 'fileId' => $made->fileId, 'name' => $made->name, 'length' => $length, 'width' => $made->width, 'height' => $made->height, 'from' => 0, 'to' => $length,
+    ) + $box + array('rot' => $layer->rot ?? 0));
+
+    foreach (array('anim', 'grp', 'gfx', 'att') as $key) {
+        if (!empty($layer->{$key})) {
+            $film->{$key} = json_decode((string) json_encode($layer->{$key}));
+        }
+    }
+
+    array_splice($page->layers, array_search($layer, $page->layers, true) + 1, 0, array($film));
+
+    return true;
+}
+
+/**
+ * Whether a layer of a page has a movement of its own (M.hasMotion()). Pure.
+ *
+ * @param array[] $layers decoded as arrays
+ * @return bool
+ */
+function pg_drawing_3d_loop_animated($layers)
+{
+    foreach ($layers as $layer) {
+        foreach (array('in', 'loop', 'out') as $part) {
+            if (!empty($layer['anim'][$part]['kind'])) {
+                return true;
+            }
+        }
+
+        if (pg_picture_motion_layer_keys($layer)) {
+            return true;
+        }
+
+        foreach (pg_picture_motion_group_path($layer) as $group) {
+            if (!empty($layer['gfx'][$group]['keys'])) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Notes that an open canvas asks after a loop and will lay it itself, or
+ * tells how long ago one did.
+ *
+ * @param string $id
+ * @param bool   $note
+ * @param array  $context pg_drawing_3d_call()'s
+ * @return int seconds since; PHP_INT_MAX when none asked
+ */
+function pg_drawing_3d_loop_watched($id, $note = false, array $context = array())
+{
+    if (preg_match('/\A[0-9a-f]{32}\z/', (string) $id) !== 1) {
+        return PHP_INT_MAX;
+    }
+
+    if ($note) {
+        pg_drawing_3d_keep($id . '-watched', '1', $context);
+
+        return 0;
+    }
+
+    $path = pg_drawing_3d_folder($context) . '/' . $id . '-watched';
+    clearstatcache(true, $path);
+
+    return is_file($path) ? max(0, time() - (int) @filemtime($path)) : PHP_INT_MAX;
+}
+
+/**
  * A finished loop's file, kept here for two days beside its answer: a save
  * may come long after the address has let it go.
  *
@@ -345,7 +549,14 @@ function pg_image_editor_action_drawing3d_loop_read($request, $user)
         session_write_close();
     }
 
-    return pg_image_editor_drawing3d_answer(pg_drawing_3d_loop_told(pg_drawing_3d_read($request['id'] ?? null, 0)));
+    $id = is_string($request['id'] ?? null) ? $request['id'] : '';
+
+    // The server lays a loop an assistant asked for unless a canvas does.
+    if (pg_drawing_3d_kept($id) !== null) {
+        pg_drawing_3d_loop_watched($id, true);
+    }
+
+    return pg_image_editor_drawing3d_answer(pg_drawing_3d_loop_told(pg_drawing_3d_read($id, 0)));
 }
 
 /**

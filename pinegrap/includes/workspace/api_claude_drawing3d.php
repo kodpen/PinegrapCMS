@@ -62,7 +62,7 @@ function ws_claude_drawing_api_routes()
             'handler'     => 'ws_api_claude_drawing_draft',
             'mcp'         => false,
             'dry_run'     => true,
-            'returns'     => array('request_id' => 'integer', 'drawing' => 'string', 'n' => 'integer', 'state' => 'string', 'size' => 'integer[]', 'items' => 'object', 'free' => 'object', 'beside' => 'object', 'places_are' => 'string', 'room' => 'object', 'board' => 'integer[]', 'notes' => 'string[]', 'picture' => 'string', 'note' => 'string'),
+            'returns'     => array('request_id' => 'integer', 'drawing' => 'string', 'n' => 'integer', 'state' => 'string', 'size' => 'integer[]', 'items' => 'object', 'free' => 'object', 'beside' => 'object', 'places_are' => 'string', 'room' => 'object', 'board' => 'integer[]', 'notes' => 'string[]', 'picture' => 'string', 'loop' => 'string', 'note' => 'string'),
             'summary'     => 'Draw a 3D draft for a canvas of a talk',
             'description' => 'For a request asked in the person\'s talk with Claude: draws a picture with the look of a 3D render from a recipe, as a draft, and waits up to 20 seconds for it. Send scene with as, or from with change. The answer names the draft (d1, d2 and so on), its things with their boxes and the places words fit on (items), the free share of each side (free, beside), room, the empty space beside the things in the board\'s pixels (null when no side is free enough), board, the size of a new canvas under it (empty when the canvas is there), notes on what to look at, and picture, the address of its look. state running: it is still being drawn, send from alone to ask for it again. A draft is not on the canvas until it is placed with POST /workspace/claude/requests/{id}/canvas-steps (an add of type drawing3d) on the open canvas, or with POST /workspace/claude/requests/{id}/canvas on a design of the talk; the full size is drawn by itself after that. At most 6 drafts and 3 placed drawings an answer (409 limit). A recipe the drawing service refuses is 422 with its reason, to mend that place alone, and counts as no draft. 429 rate_limited past 30 orders a minute.' . $closed,
             'params'      => array(
@@ -73,6 +73,7 @@ function ws_claude_drawing_api_routes()
                 array('name' => 'change', 'in' => 'body', 'type' => 'string', 'max_length' => 60000, 'description' => 'With from: only what changes, a JSON object written as a text. Left out, a draft that was still being drawn is asked for again.'),
                 array('name' => 'message_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The message of the design of this talk the drawing goes on or is changed in: ground then takes the shape of its board, and from may name its layer. Left out for the open canvas and for a new design.'),
                 array('name' => 'turning', 'in' => 'body', 'type' => 'bool', 'description' => 'True only when the person asked for something that turns: the first thing of a cut-out is then also drawn from all sides after it is placed, so that a page can turn it. A day has room for very few of these. Left out with from, the draft keeps its own.'),
+                array('name' => 'seconds', 'in' => 'body', 'type' => 'int', 'min' => 2, 'max' => 8, 'description' => 'Only when the person asked for something that moves: the length of a short loop, without sound, made of the drawing after it is placed, in one to four minutes. A thing of the recipe needs a move (3d-guide with part movement). 422 on a canvas that is not in Files. Left out with from, the draft keeps its own.'),
             ),
         ),
 
@@ -248,7 +249,7 @@ function ws_api_claude_drawing_draft($params)
     }
 
     $state = array();
-    $args = array_intersect_key($params, array('as' => 1, 'scene' => 1, 'from' => 1, 'change' => 1, 'message_id' => 1, 'turning' => 1));
+    $args = array_intersect_key($params, array('as' => 1, 'scene' => 1, 'from' => 1, 'change' => 1, 'message_id' => 1, 'turning' => 1, 'seconds' => 1));
     $told = ws_api_claude_drawing_run($asked, $state, 'draw_3d', $args);
 
     // Cancelled or answered while the drawing was waited for: nobody places
@@ -292,6 +293,7 @@ function ws_api_claude_drawing_draft_answer($told, $shown, $request_id)
         'board'   => (array) ($told['board'] ?? array()),
         'notes'   => array_values((array) ($told['notes'] ?? array())),
         'picture' => $shown ? '/workspace/claude/requests/' . (int) $request_id . '/3d-drafts/' . $n . '/picture' : '',
+        'loop'    => ws_canvas_ai_drawing_routed($told['loop'] ?? '', $request_id),
         'note'    => $running ? ws_canvas_ai_drawing_routed($told['note'], $request_id) : ($shown ? 'Look at its picture before you place it.' : (string) $told['look']),
     );
 }
