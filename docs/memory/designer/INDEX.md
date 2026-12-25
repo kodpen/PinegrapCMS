@@ -1741,6 +1741,7 @@
 - tree-search-find-replace.md: Find & Replace over designer trees: the Designer Pages, Visual Designs and Shared Components scopes, how each writer saves a tree, pages held in the designer
 - tree-search-text-pieces.md: How Find & Replace and site search read one designer text in pieces: inline words and worded attributes, entities as shown, a sentence around its places (PR #16221)
 - tree-search.md: Site search (simple mode) and Find & Replace read designer page trees and shared component trees: which texts, how a replace writes a tree, what is left out
+- turning-object.md: The "Turning object" palette component (TH12): one picture with all views of a thing, turned by mouse, finger or keys; its file name rule, markup, script, picker kind, odd cases
 - typed-submission-fee.md: A submission staff type in on Add Submitted Form for a form with a fee: its fee order is written unpaid as an offline payment, what waits until the payment is recorded, which other ways in write none
 - unread-segment-404.md: A path segment after the page name that no widget reads (/about/xyz) answers 404 into the 404 log; which widgets mark it read and where the check runs (#4826)
 - url-to-absolute-hunt.md: Bug hunt of url_to_absolute.php (third-party RFC 3986 resolver) and its callers: what was read, the six faults fixed, what was changed in the library, what was left
