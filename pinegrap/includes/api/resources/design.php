@@ -105,6 +105,10 @@ function api_design_request_for($request_id, $page) {
 
 	}
 
+	// Read with the access the person who asked has now.
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+	ws_api_request_place_stop($row);
+
 	// A request for the whole site is answered on any page: its proposals
 	// are its set (pg_design_ai_set()).
 	if (pg_design_ai_is_design_request($row) && !pg_design_ai_is_site_request($row) && ((int)$row['page_id'] !== (int)$page['page_id'])) {
