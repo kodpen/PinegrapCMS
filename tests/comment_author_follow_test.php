@@ -41,7 +41,7 @@ function test_comment_author_follow_sql()
 
 	pg_assert_contains("SELECT f.user_id, '5', f.id, 'submitted_form' FROM forms f", $sql);
 	pg_assert_contains("(f.page_id = '7') AND (f.id > '40') AND (f.id <= '90')", $sql);
-	pg_assert_contains("(w.user_id = f.user_id) OR ((w.email_address != '') AND (w.email_address = u.user_email))", $sql);
+	pg_assert_contains("(w.user_id = f.user_id) OR ((w.email_address != '') AND " . pg_email_address_columns_sql('w.email_address', 'u.user_email') . ")", $sql);
 
 	$sql = preg_replace('/\s+/', ' ', pg_comment_author_follow_sql(5, 7, 0, 90, ' AND u.user_disabled_at = 0', true));
 

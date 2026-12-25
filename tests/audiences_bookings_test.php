@@ -67,7 +67,7 @@ function _audiences_bookings_ids(array $conditions, $enabled = 1, $match = 'all'
 	}
 
 	$query = pg_audience_sql(array('match' => $match, 'conditions' => $conditions), AUDIENCES_BOOKINGS_TEST_NOW);
-	$result = $db->query(pg_db_bind($query['sql'], $query['params'], 'addslashes') . ' ORDER BY contacts.id');
+	$result = $db->query(str_replace('AS BINARY)', 'AS BLOB)', pg_db_bind($query['sql'], $query['params'], 'addslashes')) . ' ORDER BY contacts.id');
 	pg_assert_true($result !== false, 'runs: ' . $query['sql']);
 
 	return $result ? array_map('intval', $result->fetchAll(PDO::FETCH_COLUMN)) : array();

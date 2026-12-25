@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+// SQLite reads BINARY as a number type, so the queries run with BLOB.
 // Contacts 1-6: 1 was imported and 2 is the contact the same person's form
 // made; 3 sent nothing; 4 and 5 have no address, 5 sent the form; 6 bought.
 function _audiences_did_not_ids(array $condition)
@@ -35,7 +36,7 @@ function _audiences_did_not_ids(array $condition)
 	$db->exec('INSERT INTO order_item_components VALUES (1, 13)');
 
 	$query = pg_audience_sql(array('conditions' => array($condition)), 1800000000);
-	$result = $db->query(pg_db_bind($query['sql'], $query['params'], 'addslashes') . ' ORDER BY contacts.id');
+	$result = $db->query(str_replace('AS BINARY)', 'AS BLOB)', pg_db_bind($query['sql'], $query['params'], 'addslashes')) . ' ORDER BY contacts.id');
 	pg_assert_true($result !== false, 'runs: ' . $query['sql']);
 
 	return $result ? array_map('intval', $result->fetchAll(PDO::FETCH_COLUMN)) : array();

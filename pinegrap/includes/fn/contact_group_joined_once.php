@@ -89,8 +89,8 @@ function pg_contact_group_joined_members_query($group_id, array $added, $commerc
         INNER JOIN contact_groups ON contact_groups.id = contacts_contact_groups_xref.contact_group_id
         LEFT JOIN opt_in ON (opt_in.contact_id = contacts.id) AND (opt_in.contact_group_id = contact_groups.id)
         WHERE (contacts_contact_groups_xref.contact_group_id = '" . (int) $group_id . "')
-            AND contacts.email_address IN (SELECT joined.email_address FROM contacts AS joined
-                WHERE (joined.email_address <> '') AND joined.id IN (" . implode(',', array_map('intval', $added)) . '))';
+            AND EXISTS (SELECT 1 FROM contacts AS joined
+                WHERE (joined.email_address <> '') AND " . pg_email_address_columns_sql('joined.email_address', 'contacts.email_address') . " AND joined.id IN (" . implode(',', array_map('intval', $added)) . '))';
 }
 
 /**

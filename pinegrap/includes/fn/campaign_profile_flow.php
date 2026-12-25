@@ -780,9 +780,9 @@ function pg_profile_flow_facts($profiles, $now)
             // wait until the calendar event's start would hold the run.
             'ahead'      => (int) db_value("SELECT ROUND(AVG(GREATEST(0, UNIX_TIMESTAMP(start_time) - created_timestamp)) / 60) " . $made),
             'farthest'   => (int) db_value("SELECT ROUND(MAX(GREATEST(0, UNIX_TIMESTAMP(start_time) - created_timestamp)) / 60) " . $made),
-            'no_contact' => (int) db_value("SELECT COUNT(DISTINCT r.email_address) FROM email_recipients r
+            'no_contact' => (int) db_value("SELECT COUNT(DISTINCT " . pg_email_address_exact_sql('r.email_address') . ") FROM email_recipients r
                 JOIN email_campaigns c ON c.id = r.email_campaign_id
-                LEFT JOIN contacts k ON k.email_address = r.email_address
+                LEFT JOIN contacts k ON " . pg_email_address_columns_sql('k.email_address', 'r.email_address') . "
                 WHERE c.email_campaign_profile_id = '" . (int) $id . "' AND c.created_timestamp >= '" . $since . "' AND k.id IS NULL"),
         );
 

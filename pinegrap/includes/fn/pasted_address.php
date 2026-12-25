@@ -207,7 +207,37 @@ function pg_email_addresses_sql($column, array $addresses)
     }, $literals);
 
     return '(' . $column . ($one ? ' = ' . $literals[0] : ' IN (' . implode(', ', $literals) . ')')
-        . ' AND CAST(LOWER(RTRIM(' . $column . ')) AS BINARY)' . ($one ? ' = ' . $exact[0] : ' IN (' . implode(', ', $exact) . ')') . ')';
+        . ' AND ' . pg_email_address_exact_sql($column) . ($one ? ' = ' . $exact[0] : ' IN (' . implode(', ', $exact) . ')') . ')';
+}
+
+/**
+ * The condition that two columns hold the same e-mail address, for a join or
+ * a subquery: the rule of pg_email_address_sql(), letter case does not count
+ * and an accent does. The plain comparison beside the exact one uses the
+ * index. A domain is compared as it is stored, which is one spelling
+ * (pg_email_one_spelling()). Pure.
+ *
+ * @param string $column a trusted column name
+ * @param string $other  a trusted column name
+ * @return string
+ */
+function pg_email_address_columns_sql($column, $other)
+{
+    return '(' . $column . ' = ' . $other . ' AND ' . pg_email_address_exact_sql($column) . ' = ' . pg_email_address_exact_sql($other) . ')';
+}
+
+/**
+ * A stored e-mail address as it is compared exactly: its bytes, lower case,
+ * without the spaces at its end. No index serves it, so it stands beside a
+ * plain comparison, or on both sides of an IN whose subquery is read once.
+ * Pure.
+ *
+ * @param string $column a trusted column name
+ * @return string
+ */
+function pg_email_address_exact_sql($column)
+{
+    return 'CAST(LOWER(RTRIM(' . $column . ')) AS BINARY)';
 }
 
 /**

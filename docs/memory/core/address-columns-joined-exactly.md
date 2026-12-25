@@ -1,7 +1,19 @@
 ---
 name: address-columns-joined-exactly
-description: A query that puts two address columns together (audience, campaign, comments, opted-out list) compares them exactly through pg_email_address_columns_sql()
+description: A query that puts two e-mail address columns together (booking groups, "sent no form", survey bookings, MailChimp opt-outs, campaign figures) compares them exactly through pg_email_address_columns_sql()
+module: pasted_address
 ---
 
 ## How does a query compare two address columns?
-- Every join or subquery that puts two address columns together is written by one helper beside `pg_email_address_sql()`: letter case and the spelling of the domain do not count, an accent does. The plain comparison stays beside the exact one, so the index is used as before.
+- By `pg_email_address_columns_sql($column, $other)` (`includes/fn/pasted_address.php`), in a join and in an `EXISTS`: letter case does not count, an accent does, as [[social-sign-in-address-match]] says for a given address. The plain comparison stays beside the exact one for the index.
+- A domain is compared as it is stored. Addresses are stored in the xn-- form ([[email-address-one-spelling]]); an old row whose domain is in letters does not meet its xn-- form in a join, as before.
+
+## When is it an IN with pg_email_address_exact_sql() instead?
+- When the subquery holds another one that no index serves: `pg_audience_sql_did()` ("sent no form", "has bought: no"). A `NOT EXISTS` read that inner query again for every contact and did not end within 20 seconds on 100,000 contacts; `COALESCE(exact, '') NOT IN (SELECT exact …)` reads it once.
+
+## What did a look-alike do before (#20410)?
+- rené@… counted as rene@…: in or out of a contact group about bookings, "did not" rules and periodic surveys; its opt-in kept the other's opt-out from MailChimp; it was taken for a follower of a comment thread, a contact of a campaign's recipient, and for the sender already answered or held for the hour in a mailbox.
+- A `DISTINCT` on an address folds the accent too and drops one of the two: `DISTINCT CAST(… AS BINARY)`, or none where PHP keeps each once.
+
+## What refuses a new one?
+- `tests/address_compared_exactly_test.php`: no product file puts two address columns together itself; migration steps are not read. A test that runs such a query in SQLite replaces `AS BINARY)` by `AS BLOB)`, as SQLite reads BINARY as a number type.

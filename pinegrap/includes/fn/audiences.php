@@ -918,8 +918,9 @@ function pg_audience_sql_did($sub, $did, array $values, array &$params)
 
     $params = array_merge($params, $values);
 
+    // Not a NOT EXISTS: that would read $sub again for every contact.
     return '(' . pg_audience_sql_in($sub, false)
-        . " AND COALESCE(contacts.email_address, '') NOT IN (SELECT same.email_address FROM contacts AS same"
+        . " AND COALESCE(" . pg_email_address_exact_sql('contacts.email_address') . ", '') NOT IN (SELECT " . pg_email_address_exact_sql('same.email_address') . " FROM contacts AS same"
         . " WHERE same.email_address <> '' AND same.id IN (" . $sub . ')))';
 }
 
@@ -941,18 +942,18 @@ function pg_audience_sql_booked($where, $did, array $values, array &$params)
 {
     $on = pg_audience_bookings_on_sql();
     $params = array_merge($params, $values);
-    $by_address = "contacts.email_address " . ($did ? 'IN' : 'NOT IN')
-        . " (SELECT bookings.email FROM bookings WHERE bookings.email <> '' AND " . $where . ')';
+    $by_address = ($did ? '' : 'NOT ') . "EXISTS (SELECT 1 FROM bookings WHERE bookings.email <> '' AND "
+        . pg_email_address_columns_sql('bookings.email', 'contacts.email_address') . ' AND ' . $where . ')';
     $by_account = pg_audience_sql_did("SELECT user.user_contact FROM bookings"
         . " INNER JOIN user ON user.user_id = bookings.user_id"
-        . " LEFT JOIN contacts AS named ON named.email_address = bookings.email AND named.email_address <> ''"
+        . " LEFT JOIN contacts AS named ON " . pg_email_address_columns_sql('named.email_address', 'bookings.email') . " AND named.email_address <> ''"
         . " WHERE bookings.user_id <> 0 AND user.user_contact IS NOT NULL AND named.id IS NULL AND " . $where, $did, $values, $params);
 
     if ($did) {
         return '(' . $on . ' AND (' . $by_address . ' OR ' . $by_account . '))';
     }
 
-    return '(' . $on . ' AND (contacts.email_address IS NULL OR ' . $by_address . ') AND ' . $by_account . ')';
+    return '(' . $on . ' AND ' . $by_address . ' AND ' . $by_account . ')';
 }
 
 /**
