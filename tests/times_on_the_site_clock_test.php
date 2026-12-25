@@ -225,6 +225,7 @@ function test_times_on_the_site_clock_no_new_fixed_pattern()
 		'includes/fn/booking_agenda.php' => 3,
 		'includes/fn/mail.php' => 1,
 		'includes/fn/person_status.php' => 1,
+		'includes/fn/user_hand_over.php' => 2,
 		'includes/fn/visitor_partitions.php' => 2,
 		'includes/fn/widgets_catalog.php' => 1,
 		'shipping.php' => 1,

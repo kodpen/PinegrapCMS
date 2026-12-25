@@ -3385,7 +3385,7 @@ function ws_flows_nav_visible($viewer)
 {
     static $seen = array();
 
-    $key = (int) ($viewer['id'] ?? 0);
+    $key = ws_person_key($viewer['id'] ?? 0);
 
     if (isset($seen[$key])) {
         return $seen[$key];

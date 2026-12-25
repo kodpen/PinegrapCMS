@@ -325,6 +325,8 @@ function ws_ai_parity_writes()
             'orders.labels.create'  => 'owed:a carrier label made for an order',
             'orders.returns.create' => 'owed:a return request opened for a customer',
             'returns.update'        => 'propose_change:return',
+            'orders.proofs.send'    => 'owed:a proof of an order line sent to the buyer',
+            'orders.proofs.approve' => 'owed:a proof approved for the buyer',
             'cart_quotes.create'    => 'propose_change:cart_quote',
             'cart_quotes.cancel'    => 'propose_change:cart_quote',
             'cart_quotes.link'      => 'left_out:workspace/pinegrap-ai-store-writes-more',

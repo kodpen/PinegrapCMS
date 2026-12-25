@@ -677,7 +677,7 @@ if (!$_POST) {
     if ($order_is_local && ($status != 'incomplete')) {
         $counter_erp = defined('ERP_ENABLED') && ERP_ENABLED && waf_table_has_column('orders', 'erp_invoice_id');
         $counter_invoice_id = $counter_erp ? (int) ($head_order['erp_invoice_id'] ?? 0) : 0;
-        list($counter_receipts, $counter_rounding) = pg_order_view_counter_receipts($counter_invoice_id, ($status == 'cancelled') ? $id : 0);
+        list($counter_receipts, $counter_rounding) = pg_order_view_counter_receipts($counter_invoice_id, $id);
 
         $counter_payment = pg_order_view_counter_payment(array(
             'erp' => $counter_erp,
@@ -754,7 +754,18 @@ if (!$_POST) {
         ? (pg_can_open_user($user, $username_role) ? '<a class="pg-link-secondary" href="edit_user.php?id=' . (int) $user_id . '">' . h($username) . '</a>' : h($username))
         : ($order_is_local ? h(pg_user_picker_label($user_id)) : '');
 
-    $output_customer_rows = pg_order_view_kv(lang('Email'), ((string) $billing_email_address !== '') ? '<span id="pg_order_email">' . h($billing_email_address) . '</span> <span class="pg-copy">' . pg_copy_button($billing_email_address, lang('Copy the e-mail address'), 'pg_order_email') . '</span>' : '')
+    // An erased person's links were closed: the staff copy a new one here.
+    $output_new_links = '';
+
+    if (pg_privacy_order_erased(array('billing_email_address' => $billing_email_address, 'billing_first_name' => $billing_first_name))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_public_addresses.php');
+
+        foreach (pg_privacy_order_new_links($id, array('billing_email_address' => $billing_email_address, 'billing_first_name' => $billing_first_name)) as $new_link_label => $new_link) {
+            $output_new_links .= pg_order_view_kv($new_link_label, pg_copy_button($new_link, lang('Copy the link')));
+        }
+    }
+
+    $output_customer_rows = $output_new_links . pg_order_view_kv(lang('Email'), pg_privacy_is_person_token($billing_email_address) ? h(pg_privacy_shown_address($billing_email_address, 'words')) : (((string) $billing_email_address !== '') ? '<span id="pg_order_email">' . h($billing_email_address) . '</span> <span class="pg-copy">' . pg_copy_button($billing_email_address, lang('Copy the e-mail address'), 'pg_order_email') . '</span>' : ''))
         . pg_order_view_kv(lang('Phone'), pg_phone_call_link($billing_phone_number))
         . pg_order_view_kv(lang('Fax'), h($billing_fax_number))
         . ((($username != '') && !$order_is_local) ? pg_order_view_kv(lang('User'), $output_order_user) : '')
@@ -936,7 +947,7 @@ if (!$_POST) {
     $ship_mark_address = ((string) $contact_id !== '')
         ? (string) db_value("SELECT email_address FROM contacts WHERE id = '" . e($contact_id) . "'")
         : '';
-    $ship_mark_address = ($ship_mark_address !== '') ? $ship_mark_address : (string) $billing_email_address;
+    $ship_mark_address = ($ship_mark_address !== '') ? $ship_mark_address : pg_privacy_shown_address($billing_email_address);
     $unshipped_ships = false;
 
     if ($ship_to_exists == true) {
@@ -2251,12 +2262,16 @@ if (!$_POST) {
                                     </label>
                                     <p class="form-text fg-secondary mt-3">' . lang(array('string' => 'This will refund the specified amount via {var:1}.', 'vars' => h($refund_service))) . '</p>';
 
+        $erp_refund_dialog = '';
         if (is_array($erp_refund)) {
             $erp_refund_dialog = erp_order_refund_dialog($erp_refund, $id, $refunded_amount_cents, $refund_remaining_cents, $charged_code);
-            if ($erp_refund_dialog !== '') {
-                $output_payment_refund_body = $erp_refund_dialog;
-            }
         }
+
+        // An amount names no line, so what the lines gave stays.
+        $refund_stays_text = ($erp_refund_dialog === '') ? pg_order_refund_amount_text($id) : '';
+        $output_payment_refund_body = ($erp_refund_dialog !== '')
+            ? $erp_refund_dialog
+            : $output_payment_refund_body . (($refund_stays_text !== '') ? '<p class="small fg-secondary mt-3 mb-0">' . h($refund_stays_text) . '</p>' : '');
 
         $output_payment_refund_modal =
             '<dialog class="dialog" id="payment-refund-modal" aria-labelledby="payment-refund-modal-label">
@@ -2967,6 +2982,7 @@ if (!$_POST) {
     // The head: the order's number with its copy button and the order,
     // payment and shipping pills; the grey line; the toolbar at the right.
     $head_addresses = pg_order_addresses_refunded(array($id => $head_addresses))[$id];
+    $head_order['counter_received'] = ($order_is_local && ($status == 'cancelled')) ? (pg_counter_sale_cancel_received(array($id))[(int) $id] ?? null) : null;
     $head_states = pg_order_view_states($head_order, $head_addresses, date('Y-m-d'));
 
     // A counter sale whose invoice the till did not settle in full is not
@@ -3040,12 +3056,20 @@ if (!$_POST) {
     // The Payment card (board O1, mark 4): its title carries the payment
     // pill; how it was paid on the left, the totals on the right (stacked
     // when the card is narrow).
-    $order_tax_text = pg_order_tax_words($head_order['prices_include_tax'] ?? 0, $head_order['tax'], $order_amount($tax));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+    $order_tax_text = function ($cents) use ($head_order, $order_amount) {
+        return pg_order_tax_words($head_order['prices_include_tax'] ?? 0, $cents, $order_amount($cents / 100));
+    };
+    $output_tax_rows = '';
+
+    foreach (pg_tax_rows(pg_order_tax_lines($id, $head_order['tax'], ($status == 'incomplete') ? $head_order['discount'] : null), lang('Tax'), $order_tax_text($head_order['tax']), $order_tax_text) as $tax_row) {
+        $output_tax_rows .= '<div><dt>' . $tax_row['label_html'] . '</dt><dd>' . $tax_row['amount'] . '</dd></div>';
+    }
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_offer_code.php');
     $output_discount_code = pg_order_discount_code($head_order);
     $output_payment_totals = pg_order_view_kv(lang('Subtotal'), '<span class="pg-tabular">' . $order_amount($subtotal) . '</span>')
         . (($discount > 0) ? '<div><dt>' . h(lang('Discount')) . (($output_discount_code !== '') ? ' <span class="pg-text-meta">' . h($output_discount_code) . '</span>' : '') . '</dt><dd>-' . $order_amount($discount) . '</dd></div>' : '')
-        . pg_order_view_kv(lang('Tax'), $order_tax_text)
+        . $output_tax_rows
         . pg_order_view_kv(lang('Shipping'), $order_amount($shipping))
         . $output_gift_card_discount_row
         . $output_surcharge_row

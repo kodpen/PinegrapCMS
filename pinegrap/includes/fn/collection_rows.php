@@ -1261,10 +1261,12 @@ function pg_coll_rows_posted_back($spec, $posted, $stored, $ids, $refused, $kept
  *                             a row holds already
  * @param array      $not_offered  ids of the fields the visitor's page does
  *                                 not offer: their rows stay as they are
- * @param array      $spared  id => bool of the fields staff are not asked
- *                            for: a required one may stay empty. true: nobody
- *                            was asked, and its empty list is not written, as
- *                            an empty answer would read as one left empty
+ * @param array      $spared  id => bool of the fields this save does not ask
+ *                            for: a required one may stay empty, but a
+ *                            visitor does not empty one that holds rows.
+ *                            true: nobody was asked, and the empty list,
+ *                            also of an optional field, is not written, as an
+ *                            empty answer would read as one left empty
  */
 function pg_coll_rows_screen_check($liveform, $page_id, $form_id, $complete, $office_use_only_access, $visitor = false, $not_offered = array(), $spared = array())
 {
@@ -1274,14 +1276,15 @@ function pg_coll_rows_screen_check($liveform, $page_id, $form_id, $complete, $of
         if ($liveform->check_field_error($field_id)) $liveform->unmark_error($field_id);
         if (!$item['spec']['ok'] || in_array((int)$field_id, array_map('intval', $not_offered), true)) continue;
         $posted = pg_coll_rows_posted($liveform->get_field_value('rows_' . $field_id));
-        $refusal = pg_coll_rows_screen_refusal($posted, pg_coll_rows_codes(pg_coll_rows_stored($form_id, $field_id)),
-            !empty($item['field']['required']) && !isset($spared[(int)$field_id]), $complete, h((string)$item['field']['label']));
+        $stored = pg_coll_rows_codes(pg_coll_rows_stored($form_id, $field_id));
+        $refusal = pg_coll_rows_screen_refusal($posted, $stored,
+            !empty($item['field']['required']) && (!isset($spared[(int)$field_id]) || ($visitor && $stored)), $complete, h((string)$item['field']['label']));
         if ($refusal !== '') {
             $liveform->mark_error('rows_' . $field_id, $refusal);
             continue;
         }
         if ($posted === null) continue;
-        if ($posted === array() && !empty($item['field']['required']) && !empty($spared[(int)$field_id])) {
+        if ($posted === array() && !empty($spared[(int)$field_id])) {
             $liveform->assign_field_value('rows_' . $field_id, '');
             continue;
         }
@@ -1495,10 +1498,31 @@ function pg_coll_rows_site_editor($row, $lf, $staff = false)
 }
 
 /**
+ * A visitor's save never reads a rows field's own value: each reads as the
+ * record holds it, nothing for a new record. Its rows change only by the
+ * posted list (rows_<id>), which the writer compares with the rows the
+ * record lists (pg_coll_rows_write()). Every form of a visitor that writes a
+ * rows field asks this first: a new record and an edit of one.
+ *
+ * @param object     $liveform
+ * @param int        $page_id the record's form
+ * @param int|string $form_id '' while the record is created
+ * @return int[] ids of the rows fields
+ */
+function pg_coll_rows_visitor_values($liveform, $page_id, $form_id)
+{
+    $ids = array();
+    foreach (pg_coll_rows_fields($page_id) as $field_id => $item) {
+        $liveform->assign_field_value($field_id, pg_coll_rows_stored($form_id, $field_id));
+        $ids[] = (int)$field_id;
+    }
+    return $ids;
+}
+
+/**
  * Checks the rows a site form posted (custom_form.php) before the record is
- * written. A rows field's own value is never taken from the post: the
- * writer sets it from the list (pg_coll_rows_screen_write()), so a visitor
- * cannot name rows of another record. A required rows field asks for one
+ * written. A rows field's own value is never taken from the post
+ * (pg_coll_rows_visitor_values()). A required rows field asks for one
  * row when the form is submitted complete; a list over
  * pg_coll_rows_posted_max_bytes() or a refused row marks the field.
  *
@@ -1513,10 +1537,8 @@ function pg_coll_rows_site_editor($row, $lf, $staff = false)
  */
 function pg_coll_rows_site_check($liveform, $page_id, $complete, $office_use_only_access)
 {
-    $ids = array();
+    $ids = pg_coll_rows_visitor_values($liveform, $page_id, '');
     foreach (pg_coll_rows_fields($page_id) as $field_id => $item) {
-        $ids[] = (int)$field_id;
-        $liveform->assign_field_value($field_id, '');
         if (!empty($item['field']['office_use_only']) && !$office_use_only_access) continue;
         $item['spec'] = pg_coll_rows_spec_shown($item['spec'], $office_use_only_access);
         if (!$item['spec']['ok']) continue;

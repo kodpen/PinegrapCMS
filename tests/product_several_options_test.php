@@ -23,9 +23,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_several_form.php');
 
 function product_several_options_test_marked($ids, $work)
 {
-	$state = &pg_product_attribute_several_state();
+	$state = &pg_product_attribute_settings_state();
 	$before = $state;
-	$state = $ids;
+	$state = array_fill_keys($ids, pg_product_attribute_settings_of(array('several' => 1)));
 
 	try {
 		return $work();
@@ -241,7 +241,7 @@ function test_product_several_options_every_door()
 	$module = $read('includes/fn/product_several_options.php');
 	$writer = substr($module, strpos($module, 'function pg_product_options_screen_write('));
 	$lock = strpos($writer, 'pg_product_attribute_several_lock()');
-	$again = strpos($writer, 'pg_product_attribute_several_ids(true)');
+	$again = strpos($writer, 'pg_product_attribute_hold_ids(true)');
 	$delete = strpos($writer, 'pg_product_options_statements(');
 	pg_assert_true(($lock !== false) && ($lock < $again) && ($again < $delete), 'the marks are read again under the lock, before the write');
 	pg_assert_true(strrpos($writer, 'pg_product_attribute_several_unlock()') > $delete, 'and let go after it');

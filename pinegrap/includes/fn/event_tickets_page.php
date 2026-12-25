@@ -76,17 +76,23 @@ function pg_event_tickets_page_find($order_id, $token)
 
     $key = pg_event_tickets_key();
 
-    if (!pg_event_tickets_link_token_valid((int) $order_id, $token, $key)) {
+    if (!pg_event_tickets_link_token_valid((int) $order_id, $token, $key) && !pg_event_tickets_link_token_valid((int) $order_id, $token, $key, true)) {
         return null;
     }
 
     $order = db_item(
-        "SELECT id, order_number, order_date, status, billing_first_name, billing_last_name, billing_country
+        "SELECT id, order_number, order_date, status, billing_first_name, billing_last_name, billing_country, billing_email_address
         FROM orders
         WHERE (id = '" . (int) $order_id . "')
             AND EXISTS (SELECT 1 FROM event_tickets WHERE event_tickets.order_id = orders.id)");
 
-    return is_array($order) ? $order : null;
+    if (!is_array($order) || !pg_event_tickets_link_token_valid((int) $order_id, $token, $key, pg_privacy_order_erased($order))) {
+        return null;
+    }
+
+    unset($order['billing_email_address']);
+
+    return $order;
 }
 
 /**

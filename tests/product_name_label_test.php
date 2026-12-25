@@ -32,6 +32,26 @@ function product_name_label_source($path)
 	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $path);
 }
 
+// The preview of the product page names an attribute as the page does, by its
+// label; the card, the SKU tokens and the price rules keep the panel's name.
+function test_product_builder_preview_names_the_attribute_by_its_label()
+{
+	$card = function ($label) {
+		return pg_pb_render_attribute_card(array('id' => 7, 'name' => 'Size (T-shirt)', 'label' => $label, 'options' => array()));
+	};
+
+	pg_assert_contains('data-attr-name="Size (T-shirt)" data-attr-title="Size &amp; fit"', $card('Size & fit'));
+	pg_assert_contains('data-attr-title="Size (T-shirt)"', $card(' '), 'no label: the name, as on the page');
+	pg_assert_contains("array('id' => \$attribute_id, 'name' => \$name, 'label' => \$label,", product_name_label_source('product_attribute_action.php'), 'an attribute made on the screen too');
+
+	$script = product_name_label_source('assets/js/product_builder.js');
+	$start = strpos($script, 'var picks      =');
+	$preview = substr($script, $start, strpos($script, "\$('#pg_pb_wf_options')") - $start);
+	pg_assert_contains('esc(dimensions[i][0].attr_title)', $preview);
+	pg_assert_false(strpos($preview, 'attr_name') !== false);
+	pg_assert_contains("\$card.data('attr-title')", $script);
+}
+
 function test_product_name_label_lists()
 {
 	$labels = pg_product_list_labels('all_products', array(1 => '', 2 => '', 3 => '', 4 => ''));

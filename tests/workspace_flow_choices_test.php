@@ -167,7 +167,7 @@ function test_workspace_flow_choices_route()
 	$function = new ReflectionFunction('ws_api_flow_choices_get');
 	$source = implode('', array_slice(file($function->getFileName()), $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 	pg_assert_contains("ws_flow_js_config(\$viewer, 'flows')", $source);
-	pg_assert_contains('ws_flow_choices($config, array_keys(ws_flow_kinds()))', $source);
+	pg_assert_contains('ws_flow_choices($config, array_keys(ws_flow_kinds()), ws_change_reader_scopes())', $source);
 }
 
 // A part, an event or a record type narrows the answer; none sent leaves it
