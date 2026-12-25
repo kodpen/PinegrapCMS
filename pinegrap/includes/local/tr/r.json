@@ -1648,6 +1648,7 @@
     "Repeating expenses come with the software update; run the update to use them.": "Tekrarlayan giderler yazılım güncellemesiyle gelir; kullanmak için güncellemeyi çalıştırın.",
     "Repeating export invoice": "Tekrarlayan ihracat faturası",
     "Repeating invoice": "Tekrarlayan fatura",
+    "Repeating invoice {var:1} still runs and is written next on {var:2}. If this return ends the agreement, stop the repeat there.": "Tekrarlanan {var:1} numaralı fatura hâlâ sürüyor ve bir sonraki {var:2} tarihinde yazılacak. Bu iade anlaşmayı bitiriyorsa tekrarı o faturadan durdurun.",
     "Repeating invoices": "Tekrarlayan faturalar",
     "Repeating invoices come with the software update; run the update to use them.": "Tekrarlayan faturalar yazılım güncellemesiyle gelir; kullanmak için güncellemeyi çalıştırın.",
     "Repeating needs a condition that asks for at least 2 pieces.": "Tekrarlamak için en az 2 adet isteyen bir koşul gerekir.",

@@ -61,3 +61,25 @@ function test_marina_year_hunt_hours_draft_in_the_customers_language()
 	pg_assert_contains('erp_account_language(', $code, 'the account is asked for its language');
 	pg_assert_same(false, strpos($code, 'ws_task_time_bill_texts('), 'no text in the panel\'s language');
 }
+
+// A customer leaves in the middle of a quarter: the return gives the rest
+// back, and the repeat would bill the next quarter all the same.
+function test_marina_year_hunt_return_names_the_running_repeat()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/expenses.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_recurring.php');
+
+	$repeat = array('source_invoice_id' => 7, 'source_number' => 'PGF<7>', 'source_status' => 'issued', 'next_date' => '2027-01-01');
+	$html = erp_invoice_recurring_returned_html($repeat, 'edit_erp_invoice.php?id=');
+
+	pg_assert_contains('<a href="edit_erp_invoice.php?id=7#erp-recurring">PGF&lt;7&gt;</a>', $html, 'the way to the repeat');
+	pg_assert_contains(prepare_form_data_for_output('2027-01-01', 'date', false), $html, 'the day of the next invoice');
+	pg_assert_same('', erp_invoice_recurring_returned_html(array('source_status' => 'cancelled') + $repeat, ''), 'a repeat that stops by itself');
+	pg_assert_same('', erp_invoice_recurring_returned_html(null, ''), 'no repeat');
+
+	$query = pg_test_function_source('erp_invoice_recurrence_reaching');
+	pg_assert_contains("r.status = 'active'", $query, 'running ones alone');
+	pg_assert_contains('r.last_invoice_id', $query, 'the invoice the repeat wrote last');
+
+	pg_assert_contains('erp_invoice_recurring_returned_html(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_return.php'), 'the return says it');
+}
