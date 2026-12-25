@@ -20,6 +20,7 @@ description: Who may hand a task to, or leave it with, somebody who is away (lea
 - The API and MCP: 422 on `assignees` naming who is away and when, also for whoever may override, until `force` is sent.
 
 - A follow-up a person opens (Remind me on the customer card and on Hot Contacts, Make a task of Content review and of a prototype comment): the sentence. Its API route answers 422 on `due_date` (it names no person) until `force` is sent.
+- A repeat that gives a task its day (it has no date, so today becomes its due date): asked the same way, in the drawer, on its API route and on an assistant's card.
 - A due date moved in the person's own calendar: the move is refused and written back, and the bell says so (`workspace-calendar-read.md`).
 
 ## What is no person's hand-over?
