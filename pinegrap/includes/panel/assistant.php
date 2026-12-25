@@ -20,8 +20,8 @@
  *                                   answered, its waiting fill drawn or decided
  *   pg_panel_assistant_talk_leave   a button of a job's leave card
  *   pg_panel_assistant_talk_piece   a piece drawn in the background by this tab
- *   pg_panel_assistant_channel_sync  the reader's pieces waiting in a channel
- *   pg_panel_assistant_channel_again "Draw again" under an answer in a channel
+ *   pg_panel_assistant_channel_sync  the reader's pieces waiting in a channel or on a task
+ *   pg_panel_assistant_channel_again "Draw again" under an answer in a channel or a run on a task
  *   pg_panel_assistant_talk_download a design's, a presentation's or a document's download
  *
  * Every role with a seat in the Workspace may use them: they are exempt
@@ -222,6 +222,7 @@ function pg_panel_assistant_channel_sync($request, $action)
     validate_token();
     // Loads the module, before a function of it is called.
     $user = pg_panel_assistant_gate();
+    ws_ai_cards_load();
     respond(ws_ai_made_sync($user, $request));
 }
 
@@ -230,7 +231,9 @@ function pg_panel_assistant_channel_again($request, $action)
     pg_panel_assistant_session();
     validate_token();
     $user = pg_panel_assistant_gate();
-    $done = ws_ai_made_again($user, (int) ($request['message_id'] ?? 0));
+    ws_ai_cards_load();
+    $done = ((int) ($request['request_id'] ?? 0) > 0) ? ws_ai_made_again_task($user, (int) $request['request_id'])
+        : ws_ai_made_again($user, (int) ($request['message_id'] ?? 0));
     respond(array('status' => $done['ok'] ? 'success' : 'error', 'message' => $done['error']));
 }
 

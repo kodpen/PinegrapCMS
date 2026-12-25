@@ -110,7 +110,8 @@ if (!empty($_POST['orders'])) {
                     orders.payment_installment,
                     orders.installment_charges,
                     contacts.tax_number AS contact_tax_number" . (pg_order_charged_ready() ? ",
-                    orders.charged_currency, orders.charged_rate" : "") . "
+                    orders.charged_currency, orders.charged_rate" : "") . (pg_schema_has('orders', 'prices_include_tax') ? ",
+                    orders.prices_include_tax" : "") . "
                 FROM orders
                 LEFT JOIN user ON orders.user_id = user.user_id
                 LEFT JOIN contacts ON orders.contact_id = contacts.id
@@ -238,7 +239,8 @@ if (!empty($_POST['orders'])) {
                         }
 
                         //if tax_rate_included_for_parasut checked
-                        if($product_tax_rate_included == 1){
+                        if(($product_tax_rate_included == 1) || !empty($row['prices_include_tax'])){
+                            // An order whose own prices hold their tax is read so with the box off too.
                             //deduct tax rate from product price, because parasut require tax, calculates and adds to the price.
                             //Pinegrap calculates tax by customer tax zone and add it to order and order can contain taxed product or untaxed.
                             if($product_tax_rate > 0){
@@ -505,6 +507,7 @@ if (!empty($_POST['orders'])) {
             $bulk_cancelled_refunds = array();
             // The cancelled orders whose stock went back.
             $bulk_put_back = array();
+            $bulk_cancelled_ids = array();
             // The one switch for the bookings the orders are the deposits of,
             // null when the question drew none; what became of each.
             $bulk_cancel_booking = pg_order_cancel_stock_asked($_POST['cancel_booking_shown'] ?? '', $_POST['cancel_booking'] ?? '');
@@ -532,6 +535,7 @@ if (!empty($_POST['orders'])) {
                 );
                 if ($res['status'] === 'success') {
                     pg_audit_record('cancel', 'orders', $order_id, $audit_before);
+                    $bulk_cancelled_ids[] = (int) $order_id;
                     if ((int) ($res['stock_put_back'] ?? 0) > 0) {
                         $bulk_put_back[] = (int) $order_id;
                     }
@@ -614,6 +618,9 @@ if (!empty($_POST['orders'])) {
             foreach (pg_stock_put_back_notices($bulk_put_back) as $bulk_put_back_notice) {
                 $liveform_view_orders->add_warning($bulk_put_back_notice);
             }
+            // The contact groups the buyers are still in.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_group_left.php');
+            pg_order_group_left_tell($liveform_view_orders, $bulk_cancelled_ids);
             foreach (pg_order_bulk_left_texts('cancel', $bulk_left) as $bulk_text) {
                 $liveform_view_orders->{$bulk_text['error'] ? 'add_error' : 'add_warning'}(h($bulk_text['text']));
             }
@@ -635,7 +642,7 @@ if (!empty($_POST['orders'])) {
 
             $bulk_marked = 0;
             // The orders left as they are, by reason, each by its number.
-            $bulk_left = array('cancelled' => array(), 'incomplete' => array(), 'no_address' => array(), 'shipped' => array(), 'shipped_in_full' => array(), 'busy' => array(), 'gone' => array(), 'failed' => array());
+            $bulk_left = array('cancelled' => array(), 'incomplete' => array(), 'no_address' => array(), 'shipped' => array(), 'shipped_in_full' => array(), 'proof' => array(), 'busy' => array(), 'gone' => array(), 'failed' => array());
             $today = date('Y-m-d');
 
             foreach ($_POST['orders'] as $order_id) {
@@ -696,7 +703,7 @@ if (!empty($_POST['orders'])) {
                 if (is_array($outcome) && (($outcome['status'] ?? '') === 'success')) {
                     $bulk_marked++;
                 } else {
-                    $bulk_left['failed'][] = pg_order_log_number($bulk_order);
+                    $bulk_left[(($outcome['code'] ?? '') === 'proof_waits') ? 'proof' : 'failed'][] = pg_order_log_number($bulk_order);
                 }
             }
 

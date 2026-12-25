@@ -32,7 +32,10 @@
  *                                            to the billing address.
  *   ECOMMERCE_ORDER_CANCEL_AUTO_REFUND     — bool, default false. Opt-in.
  *                                            Calls Iyzipay Cancel API and
- *                                            records refund_status.
+ *                                            records refund_status. A
+ *                                            customer's cancel that rests on
+ *                                            something deleted since is left
+ *                                            to staff (manual_required).
  *
  * Request: POST order_id=N [cancellation_reason=text] token=csrf [send_to=path]
  * Response: 302 redirect back to send_to (or PATH) with ?cancelled=1|already|shipped|closed|err
@@ -156,6 +159,11 @@ if (isset($_POST['admin_context']) && $_POST['admin_context'] === 'view_orders')
             } elseif (($result['refund_status'] === 'manual_required' || $result['refund_status'] === 'failed')
                 && ($cancelled_owed['payment'] > 0 || $cancelled_owed['gift_card'] <= 0)) {
                 $liveform_view_orders->add_notice(pg_order_refund_instruction($cancelled_order['payment_method'] ?? ''));
+
+                $cancelled_refusal = pg_order_refund_refusal_text(pg_payment_provider_name($cancelled_order), $result['refund_refusal'] ?? '');
+                if ($cancelled_refusal !== '') {
+                    $liveform_view_orders->add_notice($cancelled_refusal);
+                }
             }
             foreach (pg_order_subscriptions_cancel_notices($result['subscriptions'] ?? array()) as $subscription_notice) {
                 $liveform_view_orders->{$subscription_notice['warning'] ? 'add_warning' : 'add_notice'}($subscription_notice['html']);
@@ -179,6 +187,8 @@ if (isset($_POST['admin_context']) && $_POST['admin_context'] === 'view_orders')
                     $liveform_view_orders->add_warning($put_back_notice);
                 }
             }
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_group_left.php');
+            pg_order_group_left_tell($liveform_view_orders, (int) $order_id);
             break;
 
         case 'already':

@@ -433,6 +433,32 @@ function pg_return_shipping_terms($period = null, $payers = null)
 }
 
 /**
+ * The return sentence of the checkout's default order terms, in the language
+ * held at the moment. It names the days a buyer has, the longer of the two
+ * periods. "The right to withdraw" is said only of the days a listed law
+ * gives; any other number is what the shop allows of itself. A shop that
+ * takes nothing back names no number.
+ *
+ * @param array|null $period pg_return_period()'s, null to read them
+ * @return string plain text
+ */
+function pg_return_terms_text($period = null)
+{
+    $period = is_array($period) ? $period : pg_return_period();
+    $days = $period['days'];
+
+    if ($days <= 0) {
+        return lang('Digital products cannot be returned once downloaded. For physical products the rights the law gives you apply.');
+    }
+
+    $suffix = array(($days === 1) ? '' : 's');
+
+    return ($period['listed'] && ($days === $period['legal']))
+        ? lang(array('string' => 'Digital products cannot be returned once downloaded. For physical products you have the right to withdraw within {var:1} day{suffix:1} of delivery.', 'vars' => array($days), 'suffix' => $suffix))
+        : lang(array('string' => 'Digital products cannot be returned once downloaded. You can return physical products within {var:1} day{suffix:1} of delivery.', 'vars' => array($days), 'suffix' => $suffix));
+}
+
+/**
  * The settings' fields as the screen shows them: what is stored, or before
  * the first save what the old columns hold.
  *

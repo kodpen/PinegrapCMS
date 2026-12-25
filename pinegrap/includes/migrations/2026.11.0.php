@@ -373,7 +373,10 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_contact_tax_exemptions(); // 11.0.384
 	upgrade_2026_11_0_consent_from_trail();     // 11.0.385
 	upgrade_2026_11_0_named_taxes();            // 11.0.386
-	upgrade_2026_11_0_attribute_kinds();        // 11.0.387
+	upgrade_2026_11_0_order_item_proofs();      // 11.0.387
+	upgrade_2026_11_0_index_of_shown_fields();  // 11.0.388
+	upgrade_2026_11_0_address_columns_exact();  // 11.0.389
+	upgrade_2026_11_0_attribute_kinds();        // 11.0.391
 
 }
 
@@ -4962,7 +4965,7 @@ function upgrade_2026_11_0_mail_bounces() {
 
 	install_create_table('mail_bounces', "CREATE TABLE mail_bounces (
 		id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
-		address     VARCHAR(191) NOT NULL DEFAULT '',
+		address     VARCHAR(191) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
 		kind        ENUM('hard','soft','complaint','manual') NOT NULL DEFAULT 'hard',
 		source      VARCHAR(40) NOT NULL DEFAULT '',
 		soft_count  SMALLINT UNSIGNED NOT NULL DEFAULT 0,
@@ -7344,7 +7347,7 @@ function upgrade_2026_11_0_ws_mail_blocks() {
 		id                INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		box_id            INT UNSIGNED NOT NULL DEFAULT 0,
 		kind              ENUM('address','domain') NOT NULL DEFAULT 'address',
-		value             VARCHAR(255) NOT NULL DEFAULT '',
+		value             VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
 		created_by        INT UNSIGNED NOT NULL DEFAULT 0,
 		created_at        INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
@@ -8972,7 +8975,7 @@ function upgrade_2026_11_0_application_review() {
 		program_id    INT UNSIGNED NOT NULL DEFAULT 0,
 		user_id       INT UNSIGNED NOT NULL DEFAULT 0,
 		name          VARCHAR(150) NOT NULL DEFAULT '',
-		email         VARCHAR(190) NOT NULL DEFAULT '',
+		email         VARCHAR(190) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
 		token_hash    CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL DEFAULT NULL,
 		categories    TEXT NULL,
 		revoked_at    INT UNSIGNED NOT NULL DEFAULT 0,
@@ -13409,7 +13412,139 @@ function upgrade_2026_11_0_named_taxes() {
 
 }
 
-// 11.0.387 - What a product attribute is (includes/fn/product_attribute_kinds.php):
+// 11.0.387 - The proofs of order lines (includes/fn/order_proofs.php).
+// order_item_proofs: one row a version of one line's proof, kept as evidence.
+// status is sent, approved, changes or replaced; sent_by and answered_by are
+// user ids, answered_by 0 for the buyer; the times are Unix seconds, 0 for
+// not yet. products.proof_required marks a product made to order;
+// order_items.proof_required is the mark the line was sold with, written when
+// its order completes, and what makes it wait for an approved proof. Every
+// product and line there is stays at 0, so no order already placed waits.
+function upgrade_2026_11_0_order_item_proofs() {
+
+	install_create_table('order_item_proofs', "CREATE TABLE order_item_proofs (
+		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		order_id       INT UNSIGNED NOT NULL DEFAULT 0,
+		order_item_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		version        INT UNSIGNED NOT NULL DEFAULT 0,
+		file_id        INT UNSIGNED NOT NULL DEFAULT 0,
+		note           TEXT COLLATE utf8mb4_unicode_ci NULL,
+		status         VARCHAR(16) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'sent',
+		sent_by        INT UNSIGNED NOT NULL DEFAULT 0,
+		sent_at        INT UNSIGNED NOT NULL DEFAULT 0,
+		answered_by    INT UNSIGNED NOT NULL DEFAULT 0,
+		answer_name    VARCHAR(100) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		answer_note    TEXT COLLATE utf8mb4_unicode_ci NULL,
+		answered_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		reminded_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		reminders      INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_at     INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		UNIQUE KEY uniq_line_version (order_item_id, version),
+		KEY idx_order (order_id),
+		KEY idx_updated (updated_at, id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	foreach (array('products', 'order_items') as $table) {
+
+		if (!install_add_columns_instant($table, array('proof_required' => "TINYINT UNSIGNED NOT NULL DEFAULT 0"))) {
+
+			if (install_pass_spent()) {
+
+				install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => $table . '.proof_required')));
+
+			}
+
+			install_add_column($table, 'proof_required', "TINYINT UNSIGNED NOT NULL DEFAULT 0");
+
+		}
+
+	}
+
+	install_note(lang('Products: a product can be marked as needing a proof before it is made. No product is marked yet.'));
+
+}
+
+// 11.0.388 - The site search's index is written again once, from the next
+// scheduled run (pg_search_index_rebuild_soon()).  No schema change.
+function upgrade_2026_11_0_index_of_shown_fields() {
+
+	foreach (array('search_items', 'cron_runs', 'config_text') as $table) {
+
+		if (!install_table_exists($table)) {
+
+			install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table)));
+
+			return;
+
+		}
+
+	}
+
+	if ((string) db_value("SELECT value FROM config_text WHERE name = 'index_of_shown_fields'") === 'done') {
+
+		install_skipped(lang('Site search: the index has already been set to be built again'));
+
+		return;
+
+	}
+
+	if (!pg_search_index_rebuild_soon()) {
+
+		return;
+
+	}
+
+	db_q("INSERT INTO config_text (name, value) VALUES ('index_of_shown_fields', 'done') ON DUPLICATE KEY UPDATE value = VALUES(value)", array());
+
+	install_ran(lang('Site search: the index is built again at the next scheduled run'));
+
+}
+
+// The address columns of returned mail, of application reviewers and of the
+// Workspace's blocked senders (an address or a domain) compare exactly
+// (2026.11.0, 11.0.389; includes/fn/mail_bounces.php,
+// application_reviewers.php, includes/workspace/mail_blocks.php).
+//
+// Under the tables' accent-blind collation "josé@" and "jose@" were one
+// address: a bounce of one stopped the mail to the other, a juror invited
+// under one took the other's row, and the second could not be blocked. Letter
+// case is folded in the code. The steps that create the tables have the same
+// columns; this one is for a database that ran them before. idx_address,
+// uniq_program_person and uq_block (191 characters of the value) are rebuilt
+// by the MODIFY; two rows that differed under the looser collation differ
+// under the exact one, so no key can refuse a row.
+function upgrade_2026_11_0_address_columns_exact() {
+
+	foreach (array('mail_bounces' => array('address', 191), 'application_reviewers' => array('email', 190), 'ws_mail_blocks' => array('value', 255)) as $table => $address) {
+
+		list($name, $length) = $address;
+
+		if (!install_table_exists($table)) {
+
+			continue;
+
+		}
+
+		$column = db_item("SHOW FULL COLUMNS FROM " . $table . " WHERE Field = '" . $name . "'");
+
+		if (is_array($column) && isset($column['Collation']) && ($column['Collation'] === 'utf8mb4_bin')) {
+
+			install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => $table . '.' . $name . ' (utf8mb4_bin)')));
+
+		} else {
+
+			install_modify_column($table, $name, "VARCHAR(" . $length . ") CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT ''");
+
+		}
+
+	}
+
+	install_note(lang('E-mail addresses that differ only in an accent are now told apart in the returned mail record, among application reviewers and among the blocked senders of the Workspace.'));
+
+}
+
+// 11.0.391 - What a product attribute is (includes/fn/product_attribute_kinds.php):
 // how its options are drawn (kind, unit), what it is for (role: a shopper's
 // choice, a quality of the product or a way to look at it; view_list and
 // view_product say where a view is offered) and what its options are

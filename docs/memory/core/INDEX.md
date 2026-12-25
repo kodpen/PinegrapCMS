@@ -7,10 +7,12 @@
 - account-email-changed-by-staff.md: Edit User gives somebody else's account another e-mail: the save's notice names its other sign-in methods and offers to remove them; nothing goes by itself; the API and the Workspace say the same [decision: here]
 - account-email-proven-reset-link.md: The Forgot password link's first proof of a member account's address (user_email_verified_at 0) removes its passkeys, second step and provider links, and says so once on the Set Password screen [decision: decisions-made-product-345.md]
 - account-email-proven.md: user.user_email_verified_at (11.0.324, #15457): when an account's e-mail address was proven (0 not, 1 counted at the upgrade, a time) and what a provider sign-in tie does with it [decision: decisions-made-product-238.md, decisions-made-product-291.md]
+- account-existence-doors.md: The setting "Do not say whether an address has an account": the one function that answers it, when its switch is drawn, the doors it covers by step [decision: here]
 - account-profile-default-screen.md: The default My Account Profile screen (no page of that type): page id read with a default, labels through lang(), countries named and ordered in the site language (PR #4832)
 - account-profile-hunt.md: Bug hunt of the My Account profile screen (2026-12-06, #13982): the three faults fixed, what read clean, what was left
 - account-speaks-for-proven-address.md: An account speaks for an e-mail address only once the address is proven: which doors ask pg_proven_email_address() before they treat an account as the owner of its address [decision: here]
 - address-book-remove-asks.md: The Address Book's Remove link asks before it deletes: a dialog on the page, the server's own question page for an old or designed link, deletion by POST only, and a notice that names the address
+- address-columns-exact-collation.md: Addresses of returned mail, application reviewers and Workspace blocked senders sit in exact columns (utf8mb4_bin): how readers fold them, and the MariaDB subquery cache trap [decision: here]
 - address-columns-joined-exactly.md: A query that puts two e-mail address columns together (contact groups, surveys, MailChimp opt-outs, campaign figures) compares them exactly: pg_email_address_columns_sql()
 - address-shared-once.md: An address or phone number once shared stays shared for later personal data requests - the marks an erasure or a contact that leaves writes in the audit trail, how long they last [decision: here]
 - address-written-differently-hunt.md: Bug hunt (#18513): one e-mail address or phone number written in other ways (pasted marks, İ, a + in a link, 0532 / +90 / 0090): what reads it, what was clean, what is left
@@ -170,9 +172,12 @@
 - csv-import-headings.md: How Import Products and Import Campaign Profiles match headings (pg_import_heading: case, spaces, dashes), the products name-column refusal, and blank submitted-form rows passed over
 - csv-line-endings.md: pg_csv_open(), the CSV importers' reader: a UTF-16 file with a mark becomes UTF-8, non-UTF-8 lines are read in the site language's code page, a CR-only file gets LF lines (PRs #1757, #17037)
 - csv-read-in-a-picked-set.md: A CSV read in the character set a person picks (PR #20428): the order (byte order mark, pick, UTF-8, guess), what a wrong pick does, the refusal naming the line, what the reader says it read (Read as)
+- csv-set-byte-readers.md: The "Character set" pick in the importers that hold a file's bytes (accounting, bank, short links, notes, translations, product drafts): one shared reader, its order, what takes no pick
+- csv-set-on-import-forms.md: The "Character set" choice of the import forms (PRs #20641, #20681): one shared select, how the pick reaches the reader, where a form says "Read as …", a refused pick, which importers have none
 - currency-sign-by-language.md: Where the currency sign stands beside a figure (1.234,56 €, € 1.234,56): the patterns by language (Unicode CLDR 49.1), the money printer and its script twins, the setting
 - currency-symbol-as-text.md: A stored currency symbol is HTML (&#8378;): raw into HTML, decoded (pg_money_text(), html_entity_decode()) before h(), .text(), a canvas or a script; fixed spots, the guard test
 - custom-form-private-access-expiry.md: A custom form's private access expiry is today plus N calendar days (pg_cf_private_expiry_date()), never N * 86400 seconds, so a clock change does not end it a day early (PR #7039)
+- customer-file-life-hunt.md: Bug hunt of a file a customer sent (2026-12-25), from upload to deletion, at every door that takes one: export names it, a chat's file opens for its two sides; what read clean, what was left
 - customer-mails-every-pack.md: Why a customer's e-mail had an English subject on a German, Spanish or French site: its words stood in the Turkish pack alone; which mails every shipped pack must hold, and the test that asks
 - dashboard-turkish-name.md: The Turkish for the Dashboard screen is "Pano"; "Panel" names only the whole admin panel; third-party "Dashboard" product names stay as they are.
 - date-language-pattern.md: A written date per panel language: pg_date_pattern(), pg_date_day_dot(), pg_date_of_word(), pg_date_bare(); German (#12772), Spanish (#17547), French "mardi 1 décembre 2026" (#17634)
@@ -194,7 +199,7 @@
 - email-block-list-sign-in.md: A member (role 3) whose address is on the e-mail block list signs in by no path (password, API, passkey, provider, reset link, remembered device); staff are never refused
 - email-campaign-html-body.md: How an HTML campaign body is drawn from a page: an e-mail render with no session token and signed-out account widgets, the token cut as a guard, and no hard wrap of mail bodies
 - email-campaign-job-log-user.md: Which user email_campaign_job.php writes into its activity log lines: the manager of a web run, else UNKNOWN (no session read in a scheduled run)
-- email-campaign-pick-at-send.md: A campaign to a contact group filled by rules picks that group's people when the send starts, not when the campaign is made; hand-kept groups and typed addresses stay as picked [decision: here]
+- email-campaign-pick-at-send.md: A campaign to a contact group filled by rules picks that group's people when the send starts, not when the campaign is made; hand-kept groups and typed addresses stay as picked [decision: decisions-made-product-363.md]
 - email-campaign-schedule-label.md: The schedule label on My Campaign Profiles built from two whole keys, the send time as {var:4} at the end
 - email-campaign-scheduler-right.md: A scheduled campaign is sent with the right of the person who scheduled it; without that right it is held (paused with a reason) until a person with the right sends it or schedules it again [decision: here]
 - email-campaign-send-claims.md: Send now and the campaign job claim recipients with one conditional UPDATE, so overlapping runs never deliver twice; follow-ups only from the run that finished the campaign
@@ -227,13 +232,15 @@
 - fn-module-errors-mail-backup-consent.md: The 2026.4.8 modules errors, mail_queue, backup and consent in includes/fn/: entry functions, gates, storage keys and behaviour rules.
 - fn-module-map.md: Which includes/fn/ module holds which kind of function (core, auth, forms, ecommerce, seo, content, designer, widgets, output, system_status ...).
 - fn-modules.md: Generated from the module field of the memory files: each includes/fn/ module so named and the memory files that describe it
-- form-account-shared-device.md: On a device several people use each form's entry belongs to the person who sent it: auto-registration in kiosk mode and outside it, the session's note, the address compared
+- form-account-shared-device.md: On a device several people use each form's entry belongs to the person who sent it: auto-registration in kiosk mode and outside it, the session's note, the address compared [decision: decisions-made-product-366.md]
+- form-account-told-by-mail.md: Two e-mails a form with Enable Auto-Registration sends the typed address: the new account's set password link, or "sign in and send the form again" for a known address
 - form-data-output-escape-flag.md: prepare_form_data_for_output() escapes for HTML by default; a value bound for a query, JavaScript or h() passes false as the third argument (saved report filters, quiz Correct Answer, PR #3544)
 - form-double-opt-in.md: Double opt-in for custom forms that add to a contact group (11.0.27): the switch, the signed stateless link, confirm_subscription.php, consent_log pending/granted, contacts.opt_in switched on [decision: decisions-made-product-148.md]
 - form-item-view-edit-access.md: Who may edit or delete a submitted form from a site's form item view page: the page must be one the person may open, then its own settings (pg_submitted_form_item_view_edit_refusal())
 - form-item-view-hunt.md: Bug hunt of the classic form item view, its Edit Form Item View screen and the form view directory (2026-12-06): what was fixed, read clean and left
 - form-item-view-offered-fields.md: A visitor's save from a form item view page writes the fields the page offers, and how those are worked out
 - form-item-view-own-edit-form.md: An edit form written by hand on a form item view page counts as offering its fields; where it may stand, how it is told, and the Site Log line of a refused field
+- form-left-open-hunt.md: Bug hunt of a form left open while its record changes (2026-12-25): eight saves that wrote back a value nobody touched, the shared hidden field opened_values, what read clean, what was left (#20716)
 - form-rich-answer-in-plain-text.md: How a form's rich text answer reads where only plain text fits: e-mail, subject line, a flow's value, the orders CSV, ShipWorks notes, WhatsApp, a Workspace request; which outputs keep the HTML
 - form-saved-again-after-back.md: Sent again after Back, a submitted form, invoice, quote, delivery note or comment is stored once; how a comment is recognised without a key, what counts as a change, how to drive it
 - form-single-opt-in-resubscribe.md: A signed-in visitor's sign-up through a single opt-in form: the group's opt_in row 1 again after leaving, contacts.opt_in switched on for a mailing list, consent_log [decision: decisions-made-product-330.md]
@@ -285,7 +292,7 @@
 - log-line-stored-words.md: A Site Log line of a payment or an e-mail names the payment method and the bounce kind as the panel does, not by the stored value (Offline Payment, hard); the helpers that word them
 - log-warnings-forms-default-screens.md: Form, calendar and default screen warnings of the PHP 8.5 error log fixed by cause (#10304, `error-reporting.md`): what each screen now does when a row, a page or a posted key is missing
 - login-as-sign-out.md: Sign-out after Login as User: the operator lands on Edit User of that account, signed back in by their cookie, with a notice; without one the logout page (#9007)
-- mail-bounce-key-spelling.md: How an address is keyed in mail_bounces (domain in punycode, both spellings looked up, old Unicode rows still found), the muller/müller limit, and when a record's campaign changes [decision: here]
+- mail-bounce-key-spelling.md: How an address is keyed in mail_bounces (domain in punycode, both spellings looked up, old Unicode rows still found), müller@ and muller@ apart, and when a record's campaign changes [decision: here]
 - mail-bounce-screens-hunt.md: The bug hunt of the bounced and suppressed address screens (campaign delivery report, Suppressed view, export column, contact card badge and Allow again): what was fixed, what read clean
 - mail-bounce-screens.md: Where the bounce record is shown: campaign delivery counts, the Suppressed contact view and export column, the contact card badge with Allow again, personal data export and erasure
 - mail-bounce-verp.md: VERP return path with a signed per-message token, pg_mail_parse_dsn() for delivery reports and ARF complaints, and the Workspace mailbox that reads bounces and records them
@@ -539,6 +546,7 @@
 - user-delete-shown-records.md: How the question before a user is deleted counts the person's submitted form records the site still shows, where its link goes, shown_records in the API (#20400)
 - user-disabled-notice.md: What the notice says once "Account enabled" is switched off on Edit User - what stops, bookings ahead, where the address is still a recipient - and the recipients in the Delete question (#19032)
 - user-disabled.md: Disabled users (2026.11.0, 11.0.160): user.user_disabled_at, the helpers every sign-in path asks, the gates, the Account enabled switch and its guards (#6186) [decision: decisions-made-product-263.md]
+- user-held-records.md: Edit User's questions before deleting or disabling - each count a link to its records (user_held.php, My Tasks by person), tasks in channels the editor is not in, flows of others that name the person [decision: decisions-made-product-367.md]
 - user-number.md: A new account never takes a number used before: pg_user_insert() is the only INSERT INTO user, the kept value in config_text user_number_highest, its lock, its first value (11.0.345) [decision: decisions-made-product-291.md]
 - user-write.md: Creating, saving and deleting a panel account goes through includes/fn/user_write.php, shared by add_user.php, edit_user.php, delete_users.php and the /users API writes [decision: decisions-made-product-291.md]
 - users-hunt.md: Bug hunt of the Users list, Create User and Edit User after NU1 and FU3 (2026-12-02): four faults fixed, roles and rights read clean, two open faults fixed later [decision: here]

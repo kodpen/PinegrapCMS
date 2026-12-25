@@ -62,6 +62,7 @@ function pg_variant_change_columns()
         array('label' => lang('Reward Points'), 'columns' => array('reward_points')),
         array('label' => lang('Commission'), 'columns' => array('commissionable', 'commission_rate_limit')),
         array('label' => lang('Tickets'), 'columns' => array('gives_tickets')),
+        array('label' => lang('Proof'), 'columns' => array('proof_required')),
         array('label' => lang('Custom Form'), 'columns' => array('submit_form', 'submit_form_custom_form_page_id', 'submit_form_create', 'submit_form_update',
             'submit_form_update_where_field', 'submit_form_update_where_value', 'submit_form_quantity_type')),
         array('label' => lang('Add Comment'), 'columns' => array('add_comment', 'add_comment_page_id', 'add_comment_name', 'add_comment_message', 'add_comment_only_for_submit_form_update')),
@@ -106,7 +107,8 @@ function pg_variant_change_shared($rows)
  * would sell the new variant at an old price. Pure.
  *
  * @param array $set rules (the stored set, base inside or beside), base, options, prices
- * @return array|null base, rules
+ * @return array|null base, rules, follow (ids of the products that have the
+ *                    rules' price)
  */
 function pg_variant_change_rules($set)
 {
@@ -116,19 +118,24 @@ function pg_variant_change_rules($set)
         return null;
     }
 
-    $follow = 0;
+    $follow = array();
 
     foreach ($set['options'] as $product_id => $options) {
         $priced = pg_variant_price_compute((int) $set['base'], $rules, $options);
-        $follow += (!$priced['too_large'] && ($priced['cents'] === (int) ($set['prices'][$product_id] ?? -1))) ? 1 : 0;
+
+        if (!$priced['too_large'] && ($priced['cents'] === (int) ($set['prices'][$product_id] ?? -1))) {
+            $follow[] = $product_id;
+        }
     }
 
-    return ($follow * 2 > count($set['options'])) ? array('base' => (int) $set['base'], 'rules' => $rules) : null;
+    return (count($follow) * 2 > count($set['options'])) ? array('base' => (int) $set['base'], 'rules' => $rules, 'follow' => $follow) : null;
 }
 
 /**
  * One new variant's price in minor units: its own, else what the set's rules
- * give it. Pure.
+ * give it. The variants that wear a priced option of the new one have to follow
+ * the rules too: a price raised for one metal alone leaves most of the set on
+ * its rules, and the new variant would be sold at that metal's old price. Pure.
  *
  * @param array      $row   name, price, price_manual
  * @param array      $pairs its attributes in ids
@@ -161,6 +168,14 @@ function pg_variant_change_price($row, $pairs, $axes, $set, $rules)
         // An option neither priced nor worn yet would be sold at the base.
         if (isset($choice[$id]) && !in_array($choice[$id], $worn, true)) {
             return $fail(lang(array('string' => '{var:1} needs a price: the price rules of this variant set say nothing of {var:2}.', 'vars' => array($row['name'], $axes[$id]['title'] . ': ' . $axes[$id]['options'][$choice[$id]]))));
+        }
+
+        $wearers = array_keys(array_filter($set['options'], function ($worn_options) use ($id, $choice) {
+            return isset($choice[$id], $worn_options[$id]) && ((int) $worn_options[$id] === (int) $choice[$id]);
+        }));
+
+        if ($wearers && (count(array_intersect($wearers, $rules['follow'])) * 2 <= count($wearers))) {
+            return $fail(lang(array('string' => '{var:1} needs a price: the variants with {var:2} no longer have the price the rules of this set give.', 'vars' => array($row['name'], $axes[$id]['title'] . ': ' . $axes[$id]['options'][$choice[$id]]))));
         }
     }
 

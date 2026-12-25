@@ -130,7 +130,8 @@ function ws_talk_canvas_whole_letters($json)
  * fill, and locked, hidden or drawing3d (a 3D drawing), true, on a layer that is}], left_out and photo (true for a photo, false for a blank canvas;
  * an outline without it, from an editor loaded before it, is kept as null
  * and taken as before) and notes (the notes pinned on it; with them the
- * scope is the canvas). Too large, too many layers or a part of the wrong
+ * scope is the canvas) and drawings (the 3D drawings' recipes and places,
+ * ws_canvas_ai_drawings_check(), counted apart as the picture is). Too large, too many layers or a part of the wrong
  * shape refuses it whole, a note with its own reason. Nothing sent is no outline. Pure but for lang().
  *
  * @param mixed $raw
@@ -144,11 +145,13 @@ function ws_talk_canvas_check($raw)
         return array('ok' => true, 'outline' => null, 'error' => '');
     }
 
-    // The picture's data: URL is counted apart from the outline's limit.
+    // The picture's data: URL and the 3D drawings' recipes are counted
+    // apart from the outline's limit.
     $picture = null;
+    $drawings = null;
 
     if (is_string($raw)) {
-        if (strlen($raw) > WS_TALK_CANVAS_BYTES + ws_talk_canvas_picture_room()) {
+        if (strlen($raw) > 2 * WS_TALK_CANVAS_BYTES + ws_talk_canvas_picture_room()) {
             return $refused;
         }
 
@@ -167,6 +170,12 @@ function ws_talk_canvas_check($raw)
             $length -= is_array($picture) ? strlen((string) json_encode($picture, JSON_UNESCAPED_SLASHES)) : 0;
         }
 
+        if (is_array($raw) && array_key_exists('drawings', $raw)) {
+            $drawings = $raw['drawings'];
+            unset($raw['drawings']);
+            $length -= strlen((string) json_encode($drawings, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        }
+
         if ($length > WS_TALK_CANVAS_BYTES) {
             return $refused;
         }
@@ -175,6 +184,9 @@ function ws_talk_canvas_check($raw)
             $picture = $raw['picture'];
             unset($raw['picture']);
         }
+
+        $drawings = $raw['drawings'] ?? null;
+        unset($raw['drawings']);
 
         // Counted as the browser sends it (UTF-8, slashes as they are): the
         // outline read back from a request must fit as it fitted when sent.
@@ -285,6 +297,12 @@ function ws_talk_canvas_check($raw)
 
     if ($origin !== array(0, 0)) {
         $outline['origin'] = $origin;
+    }
+
+    if (is_array($drawings) && $drawings) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php');
+        $drawings = ws_canvas_ai_drawings_check($drawings, $layers);
+        $outline += $drawings ? array('drawings' => $drawings) : array();
     }
 
     // The notes pinned on it; with them the line is about the whole canvas.
@@ -544,9 +562,10 @@ function ws_talk_canvas_picture_words($meta, $vision, $route = '')
  */
 function ws_talk_canvas_state($outline)
 {
-    // The picture is kept as a file beside the work files, never here.
+    // The picture is kept as a file beside the work files, the 3D drawings'
+    // recipes in the request's own (ws_talk_canvas_asked_of()), never here.
     if (is_array($outline)) {
-        unset($outline['picture']);
+        unset($outline['picture'], $outline['drawings']);
     }
 
     return (string) json_encode(array('canvas' => $outline), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -672,6 +691,25 @@ function ws_talk_canvas_parts($row, $claude = false)
 }
 
 /**
+ * Why no 3D drawing can be made, for a request from an open canvas that
+ * names one (canvas_ai_drawing3d.php).
+ *
+ * @param array  $row   the request
+ * @param string $words its words, the canvas notes' among them
+ * @return string[]
+ */
+function ws_talk_canvas_no_drawing($row, $words)
+{
+    if (!ws_talk_canvas_asked((int) ($row['id'] ?? 0))) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php');
+
+    return ws_canvas_ai_drawing_named($words) ? ws_canvas_ai_drawing_closed_told($words, ws_canvas_ai_drawing_closed()) : array();
+}
+
+/**
  * The picture a request's line carried, as its work file notes it, while
  * its file is still kept; null for none.
  *
@@ -766,7 +804,8 @@ if (!defined('WS_TALK_CANVAS_OPS_CALL')) {
  *
  * @param array $outline ws_talk_canvas_check()'s outline
  * @return array scope, chosen (ids), layers (id => name), kinds (id => kind),
- *               locked (ids; none when the outline did not say), photo (true, false, or null when the outline did not say)
+ *               locked (ids; none when the outline did not say), photo (true, false, or null when the outline did not say),
+ *               size (x, y, w, h: the board among the layers' places), drawings (layer id => a 3D drawing's recipe and places)
  */
 function ws_talk_canvas_asked_of($outline)
 {
@@ -790,7 +829,8 @@ function ws_talk_canvas_asked_of($outline)
         'kinds'  => $kinds,
         'locked' => $locked,
         'photo'  => is_bool($outline['photo'] ?? null) ? $outline['photo'] : null,
-    );
+    ) + (isset($outline['size']) ? array('size' => array('x' => $outline['origin'][0] ?? 0, 'y' => $outline['origin'][1] ?? 0) + $outline['size']) : array())
+        + (empty($outline['drawings']) ? array() : array('drawings' => $outline['drawings']));
 }
 
 /**
@@ -821,7 +861,7 @@ function ws_talk_canvas_op_fields()
 
     return array(
         'add'        => array_merge(array('type', 'text', 'shape', 'x', 'y', 'w', 'h', 'x2', 'y2', 'size', 'font', 'weight', 'color', 'fill', 'stroke', 'radius', 'align', 'name', 'svg', 'file_id', 'source', 'id',
-            'device', 'tone', 'address', 'grid', 'gap', 'corners', 'margin'), $looks),
+            'device', 'tone', 'address', 'grid', 'gap', 'corners', 'margin', 'drawing', 'cover', 'on'), $looks),
         'remove'     => array('layer'),
         'text'       => array('layer', 'text', 'color'),
         'box'        => array('layer', 'x', 'y', 'w', 'h', 'rot'),
@@ -882,7 +922,7 @@ function ws_talk_canvas_add_kind($op)
         return $kinds[$op['shape'] ?? 'rectangle'] ?? 'rect';
     }
 
-    $kinds = array('text' => 'text', 'svg' => 'svg', 'image' => 'image', 'photo' => 'image', 'device' => 'frame', 'layout' => 'frame');
+    $kinds = array('text' => 'text', 'svg' => 'svg', 'image' => 'image', 'photo' => 'image', 'drawing3d' => 'image', 'device' => 'frame', 'layout' => 'frame');
 
     return $kinds[$type] ?? '';
 }
@@ -1077,7 +1117,7 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null, $before = array(
                 if (!is_string($value) || !preg_match('/^(#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})|none)$/', $value)) {
                     return $refuse('"fill" must be a colour as #rrggbb, or "none" for an outline.');
                 }
-            } elseif (in_array($key, array('italic', 'locked'), true)) {
+            } elseif (in_array($key, array('italic', 'locked', 'cover'), true)) {
                 if (!is_bool($value)) {
                     return $refuse('"' . $key . '" must be true or false.');
                 }
@@ -1091,6 +1131,8 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null, $before = array(
                 }
             } elseif (in_array($key, array('source', 'id'), true)) {
                 // A photo's source and id: checked with its type.
+            } elseif ($key === 'on') {
+                // The thing of a 3D drawing it is laid on: checked below.
             } elseif (!is_string($value) || (mb_strlen($value) > (($key === 'text') ? 2000 : (($key === 'address') ? 120 : 80)))) {
                 return $refuse('"' . $key . '" must be a short text.');
             }
@@ -1148,6 +1190,18 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null, $before = array(
             }
 
             $clean = array_merge($clean, $looks['looks']);
+
+            // A 3D drawing, and what stands on or beside its things.
+            if (isset($clean['on']) || !empty($asked['drawn']) || ($type === 'drawing3d')) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php');
+                $why = ws_canvas_ai_drawing_op($clean, $asked, array_merge((array) $before, $out));
+
+                if (is_string($why)) {
+                    return $refuse($why);
+                }
+
+                $clean = $why;
+            }
 
             // A layout's cells come from the Layouts chip's file.
             if ($type === 'layout') {
@@ -1321,7 +1375,7 @@ function ws_talk_canvas_add_fault($op)
     $type = $op['type'] ?? '';
     $shape = $op['shape'] ?? '';
 
-    if (!in_array($type, array('text', 'shape', 'svg', 'image', 'photo', 'device', 'layout'), true)) {
+    if (!in_array($type, array('text', 'shape', 'svg', 'image', 'photo', 'device', 'layout', 'drawing3d'), true)) {
         return 'add takes type text, shape, svg, image, photo, device or layout.';
     }
 
@@ -1341,7 +1395,7 @@ function ws_talk_canvas_add_fault($op)
         return 'type layout takes grid, one of ' . implode(', ', ws_canvas_look_layout_ids()) . '.';
     }
 
-    foreach (array('device' => 'device', 'grid' => 'layout', 'gap' => 'layout', 'corners' => 'layout', 'margin' => 'layout') as $key => $owner) {
+    foreach (array('device' => 'device', 'grid' => 'layout', 'gap' => 'layout', 'corners' => 'layout', 'margin' => 'layout', 'drawing' => 'drawing3d', 'cover' => 'drawing3d') as $key => $owner) {
         if (isset($op[$key]) && ($type !== $owner)) {
             return $key . ' is a ' . $owner . '\'s: use type ' . $owner . '.';
         }
@@ -1624,8 +1678,17 @@ function ws_talk_canvas_ops_keep($request_id, $operations, $photos)
 function ws_talk_canvas_tool_run($row, &$state, $args)
 {
     $asker = function_exists('ws_ai_viewer') ? ws_ai_viewer((int) ($row['requested_by'] ?? 0)) : null;
-    $before = (array) (ws_talk_work_file((int) $row['id'])['canvas'] ?? array());
-    $checked = ws_talk_canvas_ops_check($args['operations'] ?? null, ws_talk_canvas_asked((int) $row['id']), ws_talk_canvas_file_reader($asker), $before);
+    $file = ws_talk_work_file((int) $row['id']);
+    $before = (array) ($file['canvas'] ?? array());
+    $asked = ws_talk_canvas_asked((int) $row['id']);
+
+    // The 3D drafts of this answer (canvas_ai_drawing3d.php).
+    if ($asked && !empty($file['drawings3d'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php');
+        $asked['drawn'] = ws_canvas_ai_drawings_drawn($file);
+    }
+
+    $checked = ws_talk_canvas_ops_check($args['operations'] ?? null, $asked, ws_talk_canvas_file_reader($asker), $before);
 
     if (!$checked['ok']) {
         return array('error' => $checked['error']);
@@ -1655,7 +1718,9 @@ function ws_talk_canvas_tool_run($row, &$state, $args)
     $state['photos'] = (int) ($state['photos'] ?? 0) + $photos;
     $state['canvas_done'] = 1;
 
-    return array('ok' => true, 'operations' => count($checked['operations']), 'note' => 'They are applied to the person\'s open canvas when your answer arrives; an operation the canvas refuses is listed to them with its reason.');
+    $placed = count(array_keys(array_column($checked['operations'], 'type'), 'drawing3d', true));
+
+    return array('ok' => true, 'operations' => count($checked['operations'])) + ($placed ? array('placed' => $placed) : array()) + array('note' => 'They are applied to the person\'s open canvas when your answer arrives; an operation the canvas refuses is listed to them with its reason.');
 }
 
 /**
@@ -1671,7 +1736,8 @@ function ws_talk_canvas_photo_step($op, $source, $record)
 {
     $step = ws_canvas_ai_photo_step($op, $source, $record);
 
-    foreach (ws_canvas_look_keys() as $key) {
+    // The looks, and the thing of a 3D drawing it is laid on.
+    foreach (array_merge(ws_canvas_look_keys(), array('on')) as $key) {
         if (array_key_exists($key, $op)) {
             $step[$key] = $op[$key];
         }

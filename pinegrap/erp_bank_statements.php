@@ -41,7 +41,7 @@ if ($_POST) {
 
     // The till is one value. One posted as an array counts as not given:
     // (int) read it as till 1 and took the statement in there.
-    pg_request_single_values(array('cash_account_id'));
+    pg_request_single_values(array('cash_account_id', 'encoding'));
 
     // A refused file comes back with the bank account still chosen; without
     // it the select fell back to the first account.
@@ -80,7 +80,7 @@ if ($_POST) {
         go($self);
     }
 
-    $uploaded = erp_bank_statement_upload((int) ($_POST['cash_account_id'] ?? 0), (string) $file['tmp_name'], (string) $file['name'], (int) $user['id'], $sheet);
+    $uploaded = erp_bank_statement_upload((int) ($_POST['cash_account_id'] ?? 0), (string) $file['tmp_name'], (string) $file['name'], (int) $user['id'], $sheet, pg_csv_set_posted('statement'), $csv_read);
 
     if (!$uploaded['success']) {
         $liveform->mark_error('_error', h($uploaded['error']));
@@ -88,6 +88,12 @@ if ($_POST) {
     }
 
     $liveform->remove_form();
+
+    if (pg_csv_read_text($csv_read) !== '') {
+        $statement_form = new liveform('erp_bank_statement');
+        $statement_form->add_notice(h(pg_csv_read_text($csv_read)));
+    }
+
     log_activity(lang(array('string' => 'erp bank statement (#{var:1}) was taken in', 'vars' => $uploaded['id'])), $_SESSION['sessionusername']);
     go(PATH . SOFTWARE_DIRECTORY . '/erp_bank_statement.php?id=' . (int) $uploaded['id']);
 }
@@ -187,6 +193,7 @@ pg_page_shell([
                             <input type="file" class="form-control" id="statement" name="statement" accept=".xlsx,.xls,.ods,.csv,.txt,text/csv" required />
                             <div class="form-text">' . lang('Download the statement from internet banking as Excel (.xlsx or .xls), OpenDocument (.ods) or CSV and take it in as it is; the first sheet is read and the bank\'s title rows above the transactions are skipped. You choose the columns on the next screen; they are remembered for this bank account. A line already taken in is not added twice.') . ' ' . h(lang(array('string' => 'Up to {var:1} MB.', 'vars' => erp_upload_mb_text($statement_max)))) . '</div>
                         </div>
+                        ' . pg_csv_set_field($liveform->get_field_value('encoding')) . '
                         <button type="submit" class="btn btn-solid theme-primary w-100 mt-5"><i class="bi bi-upload me-3" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Take in')) . '</span></button>
                         <p class="small fg-secondary mt-3 mb-0" role="status" aria-live="polite" data-erp-send-once-status></p>
                     </div>

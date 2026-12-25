@@ -60,11 +60,12 @@
 - ca-store-choice.md: pg_ca_bundle_effective() chooses the CA store: the CURL_CA_BUNDLE override, the shipped data/cacert.pem when PHP has no store or the probe failed, else the server's store; the probe record. [decision: decisions-made-product-153.md, decisions-made-product-19.md]
 - cache-control-shared-caches.md: Which answers may carry a Cache-Control a CDN or proxy keeps; pg_cache_control_shared_safe() and the guard test over literal header('Cache-Control: …') lines
 - campaign-hold-late.md: A bulk e-mail or SMS campaign more than 24 hours late is held (paused, bell, Send now / Cancel); a message set to go before a calendar event is closed once the event has begun [decision: here]
+- campaign-month-hunt.md: Bug hunt of a month of e-mail and SMS campaigns (2026-12-25): picked at the send, a colleague's schedule, half sent, corrections, SMS counts, API and assistant, events [decision: decisions-made-product-363.md]
 - canvas-data-layers-hunt.md: The bug hunt of the canvas data layers drawn by the server (image_draw_data.php, 2026-12-05): three port faults fixed, the label sort issue, what read clean
 - canvas-presentations-hunt.md: Bug hunt of Canvas presentations (#15018): Present's bar and options, Slides outside the editor; what was fixed, what read clean, what was left
 - canvas-slides-preview.md: A canvas of two scenes or more outside the editor (CP5): Slides in the file window, Quick Look and a channel, the card's pill and Present, the doors that answer its document
 - certificate-chain-key-check.md: Certificate chain key check: a certificate authority on P-256 told once a certificate by the Certificate alert, and the System Status tile "Certificate Chain"
-- chat-attachment-access.md: Panel team chat attachments open only for the conversation's sides or a role-0 administrator, served private, no-store, whatever their folder allows (#5973)
+- chat-attachment-access.md: Panel team chat attachments open only for the conversation's sides or a role-0 administrator, served private, no-store, whatever their folder allows (#5973) [decision: decisions-made-product-376.md]
 - clean-up-tool-file-list.md: The Cleanup tool's list (pg_clean_up_file_list()) and data/temp sweep: never list a live file name, how to verify before adding, and $temp_keep for non-regenerable temp files. [decision: decisions-made-product-205.md, decisions-made.md]
 - clean-up-tool-folder-files.md: Clean Up shows what a folder it deletes whole holds: the row's file count, the paths opened (first 50, then "and N more"), the list key over them, Fix the selected's confirm count
 - clean-up-tool-folder-rows.md: Clean Up shows what a retired folder holds before deleting it (architect, 2026-12-18, hunt #16241): the row's file count, the names on opening, the list key, the fix's confirmation [decision: here]
@@ -138,6 +139,7 @@
 - download-assistant-session.md: Who starts the session in the root download_assistant.php: pinegrap/init.php on an installed site, the assistant itself (da_session_start()) only before an install (#10439)
 - download-assistant-signature.md: Root download_assistant.php checks manifest.json and its .sig before the package (#12682): unsigned only when both are 404, half an answer fails, OpenSSL required, size and SHA-256 of the entry [decision: decisions-made-product-130.md]
 - drawing-3d-client.md: The client of the Kodpen API's 3D drawing address (drawing_3d.php): what a call sends, its functions and results, what is kept in data/cache/drawing_3d, when 3D is offered, the stand-in for sandboxes
+- drawing-3d-refusals.md: The 3D drawing client's day numbers and refusals: the licence's number and the site's share, the sentence that says which ran out, a call refused for its form (422), an example's picture address [decision: decisions-made-product-365.md]
 - editor-image-upload-refusals.md: The rich text editor's Image > Upload (editor_add_file.php): a discarded body, a missing file, an upload error code or a failed copy() is refused in the dialog, never inserted as a picture.
 - email-campaign-report-hunt.md: Bug hunt of one campaign e-mail from its draft to its report (2026-12-23, #18817): blank body, stale design, tracking codes of a copy and a test, who is mailed when groups change, stuck "Scheduled"
 - email-campaigns-hunt.md: Bug hunt of e-mail campaigns from campaign to inbox (2026-12-12): ?t= codes skipped on ?cat= links, Edit Campaign's two ids, the web version's order code; what read clean, what was left
@@ -264,6 +266,7 @@
 - import-sms-consent.md: The answer to marketing SMS in a shop's customers file (Shopify, Wix; #20297): the consent_log row, for which number, a no given here, a second upload, the report
 - import-sources.md: Which platforms' exports the import screen reads (2026.11.0): the six kinds and their files, the order pg_import_detect_kind() tells them apart in, and what each site builder exports no file for
 - import-squarespace.md: Squarespace import (2026.11.0, kind squarespace, 11.0.282): site XML through the WordPress reader, products and customers CSV, old product addresses, units asked, no subscribed customers [decision: decisions-made-schema-53.md]
+- import-tax-exempt.md: Shopify's customers file, column Tax Exempt: nobody is made exempt, the import's report names the customers (card "Tax exempt in the old shop"), by contact id, with a CSV of all of them
 - import-webflow.md: Webflow import (2026.11.0, kind webflow): which of its three CSV files is which, products as product items, the old /product/<handle> address, 301 redirects and the skipped (.*) lines
 - import-wix.md: Wix import (2026.11.0, kind wix): collection, products (two layouts) and contacts CSV told apart, product brand, barcode and cost, contacts paired column by column, no old address
 - import-woocommerce-headings.md: WooCommerce products export in another language (#20296): the columns are told by the exporter's order and their cells, no word list; when it is refused and what the person reads; the decimal comma
@@ -493,6 +496,7 @@
 - ops-alerts-status-chip.md: The System Status Alerts chip on both dashboards: a record of what was sent, Sent / Still open / Resolved per row by the code's holds fact, the link by role, when the chip warns [decision: decisions-made-product-152.md]
 - ops-alerts-wording.md: How an operations alert's detail names a moment (pg_ops_alert_moment(), day and hour in the site's zone) and why the alert mail_failures opens Sends on 30 days
 - ops-alerts.md: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-day rule, channels, where each source is checked, the notification row as the record, settings columns, cron limits [decision: decisions-made-product-231.md, decisions-made-product-84.md]
+- organization-phone.md: The organization's phone number (Site Settings, General, Organization): where it is kept, the one function that reads it, when it is a link that dials, which papers, mails and structured data show it [decision: here]
 - outage-catch-up-hunt.md: Bug hunt over the first runs after the scheduled task stood still for three to five days: what is made up for, sent once, dropped or skipped (#18009)
 - outside-service-down-hunt.md: Bug hunt of outside services that are slow, closed or answer something else (2026-12-22, #18279): address and map lookups, exchange rates, carriers, translation, AI, Kodpen API; fixed, clean, left
 - page-cache-background-writers.md: How the content import, the translation job and the bulk move to the visual designer mark the page cache dirty outside a signed-in request
@@ -554,7 +558,7 @@
 - redirects-hunt.md: Bug hunt of the site's redirects apart from the 404 handler (2026-12-17): language-prefixed short link names and the main-host redirect behind a port-forwarding proxy fixed, what read clean
 - release-signature-slh-dsa-verifier.md: pg_slh_dsa_verify() and twin da_slh_dsa_verify(): SLH-DSA-SHA2-192s (FIPS 205) in plain PHP, raw or PEM key, NIST vectors; verifies line 2 of every release signature file
 - renamed-records-hunt.md: Bug hunt (2026-12-23) of a page, product, category, file, form, offer code or contact group renamed: what was fixed, read clean, left [decision: here]
-- request-memory-limit.md: What an ordinary request takes under the default memory_limit of 128 MB without OPcache, the one function that raises it, the words read from an index, the tests that warn early
+- request-memory-limit.md: What an ordinary request takes under the default memory_limit of 128 MB without OPcache, the one function that raises it, the words read from an index, the tests that warn early [decision: decisions-made-product-370.md]
 - restore-files-placement.md: The install-screen restore replaces data/files and data/layouts only when the disk holds the backup's files, and names files it could not write (pg_restore_place_folder())
 - restore-keeps-site-state.md: A restore keeps the backup's e-mail addresses and row times and the site's encryption key; a new site's run state is written only for a starter folder or the baseline [decision: decisions-made-product-289.md]
 - restore-newer-version-refused.md: The install-screen restore refuses a backup taken with a newer software version, after loading and before the swap, so the site is never changed (pg_restore_version_newer())
@@ -601,7 +605,7 @@
 - short-link-closed-destination.md: A short link to a page, file, product or address of this site the visitor may not open: what it answers, where it asks, when the visit counts, the line on the link's screens [decision: here]
 - short-link-csv-hunt.md: Bug hunt of the short link CSV export and import (2026-12-19): encodings, note columns, Replace, closed and timed links, a skipped first line fixed; what read clean, what was left [decision: here]
 - short-link-csv-mode-expiry.md: The mode and expiry columns of the short link CSV file (5th and 6th): how a timed link is written and read back, a past expiry skipped, an old file read as permanent, one-time links not carried [decision: here]
-- short-link-csv.md: Short links as a CSV file (2026.11.0): the list's export (from,to,code,note,mode,expiry), import_short_links.php and its line rules, the reader's encodings, separators and heading, the formula guard.
+- short-link-csv.md: Short links as a CSV file (2026.11.0): the list's export (from,to,code,note,mode,expiry), import_short_links.php and its line rules, the reader's encodings, separators, heading.
 - short-link-gone-destination.md: A short link whose page or file was deleted answers its address as no link had it (404 or a pattern), not with the home page; pg_short_link_destination_gone() in router.php
 - short-link-names.md: Short link names (2026.11.0): the name and address rules, a pasted old address as a name, how a request finds its link, IIS name recovery, how two names compare.
 - short-link-once-timed-hunt.md: Bug hunt of one-time and timed short links (2026-12-17): a file kept a week by caches past the link's close, a prefetch spending a one-time link, bots counted as visits; what read clean

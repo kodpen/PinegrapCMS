@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_past.php');
+
 /**
  * Brings the commissions list's date range in the session into shape and
  * answers it: a month ago to today worked out on every request unless the
@@ -375,7 +377,7 @@ function pg_commission_edit_summary($record)
         $rows[lang('Reference Code')] = h((string) $record['reference_code']);
     }
 
-    $rows[lang('Amount')] = pg_format_money(((int) ($record['amount'] ?? 0)) / 100, BASE_CURRENCY_SYMBOL);
+    $rows[lang('Amount')] = h(pg_base_move_past_commission_text($record));
 
     $order = '';
     if (((int) ($record['order_id'] ?? 0) > 0) && ((string) ($record['order_number'] ?? '') !== '')) {
@@ -504,7 +506,7 @@ function pg_commission_list_row($commission)
         'affiliate_code' => pg_list_cell(h($commission['affiliate_code']) . pg_commission_list_referral_badge($commission['affiliate_code'])),
         'reference_code' => pg_list_cell(h($commission['reference_code'])),
         'status' => pg_list_cell('<span class="badge ' . ($badges[$status] ?? 'theme-secondary fw-light') . '">' . h(lang(ucwords($status))) . '</span>' . pg_commission_list_cancelled_badge($commission['order_status'] ?? null) . pg_commission_list_refunded_badge($commission)),
-        'amount' => pg_list_cell(pg_format_money($commission['amount'] / 100, BASE_CURRENCY_SYMBOL), 'align-middle text-end'),
+        'amount' => pg_list_cell(h(pg_base_move_past_commission_text($commission)), 'align-middle text-end'),
         'frequency' => pg_list_cell(h(pg_commission_list_periods()[(string) $commission['period']] ?? lang(ucwords((string) $commission['period'])))),
         'order_number' => pg_list_cell(h($commission['order_number'])),
         'product' => pg_list_cell(h($product)),
@@ -514,7 +516,7 @@ function pg_commission_list_row($commission)
 
     // What "Export this view to Excel" writes: the amount in the site's
     // currency and the moments, from the record.
-    $cells['amount'] = pg_list_cell_export($cells['amount'], 'money', (int) $commission['amount']);
+    $cells['amount'] = pg_list_cell_export($cells['amount'], 'money', pg_base_move_past_commission_base($commission, pg_base_move_past()));
     $cells['created'] = pg_list_cell_export($cells['created'], 'datetime', (int) $commission['created_timestamp'] ?: null);
     $cells['last_modified'] = pg_list_cell_export($cells['last_modified'], 'datetime', (int) $commission['last_modified_timestamp'] ?: null);
 
@@ -789,6 +791,50 @@ function pg_commission_status_event($row, $status)
 }
 
 /**
+ * What Edit Commission does with the posted status, given the one its form
+ * was drawn with: a status nobody chose there is never written, as the
+ * order's cancellation may have moved it meanwhile, and one chosen over a
+ * status that is no longer stored is asked again. Pure.
+ *
+ * @param string $status the posted status
+ * @param mixed  $was    the posted status_was, null from a form without it
+ * @param string $stored the status now
+ * @return string 'save', 'keep' or 'moved'
+ */
+function pg_commission_opened_step($status, $was, $stored)
+{
+    if (!is_string($was)) {
+        return 'save';
+    }
+
+    if ($status === $was) {
+        return 'keep';
+    }
+
+    return ($was === $stored) ? 'save' : 'moved';
+}
+
+/**
+ * The part of a recurring commission profile's save that writes its switch:
+ * '' when it stands as the form was drawn. Pure.
+ *
+ * @param mixed $enabled the posted switch
+ * @param mixed $was     the posted enabled_was, null from a form without it
+ * @param bool  $marked  the table has disabled_by_cancel
+ * @return string SQL, each assignment with its comma
+ */
+function pg_recurring_commission_enabled_sql($enabled, $was, $marked)
+{
+    $enabled = ((string) $enabled === '1') ? '1' : '0';
+
+    if (is_string($was) && ($was === $enabled)) {
+        return '';
+    }
+
+    return 'enabled = ' . $enabled . ',' . ($marked ? ' disabled_by_cancel = 0,' : '');
+}
+
+/**
  * Sets a commission's status, as edit_commission.php and the external API
  * (POST /commissions/{id}) do: only a stored status is written
  * (pg_commission_posted_status()), and the mark the order's cancellation
@@ -840,7 +886,7 @@ function pg_commission_status_save($id, $status, $user_id, &$error = null)
     for ($attempt = 0; $attempt < 3; $attempt++) {
         db("START TRANSACTION");
 
-        $row = db_item("SELECT id, reference_code, affiliate_code, order_id, amount, status FROM commissions WHERE id = '" . (int) $id . "' FOR UPDATE");
+        $row = db_item("SELECT id, reference_code, affiliate_code, order_id, amount, status, created_timestamp, last_modified_timestamp FROM commissions WHERE id = '" . (int) $id . "' FOR UPDATE");
 
         // A referral's row follows its order (includes/fn/referral.php): its
         // status is never set by hand.
@@ -849,6 +895,14 @@ function pg_commission_status_save($id, $status, $user_id, &$error = null)
             $error = $row ? 'referral' : 'not_found';
 
             return false;
+        }
+
+        // Saved again as paid, a commission paid out before a move to another
+        // base currency keeps its time: it says which base the figure is in.
+        if (((string) $row['status'] === $status) && pg_base_move_past_commission($row, pg_base_move_past())) {
+            db("ROLLBACK");
+
+            return (string) $row['status'];
         }
 
         $result = db_q(

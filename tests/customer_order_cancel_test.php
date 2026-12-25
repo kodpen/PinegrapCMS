@@ -25,11 +25,11 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_fee_delete.php');
 function _coc_answer(array $lines, array $order = array())
 {
 	foreach ($lines as &$line) {
-		$line += array('name' => 'Shirt', 'used' => false, 'begins' => null, 'given_when_paid' => false, 'shipped' => false, 'handed_over' => false);
+		$line += array('name' => 'Shirt', 'used' => false, 'begins' => null, 'given_when_paid' => false, 'shipped' => false, 'handed_over' => false, 'unread' => false);
 	}
 	unset($line);
 
-	return pg_customer_order_cancel_decide($order + array('booking' => null, 'form_fee' => false, 'paid' => true, 'parcel' => false, 'goods_close' => true, 'lines' => $lines), 1000);
+	return pg_customer_order_cancel_decide($order + array('booking' => null, 'form_fee' => false, 'unread' => false, 'paid' => true, 'parcel' => false, 'goods_close' => true, 'lines' => $lines), 1000);
 }
 
 function _coc_reason(array $lines, array $order = array())
@@ -134,7 +134,7 @@ function test_customer_order_cancel_event_begins()
 function test_customer_order_cancel_facts()
 {
 	$line = array('id' => 7, 'product_name' => 'SHIRT-1', 'short_description' => 'Linen shirt', 'gift_card' => 0, 'membership_renewal' => 0,
-		'grant_private_access' => 0, 'private_folder' => 0, 'send_to_page' => 0, 'ship_to_id' => 3, 'shipped_quantity' => 0, 'preorder_waits' => 0,
+		'grant_private_access' => 0, 'private_folder' => 0, 'send_to_page' => 0, 'email_page' => 0, 'product_row' => 5, 'ship_to_id' => 3, 'shipped_quantity' => 0, 'preorder_waits' => 0,
 		'used' => 0, 'calendar_event_id' => 0, 'event_name' => '', 'begins' => null);
 	$read = function (array $change, array $order = array()) use ($line) {
 		$facts = pg_customer_order_cancel_facts($order + array('type' => 'online', 'paid' => 1), array($change + $line), array(), true);
@@ -151,6 +151,9 @@ function test_customer_order_cancel_facts()
 	pg_assert_same(true, $read($file)['given_when_paid'], 'a file');
 	pg_assert_same(false, $read(array('preorder_waits' => 1) + $file)['given_when_paid'], 'a file whose pre-order day has not come');
 	pg_assert_same(true, $read(array('preorder_waits' => 1, 'membership_renewal' => 30) + $file)['given_when_paid'], 'membership days do not wait for it');
+	pg_assert_same(true, $read(array('email_page' => 12))['given_when_paid'], 'a page mailed when the order completed');
+	pg_assert_same(true, $read(array('preorder_waits' => 1, 'email_page' => 12))['given_when_paid'], 'it is mailed without waiting for the pre-order day');
+	pg_assert_same(true, $read(array('email_page' => 12), array('type' => 'local'))['handed_over'], 'goods sold at the counter are handed over with or without a page');
 	pg_assert_same(true, $read(array('shipped_quantity' => 1))['handed_over'], 'marked as shipped without a parcel');
 	pg_assert_same(true, $read(array(), array('type' => 'local'))['handed_over'], 'a counter sale');
 	pg_assert_same(false, $read(array('calendar_event_id' => 4), array('type' => 'local'))['handed_over'], 'an event sold at the counter is still to come');
@@ -163,11 +166,76 @@ function test_customer_order_cancel_facts()
 	pg_assert_same(true, $facts['lines'][0]['shipped'], 'a parcel of the whole order');
 }
 
+// An Email Page is the delivery of a paid order alone.
+function test_customer_order_cancel_email_page_paid_and_unpaid()
+{
+	$reason = function ($paid) {
+		$facts = pg_customer_order_cancel_facts(array('type' => 'online', 'paid' => $paid), array(array('product_name' => 'GUIDE', 'short_description' => 'City guide', 'email_page' => 12, 'product_row' => 5,
+			'grant_private_access' => 0, 'private_folder' => 0, 'send_to_page' => 0, 'calendar_event_id' => 0, 'event_name' => '', 'begins' => null)), array(), true);
+
+		return pg_customer_order_cancel_decide($facts + array('booking' => null, 'form_fee' => false, 'unread' => false), 1000);
+	};
+	pg_assert_same('delivered', $reason(1)['reason'], 'paid');
+	pg_assert_same('City guide', $reason(1)['line']);
+	pg_assert_same(true, $reason(0)['can'], 'unpaid');
+	pg_assert_same(false, $reason(0)['unread']);
+}
+
+// What is gone is told beside a yes, and never opens what another line closes.
+function test_customer_order_cancel_unread()
+{
+	$line = array('product_name' => 'COURSE', 'short_description' => 'Course', 'email_page' => 0, 'product_row' => 5,
+		'grant_private_access' => 0, 'private_folder' => 0, 'send_to_page' => 0, 'calendar_event_id' => 4, 'event_name' => '', 'begins' => null);
+	$answer = function (array $change, $paid = 1, array $more = array()) use ($line) {
+		$facts = pg_customer_order_cancel_facts(array('type' => 'online', 'paid' => $paid), array($change + $line), array(), true);
+
+		return pg_customer_order_cancel_decide($more + $facts + array('booking' => null, 'form_fee' => false, 'unread' => false), 1000);
+	};
+
+	foreach (array(1, 0) as $paid) {
+		pg_assert_same(true, $answer(array(), $paid)['can'], 'a deleted event does not close the order');
+		pg_assert_same(true, $answer(array(), $paid)['unread'], 'but nobody can say whether it began');
+	}
+	pg_assert_same(false, $answer(array('begins' => 5000))['unread'], 'an event still to come was read');
+	pg_assert_same('used', $answer(array('used' => true))['reason'], 'a used ticket closes it, event or no event');
+	pg_assert_same('used', $answer(array('used' => true), 0)['reason'], 'unpaid too');
+
+	$plain = array('calendar_event_id' => 0);
+	pg_assert_same(false, $answer($plain)['unread'], 'an ordinary product');
+	pg_assert_same(true, $answer(array('product_row' => null) + $plain)['unread'], 'a deleted product: it may have given a file');
+	pg_assert_same(true, $answer(array('product_row' => null) + $plain)['can']);
+	pg_assert_same(false, $answer(array('product_row' => null) + $plain, 0)['unread'], 'which gives nothing before the payment');
+	pg_assert_same(true, $answer($plain, 1, array('unread' => true))['unread'], 'the order as a whole');
+	pg_assert_same(false, $answer(array('used' => true))['unread'], 'a refusal rests on what was read');
+
+	$facts = pg_customer_order_cancel_facts(array('type' => 'online', 'paid' => 1), array(), array(), true);
+	pg_assert_same(true, pg_customer_order_cancel_decide($facts + array('booking' => null, 'form_fee' => false), 1000)['unread'], 'an order without lines');
+}
+
+// A label bought for a parcel still in the shop: closed, and not as shipped.
+function test_customer_order_cancel_bought_label()
+{
+	$label = array('label' => true);
+
+	pg_assert_same('label_ready', _coc_reason(array(array(), array()), $label));
+	pg_assert_same('', _coc_answer(array(array(), array()), $label)['line'], 'the label is the order\'s: no line is named');
+	pg_assert_same('label_ready', _coc_reason(array(), $label), 'an order without lines');
+	pg_assert_same('delivered', _coc_reason(array(array('given_when_paid' => true)), $label), 'behind what was given with the payment');
+	pg_assert_same('label_ready', _coc_reason(array(array('shipped' => true)), $label + array('parcel' => true)), 'before another parcel that left');
+	pg_assert_same('', _coc_reason(array(array()), $label + array('goods_close' => false)), 'lifted with shipped');
+	pg_assert_same('The shipping label of this order is ready, so it can no longer be cancelled here. Please contact the shop.',
+		pg_customer_order_cancel_text(array('can' => false, 'reason' => 'label_ready', 'line' => '', 'url' => '')));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/customer_order_cancel.php');
+	pg_assert_contains('pg_order_parcels_left($order_id)', $source, 'the one rule is asked');
+	pg_assert_false(strpos($source, 'FROM shipping_tracking_numbers') !== false, 'and no second one');
+}
+
 // Every reason has its own words, said alike wherever they stand.
 function test_customer_order_cancel_words()
 {
 	$seen = array();
-	foreach (array('booking', 'form_fee', 'used', 'begun', 'delivered', 'handed_over', 'shipped') as $reason) {
+	foreach (array('booking', 'form_fee', 'used', 'begun', 'delivered', 'label_ready', 'handed_over', 'shipped') as $reason) {
 		$text = pg_customer_order_cancel_text(array('can' => false, 'reason' => $reason, 'line' => 'A <b> & C', 'url' => ''));
 		pg_assert_true($text !== '' && !isset($seen[$text]), $reason . ' has its own sentence');
 		$seen[$text] = true;
@@ -218,8 +286,9 @@ function _coc_run($is_admin, $ask, $reason)
 		. "function lang(\$t) { return is_array(\$t) ? \$t['string'] : \$t; }\nfunction e(\$t) { return \$t; }\nfunction pg_staff_lang(\$f) { return \$f(); }\n"
 		. "function pg_order_cancel_reason_text(\$r) { return \$r; }\nfunction pg_schema_has() { return true; }\nfunction pg_payment_provider_select() { return ''; }\n"
 		. "function pg_order_status_move() { return 'move'; }\nfunction db_item() { return array('id' => 5, 'status' => 'complete', 'total' => 100, 'paid_at' => 0, 'payment_method' => 'Credit/Debit Card', 'transaction_id' => 'T'); }\n"
-		. "function pg_customer_order_cancel_answer() { return array('can' => " . (($reason === '') ? 'true' : 'false') . ", 'reason' => " . var_export($reason, true) . ", 'line' => 'X', 'url' => ''); }\n"
+		. "function pg_customer_order_cancel_answer() { return array('can' => " . (($reason === '') ? 'true' : 'false') . ", 'reason' => " . var_export($reason, true) . ", 'line' => 'X', 'url' => '', 'unread' => false); }\n"
 		. "function pg_customer_order_cancel_text(\$a) { return 'why ' . \$a['reason']; }\n"
+		. pg_test_function_source('pg_order_cancel_row') . "\n"
 		. pg_test_function_source('process_order_cancellation_locked')
 		. "\ntry { \$r = process_order_cancellation_locked(5, '', " . var_export($is_admin, true) . ", 1, true, null, null, null, null, " . var_export($ask, true) . "); }\n"
 		. "catch (\\Error \$x) { \$r = array('status' => 'went on', 'at' => \$x->getMessage()); }\necho json_encode(\$r);";
@@ -246,7 +315,7 @@ function test_customer_order_cancel_refused_before_anything_is_done()
 		return;
 	}
 
-	foreach (array('booking', 'form_fee', 'used', 'begun', 'delivered', 'handed_over', 'shipped') as $reason) {
+	foreach (array('booking', 'form_fee', 'used', 'begun', 'delivered', 'label_ready', 'handed_over', 'shipped') as $reason) {
 		$result = _coc_run(false, null, $reason);
 		pg_assert_same(($reason === 'shipped') ? 'shipped' : 'closed', $result['status'], $reason);
 		pg_assert_same('why ' . $reason, $result['message'], $reason . ': said in the page\'s words');
@@ -258,6 +327,119 @@ function test_customer_order_cancel_refused_before_anything_is_done()
 	pg_assert_same('went on', _coc_run(false, array('unpaid_only' => true, 'fee_record_deleted' => true), 'form_fee')['status'], 'an unpaid fee ends with its form record');
 	pg_assert_same('closed', _coc_run(false, array('fee_record_deleted' => true), 'form_fee')['status'], 'and never a paid one');
 	pg_assert_same('closed', _coc_run(false, array('unpaid_only' => true), 'form_fee')['status'], 'nor for another caller');
+}
+
+/**
+ * Who gives the money back, asked twice in one run: by the cancellation
+ * (pg_order_cancel_settle()) and by the order page
+ * (pg_order_cancel_leaves_refund()), of the same orders row.
+ *
+ * @return array action (void: the payment service is asked; manual: staff),
+ *               asked (whether the money's other invoices were looked at),
+ *               told (the reason staff read), asks (somebody may confirm),
+ *               page (whether the page speaks of a refund by hand)
+ */
+function _coc_refund($switch, $unread, $attempt = null, array $order = array(), $elsewhere = 0, $driver = 'stripe', $confirmed = null)
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php';
+	$dir = sys_get_temp_dir() . '/pgcocr' . getmypid();
+	@mkdir($dir . '/includes/fn', 0777, true);
+	file_put_contents($dir . '/includes/fn/refund_money_elsewhere.php', '');
+	$order += array('id' => 5, 'total' => 5000, 'refunded_amount' => 0, 'payment_method' => 'Credit/Debit Card', 'transaction_id' => 'T', 'paid_at' => 900, 'uncharged' => false);
+	$file = $dir . '/run.php';
+	file_put_contents($file, "<?php\ndefine('PG_FUNCTIONS_DIR', " . var_export($dir, true) . ");\ndefine('ECOMMERCE_ORDER_CANCEL_AUTO_REFUND', " . var_export($switch, true) . ");\n"
+		. "\$asked = false;\n\$order = " . var_export($order, true) . ";\n"
+		. "function pg_payment_cancel_driver() { return " . var_export($driver, true) . "; }\nfunction pg_order_card_uncharged(\$o) { return \$o['uncharged']; }\n"
+		. "function pg_order_payment_may_pend(\$m) { return \$m === 'PayPal Checkout'; }\nfunction pg_refund_elsewhere() { global \$asked; \$asked = true; return array('amount' => " . (int) $elsewhere . "); }\n"
+		. "function pg_schema_has() { return true; }\nfunction pg_payment_provider_select() { return ''; }\nfunction db_item() { global \$order; return \$order; }\n"
+		. pg_test_function_source('pg_refund_elsewhere_asks')
+		. "\n" . pg_test_function_source('pg_order_cancel_payment_plan')
+		. "\n" . pg_test_function_source('pg_order_cancel_row')
+		. "\n" . pg_test_function_source('pg_order_cancel_settle')
+		. "\n" . pg_test_function_source('pg_order_cancel_leaves_refund')
+		. "\n\$plan = pg_order_cancel_settle(\$order, " . var_export($unread, true) . ", " . var_export($attempt, true) . ", " . var_export($confirmed, true) . ");\n"
+		. "\$looked = \$asked;\necho json_encode(array('action' => \$plan['action'], 'asked' => \$looked, 'told' => \$plan['unread'], 'asks' => \$plan['asks'], 'page' => pg_order_cancel_leaves_refund(5, " . var_export($unread, true) . ")));");
+	$out = array();
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' 2>&1', $out);
+	unlink($file);
+	unlink($dir . '/includes/fn/refund_money_elsewhere.php');
+	rmdir($dir . '/includes/fn');
+	rmdir($dir . '/includes');
+	rmdir($dir);
+	$result = json_decode(implode("\n", $out), true);
+	pg_assert_true(is_array($result), 'the run answered: ' . implode("\n", $out));
+
+	return $result;
+}
+
+// The switch gives back only what could be read; the rest is staff's.
+function test_customer_order_cancel_unread_never_refunds_by_itself()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	pg_assert_same(array('action' => 'void', 'asked' => true, 'told' => false, 'asks' => false, 'page' => false), _coc_refund(true, false), 'an ordinary order, the switch on: refunded by itself');
+	pg_assert_same(array('action' => 'manual', 'asked' => false, 'told' => true, 'asks' => false, 'page' => true), _coc_refund(true, true), 'the event gone, the switch on: no call, staff refund it');
+	pg_assert_same('manual', _coc_refund(true, true, true)['action'], 'whatever the caller asked for');
+	pg_assert_same(array('action' => 'manual', 'asked' => false, 'told' => false, 'asks' => false, 'page' => true), _coc_refund(false, true), 'the switch off: staff refund it as ever');
+	pg_assert_same('manual', _coc_refund(false, false)['action']);
+	pg_assert_same('manual', _coc_refund(true, true, null, array('paid_at' => 0, 'uncharged' => true))['action'], 'a card held and not charged yet is not dropped silently');
+	pg_assert_same('none', _coc_refund(true, true, null, array('total' => 0))['action'], 'nothing paid, nothing to give back');
+
+	$source = pg_test_function_source('process_order_cancellation_locked');
+	pg_assert_contains("\$refund_unread = \$answer['unread'];", $source, 'the customer\'s answer alone sets it');
+	pg_assert_same(1, substr_count($source, "\$answer['unread']"));
+	pg_assert_contains('if ($refund_unread) {', $source, 'staff read why');
+}
+
+// Money of the payment on another invoice: a yes to that amount voids it,
+// anything else leaves it to staff.
+function test_customer_order_cancel_money_on_another_invoice()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$left = _coc_refund(true, false, null, array(), 700);
+	pg_assert_same(array('manual', true, true), array($left['action'], $left['asks'], $left['page']), 'nobody to ask: staff refund it, and the page says so');
+	pg_assert_same(array('void', false), array_values(array_intersect_key(_coc_refund(true, false, null, array(), 700, 'stripe', 700), array('action' => 1, 'asks' => 1))), 'confirmed');
+	pg_assert_same(true, _coc_refund(true, false, null, array(), 700, 'stripe', 600)['asks'], 'another amount asks again');
+}
+
+// The page speaks of a refund by hand where the cancel leaves staff one.
+function test_customer_order_cancel_page_says_what_the_cancel_does()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$transfer = array('payment_method' => 'Offline Payment', 'transaction_id' => '');
+	$pending = array('payment_method' => 'PayPal Checkout', 'paid_at' => 0);
+
+	foreach (array(
+		'no driver can cancel'                    => array(true, _coc_refund(true, false, null, array(), 0, '')),
+		'a transfer that arrived'                 => array(true, _coc_refund(true, false, null, $transfer, 0, '')),
+		'a transfer that did not'                 => array(false, _coc_refund(true, false, null, array('paid_at' => 0) + $transfer, 0, '')),
+		'a pending payment, the switch off'       => array(false, _coc_refund(false, false, null, $pending)),
+		'a pending payment the service voids'     => array(false, _coc_refund(true, false, null, $pending)),
+		'a card nobody charged'                   => array(false, _coc_refund(true, false, null, array('transaction_id' => '', 'paid_at' => 0, 'uncharged' => true))),
+		'partly refunded'                         => array(true, _coc_refund(true, false, null, array('refunded_amount' => 2000))),
+		'refunded in full'                        => array(false, _coc_refund(false, false, null, array('refunded_amount' => 5000))),
+		'a free order, or gift cards paid it all' => array(false, _coc_refund(false, false, null, array('total' => 0, 'payment_method' => '', 'transaction_id' => ''))),
+		'paid_at not known'                       => array(true, _coc_refund(false, false, null, array('paid_at' => null) + $transfer, 0, '')),
+	) as $case => $c) {
+		pg_assert_same($c[0], $c[1]['page'], $case);
+		pg_assert_same($c[0], $c[1]['action'] === 'manual', $case . ': as the cancel');
+	}
+
+	$cancel = pg_test_function_source('process_order_cancellation_locked');
+	pg_assert_contains('pg_order_cancel_settle($order, $refund_unread, $attempt_refund, $money_elsewhere)', $cancel, 'the cancel asks it');
+	pg_assert_true(strpos($cancel, 'pg_order_cancel_payment_plan(') === false, 'and keeps no plan of its own');
+	$widgets = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	pg_assert_contains("pg_order_cancel_leaves_refund(\$order_id, \$_ov_cancel_answer['unread'])", $widgets, 'the page asks it');
+	pg_assert_same(1, preg_match("/'cancel_needs_refund'\s+=> \\\$_ov_cancel_refund,/", $widgets), 'the designed form');
+	pg_assert_same(1, preg_match("/_eo_render_cancel_order_form\(\s*\(int\)\\\$order\['id'\],\s*\\\$_ov_cancel_refund\s*\)/", $widgets), 'the older form');
 }
 
 function test_customer_order_cancel_who_asks()

@@ -16,6 +16,7 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_past.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
@@ -268,6 +269,14 @@ function get_view_order_screen_body($properties)
         $output_returns = pg_return_classic_block($order_id, REQUEST_URL, $return_sent);
     }
 
+    // The proofs of the order's lines, for the same reader as its returns.
+    $output_proofs = '';
+
+    if (pg_return_classic_visible(defined('USER_ID') ? USER_ID : 0, $order_user_id, !empty($render_context['email']))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs_buyer.php');
+        $output_proofs = pg_order_proofs_classic_block(pg_order_proof_buyer_rows($order_id, !pg_shop_off()));
+    }
+
     // prepare shipped quantity variables
     $shipped_quantities_exist = FALSE;
     $output_shipped_quantity_heading_cell = '';
@@ -433,7 +442,7 @@ function get_view_order_screen_body($properties)
                         products.short_description,
                         products.full_description,
                         products.price as product_price,
-                        products.recurring,
+                        " . pg_order_line_recurring_sql('order_items') . " AS recurring,
                         products.recurring_schedule_editable_by_customer,
                         products.selection_type,
                         products.gift_card,
@@ -1480,7 +1489,7 @@ function get_view_order_screen_body($properties)
                     $protected_gift_card_code = protect_givex_gift_card_code($applied_gift_card['code']);
                 }
                 
-                $output_applied_gift_cards .= '<li>' . h($protected_gift_card_code) . ' (' . h(lang('Remaining Balance')) . ': ' . prepare_price_for_output($applied_gift_card['new_balance'], FALSE, $discounted_price = '', 'html') . ')</li>';
+                $output_applied_gift_cards .= '<li>' . h($protected_gift_card_code) . ' (' . h(lang('Remaining Balance')) . ': ' . pg_base_move_past_card_text($order_id, $applied_gift_card['new_balance']) . ')</li>';
             }
             
             $output_applied_gift_cards .=
@@ -1581,7 +1590,7 @@ function get_view_order_screen_body($properties)
 
         return
             '<div class="software_order_view">
-                '  . $output_order_state . $output_return_messages . $output . $output_returns . '
+                '  . $output_order_state . $output_return_messages . $output . $output_proofs . $output_returns . '
             </div>
             <div>' . $output_primary_button . '<a href="' . h(pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY)) . '" class="software_button_secondary back_button">' . h(lang('Back')) . '</a>' . $output_delete_button . '</div>';
 
@@ -1722,6 +1731,10 @@ function get_view_order_screen_body($properties)
         // What each address's shipping method says about its parcels' carrier.
         $shipment_methods = ($status != 'incomplete') ? pg_shipment_methods(array_column($recipients, 'id')) : array();
 
+        // The products' pictures, read once for all recipients: none whose file
+        // was deleted.
+        $line_pictures = pg_shop_order_pictures($order_id);
+
         foreach ($recipients as $key => $recipient) {
 
             $recipient['shipping'] = false;
@@ -1820,7 +1833,7 @@ function get_view_order_screen_body($properties)
                     products.inventory_quantity,
                     products.out_of_stock_message,
                     products.price / 100 AS product_price,
-                    products.recurring,
+                    " . pg_order_line_recurring_sql('order_items') . " AS recurring,
                     products.recurring_schedule_editable_by_customer,
                     products.start,
                     products.number_of_payments,
@@ -1921,6 +1934,8 @@ function get_view_order_screen_body($properties)
                 }
 
                 $item['image_url'] = '';
+
+                $item['image_name'] = $line_pictures[$item['product_id']] ?? '';
 
                 if ($item['image_name'] != '') {
                     $item['image_url'] = pg_product_picture_url($item['image_name'], PATH);
@@ -2147,9 +2162,9 @@ function get_view_order_screen_body($properties)
 
                 $gift_card['amount_info'] = prepare_price_for_output($gift_card['amount'] * 100, false, $discounted_price = '', 'html');
 
-                $gift_card['old_balance_info'] = prepare_price_for_output($gift_card['old_balance'] * 100, false, $discounted_price = '', 'html');
+                $gift_card['old_balance_info'] = pg_base_move_past_card_text($order_id, round($gift_card['old_balance'] * 100));
 
-                $gift_card['new_balance_info'] = prepare_price_for_output($gift_card['new_balance'] * 100, false, $discounted_price = '', 'html');
+                $gift_card['new_balance_info'] = pg_base_move_past_card_text($order_id, round($gift_card['new_balance'] * 100));
 
                 if ($gift_card['givex'] == 0) {
                     $gift_card['protected_code'] = protect_gift_card_code($gift_card['code']);
@@ -2511,7 +2526,7 @@ function get_view_order_screen_body($properties)
 
         return
             '<div class="software_order_view">
-                '  . $output_order_state . $output_return_messages . $content . $output_returns . '
+                '  . $output_order_state . $output_return_messages . $content . $output_proofs . $output_returns . '
             </div>';
 
     }

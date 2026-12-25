@@ -1405,7 +1405,7 @@ function pg_files_public_sql_for($folder_ids)
 /**
  * pg_files_public_sql_for() over this site's folder tree, read once per
  * request (pg_folder_access_tree()), without the folders of deleted notes
- * and conversations and without the files team chat messages
+ * and conversations and without the files chat messages
  * carry: they lie in the public top folder by default, and get_file.php opens
  * them only to the conversation's sides.
  *
@@ -1421,7 +1421,7 @@ function pg_files_public_sql()
 }
 
 /**
- * The condition, starting with " AND ", that leaves out the files a team chat
+ * The condition, starting with " AND ", that leaves out the files a chat
  * message carries; '' before the chat's attachment column exists, where the
  * query would fail.
  *
@@ -1430,12 +1430,11 @@ function pg_files_public_sql()
  */
 function pg_files_not_chat_sql($column)
 {
-    if (!pg_schema_has('chat_messages', 'attachment_file_id') || !pg_schema_has('chat_conversations', 'channel')) {
+    if (!pg_schema_has('chat_messages', 'attachment_file_id')) {
         return '';
     }
 
     return " AND (" . $column . " NOT IN (SELECT m.attachment_file_id FROM chat_messages m
-        INNER JOIN chat_conversations c ON c.id = m.conversation_id AND c.channel = 'backend'
         WHERE m.attachment_file_id > 0))";
 }
 

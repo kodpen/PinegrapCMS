@@ -461,6 +461,10 @@ function api_form_field_present($row, $options = array()) {
 	// not held to it.
 	$field['not_before']  = isset($row['not_before']) ? $row['not_before'] : null;
 
+	// false for a question taken off the page while its answers were kept: no
+	// visitor is asked it any more, earlier submissions still answer it.
+	$field['asked']       = empty($row['retired']);
+
 	return $field;
 
 }
@@ -1090,6 +1094,10 @@ function api_form_fields_present($id) {
 		FROM form_fields
 		WHERE page_id = '" . $id . "'
 		ORDER BY sort_order ASC, id ASC");
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
+
+	$field_rows = pg_form_answers_flagged($field_rows, $id);
 
 	// The values a choice had before its present one: a submission keeps the
 	// value of its day.
@@ -3617,6 +3625,34 @@ function api_form_submission_create($params) {
 
 	}
 
+	// The customer the record is made for: a contact the box "For the customer"
+	// of Add a submission would offer the owner of the key. An owner without
+	// the contacts right is answered as if the contact were not there; a key
+	// that may not read customers asks nothing about one.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/submission_customer.php');
+
+	$customer = null;
+
+	if (isset($params['contact_id'])) {
+
+		if (validate_contacts_access($app['owner'], true)) {
+
+			api_require_scope('customers:read');
+
+		}
+
+		$named = pg_submission_customer_named($app['owner'], (int)$params['contact_id'], $fields, $answers);
+
+		if ($named['error'] !== '') {
+
+			api_fail_validation($named['error'], 'contact_id');
+
+		}
+
+		$customer = $named['customer'];
+
+	}
+
 	$pretty_urls = check_if_pretty_urls_are_enabled($id);
 
 	// The forms scope is held by roles below the user role and by a user with
@@ -3667,9 +3703,10 @@ function api_form_submission_create($params) {
 
 	}
 
-	api_dry_run_stop('created', 'form_submission', array('form_id' => $id, 'values' => count($answers) + count($given), 'complete' => $complete, 'removed' => $removed));
+	api_dry_run_stop('created', 'form_submission', array('form_id' => $id, 'values' => count($answers) + count($given), 'complete' => $complete, 'removed' => $removed)
+		+ (($customer !== null) ? array('contact_id' => $customer['contact_id']) : array()));
 
-	$created = pg_submitted_form_create($liveform, $fields, $id, $complete, $author_id, $office_use_only_access, $pretty_urls, $given, !empty($params['send_notifications']));
+	$created = pg_submitted_form_create($liveform, $fields, $id, $complete, $author_id, $office_use_only_access, $pretty_urls, $given, !empty($params['send_notifications']), $customer);
 
 	$liveform->remove_form();
 
@@ -3708,9 +3745,9 @@ function api_form_submission_create($params) {
 			'form_id'        => $id,
 			'form_name'      => $form_name,
 			'reference_code' => $created['reference_code'],
-			'contact_id'     => null,
+			'contact_id'     => ($created['contact_id'] > 0) ? $created['contact_id'] : null,
 			'source'         => 'api'
-		));
+		), pg_submission_customer_announce_options($created['contact_id']));
 
 		// A key with forms:write over this form: the record's texts go to
 		// the languages that translate on save.
@@ -3865,7 +3902,8 @@ function api_form_field_schema() {
 			'create' => 'boolean',
 			'update' => 'boolean'
 		),
-		'not_before'      => 'FormFieldNotBefore?'
+		'not_before'      => 'FormFieldNotBefore?',
+		'asked'           => 'boolean'
 	);
 
 }

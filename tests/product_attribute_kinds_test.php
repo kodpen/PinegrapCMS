@@ -100,6 +100,27 @@ function test_product_attribute_kinds_use_and_mark_together()
 	pg_assert_same($after, pg_product_attribute_settings_after($after, $after)['after'], 'what was read can be sent back');
 }
 
+// A view changes the picture and nothing else: its options are words or
+// buttons, whichever of the two fields asks for another kind.
+function test_product_attribute_kinds_a_view_is_text_or_buttons()
+{
+	pg_assert_same(array('text', 'button'), pg_product_attribute_role_kinds('view'));
+
+	foreach (array('choice', 'quality') as $role) {
+		pg_assert_same(pg_product_attribute_kinds(), pg_product_attribute_role_kinds($role), $role);
+	}
+
+	foreach (pg_product_attribute_kinds() as $kind) {
+		$fits = in_array($kind, array('text', 'button'), true);
+		pg_assert_same($fits ? 'view' : 'refused: kind', product_attribute_kinds_test_after(array(), array('role' => 'view', 'kind' => $kind)), $kind . ' in one request');
+		pg_assert_same($fits ? 'view' : 'refused: kind', product_attribute_kinds_test_after(array('role' => 'view'), array('kind' => $kind)), $kind . ' for a view');
+		pg_assert_same($fits ? 'view' : 'refused: role', product_attribute_kinds_test_after(array('kind' => $kind), array('role' => 'view')), $kind . ' made a view');
+	}
+
+	pg_assert_same('choice', product_attribute_kinds_test_after(array('role' => 'view'), array('role' => 'choice', 'kind' => 'color')), 'no view any more');
+	pg_assert_same('view', product_attribute_kinds_test_after(array('role' => 'view', 'kind' => 'color'), array('meaning' => 'color')), 'a stored one stops no other change');
+}
+
 // "Gaskets" is told apart by attribute 9, "Caps" by its color.
 function product_attribute_kinds_test_read($pictures = 0, $twice = array())
 {

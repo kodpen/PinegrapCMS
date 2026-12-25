@@ -121,7 +121,8 @@ function ws_record_kinds()
                 'names'  => array('orders.billing_company'),
                 'exact'  => array('orders.order_number', 'contacts.email_address'),
                 'people' => array(array('orders.billing_first_name', 'orders.billing_last_name'), array('contacts.first_name', 'contacts.last_name')),
-                // The address, the phones and the parcels the order carries.
+                // The address, the phones, the parcels and the payment's
+                // number the order carries.
                 'by'     => 'pg_order_search_own_sql',
                 'number' => true,
                 'sort'   => 'orders.id DESC',
@@ -606,8 +607,8 @@ function ws_record_address($kind, $id, $base, $by = '')
 /**
  * Whether the site feature a kind belongs to is on (Site Settings,
  * Features). A closed feature's records keep their tags, but neither search
- * box offers them, as the menu offers none of its screens. Pure but for the
- * feature's constant.
+ * box offers them, as the menu offers none of its screens. The orders of a
+ * shop that is switched off are the exception (pg_shop_part_open()).
  *
  * @param string $kind
  * @return bool
@@ -616,7 +617,8 @@ function ws_record_module_on($kind)
 {
     $module = ws_searched_record_kind($kind)['module'] ?? '';
 
-    return ($module === '') || (defined($module) && (constant($module) == true));
+    return ($module === '') || (defined($module) && (constant($module) == true))
+        || (($kind === 'order') && pg_shop_part_open('orders'));
 }
 
 /**
@@ -1569,6 +1571,18 @@ function ws_ref_backfill_next($cursor, $last_id, $read, $batch)
 }
 
 /**
+ * Are there still notes or table rows whose tags were not written? Asked by
+ * the general job before it loads the module, and by the pass itself.
+ *
+ * @return bool
+ */
+function ws_ref_sources_backfill_due()
+{
+    return !ws_ref_backfill_cursor(pg_config_text('ws_refs_backfill'))['done']
+        && pg_schema_has('config_text') && ws_ref_sources_ready();
+}
+
+/**
  * Writes the tags of the notes and workflow table rows saved before ws_refs
  * took them (2026.11.0, 11.0.116), from the general job, for at most
  * $seconds a run: the notes first, then the rows, each batch's tags replaced
@@ -1585,7 +1599,7 @@ function ws_ref_sources_backfill_run($seconds = WS_REF_BACKFILL_SECONDS)
 {
     $cursor = ws_ref_backfill_cursor(pg_config_text('ws_refs_backfill'));
 
-    if ($cursor['done'] || !pg_schema_has('config_text') || !ws_ref_sources_ready()) {
+    if (!ws_ref_sources_backfill_due()) {
         return $cursor;
     }
 
@@ -1915,7 +1929,7 @@ function ws_erp_quotes_readable()
  * The billing columns are NULL on an order whose billing form left them out,
  * and a NULL company is no company: the person is named. Pure.
  *
- * @param array $row orders row (billing_company, billing_first_name, billing_last_name)
+ * @param array $row orders row (billing_company, billing_first_name, billing_last_name, billing_country)
  * @return string '' when nobody is named
  */
 function ws_order_ref_customer($row)
@@ -2102,7 +2116,7 @@ function ws_refs_resolve($viewer, $tokens)
 
     if (!empty($ids['order'])) {
         $rows = (defined('ECOMMERCE') && ECOMMERCE === true)
-            ? (array) db_items("SELECT id, order_number, status, total, billing_first_name, billing_last_name, billing_company"
+            ? (array) db_items("SELECT id, order_number, status, total, billing_first_name, billing_last_name, billing_company, billing_country"
                 . (pg_order_charged_ready() ? ", charged_currency" : "") . "
                 FROM orders WHERE id IN (" . $in('order') . ")")
             : array();

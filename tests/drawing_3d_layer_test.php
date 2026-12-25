@@ -229,7 +229,7 @@ function drawing_3d_layer_test_node($script)
 		. 'var later = setTimeout; global.setTimeout = function (fn, ms) { return later(fn, (ms || 0) / 200); };' . "\n"
 		. 'var M = require(' . json_encode($js . 'pg_image_editor_model.js') . '); window.PgImageEditorModel = M;' . "\n";
 
-	foreach (array('', '_layers', '_frames', '_shadow', '_drawing3d') as $part) {
+	foreach (array('', '_layers', '_frames', '_shadow', '_drawing3d', '_drawing3dhand') as $part) {
 		$head .= 'require(' . json_encode($js . 'pg_image_editor' . $part . '.js') . ');' . "\n";
 	}
 

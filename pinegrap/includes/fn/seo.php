@@ -543,7 +543,7 @@ function pg_sync_mysql_timezone()
 
     $done = true;
 
-    db_q("SET time_zone = ?", array((string) date('P')));
+    pg_site_session_zone_set();
 }
 
 /**
@@ -1684,9 +1684,11 @@ function pg_file_open_to_everyone($file_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/record_files.php');
 
     // A folder a deleted note or conversation left behind opens to nobody by
-    // its own access.
+    // its own access, and a file a chat message carries to its two sides
+    // alone.
     return pg_record_file_anonymous_access($file_id)
-        && !pg_folders_left_ids(array((int) db_value("SELECT folder FROM files WHERE id = '" . $file_id . "'")));
+        && !pg_folders_left_ids(array((int) db_value("SELECT folder FROM files WHERE id = '" . $file_id . "'")))
+        && ((int) db_value("SELECT id FROM files WHERE id = '" . $file_id . "'" . pg_files_not_chat_sql('files.id')) === $file_id);
 }
 
 /**
@@ -1731,18 +1733,20 @@ function pg_record_media_field_ids($fields)
  * chosen as the share image field comes first and is read once, by the
  * media rule. Nothing else is guessed: without either the default share
  * image applies. The og:image and the record's JSON-LD image are the first
- * picture this list gives.
+ * picture this list gives. A field for office use only is not read, chosen or
+ * not.
  *
  * @param mixed $configured_field_id custom_form_pages.share_image_field_id
- * @param array $fields              The form's fields in field order: id, type, rss_field
+ * @param array $fields              The form's fields in field order: id, type, rss_field, office_use_only
  * @return array List of array('id' => int, 'file_only' => bool)
  */
 function pg_record_share_image_sources($configured_field_id, $fields)
 {
     $configured_field_id = (int) $configured_field_id;
     $configured = 0;
+    $fields = pg_form_list_view_search_fields(is_array($fields) ? $fields : array(), false);
 
-    foreach ((is_array($fields) ? $fields : array()) as $field) {
+    foreach ($fields as $field) {
         if (($configured_field_id > 0) && ((int) ($field['id'] ?? 0) === $configured_field_id) && (($field['type'] ?? '') === 'file upload')) {
             $configured = $configured_field_id;
         }
@@ -1857,7 +1861,7 @@ function pg_record_forms_sharing_default_image()
         }
 
         $fields = db_items(
-            "SELECT id, type, rss_field FROM form_fields
+            "SELECT id, type, rss_field, office_use_only FROM form_fields
             WHERE page_id = '" . (int) $form_page_id . "'");
 
         if (pg_record_share_image_uses_default($form['share_image_field_id'], $fields)) {
@@ -1940,7 +1944,7 @@ function pg_resolve_submitted_form_og_image($custom_form_page_id, $submitted_for
     }
 
     $fields = db_items(
-        "SELECT id, type, rss_field FROM form_fields
+        "SELECT id, type, rss_field, office_use_only FROM form_fields
         WHERE page_id = '" . $custom_form_page_id . "'
         ORDER BY sort_order ASC, id ASC");
 
@@ -2251,10 +2255,14 @@ function pg_submitted_form_author_name($submitted_form_id)
     $contact_name = '';
 
     if ($choice['source'] === 'field') {
-        $field_value = (string) db_value(
-            "SELECT data FROM form_data
-            WHERE (form_id = '" . $submitted_form_id . "') AND (form_field_id = '" . $choice['field_id'] . "')
-            LIMIT 1");
+        // A field for office use only names nobody.
+        $field_values = pg_form_list_view_search_fields(db_items(
+            "SELECT form_data.data, form_fields.office_use_only
+            FROM form_data
+            INNER JOIN form_fields ON form_data.form_field_id = form_fields.id
+            WHERE (form_data.form_id = '" . $submitted_form_id . "') AND (form_data.form_field_id = '" . $choice['field_id'] . "')
+            LIMIT 1"), false);
+        $field_value = (string) ($field_values[0]['data'] ?? '');
     }
 
     if (($choice['source'] !== 'organization') && ((int) ($form['contact_id'] ?? 0) > 0)) {
@@ -2421,8 +2429,9 @@ function pg_product_merchant_jsonld_parts($shippable)
 
 /**
  * The labels of a record's category field (form_fields.rss_field 'category',
- * the first by order), as its feed items name them (pg_sw_feed_categories():
- * a reference, product or page field by its record's label). An article's
+ * the first by order that visitors may read), as its feed items name them
+ * (pg_sw_feed_categories(): a reference, product or page field by its
+ * record's label). An article's
  * articleSection. Empty when the form has no such field or the record holds
  * nothing in it.
  *
@@ -2439,11 +2448,11 @@ function pg_record_schema_sections($form_page_id, $submitted_form_id)
         return array();
     }
 
-    $field_id = (int) db_value(
-        "SELECT id FROM form_fields
+    $fields = pg_form_list_view_rss_fields((array) db_items(
+        "SELECT id, rss_field, office_use_only FROM form_fields
         WHERE page_id = '" . $form_page_id . "' AND rss_field = 'category'
-        ORDER BY sort_order ASC
-        LIMIT 1");
+        ORDER BY sort_order ASC"), 'category');
+    $field_id = (int) ($fields[0]['id'] ?? 0);
 
     if ($field_id <= 0) {
         return array();
@@ -2636,14 +2645,15 @@ function pg_organization_jsonld_id($home_url)
  * its logo (pg_resolve_config_image(): url, width, height). The @id
  * (pg_organization_jsonld_id()) is what the WebSite block names as its
  * publisher. The logo is an ImageObject; width and height only when the file
- * row knows them.
+ * row knows them. The phone number is written as the site types it.
  *
  * @param string     $name
  * @param string     $home_url
  * @param array|null $logo
+ * @param string     $phone  '' leaves telephone out
  * @return array
  */
-function pg_organization_jsonld($name, $home_url, $logo = null)
+function pg_organization_jsonld($name, $home_url, $logo = null, $phone = '')
 {
     $data = array(
         '@context' => 'https://schema.org',
@@ -2662,6 +2672,10 @@ function pg_organization_jsonld($name, $home_url, $logo = null)
         }
 
         $data['logo'] = $image;
+    }
+
+    if ((string) $phone !== '') {
+        $data['telephone'] = (string) $phone;
     }
 
     return $data;
@@ -2708,7 +2722,9 @@ function pg_build_organization_jsonld()
     $site = pg_home_jsonld_identity();
     $logo = defined('ORGANIZATION_LOGO') ? pg_resolve_config_image(ORGANIZATION_LOGO) : null;
 
-    return pg_organization_jsonld($site['name'], $site['url'], $logo);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+    return pg_organization_jsonld($site['name'], $site['url'], $logo, pg_organization_phone());
 }
 
 /**
@@ -7499,15 +7515,17 @@ function pg_sw_record_named_on_page($page_id, $form_page_id)
  * page), a record on a Form Item View widget (?r=, or /<page>/<name> when
  * the page answers for its name, pg_sw_record_named_on_page()). Beside a
  * catalog widget the address is the group's or product's it names, else the
- * record's. The item is
+ * record's. Last, one date of an event on a Calendar Event widget (?id=, with
+ * &recurrence_number= for a later date of a repeating one). The item is
  * resolved the way the widgets resolve it. null when the page shows no item of its own:
  * the bare page, an address that names nothing, the widget's own root group,
- * a record the visitor may not see.
+ * a record the visitor may not see, a date that does not take place.
  *
  * @param int    $page_id
  * @param string $page_name
  * @param bool   $home      the page is the site's home page
- * @return array|null type (product | product_group | record), id (a
+ * @return array|null type (product | product_group | record |
+ *                    calendar_event), id (a
  *                    product's only), path (from
  *                    PATH, encoded), query ('' or '?…', encoded), title,
  *                    description (plain text, '' when the item has none),
@@ -7529,7 +7547,7 @@ function pg_sw_page_item($page_id, $page_name, $home = false)
     // one record after another on the same page in one process.
     $cache_key = $page_id;
 
-    foreach (array('page', 'r', 'cat', 'pid') as $cache_name) {
+    foreach (array('page', 'r', 'cat', 'pid', 'id', 'recurrence_number') as $cache_name) {
         $cache_key .= '|' . ((isset($_GET[$cache_name]) && is_scalar($_GET[$cache_name])) ? (string) $_GET[$cache_name] : '');
     }
 
@@ -7692,6 +7710,35 @@ function pg_sw_page_item($page_id, $page_name, $home = false)
                 'query'       => ($address !== '') ? '' : '?r=' . rawurlencode((string) $context['form']['reference_code']),
                 'title'       => '',
                 'description' => '',
+                'image_name'  => '',
+            );
+        }
+    }
+
+    $event_id = (isset($_GET['id']) && is_scalar($_GET['id'])) ? (int) $_GET['id'] : 0;
+
+    if (($event_id > 0) && _pg_find_system_widget_on_page($page_id, 'calendar_event_view')
+        && pg_sw_calendar_event_page_allows($page_id, $event_id)
+    ) {
+        $number = (isset($_GET['recurrence_number']) && is_scalar($_GET['recurrence_number'])) ? max(0, (int) $_GET['recurrence_number']) : 0;
+        $event = get_calendar_event($event_id, $number);
+
+        if (is_array($event) && ((int) $event['published'] === 1) && pg_calendar_event_occurrence_takes_place($event, $number)) {
+            // An event that takes place once has one address, whatever
+            // number the address carries.
+            $later = ($number > 0) && ((int) $event['recurrence'] === 1);
+            $description = pg_sw_item_text($event['short_description'], 160);
+
+            if ($description === '') {
+                $description = pg_sw_item_text($event['full_description'], 160);
+            }
+
+            return $cache[$cache_key] = array(
+                'type'        => 'calendar_event',
+                'path'        => $home ? PATH : $base,
+                'query'       => '?id=' . $event_id . ($later ? '&recurrence_number=' . $number : ''),
+                'title'       => trim((string) $event['name']),
+                'description' => $description,
                 'image_name'  => '',
             );
         }

@@ -757,7 +757,8 @@ function pg_accounting_sync_tax_rates_merge(array $ids, array $rates)
  * amounts (erp_line_tax_rate()) for a line written before it was kept.
  * Needs includes/erp/bootstrap.php. Pure.
  *
- * @param array[] $items tax_rate, price, quantity, tax_total, product_tax_rate
+ * @param array[] $items tax_rate, price, quantity, tax_total, product_tax_rate,
+ *                       prices_include_tax (the order's)
  * @return array percents, one per line
  */
 function pg_accounting_sync_order_line_rates(array $items)
@@ -769,7 +770,8 @@ function pg_accounting_sync_order_line_rates(array $items)
 
         $rates[] = (($stored !== null) && ($stored !== ''))
             ? (float) $stored
-            : erp_line_tax_rate(((int) ($item['price'] ?? 0)) * max(1, (int) ($item['quantity'] ?? 1)),
+            : erp_line_tax_rate(pg_line_amount_without_tax($item['prices_include_tax'] ?? 0,
+                ((int) ($item['price'] ?? 0)) * max(1, (int) ($item['quantity'] ?? 1)), (int) ($item['tax_total'] ?? 0)),
                 (int) ($item['tax_total'] ?? 0), $item['product_tax_rate'] ?? null);
     }
 
@@ -823,7 +825,7 @@ function pg_accounting_sync_waiting_tax_rates(array $target)
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 
         $items = db_items("SELECT order_items.tax_rate, order_items.price, order_items.quantity, order_items.tax_total,
-                products.tax_rate AS product_tax_rate
+                products.tax_rate AS product_tax_rate" . pg_line_include_tax_select_sql() . "
             FROM order_items
             LEFT JOIN products ON order_items.product_id = products.id
             WHERE order_items.order_id IN (" . implode(',', $orders) . ") AND order_items.saved_for_later = 0");

@@ -870,7 +870,7 @@ function pg_order_list_parcels_sql($order_ids, $status_ready)
     return "SELECT
             ship_to_id,
             number,
-            " . ($status_ready ? 'status, source, delivered_at' : "'' AS status, '' AS source, 0 AS delivered_at") . "
+            " . ($status_ready ? 'status, status_at, source, shipped_at, delivered_at' : "'' AS status, 0 AS status_at, '' AS source, 0 AS shipped_at, 0 AS delivered_at") . "
         FROM shipping_tracking_numbers
         WHERE order_id IN (" . implode(', ', $ids) . ")
         ORDER BY ship_to_id ASC, id ASC";
@@ -919,10 +919,20 @@ function pg_order_list_addresses(array $lines, array $parcels)
         );
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_returned.php');
+    $of_address = array();
+
+    foreach ($parcels as $parcel) {
+        if (trim((string) ($parcel['number'] ?? '')) !== '') {
+            $of_address[(int) ($parcel['ship_to_id'] ?? 0)][] = $parcel;
+        }
+    }
+
     foreach ($parcels as $parcel) {
         $ship_to_id = (int) ($parcel['ship_to_id'] ?? 0);
 
-        if (!isset($owner[$ship_to_id]) || (trim((string) ($parcel['number'] ?? '')) === '')) {
+        if (!isset($owner[$ship_to_id]) || (trim((string) ($parcel['number'] ?? '')) === '')
+            || pg_shipment_made_good($parcel, $of_address[$ship_to_id])) {
             continue;
         }
 
@@ -985,24 +995,66 @@ function pg_order_addresses_units(array $addresses, array $units)
  */
 function pg_order_line_refunded_sql($line = 'l')
 {
-    // ",31=2,32=1": every pair starts with a comma.
-    $list = "REPLACE(SUBSTR(r.notes, INSTR(r.notes, 'lines:') + 5), ':', ',')";
+    // ",31=2,32=1,": every pair stands between commas, and only its digits are
+    // cast: an UPDATE under a strict sql_mode refuses "2,32=1" as a number.
+    $list = "CONCAT(REPLACE(REPLACE(REPLACE(SUBSTR(r.notes, INSTR(r.notes, 'lines:') + 5), ':', ','), ' ', ','), '.', ','), ',')";
     $mark = "CONCAT(',', " . $line . ".id, '=')";
+    $rest = "SUBSTR(" . $list . ", INSTR(" . $list . ", " . $mark . ") + LENGTH(" . $mark . "))";
 
     return "(SELECT COALESCE(SUM(CASE WHEN INSTR(" . $list . ", " . $mark . ") > 0"
-        . " THEN CAST(SUBSTR(" . $list . ", INSTR(" . $list . ", " . $mark . ") + LENGTH(" . $mark . ")) AS UNSIGNED) ELSE 0 END), 0)"
+        . " THEN CAST(SUBSTR(" . $rest . ", 1, INSTR(" . $rest . ", ',') - 1) AS UNSIGNED) ELSE 0 END), 0)"
         . " FROM order_refunds AS r WHERE r.order_id = " . $line . ".order_id AND r.refund_type = 'refund' AND r.notes LIKE '%lines:%')";
 }
 
 /**
- * The units of the line l that refunded returns brought back.
+ * The units of the line l that refunded returns brought back: a return counts
+ * once its money went back (refunded_at > 0, which a refund the payment
+ * service refused clears, and a return closed after its refund keeps).
  *
- * @param string $line the order_items row's alias in the query
+ * @param string $line  the order_items row's alias in the query
+ * @param string $which '' for all, 'paid' for the returns refunded with money,
+ *                      'recorded' for those recorded as refunded with 0
  * @return string
  */
-function pg_order_line_returned_sql($line = 'l')
+function pg_order_line_returned_sql($line = 'l', $which = '')
 {
-    return "(SELECT COALESCE(SUM(ri.quantity), 0) FROM order_return_items AS ri INNER JOIN order_returns AS rt ON rt.id = ri.return_id WHERE ri.order_item_id = " . $line . ".id AND rt.refunded_at > 0)";
+    $amount = array('paid' => ' AND rt.refund_amount > 0', 'recorded' => ' AND rt.refund_amount = 0');
+
+    return "(SELECT COALESCE(SUM(ri.quantity), 0) FROM order_return_items AS ri INNER JOIN order_returns AS rt ON rt.id = ri.return_id WHERE ri.order_item_id = " . $line . ".id AND rt.refunded_at > 0" . ($amount[$which] ?? '') . ")";
+}
+
+/**
+ * The units of the line l its refunds gave back, by returns and by lines on
+ * the order screen, a unit both name once: pg_credit_points_units_taken() in
+ * SQL, without its cap at the line's quantity.
+ *
+ * @param string    $line         the order_items row's alias in the query
+ * @param bool|null $returns      the returns tables exist; null asks
+ * @param bool|null $notes        order_refunds.notes exists; null asks
+ * @param bool|null $amount_known order_returns.refund_amount exists; null
+ *                                asks. Without it every return counts as paid.
+ * @return string '' when nothing records a refund of a line
+ */
+function pg_order_line_given_back_sql($line = 'l', $returns = null, $notes = null, $amount_known = null)
+{
+    $returns = ($returns === null) ? pg_returns_ready() : (bool) $returns;
+    $notes = ($notes === null) ? pg_schema_has('order_refunds', 'notes') : (bool) $notes;
+
+    if (!$returns) {
+        return $notes ? pg_order_line_refunded_sql($line) : '';
+    }
+
+    if (!$notes) {
+        return pg_order_line_returned_sql($line);
+    }
+
+    $amount_known = ($amount_known === null) ? pg_schema_has('order_returns', 'refund_amount') : (bool) $amount_known;
+
+    if (!$amount_known) {
+        return "(" . pg_order_line_returned_sql($line) . " + " . pg_order_line_refunded_sql($line) . ")";
+    }
+
+    return "(" . pg_order_line_returned_sql($line, 'paid') . " + GREATEST(" . pg_order_line_refunded_sql($line) . ", " . pg_order_line_returned_sql($line, 'recorded') . "))";
 }
 
 /**
@@ -1252,6 +1304,7 @@ function pg_order_list_quick_filters()
         'to_ship' => lang('To ship'),
         'shipped' => lang('Shipped'),
         'delivered' => lang('Delivered'),
+        'proof' => lang('Waiting for proof approval'),
     );
 }
 
@@ -1380,9 +1433,15 @@ function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $sh
         // pg_units_to_send() in SQL: a line with no quantity typed has sent
         // none of its own; beside a parcel it went with it. The refunds are
         // read only for a line that is not sent in full. A unit refunded by
-        // lines that also came back as a return had been sent.
+        // lines that also came back as a return had been sent, as far as so
+        // many were; of a line given back whole either way nothing is left.
+        $back = $returns_known ? pg_order_line_returned_sql($line) : '0';
+        $refunded = pg_order_line_refunded_sql($line);
+
         return $line . ".quantity > " . $line . ".shipped_quantity" . ($notes_known
-            ? " AND " . $line . ".quantity" . ($returns_known ? " + " . pg_order_line_returned_sql($line) : '') . " > " . $line . ".shipped_quantity + " . pg_order_line_refunded_sql($line)
+            ? " AND " . $line . ".quantity > " . $refunded
+                . ($returns_known ? " AND " . $line . ".quantity > " . $back : '')
+                . " AND " . $line . ".quantity + " . $back . " > " . $line . ".shipped_quantity + " . $refunded
             : '');
     };
     $gone = pg_shipment_left_shop_sql('p', (bool) $status_ready);
@@ -1394,6 +1453,11 @@ function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $sh
     $unshipped = "EXISTS (SELECT 1 " . $address . " AND " . $waits . ")";
 
     switch ((string) $quick) {
+        case 'proof':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+
+            return pg_order_proof_waits_sql();
+
         case 'awaiting_payment':
             return $awaiting_sql(pg_order_payment_waits_sql(false, false));
 
@@ -1452,9 +1516,13 @@ function pg_order_list_quick_state_sql($status_ready, $left, $gone, $end = 'deli
     $parcel = "FROM shipping_tracking_numbers AS p WHERE p.order_id = a.order_id AND p.ship_to_id = a.ship_to_id AND ";
     $numbered = "TRIM(p.number) <> ''";
     $went = "EXISTS (SELECT 1 " . $parcel . $gone . ")";
-    // Without the parcels' status no address is known to be at its end.
+    // Without the parcels' status no address is known to be at its end. A
+    // parcel that came back keeps no address from being delivered once the
+    // one sent after it arrived.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_returned.php');
+    $made_good = ($end === 'delivered') ? " WHEN " . pg_shipment_made_good_sql('p') . " THEN 0" : '';
     $ended = $status_ready
-        ? "((SELECT MAX(CASE WHEN p.status = '" . $end . "' THEN 1 ELSE 2 END) " . $parcel . $numbered . ") = 1)"
+        ? "((SELECT MAX(CASE WHEN p.status = '" . $end . "' THEN 1" . $made_good . " ELSE 2 END) " . $parcel . $numbered . ") = 1)"
         : '(1 = 0)';
     // A quantity typed on the line, of which units are left, keeps its
     // address from being delivered; a returned address is one all the same.
@@ -1491,7 +1559,7 @@ function pg_order_line_shipped_units_sql($status_ready = null)
 /**
  * What pg_units_to_send() says is still to send of an order placed lately,
  * in SQL over the order_items row l of the query: the ordered units less
- * those sent and those refunded before they were sent. The dashboard sums
+ * those sent and those given back before they were sent. The dashboard sums
  * thousands of lines with it in one query.
  *
  * @param bool|null $status_ready  the parcel columns exist; null asks the schema
@@ -1512,6 +1580,8 @@ function pg_order_line_units_to_send_sql($status_ready = null, $refunds_known = 
     $returned = $returns_known ? pg_order_line_returned_sql() : '0';
 
     return "(CASE WHEN l.quantity <= " . $sent . " THEN 0"
+        . " WHEN l.quantity <= " . $refunded . " OR l.quantity <= " . $returned . " THEN 0"
+        . " WHEN " . $returned . " > " . $sent . " THEN l.quantity - (CASE WHEN " . $refunded . " > " . $returned . " THEN " . $refunded . " ELSE " . $returned . " END)"
         . " WHEN " . $refunded . " <= " . $returned . " THEN l.quantity - " . $sent
         . " WHEN l.quantity + " . $returned . " <= " . $sent . " + " . $refunded . " THEN 0"
         . " ELSE l.quantity + " . $returned . " - " . $sent . " - " . $refunded . " END)";
@@ -1555,11 +1625,13 @@ function pg_order_list_quick_counts_sql($base_sql, $today, $paid_known, $status_
 
     return "SELECT COUNT(*) AS n_all,
         SUM(quick.awaiting) AS n_awaiting_payment,
+        SUM(quick.proof) AS n_proof,
         SUM(CASE WHEN quick.state = 3 AND EXISTS (SELECT 1 FROM orders WHERE orders.id = quick.id AND " . $filter('to_ship') . ") THEN 1 ELSE 0 END) AS n_to_ship,
         SUM(CASE WHEN quick.state = 2 THEN 1 ELSE 0 END) AS n_shipped,
         SUM(CASE WHEN quick.state = 1 THEN 1 ELSE 0 END) AS n_delivered
         FROM (SELECT orders.id,
             MAX(CASE WHEN " . $filter('awaiting_payment') . " THEN 1 ELSE 0 END) AS awaiting,
+            MAX(CASE WHEN " . $filter('proof') . " THEN 1 ELSE 0 END) AS proof,
             " . $filter('state') . " AS state
             FROM orders
             WHERE orders.id IN (SELECT quick_base.id FROM (" . $base_sql . ") AS quick_base)
@@ -1700,7 +1772,8 @@ function pg_order_list_tab_query($list_tab)
 }
 
 /**
- * The quick filters as a segmented control of links, each with its count.
+ * The quick filters as a segmented control of links, each with its count;
+ * the one of the proofs while an order waits for one, or while it is on.
  *
  * @param string $current a code of pg_order_list_quick_filters()
  * @param array  $counts  the row of pg_order_list_quick_counts_sql(); a
@@ -1715,6 +1788,12 @@ function pg_order_list_quick_html($current, array $counts, $list_tab = '')
 
     foreach (pg_order_list_quick_filters() as $code => $label) {
         $key = 'n_' . (($code === '') ? 'all' : $code);
+
+        // A shop that sends no proofs is not offered their filter.
+        if (($code === 'proof') && ($code !== $current) && ((int) ($counts[$key] ?? 0) === 0)) {
+            continue;
+        }
+
         $count = isset($counts[$key]) ? ' <span class="pg-seg-count pg-tabular">' . pg_format_number((int) $counts[$key], 0) . '</span>' : '';
         $items .= '<a class="pg-seg-item' . (($code === $current) ? ' is-active" aria-current="true"' : '"')
             . ' href="view_orders.php?quick=' . h($code) . pg_order_list_tab_query($list_tab) . '">' . h($label) . $count . '</a>';

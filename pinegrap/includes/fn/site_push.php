@@ -559,7 +559,7 @@ function pg_site_push_door_refusal($method, array $server, $enabled, $throttled)
  */
 function pg_site_push_user_id()
 {
-    if (defined('USER_LOGGED_IN') && USER_LOGGED_IN && empty($_SESSION['software']['ghost'])) {
+    if (defined('USER_LOGGED_IN') && USER_LOGGED_IN && !pg_consent_staff_session($_SESSION['software'] ?? null)) {
         return (int) USER_ID;
     }
 

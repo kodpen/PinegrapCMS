@@ -1,6 +1,6 @@
 ---
 name: order-search-own-address
-description: Ctrl+K and the Workspace's search find an order by the e-mail address, phone number and parcel number it carries itself: which columns, when each is asked, what it costs on 200,000 orders
+description: Ctrl+K and the Workspace's search find an order by the e-mail address, phone, parcel and payment number it carries itself: which columns, when each is asked, what it costs on 200,000 orders
 module: order_search
 ---
 
@@ -8,6 +8,8 @@ module: order_search
 - By its own billing e-mail address, not only the one its contact has today; by its billing and shipping phone numbers in any spelling; by a parcel's tracking number, typed with spaces or hyphens or without (#19174). Before, an order without a contact was found by no address at all.
 - `pg_order_search_own_sql()` (`includes/fn/order_search.php`) is the `by` of the order entry in `ws_record_kinds()`, so both boxes, the # list, the pickers, `GET /workspace/search` and Pinegrap AI's record search follow. `GET /orders` has filters of its own (`email` is the billing address, whole).
 - The row looks as before: no kind says in the search by what it was found.
+
+- By the payment service's number of its payment (`orders.transaction_id`), which the bell's alert and a bank's notice name it by: one word of eight characters or more with a digit.
 
 ## Who finds them?
 - Who found orders before: the e-commerce right and `ws_record_search_scope()` (no incomplete order). View Order shows that reader the address, the phones and the parcels already.

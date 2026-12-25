@@ -1607,6 +1607,13 @@ function pg_order_nothing_owed(array $values, $gift_card_short)
 function pg_order_complete_lines($order_id, array $lines, array $order)
 {
     $order_id = (int) $order_id;
+
+    // The lines keep the mark their products have now: whether they wait for
+    // a proof is the sale's, whatever the product's switch says later.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+    pg_order_proof_mark_lines($order_id);
+    pg_order_proof_notify_staff($order_id);
+
     $user_id = $order['user_id'];
     $contact_id = $order['contact_id'];
     $member_contact_id = pg_order_rights_contact_id($user_id, $contact_id);

@@ -765,12 +765,29 @@ function pg_print_order_answer_row(array $rows, $label, $name, $value_html)
 }
 
 /**
+ * The day a parcel arrived, as the panel writes a date; '' for a parcel that
+ * is not marked delivered or whose day is not known.
+ *
+ * @param array $row a row of pg_shipment_rows()
+ * @return string plain text
+ */
+function pg_shipment_delivered_day(array $row)
+{
+    $at = (($row['status'] ?? '') === 'delivered') ? (int) ($row['delivered_at'] ?? 0) : 0;
+
+    return ($at > 0) ? (string) get_absolute_time(array('timestamp' => $at, 'type' => 'date', 'format' => 'plain_text')) : '';
+}
+
+/**
  * A recipient's tracking numbers as the printed order lists them: every
  * number, one a line, its carrier in brackets when known. Paper takes no
  * link, so unlike the order screen a number is printed whether or not its
- * carrier has a tracking page. Escaped.
+ * carrier has a tracking page. A parcel that arrived says on which day: the
+ * paper is what a shop shows a bank or a carrier. Escaped.
  *
- * @param array $parcels rows of pg_shipment_view(): number, carrier_name
+ * @param array $parcels rows of pg_shipment_view(): number, carrier_name, and
+ *                       delivered_on, the day it arrived as text, '' or left
+ *                       out for one that has not (pg_shipment_delivered_day())
  * @return string
  */
 function pg_print_order_tracking_text(array $parcels)
@@ -785,7 +802,9 @@ function pg_print_order_tracking_text(array $parcels)
         }
 
         $carrier = isset($parcel['carrier_name']) ? trim((string) $parcel['carrier_name']) : '';
-        $lines[] = h($number) . (($carrier !== '') ? ' (' . h($carrier) . ')' : '');
+        $arrived = isset($parcel['delivered_on']) ? trim((string) $parcel['delivered_on']) : '';
+        $lines[] = h($number) . (($carrier !== '') ? ' (' . h($carrier) . ')' : '')
+            . (($arrived !== '') ? ', ' . h(lang(array('string' => 'delivered on {var:1}', 'vars' => array($arrived)))) : '');
     }
 
     return implode('<br />', $lines);
@@ -1320,8 +1339,9 @@ function pg_order_view_states(array $order, array $addresses, $today)
         $payment = array(pg_order_gift_card_short_label($order), 'amber');
     } elseif (($part !== null) && ($part['state'] !== 'marked') && empty($order['erp_on_account'])) {
         // A part of the transfer came. A cancelled order says none of it here:
-        // the Payment card names what was received.
-        $payment = pg_order_view_part_paid_pill($part['received'], $part['received'] + $part['left'], $status === 'cancelled');
+        // the Payment card names what was received. One whose return gave
+        // money back owes nothing more, and is still not paid in full.
+        $payment = pg_order_view_part_paid_pill($part['received'], $part['received'] + max(1, $part['left']), $status === 'cancelled');
         $payment = is_array($payment) ? array(lang($payment[0]), $payment[1]) : null;
     } elseif (($status !== 'incomplete') && (($total > 0) || (pg_order_refund_cards_gave($order) > 0))) {
         // Total 0 with cards that gave: they paid the whole order.
@@ -1723,6 +1743,21 @@ function pg_order_view_period_add(array $periods, $period, $amount, $tax)
 }
 
 /**
+ * Whether a line of a placed order was sold as a recurring one, as an SQL
+ * expression: the checkout writes the payment period on such a line. The
+ * product says what is sold today: asked instead, a line sold at the till or
+ * before its product became a subscription, paid in full with the order, was
+ * listed under the recurring charges. Pure.
+ *
+ * @param string $line the order_items table or its alias
+ * @return string 1 or 0
+ */
+function pg_order_line_recurring_sql($line)
+{
+    return "(" . $line . ".recurring_payment_period != '')";
+}
+
+/**
  * Whether a line's payment schedule (frequency, number of payments, start
  * date) is printed on the order preview, the receipts and My Account's order
  * page: the one the buyer set, and one the product fixes that ends after a
@@ -1817,6 +1852,8 @@ function pg_order_view_shipping_shown($shipping_on, array $order)
  *                  (pg_order_cancel_parts_lines()), lang() arguments
  *   'credit_offer' what the cancelled order still owes, printed, when its
  *                  refund dialog can give it as store credit; '' otherwise
+ *   'labels'       bought labels whose parcel has not left, each text (the
+ *                  number) and href (its address's labels on the screen)
  *   'mails'        the customer is e-mailed (the setting, the order's kind,
  *                  an address and the site's sender)
  *   'gift_cards'   gift cards the order issued that are still usable
@@ -1826,7 +1863,8 @@ function pg_order_view_shipping_shown($shipping_on, array $order)
  *   'invoice'      the number of the order's ERP invoice the box may name,
  *                  '' when none
  * @return array list of ['key' => string, 'tone' => 'secondary'|'warning'|'info',
- *               'icon' => string, 'text' => lang() argument]
+ *               'icon' => string, 'text' => lang() argument], and on the
+ *               labels' line 'links' => the 'labels' given
  */
 function pg_order_cancel_effects(array $facts)
 {
@@ -1872,6 +1910,14 @@ function pg_order_cancel_effects(array $facts)
         $add('credit_offer', 'info', 'bi-person-check', array('string' => 'Afterwards "Mark refund as processed" can give everything the order still owes, {var:1}, as store credit instead.', 'vars' => array($credit_offer)));
     }
 
+    $labels = array_values((array) ($facts['labels'] ?? array()));
+    if ($labels) {
+        $add('label', 'warning', 'bi-upc-scan', array('string' => (count($labels) === 1)
+            ? 'A shipping label was bought for this order. Cancel it with the carrier.'
+            : 'Shipping labels were bought for this order. Cancel them with the carrier.'));
+        $effects[count($effects) - 1]['links'] = $labels;
+    }
+
     $add('mail', 'secondary', 'bi-envelope', array('string' => !empty($facts['mails']) ? 'The customer gets an e-mail.' : 'No e-mail is sent.'));
 
     $gift_cards = (int) ($facts['gift_cards'] ?? 0);
@@ -1897,13 +1943,13 @@ function pg_order_cancel_effects(array $facts)
 
 /**
  * The cancel box's "Put the stock back" switch: drawn only when the cancel
- * would put units back (pg_order_stock_put_back_units()); on unless the
- * order has a tracking number, the default a cancel with no box takes
+ * would put units back (pg_order_stock_put_back_units()); on unless a
+ * parcel of the order left, the default a cancel with no box takes
  * (pg_order_cancel_puts_stock_back()). A counter sale has none, so it is
  * on, and its line says the goods come back at the counter. Pure.
  *
  * @param int  $units   the units the put-back would give
- * @param bool $shipped the order has a tracking number (_order_has_shipped())
+ * @param bool $shipped a parcel of the order left (_order_has_shipped())
  * @param bool $local   a counter sale (orders.type = 'local')
  * @return array|null null for no switch, else 'on' bool, 'units' int,
  *                    'line' and 'counter' (null or) lang() arguments

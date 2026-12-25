@@ -259,34 +259,22 @@ function erp_import_guess_field($header)
 /**
  * The bytes of a file as UTF-8 with Unix line endings.
  *
- * A byte order mark is dropped. Bytes that are not valid UTF-8 are read in the
- * code page of the site's own language (pg_text_file_encoding()). CR-only and
- * CR-LF endings both become LF so fgetcsv() sees one convention.
+ * Read by pg_csv_bytes_utf8(): a byte order mark, the person's pick, UTF-8,
+ * the guess. CR-only and CR-LF endings both become LF so fgetcsv() sees one
+ * convention.
  *
- * @param string $bytes
- * @param string $encoding  Filled with the encoding the bytes were read as
- * @return string
+ * @param string     $bytes
+ * @param string     $encoding Filled with the encoding the bytes were read as
+ * @param string     $picked   The character set picked on the form, '' for none
+ * @param array|null $read     Set to what was read (pg_csv_read_state())
+ * @return string|null  null when the pick is refused, with the reason in $read
  */
-function erp_import_to_utf8($bytes, &$encoding = '')
+function erp_import_to_utf8($bytes, &$encoding = '', $picked = '', &$read = null)
 {
-    $bytes = (string) $bytes;
-    $encoding = 'UTF-8';
+    $text = pg_csv_bytes_utf8($bytes, $picked, $read);
+    $encoding = ($read['source'] === 'mark') ? strtoupper($read['encoding']) : pg_text_encoding_label($read['encoding']);
 
-    if (substr($bytes, 0, 3) === "\xEF\xBB\xBF") {
-        $bytes = substr($bytes, 3);
-    } elseif ((substr($bytes, 0, 2) === "\xFF\xFE") || (substr($bytes, 0, 2) === "\xFE\xFF")) {
-        // Excel's "Unicode Text" is UTF-16 with its mark. Its NUL bytes pass
-        // as UTF-8, so without this every heading came through unmapped.
-        $encoding = (substr($bytes, 0, 2) === "\xFF\xFE") ? 'UTF-16LE' : 'UTF-16BE';
-        $bytes = mb_convert_encoding(substr($bytes, 2), 'UTF-8', $encoding);
-    }
-
-    if (($encoding === 'UTF-8') && !mb_check_encoding($bytes, 'UTF-8')) {
-        $encoding = pg_text_file_encoding($bytes);
-        $bytes = pg_text_file_utf8($bytes, $encoding);
-    }
-
-    return str_replace(array("\r\n", "\r"), "\n", $bytes);
+    return ($text === null) ? null : str_replace(array("\r\n", "\r"), "\n", $text);
 }
 
 /**

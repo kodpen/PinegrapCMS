@@ -46,6 +46,8 @@ $query =
         commissions.reference_code,
         commissions.status,
         commissions.amount,
+        commissions.created_timestamp,
+        commissions.last_modified_timestamp,
         commissions.order_id,
         contacts.affiliate_name,
         orders.order_number,
@@ -107,6 +109,7 @@ if (!$_POST) {
     <form action="edit_commission.php" method="post">
         ' . get_token_field() . '
         ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'id', 'value'=>$id)) . '
+        <input type="hidden" name="status_was" value="' . h((string) $commission['status']) . '" autocomplete="off">
         ' . pg_commission_edit_layout('
                             <div class="card mb-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">
@@ -149,8 +152,15 @@ if (!$_POST) {
     // it clears the mark the order's cancellation left and announces the
     // move.
     $save_error = '';
+    $step = pg_commission_opened_step($status, $_POST['status_was'] ?? null, (string) $commission['status']);
 
-    if (pg_commission_status_save($id, $status, $user['id'], $save_error) === false) {
+    if ($step === 'moved') {
+        $liveform->mark_error('status', lang('This record changed meanwhile; reload it and try again.'));
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_commission.php?id=' . $id);
+        exit();
+    }
+
+    if (($step === 'save') && (pg_commission_status_save($id, $status, $user['id'], $save_error) === false)) {
         // Other saves kept moving the status while this one ran: not a
         // server fault, the operator reloads and chooses again.
         if ($save_error === 'changed') {

@@ -171,12 +171,14 @@ function pg_shipping_import_number_key($number)
  * @param  string $path  the uploaded file
  * @param  int    $limit the most rows read
  * @param  string $error set to why there is no answer (pg_csv_open())
+ * @param  string $encoding the character set a person picked, '' for none
+ * @param  array  $set   set to what the file was read as (pg_csv_read_state())
  * @return array|null as pg_shipping_import_read(); null when the file cannot
  *                    be opened, or its copy does not fit the temporary folder
  */
-function pg_shipping_import_read_file($path, $limit, &$error = '')
+function pg_shipping_import_read_file($path, $limit, &$error = '', $encoding = '', &$set = null)
 {
-    $handle = pg_csv_open($path, $error);
+    $handle = pg_csv_open($path, $error, $encoding, $set);
 
     if (!$handle) {
         return null;
@@ -865,14 +867,15 @@ function pg_shipping_import_orders($rows)
  * @param  string $path      the uploaded file
  * @param  bool   $notify    whether customers get the shipping e-mail
  * @param  int    $max_rows
+ * @param  string $encoding  the character set a person picked, '' for none
  * @return string
  */
-function pg_shipping_import_run($path, $notify, $max_rows)
+function pg_shipping_import_run($path, $notify, $max_rows, $encoding = '')
 {
-    $read = pg_shipping_import_read_file($path, $max_rows, $open_error);
+    $read = pg_shipping_import_read_file($path, $max_rows, $open_error, $encoding, $set);
 
     if ($read === null) {
-        return '<div class="alert theme-danger">' . h(pg_csv_open_message($open_error)) . '</div>';
+        return '<div class="alert theme-danger">' . h(pg_csv_open_message($open_error, $set)) . '</div>';
     }
 
     // line => array(class, message[, 'sent']); rows are listed in the file's order.
@@ -965,6 +968,11 @@ function pg_shipping_import_run($path, $notify, $max_rows)
                 'vars'   => array(pg_format_number($counts['sent'], 0)),
             ))) : '') . '
         </div>';
+
+    if (pg_csv_read_text($set) !== '') {
+        $output .= '
+        <p class="small mb-2"><i class="bi bi-fonts me-1" aria-hidden="true"></i>' . h(pg_csv_read_text($set)) . '</p>';
+    }
 
     if ($read['more']) {
         $output .= '
@@ -1159,6 +1167,10 @@ function pg_shipping_import_order_write($order, $recipient, $rows, $notify, $lab
             'id'         => (int) $order['id'],
             'recipients' => array($request),
         )));
+
+        if (is_array($outcome) && (($outcome['code'] ?? '') === 'proof_waits')) {
+            return array_fill_keys(array_column($rows, 'line'), array('danger', (string) $outcome['message']));
+        }
 
         if (!is_array($outcome) || (($outcome['status'] ?? '') !== 'success')) {
             return null;

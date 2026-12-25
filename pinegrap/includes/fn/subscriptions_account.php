@@ -425,6 +425,8 @@ function pg_subscription_customer_event_label($kind)
         case 'renewal_pending':
         case 'renewal_unclear':
             return lang('Payment in progress');
+        case 'renewal_shop_off':
+            return lang('Not charged: the shop was closed');
         case 'address_changed':
             return lang('Delivery address changed');
         case 'address_cleared':
@@ -579,7 +581,7 @@ function pg_subscription_customer_actions_html($row, $action_url, $send_to, $tok
                 . '<p class="small mb-2">' . h((((string) $row['status'] !== 'past_due')
                     && (((string) $row['status'] !== 'paused') || (pg_subscription_operator_next_charge($row) > 0)))
                     ? lang('No further charges will be made. The subscription runs until the end of the period already paid.')
-                    : lang('No further charges will be made and the subscription ends.')) . '</p>'
+                    : lang('No further charges will be made and the subscription ends.')) . ' ' . h(lang('This cannot be undone.')) . '</p>'
                 . '<button type="submit" class="btn btn-sm btn-danger">' . h(lang('Yes, cancel')) . '</button>'
                 . '</form></details>';
         } else {

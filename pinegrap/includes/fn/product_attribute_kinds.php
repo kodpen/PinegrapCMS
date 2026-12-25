@@ -55,6 +55,18 @@ function pg_product_attribute_roles()
     return array(PG_ATTRIBUTE_ROLE_CHOICE, PG_ATTRIBUTE_ROLE_QUALITY, PG_ATTRIBUTE_ROLE_VIEW);
 }
 
+/**
+ * The kinds an attribute of this use may be. A view changes the picture and
+ * nothing else, so its options are words or buttons. Pure.
+ *
+ * @param string $role
+ * @return string[]
+ */
+function pg_product_attribute_role_kinds($role)
+{
+    return ($role === PG_ATTRIBUTE_ROLE_VIEW) ? array(PG_ATTRIBUTE_KIND_TEXT, PG_ATTRIBUTE_KIND_BUTTON) : pg_product_attribute_kinds();
+}
+
 /** @return string[] the meanings, '' (none) first */
 function pg_product_attribute_meanings()
 {
@@ -292,6 +304,10 @@ function pg_product_attribute_settings_after($before, $sent)
         if ($after['several'] && ($after['role'] !== PG_ATTRIBUTE_ROLE_QUALITY)) {
             return $refuse('several', lang('Only a quality of the product can have the mark "A product can have several of these": it is neither a shopper\'s choice nor a way to look at the product.'));
         }
+    }
+
+    if ((($after['role'] !== $before['role']) || ($after['kind'] !== $before['kind'])) && !in_array($after['kind'], pg_product_attribute_role_kinds($after['role']), true)) {
+        return $refuse(isset($sent['kind']) ? 'kind' : 'role', lang('A way to look at the product is of the kind text or buttons: its options change the picture. Choose one of these two kinds with it.'));
     }
 
     $after['several'] = $after['several'] && ($after['role'] === PG_ATTRIBUTE_ROLE_QUALITY);

@@ -91,6 +91,7 @@ function ws_assistant_abilities()
         'canvas'       => array('draw_canvas', 'read_canvas', 'edit_canvas'),
         'photos'       => array('find_photos'),
         'open_canvas'  => array('change_canvas'),
+        'drawing3d'    => array('read_3d_guide', 'draw_3d'),
         'picture'      => array('draw_picture'),
         'video'        => array('make_video'),
         'document'     => array('write_document'),
@@ -106,7 +107,10 @@ function ws_assistant_abilities()
 function ws_assistant_window_kinds()
 {
     $studio = array('studio' => 'left_out: the Studio\'s Console and its search over a whole design stand in the Studio alone');
-    $canvas = array('open_canvas' => 'left_out: no open canvas stands behind the window');
+    $canvas = array(
+        'open_canvas' => 'left_out: no open canvas stands behind the window',
+        'drawing3d'   => 'owed: a 3D drawing is made on the open canvas alone',
+    );
     $talk = array(
         'channel_read' => 'left_out: a talk is read with read_talk; it is no channel others write in',
         'channel_work' => 'left_out: pins, emoji, the summary and the topic are a channel\'s, and a talk has none',
@@ -122,12 +126,16 @@ function ws_assistant_window_kinds()
         'video'        => 'owed: a video of a canvas cannot be made from here',
         'document'     => 'owed: a document cannot be written as a card from here',
     );
-    $one = $others + $making + array(
+    $task = $others + array(
         'channel_work' => 'left_out: pins, emoji, the summary and the topic are asked for in the channel itself',
         'allowance'    => 'left_out: the licence\'s figure is told in a talk or a channel (workspace-ai-allowance-left)',
         'voice'        => 'left_out: a voice message is a message of a channel or a talk',
         'page_start'   => 'owed: a change of a page\'s content or design cannot be started from here',
         'design'       => 'owed: a page of a design cannot be read or changed from here',
+    );
+    // What a note's request makes stands in the asker's own talk, as its
+    // proposals do (assistant_task_note.php).
+    $note = $task + $making + array(
         'canvas'       => 'owed: a canvas cannot be drawn or changed from here',
         'photos'       => 'owed: free photos cannot be searched from here',
         'live_page'    => 'owed: a live page cannot be made or changed from here',
@@ -165,8 +173,8 @@ function ws_assistant_window_kinds()
         'channel' => $others + array(
             'page_start'   => 'left_out: the page tools themselves are here',
         ),
-        'task'    => $one,
-        'note'    => $one + array(
+        'task'    => $task,
+        'note'    => $note + array(
             'channel_read' => 'left_out: a note stands in no channel',
             'look_picture' => 'left_out: a note stands in no channel whose older pictures could be looked at',
         ),
@@ -220,13 +228,15 @@ function ws_assistant_claude_routes()
         'workspace.claude.requests.talk.card'     => array('ability' => 'talk_read', 'kinds' => array('talk', 'canvas', 'studio')),
         'workspace.claude.requests.screen'        => array('ability' => 'screen_look', 'kinds' => array('talk', 'canvas', 'studio')),
         'workspace.claude.requests.page_design'   => array('ability' => 'page_start', 'kinds' => $talk),
-        'workspace.claude.requests.picture'       => array('ability' => 'picture', 'kinds' => array('talk', 'canvas', 'studio', 'channel')),
-        'workspace.claude.requests.canvas'        => array('ability' => 'canvas', 'kinds' => $talk),
+        'workspace.claude.requests.picture'       => array('ability' => 'picture', 'kinds' => array('talk', 'canvas', 'studio', 'channel', 'task')),
+        'workspace.claude.requests.canvas'        => array('ability' => 'canvas', 'kinds' => array('talk', 'canvas', 'task')),
+        // Elsewhere a live page is made with the channel's own route.
+        'workspace.claude.requests.page'          => array('ability' => 'live_page', 'kinds' => array('task')),
         'workspace.claude.requests.canvas_steps'  => array('ability' => 'open_canvas', 'kinds' => array('canvas')),
         'workspace.claude.requests.canvas_picture' => array('ability' => 'open_canvas', 'kinds' => array('canvas')),
-        'workspace.claude.requests.canvas_photos' => array('ability' => 'photos', 'kinds' => $talk),
+        'workspace.claude.requests.canvas_photos' => array('ability' => 'photos', 'kinds' => array('talk', 'canvas', 'task')),
         'workspace.claude.requests.work'          => array('ability' => '', 'kinds' => $talk),
-        'workspace.claude.requests.document'      => array('ability' => 'document', 'kinds' => array('talk', 'canvas', 'channel')),
+        'workspace.claude.requests.document'      => array('ability' => 'document', 'kinds' => array('talk', 'canvas', 'channel', 'task')),
         'workspace.claude.requests.feedback'      => array('ability' => 'feedback', 'kinds' => $talk),
     );
 }

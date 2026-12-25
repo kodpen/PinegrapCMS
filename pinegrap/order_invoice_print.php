@@ -19,8 +19,8 @@
  *   (no CSRF — pure read endpoint, no state changes)
  *
  * Security:
- *   1. ECOMMERCE must be enabled (defensive — order_view widget itself
- *      only renders under ECOMMERCE === true).
+ *   1. The shop's placed orders must be open (pg_shop_part_open()): the
+ *      shop is on, or it is off and still holds some.
  *   2. Ownership — the order's account (pg_order_rights_user_id()) must
  *      be the logged-in USER_ID, OR
  *      visitor is admin (USER_ROLE === 0). Guest orders cannot print
@@ -38,9 +38,7 @@
 
 include('init.php');
 
-if (!defined('ECOMMERCE') || ECOMMERCE !== true) {
-    output_error(lang('E-commerce is not enabled on this site.'));
-}
+pg_shop_part_refuse('orders');
 
 $order_id = isset($_GET['order_id']) ? (int)$_GET['order_id'] : 0;
 if ($order_id <= 0) {
@@ -102,7 +100,7 @@ $tracking_rows = db_items("SELECT ship_to_id, number FROM shipping_tracking_numb
 $items = db_items(
     "SELECT oi.id AS item_id, oi.ship_to_id, oi.product_name,
             oi.quantity, oi.price, oi.recurring_start_date,
-            p.short_description, p.recurring, p.start
+            p.short_description, " . pg_order_line_recurring_sql('oi') . " AS recurring, p.start
      FROM order_items oi
      LEFT JOIN products p ON oi.product_id = p.id
      WHERE oi.order_id = '" . e($order_id) . "'
@@ -277,7 +275,7 @@ header('Content-Type: text/html; charset=utf-8');
             <?php endif; ?>
             <?php foreach ($seller_lines as $seller_line): ?>
                 <div class="to"><?= pg_rtl_isolate(h($seller_line)) ?></div>
-            <?php endforeach; ?>
+            <?php endforeach; ?><?= ($company['phone'] !== '') ? '<div class="to">' . pg_organization_phone_html($company['phone'], false) . "</div>\n" : '' ?>
         </div>
         <div class="meta">
             <strong><?= pg_rtl_isolate(h('#' . (string)$order['order_number'])) ?></strong>

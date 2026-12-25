@@ -6,6 +6,8 @@
  * the customer" of Add a submission proposes the contacts of the typed e-mail
  * address or a new one, and only the choice made there ties the submission to
  * a contact (forms.contact_id). forms.user_id stays the person who typed it.
+ * The external API and an assistant's proposal name one of the contacts the
+ * box would offer (pg_submission_customer_named()) and make none.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -253,6 +255,66 @@ function pg_submission_customer_check($liveform, $user, $page_id, $fields)
     }
 
     return array('contact_id' => 0, 'address' => $address, 'groups' => $groups['groups']);
+}
+
+/**
+ * The customer a request names for a new submission by the contact's id (the
+ * external API, an assistant's proposal): one the box "For the customer"
+ * would offer this person for the same answers. A contact that is not there
+ * and one the person may not open are refused alike, before anything is said
+ * of the form or the address. No contact is made here.
+ *
+ * @param array $user       id, role, manage_contacts
+ * @param int   $contact_id
+ * @param array $fields     pg_submitted_form_fields(), every field of the form
+ * @param array $answers    field id => answer
+ * @return array customer (pg_submission_customer_tie(), null when refused),
+ *               error ('' when it stands)
+ */
+function pg_submission_customer_named($user, $contact_id, $fields, array $answers)
+{
+    $refuse = function ($error) {
+        return array('customer' => null, 'error' => $error);
+    };
+    $contact_id = (int) $contact_id;
+
+    if (!pg_can_open_contact($user, $contact_id) || ((int) db_value("SELECT id FROM contacts WHERE id = '" . $contact_id . "'") !== $contact_id)) {
+        return $refuse(lang('That customer could not be found.'));
+    }
+
+    $field = pg_submission_customer_field($fields);
+
+    if ($field === null) {
+        return $refuse(lang('A submission of this form cannot name a customer: no e-mail address field of the form says whose it is.'));
+    }
+
+    $answer = $answers[$field['id']] ?? '';
+    $address = is_scalar($answer) ? trim((string) $answer) : '';
+    $offered = array_map('intval', array_column(pg_submission_customer_contacts($user, $address), 'id'));
+    $refusal = pg_submission_customer_refusal((string) $contact_id, $address, $address, $offered, $offered, false);
+
+    if ($refusal === 'address') {
+        return $refuse(lang(array('string' => 'A submission names a customer by their e-mail address: answer {var:1} too.', 'vars' => (string) ($field['name'] ?? ''))));
+    }
+
+    if ($refusal !== '') {
+        return $refuse(lang(array('string' => 'The e-mail address of that customer is not the one in {var:1}.', 'vars' => (string) ($field['name'] ?? ''))));
+    }
+
+    return array('customer' => array('contact_id' => $contact_id, 'address' => $address, 'groups' => array()), 'error' => '');
+}
+
+/**
+ * How form.submitted is announced where it also reaches the in-process
+ * listeners: without them for a submission made for a customer, who was not
+ * on the site to be asked how it went, as Add a submission announces it. Pure.
+ *
+ * @param int $contact_id the customer, 0 for none
+ * @return array pg_announce()'s options
+ */
+function pg_submission_customer_announce_options($contact_id)
+{
+    return ((int) $contact_id > 0) ? array('listeners' => false) : array();
 }
 
 /**

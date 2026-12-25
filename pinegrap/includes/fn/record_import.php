@@ -617,7 +617,10 @@ function pg_record_import_check($form, $fields, $record, $new, $required)
  *
  * $options: 'key' => 'reference_code' or a form_fields.id
  * (pg_record_import_key_options()), 'empty_cells' => an empty cell empties
- * its field, 'add_new' => a line that names no record adds one.
+ * its field, 'add_new' => a line that names no record adds one, 'encoding' =>
+ * the character set picked for the file. The write reads the plan made here,
+ * so its texts are the previewed ones; 'set' of the state says what the file
+ * was read as.
  *
  * A restore file of this module is known by its content: its records are put
  * back exactly as they were, empty answers too, whatever the options say.
@@ -658,6 +661,7 @@ function pg_record_import_preview($user, $page_id, $path, $options)
         'empty_cells' => !empty($options['empty_cells']),
         'key'     => (string) ($options['key'] ?? ''),
         'restore' => pg_record_import_known($page_id, $path),
+        'set'     => pg_csv_read_state(),
         'counts'  => array('change' => 0, 'new' => 0, 'same' => 0, 'left' => 0),
         'fields'  => array(),
         'offset'  => 0,
@@ -715,7 +719,7 @@ function pg_record_import_preview($user, $page_id, $path, $options)
  * @param array    $form    pg_record_import_form_refusal()
  * @param string   $path
  * @param array    $options pg_record_import_preview()
- * @param array    $state   its headings are filled in
+ * @param array    $state   its headings and set are filled in
  * @param callable $add     (kind, entry) => whether the plan took it
  * @return string '' or why there is no preview
  */
@@ -731,10 +735,10 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
         return lang('Choose what names a record in the file.');
     }
 
-    $handle = pg_csv_open($path, $open_error);
+    $handle = pg_csv_open($path, $open_error, (string) ($options['encoding'] ?? ''), $state['set']);
 
     if (!$handle) {
-        return pg_csv_open_message($open_error);
+        return pg_csv_open_message($open_error, $state['set']);
     }
 
     $separator = pg_csv_read_separator($handle);
@@ -742,16 +746,20 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
     $map = pg_submitted_form_import_map($page_id, $columns, pg_coll_field_kinds($page_id));
     $key_column = $by_code ? pg_record_import_code_column($columns) : null;
     $mapped = array();
+    $named_by = array();
 
     foreach ($map['fields'] as $column) {
         $id = (int) $column['id'];
 
         if (!$by_code && ($id === (int) $key_field['id'])) {
             $key_column = $column['key'];
+            $fields[$id]['options'] = $column['options'];
+            $named_by = array($id => $column['key']);
         } elseif ($column['type'] === 'file upload') {
             $state['headings']['files'][] = $column['name'];
         } elseif ($column['key'] !== $key_column) {
             $fields[$id]['options'] = $column['options'];
+            $fields[$id]['labels'] = $column['labels'];
             $mapped[$id] = $column['key'];
         }
     }
@@ -810,7 +818,7 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
     fseek($handle, $start);
     $line = $first_line;
     $taken = array();
-    $context = array('form' => $form, 'fields' => $fields, 'mapped' => $mapped, 'status_key' => $map['status_key'], 'empty' => !empty($options['empty_cells']), 'add_new' => $state['add_new']);
+    $context = array('form' => $form, 'fields' => $fields, 'mapped' => $mapped, 'named_by' => $named_by, 'status_key' => $map['status_key'], 'empty' => !empty($options['empty_cells']), 'add_new' => $state['add_new']);
 
     do {
         $batch = array();
@@ -880,7 +888,12 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
 /**
  * What one line of the file would do.
  *
+ * A record that is there keeps the value that names it; a new one gets it
+ * with its other answers.
+ *
  * @param array      $context form, fields, mapped (field id => column),
+ *                            named_by (the same of the field that names a
+ *                            record, empty for the reference code),
  *                            status_key, empty, add_new
  * @param array      $item    row, reason ('' unless the line is left out already)
  * @param array|null $record  the record it names, null for none
@@ -914,7 +927,7 @@ function pg_record_import_plan_line($context, $item, $record)
 
     $new = array();
 
-    foreach ($context['mapped'] as $id => $column) {
+    foreach ((($record === null) ? $context['named_by'] : array()) + $context['mapped'] as $id => $column) {
         // A line cut short says nothing about the columns it does not reach.
         if (!isset($item['row'][$column])) {
             continue;
@@ -1165,6 +1178,7 @@ function pg_record_import_write_part($user, $token, $state, $until)
             if (in_array($field['type'], array('pick list', 'radio button', 'check box'), true)) {
                 $map = pg_submitted_form_import_map($state['page_id'], array($field['name']), array(), false);
                 $fields[$id]['options'] = $map['fields'][0]['options'] ?? array();
+                $fields[$id]['labels'] = $map['fields'][0]['labels'] ?? array();
             }
         }
 

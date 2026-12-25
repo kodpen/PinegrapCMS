@@ -164,8 +164,9 @@ function test_workspace_scheduled_change_asks_the_rule()
 	$source = pg_test_function_source('ws_scheduled_change');
 
 	pg_assert_contains('ws_scheduled_change_said(', $source);
-	pg_assert_contains('ws_change_decision_named($viewer, $type, $record, $channel)', $source);
-	pg_assert_contains("\$text = \$said['text'];", $source, 'the run\'s sentence is read in the channel too');
+	pg_assert_contains('ws_change_decision_named($viewer, $type, $record, $channel, array(', $source);
+	pg_assert_contains("\$text = \$said['text'] . (\$named ? \$beside : '');", $source, 'the run\'s sentence, which {{result}} gives, is read in the channel too');
+	pg_assert_contains("\$named ? \$notice : array()", $source, 'what goes beside the change follows it');
 }
 
 // What a change box asks for is said by the rule of the decision that follows

@@ -1644,6 +1644,15 @@
         return { hide: made.hide };
     }
 
+    // Somebody went out of a private channel: the open tasks they stay
+    // assigned to there, with the list that holds them
+    // (ws_channel_left_tasks()). It stays long enough to be read.
+    function staysOn(stays) {
+        if (stays) {
+            toast(stays.text, 'warning', { href: stays.url, label: stays.label, delay: 20000 });
+        }
+    }
+
     function fail(error) {
         toast((error && error.message) ? error.message : t('error_generic'), 'danger');
     }
@@ -10289,6 +10298,18 @@
         return first.concat(rest);
     }
 
+    // The team and, before it, whom the record names though they are no longer
+    // on the team: left out of the list, nobody could see or take them off.
+    function peopleWithLeft(people, selected, left) {
+        var team = people || [];
+
+        return (left || []).filter(function (member) {
+            return ((selected || []).indexOf(member.id) !== -1) && !team.some(function (other) { return other.id === member.id; });
+        }).map(function (member) {
+            return Object.assign({}, member, { left: true });
+        }).concat(team);
+    }
+
     // The name of the first department that holds a person; '' for none.
     function peopleDepartment(id, departments) {
         var list = departments || [];
@@ -10309,12 +10330,13 @@
     // stands on top with the count and a chip for each chosen person. A row
     // never moves when it is chosen; the list shows six rows and scrolls
     // inside. value() gives the chosen ids, set(ids) chooses again without
-    // a change event, a toggle sends one.
-    function peoplePicker(selected, allowed) {
+    // a change event, a toggle sends one. left: the people the record names,
+    // so that one no longer on the team is drawn too.
+    function peoplePicker(selected, allowed, left) {
         var box = el('div', 'ws-people-select ws-pp');
         var listBox = el('div', 'ws-pp-list');
         var none = el('div', 'ws-pp-none');
-        var list = peopleOrder((BOOT && BOOT.people) || [], selected, allowed);
+        var list = peopleOrder(peopleWithLeft((BOOT && BOOT.people) || [], selected, left), selected, allowed);
         var searchable = list.length > 8;
         var prefix = 'ws-pp-' + (++peoplePickerCount) + '-';
         var chosen = {};
@@ -10525,7 +10547,7 @@
         list.forEach(function (member, index) {
             var node = el('button', 'ws-pp-row');
             var name = el('span', 'ws-pp-name');
-            var department = peopleDepartment(member.id, BOOT && BOOT.departments);
+            var department = member.left ? t('person_left') : peopleDepartment(member.id, BOOT && BOOT.departments);
             var row = { member: member, node: node, name: name };
 
             node.type = 'button';
@@ -10843,11 +10865,23 @@
     function partHelpers() {
         return {
             api: api, ask: ask, toast: toast, fail: fail, t: t, el: el, icon: icon, button: button,
+            // The team with whom the task names though they left it.
+            peopleWithLeft: peopleWithLeft,
             clear: clear, select: select, avatar: avatar, avatarStack: avatarStack, nextId: nextId, debounce: debounce,
             pressKeys: pressKeys, pictureLine: pictureLine,
             mcpConnect: mcpConnect, dateField: pgDateField,
             boot: function () { return BOOT; },
             changeCards: changeCards,
+            pageCard: function (message) {
+                return window.PGWsPageCard.card(message, featureHelpers(), { replace: function () {} });
+            },
+            // The open task read and drawn again in place, the words being
+            // written on it carried over; a file that joined it shows.
+            freshTask: function (taskId) {
+                if (window.PGWsTaskRead && taskDrawer.page) {
+                    window.PGWsTaskRead.again(taskDrawer, taskId, '');
+                }
+            },
             openTask: function (taskId, onSaved) { taskDrawer.open(taskId, null, onSaved || taskDrawer.onSaved); }
         };
     }
@@ -11228,7 +11262,7 @@
                 });
             }
 
-            f.people = peoplePicker(task ? task.assignees.map(function (member) { return member.id; }) : (defaults.assignees || [BOOT.me.id]), allowed);
+            f.people = peoplePicker(task ? task.assignees.map(function (member) { return member.id; }) : (defaults.assignees || [BOOT.me.id]), allowed, task && task.assignees);
             body.appendChild(formRow(t('people'), f.people, t('people_help')));
 
             var refsWrap = el('div', 'mb-5');
@@ -12609,7 +12643,10 @@
                         mayOwn ? { icon: 'bi-person-check', label: t('make_owner'), action: function () { makeOwner(member); } } : null,
                         '-',
                         mayRemove ? { icon: 'bi-person-dash', label: t('member_remove_menu'), danger: true, action: function () {
-                            api('ws_channel_member_remove', { channel_id: channel.id, user_id: member.id }).then(refresh).catch(fail);
+                            api('ws_channel_member_remove', { channel_id: channel.id, user_id: member.id }).then(function (result) {
+                                staysOn(result.stays_on);
+                                refresh();
+                            }).catch(fail);
                         } } : null
                     ]);
                 });
@@ -13190,7 +13227,7 @@
                 hideOffcanvas(node);
 
                 if (result.warning) {
-                    toast(result.warning, 'warning');
+                    toast(result.warning, 'warning', result.clashes_url ? { href: result.clashes_url, label: t('tpl_clashes'), delay: 20000 } : null);
                 } else if (!defaults.note_id) {
                     toast(result.notice || (channel ? t('channel_saved') : t('channel_created')), 'success');
                 }
@@ -17506,7 +17543,7 @@
             var center = clear(this.center);
             var empty = el('div', 'ws-empty m-auto');
             empty.appendChild(icon('bi-chat-square-text'));
-            empty.appendChild(document.createTextNode(t('pick_channel')));
+            empty.appendChild(el('div', '', t('pick_channel')));
 
             // Where the menu's list is out of sight, the way to it.
             var toggle = channelsToggle();
@@ -18965,7 +19002,12 @@
                 item(t('leave_channel'), 'bi-box-arrow-right', function () {
                     ask(channel.kind === 'private' ? t('leave_private_confirm') : t('leave_confirm'), t('leave_channel'), true).then(function (yes) {
                         if (yes) {
-                            api('ws_channel_leave', { channel_id: channel.id }).then(function () { self.reloadChannels(0); self.drawEmptyCenter(); }).catch(fail);
+                            api('ws_channel_leave', { channel_id: channel.id }).then(function (result) {
+                                self.channel = null;
+                                self.reloadChannels(0);
+                                self.drawEmptyCenter();
+                                staysOn(result.stays_on);
+                            }).catch(fail);
                         }
                     });
                 });
@@ -27782,7 +27824,9 @@
                 items.push({ icon: 'bi-box-arrow-right', label: t('leave_channel'), danger: true, action: function () {
                     ask(channel.kind === 'private' ? t('leave_private_confirm') : t('leave_confirm'), t('leave_channel'), true).then(function (yes) {
                         if (yes) {
-                            api('ws_channel_leave', { channel_id: channel.id }).then(function () {
+                            api('ws_channel_leave', { channel_id: channel.id }).then(function (result) {
+                                staysOn(result.stays_on);
+
                                 if (self.channel && self.channel.id === channel.id) {
                                     self.channel = null;
                                     self.drawEmptyCenter();
@@ -30069,8 +30113,10 @@
                 // without the channel and an empty centre.
                 if (result.command && result.command.type === 'left') {
                     self.clearInput();
+                    self.channel = null;
                     self.reloadChannels(0);
                     self.drawEmptyCenter();
+                    staysOn(result.command.stays_on);
                     return;
                 }
 
@@ -35480,12 +35526,11 @@
     // A typed figure as a plain number ("1250.5"), '' for an empty box, null
     // when it cannot be read. The decimal mark is a comma or a point, the
     // other one groups thousands; a lone mark with three digits after it
-    // groups them in an amount or a whole number, as /price and /stock read
-    // it, and is the decimal mark of a measure (0,125). Pure.
-    // thousandths: of an amount in a currency written with three decimals, the
-    // site's decimal mark, which tells "1.250" from a thousand and more; the
-    // third decimal must be 0 (pg_amount_typed_figure()).
-    function typedNumber(text, kind, thousandths) {
+    // groups them in a whole number, as /stock reads it, and is the decimal
+    // mark of a measure (0,125). In an amount the site's decimal mark tells
+    // "1.250" from a thousand and more, as /price reads it, and a decimal
+    // after the second must be 0 (pg_amount_typed_figure()). Pure.
+    function typedNumber(text, kind, decimal) {
         text = String(text === null || text === undefined ? '' : text).trim();
 
         if (text === '') {
@@ -35496,17 +35541,15 @@
             return null;
         }
 
-        if (kind === 'money' && thousandths && /[.,]\d{3}$/.test(text)) {
-            var sign = text.charAt(text.length - 4);
-            var before = text.slice(0, -4);
+        var fine = (kind === 'money') ? /^(.*)([.,])(\d{2})(\d+)$/.exec(text) : null;
 
-            if (before.indexOf(sign) === -1 && (sign === thousandths.decimal || !/^[1-9]\d{0,2}$/.test(before))) {
-                if (text.slice(-1) !== '0') {
-                    return null;
-                }
-
-                text = text.slice(0, -1);
+        if (fine && fine[1].indexOf(fine[2]) === -1
+            && (fine[4].length > 1 || fine[2] === decimal || !/^[1-9]\d{0,2}$/.test(fine[1]))) {
+            if (/[1-9]/.test(fine[4])) {
+                return null;
             }
+
+            text = fine[1] + fine[2] + fine[3];
         }
 
         var at = Math.max(text.lastIndexOf(','), text.lastIndexOf('.'));
@@ -35552,6 +35595,10 @@
         }
 
         inputs[name].focus();
+
+        if (metas[name].kind === 'money' && !metas[name].thousandths && /[.,]\d{3,}$/.test(inputs[name].value.trim())) {
+            return t('qe_decimals', metas[name].label, inputs[name].value.trim());
+        }
 
         return t('qe_unread', metas[name].label) + (metas[name].thousandths ? ' ' + metas[name].thousandths.note : '');
     }
@@ -35635,7 +35682,7 @@
         input.classList.add('ws-sa-value');
         input.read = function () {
             if (meta.kind === 'money') {
-                var units = typedNumber(input.value, 'money', meta.thousandths);
+                var units = typedNumber(input.value, 'money', meta.decimal);
                 return units ? Math.round(parseFloat(units) * 100) : '';
             }
 
@@ -35659,7 +35706,7 @@
         // no number, a date typed half? Its value would read as empty.
         input.unread = function () {
             if (meta.kind === 'int' || meta.kind === 'money' || meta.kind === 'decimal') {
-                return typedNumber(input.value, meta.kind, meta.thousandths) === null;
+                return typedNumber(input.value, meta.kind, meta.decimal) === null;
             }
 
             return !!(input.validity && input.validity.badInput);
@@ -36605,6 +36652,34 @@
             load();
         });
 
+        // Whose tasks: anybody's, one of the team's, or those of somebody
+        // who left while an open task still names them. A person is looked
+        // for in every task the reader sees, so a pick opens "Everyone".
+        // ?person= (a count on Edit User) sets it; one not offered is
+        // nobody the reader knows, and is left.
+        var people = BOOT.people.map(function (member) { return [member.id, member.name]; }).concat((CFG.people_left || []).map(function (member) {
+            return [member.id, member.name + ' (' + t('person_left') + ')'];
+        }));
+        var whose = formParts.select([[0, t('everyone')]].concat(people), 0, true);
+
+        state.person = 0;
+
+        function setPerson(id) {
+            state.person = people.some(function (option) { return option[0] === id; }) ? id : 0;
+            whose.value = String(state.person);
+
+            if (state.person && BOOT.me.rights.board) {
+                state.department_id = 0;
+                dept.value = '0';
+                setScope('all');
+            }
+        }
+
+        whose.addEventListener('change', function () {
+            setPerson(parseInt(whose.value, 10) || 0);
+            load();
+        });
+
         // At a glance: the urgent and high ones due within a week, overdue
         // included.
         var soon = formParts.switchRow(t('urgent_soon'), false);
@@ -36690,6 +36765,7 @@
         var filter = barFilter({
             fields: [
                 { label: t('task_status_filter'), control: status, tag: function () { return (state.status !== 'open') ? chosen(status) : ''; }, clear: function () { state.status = 'open'; status.value = 'open'; } },
+                { label: t('person'), control: whose, tag: function () { return state.person ? chosen(whose) : ''; }, clear: function () { setPerson(0); } },
                 { label: t('department'), control: dept, tag: function () { return state.department_id ? t('department') + ': ' + chosen(dept) : ''; }, clear: function () { state.department_id = 0; dept.value = '0'; } },
                 { label: t('priority'), control: priority, tag: function () { return (state.priority && !(state.soon && state.priority === 'hot')) ? t('priority') + ': ' + chosen(priority) : ''; }, clear: function () { state.priority = ''; priority.value = ''; } },
                 madeByField,
@@ -37189,6 +37265,8 @@
         }
 
         var query = params();
+
+        setPerson(parseInt(query.person || 0, 10) || 0);
 
         // Linked from the overview: the pressing ones straight away.
         if (query.urgent) {
@@ -37823,6 +37901,12 @@
         }
 
         load();
+
+        // ?clashes=1: a result that counted tasks on days their person is
+        // away leads to the list itself.
+        if (params().clashes === '1') {
+            showConflicts();
+        }
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -38870,7 +38954,7 @@
         // people closed, with the reason; only the people it names are listed.
         var kept = (event && event.kept_reason) || '';
         var closed = !!event && !event.can_edit;
-        var people = peoplePicker(event ? event.people : (defaults.people || [BOOT.me.id]), (kept || closed) ? event.people : undefined);
+        var people = peoplePicker(event ? event.people : (defaults.people || [BOOT.me.id]), (kept || closed) ? event.people : undefined, event && event.left);
         var peopleRow = el('div', 'ws-plan-field');
         people.setAttribute('aria-label', t('scope_people'));
         peopleRow.appendChild(people);
@@ -42250,6 +42334,8 @@
             // Each { file, folder }, kept between the steps: a cancelled or
             // refused upload goes back to the same list.
             var picked = [];
+            // The character set picked for them, '' for none; kept as they are.
+            var charset = '';
             // The step on screen: pick, send, read, preview or run.
             var phase = 'pick';
             var uploadXhr = null;
@@ -42669,6 +42755,19 @@
                 });
 
                 body.appendChild(drop);
+
+                if (limits.set_field) {
+                    var setBox = el('div');
+
+                    // Markup of the server's own, the select of every import form.
+                    setBox.innerHTML = limits.set_field;
+
+                    var setSelect = setBox.querySelector('select');
+
+                    setSelect.value = charset;
+                    setSelect.addEventListener('change', function () { charset = setSelect.value; });
+                    body.appendChild(setBox);
+                }
 
                 if (picked.length) {
                     var head = el('div', 'd-flex align-items-baseline gap-3 mt-5 mb-1');
@@ -43292,6 +43391,7 @@
 
                 form.append('step', 'upload');
                 form.append('token', CFG.token);
+                form.append('encoding', charset);
                 result.files.forEach(function (file) { form.append('files[]', file, file.name); });
 
                 var view = drawSending();
@@ -43414,6 +43514,15 @@
                 if (data.more) {
                     body.appendChild(el('div', 'alert theme-warning small py-3', t('notes_import_more', data.more, rows.length)));
                 }
+
+                // The set files that are not UTF-8 were read in.
+                (data.read_as || []).forEach(function (sentence) {
+                    var said = el('p', 'small fg-secondary mb-3');
+
+                    said.appendChild(icon('bi-fonts', 'me-1'));
+                    said.appendChild(document.createTextNode(sentence));
+                    body.appendChild(said);
+                });
 
                 // Notion or OneNote pages that could not be fetched.
                 (data.warnings || []).forEach(function (warning) {

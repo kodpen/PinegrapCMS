@@ -7,7 +7,7 @@ description: Bug hunt of the ERP bank statements (2026-12-17): amounts with T.L.
 - One followed by a currency written with dots: `1.234,56 T.L.` or `1.234,56 TL.` read 123.456,00, since the last dot was taken as the decimal separator. `erp_bank_amount()` now reads separators only inside the number (from a `,`/`.` right before its first digit to its last digit); the sign is still read around it.
 
 ## Which account does a line name?
-- `erp_bank_line_account($words, $accounts)` (pure), asked by `erp_bank_line_suggestion()`: a tax number of at least ten digits, or of eight characters with a letter, only as a whole run in the words, else the longest account name found (`erp_bank_line_names()`). Two accounts with that tax number or that longest name name none; a passive one counts and is never suggested.
+- `erp_bank_line_account($words, $accounts)` (pure), asked by `erp_bank_line_suggestion()`: a tax number of at least ten digits, or of eight characters with a letter, only as a whole run in the words, else the one account whose name is found (`erp_bank_line_names()`), a name inside a longer one left out ([[erp-bank-statement-suggestions]]). Two accounts with that tax number, or two named, name none; a passive one counts and is never suggested.
 - Before, the first account in the list won: "Yılmaz İnşaat" took a line of "Yılmaz İnşaat Ticaret", and the tax number was looked for in all the line's digits joined (inside an 11-digit number, across IBAN groups). Record the N suggested lines then posted the money to the wrong account.
 
 ## What does a build do on a failed line insert?

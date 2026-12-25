@@ -17,7 +17,9 @@
  * "Remind me about this customer" on a customer channel's card
  * (ws_customer_followup_open()), and jobs that bring a record back on their
  * own - a sales quote about to expire, an overdue receivable - which act as
- * the person the record is for and ask for one open follow-up per record.
+ * the person the record is for and ask for one open follow-up per record. A
+ * person's own is refused on a day somebody on it is away unless they may hand
+ * it over so (ws_task_handover()); a job's is not asked.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -207,12 +209,16 @@ function ws_followup_task_find($ref, $channel_id, $user_ids)
  *                      one: for jobs that run again
  * @param bool  $dry    make every check of ws_task_create() and open nothing
  *                      (the API's dry run): task_id is then 0
- * @return array ok, error, field, task_id, existing (an open one handed back)
+ * @param bool  $job    a job opens it, no person: nobody is asked whether they
+ *                      may give it to somebody away on its day
+ *                      (ws_task_handover())
+ * @return array ok, error, field, task_id, existing (an open one handed back),
+ *               away (who is away on its day and when, '' for nobody)
  */
-function ws_followup_task_open($viewer, $input, $once = false, $dry = false)
+function ws_followup_task_open($viewer, $input, $once = false, $dry = false, $job = false)
 {
     $fail = function ($error, $field) {
-        return array('ok' => false, 'error' => $error, 'field' => $field, 'task_id' => 0, 'existing' => false);
+        return array('ok' => false, 'error' => $error, 'field' => $field, 'task_id' => 0, 'existing' => false, 'away' => '');
     };
 
     if (empty($viewer['member'])) {
@@ -253,19 +259,34 @@ function ws_followup_task_open($viewer, $input, $once = false, $dry = false)
         $found = ws_followup_task_find($data['refs'][0], $asked_channel_id, $data['assignees']);
 
         if ($found > 0) {
-            $result = array('ok' => true, 'error' => '', 'field' => '', 'task_id' => $found, 'existing' => true);
+            $result = array('ok' => true, 'error' => '', 'field' => '', 'task_id' => $found, 'existing' => true, 'away' => '');
         }
     }
 
-    if (($result === null) && $dry) {
+    $away = '';
+
+    if (($result === null) && ($dry || !$job)) {
         $checked = ws_task_create_check($viewer, $data);
-        $result = $checked['ok'] ? array('ok' => true, 'error' => '', 'field' => '', 'task_id' => 0, 'existing' => false)
-            : $fail($checked['error'], $checked['field']);
+
+        if (!$checked['ok']) {
+            $result = $fail($checked['error'], $checked['field']);
+        } elseif (!$job) {
+            $handover = ws_task_handover($viewer, $data + array('id' => 0, 'start_date' => null, 'estimate_minutes' => 0, 'department_id' => 0), $data['assignees']);
+            $away = ws_task_handover_away($handover);
+
+            if ($handover['refusal'] !== '') {
+                $result = array('away' => $away) + $fail($handover['refusal'], 'due_date');
+            }
+        }
+
+        if (($result === null) && $dry) {
+            $result = array('ok' => true, 'error' => '', 'field' => '', 'task_id' => 0, 'existing' => false, 'away' => $away);
+        }
     }
 
     if ($result === null) {
         $made = ws_task_create($viewer, $data);
-        $result = $made['ok'] ? array('ok' => true, 'error' => '', 'field' => '', 'task_id' => (int) $made['task_id'], 'existing' => false)
+        $result = $made['ok'] ? array('ok' => true, 'error' => '', 'field' => '', 'task_id' => (int) $made['task_id'], 'existing' => false, 'away' => $away)
             : $fail($made['error'], $made['field']);
     }
 
@@ -309,14 +330,15 @@ function ws_followup_task_lock_sql($ref)
  * @param array $request title, due_date, due_time
  * @param bool  $dry     make every check and open nothing (the API's dry run):
  *                       task is then null
- * @return array ok, error, field, task (id, number, due_label) once opened
+ * @return array ok, error, field, task (id, number, due_label) once opened,
+ *               away (as ws_followup_task_open() answers it)
  */
 function ws_customer_followup_open($viewer, $channel, $request, $dry = false)
 {
     list($type, $id) = ws_channel_customer_of($channel);
 
     if (($type === '') || !ws_customer_exists($type, $id)) {
-        return array('ok' => false, 'error' => lang('This channel is not about a customer.'), 'field' => '', 'task' => null);
+        return array('ok' => false, 'error' => lang('This channel is not about a customer.'), 'field' => '', 'task' => null, 'away' => '');
     }
 
     $title = trim((string) ($request['title'] ?? ''));
@@ -331,16 +353,16 @@ function ws_customer_followup_open($viewer, $channel, $request, $dry = false)
     ), false, $dry);
 
     if (!$made['ok']) {
-        return array('ok' => false, 'error' => $made['error'], 'field' => $made['field'], 'task' => null);
+        return array('ok' => false, 'error' => $made['error'], 'field' => $made['field'], 'task' => null, 'away' => $made['away']);
     }
 
     if ($dry) {
-        return array('ok' => true, 'error' => '', 'field' => '', 'task' => null);
+        return array('ok' => true, 'error' => '', 'field' => '', 'task' => null, 'away' => $made['away']);
     }
 
     $task = ws_task($made['task_id']);
 
-    return array('ok' => true, 'error' => '', 'field' => '', 'task' => array(
+    return array('ok' => true, 'error' => '', 'field' => '', 'away' => $made['away'], 'task' => array(
         'id'        => (int) $made['task_id'],
         'number'    => ws_task_number($made['task_id']),
         'due_label' => is_array($task) ? ws_task_due_label($task) : '',

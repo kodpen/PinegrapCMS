@@ -871,7 +871,7 @@ $messages = function ($class = '') {
 // visitor. $w: the words (title, empty, heading, label, sign_in, submit,
 // watch_box, follow, unfollow, close, reopen), reply (each comment can be
 // answered and shared), watch (the boxes to follow the thread).
-$comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, $bind, $show_when, $loop, $widget_root, $messages) {
+$comment_thread = function ($w) use ($el, $heading, $para, $link, $image, $span, $attr, $bind, $show_when, $loop, $widget_root, $messages) {
     $actions = array();
     if ($w['reply']) {
         $actions[] = $link(lang('Reply'), '#', 'link-body-emphasis', array(), array('_bindings' => array('action' => 'comment_reply')));
@@ -902,6 +902,10 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
             $el('p', 'mb-0 pg-hide-if-empty', lang('Quoted text'), array(), array('text' => lang('Quoted text'), '_bindings' => array('text' => '__comment_quote'))),
         ), $show_when('comment_has_quote')),
         $el('div', 'mt-2 lh-lg', lang('Message'), array(), array('text' => lang('Comment text'), '_bindings' => array('text' => '__comment_message_html'))),
+        $el('div', 'mt-3', lang('Photo'), array(
+            $image('', lang('Photo'), 'img-thumbnail', array('loading' => 'lazy', 'maxWidth' => '160px', 'maxHeight' => '160px',
+                '_bindings' => array('src' => '__comment_file_url'))),
+        ), $show_when('comment_has_image')),
         $el('p', 'small mt-3 mb-0', lang('Attachment'), array(
             $link('file.pdf', '#', 'link-body-emphasis me-2', array(), array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__comment_file_url', 'text' => '__comment_file_name'))),
             $span('12 KB', 'text-body-secondary', lang('Value'), $bind('__comment_file_size')),
@@ -1157,7 +1161,8 @@ $ring_sizes = function () use ($el, $heading, $para, $link, $span, $container, $
                     $eyebrow(lang('Ring sizes')),
                     $heading('h2', lang('Find your ring size'), 'h2 mb-2'),
                     $para(lang('Lay a ring that fits on the circles: the one that fills its inside edge is your size. Between two sizes, take the larger.'), 'text-body-secondary mb-1'),
-                    $para(lang('Drawn close to true size on most screens, at 100% zoom.'), 'small text-body-secondary mb-0'),
+                    $para(lang('Check the scale first: lay the short side of a bank card on this line. If the two are not the same length, use a strip of paper instead.'), 'small text-body-secondary mb-2'),
+                    $span('', 'pg-boutique-ring-check', lang('Scale Check Line'), array('_attrs' => array($attr('aria-hidden', 'true')))),
                 ), '', '8'),
             ), '4', '', 'mb-4'),
             $row(array(
@@ -3052,6 +3057,11 @@ $widgets = array(
             $mail_account_greeting(),
             $mail_para(lang('Your account is ready.')),
             $mail_button(lang('Go to my account'), '#', array('_bindings' => array('href' => '__my_account_url'))),
+            $el('div', '', lang('Confirm my address'), array(
+                $mail_button(lang('Confirm my address'), '#', array('_bindings' => array('href' => '__confirm_address_url'))),
+                $mail_para(lang('Opened in the browser where you signed up, the link confirms your address and nothing else changes.'), 'small text-body-secondary mb-3', 'font-size:13px;color:#7a6b70;margin:0 0 16px'),
+                $mail_para(lang('Opened anywhere else, it asks you for a new password, signs out every device and removes the passkeys, two-step sign-in and connected sign-in providers of the account.'), 'small text-body-secondary mb-3', 'font-size:13px;color:#7a6b70;margin:0 0 16px'),
+            ), $show_when('can_confirm_address')),
             $mail_para(lang('Thank you for joining us.'), 'small text-body-secondary mb-0', 'font-size:13px;color:#7a6b70;margin:0'),
         )),
     ),
@@ -3549,7 +3559,7 @@ $boutique_css = implode("\n", array(
 
 return array(
     'name'        => lang('Boutique'),
-    'version'     => '1.6.6',
+    'version'     => '1.6.7',
     'framework'   => 'bootstrap5',
     'order'       => 30,
     'icon'        => 'bi-gem',

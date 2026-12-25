@@ -92,6 +92,29 @@ if (($import !== null) && (($_GET['export'] ?? '') === 'redirects') && pg_import
     exit();
 }
 
+// The customers the file marks tax exempt, all of them, as a CSV file.
+if (($import !== null) && (($_GET['export'] ?? '') === 'tax-exempt') && pg_import_writer_load('contact')) {
+    $exempt = pg_import_tax_exempt_contacts($import);
+
+    log_activity(lang(array('string' => '{var:1} contacts were exported', 'vars' => pg_format_number($exempt['total'], 0))), $_SESSION['sessionusername']);
+
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: no-store, private');
+    pg_csv_download_start('import-' . (int) $import['id'] . '-tax-exempt.csv');
+
+    $line = function ($cells) {
+        return rtrim(pg_csv_export_line($cells, array_keys($cells)), "\r\n") . "\n";
+    };
+
+    echo $line(array(lang('First Name'), lang('Last Name'), lang('Company'), lang('Email'), lang('Mobile Phone'), lang('Business Phone')));
+
+    foreach ($exempt['contacts'] as $contact) {
+        echo $line(array($contact['first_name'], $contact['last_name'], $contact['company'], $contact['email_address'], $contact['mobile_phone'], $contact['business_phone']));
+    }
+
+    exit();
+}
+
 // The short requests: a few seconds of work, then the screen asks again. The
 // session is closed first so other panel tabs do not wait behind them.
 if ($import_ajax) {
@@ -468,6 +491,8 @@ if ($import === null) {
 
         // The dry run tallies what the writer will refuse under failed.
         $side .= $summary . $card(lang('What the file holds'), $counts_table($dry['counts'] ?? array(), array('made' => lang('New'), 'skipped' => lang('Imported already'), 'failed' => lang('Will be skipped')))
+            . (!empty($dry['tax_exempt']) ? '<p>' . h(lang(array('string' => 'Customers the file marks tax exempt: {var:1}', 'vars' => array(pg_format_number((int) $dry['tax_exempt'], 0))))) . '</p>
+            <p class="small fg-secondary">' . h(pg_import_tax_exempt_sentence()) . '</p>' : '')
             . (empty($dry['complete']) ? '<p class="small fg-secondary mb-0">' . h(lang('The file is large; only its first part was counted. The import reads all of it.')) . '</p>' : '')
             . '<p class="small fg-secondary mt-5 mb-0">' . h(lang('Nothing is overwritten: an item imported already is skipped and named in the report. Everything the import makes can be undone for 30 days.')) . '</p>
             <p class="small fg-secondary mt-3 mb-0">' . h(lang(array('string' => 'An upload that is not started is removed with its file after {var:1} days.', 'vars' => array(PG_IMPORT_UNSTARTED_DAYS)))) . '</p>');
@@ -549,7 +574,7 @@ if ($import === null) {
             $sample .= '<tr>
                 <td>' . h($writer_kinds[$line['kind'] ?? ''] ?? ($line['kind'] ?? '')) . '</td>
                 <td>' . h((string) ($line['title'] ?? '')) . '</td>
-                <td>' . h((string) ($line['detail'] ?? '')) . '</td>
+                <td class="text-break" style="min-width:14rem;">' . h((string) ($line['detail'] ?? '')) . '</td>
                 <td>' . (!empty($line['gone']) ? h(lang('Imported already, and deleted on this site since.')) : (!empty($line['seen']) ? h(lang('Imported already')) : h((string) ($line['refusal'] ?? '')))) . '</td>
             </tr>';
         }
@@ -588,6 +613,36 @@ if ($import === null) {
             $main .= $card(lang('Redirects'), '
                 <p>' . h(lang(array('string' => '{var:1} old address(es) now send visitors to what they became (301). They are listed with the short links.', 'vars' => array(pg_format_number($redirects, 0))))) . '</p>
                 <a class="btn btn-outline theme-secondary" href="' . h($screen_url . '?id=' . (int) $import['id'] . '&export=redirects') . '"><i class="bi bi-download me-5" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Download the redirects (CSV)')) . '</span></a>');
+        }
+
+        // The customers the file marks tax exempt: the first of them here,
+        // all of them in the file. After Undo only who stayed is named.
+        $exempt = pg_import_writer_load('contact') ? pg_import_tax_exempt_contacts($import, 50) : array('total' => 0, 'gone' => 0, 'no_contact' => 0);
+
+        if (($exempt['total'] > 0) || (($status !== 'undone') && ($exempt['gone'] + $exempt['no_contact'] > 0))) {
+            $names = '';
+
+            foreach ($exempt['contacts'] as $contact) {
+                $names .= '<tr>
+                    <td><a href="edit_contact.php?id=' . (int) $contact['id'] . '">' . h(pg_import_tax_exempt_name($contact)) . '</a></td>
+                    <td>' . h($contact['company']) . '</td>
+                    <td class="text-break" style="min-width:14rem;">' . h($contact['email_address']) . '</td>
+                </tr>';
+            }
+
+            $more = $exempt['total'] - count($exempt['contacts']);
+            $main .= $card(lang('Tax exempt in the old shop'), '
+                <p>' . h(lang(array('string' => 'Customers the file marks tax exempt: {var:1}', 'vars' => array(pg_format_number($exempt['total'] + $exempt['gone'] + $exempt['no_contact'], 0))))) . '</p>
+                <p>' . h(pg_import_tax_exempt_sentence()) . '</p>'
+                . (($exempt['gone'] > 0) ? '<p>' . h(lang(array('string' => 'Deleted here since, so not named: {var:1}', 'vars' => array(pg_format_number($exempt['gone'], 0))))) . '</p>' : '')
+                . (($exempt['no_contact'] > 0) ? '<p>' . h(lang(array('string' => 'Rows marked tax exempt that made no contact: {var:1}', 'vars' => array(pg_format_number($exempt['no_contact'], 0))))) . '</p>' : '')
+                . (($names !== '') ? '<div class="table-responsive"><table class="table"><thead><tr>
+                    <th scope="col">' . h(lang('Name')) . '</th>
+                    <th scope="col">' . h(lang('Company')) . '</th>
+                    <th scope="col">' . h(lang('Email')) . '</th>
+                </tr></thead><tbody>' . $names . '</tbody></table></div>'
+                . (($more > 0) ? '<p>' . h(lang(array('string' => 'and {var:1} more.', 'vars' => array(pg_format_number($more, 0))))) . '</p>' : '') . '
+                <a class="pg-button pg-button-quiet pg-button-sm" href="' . h($screen_url . '?id=' . (int) $import['id'] . '&export=tax-exempt') . '"><i class="bi bi-download" aria-hidden="true"></i>' . h(lang('Download the customers (CSV)')) . '</a>' : ''));
         }
 
         $lines = '';

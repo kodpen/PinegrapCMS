@@ -334,7 +334,7 @@ function pg_rec_edit_record($form_id)
  *
  * @param array $record  pg_rec_edit_record()
  * @return array field id => row (id, name, label, type, wysiwyg, required,
- *               rss_field, control, value, file_name)
+ *               rss_field, office_use_only, control, value, file_name)
  */
 function pg_rec_edit_fields($record)
 {
@@ -343,7 +343,7 @@ function pg_rec_edit_fields($record)
     $fields = array();
 
     foreach ((array) db_items(
-        "SELECT id, name, label, type, wysiwyg, multiple, required, maxlength, rss_field
+        "SELECT id, name, label, type, wysiwyg, multiple, required, maxlength, rss_field, office_use_only
         FROM form_fields
         WHERE page_id = '" . $page_id . "'
         ORDER BY sort_order ASC, id ASC") as $field
@@ -1142,7 +1142,7 @@ function pg_rec_edit_draft_fields($fields, $changes)
 /**
  * The text the first field of an RSS role gives the record's head (the
  * description is the meta description), as plain text; null when the form
- * has no field of that role. Pure.
+ * has no field of that role that visitors may read. Pure.
  *
  * @param array  $fields  pg_rec_edit_fields()
  * @param string $role    'title', 'description'
@@ -1150,7 +1150,7 @@ function pg_rec_edit_draft_fields($fields, $changes)
  */
 function pg_rec_edit_rss_text($fields, $role)
 {
-    foreach ((array) $fields as $field) {
+    foreach (pg_form_list_view_search_fields((array) $fields, false) as $field) {
         if ((string) ($field['rss_field'] ?? '') === (string) $role) {
             $text = html_entity_decode(strip_tags((string) $field['value']), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 

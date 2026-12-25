@@ -1660,6 +1660,55 @@ function pg_csv_open_message($error, $read = null)
         : lang('The server could not write a temporary file.');
 }
 
+// What a form says about the character set of the file chosen on it: the set
+// it was read as, or why it cannot be read; '' for a workbook ($read null) and
+// a file that leaves nothing to tell. Not escaped.
+function pg_csv_set_told($read)
+{
+    if (!is_array($read)) {
+        return '';
+    }
+
+    return ($read['error'] !== '') ? pg_csv_open_message($read['error'], $read) : pg_csv_read_text($read);
+}
+
+// The "Character set" choice of an import form, posted as "encoding": the one
+// select every importer of a CSV file draws under its file box. The first
+// option is no pick, so the set is found from the file (pg_csv_open()).
+// $picked is the option chosen, as a refused form comes back with it; $told
+// adds the line a screen's script fills with the answer about the chosen file
+// (pg_csv_set_told()); $small is the field of a drawer. $help is the line
+// under it, for a form that takes no CSV file.
+function pg_csv_set_field($picked = '', $told = false, $small = false, $help = '')
+{
+    $help = ($help === '') ? lang('For a CSV file whose letters come out wrong: choose the set it was saved in. A workbook needs no choice.') : $help;
+    $picked = is_string($picked) ? strtolower($picked) : '';
+    $sets = array_merge(array(array('encoding' => 'utf-8', 'label' => 'UTF-8')), pg_office_csv_sets());
+    $options = '<option value="">' . h(lang('Find it from the file')) . '</option>';
+
+    foreach ($sets as $set) {
+        $options .= '<option value="' . h($set['encoding']) . '"' . (($set['encoding'] === $picked) ? ' selected' : '') . '>' . h($set['label']) . '</option>';
+    }
+
+    return '<div class="my-3">
+        <label class="pg-field-label" for="csv_set">' . h(lang('Character set')) . '</label>
+        <select class="pg-input' . ($small ? ' pg-input-sm' : '') . '" id="csv_set" name="encoding" aria-describedby="csv_set_help">' . $options . '</select>
+        <div class="pg-field-help" id="csv_set_help">' . h($help) . '</div>'
+        . ($told ? '
+        <div class="pg-field-help" id="csv_set_told" role="status"></div>' : '') . '
+    </div>';
+}
+
+// The pick of pg_csv_set_field() in this request, for pg_csv_open(), which
+// refuses a name it does not know: '' for no pick, and for a workbook, whose
+// rows pg_sheet_import_upload() wrote to the file as UTF-8.
+function pg_csv_set_posted($field = 'file')
+{
+    $picked = $_POST['encoding'] ?? '';
+
+    return (is_string($picked) && empty($_FILES[$field]['from_workbook'])) ? $picked : '';
+}
+
 // Ends the copy of a CSV file into a temporary stream: the copy at its start,
 // or false when a part of it is missing, so a cut-off file is never read as a
 // whole one. Past 2 MB php://temp moves what it held in memory to a file in
@@ -1848,16 +1897,9 @@ function pg_csv_picked_handle($handle, $encoding, &$read = null)
         $text = pg_text_set_strict($block, $encoding);
 
         if ($text === null) {
-            foreach (preg_split('/\r\n?|\n/', $block) as $index => $part) {
-                if (pg_text_set_strict($part, $encoding) === null) {
-                    $line += $index;
-                    break;
-                }
-            }
-
             fclose($handle);
             fclose($copy);
-            $read = pg_csv_read_state($encoding, 'pick', 'letters', $line);
+            $read = pg_csv_read_state($encoding, 'pick', 'letters', $line + pg_csv_line_not_in_set($block, $encoding));
             return false;
         }
 
@@ -1869,6 +1911,58 @@ function pg_csv_picked_handle($handle, $encoding, &$read = null)
     $read['error'] = $copy ? '' : 'write';
 
     return $copy;
+}
+
+// How many lines stand before the first line of $text that is not in the set.
+function pg_csv_line_not_in_set($text, $encoding)
+{
+    foreach (preg_split('/\r\n?|\n/', $text) as $index => $part) {
+        if (pg_text_set_strict($part, $encoding) === null) {
+            return $index;
+        }
+    }
+
+    return 0;
+}
+
+// The bytes of a chosen text file as UTF-8 without a byte order mark, for an
+// importer that holds them: read in the order of pg_csv_open(), a byte order
+// mark, $encoding (the set a person picked, '' for none), valid UTF-8, the
+// guess. Returns null when the pick is refused; $read says what was read
+// (pg_csv_read_state()), and pg_csv_open_message() has the sentence.
+function pg_csv_bytes_utf8($bytes, $encoding = '', &$read = null)
+{
+    $bytes = (string) $bytes;
+    $picked = pg_csv_picked_set($encoding);
+
+    if ($picked === null) {
+        $read = pg_csv_read_state('', 'pick', 'set');
+        return null;
+    }
+
+    $utf16 = pg_csv_utf16_mark_encoding($bytes);
+
+    if ($utf16 !== '') {
+        $read = pg_csv_read_state(strtolower($utf16), 'mark');
+        return (string) mb_convert_encoding(substr($bytes, 2), 'UTF-8', $utf16);
+    }
+
+    $marked = (strncmp($bytes, "\xEF\xBB\xBF", 3) === 0);
+
+    if ($marked) {
+        $bytes = (string) substr($bytes, 3);
+    } elseif ($picked !== '') {
+        $text = pg_text_set_strict($bytes, $picked);
+        $read = ($text === null)
+            ? pg_csv_read_state($picked, 'pick', 'letters', 1 + pg_csv_line_not_in_set($bytes, $picked))
+            : pg_csv_read_state($picked, 'pick');
+        return $text;
+    }
+
+    $found = pg_text_file_encoding($bytes);
+    $read = ($found === 'UTF-8') ? pg_csv_read_state('utf-8', $marked ? 'mark' : 'utf-8') : pg_csv_read_state(strtolower($found), 'guess');
+
+    return pg_text_file_utf8($bytes, $found);
 }
 
 // The separator of an imported CSV file, read from its header line: of the
@@ -4488,12 +4582,15 @@ function update_submitted_form_address_name($submitted_form_id, $own_save = true
 {
     // The address name comes from a slug field of a collection form when it
     // has a value, else from the Title field (the one with the RSS title
-    // setting). For pretty URLs we do not support multiple title fields.
+    // setting) that visitors may read. For pretty URLs we do not support
+    // multiple title fields.
     $slug = pg_coll_ready() ? "(form_fields.collection_kind = 'slug') OR " : '';
     $rows = db_items("SELECT
             form_data.data,
             " . ($slug !== '' ? 'form_fields.collection_kind' : "''") . " AS kind,
-            form_fields.rss_field AS rss
+            form_fields.id,
+            form_fields.rss_field AS rss,
+            form_fields.office_use_only
 
         FROM form_data
 
@@ -4522,8 +4619,9 @@ function update_submitted_form_address_name($submitted_form_id, $own_save = true
     if (!$own_save && ($stored_name === '') && (pg_address_name_of_ascii(pg_transliterate_to_ascii($title)) === '')) {
         return '';
     }
-    // A name made of this title before the table knew its letters stays.
-    if (pg_address_name_kept($stored_name, $title)) {
+    // A name made of this title before the table knew its letters stays, and
+    // one of a record whose title is for office use only.
+    if (pg_address_name_kept($stored_name, $title) || pg_coll_address_stays($stored_name, $rows)) {
         return $stored_name;
     }
     if ($address_name != '') {
@@ -5199,7 +5297,9 @@ function get_unique_username($username, $number = 0)
         return get_unique_username($username, $number + 1);
     }
 }
-function get_submitted_form_title($id)
+// $edits: whether it is for somebody who may edit the form's records; anybody
+// else reads the title fields that are not for office use only.
+function get_submitted_form_title($id, $edits = false)
 {
     // Get title values for this submitted form.  The title field is the one where the RSS title
     // setting is enabled for the field.  There can be multiple title fields (e.g. first name, last name).
@@ -5207,7 +5307,9 @@ function get_submitted_form_title($id)
 
             form_data.data,
 
-            form_data.type
+            form_data.type,
+
+            form_fields.office_use_only
 
         FROM form_data
 
@@ -5222,7 +5324,7 @@ function get_submitted_form_title($id)
         ORDER BY form_fields.sort_order ASC");
     $combined_title = '';
     // Loop through the title values, in order to prepare the combined title.
-    foreach ($titles as $title) {
+    foreach (pg_form_list_view_search_fields((array) $titles, $edits) as $title) {
         // If the title contains HTML, from a rich-text editor field,
         // and the title is not blank, then convert HTML to plain-text,
         // because HTML is not supported in the title tag.  It was necessary
@@ -5379,6 +5481,11 @@ function smart_cache($file_name)
 // If you don't store user_id in the session it will fall back to sessionusername.
 function who_is_online($check_time = 50)
 {
+    // Staff in a customer's account ("Log in as User"): the customer is not here.
+    if (!empty($_SESSION['software']['logged_in_as_different_user'])) {
+        return;
+    }
+
     // normalize check time (default 50 seconds)
     $ct = (int) $check_time;
     if ($ct <= 0) {

@@ -569,6 +569,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
         return defined($name) ? trim((string) constant($name)) : '';
     };
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
     $logo = erp_document_logo();
 
     $seller = array(
@@ -583,6 +584,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
         'tax_office' => $constant('ERP_SELLER_TAX_OFFICE'),
         'web_address' => $constant('ERP_WEB_ADDRESS'),
         'email' => $constant('ECOMMERCE_EMAIL_ADDRESS'),
+        'phone' => pg_organization_phone(),
         'logo_url' => $logo['url'],
         'logo_data_uri' => $logo['data_uri'],
     );
@@ -596,6 +598,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
         $seller = $seller_kept + $seller;
     }
 
+    $seller['phone'] = pg_organization_phone_unbroken($seller['phone']);
     $seller['locality'] = erp_seller_locality($seller);
     $seller['address_lines'] = erp_template_text_rows(erp_seller_lines($seller));
 
@@ -807,6 +810,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
         'account' => $account,
         'invoice' => $document,
         'lines' => $lines,
+        'lines_size' => erp_document_lines_size($lines),
         'totals' => $totals,
         'signature' => is_array($source) ? (array) ($source['signature'] ?? array()) : array(),
         // A line's tax amount holds both taxes on a document that carries
@@ -946,6 +950,35 @@ function erp_paper_size()
     $letter = array('US', 'CA', 'MX', 'PH', 'CL', 'CO', 'VE', 'CR', 'GT', 'DO', 'PR', 'PA', 'SV', 'NI', 'HN');
 
     return in_array(erp_account_country(''), $letter, true) ? 'letter' : 'A4';
+}
+
+/**
+ * How small the lines of a document are printed. An amount never wraps, so
+ * five columns of millions take the description's room and then run past the
+ * margin of the paper. The widest amount of each column is added up. Pure.
+ *
+ * @param array $lines  The document's lines, their amounts as printed
+ * @return string  A class of the built-in templates: '', 'small' or 'smaller'
+ */
+function erp_document_lines_size(array $lines)
+{
+    $letters = 0;
+
+    foreach (array('unit_price', 'discount', 'base', 'tax', 'total') as $column) {
+        $widest = 0;
+
+        foreach ($lines as $line) {
+            $widest = max($widest, mb_strlen((string) ($line[$column] ?? '')));
+        }
+
+        $letters += $widest;
+    }
+
+    if ($letters > 78) {
+        return 'smaller';
+    }
+
+    return ($letters > 54) ? 'small' : '';
 }
 
 /**

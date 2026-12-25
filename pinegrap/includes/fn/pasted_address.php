@@ -215,7 +215,8 @@ function pg_email_addresses_sql($column, array $addresses)
  * a subquery: the rule of pg_email_address_sql(), letter case does not count
  * and an accent does. The plain comparison beside the exact one uses the
  * index. A domain is compared as it is stored, which is one spelling
- * (pg_email_one_spelling()). Pure.
+ * (pg_email_one_spelling()). For two columns of one query; a subquery that
+ * compares with an outer column asks pg_email_address_outer_sql(). Pure.
  *
  * @param string $column a trusted column name
  * @param string $other  a trusted column name
@@ -224,6 +225,23 @@ function pg_email_addresses_sql($column, array $addresses)
 function pg_email_address_columns_sql($column, $other)
 {
     return '(' . $column . ' = ' . $other . ' AND ' . pg_email_address_exact_sql($column) . ' = ' . pg_email_address_exact_sql($other) . ')';
+}
+
+/**
+ * pg_email_address_columns_sql() inside a subquery that compares with an
+ * address of the query around it. It names the outer row's id as well:
+ * MariaDB remembers a subquery's answer under the outer columns it names, in
+ * their own collation, so by the address alone rené@ would get the answer of
+ * rene@. Pure.
+ *
+ * @param string $column a trusted column name, the subquery's
+ * @param string $outer  a trusted column name, the outer query's
+ * @param string $id     the outer row's id, a trusted column name; above 0
+ * @return string
+ */
+function pg_email_address_outer_sql($column, $outer, $id)
+{
+    return '(' . pg_email_address_columns_sql($column, $outer) . ' AND ' . $id . ' > 0)';
 }
 
 /**

@@ -211,6 +211,17 @@ function pg_shipment_label_auto_candidates($from, $now, $limit, $after = null)
         $order_days = pg_preorder_order_days($order_days, PG_SHIPMENT_LABEL_AUTO_DAYS, $now);
     }
 
+    // Goods whose proof waits are not sent; approved, the address counts
+    // from that moment.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+
+    if (pg_order_proofs_ready()) {
+        $approved = "COALESCE((SELECT MAX(proof_answer.answered_at) FROM order_item_proofs AS proof_answer WHERE (proof_answer.order_id = orders.id) AND (proof_answer.status = 'approved')), 0)";
+        $preorder_from = ($preorder_from === '0') ? $approved : "GREATEST(" . $preorder_from . ", " . $approved . ")";
+        $waits .= "
+            AND NOT " . pg_order_proof_address_waits_sql();
+    }
+
     $payable = pg_shipment_label_auto_ready_sql($preorder_from);
     $next = is_array($after)
         ? "

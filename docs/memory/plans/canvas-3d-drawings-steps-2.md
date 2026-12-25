@@ -18,7 +18,7 @@ description: TH4 and TH5 of plans/canvas-3d-drawings.md: words and pictures laid
 - For the open canvas (`canvas_asked`): `includes/workspace/canvas_ai_drawing3d.php`, a group `drawing3d` in `ws_ai_tool_groups()`: the words of the group `canvas` and 3d, boyut, render, kapak, cover, ikon, icon, nesne, object, maket, mockup, hikâye, hikaye, story; also a canvas that holds a drawing.
 - `read_3d_guide`: the guide with the two nearest examples in one answer; `part` movement gives that part, `layer` the recipe of a drawing on this canvas.
 - `draw_3d`: `as` ground or thing with a `scene`, or `from` (d1, or a layer) with `change`; both a JSON text. Always a draft. The answer: the drawing's name (d1, d2 …), the things' places, the free side, where words fit, `notes`; or the refusal's reason. The look goes to the model by `ws_ai_images_messages()`, the last two alone; a model without sight is told so.
-- `change_canvas` adds type `drawing3d` { `drawing`, `name`, `cover` true or x, y, w, h }: the draft laid at once, the full size after. A text or picture takes `on` { `drawing` or `layer`, `item` } in place of x and y. Checks in `ws_talk_canvas_ops_check()`, steps in `M.assistApply()`.
+- `change_canvas` adds type `drawing3d` { `drawing`, `name`, `cover` true or x, y, w, h }: the draft laid at once, the full size after. A text or picture takes `on` { `drawing` or `layer`, `item`, `n` } in place of x and y. Checks in `ws_talk_canvas_ops_check()`, steps in `M.assistApply()`.
 - Tests: a request's words with and without the group; the nearest examples; the guide whole in one answer; a drawing within eight calls with two refusals; `as` over a tall and a wide board.
 
 ## What does TH5b build?

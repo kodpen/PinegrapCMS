@@ -1019,24 +1019,49 @@ function ws_bulk_sample($asker, $spec, $ids)
 }
 
 /**
+ * A bulk change by its fields, the number of records and their kind: no
+ * value, no group and no search words.
+ *
+ * @param array $spec
+ * @param int   $count
+ * @return string
+ */
+function ws_bulk_summary_unnamed($spec, $count)
+{
+    $type = ws_change_types()[$spec['type']] ?? array('label' => $spec['type'], 'fields' => array());
+
+    if ($spec['action'] === 'delete') {
+        return lang(array('string' => 'Delete {var:1} records ({var:2})', 'vars' => array($count, $type['label'])));
+    }
+
+    $labels = array_map(function ($name) use ($type) {
+        return (string) (ws_change_field($type, $name)[2] ?? $name);
+    }, (array) (($spec['fields'] ?? array()) ?: array($spec['field'] ?? '')));
+
+    return lang(array('string' => '{var:1}: changed on {var:2} records ({var:3})', 'vars' => array(implode(', ', $labels), $count, $type['label'])));
+}
+
+/**
  * A bulk change in words: what it does, to which records. The decision, which
- * every member of the channel reads, says of some kinds
- * (ws_change_bulk_values_said()) the fields, the count and the kind only.
+ * every member of the channel reads, says of what some of them could not open
+ * and of some kinds (ws_change_bulk_values_said()) the fields, the count and
+ * the kind only.
  *
  * @param array $spec
  * @param int   $count
  * @param bool  $values give the values and the search words of every kind:
  *                      for the card, whose readers ws_changes_map() checks
+ * @param bool  $named  ws_change_decision_named() of its records
  * @return string
  */
-function ws_bulk_summary($spec, $count, $values = false)
+function ws_bulk_summary($spec, $count, $values = false, $named = false)
 {
     $types = ws_change_types();
     $type = $types[$spec['type']] ?? array('label' => $spec['type'], 'fields' => array());
     $labels = array();
 
     if (ws_bulk_work_is($spec)) {
-        return ws_bulk_work_summary($spec, $count);
+        return ws_bulk_work_summary($spec, $count, $values || $named);
     }
 
     foreach ((array) ($spec['fields'] ?: array($spec['field'])) as $name) {
@@ -1046,10 +1071,9 @@ function ws_bulk_summary($spec, $count, $values = false)
 
     $what = implode(', ', $labels);
 
-    if (!$values && !ws_change_bulk_values_said($spec['type'], ($spec['action'] === 'update') ? (array) ($spec['fields'] ?: array($spec['field'])) : array())) {
-        return ($spec['action'] === 'delete')
-            ? lang(array('string' => 'Delete {var:1} records ({var:2})', 'vars' => array($count, $type['label'])))
-            : lang(array('string' => '{var:1}: changed on {var:2} records ({var:3})', 'vars' => array($what, $count, $type['label'])));
+    // New records are counted, nothing of them is said.
+    if (!$values && ($spec['action'] !== 'create') && !ws_change_bulk_values_said($spec['type'], ($spec['action'] === 'update') ? (array) ($spec['fields'] ?: array($spec['field'])) : array(), $named)) {
+        return ws_bulk_summary_unnamed($spec, $count);
     }
 
     if (ws_ai_mk_is($spec)) {
@@ -1569,6 +1593,25 @@ function ws_bulk_create_row($viewer, $change_id, $spec, &$state, $index)
 }
 
 /**
+ * The records a bulk change was made on: of a card of work its rows name
+ * them, of new records there are none to ask about. Pure.
+ *
+ * @param array $spec
+ * @param array $state
+ * @return int[]
+ */
+function ws_bulk_record_ids($spec, $state)
+{
+    if ((string) ($spec['action'] ?? '') === 'create') {
+        return array();
+    }
+
+    $ids = ws_bulk_work_is($spec) ? array_column((array) ($spec['rows'] ?? array()), 'id') : (array) ($state['ids'] ?? array());
+
+    return array_values(array_unique(array_filter(array_map('intval', $ids))));
+}
+
+/**
  * A bulk change that has gone through its records: one locked decision
  * under the answer says what was done, and the card is closed.
  *
@@ -1591,8 +1634,11 @@ function ws_bulk_finish($viewer, $change, $spec, $state)
     // An application's proposal (proposals.php) is named by the application.
     $proposer = function_exists('ws_change_proposer') ? ws_change_proposer($change) : '';
 
+    // Asked once for all its records.
+    $named = ws_change_decision_named($viewer, (string) ($spec['type'] ?? ''), null, $channel, array('action' => (string) ($spec['action'] ?? 'update'), 'ids' => ws_bulk_record_ids($spec, $state)));
+
     $vars = array(
-        ($proposer !== '') ? $proposer : ($by_ai ? 'Pinegrap AI' : 'Claude'), ws_bulk_summary($spec + array('fields' => array(), 'only_empty' => ''), (int) $state['total']),
+        ($proposer !== '') ? $proposer : ($by_ai ? 'Pinegrap AI' : 'Claude'), ws_bulk_summary($spec + array('fields' => array(), 'only_empty' => ''), (int) $state['total'], false, $named),
         (int) $state['done'], (int) $state['skipped'], (int) $state['failed']);
     $body = ((int) $change['request_id'] === 0)
         ? lang(array('string' => 'Bulk change by {var:1}: {var:2}. {var:3} records made, {var:4} left out, {var:5} could not be made.', 'vars' => array_merge(array(ws_person_name($viewer['id'])), array_slice($vars, 1))))
@@ -1611,7 +1657,7 @@ function ws_bulk_finish($viewer, $change, $spec, $state)
         $body .= "\n" . implode(' ', $state['lines']) . (((int) $state['done'] > count($state['lines'])) ? ' …' : '');
     }
 
-    if (!empty($state['said'])) {
+    if (!empty($state['said']) && $named) {
         $body .= "\n" . implode("\n", $state['said']);
     }
 

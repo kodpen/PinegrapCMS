@@ -283,6 +283,104 @@ function ws_flow_mail_marketing_refusal($email)
 }
 
 /**
+ * Why a marketing e-mail about a delivered order is not sent by a run the
+ * delivery started, '' when it may be: the days waited since then may have
+ * changed the order, and one order may be announced as delivered more than
+ * once (several addresses, a delivery taken back and entered again). Pure.
+ *
+ * @param array   $order  status, returned (every unit returned and
+ *                        refunded), delivered (still marked so): both bool
+ * @param int     $run_id this run
+ * @param array[] $others the flow's other runs about the same order: id,
+ *                        open, sent (this box sent its e-mail there)
+ * @return string
+ */
+function ws_flow_mail_delivery_reason($order, $run_id, $others)
+{
+    if ((string) $order['status'] === 'cancelled') {
+        return lang('The order was cancelled, so nothing was sent.');
+    }
+
+    if (!empty($order['returned'])) {
+        return lang('Everything in the order was returned, so nothing was sent.');
+    }
+
+    if (empty($order['delivered'])) {
+        return lang('The order is no longer marked as delivered, so nothing was sent.');
+    }
+
+    foreach ((array) $others as $other) {
+        if (!empty($other['sent'])) {
+            return lang('This e-mail already went out for the same order, so nothing was sent.');
+        }
+    }
+
+    foreach ((array) $others as $other) {
+        if (!empty($other['open']) && ((int) $other['id'] > (int) $run_id)) {
+            return lang('The order was marked as delivered again later, and the run of that delivery writes instead.');
+        }
+    }
+
+    return '';
+}
+
+/**
+ * ws_flow_mail_delivery_reason() of a run as things stand now; '' for a run
+ * another event started. The review request campaign keeps the same rules
+ * (pg_review_request_cancel(), pg_shipment_correction_withdraw()).
+ *
+ * @param array  $run     ws_flow_runs row
+ * @param string $node_id the e-mail box
+ * @return string
+ */
+function ws_flow_mail_delivery_refusal($run, $node_id)
+{
+    $context = ws_flow_run_context($run);
+
+    if ((string) ($context['event'] ?? '') !== 'order.delivered') {
+        return '';
+    }
+
+    $order_id = (int) ($context['event_payload']['id'] ?? 0);
+
+    if ($order_id <= 0) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_correction.php');
+
+    $others = array();
+
+    foreach ((array) db_items("SELECT id, status, context FROM ws_flow_runs
+        WHERE subject_type = '" . e((string) ($run['subject_type'] ?? '')) . "' AND subject_id = '" . (int) ($run['subject_id'] ?? 0) . "'
+            AND flow_id = '" . (int) ($run['flow_id'] ?? 0) . "' AND id <> '" . (int) ($run['id'] ?? 0) . "'
+        ORDER BY id DESC LIMIT 200") as $row) {
+        $about = ws_flow_run_context($row);
+
+        if (((string) ($about['event'] ?? '') === 'order.delivered') && ((int) ($about['event_payload']['id'] ?? 0) === $order_id)) {
+            $others[(int) $row['id']] = array('id' => (int) $row['id'], 'open' => in_array((string) $row['status'], array('running', 'waiting'), true), 'sent' => false);
+        }
+    }
+
+    if (!empty($others)) {
+        foreach ((array) db_items("SELECT run_id, result FROM ws_flow_run_steps
+            WHERE run_id IN (" . implode(', ', array_keys($others)) . ") AND node_id = '" . e((string) $node_id) . "' AND status = 'done'") as $step) {
+            $result = json_decode((string) $step['result'], true);
+
+            if ((int) ($result['data']['sent'] ?? 0) > 0) {
+                $others[(int) $step['run_id']]['sent'] = true;
+            }
+        }
+    }
+
+    return ws_flow_mail_delivery_reason(array(
+        'status'    => (string) db_value("SELECT status FROM orders WHERE id = '" . $order_id . "'"),
+        'returned'  => pg_return_order_fully_refunded($order_id),
+        'delivered' => pg_shipment_correction_state_read($order_id)['delivered'],
+    ), (int) ($run['id'] ?? 0), $others);
+}
+
+/**
  * A marketing e-mail's body with the campaigns' commercial footer at its
  * end: the organization's name and address, then the preferences and
  * unsubscribe link; a few lines of plain text, or a paragraph of HTML. Pure

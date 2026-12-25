@@ -57,7 +57,7 @@ function get_order_preview_content($properties) {
     $terms_page_id = $properties['terms_page_id'];
     $terms_page_name = get_page_name($terms_page_id);
     $submit_button_label = $properties['submit_button_label'];
-    $offline_payment_always_allowed = $properties['offline_payment_always_allowed'];
+    $offline_payment_always_allowed = pg_checkout_page_drawn_always($page_id, $properties['offline_payment_always_allowed']);
     $offline_payment_label = $properties['offline_payment_label'];
 
     $layout_type = $layout_data_only ? 'custom' : get_layout_type($page_id);
@@ -2067,6 +2067,10 @@ function get_order_preview_content($properties) {
             // so that we can determine if out of stock message should be shown for an order item
             $inventory_quantities = array();
 
+            // The products' pictures, read once for all recipients: none whose file
+            // was deleted.
+            $line_pictures = pg_shop_order_pictures($order_id);
+
             foreach ($recipients as $key => $recipient) {
 
                 // The layout templates always read these, and 'name' is also read while it is being
@@ -2247,6 +2251,8 @@ function get_order_preview_content($properties) {
                     }
 
                     $item['image_url'] = '';
+
+                    $item['image_name'] = $line_pictures[$item['product_id']] ?? '';
 
                     if ($item['image_name'] != '') {
                         $item['image_url'] = pg_product_picture_url($item['image_name'], PATH);

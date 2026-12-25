@@ -460,6 +460,7 @@ function pg_dashboard_ops_refund_list($limit)
             orders.order_number,
             orders.billing_first_name,
             orders.billing_last_name,
+            orders.billing_country,
             orders.total,
             orders.payment_method,
             orders.transaction_id,
@@ -580,11 +581,12 @@ function pg_dashboard_ops_low_stock_where()
  */
 function pg_dashboard_ops_stock_counts()
 {
-    // Not filtered on inventory, so it agrees with the products list's own
-    // out of stock filter: a product can be marked out of stock without
-    // inventory tracking. Products in the Recycle Bin are left out, as that
-    // list leaves them out of its rows and its count.
-    $out = (int) db_value("SELECT COUNT(*) FROM products WHERE out_of_stock = '1'" . pg_catalog_bin_live_sql('products'));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
+
+    // The products list's own condition, so both agree. Products in the
+    // Recycle Bin are left out, as that list leaves them out of its rows and
+    // its count.
+    $out = (int) db_value("SELECT COUNT(*) FROM products WHERE " . pg_product_out_of_stock_where() . pg_catalog_bin_live_sql('products'));
 
     $low_where = pg_dashboard_ops_low_stock_where();
     $low = ($low_where !== '')
@@ -606,9 +608,10 @@ function pg_dashboard_ops_stock_counts()
 function pg_dashboard_stock_summary()
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
 
-    // The out of stock count is not filtered on inventory, so it agrees with
-    // the lane above and the products list's own filter. Products in the
+    // The out of stock count reads the products list's own condition, so it
+    // agrees with the lane above and that list. Products in the
     // Recycle Bin are left out, as the products list leaves them out.
     //
     // A bundle's stock is worked out from its parts: counted as well, the
@@ -620,7 +623,7 @@ function pg_dashboard_stock_summary()
             COALESCE(SUM(CASE WHEN " . $counted . " THEN 1 ELSE 0 END), 0) AS product_count,
             COALESCE(SUM(CASE WHEN " . $counted . " THEN products.inventory_quantity ELSE 0 END), 0) AS quantity_total,
             COALESCE(SUM(CASE WHEN " . $counted . " THEN products.price * products.inventory_quantity ELSE 0 END), 0) AS stock_value,
-            COALESCE(SUM(CASE WHEN products.out_of_stock = '1' THEN 1 ELSE 0 END), 0) AS out_of_stock_count
+            COALESCE(SUM(CASE WHEN " . pg_product_out_of_stock_where() . " THEN 1 ELSE 0 END), 0) AS out_of_stock_count
         FROM products
         WHERE (1 = 1)" . pg_catalog_bin_live_sql('products')
     ), pg_stock_closed_sum());
@@ -660,6 +663,8 @@ function pg_dashboard_stock_summary_from_row($row, array $closed = array())
  */
 function pg_dashboard_ops_out_of_stock_list($limit)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
+
     return db_items(
         "SELECT
             products.id,
@@ -669,7 +674,7 @@ function pg_dashboard_ops_out_of_stock_list($limit)
             products.price,
             products.out_of_stock_timestamp AS timestamp
         FROM products
-        WHERE products.out_of_stock = '1'" . pg_catalog_bin_live_sql('products') . "
+        WHERE " . pg_product_out_of_stock_where() . pg_catalog_bin_live_sql('products') . "
         ORDER BY products.out_of_stock_timestamp DESC
         LIMIT " . max(1, (int) $limit));
 }

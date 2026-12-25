@@ -230,6 +230,7 @@ if (!$_POST) {
                             ' . $liveform->output_field(array('type'=>'file', 'name'=>'file', 'size'=>'60', 'id'=>'file', 'class'=>'form-control', 'required'=>'required')) . '
                             <div class="form-text">' . lang('The first row holds the column names: email_address (or email) is required, username is optional, and the other columns fill the contact, such as first_name, last_name and company.') . '</div>
                             ' . (pg_user_permission_assistants_available() ? '<div class="form-text">' . h(lang('A use_assistants column sets "May use assistants" for each row with yes or no; an empty cell follows the switch on this screen.')) . '</div>' : '') . pg_sheet_import_hint() . pg_upload_limit_hint() . '
+                            ' . pg_csv_set_field($liveform->get_field_value('encoding'), true) . '
                             ' . pg_import_dates_line() . '
                             ' . pg_contact_import_opt_in_switch() . '
                         </div>
@@ -401,10 +402,10 @@ if (!$_POST) {
         }
 
         // get file handle for uploaded CSV file
-        $handle = pg_csv_open($_FILES['file']['tmp_name'], $open_error);
+        $handle = pg_csv_open($_FILES['file']['tmp_name'], $open_error, pg_csv_set_posted(), $csv_read);
 
         if (!$handle) {
-            $liveform->mark_error('file', h(pg_csv_open_message($open_error)));
+            $liveform->mark_error('file', h(pg_csv_open_message($open_error, $csv_read)));
 
             $liveform->add_fields_to_session();
             header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_users.php?send_to=' . urlencode((string) ($_REQUEST['send_to'] ?? '')));
@@ -428,7 +429,7 @@ if (!$_POST) {
             exit();
         }
 
-        $run = pg_list_run_file('users', $user, $_FILES['file'], $columns, '\\', lang('Import Users'));
+        $run = pg_list_run_file('users', $user, $_FILES['file'], $columns, '\\', lang('Import Users'), $csv_read);
 
         if ($run['refusal'] !== '') {
             $liveform->mark_error('file', h($run['refusal']));

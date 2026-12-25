@@ -397,7 +397,7 @@ function pg_feedback_followup_start(array $row, array $survey, array $received, 
         });
 
         if (is_array($viewer) && !empty($viewer['member']) && $input) {
-            $opened = ws_followup_task_open($viewer, $input);
+            $opened = ws_followup_task_open($viewer, $input, false, false, true);
             $task_id = $opened['ok'] ? (int) $opened['task_id'] : 0;
         }
 
@@ -425,11 +425,16 @@ function pg_feedback_followup_start(array $row, array $survey, array $received, 
  */
 function pg_feedback_escalation_run($now)
 {
-    if (!pg_feedback_workspace()) {
+    if (!defined('WORKSPACE_ENABLED') || !WORKSPACE_ENABLED || !pg_schema_has('ws_tasks')) {
         return;
     }
 
     $rows = (array) db_items(pg_feedback_escalation_query($now, pg_user_enabled_sql('u')));
+
+    // The whole module is loaded only for a row: this runs on every tick.
+    if (empty($rows) || !pg_feedback_workspace()) {
+        return;
+    }
 
     foreach ($rows as $row) {
         if (!pg_feedback_escalation_due($row, $row['task_status'], $row['task_created_at'], $row['escalation_user_id'], $now)) {

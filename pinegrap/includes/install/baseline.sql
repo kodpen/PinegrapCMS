@@ -369,7 +369,7 @@ CREATE TABLE `application_reviewers` (
   `program_id` int(10) unsigned NOT NULL DEFAULT 0,
   `user_id` int(10) unsigned NOT NULL DEFAULT 0,
   `name` varchar(150) NOT NULL DEFAULT '',
-  `email` varchar(190) NOT NULL DEFAULT '',
+  `email` varchar(190) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
   `token_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `categories` text DEFAULT NULL,
   `revoked_at` int(10) unsigned NOT NULL DEFAULT 0,
@@ -3854,7 +3854,7 @@ CREATE TABLE `login_regions` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `mail_bounces` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
-  `address` varchar(191) NOT NULL DEFAULT '',
+  `address` varchar(191) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
   `kind` enum('hard','soft','complaint','manual') NOT NULL DEFAULT 'hard',
   `source` varchar(40) NOT NULL DEFAULT '',
   `soft_count` smallint(5) unsigned NOT NULL DEFAULT 0,
@@ -4385,6 +4385,28 @@ CREATE TABLE `order_item_gift_cards` (
   KEY `order_item_id` (`order_item_id`),
   KEY `quantity_number` (`quantity_number`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `order_item_proofs` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `order_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `order_item_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `version` int(10) unsigned NOT NULL DEFAULT 0,
+  `file_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `note` text DEFAULT NULL,
+  `status` varchar(16) NOT NULL DEFAULT 'sent',
+  `sent_by` int(10) unsigned NOT NULL DEFAULT 0,
+  `sent_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `answered_by` int(10) unsigned NOT NULL DEFAULT 0,
+  `answer_name` varchar(100) NOT NULL DEFAULT '',
+  `answer_note` text DEFAULT NULL,
+  `answered_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `reminded_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `reminders` int(10) unsigned NOT NULL DEFAULT 0,
+  `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_line_version` (`order_item_id`,`version`),
+  KEY `idx_order` (`order_id`),
+  KEY `idx_updated` (`updated_at`,`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `order_items` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `order_id` int(10) unsigned NOT NULL DEFAULT 0,
@@ -4419,6 +4441,7 @@ CREATE TABLE `order_items` (
   `preorder_date` date DEFAULT NULL,
   `places_taken` int(10) unsigned DEFAULT NULL,
   `access_from` date DEFAULT NULL,
+  `proof_required` tinyint(3) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `order_id` (`order_id`),
   KEY `ship_to_id` (`ship_to_id`),
@@ -5287,6 +5310,7 @@ CREATE TABLE `products` (
   `preorder_limit` int(10) unsigned DEFAULT NULL,
   `created_timestamp` int(10) unsigned NOT NULL DEFAULT 0,
   `access_when_paid` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `proof_required` tinyint(3) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `timestamp` (`timestamp`),
   KEY `name` (`name`),
@@ -8012,7 +8036,7 @@ CREATE TABLE `ws_mail_blocks` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `box_id` int(10) unsigned NOT NULL DEFAULT 0,
   `kind` enum('address','domain') NOT NULL DEFAULT 'address',
-  `value` varchar(255) NOT NULL DEFAULT '',
+  `value` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
   `created_by` int(10) unsigned NOT NULL DEFAULT 0,
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),

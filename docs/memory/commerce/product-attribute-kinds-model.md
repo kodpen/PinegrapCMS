@@ -6,7 +6,7 @@ module: product_attribute_kinds
 
 ## Where are the kinds, uses and meanings held?
 - `includes/fn/product_attribute_kinds.php` alone: constants `PG_ATTRIBUTE_KIND_…`, `_ROLE_…`, `_VIEW_…`; lists `pg_product_attribute_kinds()`, `_roles()`, `_meanings()`, `_view_lists()`; `_words()` for a screen. No reader compares a literal.
-- Columns (owner poll 519, step 11.0.387): `workflow/decisions-made-schema-116.md`. `pg_product_attribute_kinds_ready()` asks for `view_product`, added last. Without them an attribute is a `text` choice, or a quality where it has the mark.
+- Columns (owner poll 519, step 11.0.391): `workflow/decisions-made-schema-116.md`. `pg_product_attribute_kinds_ready()` asks for `view_product`, added last. Without them an attribute is a `text` choice, or a quality where it has the mark.
 
 ## What does a reader call?
 - `pg_product_attribute_setting($id)`: kind, role, meaning, unit, view_list, view_product, several of one attribute; `pg_product_attribute_settings()` of all, read once a request.
@@ -24,9 +24,10 @@ module: product_attribute_kinds
 - `several` alone reads as before uses: true makes a choice a quality with the mark, false makes a marked quality a choice again. With `role=quality` false leaves a quality of one option. The mark with `choice` or `view` contradicts: 422.
 
 ## What is refused?
-- A use other than `choice` on what tells members of a variant set apart, and `view` taken away while products hold pictures by it (the sentence says how many): 409 `attribute_in_use`. Those products are sent without the attribute first.
+- A use other than `choice` on what tells members of a variant set apart, and `view` taken away while products hold pictures by it (the sentence says how many): 409 `attribute_in_use`. Send those products without it first.
 - An attribute with one option a product while a product has two: 409.
 - `number` with a label that is no number, `yesno` with two options: 422. Only a label the call adds or renames is held, unless the kind is new. The import keeps any label.
+- A view of another kind than `text` or `button` (`pg_product_attribute_role_kinds()`): 422.
 
 ## How is a label read as a number?
 - `pg_product_attribute_label_number()`, by the rule of a data table's number field (`designer/collection-number-as-typed.md`): "1,5" and "1.5" alike, Arabic digits too. "1.500" where the decimal mark is a comma has two readings and is refused; `amount` in the API says which.

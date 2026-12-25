@@ -116,8 +116,8 @@ function pg_explorer_bulk_price_value($method, $value)
 // taken. $value is what the reader made of it (pg_explorer_bulk_price_value(),
 // pg_products_mass_price_value()); $method is the word or the number of either
 // screen, $typed the text of the box. An amount in a currency without decimals
-// must be whole, one in a currency counted in thousandths has no third
-// decimal; a percentage may have a fraction. Plain text.
+// must be whole, one in any other has no third decimal; a percentage may have
+// a fraction. Plain text.
 function pg_products_mass_price_refusal($method, $value, $typed = null)
 {
     if ($value === null) {

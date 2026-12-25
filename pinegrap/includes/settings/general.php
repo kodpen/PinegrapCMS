@@ -104,6 +104,11 @@ $general_parts['organization'] = array('html' => '
                         <label for="organization_country" class="form-label">' . lang('Organization Country') . '</label>
                         <input type="text" name="organization_country" id="organization_country" class="form-control" value="' . h($organization_country) . '"/>
                     </div>
+                    <div class="pg-f-md">
+                        <label for="organization_phone" class="form-label">' . lang('Organization Phone') . '</label>
+                        <input type="tel" name="organization_phone" id="organization_phone" class="form-control" value="' . h($organization_phone) . '" maxlength="100" autocomplete="off" aria-describedby="organization_phone_help"/>
+                        <div class="form-text" id="organization_phone_help">' . h(lang('Customers read it as you type it, on quotes, invoices and payment reminders. With the country code, customers abroad can call it too.')) . '</div>
+                    </div>
                     <div class="col-12"><h3 class="pg-group-label mb-0">' . lang('E-mail') . '</h3></div>
                     <div class="pg-f-md">
                         <label for="setting_email_address" class="form-label">' . lang('Support E-mail Address') . '</label>

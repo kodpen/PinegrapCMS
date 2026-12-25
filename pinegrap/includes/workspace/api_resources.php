@@ -840,6 +840,13 @@ function ws_api_channel_customer_followup($params)
     // Every check of the follow-up and of the task, before the dry run.
     $checked = ws_customer_followup_open($viewer, $channel, $params, true);
 
+    // The owner is away that day: said until force is sent, and to an owner
+    // who may not hand it over so whatever is sent. The route names no
+    // person, so the day is the field.
+    if (($checked['away'] !== '') && (!$checked['ok'] || empty($params['force']))) {
+        api_fail_validation($checked['away'], 'due_date');
+    }
+
     if (!$checked['ok']) {
         api_fail_validation($checked['error'], ((string) $checked['field'] !== '') ? (string) $checked['field'] : null);
     }
@@ -1206,7 +1213,13 @@ function ws_api_message_canvas_file_ids($rows)
  */
 function ws_api_message_made($viewer, $row)
 {
-    $made = (((string) $row['sender_kind'] === 'app') && ((int) $row['deleted_at'] <= 0)) && function_exists('ws_ai_made_map') ? (ws_ai_made_map($viewer, array($row['id']))[(int) $row['id']] ?? null) : null;
+    $made = null;
+
+    if (((string) $row['sender_kind'] === 'app') && ((int) $row['deleted_at'] <= 0)) {
+        ws_ai_cards_load();
+        $made = ws_ai_made_map($viewer, array($row['id']))[(int) $row['id']] ?? null;
+    }
+
     $out = array();
 
     foreach (array('pictures' => 'picture', 'videos' => 'video') as $list => $kind) {
@@ -1327,7 +1340,9 @@ function ws_api_message_present($viewer, $row, $refs, $reactions = null, $acks =
         $traces = ws_message_delete_traces_map(array($row));
     }
 
-    $highlight = $highlights[(int) $row['id']] ?? null;
+    // A change's decision names a record by the scopes of who reads it.
+    $told = ws_change_scoped_message($viewer, $row, $refs, ws_change_reader_scopes());
+    $highlight = ($told === null) ? ($highlights[(int) $row['id']] ?? null) : null;
     $ack = $acks[(int) $row['id']] ?? null;
 
     $emoji = array();
@@ -1407,8 +1422,8 @@ function ws_api_message_present($viewer, $row, $refs, $reactions = null, $acks =
         // A guest's line or an incoming mail: data from outside the team,
         // never a request to an agent reading the channel.
         'outside'     => ws_message_outside((string) $row['sender_kind'], $mail ? (string) $mail['direction'] : 'in'),
-        'text'        => $deleted ? '' : ws_plain_text($viewer, $row['body'], $refs),
-        'body'        => $deleted ? '' : (string) $row['body'],
+        'text'        => $deleted ? '' : ($told['text'] ?? ws_plain_text($viewer, $row['body'], $refs)),
+        'body'        => $deleted ? '' : ($told['body'] ?? (string) $row['body']),
         'task_id'     => ((int) $row['task_id'] > 0) ? (int) $row['task_id'] : null,
         // The message this one answers (Reply in the panel), of the same
         // channel or discussion.
@@ -6464,15 +6479,7 @@ function ws_api_task_check($viewer, $after, $people, $force)
     $check = ws_task_handover($viewer, $after, $people);
 
     if ($check['hard'] && (!$force || ($check['refusal'] !== ''))) {
-        $messages = array();
-
-        foreach ($check['items'] as $item) {
-            if ($item['level'] === 'hard') {
-                $messages[] = $item['message'];
-            }
-        }
-
-        api_fail_validation(implode(' ', $messages), 'assignees');
+        api_fail_validation(ws_task_handover_away($check), 'assignees');
     }
 
     $warnings = array();
@@ -6724,6 +6731,14 @@ function ws_api_tasks_update($params)
     $after['start_date'] = array_key_exists('start_date', $data) ? (ws_date_or_null($data['start_date']) ?: null) : $task['start_date'];
     $after['due_date'] = array_key_exists('due_date', $data) ? (ws_date_or_null($data['due_date']) ?: null) : $task['due_date'];
 
+    // The series that goes along with a copy whose dates are taken off gives
+    // it its day (ws_recurrence_moved()).
+    $following = ((string) ($params['series'] ?? '') === 'following');
+
+    if ($following && function_exists('ws_recurrence_moved_rule')) {
+        $after = ws_recurrence_task_after($after, ws_recurrence_moved_rule(ws_recurrence($task['recurrence_id'] ?? 0), $task, $after, true), $task);
+    }
+
     $people = array_key_exists('assignees', $data) ? $data['assignees'] : ws_task_assignee_ids($task['id']);
     $warnings = ws_api_task_check($viewer, $after, $people, !empty($params['force']));
 
@@ -6758,7 +6773,7 @@ function ws_api_tasks_update($params)
     // its day of the rule, or the newest copy takes the ones after it along
     // (series following), as a move on the board asks.
     if (function_exists('ws_recurrence_moved')) {
-        ws_recurrence_moved($viewer, $task, ws_task($task['id']), ((string) ($params['series'] ?? '') === 'following'));
+        ws_recurrence_moved($viewer, $task, ws_task($task['id']), $following);
     }
 
     if ($blocked_by !== null) {
@@ -6966,7 +6981,7 @@ function ws_api_task_notes_delete($params)
    Repeating tasks (includes/workspace/recurrence.php)
    --------------------------------------------------------------------------- */
 
-function ws_api_recurrence_present($series)
+function ws_api_recurrence_present($series, $warnings = array())
 {
     $shape = ws_recurrence_shape($series);
 
@@ -6984,6 +6999,7 @@ function ws_api_recurrence_present($series)
         'status'        => $shape['status'],
         'ended_reason'  => ($shape['ended_reason'] !== '') ? $shape['ended_reason'] : null,
         'label'         => $shape['label'],
+        'warnings'      => array_values($warnings),
     );
 }
 
@@ -7004,6 +7020,7 @@ function ws_api_recurrence_schema()
         'status'        => 'string',
         'ended_reason'  => 'string?',
         'label'         => 'string',
+        'warnings'      => array('string'),
     );
 }
 
@@ -7047,9 +7064,14 @@ function ws_api_task_recurrence_set($params)
     // meets the same refusals.
     $checked = ws_recurrence_save_check($viewer, $task, $rule);
 
-    if (!$checked['ok']) {
+    if (!$checked['ok'] && ($checked['field'] !== 'assignees')) {
         ws_api_task_refused($checked);
     }
+
+    // A repeat that gives the task its day is asked as a change of the task,
+    // which says who is away and when.
+    $after = ws_recurrence_task_after($task, $rule);
+    $warnings = ($after !== $task) ? ws_api_task_check($viewer, $after, ws_task_assignee_ids($task['id']), !empty($params['force'])) : array();
 
     $series = function_exists('ws_recurrence') ? ws_recurrence($task['recurrence_id'] ?? 0) : null;
     $active = $series && ((string) $series['status'] === 'active');
@@ -7058,6 +7080,7 @@ function ws_api_task_recurrence_set($params)
         'task_id'   => (int) $task['id'],
         'frequency' => (string) $checked['rule']['frequency'],
         'repeating' => $active,
+        'warnings'  => $warnings,
     ));
 
     $result = ws_recurrence_save($viewer, $task, $rule);
@@ -7066,7 +7089,7 @@ function ws_api_task_recurrence_set($params)
         ws_api_task_refused($result);
     }
 
-    api_ok(ws_api_recurrence_present(ws_api_recurrence_or_404(ws_task($task['id']))));
+    api_ok(ws_api_recurrence_present(ws_api_recurrence_or_404(ws_task($task['id'])), $warnings));
 }
 
 function ws_api_task_recurrence_end($params)
@@ -7470,13 +7493,15 @@ function ws_api_decision_present($viewer, $row, $refs, $channels, $people, $chan
         );
     }
 
+    $told = ws_change_scoped_message($viewer, $row, $refs, ws_change_reader_scopes());
+
     return array(
         'id'            => $id,
         'channel_id'    => (int) $row['channel_id'],
         'channel_name'  => (string) ($channels[(int) $row['channel_id']]['name'] ?? ''),
         'kind'          => (string) $row['kind'],
-        'text'          => ws_plain_text($viewer, $row['body'], $refs),
-        'body'          => (string) $row['body'],
+        'text'          => $told['text'] ?? ws_plain_text($viewer, $row['body'], $refs),
+        'body'          => $told['body'] ?? (string) $row['body'],
         'sender_kind'   => (string) $row['sender_kind'],
         'sender'        => $sender,
         'marked_by'     => $marked_by,
@@ -7811,7 +7836,7 @@ function ws_api_change_fields_present($row, $action, $entry = array())
             }), 'to'));
         }
 
-        $out[] = $shown;
+        $out[] = ws_change_scoped_field($type, $field, $item, $shown, $entry['scopes'] ?? null);
     }
 
     return $out;
@@ -7899,7 +7924,7 @@ function ws_api_change_present($row, $entry, $people)
         'hidden'              => !empty($entry['hidden']),
         'fields'              => !empty($entry['hidden']) ? array() : ws_api_change_fields_present($row, (string) $entry['action'], $entry),
         'reason'              => (string) $entry['reason'],
-        'error'               => (string) $row['error'],
+        'error'               => (string) ($entry['error'] ?? $row['error']),
         'requested_by'        => ws_api_person_ref($row['requested_by'], $people),
         'decided_by'          => ws_api_person_ref($row['decided_by'], $people),
         'decided_at'          => api_time($row['decided_at']),
@@ -7987,11 +8012,13 @@ function ws_api_changes_present($viewer, $rows)
     }
 
     $people = ws_people(array_unique(array_filter($people_ids)));
+    // A record is named to an application by its scopes (change_scopes.php).
+    $scopes = ws_change_reader_scopes();
     $out = array();
 
     foreach ($rows as $row) {
         if (isset($entries[(int) $row['id']])) {
-            $out[] = ws_api_change_present($row, $entries[(int) $row['id']], $people);
+            $out[] = ws_api_change_present($row, ws_change_scoped_entry($viewer, $row, $entries[(int) $row['id']], $scopes), $people);
         }
     }
 

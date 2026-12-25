@@ -276,6 +276,7 @@ if (!$_POST) {
 
     // If there is at least one redemption, then output them.
     if ($redemptions) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_past.php');
         // A ledger: newest first, each row with the balance it left, so the
         // order is its meaning and it stays a plain table (no sorting).
         $output_redemption_history_rows = '';
@@ -285,7 +286,7 @@ if (!$_POST) {
                 '<tr>
                     <td class="align-middle"><a href="view_order.php?id=' . (int) $redemption['order_id'] . '&amp;send_to=' . h(urlencode($request_uri)) . '">' . h($redemption['order_number']) . '</a></td>
                     <td class="align-middle text-end">' . pg_format_money(pg_order_card_amount_in_base($redemption['amount'], $redemption) / 100, BASE_CURRENCY_SYMBOL) . '</td>
-                    <td class="align-middle text-end">' . pg_format_money($redemption['new_balance'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
+                    <td class="align-middle text-end">' . pg_format_money(pg_base_move_past_card_base($redemption['new_balance'], $redemption['order_date'], pg_base_move_past()) / 100, BASE_CURRENCY_SYMBOL) . '</td>
                     <td class="align-middle">' . get_relative_time(array('timestamp' => $redemption['order_date'])) . '</td>
                 </tr>';
         }

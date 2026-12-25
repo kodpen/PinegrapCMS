@@ -21,7 +21,7 @@ module: ecommerce
 - In the code: market currencies, prices that hold their tax, a repeated order (offers are weighed again), Create Order (applies no offer).
 
 ## What was left?
-- #20540: a gift card can be the cheapest item, and the card made is worth the lowered price. #20541: the result ignores the scope "Recipient". Both need a decision.
+- #20540 (a gift card as the cheapest item) and #20541 (the scope "Recipient") were decided and fixed afterwards: `offer-cheapest-gift-card.md`, `offer-cheapest-recipient.md`.
 - `pg_offer_covered_units()` works the count out of a rounded average: on a long line with a small discount (30 pieces of 1.00, every third 10% off) it reads 12 for 10. It matters only when a gift takes more pieces than stand at full price.
 
 ## What was not walked?

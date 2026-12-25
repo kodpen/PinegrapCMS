@@ -224,7 +224,7 @@ if (!defined('PG_INIT_LOADED')) {
 			</td>
 			<td><?=h($commission['status_label'])?></td>
 			<td class="text-right">
-				<?=pg_format_money($commission['amount'], BASE_CURRENCY_SYMBOL)?>
+				<?=$commission['amount_info']?>
 			</td>
 		</tr>
 		<?php endforeach ?>
@@ -244,6 +244,9 @@ if (!defined('PG_INIT_LOADED')) {
 	<button type="submit" class="btn btn-default btn-secondary btn-xs"><?=h(lang('Convert to store credit'))?></button>
 </form>
 <div class="help-block form-text"><?=h(lang(array('string' => 'All your points are worth {var:1}.', 'vars' => array(html_entity_decode($store_credit['convert']['value_info'], ENT_QUOTES, 'UTF-8')))))?></div>
+<?php endif ?>
+<?php if (!empty($store_credit['convert']['closed_info'])): ?>
+<p><?=h($store_credit['convert']['closed_info'])?></p>
 <?php endif ?>
 <?php if ($store_credit['cards']): ?>
 <div class="table-responsive">
@@ -280,7 +283,7 @@ if (!defined('PG_INIT_LOADED')) {
 </div>
 <?php endif ?>
 <?php endif ?>
-<?php if ($complete_orders or $incomplete_orders): ?>
+<?php if ($complete_orders or $canceled_orders or $incomplete_orders): ?>
 <h2><?=h(lang('Order History'))?></h2>
 <?php if ($complete_orders): ?>
 <h3><?=h(lang('Complete Orders'))?></h3>
@@ -308,9 +311,43 @@ if (!defined('PG_INIT_LOADED')) {
 				<?=h(lang('View'))?>
 				</a>
 				<?php endif ?>
+				<?php if (!pg_shop_off()): ?>
 				<a href="<?=h($order['reorder_url'])?>" class="btn btn-default btn-secondary btn-sm">
 				<?=h(lang('Reorder'))?>
 				</a>
+				<?php endif ?>
+			</td>
+		</tr>
+		<?php endforeach ?>
+	</table>
+</div>
+<?php endif ?>
+<?php if ($canceled_orders): ?>
+<h3><?=h(lang('Cancelled Orders'))?></h3>
+<div class="table-responsive">
+	<table class="table table-striped">
+		<tr>
+			<th><?=h(lang('Order Number'))?></th>
+			<th><?=h(lang('Date & Time'))?></th>
+			<th class="text-right"><?=h(lang('Total'))?></th>
+			<th></th>
+		</tr>
+		<?php foreach($canceled_orders as $order): ?>
+		<tr>
+			<td><?=h($order['order_number'])?></td>
+			<td>
+				<?=get_relative_time(array(
+					'timestamp' => $order['order_date']))?>
+			</td>
+			<td class="text-right">
+				<?=$order['total_info']?>
+			</td>
+			<td class="text-center">
+				<?php if ($order['view_url']): ?>
+				<a href="<?=h($order['view_url'])?>" class="btn btn-default btn-secondary btn-sm">
+				<?=h(lang('View'))?>
+				</a>
+				<?php endif ?>
 			</td>
 		</tr>
 		<?php endforeach ?>

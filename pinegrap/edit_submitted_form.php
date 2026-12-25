@@ -486,6 +486,14 @@ if (!$_POST) {
 
         $output_payment = pg_submitted_form_status_row(lang('Payment'), $payment_value);
 
+        // Paid, sent signed out, and the typed address has an account.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_account_mails.php');
+        $waits_line = pg_form_account_staff_line((int) $id);
+
+        if ($waits_line !== '') {
+            $output_payment .= pg_submitted_form_status_row(lang('Access'), h($waits_line));
+        }
+
         // The button sits under the Summary's lines, inside the screen's form, so
         // it posts this separate form through its form attribute: a form
         // inside a form is dropped by the browser.
@@ -1069,6 +1077,10 @@ if (!$_POST) {
         // What the form's visitor rules compare an edit from a record page with.
         $rule_stored = $office_use_only_access ? array() : pg_submitted_form_rule_stored($id, $fields);
 
+        // The fields staff are not asked for, id => whether nobody was ever
+        // asked: the rows fields' own check below reads them.
+        $spared_fields = array();
+
         // Loop through fields in order to validate them.
         foreach ($fields as $field) {
             if (in_array($field['id'], $not_offered, true)) {
@@ -1084,6 +1096,15 @@ if (!$_POST) {
                 if ($not_asked || pg_submitted_form_answer_untouched($field, $liveform->get_field_value($field['id']), $stored_answer)) {
                     $untouched_answers[] = $field['id'];
                 }
+            } else if ($field['type'] == 'file upload') {
+                // A field the sender left empty has a row without a file.
+                $not_asked = !isset($stored_answers[(int) $field['id']]);
+            }
+
+            $spared = isset($rule_hidden[(string) $field['id']]) || ($not_asked && $complete && $submitted_forms_manager);
+
+            if ($spared && $submitted_forms_manager) {
+                $spared_fields[(int) $field['id']] = $not_asked;
             }
 
             // If field is required and the visitor clicked complete button
@@ -1094,8 +1115,7 @@ if (!$_POST) {
             // answer to a question its sender never saw.
             if (
                 $field['required']
-                and !isset($rule_hidden[(string) $field['id']])
-                and !($not_asked and $complete and $submitted_forms_manager)
+                and !$spared
                 and
                 (
                     $liveform->field_in_session('complete_button')
@@ -1184,7 +1204,7 @@ if (!$_POST) {
         $replaced_rows = pg_coll_rows_screen_keep($liveform, $page_id, $id, $office_use_only_access);
         pg_coll_rows_screen_check($liveform, $page_id, (string) $id,
             ($new_complete == 1) || ($pressed_button === 'save_button'),
-            $office_use_only_access, !$submitted_forms_manager, $not_offered);
+            $office_use_only_access, !$submitted_forms_manager, $not_offered, $spared_fields);
 
         // If hooks are enabled and visitor is editing this form from a form item view page,
         // and there is hook code, then run it.
@@ -1211,6 +1231,17 @@ if (!$_POST) {
 
             if ($application_refusal !== '') {
                 $liveform->add_error(h($application_refusal));
+            }
+        }
+
+        // Nor is a draft completed into a form switched off since it was saved,
+        // or into a second answer to a form that takes one of each member.
+        if (!$office_use_only_access && !$complete && $new_complete) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_one_answer.php');
+            $draft_refusal = pg_form_draft_refusal($custom_form_page_id, $id, $reference_code, $submitter_id);
+
+            if ($draft_refusal !== '') {
+                $liveform->add_error(h($draft_refusal));
             }
         }
 
@@ -1562,26 +1593,19 @@ if (!$_POST) {
 
                 $send_to = $_POST['send_to'];
 
-                // If the visitor is not at an ugly URL and pretty URLs are enabled,
-                // and the address name has changed, then replace old address name in send to,
-                // with new address name, so that we don't forward the visitor to an invalid address.
+                // If pretty URLs are enabled and the address name has changed, then the record's
+                // own address follows the new name, so that we don't forward the visitor to an
+                // invalid address. Any other page to go to stays as it was given.
                 // A record without a name now keeps the old address, which leads on to it.
                 if (
-                    (mb_strpos(mb_strtolower($send_to), 'r=') === false)
-                    && ($pretty_urls == true)
+                    ($pretty_urls == true)
                     && ($new_address_name != '')
                     && ($new_address_name != $old_address_name)
                 ) {
-                    $send_to_parts = parse_url($send_to);
-
-                    // A send-to address without a query string has no 'query' part.
-                    $path_without_address_name = mb_substr($send_to_parts['path'] ?? '', 0, mb_strrpos($send_to_parts['path'] ?? '', '/') + 1);
-
-                    $send_to = $path_without_address_name . $new_address_name;
-
-                    if (($send_to_parts['query'] ?? '') != '') {
-                        $send_to .= '?' . $send_to_parts['query'];
-                    }
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_destination.php');
+                    $send_to = pg_submitted_form_renamed_send_to($send_to, $old_address_name, $new_address_name, PATH, null, function ($page_name) use ($custom_form_page_id) {
+                        return pg_submitted_form_page_names_records($page_name, $custom_form_page_id);
+                    });
                 }
                 
                 // remove edit submitted form name and value from send to query string, because we don't want to send the user to edit the submitted form

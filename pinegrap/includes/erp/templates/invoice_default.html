@@ -41,6 +41,8 @@
            .unit_price .discount
            .has_discount .base .tax_rate .tax .total .withholding
            .tax2_rate .tax2
+  lines_size is small or smaller when the amounts of the lines are so long
+  that the columns would not fit on the paper, empty otherwise.
   unit_name is the unit as a person reads it (kilogram for KGM), printed
   after the quantity; empty on a line without a unit.
   product_code is the product's code (Product ID / SKU) as it is today; empty
@@ -103,6 +105,10 @@
     .lines .c { text-align: center; }
     .lines td.no { overflow-wrap: normal; white-space: nowrap; }
     .lines .muted { color: #666; font-size: 8pt; margin-top: 1px; }
+    .small th, .small td { padding-left: 3px; padding-right: 3px; font-size: 7pt; }
+    .small .unit, .small .muted { font-size: 6.5pt; }
+    .smaller th, .smaller td { padding-left: 2px; padding-right: 2px; font-size: 5.5pt; }
+    .smaller .unit, .smaller .muted { font-size: 5.5pt; }
     .totals { width: auto; margin-left: auto; margin-top: 12px; page-break-inside: avoid; }
     .totals td { padding: 3px 0 3px 20px; font-size: 9.5pt; }
     .totals td.v { text-align: right; white-space: nowrap; }
@@ -135,7 +141,7 @@
                 {{#seller.vkn}}{{label.tax_id}}: <b>{{seller.vkn}}</b>{{/seller.vkn}}
                 {{#seller.tax_office}} &nbsp;{{label.tax_office}}: <b>{{seller.tax_office}}</b>{{/seller.tax_office}}<br>
                 {{#seller.web_address}}{{seller.web_address}}{{/seller.web_address}}
-                {{#seller.email}} &nbsp;{{seller.email}}{{/seller.email}}
+                {{#seller.email}} &nbsp;{{seller.email}}{{/seller.email}}{{#seller.phone}} &nbsp;<span dir="ltr">{{seller.phone}}</span>{{/seller.phone}}
             </div>
         </td>
         <td class="doc">
@@ -175,7 +181,7 @@
     </tr>
 </table>
 
-<table class="lines">
+<table class="lines {{lines_size}}">
     <thead>
         <tr>
             <th class="c" style="width:4%">#</th>

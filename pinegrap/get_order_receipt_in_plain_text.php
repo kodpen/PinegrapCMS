@@ -16,6 +16,7 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_past.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
@@ -218,7 +219,7 @@ function get_order_receipt_in_plain_text_content($order_id)
                     order_items.recurrence_number,
                     products.short_description,
                     products.price as product_price,
-                    products.recurring,
+                    " . pg_order_line_recurring_sql('order_items') . " AS recurring,
                     products.recurring_schedule_editable_by_customer,
                     products.selection_type,
                     products.gift_card,
@@ -1042,7 +1043,7 @@ function get_order_receipt_in_plain_text_content($order_id)
         foreach ($applied_gift_cards as $applied_gift_card) {
             $protected_gift_card_code = pg_credit_applied_name($applied_gift_card, $store_credit_ids);
             
-            $output_applied_gift_cards .= '- ' . $protected_gift_card_code . ' (' . lang('Remaining Balance') . ': ' . prepare_price_for_output($applied_gift_card['new_balance'], FALSE, $discounted_price = '', 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE) . ')' . "\n";
+            $output_applied_gift_cards .= '- ' . $protected_gift_card_code . ' (' . lang('Remaining Balance') . ': ' . pg_base_move_past_card_text($order_id, $applied_gift_card['new_balance'], 'plain_text') . ')' . "\n";
         }
 
         $output_applied_gift_cards .= "\n";
