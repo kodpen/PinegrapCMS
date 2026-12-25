@@ -72,6 +72,7 @@
 - site-search-term-turkish-i.md: How a site search term is lower-cased for the rollup on a Turkish page (I becomes ı, İ becomes i) and elsewhere; why the four letters are not folded to one key (#13804) [decision: decisions-made-product-170.md]
 - site-search-terms-on-visit.md: Who writes visitors.site_search_terms, and why the search widget writes it only on the first results page
 - sitemap-cache.md: sitemap.xml kept in data/cache/sitemap.txt under config.page_cache_generation with a one-hour lifetime (#2054): what redraws it, what waits for the lifetime, the lock, the wait with no copy, the purge
+- sitemap-designed-calendar-events.md: Calendar events in sitemap.xml (#20824), of a designed page's calendar widget and of a classic calendar page: which are listed, under which address, how doubles are avoided
 - sitemap-listed-pages.md: Which pages sitemap.xml lists bare: the page types (pg_sitemap_page_types()), designed pages whose system widget stands in for an unlisted type, the home page exception, detail pages vs their records
 - sitemap-noindex-hunt.md: Bug hunt of sitemap.xml and the noindex rules (2026-12-17): the 50 MB file limit a translated sitemap broke, and what read clean (queries, folders, bin, drafts, escaping, lastmod, robots.txt)
 - translation-head-alternates.md: When a drawn page names its language versions (hreflang links) in its head: own address, none named yet, and not noindex under any language policy
