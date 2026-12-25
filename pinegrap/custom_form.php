@@ -1674,6 +1674,9 @@ if ($liveform->check_form_errors() == false) {
         pg_form_payment_start((int) $_POST['page_id'], (int) $form_id, $reference_code, $form_fee, (int) $contact_id, $submitter_email_address, (int) $user_id, $send_to);
     }
 
+    // Staff find the record in the bell, a quiz that was not passed too.
+    create_notification(array('action'=>'form_submited', 'type'=>'success','form_id'=>$form_id, 'title'=>$reference_code,'user'=>$username));
+
     // A quiz that was not passed: back to the form with a notice.
     if (!$quiz_passed) {
         $quiz_notice = lang(array('string'=>'The quiz was submitted successfully, however you did not pass the quiz. Your score was {var:1}%.','vars'=>$quiz_score));
@@ -1748,11 +1751,6 @@ if ($liveform->check_form_errors() == false) {
 
         header('Location: ' . $url);
     }
-    //create Submit form notification.
-    create_notification(array('action'=>'form_submited', 'type'=>'success','form_id'=>$form_id, 'title'=>$reference_code,'user'=>$username));
-
-    
-
 
 // else an error does exist
 } else {

@@ -416,3 +416,15 @@ function test_form_quiz_settings_say_when_no_question_has_a_correct_answer()
 	pg_assert_false(pg_cf_quiz_has_question(array()));
 	pg_assert_contains('No question of this form has a correct answer yet', _test_quiz_source('includes/forms/page_form.php'));
 }
+
+// The office hears of a quiz that was not passed too: the bell's row stands
+// before the notice that ends the request.
+function test_form_quiz_not_passed_reaches_the_bell()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/custom_form.php');
+	$bell = strpos($source, "'action'=>'form_submited'");
+	$refused = strpos($source, 'however you did not pass the quiz');
+
+	pg_assert_true(($bell !== false) && ($refused !== false) && ($bell < $refused), 'the bell first');
+	pg_assert_same(1, substr_count($source, "'action'=>'form_submited'"), 'and once');
+}
