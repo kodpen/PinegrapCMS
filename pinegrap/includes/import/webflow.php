@@ -124,7 +124,7 @@ function pg_import_webflow_first_line($file)
 
     $answer['separator'] = pg_csv_read_separator($handle);
     $answer['start'] = (int) ftell($handle);
-    $cells = fgetcsv($handle, 0, $answer['separator'], '"', '\\');
+    $cells = pg_import_csv_cells($handle, $answer['separator']);
 
     if (is_array($cells)) {
         $answer['cells'] = array_map('strval', $cells);
@@ -228,7 +228,7 @@ function pg_import_webflow_next(&$cursor)
 
     while (true) {
         $at = (int) ftell($handle);
-        $cells = fgetcsv($handle, 0, $cursor['separator'], '"', '\\');
+        $cells = pg_import_csv_cells($handle, $cursor['separator']);
 
         if ($cells === false) {
             $cursor['offset'] = -1;

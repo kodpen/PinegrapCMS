@@ -86,7 +86,7 @@ function pg_import_woocommerce_header($handle)
     $separator = pg_csv_read_separator($handle);
     $headings = array_map(function ($cell) {
         return trim((string) $cell);
-    }, (array) fgetcsv($handle, 0, $separator, '"', '\\'));
+    }, (array) pg_import_csv_cells($handle, $separator));
     $header = array_map('mb_strtolower', $headings);
 
     // A heading missing beside the units, which no English file spells alike.
@@ -265,7 +265,7 @@ function pg_import_woocommerce_layout_check($handle, $separator, $headings, $nam
     $base = count($names);
     $stats = array_fill_keys(array_keys(array_slice($headings, $base, null, true)), array('rows' => '', 'filled' => 0, 'flag' => true, 'address' => true));
 
-    for ($line = 1; ($cells = fgetcsv($handle, 0, $separator, '"', '\\')) !== false; $line++) {
+    for ($line = 1; ($cells = pg_import_csv_cells($handle, $separator)) !== false; $line++) {
         if (trim(implode('', $cells)) === '') {
             continue;
         }
@@ -428,12 +428,12 @@ function pg_import_woocommerce_recognize($file)
     $separator = pg_csv_read_separator($handle);
     $headings = array_map(function ($cell) {
         return trim((string) $cell);
-    }, (array) fgetcsv($handle, 0, $separator, '"', '\\'));
+    }, (array) pg_import_csv_cells($handle, $separator));
     $start = (int) ftell($handle);
     $types = null;
 
     // The product types in the first rows; a file without them is not read on.
-    for ($line = 0; ($line < 200) && (($cells = fgetcsv($handle, 0, $separator, '"', '\\')) !== false); $line++) {
+    for ($line = 0; ($line < 200) && (($cells = pg_import_csv_cells($handle, $separator)) !== false); $line++) {
         if (trim(implode('', $cells)) === '') {
             continue;
         }
@@ -483,7 +483,7 @@ function pg_import_woocommerce_open($file)
 
     while (true) {
         $at = (int) ftell($handle);
-        $cells = fgetcsv($handle, 0, $cursor['separator'], '"', '\\');
+        $cells = pg_import_csv_cells($handle, $cursor['separator']);
 
         if ($cells === false) {
             break;
@@ -533,7 +533,7 @@ function pg_import_woocommerce_next(&$cursor)
     $item = null;
 
     while ($item === null) {
-        $cells = fgetcsv($handle, 0, $cursor['separator'], '"', '\\');
+        $cells = pg_import_csv_cells($handle, $cursor['separator']);
 
         if ($cells === false) {
             $cursor['offset'] = -1;
@@ -570,7 +570,7 @@ function pg_import_woocommerce_next(&$cursor)
 
             foreach (array_unique($offsets) as $offset) {
                 fseek($handle, (int) $offset);
-                $children[] = pg_import_woocommerce_row($cursor['header'], (array) fgetcsv($handle, 0, $cursor['separator'], '"', '\\'));
+                $children[] = pg_import_woocommerce_row($cursor['header'], (array) pg_import_csv_cells($handle, $cursor['separator']));
             }
 
             fseek($handle, (int) $cursor['offset']);
@@ -895,7 +895,9 @@ function pg_import_woocommerce_money($row, $today = null)
 /**
  * The stock of a row: a count when the row tracks it ("Stock" given, or
  * marked out of stock), null when it does not. A negative count (orders
- * taken on backorder) is 0. Pure.
+ * taken on backorder) is 0. A shop that sells by measure has parts of a unit
+ * in it ("2.5", or "2,5" once a spreadsheet saved the file): stock here is
+ * whole units, so the part is left off, never sold. Pure.
  *
  * @param array $row
  * @return int|null
@@ -904,11 +906,35 @@ function pg_import_woocommerce_stock($row)
 {
     $stock = (string) ($row['stock'] ?? '');
 
-    if (preg_match('/^-?\d+(\.0+)?$/', $stock) === 1) {
-        return max(0, (int) $stock);
+    if (preg_match('/^\'?(-?\d+)([.,]\d+)?$/D', $stock, $match) === 1) {
+        return max(0, (int) $match[1]);
     }
 
     return ((string) ($row['in stock?'] ?? '') === '0') ? 0 : null;
+}
+
+/**
+ * What the report says of the stock counts that lost a part of a unit
+ * (pg_import_woocommerce_stock()) or were below zero, '' when none did. Pure.
+ *
+ * @param array[] $rows the product's row, or its variations' that are kept
+ * @return string
+ */
+function pg_import_woocommerce_stock_note($rows)
+{
+    $cut = array();
+
+    foreach ($rows as $row) {
+        if (preg_match('/^(\d+[.,]0*[1-9]\d*|\'?-[\d.,]*[1-9][\d.,]*)$/D', (string) ($row['stock'] ?? '')) === 1) {
+            $cut[] = $row;
+        }
+    }
+
+    if (count($cut) > 1) {
+        return lang(array('string' => 'Stock is a whole number here, 0 or more: the counts of {var:1} variations were rounded down or set to 0.', 'vars' => array(count($cut))));
+    }
+
+    return $cut ? lang(array('string' => 'Stock is a whole number here, 0 or more: {var:1} became {var:2}.', 'vars' => array(ltrim($cut[0]['stock'], "'"), pg_import_woocommerce_stock($cut[0])))) : '';
 }
 
 /**
@@ -1054,6 +1080,8 @@ function pg_import_woocommerce_item($row, $children, $line)
         $data['error'] = $money['refused'];
     }
 
+    $counted = ($data['type'] === 'simple') ? array($row) : array();
+
     if ($data['type'] === 'variable') {
         foreach ($children as $child) {
             $variant = pg_import_woocommerce_variant($child, $data);
@@ -1071,11 +1099,18 @@ function pg_import_woocommerce_item($row, $children, $line)
 
             unset($variant['error']);
             $data['variants'][] = $variant;
+            $counted[] = $child;
         }
 
         if (!$data['variants'] && ($data['error'] === '')) {
             $data['error'] = lang('None of its variations can be imported.');
         }
+    }
+
+    $stock_note = pg_import_woocommerce_stock_note($counted);
+
+    if ($stock_note !== '') {
+        $data['notes'][] = $stock_note;
     }
 
     return array('kind' => 'product', 'source_key' => $key, 'title' => $name, 'data' => $data);
