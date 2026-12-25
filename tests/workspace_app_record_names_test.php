@@ -164,9 +164,9 @@ function test_workspace_app_record_names_reader()
 	pg_assert_same(array(), ws_viewer_of_app($person, array('scopes' => ''))['record_scopes']);
 
 	// The API's reader, whom a request is read for, the brief of an agent's
-	// request, a mention's and a command's webhook.
+	// request, its answered question, a mention's and a command's webhook.
 	foreach (array('ws_api_viewer' => 'ws_api_reader(', 'ws_api_reader' => 'ws_change_reader_scopes()', 'ws_api_assistant_channel_reader' => 'ws_api_reader(', 'ws_api_claude_brief' => 'ws_api_reader(',
-		'ws_api_claude_task_present' => 'ws_api_reader(', 'ws_api_claude_talk' => 'ws_api_reader(', 'ws_agent_brief' => 'ws_viewer_scoped($asker, $scopes)', 'ws_message_tell_apps' => 'ws_viewer_of_app(', 'ws_app_command_send' => 'ws_viewer_of_app(') as $function => $call) {
+		'ws_api_claude_task_present' => 'ws_api_reader(', 'ws_api_claude_talk' => 'ws_api_reader(', 'ws_agent_brief' => 'ws_viewer_scoped($asker, $scopes)', 'ws_message_tell_apps' => 'ws_viewer_of_app(', 'ws_agent_question_wake' => 'ws_viewer_of_app(', 'ws_app_command_send' => 'ws_viewer_of_app(') as $function => $call) {
 		pg_assert_contains($call, pg_test_function_source($function), $function);
 	}
 
