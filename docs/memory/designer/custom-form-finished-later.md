@@ -22,6 +22,7 @@ module: form_finish, form_gives
 ## How is "once" known without a column?
 - From `audit_log` lines of type `submitted_form`, labelled with the reference code: `finished` (the sender's), and `update` with `complete` for every other status change (`pg_form_status_keep()`: Edit, the list, designer Publish, API, Workspace). A new door that changes `forms.complete` calls it.
 - `pg_form_finish_given()`: given when a `finished` line exists or the first status change took a complete record back (it was sent in one go). A draft staff completed and took back was given nothing, so its sender's finish gives.
+- The fee alone is asked again of a record whose unpaid order was ended when its account left it (line `fee_order_ended`, `core/record-leaves-its-account-whole.md`).
 - A record taken back before the lines were kept: its `form_submited` bell row, or a contact with its reference code as member number.
 - The `finished` line is written first; without it nothing is given.
 
