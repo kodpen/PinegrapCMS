@@ -2,10 +2,11 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * A contact gets another phone number: the account's coming bookings and its
- * waiting back-in-stock requests made with the old one take the new one, as
- * pg_email_move_bookings() does for an e-mail address. Otherwise the reminder
- * went to a number the person has no more.
+ * A contact gets another phone number, name or e-mail address: what the
+ * account began with the old one and has not finished takes the new one, as
+ * pg_email_move_bookings() does for an e-mail address. Coming bookings and
+ * waiting back-in-stock requests take the number, unfinished carts take all
+ * three.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -73,9 +74,104 @@ function pg_phone_successor($phone, array $changes)
 }
 
 /**
- * Gives the coming bookings and the waiting back-in-stock requests of a
- * contact's account the contact's new number. One made with another number
- * keeps that. Call it after the contact is written.
+ * The billing details of an unfinished cart that a change of the contact made
+ * old, with their new value. One typed for somebody else stays, an empty one
+ * is filled by the checkout, and an emptied box has no successor. The name is
+ * one detail: both parts have to be the old ones. Pure.
+ *
+ * @param array $cart   the orders row: the billing_ columns
+ * @param array $before the contacts row before
+ * @param array $after  the contacts row after
+ * @return array column => new value
+ */
+function pg_cart_billing_moved(array $cart, array $before, array $after)
+{
+    $text = function (array $row, $column) {
+        return trim((string) ($row[$column] ?? ''));
+    };
+    $moved = array();
+    $email = $text($after, 'email_address');
+
+    if (
+        ($email !== '')
+        && !pg_email_address_matches($text($before, 'email_address'), $email)
+        && pg_email_address_matches($text($cart, 'billing_email_address'), $text($before, 'email_address'))
+    ) {
+        $moved['billing_email_address'] = $email;
+    }
+
+    $phone = pg_phone_successor($text($cart, 'billing_phone_number'), pg_contact_phone_changes($before, $after));
+
+    if ($phone !== '') {
+        $moved['billing_phone_number'] = $phone;
+    }
+
+    $old_name = array($text($before, 'first_name'), $text($before, 'last_name'));
+    $new_name = array($text($after, 'first_name'), $text($after, 'last_name'));
+
+    if (
+        (implode('', $old_name) !== '')
+        && (implode('', $new_name) !== '')
+        && ($old_name !== $new_name)
+        && (array($text($cart, 'billing_first_name'), $text($cart, 'billing_last_name')) === $old_name)
+    ) {
+        $moved['billing_first_name'] = $new_name[0];
+        $moved['billing_last_name'] = $new_name[1];
+    }
+
+    return $moved;
+}
+
+/**
+ * Gives the unfinished carts of accounts the details that changed. The
+ * checkout fills its form from the cart before the contact and writes the
+ * form back to the contact, so a cart begun earlier brought the old details
+ * back. An order under a payment keeps its billing details.
+ *
+ * @param int[] $user_ids
+ * @param array $before the details before, by contacts column
+ * @param array $after  the details after
+ * @return void
+ */
+function pg_carts_take_details(array $user_ids, array $before, array $after)
+{
+    $user_ids = array_filter(array_map('intval', $user_ids));
+
+    if (!$user_ids) {
+        return;
+    }
+
+    foreach ((array) db_items(
+        "SELECT id, billing_first_name, billing_last_name, billing_email_address, billing_phone_number
+        FROM orders
+        WHERE
+            (user_id IN (" . implode(', ', $user_ids) . "))
+            AND (status = 'incomplete')") as $cart) {
+        $set = array();
+
+        foreach (pg_cart_billing_moved($cart, $before, $after) as $column => $value) {
+            $set[] = $column . " = '" . e($value) . "'";
+        }
+
+        if (!$set) {
+            continue;
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_under_payment.php');
+
+        if (pg_order_under_payment((int) $cart['id']) !== 'free') {
+            continue;
+        }
+
+        db("UPDATE orders SET " . implode(', ', $set) . " WHERE (id = '" . (int) $cart['id'] . "') AND (status = 'incomplete')");
+        pg_payment_order_unlock((int) $cart['id']);
+    }
+}
+
+/**
+ * Gives what a contact's account has not finished the contact's new details:
+ * its carts, its coming bookings and its waiting back-in-stock requests. One
+ * made with other details keeps them. Call it after the contact is written.
  *
  * @param int      $contact_id
  * @param array    $before the contacts row read before the write
@@ -86,17 +182,33 @@ function pg_contact_details_moved($contact_id, array $before, $now = null)
 {
     $contact_id = (int) $contact_id;
     $after = (($contact_id > 0) && $before)
-        ? db_item("SELECT " . implode(', ', pg_booking_phone_columns()) . " FROM contacts WHERE id = '" . $contact_id . "'")
+        ? db_item("SELECT first_name, last_name, email_address, " . implode(', ', pg_booking_phone_columns()) . " FROM contacts WHERE id = '" . $contact_id . "'")
         : null;
-    $changes = is_array($after) ? pg_contact_phone_changes($before, $after) : array();
 
-    if (!$changes) {
+    if (!is_array($after)) {
+        return;
+    }
+
+    $same = true;
+
+    foreach (array_keys($after) as $column) {
+        $same = $same && (trim((string) ($before[$column] ?? '')) === trim((string) $after[$column]));
+    }
+
+    if ($same) {
         return;
     }
 
     $user_ids = array_filter(array_map('intval', (array) db_values("SELECT user_id FROM user WHERE user_contact = '" . $contact_id . "'")));
 
     if (!$user_ids) {
+        return;
+    }
+
+    pg_carts_take_details($user_ids, $before, $after);
+    $changes = pg_contact_phone_changes($before, $after);
+
+    if (!$changes) {
         return;
     }
 

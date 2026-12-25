@@ -126,7 +126,7 @@ function pg_member_profile_save($liveform, $user_id, $controls, $posted = array(
 
         pg_audit_site_record('update', 'contacts', $contact_id, $before);
 
-        // The account's coming bookings are texted at the new number.
+        // The account's carts and coming bookings take the new details.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_details_moved.php');
         pg_contact_details_moved($contact_id, $before);
     } else {

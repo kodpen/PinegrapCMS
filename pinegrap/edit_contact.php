@@ -440,7 +440,7 @@ if (!$_POST) {
         pg_audit_record('update', 'contacts', (int) $contact_id, $audit_before);
         pg_contact_left_behind(array((int) $contact_id => $audit_before));
 
-        // The account's coming bookings are texted at the new number.
+        // The account's carts and coming bookings take the new details.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_details_moved.php');
         pg_contact_details_moved((int) $contact_id, $audit_before);
 

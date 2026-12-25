@@ -455,8 +455,9 @@ function pg_email_link_left_page($email, $id, $signature, $done = false)
 }
 
 /**
- * Gives an account's coming bookings and its waiting back-in-stock and
- * waiting list requests its new address, so that their mails go there. One
+ * Gives an account's coming bookings, its waiting back-in-stock and waiting
+ * list requests and its unfinished carts its new address, so that their mails
+ * go there. One
  * made with another address than the account's keeps that; past bookings and
  * requests already answered are left as they were.
  *
@@ -494,6 +495,9 @@ function pg_email_move_bookings($user_id, $old, $new, $now = null)
                 AND (" . pg_email_address_sql('email_address', $old) . ")
                 AND (sent_at = 0)");
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_details_moved.php');
+    pg_carts_take_details(array((int) $user_id), array('email_address' => $old), array('email_address' => $new));
 }
 
 /**

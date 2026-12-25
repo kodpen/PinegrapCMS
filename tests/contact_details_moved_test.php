@@ -54,3 +54,31 @@ function test_contact_details_moved_is_asked_where_a_person_changes_the_number()
 		pg_assert_true(strpos($source, $call) !== false, $file);
 	}
 }
+
+// The checkout fills its form from the cart first and writes the form back to
+// the contact: a cart begun before the change gave the contact the old
+// details again, and the receipt went to the old address.
+function test_contact_details_moved_change_a_cart_that_holds_the_old_ones()
+{
+	$cart = array('billing_first_name' => 'Ayse', 'billing_last_name' => 'Walk', 'billing_email_address' => 'Ayse@firm.example', 'billing_phone_number' => '+905321112233');
+	$before = array('first_name' => 'Ayse', 'last_name' => 'Walk', 'email_address' => 'ayse@firm.example', 'mobile_phone' => '0532 111 22 33');
+	$after = array('first_name' => 'Ayse', 'last_name' => 'Nieuw', 'email_address' => 'ayse@home.example', 'mobile_phone' => '0555 999 88 77');
+
+	pg_assert_same(array('billing_email_address' => 'ayse@home.example', 'billing_phone_number' => '0555 999 88 77', 'billing_first_name' => 'Ayse', 'billing_last_name' => 'Nieuw'),
+		pg_cart_billing_moved($cart, $before, $after), 'each detail that is the old one');
+	pg_assert_same(array(), pg_cart_billing_moved($cart, $before, $before), 'nothing changed');
+	pg_assert_same(array(), pg_cart_billing_moved(array('billing_first_name' => 'Can', 'billing_last_name' => 'Walk', 'billing_email_address' => 'can@firm.example', 'billing_phone_number' => '0533 111 22 33'), $before, $after), 'details typed for somebody else stay');
+	pg_assert_same(array(), pg_cart_billing_moved(array_fill_keys(array_keys($cart), ''), $before, $after), 'a cart without details is filled by the checkout');
+	pg_assert_same(array(), pg_cart_billing_moved($cart, $before, array('first_name' => '', 'last_name' => '', 'email_address' => '', 'mobile_phone' => '')), 'an emptied box has no successor');
+}
+
+// An order whose payment has started keeps its billing details.
+function test_contact_details_moved_ask_the_payment_of_the_cart_first()
+{
+	$source = (string) preg_replace('/\s+/', ' ', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/contact_details_moved.php'));
+	$asked = strpos($source, "if (pg_order_under_payment((int) \$cart['id']) !== 'free') { continue; }");
+	$write = strpos($source, 'UPDATE orders');
+
+	pg_assert_true(($asked !== false) && ($write !== false) && ($asked < $write), 'the write comes after the question');
+	pg_assert_contains("pg_carts_take_details(array((int) \$user_id), array('email_address' => \$old), array('email_address' => \$new));", (string) preg_replace('/\s+/', ' ', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php')), 'an account\'s new address');
+}
