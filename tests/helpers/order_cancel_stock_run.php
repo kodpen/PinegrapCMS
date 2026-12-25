@@ -31,7 +31,9 @@ define('PG_FUNCTIONS_DIR', dirname(__DIR__, 2) . '/pinegrap');
 
 class db { public static $con = null; public static $changed = 0; public static $before = 0; }
 
-$pdo = new \PDO('sqlite::memory:');
+// PHP 8.4 gave SQLite a class of its own; 8.5 deprecates PDO's method.
+$sqlite = class_exists('Pdo\\Sqlite') ? 'Pdo\\Sqlite' : 'PDO';
+$pdo = new $sqlite('sqlite::memory:');
 $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
 
 foreach (array(
@@ -41,7 +43,7 @@ foreach (array(
 	'UNIX_TIMESTAMP' => function () { return time(); },
 	'IF' => function ($test, $yes, $no) { return $test ? $yes : $no; },
 ) as $name => $body) {
-	$pdo->sqliteCreateFunction($name, $body);
+	$pdo->{($sqlite === 'PDO') ? 'sqliteCreateFunction' : 'createFunction'}($name, $body);
 }
 
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
