@@ -307,16 +307,27 @@ function _render_system_widget_billing_information($tree_json, $widget_id, $cfg 
         }
     }
 
+    // The tax-exempt box: ticked by a certificate, or taken off with it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_exemption_box.php');
+    $exempt_open = pg_checkout_exempt_open($order_id, null, pg_preview_as_may_write() && ($mode !== 'background'));
+    $exempt_lines = pg_tax_exempt_box_html(pg_tax_exempt_box_lines($exempt_open));
+    if (!empty($exempt_open['changed'])) $values['tax_exempt'] = $exempt_open['ticked'];
+
     $opt_in_box = pg_consent_checkout_box(!empty($contact['id']) && !empty($contact['opt_in']));
     $opt_in = ($opt_in_box === 'true');
     $referral = array();
     foreach ((array)db_items("SELECT name, code FROM referral_sources ORDER BY sort_order, name") as $r) {
         $referral[] = array((string)$r['code'], (string)$r['name']);
     }
-    $tax_exempt = defined('ECOMMERCE_TAX') && ECOMMERCE_TAX && defined('ECOMMERCE_TAX_EXEMPT') && ECOMMERCE_TAX_EXEMPT;
+    // The box's part also stands for the lines that take its place.
+    $tax_exempt = !empty($exempt_open['shown']) || ($exempt_lines !== '');
     $bi_flags = pg_bi_flags($settings, $opt_in, $signed_in, count($referral) > 0, $tax_exempt,
         function_exists('pg_consent_sms_checkout_shown') && pg_consent_sms_checkout_shown($contact));
     _eo_apply_visibility_bindings($tree, $bi_flags);
+    if ($exempt_open !== null) {
+        $exempt_drawn = pg_tax_exempt_box_tree($tree, $exempt_open['shown'], $exempt_lines);
+        if ($exempt_open['shown']) pg_checkout_exempt_drawn($order_id, $exempt_drawn);
+    }
 
     // The controls a switched-off part leaves are dropped with it.
     $off = array(

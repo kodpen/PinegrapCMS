@@ -182,6 +182,23 @@ function erp_mail_invoice_recipient($invoice)
 }
 
 /**
+ * Where a paper that is no invoice goes (a quote, a purchase order, a
+ * reconciliation letter): the account's main address, its invoice address
+ * only when it has no other. A link to sign must not reach an accounts
+ * department because of a default. Pure.
+ *
+ * @param mixed $main     erp_accounts.email
+ * @param mixed $invoice  erp_accounts.invoice_email
+ * @return string  '' for an account with neither
+ */
+function erp_mail_paper_recipient($main, $invoice)
+{
+    $main = trim((string) $main);
+
+    return ($main !== '') ? $main : trim((string) $invoice);
+}
+
+/**
  * The addresses in what was typed: commas, semicolons or spaces between them.
  *
  * @param string $text

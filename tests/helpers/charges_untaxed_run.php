@@ -67,7 +67,7 @@ function db_items($sql)
 	}, $shop['lines']);
 }
 
-foreach (array('ecommerce', 'tax_eu_rates', 'order_currency', 'order_discount_donation', 'vat_check', 'vat_checkout', 'charges_untaxed') as $module) {
+foreach (array('ecommerce', 'tax_eu_rates', 'order_currency', 'order_discount_donation', 'vat_check', 'vat_checkout', 'tax_exemption', 'charges_untaxed') as $module) {
 	require_once PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php';
 }
 

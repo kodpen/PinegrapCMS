@@ -347,8 +347,15 @@ function pg_form_give_key_code(array $form)
     if ($offer && $offer_id) {
         $offer_code = db_value("SELECT code FROM offers WHERE id = '$offer_id'");
 
+        // A code of an offer that is switched off or over opens nothing, so
+        // none is made and mailed. One that starts later is given ahead.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_offer.php');
+
+        if (($offer_code != '') && !pg_whatsapp_offer_enabled($offer_code)) {
+            log_activity(pg_log_lang(array('string' => 'no key code was created for the custom form submission ({var:1}), because the offer ({var:2}) of the form is switched off or over', 'vars' => array($reference_code, $offer_code))), $_SESSION['sessionusername'] ?? '');
+
         // If an offer was found, then continue.
-        if ($offer_code != '') {
+        } elseif ($offer_code != '') {
             $key_code = $reference_code;
 
             // A code with no end date keeps the zero date, as the panel writes it.
@@ -408,6 +415,10 @@ function pg_form_give_private(array $form, $user_id)
     // where, for example, if auto-registration was enabled, but there is no email address field,
     // there might be no user at this point.  The admin should resolve that themselves.
     if ($private && $private_folder_id && $user_id) {
+        // Nobody who may open the files of a folder left behind gives this
+        // right, so the rights there stay as they are.
+        $left_behind = pg_folders_right_refused_ids(array($private_folder_id), array('id' => 0)) !== array();
+
         // Get access control values for this user and folder.
         $row = db_item(
             "SELECT 
@@ -424,7 +435,8 @@ function pg_form_give_private(array $form, $user_id)
         // If the user does not have edit rights and does not have infinite private rights already,
         // then continue to give user private access or extend it.
         if (
-            ($rights != 2)
+            !$left_behind
+            && ($rights != 2)
             && 
             (
                 ($rights != 1)

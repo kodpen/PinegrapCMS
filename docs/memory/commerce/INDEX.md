@@ -40,6 +40,7 @@
 - amazon-privacy-rule.md: Privacy centre rule "Amazon orders" (amazon_orders, off, 30 days at most): the day each order counts from, only its own return or refund holds it, the dry run's bases, Amazon's clause [decision: here]
 - amazon-product-types.md: Amazon product types as Listings view categories: a marketplace's whole list under amazon:<marketplace id>, required attributes from the JSON Schema, shapes kept, fields the listing fills
 - amazon-stock-price.md: Amazon stock and price through the queue: one patchListingsItem a SKU, DEFAULT quantity and the price with tax in the marketplace's currency, paced by x-amzn-RateLimit-Limit
+- anniversary-prize-draw-hunt.md: Bug hunt of a toy shop's anniversary week (2026-12-25, #20733): a prize draw by form, a one-use code for every entrant, a gift over a sum that runs out, the lists, the report; fixed, read clean, left
 - api-bulk-inventory-quantity.md: How POST /products/inventory (batch) reads each item's quantity: the same whole-number rule and ±1000000 bound as the single-product endpoint, refused per item instead of rounded or clamped
 - api-bulk-price-bound.md: How POST /products/prices (batch) reads each item's price: whole minor units from 0 to 2147483647, the single-product routes' bound, refused per item instead of rounded or cut by the INT column
 - api-catalog-recycle-bin.md: How the external API treats products and product groups in the catalogue's Recycle Bin: what is listed, what a group's product_ids and in_use count, when a group delete is refused for binned subgroups [decision: decisions-made-product-292.md]
@@ -440,6 +441,7 @@
 - film-festival-hunt.md: Bug hunt of a town's film festival (#20526): films entered for a fee, a jury, passes beside single tickets, sponsors' codes, a film replaced and moved to a bigger hall, volunteers, the door [decision: decisions-made-product-362.md]
 - firm-with-franchisees-hunt.md: Bug hunt of a firm and its franchisees (2026-12-24, #20212): application in two sittings, private pages, a page a shop, an order by invoice, a campaign, a shop sold on; fixed, clean, left [decision: decisions-made-product-340.md]
 - first-parcels-abroad-hunt.md: Bug hunt of a shop that sends its first parcels abroad (2026-12-23): customs value after an order discount, a long street on the classic shipping page; what read clean, what was left
+- flooring-shop-hunt.md: Bug hunt of a flooring shop (2026-12-25): laminate sold by the box and spoken of in square metres, 19 boxes with 12 in stock, a contractor's quote in m², a part return; fixed, read clean, left
 - florist-week-hunt.md: Bug hunt of a florist's busiest week in the Netherlands (2026-12-24, PR #20255): bouquets for several people on chosen days, card text, a moved day, the day's work, a part refund, a standing order
 - food-bank-winter-hunt.md: Bug hunt of a food bank's winter (2026-12-25): goods given and handed on at no price, partner orders, volunteer shifts, gifts of money and their papers; what was fixed, read clean and left
 - form-fields-zero-id-query-trap.md: Product-form reads must pin form_type = 'product' (template rows have page_id and product_id 0); the deleted-product receipt bug and the empty-id rule.
@@ -603,6 +605,7 @@
 - offer-donation-lines.md: Donation lines and offers: never the cheapest item, never discounted by a product offer, not counted toward "cart quantity", their typed amount kept when offers are taken off the cart (#987, PR #1259) [decision: decisions-made-product-307.md]
 - offer-every-n-cheapest.md: The "cheapest item" result of an offer: once for every N pieces, only among the products the conditions name; stored target values, how the pieces are picked and charged [decision: here]
 - offer-gift-lines.md: An offer's gift line ('add product' result): the price it is charged at (never below zero), which recipient it goes to with one or several recipients, the unshipped group 0
+- offer-gift-out-of-stock.md: An offer's gift that runs out while the offer goes on: how many pieces a cart gets, who takes it out and tells the shopper, why no order over the sum could be placed before (#20733)
 - offer-gift-refusal.md: How a removed offer gift stays out of the cart, and when the refusal is forgotten in recipient-scope offers (#7664)
 - offer-group-condition.md: Offer condition "The customer is in the contact group" (WS1, #9986): one offer_conditions row, the signed-in customer's contact, a guest never; a quantity break for a group with the products rule [decision: decisions-made-product-226.md]
 - offer-group-tree.md: An offer on a product group counts the products of the group and of every group under it, variant sets included; the discount, the condition and the offer editor's count read one function (#18975) [decision: here]
@@ -818,6 +821,7 @@
 - own-currency-whole-units.md: A shop whose own currency has no decimals (JPY, KRW, ISK, CLP, VND) rounds prices, tax, discounts and totals to whole units in a cart that is in no market, or in a market of that currency (#19727)
 - paid-order-stock-gone.md: Stock or an event's last place gone while the shopper pays (#18222): the paid order is placed as submitted, the oversold bell says the places asked and left, a cart page opened meanwhile cuts nothing [decision: decisions-made-product-292.md]
 - panel-draws-no-deleted-picture.md: How a panel list draws a product's picture whose file was deleted: pg_product_rows_pictures_shown() asks the File Manager once for all rows and the list keeps its icon; which lists ask (#20378)
+- papers-a-year-later-hunt.md: Bug hunt (2026-12-25, #20732) of papers asked for 14 months after the sale, in a shop that changed since: how the clock was set back, what was fixed, what read clean, what was left [decision: decisions-made-product-357.md]
 - parcel-not-collected-hunt.md: Bug hunt (2026-12-25) of a parcel nobody collected: sent again, refunded or left; which parcel a date, an e-mail and a label speak of beside a returned one; what read clean, what was left
 - parse-amount-thousands-group.md: How pg_parse_amount() reads one mark with three digits after it: a thousands group only after 1–3 digits with no leading zero, so 0,025 and 1234.567 are decimals (#15144)
 - payment-asked-before-close.md: A payment that was started is always asked about before its order is closed: which doors ask (checkout, form fee, deposit, deletion), PayTR's status inquiry, what staff read when nobody knows
@@ -1119,6 +1123,7 @@
 - shippo-driver-hunt.md: Bug hunt of the Shippo label driver (2026-12-05, #13665): four faults fixed (rate currency, asked service, ZPL reprint, refusal lists), what was read clean, what was left
 - shipworks-hunt.md: Bug hunt of shipworks.php (2026-12-18): values printed as XML text, orders sent oldest change first; what read clean and what was left
 - shipworks-order-feed.md: ShipWorks feed (getcount, getorders): which orders it sends (complete, exported, never cancelled), the exported mark's Audit trail line, no order status sent (#9138, #9142)
+- shop-closed-periods.md: Closed periods of a seasonal shop (config_text shop_closed_periods, #20703): how days are counted around them, what customer rhythm does in and after one, what Sales watch and Stock Planning can read [decision: decisions-made-product-374.md]
 - shop-closes-down-hunt.md: Bug hunt of a shop that closes for good (2026-12-25): what goes on after Commerce is switched off and where the switch says so, the card data sweep; what read clean, what was left
 - shop-off-automatic-messages.md: Shop off: Site Settings leaves the order, shipping, stock and cash on delivery events out of the SMS and WhatsApp messages cards and a save keeps their settings; the kept mark of WhatsApp
 - shop-off-campaign-profile-import.md: Shop off: Import Campaign Profiles takes a row whose profile keeps its stored order action (#18019); a new profile or a change to an order action is still refused
@@ -1249,6 +1254,7 @@
 - supporter-gives-hunt.md: Bug hunt of a supporter who gives (2026-12-23): an amount the donation box cannot take, two schedules on one line, a monthly gift and the product's price, a donation at the counter (#18740)
 - tax-automatic-rules.md: Automatic tax as built (2026.11.0): which files hold each part, the rules every part keeps, what was settled and what was left out (scheduled TEDB read, rate confirmation, gross prices, US sales tax) [decision: decisions-made-product-119.md, decisions-made-product-332.md]
 - tax-eu-standard-rate.md: Rates by the buyer's country (Site Settings › Commerce, beside Tax): an EU buyer in no tax zone pays their state's standard VAT rate; the dated list, its source, who follows [decision: here]
+- tax-exemption-checkout.md: How the checkout, the counter sale and POST /orders follow a contact's tax exemption certificate, line by line, and the setting "Only for customers with a certificate"
 - tax-line-rate-renewal-import.md: The rate a subscription renewal and a marketplace import store on their line (order_items.tax_rate, pg_tax_line_rate()), and the notice when an update changes a row of the EU VAT list
 - tax-named-parts.md: The named taxes of a tax zone (GST + QST, CGST + SGST) and the amount of each on an order: the two tables, the one module that reads and writes them, how a tax and a refund are split
 - tax-oss-report.md: The One-Stop Shop Report (Commerce, oss_report.php): order_items.tax_country (11.0.287), lines shown apart, discount, euro at the period's last day, CSV [decision: decisions-made-schema-55.md]

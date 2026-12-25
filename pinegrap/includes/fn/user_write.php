@@ -373,7 +373,7 @@ function pg_user_create($fields, $editor_id)
         db("UPDATE user SET user_password_changed_at = UNIX_TIMESTAMP() WHERE user_id = '" . e($user_id) . "'");
     }
 
-    pg_user_form_save_access($user_id, $fields['role'] ?? 3, $fields, false);
+    pg_user_form_save_access($user_id, $fields['role'] ?? 3, $fields, false, array('id' => (int) $editor_id));
 
     pg_audit_record('create', 'user', $user_id);
 
@@ -606,7 +606,7 @@ function pg_user_update($user_id, $fields, $editor, $save_access = true)
     }
 
     if ($save_access) {
-        pg_user_form_save_access($user_id, $saved_role, $fields, true);
+        pg_user_form_save_access($user_id, $saved_role, $fields, true, array('id' => (int) $editor['id']));
     }
 
     return $saved_role;

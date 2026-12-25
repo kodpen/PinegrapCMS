@@ -218,6 +218,7 @@
 - erp-overdue-reminders.md: ERP overdue receivable reminders (erp_overdue_check): thresholds, one summary per period, delivery channels, scheduling, recipients, Workspace collection follow-up.
 - erp-overdue-second-notice.md: ERP overdue round 2 (migration 4.56): candidate states, second notice at threshold+30, snooze, bell/menu badge, customer e-mail switches and stamps. [decision: decisions-made-product-325.md]
 - erp-paged-account-list.md: ERP > Accounts reads 100 rows a batch from the server (#17940): the source and its gate, how amounts, credit limit and e-document notes are searched, the figures over the list, the collation trap
+- erp-papers-recipient.md: Which address of an ERP account a paper is e-mailed to: an invoice the invoice address first, a quote, purchase order and reconciliation letter the main address first; reminders the main one alone [decision: decisions-made-product-373.md]
 - erp-parasut-accounts.md: Paraşüt's customer and supplier cards in ERP › Account sync (accounts capability): the lists a read pages through, archived and unlisted cards, card shape, writing a card, the linked card on invoices
 - erp-parasut-buyer-card-fill.md: A reused Paraşüt buyer card gets the order's details only in the fields it holds empty, in one PUT of the whole card; a refused user stops, any other refusal keeps the card (#12013, decision #2441)
 - erp-parasut-connect-card.md: Paraşüt's boxes on its page of Connections: Connect in three steps, secret and password boxes, Save, Disconnect, which company Connect takes; Default Product/Service ID
@@ -299,7 +300,7 @@
 - erp-quote-templates-hunt.md: The bug hunt of ERP sales quote templates (2026-12-19, PR #16795): lines out of bounds refused, failed writes reported, the API list text; what read clean and what was left
 - erp-quote-templates.md: Sales quote templates (#3717, step 11.0.63; API #3921): table, who sees and writes one, what it keeps, shared checks, events, the panel box; the API routes are in erp-quote-templates-api.md. [decision: decisions-made-product-9.md]
 - erp-quotes-hunt.md: The bug hunt of the ERP quote screens (2026-12-11): five phone faults fixed on the list, Edit Sales Quote and the guest link page; what was read clean and what was left
-- erp-quotes.md: ERP sales quotes (4.92) and their signature (8.58): own table, numbering, state, printing, invoicing, signature, guest link, expiry, Workspace tag.
+- erp-quotes.md: ERP sales quotes (4.92) and signature (8.58): own table, numbering, state, printing, invoicing, signature, guest link, expiry, Workspace tag.
 - erp-readonly-accountant-right.md: The ERP read-only right for an accountant (user.manage_erp_readonly): what the gate refuses, its areas, USER_ERP_READONLY, writers outside ERP screens, the Workspace's erp_readonly. [decision: decisions-made-product-208.md]
 - erp-receipt-cheque-customer-kept.md: Whose name and tax number a receipt, payment, cheque or note shows after the ERP account is renamed: its own copy; when it is taken, older rows, cancellations, screens that keep the present name [decision: here]
 - erp-receipt-corrections-and-gift-card.md: ERP receipt cancel, settlement removal/late allocation, FX reversal, and the gift card as the only automatic settlement. [decision: decisions-made-product-278.md]

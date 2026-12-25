@@ -188,6 +188,7 @@ function get_help_url($properties = array())
         'add_submitted_form'     => 'forms#add-submitted-form',
         'edit_submitted_form'    => 'forms#edit-submitted-form',
         'import_submitted_forms' => 'forms#import-submitted-forms',
+        'ticked_consents'        => 'forms#submitted-forms',
 
         // Visitors
         'visitors'             => 'visitors#overview',

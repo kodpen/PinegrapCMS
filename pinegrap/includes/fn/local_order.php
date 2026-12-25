@@ -126,6 +126,23 @@ function pg_local_order_tax_exempt($contact_id, $switched)
 }
 
 /**
+ * Why a sale here now to this contact cannot be without tax: the shop does
+ * not offer it, or keeps it to customers with a certificate and this one has
+ * none that holds here today.
+ *
+ * @param int $contact_id 0 for a walk-in sale
+ * @return string '' when it can be
+ */
+function pg_local_order_exempt_refusal($contact_id)
+{
+    if (!pg_tax_exempt_offered()) {
+        return lang('This shop does not sell without tax: Allow tax-exempt is off in the Commerce settings.');
+    }
+
+    return pg_local_order_tax_exempt($contact_id, true) ? '' : lang('This shop sells without tax only to customers with a tax exemption certificate that holds here today.');
+}
+
+/**
  * Order lines with their figures worked out: the counter's cart rows
  * (local_sale_lines()) or the rows an API call is about to write. In a
  * currency without decimals every figure is a whole unit.

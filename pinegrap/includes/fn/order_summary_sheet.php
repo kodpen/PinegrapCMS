@@ -21,7 +21,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * The state of an order as its buyer reads it: awaiting payment while its
  * money has not arrived, partially paid once a part of its transfer came,
  * else the order's status. orders.status itself says nothing about the
- * payment. An order on the customer's account waits for no transfer.
+ * payment. An order on the customer's account waits for no transfer. That
+ * the shop downloaded its orders ("exported") is no state of the buyer's
+ * order: it stays complete.
  *
  * @param array $order      status and what pg_order_awaiting_payment() reads;
  *                          part_payment (pg_order_part_payment(), absent:
@@ -38,10 +40,10 @@ function pg_order_customer_state(array $order, $paid_known)
         return array('text' => $came ? lang('Partially paid') : lang('Awaiting Payment'), 'stage' => 'pending');
     }
 
-    return array(
-        'text' => pg_order_log_status((string) ($order['status'] ?? '')),
-        'stage' => _pg_order_status_stage((string) ($order['status'] ?? '')),
-    );
+    $status = (string) ($order['status'] ?? '');
+    $status = ($status === 'exported') ? 'complete' : $status;
+
+    return array('text' => pg_order_log_status($status), 'stage' => _pg_order_status_stage($status));
 }
 
 /**

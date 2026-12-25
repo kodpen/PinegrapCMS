@@ -1199,6 +1199,15 @@ function apply_offer_gift_to_cart($offer_id, $offer_action_id, $ship_to_id = 0, 
         return true;
     }
 
+    // Neither is one the stock does not cover: the cart's check would take it
+    // out again on every page, and the order could never be placed. Of a gift
+    // of several pieces the shopper gets those that are left.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/offer_gift_stock.php');
+    $action['add_product_quantity'] = pg_offer_gift_units($order_id, $action['add_product_product_id'], $action['add_product_quantity']);
+    if ($action['add_product_quantity'] <= 0) {
+        return true;
+    }
+
     // With one recipient a shippable gift goes to the buyer's recipient, the
     // one add_order_item() gives every shippable product, so it is weighed,
     // charged shipping and checked against the destination with the rest.
@@ -6445,6 +6454,8 @@ function update_order_item_taxes($ship_to_addresses = array())
     $tax_mode = function_exists('pg_vat_order_tax_mode')
         ? pg_vat_order_tax_mode($tax_exempt, (string) ($row['vat_id'] ?? ''))
         : ($tax_exempt ? 'exempt' : 'taxed');
+    // A certificate exempts the lines taxed in its place, not the order.
+    $exempt_places = pg_checkout_exempt_places($tax_mode, (int) ($_SESSION['ecommerce']['order_id'] ?? 0));
 
     // The rate each line is charged at goes with its tax (order_items.tax_rate,
     // 11.0.59): the order's invoice prints it and takes the line's tax at it
@@ -6463,7 +6474,7 @@ function update_order_item_taxes($ship_to_addresses = array())
     };
 
     // if order is tax-exempt by the box, clear tax from all order items
-    if ($tax_mode === 'exempt') {
+    if (($tax_mode === 'exempt') && ($exempt_places === null)) {
         $query = "UPDATE order_items
 
                  SET tax_total = 0, tax = 0" . $rate_sql(0) . $country_sql('') . "
@@ -6516,6 +6527,7 @@ function update_order_item_taxes($ship_to_addresses = array())
             $shipping_address_tax_rate = false;
             $shipping_list_country = '';
             $line_country = $billing_country;
+            $line_state = $billing_state;
             // if this ship to is a real recipient, get tax rate for shipping address
             if ($ship_to['ship_to_id'] > 0) {
                 $ship_to_address = isset($ship_to_addresses[(int) $ship_to['ship_to_id']])
@@ -6523,7 +6535,9 @@ function update_order_item_taxes($ship_to_addresses = array())
                     : array('country' => $ship_to['country'], 'state' => $ship_to['state']);
                 $shipping_address_tax_rate = pg_tax_rate_for_buyer_address((string) ($ship_to_address['country'] ?? ''), (string) ($ship_to_address['state'] ?? ''), $today, $shipping_list_country);
                 $line_country = (string) ($ship_to_address['country'] ?? '');
+                $line_state = (string) ($ship_to_address['state'] ?? '');
             }
+            $line_mode = pg_tax_mode_at($tax_mode, $exempt_places, $line_country, $line_state);
             // get all order items for this ship to
             $query = "SELECT
 
@@ -6572,9 +6586,9 @@ function update_order_item_taxes($ship_to_addresses = array())
                 $line_quantity = max(1, (int) $order_item['quantity']);
                 $lines[(int) $order_item['id']] = array(
                     'amount' => (int) $order_item['price'] * $line_quantity,
-                    'country' => $line_country,
+                    'country' => ($line_mode === 'exempt') ? '' : $line_country,
                     'ship_to_id' => (int) $ship_to['ship_to_id'],
-                    'rate' => pg_buyer_line_tax_rate($order_item, $tax_mode, (int) $ship_to['ship_to_id'], $line_country, $site_country, $zone_rate, $list_country, $today, pg_tax_switched_on()),
+                    'rate' => pg_buyer_line_tax_rate($order_item, $line_mode, (int) $ship_to['ship_to_id'], $line_country, $site_country, $zone_rate, $list_country, $today, pg_tax_switched_on()),
                     // A line saved for later is no part of the sale.
                     'alone' => !empty($order_item['saved_for_later'])
                         || !pg_order_line_charged_today($order_item['recurring'], $order_item['recurring_start_date'], $order_item['start'], $today, $clearcommerce),
@@ -9150,6 +9164,13 @@ function apply_offers_to_cart()
             if (($order_item['offer_action_add_product_discount_amount'] != 0) || ($order_item['offer_action_add_product_discount_percentage'] != 0)) {
                 $discounted_by_offer = 1;
             }
+            // The pieces the stock leaves. With none left the line stays as it
+            // is: the cart's check takes it out and tells the shopper, once.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/offer_gift_stock.php');
+            $gift_units = pg_offer_gift_units($_SESSION['ecommerce']['order_id'] ?? 0, $order_item['product_id'], $order_item['offer_action_add_product_quantity'], $order_item['id']);
+            if ($gift_units <= 0) {
+                $gift_units = $order_item['offer_action_add_product_quantity'];
+            }
             // update order item quantity and price and mark order item as having been affected by an offer
             $query = "UPDATE order_items
 
@@ -9162,7 +9183,7 @@ function apply_offers_to_cart()
                     discounted_by_offer = ?
 
                 WHERE id = ?";
-            $result = db_q($query, array((string) $order_item['offer_action_add_product_quantity'], (string) $discounted_price, (string) $discounted_by_offer, (string) $order_item['id'])) or output_error(lang('Query failed.'));
+            $result = db_q($query, array((string) $gift_units, (string) $discounted_price, (string) $discounted_by_offer, (string) $order_item['id'])) or output_error(lang('Query failed.'));
             // if it has not already been remembered that this offer and action have added a product, then remember that
             if (in_array($order_item['offer_id'] . '_' . $order_item['offer_action_id'], $offers_and_offer_actions) == false) {
                 $offers_and_offer_actions[] = $order_item['offer_id'] . '_' . $order_item['offer_action_id'];
