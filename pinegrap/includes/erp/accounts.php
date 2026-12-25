@@ -1214,7 +1214,7 @@ function erp_account_data_with_order($data, $order, $contact_id)
     }
 
     if (trim((string) $data['email']) === '') {
-        $data['email'] = trim((string) ($order['billing_email_address'] ?? ''));
+        $data['email'] = trim(pg_privacy_shown_address($order['billing_email_address'] ?? ''));
     }
 
     if (trim((string) $data['phone']) === '') {
