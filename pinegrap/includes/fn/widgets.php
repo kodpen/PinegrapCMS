@@ -6332,7 +6332,7 @@ function pg_sw_page_widget($page_id, $type, $test = null)
 // type's components are asked for on each call.
 function pg_sw_widget_pages($type, $test = null)
 {
-    $rows = db_items(
+    $rows = db_page_items(
         "SELECT id, system_region_config FROM shared_components
          WHERE system_region_config LIKE '%\"regionType\":\"" . e($type) . "\"%'");
     $sids = array();

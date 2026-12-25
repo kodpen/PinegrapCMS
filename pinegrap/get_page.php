@@ -2710,7 +2710,9 @@ else
 	// cache keeps that copy under the variant.
 	$pg_experiment = function_exists('pg_experiment_serve') ? pg_experiment_serve($page_id, $view_page_mode, $email_mode) : null;
 	$pg_link_session = pg_short_link_answer_waits() ? $_SESSION : null;
-	$content = get_page_content($page_id, '', '', $view_page_mode, $email_mode, array() , $toolbar, $device_type);
+	$content = pg_page_drawing(function () use ($page_id, $view_page_mode, $email_mode, $toolbar, $device_type) {
+		return get_page_content($page_id, '', '', $view_page_mode, $email_mode, array() , $toolbar, $device_type);
+	});
 	$rendered_html_page = true;
 	// The product or record a short link leads to is there. What drawing the
 	// page took from the session (a notice shown once) is given back: this
