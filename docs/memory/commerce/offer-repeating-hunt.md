@@ -10,6 +10,7 @@ module: ecommerce
 ## What was fixed?
 - With several recipients, "3 for 2" sent to three addresses could not be ordered: the freed piece stood at 0.00 alone in its recipient and Checkout asked for a paid item beside it. `pg_free_lines_alone()` (pure) and `pg_cart_free_lines_alone()` now answer for `shopping_cart.php` and `submit_order.php`: a piece the shopper chose and a "cheapest" result freed may travel alone. A gift, a free product and a product another offer made free still need a paid line.
 - The template "Buy 3 from a group, cheapest is free" freed the cheapest item of the whole cart, a 1.00 bag beside three products of the group. It now turns "Only among the products in the condition" on. Offers saved before are not changed.
+- A gift at a part of its price, as large as the line, charged pieces that were free already: `offer-two-gifts-one-line.md`.
 
 ## What read clean?
 - On a sandbox: every second bottle half price for 1 to 5 pieces, an amount off every third, a product offer, a gift, an order discount and a second offer of the same code beside it, one product on two lines, lines saved for later. A second pass changed nothing.

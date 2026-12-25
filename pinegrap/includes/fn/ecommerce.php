@@ -6990,7 +6990,8 @@ function pg_offer_unit_price_down($unit_price, $step = 1)
 // units' own price frees a second unit in full. The result rounds down, as
 // pg_offer_spread_unit_price() does (at most quantity - 1 minor units per
 // spread stay with the customer). A gift never raises the line's price, and
-// one as large as the line charges every unit the gift price. $step as in
+// one as large as a line without discounted units charges every unit the
+// gift price. $step as in
 // pg_offer_spread_unit_price(). $covered_units of the line already stand at
 // $covered_unit_price ("the cheapest item" at a part of its price, for more
 // than one piece): a gift takes the units at the paid price first, and one of
@@ -7000,8 +7001,8 @@ function pg_offer_gift_line_unit_price($line_unit_price, $quantity, $paid_unit_p
     $quantity = (int) $quantity;
     $gift_units = (int) $gift_units;
     $gift_unit_price = min((float) $gift_unit_price, (float) $paid_unit_price);
-    if ($gift_units >= $quantity) {
-        return (int) round($gift_unit_price);
+    if (($gift_units >= $quantity) && ((int) $covered_units <= 0)) {
+        return (int) round(min($gift_unit_price, (float) $line_unit_price));
     }
     if ($gift_units <= 0) {
         return (int) round((float) $line_unit_price);
