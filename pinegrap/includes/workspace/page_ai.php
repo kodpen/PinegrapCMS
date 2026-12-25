@@ -338,6 +338,7 @@ function ws_page_ai_tool_run($row, &$state, $name, $args, $asker, $app = null, $
     }
 
     $task = ((int) ($row['task_id'] ?? 0) > 0);
+    ws_ai_cards_load();
 
     if ($task) {
         $place = ws_ai_task_drawing_place($row, $asker, $name === 'make_live_page');

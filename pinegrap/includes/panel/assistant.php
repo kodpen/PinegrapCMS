@@ -222,6 +222,7 @@ function pg_panel_assistant_channel_sync($request, $action)
     validate_token();
     // Loads the module, before a function of it is called.
     $user = pg_panel_assistant_gate();
+    ws_ai_cards_load();
     respond(ws_ai_made_sync($user, $request));
 }
 
@@ -230,6 +231,7 @@ function pg_panel_assistant_channel_again($request, $action)
     pg_panel_assistant_session();
     validate_token();
     $user = pg_panel_assistant_gate();
+    ws_ai_cards_load();
     $done = ((int) ($request['request_id'] ?? 0) > 0) ? ws_ai_made_again_task($user, (int) $request['request_id'])
         : ws_ai_made_again($user, (int) ($request['message_id'] ?? 0));
     respond(array('status' => $done['ok'] ? 'success' : 'error', 'message' => $done['error']));

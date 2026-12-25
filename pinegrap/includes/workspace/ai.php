@@ -4632,6 +4632,7 @@ function ws_ai_system_prompt($row, $asker, $readable)
         $lines[] = '- You cannot create, change or delete anything yourself. Never write that something was created, changed or deleted: write that you propose it.';
         $lines[] = '- What should change - this task\'s status, priority, dates or description, a note on it, a note of the workspace, or another record - propose with propose_change, once for each field; another task with propose_task. It waits on the task until ' . $name . ' applies it with one click or sets it aside. A note on this task is type task_note with field text (the task is this one when task_id is left out); a note of the workspace is type note with title and body. Find any other record first with search_records or read_record; never guess an id. When propose_change answers with an error, fix the call and call it again.';
         $lines[] = '- Finish with answer: what you did and found, what you propose, and what you need from ' . $name . ' to go on. Your answer is shown on the task, to ' . $name . '; write to them.';
+        ws_ai_cards_load();
         $lines[] = ws_ai_task_made_rule($name);
     } else {
         $lines[] = '- You cannot create, change or delete anything yourself. Never write that something was created, changed or deleted: write that you propose it.';
@@ -4989,6 +4990,7 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         }
 
         $tries = (int) ($row['ai_attempts'] ?? 0);
+        ws_ai_cards_load();
         $present = ws_ai_task_present($asker, $task) + array_filter(array('files' => ws_ai_task_files_told($asker, $task)));
 
         $parts[] = $context['delegated']
@@ -5743,8 +5745,12 @@ function ws_ai_tools($row)
     }
 
     // A picture, a video and a document of a task (assistant_task_cards.php).
-    if ($task && (ws_ai_made_window($row) === 'task')) {
-        $tools = array_merge($tools, ws_ai_made_tools($tool, 'task'));
+    if ($task) {
+        ws_ai_cards_load();
+
+        if (ws_ai_made_window($row) === 'task') {
+            $tools = array_merge($tools, ws_ai_made_tools($tool, 'task'));
+        }
     }
 
     // Pins, emoji, the assistant's own messages, the summary and the topic

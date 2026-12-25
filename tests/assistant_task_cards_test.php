@@ -26,6 +26,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
+ws_ai_cards_load();
+
 /**
  * The functions under test copied under the prefix atc_, with what they ask
  * of the site answered from $GLOBALS['atc']. Defined once.

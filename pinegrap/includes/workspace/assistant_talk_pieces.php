@@ -394,6 +394,7 @@ function ws_talk_piece_add($user_id, $piece)
  */
 function ws_talk_piece_close($user_id, $piece, $tool, $extra = array(), $said = '')
 {
+    ws_ai_cards_load();
     ws_talk_piece_change($user_id, (string) $piece['id'], function () {
         return null;
     });
@@ -507,6 +508,7 @@ function ws_talk_video_tool($tool)
  */
 function ws_talk_video_make($asker, $row, $args)
 {
+    ws_ai_cards_load();
     $channel = ((int) ($row['channel_id'] ?? 0) > 0) ? ws_channel((int) $row['channel_id']) : null;
     $window = ws_ai_made_window($row, $channel);
 
@@ -742,6 +744,7 @@ function ws_talk_piece_server_step($user_id, $piece, $dir, $until)
  */
 function ws_talk_piece_video_keep($user_id, $piece, $path)
 {
+    ws_ai_cards_load();
     $task = ((int) ($piece['task'] ?? 0) > 0);
     $refused = $task ? ws_ai_task_piece_refusal($user_id, $piece) : '';
 
@@ -971,6 +974,7 @@ function ws_talk_piece_open($user_id, $id)
  */
 function ws_talk_piece_picture_take($user, $id, $picture)
 {
+    ws_ai_cards_load();
     $piece = null;
 
     foreach (ws_talk_pieces_read((int) $user['id']) as $p) {

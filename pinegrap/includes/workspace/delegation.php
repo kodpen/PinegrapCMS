@@ -1254,6 +1254,7 @@ function ws_task_delegation_detail($viewer, $task)
             $waiting += ($change['status'] === 'pending') ? 1 : 0;
         }
 
+        ws_ai_cards_load();
         $made = ws_ai_made_of($viewer, $row);
         $drawing = $drawing || !empty($made['waiting']);
 

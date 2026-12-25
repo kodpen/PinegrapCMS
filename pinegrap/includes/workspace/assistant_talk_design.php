@@ -54,6 +54,7 @@ if (!defined('WS_TALK_DESIGNS')) {
 function ws_talk_design_kept($row, $message, $user_id)
 {
     if ((int) ($row['task_id'] ?? 0) > 0) {
+        ws_ai_cards_load();
         ws_ai_task_made_kept($row, $message, 'designs');
         ws_talk_design_pending($row, $message, $user_id);
 

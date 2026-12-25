@@ -166,6 +166,7 @@ function ws_talk_document_note($title, $left)
  */
 function ws_talk_document_write($row, $args)
 {
+    ws_ai_cards_load();
     if (ws_ai_made_window($row) === '') {
         return array('error' => 'A document is written here only in a channel, on a task or in the person\'s talk with you. Nothing was kept.');
     }

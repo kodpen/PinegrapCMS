@@ -91,7 +91,7 @@ function workspace_task_handover_test_not_here()
 		'ws_meeting_note_transfer' => array('asked', 'ws_meeting_note_read('),
 
 		// They write neither people nor days.
-		'ws_task_file_add'           => array('neither', 'a file\'s tag in the description'),
+		'ws_task_file_tag'           => array('neither', 'a file\'s tag in the description'),
 		'ws_api_task_labels_set'     => array('neither', 'labels'),
 		'ws_task_field_panel_action' => array('neither', 'a field\'s value'),
 		'ws_task_item_add'           => array('neither', 'a checklist item'),

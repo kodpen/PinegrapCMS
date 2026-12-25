@@ -55,6 +55,18 @@ function ws_talk_picture_load()
 }
 
 /**
+ * Loads the cards of what an answer in a channel and a run on a task made.
+ * Neither file comes with the module (bootstrap.php): whoever draws, attaches
+ * or reads a card calls this first, so a job and a call that touch none do
+ * not carry them (tests/assistant_cards_load_test.php).
+ */
+function ws_ai_cards_load()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_channel_cards.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_task_cards.php');
+}
+
+/**
  * The arguments of a talk's draw_picture: the Studio tool's, without the
  * page and its element. Pure.
  *
@@ -122,6 +134,7 @@ function ws_talk_picture_refusal($role, $may_edit)
  */
 function ws_talk_picture_draw($asker, $row, $args)
 {
+    ws_ai_cards_load();
     $channel = ((int) ($row['channel_id'] ?? 0) > 0) ? ws_channel((int) $row['channel_id']) : null;
     $window = ws_ai_made_window($row, $channel);
 

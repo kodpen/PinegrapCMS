@@ -1890,6 +1890,7 @@ function ws_api_claude_page_design($params)
  */
 function ws_api_claude_picture($params)
 {
+    ws_ai_cards_load();
     $viewer = ws_api_claude_guard('workspace.claude.requests.picture');
     $row = ws_api_claude_request_or_404($params['id']);
 
@@ -1969,6 +1970,7 @@ function ws_api_claude_picture_schema()
  */
 function ws_api_claude_talk_request($viewer, $id, $refusal, $windows = array('talk'))
 {
+    ws_ai_cards_load();
     $row = ws_api_claude_request_or_404($id);
     $device = ws_api_claude_session_device();
 
