@@ -103708,6 +103708,13 @@ const StyleDesigner = (function () {
     // img-fluid, so a wide photo stays in its column there too.
     function _sdAiPicturePut(node, res) {
         var p = node.props;
+        // A turning object's picture: its box follows the new file's name.
+        var turn = _sdTurnBox(node);
+        if (turn) {
+            _sdTurnWrite(turn, res.url);
+            if (res.alt) _sdTurnSetAlt(turn, res.alt);
+            return;
+        }
         // A bare <img> has its address, words and size in its attributes.
         var bare = node.type === 'semantic';
         if (bare) {

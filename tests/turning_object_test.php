@@ -176,8 +176,7 @@ function test_turning_object_palette_and_rules()
 	pg_assert_contains('.pg-turn { position: relative; width: 100%; max-width: 32rem; aspect-ratio: 1; overflow: hidden; }', $css);
 	pg_assert_contains('.pg-turn img { position: absolute; top: 0; left: 0;', $css, 'the first view is on the left on a right-to-left page too');
 	pg_assert_contains('.pg-turn[role="slider"] { cursor: grab; touch-action: pan-y pinch-zoom;', $css, 'a vertical swipe scrolls, two fingers zoom');
-	$rule = strpos($js, '// Rule 8: a turning object');
-	pg_assert_true($rule !== false && strpos($js, 'if (_sdTurnBox(target)) return false;', $rule) !== false, 'nothing is dropped into the box');
+	pg_assert_contains('_sdTurnWrite(turn, res.url);', $js, 'a picture the assistant puts in brings its views');
 }
 
 function test_turning_object_editor_writes_box_and_picture()
