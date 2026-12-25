@@ -4566,7 +4566,7 @@ function _eo_render_order_totals($sub, $disc, $tax, $ship, $gc_disc, $total, $su
         }
         if ($kinds['cards'] > 0 || $kinds['credit'] === 0) {
             $html .= $row(lang('Gift card'), '<span class="pg-eo-gift-card-formatted">-' . $fmt($parts['cards']) . '</span>', false,
-                ' class="pg-eo-plain-gift-card-row"' . ($parts['cards'] > 0 ? '' : $hidden));
+                ' class="' . ($kinds['credit'] > 0 ? 'pg-eo-plain-gift-card-row' : 'pg-eo-gift-card-row') . '"' . ($parts['cards'] > 0 ? '' : $hidden));
         }
     }
     // Surcharge — only on a site that takes one. The script hides the row

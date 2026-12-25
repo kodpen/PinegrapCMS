@@ -700,7 +700,7 @@ function _pg_op_gift_cards_html($cards)
     foreach ((array)$cards as $card) {
         if (!isset($card['amount_info'])) continue;
         $html .= '<li class="list-group-item d-flex flex-wrap justify-content-between gap-2">'
-            . '<span>' . (((string)$card['protected_code'] !== lang('Store credit')) ? h(lang('Gift Card')) . ' ' : '') . h((string)$card['protected_code'])
+            . '<span>' . h((string)$card['protected_code'])
             . ' <span class="small text-muted">(' . h(lang('Remaining Balance')) . ': ' . $card['remaining_balance_info'] . ')</span></span>'
             . '<span>-' . $card['amount_info'] . ' <a class="small ms-2" href="' . h((string)$card['remove_url']) . '">' . h(lang('Remove')) . '</a></span></li>';
     }

@@ -2520,6 +2520,16 @@ function pg_acct_bought_access_html($rows)
     return $html . '</div></div>';
 }
 
+// Puts the member's store credit (pg_credit_account_section_html()) under the
+// orders of a My Account tree that names it nowhere, with a heading; the
+// saved tree is not written. A tree with a place of its own, a member with no
+// credit and no points to convert, and a page header's greeting are left alone.
+function pg_acct_place_store_credit(&$tree, $html)
+{
+    if ($html === '' || !is_array($tree) || strpos((string)json_encode($tree), 'store_credit') !== false) return false;
+    return pg_acct_place_bought_access($tree, '<div class="mb-5"><h2 class="h5 mb-3">' . h(lang('Store credit')) . '</h2>' . $html . '</div>');
+}
+
 /**
  * Puts the bought access into a my account tree, which has no element for
  * it: right after the order history (the section, or the opened list with

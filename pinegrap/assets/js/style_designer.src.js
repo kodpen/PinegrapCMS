@@ -57026,7 +57026,7 @@ const StyleDesigner = (function () {
     function _sdOpGiftCardsHtml(cards) {
         var html = (cards || []).map(function (c) {
             return '<li class="list-group-item d-flex flex-wrap justify-content-between gap-2">'
-                + '<span>' + esc(_sdT('Gift Card')) + ' ' + esc(c.code)
+                + '<span>' + esc(c.code)
                 + ' <span class="small text-muted">(' + esc(_sdT('Remaining Balance')) + ': ' + c.balance + ')</span></span>'
                 + '<span>-' + c.amount + ' <a class="small ms-2" href="' + esc(c.url) + '">' + esc(_sdT('Remove')) + '</a></span></li>';
         }).join('');

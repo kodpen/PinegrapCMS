@@ -307,6 +307,7 @@ function pg_renewal_place_product(&$tree)
  * @param array $notice the node
  * @return bool false when the layout has no such button
  */
+/* @pg-site-output */
 function _pg_renewal_put(&$tree, $notice)
 {
     $spots = array();
