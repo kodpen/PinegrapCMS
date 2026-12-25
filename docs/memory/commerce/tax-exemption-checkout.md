@@ -6,13 +6,13 @@ module: tax_exemption, tax_exemption_box
 
 ## Which lines does a ticked tax-exempt box exempt?
 - Signed-in customer with a certificate whose last day is not over: the lines taxed where it holds (`pg_tax_mode_at()`); the other lines are taxed.
-- A contact with any certificate row, setting on or off: the rows decide, as at the renewal (`pg_tax_exemption_rows_decide()`). When all ended or hold elsewhere, the box is not offered, a posted one exempts nothing, and the page says to send a certificate.
+- A contact with any certificate row, setting on or off: the rows decide, as at the renewal (`pg_tax_exemption_rows_decide()`). All ended or elsewhere: no box, a posted one exempts nothing, the page says to send a certificate.
 - A contact with no row and a guest, setting off: whoever ticks the box buys the whole order without tax, as before.
 - Asked the same way by the tax pass (`update_order_item_taxes()`), the cart's estimate and prices (`pg_cart_tax_lines_today()`) and the untaxed shipping (`pg_order_untaxed_recipients()`), through `pg_checkout_exempt_places()`.
 - A guest, and staff seeing the page as a customer, has no certificate, whatever e-mail is typed.
 
 ## When is the box ticked, and who takes it off?
-- `pg_checkout_exempt_open()` runs before a checkout page takes the tax: it ticks the box (on the order too) when a certificate holds where a line goes, or while no address is known; not again once the customer unticked it (`$_SESSION['ecommerce']['tax_exempt_box']`).
+- `pg_checkout_exempt_open()` runs before a checkout page takes the tax: it ticks the box when a certificate holds where a line goes, or while no address is known; not again once the customer unticked it (`$_SESSION['ecommerce']['tax_exempt_box']`).
 - Withheld (`offered` false in that mark) when no certificate holds where the order goes. An address changed to its place on that page is answered by the certificate; else the order goes on taxed, without a notice.
 - `pg_checkout_exempt_posted()` takes the post, called by `pg_vat_checkout_apply()`: 0 where the box is not offered.
 - `pg_checkout_exempt_settle()` runs on the preview and at the submit: a certificate that ran out since, or that holds nowhere the order goes, takes the box off and says so once.
