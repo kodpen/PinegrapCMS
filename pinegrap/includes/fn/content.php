@@ -1362,11 +1362,7 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
             $sql_where_office_use_only
 
         ORDER BY sort_order";
-    $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
-    $fields = array();
-    while ($row = mysqli_fetch_assoc($result)) {
-        $fields[] = $row;
-    }
+    $fields = db_items($query);
     if ($form_type == 'custom') {
         $fields = array_values(pg_cf_asked_fields($fields, (int) $page_id));
     }
@@ -1464,9 +1460,8 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
                 WHERE form_field_id = ?
 
                 ORDER BY sort_order";
-            $result = db_q($query, array((string) $field['id'])) or output_error(lang('Query failed.'));
             $options = array();
-            while ($row = mysqli_fetch_assoc($result)) {
+            foreach (db_q_rows($query, array((string) $field['id'])) as $row) {
                 // If there are not target options for this field,
                 // or this option is a target option, then include this option.
                 // Target options in this case are the only options that a different office use only field require to appear in pick list.

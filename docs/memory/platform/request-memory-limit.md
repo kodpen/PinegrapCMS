@@ -5,7 +5,7 @@ module: memory_limit, lang_files
 ---
 
 ## Why did requests end with "Allowed memory size of 134217728 bytes exhausted"?
-- Without OPcache every PHP file a request includes stays in its memory as compiled code: `functions.php` 73 MB on PHP 8.3 (453 modules), the Workspace's `bootstrap.php` 50 more, the Site API's files 20 more. A translated language was a map of 19.5 MB on top.
+- Without OPcache every PHP file a request includes stays in its memory as compiled code: `functions.php` 73 MB on PHP 8.3 (453 modules), the Workspace's `bootstrap.php` 45 more, the Site API's 20 more. A translated language was a map of 19.5 MB on top.
 - Symptom: blank page or empty `api.php` answer with status 500; the PHP error log names `lang.php`, `functions.php` or `bootstrap.php` (PR #20025).
 
 ## What keeps a request small now?
@@ -36,9 +36,9 @@ module: memory_limit, lang_files
 - Staff whose request runs out read one sentence (`pg_memory_limit_answer()`, JSON from `api.php`), called by `pg_error_shutdown()`, which first frees 512 KB kept for it. A PHP 7.1 build ran no shutdown function after a memory error: there the page stays blank.
 
 ## Which test warns early?
-- `tests/request_memory_limit_test.php`: the bare load of a visitor's page (87 MB) and a panel screen (92), under 128M, the general job with nothing due (93, `workspace/workspace-part-job.md`; a tick with work loads the whole Workspace, under the raise) and a Site API call (171).
+- `tests/request_memory_limit_test.php`: the bare load of a visitor's page (87 MB) and a panel screen (92), under 128M, the general job with nothing due (93, `workspace/workspace-part-job.md`; a tick with work loads the Workspace, under the raise) and a Site API call (164).
 - It judges by `memory_get_peak_usage(false)`, the same in every run; `(true)`, printed beside it, moves by 2 MB for a few lines of code. A ceiling is the higher of PHP 7.1's and the newest PHP's figure plus 2 (`tools/load_peaks.php`; `measure_load.php` ends with the same figures).
-- Measure under `/home/runner/work/PinegrapCMS/PinegrapCMS`, CI's path (38 letters less: 1 to 2 MB less), with a writable `data/temp` (no word index: 20 MB more).
+- Measure under `/home/runner/work/PinegrapCMS/PinegrapCMS`, CI's path (a shorter one reads 1 to 2 MB less), with a writable `data/temp` (no word index: 20 MB more).
 - A file one screen, driver or job needs is loaded there, never by `functions.php` or `bootstrap.php`; `test_request_memory_limit_files_loaded_where_used` lists such files (`form_account_mails.php`, #20628).
 - `php tools/measure_load.php [functions|workspace|api]` prints one line a file with its megabytes.
 

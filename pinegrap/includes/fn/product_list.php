@@ -293,17 +293,18 @@ function pg_product_list_filter_offered($view, $count, $shown)
 /**
  * The price change methods of the Mass Change window (edit_products.php),
  * label => value. Each label shows a sample written the way the panel writes
- * an amount (pg_format_money()) and a percent ("{var:1}%"), so the sample
- * follows the site's separators and currency symbol.
+ * an amount (pg_money_text()) and a percent ("{var:1}%"), so the sample
+ * follows the site's separators and currency symbol. The labels are plain
+ * text: whoever prints them escapes them.
  *
- * @param string $symbol The base currency symbol as stored (HTML-safe; an
- *                       entity such as &#8378; is printed as it is)
+ * @param string $symbol The base currency symbol as stored (an entity such
+ *                       as &#8378; comes out as its character)
  * @return array label => '' (prompt), '2' increase, '1' decrease,
  *               '4' increase by percent, '3' decrease by percent
  */
 function pg_product_mass_price_method_options($symbol)
 {
-    $amount = pg_format_money(30, (string) $symbol);
+    $amount = pg_money_text(30, (string) $symbol);
     $percent = lang(array('string' => '{var:1}%', 'vars' => array(pg_format_number(30, 0))));
 
     return array(

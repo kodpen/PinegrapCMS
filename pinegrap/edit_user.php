@@ -414,7 +414,7 @@ if (!$_POST) {
     // It might also cause confusion for the user about what happens if they do that.
     // Not offered for a disabled account, which login_as_user.php refuses.
     if (($id != USER_ID) && !pg_user_is_disabled($row)) {
-        $output_login_as_user_button = '<a class="btn btn-sm btn-outline theme-secondary rounded-pill px-5" href="login_as_user.php?id=' . h($_GET['id']) . get_token_query_string_field() . '"><i class="bi bi-box-arrow-in-right me-1"></i>' . lang('Login as User') . '</a>';
+        $output_login_as_user_button = '<a class="pg-button pg-button-quiet pg-button-sm" href="login_as_user.php?id=' . h($_GET['id']) . get_token_query_string_field() . '"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>' . lang('Login as User') . '</a>';
     }
 
     // Resetting a password revokes every remembered session of that account
@@ -454,7 +454,7 @@ if (!$_POST) {
         $own_password_url = get_page_type_url('change password');
 
         if ($own_password_url) {
-            $output_reset_password_button .= '<a class="btn btn-sm btn-outline theme-secondary rounded-pill px-5" href="' . h($own_password_url) . '"><i class="bi bi-key me-1"></i>' . lang('Change Password') . '</a>';
+            $output_reset_password_button .= '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h($own_password_url) . '"><i class="bi bi-key" aria-hidden="true"></i>' . lang('Change Password') . '</a>';
         }
     }
 
@@ -528,12 +528,19 @@ if (!$_POST) {
     // Where each count leads, and the tasks among them this editor cannot see.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_held.php');
     $held = pg_user_held_ways($id, $left_behind, $user);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_hand_over.php');
+    $hand_over_sentence = pg_user_hand_over_sentence($held['hand_over']);
+    $hand_over_words = array('hand_over' => lang('Hand over the work'));
+    $held['ways']['hand_over'] = $held['hand_over'];
+    $output_hand_over_button = ($held['hand_over'] !== '')
+        ? '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h($held['hand_over']) . '"><i class="bi bi-person-check" aria-hidden="true"></i>' . h($hand_over_words['hand_over']) . '</a>'
+        : '';
 
     if ($allow_delete) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_recipients.php');
-        $left_text = trim(pg_user_left_behind_text($left_behind, $held['hidden']) . ' ' . implode(' ', pg_mail_recipients_left_lines(pg_mail_recipients_left(array($row['user_email'] ?? '')))));
+        $left_text = trim(pg_user_left_behind_text($left_behind, $held['hidden']) . ' ' . implode(' ', pg_mail_recipients_left_lines(pg_mail_recipients_left(array($row['user_email'] ?? '')))) . ' ' . $hand_over_sentence);
         $output_delete_button = pg_user_delete_question_button($output_delete_button, $left_text, $still_has,
-            pg_user_left_behind_links(pg_user_left_behind_phrases($left_behind, 'delete', $held['hidden']), $held['ways']));
+            pg_user_left_behind_links(pg_user_left_behind_phrases($left_behind, 'delete', $held['hidden']) + $hand_over_words, $held['ways']));
     }
 
     // Save asks the same before it disables the account, when there is
@@ -542,10 +549,10 @@ if (!$_POST) {
     $output_disable_question_script = '';
 
     if (($output_account_enabled_field !== '') && $account_enabled && $may_disable) {
-        $disable_question = pg_user_disable_question($left_behind, $still_has, $held['hidden']);
+        $disable_question = trim(pg_user_disable_question($left_behind, $still_has, $held['hidden']) . ' ' . $hand_over_sentence);
 
         if ($disable_question !== '') {
-            $disable_links = pg_user_left_behind_links(pg_user_left_behind_phrases($left_behind, 'disable', $held['hidden']), $held['ways']);
+            $disable_links = pg_user_left_behind_links(pg_user_left_behind_phrases($left_behind, 'disable', $held['hidden']) + $hand_over_words, $held['ways']);
             $output_disable_question_script = '
                 <script>
                     (function () {
@@ -1218,7 +1225,7 @@ if (!$_POST) {
 
     if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
-        $output_workspace_button = ws_record_button($user, 'user_account', (int) $_GET['id'], (string) $username, 'btn btn-sm btn-outline theme-secondary rounded-pill px-5');
+        $output_workspace_button = ws_record_button($user, 'user_account', (int) $_GET['id'], (string) $username, 'pg-button pg-button-quiet pg-button-sm');
     }
 
     // The record this screen shows, named to the top bar's "Ask the assistant".
@@ -1256,6 +1263,7 @@ if (!$_POST) {
                             <div class="pg-identity-actions">
                                 ' . $output_login_as_user_button . '
                                 ' . $output_reset_password_button . '
+                                ' . $output_hand_over_button . '
                                 ' . $output_workspace_button . '
                             </div>
                         </div>
@@ -1530,7 +1538,7 @@ if (!$_POST) {
 
         // A checked private folder whose date is not one stops here, before
         // anything is written; a date already gone is named after the save.
-        $past_expiry_folders = pg_user_form_check_expiry_dates($_POST);
+        $past_expiry_folders = pg_user_form_check_expiry_dates($_POST, $audit_user_id);
         $rights_left_out = pg_user_form_rights_left_out($audit_user_id, $_POST['role'] ?? db_value("SELECT user_role FROM user WHERE user_id = '" . $audit_user_id . "'"), $_POST, $user);
 
         $username = $_POST['username'];
@@ -1566,8 +1574,15 @@ if (!$_POST) {
         if (!$was_disabled && pg_user_id_is_disabled($audit_user_id)) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_recipients.php');
-            $disabled_text = pg_user_disabled_text(pg_user_left_behind($audit_user_id), pg_mail_recipients_left(array($_POST['email'])));
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_held.php');
+            $disabled_left = pg_user_left_behind($audit_user_id);
+            $disabled_text = pg_user_disabled_text($disabled_left, pg_mail_recipients_left(array($_POST['email'])));
             $disabled_link = pg_user_bookings_link($audit_user_id);
+            $hand_over_way = pg_user_held_ways($audit_user_id, $disabled_left, $user)['hand_over'];
+
+            if ($hand_over_way !== '') {
+                $disabled_link .= (($disabled_link !== '') ? ' · ' : '') . '<a href="' . h($hand_over_way) . '">' . h(lang('Hand over the work')) . '</a>';
+            }
         }
 
         // Another address on another person's account: the ways in it keeps.

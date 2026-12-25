@@ -203,6 +203,9 @@ function ws_mail_conversation_set($viewer, $conversation_id, $changes)
         return array('ok' => false, 'error' => 'holder_moved');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_request_address.php');
+    pg_support_request_address_follow((int) $conversation['id']);
+
     $card = ws_message((int) $conversation['message_id']);
 
     // The card is drawn again for everybody reading the channel.

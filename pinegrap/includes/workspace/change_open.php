@@ -671,6 +671,7 @@ function ws_change_places($type, $record, $change = array())
     $place = $first($record['channel_id'] ?? ($given['channel_id'] ?? 0));
 
     if (($place <= 0) && ($type === 'mail_reply') && ($first($given['conversation_id'] ?? 0) > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
         $place = (int) (ws_ai_mk_channel($first($given['conversation_id']))['id'] ?? 0);
     }
 

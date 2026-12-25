@@ -30,6 +30,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/vendor_feedback.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/problem_report.php');
 

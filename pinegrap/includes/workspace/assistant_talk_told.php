@@ -793,6 +793,8 @@ function ws_talk_told_parts($asker, $channel, $row, $claude)
     $parts = array_merge($parts, is_array($message) ? ws_talk_screen_parts($asker, $message, $row, $claude) : array());
     // What the screen showed, while "Watch my screen" was on (assistant_talk_screen_view.php).
     $parts = array_merge($parts, function_exists('ws_talk_screen_view_parts') ? ws_talk_screen_view_parts($row) : array());
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
+
     // Looking at it again while the switch is on (ai_screen.php).
     $parts = array_merge($parts, function_exists('ws_ai_screen_told') ? ws_ai_screen_told($row, $claude) : array());
     // The canvas it was asked from, as its outline (assistant_talk_canvas.php).
@@ -959,6 +961,8 @@ function ws_talk_read_tool_run($row, $asker, $args)
     }
 
     $read = ws_talk_read_lines($asker, $channel, (array) $args);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
 
     // The channel's members read the answer: the talk's answers that may
     // hold the person's own plans are not given there (ai_own_plans.php).

@@ -10,6 +10,12 @@ description: ERP profit and loss rows: the Excel workbook's first sheet says eve
 - Gift cards sold is `pg_gift_card_sales_between()` for the report's days, as on the screen; a refund does not lower it. Until #19897 the workbook lacked it, and wrote rows of 0.00.
 - Print is the screen. `GET /erp/reports/profit` (MCP too) gives named figures, none for gift cards sold; the accountant pack has no profit and loss.
 
+## What does a unit refunded before sending cost?
+- Nothing, on an order without an invoice (#20748): `erp_profit_order_lines()` gives the quantity less `unsent` of `erp_order_profit_with_unsent()`, the reader of the order's Profit card and Profitability. The refund still comes off all lines by their share. By product counts the units left.
+- A line given back whole needs no cost and is no "no cost known" line. Before, the profit was too low by goods the shop still had.
+- An invoiced order goes by its documents: until a return invoice is made, the invoice's sale and cost both stand whole, so the report shows more than the Profit card, which reads the refund.
+- Speed: `pg_orders_units_refunded()` asks two queries for every 500 orders. A year of 5,000 such orders, 500 of them refunded, whole screen: 90 queries and 0.37 s without the units, 140 and 0.43 s with them, memory the same (24 MB). While it asked two for each refunded order: 1,140 and 0.62 s.
+
 ## When is no margin shown?
 - `erp_profit_margin()` gives none (a dash) when the revenue is zero or below: a month or row of returns alone divided a loss by a negative revenue into a positive margin, "Net profit -200, margin 40%" (#14519). The API's margins follow it (null).
 

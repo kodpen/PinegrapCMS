@@ -33,7 +33,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 function ws_claude_drawing_api_routes()
 {
     $id = array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true);
-    $closed = ' 409 when the request is closed or not of a talk, not_canvas when it was not asked from an open canvas; 403 drawing_off while the site makes no 3D drawings; 429 quota_exceeded when the day\'s drafts are used up (Retry-After says when they start again); 503 when the drawing service is away.';
+    $closed = ' 409 when the request is closed or not of a talk; 403 drawing_off while the site makes no 3D drawings; 429 quota_exceeded when the day\'s drafts are used up (Retry-After says when they start again); 503 when the drawing service is away.';
 
     return array(
         array(
@@ -45,11 +45,12 @@ function ws_claude_drawing_api_routes()
             'mcp'         => false,
             'returns'     => array('request_id' => 'integer', 'text' => 'string', 'drawing' => 'string', 'scene' => 'string', 'items' => 'object', 'free' => 'object', 'beside' => 'object', 'places_are' => 'string', 'note' => 'string'),
             'summary'     => 'Read how a 3D drawing is described',
-            'description' => 'For a request asked from the Assistant tab of an open Artifact Canvas: in text the guide to 3D drawings, the list of ready things and the recipes of the two finished examples nearest to the request. Read it once, before the first POST /workspace/claude/requests/{id}/3d-drafts. With layer, the recipe of a drawing instead, in scene, with the places of its things (items, free, beside); text is then empty.' . $closed,
+            'description' => 'For a request asked in the person\'s talk with Claude, from an open Artifact Canvas or not: in text the guide to 3D drawings, the list of ready things and the recipes of the two finished examples nearest to the request; in note how a drawing is made and laid on a canvas. Read it once, before the first POST /workspace/claude/requests/{id}/3d-drafts. With layer, the recipe of a drawing instead, in scene, with the places of its things (items, free, beside); text is then empty.' . $closed,
             'params'      => array(
                 $id,
                 array('name' => 'part', 'in' => 'query', 'type' => 'enum', 'values' => array('movement'), 'description' => 'Only the guide\'s part on movement.'),
                 array('name' => 'layer', 'in' => 'query', 'type' => 'string', 'max_length' => 80, 'description' => 'A 3D drawing of the canvas by its layer\'s id or name, or a draft of this answer (d1).'),
+                array('name' => 'message_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'With layer: the message of the design of this talk the layer is in; without it the open canvas.'),
             ),
         ),
 
@@ -61,15 +62,17 @@ function ws_claude_drawing_api_routes()
             'handler'     => 'ws_api_claude_drawing_draft',
             'mcp'         => false,
             'dry_run'     => true,
-            'returns'     => array('request_id' => 'integer', 'drawing' => 'string', 'n' => 'integer', 'state' => 'string', 'size' => 'integer[]', 'items' => 'object', 'free' => 'object', 'beside' => 'object', 'places_are' => 'string', 'room' => 'object', 'notes' => 'string[]', 'picture' => 'string', 'note' => 'string'),
-            'summary'     => 'Draw a 3D draft for the canvas a talk line was asked from',
-            'description' => 'For a request asked from the Assistant tab of an open Artifact Canvas: draws a picture with the look of a 3D render from a recipe, as a draft, and waits up to 20 seconds for it. Send scene with as, or from with change. The answer names the draft (d1, d2 and so on), its things with their boxes and the places words fit on (items), the free share of each side (free, beside), room, the empty space beside the things in the board\'s pixels (null when no side is free enough), notes on what to look at, and picture, the address of its look. state running: it is still being drawn, send from alone to ask for it again. A draft is not on the canvas until it is placed with POST /workspace/claude/requests/{id}/canvas-steps (an add of type drawing3d); the full size is drawn by itself after that. At most 6 drafts and 3 placed drawings an answer (409 limit). A recipe the drawing service refuses is 422 with its reason, to mend that place alone, and counts as no draft. 429 rate_limited past 30 orders a minute.' . $closed,
+            'returns'     => array('request_id' => 'integer', 'drawing' => 'string', 'n' => 'integer', 'state' => 'string', 'size' => 'integer[]', 'items' => 'object', 'free' => 'object', 'beside' => 'object', 'places_are' => 'string', 'room' => 'object', 'board' => 'integer[]', 'notes' => 'string[]', 'picture' => 'string', 'note' => 'string'),
+            'summary'     => 'Draw a 3D draft for a canvas of a talk',
+            'description' => 'For a request asked in the person\'s talk with Claude: draws a picture with the look of a 3D render from a recipe, as a draft, and waits up to 20 seconds for it. Send scene with as, or from with change. The answer names the draft (d1, d2 and so on), its things with their boxes and the places words fit on (items), the free share of each side (free, beside), room, the empty space beside the things in the board\'s pixels (null when no side is free enough), board, the size of a new canvas under it (empty when the canvas is there), notes on what to look at, and picture, the address of its look. state running: it is still being drawn, send from alone to ask for it again. A draft is not on the canvas until it is placed with POST /workspace/claude/requests/{id}/canvas-steps (an add of type drawing3d) on the open canvas, or with POST /workspace/claude/requests/{id}/canvas on a design of the talk; the full size is drawn by itself after that. At most 6 drafts and 3 placed drawings an answer (409 limit). A recipe the drawing service refuses is 422 with its reason, to mend that place alone, and counts as no draft. 429 rate_limited past 30 orders a minute.' . $closed,
             'params'      => array(
                 $id,
                 array('name' => 'as', 'in' => 'body', 'type' => 'enum', 'values' => array('ground', 'thing'), 'description' => 'With scene: ground for a picture that fills the whole board (its size is the board\'s), thing for a cut-out with a see-through ground.'),
                 array('name' => 'scene', 'in' => 'body', 'type' => 'string', 'max_length' => 60000, 'description' => 'The whole recipe: a JSON object written as a text, as the guide describes it.'),
                 array('name' => 'from', 'in' => 'body', 'type' => 'string', 'max_length' => 80, 'description' => 'Instead of scene: the drawing to change, a draft of this answer (d1) or a 3D drawing of the canvas by its layer\'s id or name.'),
                 array('name' => 'change', 'in' => 'body', 'type' => 'string', 'max_length' => 60000, 'description' => 'With from: only what changes, a JSON object written as a text. Left out, a draft that was still being drawn is asked for again.'),
+                array('name' => 'message_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The message of the design of this talk the drawing goes on or is changed in: ground then takes the shape of its board, and from may name its layer. Left out for the open canvas and for a new design.'),
+                array('name' => 'turning', 'in' => 'body', 'type' => 'bool', 'description' => 'True only when the person asked for something that turns: the first thing of a cut-out is then also drawn from all sides after it is placed, so that a page can turn it. A day has room for very few of these. Left out with from, the draft keeps its own.'),
             ),
         ),
 
@@ -82,7 +85,7 @@ function ws_claude_drawing_api_routes()
             'binary'      => true,
             'mcp'         => false,
             'summary'     => 'The picture of a 3D draft',
-            'description' => 'A draft of POST /workspace/claude/requests/{id}/3d-drafts as a JPEG of at most 1024 px on its long side, its own bytes rather than JSON: look at it before you place the draft. n is the number in its name (1 for d1). Only for the request that drew it, while that request is open; a draft is kept two days. 404 not_found when the answer has no such draft or its picture is gone; 409 when the request is closed or not of a talk, not_canvas when it was not asked from an open canvas.',
+            'description' => 'A draft of POST /workspace/claude/requests/{id}/3d-drafts as a JPEG of at most 1024 px on its long side, its own bytes rather than JSON: look at it before you place the draft. n is the number in its name (1 for d1). Only for the request that drew it, while that request is open; a draft is kept two days. 404 not_found when the answer has no such draft or its picture is gone; 409 when the request is closed or not of a talk.',
             'params'      => array(
                 $id,
                 array('name' => 'n', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
@@ -92,26 +95,39 @@ function ws_claude_drawing_api_routes()
 }
 
 /**
- * The request of a call, asked from an open canvas, or its refusal: the
- * gate of the canvas-steps route.
+ * The request of a call, asked in a talk, or its refusal: the gate of the
+ * canvas route.
  *
  * @param array  $params
  * @param string $route the route's id
- * @return array row, asker
+ * @return array row, asker, channel
  */
 function ws_api_claude_drawing_request($params, $route)
 {
     $viewer = ws_api_claude_guard($route);
     $talk = ws_api_claude_talk_request($viewer, $params['id'], lang('3D drawings are made this way only for a request of a talk with an assistant.'));
-    $id = (int) $talk['row']['id'];
 
-    if (!is_array(ws_talk_canvas_asked($id))) {
-        api_fail(409, 'not_canvas', lang(array('string' => 'This request was not asked from an open canvas: draw or change a design of the talk with POST /workspace/claude/requests/{var:1}/canvas.', 'vars' => $id)));
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php');
+    return $talk;
+}
 
-    return array('row' => $talk['row'], 'asker' => $talk['asker']);
+/**
+ * One of the two tools run for a call: a design of the talk is read as the
+ * canvas route reads it, through Claude's application in the talk's own
+ * answer.
+ *
+ * @param array  $asked   ws_api_claude_drawing_request()
+ * @param array  $state   by reference
+ * @param string $name
+ * @param array  $args
+ * @return array|string ws_canvas_ai_drawing_answer()'s
+ */
+function ws_api_claude_drawing_run($asked, &$state, $name, $args)
+{
+    return ws_talk_answering($asked['channel'], function () use ($asked, &$state, $name, $args) {
+        return ws_canvas_ai_drawing_answer($asked['row'], $state, $name, $args, array('sees' => true, 'app' => ws_claude_app()));
+    });
 }
 
 /**
@@ -168,13 +184,20 @@ function ws_api_claude_drawing_guide($params)
     // The nearest examples are chosen by the request's words, the notes
     // pinned on the canvas among them.
     $state = array('request' => ws_talk_canvas_notes_beside($asked['row'], is_array($message) ? ws_ai_heard_text($asked['asker'], $message, 4000) : ''));
-    $told = ws_canvas_ai_drawing_answer($asked['row'], $state, 'read_3d_guide', array_intersect_key($params, array('part' => 1, 'layer' => 1)), array('sees' => true));
+    $told = ws_api_claude_drawing_run($asked, $state, 'read_3d_guide', array_intersect_key($params, array('part' => 1, 'layer' => 1, 'message_id' => 1)));
 
     if (is_array($told) && isset($told['error'])) {
         ws_api_claude_drawing_fail($told, $id);
     }
 
-    api_ok(ws_api_claude_drawing_guide_answer($told, $id));
+    $answer = ws_api_claude_drawing_guide_answer($told, $id);
+
+    // The brief of an open canvas has said it already.
+    if (is_string($told) && !is_array(ws_talk_canvas_asked($id))) {
+        $answer['note'] = ws_canvas_design3d_how($id);
+    }
+
+    api_ok($answer);
 }
 
 /**
@@ -219,15 +242,14 @@ function ws_api_claude_drawing_draft($params)
 {
     $asked = ws_api_claude_drawing_request($params, 'workspace.claude.requests.drawing_draft');
     $row = $asked['row'];
-    $context = array('sees' => true);
 
-    if (pg_drawing_3d_offered($context)) {
+    if (pg_drawing_3d_offered()) {
         api_dry_run_stop('drawn', 'workspace_claude_request', array('id' => (int) $row['id']));
     }
 
     $state = array();
-    $args = array_intersect_key($params, array('as' => 1, 'scene' => 1, 'from' => 1, 'change' => 1));
-    $told = ws_canvas_ai_drawing_answer($row, $state, 'draw_3d', $args, $context);
+    $args = array_intersect_key($params, array('as' => 1, 'scene' => 1, 'from' => 1, 'change' => 1, 'message_id' => 1, 'turning' => 1));
+    $told = ws_api_claude_drawing_run($asked, $state, 'draw_3d', $args);
 
     // Cancelled or answered while the drawing was waited for: nobody places
     // it, and its list is no longer written.
@@ -267,6 +289,7 @@ function ws_api_claude_drawing_draft_answer($told, $shown, $request_id)
         'size'       => (array) ($told['size'] ?? array()),
     ) + ws_api_claude_drawing_places($told) + array(
         'room'    => is_array($told['room'] ?? null) ? $told['room'] : null,
+        'board'   => (array) ($told['board'] ?? array()),
         'notes'   => array_values((array) ($told['notes'] ?? array())),
         'picture' => $shown ? '/workspace/claude/requests/' . (int) $request_id . '/3d-drafts/' . $n . '/picture' : '',
         'note'    => $running ? ws_canvas_ai_drawing_routed($told['note'], $request_id) : ($shown ? 'Look at its picture before you place it.' : (string) $told['look']),

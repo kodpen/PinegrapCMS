@@ -126,6 +126,58 @@
         return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     }
 
+    // Whether a key sends the words of a question's "Other" field, as in the
+    // message box: Enter, alone or with Ctrl or Cmd. Shift+Enter never does,
+    // nor the Enter that ends a word of an input method (Safari marks it by
+    // its keyCode alone), nor Enter on a touch screen, where the button
+    // sends. Pure.
+    function wordsKeySends(event, touch) {
+        return (event.key === 'Enter') && !event.shiftKey && !event.isComposing && (event.keyCode !== 229) && !touch;
+    }
+
+    // The field of a question's "Other": one line high, growing with its
+    // text to four (.ws-words). send runs on the key that sends, once while
+    // it is held down.
+    function wordsField(value, label, send) {
+        var field = el('textarea', 'pg-input pg-input-sm ws-words');
+        var width = 0;
+
+        // A browser that sizes no field by its content is told the height.
+        function grow() {
+            field.style.height = 'auto';
+            field.style.height = (field.scrollHeight + field.offsetHeight - field.clientHeight) + 'px';
+        }
+
+        field.rows = 1;
+        field.maxLength = 255;
+        field.value = value;
+        field.placeholder = t('poll_other_placeholder');
+        field.setAttribute('aria-label', label);
+        field.setAttribute('enterkeyhint', touchScreen() ? 'enter' : 'send');
+        field.addEventListener('keydown', function (event) {
+            if (wordsKeySends(event, touchScreen())) {
+                event.preventDefault();
+
+                if (!event.repeat) {
+                    send();
+                }
+            }
+        });
+
+        if (window.ResizeObserver && !(window.CSS && CSS.supports && CSS.supports('field-sizing', 'content'))) {
+            field.addEventListener('input', grow);
+            // Drawn, shown or in a column of another width.
+            new ResizeObserver(function () {
+                if (field.offsetWidth !== width) {
+                    width = field.offsetWidth;
+                    grow();
+                }
+            }).observe(field);
+        }
+
+        return field;
+    }
+
     // A native date, time or datetime-local input on the panel's one
     // date-and-time control (assets/js/pg_fields.js): the input stays the
     // ISO store the posts read ('2026-10-26', '17:05', '2026-10-26T17:05');
@@ -8623,7 +8675,7 @@
         // The width goes through the panel's variable: Bootstrap caps it at
         // the screen less the drawer's two gaps.
         node.style.setProperty('--pg-drawer-width', '34rem');
-        node.innerHTML = '<div class="drawer-header"><h5 class="drawer-title"></h5>'
+        node.innerHTML = '<div class="drawer-header"><h5 class="drawer-title text-break"></h5>'
             + '<button type="button" class="btn-close" data-bs-dismiss="drawer"></button></div>'
             + '<div class="drawer-body"></div><div class="drawer-footer d-none d-flex gap-3 justify-content-end"></div>';
         node.querySelector('.drawer-title').textContent = title || '';
@@ -13203,6 +13255,9 @@
 
             var request;
 
+            // One press, one request; a refusal gives the button back.
+            save.disabled = true;
+
             if (channel) {
                 data.channel_id = channel.id;
                 request = api('ws_channel_update', data);
@@ -13236,6 +13291,7 @@
                     onDone(channel ? channel.id : result.channel_id);
                 }
             }).catch(function (error) {
+                save.disabled = false;
                 fail(error);
 
                 if (error.field === 'name') {
@@ -18732,7 +18788,9 @@
         channelMenu: function () {
             var self = this;
             var channel = self.channel;
-            var wrap = el('div', 'pg-menu-wrap');
+            // Found again by .ws-head-more: the share mark before it is a
+            // .pg-menu-wrap too (sharingButton()).
+            var wrap = el('div', 'pg-menu-wrap ws-head-more');
             var toggle = button('pg-icon-button pg-icon-button-sm', '', 'bi-three-dots-vertical', t('more'));
             toggle.setAttribute('data-bs-toggle', 'menu');
             toggle.setAttribute('data-bs-placement', 'bottom-end');
@@ -18825,7 +18883,7 @@
 
                         // The menu marks the new choice next time it opens.
                         var actions = self.center ? self.center.querySelector('.ws-head-channel .ws-head-actions') : null;
-                        var wrapNow = actions ? actions.querySelector(':scope > .pg-menu-wrap') : null;
+                        var wrapNow = actions ? actions.querySelector(':scope > .ws-head-more') : null;
 
                         if (wrapNow) {
                             actions.replaceChild(self.channelMenu(), wrapNow);
@@ -19869,7 +19927,7 @@
                 actions.insertBefore(sharingNew, faces || actions.firstChild);
             }
 
-            var menu = actions.querySelector(':scope > .pg-menu-wrap');
+            var menu = actions.querySelector(':scope > .ws-head-more');
 
             if (menu) {
                 actions.replaceChild(self.channelMenu(), menu);
@@ -19922,15 +19980,12 @@
                     return;
                 }
 
-                // The "New" line goes over the first new message, under its
-                // day; that message starts a run of its own.
-                if (fresh && (message.id === fresh.id)) {
-                    self.appendMessage(message, null, pane);
-                    pane.insertBefore(el('div', 'ws-new-line', (fresh.count === 1) ? t('new_line_one') : t('new_line', fresh.count)), pane.lastChild);
-                } else {
-                    self.appendMessage(message, previous, pane);
-                }
+                // The "New" line goes over the first new message.
+                var line = (fresh && (message.id === fresh.id))
+                    ? el('div', 'ws-new-line', (fresh.count === 1) ? t('new_line_one') : t('new_line', fresh.count))
+                    : null;
 
+                self.appendMessage(message, previous, pane, line);
                 previous = message;
             });
 
@@ -20194,13 +20249,21 @@
             return window.PGWsDates.words(timestamp, shape, CFG.timezone, CFG.locale);
         },
 
-        appendMessage: function (message, previous, pane) {
+        // Adds a message under the last one, after its day where a new day
+        // begins. line (or nothing) is a row that stands right over the
+        // message, under the day; the message then starts a run of its own.
+        appendMessage: function (message, previous, pane, line) {
             var self = this;
 
             pane = pane || self.pane;
 
             if (!previous || self.dayKey(previous) !== self.dayKey(message)) {
                 pane.appendChild(el('div', 'ws-day', self.dayLineText(message.timestamp)));
+                previous = null;
+            }
+
+            if (line) {
+                pane.appendChild(line);
                 previous = null;
             }
 
@@ -25207,17 +25270,7 @@
                 // The voter's own words, asked under the "Other" row.
                 if (option.other && poll.can_vote) {
                     otherBox = el('div', 'ws-poll-other' + (option.mine ? '' : ' d-none'));
-                    otherInput = el('input', 'pg-input pg-input-sm');
-                    otherInput.maxLength = 255;
-                    otherInput.value = option.my_text || '';
-                    otherInput.placeholder = t('poll_other_placeholder');
-                    otherInput.setAttribute('aria-label', t('poll_other_placeholder'));
-                    otherInput.addEventListener('keydown', function (event) {
-                        if ((event.key === 'Enter') && !event.isComposing) {
-                            event.preventDefault();
-                            send();
-                        }
-                    });
+                    otherInput = wordsField(option.my_text || '', t('poll_other_placeholder'), send);
 
                     var post = button('pg-button pg-button-fill pg-button-sm', t('send'));
 
@@ -25438,7 +25491,7 @@
             }
 
             function busy(on) {
-                Array.prototype.forEach.call(card.querySelectorAll('input, button.ws-poll-send-button'), function (field) {
+                Array.prototype.forEach.call(card.querySelectorAll('input, textarea, button.ws-poll-send-button'), function (field) {
                     field.disabled = on;
                 });
             }
@@ -25502,22 +25555,13 @@
                 var send = button('pg-button pg-button-fill pg-button-sm ws-poll-send-button', t('send'));
 
                 if (otherOption) {
-                    otherInput = el('input', 'pg-input pg-input-sm');
-                    otherInput.maxLength = 255;
-                    otherInput.placeholder = t('poll_other_placeholder');
-                    otherInput.setAttribute('aria-label', otherOption.label);
+                    otherInput = wordsField('', otherOption.label, function () { send.click(); });
                     otherInput.addEventListener('input', function () {
                         error.classList.add('d-none');
 
                         // One answer: the words take the place of a ticked option.
                         if (!poll.multiple && otherInput.value.trim()) {
                             Array.prototype.forEach.call(list.querySelectorAll('input:checked'), function (field) { field.checked = false; });
-                        }
-                    });
-                    otherInput.addEventListener('keydown', function (event) {
-                        if ((event.key === 'Enter') && !event.isComposing) {
-                            event.preventDefault();
-                            send.click();
                         }
                     });
                     sendRow.appendChild(otherInput);
@@ -26561,12 +26605,8 @@
                 var send = button('pg-button pg-button-fill pg-button-sm', t('send'));
 
                 if (other) {
-                    field = el('input', 'pg-input pg-input-sm');
-                    field.maxLength = 255;
-                    field.value = draft.words;
-                    field.placeholder = t('poll_other_placeholder');
+                    field = wordsField(draft.words, t('poll_other_placeholder'), function () { send.click(); });
                     field.disabled = busy;
-                    field.setAttribute('aria-label', t('poll_other_placeholder'));
                     field.setAttribute('data-ws-qs', 'words');
                     field.addEventListener('input', function () {
                         draft.words = field.value;
@@ -26578,6 +26618,8 @@
                         }
 
                         keep();
+                        // A field that grew takes its lines from the rows.
+                        self.fadeQuestions();
                     });
                     field.addEventListener('compositionstart', function () { self.stack.composing = true; });
                     field.addEventListener('compositionend', function () {
@@ -26586,12 +26628,6 @@
                         if (self.stack.waits) {
                             self.stack.waits = false;
                             window.setTimeout(function () { self.drawQuestions(); }, 0);
-                        }
-                    });
-                    field.addEventListener('keydown', function (event) {
-                        if ((event.key === 'Enter') && !event.isComposing && !event.repeat) {
-                            event.preventDefault();
-                            send.click();
                         }
                     });
                     line.appendChild(field);
@@ -26801,7 +26837,7 @@
             go.appendChild(mark);
             go.appendChild(el('span', 'ws-answered-who', t('qs_answered', line.by.name)));
             go.appendChild(el('span', 'ws-answered-question', line.question.replace(/\s+/g, ' ')));
-            go.appendChild(el('span', 'ws-answered-answer', words.join(', ')));
+            go.appendChild(el('span', 'ws-answered-answer', words.join(', ').replace(/\s+/g, ' ')));
             go.title = t('qs_go') + ' · ' + message.time;
             go.addEventListener('click', function () { self.jumpTo(line.message_id, true); });
             row.appendChild(go);

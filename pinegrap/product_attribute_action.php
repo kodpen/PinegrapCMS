@@ -30,6 +30,7 @@
 include('init.php');
 include_once('product_builder.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_attribute_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds_write.php');
 
 
 /**
@@ -160,8 +161,11 @@ function pg_paa_insert_option($attribute_id, $label, $no_value, $sort_order)
             '" . ($no_value ? '1' : '') . "',
             '" . (int) $sort_order . "')");
 
+    $option_id = (int) mysqli_insert_id(db::$con);
+    pg_product_attribute_option_fields_write($option_id, array('label' => $label), pg_product_attribute_setting($attribute_id)['kind']);
+
     return array(
-        'id'    => (int) mysqli_insert_id(db::$con),
+        'id'    => $option_id,
         'label' => $label,
     );
 }
@@ -275,7 +279,7 @@ switch ($action) {
             'label'   => $label,
             'options' => $output_options,
             'html'    => pg_pb_render_attribute_card(
-                array('id' => $attribute_id, 'name' => $name, 'options' => $output_options),
+                array('id' => $attribute_id, 'name' => $name, 'label' => $label, 'options' => $output_options),
                 $selected_ids,
                 0),
         ));
@@ -322,6 +326,24 @@ switch ($action) {
 
         if (($duplicate != 0) || pg_product_attribute_form_label_taken($label, $existing_labels)) {
             pg_paa_error(lang('Sorry, the name that you entered is already in use, so please enter a different name.'));
+        }
+
+        // The kind may ask something of the options: numbers alone, or only
+        // one. The message is shown with .text(). Read and written under the
+        // lock of a change of the kind, which ends with the request.
+        if (pg_product_attribute_several_ready() && !pg_product_attribute_several_lock()) {
+            pg_paa_error(lang('Another change to the attributes of the shop is being saved. Please try again in a moment.'));
+        }
+
+        pg_product_attribute_settings(true);
+        $kind_options = array_map(function ($existing_label) {
+            return array('label' => $existing_label, 'touched' => false);
+        }, $existing_labels);
+        $kind_options[] = array('label' => $label, 'touched' => true);
+        $kind_refusal = pg_product_attribute_options_refusal(pg_product_attribute_setting($attribute_id)['kind'], $kind_options, false);
+
+        if ($kind_refusal !== '') {
+            pg_paa_error($kind_refusal);
         }
 
         $option = pg_paa_insert_option(

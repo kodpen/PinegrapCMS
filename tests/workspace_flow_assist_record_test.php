@@ -227,9 +227,18 @@ function test_workspace_flow_assist_record_words_of_a_record()
 	pg_assert_true((strpos($told, 'Word one') !== false) && (strpos($told, 'Word six') !== false));
 	pg_assert_false((strpos($told, 'Word four') !== false) || (strpos($told, 'Word five') !== false));
 
-	foreach (array('ws_assist_records_of_run', 'ws_assist_api_job_answer') as $function) {
-		pg_assert_contains('ws_assist_card_closed($viewer, $job, ', pg_test_function_source($function), $function);
-	}
+	pg_assert_contains('ws_assist_card_closed($viewer, $job, ', pg_test_function_source('ws_assist_records_of_run'));
+
+	// The API's answer asks for the person it names the records for; with
+	// nobody to read for, no kind is open.
+	$source = pg_test_function_source('ws_assist_api_job_answer');
+	pg_assert_contains('$names ? ws_assist_record_kinds($names) : array()', $source);
+	pg_assert_contains('$names ? ws_assist_card_closed($names, $job, ', $source);
+
+	$nobody = ws_assist_api_job_questions(array(array('id' => 1, 'position' => 1, 'record_type' => 'page', 'record_id' => 4, 'title' => 'Word one', 'status' => 'question',
+		'question' => json_encode(array('text' => 'Word two', 'choices' => array('Word three'))), 'answer' => 'Word four')), array('sees' => array(), 'closed' => array()));
+	pg_assert_same(1, count($nobody));
+	pg_assert_same(false, strpos(json_encode($nobody), 'Word'), 'nobody is told a word');
 }
 
 // Past 500 lines or 64 KB the oldest record_read and skipped lines of
