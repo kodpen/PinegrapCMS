@@ -1,15 +1,16 @@
 ---
 name: barcode-label-data
 description: What a product's barcode label prints beside the code (picture, price, attributes), the same from Edit Product's Barcode card and the products list's Print Barcode; the Label Designer's size names
+module: product_label
 ---
 
 ## What does a label print beside the barcode?
-- `pg_product_label_data()` (`includes/fn/product_label.php`) answers it for both screens, Edit Product's Barcode card and the products list's Print Barcode. A new field goes there, never into one screen's own array.
+- `pg_product_label_data()` (`includes/fn/product_label.php`) answers it for both screens, Edit Product's Barcode card and the products list's Print Barcode. A new field goes there, never into one screen's own array. It reads the stored product, for many products at once.
 
 ## What does "Product Image" print for a product without a picture?
-- Nothing: no broken picture, no empty frame, and never another product's picture. A main picture whose file was deleted counts as none (`pg_product_picture_shown()`).
+- Nothing: no broken picture, no empty frame, and never another product's picture. A main picture whose file was deleted counts as none (`pg_product_picture_shown()`). The template never keeps a product's picture: one saved with it is not read.
 
 ## How is the price written on a label?
-- As the panel writes the shop's own prices: the shop's currency with its sign, its decimals and the site's separators.
+- As the panel writes the shop's own prices: the shop's currency with its sign, its decimals and the site's separators (`pg_product_label_price()`), never a visitor's currency.
 
 Related: docs/memory/commerce/product-picture-deleted.md, docs/memory/commerce/barcode-label-print-escaping.md, docs/memory/ui/panel-money-base-currency.md

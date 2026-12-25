@@ -9544,7 +9544,7 @@ function editBarcodeTemplate(opts) {
    Fetches the first barcode for a product and opens a print window.
    Page must set window._pgViewBarcodeOpts = { labelTemplate };
    the button carries what the label prints in data-pg-barcode-product (JSON:
-   sku, short_description, price, productImageSrc).
+   pg_product_label_data()).
 ════════════════════════════════════════════════════════════════════════ */
 function pgPrintProductBarcode(productId, button) {
     var opts = window._pgViewBarcodeOpts || {};
@@ -9598,7 +9598,7 @@ function pgPrintProductBarcode(productId, button) {
                 sku: p.sku || '',
                 short_description: p.short_description || '',
                 price: p.price || '',
-                attributes: '',
+                attributes: p.attributes || '',
                 productImageSrc: p.productImageSrc || ''
             });
             document.body.removeChild(tmpWrap);
@@ -10671,9 +10671,10 @@ function bindPageRenameRedirect(ids) {
         },
 
         _renderImageEl(div, el) {
-            // 'product_image' field: use the current product's image from editor options
+            // 'product_image' field: the current product's picture alone. A
+            // template may hold the picture of the product it was made on.
             const src = (el.field === 'product_image')
-                ? (this.options.productImageSrc || el.src || '')
+                ? (this.options.productImageSrc || '')
                 : (el.src || '');
             if (src) {
                 const img = document.createElement('img');
@@ -11148,7 +11149,6 @@ function bindPageRenameRedirect(ids) {
             if (fieldType === 'product_image') {
                 el = {
                     id, type: 'image', field: 'product_image',
-                    src: this.options.productImageSrc || '',
                     x, y, width: 15, height: 12
                 };
             } else {
@@ -11256,9 +11256,14 @@ function bindPageRenameRedirect(ids) {
                         <span style="font-size:${num(el.fontSize, 8) || 8}px;font-weight:${css(el.fontWeight, 'normal')};color:${css(el.color, '#000')};white-space:nowrap;${transform}">${this._esc(txt)}</span></div>`;
                 } else if (el.type === 'image') {
                     const src = (el.field === 'product_image')
-                        ? (data.productImageSrc || el.src || '')
+                        ? (data.productImageSrc || '')
                         : (el.src || '');
-                    elementsHTML += `<img src="${this._esc(src)}" style="${base}object-fit:contain;"/>`;
+                    // Without a picture nothing is printed. The empty alt
+                    // keeps the browser from drawing its broken picture mark
+                    // for one that does not load.
+                    if (src) {
+                        elementsHTML += `<img src="${this._esc(src)}" alt="" style="${base}object-fit:contain;"/>`;
+                    }
                 } else if (el.type === 'rect') {
                     const fill = el.fill && el.fill !== 'none' ? css(el.fill, 'transparent') : 'transparent';
                     elementsHTML += `<div style="${base}border:${num(el.borderWidth, 1) || 1}px solid ${css(el.borderColor, '#000')};background:${fill};border-radius:${num(el.borderRadius, 0)}px;"></div>`;

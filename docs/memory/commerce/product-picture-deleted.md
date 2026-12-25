@@ -17,7 +17,7 @@ module: product_own_picture, product_pictures
 
 ## What does Edit Product draw for a deleted picture?
 - Its head draws the box icon (`pg_product_picture_shown()`), the Pictures card's tile an icon with "File is gone", also for a file in a binned folder. The Preview column takes the first picture that is there. A row of "Variants to Create" hides a picture that does not load.
-- The label printed from the Barcode card still names the main picture without asking (issue #20289).
+- The barcode label leaves its place empty (`docs/memory/commerce/barcode-label-data.md`).
 
 ## When does the "Not public" mark appear?
 - When the screen opens. A private picture just chosen from the File Manager gets it after Save: the tile drawn in the browser (`pgPicsTile()`) does not know the folder's access.

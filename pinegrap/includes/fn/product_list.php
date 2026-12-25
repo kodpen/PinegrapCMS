@@ -1079,6 +1079,16 @@ function pg_product_list_edit_answer($saved, $field, $product_id, $user, $filter
 function pg_product_list_rows($view, $products, $choices = null)
 {
     $ids = array_map('intval', array_column($products, 'id'));
+    $barcodes = array();
+
+    // Only a product with a barcode has a label to print.
+    if (defined('BARCODE_ENABLED') && BARCODE_ENABLED) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_label.php');
+        $barcodes = array_column(array_filter($products, function ($product) {
+            return !empty($product['barcode_count']);
+        }), 'id');
+    }
+
     $context = array(
         'quick_edit' => pg_pb_quick_edit_columns($choices),
         'fields' => pg_pb_quick_edit_fields($choices),
@@ -1086,6 +1096,7 @@ function pg_product_list_rows($view, $products, $choices = null)
         // Read in the one view that is about it: it goes through the gallery.
         'picture_missing' => ($ids && ($view['filter'] === 'no_picture_products')) ? pg_products_picture_missing($ids) : array(),
         'no_zone' => pg_product_list_no_zone_ids($products),
+        'labels' => $barcodes ? pg_product_label_data($barcodes) : array(),
         'zones' => array_intersect(array('allowed_zones', 'disallowed_zones'), $view['columns']) ? pg_product_list_zones($ids) : array(),
     );
 
@@ -1128,6 +1139,7 @@ function pg_product_list_days($days)
  *                       'more_images' => pg_product_more_images(),
  *                       'picture_missing' => pg_products_picture_missing(),
  *                       'no_zone' => pg_product_list_no_zone_ids(),
+ *                       'labels' => pg_product_label_data(),
  *                       'zones' => pg_product_list_zones())
  * @return array array('id', 'class', 'cells' => column key => pg_list_cell(),
  *               'ref' => pg_list_table_ref())
@@ -1153,12 +1165,7 @@ function pg_product_list_row($product, $view, $context)
 
     if ($barcodes) {
         // What the label prints beside the barcode (pgPrintProductBarcode()).
-        $label = array(
-            'sku' => (string) $product['name'],
-            'short_description' => (string) $product['short_description'],
-            'price' => number_format($product['price'] / 100, 2, '.', ''),
-            'productImageSrc' => pg_file_page_address($product['image_name']),
-        );
+        $label = $context['labels'][$id] ?? array();
 
         $menu .= '<li><button type="button" class="menu-item" data-pg-barcode-product="' . h(encode_json($label)) . '" onclick="pgPrintProductBarcode(' . $id . ', this)"><i class="bi bi-printer me-3" aria-hidden="true"></i>' . h(lang('Print Barcode')) . '</button></li>';
     }
