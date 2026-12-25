@@ -1839,7 +1839,7 @@ function ws_api_routes()
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'option_ids', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 50, 'required' => true, 'description' => 'Ids from poll.options of the message. An empty list takes the vote back.'),
-                array('name' => 'other_text', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'The person\'s own words, required when option_ids holds the option whose other is true.'),
+                array('name' => 'other_text', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'The person\'s own words, required when option_ids holds the option whose other is true. Line breaks are kept.'),
             ),
         ),
 

@@ -1011,6 +1011,7 @@ div.pg-guest-poll-option {
 
 .pg-guest-poll-other {
   display: flex;
+  align-items: flex-end;
   gap: .4rem;
   margin-top: .3rem;
 }
@@ -1019,9 +1020,25 @@ div.pg-guest-poll-option {
   display: none;
 }
 
-.pg-guest-poll-other input {
+/* One line high as the page's fields, growing with its lines to four. */
+.pg-guest-poll-other textarea.pg-guest-words {
   flex: 1 1 auto;
+  /* Sized by its content it would leave a poll of short options too narrow. */
+  width: 14.75rem;
   min-width: 0;
+  height: auto;
+  min-height: 2rem;
+  max-height: calc(3lh + 2rem);
+  padding-block: calc((2rem - 1lh - 2px) / 2);
+  line-height: 1.5;
+  field-sizing: content;
+  overflow-y: auto;
+  resize: none;
+}
+
+.pg-guest-words:placeholder-shown {
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .pg-guest-poll-foot {
