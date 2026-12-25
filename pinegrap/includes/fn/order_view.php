@@ -1317,7 +1317,10 @@ function pg_order_status_pill($status)
  *                          transaction_id, order_date, erp_on_account,
  *                          gift_card_short (absent: none), what else
  *                          pg_order_refund_state() reads (absent: none),
- *                          part_payment pg_order_part_payment() (absent: none)
+ *                          part_payment pg_order_part_payment() (absent: none),
+ *                          counter_received pg_counter_sale_cancel_received()
+ *                          of a cancelled counter sale (absent: not one, or
+ *                          its payment is not recorded)
  * @param array  $addresses ship_to_id => see pg_order_view_address_shipping()
  * @param string $today     Y-m-d; no pill reads it, a date proves nothing
  * @return array order, payment, shipping, addresses (ship_to_id => pill)
@@ -1366,7 +1369,11 @@ function pg_order_view_states(array $order, array $addresses, $today)
         } elseif (isset($order['paid_at']) && pg_transfer_payment_unknown($order)) {
             // From before payments were recorded: nobody knows.
             $payment = null;
-        } elseif (isset($order['paid_at']) && pg_transfer_payment_never_came($order)) {
+        } elseif (isset($order['counter_received'], $order['paid_at']) && ($status === 'cancelled') && ((int) $order['paid_at'] === 0) && ((int) $order['counter_received'] < $total)) {
+            // A counter sale names no payment method: its receipts say what
+            // came. Of a part nothing is said here, as of a transfer's.
+            $payment = ((int) $order['counter_received'] > 0) ? null : array(lang('No payment received'), 'gray');
+        } elseif (isset($order['paid_at']) && !isset($order['counter_received']) && pg_transfer_payment_never_came($order)) {
             $payment = array(lang('No payment received'), 'gray');
         } else {
             $payment = array(lang('Paid'), 'teal');
