@@ -1065,6 +1065,7 @@ function pg_explorer_handle_catalog_recycle($type, $request, $user)
     // groups. What was refused is said afterwards, once per reason.
     $errors = array();
     $components = 0;
+    $binned_products = array();
 
     $map = pg_catalog_group_map();
 
@@ -1147,6 +1148,7 @@ function pg_explorer_handle_catalog_recycle($type, $request, $user)
             log_activity(lang(array('string' => 'The product, {var:1}, was moved to the Recycle Bin.', 'vars' => $product_name)), $_SESSION['sessionusername']);
 
             $binned++;
+            $binned_products[] = $item_id;
         }
     }
 
@@ -1162,11 +1164,26 @@ function pg_explorer_handle_catalog_recycle($type, $request, $user)
 
     $message = pg_explorer_catalog_recycle_message($message, $binned, $errors);
 
+    // The subscriptions that go on renewing the products in the bin, as the
+    // publish switch says it: plain in message, with the links in
+    // message_html, '' when there are none.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+
+    $off_sale_facts = pg_product_off_sale_facts_named($binned_products);
+    $off_sale_text = pg_product_off_sale_sentence($off_sale_facts, false);
+    $message_html = '';
+
+    if ($off_sale_text !== '') {
+        $message_html = h($message) . ' ' . pg_product_off_sale_sentence($off_sale_facts);
+        $message .= ' ' . $off_sale_text;
+    }
+
     respond(array(
         'status' => ($binned > 0) ? 'success' : 'error',
         'request' => $type,
         'count' => $binned,
         'skipped' => $skipped,
+        'message_html' => $message_html,
         'message' => $message));
 }
 
@@ -1541,8 +1558,8 @@ function pg_explorer_handle_catalog_enable($type, $request, $user)
     $changed = 0;
     $map = pg_catalog_group_map();
 
-    // Where a selected product switched off goes on being sold is told after
-    // the write; one its group's cascade alone reached is not.
+    // Where the products switched off go on being sold, selected themselves
+    // or taken off with a group, is told after the write.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
 
     $on_sale_before = ($enabled === '0') ? pg_products_on_sale_among(array_column(array_filter($items, function ($item) {
@@ -1562,6 +1579,10 @@ function pg_explorer_handle_catalog_enable($type, $request, $user)
 
     $written_products = array();
     $top_groups = pg_explorer_catalog_enable_top_groups($group_ids, $map);
+
+    if (($enabled === '0') && $top_groups) {
+        $on_sale_before = array_values(array_unique(array_merge($on_sale_before, pg_product_groups_going_off($top_groups))));
+    }
 
     if ($top_groups) {
 
@@ -1664,7 +1685,9 @@ function pg_explorer_handle_catalog_enable($type, $request, $user)
 
     // As the bulk edit answers: the text reads complete by itself and
     // message_html is the same with the links in it, '' when nothing goes on.
-    $off_sale_facts = pg_product_switched_off_facts($on_sale_before);
+    // With a group in the selection the products are not on the screen, so
+    // those that go on are counted and named.
+    $off_sale_facts = $top_groups ? pg_products_switched_off_facts_named($on_sale_before) : pg_product_switched_off_facts($on_sale_before);
     $off_sale_text = pg_product_off_sale_sentence($off_sale_facts, false);
     $message_html = '';
 

@@ -108,11 +108,14 @@ foreach (array('any' => lang('Any'), 'unshipped' => lang('Unshipped'), 'shipped'
 
 // What has left of a line, by the rule of the order's shipping pill.
 $sql_shipped_units = pg_order_line_shipped_units_sql();
-$sql_status_filter = "";
+// What is still to be sent of it: a unit refunded before it was sent is not
+// to be made or packed.
+$sql_units_to_send = pg_order_item_units_to_send_sql();
+$sql_status_filter = "AND (($sql_shipped_units > 0) OR ($sql_units_to_send > 0))";
 
 switch (($_SESSION['software']['ecommerce']['view_shipping_report']['status'] ?? '')) {
     case 'unshipped':
-        $sql_status_filter = "AND (order_items.quantity > $sql_shipped_units)";
+        $sql_status_filter = "AND ($sql_units_to_send > 0)";
         break;
     
     case 'shipped':
@@ -124,6 +127,7 @@ $order_items = db_items(
     "SELECT
         order_items.quantity,
         $sql_shipped_units AS shipped_quantity,
+        $sql_units_to_send AS units_to_send,
         order_items.product_id,
         order_items.product_name,
         products.id AS live_product_id,

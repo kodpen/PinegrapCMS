@@ -69,11 +69,11 @@ function erp_cash_rounding_exact($data, $open, $currency)
  * the invoice closes as an exact payment at that rate would close it.
  *
  * @param array $movement  account_id, doc_date, direction (collection, payment),
- *                         amount, currency, exchange_rate, exchange_rate_date,
+ *                         amount, amount_base, currency, exchange_rate, exchange_rate_date,
  *                         exchange_rate_source, created_by
  * @param int   $cash_id
  * @param int   $exact     erp_cash_rounding_exact()
- * @param array|null $invoice  id, the invoice the money closes
+ * @param array|null $invoice  id and grand_total_base of the invoice the money closes
  * @param int   $open      what that invoice is still short of after the movement
  * @return bool
  */
@@ -83,8 +83,9 @@ function erp_cash_rounding_post($movement, $cash_id, $exact, $invoice = null, $o
     $exact = (int) $exact;
     $is_collection = ((string) $movement['direction'] === 'collection');
     $less = ($exact > $amount);
-    $value = function ($minor) use ($movement) {
-        return ((string) $movement['currency'] === erp_base_currency()) ? $minor : erp_to_base($minor, (float) $movement['exchange_rate']);
+    $booked = array((int) $movement['amount_base'], (int) ($invoice['grand_total_base'] ?? 0));
+    $value = function ($minor) use ($movement, $booked) {
+        return ((string) $movement['currency'] === erp_base_currency()) ? $minor : erp_home_value($minor, (float) $movement['exchange_rate'], $booked);
     };
     $difference = abs($exact - $amount);
     $difference_base = abs($value($exact) - $value($amount));

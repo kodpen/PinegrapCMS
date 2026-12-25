@@ -87,7 +87,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     };
     // A line with an icon in front.
     var tick = function (icon, text, cls) {
-        return kit.tag('li', 'd-flex align-items-center gap-2 ' + (cls || ''), _sdT('Item'), [
+        return kit.tag('li', 'd-flex align-items-center gap-2 ' + (cls || ''), _sdT('List Item'), [
             kit.icon(icon, 'text-primary'),
             kit.h('span', text)
         ]);
@@ -235,7 +235,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             if (ctype === 'carrental-cover') {
                 var _ccLine = function (text, covered) {
                     if (covered) return tick('bi-check-circle-fill', text, 'mb-2');
-                    return kit.tag('li', 'd-flex align-items-center gap-2 mb-2 text-body-secondary', _sdT('Item'), [
+                    return kit.tag('li', 'd-flex align-items-center gap-2 mb-2 text-body-secondary', _sdT('List Item'), [
                         kit.icon('bi-dash-circle'),
                         kit.h('span', _sdT('Not covered:'), 'visually-hidden'),
                         kit.h('span', text, 'text-decoration-line-through')

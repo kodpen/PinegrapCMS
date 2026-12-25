@@ -29,7 +29,8 @@ module: product_form_pieces, order_completion
 
 ## What does a placed order over the limit show?
 - "Pieces without their own details: 30 of 130" after the last form, on View Order, the printed order, the packing slip, the receipts and the buyer's order page (`pg_product_form_pieces_without_text()`); a custom layout gets it as an information field of the last form. Nothing old is changed.
-- The designed order page's widget (`pg_sw_list_order_item_form_rows()`) does not say it yet (#20116).
+- The designed order page and receipt (`pg_sw_list_order_item_form_rows()`, #20227) say it the same way: an information field without a label, the last row of the last form's `order.item_form_fields`. A layout whose information element was deleted does not draw it.
+- An order nobody filled a form on (a marketplace order of 130) shows no form and no sentence, on View Order and on the designed page alike.
 
 Tests: `tests/product_form_line_quantity_test.php`.
 

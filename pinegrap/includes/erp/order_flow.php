@@ -319,6 +319,15 @@ function erp_order_flow_state($order_id)
     if (!is_array($invoice) && $complete && erp_invoiced_outside_ready()) {
         $step = erp_order_flow_outside_step($step, (int) $order['erp_invoiced_outside'] === 1);
     }
+
+    // A web order opens the buyer's own account even where another active
+    // one holds the number; the step names the other.
+    $shared = $complete ? erp_order_shared_number_note($order, $invoice) : null;
+
+    if ($shared !== null) {
+        $step['facts'][] = array('text' => $shared['text']);
+        $step['links'] = array_merge($step['links'], $shared['links']);
+    }
     $steps['invoice'] = $step;
 
     // ------------------------------------------------------- e-document

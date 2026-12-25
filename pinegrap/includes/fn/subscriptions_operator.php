@@ -308,6 +308,20 @@ function pg_subscription_product_name_sql()
 }
 
 /**
+ * The e-mail address a subscription's customer is written to: the account's
+ * current one, where the receipts of its renewals go
+ * (pg_subscription_account_email()), else the first order's. Every place that
+ * names a subscription's customer reads it here. An SQL expression over the
+ * aliases u (user) and o (orders), both LEFT JOINed. Pure.
+ *
+ * @return string
+ */
+function pg_subscription_customer_email_sql()
+{
+    return "COALESCE(CASE WHEN u.user_email LIKE '%@%' THEN u.user_email END, o.billing_email_address, '')";
+}
+
+/**
  * The columns the list and the row page read: the subscription, its product's
  * name and code, the customer on the first order and their account.
  *
@@ -323,7 +337,7 @@ function pg_subscription_operator_select_sql()
             COALESCE(o.order_number, '') AS order_number,
             COALESCE(o.id, 0) AS order_row,
             TRIM(CONCAT(COALESCE(o.billing_first_name, ''), ' ', COALESCE(o.billing_last_name, ''))) AS customer_name,
-            COALESCE(o.billing_email_address, '') AS customer_email,
+            " . pg_subscription_customer_email_sql() . " AS customer_email,
             COALESCE(u.user_username, '') AS customer_username,
             (s.user_id > 0 AND u.user_id IS NULL) AS account_deleted
         FROM subscriptions AS s
@@ -537,9 +551,14 @@ function pg_subscription_operator_event_label($kind)
     }
 
     $labels = array(
+        'card_moved'      => lang('Moved to another payment service'),
         'renewal_sent'    => lang('Payment asked for, no result yet'),
         'renewal_unsent'  => lang('Payment not sent: the renewal waits'),
         'renewal_unclear' => lang('No answer from the payment service'),
+        'staff_check'         => lang('Payment service asked by the staff'),
+        'staff_check_unclear' => lang('Payment service asked by the staff: no clear answer'),
+        'staff_paid'          => lang('Recorded by the staff: the money arrived'),
+        'staff_unpaid'        => lang('Recorded by the staff: no money was taken'),
     );
 
     if (isset($labels[(string) $kind])) {
@@ -570,14 +589,21 @@ function pg_subscription_operator_event_detail($kind, $detail, $date = null)
         return lang('Customer');
     }
 
-    if (preg_match('/^operator: (.*) \(#\d+\)$/su', $detail, $match) === 1) {
-        return lang(array('string' => 'Staff: {var:1}', 'vars' => array($match[1])));
+    if (preg_match('/^operator: (.*) \(#\d+\)(?:; (\S+))?$/su', $detail, $match) === 1) {
+        return lang(array('string' => 'Staff: {var:1}', 'vars' => array($match[1])))
+            . (isset($match[2]) ? '. ' . lang(array('string' => 'Payment: {var:1}', 'vars' => array($match[2]))) : '');
     }
 
     if ($date === null) {
         $date = function ($timestamp) {
             return (string) get_absolute_time(array('timestamp' => $timestamp, 'type' => 'date', 'format' => 'plain_text'));
         };
+    }
+
+    $move = pg_subscription_card_move_detail($kind, $detail);
+
+    if ($move !== null) {
+        return $move;
     }
 
     $notice = ((string) $kind === 'price_notice') ? pg_subscription_notice_parts($detail) : array('date' => '', 'reason' => '');

@@ -118,7 +118,7 @@ function pg_credit_account_shown(array $cards, array $convert)
  *
  * @param int $points  user.user_reward_points (0 when the program is off)
  * @return array  pg_credit_points_offer() plus shown, url, token_field,
- *                send_to, value_info
+ *                send_to, value_info, and pg_credit_account_points_box()
  */
 function pg_credit_account_convert($points)
 {
@@ -128,6 +128,7 @@ function pg_credit_account_convert($points)
     $offer['token_field'] = '';
     $offer['send_to'] = '';
     $offer['value_info'] = '';
+    $offer += pg_credit_account_points_box($offer['points'], new liveform('my_account'));
 
     if ($offer['enabled']) {
         $offer['url'] = PATH . SOFTWARE_DIRECTORY . '/convert_reward_points.php';
@@ -137,6 +138,26 @@ function pg_credit_account_convert($points)
     }
 
     return $offer;
+}
+
+/**
+ * What the points box shows: all the points, or what the customer typed when
+ * convert_reward_points.php refused it. Read before the page prints its
+ * messages, which clears the form.
+ *
+ * @param int                                $points all the points
+ * @param liveform|pg_liveform_snapshot|null $form   the my_account form
+ * @return array  box_value (string), box_invalid (bool)
+ */
+function pg_credit_account_points_box($points, $form)
+{
+    if (!$form || !$form->check_field_error('points')) {
+        return array('box_value' => (string) (int) $points, 'box_invalid' => false);
+    }
+
+    $typed = $form->get_field_value('points');
+
+    return array('box_value' => is_scalar($typed) ? (string) $typed : '', 'box_invalid' => true);
 }
 
 /**
@@ -327,7 +348,7 @@ function pg_credit_account_convert_html(array $convert)
         . '<label for="pg_sw_reward_points_convert" class="form-label">'
         . h(lang(array('string' => 'Reward points: {var:1}', 'vars' => array(pg_format_number($convert['points'], 0))))) . '</label>'
         . '<div class="input-group" style="max-width: 24rem">'
-        . '<input type="number" id="pg_sw_reward_points_convert" name="points" class="form-control" min="' . (int) $convert['minimum'] . '" max="' . (int) $convert['points'] . '" step="1" value="' . (int) $convert['points'] . '" required>'
+        . '<input type="text" inputmode="numeric" autocomplete="off" id="pg_sw_reward_points_convert" name="points" class="form-control' . (!empty($convert['box_invalid']) ? ' is-invalid' : '') . '" value="' . h((string) ($convert['box_value'] ?? (int) $convert['points'])) . '" required' . (!empty($convert['box_invalid']) ? ' aria-invalid="true"' : '') . '>'
         . '<button type="submit" class="btn btn-outline-primary">' . h(lang('Convert to store credit')) . '</button>'
         . '</div>'
         . '<div class="form-text">' . h(lang(array('string' => 'All your points are worth {var:1}.', 'vars' => array(html_entity_decode($convert['value_info'], ENT_QUOTES, 'UTF-8'))))) . '</div>'

@@ -40,7 +40,7 @@ if ($points_user_id <= 0) {
 $points_account_url = pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY);
 $points_send_to = pg_safe_redirect_path($_POST['send_to'] ?? '', $points_account_url);
 
-$points_result = pg_credit_points_convert($points_user_id, trim((string) ($_POST['points'] ?? '')));
+$points_result = pg_credit_points_convert($points_user_id, pg_credit_points_posted($_POST['points'] ?? ''));
 
 include_once('liveform.class.php');
 $points_notices = new liveform('my_account');
@@ -53,7 +53,9 @@ if ($points_result['error'] === '') {
         'vars'   => array(pg_format_number($points_result['points'], 0), pg_format_money($points_result['value'] / 100, $points_symbol)),
     ))));
 } else {
-    $points_notices->add_error(h(pg_credit_points_error_text($points_result['error'])));
+    // The box is named and keeps what was typed (pg_credit_account_points_box()).
+    $points_notices->assign_field_value('points', mb_substr(trim((string) ($_POST['points'] ?? '')), 0, 20, 'UTF-8'));
+    $points_notices->mark_error('points', h(pg_credit_points_error_text($points_result['error'])));
 }
 
 go($points_send_to);

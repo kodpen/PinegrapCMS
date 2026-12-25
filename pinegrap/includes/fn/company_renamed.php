@@ -266,6 +266,84 @@ function pg_company_name_at($time)
 }
 
 /**
+ * A company's details as a paper draws them. The address goes by the keys of
+ * pg_organization_address(), so what draws that one draws this one. Pure.
+ *
+ * @param array $company  pg_company_seller_fields() => value
+ * @return array name, address_1, address_2, city, state, zip_code, country,
+ *               tax_number, tax_office, logo; '' for what it does not have
+ */
+function pg_company_paper($company)
+{
+    $paper = array();
+
+    foreach (array('name' => 'organization_name', 'address_1' => 'organization_address_1', 'address_2' => 'organization_address_2', 'city' => 'organization_city',
+        'state' => 'organization_state', 'zip_code' => 'organization_zip_code', 'country' => 'organization_country', 'tax_number' => 'erp_seller_vkn',
+        'tax_office' => 'erp_seller_tax_office', 'logo' => 'organization_logo') as $key => $field) {
+        $paper[$key] = trim((string) ($company[$field] ?? ''));
+    }
+
+    return $paper;
+}
+
+/**
+ * The company in force at a moment, when its details changed since. A field
+ * it did not have then is empty, never today's.
+ *
+ * @param int $time
+ * @return array|null  pg_company_paper(); null when it is today's
+ */
+function pg_company_kept_at($time)
+{
+    $company = pg_company_history_at(pg_config_text('company_history'), $time);
+
+    return ($company === null) ? null : pg_company_paper($company);
+}
+
+/**
+ * The company in force at a moment: what a paper of that day names when it is
+ * printed again.
+ *
+ * @param int $time  0 for today's
+ * @return array  pg_company_paper()
+ */
+function pg_company_at($time)
+{
+    $kept = pg_company_kept_at($time);
+
+    if ($kept !== null) {
+        return $kept;
+    }
+
+    $today = array();
+
+    foreach (pg_company_seller_fields() as $field) {
+        $today[$field] = defined(strtoupper($field)) ? constant(strtoupper($field)) : '';
+    }
+
+    return pg_company_paper($today);
+}
+
+/**
+ * The moment whose company the paper of a sent parcel names: the end of the
+ * day the goods of its address left. Asked for only where a change is kept.
+ *
+ * @param int $order_id
+ * @param int $ship_to_id
+ * @return int  0 when nothing is kept or no day is known
+ */
+function pg_company_shipped_moment($order_id, $ship_to_id)
+{
+    if (pg_config_text('company_history') === '') {
+        return 0;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
+    return max(0, pg_company_day_end(erp_order_shipment_read((int) $order_id, (int) $ship_to_id)['shipment_date']));
+}
+
+/**
  * The old texts worth looking for after a change: the name, the first address
  * line, the tax number and the e-mail address, each only when it changed and
  * is long enough not to be found in every word. The tax office is left out:

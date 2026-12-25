@@ -361,7 +361,7 @@ function erp_quote_save($data, $quote_id, $user_id, $shown_hash = '')
 
     $grand_total_base = ($header['currency'] === $base)
         ? $totals['grand_total']
-        : (($header['exchange_rate'] > 0) ? erp_to_base($totals['grand_total'], $header['exchange_rate']) : 0);
+        : (($header['exchange_rate'] > 0) ? erp_home_value($totals['grand_total'], $header['exchange_rate']) : 0);
 
     $lines = array();
     foreach (array_values($built['lines']) as $index => $line) {
@@ -634,7 +634,10 @@ function erp_quote_invoice_data($quote, $user_id)
         $data['exchange_rate_source'] = is_array($recorded) ? $recorded['source'] : '';
     }
 
-    $reference = lang(array('string' => 'Quote {var:1}', 'vars' => (string) $quote['full_number']));
+    // Printed on the invoice, so in the language the invoice is written in.
+    $reference = erp_outsider_lang(erp_account_language($quote['account_id']), function () use ($quote) {
+        return lang(array('string' => 'Quote {var:1}', 'vars' => (string) $quote['full_number']));
+    });
     $data['notes'] = trim(trim((string) ($data['notes'] ?? '')) . "\n" . $reference);
 
     return $data;

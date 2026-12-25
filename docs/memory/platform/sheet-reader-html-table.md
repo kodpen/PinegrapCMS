@@ -11,7 +11,7 @@ module: sheet_read
 
 ## In which order is the character set chosen?
 - Architect (2026-12-18, agent channel message 3696): as an unlabelled HTML part of a mail is read (`workspace/mail-parse-meta-charset.md`), one rule in both readers.
-- The byte order mark first. A file with at least one 8-bit byte that is valid UTF-8 as a whole is UTF-8. Else the `meta` tag's label; one naming UTF-16 or UTF-32 in a file without a mark is read as UTF-8. Else valid UTF-8, else Windows-1254. A file of 7-bit bytes only follows its `meta`.
+- The byte order mark first. A file with at least one 8-bit byte that is valid UTF-8 as a whole is UTF-8. Else the `meta` tag's label; one naming UTF-16 or UTF-32 in a file without a mark is read as UTF-8. Else valid UTF-8, else the code page of the site's own language (`core/text-file-code-pages.md`). A file of 7-bit bytes only follows its `meta`.
 - Why: a Windows-1254 text with Turkish letters is not valid UTF-8, while a file turned into UTF-8 by a later step often keeps its template's old `meta`. Seen on 2026-12-18: a `meta` of windows-1254 over UTF-8 bytes read as "AÃ§Ä±klama".
 - No shared function yet: the mail reader's file was held by another fix that day.
 - Not in the code on 2026-12-18: the reader takes the `meta` before it tries UTF-8. Given out as one step, red test first; its PR corrects "Which charset?" of `sheet-reader-html.md` and removes these two lines.

@@ -9,8 +9,12 @@
  * ?id= shows one subscription: its facts, its history and its renewal
  * orders, with the moves staff may make for a customer who asks (pause,
  * resume, cancel at the end of the paid period:
- * includes/fn/subscriptions_operator.php). Refunds stay on the renewal
+ * includes/fn/subscriptions_operator.php). A renewal held because the payment
+ * service gave no answer is settled there too
+ * (includes/fn/subscription_renewal_settle.php). Refunds stay on the renewal
  * order's own screen.
+ * Staff also see and choose the address the renewals are delivered to
+ * (includes/fn/subscription_address_shop.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -31,12 +35,48 @@ if (!defined('ECOMMERCE') || (ECOMMERCE !== true)) {
 $liveform = new liveform('view_subscriptions');
 $subscription_id = is_scalar($_GET['id'] ?? null) ? max(0, (int) $_GET['id']) : 0;
 
+// Another delivery address, from the row page.
+if (($_SERVER['REQUEST_METHOD'] === 'POST') && (($_POST['action'] ?? '') === 'address')) {
+    validate_token_field();
+
+    $subscription_id = is_scalar($_POST['id'] ?? null) ? max(0, (int) $_POST['id']) : 0;
+    $change = pg_subscription_address_shop_change($subscription_id, $_POST['entry_id'] ?? null, pg_subscription_operator_detail($user));
+
+    if ($change['done']) {
+        $liveform->add_notice(h($change['text']));
+    } else {
+        $liveform->mark_error('_error', h($change['text']));
+    }
+
+    // A row that is gone has no page to show the error on.
+    $exists = pg_subscriptions_ready() && (pg_subscription_address_row($subscription_id) !== null);
+
+    go(PATH . SOFTWARE_DIRECTORY . '/view_subscriptions.php' . ($exists ? '?id=' . $subscription_id : ''));
+}
+
 // Pause, resume or cancel at the end of the period, from the row page.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     validate_token_field();
 
     $subscription_id = is_scalar($_POST['id'] ?? null) ? max(0, (int) $_POST['id']) : 0;
     $action = is_scalar($_POST['action'] ?? null) ? (string) $_POST['action'] : '';
+
+    if (in_array($action, pg_subscription_settle_actions(), true)) {
+        $number = $_POST['payment_number'] ?? '';
+        $settled = pg_subscriptions_ready() ? pg_subscription_settle_action($user, $subscription_id, $action, $number, time()) : array('result' => 'refused', 'text' => lang('The subscription was not found.'));
+
+        if (in_array($settled['result'], array('refused', 'number'), true)) {
+            $liveform->mark_error(($settled['result'] === 'number') ? 'payment_number' : '_error', h($settled['text']));
+            $liveform->assign_field_value('payment_number', is_scalar($number) ? mb_substr(trim((string) $number), 0, 90) : '');
+        } elseif ($settled['result'] === 'unanswered') {
+            $liveform->add_warning(h($settled['text']));
+        } else {
+            $liveform->add_notice(h($settled['text']));
+        }
+
+        go(PATH . SOFTWARE_DIRECTORY . '/view_subscriptions.php?id=' . $subscription_id);
+    }
+
     $result = pg_subscription_operator_action($user, $subscription_id, $action);
 
     // A row that is gone has no page to show the error on: the list shows
@@ -107,6 +147,8 @@ if ($subscription_id > 0) {
     $actions = pg_subscription_operator_actions($row);
     $next_label = (($status === 'cancelled') && ((int) $row['retry_count'] === 0)) ? lang('Runs until') : (($status === 'paused') ? lang('Next charge if resumed') : lang('Next charge'));
 
+    $moved = pg_subscription_card_moved_from($row, $record['events']);
+
     $facts = array(
         array(lang('Customer'), $output_customer($row)),
         array(lang('Product'), pg_subscription_operator_product_html($row)),
@@ -116,7 +158,11 @@ if ($subscription_id > 0) {
             . (((int) $row['retry_count'] > 0) ? ' <span class="small fg-secondary">' . h(lang(array('string' => 'Failed payment attempts: {var:1}', 'vars' => array((int) $row['retry_count'])))) . '</span>' : '')),
         array($next_label, $output_date(pg_subscription_operator_next_charge($row))),
         array(lang('Card'), ((string) $row['card_last4'] !== '') ? h(lang(array('string' => 'Card ending {var:1}', 'vars' => array((string) $row['card_last4'])))) : $output_date(0)),
-        array(lang('Payment service'), h(pg_subscription_driver_name($row['driver']))),
+        array(lang('Payment service'), h(pg_subscription_driver_name($row['driver']))
+            . (($moved === null) ? '' : ' <span class="small fg-secondary">' . h(lang(array('string' => 'moved from {var:1} on {var:2}', 'vars' => array(
+                pg_subscription_driver_name($moved['from']),
+                get_absolute_time(array('timestamp' => $moved['at'], 'type' => 'date', 'format' => 'plain_text')),
+            )))) . '</span>')),
         // Plain text once the order is gone, as in the history.
         array(lang('First order'), ((int) $row['order_id'] > 0)
             ? pg_subscription_operator_order_cell($row['order_id'], $row['order_number'], (int) $row['order_row'] > 0)
@@ -137,6 +183,13 @@ if ($subscription_id > 0) {
 
     if ($tax_fact !== '') {
         $facts[] = array(lang('Tax'), h($tax_fact));
+    }
+
+    // Where its renewals are delivered; none for a product that is not sent.
+    $address = pg_subscription_address_shop_state($row);
+
+    if ($address !== null) {
+        $facts[] = array(lang('Delivery address'), pg_subscription_address_shop_fact($address));
     }
 
     if ((int) $row['cancelled_at'] > 0) {
@@ -185,6 +238,14 @@ if ($subscription_id > 0) {
         }
     }
 
+    $output_address = '';
+
+    if ($address !== null) {
+        $output_secondary .= '
+                <button type="button" class="pg-button pg-button-quiet" data-bs-toggle="dialog" data-bs-target="#subscription_address_dialog"><i class="bi bi-geo-alt" aria-hidden="true"></i>' . h(lang('Change address')) . '</button>';
+        $output_address = pg_subscription_address_shop_dialog($row, $address, get_token_field());
+    }
+
     $output_events = '';
 
     foreach ($record['events'] as $event) {
@@ -211,6 +272,9 @@ if ($subscription_id > 0) {
                             </tr>';
     }
 
+    // A refused payment number opens its dialog again, with what was typed.
+    $output_held = pg_subscription_settle_html($user, $row['id'], $liveform->check_field_error('payment_number') ? (string) $liveform->get_field_value('payment_number') : null);
+
     $title = lang('Subscription') . ' #' . (int) $row['id'];
     $breadcrumb[] = array('label' => lang('Subscriptions'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_subscriptions.php');
     $breadcrumb[] = array('label' => $title);
@@ -218,13 +282,13 @@ if ($subscription_id > 0) {
     $cancel_title = lang('Subscriptions');
 
     $output_content = '
-            ' . pg_screen_toolbar(array('primary' => $output_primary, 'secondary' => $output_secondary)) . '
+            ' . pg_screen_toolbar(array('primary' => $output_primary, 'secondary' => $output_secondary)) . $output_held . '
             <div class="card pg-card my-7">
                 <div class="card-body">
                     <dl class="row mb-0">' . $output_facts . '
                     </dl>
                 </div>
-            </div>
+            </div>' . $output_address . '
             <div class="card pg-card my-7">
                 <h2 class="card-header bg-reset border-0 pg-title-section">' . h(lang('Renewal orders')) . '</h2>
                 <div class="card-body p-0 table-responsive">' . (($output_orders !== '') ? '
@@ -268,7 +332,7 @@ if ($subscription_id > 0) {
     $title = lang('Subscriptions');
     $breadcrumb[] = array('label' => $title);
     $filter = pg_subscription_operator_filter($_GET);
-    $rows = $ready ? pg_subscription_operator_rows($filter, $limit) : array();
+    $rows = pg_subscription_rows_addresses($ready ? pg_subscription_operator_rows($filter, $limit) : array());
     // Every subscription of the filter is printed: the list table driver
     // sorts and searches them in the browser (browser mode). Pause, resume
     // and cancel are moves with their own checks and mails on the
@@ -299,11 +363,14 @@ if ($subscription_id > 0) {
                 'product' => pg_list_cell(pg_subscription_operator_product_html($row)),
                 'amount' => $amount,
                 'period' => pg_list_cell(h(pg_subscription_operator_period_label((string) $row['period']))),
-                'status' => pg_list_cell($output_status($status)),
+                // A running row without a next charge waits for a renewal's outcome.
+                'status' => pg_list_cell($output_status($status) . (pg_subscription_renewal_is_held($row, (string) $row['driver'])
+                    ? '<div class="small fg-secondary">' . h(lang('Renewal payment not settled')) . '</div>' : '')),
                 // The day of the next charge, as the screen shows it.
                 'next_charge' => pg_list_cell_export(pg_list_cell($output_date($next), 'align-middle', array('data-pg-sort-value' => $next)), 'date', $next ?: null),
                 'card' => pg_list_cell(h((string) $row['card_last4'])),
                 'service' => pg_list_cell(h(pg_subscription_driver_name($row['driver']))),
+                'address' => pg_list_cell(h(pg_subscription_address_line($row['delivery']['address'] ?? null))),
             ),
         );
     }
@@ -318,6 +385,7 @@ if ($subscription_id > 0) {
         'next_charge' => array('heading' => lang('Next charge'), 'kind' => 'date', 'card' => true),
         'card' => array('heading' => lang('Card')),
         'service' => array('heading' => lang('Payment service')),
+        'address' => array('heading' => lang('Delivery address'), 'hidden' => true),
     );
     $sort_columns = array();
 
@@ -415,6 +483,7 @@ echo
     <div class="row">
         <div class="col-12">
             ' . $liveform->output_errors() . '
+            ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
             ' . $output_not_ready . '
             ' . $output_content . '

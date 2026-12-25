@@ -458,8 +458,9 @@ define('WS_NOTE_IMPORT_TEXT_MAX', 1048576);
 
 /**
  * The words of a file, whatever program saved it: UTF-8 without its byte
- * order mark, UTF-16 converted, anything else read as the Turkish Windows
- * code page; line breaks as LF, control characters other than the tab gone.
+ * order mark, UTF-16 converted, anything else read in the code page of the
+ * site's own language (pg_text_file_encoding()); line breaks as LF, control
+ * characters other than the tab gone.
  *
  * @param string $bytes
  * @return string
@@ -473,10 +474,7 @@ function ws_note_import_text($bytes)
     } elseif ((strncmp($bytes, "\xFF\xFE", 2) === 0) || (strncmp($bytes, "\xFE\xFF", 2) === 0)) {
         $bytes = (string) @mb_convert_encoding(substr($bytes, 2), 'UTF-8', ($bytes[0] === "\xFF") ? 'UTF-16LE' : 'UTF-16BE');
     } elseif (!mb_check_encoding($bytes, 'UTF-8')) {
-        // Windows-1254 is Latin-1 with ğ, ı, ş and their capitals where
-        // Latin-1 has Icelandic letters; ISO-8859-9 is its older twin.
-        $legacy = in_array('Windows-1254', mb_list_encodings(), true) ? 'Windows-1254' : 'ISO-8859-9';
-        $bytes = (string) @mb_convert_encoding($bytes, 'UTF-8', $legacy);
+        $bytes = pg_text_file_utf8($bytes, pg_text_file_encoding($bytes));
     }
 
     // Whatever is still not UTF-8 becomes a question mark rather than a

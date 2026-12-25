@@ -154,10 +154,10 @@ function ws_file_text_source_encoding($file_id)
 /**
  * The encoding ws_file_text_decode() reads a text file's bytes in: a UTF-16
  * byte order mark (little or big endian), a UTF-8 one, valid UTF-8 without
- * one, else Windows-1254. Pure.
+ * one, else the code page of its country (pg_text_file_encoding()).
  *
  * @param string $bytes
- * @return string utf-16le | utf-16be | utf-8-bom | utf-8 | windows-1254
+ * @return string utf-16le | utf-16be | utf-8-bom | utf-8 | windows-1250 | sjis-win | …
  */
 function ws_file_text_encoding($bytes)
 {
@@ -176,7 +176,7 @@ function ws_file_text_encoding($bytes)
         return 'utf-8-bom';
     }
 
-    return mb_check_encoding($bytes, 'UTF-8') ? 'utf-8' : 'windows-1254';
+    return strtolower(pg_text_file_encoding($bytes));
 }
 
 /**
@@ -197,10 +197,10 @@ function ws_file_text_encode($text, $encoding)
     }
 
     $marks = array('utf-16le' => "\xFF\xFE", 'utf-16be' => "\xFE\xFF", 'utf-8-bom' => "\xEF\xBB\xBF");
-    $charsets = array('utf-16le' => 'UTF-16LE', 'utf-16be' => 'UTF-16BE', 'windows-1254' => 'Windows-1254');
+    $charsets = array('utf-16le' => 'UTF-16LE', 'utf-16be' => 'UTF-16BE');
 
     if (!isset($charsets[$encoding])) {
-        return ($marks[$encoding] ?? '') . $text;
+        return isset($marks[$encoding]) ? $marks[$encoding] . $text : pg_text_file_bytes($text, $encoding);
     }
 
     $bytes = @mb_convert_encoding($text, $charsets[$encoding], 'UTF-8');
@@ -215,10 +215,89 @@ function ws_file_text_encode($text, $encoding)
 }
 
 /**
+ * Edited words as the bytes the text window saves: in the encoding the file
+ * was read in, or, when one of the letters has no byte there, as UTF-8 once
+ * the person has said so. Before that the refusal asks for it (code
+ * "encoding").
+ *
+ * @param string $text
+ * @param string $name     the file's name
+ * @param string $encoding ws_file_text_encoding()
+ * @param bool   $utf8     the person chose UTF-8
+ * @param bool   $may      the person may save the file there, so may be asked
+ * @return array ok, bytes, error, code
+ */
+function ws_file_text_save_bytes($text, $name, $encoding, $utf8, $may)
+{
+    $bytes = ws_file_text_encode($text, $encoding);
+
+    if ($bytes !== null) {
+        return array('ok' => true, 'bytes' => $bytes, 'error' => '', 'code' => '');
+    }
+
+    $refused = array('ok' => false, 'bytes' => '', 'error' => lang('Some of the characters you wrote cannot be saved in this file\'s encoding. Remove them and save again.'), 'code' => '');
+
+    // Text that is no UTF-8 itself is not cured by saving it as UTF-8.
+    if (!$may || !mb_check_encoding((string) $text, 'UTF-8')) {
+        return $refused;
+    }
+
+    if (!$utf8) {
+        return array('error' => lang(array('string' => 'Some of the characters you wrote cannot be saved in this file\'s encoding ({var:1}). Save the file as UTF-8?', 'vars' => pg_text_encoding_label($encoding))), 'code' => 'encoding') + $refused;
+    }
+
+    $bytes = ws_file_text_as_utf8($text, $name);
+
+    if ($bytes === null) {
+        return array('error' => lang('This file names its own encoding in a way that cannot be changed here. Remove the characters it cannot hold and save again.')) + $refused;
+    }
+
+    return array('ok' => true, 'bytes' => $bytes, 'error' => '', 'code' => '');
+}
+
+/**
+ * A text file's words as the bytes of a UTF-8 file: a .csv or .tsv with the
+ * byte order mark Excel tells UTF-8 by; a text that is XML or HTML with the
+ * encoding its XML declaration and meta tags name changed to UTF-8. Pure.
+ *
+ * @param string $text
+ * @param string $name
+ * @return string|null null when a name of an encoding is left that is not UTF-8
+ */
+function ws_file_text_as_utf8($text, $name)
+{
+    $text = (string) $text;
+
+    if (in_array(strtolower((string) pathinfo((string) $name, PATHINFO_EXTENSION)), array('csv', 'tsv'), true)) {
+        return "\xEF\xBB\xBF" . $text;
+    }
+
+    // Words about a tag are words: only a text that starts with one names
+    // its encoding so, and only before its body.
+    if (strncmp(ltrim($text), '<', 1) !== 0) {
+        return $text;
+    }
+
+    $head_end = stripos($text, '<body');
+    $head = ($head_end === false) ? $text : (string) substr($text, 0, $head_end);
+    $rest = (string) substr($text, strlen($head));
+    $named = array('/^(\s*<\?xml\s[^>]*?\bencoding\s*=\s*["\']\s*)([\w.:-]+)/i', '/(<meta\s[^>]*?\bcharset\s*=\s*["\']?\s*)([\w.:-]+)/i');
+    $head = preg_replace($named, '${1}UTF-8', $head);
+
+    if (!is_string($head)
+        || preg_match('/^\s*<\?xml\s[^>]*\bencoding\b(?!\s*=\s*["\']\s*UTF-8\s*["\'])/i', $head)
+        || preg_match('/<meta\s[^>]*\bcharset\b(?!\s*=\s*["\']?\s*UTF-8\b)/i', $head)) {
+        return null;
+    }
+
+    return $head . $rest;
+}
+
+/**
  * The bytes of a text file as UTF-8. A byte order mark is not part of the
  * text; one of UTF-16 (Notepad's and Excel's "Unicode text") says what the
- * rest is written in; a file written by an older Windows program in Turkish
- * is read as Windows-1254. Pure.
+ * rest is written in; one that is not UTF-8 is read in the code page of its
+ * country (pg_text_file_encoding()).
  *
  * @param string $bytes
  * @return string|null null for what is no text (NUL bytes once decoded)
@@ -236,8 +315,7 @@ function ws_file_text_decode($bytes)
     }
 
     if (!mb_check_encoding($text, 'UTF-8')) {
-        $converted = @mb_convert_encoding($text, 'UTF-8', 'Windows-1254');
-        $text = is_string($converted) ? $converted : '';
+        $text = pg_text_file_utf8($text, pg_text_file_encoding($text));
     }
 
     // Anything with NUL bytes in it is not text.
@@ -680,6 +758,7 @@ function ws_file_edit_js_strings()
         'file_text_readonly'   => lang('Read only: you cannot write in this channel.'),
         'file_text_mine_help'  => lang('The edited file takes this one\'s place; the earlier version stays in the history.'),
         'file_text_copy_help'  => lang('This file is somebody else\'s: your edited copy is sent as your message in reply, the original stays as it is.'),
+        'file_text_utf8'       => lang('Save as UTF-8'),
         'file_text_unchanged'  => lang('Nothing was changed.'),
         'file_replaced'        => lang('The file was replaced. The earlier version stays in the history.'),
         'file_copy_sent'       => lang('Your edited copy was sent.'),
