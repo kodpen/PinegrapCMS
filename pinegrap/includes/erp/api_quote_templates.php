@@ -207,6 +207,15 @@ function erp_api_quote_templates_save($params)
         api_fail_validation($check['error'], ($check['field'] !== '') ? $check['field'] : null);
     }
 
+    // A template written over gives its marks to the lines that name none.
+    $replaced = ($check['replaces'] > 0) ? erp_api_quote_template_row((int) $check['replaces'], $user_id) : array();
+    $marked = erp_on_behalf_keep($read['lines'], erp_quote_template_lines($replaced['form_data'] ?? ''));
+    $dropped = erp_on_behalf_dropped($read['typed'], $marked);
+
+    if (!empty($dropped)) {
+        api_answer_warnings($dropped);
+    }
+
     api_dry_run_stop(($check['replaces'] > 0) ? 'updated' : 'created', 'erp_quote_template', array(
         'id' => (int) $check['replaces'],
         'name' => $check['name'],

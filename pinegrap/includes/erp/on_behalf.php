@@ -79,6 +79,54 @@ function erp_on_behalf_line($line, $direction = 'sales')
 }
 
 /**
+ * What an API answer says about the rates typed on the lines that turned out
+ * marked and sold, one sentence a line: erp_on_behalf_line() takes them off
+ * whether the line said the mark or its product or stored line gave it. Pure.
+ *
+ * @param mixed  $typed     The lines as sent, under the sender's own numbers
+ * @param array  $lines     The same lines, in the same order, with their marks
+ * @param string $direction sales | purchase
+ * @param string $where     What stands before lines[0] in the sender's request
+ * @return string[]
+ */
+function erp_on_behalf_dropped($typed, $lines, $direction = 'sales', $where = '')
+{
+    $notes = array();
+
+    if (($direction === 'purchase') || !is_array($typed)) {
+        return $notes;
+    }
+
+    $lines = array_values((array) $lines);
+    $at = 0;
+
+    foreach ($typed as $index => $line) {
+        if (!erp_on_behalf_marked($lines[$at++] ?? null) || !is_array($line)) {
+            continue;
+        }
+
+        $dropped = array();
+
+        foreach (array('tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate') as $name) {
+            $value = is_scalar($line[$name] ?? null) ? trim((string) $line[$name]) : '';
+
+            if (($name === 'withholding_code') ? ($value !== '') : ((float) $value > 0)) {
+                $dropped[] = $name . ' ' . $value;
+            }
+        }
+
+        if (!empty($dropped)) {
+            $notes[] = lang(array(
+                'string' => '{var:1} is paid on the customer\'s behalf and carries no tax, so this was left out: {var:2}.',
+                'vars' => array($where . 'lines[' . $index . ']', implode(', ', $dropped)),
+            ));
+        }
+    }
+
+    return $notes;
+}
+
+/**
  * What the marked lines of a document come to, and the others: each line's
  * total less its discount, without tax. Pure.
  *

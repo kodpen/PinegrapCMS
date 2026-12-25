@@ -632,7 +632,13 @@ function erp_api_invoice_draft_in($params, $kept)
     }
 
     // Filled here as the save fills it, so a dry run comes to the same total.
+    $typed = $sent('lines') ? array_values((array) $params['lines']) : $lines;
     $lines = erp_on_behalf_fill_lines($lines, empty($kept) ? array() : erp_on_behalf_invoice_lines((int) $kept['id']));
+    $dropped = erp_on_behalf_dropped($typed, $lines, $direction);
+
+    if (!empty($dropped)) {
+        api_answer_warnings($dropped);
+    }
 
     if ($sent('supplier_invoice_date')) {
         $supplier_date = ((string) $params['supplier_invoice_date'] === '') ? '' : erp_api_day($params['supplier_invoice_date']);
@@ -1654,7 +1660,13 @@ function erp_api_quote_in($params, $quote)
     }
 
     // Filled here as the save fills it, so a dry run comes to the same total.
+    $typed = $sent('lines') ? array_values((array) $params['lines']) : $lines;
     $lines = erp_on_behalf_fill_lines($lines, empty($quote) ? array() : erp_quote_lines($quote));
+    $dropped = erp_on_behalf_dropped($typed, $lines);
+
+    if (!empty($dropped)) {
+        api_answer_warnings($dropped);
+    }
 
     if (($header['due_date'] !== '') && ($header['due_date'] < $header['issue_date'])) {
         api_fail_validation(lang('The quote cannot run out before its date.'), 'valid_until');

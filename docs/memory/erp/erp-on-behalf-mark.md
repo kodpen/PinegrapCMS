@@ -15,7 +15,7 @@ module: product_on_behalf
 - An expense without the key keeps its own; a new one takes its category's.
 
 ## Does a marked line have a tax?
-- Sold (invoice, quote, template, repeating invoice): none. `erp_manual_lines_build()` takes tax, second tax and withholding off, for every writer; it never refuses the save.
+- Sold (invoice, quote, template, repeating invoice): none. `erp_manual_lines_build()` takes tax, second tax and withholding off, for every writer; it never refuses the save. The API names each rate it left out in `warnings` (`erp_on_behalf_dropped()`: invoice, quote, quote template, a quote proposed in the Workspace); the order routes take no rate a line. A new API route that takes sales lines notes it before `api_dry_run_stop()`.
 - Bought (purchase invoice, purchase order) or an expense: the tax the supplier charged, exactly as typed, because the paper has to equal the supplier's. The builder is told the side: `erp_manual_lines_build($lines, $step, 'purchase')`. What was paid on is the whole amount, tax included.
 - That tax is never deductible. `erp_vat_add_document()` puts it in the bucket's `on_behalf` part; the VAT report and the accountant's pack leave it out of input tax. API: `on_behalf_tax` of the kind. Withholding on such a line stays declared.
 - A marked expense is stored with `tax_deductible` 0 whatever was sent; taking the mark off does not switch it back.

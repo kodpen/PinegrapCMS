@@ -359,6 +359,36 @@ function ws_api_proposal_store_failed($result)
 }
 
 /**
+ * The rates a proposed sales quote was sent with on lines paid on the
+ * customer's behalf, which its card shows without tax. Pure.
+ *
+ * @param mixed $changes as sent
+ * @param array $rows    ws_changes_input() rows, one for each change
+ * @return string[]
+ */
+function ws_api_proposal_dropped_rates($changes, $rows)
+{
+    $notes = array();
+    $changes = array_values((array) $changes);
+
+    foreach ($rows as $index => $row) {
+        $typed = $changes[$index]['fields']['lines'] ?? null;
+
+        if (($row['type'] !== 'erp_quote') || !is_array($typed) || !function_exists('erp_on_behalf_dropped')) {
+            continue;
+        }
+
+        foreach ($row['fields'] as $field) {
+            if ($field['name'] === 'lines') {
+                $notes = array_merge($notes, erp_on_behalf_dropped(array_values($typed), $field['to'], 'sales', 'changes[' . $index . '].fields.'));
+            }
+        }
+    }
+
+    return $notes;
+}
+
+/**
  * The checked changes, or a 422 naming the one that cannot be proposed.
  *
  * @param mixed $changes    as sent
@@ -383,6 +413,7 @@ function ws_api_proposal_rows($changes, $viewer, $channel_id, $task_id)
     // tell the person.
     $goes_on = ws_off_sale_proposed_text($checked['rows'], $viewer);
     api_answer_warnings(($goes_on !== '') ? array($goes_on) : array());
+    api_answer_warnings(ws_api_proposal_dropped_rates($changes, $checked['rows']));
 
     return $checked['rows'];
 }

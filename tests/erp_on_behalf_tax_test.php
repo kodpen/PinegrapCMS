@@ -192,3 +192,73 @@ function test_product_on_behalf_every_writer_of_the_tax_unsets_it()
 		pg_assert_same($count, substr_count(pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), 'pg_products_on_behalf_untax('), $file);
 	}
 }
+
+// A rate typed on a sold line that ends up marked is named in the answer,
+// whether the line said the mark or its product or stored line gave it.
+function test_erp_on_behalf_dropped_rates_are_named()
+{
+	$typed = array(
+		array('description' => 'Port fee', 'tax_rate' => 20, 'tax2_rate' => '1.5', 'on_behalf' => true),
+		array('description' => 'Own work', 'tax_rate' => 20),
+		array('product_id' => 7, 'tax_rate' => '10', 'withholding_code' => '615', 'withholding_rate' => 50),
+		array('product_id' => 7, 'tax_rate' => null, 'withholding_code' => ''),
+		array('description' => 'Duty', 'tax_rate' => 0, 'on_behalf' => true),
+	);
+	$lines = array(array('on_behalf' => 1), array('on_behalf' => 0), array('on_behalf' => 1), array('on_behalf' => 1), array('on_behalf' => 1));
+
+	$notes = erp_on_behalf_dropped($typed, $lines);
+
+	pg_assert_same(2, count($notes));
+	pg_assert_contains('lines[0] ', $notes[0]);
+	pg_assert_contains('tax_rate 20, tax2_rate 1.5', $notes[0]);
+	pg_assert_contains('lines[2] ', $notes[1]);
+	pg_assert_contains('tax_rate 10, withholding_code 615, withholding_rate 50', $notes[1]);
+
+	// A purchase keeps what was typed, so nothing is left out.
+	pg_assert_same(array(), erp_on_behalf_dropped($typed, $lines, 'purchase'));
+
+	// Lines left out on the way keep the sender's own numbers.
+	$notes = erp_on_behalf_dropped(array(3 => $typed[0]), array(array('on_behalf' => 1)));
+	pg_assert_contains('lines[3] ', $notes[0]);
+}
+
+// The warning is noted before a rehearsal stops, by every route that takes a
+// sales line with a rate.
+function test_erp_on_behalf_every_sales_line_route_names_a_dropped_rate()
+{
+	foreach (array(
+		'includes/erp/api_documents.php' => 2,
+		'includes/erp/api_quote_templates.php' => 1,
+	) as $file => $count) {
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_same($count, preg_match_all('/\$dropped = erp_on_behalf_dropped\(.*\);\s+if \(!empty\(\$dropped\)\) \{\s+api_answer_warnings\(\$dropped\);/', $source), $file);
+	}
+
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/api_quote_templates.php');
+	$save = strpos($source, 'function erp_api_quote_templates_save(');
+	pg_assert_true(strpos($source, 'erp_on_behalf_dropped(', $save) < strpos($source, 'api_dry_run_stop(', $save));
+}
+
+// A quote an application proposes to a person is read the same way.
+function test_erp_on_behalf_proposed_quote_names_a_dropped_rate()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_proposals.php');
+
+	$changes = array(
+		array('type' => 'task', 'fields' => array('title' => 'x')),
+		array('type' => 'erp_quote', 'fields' => array('lines' => array(
+			array('description' => 'Own work', 'tax_rate' => 20),
+			array('description' => 'Port fee', 'tax_rate' => 20, 'on_behalf' => true),
+		))),
+	);
+	$rows = array(
+		array('type' => 'task', 'fields' => array(array('name' => 'title', 'from' => null, 'to' => 'x'))),
+		array('type' => 'erp_quote', 'fields' => array(array('name' => 'lines', 'from' => null, 'to' => array(array('tax_rate' => 20.0), array('tax_rate' => 0.0, 'on_behalf' => true))))),
+	);
+
+	$notes = ws_api_proposal_dropped_rates($changes, $rows);
+	pg_assert_same(1, count($notes));
+	pg_assert_contains('changes[1].fields.lines[1] ', $notes[0]);
+	pg_assert_contains('tax_rate 20', $notes[0]);
+	pg_assert_contains('api_answer_warnings(ws_api_proposal_dropped_rates(', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_proposals.php'));
+}

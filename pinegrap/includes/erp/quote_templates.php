@@ -661,10 +661,11 @@ function erp_quote_template_lines_from_api($raw)
     $known = array('product_id', 'description', 'quantity', 'unit', 'unit_price', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate', 'on_behalf');
     $numbers = array('quantity', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_rate');
     $fail = function ($message, $field) {
-        return array('lines' => array(), 'error' => $message, 'field' => $field);
+        return array('lines' => array(), 'typed' => array(), 'error' => $message, 'field' => $field);
     };
 
     $lines = array();
+    $typed = array();
 
     foreach (array_values((array) $raw) as $index => $line) {
         $field = 'lines[' . $index . ']';
@@ -729,6 +730,7 @@ function erp_quote_template_lines_from_api($raw)
 
         if ($stored !== null) {
             $lines[] = $stored;
+            $typed[$index] = $line;
         }
     }
 
@@ -736,7 +738,7 @@ function erp_quote_template_lines_from_api($raw)
         return $fail(lang('Enter at least one line.'), 'lines');
     }
 
-    return array('lines' => $lines, 'error' => '', 'field' => '');
+    return array('lines' => $lines, 'typed' => $typed, 'error' => '', 'field' => '');
 }
 
 /**
