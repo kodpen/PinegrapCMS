@@ -168,7 +168,7 @@ function ws_bulk_file_is_table($file_name)
  *
  * @param string $path      on disk
  * @param string $file_name the name it was posted under
- * @return array ok, error, table
+ * @return array ok, error, table, set (pg_csv_read_state(), null for a workbook)
  */
 function ws_bulk_file_table($path, $file_name)
 {
@@ -178,7 +178,7 @@ function ws_bulk_file_table($path, $file_name)
 
     $read = ws_wtable_import_file_table($path, $file_name, WS_BULK_CREATE_MAX + 2);
 
-    return array('ok' => $read['ok'], 'error' => $read['error'], 'table' => $read['table']);
+    return array('ok' => $read['ok'], 'error' => $read['error'], 'table' => $read['table'], 'set' => $read['set']);
 }
 
 /**
@@ -410,7 +410,7 @@ function ws_bulk_row_error($error, $lines)
  *
  * @param array $viewer
  * @param int   $message_id the message the file is on
- * @return array ok, error, table, name
+ * @return array ok, error, table, name, set (of a file that was read)
  */
 function ws_bulk_message_table($viewer, $message_id)
 {
@@ -461,9 +461,12 @@ function ws_bulk_create_propose($viewer, $channel_id, $source)
     }
 
     $file_name = $read['name'];
+    // A command has no form to pick a character set on; what the file was
+    // read as stands over the drafts, which wait to be applied.
+    $set = pg_csv_read_text($read['set'] ?? null);
 
-    return ws_bulk_create_card($viewer, (int) $channel_id, ws_bulk_table_rows($read['table']), function ($count) use ($file_name) {
-        return lang(array('string' => 'Product drafts: {var:1} rows from “{var:2}”.', 'vars' => array($count, $file_name)));
+    return ws_bulk_create_card($viewer, (int) $channel_id, ws_bulk_table_rows($read['table']), function ($count) use ($file_name, $set) {
+        return lang(array('string' => 'Product drafts: {var:1} rows from “{var:2}”.', 'vars' => array($count, $file_name))) . (($set === '') ? '' : ' ' . $set . '.');
     });
 }
 

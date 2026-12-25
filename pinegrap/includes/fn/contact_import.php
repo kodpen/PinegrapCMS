@@ -504,9 +504,11 @@ function pg_contact_import_opt_in_script($url)
                 // and draws the switch when it has none. Of a CSV file only
                 // the start is sent; a workbook is read whole. Without an
                 // answer the switch is drawn: a column in the file counts
-                // over it anyway.
+                // over it anyway. On a form with pg_csv_set_field() the headings
+                // are read in the set picked there.
                 (function () {
                     var box = document.getElementById("file");
+                    var set = document.getElementById("csv_set");
                     var form = box.form;
                     var row = document.getElementById("opt_in_agreed_row");
                     var agreed = document.getElementById("opt_in_agreed");
@@ -526,6 +528,7 @@ function pg_contact_import_opt_in_script($url)
                             var data = new FormData();
                             data.append("token", form.elements.token.value);
                             data.append("read_headings", "1");
+                            if (set) { data.append(set.name, set.value); }
                             data.append("file", workbook ? file : file.slice(0, 1048576), file.name);
                             return fetch("' . escape_javascript($url) . '", { method: "POST", body: data, credentials: "same-origin" });
                         }).then(function (response) {
@@ -541,6 +544,7 @@ function pg_contact_import_opt_in_script($url)
                         agreed.checked = false;
                         ask();
                     });
+                    if (set) { set.addEventListener("change", ask); }
                     // A file the browser put back on return to the page.
                     window.addEventListener("pageshow", ask);
                 })();
@@ -574,9 +578,16 @@ function pg_contact_import_answer_headings($field)
         exit();
     }
 
+    // The script sends the first 1 MB: half a letter at its end would refuse a
+    // right pick of the character set.
+    if (((int) ($upload['size'] ?? 0) === 1048576) && (pg_sheet_import_content_kind($upload['tmp_name'], (string) $upload['name']) === '')) {
+        require_once(PG_FUNCTIONS_DIR . '/import_products_f.php');
+        pg_products_import_whole_lines($upload['tmp_name']);
+    }
+
     echo json_encode(array(
         'status' => 'success',
-        'asks_opt_in' => pg_contact_import_asks_opt_in(pg_contact_import_headings($upload['tmp_name'], (string) $upload['name']), $field),
+        'asks_opt_in' => pg_contact_import_asks_opt_in(pg_contact_import_headings($upload['tmp_name'], (string) $upload['name'], pg_csv_set_posted()), $field),
     ));
     exit();
 }

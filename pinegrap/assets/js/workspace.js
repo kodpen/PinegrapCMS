@@ -42250,6 +42250,8 @@
             // Each { file, folder }, kept between the steps: a cancelled or
             // refused upload goes back to the same list.
             var picked = [];
+            // The character set picked for them, '' for none; kept as they are.
+            var charset = '';
             // The step on screen: pick, send, read, preview or run.
             var phase = 'pick';
             var uploadXhr = null;
@@ -42669,6 +42671,19 @@
                 });
 
                 body.appendChild(drop);
+
+                if (limits.set_field) {
+                    var setBox = el('div');
+
+                    // Markup of the server's own, the select of every import form.
+                    setBox.innerHTML = limits.set_field;
+
+                    var setSelect = setBox.querySelector('select');
+
+                    setSelect.value = charset;
+                    setSelect.addEventListener('change', function () { charset = setSelect.value; });
+                    body.appendChild(setBox);
+                }
 
                 if (picked.length) {
                     var head = el('div', 'd-flex align-items-baseline gap-3 mt-5 mb-1');
@@ -43292,6 +43307,7 @@
 
                 form.append('step', 'upload');
                 form.append('token', CFG.token);
+                form.append('encoding', charset);
                 result.files.forEach(function (file) { form.append('files[]', file, file.name); });
 
                 var view = drawSending();
@@ -43414,6 +43430,15 @@
                 if (data.more) {
                     body.appendChild(el('div', 'alert theme-warning small py-3', t('notes_import_more', data.more, rows.length)));
                 }
+
+                // The set files that are not UTF-8 were read in.
+                (data.read_as || []).forEach(function (sentence) {
+                    var said = el('p', 'small fg-secondary mb-3');
+
+                    said.appendChild(icon('bi-fonts', 'me-1'));
+                    said.appendChild(document.createTextNode(sentence));
+                    body.appendChild(said);
+                });
 
                 // Notion or OneNote pages that could not be fetched.
                 (data.warnings || []).forEach(function (warning) {

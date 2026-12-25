@@ -73,7 +73,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         go($screen_url);
     }
 
-    $rows = pg_short_link_csv_rows((string) file_get_contents($upload['tmp_name']), $heading);
+    $rows = pg_short_link_csv_rows((string) file_get_contents($upload['tmp_name']), $heading, pg_csv_set_posted(), $csv_read);
+
+    if ($csv_read['error'] !== '') {
+        $liveform->mark_error('file', h(pg_csv_open_message($csv_read['error'], $csv_read)));
+        go($screen_url);
+    }
 
     // A first line skipped as a heading is said, unless it is the list's own
     // heading: a data line such as old,new would go unsaved and unreported.
@@ -123,6 +128,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($heading_note !== '') {
         $result_notes .= ' ' . $heading_note;
+    }
+
+    if (pg_csv_read_text($csv_read) !== '') {
+        $result_notes .= ' ' . h(pg_csv_read_text($csv_read)) . '.';
     }
 
     if ($saved_count === 0) {
@@ -187,6 +196,7 @@ pg_page_shell(
                                         <label for="file" class="form-label">' . h(lang('File')) . '</label>
                                         <input type="file" id="file" name="file" class="form-control" accept=".csv,.txt,text/csv,text/plain,' . PG_SHEET_IMPORT_ACCEPT . '" required>
                                         ' . pg_sheet_import_hint() . pg_upload_limit_hint($import_max_bytes) . '
+                                        ' . pg_csv_set_field($liveform->get_field_value('encoding')) . '
                                     </div>
                                     <div class="col-12 my-3">
                                         <div class="form-field">
