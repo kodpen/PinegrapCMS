@@ -110,9 +110,9 @@ function pg_privacy_inventory_retentions()
         'tiktok_shop_orders' => 'Rule: TikTok Shop orders',
         'queue_keep'       => 'The queue place\'s keep period',
         'ad_conversions'   => 'Ad conversion events: 30 days',
+        'import_files'     => 'Uploaded import files: 30 days after the import, 7 days for one not started',
         'record_imports'   => 'Import files: 7 days after the import, 1 day for a preview',
         'list_imports'     => 'Cut-off imports: 7 days after the last row',
-        'import_files'     => 'Uploaded import files: 30 days after the import, 7 days for one not started',
         'lead_journey'     => 'The journey\'s keep period (13 months)',
     );
 }
