@@ -16,6 +16,10 @@ description: Tracking mail-merge fields of the order_shipped and order_delivered
 - order_delivered (`pg_shipment_delivered()`): that one address, read after its rows were stamped delivered.
 - The SMS texts build their own fields (`pg_sms_order_shipped()`, `sms_messages.php`).
 
+## Which parcel does the order.shipped event link to?
+- The one it announces: whoever announces it hands the new numbers to `pg_shipment_mail_fields()`, on the order screen and the API (`update_order.php`), for a marketplace's parcel (`mp_order_apply_tracking()`) and for ShipWorks (`shipworks.php`). `tracking_numbers_text` and `carrier_name` still cover the address's every parcel. Before, the last two linked a second parcel's event to the first one.
+- order.delivered and its e-mail speak of the whole address, so they name no new number and link to its first parcel that has a link.
+
 ## Why the step 11.0.42?
 - A campaign copies its profile's action into `email_campaigns.action`. 11.0.20 widened only `email_campaign_profiles.action` with `order_delivered`, so a delivered campaign was stored with action '' (seen on a sandbox). `upgrade_2026_11_0_delivered_campaigns()` reads the enum and only widens it, keeping the default '' and the null rule (the same way `upgrade_2026_11_0_conversion_pack()` added `order_review_request`). A fresh install runs every step from the starter site, so it gets the value the same way.
 - Owner approval of the step: 2026-10-20.
