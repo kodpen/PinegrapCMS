@@ -245,34 +245,6 @@ function pg_legal_document_address(array $lines)
 }
 
 /**
- * The postcode, district, city and province of an address, for one line of
- * pg_legal_document_address(): the district only when it is not the city
- * again (pg_order_view_district()), the province only when it is not the
- * city again, as the order summary and its e-mail print them
- * (_pg_sw_list_order_city_line()).
- *
- * @param string $zip
- * @param string $district
- * @param string $city
- * @param string $state
- * @return string[]
- */
-function pg_legal_document_city_line($zip, $district, $city, $state)
-{
-    $city = trim((string) $city);
-    $state = trim((string) $state);
-
-    if (pg_order_view_same_place($state, $city)) {
-        $state = '';
-    }
-
-    return array_values(array_filter(
-        array(trim((string) $zip), pg_order_view_district($district, $city), $city, $state),
-        'strlen'
-    ));
-}
-
-/**
  * The field values for one order: plain text values and the line table.
  *
  * Amounts are integer minor units; an amount of zero leaves its field empty,
@@ -311,12 +283,11 @@ function pg_legal_document_values(array $order, array $lines, array $ship_tos, a
         }
     }
 
-    $buyer_address = pg_legal_document_address(array(
-        $order['billing_address_1'] ?? '',
-        $order['billing_address_2'] ?? '',
-        pg_legal_document_city_line($order['billing_zip_code'] ?? '', '', $order['billing_city'] ?? '', $order['billing_state'] ?? ''),
-        $order['billing_country'] ?? '',
-    ));
+    $billing_country = $order['billing_country_code'] ?? $order['billing_country'] ?? '';
+    // The name and the company have fields of their own.
+    $buyer_address = implode("\n", pg_address_lines(array(
+        'name' => '', 'company' => '', 'country' => $billing_country, 'country_label' => $order['billing_country'] ?? '',
+    ) + pg_address_of($order, 'billing_')));
 
     $discount = (int) round($order['discount'] ?? 0) + (int) round($order['gift_card_discount'] ?? 0);
     // The instalment difference a card payment adds to the total is an
@@ -331,7 +302,7 @@ function pg_legal_document_values(array $order, array $lines, array $ship_tos, a
         'seller_tax_office' => (string) ($seller['tax_office'] ?? ''),
         'seller_tax_number' => (string) ($seller['tax_number'] ?? ''),
         'seller_website'    => (string) ($seller['website'] ?? ''),
-        'buyer_name'        => trim(($order['billing_first_name'] ?? '') . ' ' . ($order['billing_last_name'] ?? '')),
+        'buyer_name'        => pg_person_name($order['billing_first_name'] ?? '', $order['billing_last_name'] ?? '', $billing_country),
         'buyer_company'     => (string) ($order['billing_company'] ?? ''),
         'buyer_address'     => $buyer_address,
         'buyer_phone'       => (string) ($order['billing_phone_number'] ?? ''),
@@ -412,7 +383,7 @@ function pg_legal_document_cart_order(array $order, array $lines, array $ship_to
             'rate' => $line['rate'] ?? null,
             'tax' => (int) round($line['tax'] ?? 0),
             'donation' => !empty($line['donation']),
-        );
+        ) + (isset($line['apart']) ? array('apart' => (int) $line['apart']) : array());
     }
 
     foreach ($ship_tos as $ship_to) {
@@ -1083,16 +1054,11 @@ function pg_legal_document_seller()
 
     $email = $constant('ECOMMERCE_EMAIL_ADDRESS');
 
-    $address = pg_legal_document_address(array(
-        $constant('ORGANIZATION_ADDRESS_1'),
-        $constant('ORGANIZATION_ADDRESS_2'),
-        array($constant('ORGANIZATION_ZIP_CODE'), $constant('ORGANIZATION_CITY'), $constant('ORGANIZATION_STATE')),
-    ));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
 
     return array(
         'name'       => $constant('ORGANIZATION_NAME'),
-        // The country alone is no address.
-        'address'    => ($address !== '') ? pg_legal_document_address(array($address, $constant('ORGANIZATION_COUNTRY'))) : '',
+        'address'    => implode("\n", pg_organization_address_lines((array) pg_organization_address(), $constant('ORGANIZATION_COUNTRY'), 'plain')),
         'email'      => ($email !== '') ? $email : $constant('EMAIL_ADDRESS'),
         'tax_office' => $constant('ERP_SELLER_TAX_OFFICE'),
         'tax_number' => $constant('ERP_SELLER_VKN'),
@@ -1201,6 +1167,7 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
     // A line saved for later is no part of the order.
     foreach ((array) db_items(
         "SELECT
+            order_items.id,
             order_items.product_name,
             products.short_description,
             order_items.quantity,
@@ -1217,7 +1184,7 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
         ORDER BY order_items.id"
     ) as $item) {
         $quantity = (int) $item['quantity'];
-        $lines[] = array(
+        $lines[(int) $item['id']] = array(
             'name'       => pg_legal_document_item_name($item['short_description'], $item['product_name']),
             'quantity'   => $quantity,
             'unit_price' => (int) round($item['price']),
@@ -1230,9 +1197,11 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
     }
 
     $ship_tos = array();
+    $shipping_costs = pg_order_shipping_costs($order_id);
 
     foreach ((array) db_items(
         "SELECT
+            ship_tos.id,
             ship_tos.first_name,
             ship_tos.last_name,
             ship_tos.company,
@@ -1254,18 +1223,18 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
         $arrival = (string) $ship_to['arrival_date'];
 
         $ship_tos[] = array(
-            'name'         => trim($ship_to['first_name'] . ' ' . $ship_to['last_name'] . (($ship_to['company'] !== '') ? ' (' . $ship_to['company'] . ')' : '')),
-            'address'      => pg_legal_document_address(array(
-                $ship_to['address_1'],
-                $ship_to['address_2'],
-                // The district before the city, as the order screens print it.
-                pg_legal_document_city_line($ship_to['zip_code'], $ship_to['district'] ?? '', $ship_to['city'], $ship_to['state']),
+            // The person with the company beside them, in the address.
+            'name'         => '',
+            'address'      => implode("\n", pg_address_lines(array(
+                'name' => pg_person_name($ship_to['first_name'], $ship_to['last_name'], $ship_to['country'])
+                    . (($ship_to['company'] !== '') ? ' (' . $ship_to['company'] . ')' : ''),
+                'company' => '',
                 // The country in the site's language, as the order summary names it.
-                pg_geo_country_label_site($ship_to['country']),
-            )),
+                'country_label' => pg_geo_country_label_site($ship_to['country']),
+            ) + $ship_to)),
             'method'       => (string) $ship_to['shipping_method_name'],
             'arrival_date' => (($arrival !== '') && ($arrival !== '0000-00-00')) ? prepare_form_data_for_output($arrival, 'date', false) : '',
-            'cost'         => (int) round((float) $ship_to['shipping_cost']),
+            'cost'         => $shipping_costs[(int) $ship_to['id']]['cost'],
         );
     }
 
@@ -1275,6 +1244,10 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
         }
 
         $seen['step'] = pg_order_money_step($order_id);
+        $lines = pg_order_shipping_apart($order_id, array_filter($lines, function ($line) {
+            return $line['charged'];
+        })) + $lines;
+        ksort($lines);
         $order = pg_legal_document_cart_order($order, $lines, $ship_tos, $seen);
 
         // The checkout posts a country code; the documents name the country
@@ -1291,6 +1264,7 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
     // The country in the site's language, as the order summary names it: a
     // stored code or English name becomes 'Türkiye' on a Turkish site.
     $billing_country = trim((string) ($order['billing_country'] ?? ''));
+    $order['billing_country_code'] = $billing_country;
     $order['billing_country'] = ($billing_country !== '') ? pg_geo_country_label_site($billing_country) : '';
 
     // An order or a cart kept in a market's currency holds its amounts in

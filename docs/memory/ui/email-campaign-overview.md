@@ -9,6 +9,7 @@ description: Start file of the e-mail campaign screen notes: campaigns (create, 
 ## Which note holds what?
 - Campaign create and edit share one form: `email-campaign-shared-form.md`; a refused create keeps what was written: `email-campaign-create-refusals.md`.
 - Recipients picked by purpose (transactional skips opt-in): `email-campaign-recipients-by-purpose.md`.
+- Recipients taken from an earlier campaign, "Send a correction": `email-campaign-to-those-who-got-one.md`.
 - The Send E-mail Campaign pop-up and its batches: `email-campaign-send-window.md`.
 - Campaign profile create and edit share one form: `email-campaign-profile-shared-form.md`; how its values are checked: `email-campaign-profile-row-rules.md`.
 - A profile that would follow itself: `email-campaign-profile-follow-ring.md`; a profile whose trigger item is gone: `email-campaign-profile-gone-trigger.md`.

@@ -109,7 +109,9 @@
 - contact-groups-opt-in-hunt.md: Bug hunt of contact groups and e-mail opt-in (2026-12-13): Import Users keeps lists an address left, a group's delete releases campaign profiles and offer conditions; what read clean, what was left [decision: decisions-made-product-226.md]
 - contact-holders-flow-runs.md: A contact merged, erased or deleted while a Workspace flow run waits: the run follows to the contact that stays; an erased person's runs are cancelled and emptied (#19189) [decision: here]
 - contact-holders.md: pg_contact_holders(): the one list of every place a contact id is kept, shared by merge_contacts() and the erasure; what the merge does with each, the ERP refusal, the drift test [decision: decisions-made-product-11.md]
+- contact-identity-doors.md: What each door that makes a contact asks for: the contact screens' one rule and who asks it, and what the API, the imports, the counter sale and the site's forms ask
 - contact-import-cells.md: Contact importer (import_contacts.php): cells read by pg_import_contact_value() (yes/no, dates, lengths, export guard undone), repeated headings left out, Turkish headings, the screen's hint
+- contact-import-consent-headings.md: Which heading of a contact or user import is the consent column: read in every language the import knows; dates, sources, statuses and SMS are not it; a heading that asks the opposite; several columns
 - contact-import-group-joins.md: Contact, user and platform (Shopify, Squarespace, Wix) imports announce the group joins they write, once a group after the file or run slice (architect 2026-12-13) [decision: here]
 - contact-import-member-update.md: Import Contacts, "Update the contacts whose member ID matches": what a row does with no, one or several matches, what an update leaves alone, how known people join the ticked groups [decision: decisions-made-product-325.md]
 - contact-import-opt-in.md: Opt In in a contact or user import: which cell is a yes, a no or no answer, the switch of a file without the column, a clear no written to every contact of the address, the counts [decision: decisions-made-product-281.md]
@@ -150,13 +152,14 @@
 - csv-export-trailing-backslash.md: My Campaign Profiles > Export writes each row with pg_csv_export_line(), so a cell ending in a backslash re-imports without eating the next profile (#14067)
 - csv-exports.md: Panel CSV exports start with pg_csv_download_start() (UTF-8 charset and byte order mark) and stamp times with pg_csv_export_time() (site clock); pg_csv_open() steps over the mark on import
 - csv-formula-guard-products.md: The products and campaign profiles CSV exports guard their text cells against formulas; Import Products and Import Campaign Profiles take the guard off
-- csv-formula-guard.md: pg_csv_formula_guard() puts an apostrophe before a leading = + - @ tab or CR in exported text cells (orders, gift cards, visitor report); pg_csv_formula_unguard() undoes it on import
+- csv-formula-guard.md: A cell that a spreadsheet program could read as a formula is exported as text (pg_csv_formula_guard()); pg_csv_formula_unguard() undoes it on import; which cells
 - csv-import-feedback.md: Contacts, Users, Products, Submitted Forms and Campaign Profiles CSV import: separator from the header line, unknown headings and unused rows named 'Line n: reason'
 - csv-import-full-temporary-folder.md: A CSV import with a full temporary folder: pg_csv_open() refuses a copy that did not fit (error 'write'), what each caller says, how a caller that does not check is stopped, how it is tested
 - csv-import-headings.md: How Import Products and Import Campaign Profiles match headings (pg_import_heading: case, spaces, dashes), the products name-column refusal, and blank submitted-form rows passed over
-- csv-line-endings.md: pg_csv_open(), the CSV importers' reader: a UTF-16 file with a mark becomes UTF-8, non-UTF-8 lines are Windows-1254, a CR-only file gets LF lines (PRs #1757, #17037)
+- csv-line-endings.md: pg_csv_open(), the CSV importers' reader: a UTF-16 file with a mark becomes UTF-8, non-UTF-8 lines are read in the site language's code page, a CR-only file gets LF lines (PRs #1757, #17037)
 - currency-symbol-as-text.md: A stored currency symbol is HTML (&#8378;): raw into HTML, decoded (pg_money_text(), html_entity_decode()) before h(), .text(), a canvas or a script; fixed spots, the guard test
 - custom-form-private-access-expiry.md: A custom form's private access expiry is today plus N calendar days (pg_cf_private_expiry_date()), never N * 86400 seconds, so a clock change does not end it a day early (PR #7039)
+- customer-mails-every-pack.md: Why a customer's e-mail had an English subject on a German, Spanish or French site: its words stood in the Turkish pack alone; which mails every shipped pack must hold, and the test that asks
 - dashboard-turkish-name.md: The Turkish for the Dashboard screen is "Pano"; "Panel" names only the whole admin panel; third-party "Dashboard" product names stay as they are.
 - date-language-pattern.md: A written date per panel language: pg_date_pattern(), pg_date_day_dot(), pg_date_of_word(), pg_date_bare(); German (#12772), Spanish (#17547), French "mardi 1 décembre 2026" (#17634)
 - db-legacy-and-magic-quotes.md: PHP 5 remnants removed (PR #3149, #3195): the DB_LEGACY mysql_* connection in db_connect() and router.php, the magic quotes strip of init.php and the installer; a config that still sets DB_LEGACY [decision: decisions-made-product-3.md]
@@ -171,6 +174,7 @@
 - edit-contact-opt-in-moved.md: Edit Contact passes "Opt-In Status" to the other contacts of the address only when its switch was moved; how moved is measured, a changed address, a post without the drawn value
 - edit-submitted-form-id.md: edit_submitted_form.php reads, saves and deletes only the id it checked ($id from $_REQUEST, whole number), never $_POST['id'] or $_GET['id']
 - email-address-moved.md: Bug hunt of a customer who changes their e-mail address (2026-12-22): opt-outs kept, one-click unsubscribe followed, coming bookings and waiting campaign e-mails moved; what read clean, what was left [decision: decisions-made-product-296.md, decisions-made-product-304.md]
+- email-address-one-spelling.md: An e-mail address with a domain in letters that are not Latin (info@例え.jp) is accepted and stored in its xn-- form: the one function of every save, lookup and comparison, what it refuses, the doors [decision: here]
 - email-address-proof-hunt.md: Bug hunt of the proof of a new address typed on the e-mail preferences page (confirm_email_address.php): what was fixed, what read clean
 - email-address-refused-letter.md: A refused e-mail address names the letter at fault (dotless ı, ş, ç …) after the form's own sentence; where it is added, what is left out, the screens it does not reach
 - email-block-list-sign-in.md: A member (role 3) whose address is on the e-mail block list signs in by no path (password, API, passkey, provider, reset link, remembered device); staff are never refused
@@ -207,6 +211,7 @@
 - fn-module-errors-mail-backup-consent.md: The 2026.4.8 modules errors, mail_queue, backup and consent in includes/fn/: entry functions, gates, storage keys and behaviour rules.
 - fn-module-map.md: Which includes/fn/ module holds which kind of function (core, auth, forms, ecommerce, seo, content, designer, widgets, output, system_status ...).
 - fn-modules.md: Generated from the module field of the memory files: each includes/fn/ module so named and the memory files that describe it
+- form-account-shared-device.md: On a device several people use each form's entry belongs to the person who sent it: auto-registration in kiosk mode and outside it, the session's note, the address compared
 - form-data-output-escape-flag.md: prepare_form_data_for_output() escapes for HTML by default; a value bound for a query, JavaScript or h() passes false as the third argument (saved report filters, quiz Correct Answer, PR #3544)
 - form-double-opt-in.md: Double opt-in for custom forms that add to a contact group (11.0.27): the switch, the signed stateless link, confirm_subscription.php, consent_log pending/granted, contacts.opt_in switched on [decision: decisions-made-product-148.md]
 - form-item-view-edit-access.md: Who may edit or delete a submitted form from a site's form item view page: the page must be one the person may open, then its own settings (pg_submitted_form_item_view_edit_refusal())
@@ -232,6 +237,7 @@
 - important-files-and-js-twins.md: Key product files and their roles; which scripts have a .src/.min twin chosen by ENVIRONMENT_SUFFIX (edit both) and which are served as written; where front-end JS lives. [decision: decisions-made-files.md, decisions-made-workspace-6.md]
 - init-constants-and-config-file.md: Constants defined in init.php (CONFIG_FILE_PATH, OUTPUT_PATH, ECOMMERCE, ADS ...) and how data/config.php is written (installer, settings screens, escaping, closing tag). [decision: here]
 - install-lock-sign-in-rules.md: The install screen's lock keeps the panel's sign-in rules: a disabled administrator is refused, a second step or owed setup is passed on mfa.php first; the upgrade bridge never skips it [decision] [decision: here]
+- item-word-product-or-list.md: lang('Item') is a product in carts, orders, receipts and invoices; a list entry reads "Item (of a list)", a design's li layer "List Item"; Plate, Complete, Body, Browse
 - job-opening-hunt.md: Bug hunt of a job opening from the notice to the hire (2026-12-23): the notice's closing hour, applications with files, review, interviews, the decision e-mails, export and erasure of the applicants
 - js-bundles.md: Scripts minified from a list (pg_js_bundles(), tools/build_js.php): the bundles, how a screen prints one, src mode, the CI check, the test, the Workspace drawer's loader on record screens.
 - js-function-name-twins.md: A test fails when a script source declares one function name twice in a scope (tests/js_function_names_test.php): why node --check misses it, what the scanner reads, the known twin
@@ -257,6 +263,7 @@
 - limited-role-panel-hunt.md: Bug hunt of the panel as people of limited role meet it (content, orders, contacts, calendars, forms, designer, manager), 2026-12-22: what was fixed, what read clean, what was left
 - load-user-row-rights.md: Which rights pg_load_user_row() carries and in what form; a basic user's calendar and email campaign rights were missing for assistants, tags and notices
 - log-line-language.md: The language of a text staff read later but a visitor's request writes (Site Log, order note, trail, Workspace post): pg_log_lang() or pg_staff_lang(), and the test that keeps it
+- log-line-stored-words.md: A Site Log line of a payment or an e-mail names the payment method and the bounce kind as the panel does, not by the stored value (Offline Payment, hard); the helpers that word them
 - log-warnings-forms-default-screens.md: Form, calendar and default screen warnings of the PHP 8.5 error log fixed by cause (#10304, `error-reporting.md`): what each screen now does when a row, a page or a posted key is missing
 - login-as-sign-out.md: Sign-out after Login as User: the operator lands on Edit User of that account, signed back in by their cookie, with a notice; without one the logout page (#9007)
 - mail-bounce-key-spelling.md: How an address is keyed in mail_bounces (domain in punycode, both spellings looked up, old Unicode rows still found), the muller/müller limit, and when a record's campaign changes [decision: here]
@@ -309,12 +316,14 @@
 - outside-mails-language.md: The language of an e-mail to an affiliate, a member or a person who asked about their data: pg_outside_mail_lang(), what the software knows about them, and every email() call to an outsider
 - outside-translator-hunt.md: Bug hunt of an outside translator on the Translations screen (2026-12-23): two people on one row, typed words lost, a "<" cut, an old file imported, the earlier wording; what is left
 - page-by-type-recycle-bin.md: A link whose page is found by its type (shop, product, calendar event, import redirect, Mailchimp product address) skips a page in the Recycle Bin: which lookups, which helper, what is left
+- page-language-figures.md: A page's figures and country names are written in the page's own language, source or translated, also where the software has no texts for it; the reader that decides, the table of separators
 - page-messages-defuse.md: Liveform messages (errors, notices, warnings) are HTML printed into the page before the page eval and marker expansion; pg_defuse_page_message() on store and on print, and the escaped upload refusal
 - panel-action-table.md: Adding an api.php panel action: the pg_panel_actions() row and its columns, handler file and signature, what the general gate does with listed, unlisted and prefixed names, the test. [decision: decisions-made-access.md]
 - panel-in-german-hunt.md: The German panel read screen by screen (2026-12-22): which wordings were wrong and why, how a joined name and a relative time are written, what read clean, what was left
 - panel-js-errors-pick.md: Which panel JavaScript error signatures the store keeps past 200 and the Site Log card and problem report show past 50: pg_js_error_pick(), a fifth of the places for the newest faults
 - panel-js-errors.md: Panel JavaScript errors: backend.src.js listeners, js_error_report.php (refusals, ten a session), folded signatures in data/temp/js_errors.json, the Site Log card, the problem report section
 - panel-language-switched-hunt.md: Bug hunt of a team that uses the panel in two languages (2026-12-24): what a switch of the software language does to stored words, typed figures, open forms and files made before it
+- panel-shared-keys-same-english.md: One English word in two senses, unchanged on screen: a key with the sense in brackets, else the plain word (Events of an integration, a buyer's Purchase, the Answer and Link buttons)
 - panel-shared-keys.md: Short keys read in the wrong sense (SEO, Created, Given, Return, audit actions, UTM Medium, Quotes, reviews, Edit/Restore, Open, May) and the separate keys used instead
 - panel-stylesheet-sources.md: A new panel CSS rule in a backend_<topic>.src.css of its own and its list line (LF4), what each source must hold, the reader pg_css_bundle_text() tests use
 - panel-turkish-terms-2.md: The Turkish panel says "siz" to its reader; more Turkish words (shipping method, Site Log lines, Cloudflare values, private label, gift card, Workspace agent), continued from panel-turkish-terms [decision: decisions-made-workspace-9.md]
@@ -328,6 +337,7 @@
 - passkey-without-totp.md: An account without TOTP (PR #2226): the e-mailed code (passkey.php email_code) and its purposes, recovery codes from the first passkey and new ones later, removing the last one [decision: here]
 - password-min-length.md: A chosen password needs 8 characters while Require Strong Password is off: pg_password_refusal() on sign-up, Set/Change Password [decision: decisions-made-product-320.md]
 - password-pages-hunt.md: Bug hunt of the visitor password pages (2026-12-06, #13906): forgot, reset, set and change password; four fixes, what read clean, what is left
+- pdf-right-to-left-layout.md: A PDF written in Arabic, Hebrew, Persian or Urdu is laid out from right to left - where it is mirrored, what is not turned round, which papers take it and which keep their places
 - pdf-right-to-left.md: Arabic, Persian, Urdu, Kurdish, Pashto and Hebrew in PDFs drawn by dompdf - letters joined, lines in reading order, figures that keep theirs, what the font lacks, which papers take it, copied text
 - permission-columns.md: Adding a user right: column type and naming, the role-3 ladder files that must learn it, column probes, drawing it on the user screens, exact stored values, separate gates for a card and its links. [decision: decisions-made-product-211.md, decisions-made-product-74.md, decisions-made-schema-41.md]
 - person-records-merge-census-links.md: MC5 census (2026-12-22), part 2: which fields repeat across contact, user, ERP account and guest, how one finds the others (id, e-mail, phone, tax number, not at all), which copy wins
@@ -469,13 +479,14 @@
 - software-text-in-site-languages.md: Which language the software's own texts take on a site page in a language with no language file: English, except the cookie window (owner decision 2026-10-09), and how that exception is fed. [decision: decisions-made-product-118.md]
 - sortablejs-library.md: The vendored SortableJS (assets/lib/sortablejs/, 1.15.7, unmodified): why it replaced jQuery UI .sortable(), which screens load it, how to update it [decision: decisions-made-panel-2.md]
 - special-character-names-hunt.md: Bug hunt of names with quotes, &, <>, %, a backslash, Turkish letters or an emoji from the save to every place that shows them (2026-12-22): fixed, clean, left
-- staff-who-is-customer-hunt.md: Bug hunt of a member of staff who also buys from the shop (2026-12-23): counter sales read as the cashier's own purchases, the readers fixed and the ones still open
+- staff-who-is-customer-hunt.md: Bug hunt of a member of staff who also buys from the shop (2026-12-23): counter sales read as the cashier's own purchases, the readers fixed and what reads clean
 - start-page-passed-over.md: A start page the person cannot open now (private access or membership ended, binned, deleted) is passed over at every sign-in and link: pg_user_start_page_name(), who is asked
 - stripe-classic-embedding.md: The classic Stripe library (1.17.2, includes/stripe) behind the 'Stripe' gateway, and the local patch that keeps it quiet on PHP 8.1 to 8.5
 - style-tag-css.md: CSS printed inside a <style> element goes through pg_style_tag_css(), never h(); the theme designer preview in get_page.php (edit_theme) and its theme_id key
 - submission-sent-over-ipv6.md: Whose a submission without visitor address and contact is (IPv6, or entered in the panel): erasure and export ask one rule; a staff account's are named, not erased (#19681) [decision: here]
 - submitted-form-content-helpers.md: pg_submitted_form_page() fills the page row keys of submitted billing/shipping forms; pg_form_reference_title_row() escapes the reference code title row; faults fixed.
 - submitter-email-access.md: How a member gets a submitted form's rights by e-mail address (submitter or watcher): only a proven address counts, a blank one never matches; every reader [decision: decisions-made-product-291.md, decisions-made-product-295.md]
+- text-file-code-pages.md: Which encoding a text or CSV file that is not UTF-8 is read in: the Windows code page of the site's own language (pg_text_file_encoding()), where it is asked, what an undefined byte does
 - trade-fair-contacts-hunt.md: Bug hunt of one story (2026-12-23, #19087): three hundred contacts from a trade fair, from the stand's form and two imports to leads, mails, a merge and the counts; what was fixed, read clean, left [decision: decisions-made-product-324.md, decisions-made-product-325.md]
 - translate-engines-hunt.md: The bug hunt of the content translation engines (2026-12-10): Google Cloud Translation, Pinegrap AI, the shared run and check helpers; what it fixed and what it read clean [decision: decisions-made-product-204.md]
 - translate-glossary-keep-patterns.md: pg_tr_keep_patterns(): how a glossary term marked "Keep as written" is matched in a text, entity forms included, and the three helpers that use the patterns

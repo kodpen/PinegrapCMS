@@ -4642,6 +4642,7 @@ CREATE TABLE `orders` (
   `erp_invoiced_outside` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `payment_driver` varchar(32) NOT NULL DEFAULT '',
   `notes` text DEFAULT NULL,
+  `prices_include_tax` tinyint(3) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `reference_code` (`reference_code`),
   KEY `order_date` (`order_date`),

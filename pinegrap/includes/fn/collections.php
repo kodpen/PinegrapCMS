@@ -301,6 +301,7 @@ function pg_coll_ref_load($page_id, $codes)
                     form_fields.label   AS field_label,
                     form_fields.type    AS field_type,
                     form_fields.wysiwyg AS field_wysiwyg,"
+                    . (pg_coll_ready() ? " form_fields.collection_kind AS field_coll_kind," : "")
                     . (pg_schema_has('form_fields', 'translate_values') ? " form_fields.translate_values AS field_translate," : "") . "
                     files.name          AS file_name
                  FROM form_data
@@ -475,8 +476,10 @@ function pg_coll_ready()
  * page of the site (its id), the record's address name (a slug, read by
  * update_submitted_form_address_name() before the Title field) or the
  * record's own rows, kept as records of a child collection whose codes the
- * field holds in order (includes/fn/collection_rows.php). The editor's twin
- * is _CF_KINDS in style_designer.js.
+ * field holds in order (includes/fn/collection_rows.php), or a length of
+ * time, whose kind also says its unit ('duration:minutes',
+ * includes/fn/duration_field.php). The editor's twin is _CF_KINDS in
+ * style_designer.js.
  *
  * @return array kind => field types
  */
@@ -490,13 +493,16 @@ function pg_coll_kinds()
         'page'      => array('pick list'),
         'slug'      => array('text box'),
         'rows'      => array('text box'),
+        'duration'  => array('text box'),
     );
 }
 
 /**
  * The kind a field is written with: $kind when it is one of pg_coll_kinds()
  * given to the field's $type, else ''. A field that changes type loses a
- * kind its new type cannot have.
+ * kind its new type cannot have. A duration comes back with its unit
+ * ('duration:seconds'), so it is asked by pg_duration_unit(), never compared
+ * with 'duration'.
  *
  * @param mixed  $kind
  * @param string $type
@@ -506,6 +512,8 @@ function pg_coll_field_kind($kind, $type)
 {
     $kinds = pg_coll_kinds();
     $kind  = is_string($kind) ? strtolower(trim($kind)) : '';
+    $unit  = pg_duration_unit($kind);
+    if ($unit !== '') return in_array((string)$type, $kinds['duration'], true) ? 'duration:' . $unit : '';
     if (!isset($kinds[$kind]) || !in_array((string)$type, $kinds[$kind], true)) return '';
     return $kind;
 }
@@ -717,7 +725,8 @@ function pg_coll_reference_ok($value, $codes)
  * page's decimal mark (pg_form_rules.js holds the box to a drawn min and max
  * with it), an image field offers
  * pg_coll_image_types() and shows the chosen picture
- * (pg_cf_validation_script()). A reference is drawn by its choices instead
+ * (pg_cf_validation_script()). A duration box keeps the ordinary keyboard: a
+ * phone's number pads have no colon. A reference is drawn by its choices instead
  * (pg_coll_reference_options()).
  *
  * @param string $kind
@@ -732,6 +741,9 @@ function pg_coll_input_attrs($kind, $type)
             'type' => 'text', 'inputmode' => 'decimal', 'autocomplete' => 'off',
             'data-pg-number' => pg_number_separators()['decimal'],
         );
+    }
+    if (pg_duration_unit($kind) !== '') {
+        return array('type' => 'text', 'inputmode' => 'text', 'autocomplete' => 'off', 'autocapitalize' => 'off', 'spellcheck' => 'false');
     }
     if ($kind === 'image') {
         return array('accept' => implode(',', array_values(array_unique(pg_coll_image_types()))), 'data-pg-image-preview' => '');
@@ -978,6 +990,12 @@ function pg_coll_check_field($liveform, $field, $kinds, $comma = null)
         return;
     }
 
+    $unit = pg_duration_unit($kind);
+    if ($unit !== '') {
+        pg_duration_check_field($liveform, $field, $unit, $label);
+        return;
+    }
+
     // A reference, a product or a page names one of the listed choices; a
     // reference whose form is gone points nowhere and is not checked.
     $choices = pg_coll_kind_options($kinds[$id]);
@@ -1176,6 +1194,9 @@ function pg_coll_switch_set($user, $page_id, $on)
     $flag = !empty($on) ? '1' : '0';
     return (bool)db("UPDATE custom_form_pages SET collection = '$flag' WHERE page_id = '$page_id'");
 }
+
+// The duration kind: how a length is read, stored, shown, sorted and filtered.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/duration_field.php');
 
 // A rows field's spec, its records in order and the writer of a posted list.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/collection_rows.php');

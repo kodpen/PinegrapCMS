@@ -975,7 +975,7 @@ $explorer_lang = array(
     'erp_order' => lang('Order'),
     'erp_invoice' => lang('Invoice'),
     'erp_carrier' => lang('Carrier'),
-    'erp_plate' => lang('Plate'),
+    'erp_plate' => (lang(array('string' => 'Plate (of a vehicle)', 'if_known' => true)) ?? lang('Plate')),
     'erp_sent_to' => lang('Sent to'),
     'erp_source' => lang('Source'),
     'erp_source_kept' => lang('Kept copy'),
@@ -9913,6 +9913,14 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         var stayed = ((response.status === 'partial') || (Number(response.skipped) > 0));
 
         if (isNaN(moved)) { moved = selectedCount; }
+
+        // A product in the bin that subscriptions go on renewing: the server's
+        // own markup with the link, which says what stayed too, kept until
+        // it is closed.
+        if (catalog && response.message_html) {
+            toast(response.message_html, true, { label: L.undo, run: function () { undoEntry(entry); } }, { html: true, tone: 'warning', sticky: true, stacked: true });
+            return;
+        }
 
         if (stayed && catalog && response.message) {
             undoToast(response.message, entry);

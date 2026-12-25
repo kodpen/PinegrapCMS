@@ -245,6 +245,7 @@ function get_express_order_content($properties) {
             LEFT JOIN arrival_dates ON ship_tos.arrival_date_id = arrival_dates.id
             WHERE ship_tos.order_id = '" . e($order_id) . "'
             ORDER BY ship_tos.id");
+        $ship_tos = pg_order_ship_to_rows($order_id, $ship_tos, 100);
 
         // If there is at least one ship to, then remember that there are shippable items for later
         if ($ship_tos) {
@@ -584,6 +585,7 @@ function get_express_order_content($properties) {
     
         $grand_shipping = 0;
         $grand_shipping_drawn = 0;
+        $shipping_costs = pg_order_shipping_costs((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
         
         // get all ship tos
         $query = "SELECT DISTINCT ship_to_id FROM order_items WHERE order_id = ? ORDER BY ship_to_id";
@@ -1149,8 +1151,9 @@ function get_express_order_content($properties) {
                 $shipping_method_id = $row['shipping_method_id'];
                 $shipping_method_name = $row['shipping_method_name'];
                 $shipping_method_description = $row['shipping_method_description'];
-                $shipping_cost = $row['shipping_cost'] / 100;
-                $original_shipping_cost = $row['original_shipping_cost'] / 100;
+                // One who pays no tax is charged it without the tax it holds.
+                $shipping_cost = ($shipping_costs[(int) $ship_to_id]['cost'] ?? 0) / 100;
+                $original_shipping_cost = ($shipping_costs[(int) $ship_to_id]['original'] ?? 0) / 100;
                 $ship_to_offer_id = $row['offer_id'];
                 $ship_to_complete = $row['complete'];
                 
@@ -1431,7 +1434,7 @@ function get_express_order_content($properties) {
                         }
                         
                         // if number of payments is 0, then set to empty string
-                        if ($form->get_field_value('recurring_number_of_payments_' . $order_item_id) == 0) {
+                        if (trim((string) $form->get_field_value('recurring_number_of_payments_' . $order_item_id)) === '0') {
                             $form->assign_field_value('recurring_number_of_payments_' . $order_item_id, '');
                         }
                         
@@ -1459,7 +1462,7 @@ function get_express_order_content($properties) {
                                         </tr>
                                         <tr>
                                             <td>' . h(lang('Number of Payments')) . $output_recurring_number_of_payments_required_asterisk . ':</td>
-                                            <td>' . $form->output_field(array('type'=>'text', 'name'=>'recurring_number_of_payments_' . $order_item_id, 'size'=>'3', 'maxlength'=>'9', 'class'=>'software_input_text', 'required' => $number_of_payments_required)) . get_number_of_payments_message() . '</td>
+                                            <td>' . $form->output_field(array('type'=>'text', 'inputmode'=>'numeric', 'name'=>'recurring_number_of_payments_' . $order_item_id, 'size'=>'3', 'maxlength'=>'9', 'class'=>'software_input_text', 'required' => $number_of_payments_required)) . get_number_of_payments_message() . '</td>
                                         </tr>
                                         ' . $output_start_date_row . '
                                     </table>
@@ -2430,7 +2433,7 @@ function get_express_order_content($properties) {
                 $output_grand_shipping =
                     '<tr class="order_totals data">
                         <td class="mobile_left" colspan="4" style="text-align: right">' . h(lang('Shipping')) . ':</td>
-                        <td class="mobile_right" style="text-align: right"><span class="shipping">' . prepare_price_for_output($grand_shipping * 100, FALSE, $discounted_price = '', 'html') . '</span></td>
+                        <td class="mobile_right" style="text-align: right"><span class="shipping">' . pg_order_shipping_amount_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), prepare_price_for_output($grand_shipping * 100, FALSE, $discounted_price = '', 'html')) . '</span></td>
                         <td class="mobile_hide">&nbsp;</td>
                     </tr>';
             }
@@ -4374,79 +4377,8 @@ function get_express_order_content($properties) {
                         $recipient['country'] = mb_strtoupper($recipient['country']);
                     }
 
-                    if ($recipient['salutation'] and $recipient['last_name']) {
-                        $recipient['name'] = $recipient['salutation'];
-                    }
-
-                    if ($recipient['first_name']) {
-                        if ($recipient['name']) {
-                            $recipient['name'] .= ' ';
-                        }
-                        
-                        $recipient['name'] .= $recipient['first_name'];
-                    }
-
-                    if ($recipient['last_name']) {
-                        if ($recipient['name']) {
-                            $recipient['name'] .= ' ';
-                        }
-                        
-                        $recipient['name'] .= $recipient['last_name'];
-                    }
-
-                    $recipient['address'] = $recipient['company'];
-
-                    if ($recipient['address_1']) {
-                        if ($recipient['address']) {
-                            $recipient['address'] .= ', ';
-                        }
-                        
-                        $recipient['address'] .= $recipient['address_1'];
-                    }
-                    
-                    if ($recipient['address_2']) {
-                        if ($recipient['address']) {
-                            $recipient['address'] .= ', ';
-                        }
-                        
-                        $recipient['address'] .= $recipient['address_2'];
-                    }
-                    
-                    if ($recipient['city']) {
-                        if ($recipient['address']) {
-                            $recipient['address'] .= ', ';
-                        }
-                        
-                        $recipient['address'] .= $recipient['city'];
-                    }
-                    
-                    if ($recipient['state']) {
-                        if ($recipient['address']) {
-                            $recipient['address'] .= ', ';
-                        }
-                        
-                        $recipient['address'] .= $recipient['state'];
-                    }
-                    
-                    if ($recipient['zip_code']) {
-                        if ($recipient['address']) {
-                            $recipient['address'] .= ', ';
-                        }
-                        
-                        $recipient['address'] .= $recipient['zip_code'];
-                    }
-                    
-                    if ($recipient['country']) {
-                        if ($recipient['address']) {
-                            if (!$recipient['zip_code']) {
-                                $recipient['address'] .= ',';
-                            }
-
-                            $recipient['address'] .= ' ';
-                        }
-                        
-                        $recipient['address'] .= $recipient['country'];
-                    }
+                    $recipient['name'] = pg_person_name($recipient['first_name'], $recipient['last_name'], $recipient['country_code'], $recipient['last_name'] ? $recipient['salutation'] : '');
+                    $recipient['address'] = implode(', ', pg_address_lines(array('name' => '', 'country' => $recipient['country_code'], 'country_label' => $recipient['country']) + $recipient, 'line'));
 
                     $recipient['form'] = false;
 
@@ -4606,7 +4538,7 @@ function get_express_order_content($properties) {
                         $form->set('recurring_payment_period_' . $item['id'], 'options', get_payment_period_options());
                         
                         // if number of payments is 0, then set to empty string
-                        if ($form->get('recurring_number_of_payments_' . $item['id']) == 0) {
+                        if (trim((string) $form->get('recurring_number_of_payments_' . $item['id'])) === '0') {
                             $form->set('recurring_number_of_payments_' . $item['id'], '');
                         }
 
@@ -5262,7 +5194,8 @@ function get_express_order_content($properties) {
 
                 $total += $shipping;
 
-                $shipping_info = prepare_price_for_output($shipping * 100, false, $discounted_price = '', 'html');
+                $shipping_info = pg_order_shipping_amount_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0),
+                    prepare_price_for_output($shipping * 100, false, $discounted_price = '', 'html'));
             }
 
             // If gift cards are enabled then get applied gift cards

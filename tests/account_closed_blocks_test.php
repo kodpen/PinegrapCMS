@@ -318,7 +318,7 @@ function account_blocks_test_credit_as_development_printed(array $view)
 			. '<label for="pg_sw_reward_points_convert" class="form-label">'
 			. h(lang(array('string' => 'Reward points: {var:1}', 'vars' => array(pg_format_number($convert['points'], 0))))) . '</label>'
 			. '<div class="input-group" style="max-width: 24rem">'
-			. '<input type="number" id="pg_sw_reward_points_convert" name="points" class="form-control" min="' . (int) $convert['minimum'] . '" max="' . (int) $convert['points'] . '" step="1" value="' . (int) $convert['points'] . '" required>'
+			. '<input type="text" inputmode="numeric" autocomplete="off" id="pg_sw_reward_points_convert" name="points" class="form-control" value="' . (int) $convert['points'] . '" required>'
 			. '<button type="submit" class="btn btn-outline-primary">' . h(lang('Convert to store credit')) . '</button>'
 			. '</div>'
 			. '<div class="form-text">' . h(lang(array('string' => 'All your points are worth {var:1}.', 'vars' => array(html_entity_decode($convert['value_info'], ENT_QUOTES, 'UTF-8'))))) . '</div>'

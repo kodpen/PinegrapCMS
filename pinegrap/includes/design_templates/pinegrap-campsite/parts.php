@@ -813,7 +813,7 @@ $comfort_scale = function ($id, $class = 'py-5 bg-body-tertiary') use ($el, $hea
         }
         return $el('div', 'mb-3', $title, array(
             $heading('h4', $title, 'small text-uppercase fw-semibold text-body-secondary mb-2'),
-            $el('ul', 'list-unstyled small mb-0', lang('Items'), $lis),
+            $el('ul', 'list-unstyled small mb-0', lang('List'), $lis),
         ));
     };
     $stops = array();

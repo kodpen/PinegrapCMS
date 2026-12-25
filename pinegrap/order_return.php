@@ -163,7 +163,7 @@ switch ($action) {
         $created = pg_return_create(
             $order_id,
             isset($_POST['ship_to_id']) ? (int) $_POST['ship_to_id'] : 0,
-            isset($_POST['qty']) ? $_POST['qty'] : array(),
+            pg_return_posted_quantities(isset($_POST['qty']) ? $_POST['qty'] : array()),
             isset($_POST['reason']) ? $_POST['reason'] : '',
             isset($_POST['note']) ? $_POST['note'] : '',
             array('source' => 'customer', 'user_id' => $user_id, 'pieces' => $_POST['pieces'] ?? array()));

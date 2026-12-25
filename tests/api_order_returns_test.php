@@ -57,7 +57,7 @@ function api_order_returns_test_row($changes = array())
 		'refund_due_notified_at' => '0', 'refund_overdue_notified_at' => '0',
 		'refund_amount' => '25000', 'refund_method' => 'driver', 'refund_reference' => 'R-77', 'refund_unclear' => '0',
 		'items' => array(
-			array('order_item_id' => 9009, 'quantity' => 2, 'product_id' => 71, 'name' => 'Yeşil Ofis Sandalyesi'),
+			array('order_item_id' => 9009, 'quantity' => 2, 'fit_quantity' => 1, 'fit_location_id' => 4, 'product_id' => 71, 'name' => 'Yeşil Ofis Sandalyesi'),
 			array('order_item_id' => 9010, 'quantity' => 1, 'product_id' => 70, 'name' => 'Mocha Ofis Sandalyesi'),
 		),
 	), $changes);
@@ -158,7 +158,11 @@ function test_api_order_returns_present_a_refunded_return()
 	pg_assert_same('yurtici', $return['carrier']);
 	pg_assert_same('123456', $return['carrier_code']);
 	pg_assert_same('YK9876', $return['tracking_number']);
-	pg_assert_same(array(array('order_item_id' => 9009, 'quantity' => 2, 'pieces' => null), array('order_item_id' => 9010, 'quantity' => 1, 'pieces' => null)), $return['items'], 'ids and quantities, no piece said');
+	pg_assert_same(array(
+		array('order_item_id' => 9009, 'quantity' => 2, 'fit_quantity' => 1, 'fit_location_id' => 4, 'pieces' => null),
+		array('order_item_id' => 9010, 'quantity' => 1, 'fit_quantity' => null, 'fit_location_id' => null, 'pieces' => null),
+	), $return['items'], 'ids and quantities, and where nobody said what is fit for sale, null');
+	pg_assert_same(array(), $return['stock_moves'], 'a read moves nothing');
 	pg_assert_same('2026-10-23T05:00:00Z', $return['requested_at']);
 	pg_assert_same('2026-10-25T07:00:00Z', $return['refunded_at']);
 	pg_assert_same(null, $return['closed_at'], 'a status not reached');

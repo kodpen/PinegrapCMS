@@ -924,6 +924,10 @@ if (!defined('PG_INIT_LOADED')) {
 	</dl>
 	<?php endif ?>
 </div>
+<?php if (!empty($order_note)): ?>
+<h2><?=h(lang('Your note'))?></h2>
+<div class="order_note" dir="auto" style="overflow-wrap: anywhere"><?=pg_order_note_html($order_note)?></div>
+<?php endif ?>
 <?php if ($applied_gift_cards): ?>
 <h2>
 	<?=h($number_of_applied_gift_cards > 1 ? lang('Applied Gift Cards') : lang('Applied Gift Card'))?>

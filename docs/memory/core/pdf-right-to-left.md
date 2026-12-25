@@ -23,7 +23,7 @@ module: pdf_rtl
 - By its own first letter, else the document's `lang`/`dir`. The cell keeps its alignment: an Arabic name on an English invoice stays in its column.
 - Parts set apart by a hard space beside a space or a middle dot (as the templates do) keep their own direction and follow each other in the document's (`pg_pdf_rtl_parts()`). `<bdi>` and an inline `dir` are kept apart too.
 - A telephone number, a date with the year first, an amount with its sign and "3B" keep their order (`pg_pdf_rtl_figures()`), where a browser without direction marks turns them round.
-- The columns of a paper written wholly in Arabic still run from left to right.
+- The paper's own layout (columns, alignment, borders, logo, page number) is mirrored: `pdf-right-to-left-layout.md`.
 
 ## What does the font lack?
 - DejaVu Sans has no ہ ے ۔ ۀ (Urdu), not even plain: the nearest is drawn (ہ as ه, ے as ی, ۔ as a full stop; `pg_pdf_rtl_nearest()`), before it was a box. A font that holds them would end it; none is added (#19922).
@@ -34,4 +34,4 @@ module: pdf_rtl
 ## What is the known price?
 - Text copied out of such a PDF, or searched in it, is in the seen order and in joined forms.
 
-Related: docs/memory/core/dompdf-embedding.md, docs/memory/erp/erp-invoice-document-pdf.md
+Related: docs/memory/core/pdf-right-to-left-layout.md, docs/memory/core/dompdf-embedding.md, docs/memory/erp/erp-invoice-document-pdf.md

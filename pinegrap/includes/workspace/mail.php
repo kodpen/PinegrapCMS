@@ -1127,7 +1127,7 @@ function ws_mail_ingest($raw, $box, $options = array())
         } else {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
 
-            $user_id = ($auth === 'pass') ? (int) db_value("SELECT user_id FROM user WHERE user_email = '" . e($from_email) . "' ORDER BY user_id LIMIT 1") : 0;
+            $user_id = ($auth === 'pass') ? (int) db_value("SELECT user_id FROM user WHERE " . pg_email_address_sql('user_email', $from_email) . " ORDER BY user_id LIMIT 1") : 0;
             $contact_id = ($auth === 'pass') ? pg_contact_of_person($from_email, $from_name, $user_id) : 0;
         }
 

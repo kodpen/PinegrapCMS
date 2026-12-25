@@ -491,7 +491,7 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
         }
 
         if (ws_off_sale_switches($row['type'], 'update', $values)) {
-            $off_sale = ws_off_sale_facts_after($row['type'], 'update', $check['record'], $values);
+            $off_sale = ws_off_sale_facts_after($row['type'], 'update', $check['record'], $values, $done);
         }
 
         foreach ($row['fields'] as $item) {
@@ -590,7 +590,8 @@ function ws_quick_create_has_switch($type)
 /**
  * A kind's required list as the catalogue reads it (ws_change_create_check()):
  * at least one of its fields filled - a product or a group its name, a
- * contact one of first name, last name, company and e-mail. Nothing when
+ * contact one of its names, its company, its e-mail address and its phone
+ * numbers (ws_change_contact_required()). Nothing when
  * one is filled; else the whole list, in the catalogue's order. The /create
  * card and the save both ask it. Pure.
  *
@@ -635,7 +636,7 @@ function ws_quick_create_starred($required)
 function ws_quick_create_missing_error($type, $label)
 {
     return ($type === 'contact')
-        ? lang('A customer needs at least a name, a company or an e-mail address.')
+        ? pg_contact_identity_message()
         : lang(array('string' => '{var:1} is required', 'vars' => array($label)));
 }
 
@@ -670,7 +671,7 @@ function ws_quick_create_short_list($type)
     $lists = array(
         'product'       => array('name', 'short_description', 'price', 'enabled', WS_QUICK_EDIT_STOCK_FIELD, 'group_ids'),
         'product_group' => array('name', 'short_description', 'enabled', 'parent_id'),
-        'contact'       => array('first_name', 'last_name', 'company', 'email'),
+        'contact'       => array('first_name', 'last_name', 'company', 'email', 'phone'),
         'erp_account'    => array('title', 'kind', 'is_person', 'tax_number', 'email', 'phone'),
         'calendar_event' => array('name', 'start_time', 'end_time', 'all_day', 'calendar_ids', 'location'),
     );
@@ -1022,7 +1023,11 @@ function ws_quick_create_save($viewer, $type, $fields, $channel_id = 0, $decisio
             '" . e(json_encode($input['row']['fields'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "', '', 'applied',
             '" . (int) $viewer['id'] . "', '" . $now . "', '" . $now . "')");
 
-    $name = ws_change_record_name($type, $values);
+    // A contact may have only an address or a phone number, whose fields are
+    // not named as their columns are.
+    $name = ($type === 'contact')
+        ? ws_contact_ref_text(array('email_address' => $values['email'] ?? '', 'mobile_phone' => $values['phone'] ?? '') + $values)['label']
+        : ws_change_record_name($type, $values);
     $tag = '<#' . $types[$type]['tag'] . ':' . $id . '>';
 
     log_activity(lang(array('string' => '{var:1} ({var:2}) was added in the Workspace: {var:3}', 'vars' => array($types[$type]['label'], $name, implode(', ', $logged)))), ws_quick_edit_log_name($viewer));

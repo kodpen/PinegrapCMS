@@ -9,7 +9,9 @@
  * ?id= shows one subscription: its facts, its history and its renewal
  * orders, with the moves staff may make for a customer who asks (pause,
  * resume, cancel at the end of the paid period:
- * includes/fn/subscriptions_operator.php). Refunds stay on the renewal
+ * includes/fn/subscriptions_operator.php). A renewal held because the payment
+ * service gave no answer is settled there too
+ * (includes/fn/subscription_renewal_settle.php). Refunds stay on the renewal
  * order's own screen.
  *
  * @author      Erdal Güral (Kodpen)
@@ -37,6 +39,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $subscription_id = is_scalar($_POST['id'] ?? null) ? max(0, (int) $_POST['id']) : 0;
     $action = is_scalar($_POST['action'] ?? null) ? (string) $_POST['action'] : '';
+
+    if (in_array($action, pg_subscription_settle_actions(), true)) {
+        $number = $_POST['payment_number'] ?? '';
+        $settled = pg_subscriptions_ready() ? pg_subscription_settle_action($user, $subscription_id, $action, $number, time()) : array('result' => 'refused', 'text' => lang('The subscription was not found.'));
+
+        if (in_array($settled['result'], array('refused', 'number'), true)) {
+            $liveform->mark_error(($settled['result'] === 'number') ? 'payment_number' : '_error', h($settled['text']));
+            $liveform->assign_field_value('payment_number', is_scalar($number) ? mb_substr(trim((string) $number), 0, 90) : '');
+        } elseif ($settled['result'] === 'unanswered') {
+            $liveform->add_warning(h($settled['text']));
+        } else {
+            $liveform->add_notice(h($settled['text']));
+        }
+
+        go(PATH . SOFTWARE_DIRECTORY . '/view_subscriptions.php?id=' . $subscription_id);
+    }
+
     $result = pg_subscription_operator_action($user, $subscription_id, $action);
 
     // A row that is gone has no page to show the error on: the list shows
@@ -211,6 +230,9 @@ if ($subscription_id > 0) {
                             </tr>';
     }
 
+    // A refused payment number opens its dialog again, with what was typed.
+    $output_held = pg_subscription_settle_html($user, $row['id'], $liveform->check_field_error('payment_number') ? (string) $liveform->get_field_value('payment_number') : null);
+
     $title = lang('Subscription') . ' #' . (int) $row['id'];
     $breadcrumb[] = array('label' => lang('Subscriptions'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_subscriptions.php');
     $breadcrumb[] = array('label' => $title);
@@ -218,7 +240,7 @@ if ($subscription_id > 0) {
     $cancel_title = lang('Subscriptions');
 
     $output_content = '
-            ' . pg_screen_toolbar(array('primary' => $output_primary, 'secondary' => $output_secondary)) . '
+            ' . pg_screen_toolbar(array('primary' => $output_primary, 'secondary' => $output_secondary)) . $output_held . '
             <div class="card pg-card my-7">
                 <div class="card-body">
                     <dl class="row mb-0">' . $output_facts . '
@@ -299,7 +321,9 @@ if ($subscription_id > 0) {
                 'product' => pg_list_cell(pg_subscription_operator_product_html($row)),
                 'amount' => $amount,
                 'period' => pg_list_cell(h(pg_subscription_operator_period_label((string) $row['period']))),
-                'status' => pg_list_cell($output_status($status)),
+                // A running row without a next charge waits for a renewal's outcome.
+                'status' => pg_list_cell($output_status($status) . (pg_subscription_renewal_is_held($row, (string) $row['driver'])
+                    ? '<div class="small fg-secondary">' . h(lang('Renewal payment not settled')) . '</div>' : '')),
                 // The day of the next charge, as the screen shows it.
                 'next_charge' => pg_list_cell_export(pg_list_cell($output_date($next), 'align-middle', array('data-pg-sort-value' => $next)), 'date', $next ?: null),
                 'card' => pg_list_cell(h((string) $row['card_last4'])),
@@ -415,6 +439,7 @@ echo
     <div class="row">
         <div class="col-12">
             ' . $liveform->output_errors() . '
+            ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
             ' . $output_not_ready . '
             ' . $output_content . '

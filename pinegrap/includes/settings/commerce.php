@@ -811,7 +811,7 @@ if ($product_feeds_markets) {
                     <div class="pg-f-md">
                         <label for="product_feed_market_id" class="form-label">' . lang('Prices in') . '</label>
                         <select name="product_feed_market_id" id="product_feed_market_id" class="form-control" aria-describedby="product_feed_market_id_help">' . $product_feeds_market_options . '</select>
-                        <div class="form-text" id="product_feed_market_id_help">' . lang('In a market, every feed gives its currency and the price the cart there charges: the fixed price, else the converted and rounded one.') . '</div>
+                        <div class="form-text" id="product_feed_market_id_help">' . lang('In a market, every feed gives its currency and the price the cart there charges: the fixed price, else the converted and rounded one.') . ' ' . lang('The links of such a feed open the page in that market\'s country, so it shows the same price.') . '</div>
                     </div>';
 }
 $product_feeds_in_dialog = !empty($pg_settings_in_dialog);
