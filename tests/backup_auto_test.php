@@ -134,6 +134,11 @@ function test_backup_auto_changed_file_starts_its_entry_again()
 // Sizes and places past what 32 bits hold go into the zip64 fields.
 function test_backup_auto_large_archive_headers()
 {
+	// 32-bit PHP never gets here (pg_backup_append_fits()) and has no pack('P').
+	if (PHP_INT_SIZE < 8) {
+		return;
+	}
+
 	$entry = array('name' => 'files/a.mp4', 'start' => 5000000000, 'bytes' => 4500000000, 'crc' => 1, 'method' => 0, 'large' => true, 'time' => 0, 'date' => 0);
 	$line = pg_backup_append_central_header($entry, 4500000001);
 
@@ -142,6 +147,22 @@ function test_backup_auto_large_archive_headers()
 	pg_assert_same(strlen(pg_backup_append_local_header($entry, 0)), strlen(pg_backup_append_local_header($entry, 4500000001)), 'the header can be written over');
 	pg_assert_same(22, strlen(pg_backup_append_tail(10, 100, 1000)), 'a small archive has the short end');
 	pg_assert_same(98, strlen(pg_backup_append_tail(70000, 100, 1000)), 'many entries the long one');
+}
+
+// 32-bit PHP counts to 2 GB: past it the backup stops with a reason rather
+// than writing an archive nothing opens.
+function test_backup_auto_archive_past_32_bits()
+{
+	$file = tempnam(sys_get_temp_dir(), 'pgfits');
+	file_put_contents($file, 'twelve bytes');
+
+	pg_assert_true(pg_backup_append_fits(5000000000.0, array($file), array(12), 8), '64-bit PHP');
+	pg_assert_true(pg_backup_append_fits(1000, array($file), array(12), 4), 'a small one');
+	pg_assert_false(pg_backup_append_fits(1999999995, array($file), array(12), 4), 'an archive past the end');
+	pg_assert_false(pg_backup_append_fits(1000, array($file), array(-5), 4), 'a file past 2 GB');
+	pg_assert_false(pg_backup_append_fits(1000, array($file), array(4), 4), 'a file whose size wrapped round');
+
+	unlink($file);
 }
 
 function test_backup_auto_which_parts_are_gone_on_with()

@@ -47,7 +47,8 @@ const PG_BACKUP_READ_BYTES = 1048576;
 /**
  * The CRC-32 of two pieces of data joined, from the CRC-32 of each. PHP can
  * neither store a running checksum nor join two, and an entry packed over two
- * runs needs one of the whole. zlib's crc32_combine(). Pure.
+ * runs needs one of the whole. zlib's crc32_combine(). On 32-bit PHP a
+ * checksum with its top bit set is a negative int, as crc32() gives it. Pure.
  *
  * @param int $first  crc32 of the first piece
  * @param int $second crc32 of the second piece
@@ -65,7 +66,7 @@ function pg_backup_crc32_combine($first, $second, $length)
     $times = function (array $matrix, $vector) {
         $sum = 0;
 
-        for ($i = 0; $vector !== 0; $i++, $vector >>= 1) {
+        for ($i = 0; $vector !== 0; $i++, $vector = ($vector >> 1) & 0x7FFFFFFF) {
             if ($vector & 1) {
                 $sum ^= $matrix[$i];
             }
@@ -75,7 +76,8 @@ function pg_backup_crc32_combine($first, $second, $length)
     };
 
     // The operator for one zero bit, squared to 2, 4, then 8 (one byte).
-    $matrix = array(0xEDB88320);
+    // 0xEDB88320, which 32-bit PHP would read as a float.
+    $matrix = array((0x76DC4190 << 1));
 
     for ($i = 1; $i < 32; $i++) {
         $matrix[$i] = 1 << ($i - 1);
@@ -237,6 +239,43 @@ function pg_backup_append_source(array $paths)
 
 
 /**
+ * Whether PHP can count the archive once an entry is in it. An int of 32-bit
+ * PHP ends at 2 GB, where places and sizes would come out wrong and the
+ * archive unreadable; 64-bit PHP has no such end.
+ *
+ * @param int   $size  bytes of the archive so far
+ * @param array $paths the entry's files
+ * @param array $sizes their sizes
+ * @param int   $bytes PHP_INT_SIZE
+ * @return bool
+ */
+function pg_backup_append_fits($size, array $paths, array $sizes, $bytes = PHP_INT_SIZE)
+{
+    if ($bytes >= 8) {
+        return true;
+    }
+
+    foreach ($sizes as $i => $length) {
+
+        // A size past 2 GB is reported negative, one past 4 GB small again.
+        $in = ($length >= 0) ? @fopen($paths[$i], 'rb') : false;
+        $more = ($in === false) || (fseek($in, $length) !== 0) || ((string) fread($in, 1) !== '');
+
+        if ($in !== false) {
+            fclose($in);
+        }
+
+        if ($more) {
+            return false;
+        }
+    }
+
+    // Room for the headers and the table of contents.
+    return ($size + array_sum($sizes)) < 2000000000;
+}
+
+
+/**
  * Pack a part of one entry, and the header and its line in the table of
  * contents with it. The state says where the archive stands:
  * 'size' and 'central' (bytes written of each file), 'count' and 'entry', the
@@ -266,6 +305,10 @@ function pg_backup_append_entry($archive, $contents, array $state, $name, array 
         }
         $state['entry'] = null;
         return array($state, 0);
+    }
+
+    if (!pg_backup_append_fits($state['size'], $paths, $source['sizes'])) {
+        throw new Exception(lang('A backup of more than 2 GB needs 64-bit PHP on the server.'));
     }
 
     if (!empty($state['entry']) && ($state['entry']['stamp'] !== $source['stamp'])) {
@@ -358,7 +401,7 @@ function pg_backup_append_entry($archive, $contents, array $state, $name, array 
         $state['size'] += strlen($data);
     }
 
-    $entry['crc'] = pg_backup_crc32_combine($entry['crc'], (int) hexdec(hash_final($crc)), $read);
+    $entry['crc'] = pg_backup_crc32_combine($entry['crc'], current(unpack('N', hash_final($crc, true))), $read);
     $entry['bytes'] += $read;
 
     if (!$whole) {

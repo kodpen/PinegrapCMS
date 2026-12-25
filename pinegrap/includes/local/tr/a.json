@@ -135,6 +135,7 @@
     "A backup can only be uploaded here after an administrator has unlocked this screen.": "Buraya yedek yükleyebilmek için önce bir yöneticinin bu ekranın kilidini açması gerekir.",
     "A backup named {var:1} already exists. Replace it with a new backup?": "{var:1} adlı bir yedek zaten var. Yeni yedekle değiştirilsin mi?",
     "A backup named {var:1} is already on this server.": "{var:1} adlı bir yedek bu sunucuda zaten var.",
+    "A backup of more than 2 GB needs 64-bit PHP on the server.": "2 GB'tan büyük bir yedek için sunucuda 64 bit PHP gerekir.",
     "A backup of the database was written before the upgrade": "Yükseltmeden önce veritabanının yedeği yazıldı",
     "A backup on the server": "Sunucudaki bir yedek",
     "A bakery, a weekly market and a few good restaurants.": "Bir fırın, haftalık bir pazar ve birkaç iyi restoran.",

@@ -10,6 +10,9 @@ module: backup_auto
 - The archive is written by `pg_backup_append_*()`, not ZipArchive: ZipArchive copies the whole archive each time it is opened to add files, and an entry had to fit into one run. The writer only appends and can stop inside an entry (sql.sql too). ZipArchive opens the closed archive before it is moved into `data/backups`.
 - Without ZipArchive the backup is a folder, copied in the same units into `data/backups/.<name>.new`.
 
+## How large may the archive be?
+- Zip64 for an entry or an archive past 4 GB and past 65,535 entries; read back whole by PHP 7.1 and 8.3 and by the installer's reader. 32-bit PHP counts to 2 GB: past it the backup fails with that reason (`pg_backup_append_fits()`).
+
 ## How long does one run work?
 - `pg_backup_run_limit()`: `JOB_TIME_LIMIT`, or PHP's limit where it cannot be lifted, less a margin; else to the end. A run the server killed leaves the time it worked (`cut`), and later runs end before that.
 - Unfinished, the job asks to be due again in 60 s (`pg_cron_due_again()`), asked before the work starts so a killed run counts too. With a crontab line of its own it goes on at that line's next time.
