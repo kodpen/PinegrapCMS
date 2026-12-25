@@ -101,7 +101,15 @@ $order_amount = function ($amount) use ($order_money) {
     return pg_format_money($amount, $order_money['symbol'], $order_money['suffix'], $order_money['code']);
 };
 // Where the order's prices hold their tax it is said, not added.
-$order_tax_text = pg_order_tax_words($row['prices_include_tax'] ?? 0, $row['tax'], $order_amount($tax));
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+$order_tax_text = function ($cents) use ($row, $order_amount) {
+    return pg_order_tax_words($row['prices_include_tax'] ?? 0, $cents, $order_amount($cents / 100));
+};
+$output_tax_rows = '';
+
+foreach (($row['tax'] > 0) ? pg_tax_rows(pg_order_tax_lines($id, $row['tax'], ($status == 'incomplete') ? $row['discount'] : null), lang('Tax'), $order_tax_text($row['tax']), $order_tax_text) : array() as $tax_row) {
+    $output_tax_rows .= '<tr><td style="padding:.15em .5em">' . $tax_row['label_html'] . '</td><td style="padding:.15em .5em;text-align:right">' . $tax_row['amount'] . '</td></tr>';
+}
 
 // A cash payment rounded to a coin: what the ERP's receipts hold, or, with no
 // ERP to keep it, what the till says as the sale is printed (cash=1).
@@ -1638,7 +1646,7 @@ $output_print_payment =
 // A counter sale stores no payment method: its payment is what the order
 // screen reads, the receipts written against its invoice.
 if (((string) $order_type === 'local') && ($status != 'incomplete')) {
-    list($counter_receipts, $counter_rounding) = pg_order_view_counter_receipts($order_invoice_id, (ERP_ENABLED && ($status == 'cancelled')) ? $id : 0);
+    list($counter_receipts, $counter_rounding) = pg_order_view_counter_receipts($order_invoice_id, $id);
     $counter_payment = pg_order_view_counter_payment(array(
         'erp' => (bool) ERP_ENABLED,
         'rounding' => $counter_rounding,
@@ -1843,7 +1851,7 @@ td, th { text-align: right; }
     <table class="print-order-totals" style="margin-left:auto;margin-top:.5em;border-collapse:collapse">
         <tr><td style="padding:.15em .5em">' . lang('Subtotal') . '</td><td style="padding:.15em .5em;text-align:right">' . $order_amount($subtotal) . '</td></tr>
         ' . ($discount > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Discount') . '</td><td style="padding:.15em .5em;text-align:right">' . pg_rtl_isolate('-' . $order_amount($discount)) . '</td></tr>' : '') . '
-        ' . ($tax > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Tax') . '</td><td style="padding:.15em .5em;text-align:right">' . $order_tax_text . '</td></tr>' : '') . '
+        ' . $output_tax_rows . '
         ' . ($shipping > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Shipping') . '</td><td style="padding:.15em .5em;text-align:right">' . $order_amount($shipping) . '</td></tr>' : '') . '
         ' . ($gift_card_discount > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Gift Card') . '</td><td style="padding:.15em .5em;text-align:right">' . pg_rtl_isolate('-' . $order_amount($gift_card_discount)) . '</td></tr>' : '') . '
         ' . ($surcharge > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Surcharge') . '</td><td style="padding:.15em .5em;text-align:right">' . $order_amount($surcharge) . '</td></tr>' : '') . '

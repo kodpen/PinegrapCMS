@@ -850,11 +850,13 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         // A page's request (the Studio's, or one a talk started): its
         // proposals are cards under its answer (designer_ai_reach.php).
         if (((int) $request['page_id'] > 0) && ((int) $request['note_id'] === 0)) {
-            $designs[] = (int) $request['id'];
+            $designs[(int) $request['reply_message_id']] = (int) $request['id'];
         }
     }
 
-    $design_cards = ($designs && function_exists('ws_design_ai') && ws_design_ai()) ? pg_design_ai_talk_cards($designs) : array();
+    // And those that stand under a line itself: asked in the talk, on a task
+    // or in a note (assistant_page_proposals.php).
+    $design_cards = (function_exists('ws_design_ai') && ws_design_ai()) ? pg_design_ai_answer_cards($answers, $designs, $viewer) : array();
     // The tasks each answer proposed (ws_ai_drafts, claude.php).
     $tasks = function_exists('ws_claude_drafts_map') ? ws_claude_drafts_map($viewer, $answers) : array();
 
@@ -895,6 +897,8 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
     // A document card's "Save as a draft post": the reader's homes, read
     // only when an answer holds a document (ai_posts.php).
     $offer = null;
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
 
     foreach ($results as $made_id => $result) {
         if (!empty($result['documents']) && ($offer === null) && function_exists('ws_ai_posts_document_offer')) {
@@ -948,7 +952,7 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
 
         $cards = ws_talk_cards_refused(ws_talk_cards_asks($cards, $asks), $leaves[$id]['refused'] ?? array());
 
-        $cards = array_merge($cards, (array) ($design_cards[$requests[$id] ?? 0] ?? array()));
+        $cards = array_merge($cards, (array) ($design_cards[$id] ?? array()));
         // The posts it drafted, as decided cards with Open where the reader
         // may open them (ai_posts.php).
         $cards = array_merge($cards, function_exists('ws_ai_posts_cards') ? ws_ai_posts_cards($files[$id], $viewer) : array());
@@ -984,12 +988,16 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         $lines[$index]['designs'] = (array) ($drawn[$id] ?? array());
         $lines[$index]['drawing'] = isset($drawing[$requests[$id] ?? 0]);
         $lines[$index]['pages'] = (array) ($live[$id] ?? array());
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_feedback.php');
+
         // The message to Kodpen it drafted (ai_feedback.php).
         $lines[$index]['feedback'] = function_exists('ws_ai_feedback_card_of') ? ws_ai_feedback_card_of($requests[$id] ?? 0, $files[$id]) : null;
         // A permission its application lacked (assistant_permission_card.php).
         $lines[$index]['permission'] = function_exists('ws_ai_permission_card_of') ? ws_ai_permission_card_of($requests[$id] ?? 0, $files[$id], $viewer) : null;
         // The operations it carries to the open canvas (assistant_talk_canvas.php).
         $lines[$index]['canvas'] = function_exists('ws_talk_canvas_line_ops') ? ws_talk_canvas_line_ops($files[$id]) : array();
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_fill.php');
+
         // The values it wrote into the open form (ai_screen_fill.php).
         $lines[$index]['fill'] = function_exists('ws_ai_fill_line') ? ws_ai_fill_line($requests[$id] ?? 0, $files[$id]) : null;
         // The line its request answers: a canvas runs the operations only
@@ -1147,7 +1155,7 @@ function ws_talk_answer_cards($viewer, $message_id)
  */
 function ws_talk_answer_all_cards($viewer, $message_id)
 {
-    return array_merge(ws_talk_answer_cards($viewer, (int) $message_id), ws_talk_answer_design_cards((int) $message_id), ws_talk_answer_post_cards((int) $message_id), ws_talk_answer_task_cards($viewer, (int) $message_id));
+    return array_merge(ws_talk_answer_cards($viewer, (int) $message_id), ws_talk_answer_design_cards($viewer, (int) $message_id), ws_talk_answer_post_cards((int) $message_id), ws_talk_answer_task_cards($viewer, (int) $message_id));
 }
 
 /**
@@ -1226,13 +1234,13 @@ function ws_talk_answer_leave($viewer, $message_id)
 
 /**
  * The design proposals' cards of one answer (designer_ai_reach.php), as
- * ws_talk_extras() puts them after its changes; none for an answer whose
- * request is not a page's.
+ * ws_talk_extras() puts them after its changes.
  *
- * @param int $message_id the answer
+ * @param array $viewer
+ * @param int   $message_id the answer
  * @return array[]
  */
-function ws_talk_answer_design_cards($message_id)
+function ws_talk_answer_design_cards($viewer, $message_id)
 {
     if (((int) $message_id <= 0) || !function_exists('ws_design_ai') || !ws_design_ai()) {
         return array();
@@ -1240,11 +1248,9 @@ function ws_talk_answer_design_cards($message_id)
 
     $request = db_item("SELECT id, page_id, note_id FROM ws_ai_requests WHERE reply_message_id = '" . (int) $message_id . "' ORDER BY id DESC LIMIT 1");
 
-    if (!is_array($request) || ((int) $request['page_id'] <= 0) || ((int) $request['note_id'] !== 0)) {
-        return array();
-    }
+    $design = is_array($request) && ((int) $request['page_id'] > 0) && ((int) $request['note_id'] === 0);
 
-    return (array) (pg_design_ai_talk_cards(array((int) $request['id']))[(int) $request['id']] ?? array());
+    return (array) (pg_design_ai_answer_cards(array((int) $message_id), $design ? array((int) $message_id => (int) $request['id']) : array(), $viewer)[(int) $message_id] ?? array());
 }
 
 /**
@@ -1256,6 +1262,8 @@ function ws_talk_answer_design_cards($message_id)
  */
 function ws_talk_answer_post_cards($message_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
+
     if (((int) $message_id <= 0) || !function_exists('ws_ai_posts_cards')) {
         return array();
     }

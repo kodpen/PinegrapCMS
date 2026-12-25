@@ -37,7 +37,7 @@ function csv_set_on_import_forms_doors()
 	return array(
 		'import_contacts.php'                 => array('import_contacts.php', 'includes/fn/list_import_run_screen.php'),
 		'import_users.php'                    => array('import_users.php', 'includes/fn/list_import_run_screen.php'),
-		'import_products.php'                 => array('import_products.php', 'import_products.php'),
+		'import_products.php'                 => array('import_products.php', 'includes/fn/list_import_run_screen.php'),
 		'import_submitted_forms.php'          => array('import_submitted_forms.php', 'includes/fn/list_import_run_screen.php'),
 		'import_key_codes.php'                => array('import_key_codes.php', 'includes/fn/list_import_run_screen.php'),
 		'import_email_campaign_profiles.php'  => array('import_email_campaign_profiles.php', 'import_email_campaign_profiles.php'),

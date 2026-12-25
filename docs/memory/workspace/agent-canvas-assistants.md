@@ -21,5 +21,7 @@ description: Pinegrap AI and model assistants draw, read and edit Workspace canv
 ## What does the model read?
 - `ws_canvas_ai_present()` over `ws_canvas_read()`: message id, artboard, picture, version, layers and versions without empty fields, an svg layer's markup cut at 3000 characters (the tool answer is cut at 12000 as a whole), times as UTC dates.
 
+- A 3D drawing's layer: `drawing3d`, its things and free sides (`assistant-design-3d-drawings.md`).
+
 ## Tests?
 - `tests/workspace_canvas_ai_test.php`: the maker, the operations, the read, the names against `ws_ai_tool_names()` and flat arguments. The tool runs need a database and a model; not run live.

@@ -11,7 +11,8 @@
  *   "Lost on unfit goods" of the Returns screen (pg_return_goods_figures()).
  *   Units whose cost still stands in the cost of goods sold are taken off:
  *   the sale is in the report and no return invoice took its cost back, so
- *   they would be counted twice.
+ *   they would be counted twice. An order without an invoice holds no cost of
+ *   a unit given back before it was sent.
  * - Returns refunded without the goods (pg_return_goods_not_back()): every
  *   unit, in the month of the refund, less the same units whose cost still
  *   stands in the cost of goods sold.
@@ -104,12 +105,13 @@ function erp_profit_goods_lost($from, $to, $orders)
  * For the orders of returned goods, whose sale has its cost of goods in the
  * report: the invoice that stands for the order, or the order itself while
  * it has none and the report counts such orders. And what the return
- * invoices took back of each, a set by its parts.
+ * invoices took back of each, a set by its parts; of an order without an
+ * invoice, the returned units its cost of goods leaves out.
  *
  * @param int[] $order_ids
  * @param bool  $orders   erp_profit_goods_lost()'s
  * @return array ['sales' => order id => invoice id, or 'o' and the order's id,
- *                'taken' => invoice id => product id => units]
+ *                'taken' => invoice id, or 'o' and the order's id => product id => units]
  */
 function erp_profit_goods_lost_sales(array $order_ids, $orders)
 {
@@ -133,9 +135,14 @@ function erp_profit_goods_lost_sales(array $order_ids, $orders)
         }
 
         if ($orders) {
-            foreach ((array) db_values("SELECT orders.id FROM orders WHERE orders.id IN (" . $in . ") AND " . erp_profit_order_open_sql()) as $id) {
-                $found['sales'][(int) $id] = 'o' . (int) $id;
+            $open = (array) db_items("SELECT orders.id, " . (pg_schema_has('orders', 'refunded_amount') ? 'orders.refunded_amount' : '0') . " AS refunded_amount
+                FROM orders WHERE orders.id IN (" . $in . ") AND " . erp_profit_order_open_sql());
+
+            foreach ($open as $order) {
+                $found['sales'][(int) $order['id']] = 'o' . (int) $order['id'];
             }
+
+            $found['taken'] += erp_profit_goods_lost_unsent($open);
         }
 
         if (!$invoices) {
@@ -157,6 +164,66 @@ function erp_profit_goods_lost_sales(array $order_ids, $orders)
     }
 
     return $found;
+}
+
+/**
+ * The returned units of orders without an invoice that never left the shop:
+ * erp_profit_order_lines() takes them off the cost of goods, so no sale holds
+ * their cost. A unit the order screen refunded with no return is not one of
+ * them. A set by its parts.
+ *
+ * @param array $orders orders rows: id, refunded_amount
+ * @return array 'o' and the order's id => product id => units
+ */
+function erp_profit_goods_lost_unsent(array $orders)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_profit.php');
+
+    // One read answers both: what never left, and what did.
+    $sent = array();
+    $orders = erp_order_profit_with_unsent($orders, function (array $ids) use (&$sent) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+        $sent = pg_orders_units_to_send($ids, 1);
+
+        return $sent;
+    });
+    $unsent = array_filter(array_column($orders, 'unsent', 'id'));
+
+    if (!$unsent) {
+        return array();
+    }
+
+    $back = array();
+
+    foreach (pg_orders_units_refunded(array_map('intval', array_keys($unsent))) as $order_id => $lines) {
+        foreach ($lines as $line_id => $units) {
+            // The units that left are the first a return brings back.
+            $back[$line_id] = min((int) ($unsent[$order_id][$line_id] ?? 0),
+                max(0, $units['returned'] - (int) ($sent[$order_id][$line_id]['sent'] ?? 0)));
+        }
+    }
+
+    $back = array_filter($back);
+    $taken = array();
+
+    if (!$back) {
+        return $taken;
+    }
+
+    $sets = pg_schema_has('order_item_components');
+
+    foreach ((array) db_items("SELECT order_items.id, order_items.order_id, " . ($sets
+            ? "COALESCE(c.product_id, order_items.product_id) AS product_id, COALESCE(c.quantity, 1) AS each_set"
+            : "order_items.product_id, 1 AS each_set") . "
+        FROM order_items" . ($sets ? "
+        LEFT JOIN order_item_components c ON c.order_item_id = order_items.id" : '') . "
+        WHERE order_items.id IN (" . implode(',', array_keys($back)) . ")") as $row) {
+        $sale = 'o' . (int) $row['order_id'];
+        $product_id = (int) $row['product_id'];
+        $taken[$sale][$product_id] = ($taken[$sale][$product_id] ?? 0) + $back[(int) $row['id']] * max(1, (int) $row['each_set']);
+    }
+
+    return $taken;
 }
 
 /**

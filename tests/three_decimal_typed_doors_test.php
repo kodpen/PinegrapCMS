@@ -179,7 +179,7 @@ define("BASE_CURRENCY_CODE", ' . var_export($base, true) . ');
 define("ECOMMERCE", true);
 require ' . var_export(PG_FUNCTIONS_DIR . '/functions.php', true) . ';
 if (!class_exists("db")) { class db { public static $con; } }
-foreach (array("tasks", "changes", "change_measures", "templates", "flows", "flow_runs", "steps", "flow_conditions", "flow_values", "scheduled", "calc") as $name) { require_once PG_FUNCTIONS_DIR . "/includes/workspace/" . $name . ".php"; }
+require_once PG_FUNCTIONS_DIR . "/includes/workspace/bootstrap.php"; require_once PG_FUNCTIONS_DIR . "/includes/workspace/calc.php";
 $m = pg_number_separators()["decimal"];
 ' . $code . '
 echo "\n@@" . json_encode($out);');

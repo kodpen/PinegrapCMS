@@ -602,6 +602,7 @@ function ws_talk_video_make($asker, $row, $args)
  */
 function ws_talk_video_can($doc, $set, $folder)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw.php');
     $can = pg_image_draw_can();
     $shapes = !empty($can['shapes']) && (pg_image_draw_film($doc, $can, microtime(true) + 5)['error'] === '');
     $ffmpeg = $shapes ? pg_ffmpeg_can() : array();

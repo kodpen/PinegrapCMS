@@ -20,6 +20,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_split_parts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_text_weights.php');
 
 /**

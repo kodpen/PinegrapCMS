@@ -72,10 +72,26 @@ function test_stock_closed_transfer_over_the_line_moves_the_total()
 
 	pg_assert_same(array(10, 10, 14), array($out['total_before'], $out['total'], $in['total']), 'repaired goods are for sale again');
 
-	$html = pg_stock_transfer_total_html(array('from' => array('total_before' => 10), 'to' => array('total' => 14)));
-	pg_assert_contains('10', $html);
-	pg_assert_contains('14', $html);
-	pg_assert_same('', pg_stock_transfer_total_html(array('from' => array('total_before' => 10), 'to' => array('total' => 10))), 'two open ones say nothing more');
+	$moved = function ($after) {
+		return array('from' => array('total_before' => 10), 'to' => array('total' => $after));
+	};
+	$vars = function ($after) {
+		return array(pg_format_number(10, 0), pg_format_number($after, 0));
+	};
+
+	pg_assert_same(lang(array('string' => '{var:1} units of {var:2} were moved.', 'vars' => array(4, 'A&amp;B')))
+		. ' ' . h(lang(array('string' => 'They are for sale again: the product\'s stock went from {var:1} to {var:2}.', 'vars' => $vars(14)))),
+		pg_stock_transfer_notice_html(4, 'A&B', $moved(14)));
+	pg_assert_same(lang(array('string' => '{var:1} units of {var:2} were moved.', 'vars' => array(4, 'Mug'))),
+		pg_stock_transfer_notice_html(4, 'Mug', $moved(10)), 'two open ones say nothing more');
+
+	// One unit: "1 unit … was moved. It is …".
+	pg_assert_same(lang(array('string' => '{var:1} unit of {var:2} was moved.', 'vars' => array(1, 'Mug')))
+		. ' ' . h(lang(array('string' => 'It is for sale again: the product\'s stock went from {var:1} to {var:2}.', 'vars' => $vars(11)))),
+		pg_stock_transfer_notice_html(1, 'Mug', $moved(11)));
+	pg_assert_same(lang(array('string' => '{var:1} unit of {var:2} was moved.', 'vars' => array(1, 'Mug')))
+		. ' ' . h(lang(array('string' => 'It is no longer for sale: the product\'s stock went from {var:1} to {var:2}.', 'vars' => $vars(9)))),
+		pg_stock_transfer_notice_html(1, 'Mug', $moved(9)));
 
 	$transfer = stock_closed_test_function('includes/fn/stock_moves.php', 'pg_stock_transfer');
 	$served = strpos($transfer, 'pg_stock_waiting_serve($product_id,');
@@ -297,6 +313,8 @@ function test_stock_closed_source_pin_of_every_row_reader()
 		// A deleted product's rows; the import's before and after picture.
 		'product_builder.php'                    => true,
 		'import_products_f.php'                  => true,
+		// The rows an import locks before it writes them, none is counted.
+		'includes/fn/product_import_run.php'     => true,
 		// The table's own step, its baseline list.
 		'includes/migrations/2026.11.0.php'      => true,
 		'install/index.php'                      => true,
