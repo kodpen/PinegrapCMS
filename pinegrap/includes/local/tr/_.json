@@ -2800,6 +2800,7 @@
     "{var:1} receivable(s) passed the reminder threshold and {var:2} are still open a month past it, {var:3} in total.": "{var:1} alacak hatırlatma eşiğini geçti, {var:2} alacak eşiği bir ay geçmiş ve hâlâ açık; toplam {var:3}.",
     "{var:1} receivable(s) passed the reminder threshold, {var:2} in total.": "{var:1} alacak hatırlatma eşiğini geçti, toplam {var:2}.",
     "{var:1} recipients no contact holds would no longer be mailed": "hiçbir kişide kayıtlı olmayan {var:1} alıcıya artık e-posta gitmez",
+    "{var:1} recipients of other people's orders have this name and this phone number or address. They may be another person.": "Başkalarının siparişlerindeki {var:1} alıcı bu adı ve bu telefon numarasını ya da adresi taşıyor. Başka bir kişi olabilirler.",
     "{var:1} recipient{suffix:1}": "{var:1} alıcı",
     "{var:1} record": "{var:1} kayıt",
     "{var:1} record found": "{var:1} kaydı bulundu",
