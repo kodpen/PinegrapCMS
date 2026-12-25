@@ -388,7 +388,7 @@ function pg_tr_software_wording_index($wordings, $index = array())
             }
 
             $hash = md5($wording, true);
-            $index['plain'][ord($hash)] .= substr($hash, 0, 8);
+            $index['plain'][ord($hash[0])] .= substr($hash, 0, 8);
             continue;
         }
 
@@ -423,7 +423,7 @@ function pg_tr_software_wording($text, $index)
     $at = -1;
 
     // The hashes stand one after the other: a match counts where one starts.
-    while (($at = strpos($index['plain'][ord($hash)], substr($hash, 0, 8), $at + 1)) !== false) {
+    while (($at = strpos($index['plain'][ord($hash[0])], substr($hash, 0, 8), $at + 1)) !== false) {
         if (($at % 8) === 0) {
             return true;
         }
