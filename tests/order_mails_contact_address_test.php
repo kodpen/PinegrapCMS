@@ -42,7 +42,6 @@ function order_mails_contact_address_paid(array $order, $address, array $invoice
 			. ' function pg_order_mail_address($order_id) { return $GLOBALS["pg_contact_address_rows"]["address"]; }'
 			. ' function pg_order_mail_lang($order, $build) { return $build(); }'
 			. ' function pg_order_paid_mail_url($order) { return ""; }'
-			. ' function pg_order_paid_mail_member_line($order_id) { return ""; }'
 			. ' function pg_order_money($order, $amount) { return (string) $amount; }'
 			. ' function pg_order_mail_to_contact_log($order, $to, $subject) { if (pg_order_mail_to_contact($order, $to)) { $GLOBALS["pg_contact_address_rows"]["log"]++; } }'
 			. ' function email($mail) { $GLOBALS["pg_contact_address_rows"]["to"] = $mail["to"]; return true; }';

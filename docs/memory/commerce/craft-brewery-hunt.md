@@ -1,7 +1,7 @@
 ---
 name: craft-brewery-hunt
 description: Bug hunt of a craft brewery's month (2026-12-25, #20582): bottles, a deposit, a small batch, the club, gift cards, bars on account, kegs brought back; fixed, read clean, left
-module: cart_product_changes, widgets_order_told, order_paid_mail
+module: cart_product_changes, widgets_order_told
 ---
 
 ## Which story was walked?
@@ -11,7 +11,7 @@ module: cart_product_changes, widgets_order_told, order_paid_mail
 - The notice that a required product was added or is missing named item codes on the designed checkout; it names the products as the shopper sees them (`pg_required_product_notice()`).
 - A required product joined the cart for a second recipient, "myself", beside the line's own; it goes to that line's recipient (`pg_required_product_add()`).
 - The order page and its e-mail named only the first of several products that wait for the payment; each has its own line (`pg_order_view_told_waiting()`).
-- The e-mail that a payment arrived did not name the member number, and the receipt before it could not: a guest who paid by transfer never read it by e-mail (`order-paid-mail.md`).
+- The member number in the e-mail that a payment arrived came with #20581 (`order-paid-mail.md`).
 - Craft Brewery template: its gift cards were plain products, taxed and without a code; they are gift card products now.
 - Craft Brewery template: its texts said that signing in with the buyer's address opens the members' area; they name the account or the member number.
 
@@ -28,6 +28,6 @@ module: cart_product_changes, widgets_order_told, order_paid_mail
 
 ## What was left?
 - Create Order sells a product without the one it requires: issue #20598, a decision.
-- The same words about the members' pages in the Gym, Coworking and Sports Club templates, and the Music template's gift cards: issue #20599.
+- The same words about the members' pages in the Gym, Coworking and Sports Club templates, and the Music template's gift cards: issue #20599 (#20581 words the Gym's and Coworking's receipt e-mails; their Details tabs stay).
 - Not walked: the happy hour price, a table's open bill, the till without a network, the tour's two prices, a broken bottle, a bar with two addresses, a price that changes with the tax, what each beer earned, the sour batch.
 - Not in the product, wishes: a deposit for each piece, a mixed crate the buyer fills, a box every second month, litres by strength for the excise return, a batch number and best-before date.

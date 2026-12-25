@@ -15,7 +15,6 @@ module: order_paid_mail
 
 ## What does it say?
 - The order's language (`pg_order_mail_lang()`): "The payment of your order #1004 has been received", and the amount in the order's currency: `orders.total`, or the gift card part when that is what was recorded last.
-- The membership the payment opened, as the receipt words it (`pg_order_paid_mail_member_line()`): the receipt went out before the payment and could not name the member number (PR #20582).
 - "View your order" opens the site's order page, only for an order whose buyer has an account that still exists: it asks `pg_order_mail_button_drawn()`, the receipt mail's rule.
 
 ## Why does it wait inside an ERP receipt?
