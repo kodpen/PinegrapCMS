@@ -2529,6 +2529,7 @@ function _eo_default_designer_tree()
                                                                 $sem('p', 'fw-semibold mb-1', lang('Sample Product Name'), array('bindings' => array('text' => '__item_short_description'))),
                                                                 // Full description — real <p> with text binding.
                                                                 $sem('p', 'small text-muted mb-0', lang('A sample product description — short and clear.'), array('bindings' => array('text' => '__item_summary'))),
+                                                                $sem('p', 'pg-hide-if-empty small fw-semibold mb-0', lang('Pre-order'), array('bindings' => array('text' => '__item_preorder_label'))),
                                                             )),
                                                         )),
                                                     )),
@@ -3814,7 +3815,7 @@ function _eo_render_saved_address_select($target = 'billing', $rid = 0)
             'country'      => (string)$r['country'],
             'phone_number' => (string)$r['phone_number'],
         );
-        $who = trim((string)$r['first_name'] . ' ' . (string)$r['last_name']);
+        $who = pg_person_name($r['first_name'], $r['last_name'], $r['country']);
         $label = $line(array((string)$r['ship_to_name'] !== '' ? (string)$r['ship_to_name'] . ':' : '', $who, (string)$r['address_1'], (string)$r['city']));
         $add(str_replace(':,', ':', $label), $payload);
     }
@@ -3851,7 +3852,7 @@ function _eo_render_saved_address_select($target = 'billing', $rid = 0)
                 'phone_number'  => (string)$r['billing_phone_number'],
                 'email_address' => (string)$r['billing_email_address'],
             );
-            $add($line(array(trim($payload['first_name'] . ' ' . $payload['last_name']), $payload['address_1'], $payload['city'])), $payload);
+            $add($line(array(pg_person_name($payload['first_name'], $payload['last_name'], $payload['country']), $payload['address_1'], $payload['city'])), $payload);
         }
     }
 
@@ -5334,6 +5335,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     $_eo_label_exp_past     = json_encode((string)lang('The card expiry date has already passed.'));
 
     $_eo_ship_drawn   = (int)($totals['shipping_drawn'] ?? 0);
+    $_eo_ship_untaxed = json_encode((string)($totals['shipping_untaxed'] ?? ''), JSON_HEX_TAG);
     $_eo_ship_charged = (int)($totals['shipping'] ?? $_eo_ship_drawn);
     $_eo_total_shown  = (int)($totals['total'] ?? 0);
     $_eo_gift_drawn   = (int)($totals['gift_card_discount'] ?? 0);
@@ -5364,6 +5366,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     var DATE_FORMAT = {$date_format_json};
     var SHIP_DRAWN   = {$_eo_ship_drawn};
     var SHIP_CHARGED = {$_eo_ship_charged};
+    var SHIP_UNTAXED = {$_eo_ship_untaxed};
     var TOTAL_SHOWN  = {$_eo_total_shown};
     // What the applied gift cards pay of the drawn total, what they hold
     // (store credit apart) and the part of the total credit cannot pay.
@@ -5645,6 +5648,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         TOTAL_CARD = json.total_with_surcharge;
         SHIP_DRAWN   = json.shipping_drawn;
         SHIP_CHARGED = json.shipping;
+        SHIP_UNTAXED = json.shipping_untaxed || '';
         OTHER_LINES = json.discount + json.tax;
         GIFT_DRAWN  = json.gift_card_discount;
         GIFT_CREDIT = json.gift_card_credit;
@@ -5991,6 +5995,21 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     // the order's tax rates need it (pg_order_charges_reachable() on the
     // server). With none picked it is the stored one, or none where no
     // method serves the address.
+    // The line under the shipping that says it is without tax, as the server
+    // worded it; it goes while nothing is charged.
+    function drawUntaxedNote(show) {
+        document.querySelectorAll('.pg-eo-shipping-formatted').forEach(function (el) {
+            var note = el.querySelector('.pg-shipping-untaxed');
+            if (note) note.remove();
+            if (!show) return;
+            note = document.createElement('small');
+            note.className = 'pg-shipping-untaxed text-muted';
+            note.style.display = 'block';
+            note.textContent = SHIP_UNTAXED;
+            el.style.textAlign = 'end';
+            el.appendChild(note);
+        });
+    }
     function redrawShipping() {
         var total = 0, picked = form.querySelectorAll('input.pg-eo-method-radio:checked');
         picked.forEach(function (r) {
@@ -6001,6 +6020,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         if (RIDS.length) {
             drawFigure('shipping', shipCents > 0 ? visitorMoney(shipCents) : (picked.length ? {$_eo_label_free} : '—'));
         }
+        drawUntaxedNote(SHIP_UNTAXED !== '' && shipCents > 0);
         recomputeSidebarTotal(shipCents);
     }
     function recomputeSidebarTotal(shipCents) {

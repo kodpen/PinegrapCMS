@@ -1143,9 +1143,23 @@ function pg_event_tickets_order_mail($order_id, $order_number, $email_address, $
         return false;
     }
 
-    $url = pg_event_tickets_url($order_id);
+    // The buyer reads it: in the language held for the order or that of the
+    // page, else in the site's own, never in the panel's.
+    $mail = pg_site_lang(function () use ($order_id, $order_number, $name, $count) {
+        $url = pg_event_tickets_url($order_id);
 
-    if ($url === '') {
+        return ($url === '') ? null : array(
+            'subject' => lang(array('string' => 'Your tickets for order #{var:1}', 'vars' => array((string) $order_number))),
+            'body'    => pg_event_tickets_mail_body(array(
+                'name'         => $name,
+                'order_number' => $order_number,
+                'count'        => (int) $count,
+                'url'          => $url,
+            )),
+        );
+    }, true);
+
+    if ($mail === null) {
         return false;
     }
 
@@ -1153,14 +1167,9 @@ function pg_event_tickets_order_mail($order_id, $order_number, $email_address, $
         'to'                 => $email_address,
         'from_name'          => ORGANIZATION_NAME,
         'from_email_address' => EMAIL_ADDRESS,
-        'subject'            => lang(array('string' => 'Your tickets for order #{var:1}', 'vars' => array((string) $order_number))),
+        'subject'            => $mail['subject'],
         'format'             => 'html',
-        'body'               => pg_event_tickets_mail_body(array(
-            'name'         => $name,
-            'order_number' => $order_number,
-            'count'        => (int) $count,
-            'url'          => $url,
-        )),
+        'body'               => $mail['body'],
         'type'               => 'system',
         'queue'              => true,
     ));

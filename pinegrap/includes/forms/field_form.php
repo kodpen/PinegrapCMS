@@ -20,6 +20,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_upload_folder.php');
 
 /**
  * The form type of a page's form: custom, shipping or billing.
@@ -695,10 +696,8 @@ function pg_field_form_save_options($field_id, $type, $options_text, $form_type_
     $invalid_email_address = false;
     $invalid_trigger = false;
     $options = pg_cf_type_has_options($type) ? pg_field_form_option_lines($options_text, $were) : array();
-
-    if ($options) {
-        pg_cf_save_option_names($field_id, pg_cf_stored_choices($field_id), $options);
-    }
+    $stored = $options ? pg_cf_stored_choices($field_id) : array();
+    $same = $options ? pg_cf_save_option_names($field_id, $stored, $options) : array();
 
     db_q("DELETE FROM form_field_options WHERE form_field_id = ?", array((string) $field_id)) or output_error('Query failed.');
     db_q("DELETE FROM target_options WHERE trigger_form_field_id = ?", array((string) $field_id)) or output_error('Query failed.');
@@ -709,7 +708,7 @@ function pg_field_form_save_options($field_id, $type, $options_text, $form_type_
 
     $count = 1;
 
-    foreach ($options as $option) {
+    foreach ($options as $index => $option) {
         if ($option['invalid_email']) {
             $invalid_email_address = true;
         }
@@ -749,14 +748,13 @@ function pg_field_form_save_options($field_id, $type, $options_text, $form_type_
         $upload_folder_id = '';
 
         // A pick list or radio button choice may send uploads to its own
-        // folder, when the folder exists and the user may edit it.
-        if (
-            (($type == 'pick list') || ($type == 'radio button'))
-            && ($option['upload_folder_id'] != '')
-            && pg_field_form_folder_exists($option['upload_folder_id'])
-            && (check_edit_access($option['upload_folder_id']) == true)
-        ) {
-            $upload_folder_id = $option['upload_folder_id'];
+        // folder: the one it has already, or a new one that exists and that
+        // the user may edit.
+        if ((($type == 'pick list') || ($type == 'radio button')) && ($option['upload_folder_id'] != '')) {
+            $upload_folder_id = pg_form_upload_folder_checked(
+                $option['upload_folder_id'],
+                isset($same[$index]) ? $stored[$same[$index]]['upload_folder_id'] : 0,
+                $option['label']) ?: '';
         }
 
         $columns = array();
@@ -1101,14 +1099,21 @@ function pg_field_form_saved_notice($notice, $invalid_email_address, $invalid_tr
 }
 
 /**
- * What the save has to tell about renamed choices, as messages of the screen
- * the user lands on (pg_cf_option_notes()).
+ * What the save has to tell about renamed choices and refused upload
+ * folders, as messages of the screen the user lands on
+ * (pg_cf_option_notes(), pg_form_upload_folder_refused_text()).
  *
  * @param liveform $liveform
  * @return void
  */
 function pg_field_form_option_notices($liveform)
 {
+    $folders = pg_form_upload_folder_refused_text();
+
+    if ($folders !== '') {
+        $liveform->add_warning(h($folders));
+    }
+
     foreach (pg_cf_option_notes() as $note) {
         if ($note['warning']) {
             $liveform->add_warning(h($note['text']));

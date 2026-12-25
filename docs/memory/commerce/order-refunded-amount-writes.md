@@ -5,7 +5,7 @@ module: payments
 ---
 
 ## Who writes orders.refunded_amount?
-- The order screen's refund (view_order.php, `submit_payment_refund`), a return's refund (includes/fn/returns.php) and a store credit refund (includes/fn/store_credit_refunds.php). All three add: `refunded_amount = COALESCE(refunded_amount, 0) + <minor units>`. No writer sets an absolute total.
+- The order screen's and the Site API's refund (`pg_order_refund_send()`, includes/fn/order_refund.php), a return's refund (includes/fn/returns.php) and a store credit refund (includes/fn/store_credit_refunds.php). All three add: `refunded_amount = COALESCE(refunded_amount, 0) + <minor units>`. No writer sets an absolute total.
 
 ## Why does the order screen add instead of writing the total it read?
 - It reads the order before the payment service call, a network round-trip. A return or store credit refund recorded during that call added its own amount; writing back `read + refund` dropped it, so the refunded total was too low and a later refund could go past what was paid.

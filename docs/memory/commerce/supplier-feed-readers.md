@@ -24,7 +24,7 @@ module: supplier_feed
 
 ## How does each reader resume?
 - XML (XMLReader, `LIBXML_NONET`, no entity loading): the cursor is `index`, the records already read; the next tick skips them with `next()` without expanding.
-- CSV (`pg_csv_open()`, `pg_csv_read_separator()`): the cursor holds the byte offset, the separator and the headings. A value that is not valid UTF-8 is read as Windows-1254 (Turkish Excel).
+- CSV (`pg_csv_open()`, `pg_csv_read_separator()`): the cursor holds the byte offset, the separator and the headings. A file that is not UTF-8 comes out of `pg_csv_open()` in UTF-8, read in the code page of the site's own language (`core/text-file-code-pages.md`).
 - JSON: decoded whole each call, 64 MB at most (`PG_SUPPLIER_FEED_JSON_MAX_BYTES`, else `too_large`); the cursor is the next index.
 - A JSON number with exactly three decimals is written with a fourth zero (`12.375` as `12.3750`), so the amount reader never takes its point for a thousands mark (bug hunt #11784; before, 12.375 was read as 12,375.00).
 

@@ -507,7 +507,7 @@ JS
 function test_workspace_flows_canvas_strip_narrow_shape()
 {
 	$result = ws_flows_canvas_test_node(
-		array('drawStrip', 'stripNarrow', 'stripLift', 'stripMore', 'stripPressed', 'stripButton', 'stripDivider', 'threadsButton', 'threadsToggle', 'layoutChoice', 'layoutMark'),
+		array('drawStrip', 'stripNarrow', 'stripMore', 'stripPressed', 'stripButton', 'stripDivider', 'threadsButton', 'threadsToggle', 'layoutChoice', 'layoutMark'),
 		"var STRIP_NARROW = 480;\n" . <<<'JS'
 K.button = function (className, label, icon, title) {
     var node = new FakeNode('button', className, label);
@@ -612,6 +612,40 @@ JS
 	pg_assert_same(array(array('right', 'fl_layout_right', 'true'), array('down', 'fl_layout_down', 'false')), $result['layoutRight'], 'Left to right and Top to bottom, the flow\'s own one pressed');
 	pg_assert_same(array('false', 'true'), $result['layoutDown'], 'pressed again as the graph says');
 	pg_assert_same(array(array('menuitemcheckbox', 'true')), $result['layoutRow'], 'narrow: Top to bottom is a checked row of More');
+}
+
+// The map stands above a strip that reaches under it. The strip's own place
+// is watched, so a box's card or a column that moves it needs no call here.
+// In a browser: tests/js/flows_canvas.js, "map and strip".
+function test_workspace_flows_canvas_strip_place_is_watched()
+{
+	$result = ws_flows_canvas_test_node(array('stripWatch'), <<<'JS'
+var MAP = { w: 172 }, watched = null;
+ui.stage = el('div', 'wsf-stage');
+ui.strip = el('div', 'wsf-strip');
+stripWatch();
+window.IntersectionObserver = function (tell, options) { watched = { tell: tell, options: options }; this.observe = function (node) { watched.node = node; }; };
+stripWatch();
+// The answers after the browser's reports of [width, share clear of the map's column].
+function after(reports) {
+    watched.tell(reports.map(function (report) { return { boundingClientRect: { width: report[0] }, intersectionRatio: report[1] }; }));
+    return ui.strip.classList.contains('wsf-strip-lift');
+}
+console.log(JSON.stringify({
+    root: watched.options.root === ui.stage, node: watched.node === ui.strip, margin: watched.options.rootMargin, threshold: watched.options.threshold,
+    seen: [after([[400, 1]]), after([[400, 0.7]]), after([[400, 0.7], [400, 1]]), after([[400, 1], [400, 0.999]]), after([[0, 0]])]
+}));
+JS
+	);
+
+	if (!is_array($result)) {
+		return;
+	}
+
+	pg_assert_true($result['root'] && $result['node'], 'the strip is watched inside the canvas');
+	pg_assert_same('9999px 9999px 9999px -196px', $result['margin'], 'only the map\'s column counts: its 16 px inset, its 172 px and 8 px');
+	pg_assert_same(array(0, 1), $result['threshold'], 'told when the strip starts to reach in, is clear again, and is first laid out');
+	pg_assert_same(array(false, true, false, true, false), $result['seen'], 'clear, reaching in, the last report counts, by a hair, not laid out');
 }
 
 // The strip is never wider than the canvas less 8 px a side; what still does
@@ -3032,10 +3066,10 @@ function test_workspace_flows_canvas_group_colours()
 	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	foreach (ws_flows_canvas_test_groups() as $group => $entry) {
-		pg_assert_true((bool) preg_match('/\n\.wsf-group-' . $group . ' \{ --wsf-kind: (#[0-9a-f]{6}); \}/', $css, $light), $group . ' has a light colour');
-		pg_assert_same(1, preg_match_all('/\n\.wsf-group-' . $group . ' \{/', $css), $group . "'s light colour is set once");
-		pg_assert_true(ws_flows_canvas_test_contrast($light[1], '#ffffff') >= 4.5, $group . ' light ' . $light[1] . ' keeps 4.5:1 on white');
-		pg_assert_contains("\n" . '[data-bs-theme="dark"] .wsf-group-' . $group . ' { --wsf-kind: ' . $entry[0] . '; }', $css, $group . "'s dark colour is the spec's, in any dark subtree");
+		pg_assert_true((bool) preg_match('/\n\.wsf-group-' . $group . ' \{ --wsf-kind: light-dark\((#[0-9a-f]{6}), (#[0-9a-f]{6})\); \}/', $css, $tones), $group . ' has a colour for each theme');
+		pg_assert_same(1, preg_match_all('/\.wsf-group-' . $group . ' \{ --wsf-kind/', $css), $group . "'s colour is set once");
+		pg_assert_true(ws_flows_canvas_test_contrast($tones[1], '#ffffff') >= 4.5, $group . ' light ' . $tones[1] . ' keeps 4.5:1 on white');
+		pg_assert_same($entry[0], $tones[2], $group . "'s dark colour is the spec's");
 	}
 
 	pg_assert_false((bool) preg_match('/\.wsf-node-(manual|task|end|constants|value) \{ --wsf-kind/', $css), 'no colour per kind');
@@ -4548,7 +4582,6 @@ function test_workspace_flows_canvas_layer_new_flow()
 	pg_assert_contains('(home > 0) && !FL.member ? { channel_id: home } : {}', ws_flows_canvas_test_script_function($flow, 'newHome'), 'no home for a member\'s own flow');
 	pg_assert_contains('newHome()', ws_flows_canvas_test_script_function($flow, 'createFlow'), 'the empty canvas');
 	pg_assert_contains('newHome()', ws_flows_canvas_test_script_function($flow, 'useTemplate'), 'a template');
-	pg_assert_contains("K.api('ws_flow_ai_sketch', Object.assign({ sentence: sentence }, newHome()))", ws_flows_canvas_test_script_function($flow, 'sketchCard'), 'Pinegrap AI');
 	pg_assert_contains('dropUntouched();', ws_flows_canvas_test_script_function($flow, 'unmount'), 'a blank one left as made is not kept');
 }
 

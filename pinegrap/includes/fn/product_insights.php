@@ -880,13 +880,19 @@ function pg_product_insights_read($product_id, $period, $margin, $now)
 
 /**
  * The stock pill of Edit Product's head, or null when the product does not
- * track its inventory. Pure.
+ * track its inventory. A running pre-order comes first, tracked or not: it is
+ * sold on the back order path, but ships from its day.
  *
- * @param array $product products row: inventory, inventory_quantity, backorder
+ * @param array $product products row: inventory, inventory_quantity,
+ *                       backorder and the columns of pg_preorder_select_sql()
  * @return array|null array(text, tone)
  */
 function pg_product_insights_stock_pill($product)
 {
+    if (pg_preorder_active_date($product, pg_preorder_today()) !== '') {
+        return array(lang('Pre-order'), 'blue');
+    }
+
     if (empty($product['inventory'])) {
         return null;
     }
@@ -1021,7 +1027,7 @@ function pg_product_insights_figure_cells($data, $symbol, $now)
 
     if (array_key_exists('margin', $figures) && ($figures['margin'] !== null)) {
         $states = array('estimate' => lang('Estimate: some costs are estimated'), 'incomplete' => lang('Some costs are missing'));
-        $cells .= pg_figure_grid_cell(lang('Margin'), h(lang(array('string' => '{var:1}%', 'vars' => array(pg_format_number($figures['margin'], 1))))),
+        $cells .= pg_figure_grid_cell(lang('Profit margin'), h(lang(array('string' => '{var:1}%', 'vars' => array(pg_format_number($figures['margin'], 1))))),
             $states[(string) ($figures['margin_state'] ?? '')] ?? '');
     }
 

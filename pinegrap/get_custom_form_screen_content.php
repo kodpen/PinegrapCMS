@@ -63,9 +63,9 @@ function get_custom_form_screen_content($properties) {
     // as well when the next page was never chosen or no longer exists.
     } else if (
         (($_GET[$current_page_id . '_confirmation'] ?? '') == 'true')
-        && pg_cf_confirmation_shows_message($confirmation_type, $confirmation_page_id)
+        && (pg_cf_confirmation_shows_message($confirmation_type, $confirmation_page_id) || pg_form_account_page_shut((int) $confirmation_page_id))
     ) {
-        $output = '<div class="confirmation_message">' . pg_cf_confirmation_message_or_default($confirmation_message) . '</div>';
+        $output = '<div class="confirmation_message">' . pg_cf_confirmation_message_or_default($confirmation_message) . pg_form_account_message_html() . '</div>';
 
     // Otherwise the confirmation message should not be shown, so determine what should be shown.
     } else {
@@ -294,15 +294,14 @@ function get_custom_form_screen_content($properties) {
                             ' . $form->output_field(array('type' => 'hidden', 'name' => 'folder_id', 'value' => $folder_id_for_default_value)) . '
                             ' . $output_connect_to_contact_field . '
                             ' . $output_hidden_add_watcher_fields . '
-                            ' . $form->output_errors() . '
-                            ' . $form->output_notices() . '
+                            ' . $form->get_messages() . '
                             <table style="margin-bottom: 15px">
                                 ' . $form_info['content'] . '
                                 ' . $output_captcha_fields . '
                                 ' . $output_watcher_check_box . '
                                 <tr class="submit_button_row">
                                     <td colspan="2" style="padding-top: 1em">
-                                        ' . $output_save_button . '
+                                        ' . pg_cf_save_button_unchecked($output_save_button) . '
                                         <button type="submit" name="submit_button" value="' . $output_submit_button_value . '" class="software_input_submit_primary submit_button">' . $output_submit_button_label . '</button>&nbsp;&nbsp;
                                     </td>
                                 </tr>
@@ -680,7 +679,7 @@ function get_custom_form_screen_content($properties) {
                         get_token_field() . '
 
                         <input type="hidden" name="page_id" value="' . h($current_page_id) . '">
-                        <input type="hidden" name="send_to" value="' . h(REQUEST_URL) . '">' .
+                        <input type="hidden" name="send_to" value="' . h(pg_market_link_strip(REQUEST_URL)) . '">' .
                         pg_cf_issued_field();
 
                     if (!$connect_to_contact) {
@@ -799,7 +798,7 @@ function get_custom_form_screen_content($properties) {
                         'save' => $save,
                         'submit_button_label' => $submit_button_label));
 
-                    $output = $form->prepare($output);
+                    $output = pg_cf_save_button_unchecked($form->prepare($output));
 
                 }
             

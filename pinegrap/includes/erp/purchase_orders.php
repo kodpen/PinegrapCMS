@@ -312,7 +312,7 @@ function erp_purchase_order_save($data, $order_id, $user_id, $shown_hash = '')
     $base = erp_base_currency();
     $grand_total_base = ($header['currency'] === $base)
         ? $totals['grand_total']
-        : (($header['exchange_rate'] > 0) ? erp_to_base($totals['grand_total'], $header['exchange_rate']) : 0);
+        : (($header['exchange_rate'] > 0) ? erp_home_value($totals['grand_total'], $header['exchange_rate']) : 0);
 
     // The keys the lines came with (the form's hidden source_line) are kept;
     // a new line is given one.

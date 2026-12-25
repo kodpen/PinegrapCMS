@@ -129,12 +129,12 @@ if (!empty($_SERVER['HTTP_HOST'])) {
 
     // If secure mode is enabled, then setup the session cookie
     if (URL_SCHEME === 'https://') {
-        ini_set('session.cookie_secure', '1');
+        pg_ini_set('session.cookie_secure', '1');
     }
 
     // If PHP version is greater or equal to 5.2.0 then set HttpOnly flag
     if (version_compare(PHP_VERSION, '5.2.0', '>=')) {
-        ini_set('session.cookie_httponly', '1');
+        pg_ini_set('session.cookie_httponly', '1');
     }
 
     // Start session after secure mode checks

@@ -83,7 +83,7 @@ function waf_user_id_is_staff($user_id) { return (int) $user_id === 1; }
 
 $wanted = array(
 	'includes/authentication.php' => array('pg_auth_token_row_is_web', 'pg_auth_token_verify', 'pg_auth_token_revoke', 'pg_session_token_binding_broken'),
-	'includes/fn/auth.php' => array('pg_auth_token_count', 'pg_device_limit_pick_evictions', 'pg_device_limit_evictable', 'pg_auth_tokens_have_pin',
+	'includes/fn/auth.php' => array('pg_account_current_selector', 'pg_auth_token_count', 'pg_device_limit_pick_evictions', 'pg_device_limit_evictable', 'pg_auth_tokens_have_pin',
 		'pg_auth_tokens_have_kind', 'pg_auth_token_web_sql', 'pg_auth_token_unpinned_sql', 'pg_auth_token_pinned', 'pg_auth_token_revoke_user', 'pg_auth_token_revoke_selectors'),
 	'includes/fn/mfa.php' => array('pg_mfa_revoke_other_sessions'),
 	'includes/fn/passkeys.php' => array('pg_passkeys_forget', 'pg_passkey_sessions_end'),

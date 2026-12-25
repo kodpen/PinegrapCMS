@@ -407,12 +407,14 @@ function pg_shipping_report_no_date_bounds(array $order_items)
  * product by column (pg_shipping_report_column()) and in all. Each line
  * counts once, so the columns always add up to the total. Pure.
  *
- * @param array  $order_items rows with quantity, shipped_quantity, ship_date
- *                            and what pg_shipping_report_line_product() reads
+ * @param array  $order_items rows with quantity, shipped_quantity,
+ *                            units_to_send (the ordered units less those sent
+ *                            when not given), ship_date and what
+ *                            pg_shipping_report_line_product() reads
  * @param array  $dates       the period's dates (YYYY-MM-DD), in order
  * @param string $status      'unshipped' (units still to send), 'shipped'
- *                            (units sent) or 'any' (the larger of ordered
- *                            and sent)
+ *                            (units sent) or 'any' (both; units refunded
+ *                            before they were sent are neither)
  * @return array array(products by key, totals); no line gives two empty arrays
  */
 function pg_shipping_report_count(array $order_items, array $dates, $status)
@@ -438,15 +440,15 @@ function pg_shipping_report_count(array $order_items, array $dates, $status)
             ) + array_fill_keys($columns, 0);
         }
 
-        $ordered = $order_item['quantity'];
         $shipped = $order_item['shipped_quantity'];
+        $to_send = $order_item['units_to_send'] ?? max(0, $order_item['quantity'] - $shipped);
 
         if ($status === 'unshipped') {
-            $quantity = $ordered - $shipped;
+            $quantity = $to_send;
         } else if ($status === 'shipped') {
             $quantity = $shipped;
         } else {
-            $quantity = max($ordered, $shipped);
+            $quantity = $shipped + $to_send;
         }
 
         foreach (array(pg_shipping_report_column($order_item['ship_date'] ?? '', reset($dates), end($dates)), 'total') as $column) {

@@ -46,7 +46,7 @@ function ap_late_test_setup()
 				return $out;
 			}
 			function pg_ap_record_fields($row, $record_page) {
-				return array("id" => $row["id"], "url" => "https://blog.example/" . $row["id"], "title" => "T", "description" => "", "images" => array(),
+				return array("id" => $row["id"], "url" => "https://blog.example/" . $row["id"], "title" => $row["title"] ?? "T", "description" => $row["description"] ?? "", "images" => array(),
 					"published" => $row["own"] ?: $row["sent"], "dated" => (bool) $row["own"], "updated" => $row["changed"]);
 			}
 			function pg_ap_record_imported($id) { return !empty(Site::$records[$id]["imported"]); }

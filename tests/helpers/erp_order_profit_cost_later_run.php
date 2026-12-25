@@ -55,9 +55,10 @@ $tables = array(
     'ship_tos' => 'order_id INTEGER, shipping_method_id INTEGER, shipping_cost INTEGER',
     'erp_accounts' => 'id INTEGER PRIMARY KEY, title',
     'erp_invoices' => 'id INTEGER PRIMARY KEY, direction DEFAULT \'sales\', doc_type DEFAULT \'invoice\', status DEFAULT \'issued\', parent_invoice_id INTEGER DEFAULT 0,'
-        . ' issue_date, currency, exchange_rate REAL DEFAULT 1, account_id INTEGER DEFAULT 0, account_title DEFAULT \'\'',
+        . ' issue_date, currency, exchange_rate REAL DEFAULT 1, grand_total INTEGER DEFAULT 0, grand_total_base INTEGER DEFAULT 0, withholding_total INTEGER DEFAULT 0, account_id INTEGER DEFAULT 0, account_title DEFAULT \'\'',
     'erp_invoice_items' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_no INTEGER DEFAULT 1, product_id INTEGER DEFAULT 0, description DEFAULT \'\', quantity REAL DEFAULT 1,'
-        . ' line_total INTEGER DEFAULT 0, discount_amount INTEGER DEFAULT 0, parent_line_id INTEGER DEFAULT 0',
+        . ' line_total INTEGER DEFAULT 0, discount_amount INTEGER DEFAULT 0, parent_line_id INTEGER DEFAULT 0,'
+        . ' tax_rate REAL DEFAULT 0, tax_total INTEGER DEFAULT 0, withholding_code DEFAULT \'\', withholding_rate REAL DEFAULT 0',
     'erp_stock_moves' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_id INTEGER, product_id INTEGER, kind, quantity REAL DEFAULT 1, cost_total INTEGER',
     'erp_product_costs' => 'product_id INTEGER PRIMARY KEY, avg_cost INTEGER, last_cost INTEGER DEFAULT 0, updated_at INTEGER DEFAULT 0',
     'erp_account_transactions' => 'id INTEGER PRIMARY KEY, kind, direction, doc_date, amount_base INTEGER, doc_type, doc_id INTEGER',

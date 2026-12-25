@@ -651,7 +651,7 @@ function test_subscription_renewal_line_takes_the_tax_rate_of_today()
 	// The price moved again on the day a told amount is charged.
 	pg_assert_same(array(15000, 3000, 18000, 20.0), $line(18000, subscriptions_renewal_test_today(16990, 20)), 'an amount of no known line: split at the rate of today');
 
-	// Kept in a market's currency: nothing of today is read.
+	// The product is gone: nothing of today is known.
 	pg_assert_same(array(16990, 3058, 20048, 18.0), $line(20048, null), 'as before');
 }
 
@@ -708,8 +708,8 @@ function test_subscription_price_in_another_currency_is_no_price_change()
 	pg_assert_true(pg_subscription_price_comparable($row, ''), 'no base known');
 
 	$pending = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal.php');
-	$pending = substr($pending, strpos($pending, 'function pg_subscription_rows_price_pending('), 460);
-	pg_assert_contains('pg_subscription_price_comparable($row)', $pending, 'the lists do not promise it either');
+	$pending = substr($pending, strpos($pending, 'function pg_subscription_rows_price_pending('), 900);
+	pg_assert_contains('pg_subscription_own_notices($row, ', $pending, 'the lists do not promise it either');
 }
 
 // The notice run: one event and one mail, under the lock; a second run
@@ -1285,7 +1285,7 @@ function test_subscription_renewal_tells_the_driver_of_a_changed_card()
 		pg_assert_same(array('u|other', ''), $charge['cards_elsewhere'], 'an unreadable card is handed in too');
 	}
 
-	pg_assert_contains("'card_update_opened'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/subscription_card.php'), 'the page of the mail link writes the event as My Account does');
+	pg_assert_contains('pg_subscription_card_open(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/subscription_card.php'), 'the page of the mail link opens the card page as My Account does, its event with it');
 }
 
 // Which of the others go to the new card with this one.

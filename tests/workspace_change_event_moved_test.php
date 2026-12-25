@@ -46,7 +46,7 @@ function workspace_change_event_moved_test_write($values, $fails = '', $dates = 
 		$code .= workspace_change_event_moved_test_body($name) . "\n";
 	}
 
-	$code = str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');", '', $code);
+	$code = preg_replace('/^\s*require_once\(PG_FUNCTIONS_DIR[^\n]*\n/m', '', $code);
 
 	$result = pg_test_php_run('$fails = ' . var_export($fails, true) . '; $dates = ' . var_export($dates, true) . ";\n" . <<<'PHP'
 $asked = array();
@@ -61,6 +61,11 @@ function pg_calendar_event_messages_waiting($id) { return array(); }
 function pg_calendar_event_messages_follow($id, $waiting) { $GLOBALS['asked'][] = array('FOLLOW', array()); }
 function pg_tr_owner_auto_saved($type, $id, $user) {}
 function ws_change_log($line) {}
+function db_value($sql) { return '0'; }
+function ws_change_event_published_refusal($viewer, $record) { return ''; }
+function ws_change_event_saver($viewer) { return array(); }
+function pg_calendar_event_back_forget($id) {}
+function pg_calendar_event_waits_saved($id, array $user) {}
 function pg_calendar_event_exceptions_moved($stored, $posted) { return substr($stored['start_time'], 0, 10) !== substr($posted['start_time'], 0, 10); }
 PHP
 	. "\n" . $code . '$done = ws_change_write_calendar_event(array("id" => 1), "update", ' . var_export(workspace_change_event_moved_test_record(), true) . ', ' . var_export($values, true) . ');

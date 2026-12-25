@@ -13,6 +13,9 @@ description: Designer custom_form: how a node inside reaches the form settings (
 - **Existing forms are never changed:** nothing is seeded when the page already has a form record (`formSettings.exists`), when an address is already there, when the widget shows another page's form, or when the page was seeded once in this editor session (`_cfNotifySeeded`, so an address the operator cleared stays cleared).
 - Forms drawn before this change (empty address, auto-reply off) stay silent until someone fills them in; the warning below says so.
 
+## How many notification addresses fit?
+- 100 characters together, the column's length. A longer list is not saved and the stored one stays (`pg_cf_notify_email_columns()`); the panel says so under the box (`#sd-cf-notify-long`) and the save warns. Before #20220 the box took 255 and the column cut the list inside an address: the third colleague got nothing.
+
 ## When does the editor warn that a form notifies nobody?
 - Silent = empty `notify_email` AND `confirm_email` off (`_cfSettingsSilent()`).
 - In the panel: under "Notification email" (`#sd-cf-silent-warn`, toggled while the address is typed; the auto-reply switch redraws the panel) and on top of the panel of a node inside the form (`_cfSilentNote()`).

@@ -641,14 +641,37 @@ function pg_booking_pay_state_request()
 
     // The session's hold is a booking (or a request) now.
     unset($_SESSION['software']['booking_hold'], $_SESSION['software']['booking_hold_slot']);
-    $row = db_item("SELECT id, status, order_id, paid_at FROM bookings WHERE id = '$paid' LIMIT 1");
+    $row = db_item("SELECT id, status, order_id, paid_at, start_at, hold_until FROM bookings WHERE id = '$paid' LIMIT 1");
 
     // booking_paid was taken out of the session above, so the link to change
     // the booking is given once. A deposit awaiting its refund confirms
     // nothing and gets none.
     return array('ok' => true, 'state' => 'done', 'status' => is_array($row) ? (string) $row['status'] : '',
         'message' => pg_booking_pay_done_text($row, pg_booking_texts()),
+        'when' => pg_booking_pay_done_time($row, pg_booking_widget_policy()['zone'], time()),
         'manage' => (is_array($row) && (pg_booking_deposit_view($row)['state'] !== 'refund')) ? pg_booking_widget_manage($paid, time()) : null);
+}
+
+/**
+ * The day and the hour beside the closing words, as a hold's answer gives
+ * them: null for a booking that does not hold its time (cancelled, a hold
+ * that ran out, or a deposit that came after the time was taken).
+ *
+ * @param array|null $row  bookings row: status, order_id, paid_at, start_at,
+ *                         hold_until
+ * @param string     $zone the site's time zone
+ * @param int        $now
+ * @return array|null day (YYYY-MM-DD) and label (the hour)
+ */
+function pg_booking_pay_done_time($row, $zone, $now)
+{
+    if (!is_array($row) || ((string) $row['status'] === 'cancelled') || pg_booking_deposit_lapsed($row, $now) || (pg_booking_deposit_view($row)['state'] === 'refund')) {
+        return null;
+    }
+
+    $start = (new DateTime('@' . (int) $row['start_at']))->setTimezone(new DateTimeZone($zone));
+
+    return array('day' => $start->format('Y-m-d'), 'label' => pg_booking_time_label((int) $row['start_at'], $zone));
 }
 
 /**

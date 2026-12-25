@@ -1857,7 +1857,7 @@ function ws_order_ref_customer($row)
         return $company;
     }
 
-    return trim(trim((string) ($row['billing_first_name'] ?? '')) . ' ' . trim((string) ($row['billing_last_name'] ?? '')));
+    return pg_person_name($row['billing_first_name'] ?? '', $row['billing_last_name'] ?? '', $row['billing_country'] ?? '');
 }
 
 /**

@@ -743,6 +743,12 @@ function ws_flow_quick_graph($catalogue, $choices)
 
     if ($start['kind'] === 'event') {
         $config['event'] = $start['event'];
+
+        // A flow made now hears a shipment without a tracking number too, as
+        // a start box newly drawn on the canvas does.
+        if (ws_flow_event_takes_untracked($start['event'])) {
+            $config += array('untracked' => true);
+        }
     }
 
     $build = array('nodes' => array(array('id' => 'start', 'kind' => $start['kind'], 'label' => '', 'x' => 0, 'y' => 0, 'config' => $config)),

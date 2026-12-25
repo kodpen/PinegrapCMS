@@ -45,16 +45,16 @@ function test_shipping_method_classic_page_words_and_names()
 	pg_assert_true(strpos($src, "= 'We could not find any shipping methods") === false, 'the no-methods default is translated');
 	pg_assert_true(strpos($src, "' for' . ' '") === false, 'the recipient\'s heading is translated');
 	pg_assert_contains("h(\$shipping_methods_for_output[\$key]['shipping_method_name'])", $src, 'the method name is escaped');
-	pg_assert_contains('_pg_sw_list_order_city_line(', $src, 'the city line drops a repeated state');
+	pg_assert_contains('$address = pg_address_html(', $src, 'the address asks the one function');
 }
 
 // The line the classic page prints under the address: the district and the
 // state go when they repeat the city, compared the Turkish way.
 function test_shipping_method_city_line_drops_repeats()
 {
-	pg_assert_same('34710 Kadıköy İstanbul', _pg_sw_list_order_city_line('34710', 'İstanbul', 'ISTANBUL', 'Kadıköy'), 'state repeating the city');
-	pg_assert_same('35000 İzmir', _pg_sw_list_order_city_line('35000', 'İzmir', 'IZMIR', 'izmir'), 'district repeating the city');
-	pg_assert_same('Austin TX', _pg_sw_list_order_city_line('', 'Austin', 'TX'), 'another state stays');
+	pg_assert_same(array('34710 Kadıköy İstanbul'), pg_address_lines(array('zip_code' => '34710', 'district' => 'Kadıköy', 'city' => 'İstanbul', 'state' => 'ISTANBUL')), 'state repeating the city');
+	pg_assert_same(array('35000 İzmir'), pg_address_lines(array('zip_code' => '35000', 'district' => 'izmir', 'city' => 'İzmir', 'state' => 'IZMIR')), 'district repeating the city');
+	pg_assert_same(array('Austin TX'), pg_address_lines(array('city' => 'Austin', 'state' => 'TX')), 'another state stays');
 }
 
 // A method whose live rate cannot be had at submit leaves the visitor a way

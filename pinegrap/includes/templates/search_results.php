@@ -85,6 +85,9 @@ if (!defined('PG_INIT_LOADED')) {
 		<?php if ($item['price_info']): ?>
 		<div><?=$item['price_info']?></div>
 		<?php endif ?>
+		<?php if ($item['preorder_label']): ?>
+		<div class="preorder_label" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
+		<?php endif ?>
 	</div>
 	<?php endforeach ?>
 </div>

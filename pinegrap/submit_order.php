@@ -979,10 +979,10 @@ function submit_order($type) {
     }
     
     // get shipping total for all ship tos
-    $query = "SELECT SUM(shipping_cost) as shipping FROM ship_tos WHERE order_id = ?";
-    $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error('Query failed.');
-    $row = mysqli_fetch_assoc($result);
-    $shipping = (int) $row['shipping'];
+    // (a recipient who pays no tax is charged it without the tax it holds)
+    $shipping_costs = pg_order_shipping_costs((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $discount);
+    $shipping = (int) array_sum(array_column($shipping_costs, 'cost'));
+    $charged_lines = pg_order_shipping_apart((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $charged_lines);
 
     // The shipping holds tax: on the order's invoice it is taken with the
     // goods of each rate, on their sum, and where that leaves a rate's total
@@ -991,24 +991,16 @@ function submit_order($type) {
     // recipient that gives up the minor units is the last one whose cost
     // covers them; its cost is lowered when the order is placed (below), so
     // the order's pages read what was charged.
-    $shipping_less = 0;
-    $shipping_less_ship_to_id = 0;
-    $shipping_less_from = 0;
-
     if (($shipping > 0) && pg_order_charges_settle_rates()) {
         $settled = pg_order_charges_reachable($charged_lines, $discount, array('shipping' => $shipping), $money_step);
 
         if ($settled['shipping'] < $shipping) {
-            $shipping_less_row = db_item(
-                "SELECT id, shipping_cost FROM ship_tos
-                WHERE order_id = '" . (int) ($_SESSION['ecommerce']['order_id'] ?? 0) . "' AND shipping_cost >= '" . ($shipping - $settled['shipping']) . "'
-                ORDER BY id DESC LIMIT 1");
-
-            if (is_array($shipping_less_row) && ((int) $shipping_less_row['id'] > 0)) {
-                $shipping_less_ship_to_id = (int) $shipping_less_row['id'];
-                $shipping_less_from = (int) $shipping_less_row['shipping_cost'];
-                $shipping_less = $shipping - $settled['shipping'];
-                $shipping = $settled['shipping'];
+            foreach (array_reverse($shipping_costs, true) as $ship_to_id => $ship_to_cost) {
+                if (!$ship_to_cost['untaxed'] && ($ship_to_cost['cost'] >= $shipping - $settled['shipping'])) {
+                    $shipping_costs[$ship_to_id]['cost'] -= $shipping - $settled['shipping'];
+                    $shipping = $settled['shipping'];
+                    break;
+                }
             }
         }
     }
@@ -3765,12 +3757,14 @@ function submit_order($type) {
             // customer: their receipt page names the account only
             // (pg_order_new_account_link()).
             $registration['account']['ghost'] = (bool) $ghost;
+            $registration['account']['kiosk'] = !$ghost && pg_form_account_in_kiosk($_SESSION);
             $_SESSION['software']['auto_registration'] = $registration['account'];
 
             // If this user is not ghosting, then auto-login user.  We don't want to auto-login the
             // user if they are ghosting, because they probably want to remain logged in to their
-            // main account.
-            if (!$ghost) {
+            // main account. Nor in kiosk mode, whose browser is the next customer's too: the set
+            // password link goes by e-mail (pg_form_account_kiosk_mail()).
+            if (!$ghost && !$registration['account']['kiosk']) {
 
                 pg_session_sign_in($registration['user_id'], $registration['username']);
 
@@ -3860,17 +3854,12 @@ function submit_order($type) {
         unset($_SESSION['ecommerce']['offline_payment_label']);
     }
 
-    // The recipient that gave up the shipping's minor units (see the totals
-    // above) keeps the cost the order was charged. A compare-and-set on the
-    // cost read above: the payment service's message may complete the order
-    // and lower the same recipient while this return waits on the service
-    // (pg_order_complete_from_payment()), and the recipient is lowered once.
-    if ($shipping_less > 0) {
-        db_q(
-            "UPDATE ship_tos SET shipping_cost = ?
-            WHERE id = ? AND order_id = ? AND shipping_cost = ?",
-            array((string) ($shipping_less_from - $shipping_less), (string) $shipping_less_ship_to_id, (string) (int) ($_SESSION['ecommerce']['order_id'] ?? 0), (string) $shipping_less_from)) or output_error('Query failed.');
-    }
+    // A recipient charged without tax, and the one that gave up the shipping's
+    // minor units (see the totals above), keep the cost the order was charged.
+    // A compare-and-set on the cost read above: the payment service's message
+    // may complete the order while this return waits on the service
+    // (pg_order_complete_from_payment()), and a recipient is lowered once.
+    pg_order_shipping_costs_store((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $shipping_costs);
 
     // Complete the order (includes/fn/order_completion.php): its values, the
     // status, the order number, the legal documents, order.created, the order
@@ -3968,6 +3957,11 @@ function submit_order($type) {
             'visitor_id' => $_SESSION['software']['visitor_id'] ?? 0,
         )
     );
+
+    // An account opened in kiosk mode is handed over by e-mail alone.
+    if (!empty($_SESSION['software']['auto_registration']['kiosk'])) {
+        $_SESSION['software']['auto_registration'] = pg_form_account_kiosk_mail($_SESSION['software']['auto_registration']);
+    }
 
     // The order is on the account now: the next checkout of the same account
     // may weigh its own order (pg_erp_open_account_refusal() kept the lock).

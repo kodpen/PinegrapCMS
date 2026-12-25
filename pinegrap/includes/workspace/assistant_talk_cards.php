@@ -652,6 +652,9 @@ function ws_talk_change_card($change, $icon)
         'can_undo'    => $here && !empty($change['can_undo']) && ($status === 'applied'),
         'can_open'    => $can_open,
         'open_flow'   => $can_open ? lang('Open as a flow') : '',
+        // A flow of its own: the Flows screen shows it on its canvas without
+        // leaving the talk (PGWsFlow.drafts, workspace_flow.js).
+        'opens_here'  => $can_open && ((string) $change['type'] === 'flow') && !empty($change['new_flow']),
         // The flow a draft was opened as, linked from its decided line.
         'flow_url'    => (($status === 'applied') && ($flow_id > 0)) ? ws_talk_flow_url($flow_id) : '',
         'flow_link'   => (($status === 'applied') && ($flow_id > 0)) ? lang('Open the flow') : '',
@@ -967,6 +970,22 @@ function ws_talk_work_running($open)
 }
 
 /**
+ * What the assistant said of a flow it drafted, for the strip over the
+ * canvas (pure).
+ *
+ * @param array $row ws_ai_changes: record_type, snapshot
+ * @return string[]
+ */
+function ws_talk_flow_notes($row)
+{
+    $draft = ((string) ($row['record_type'] ?? '') === 'flow') ? json_decode((string) ($row['snapshot'] ?? ''), true) : null;
+
+    return array_values(array_filter(array_map(function ($note) {
+        return is_scalar($note) ? trim((string) $note) : '';
+    }, is_array($draft) ? (array) ($draft['notes'] ?? array()) : array()), 'strlen'));
+}
+
+/**
  * Apply, Dismiss, Undo or Open as a flow on a card of the person's own
  * talk: the change must have been proposed in that talk; then the Workspace
  * card's own action decides it, with the person as the decider and their
@@ -984,7 +1003,8 @@ function ws_talk_work_running($open)
  * @return array ok, error, card (ws_talk_change_card() as it stands after),
  *               cards (all of the answer's, where another change names this
  *               new record: change_new.php);
- *               after open also flow_url and left (what the flow did not
+ *               after open also flow_url, flow_id, notes (what the
+ *               assistant says of the flow) and left (what the flow did not
  *               keep of a drafted scheduled action)
  */
 function ws_talk_decide($viewer, $talk, $change_id, $decision)
@@ -997,7 +1017,7 @@ function ws_talk_decide($viewer, $talk, $change_id, $decision)
         $given = array('field' => $decision, 'value' => $match[2]);
     }
 
-    $row = ((int) $change_id > 0) ? db_item("SELECT id, channel_id, message_id FROM ws_ai_changes WHERE id = '" . (int) $change_id . "'") : null;
+    $row = ((int) $change_id > 0) ? db_item("SELECT id, channel_id, message_id, record_type, snapshot FROM ws_ai_changes WHERE id = '" . (int) $change_id . "'") : null;
 
     if (!isset($actions[$decision]) || !is_array($row) || ((int) $row['channel_id'] !== (int) $talk['id'])) {
         return array('ok' => false, 'error' => lang('That proposal could not be found.'), 'card' => null);
@@ -1023,7 +1043,9 @@ function ws_talk_decide($viewer, $talk, $change_id, $decision)
         + ($linked ? array('cards' => ws_talk_answer_all_cards($viewer, (int) $row['message_id'])) : array());
 
     if ($decision === 'open') {
+        $out['flow_id'] = (int) ($done['data']['flow_id'] ?? 0);
         $out['flow_url'] = ws_talk_flow_url((int) ($done['data']['flow_id'] ?? 0));
+        $out['notes'] = ws_talk_flow_notes($row);
         $out['left'] = array_values(array_map('strval', (array) ($done['data']['left'] ?? array())));
     }
 

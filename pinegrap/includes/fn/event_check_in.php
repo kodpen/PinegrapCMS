@@ -486,13 +486,13 @@ function pg_check_in_ticket_event(array $ticket)
  */
 function pg_check_in_guest_name(array $form, array $buyer)
 {
-    $name = trim(trim((string) ($form['first_name'] ?? '')) . ' ' . trim((string) ($form['last_name'] ?? '')));
+    $name = pg_person_name($form['first_name'] ?? '', $form['last_name'] ?? '', $buyer['billing_country'] ?? '');
 
     if ($name !== '') {
         return $name;
     }
 
-    return trim(trim((string) ($buyer['billing_first_name'] ?? '')) . ' ' . trim((string) ($buyer['billing_last_name'] ?? '')));
+    return pg_person_name($buyer['billing_first_name'] ?? '', $buyer['billing_last_name'] ?? '', $buyer['billing_country'] ?? '');
 }
 
 /**
