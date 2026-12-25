@@ -200,6 +200,77 @@ function test_form_paid_link_gives_a_membership_to_the_accounts_contact()
 	pg_assert_same(array('', "email_address = 'marie@example.fr', "), array($GLOBALS['_paid_link']['gave'][0][2], $GLOBALS['_paid_link']['gave'][0][5]), 'or gets one with its address');
 }
 
+// The press against small tables (tests/helpers/form_paid_link_consent_run.php).
+function _form_paid_link_press(array $rows, array $yes = array())
+{
+	$case = array('rows' => $rows, 'wait' => array('group' => 6, 'double_opt_in' => 0)) + ($yes ? array('yes' => $yes) : array());
+	$out = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/form_paid_link_consent_run.php') . ' ' . base64_encode(json_encode($case)) . ' 2>&1');
+	$answer = json_decode($out, true);
+	pg_assert_true(is_array($answer), $out);
+
+	return $answer;
+}
+
+// Contact 80 is the form's, 70 the account's own; list 6 is a mailing list, 9
+// the site's group of members.
+function _form_paid_link_consent_cases()
+{
+	$held = array("contacts (id, email_address, opt_in, opt_in_unasked) VALUES (80, 'marie@example.fr', 0, 1)", "consent_log VALUES (80, 'pending')");
+	$refused = array("contacts (id, email_address, opt_in) VALUES (70, 'marie@example.fr', 0)", 'opt_in VALUES (70, 6, 0)', "consent_log VALUES (70, 'denied')");
+
+	return array(
+		'a held sign-up, the contact of the form' => array(array_merge($held, array('user VALUES (5, 0, 0)')),
+			array(80 => array('no, not asked', 'AB12')), array('80 9'), array(), array('80 pending')),
+		'a held sign-up, a contact of its own' => array(array_merge($held, array("contacts (id, email_address, opt_in, opt_in_unasked) VALUES (70, 'marie@example.fr', 0, 1)", 'user VALUES (5, 70, 0)')),
+			array(70 => array('no, not asked', 'AB12'), 80 => array('no, not asked', '')), array('70 9'), array(), array('80 pending')),
+		'mail turned off, a contact of its own' => array(array_merge($refused, array('user VALUES (5, 70, 0)')),
+			array(70 => array('no', 'AB12')), array('70 9'), array('70 6 0'), array('70 denied')),
+		'mail turned off, a new contact' => array(array_merge($refused, array('user VALUES (5, 0, 0)')),
+			array(70 => array('no', ''), 71 => array('no', 'AB12')), array('71 9'), array('70 6 0'), array('70 denied')),
+	);
+}
+
+// Opening what the form gave is no yes to a mailing list.
+function test_form_paid_link_press_is_no_consent()
+{
+	foreach (_form_paid_link_consent_cases() as $what => $case) {
+		$after = _form_paid_link_press($case[0]);
+
+		if (!empty($after['skipped'])) {
+			return;
+		}
+
+		pg_assert_same(array('done', $case[1], $case[2], $case[3], $case[4]), array($after['answer'], $after['contacts'], $after['groups'], $after['lists'], $after['log']), $what);
+	}
+}
+
+// The same press with a yes in the call shows it in every one of the tables.
+function test_form_paid_link_press_with_a_yes_would_show()
+{
+	$own_group = "array('group' => 0, 'offer' => 0, 'double_opt_in' => 0)";
+
+	foreach (_form_paid_link_consent_cases() as $what => $case) {
+		$joined = _form_paid_link_press($case[0], array($own_group => 'array()', "'connect'             => true" => "'connect' => true, 'own_contact' => true"));
+
+		if (!empty($joined['skipped'])) {
+			return;
+		}
+
+		pg_assert_true($joined['groups'] !== $case[2], $what . ': joined the list');
+		pg_assert_true($joined['contacts'] !== $case[1], $what . ': the opt-in by the list');
+
+		if ($what === 'mail turned off, a contact of its own') {
+			pg_assert_same(array('70 6 1'), $joined['lists'], $what . ': subscribed again');
+		}
+
+		$asked = _form_paid_link_press($case[0], array($own_group => "array('double_opt_in' => 1)"));
+		pg_assert_true($asked['log'] !== $case[4], $what . ': asked by mail');
+
+		$said = _form_paid_link_press($case[0], array("'opt_in_asked'     => false" => "'opt_in_asked' => true", "? '' : \"email_address" => "? \"opt_in = '1', \" : \"opt_in = '1', email_address"));
+		pg_assert_true($said['contacts'] !== $case[1], $what . ': the opt-in by an answer');
+	}
+}
+
 // Opening the address changes nothing: mail scanners open links on their own.
 function test_form_paid_link_page()
 {
