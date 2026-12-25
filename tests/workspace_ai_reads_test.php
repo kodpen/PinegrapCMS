@@ -32,6 +32,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/router.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide_hints.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
 
 function workspace_ai_reads_source($file, $function)
 {

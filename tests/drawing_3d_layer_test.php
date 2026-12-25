@@ -23,6 +23,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/drawing_3d_test.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_layer.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_draw.php');
 
 // A context asking a stand-in that has $options.
 function drawing_3d_layer_test_context(array $options = array(), array $more = array())

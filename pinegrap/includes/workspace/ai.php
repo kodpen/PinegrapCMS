@@ -1332,7 +1332,10 @@ function ws_ai_tick()
     ws_ai_watchdog();
 
     // Today's daily digest, once its hour has come (digest_ai.php).
-    ws_digest_ai_queue(time());
+    if (ws_digest_ai_due(ws_digest_config(), 23, false)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_ai.php');
+        ws_digest_ai_queue(time());
+    }
 }
 
 /**
@@ -1342,7 +1345,8 @@ function ws_ai_tick()
 function ws_ai_job()
 {
     // A site nobody opens still gets its daily digest (digest_ai.php).
-    if (ws_ai_schema_ready() && ws_ai_config()['enabled']) {
+    if (ws_ai_schema_ready() && ws_ai_config()['enabled'] && ws_digest_ai_due(ws_digest_config(), 23, false)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_ai.php');
         ws_digest_ai_queue(time());
     }
 
@@ -1891,6 +1895,8 @@ function ws_ai_step($row)
             continue;
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
+
         if ($name === 'answer') {
             // A Console line waits for the person: its result comes first.
             if (function_exists('pg_design_ai_wait_of') && pg_design_ai_wait_of($state)) {
@@ -2092,6 +2098,9 @@ function ws_ai_holds_answer($name, $result)
 {
     $name = (string) $name;
     $page = (strpos($name, 'page_') === 0);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_ai.php');
 
     if (!$page && !in_array($name, array_merge(array('propose_task', 'propose_change', 'propose_bulk_change', 'draw_3d'), ws_canvas_ai_tool_names(), ws_page_ai_tool_names()), true)) {
         return false;
@@ -2661,6 +2670,8 @@ function ws_ai_claims_done($text)
  */
 function ws_ai_tool_names()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
+
     return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'read_site', 'read_module', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'read_file', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post', 'view_image'), ws_ai_channel_tool_names(), ws_ai_screen_tool_names(), ws_ai_own_plans_tool_names(), ws_ai_feedback_tool_names(), ws_ai_allowance_tool_names(), ws_ai_pp_tool_names());
 }
 
@@ -3270,6 +3281,8 @@ function ws_ai_deliver($row, $text, $proposals)
     // The daily digest is posted on its own, under no message
     // (digest_ai.php).
     if (ws_digest_ai_is_request($row)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
+
         return ws_digest_ai_deliver($row, (string) $text);
     }
 
@@ -3631,6 +3644,8 @@ function ws_ai_propose_change($row, &$state, $args)
         return array('error' => 'A ' . $type . ' takes these actions: ' . implode(', ', $types[$type]['actions']) . '.');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
     // A store kind its application lacks the permission for (ai_store_kinds.php).
     $lacks = function_exists('ws_ai_store_scope_refusal') ? ws_ai_store_scope_refusal($type, (array) (ws_ai_app()['scopes'] ?? array())) : '';
 
@@ -3881,6 +3896,8 @@ function ws_ai_propose_bulk($row, &$state, $args)
             return array('error' => $refused);
         }
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
     // E-mail conversations: the permission, and only ones that were read
     // (ai_mail_kinds.php).
@@ -4679,6 +4696,8 @@ function ws_ai_system_prompt($row, $asker, $readable)
     $task = ((int) ($row['task_id'] ?? 0) > 0);
     $name = ws_person_name($asker['id']);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
+
     // The moment is left out: it is the first message's, after the standing
     // text, so the system text stays byte for byte the same from one request
     // of a talk to the next and the provider can read it from its cache.
@@ -5410,6 +5429,8 @@ function ws_ai_start($row)
         return pg_design_ai_start($row, $asker);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
+
     // The daily digest: its instruction and no channel's words
     // (digest_ai.php).
     if (ws_digest_ai_is_request($row)) {
@@ -5531,6 +5552,8 @@ function ws_ai_tools($row)
     if (((int) ($row['assist_job_id'] ?? 0) > 0) && function_exists('ws_assist_tools')) {
         return ws_assist_job_tools($row, $types);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
 
     // Notes and Data table rows (record_ai.php); none on an MCP server's
     // alias, whose tools are its own.
@@ -5942,6 +5965,8 @@ function ws_ai_tool_groups()
     $picture = array('resim', 'görsel', 'gorsel', 'picture', 'image', 'foto', 'photo', 'çiz', 'ciz', 'draw', 'illüstr', 'illustr', 'logo', 'afiş', 'poster', 'video', 'animasyon', 'animat');
     $canvas = array_merge($picture, array('tuval', 'canvas', 'diyagram', 'diagram', 'şema', 'sema', 'infografik', 'infographic', 'sunum', 'slayt', 'slide', 'broşür', 'brosur', 'flyer', 'davetiye', 'invitation', 'kart', 'card', 'visual'));
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
+
     return array(
         'change' => array(
             'tools' => array('propose_change', 'propose_bulk_change', 'match_product_pictures'),
@@ -6154,6 +6179,7 @@ function ws_ai_tools_picked_for($row)
  */
 function ws_ai_tools_offered($row, $state)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
     $tools = ws_ai_request_tools($row);
 
     if (!ws_ai_tools_picked_for($row)) {
@@ -6232,6 +6258,7 @@ function ws_ai_load_tools_groups($names, $offered, $loaded)
  */
 function ws_ai_load_tools_run($row, &$state, $args)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
     $offered = array_map(function ($tool) {
         return (string) ($tool['function']['name'] ?? '');
     }, ws_ai_request_tools($row));
@@ -6262,6 +6289,8 @@ function ws_ai_tool_run($row, &$state, $name, $args)
     if (!$asker) {
         return array('error' => 'The person who asked is no longer a member of the workspace.');
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
 
     // The daily digest calls only its reading tools, whatever the model
     // wrote (digest_ai.php).
@@ -7708,61 +7737,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/edit_hold.php');
 // "Think deeply" of a talk's writing box: the mark a request carries.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_think.php');
 
-// Canvases the assistants draw and edit (tools of ws_ai_step()).
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai.php');
-
-// Live pages the assistants make and edit (tools of ws_ai_step()).
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_ai.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_module_reads.php');
-
-// E-mail conversations and report figures the assistants read (tools of
-// ws_ai_step()).
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_ai.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_reads.php');
-
-// Messages searched across the channels, tasks and dated records by filter
-// (tools of ws_ai_step()).
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/search_ai.php');
-
-// The Workspace's writes proposed as changes: a table row, a flow switched or
-// run, a plan item, a memory entry, an e-mail answer (ws_change_types()).
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_ws_kinds.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_note_kinds.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_plan_kinds.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_job_recipes.php');
-
-// A flow's last runs and what waits for a person (tools of ws_ai_step()).
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/runs_ai.php');
-
-// What an assistant does in the request's channel (tools of ws_ai_step()).
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_channel_tools.php');
-
-// The daily digest Pinegrap AI writes (ws_ai_tick() queues it).
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_ai.php');
-
-// Notes and Data table rows the assistants read as record kinds (tools of
-// ws_ai_step()).
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/record_ai.php');
-
-// Posts drafted where the site keeps them (tools of ws_ai_step()).
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
-
-// The store's writes proposed as changes: a return moved, a gift card
-// issued (kinds of ws_change_types()).
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_store_kinds.php');
-
-// A look at the person's screen again (tools of ws_ai_step()).
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
-
-// The asker's own plans, read in their own talk (tools of ws_ai_step()).
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
-
-// What is left of the day's AI tokens (tools of ws_ai_step()).
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_allowance.php');
-
-// A message to Kodpen drafted in the asker's own talk (tools of ws_ai_step()).
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_feedback.php');
+// What the module asks of the kinds and tools without loading them. The tools
+// and kinds themselves are loaded by what runs an assistant
+// (ai_tool_files.php) or reads the catalogue of changes (ai_kind_files.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_list.php');
 
 // The card that asks for a permission the application lacks.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_permission_card.php');

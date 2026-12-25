@@ -896,6 +896,8 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
     // only when an answer holds a document (ai_posts.php).
     $offer = null;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
+
     foreach ($results as $made_id => $result) {
         if (!empty($result['documents']) && ($offer === null) && function_exists('ws_ai_posts_document_offer')) {
             $offer = ws_ai_posts_document_offer(ws_ai_posts_card_homes($viewer)) ?: false;
@@ -984,12 +986,16 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         $lines[$index]['designs'] = (array) ($drawn[$id] ?? array());
         $lines[$index]['drawing'] = isset($drawing[$requests[$id] ?? 0]);
         $lines[$index]['pages'] = (array) ($live[$id] ?? array());
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_feedback.php');
+
         // The message to Kodpen it drafted (ai_feedback.php).
         $lines[$index]['feedback'] = function_exists('ws_ai_feedback_card_of') ? ws_ai_feedback_card_of($requests[$id] ?? 0, $files[$id]) : null;
         // A permission its application lacked (assistant_permission_card.php).
         $lines[$index]['permission'] = function_exists('ws_ai_permission_card_of') ? ws_ai_permission_card_of($requests[$id] ?? 0, $files[$id], $viewer) : null;
         // The operations it carries to the open canvas (assistant_talk_canvas.php).
         $lines[$index]['canvas'] = function_exists('ws_talk_canvas_line_ops') ? ws_talk_canvas_line_ops($files[$id]) : array();
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_fill.php');
+
         // The values it wrote into the open form (ai_screen_fill.php).
         $lines[$index]['fill'] = function_exists('ws_ai_fill_line') ? ws_ai_fill_line($requests[$id] ?? 0, $files[$id]) : null;
         // The line its request answers: a canvas runs the operations only
@@ -1256,6 +1262,8 @@ function ws_talk_answer_design_cards($message_id)
  */
 function ws_talk_answer_post_cards($message_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
+
     if (((int) $message_id <= 0) || !function_exists('ws_ai_posts_cards')) {
         return array();
     }

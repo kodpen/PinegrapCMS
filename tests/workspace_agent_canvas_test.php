@@ -25,6 +25,7 @@ if (!defined('PG_API_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvas.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_edit.php');
 
 function workspace_agent_canvas_svg()
 {
