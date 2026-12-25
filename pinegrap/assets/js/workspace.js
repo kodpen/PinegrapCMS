@@ -10289,6 +10289,18 @@
         return first.concat(rest);
     }
 
+    // The team and, before it, whom the record names though they are no longer
+    // on the team: left out of the list, nobody could see or take them off.
+    function peopleWithLeft(people, selected, left) {
+        var team = people || [];
+
+        return (left || []).filter(function (member) {
+            return ((selected || []).indexOf(member.id) !== -1) && !team.some(function (other) { return other.id === member.id; });
+        }).map(function (member) {
+            return Object.assign({}, member, { left: true });
+        }).concat(team);
+    }
+
     // The name of the first department that holds a person; '' for none.
     function peopleDepartment(id, departments) {
         var list = departments || [];
@@ -10309,12 +10321,13 @@
     // stands on top with the count and a chip for each chosen person. A row
     // never moves when it is chosen; the list shows six rows and scrolls
     // inside. value() gives the chosen ids, set(ids) chooses again without
-    // a change event, a toggle sends one.
-    function peoplePicker(selected, allowed) {
+    // a change event, a toggle sends one. left: the people the record names,
+    // so that one no longer on the team is drawn too.
+    function peoplePicker(selected, allowed, left) {
         var box = el('div', 'ws-people-select ws-pp');
         var listBox = el('div', 'ws-pp-list');
         var none = el('div', 'ws-pp-none');
-        var list = peopleOrder((BOOT && BOOT.people) || [], selected, allowed);
+        var list = peopleOrder(peopleWithLeft((BOOT && BOOT.people) || [], selected, left), selected, allowed);
         var searchable = list.length > 8;
         var prefix = 'ws-pp-' + (++peoplePickerCount) + '-';
         var chosen = {};
@@ -10525,7 +10538,7 @@
         list.forEach(function (member, index) {
             var node = el('button', 'ws-pp-row');
             var name = el('span', 'ws-pp-name');
-            var department = peopleDepartment(member.id, BOOT && BOOT.departments);
+            var department = member.left ? t('person_left') : peopleDepartment(member.id, BOOT && BOOT.departments);
             var row = { member: member, node: node, name: name };
 
             node.type = 'button';
@@ -10843,6 +10856,8 @@
     function partHelpers() {
         return {
             api: api, ask: ask, toast: toast, fail: fail, t: t, el: el, icon: icon, button: button,
+            // The team with whom the task names though they left it.
+            peopleWithLeft: peopleWithLeft,
             clear: clear, select: select, avatar: avatar, avatarStack: avatarStack, nextId: nextId, debounce: debounce,
             pressKeys: pressKeys, pictureLine: pictureLine,
             mcpConnect: mcpConnect, dateField: pgDateField,
@@ -11228,7 +11243,7 @@
                 });
             }
 
-            f.people = peoplePicker(task ? task.assignees.map(function (member) { return member.id; }) : (defaults.assignees || [BOOT.me.id]), allowed);
+            f.people = peoplePicker(task ? task.assignees.map(function (member) { return member.id; }) : (defaults.assignees || [BOOT.me.id]), allowed, task && task.assignees);
             body.appendChild(formRow(t('people'), f.people, t('people_help')));
 
             var refsWrap = el('div', 'mb-5');
@@ -38876,7 +38891,7 @@
         // people closed, with the reason; only the people it names are listed.
         var kept = (event && event.kept_reason) || '';
         var closed = !!event && !event.can_edit;
-        var people = peoplePicker(event ? event.people : (defaults.people || [BOOT.me.id]), (kept || closed) ? event.people : undefined);
+        var people = peoplePicker(event ? event.people : (defaults.people || [BOOT.me.id]), (kept || closed) ? event.people : undefined, event && event.left);
         var peopleRow = el('div', 'ws-plan-field');
         people.setAttribute('aria-label', t('scope_people'));
         peopleRow.appendChild(people);

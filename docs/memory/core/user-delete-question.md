@@ -25,6 +25,7 @@ module: user_left_behind
 - `DELETE /users/{id}` and its POST twin name `running_subscriptions` (ids) in the dry run and the answer; `shown_records` is the count (null without `forms:read`); `cancel_subscriptions` (default no) cancels them first and needs `customers:write` too; 409 `subscription_move_refused` keeps the account.
 
 ## What does the question before disabling name?
+- Scheduled campaigns, put on hold at their hour (`email-campaign-scheduler-right.md`); before a delete too.
 - `pg_user_disable_question()`: running flows, scheduled messages and actions, and the person's applications (Site API) stop while the account is off and go on when it is enabled again; bookings and customer visits ahead stay as they are; then what the person still has. Nothing to tell: Save asks nothing.
 - `edit_user.php` puts it on the Save button (`data-confirm-content`) only while "Account enabled" is switched off.
 
