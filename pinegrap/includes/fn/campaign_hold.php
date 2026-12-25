@@ -578,7 +578,7 @@ function pg_email_campaign_close_begun($campaign, $now, $log_user)
     $key = (int) $campaign['action_item_id'] . ':' . (int) $campaign['calendar_event_recurrence_number'];
 
     if (!array_key_exists($key, $events)) {
-        $events[$key] = get_calendar_event((int) $campaign['action_item_id'], (int) $campaign['calendar_event_recurrence_number']);
+        $events[$key] = pg_calendar_event_reserved((int) $campaign['action_item_id'], (int) $campaign['calendar_event_recurrence_number']);
     }
 
     $event = $events[$key];

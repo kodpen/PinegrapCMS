@@ -214,6 +214,8 @@ function pg_dashboard_widget_3($request, $user)
             $best_window = lang('All Time');
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+        $best_sellers = pg_product_rows_pictures_shown($best_sellers);
         $output_best = '';
 
         // edit_product.php asks for commerce, not for commerce reports: a

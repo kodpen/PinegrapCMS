@@ -20,8 +20,9 @@ The plan's holder marks lines `free`; a line without the word waits. AW1 waits f
 
 - AW1 (M) A channel: picture, video, document. The file is saved in the channel's own folder (`ws_channels.folder_id`) after the asker's upload right is checked, and the answer says where it lies. "Edit in Artifact Canvas" follows the file's rights; "Draw again" is the asker's. A video the server cannot make is drawn by the asker's open tab, and the card says so to everybody else.
 - AW2 (M) after AW1: a task and a note, proposals. `ws_ai_permission_origin()` answers for both windows. A note stays text: what is proposed or made for it stands in the asker's own talk, with a one-line link in the note, because a note is read and printed by people who may not do what a card does.
-- AW3 (M) after AW2: a task, what is drawn; the files go to the task's own attachments.
-- AW4 (M) after AW3: the Studio, the reading tools and proposals. Added groups come only through `load_tools`: the Studio already sends 32 tools.
+- AW3 (M) after AW2: a task and a note, what is drawn (canvas, picture, photos, video, document, live page). A task's files go to its own attachments; a note's are the asker's own, shown in their talk with the one link line in the note. Cut in two, the task first, when it passes a step's size.
+- AW3b (S) after AW3: a task and a note, a page's content and design. The proposal stands in the asker's talk; the page's own right is checked at the press, and one press never does two things.
+- AW4 (M) after AW3b: the Studio, the reading tools and proposals. Added groups come only through `load_tools`: the Studio already sends 32 tools.
 - AW5 (M) after AW4: the Studio, canvas, video, document and voice; cut in two when it passes a step's size.
 - AW6 (S) after all, by the architect: the memory files written, this plan deleted.
 

@@ -173,7 +173,8 @@ function pg_sw_list_product_related_rows($items)
             '__related_url'               => isset($it['url']) ? (string)$it['url'] : '#',
             '__related_image_url'         => isset($it['image_url']) ? (string)$it['image_url'] : '',
             '__related_price'             => isset($it['price_formatted'])
-                ? html_entity_decode((string)$it['price_formatted'], ENT_QUOTES | ENT_HTML5, 'UTF-8') : '',
+                ? html_entity_decode((string)$it['price_formatted'], ENT_QUOTES | ENT_HTML5, 'UTF-8')
+                    . (empty($it['tax_note']) ? '' : ' ' . lang('Tax included')) : '',
             '__related_original_price'    => (!empty($it['has_discount']) && isset($it['original_price_formatted']))
                 ? html_entity_decode((string)$it['original_price_formatted'], ENT_QUOTES | ENT_HTML5, 'UTF-8') : '',
             '__related_reference_price'   => isset($it['reference_price']) ? (string)$it['reference_price'] : '',

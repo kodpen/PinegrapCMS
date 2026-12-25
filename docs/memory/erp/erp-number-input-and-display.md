@@ -7,12 +7,12 @@ description: How the ERP reads typed quantities, amounts and rates and writes fi
 - `erp_quantity_in()` (`includes/erp/money.php`): both separators are accepted; with both, the last one is the decimal one; a separator that appears twice groups; a single point is a decimal point (what the ERP writes back into its own fields).
 - The one ambiguous case, a single comma with three digits behind it (`1,500`: one and a half in Istanbul, fifteen hundred in Chicago), is settled by the store's country: `erp_decimal_comma()` (a list of decimal-point countries). `0,385` is a decimal everywhere.
 - Never `str_replace(',', '.')` and never `erp_fx_rate_in()` for a quantity: the rate reader always takes the last separator as the decimal one.
-- The return screen (`add_erp_return.php`) reads each line's quantity with it; a figure with a minus sign is 0, so the line is not returned (before, `str_replace` read `1.250,5` as 1.25; #3643).
+- The return screen (`add_erp_return.php`) reads each line's quantity with it; a figure with a minus sign is 0, so the line is not returned (#3643).
 - The scripts follow the same rule through `data-decimal-comma` on the form: `erp_invoice_editor.js` for the invoice and waybill editors (`invoice_form.php`, `waybill_form.php`), the expense form's own script (`add_erp_expense.php`).
 - Amounts are read by `erp_kurus()` (three or more digits behind the last mark: `erp-price-more-than-two-decimals.md`), rates by `erp_fx_rate_in()`.
 
 ## How are figures written on screens and documents?
-- Separators follow the panel language, not the store's country: `erp_number_separators()` → `pg_number_separators()`, read from the language file (tr 1.234,56 · en 1,234.56 · fr 1 234,56 with a no-break space).
+- Separators follow the panel language, not the store's country: `erp_number_separators()` → `pg_number_separators()`, read from the language file (tr 1.234,56 · en 1,234.56 · es by country · fr 1 234,56 with a no-break space).
 - `erp_decimal_text()` puts the thousands mark between whole groups: reversing the joined string broke a no-break space, and an incoming e-invoice price of 1000+ printed empty in French.
 - Amount `erp_money_out_currency($kurus, $code)` (`erp_money_out()` for the home currency), rate `erp_fx_rate_text()`, quantity `erp_quantity_text()`, percentage `erp_percent_text()` (Turkish `%20`, other languages `20%`, up to three decimals).
 - Never `number_format(..., '.', ',')` for an amount and never `'%' . $rate`: both print one language's shape in every language.

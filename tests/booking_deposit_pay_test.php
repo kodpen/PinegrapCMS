@@ -186,3 +186,86 @@ function test_booking_deposit_pay_wiring()
 	pg_assert_contains('#pg-booking-payment', $script);
 	pg_assert_contains("'#' . PG_BOOKING_PAY_FRAGMENT", $pay);
 }
+
+// Pay names the booking its form was drawn for: another tab may have opened
+// a payment since, and the session keeps the last one only.
+function test_booking_deposit_pay_charges_only_the_payment_its_form_shows()
+{
+	$open = array('booking_id' => 12, 'order_id' => 31);
+
+	pg_assert_true(pg_booking_pay_form_matches($open, '12'), 'the open payment');
+	pg_assert_false(pg_booking_pay_form_matches($open, '9'), 'the payment of another tab');
+	pg_assert_false(pg_booking_pay_form_matches($open, null), 'a form that names none');
+	pg_assert_false(pg_booking_pay_form_matches($open, array('12')), 'a list is no booking');
+	pg_assert_false(pg_booking_pay_form_matches(null, '12'), 'no open payment');
+
+	$pay = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposit_pay.php');
+	pg_assert_contains('name="pg_booking_pay_booking"', $pay, 'the form names its booking');
+	$retry = substr($pay, strpos($pay, 'function pg_booking_pay_retry'), 1500);
+	$asked = strpos($retry, 'pg_booking_pay_form_matches(');
+	pg_assert_true(($asked !== false) && ($asked < strpos($retry, 'pg_booking_pay_charge(')), 'asked before anything is charged');
+}
+
+// The refused visitor reads why, once, and the other tab's payment stays open.
+function test_booking_deposit_pay_refusal_is_said_once()
+{
+	$kept = $_SESSION ?? null;
+	$open = array('booking_id' => 12, 'order_id' => 31);
+
+	$_SESSION = array('software' => array('booking_pay' => $open));
+	pg_booking_pay_refuse(9);
+	$left = $_SESSION['software']['booking_pay'] ?? null;
+	$answer = pg_booking_pay_state_request();
+	$again = !empty($_SESSION['software']['booking_pay_refused']);
+
+	$_SESSION = array('software' => array('booking_pay_done' => 9));
+	pg_booking_pay_refuse(9);
+	$paid = $_SESSION['software'];
+
+	$_SESSION = array('software' => array());
+	pg_booking_pay_refuse(9);
+	$gone = pg_booking_pay_state_request();
+	$_SESSION = $kept;
+
+	pg_assert_same($open, $left);
+	pg_assert_same('other_window', $answer['state']);
+	pg_assert_contains('Nothing was charged', $answer['message']);
+	pg_assert_false($again, 'said once');
+	pg_assert_same(9, $paid['booking_paid'] ?? 0, 'Pay pressed again for a booking just paid shows its end');
+	pg_assert_true(empty($paid['booking_pay_refused']));
+	pg_assert_same('other_window', $gone['state'], 'a payment given back by the other tab');
+}
+
+// Pay sent again for a booking already paid shows its closing words again,
+// but the link that changes the booking stands in the first answer only.
+function test_booking_deposit_pay_end_told_again_gives_no_second_link()
+{
+	$kept = $_SESSION ?? null;
+	$_SESSION = array('software' => array());
+	$told = array(pg_booking_pay_end_first(9), pg_booking_pay_end_first(9), pg_booking_pay_end_first(12));
+	$_SESSION = $kept;
+
+	pg_assert_same(array(true, false, true), $told);
+
+	$pay = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposit_pay.php');
+	$state = substr($pay, strpos($pay, 'function pg_booking_pay_state_request'), 4000);
+	pg_assert_contains("'manage' => (\$first && ", $state, 'the link hangs on the first answer');
+}
+
+// The end of one booking's payment forgets that booking's hold, never the
+// time another tab has picked since.
+function test_booking_deposit_pay_end_leaves_the_hold_of_another_tab()
+{
+	$kept = $_SESSION ?? null;
+	$hold = array('booking_hold' => 12, 'booking_hold_slot' => array(1, 5, 2000));
+
+	$_SESSION = array('software' => $hold);
+	pg_booking_pay_forget_hold(9);
+	$other = $_SESSION['software'];
+	pg_booking_pay_forget_hold(12);
+	$own = $_SESSION['software'];
+	$_SESSION = $kept;
+
+	pg_assert_same($hold, $other);
+	pg_assert_same(array(), $own);
+}

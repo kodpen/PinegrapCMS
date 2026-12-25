@@ -28,6 +28,6 @@ module: cart_tax_inside
 - The checkout's live totals change the summary; the prices beside the lines follow at the next page load.
 
 ## Who still adds the tax of a placed order?
-- Receipts, mails, order list and export, returns (PT3); counter sales, subscriptions, iyzico's basket, api (PT4, PT6); ERP and the one-stop-shop report (PT5). Until they land nobody may switch the setting on by hand.
+- Counter sales, subscriptions, iyzico's basket, api (PT4, PT6); ERP and the one-stop-shop report (PT5). The papers follow it (`prices-with-tax-papers.md`). Until the rest land nobody may switch the setting on by hand.
 
 Related: docs/memory/commerce/prices-with-tax-rule.md, docs/memory/plans/shop-prices-with-tax-rules.md, docs/memory/commerce/cart-tax-estimate.md

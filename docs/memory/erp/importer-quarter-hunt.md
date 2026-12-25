@@ -22,7 +22,7 @@ description: Bug hunt of a firm that buys abroad in foreign money and sells at h
 - Freight, duty and insurance are purchase invoices without a product, or expenses: a cost of their month in Profit and loss. They are not spread over the goods, so a piece's cost, the stock value and Profitability leave them out.
 
 ## What was left?
-- Import tax paid at customs has no base on its document: an expense or a line of tax alone is refused, so it cannot reach the VAT report.
+- A forwarder's bill that mixes import tax and services is entered as two expenses; the tax alone has its own switch: `erp-expense-tax-only.md`.
 - A payment from a home currency account does not lower a dollar account's dollar balance: the way is a transfer to the dollar account, then the payment.
 - The reconciliation letter's running balance is in the home currency, the maker's own beside each movement.
 - The cash forecast counts open foreign invoices but no foreign till, and says so.

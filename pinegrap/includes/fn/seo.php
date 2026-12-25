@@ -2345,7 +2345,7 @@ function pg_merchant_jsonld_configured()
     return defined('MERCHANT_COUNTRY')
         && (MERCHANT_COUNTRY !== '')
         && ((defined('MERCHANT_SHIPPING_RATE') && MERCHANT_SHIPPING_RATE >= 0)
-            || (defined('MERCHANT_RETURN_DAYS') && MERCHANT_RETURN_DAYS >= 0));
+            || (pg_return_period_told() >= 0));
 }
 
 /**
@@ -2394,7 +2394,9 @@ function pg_product_merchant_jsonld_parts($shippable)
         );
     }
 
-    if (defined('MERCHANT_RETURN_DAYS') && MERCHANT_RETURN_DAYS >= 0) {
+    $return_days = pg_return_period_told();
+
+    if ($return_days >= 0) {
         $return_policy = array(
             '@type'             => 'MerchantReturnPolicy',
             'applicableCountry' => MERCHANT_COUNTRY,
@@ -2402,15 +2404,13 @@ function pg_product_merchant_jsonld_parts($shippable)
 
         // Zero is an answer, not an omission: returns are not accepted, and
         // saying so is valid markup.
-        if (MERCHANT_RETURN_DAYS == 0) {
+        if ($return_days === 0) {
             $return_policy['returnPolicyCategory'] = 'https://schema.org/MerchantReturnNotPermitted';
         } else {
             $return_policy['returnPolicyCategory'] = 'https://schema.org/MerchantReturnFiniteReturnWindow';
-            $return_policy['merchantReturnDays'] = (int) MERCHANT_RETURN_DAYS;
+            $return_policy['merchantReturnDays'] = $return_days;
             $return_policy['returnMethod'] = 'https://schema.org/ReturnByMail';
-            $return_policy['returnFees'] = (defined('MERCHANT_RETURN_FEES') && MERCHANT_RETURN_FEES == 1)
-                ? 'https://schema.org/ReturnShippingFees'
-                : 'https://schema.org/FreeReturn';
+            $return_policy['returnFees'] = pg_return_fees_told();
         }
 
         $parts['hasMerchantReturnPolicy'] = $return_policy;

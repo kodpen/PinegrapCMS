@@ -104,6 +104,10 @@ if ($request !== null) {
             // Kept whether they are told or not, for the day the date is put back.
             pg_calendar_event_back_keep($calendar_event_id, $recurrence_number, $places_reserved);
 
+            // A whole series starts with its first date left, so its waiting
+            // reminders move on when the first one is removed.
+            $waiting_messages = pg_calendar_event_messages_waiting($calendar_event_id);
+
             // Insert the exception into the database.
             $query =
                 "INSERT INTO calendar_event_exceptions (
@@ -114,6 +118,8 @@ if ($request !== null) {
                     ?)";
             $result = db_q($query, array((string) $calendar_event_id, (string) $recurrence_number)) or output_error('Query failed.');
             
+            pg_calendar_event_messages_follow($calendar_event_id, $waiting_messages);
+
             // Send a notice to let the user know the exception was created.
             $liveform = new liveform('calendars');
             $liveform->add_notice(lang('The instance of the repeating event has been removed.'));
@@ -265,6 +271,8 @@ if ($request !== null) {
                 exit();
             }
 
+            $waiting_messages = pg_calendar_event_messages_waiting($calendar_event_id);
+
             // If there was nothing that stopped us yet, delete the calendar event exception.
             $query =
                 "DELETE FROM calendar_event_exceptions 
@@ -275,6 +283,7 @@ if ($request !== null) {
 
             // Of two requests at once only the one that took the row away tells anybody.
             $put_back = mysqli_affected_rows(db::$con) > 0;
+            pg_calendar_event_messages_follow($calendar_event_id, $waiting_messages);
             
             // Mark a notice so that the user knows we did something with the selected event.
             $liveform = new liveform('calendars');

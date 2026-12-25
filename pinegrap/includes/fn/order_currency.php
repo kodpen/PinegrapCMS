@@ -516,6 +516,12 @@ function pg_money_cell_refusal($label, $cell, $code)
 {
     $cell = is_scalar($cell) ? trim((string) $cell) : '';
 
+    // A workbook writes what a formula gave with all its digits
+    // (0.30000000000000004), or as a power: neither is a third decimal.
+    if (preg_match('/^\d+(\.\d+)?[eE][+-]?\d+$|^\d+\.\d{9,}$/', $cell) && is_finite((float) $cell)) {
+        $cell = sprintf('%.8F', (float) $cell);
+    }
+
     if (preg_match('/^\d+\.\d+$/', $cell)) {
         $cell = str_replace('.', pg_number_separators()['decimal'], $cell);
     }

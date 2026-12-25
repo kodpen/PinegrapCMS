@@ -15,8 +15,8 @@ module: assistant_permission
 
 ## Where is it kept and drawn?
 - Key `permission` of `data/assistant_talk/request-<id>.json`, for a Studio request too (not `data/design_ai/`): scopes, app_id, by, state, at; once given also given_by, given_at, again. No table or column.
-- One builder, `ws_ai_permission_card()` in `includes/workspace/assistant_permission_card.php`, and one card, `assets/js/pg_assistant_permission.js`, in the panel's Assistant column, a talk, a channel's answer and the Studio's Assistant. The Studio passes its own classes (`look`). The script sits in two bundles, `pg_assistant` and `style_designer_ai` (the shared list of `tests/js_bundles_test.php`); a second load returns at once.
-- Sample: Design examples, "Assistant talk"; the script keeps a card by its id, so each pane has its own.
+- One builder, `ws_ai_permission_card()` in `includes/workspace/assistant_permission_card.php`, and one card, `assets/js/pg_assistant_permission.js`, in the panel's Assistant column, a talk, a channel's answer, a task and the Studio's Assistant; a note's in the talk ([[assistant-task-note-proposals]]). The Studio passes its own classes (`look`). The script sits in two bundles, `pg_assistant` and `style_designer_ai` (the shared list of `tests/js_bundles_test.php`); a second load returns at once.
+- Sample: Design examples, "Assistant talk".
 
 ## Who sees the button, and what does the yes write?
 - Who may open Application Access, hold the permission themselves and is not outranked by the application's owner (`pg_assistant_permission_can()`). Others read "An administrator gives this permission in Application Access."
@@ -33,7 +33,7 @@ module: assistant_permission
 
 ## Why did the panel answer blank when the giver ran?
 - `includes/api/db.php` and `auth.php` end the process without `PG_API_ENTRY`; `pg_assistant_permission_load()` defines it first.
-- A unit test does not call it: the real `api_query()` family it loads replaces the stand-ins of `tests/catalog_group_writer_test.php` in the one test process.
+- A unit test does not call it: its `api_query()` family replaces the stand-ins of `tests/catalog_group_writer_test.php`.
 
 Tests: `tests/assistant_permission_card_test.php`, `tests/designer_ai_permission_test.php`.
 

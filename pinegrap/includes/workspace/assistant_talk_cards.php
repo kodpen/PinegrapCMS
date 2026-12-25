@@ -560,7 +560,9 @@ function ws_talk_change_card($change, $icon)
     // So is every part of a task given whole (task_whole.php).
     // And every row of a card of work, with what each came to (bulk_work.php).
     $work = $bulk && !empty($bulk['work']);
-    $folds = $pictures || $work || (((string) ($change['type'] ?? '') === 'task') && ($action === 'create'));
+    // And every set of a card of variant sets (bulk_variant_sets.php).
+    $sets = $bulk && !empty($bulk['sets']);
+    $folds = $pictures || $work || $sets || (((string) ($change['type'] ?? '') === 'task') && ($action === 'create'));
     $more = ($folds && !$pictures) ? 0 : $more;
 
     // E-mail conversations: what was left as it was and why, and how an
@@ -590,9 +592,10 @@ function ws_talk_change_card($change, $icon)
             $rows[$index]['row'] = (int) ($fields[$index]['row'] ?? 0);
         }
 
-        if (is_array($progress) && !empty($progress['errors'])) {
-            $note .= ' · ' . implode(' · ', (array) $progress['errors']);
-        }
+    }
+
+    if (($pictures || $sets) && is_array($progress) && !empty($progress['errors'])) {
+        $note .= ' · ' . implode(' · ', (array) $progress['errors']);
     }
 
     // An MCP call runs with the asker's own account: which one, or what is
@@ -667,19 +670,20 @@ function ws_talk_change_card($change, $icon)
         'elsewhere'   => (!$here && !$draft && ($status === 'pending')) ? lang('Decide it in the Workspace.') : '',
         'compare'     => ($here && !$bulk && !$mcp && ($action !== 'create') && !empty($compare) && empty($change['hidden'])) ? $compare : array(),
         // A card of a kind with rows: every row under "Compare".
-        'table'       => ($here && !$mcp && !$folds && empty($change['hidden'])) ? ws_talk_change_table($change) : null,
+        'table'       => ($here && !$mcp && (!$folds || $sets) && empty($change['hidden'])) ? ws_talk_change_table($change) : null,
     );
 }
 
 /**
  * The rows of a change whose card shows only some of them, for "Compare":
- * a variant set's variants (its matrix), a bulk change's records before and
- * after, and a new record's fields and lines past the card's rows. At most
+ * a variant set's variants (its matrix; of many sets, ws_bulk_sets_table()),
+ * a bulk change's records before and after, and a new record's fields and lines past the card's rows. At most
  * WS_TALK_COMPARE_ROWS, and how many more there are; null for a change with
  * nothing to add to its card. Pure but for lang().
  *
  * @param array $change ws_changes_map() entry
- * @return array|null head (string[]), rows (string[][]), more, note
+ * @return array|null head (string[]), rows (string[][]), more, note, keep
+ *                    (the columns whose cells stay on one line)
  */
 function ws_talk_change_table($change)
 {
@@ -688,6 +692,11 @@ function ws_talk_change_table($change)
     $rows = array();
     $total = null;
     $note = '';
+    $keep = array();
+
+    if (!empty($change['bulk']['sets'])) {
+        return ws_bulk_sets_table($change['fields'] ?? array());
+    }
 
     if ($action === 'bulk') {
         $bulk = (array) ($change['bulk'] ?? array());
@@ -715,6 +724,10 @@ function ws_talk_change_table($change)
                 return rtrim((string) $name, ': ');
             }, (array) ($field['matrix']['head'] ?? array()));
 
+            // The SKU and the price.
+            $price = (int) ($field['matrix']['price'] ?? 0);
+            $keep = ($price > 0) ? array($price - 1, $price) : array();
+
             foreach ((array) ($field['matrix']['rows'] ?? array()) as $row) {
                 $manual = !empty($row['manual']);
                 $note = $manual ? '* ' . (string) ($field['matrix']['manual'] ?? '') : $note;
@@ -739,7 +752,7 @@ function ws_talk_change_table($change)
     $total = ($total === null) ? count($rows) : $total;
     $rows = array_slice($rows, 0, WS_TALK_COMPARE_ROWS);
 
-    return array('head' => $head, 'rows' => $rows, 'more' => max(0, $total - count($rows)), 'note' => $note);
+    return array('head' => $head, 'rows' => $rows, 'more' => max(0, $total - count($rows)), 'note' => $note, 'keep' => $keep);
 }
 
 /**
