@@ -1043,8 +1043,10 @@ function pg_sw_raw_token_keys()
         '__schedule_period_options_html',
         // Cart: a product form's pick list choices, the value selected.
         '__field_options_html',
-        // Order view: a return request's reasons (the return form part).
+        // Order view: a return request's reasons (the return form part) and
+        // the ticks of a line's pieces (pg_return_pieces_form_html()).
         '__return_reason_options_html',
+        '__return_item_pieces_html',
         // Order preview: a recipient's shipping cost and custom form
         // answers, an item's description, prices, stock note and product
         // form answers, as the classic page prints them.
@@ -9705,7 +9707,7 @@ function pg_ov_layout_flags_named($tree_json)
 //     __returns                the order's return requests with their status (HTML)
 //     __return_form            the request form (HTML); '' when none may be made
 //     visibility flags: show_returns, can_request_return, has_returns
-//     Signed-in owner only; asking needs ECOMMERCE_ORDER_RETURNS_ALLOWED. A
+//     Signed-in owner only; asking needs pg_customer_returns_on(). A
 //     layout that places neither token gets both after the widget.
 //
 //   What the order brought beside its lines (includes/fn/widgets_order_told.php):
@@ -10442,7 +10444,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     //   0. Reader: the signed-in owner on the site, as cancel_order.php
     //      refuses anybody else (not a guest who has just ordered, not
     //      the receipt e-mail).
-    //   1. Site setting: ECOMMERCE_ORDER_CANCEL_ALLOWED must be true
+    //   1. Site setting: pg_customer_cancel_on()
     //   2. Order status: must not already be cancelled, and must be one
     //      process_order_cancellation() may cancel (a basket, incomplete,
     //      is refused through pg_order_status_move()).
@@ -10451,7 +10453,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // Designer wires the cancel button under `eo_visible_if='can_cancel'`
     // so when the gate is closed the button + form vanish from the DOM
     // instead of being rendered then disabled.
-    $_ov_cancel_allowed = !$shop_off && defined('ECOMMERCE_ORDER_CANCEL_ALLOWED') && ECOMMERCE_ORDER_CANCEL_ALLOWED === true;
+    $_ov_cancel_allowed = !$shop_off && pg_customer_cancel_on();
     $_ov_already_cancelled = ($order['status'] === 'cancelled');
     $_ov_can_cancel = pg_sw_order_view_can_cancel($_ov_cancel_allowed, $order['status'], $is_owner, !empty($sw_ctx['email']));
     // This widget is the CUSTOMER's view, so the guard always applies here.
@@ -10472,7 +10474,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // just ordered and the receipt e-mail see none. The order.returns list
     // (the returns part) lists every request of the order, the rows built
     // here; __return_form shows while one may still be made
-    // (ECOMMERCE_ORDER_RETURNS_ALLOWED, the goods sent, the window open).
+    // (pg_customer_returns_on(), the goods sent, the window open).
     // Both post to order_return.php, whose answer comes back through this
     // widget's messages node (liveform 'order_receipt').
     $_ov_returns      = (!$shop_off && $is_owner && empty($sw_ctx['email'])) ? pg_return_customer_view($order_id, $fmt_gc_date) : null;

@@ -7717,6 +7717,11 @@ function ws_change_write_form($viewer, $action, $record, $values)
 
     pg_record_revision_after($id, $revision_before, 'workspace', (int) $viewer['id']);
 
+    if (array_key_exists('complete', $values)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_finish.php');
+        pg_form_status_keep($id, (string) $record['reference_code'], $record['complete'], $values['complete']);
+    }
+
     ws_change_log(lang(array('string' => 'The submitted form ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => (string) $record['reference_code'])));
 
     return array('ok' => true, 'error' => '', 'id' => $id);

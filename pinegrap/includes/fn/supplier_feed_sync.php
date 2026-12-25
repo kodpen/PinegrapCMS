@@ -209,7 +209,7 @@ function pg_supplier_feed_item_buy($item, $product, $values, $context)
  * @param array $product price, inventory, inventory_quantity, enabled, tax_rate
  * @param array $values  buy (null when not read), stock, vat
  * @param array $context rule (null for none), rate, vat_included,
- *                       home_decimals, feed_decimals
+ *                       step (the home currency's smallest unit)
  * @return array price (int or null), stock (int or null), enable (0, 1 or
  *               null), item (columns to write), outcome ('', 'changed',
  *               'closed', 'reopened'), held (bool)
@@ -221,7 +221,7 @@ function pg_supplier_feed_plan_item($item, $product, $values, $context)
     $out = array('price' => null, 'stock' => null, 'enable' => null, 'item' => $kept['item'], 'outcome' => '', 'held' => $kept['held']);
 
     if (($buy !== null) && !$kept['held'] && !empty($item['follow_price']) && is_array($context['rule'])) {
-        $price = pg_supplier_feed_price($buy, $context['rule'], $context['rate'], $context['home_decimals'], $context['feed_decimals']);
+        $price = pg_supplier_feed_price($buy, $context['rule'], $context['rate'], $context['step']);
 
         if (($price > 0) && ($price !== (int) $product['price'])) {
             $out['price'] = $price;
@@ -517,7 +517,7 @@ function pg_supplier_feed_pull_start($feed, $kind, $drop_ok)
  * so no price is written before), the rate of the feed's currency.
  *
  * @param array $feed
- * @return array rules, rate, vat_included, home_decimals, feed_decimals, currency
+ * @return array rules, rate, vat_included, step, currency
  */
 function pg_supplier_feed_context($feed)
 {
@@ -537,8 +537,7 @@ function pg_supplier_feed_context($feed)
         'rule'          => null,
         'rate'          => $rate,
         'vat_included'  => !empty($feed['vat_included']),
-        'home_decimals' => 2,
-        'feed_decimals' => 2,
+        'step'          => pg_shop_money_step(),
         'currency'      => ($currency !== '') ? $currency : $home,
     );
 }

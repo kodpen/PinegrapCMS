@@ -49,15 +49,15 @@ function test_privacy_request_form_switch_is_refused_below_manager()
 	pg_assert_same('refused', pg_privacy_request_form_switch(true, array()), 'no role');
 }
 
-// A signed-in person's request is open at once with its 30 days; the address
-// is the account's, whatever was posted.
+// A signed-in person's request, their address proven, is open at once with its
+// 30 days; the address is the account's, whatever was posted.
 function test_privacy_request_form_row_signed_in()
 {
 	$now = mktime(9, 0, 0, 11, 21, 2026);
 	$out = pg_privacy_request_form_row(
 		array('kind' => 'erasure', 'email' => 'other@example.com', 'message' => "Erase\x07 me"),
 		'account',
-		array('user_id' => 12, 'email' => 'Ayse@Example.com', 'name' => 'Ayşe Yılmaz'),
+		array('user_id' => 12, 'email' => 'Ayse@Example.com', 'name' => 'Ayşe Yılmaz', 'proven' => true),
 		$now);
 
 	pg_assert_same(array(), $out['errors'], 'no errors');
@@ -154,7 +154,7 @@ function test_privacy_request_page_rules()
 	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/privacy_request.php');
 
 	pg_assert_contains("if (\$pr_access === 'off') {\n    output_error(lang('This page is not available.'), 404);", $page, '404 while off');
-	pg_assert_contains("if (!\$pr_form_on || !pg_privacy_requests_ready()) {", $page, 'the proof link only while on');
+	pg_assert_contains("!pg_privacy_request_proof_served(\$pr_form_on, \$pr_request, \$pr_state)", $page, 'which proof links the page serves');
 	pg_assert_contains("if (\$pr_post && (\$pr_state === 'confirm')) {", $page, 'only the POST proves');
 	pg_assert_contains("go(\$pr_self . '?sent=1');", $page, 'one answer after a send');
 	pg_assert_false(strpos($page, 'pg_privacy_export_find') !== false, 'the page never says whether the address is known');

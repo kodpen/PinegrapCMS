@@ -247,8 +247,7 @@ function test_supplier_feed_price()
 	pg_assert_same(12599, pg_supplier_feed_price(12549, $ends99, 1), ',99 a tie goes up');
 	pg_assert_same(12499, pg_supplier_feed_price(12540, $ends99, 1), ',99 nearest below');
 
-	pg_assert_same(13804, pg_supplier_feed_price(12549, array('margin' => 10, 'rounding' => '90'), 1, 0, 0), ',90 in a currency without decimals is whole');
-	pg_assert_same(355, pg_supplier_feed_price(1000, array('margin' => 0), 35.5, 0, 2), 'feed and home decimals differ');
+	pg_assert_same(13800, pg_supplier_feed_price(12549, array('margin' => 10, 'rounding' => '90'), 1, 100), ',90 in a currency without decimals is whole');
 
 	$floor = array('margin' => 0, 'rounding' => 'none', 'floor_margin' => 10);
 	pg_assert_same(11000, pg_supplier_feed_price(10000, $floor, 1), 'floor');

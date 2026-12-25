@@ -16,7 +16,7 @@ module: importers
 - 2. CSV header, cells lower case: `handle` + `body (html)`, or the name columns + `accepts (email) marketing` → shopify. 3. `id`, `type`, `sku`, `regular price` → woocommerce.
 - 4. `product page` + `product url`, or the name columns + `customer since` → squarespace. 5. `product handle` + `variant price`; a two-cell `source,target` (also `old path,new path`, `from,to`, `redirect from,redirect to`) or `/old,new` line; `item id` + `slug` → webflow.
 - 6. `id` + `owner`, or `id` + `created date` + `updated date`; `handle`/`handleid` + `fieldtype`; `first name` or `last name` with `labels` or an e-mail subscriber/subscription status → wix.
-- No match: the upload is refused. A reader with several files decides again itself (`webflow_file`, `wix_file` in the cursor; none means a collection).
+- No match: the rows may tell a WooCommerce export in another language (`import-woocommerce-headings.md`), else the upload is refused. A reader with several files decides again itself (`webflow_file`, `wix_file` in the cursor; none means a collection).
 
 ## What does no site-builder file carry?
 - Squarespace: store, album, portfolio, index and calendar pages, other blog pages, drafts and styles are not in the XML; no collection file; the contacts panel and mailing-list ZIP are not read (no page lists their headings).

@@ -29,4 +29,4 @@ description: ERP account to contact/user link: contact_id is the truth, mirror c
 ## What if the linked contact was deleted?
 - Deleting a contact leaves `erp_accounts.contact_id` behind. `erp_accounts.php` asks once per page (`SELECT id FROM contacts WHERE id IN (…)`) and treats a gone contact as none: the "—" mark, sorted as unlinked, no link to edit_contact.php's "Record not found.". The card and the drawer get null from `erp_connected_records()`.
 
-Related: docs/memory/erp/erp-account-save-partial-writes.md
+Related: docs/memory/erp/erp-account-contact-address.md, erp-account-save-partial-writes.md

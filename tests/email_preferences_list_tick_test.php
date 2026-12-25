@@ -128,7 +128,7 @@ function test_every_door_takes_the_decision()
 
 	pg_assert_contains('pg_email_preferences_answer(', $read('email_preferences.php'));
 	pg_assert_contains('pg_email_preferences_answer(', $read('includes/fn/form_subscription.php'));
-	pg_assert_contains('pg_fs_sign_up_opts_in(', $read('custom_form.php'));
+	pg_assert_contains('pg_fs_sign_up_opts_in(', $read('includes/fn/form_gives.php'));
 	pg_assert_contains('pg_fs_opt_in_write($contact_id', substr($read('includes/fn/form_subscription.php'), strpos($read('includes/fn/form_subscription.php'), 'function pg_fs_confirm(')), 'the confirmation');
 
 	foreach (array('get_email_preferences.php', 'includes/fn/widgets_account.php') as $file) {

@@ -677,6 +677,9 @@ function pg_audit_view_labels($kind)
             'close'   => lang('Closed'),
             'link'    => lang('Download link sent'),
             'mail_held' => lang('Automatic e-mails held back'),
+            // A form saved for later (includes/fn/form_finish.php).
+            'saved_for_later' => lang('Form saved for later'),
+            'finished'  => lang('Finished by its sender'),
             'download' => lang('Downloaded'),
             'pack'     => lang('Packed'),
             // The application review desk (includes/fn/application_*.php).

@@ -264,6 +264,7 @@ function pg_sw_list_order_sources()
                 array('__return_item_qty_label', lang('Label of the quantity box')),
                 array('__return_item_qty', lang('Quantity entered')),
                 array('__return_item_qty_invalid', lang('Error class of the quantity box')),
+                array('__return_item_pieces_html', lang('Pieces that carry their own details, to tick (HTML)')),
             ),
         ),
         'account.orders' => array(
@@ -1137,6 +1138,8 @@ function pg_sw_list_order_return_form_rows($deliveries, $sent = array())
                 '__return_item_qty_label' => lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string)$line['name']))),
                 '__return_item_qty'       => $box['value'],
                 '__return_item_qty_invalid' => $box['invalid'] ? 'is-invalid' : '',
+                // The system's own ticks (pg_sw_order_return_pieces_wire()).
+                '__return_item_pieces_html' => pg_return_pieces_form_html($line, $mine ? ($sent['pieces'][(int)$line['id']] ?? array()) : array()),
             );
         }
         if (!$any) continue;
@@ -1168,7 +1171,10 @@ function pg_sw_list_order_return_rows($returns, $form)
         $id = (int)$return['id'];
         $lines = array();
         foreach ((array)$return['lines'] as $line) {
-            $lines[] = array('__return_line_name' => (string)$line['name'], '__return_line_qty' => (string)(int)$line['quantity']);
+            // The pieces that come back stand beside the name: every layout
+            // prints it.
+            $told = pg_return_pieces_told($line);
+            $lines[] = array('__return_line_name' => (string)$line['name'] . ($told ? ' (' . implode('; ', $told) . ')' : ''), '__return_line_qty' => (string)(int)$line['quantity']);
         }
         if ($lines) $out['order.return_lines'][$id] = $lines;
         $how = ((string)$return['status'] === 'approved') ? pg_return_how($return) : array('text' => '');

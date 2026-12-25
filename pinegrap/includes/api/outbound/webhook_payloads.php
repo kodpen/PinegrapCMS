@@ -842,7 +842,7 @@ function api_webhook_event_payloads_site() {
 				'form_name'      => array('string', 'The form\'s name.'),
 				'reference_code' => array('string', 'The submission\'s reference code.'),
 				'contact_id'     => array('integer?', 'The contact the submission was filed under, null for none. The answers themselves are never sent.'),
-				'address_held'   => array('boolean', 'Whether the sender\'s e-mail address was over its limit of submissions for the day: the submission is stored, and the site mailed, subscribed and registered nothing for the address. A receiver that writes to the sender should not either. Only a submission sent from the site carries it.')
+				'address_held'   => array('boolean', 'Whether the sender\'s e-mail address was over its limit of submissions for the day: the submission is stored, and the site mailed, subscribed and registered nothing for the address. A receiver that writes to the sender should not either. A submission sent from the site carries it, and one saved for later when it is completed.')
 			),
 			'sample' => array('id' => 2210, 'form_id' => 14, 'form_name' => 'Contact us', 'reference_code' => 'K4M9QZ', 'contact_id' => 884, 'address_held' => false)
 		),

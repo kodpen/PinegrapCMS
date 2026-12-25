@@ -32,8 +32,8 @@ function test_visitor_refusal_logs_read_the_username_guarded()
 			'membership trial custom form ({var:1}) because user is not logged in',
 			'that grants private access because user is not logged in',
 			"'access denied to submit data to custom form ({var:1})'",
-			'that grants an offer, was submitted',
 		),
+		'includes/fn/form_gives.php' => array('that grants an offer, was submitted'),
 		'add_comment.php' => array(
 			'because comments are disabled',
 			'because new comments are not allowed',
@@ -107,11 +107,12 @@ function test_custom_form_guest_rows_bind_numbers()
 	pg_assert_contains("(string) pg_auth_request_address(),\n        (int) \$user_id))", $source, 'submission last modified by');
 	pg_assert_contains("(string) (int) @filesize(FILE_DIRECTORY_PATH . '/' . \$file_name),\n            (int) \$user_id))", $source, 'uploaded file owner');
 	pg_assert_contains("(int) \$file_id,", $source, 'field row file id');
-	pg_assert_contains("user = '\" . (int) \$user_id . \"',", $source, 'contact update');
-	pg_assert_contains("user = ?,\n                        timestamp = UNIX_TIMESTAMP()\";\n            \$result = db_q(\$query, array((int) \$user_id))", $source, 'new contact');
-	pg_assert_contains("description = '',\n                        \" . pg_cf_new_contact_opt_in_sql((int) \$contact_group_id)", $source, 'new contact names its description');
-	pg_assert_contains("\$expiration_date = '0000-00-00';", $source, 'offer code with no end date');
-	pg_assert_contains("'\" . (int) USER_ID . \"',", $source, 'offer code user');
+	$part = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/form_gives.php');
+	pg_assert_contains("user = '\" . (int) \$user_id . \"',", $part, 'contact update');
+	pg_assert_contains("user = ?,\n                        timestamp = UNIX_TIMESTAMP()\";\n            \$result = db_q(\$query, array((int) \$user_id))", $part, 'new contact');
+	pg_assert_contains("description = '',\n                        \" . pg_cf_new_contact_opt_in_sql((int) \$contact_group_id)", $part, 'new contact names its description');
+	pg_assert_contains("\$expiration_date = '0000-00-00';", $part, 'offer code with no end date');
+	pg_assert_contains("'\" . (int) USER_ID . \"',", $part, 'offer code user');
 }
 
 // The billing step of a guest checkout wrote the guest's user id '' into

@@ -308,6 +308,8 @@ function test_assistant_canvas_notes_on_the_line()
 		$line = array('id' => $id, 'mine' => true, 'origin' => 'canvas');
 		$lines = ws_talk_canvas_notes_lines(array($line, array('id' => $id, 'mine' => false, 'origin' => 'canvas'), array('id' => $id, 'mine' => true, 'origin' => 'panel'), array('id' => $id + 1, 'mine' => true, 'origin' => 'canvas')));
 		pg_assert_same($kept, $lines[0]['notes']);
+		pg_assert_same(0, $lines[0]['notes_file'], 'a canvas not saved then');
+		pg_assert_same(12, ws_talk_canvas_notes_lines(array($line), array($id => 'canvas:12'))[0]['notes_file'], 'the canvas they stood on');
 		pg_assert_same(array(false, false, false), array(isset($lines[1]['notes']), isset($lines[2]['notes']), isset($lines[3]['notes'])));
 
 		pg_assert_same("2 notes on the canvas\nNote 1 on the canvas: Larger\nNote 2 on the canvas: Align", ws_talk_canvas_notes_with('2 notes on the canvas', $id, 'canvas:12'));
@@ -330,8 +332,44 @@ function test_assistant_canvas_notes_on_the_line()
 
 	pg_assert_contains('ws_talk_canvas_notes_write(', pg_test_function_source('ws_talk_canvas_keep'));
 	pg_assert_contains('ws_talk_canvas_outline_write(', pg_test_function_source('ws_talk_canvas_keep'));
-	pg_assert_contains('ws_talk_canvas_notes_lines(', pg_test_function_source('ws_talk_view_lines'));
+	pg_assert_contains('ws_talk_canvas_notes_lines($out, $tags)', pg_test_function_source('ws_talk_view_lines'));
 	pg_assert_contains('ws_talk_canvas_notes_with(', pg_test_function_source('ws_talk_lines'));
 	pg_assert_contains('ws_talk_canvas_notes_with(', pg_test_function_source('ws_talk_reply_line'));
 	pg_assert_contains('ws_talk_canvas_notes_forget(', pg_test_function_source('ws_message_delete'));
+}
+
+// The picture with the notes' numbers on it: which it shows is kept with it, and both assistants are told in the same words that they are no part of the design.
+function test_assistant_canvas_notes_marked_picture()
+{
+	if (!function_exists('imagecreatetruecolor')) {
+		pg_assert_true(true, 'GD is not available');
+
+		return;
+	}
+
+	ob_start();
+	imagejpeg(imagecreatetruecolor(40, 30));
+	$picture = array('data' => 'data:image/jpeg;base64,' . base64_encode((string) ob_get_clean()), 'scale' => 1, 'x' => 0, 'y' => 0);
+	$notes = array(assistant_canvas_notes_test_note(), assistant_canvas_notes_test_note(array('n' => 4)), assistant_canvas_notes_test_note(array('n' => 7, 'scene' => 'End')));
+	$scenes = array('scenes' => array('Intro', 'End'), 'scene' => 'Intro');
+	$meta = function ($marks, $notes) use ($picture, $scenes) {
+		return ws_talk_canvas_picture_meta(ws_talk_canvas_check(assistant_canvas_notes_test_outline($notes, $scenes + array('picture' => $picture + array('marks' => $marks))))['outline']['picture']);
+	};
+
+	pg_assert_same(array(1, 4), $meta(array(4, 1, 99, '7', array()), $notes)['marks'], 'only notes of the line');
+	pg_assert_false(isset($meta(array(1), array())['marks']), 'no notes, no marks');
+	pg_assert_false(isset($meta('1', $notes)['marks']));
+
+	$outline = ws_talk_canvas_check(assistant_canvas_notes_test_outline($notes, $scenes))['outline'];
+	$words = implode(' ', ws_talk_canvas_notes_marked(array('marks' => array(1, 4)), $outline));
+	pg_assert_contains('note 1, 4,', $words);
+	pg_assert_contains('not part of the design', $words);
+	pg_assert_contains('never remove, move, copy or draw one', $words);
+	pg_assert_contains('Not marked in the picture: note 7.', $words);
+	pg_assert_same(array(), ws_talk_canvas_notes_marked(array('w' => 1), $outline), 'a picture from an editor that drew none');
+	pg_assert_same(array(), ws_talk_canvas_notes_marked(null, $outline));
+
+	// One place tells both, after the picture's own words, and not a model that reads no pictures.
+	pg_assert_contains('$vision ? ws_talk_canvas_notes_marked($kept, $outline) : array()', pg_test_function_source('ws_talk_canvas_parts'));
+	pg_assert_contains('$vision = $claude || ', pg_test_function_source('ws_talk_canvas_parts'));
 }

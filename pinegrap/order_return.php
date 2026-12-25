@@ -12,7 +12,7 @@
  *   action=shipped   order_id, return_id, tracking_number (optional)
  *
  * Only for the signed-in owner of the order, and only while
- * ECOMMERCE_ORDER_RETURNS_ALLOWED is on; staff manage returns from the panel.
+ * the switch of Site Settings, E-Commerce is on; staff manage returns from the panel.
  * GET action=label (order_id, return_id) hands the owner the carrier return
  * label of a request, whatever the setting.
  * The outcome is told through the order view's messages (liveform
@@ -136,6 +136,7 @@ $keep_request = function () use ($messages, $order_id) {
         'qty' => (isset($_POST['qty']) && is_array($_POST['qty'])) ? $_POST['qty'] : array(),
         'reason' => (isset($_POST['reason']) && is_string($_POST['reason'])) ? $_POST['reason'] : '',
         'note' => (isset($_POST['note']) && is_string($_POST['note'])) ? $_POST['note'] : '',
+        'pieces' => (isset($_POST['pieces']) && is_array($_POST['pieces'])) ? $_POST['pieces'] : array(),
     ));
 };
 
@@ -165,7 +166,7 @@ switch ($action) {
             pg_return_posted_quantities(isset($_POST['qty']) ? $_POST['qty'] : array()),
             isset($_POST['reason']) ? $_POST['reason'] : '',
             isset($_POST['note']) ? $_POST['note'] : '',
-            array('source' => 'customer', 'user_id' => $user_id));
+            array('source' => 'customer', 'user_id' => $user_id, 'pieces' => $_POST['pieces'] ?? array()));
 
         if (!$created['ok']) {
             $messages->mark_error('_error', h($created['error']));

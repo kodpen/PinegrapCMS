@@ -13,6 +13,9 @@
  *   where the export has no such column or it was left out: nobody was asked,
  *   so the contact starts not subscribed with the mark that says so
  *   (contact_unasked.php) and no line is written.
+ * - sms_opt_in is the same answer for marketing SMS: true, false, or null for
+ *   none. The consent log is its only record (channel "sms"), so it needs a
+ *   mobile number; the answers without one are counted for the report.
  * - Each tag is a contact group, found by name or made; a group filled by
  *   rules is skipped. The rows written are held and announced once a group
  *   at the end of each slice of the import run (pg_import_run()), as the
@@ -83,7 +86,7 @@ function pg_import_contact_values($data, $lengths)
  */
 function pg_import_contact_pairs($mapping)
 {
-    $parts = array_merge(pg_import_contact_columns(), array('opt_in', 'tags'));
+    $parts = array_merge(pg_import_contact_columns(), array('opt_in', 'sms_opt_in', 'tags'));
     $pairs = array();
 
     foreach ((array) $mapping as $name => $column) {
@@ -101,7 +104,7 @@ function pg_import_contact_pairs($mapping)
  * The data of a contact item read from its row's cells with the pairs: the
  * columns, the address in lower case, the subscription status as opt_in
  * and the labels as tags (split at semicolons, else commas). A part with no
- * pair is empty, opt_in null. Pure.
+ * pair is empty, opt_in and sms_opt_in null. Pure.
  *
  * @param array<string,string> $columns col_<n> => cell
  * @param array<string,string> $pairs   part => col_<n>
@@ -121,6 +124,7 @@ function pg_import_contact_from_columns($columns, $pairs)
     $data['email_address'] = mb_strtolower(pg_email_address_pasted($data['email_address']));
     $data['opt_in'] = isset($pairs['opt_in']) ? pg_import_contact_subscribed($cell('opt_in')) : null;
     $data['opt_out'] = pg_import_contact_unsubscribed($cell('opt_in'));
+    $data['sms_opt_in'] = pg_opt_in_answer($cell('sms_opt_in'));
     $labels = $cell('tags');
     $data['tags'] = array_values(array_unique(array_filter(array_map('trim', explode((strpos($labels, ';') !== false) ? ';' : ',', $labels)), 'strlen')));
 
@@ -191,6 +195,55 @@ function pg_import_precheck_contact($item)
 }
 
 /**
+ * Records the row's answer to marketing SMS for the contact just written.
+ *
+ * A yes needs a number a message can go to, read as an SMS campaign reads it
+ * (the contact's country, else the site's). A no is kept for any number
+ * written, since a refusal is found by every form the number can have. A yes
+ * does not lift a no the person gave on this site before: the campaign then
+ * finds no yes for the new contact.
+ *
+ * @param bool|null            $answer     the row's sms_opt_in
+ * @param array<string,string> $values     pg_import_contact_values()
+ * @param int                  $contact_id
+ * @return string '' when recorded or not answered, else why it was not kept:
+ *                'no_number' or 'refused'
+ */
+function pg_import_contact_sms_record($answer, $values, $contact_id)
+{
+    if ($answer === null) {
+        return '';
+    }
+
+    $phone = $values['mobile_phone'];
+
+    if (($phone === '') || ($answer && (pg_sms_number($phone, $values['business_country']) === ''))) {
+        return 'no_number';
+    }
+
+    if ($answer && ($values['email_address'] !== '')) {
+        $current = pg_consent_log_current(pg_consent_log_rows(array('email' => $values['email_address'])));
+
+        if (($current['sms:marketing']['status'] ?? '') === 'refused') {
+            return 'refused';
+        }
+    }
+
+    pg_consent_log_record(array(
+        'channel'    => 'sms',
+        'purpose'    => 'marketing',
+        'status'     => $answer ? 'granted' : 'refused',
+        'source'     => 'import',
+        'email'      => $values['email_address'],
+        'contact_id' => (int) $contact_id,
+        'ip'         => '',
+        'user_agent' => '',
+    ));
+
+    return '';
+}
+
+/**
  * The contact group of a tag, made when no group has that name.
  *
  * @param string $name
@@ -217,7 +270,7 @@ function pg_import_contact_group($name, $user_id)
 /**
  * @param array $item
  * @param array $import
- * @return array{result:string,id:int,reason:string}
+ * @return array{result:string,id:int,reason:string,counted?:string}
  */
 function pg_import_write_contact($item, $import)
 {
@@ -270,6 +323,8 @@ function pg_import_write_contact($item, $import)
         ));
     }
 
+    $sms_answer = $data['sms_opt_in'] ?? null;
+    $sms_lost = pg_import_contact_sms_record($sms_answer, $values, $contact_id);
     $joined = array();
 
     foreach ((array) ($data['tags'] ?? array()) as $tag) {
@@ -288,21 +343,97 @@ function pg_import_write_contact($item, $import)
 
     pg_audit_record_many('create', 'contacts', pg_audit_created_rows(array($contact_id)));
 
-    return array('result' => 'made', 'id' => $contact_id, 'reason' => '');
+    return array(
+        'result'  => 'made',
+        'id'      => $contact_id,
+        'reason'  => ($sms_lost === 'refused') ? lang('This person has refused marketing SMS on this site, so the yes in the file was not taken.') : '',
+        'counted' => ($sms_lost === 'no_number') ? ($sms_answer ? 'sms_yes_lost' : 'sms_no_lost') : '',
+    );
 }
 
 /**
- * What a skipped row still says: its no to marketing e-mail opts out the
- * contacts of the address, as Import Contacts and Import Users do, since the
- * site would go on mailing somebody who refused. It counts once: a no an
- * import has recorded for the address already is not news, so the same file
- * uploaded again takes nobody off who has subscribed since.
+ * What a skipped row still says: its no to marketing e-mail and its no to
+ * marketing SMS.
+ *
+ * @param array $item
+ * @param array $import
+ * @return string the sentences for the report, '' when nothing changed
+ */
+function pg_import_skipped_contact($item, $import)
+{
+    return trim(pg_import_skipped_contact_email($item, $import) . ' ' . pg_import_skipped_contact_sms($item, $import));
+}
+
+/**
+ * A skipped row's no to marketing SMS, recorded for the contacts of its
+ * address and for the one an earlier import made of the same row, which may
+ * have no address, while it still has the row's number (a row known by its
+ * line alone can be somebody else's). As for e-mail it counts once, and a row
+ * without a number says nothing: shops write "no" there for whoever was never
+ * asked.
+ *
+ * @param array $item
+ * @param array $import
+ * @return string the sentence for the report, '' when nobody had said yes
+ */
+function pg_import_skipped_contact_sms($item, $import)
+{
+    $data = (array) ($item['data'] ?? array());
+
+    if (isset($data['columns']) && is_array($data['columns'])) {
+        $data = pg_import_contact_from_columns($data['columns'], pg_import_contact_pairs((array) ($import['mapping'] ?? array())));
+    }
+
+    $values = pg_import_contact_values($data, pg_import_contact_lengths());
+
+    if ((($data['sms_opt_in'] ?? null) !== false) || ($values['mobile_phone'] === '') || !pg_consent_log_ready()) {
+        return '';
+    }
+
+    $address = $values['email_address'];
+    $made = pg_import_item_id(pg_import_related_ids($import), 'contact', trim((string) ($item['source_key'] ?? '')));
+    $contact_ids = ($address !== '') ? array_map('intval', (array) db_values("SELECT id FROM contacts WHERE " . pg_email_address_sql('email_address', $address) . " ORDER BY id")) : array();
+    $number = pg_sms_number($values['mobile_phone'], $values['business_country']);
+
+    if (($made > 0) && !in_array($made, $contact_ids, true) && ($number !== '') && (pg_sms_contact_number($made) === $number)) {
+        $contact_ids[] = $made;
+    }
+
+    if (!$contact_ids) {
+        return '';
+    }
+
+    $token = pg_privacy_person_token($address);
+    $person = "contact_id IN (" . implode(', ', $contact_ids) . ")" . (($token !== '') ? " OR person_token = '" . e($token) . "'" : '');
+
+    if ((int) db_value("SELECT COUNT(*) FROM consent_log
+        WHERE (" . $person . ") AND channel = 'sms' AND purpose = 'marketing' AND status = 'refused' AND source = 'import'") > 0) {
+        return '';
+    }
+
+    $stopped = false;
+
+    foreach ($contact_ids as $contact_id) {
+        $current = pg_consent_log_current(pg_consent_log_rows(array('contact_id' => $contact_id)));
+        $stopped = $stopped || (($current['sms:marketing']['status'] ?? '') === 'granted');
+        pg_import_contact_sms_record(false, $values, $contact_id);
+    }
+
+    return $stopped ? lang('The file says no to marketing SMS, so the contact gets no more of them.') : '';
+}
+
+/**
+ * A skipped row's no to marketing e-mail opts out the contacts of the
+ * address, as Import Contacts and Import Users do, since the site would go on
+ * mailing somebody who refused. It counts once: a no an import has recorded
+ * for the address already is not news, so the same file uploaded again takes
+ * nobody off who has subscribed since.
  *
  * @param array $item
  * @param array $import
  * @return string the sentence for the report, '' when nobody was opted out
  */
-function pg_import_skipped_contact($item, $import)
+function pg_import_skipped_contact_email($item, $import)
 {
     $data = (array) ($item['data'] ?? array());
 

@@ -70,25 +70,27 @@ function api_app_save_changes($row, $posted, $groups) {
 
 }
 
-// The window's own rules over the dialog's. Its height does not follow the
-// tab, so the tabs and the buttons stay where they are; on a phone the
-// window is a full sheet.
+// The own rules of the application's window and of New application's over the
+// dialog's. The height does not follow the tab or the step, so the tabs and
+// the buttons stay where they are; on a phone each is a full sheet.
 function api_app_window_style() {
 
 	return '
 <style>
 @layer custom {
 	@media (min-width: 768px) {
-		#api_window { height: min(46rem, calc(100dvh - 3.5rem)); }
+		#api_window, #api_new { height: min(46rem, calc(100dvh - 3.5rem)); }
 	}
-	#api_window > form { height: 100%; }
-	#api_window .dialog-body { flex: 1 1 auto; }
+	#api_window > form, #api_new > form { height: 100%; }
+	#nc_env_copy { height: auto; min-height: 28px; max-width: 100%; padding-block: 4px; line-height: 1.3; white-space: normal; }
+	#api_window .stepper .pg-list-row-title, #api_new .stepper .pg-list-row-title { white-space: normal; }
+	#api_window .dialog-body, #api_new .dialog-body { flex: 1 1 auto; }
 	#api_window .pg-sm-drawer-bar { flex: none; }
 	.api-tab-mark { display: inline-flex; align-items: center; margin-inline-start: 6px; }
 	.api-tab-mark[hidden] { display: none; }
 	.api-tab-mark::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--pg-accent); }
 	@media (max-width: 767.98px) {
-		#api_window .dialog-footer .pg-button { min-height: 44px; }
+		#api_window .dialog-footer .pg-button, #api_new .dialog-footer .pg-button { min-height: 44px; }
 	}
 }
 </style>';

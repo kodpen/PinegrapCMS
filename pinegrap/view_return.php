@@ -18,6 +18,8 @@
  *                    again, and may still be said on a closed return
  *   action=label     a return label from the carrier label service of the
  *                    approval's carrier; its code becomes the return code
+ *   action=pieces    piece_<line>_<piece>: which pieces of a line come back
+ *                    (includes/fn/return_pieces.php)
  *   action=received  the goods' stock as well: fit_<line>, fit_into_<line>,
  *                    unfit_into_<line>, unfit_reason_<line>, a set's
  *                    part_<line>_<product> (pg_return_stock_posted())
@@ -223,6 +225,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         go($here);
     }
 
+    // Which pieces come back, said later or put right.
+    if ($action === 'pieces') {
+        $pieces_error = pg_return_pieces_save($return_id, $_POST, $shown);
+
+        if ($pieces_error !== '') {
+            $refuse('_error', $pieces_error);
+        }
+
+        $liveform->add_notice(h(lang('The pieces that come back were saved.')));
+        go($here);
+    }
+
     if (!isset($targets[$action])) {
         $refuse('_error', lang('Invalid request.'));
     }
@@ -340,12 +354,22 @@ $form_keys = get_token_field() . '
 // The lines of the return, with what each one is in the order.
 $output_lines = '';
 
-foreach ($return['items'] as $item) {
+foreach (pg_return_pieces_lines($return['items']) as $item) {
+    $output_pieces = '';
+
+    foreach (pg_return_pieces_told($item) as $told) {
+        $output_pieces .= '<div class="small fg-secondary">' . h($told) . '</div>';
+    }
+
+    if (pg_return_pieces_unsaid($item)) {
+        $output_pieces .= '<div class="small fg-secondary">' . h(lang('Which of its pieces come back was not said.')) . '</div>';
+    }
+
     $line = isset($lines[(int) $item['order_item_id']]) ? $lines[(int) $item['order_item_id']] : null;
 
     $output_lines .= '
                             <tr>
-                                <td class="text-break" style="min-width:6.5rem">' . h((string) $item['name']) . (($line && ($line['code'] !== '')) ? '<div class="small fg-secondary">' . h($line['code']) . '</div>' : '') . '</td>
+                                <td class="text-break" style="min-width:6.5rem">' . h((string) $item['name']) . (($line && ($line['code'] !== '')) ? '<div class="small fg-secondary">' . h($line['code']) . '</div>' : '') . $output_pieces . '</td>
                                 <td class="text-end">' . ($line ? (int) $line['quantity'] : '') . '</td>
                                 <td class="text-end fw-semibold">' . (int) $item['quantity'] . '</td>
                                 <td class="text-end">' . ($line ? h(pg_return_money_text($line['price'], $order ? $order : null)) : '') . '</td>
@@ -384,6 +408,29 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock_form.php');
 $stock_open = pg_return_stock_open($return);
 $stock_lines = ($stock_open || in_array('received', $actions, true)) ? pg_return_stock_lines($return) : array();
 $stock_locations = pg_stock_has_locations() ? pg_stock_locations() : array();
+// The lines whose pieces carry their own texts and do not all come back.
+// A refused save shows the ticks as they were sent.
+$output_choose = '';
+$ticked_kept = $liveform->field_in_session('pieces_form');
+
+foreach (pg_return_pieces_choosable($return) as $choosable) {
+    $output_choose .= '
+                        <div class="mb-5"><div class="text-break">' . h((string) $choosable['name']) . ' × ' . (int) $choosable['quantity'] . '</div>'
+        . pg_return_pieces_form_html($choosable, $ticked_kept ? pg_return_pieces_kept($choosable, $liveform) : $choosable['pieces'], true) . '</div>';
+}
+
+$output_choose = ($output_choose !== '') ? '
+            <div class="card mb-7">
+                <div class="card-header bg-reset border-0 pg-title-section">' . h(lang('Pieces that come back')) . '</div>
+                <div class="card-body">
+                    <form method="post" action="view_return.php">
+                        ' . $form_keys . '
+                        <input type="hidden" name="pieces_form" value="1">
+                        ' . $output_choose . '
+                        <button type="submit" name="action" value="pieces" class="pg-button pg-button-quiet">' . h(lang('Save')) . '</button>
+                    </form>
+                </div>
+            </div>' : '';
 
 // Approve or reject a request.
 if (in_array('approved', $actions, true)) {
@@ -1000,6 +1047,7 @@ echo
                 </div>
             </div>
             ' . $output_subscriptions . '
+            ' . $output_choose . '
             ' . $output_forms . '
         </div>
         <div class="col-12 lg:col-4 2xl:col-3 order-2">
