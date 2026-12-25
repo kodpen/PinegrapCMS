@@ -19,15 +19,21 @@ module: privacy, contact_unasked
 - The INSERT of billing_information.php, express_order.php and submit_order.php takes `pg_contact_opt_in_sql(false, true, 0)` too, so a buyer who leaves "update my contact" off gets a contact at 0; the UPDATE writes an asked answer after it.
 - Create Contact on Edit User, `pg_contact_quick_save()` and E-mail Preferences: the new contact's INSERT takes the same call (`new-contact-keeps-opt-out.md`).
 
+## How does a page with a layout of its own say whether it asked?
+- Registration and membership entrance (every layout, the default screens too), billing information and express order print a hidden `opt_in_displayed` "true"; `pg_layout_opt_in_marker()` empties it when the rendered layout holds no control named `opt_in` that a visitor can answer.
+- A box a layout adds by script is not seen: it counts as not asked and its tick is not written.
+- `pg_sign_up_opt_in_asked($_POST)` reads it for an entrance post without `pg_widget_id`. No such field at all (a page opened before the update, a form a site wrote by hand): asked only with a ticked box, so no refusal is written that nobody gave. A hand-written form that wants its unticked box recorded posts the field itself.
+- The field only says that the question was there: the yes is still the ticked box, and "true" without a tick is a no.
+- Custom form: `opt_in_not_drawn` (`consent-log-writer-gaps.md`).
+
 ## What stays as it was?
 - `orders.opt_in` still follows the old rule (no box with 'false' is 1, a designed order without the box is 0).
-- The legacy entrance screens count every post as asked, a custom layout that leaves the box out too (`consent-log-writer-gaps.md`). At the checkout such a layout counts as not asked (`pg_checkout_opt_in_marker()`).
 - A signed-in buyer whose card is not updated: the contact found is not written at all.
 
 ## Why?
-- Before, a member sign-up on a registration widget without the box wrote 0 to every contact with that address, so a newsletter subscriber who signed up there was unsubscribed without a log row; a designed express order without the box did the same to the contact it updated.
+- Before, a sign-up on a page without the box wrote 0 to every contact with that address, so a newsletter subscriber who signed up was unsubscribed; a designed express order without the box did the same to the contact it updated.
 
 ## Tests?
-- `tests/opt_in_not_asked_test.php` (the rule, and that each path above uses it); `tests/checkout_opt_in_consent_test.php` (the log call after the UPDATE).
+- `tests/opt_in_not_asked_test.php` (the rule, that each path above uses it, the entrances' and the custom form's hidden fields); `tests/checkout_opt_in_consent_test.php` (the log call after the UPDATE).
 
 Related: docs/memory/core/new-contact-keeps-opt-out.md, docs/memory/core/consent-log-writer-gaps.md, docs/memory/core/consent-log-checkout-writer.md

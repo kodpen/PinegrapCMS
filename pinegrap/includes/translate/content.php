@@ -2573,8 +2573,10 @@ function pg_tr_render_db_words($html, $lookup = null)
     }, $html);
     $html = pg_tr_release_marked($html, $held);
 
-    // The title and description metas a product or group page sets.
-    return preg_replace_callback('~(<meta\s+(?:name|property)="(?:description|og:title|og:description|twitter:title|twitter:description)"\s+content=")([^"]*)(")~i', function ($m) use ($lookup) {
+    // The title and description metas a product, group or record page sets.
+    // One tag is the search engine's and the share card's description:
+    // property="og:description" name="description".
+    return preg_replace_callback('~(<meta\s+(?:property="og:description"\s+)?(?:name|property)="(?:description|og:title|og:description|twitter:title|twitter:description)"\s+content=")([^"]*)(")~i', function ($m) use ($lookup) {
         $found = call_user_func($lookup, html_entity_decode($m[2], ENT_QUOTES | ENT_HTML5, 'UTF-8'), array('text'));
 
         return ($found === null) ? $m[0] : $m[1] . h(strip_tags($found[0])) . $m[3];

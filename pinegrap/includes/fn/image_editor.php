@@ -31,7 +31,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_image_editor_parts()
 {
-    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'svgpictures', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'shadow', 'light', 'style', 'menu');
+    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'svgpictures', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'notes', 'shadow', 'light', 'style', 'menu');
 }
 
 /**
@@ -2324,6 +2324,7 @@ function pg_image_editor_strings_text_marks()
         'textMarkUnderline' => lang('Underline'),
         'textMarkColor'     => lang('Color'),
         'textMarkHint'      => lang('Select words to highlight'),
+        'textMarkRemove'    => lang('Remove highlight'),
     );
 }
 
@@ -5864,13 +5865,14 @@ function pg_image_editor_svg_motion_add($svg, $motion)
 /**
  * The @keyframes of an SVG's moving layers, from numbers only: for each
  * layer its group (class pgm-n, a child of the root #$id: a stale class on a
- * nested group never matches) turns about its centre
+ * nested group never matches; a deep one, a clipped layer or its mask, any
+ * element of that class) turns about its centre
  * through the sampled frames, the plays as the document's (0 forever),
  * all inside prefers-reduced-motion: no-preference, so a reader who asks
  * for less motion sees every layer at rest. '' when anything is out of
  * range: nothing the browser sent reaches the file as text.
  *
- * @param mixed  $motion { duration, loop, layers: [{ n, cx, cy, frames: [[percent, opacity, x, y, scale, rot]] }] }
+ * @param mixed  $motion { duration, loop, layers: [{ n, cx, cy, deep, frames: [[percent, opacity, x, y, scale, rot]] }] }
  * @param string $id     the root's id
  *
  * @return string
@@ -5926,7 +5928,7 @@ function pg_image_editor_svg_motion_css($motion, $id)
                 . $text($f[5]) . 'deg) scale(' . $text($f[4]) . ') translate(' . $text(-$layer['cx']) . 'px,' . $text(-$layer['cy']) . 'px)}';
         }
 
-        $rules[] = '#' . $id . ' > .pgm-' . $layer['n'] . '{transform-box:view-box;transform-origin:0 0;animation:' . $name . ' ' . $text($duration / 1000) . 's linear '
+        $rules[] = '#' . $id . (empty($layer['deep']) ? ' > .pgm-' : ' .pgm-') . $layer['n'] . '{transform-box:view-box;transform-origin:0 0;animation:' . $name . ' ' . $text($duration / 1000) . 's linear '
             . ($loop ? $loop : 'infinite') . ' both}' . "\n" . '@keyframes ' . $name . '{' . implode('', $steps) . '}';
     }
 
@@ -6230,9 +6232,11 @@ function pg_image_editor_strings_keyframes()
         'keysRot'     => lang('Turn'),
         'keysOpacity' => lang('Opacity'),
         'keysEase'    => lang('Easing into this keyframe'),
+        'keysEaseAll' => lang('Easing of every keyframe'),
         'keysRemove'  => lang('Remove keyframe'),
         'keysClear'   => lang('Remove all keyframes'),
         'keysDiamond' => lang('Keyframe at {time}. Drag to move it, Delete removes it.'),
+        'keysDiamondEased' => lang('Keyframe at {time}, easing into it: {ease}. Drag to move it, Delete removes it.'),
     );
 }
 
@@ -10069,7 +10073,8 @@ function pg_image_editor_strings_assistant()
  * Reads the signed-in row validate_user() loaded: no query of its own.
  *
  * @param array|null $user validate_user()
- * @return array|null off, note
+ * @return array|null off, note, who (the person's id: the notes pinned on a
+ *                    canvas are kept in the browser for them alone)
  */
 function pg_image_editor_assistant_config($user)
 {
@@ -10078,8 +10083,54 @@ function pg_image_editor_assistant_config($user)
     }
 
     if (ws_user_may_use_assistants($user)) {
-        return array('off' => false, 'note' => '');
+        return array('off' => false, 'note' => '', 'who' => (int) $user['id']);
     }
 
     return array('off' => true, 'note' => function_exists('ws_assistants_off_note') ? ws_assistants_off_note() : '');
+}
+
+// -- The notes pinned for the assistant (pg_image_editor_notes.js) --
+
+/**
+ * The labels of the notes pinned on the canvas for the assistant. The
+ * refusals are the server's own (ws_talk_canvas_note_refusal()), said
+ * before the line is sent.
+ *
+ * @return array key => translated text
+ */
+function pg_image_editor_strings_notes()
+{
+    return array(
+        'notesBar'     => lang('Notes for the assistant'),
+        'notesPin'     => lang('Pin a note'),
+        'notesMark'    => lang('Mark an area'),
+        'notesSel'     => lang('Note on selection'),
+        'notesClear'   => lang('Remove all'),
+        'notesOne'     => lang('1 note'),
+        'notesMany'    => lang(array('string' => '{var:1} notes', 'vars' => '{n}')),
+        'notesPress'   => lang('Press on the canvas where the note belongs.'),
+        'notesDrag'    => lang('Drag over the area the note is about.'),
+        'notesAsk'     => lang('What should change here?'),
+        'notesDone'    => lang('Done'),
+        'notesName'    => lang(array('string' => 'Note {var:1}', 'vars' => '{n}')),
+        'notesRemove'  => lang(array('string' => 'Remove note {var:1}', 'vars' => '{n}')),
+        'notesShow'    => lang('Show it on the canvas'),
+        'notesKeys'    => lang('The arrow keys move the note, with Shift by 10 pixels. Alt with an arrow key sizes an area. Delete removes the note.'),
+        'notesScope'   => lang('With notes the assistant may change the whole canvas.'),
+        // Where a note stands.
+        'notesLayer'   => lang(array('string' => '{var:1} layer', 'vars' => '{name}')),
+        'notesLayers'  => lang(array('string' => '{var:1} layers', 'vars' => '{n}')),
+        'notesArea'    => lang('Area on the canvas'),
+        'notesPoint'   => lang('Point on the canvas'),
+        'notesGone'    => lang('No longer on the canvas'),
+        // Why notes cannot go with a line ({n}: the note's number).
+        'notesFull'    => lang(array('string' => 'At most {var:1} notes can go with one message. Please remove some.', 'vars' => 20)),
+        'notesBlank'   => lang(array('string' => 'Note {var:1} has no words. Please write what should change there, or remove it.', 'vars' => '{n}')),
+        'notesLong'    => lang(array('string' => 'Note {var:1} is longer than {var:2} characters. Please shorten it.', 'vars' => array('{n}', 500))),
+        'notesOutside' => lang(array('string' => 'Note {var:1} is outside the canvas. Please move it onto the canvas.', 'vars' => '{n}')),
+        'notesNoLayer' => lang(array('string' => 'Note {var:1} is on a layer that did not go with the message. Please remove it or pin it again.', 'vars' => '{n}')),
+        'notesNoScene' => lang(array('string' => 'Note {var:1} is on a scene that is no longer on the canvas. Please remove it or pin it again.', 'vars' => '{n}')),
+        'notesClosed'  => lang(array('string' => 'Note {var:1} is on a layer of a scene that is not open. Please open that scene and send it again.', 'vars' => '{n}')),
+        'notesTwin'    => lang(array('string' => 'Note {var:1} is on a scene that shares its name with another. Please open that scene and send it again.', 'vars' => '{n}')),
+    );
 }

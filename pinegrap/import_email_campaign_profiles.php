@@ -34,6 +34,7 @@ validate_email_access($user);
 // became are on the Automatic sends tab.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_present_text.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_start.php');
 pg_profile_flow_screen_go();
 
 include_once('liveform.class.php');
@@ -365,6 +366,14 @@ if (!$_POST) {
             $values[$column['name']] = $row[$column['number']];
         }
 
+        // What a new profile's file has no column for starts as the Create
+        // form's, by the action.
+        $starts = $existing_profile ? array() : array_diff_key(
+            pg_campaign_profile_start(trim((string) $values['action']), trim((string) $values['schedule_period']), trim((string) $values['schedule_base'])),
+            $columns
+        );
+        $values = array_replace($values, $starts);
+
         $action = (string) $values['action'];
         $action_item_id = (string) $values['action_item_id'];
         $follows_profile = ($action == 'email_campaign_sent');
@@ -475,6 +484,8 @@ if (!$_POST) {
                 $write['enabled'] = '1';
             }
 
+            $write += $starts;
+
             $sql_columns = '';
             $sql_values = '';
 
@@ -511,6 +522,11 @@ if (!$_POST) {
         } else {
             unset($follows[$id]);
         }
+    }
+
+    // Site health names profiles.
+    if (($imported_count > 0) || ($updated_count > 0)) {
+        pg_system_status_forget();
     }
 
     $liveform_view_email_campaign_profiles = new liveform('view_email_campaign_profiles');

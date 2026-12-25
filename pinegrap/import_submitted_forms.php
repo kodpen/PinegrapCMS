@@ -26,6 +26,9 @@ pg_ini_set('max_execution_time', '9999');
 // A file over post_max_size empties the whole request; say so instead of
 // drawing the form again as if nothing had been sent.
 pg_upload_refuse_discarded_body();
+// "Correct existing records": the choice, the preview, the write, the undo.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_import_screen.php');
+pg_record_import_screen_ajax();
 $user = validate_user();
 validate_forms_access($user);
 
@@ -41,8 +44,51 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_import.php');
 // The same file sent again after Back is imported once.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 $liveform = new liveform('import_submitted_forms');
+$record_import = array('refusal' => '');
 
-if (!$_POST) {
+// A correction has its own page while it is previewed, written and done.
+if (!$_POST && isset($_GET['import'])) {
+    $record_import = pg_record_import_screen_run($user, $_GET['import'], $_GET);
+
+    if ($record_import['refusal'] !== '') {
+        $liveform->add_error(h($record_import['refusal']));
+        go(pg_record_import_screen_url());
+    }
+}
+
+if (!$_POST && isset($record_import['main'])) {
+    print
+    pg_page_shell(
+        array(
+            'title' => lang('Correct Existing Records'),
+            'extra classes' => 'form pg-measure-edit',
+            'icon' => 'form',
+            'heading' => lang('Correct Existing Records'),
+            'cancel' => array('enable' => 'true', 'url' => 'import_submitted_forms.php'),
+            'breadcrumb' => array(array('label' => lang('Forms'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_submitted_forms.php'), array('label' => lang('Import Submitted Forms'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/import_submitted_forms.php'), array('label' => lang('Correct Existing Records'))),
+        )
+    ) . '
+<main id="content" class="container-fluid">
+    ' . $liveform->output_errors() . $liveform->output_notices() . pg_record_import_screen_forms() . '
+    <div class="row pg-edit-columns">
+        <div class="col-12 lg:col-8 2xl:col-9 order-1">' . $record_import['main'] . '
+        </div>
+        <div class="col-12 lg:col-4 2xl:col-3 order-2">
+            <div class="position-sticky" style="top:3.3rem;">' . $record_import['side'] . '
+            </div>
+        </div>' . (($record_import['buttons'] !== '') ? '
+        <div class="col-12 order-3 position-sticky" style="bottom:0; z-index:3;">
+            <nav class="buttons navigation text-center mb-7" aria-label="' . h(lang('data edit buttons')) . '"><div class="container"><div class="d-flex flex-wrap justify-content-center gap-3 py-2">' . $record_import['buttons'] . '</div></div></nav>
+        </div>' : '') . '
+    </div>
+    ' . $record_import['script'] . '
+</main>' .
+    output_footer();
+
+    $liveform->unmark_errors();
+    $liveform->clear_notices();
+
+} elseif (!$_POST) {
     // Every custom form the user may edit is its own option, same-named forms
     // with their page name; a form in the Recycle Bin takes no new
     // submissions, as on Add Submitted Form, so it is not offered.
@@ -79,7 +125,7 @@ if (!$_POST) {
         <div class="col-12">
             ' . $liveform->output_errors() . '
             ' . $liveform->get_warnings() . '
-            ' . $liveform->output_notices() . '
+            ' . $liveform->output_notices() . pg_record_import_screen_unfinished($user) . pg_record_import_screen_forms() . '
             <form name="form" action="import_submitted_forms.php" method="post" enctype="multipart/form-data">
                 ' . get_token_field() . pg_form_saved_once_field() . '
                 <!-- Edit screen layout of product_builder.php: the form column, the sticky status column (Summary), the sticky save bar. -->
@@ -104,6 +150,7 @@ if (!$_POST) {
                                 ' . pg_import_dates_line() . '
                             </div>
                         </div>
+                        ' . pg_record_import_screen_choice($user, $liveform) . '
                         <div class="card mb-7">
                             <h2 class="card-header bg-reset border-0 pg-title-section">
                                 ' . lang('File Format') . '
@@ -111,7 +158,7 @@ if (!$_POST) {
                             <div class="card-body pt-0">
                                 <p class="my-3">' . lang('The first line names the columns: each heading is the name of a field of the chosen custom form, and every other line is one submitted form. A column whose heading names no field is left out. Separate cells with a comma, semicolon or tab.') . '</p>
                                 <p class="mb-3">' . lang('A file written by Export can be imported as it is: its first columns (status, reference code and the other record columns) fill no field, and the status column says whether the form is complete.') . ' ' . lang('A quiz is scored from the answers in the file, not from its quiz_score column.') . '</p>
-                                <p class="mb-3">' . lang('Every line is added as a new submitted form. A file imported again, also one with corrected lines, changes no form that is already here: it adds its lines a second time.') . '</p>
+                                <p class="mb-3">' . lang('With "Add new records" every line is added as a new submitted form, also the lines of a file imported before. To change records that are already here, choose "Correct existing records".') . '</p>
                             </div>
                         </div>
                     </div>
@@ -163,7 +210,7 @@ if (!$_POST) {
                     showForm();
                 })();
             </script>
-            ' . pg_import_dates_script('import_submitted_forms.php', 'custom_form_page_id') . '
+            ' . pg_record_import_screen_choice_script() . pg_import_dates_script('import_submitted_forms.php', 'custom_form_page_id') . '
         </div>
     </div>
 </main>' .
@@ -178,6 +225,7 @@ if (!$_POST) {
         pg_submitted_form_import_answer_dates();
     }
 
+    pg_record_import_screen_post($user, $liveform);
     validate_token_field();
     pg_form_saved_once_open('import_submitted_forms');
     
@@ -226,6 +274,11 @@ if (!$_POST) {
         }
     }
     
+    // Existing records are corrected after a preview, on a page of its own.
+    if (($liveform->check_form_errors() == false) && ($liveform->get_field_value('file_does') === 'correct')) {
+        pg_record_import_screen_preview($user, $liveform, (int) $custom_form_page_id, $_FILES['file']['tmp_name']);
+    }
+
     // get file handle for uploaded CSV file
     if ($liveform->check_form_errors() == false) {
         $handle = pg_csv_open($_FILES['file']['tmp_name'], $open_error);

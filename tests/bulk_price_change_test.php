@@ -84,8 +84,9 @@ function test_bulk_price_change_screen_refuses_a_value_that_is_no_amount()
 
 	// The shared reader refuses a value that is empty, no number, zero or below.
 	pg_assert_contains("\$price_value = pg_products_mass_price_value(\$edit_change_price_method", $source);
-	pg_assert_contains("if(\$price_value === null){", $source);
-	pg_assert_contains("\$liveform->add_error(lang('Enter an amount for the price change.'))", $source);
+	pg_assert_contains("if(\$price_refusal !== ''){", $source);
+	pg_assert_contains('$liveform->add_error(h($price_refusal));', $source);
+	pg_assert_same('Enter an amount for the price change.', pg_products_mass_price_refusal('1', null));
 	pg_assert_contains("(\$_POST['edit_change_price_method'] != '') && !\$price_value_refused", $source);
 }
 
@@ -101,6 +102,29 @@ function test_bulk_price_change_percentage_is_the_exact_product()
 	$source = pg_test_function_source('pg_bulk_price_change');
 	pg_assert_false(strpos($source, '/ 100) * $price') !== false, 'no float percentage formula');
 	pg_assert_true(strpos($source, 'pg_percent_off(') !== false, 'the percentage goes through pg_percent_off()');
+}
+
+// A currency without a smaller unit (step 100) keeps whole amounts: the exact
+// figure is rounded once to the unit, up or down.
+function test_bulk_price_change_rounds_to_the_currency_unit()
+{
+	$price = function ($price, $method, $value, $step = 100) {
+		$change = pg_bulk_price_change($price, $method, $value, $step);
+
+		return $change['refused'] ? 'refused' : $change['price'];
+	};
+
+	pg_assert_same(219900, $price(199900, '4', 10), '1,999 raised by 10% is 2,198.90');
+	pg_assert_same(219890, $price(199900, '4', 10, 1), 'a currency with cents is as before');
+	pg_assert_same(179900, $price(199900, '3', 10), '1,799.10');
+	pg_assert_same(10000, $price(10100, '3', 0.5), '100.495 is rounded once');
+	pg_assert_same(200, $price(300, '3', 50), 'a half goes up');
+	pg_assert_same(2500, $price(1999, '2', 500), 'an old fraction is made whole');
+	pg_assert_same(1500, $price(1999, '1', 500));
+	pg_assert_same('refused', $price(100, '3', 60), 'a price that would round to nothing stays');
+	pg_assert_same('refused', $price(500, '1', 500), 'down to zero');
+	pg_assert_same('refused', $price(PG_PRODUCT_PRICE_MAX, '4', 10), 'too large');
+	pg_assert_same(0, $price(0, '4', 10), 'a free product raised stays free');
 }
 
 // The result and the Site Log said "price changed" whatever was typed: with

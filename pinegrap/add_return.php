@@ -70,10 +70,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // delivery); before the tables exist there are none, and the model refuses.
     $lines = pg_returns_ready() ? pg_return_order_lines($order_id, $ship_to_id) : array();
 
+    $quantities = pg_return_staff_quantities($lines, $_POST);
+    $quantity_errors = pg_return_staff_quantity_errors($lines, $quantities);
+
+    if ($quantity_errors) {
+        // The box is marked, the sentence stands at the top alone: under a box
+        // this narrow it would run to ten lines.
+        foreach ($quantity_errors as $field => $message) {
+            $liveform->mark_error($field, '');
+            $liveform->mark_error('_error_' . $field, h($message));
+        }
+
+        go($back_url);
+    }
+
     $recorded = pg_return_staff_record(
         $order_id,
         $ship_to_id,
-        pg_return_staff_quantities($lines, $_POST),
+        $quantities,
         isset($_POST['reason']) ? (string) $_POST['reason'] : '',
         isset($_POST['note']) ? (string) $_POST['note'] : '',
         array('notify' => !empty($_POST['notify']), 'user_id' => (int) $user['id'], 'stock' => ($ship_to_id === 0) ? $_POST : array()));
@@ -259,7 +273,7 @@ if ($order_id <= 0) {
 
         $output_box = ($left > 0)
             ? '<label for="qty_' . $id . '" class="visually-hidden">' . h(lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string) $line['name'])))) . '</label>'
-                . $liveform->output_field(array('type' => 'number', 'name' => 'qty_' . $id, 'id' => 'qty_' . $id, 'value' => '0', 'min' => '0', 'max' => (string) $left, 'step' => '1', 'inputmode' => 'numeric', 'class' => 'form-control form-control-sm text-end', 'autocomplete' => 'off'))
+                . $liveform->output_field(array('type' => 'text', 'name' => 'qty_' . $id, 'id' => 'qty_' . $id, 'value' => '0', 'maxlength' => '20', 'inputmode' => 'numeric', 'class' => 'form-control form-control-sm text-end', 'autocomplete' => 'off'))
             : '<span class="fg-secondary">&mdash;</span>';
 
         $output_lines .= '

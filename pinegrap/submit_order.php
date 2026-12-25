@@ -979,10 +979,10 @@ function submit_order($type) {
     }
     
     // get shipping total for all ship tos
-    $query = "SELECT SUM(shipping_cost) as shipping FROM ship_tos WHERE order_id = ?";
-    $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error('Query failed.');
-    $row = mysqli_fetch_assoc($result);
-    $shipping = (int) $row['shipping'];
+    // (a recipient who pays no tax is charged it without the tax it holds)
+    $shipping_costs = pg_order_shipping_costs((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $discount);
+    $shipping = (int) array_sum(array_column($shipping_costs, 'cost'));
+    $charged_lines = pg_order_shipping_apart((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $charged_lines);
 
     // The shipping holds tax: on the order's invoice it is taken with the
     // goods of each rate, on their sum, and where that leaves a rate's total
@@ -991,24 +991,16 @@ function submit_order($type) {
     // recipient that gives up the minor units is the last one whose cost
     // covers them; its cost is lowered when the order is placed (below), so
     // the order's pages read what was charged.
-    $shipping_less = 0;
-    $shipping_less_ship_to_id = 0;
-    $shipping_less_from = 0;
-
     if (($shipping > 0) && pg_order_charges_settle_rates()) {
         $settled = pg_order_charges_reachable($charged_lines, $discount, array('shipping' => $shipping), $money_step);
 
         if ($settled['shipping'] < $shipping) {
-            $shipping_less_row = db_item(
-                "SELECT id, shipping_cost FROM ship_tos
-                WHERE order_id = '" . (int) ($_SESSION['ecommerce']['order_id'] ?? 0) . "' AND shipping_cost >= '" . ($shipping - $settled['shipping']) . "'
-                ORDER BY id DESC LIMIT 1");
-
-            if (is_array($shipping_less_row) && ((int) $shipping_less_row['id'] > 0)) {
-                $shipping_less_ship_to_id = (int) $shipping_less_row['id'];
-                $shipping_less_from = (int) $shipping_less_row['shipping_cost'];
-                $shipping_less = $shipping - $settled['shipping'];
-                $shipping = $settled['shipping'];
+            foreach (array_reverse($shipping_costs, true) as $ship_to_id => $ship_to_cost) {
+                if (!$ship_to_cost['untaxed'] && ($ship_to_cost['cost'] >= $shipping - $settled['shipping'])) {
+                    $shipping_costs[$ship_to_id]['cost'] -= $shipping - $settled['shipping'];
+                    $shipping = $settled['shipping'];
+                    break;
+                }
             }
         }
     }
@@ -3862,17 +3854,12 @@ function submit_order($type) {
         unset($_SESSION['ecommerce']['offline_payment_label']);
     }
 
-    // The recipient that gave up the shipping's minor units (see the totals
-    // above) keeps the cost the order was charged. A compare-and-set on the
-    // cost read above: the payment service's message may complete the order
-    // and lower the same recipient while this return waits on the service
-    // (pg_order_complete_from_payment()), and the recipient is lowered once.
-    if ($shipping_less > 0) {
-        db_q(
-            "UPDATE ship_tos SET shipping_cost = ?
-            WHERE id = ? AND order_id = ? AND shipping_cost = ?",
-            array((string) ($shipping_less_from - $shipping_less), (string) $shipping_less_ship_to_id, (string) (int) ($_SESSION['ecommerce']['order_id'] ?? 0), (string) $shipping_less_from)) or output_error('Query failed.');
-    }
+    // A recipient charged without tax, and the one that gave up the shipping's
+    // minor units (see the totals above), keep the cost the order was charged.
+    // A compare-and-set on the cost read above: the payment service's message
+    // may complete the order while this return waits on the service
+    // (pg_order_complete_from_payment()), and a recipient is lowered once.
+    pg_order_shipping_costs_store((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $shipping_costs);
 
     // Complete the order (includes/fn/order_completion.php): its values, the
     // status, the order number, the legal documents, order.created, the order

@@ -61,6 +61,9 @@ $row = mysqli_fetch_assoc($result);
 $status = $row['status'];
 $order_number = $row['order_number'] ?? '';
 $order_date = get_absolute_time(array('timestamp' => $row['order_date']));
+// The company the order was placed with, as it was on that day.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
+$company = pg_company_at((int) $row['order_date']);
 $subtotal = $row['subtotal'] / 100;
 $discount = $row['discount'] / 100;
 $tax = $row['tax'] / 100;
@@ -138,6 +141,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
 $order_note = $row['notes'] ?? '';
 $payment_method = pg_order_payment_method_shown(array('id' => $id) + $row);
 $ip_address = $row['ip_address'];
+$order_type = $row['type'];
+$order_invoice_id = (ERP_ENABLED && pg_schema_has('orders', 'erp_invoice_id')) ? (int) $row['erp_invoice_id'] : 0;
 $contact_tax_number = (string) ($row['contact_tax_number'] ?? '');
 // The reverse charge of a VAT id VIES confirmed at checkout ('' for none,
 // and for an order whose every line was delivered in the seller's country).
@@ -483,7 +488,7 @@ $output_user_row = '';
 if ($username != '') {
     $output_user_row =
         '<div class="row" >
-            <span class="translateable col fg-secondary">' . lang('User') . ':</span>
+            <span class="translateable col fg-secondary">' . (((string) $order_type === 'local') ? lang('Sold by') : lang('User')) . ':</span>
             <span class="col text-end">' . (pg_can_open_user($user, $username_role) ? '<a class="pg-link-secondary" href="edit_user.php?id=' . $user_id . '">' . h($username) . '</a>' : h($username)) . '</span>
         </div>';
 }
@@ -536,8 +541,8 @@ if ($ip_address == '0.0.0.0') {
     $ip_address = '';
 }
 $output_ip_address_row = '';
-// If this order has an ip, then show ip.
-if ($ip_address != '') {
+// If this order has an ip, then show ip. A counter sale's is the till's.
+if (($ip_address != '') && ((string) $order_type !== 'local')) {
     $output_ip_address_row =
         '<div class="row" >
             <span class="translateable col fg-secondary">' . lang('IP Address') . ':</span>
@@ -914,7 +919,7 @@ if ($ship_to_exists == true) {
                 $output_product_name = h($product_name);
                 // if a product image_name found, output
                 if ($image_name) {
-                    $output_image = '<img class="rounded-9 card-img pg-print-none" style="top:52px;position:sticky;" src="' . h(pg_product_picture_url($image_name, PATH)) . '"/>';
+                    $output_image = '<img class="rounded-9 card-img pg-print-none" style="top:52px;position:sticky;" src="' . h(pg_file_page_address($image_name)) . '"/>';
                 } 
             }
             
@@ -1053,8 +1058,8 @@ if ($ship_to_exists == true) {
                         $output_code = '<a class="pg-link-secondary" href="edit_gift_card.php?id=' . $order_item_gift_card['id'] . '">' . output_gift_card_code($order_item_gift_card['code']) . '</a>';
                     }
                     $output_delivery_date = '';
-                    if ($order_item_gift_card['delivery_date'] == '0000-00-00') {
-                        $output_delivery_date = lang('Immediate');
+                    if (($delivery_word = pg_order_gift_card_delivery_word($order_item_id, $order_item_gift_card['delivery_date'])) !== '') {
+                        $output_delivery_date = $delivery_word;
                     } else {
                         $output_delivery_date = get_absolute_time(array('timestamp' => strtotime($order_item_gift_card['delivery_date']), 'type' => 'date'));
                     }
@@ -1300,7 +1305,7 @@ if ($ship_to_exists == true) {
             $output_product_name = '<a href="edit_product.php?id=' . (int) $product_id . '" class="pg-link-body-emphasis text-decoration-none">' .  h($product_name) . '</a>';
             // if a product image_name found, output
             if ($image_name) {
-                $output_image = '<a href="edit_product.php?id=' . (int) $product_id . '" class="d-block pg-print-none" style="top:52px;position:sticky;" tabindex="-1" aria-hidden="true"><img class="rounded-9 card-img" src="' .  h(pg_product_picture_url($image_name, PATH)) . '" alt=""/></a>';
+                $output_image = '<a href="edit_product.php?id=' . (int) $product_id . '" class="d-block pg-print-none" style="top:52px;position:sticky;" tabindex="-1" aria-hidden="true"><img class="rounded-9 card-img" src="' .  h(pg_file_page_address($image_name)) . '" alt=""/></a>';
             } 
         
         // else a product was not found, so do not include a link to product   
@@ -1308,7 +1313,7 @@ if ($ship_to_exists == true) {
             $output_product_name = h($product_name);
             // if a product image_name found, output
             if ($image_name) {
-                $output_image = '<img  class="rounded-9 card-img pg-print-none" style="top:52px;position:sticky;" src="' . h(pg_product_picture_url($image_name, PATH)) . '"/>';
+                $output_image = '<img  class="rounded-9 card-img pg-print-none" style="top:52px;position:sticky;" src="' . h(pg_file_page_address($image_name)) . '"/>';
             } 
         }
         
@@ -1426,8 +1431,8 @@ if ($ship_to_exists == true) {
                     $output_code = '<a class="pg-link-secondary" href="edit_gift_card.php?id=' . $order_item_gift_card['id'] . '">' . output_gift_card_code($order_item_gift_card['code']) . '</a>';
                 }
                 $output_delivery_date = '';
-                if ($order_item_gift_card['delivery_date'] == '0000-00-00') {
-                    $output_delivery_date = lang('Immediate');
+                if (($delivery_word = pg_order_gift_card_delivery_word($order_item_id, $order_item_gift_card['delivery_date'])) !== '') {
+                    $output_delivery_date = $delivery_word;
                 } else {
                     $output_delivery_date = get_absolute_time(array('timestamp' => strtotime($order_item_gift_card['delivery_date']), 'type' => 'date'));
                 }
@@ -1615,6 +1620,27 @@ $output_print_payment =
     ($reference_code ? '<div>' . lang('Reference Code') . ': ' . h($reference_code) . '</div>' : '') .
     (((ECOMMERCE_MULTICURRENCY === true) || ($charged_code !== '')) && ($currency_code != '') ? '<div>' . lang('Currency') . ': ' . h(pg_currency_name_and_code(get_currency_name_from_code($currency_code), $currency_code)) . '</div>' : '');
 
+// A counter sale stores no payment method: its payment is what the order
+// screen reads, the receipts written against its invoice.
+if (((string) $order_type === 'local') && ($status != 'incomplete')) {
+    list($counter_receipts, $counter_rounding) = pg_order_view_counter_receipts($order_invoice_id);
+    $counter_payment = pg_order_view_counter_payment(array(
+        'erp' => (bool) ERP_ENABLED,
+        'rounding' => $counter_rounding,
+        'receipts' => $counter_receipts,
+        'total' => $total_cents,
+        'cancelled' => ($status == 'cancelled'),
+    ));
+    $output_print_payment = pg_order_print_counter_payment(
+        $counter_payment,
+        $counter_receipts,
+        $total_cents - (int) $counter_payment['paid'] - pg_order_erp_returned($id),
+        function ($cents) use ($order_amount) {
+            return $order_amount($cents / 100);
+        }
+    ) . $output_print_payment;
+}
+
 // Build print-friendly shipping section
 $output_print_shipping = '';
 if ($ship_to_exists) {
@@ -1729,8 +1755,8 @@ legend { font-size: .9em; font-weight: bold; }
                 <div>' . lang('Status') . ': ' . lang(ucwords($status)) . $output_status_note . '</div>
             </td>
             <td style="text-align:right;vertical-align:top">
-                <strong>' . h(ORGANIZATION_NAME) . '</strong>
-                <div>' . pg_organization_address_html(pg_organization_address(), pg_order_view_country(ORGANIZATION_COUNTRY)) . '</div>
+                <strong>' . h($company['name']) . '</strong>
+                <div>' . pg_organization_address_html($company, pg_order_view_country($company['country'])) . '</div>
             </td>
         </tr>
     </table>

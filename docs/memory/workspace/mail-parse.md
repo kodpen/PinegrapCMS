@@ -26,7 +26,7 @@ module: mail_parse
 - `ISO-8859-8-I` / `-6-I` / `-E` read as the plain charset; ASCII's other names (`ANSI_X3.4-1968`…) fall back like `us-ascii` (#12735).
 - ISO-2022-JP, UTF-7, HZ and UTF-16/32 are converted even without an 8-bit byte (#12522).
 - A leading byte order mark wins over any label (WHATWG): UTF-8, UTF-16LE/BE, UTF-32LE/BE (`pg_mail_byte_order_mark()`); the part is read in it, the mark dropped. Only UTF-8's was read before #16439.
-- Unlabelled, `us-ascii` or unknown charset with 8-bit bytes: valid UTF-8 is kept, else read as windows-1254. Labelled UTF-8 with broken bytes: only those become U+FFFD. Output is always valid UTF-8; header values never hold control characters or line breaks.
+- Unlabelled, `us-ascii` or unknown charset with 8-bit bytes: valid UTF-8 is kept, else read in the site language's page. Labelled UTF-8 with broken bytes: only those become U+FFFD. Output is always valid UTF-8; header values never hold control characters or line breaks.
 
 ## Which limits and errors?
 - `pg_mail_parse_limits()`: `max_bytes` 25 MB (larger: headers only, `too_large`), `max_depth` 10 (`too_deep`), `max_parts` 200, the container counted (`too_many_parts`), `max_header_bytes` 256 KB (`header_too_large`), `max_headers` 500 (`too_many_headers`). Each overridable in `$options`.

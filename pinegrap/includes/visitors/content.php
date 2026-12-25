@@ -410,7 +410,7 @@ function pg_visitors_content_name_cell($label, $url, $note = '')
  */
 function pg_visitors_content_table($title, array $rows, $compare)
 {
-    $headings = array(lang('Item'), array('label' => lang('Views'), 'end' => true));
+    $headings = array((lang(array('string' => 'Item (of a list)', 'if_known' => true)) ?? lang('Item')), array('label' => lang('Views'), 'end' => true));
 
     if ($compare) {
         $headings[] = pg_visitors_change_heading();

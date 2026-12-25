@@ -258,7 +258,7 @@ function erp_account_post($movement)
     $exchange_rate = ($currency === $base) ? 1.0 : (float) ($movement['exchange_rate'] ?? 1);
     $amount_base = isset($movement['amount_base'])
         ? (int) $movement['amount_base']
-        : (($currency === $base) ? $amount : erp_to_base($amount, $exchange_rate));
+        : (($currency === $base) ? $amount : erp_home_value($amount, $exchange_rate));
 
     // Before the row is written (erp_lock_rows()): the next movement of this
     // account waits here, holding nothing the balance below has to read.

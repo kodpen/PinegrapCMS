@@ -139,9 +139,9 @@ function test_widget_lists_product_bundle_rows()
 
 function test_widget_lists_product_rows()
 {
-	$images = pg_sw_list_product_image_rows('main.jpg', array(array('file_name' => 'b one.jpg'), array('file_name' => 'main.jpg'), array('file_name' => ''), 'x'));
+	$images = pg_sw_list_product_image_rows('main.jpg', array('b one.jpg', 'main.jpg', '', null));
 	pg_assert_same(array(_wlp_base() . 'main.jpg', _wlp_base() . 'b%20one.jpg'), array_column($images, '__gallery_url'), 'main first, each once, encoded');
-	pg_assert_same(array(_wlp_base() . 'b.jpg'), array_column(pg_sw_list_product_image_rows('', array(array('file_name' => 'b.jpg'))), '__gallery_url'), 'no main image');
+	pg_assert_same(array(_wlp_base() . 'b.jpg'), array_column(pg_sw_list_product_image_rows('', array('b.jpg')), '__gallery_url'), 'no main image');
 
 	$attrs = pg_sw_list_product_attr_rows(array(
 		array('name' => 'color', 'label' => 'Colour', 'option_label' => 'Red', 'no_value' => '0'),
@@ -198,7 +198,7 @@ function test_widget_lists_product_detail_end_to_end()
 		)),
 	));
 	$read = array(
-		'product.images'     => pg_sw_list_product_image_rows('a.jpg', array(array('file_name' => 'b.jpg'))),
+		'product.images'     => pg_sw_list_product_image_rows('a.jpg', array('b.jpg')),
 		'product.attributes' => array(array('__attr_name' => 'Colour', '__attr_value' => 'Red & Blue'), array('__attr_name' => 'Size', '__attr_value' => '42')),
 		'product.related'    => array(array('__related_name' => 'never asked')),
 	);

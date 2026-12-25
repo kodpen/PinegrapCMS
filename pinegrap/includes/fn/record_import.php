@@ -111,6 +111,39 @@ function pg_record_import_state_write($token, $state)
 }
 
 /**
+ * When records were last erased with a person's data
+ * (includes/fn/record_import_erase.php), 0 for never.
+ *
+ * @return int
+ */
+function pg_record_import_erased_at()
+{
+    $path = PG_FUNCTIONS_DIR . '/data/record_imports/erased';
+
+    return is_file($path) ? (int) @file_get_contents($path) : 0;
+}
+
+/**
+ * Whether records were erased since a run's file was read. Its new lines may
+ * be the erased person's, and hold no record's id to tell them by.
+ *
+ * @param array $state
+ * @return bool
+ */
+function pg_record_import_outdated($state)
+{
+    return $state['created'] <= pg_record_import_erased_at();
+}
+
+/**
+ * @return string
+ */
+function pg_record_import_outdated_text()
+{
+    return lang('Records were erased on this site since the preview was made, so it can no longer be confirmed. Upload the file again.');
+}
+
+/**
  * Adds one entry to a plan or a list of skipped records.
  *
  * @param resource $handle
@@ -474,6 +507,11 @@ function pg_record_import_value_reason($field, $text, $problem)
         return lang(array('string' => 'The {var:1} field cannot hold "{var:2}": it is not a date or time this site reads.', 'vars' => $vars));
     }
 
+    // The field kind Duration (includes/fn/duration_field.php).
+    if (($problem === 'duration') && function_exists('pg_duration_refusal') && function_exists('pg_duration_unit')) {
+        return pg_duration_refusal($vars[0], pg_duration_unit($field['kind']));
+    }
+
     return ($problem === 'number')
         ? lang(array('string' => 'The {var:1} field cannot hold "{var:2}": it is not a number.', 'vars' => $vars))
         : lang(array('string' => 'The {var:1} field cannot hold "{var:2}": it names nothing the field offers.', 'vars' => $vars));
@@ -602,6 +640,8 @@ function pg_record_import_preview($user, $page_id, $path, $options)
         'user_id' => (int) $user['id'],
         'created' => time(),
         'add_new' => !empty($options['add_new']),
+        'empty_cells' => !empty($options['empty_cells']),
+        'key'     => (string) ($options['key'] ?? ''),
         'restore' => pg_record_import_known($page_id, $path),
         'counts'  => array('change' => 0, 'new' => 0, 'same' => 0, 'left' => 0),
         'fields'  => array(),
@@ -634,6 +674,10 @@ function pg_record_import_preview($user, $page_id, $path, $options)
 
     if (($message === '') && (!$kept || !pg_record_import_state_write($token, $state))) {
         $message = lang('The preview could not be kept on the server. Nothing was changed.');
+    }
+
+    if (($message === '') && pg_record_import_outdated($state)) {
+        $message = pg_record_import_outdated_text();
     }
 
     if ($message !== '') {
@@ -940,6 +984,10 @@ function pg_record_import_read_restore($state, $add)
     $run = pg_record_import_state_read($state['restore']);
     $plan = @fopen(pg_record_import_path($state['restore'], 'plan'), 'rb');
 
+    if ($run && !empty($run['erased'])) {
+        return lang('The records this file would put back were erased, so there is nothing to put back.');
+    }
+
     if (!$run || !$plan) {
         return lang('The records could not be read. Nothing was changed.');
     }
@@ -1031,6 +1079,8 @@ function pg_record_import_write($user, $token, $seconds = 20)
 
     if (($state === null) || (($state['status'] === 'preview') && ((time() - $state['created']) > PG_RECORD_IMPORT_PREVIEW_AGE))) {
         $answer = $fail(lang('The preview has expired. Upload the file again.'));
+    } elseif (($state['status'] === 'preview') && pg_record_import_outdated($state)) {
+        $answer = $fail(pg_record_import_outdated_text());
     } else {
         $answer = pg_record_import_write_part($user, $token, $state, microtime(true) + max(1, (int) $seconds));
     }
@@ -1092,7 +1142,10 @@ function pg_record_import_write_part($user, $token, $state, $until)
             }
         }
 
-        while ((microtime(true) < $until) && (($text = fgets($plan)) !== false)) {
+        // An erasure that begins waits for this part to end.
+        $erased = pg_record_import_erased_at();
+
+        while ((microtime(true) < $until) && (pg_record_import_erased_at() === $erased) && (($text = fgets($plan)) !== false)) {
             $entry = json_decode($text, true);
             $state['offset'] = ftell($plan);
             $reason = null;
@@ -1107,7 +1160,9 @@ function pg_record_import_write_part($user, $token, $state, $until)
                     return $failed;
                 }
 
-                $reason = pg_record_import_write_new($user, $form, $fields, $entry);
+                $reason = !empty($entry['erased'])
+                    ? lang('Records were erased on this site since the preview was made, so this line was not added. Import it again.')
+                    : pg_record_import_write_new($user, $form, $fields, $entry);
                 $state['done'][($reason === '') ? 'added' : 'skipped']++;
             }
 
@@ -1554,7 +1609,7 @@ function pg_record_import_restores($user, $page_id)
     foreach (pg_record_import_tokens() as $token) {
         $state = pg_record_import_state_read($token);
 
-        if ($state && ((int) $state['page_id'] === (int) $page_id) && ($state['done']['changed'] > 0) && is_file(pg_record_import_path($token, 'csv'))) {
+        if ($state && ((int) $state['page_id'] === (int) $page_id) && ($state['done']['changed'] > 0) && is_file(pg_record_import_path($token, 'plan'))) {
             $list[] = array('token' => $token, 'created' => (int) $state['confirmed'], 'user_id' => (int) $state['user_id'], 'records' => (int) $state['done']['changed'], 'expires' => (int) $state['confirmed'] + PG_RECORD_IMPORT_KEEP);
         }
     }
@@ -1577,9 +1632,46 @@ function pg_record_import_restores($user, $page_id)
 function pg_record_import_restore_file($user, $token)
 {
     $state = pg_record_import_open($user, $token, false);
-    $path = $state ? pg_record_import_path($token, 'csv') : '';
+    $path = ($state && isset($state['confirmed'])) ? pg_record_import_path($token, 'csv') : '';
 
-    return (($path !== '') && is_file($path)) ? array('path' => $path, 'name' => 'forms-restore-' . date('Y-m-d-His', (int) $state['confirmed']) . '.csv') : null;
+    if (($path === '') || (!is_file($path) && !pg_record_import_restore_again($token))) {
+        return null;
+    }
+
+    return array('path' => $path, 'name' => 'forms-restore-' . date('Y-m-d-His', (int) $state['confirmed']) . '.csv');
+}
+
+/**
+ * Makes the restore file of a confirmed run again from its plan: an erasure
+ * removed the one that held an erased record.
+ *
+ * @param string $token
+ * @return bool
+ */
+function pg_record_import_restore_again($token)
+{
+    $lock = 'pg_record_import_' . $token;
+
+    if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 10)") !== 1) {
+        return false;
+    }
+
+    $state = pg_record_import_state_read($token);
+    $hash = ($state && empty($state['erased'])) ? pg_record_import_restore_make($token, $state) : '';
+
+    // Known by its content only once the state names it.
+    if ($hash !== '') {
+        $state['hashes'][] = $hash;
+
+        if (!pg_record_import_state_write($token, $state)) {
+            pg_record_import_part_delete($token, 'csv');
+            $hash = '';
+        }
+    }
+
+    db("SELECT RELEASE_LOCK('" . e($lock) . "')");
+
+    return $hash !== '';
 }
 
 /**
@@ -1609,13 +1701,45 @@ function pg_record_import_tokens()
  */
 function pg_record_import_delete($token)
 {
-    foreach (array('csv', 'csv.new', 'skipped', 'plan', 'json') as $part) {
-        $path = pg_record_import_path($token, $part);
+    foreach (array('csv', 'csv.new', 'skipped', 'plan.new', 'plan', 'json') as $part) {
+        pg_record_import_part_delete($token, $part);
+    }
+}
 
-        if (($path !== '') && is_file($path)) {
-            @unlink($path);
+/**
+ * @param string $token
+ * @param string $part
+ * @return void
+ */
+function pg_record_import_part_delete($token, $part)
+{
+    $path = pg_record_import_path($token, $part);
+
+    if (($path !== '') && is_file($path)) {
+        @unlink($path);
+    }
+}
+
+/**
+ * The person's own runs of a form's import that were confirmed and are not
+ * finished: the page was closed in between, or a part failed.
+ *
+ * @param array $user
+ * @return array list of token, page_id, position, total
+ */
+function pg_record_import_unfinished($user)
+{
+    $list = array();
+
+    foreach (pg_record_import_tokens() as $token) {
+        $state = pg_record_import_state_read($token);
+
+        if ($state && ($state['status'] === 'writing') && pg_record_import_open($user, $token)) {
+            $list[] = array('token' => $token, 'page_id' => (int) $state['page_id']) + pg_record_import_progress($state);
         }
     }
+
+    return $list;
 }
 
 /**

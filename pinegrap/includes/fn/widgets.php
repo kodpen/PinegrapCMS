@@ -1962,7 +1962,7 @@ function pg_sw_form_list_filter_sql($custom_form_page_id, $filters, $request = n
                 }
                 if ($reference !== null) {
                     $value = $reference['code'];
-                    if ($url_param !== '') $out['labels'][$url_param] = $reference['label'];
+                    if ($url_param !== '' && pg_reference_told($custom[$key]['reference_page_id'], $reference['code'])) $out['labels'][$url_param] = $reference['label'];
                 } elseif ($url_param !== '' && $operator === 'is equal to' && pg_coll_reference_code_shaped($value)) {
                     // The code of a deleted or incomplete record, which the
                     // records here still store: the address lists nothing, as
@@ -6787,7 +6787,7 @@ function pg_sw_feed_category_xml($form_page_id, $field_id, $values)
     $kind  = isset($spec['kind']) ? $spec['kind'] : '';
     $xml   = '';
     foreach (pg_sw_feed_categories($values, $kind, function ($code) use ($spec) {
-        return pg_sw_feed_reference_label($spec, $code);
+        return pg_reference_told_label($spec, $code);
     }) as $category) {
         $xml .= '<category>' . h($category) . '</category>';
     }
@@ -8280,6 +8280,7 @@ function _pg_sw_search_catalog_details($rows, $detail_name)
     $discounted = get_discounted_product_prices();
     pg_market_prices_read($ids['product']);
     $groups     = $ids['product group'] ? _pg_sw_search_groups_read($ids['product group']) : null;
+    $preorders  = pg_preorder_labels($ids['product']);
 
     foreach ($rows as $i => $r) {
         if (!isset($r['item_id'])) continue;
@@ -8290,7 +8291,10 @@ function _pg_sw_search_catalog_details($rows, $detail_name)
         $rows[$i]['full_url'] = $host . $url;
         if ($r['type'] === 'product group') {
             $rows[$i]['price'] = _pg_sw_search_group_price(get_price_range($id, $discounted, $groups));
-        } elseif ($r['item_price'] !== null) {
+        } else {
+            $rows[$i]['preorder_label'] = (string)($preorders[$id] ?? '');
+        }
+        if ($r['type'] !== 'product group' && $r['item_price'] !== null) {
             $is_discounted = isset($discounted[$id]);
             $rows[$i]['price'] = pg_product_price_output($id, $r['item_price'], $is_discounted, $is_discounted ? $discounted[$id] : '', 'html');
         }
@@ -8837,7 +8841,8 @@ function pg_sw_search_index_save_item($item, $timestamp)
 //   ^^__result_excerpt^^, ^^__result_type^^ (page | product | product group),
 //   ^^__result_type_label^^, ^^__result_image^^, ^^__result_price^^ (HTML),
 //   ^^__result_is_featured^^ ('1' or ''), ^^__result_number^^,
-//   ^^__result_section^^ (the search section the result links to, or '').
+//   ^^__result_section^^ (the search section the result links to, or ''),
+//   ^^__result_preorder_label^^ ("Pre-order, ships from <date>", or '').
 // Bindings: form action search_form, input value search_query, button action
 //   submit_search, section pagination; visibility (eo_visible_if) has_query,
 //   has_results, no_results, has_prev_page, has_next_page, has_more_pages;
@@ -8971,6 +8976,7 @@ function _render_system_widget_search_results($tree_json, $widget_id, $cfg = arr
                 '__result_is_featured'  => $r['featured'],
                 '__result_number'       => (string)($offset + $i + 1),
                 '__result_section'      => isset($r['section']) ? (string)$r['section'] : '',
+                '__result_preorder_label' => (string)($r['preorder_label'] ?? ''),
             ), array('__result_price')) + $paging['tokens'];
             $row_flags = pg_sr_row_flags($r) + $flags;
             $row_html = pg_sw_sweep_tokens(_pg_sw_fill_tokens(pg_sr_row_template($loop_nodes, $row_flags, $pagination_html), $values));
@@ -9515,6 +9521,62 @@ function pg_ov_stamp_payment_card(&$node)
     unset($child);
 }
 
+// Order view trees saved while the starter's "Shipment Tracking" block stood
+// under has_tracking_link hid the number of a parcel whose carrier is not
+// known. That block is read as the starter's block of today: every parcel's
+// number under has_tracking_code, the link alone under has_tracking_link. A
+// block in any other shape is left alone, and so is a tree that already names
+// has_tracking_code or __tracking_codes. Pure.
+function pg_ov_stamp_tracking_block(&$tree)
+{
+    if (!is_array($tree) || preg_match('/\bhas_tracking_code\b|\b__tracking_codes\b/', (string)json_encode($tree))) return;
+    _pg_ov_stamp_tracking_node($tree);
+}
+
+// pg_ov_stamp_tracking_block() for one node and its children.
+function _pg_ov_stamp_tracking_node(&$node)
+{
+    if (!is_array($node) || empty($node['children']) || !is_array($node['children'])) return;
+    if (_pg_ov_is_old_tracking_block($node)) {
+        $last = count($node['children']) - 1;
+        $node['props']['_bindings']['eo_visible_if'] = 'has_tracking_code';
+        $node['children'][$last - 1]['props']['_bindings']['text'] = '__tracking_codes';
+        $node['children'][$last]['props']['_bindings']['eo_visible_if'] = 'has_tracking_link';
+        return;
+    }
+    foreach ($node['children'] as &$child) {
+        _pg_ov_stamp_tracking_node($child);
+    }
+    unset($child);
+}
+
+// Whether a node is the old default block: under has_tracking_link, unbound
+// paragraphs (the label), then the number's paragraph and the carrier's link,
+// whose text is the carrier's name or its own words.
+function _pg_ov_is_old_tracking_block($node)
+{
+    $bound = function ($part, $bindings) {
+        $props = isset($part['props']) && is_array($part['props']) ? $part['props'] : array();
+        return (isset($props['_bindings']) ? $props['_bindings'] : array()) == $bindings
+            && empty($props['_bindParams']) && empty($props['_bindFormats']);
+    };
+    $part = function ($child, $kind) {
+        return is_array($child) && isset($child['type'], $child['props']['contentType']) && $child['type'] === 'content'
+            && $child['props']['contentType'] === $kind && empty($child['children'])
+            && strpos((string)json_encode($child), '^^') === false;
+    };
+    $children = array_values($node['children']);
+    if ($children !== $node['children'] || count($children) < 2 || !$bound($node, array('eo_visible_if' => 'has_tracking_link'))) return false;
+    $link = array_pop($children);
+    $number = array_pop($children);
+    foreach ($children as $label) {
+        if (!$part($label, 'paragraph') || !$bound($label, array())) return false;
+    }
+    return $part($number, 'paragraph') && $bound($number, array('text' => '__tracking_code'))
+        && $part($link, 'link')
+        && ($bound($link, array('href' => '__tracking_link', 'text' => '__tracking_company_name')) || $bound($link, array('href' => '__tracking_link')));
+}
+
 // The order view's flags a classic view order layout reads once it is
 // converted (layout_convert.php): the billing address's optional lines,
 // the PO number, tax exemption and its note, gift card discount and custom fields of
@@ -9656,8 +9718,9 @@ function pg_ov_layout_flags_named($tree_json)
 //                       has_access_waiting, has_no_renewal, has_access_return
 //     A layout that places none of them gets one block above the order; so
 //     does the membership's line without ^^__item_member_line^^ in the row,
-//     and a bundle's contents without ^^__item_contents^^, and a deposit's
-//     booking without ^^__item_booking^^.
+//     and a bundle's contents without ^^__item_contents^^, a deposit's
+//     booking without ^^__item_booking^^, and the reserved events without
+//     ^^__item_event_name^^ or ^^__item_event_date^^.
 //
 //   Legacy (kept for backward compat):
 //     __shipping_address — same as __shipping_full_address (or billing fallback)
@@ -9958,14 +10021,15 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         : 0;
 
     // A complete bank transfer order whose money has not arrived reads as
-    // "awaiting payment" to the customer, not as complete: the status text is
+    // "awaiting payment" ("partially paid" once a part came) to the customer,
+    // not as complete: the status text is
     // replaced and the badge takes the pending colour, while orders.status
     // itself stays what it is.
     // The customer reads the status in the site's language, never the
     // stored key; the colour comes from the key.
     // The printed order summary asks the same function
     // (includes/fn/order_summary_sheet.php).
-    $_ov_state    = pg_order_customer_state($order, $_order_view_has_paid_at_col);
+    $_ov_state    = pg_order_customer_state_of($order);
     $status_text  = $_ov_state['text'];
     $status_stage = $_ov_state['stage'];
 
@@ -10068,7 +10132,10 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 'ship_to_id'        => (int)$r['ship_to_id'],
                 // "Pre-order, ships from <date>" when the line was sold on
                 // pre-order (its stored date, includes/fn/preorder.php), else ''.
-                'preorder_label'    => pg_preorder_order_line_label($r, $_ov_today, $_ov_line_preorder),
+                'preorder_label'    => pg_order_gift_card_label_with(
+                    pg_preorder_order_line_label($r, $_ov_today, $_ov_line_preorder),
+                    $_ov_cards_waiting = $_ov_cards_waiting ?? pg_order_gift_card_waiting_labels((int) $order_id),
+                    $r['item_id']),
                 'entity'            => $item_entity,
             );
         }
@@ -10235,9 +10302,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     $shipment_steps = pg_shipment_timeline_steps($st_addresses);
     // The first recipient's own dates; $ship_to is the first of $st_addresses.
     $_st_first = reset($st_addresses);
-    if (is_array($_st_first) && pg_shipment_parcels_returned($_st_first['parcels'])) {
-        $ship_to = pg_sw_order_returned_recipient($ship_to);
-        $arrival_date_str = '';
+    if (is_array($_st_first)) {
+        $ship_to = pg_sw_order_recipient_days($ship_to, $_st_first);
+        if (empty($ship_to['arrival_date'])) $arrival_date_str = '';
     }
     // Format helper — same date logic as $order_date above, plus HH:MM
     // for events that have a real time component (cancellation, order
@@ -10543,6 +10610,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // the buyer can open one, else the summary.
     pg_order_summary_button_stamp($tree_decoded, $can_print_invoice ? pg_order_customer_invoice_url((int)$order['id']) : '');
     pg_ov_stamp_payment_card($tree_decoded);
+    pg_ov_stamp_tracking_block($tree_decoded);
     pg_ov_stamp_surcharge_row($tree_decoded);
     if (function_exists('_eo_apply_visibility_bindings')) {
         _eo_apply_visibility_bindings($tree_decoded, $_ov_vis_ctx);
@@ -10598,7 +10666,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             );
             foreach ((array)$_ov_st_rows as $_ov_st) {
                 $_ov_st['country_label'] = pg_geo_country_label_site($_ov_st['country']);
-                if (pg_shipment_parcels_returned($st_parcels[(int)$_ov_st['id']] ?? array())) $_ov_st = pg_sw_order_returned_recipient($_ov_st);
+                $_ov_st = pg_sw_order_recipient_days($_ov_st, $st_addresses[(int)$_ov_st['id']] ?? array());
                 $_ov_shipments[] = pg_sw_list_order_shipment_row($_ov_st, $fmt_gc_date);
             }
         }
@@ -11262,7 +11330,8 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
                      // experiment's form goal (pg_experiment_form_event()).
                      (($rendered_page_id > 0 && $rendered_page_id !== $form_page_id) ? '<input type="hidden" name="drawn_page_id" value="' . (int) $rendered_page_id . '">' : '') .
                      ($cf_contact_off ? '<input type="hidden" name="connect_to_contact" value="false">' : '') .
-                     ($cf_staff ? '<input type="hidden" name="office_use_only" value="true">' : '');
+                     ($cf_staff ? '<input type="hidden" name="office_use_only" value="true">' : '') .
+                     pg_form_opt_in_undrawn_field($rendered, pg_cf_field_map($form_page_id));
 
         $rendered = $form_open . $rendered . pg_cf_validation_script()
                   . (strpos($rendered, 'data-pg-rating=') !== false ? pg_cf_rating_assets() : '')

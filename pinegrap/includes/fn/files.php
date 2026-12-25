@@ -1659,14 +1659,22 @@ function pg_post_body_discarded()
  * post_max_size, naming the most one request may carry.
  *
  * @param int $post_max bytes, post_max_size (0: not known)
+ * @param int $file_max bytes, the largest single file, named as well when it
+ *                      is lower (0: not known)
  * @return string
  */
-function pg_upload_body_discarded_message($post_max)
+function pg_upload_body_discarded_message($post_max, $file_max = 0)
 {
     $sentence = lang('The request was too large for this server and arrived empty.');
 
     if ((int) $post_max <= 0) {
         return $sentence;
+    }
+
+    if (((int) $file_max > 0) && ((int) $file_max < (int) $post_max)) {
+        return $sentence . ' ' . lang(array(
+            'string' => 'One file can be at most {var:1}, and everything sent together at most {var:2}.',
+            'vars'   => array(convert_bytes_to_string((int) $file_max, 1), convert_bytes_to_string((int) $post_max, 1))));
     }
 
     return $sentence . ' ' . lang(array(
@@ -1688,7 +1696,7 @@ function pg_upload_refuse_discarded_body()
 
     $limits = pg_upload_limits();
 
-    output_error(h(pg_upload_body_discarded_message($limits['post_max'])) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 413);
+    output_error(h(pg_upload_body_discarded_message($limits['post_max'], $limits['file_max'])) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 413);
 }
 
 /**

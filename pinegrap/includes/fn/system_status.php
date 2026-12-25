@@ -2454,6 +2454,7 @@ function get_system_status_checks()
         'Marketplace Prices'       => 'Marketplace prices',
         'Unpaid Transfers'         => 'Transfers',
         'Card Orders'              => 'Card orders',
+        'Card Data'                => 'Card Data',
         'Automatic E-mails'        => 'Auto E-mails',
         'Taxed Gift Cards'         => 'Gift cards',
     );
@@ -2504,6 +2505,7 @@ function get_system_status_checks()
         'Marketplace Prices',
         'Unpaid Transfers',
         'Card Orders',
+        'Card Data',
         'Automatic E-mails',
         'Taxed Gift Cards',
     );
@@ -5331,6 +5333,26 @@ function get_system_status_checks()
         }
     }
 
+    // Card data (includes/fn/order_card_data.php)
+    //
+    // A tile only while a gateway is chosen and an order needs no more than
+    // its card's last four digits. Reported, not scored; the list opens with
+    // these orders for staff to remove their card data.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_card_data.php');
+
+    $order_card_data = pg_order_card_data_status();
+
+    if ($order_card_data !== null) {
+        $output .= $makeIcon(
+            'bi-credit-card-2-front',
+            'fg-warning',
+            'Card Data',
+            pg_order_card_data_text($order_card_data['count']),
+            pg_format_number($order_card_data['count'], 0),
+            OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_order_card_data_orders_url($order_card_data['oldest'], time())
+        );
+    }
+
     // Automatic e-mails nobody sends (includes/fn/automatic_mail_wait.php)
     //
     // A tile only while a profile of automatic e-mails is on and the campaign
@@ -5348,6 +5370,27 @@ function get_system_status_checks()
             pg_automatic_mail_status_text($automatic_mail['state'], $automatic_mail['kinds']),
             lang('Not sent'),
             pg_settings_link('mail_sending', 'pgset-mail-campaign')
+        );
+    }
+
+    // Notices that wait a day (includes/fn/campaign_profile_start.php)
+    //
+    // A grey tile, never a fault: the form offered every action the same
+    // delay and purpose, and the site may have meant them. Its rows lead to
+    // the profiles; nothing here changes them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_start.php');
+
+    $late_notices = pg_campaign_profile_late_status();
+
+    if ($late_notices !== null) {
+        $output .= $makeIcon(
+            'bi-envelope-exclamation',
+            'fg-secondary',
+            'Late Notices',
+            'These campaign profiles tell customers of their own booking, order, subscription or credit, but they wait a day and reach only opted-in contacts. To tell every customer at once, open the profile, set Send e-mail to 0 and Purpose to Transactional.',
+            pg_format_number($late_notices['count'], 0),
+            '',
+            $late_notices['rows']
         );
     }
 

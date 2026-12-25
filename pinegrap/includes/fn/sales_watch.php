@@ -1363,11 +1363,57 @@ function pg_sales_watch_price_plan(array $flagged, array $record, $now, $close)
  * price, usual price and units. No cost figure: the text also goes by e-mail
  * and chat, to people who may not read the books.
  *
- * @param array $flagged product id => array('name', 'price', 'usual', 'units', 'reason')
- * @param array $plan    pg_sales_watch_price_plan()
+ * The alert is cut at PG_OPS_ALERT_DETAIL_MAX characters. Where the products
+ * taken off go on being sold is what a person has to act on, so the rest gives
+ * way to it: fewer products named, then the hint on putting one back, then
+ * the bundles' names, and the last product's name only after those.
+ *
+ * @param array    $flagged product id => array('name', 'price', 'usual', 'units', 'reason')
+ * @param array    $plan    pg_sales_watch_price_plan()
+ * @param string[] $goes_on where the products taken off go on being sold,
+ *                          plain, the fuller sentence first; empty for nowhere
  * @return string
  */
-function pg_sales_watch_price_detail(array $flagged, array $plan)
+function pg_sales_watch_price_detail(array $flagged, array $plan, array $goes_on = array())
+{
+    $goes_on = array_values(array_filter(array_map('trim', $goes_on), 'strlen'));
+
+    if (!$goes_on) {
+        return pg_sales_watch_price_text($flagged, $plan, 3, true);
+    }
+
+    $tries = array();
+
+    foreach ($goes_on as $sentence) {
+        foreach (array(array(3, true), array(2, true), array(1, true), array(1, false)) as $try) {
+            $tries[] = array($sentence, $try[0], $try[1]);
+        }
+    }
+
+    $tries[] = array(end($goes_on), 0, false);
+    $text = '';
+
+    foreach ($tries as $try) {
+        $text = pg_sales_watch_price_text($flagged, $plan, $try[1], $try[2]) . ' ' . $try[0];
+
+        if (mb_strlen($text, 'UTF-8') <= PG_OPS_ALERT_DETAIL_MAX) {
+            break;
+        }
+    }
+
+    return $text;
+}
+
+/**
+ * The alert's text without that sentence.
+ *
+ * @param array $flagged
+ * @param array $plan
+ * @param int   $named how many products are named
+ * @param bool  $hint  how a product is put back on sale is said
+ * @return string
+ */
+function pg_sales_watch_price_text(array $flagged, array $plan, $named, $hint)
 {
     $symbol = defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : '';
     $money = function ($minor) use ($symbol) {
@@ -1378,7 +1424,7 @@ function pg_sales_watch_price_detail(array $flagged, array $plan)
 
     $parts = array();
 
-    foreach (array_slice($plan['told'], 0, 3) as $id) {
+    foreach (array_slice($plan['told'], 0, $named) as $id) {
 
         $item = $flagged[$id];
 
@@ -1400,10 +1446,12 @@ function pg_sales_watch_price_detail(array $flagged, array $plan)
     }
 
     // A question ends its own sentence, and an ellipsis takes no full stop.
-    $text .= implode('; ', $parts) . (($count > 3) ? '; …' : '.');
+    $text = $parts ? $text . implode('; ', $parts) . (($count > $named) ? '; …' : '.') : rtrim($text);
 
     if ($plan['close']) {
-        $text .= ' ' . lang(array('string' => 'Taken off sale: {var:1}. Enabling a product again puts it back.', 'vars' => array(count($plan['close']))));
+        $text .= ' ' . ($hint
+            ? lang(array('string' => 'Taken off sale: {var:1}. Enabling a product again puts it back.', 'vars' => array(count($plan['close']))))
+            : lang(array('string' => 'Taken off sale: {var:1}.', 'vars' => array(count($plan['close'])))));
     } elseif ($plan['campaign']) {
         $text .= ' ' . lang('None was taken off sale.');
     }
@@ -1729,7 +1777,16 @@ function pg_sales_watch_price_check($now)
     // One row for the pass; it links the first product closed, else the
     // first named.
     $first = $plan['close'] ? $plan['close'][0] : $plan['told'][0];
-    $sent = pg_ops_alert('price_error', pg_sales_watch_price_detail($flagged, $plan), 'p' . $first, $first);
+    $goes_on = array();
+
+    // The alert names the products itself, so the sentence does not.
+    if ($plan['close']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+        $facts = pg_product_off_sale_facts($plan['close']);
+        $goes_on = array(pg_product_off_sale_sentence($facts, false), pg_product_off_sale_sentence($facts, false, true));
+    }
+
+    $sent = pg_ops_alert('price_error', pg_sales_watch_price_detail($flagged, $plan, $goes_on), 'p' . $first, $first);
 
     if ($sent['sent']) {
         pg_ops_alert_state(function ($state) use ($plan, $now) {
