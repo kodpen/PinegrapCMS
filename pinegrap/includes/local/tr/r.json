@@ -1020,7 +1020,7 @@
     "Refund": "İade",
     "Refund Amount": "İade Tutarı",
     "Refund Pending": "Bekleyen İade",
-    "Refund Without the Goods": "Ürünü İstemeden Ücret İadesi Yap",
+    "Refund Without the Goods": "Ürünleri İstemeden Ücret İadesi Yap",
     "Refund amount": "İade tutarı",
     "Refund date": "İade tarihi",
     "Refund due #{var:1}": "İade ödemesi yaklaşıyor #{var:1}",

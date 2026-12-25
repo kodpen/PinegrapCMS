@@ -260,7 +260,7 @@ function pg_return_goods_fold(array $sums, array $parts, array $moves, array $pl
 
 /**
  * The money given back in the returns whose goods were received from a
- * moment on, in the base currency.
+ * moment on, or that were refunded without them since, in the base currency.
  *
  * @param int $from
  * @return int minor units
@@ -270,7 +270,8 @@ function pg_return_goods_refunded($from)
     return !pg_schema_has('order_returns', 'refund_amount') ? 0 : (int) round((float) db_value("SELECT SUM(" . pg_order_base_sql('order_returns.refund_amount') . ")
         FROM order_returns
         INNER JOIN orders ON orders.id = order_returns.order_id
-        WHERE (order_returns.status IN ('received', 'refunded', 'closed')) AND (order_returns.received_at >= " . max(1, (int) $from) . ")"));
+        WHERE (order_returns.status IN ('received', 'refunded', 'closed')) AND ((order_returns.received_at >= " . max(1, (int) $from) . ")
+            OR ((order_returns.received_at = 0) AND (order_returns.refunded_at >= " . max(1, (int) $from) . ")))"));
 }
 
 /**
