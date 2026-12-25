@@ -200,7 +200,14 @@ $undo = function ($id) {
     return pg_import_undo($id);
 };
 $row = function ($id) {
-    return db_item("SELECT name, address_name, recycled FROM products WHERE id = " . (int) $id);
+    $row = db_item("SELECT name, address_name, recycled FROM products WHERE id = " . (int) $id);
+
+    // SQLite gives a number back as text before PHP 8.1.
+    if (is_array($row) && isset($row['recycled'])) {
+        $row['recycled'] = (int) $row['recycled'];
+    }
+
+    return $row;
 };
 
 try {
