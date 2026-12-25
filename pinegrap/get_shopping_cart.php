@@ -2187,6 +2187,10 @@ function get_shopping_cart_content($properties) {
             $date_and_time_fields = array();
             $time_fields = array();
 
+            // The products' pictures, read once for all recipients: none whose file
+            // was deleted.
+            $line_pictures = pg_shop_order_pictures($order_id);
+
             foreach ($recipients as $key => $recipient) {
 
                 $recipient['shipping'] = false;
@@ -2404,6 +2408,8 @@ function get_shopping_cart_content($properties) {
                     }
 
                     $item['image_url'] = '';
+
+                    $item['image_name'] = $line_pictures[$item['product_id']] ?? '';
 
                     if ($item['image_name'] != '') {
                         $item['image_url'] = pg_product_picture_url($item['image_name'], PATH);

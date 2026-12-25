@@ -2576,6 +2576,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // bounded even with very wide product schemas. Group-context columns
     // (xref.sort_order, xref.featured, xref.new_date) are joined in directly
     // when product_group_id > 0; otherwise resolved per-product below.
+    $_pg_gallery = array();
     $products = array();  // initialized empty for the $no_products fall-through
     if (!$no_products) {
         $xref_select = '';
@@ -2623,14 +2624,23 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             $no_products = true;
             $products = array();
         }
+        // No picture whose file was deleted, asked once for the page; the
+        // galleries with them for a card that says how many it has.
+        if (strpos((string)$tree_json, '__gallery_count') !== false) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+            $_pg_gallery = pg_product_more_images(array_column($products, 'id'));
+            $products = pg_product_rows_pictures_shown($products, 'image_name', $_pg_gallery);
+        } else {
+            $products = pg_shop_rows_pictures($products);
+        }
     }
     // The products shown, in their order, for the page's ItemList
     // (get_page_content.php).
     if ($products) pg_jsonld_list_shown($widget_id, array('products' => $products, 'detail_page_name' => $detail_page_name));
 
     // ── Batch lookups for cross-table tokens ──────────────────────────────
-    // Gallery count (per-product COUNT) and per-product first-group context
-    // (when no group filter is in effect). One query each, indexed lookups.
+    // Gallery count (0 for a card that does not say it) and per-product
+    // first-group context (when no group filter is in effect), one query.
     // Skip when there are no products — empty IN() lists produce SQL errors.
     $product_ids = array();
     foreach ($products as $p) { $product_ids[] = (int)$p['id']; }
@@ -2645,18 +2655,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     $_pg_listed = pg_sw_list_wanted('product');
     if ($_pg_listed && $products) pg_sw_list_publish('product', pg_sw_list_product_read($products, $_pg_listed, $detail_page_id, $_pg_bundles));
 
-    $gallery_counts = array();
-    if ($product_ids_str !== '') {
-        $gc_rows = db_items(
-            "SELECT product, COUNT(*) AS c
-             FROM products_images_xref
-             WHERE product IN ($product_ids_str)
-             GROUP BY product"
-        );
-        if (is_array($gc_rows)) {
-            foreach ($gc_rows as $r) { $gallery_counts[(int)$r['product']] = (int)$r['c']; }
-        }
-    }
+    $gallery_counts = array_map('count', $_pg_gallery);
 
     $first_group_by_product = array();   // product_id → ['id'=>..., 'name'=>..., 'featured'=>0/1, 'new_date'=>'YYYY-MM-DD', 'sort_order'=>N]
     if ($active_group_id <= 0 && $product_ids_str !== '') {
@@ -3377,6 +3376,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         } else {
             $children = db_items(pg_catalog_child_groups_sql($_pg_parent_filter, $_pg_group_columns));
         }
+        // No picture whose file was deleted, asked once for the groups.
+        $children = pg_shop_rows_pictures($children, '');
         // The products under every card, read once for all of them: which
         // cards a filter keeps, and their price ranges. Subtree expansion is
         // shared with the RSS/JSON-LD feed — see _pg_catalog_group_subtree_ids()
@@ -4995,6 +4996,7 @@ function _civ_get_cross_sell_items($product_id, $catalog_detail_pid, $count = 4,
     if (empty($items)) {
         $rows = db_items(_civ_xsell_sibling_sql($product_id, $count, $in_cart));
         if (is_array($rows)) {
+            $rows = pg_shop_rows_pictures($rows);
             pg_market_prices_read($rows);
             foreach ($rows as $row) {
                 $items[] = _civ_normalize_xsell_item(array(
@@ -6505,15 +6507,17 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         // legacy templates (OUTPUT_PATH for visitor-facing URLs). Empty file
         // names are filtered out so the carousel doesn't render broken slides.
         $_civ_gallery   = array();
+        $_civ_pictures  = array();
         if ($_civ_pre_p) {
             $_civ_pid       = (int)$_civ_pre_p['id'];
             $_civ_path      = defined('OUTPUT_PATH') ? OUTPUT_PATH : '/';
             $_civ_main_img  = db_value("SELECT image_name FROM products WHERE id = '$_civ_pid' LIMIT 1");
-            $_civ_gallery[] = pg_product_picture_url($_civ_main_img, $_civ_path);
-            foreach (pg_product_more_images(array($_civ_pid)) as $_civ_extra_imgs) {
-                foreach ($_civ_extra_imgs as $_civ_extra_img) {
-                    $_civ_gallery[] = pg_product_picture_url($_civ_extra_img, $_civ_path);
-                }
+            // The pictures whose file was not deleted, asked once: the tokens
+            // of the same product below read them too.
+            $_civ_pictures[$_civ_pid] = pg_shop_item_pictures($_civ_main_img, pg_shop_gallery($_civ_pid));
+            $_civ_gallery[] = pg_product_picture_url($_civ_pictures[$_civ_pid]['image_name'], $_civ_path);
+            foreach ($_civ_pictures[$_civ_pid]['gallery'] as $_civ_extra_img) {
+                $_civ_gallery[] = pg_product_picture_url($_civ_extra_img, $_civ_path);
             }
             $_civ_gallery = array_values(array_filter($_civ_gallery, 'strlen'));
         }
@@ -6792,6 +6796,12 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     // legacy catalog detail hook never fires for them.
     if (is_array($p) && !empty($p['id'])) {
         pg_track_content('product', $p['id']);
+
+        // Its pictures whose file was not deleted.
+        if (!isset($_civ_pictures[(int)$p['id']])) {
+            $_civ_pictures[(int)$p['id']] = pg_shop_item_pictures($p['image_name'], pg_shop_gallery($p['id']));
+        }
+        $p['image_name'] = $_civ_pictures[(int)$p['id']]['image_name'];
     }
 
     // The address named a product that is not there: a 404, not the page.
@@ -6899,6 +6909,14 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $vproducts = array();
         $vattrs    = array();
         $_civ_option_sort = array();
+        // The variants' pictures whose file was not deleted, main and gallery,
+        // asked once for all of them.
+        $_civ_var_covers = array();
+        foreach (is_array($_civ_var_rows) ? $_civ_var_rows : array() as $_vr) {
+            $_civ_var_covers[(int)$_vr['product_id']] = array('id' => (int)$_vr['product_id'], 'image_name' => (string)$_vr['product_image']);
+        }
+        $_civ_var_more = pg_product_more_images(array_keys($_civ_var_covers));
+        $_civ_var_covers = pg_product_rows_pictures_shown($_civ_var_covers, 'image_name', $_civ_var_more);
         if (is_array($_civ_var_rows)) {
             pg_market_prices_read(array_unique(array_column($_civ_var_rows, 'product_id')));
             foreach ($_civ_var_rows as $_vr) {
@@ -6930,7 +6948,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                     $_p_oos         = ($_p_oos_notice && !$_p_back) ? 1 : 0;
                     // Drawn by a script when the variant is picked, so with its
                     // version here: the page's output does not reach it.
-                    $_p_image_url   = pg_file_page_address((string)$_vr['product_image'], $base_path);
+                    $_p_image_url   = pg_file_page_address($_civ_var_covers[$_pid]['image_name'], $base_path);
                     $_p_rating      = _pg_catalog_rating_values($_vr['product_rating_avg'], $_vr['product_rating_count']);
                     // Plain text stays raw: pg_civ_variants.js writes a value
                     // as text unless its key holds markup (HTML_FIELDS there:
@@ -7074,7 +7092,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         if ($vproducts) {
             foreach ($vproducts as &$_vp_ref) { $_vp_ref['gallery'] = array(); }
             unset($_vp_ref);
-            foreach (pg_product_more_images(array_keys($vproducts)) as $_pid => $_gx_names) {
+            foreach ($_civ_var_more as $_pid => $_gx_names) {
                 foreach ($_gx_names as $_gx_name) {
                     $vproducts[$_pid]['gallery'][] = pg_file_page_address($_gx_name, $base_path);
                 }
@@ -7408,11 +7426,9 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         // The first ten gallery images in the order the shop saved (up to 5
         // named tokens + total count).
         $gallery_urls = array();
-        foreach (pg_product_more_images(array($p_id)) as $_civ_gallery_names) {
-            foreach (array_slice($_civ_gallery_names, 0, 10) as $_civ_gallery_name) {
-                $_civ_gallery_url = pg_product_picture_url($_civ_gallery_name, $base_path);
-                if ($_civ_gallery_url !== '') $gallery_urls[] = $_civ_gallery_url;
-            }
+        foreach (array_slice($_civ_pictures[$p_id]['gallery'] ?? array(), 0, 10) as $_civ_gallery_name) {
+            $_civ_gallery_url = pg_product_picture_url($_civ_gallery_name, $base_path);
+            if ($_civ_gallery_url !== '') $gallery_urls[] = $_civ_gallery_url;
         }
         $gallery_count = count($gallery_urls);
 
@@ -8821,6 +8837,8 @@ function _pg_build_catalog_listing_rss_parts($page_id, $page_name, $widget)
 
     $items = '';
     if (is_array($products)) {
+        // No picture whose file was deleted, asked once for the feed.
+        $products = pg_shop_rows_pictures($products);
         $_gallery = _pg_product_rss_galleries(array_column($products, 'id'));
         foreach ($products as $product) {
             $_pid = (int)$product['id'];
@@ -8859,6 +8877,7 @@ function _pg_build_catalog_item_rss_parts($page_id, $page_name, $widget)
     $title = $page_name;
     if (is_array($product)) {
         $_pid   = (int)$product['id'];
+        $product['image_name'] = pg_shop_picture($product['image_name'], $_pid);
         $_disc  = function_exists('get_discounted_product_prices') ? get_discounted_product_prices(false) : array();
         if (!is_array($_disc)) $_disc = array();
         $_paths = ($widget['product_group_id'] > 0) ? _pg_catalog_product_group_paths($widget['product_group_id']) : array();

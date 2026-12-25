@@ -36,6 +36,7 @@ require_once(dirname(dirname(__FILE__)) . '/product_fields.php');
 require_once(dirname(dirname(__FILE__)) . '/product_measures.php');
 require_once(dirname(dirname(dirname(__FILE__))) . '/fn/product_parts.php');
 require_once(dirname(dirname(dirname(__FILE__))) . '/fn/product_picture_fetch.php');
+require_once(dirname(dirname(dirname(__FILE__))) . '/fn/product_own_picture.php');
 
 // The shape of a product on the wire. One place, so the list and the single
 // reads cannot drift apart.
@@ -238,16 +239,20 @@ function api_product_extras($ids) {
 	// follows in the order the shop put it in.
 	$main = api_rows("SELECT id, image_name FROM products WHERE id IN (" . $in . ") AND image_name != ''");
 
+	$gallery = api_rows("SELECT product, file_name FROM products_images_xref
+		WHERE product IN (" . $in . ") AND file_name != ''");
+
+	// A picture whose file was deleted is none: its address answers 404.
+	// Asked once for the pictures of the whole page.
+	$here = pg_product_pictures_read(array_merge(array_column($main, 'image_name'), array_column($gallery, 'file_name')));
+
 	foreach ($main as $row) {
 
-		$url = pg_product_picture_url($row['image_name'], $base);
+		$url = pg_product_picture_url(pg_product_picture_shown($row['image_name'], $here), $base);
 
 		if ($url !== '') { $extras['images'][(int)$row['id']] = array($url); }
 
 	}
-
-	$gallery = api_rows("SELECT product, file_name FROM products_images_xref
-		WHERE product IN (" . $in . ") AND file_name != ''");
 
 	foreach ($gallery as $row) {
 
@@ -255,7 +260,7 @@ function api_product_extras($ids) {
 
 		if (!isset($extras['images'][$key])) { $extras['images'][$key] = array(); }
 
-		$url = pg_product_picture_url($row['file_name'], $base);
+		$url = pg_product_picture_url(pg_product_picture_shown($row['file_name'], $here), $base);
 
 		if (($url !== '') && !in_array($url, $extras['images'][$key], true)) {
 

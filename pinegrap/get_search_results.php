@@ -120,6 +120,9 @@ function get_search_results($properties) {
 
             // preorder_label: "Pre-order, ships from <date>", '' when none runs.
             $catalog_items = pg_preorder_label_rows($catalog_items);
+
+            // No picture whose file was deleted, asked once for the page.
+            $catalog_items = pg_shop_rows_pictures($catalog_items);
         }
 
         // If the search type is simple, then get results in that way.

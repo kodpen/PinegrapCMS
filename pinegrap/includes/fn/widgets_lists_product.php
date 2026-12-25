@@ -256,8 +256,13 @@ function pg_sw_list_product_read($products, $sources, $detail_page_id = 0, $bund
 
     if (isset($sources['product.images'])) {
         $by = pg_product_more_images(array_keys($main));
-        foreach ($main as $pid => $image) {
-            $out['product.images'][$pid] = array_slice(pg_sw_list_product_image_rows($image, isset($by[$pid]) ? $by[$pid] : array()), 0, 100);
+        // No picture whose file was deleted, asked once for the products.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+        $covers = array();
+        foreach ($main as $pid => $image) $covers[$pid] = array('id' => $pid, 'image_name' => $image);
+        $covers = pg_product_rows_pictures_shown($covers, 'image_name', $by);
+        foreach ($covers as $pid => $cover) {
+            $out['product.images'][$pid] = array_slice(pg_sw_list_product_image_rows($cover['image_name'], isset($by[$pid]) ? $by[$pid] : array()), 0, 100);
         }
     }
     if (isset($sources['product.attributes'])) {
@@ -284,6 +289,14 @@ function pg_sw_list_product_read($products, $sources, $detail_page_id = 0, $bund
     }
     if (isset($sources['product.bundle_items'])) {
         if ($bundles === null) $bundles = pg_bundle_contents_of(array_keys(pg_bundle_ids_among(array_keys($main))));
+        // The contents of all the bundles as one list, so their pictures are
+        // asked once: none whose file was deleted.
+        $parts = array();
+        foreach ((array)$bundles as $pid => $rows) {
+            foreach ((array)$rows as $row) $parts[] = array('bundle_of' => $pid) + (array)$row;
+        }
+        $bundles = array();
+        foreach (pg_shop_rows_pictures($parts, 'product_id') as $row) $bundles[$row['bundle_of']][] = $row;
         $page   = $bundles ? pg_sw_catalog_detail_page_name((int)$detail_page_id) : '';
         $prefix = ($page !== '') ? (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path($page) . '/' : '';
         foreach (array_keys($main) as $pid) {
