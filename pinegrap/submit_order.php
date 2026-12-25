@@ -1125,7 +1125,7 @@ function submit_order($type) {
     $row = mysqli_fetch_assoc($result) ?: array();
     
     $terms_page_name = $row['page_name'] ?? '';
-    $offline_payment_always_allowed = $row['offline_payment_always_allowed'] ?? '';
+    $offline_payment_always_allowed = pg_checkout_page_offline_always($type_value, (int) $page_id, $row['offline_payment_always_allowed'] ?? 0);
     $auto_registration = $row['auto_registration'] ?? '';
     $pre_save_hook_code = $row['pre_save_hook_code'] ?? '';
     $post_save_hook_code = $row['post_save_hook_code'] ?? '';
@@ -1206,7 +1206,7 @@ function submit_order($type) {
             if ($liveform->check_field_error('payment_method') == FALSE) {
                 $allowed_payment_methods = pg_payment_checkout_methods(array(
                     'recurring'       => ($recurring_transaction == TRUE),
-                    'offline_allowed' => (($offline_payment_allowed == '1') || ($offline_payment_always_allowed == 1)),
+                    'offline_allowed' => pg_offline_payment_offered($offline_payment_always_allowed, $offline_payment_allowed),
                 ));
 
                 // An order goes on the account only for a member who has one

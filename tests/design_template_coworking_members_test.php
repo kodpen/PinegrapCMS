@@ -165,3 +165,13 @@ function test_coworking_members_turkish_words()
 		if (preg_match('/\bday pass(es)?\b/i', $key)) pg_assert_true(mb_stripos($map[$key], 'günlük bilet', 0, 'UTF-8') !== false, "'$key' says günlük bilet");
 	}
 }
+
+// The order's e-mail goes out for every order, also a guest's ticket to an
+// evening: its next step is no membership for whoever bought none.
+function test_coworking_order_mail_holds_for_every_order()
+{
+	$mail = (string) json_encode(_test_cwm_load()['part']['widgets']['email_order'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	pg_assert_true(strpos($mail, 'Your membership is ready') === false && strpos($mail, 'Üyeliğiniz hazır') === false, 'a ticket is no membership, and an unpaid one is not ready');
+	pg_assert_contains(lang('A membership you bought starts once the payment is confirmed. Create an account or sign in with this e-mail address, open the membership with its Member ID, and say your name at the front desk on your first visit.'), $mail, 'who the step is for and what opens the membership');
+	pg_assert_contains(lang('An event ticket comes in its own e-mail.'), $mail, 'the ticket');
+}

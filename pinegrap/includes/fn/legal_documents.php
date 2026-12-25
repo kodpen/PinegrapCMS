@@ -1174,7 +1174,7 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
     $today = date('Y-m-d');
 
     // A line saved for later is no part of the order.
-    foreach ((array) db_items(
+    $items = (array) db_items(
         "SELECT
             order_items.id,
             order_items.product_name,
@@ -1183,6 +1183,7 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
             order_items.price,
             order_items.tax_total,
             order_items.recurring_start_date,
+            order_items.product_id,
             products.recurring,
             products.selection_type,
             products.start" . (pg_schema_has('order_items', 'tax_rate') ? ",
@@ -1191,10 +1192,17 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE order_items.order_id = '" . $order_id . "'" . pg_order_item_active_sql() . "
         ORDER BY order_items.id"
-    ) as $item) {
+    );
+
+    // The buyer agrees to the day a pre-order ships from. The documents are
+    // made before the order's lines take stock, so its product still says it.
+    $preorders = pg_preorder_labels(array_column($items, 'product_id'), false);
+
+    foreach ($items as $item) {
         $quantity = (int) $item['quantity'];
         $lines[(int) $item['id']] = array(
-            'name'       => pg_legal_document_item_name($item['short_description'], $item['product_name']),
+            'name'       => pg_legal_document_item_name($item['short_description'], $item['product_name'])
+                . pg_preorder_list_text($preorders[(int) $item['product_id']] ?? ''),
             'quantity'   => $quantity,
             'unit_price' => (int) round($item['price']),
             'line_total' => (int) round($item['price'] * $quantity),

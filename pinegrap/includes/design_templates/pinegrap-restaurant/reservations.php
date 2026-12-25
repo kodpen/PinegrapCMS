@@ -436,13 +436,22 @@ $mail_new_account = function () use ($el, $span, $link, $bind, $show_when, $mail
         ), $mail_style('margin:0')),
     ), array_merge($mail_style('border-top:1px solid #e7e5e4;padding-top:16px'), $show_when('has_new_account')));
 };
-// The sender's lines of a staff e-mail.
-$mail_sender = function ($notes_sample) use ($mail_box, $mail_line, $span, $bind, $guest_name) {
+// A line of an e-mail for an answer a mailbox must not hold: $word says that
+// the question was answered. The line leaves with an empty field.
+$mail_answered = function ($label, $field, $word) use ($mail_line, $span) {
+    return $mail_line($label, array($span($word, '', lang('Value'), array(
+        '_bindings'   => array('show_if' => $field),
+        '_bindParams' => array('show_if' => array('op' => 'not_empty')),
+    ))));
+};
+// The sender's lines of a staff e-mail; $notes is the line of what the
+// sender wrote.
+$mail_sender = function ($notes) use ($mail_box, $mail_line, $span, $bind, $guest_name) {
     return $mail_box(array(
         $mail_line(lang('Name'), $guest_name()),
         $mail_line(lang('Email'), array($span('jane.cooper@example.com', '', lang('Email'), $bind('email')))),
         $mail_line(lang('Phone'), array($span('+90 555 000 00 00', '', lang('Phone'), $bind('phone')))),
-        $mail_line(lang('Notes'), array($span($notes_sample, '', lang('Notes'), $bind('notes')))),
+        $notes,
     ), lang('Sender'));
 };
 // The form detail settings of an e-mail page's widget (any reader: the
@@ -660,6 +669,8 @@ $reservation_widgets = array(
                 $detail(lang('Occasion'), '', lang('Occasion'), $bound($sample_occasion, 'occasion')),
                 $detail(lang('Seating'), '', lang('Seating'), $bound($seating_choices[0], 'seating')),
                 $detail(lang('Name'), '', lang('Name'), $guest_name(), true),
+                $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),
             $sample_reservation_notes,
@@ -690,7 +701,7 @@ $reservation_widgets = array(
             $mail_heading(lang('A new reservation request')),
             $mail_para(lang('It came from the reservation form. Confirm the table under the request on its page, or offer another time, and set the status; what you write there reaches the guest by e-mail.')),
             $mail_reservation(),
-            $mail_sender($sample_reservation_notes),
+            $mail_sender($mail_answered(lang('Allergies and wishes'), 'notes', lang('Answered, see the record'))),
             $mail_button(lang('Open the request'), '{{page:reservation_view}}?r=^^reference_code^^'),
             $mail_reference(),
         )),
@@ -701,6 +712,7 @@ $reservation_widgets = array(
             $mail_greeting(),
             $mail_para(lang('Thank you. We confirm your table the same day, on the request\'s page and by e-mail. Tell us there about any allergy we should know before you come.')),
             $mail_reservation(),
+            $mail_box(array($mail_answered(lang('Allergies and wishes'), 'notes', lang('Your answer has reached us'))), lang('Allergies and wishes')),
             $mail_para(lang('Plans change? Write to us on the request\'s page so the table goes to someone else.')),
             $mail_button(lang('Open my request'), '{{page:reservation_view}}?r=^^reference_code^^'),
             $mail_new_account(),

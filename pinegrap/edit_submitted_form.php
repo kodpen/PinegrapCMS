@@ -1010,12 +1010,23 @@ if (!$_POST) {
         // A visitor's save writes the fields the page offers. Any other one
         // reads as it is stored, for the checks and the page's hook code.
         $not_offered = array();
+        $refused_changes = array();
         $page_layouts = $submitted_forms_manager ? null : pg_submitted_form_page_layouts($_POST['form_item_view_page_id']);
 
         if ($page_layouts !== null) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_page_own_form.php');
+            $own_form_fields = pg_own_form_page_fields($_POST['form_item_view_page_id']);
+
             foreach ($fields as $field) {
-                if (pg_submitted_form_page_offers($field, $page_layouts)) {
+                if (pg_submitted_form_page_offers($field, $page_layouts, $own_form_fields)) {
                     continue;
+                }
+
+                if (
+                    (($field['office_use_only'] == 0) || $office_use_only_access)
+                    && pg_submitted_form_sends_change($liveform, $field, $stored_answers[(int) $field['id']] ?? array(), $page_id, $id)
+                ) {
+                    $refused_changes[] = $field;
                 }
 
                 $not_offered[] = $field['id'];
@@ -1173,7 +1184,7 @@ if (!$_POST) {
         $replaced_rows = pg_coll_rows_screen_keep($liveform, $page_id, $id, $office_use_only_access);
         pg_coll_rows_screen_check($liveform, $page_id, (string) $id,
             ($new_complete == 1) || ($pressed_button === 'save_button'),
-            $office_use_only_access, !$submitted_forms_manager);
+            $office_use_only_access, !$submitted_forms_manager, $not_offered);
 
         // If hooks are enabled and visitor is editing this form from a form item view page,
         // and there is hook code, then run it.
@@ -1460,6 +1471,18 @@ if (!$_POST) {
 
             log_activity(lang(array('string'=>'submitted form (form name: {var:1}, reference code: {var:2}) was modified','vars'=>array($form_name,$reference_code))), $_SESSION['sessionusername']);
 
+            if ($refused_changes) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_refused_answers.php');
+                $save_warnings[] = pg_form_refused_sentence();
+                $refused_to_log = pg_form_refused_to_log((int) $_POST['form_item_view_page_id'], $refused_changes);
+
+                if ($refused_to_log) {
+                    log_activity(
+                        pg_submitted_form_refused_line($refused_to_log, get_page_name((int) $_POST['form_item_view_page_id']), $form_name, $reference_code),
+                        $_SESSION['sessionusername']);
+                }
+            }
+
             // Saved complete by someone who may edit the form's records: its
             // texts go to the languages that translate on save. A submitter
             // or form editor editing their own record does not spend the
@@ -1516,6 +1539,13 @@ if (!$_POST) {
                     "SELECT custom_form_pages.quiz, custom_form_pages.quiz_pass_percentage, forms.quiz_score
                     FROM forms INNER JOIN custom_form_pages ON custom_form_pages.page_id = forms.page_id
                     WHERE forms.id = '" . e($id) . "'"));
+            }
+
+            // A visitor whose form names no page to go to (a script's post, for
+            // one) reads the answer on the record's page: the panel's list
+            // would refuse them.
+            if (!$submitted_forms_manager && (($_POST['send_to'] ?? '') == '')) {
+                $_POST['send_to'] = PATH . encode_url_path(get_page_name((int) $_POST['form_item_view_page_id'])) . '?r=' . urlencode($reference_code);
             }
 
             // if there is a send to, then forward user to send to

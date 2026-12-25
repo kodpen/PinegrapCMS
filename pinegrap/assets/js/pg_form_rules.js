@@ -161,7 +161,7 @@
     // digits groups thousands where the page writes a decimal point. '' for
     // what is no number, which the server answers in the page's language.
     function typedNumber(text, mark) {
-        var t = String(text).replace(/[\s\u00a0']/g, '');
+        var t = String(text).replace(/[\s\u00a0'\u2019]/g, '');
         if (!/^[-+]?[0-9.,]+$/.test(t) || !/[0-9]/.test(t)) return '';
         var dot = t.lastIndexOf('.'), comma = t.lastIndexOf(',');
         if (dot !== -1 && comma !== -1) {

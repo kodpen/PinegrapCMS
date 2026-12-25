@@ -1259,14 +1259,16 @@ function pg_coll_rows_posted_back($spec, $posted, $stored, $ids, $refused, $kept
  * @param bool       $visitor  a visitor's edit from the site: a row's
  *                             reference names what they are offered, or what
  *                             a row holds already
+ * @param array      $not_offered  ids of the fields the visitor's page does
+ *                                 not offer: their rows stay as they are
  */
-function pg_coll_rows_screen_check($liveform, $page_id, $form_id, $complete, $office_use_only_access, $visitor = false)
+function pg_coll_rows_screen_check($liveform, $page_id, $form_id, $complete, $office_use_only_access, $visitor = false, $not_offered = array())
 {
     foreach (pg_coll_rows_fields($page_id) as $field_id => $item) {
         if (!empty($item['field']['office_use_only']) && !$office_use_only_access) continue;
         $item['spec'] = pg_coll_rows_spec_shown($item['spec'], $office_use_only_access);
         if ($liveform->check_field_error($field_id)) $liveform->unmark_error($field_id);
-        if (!$item['spec']['ok']) continue;
+        if (!$item['spec']['ok'] || in_array((int)$field_id, array_map('intval', $not_offered), true)) continue;
         $posted = pg_coll_rows_posted($liveform->get_field_value('rows_' . $field_id));
         $refusal = pg_coll_rows_screen_refusal($posted, pg_coll_rows_codes(pg_coll_rows_stored($form_id, $field_id)),
             !empty($item['field']['required']), $complete, h((string)$item['field']['label']));

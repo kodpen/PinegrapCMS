@@ -127,8 +127,11 @@ define('PG_EVENT_TICKET_FIRST_NAME_PATTERN', '(^|[^a-z0-9])(first[^a-z0-9]?name|
 define('PG_EVENT_TICKET_LAST_NAME_PATTERN', '(^|[^a-z0-9])(last[^a-z0-9]?name|family[^a-z0-9]?name|surname|nachname|nom|apellidos?|cognome|sobrenome|soyad|soyadi)($|[^a-z0-9])');
 define('PG_EVENT_TICKET_WHOLE_NAME_PATTERN', '((^|[^a-z0-9])(full[^a-z0-9]?name|name|isim)($|[^a-z0-9]))|((^|[^a-z0-9])(guest|attendee|participant)([^a-z0-9]?[0-9]+)?$)');
 
-/** The names that are another's: a firm, an event, the person to call. */
-define('PG_EVENT_TICKET_OTHER_NAME_PATTERN', '(^|[^a-z0-9])(company|firm|firma|organi[sz]ation|employer|business|school|university|team|event|product|emergency)($|[^a-z0-9])');
+/**
+ * The names that are not the guest's of today: a firm, an event, the person
+ * to call, the table or the friend to sit with, a name from before.
+ */
+define('PG_EVENT_TICKET_OTHER_NAME_PATTERN', '(^|[^a-z0-9])(company|firm|firma|organi[sz]ation|employer|business|school|university|team|event|product|emergency|table|friends?|teacher|maiden|former|previous|birth|naissance)($|[^a-z0-9])');
 
 /** Every field pg_event_ticket_guest_name() may read, for a search in SQL. */
 define('PG_EVENT_TICKET_GUEST_FIELD_PATTERN', '(' . PG_EVENT_TICKET_FIRST_NAME_PATTERN . ')|(' . PG_EVENT_TICKET_LAST_NAME_PATTERN . ')|(' . PG_EVENT_TICKET_WHOLE_NAME_PATTERN . ')');
@@ -644,7 +647,7 @@ function pg_event_ticket_card_html(array $view)
             . '</div>';
     }
 
-    $html .= '<div class="flex-grow-1">'
+    $html .= '<div class="flex-grow-1 text-break">'
         . '<div class="d-flex flex-wrap align-items-center gap-3 mb-3">'
         . '<span class="pg-pill pg-tone-' . $badge[0] . '">' . h($badge[1]) . '</span>'
         . '<span class="small fg-secondary">' . h(lang(array('string' => 'Ticket {var:1} of {var:2}', 'vars' => array($view['number'], $view['count'])))) . '</span>'

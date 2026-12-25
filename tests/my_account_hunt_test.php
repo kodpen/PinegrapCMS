@@ -68,7 +68,7 @@ function test_my_account_ways_back_go_through_my_account_url()
 		'volunteer.php' => 1,
 		'get_view_order_screen_content.php' => 2,
 		'my_account_link.php' => 1,
-		'account_security.php' => 5,
+		'account_security.php' => 6,
 		'includes/fn/content.php' => 1) as $file => $uses) {
 		$source = _test_mah_source($file);
 

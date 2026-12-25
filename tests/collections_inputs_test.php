@@ -305,7 +305,7 @@ function test_collections_check_product_and_page()
 function test_collections_number_script_reads_as_the_server()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_import.php');
-	$typed = array('41,03', '41.03', '-2,5', '7', '+7', '.5', '1.234,56', '1,234.56', '1,500', '1.500', '1.234.567', '1,234,567', '1.2.3', 'abc', '');
+	$typed = array('41,03', '41.03', '-2,5', '7', '+7', '.5', '1.234,56', '1,234.56', '1,500', '1.500', '1.234.567', '1,234,567', '1.2.3', 'abc', '', "100\u{202F}000,5", "100\u{2019}000");
 	$out = array();
 	$code = 1;
 	@exec('node -e ' . escapeshellarg('var r=require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_form_rules.js') . ');console.log(JSON.stringify([".", ","].map(function(m){return '

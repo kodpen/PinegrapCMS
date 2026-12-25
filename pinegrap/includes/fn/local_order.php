@@ -1102,6 +1102,11 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
     // the lines as they are priced, like a web order's.
     $sql_include = pg_schema_has('orders', 'prices_include_tax') ? "prices_include_tax = '" . (int) $totals['include_tax'] . "'," : '';
 
+    // No legal document is shown at the till or by an application's call; a
+    // cart the operator took to a payment service keeps what it says already.
+    $sql_legal = pg_schema_has('orders', 'legal_acceptance')
+        ? "legal_acceptance = COALESCE(legal_acceptance, '" . escape(pg_order_no_document_shown_json($now)) . "')," : '';
+
     db("UPDATE orders SET
             order_number = '" . (int) $order_number . "',
             " . $sql_include . "
@@ -1118,6 +1123,7 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
             billing_phone_number = '" . e(pg_counter_sale_phone($phone_of)) . "',
             order_date = '" . $now . "',
             " . $sql_paid . "
+            " . $sql_legal . "
             last_modified_timestamp = '" . $now . "',
             ip_address = IFNULL(INET_ATON('" . escape(pg_auth_request_address()) . "'), 0)
         WHERE id = '" . $order_id . "'");

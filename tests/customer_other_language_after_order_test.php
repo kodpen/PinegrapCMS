@@ -54,7 +54,9 @@ function test_customer_other_language_order_keeps_it()
 	pg_assert_same('de', $read['language'], 'a store without documents');
 	pg_assert_false($read['shown'], 'no document was shown');
 
-	pg_assert_same(null, pg_order_legal_acceptance_in_language(null, array('preinfo', 'contract'), 1800000000, ''), 'the site\'s own language writes nothing');
+	$json = pg_order_legal_acceptance_in_language(null, array('preinfo', 'contract'), 1800000000, '');
+	pg_assert_same('', pg_order_legal_acceptance_read($json, '', 0, array('de'))['language'], 'the site\'s own language is named by none');
+	pg_assert_same(array('preinfo', 'contract'), json_decode($json, true)['types'], 'and the accepted documents are kept');
 }
 
 // A first try at a payment service in one language, the order completed in
