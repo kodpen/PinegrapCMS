@@ -35,7 +35,7 @@ module: record_sender_leave
 - `pg_record_sender_lines()`, a line only for a part it touches: under the tick, as rows of the change card, in `detail.sender` of the API's dry run. The request's link needs the right to its channel, the order's number the order right. A decision in a channel names no order.
 
 ## What does an emptied IP address mean to its readers?
-- With a contact, or with no account: nothing. For an account without a contact the record reads as one sent over IPv6 (`submission-sent-over-ipv6.md`): a member's is their own, one of staff is named to a person.
+- Nothing where the record has a contact or no account; for an account without a contact it is the state of a submission sent over IPv6 (`submission-sent-over-ipv6.md`), and on a sandbox a member's record was in the export and the erasure while one of staff was named to a person in both lists.
 
 ## What does not move?
 - E-mails already sent, audit lines, and a file the first account uploaded to the record: it is part of the record. A signature keeps its own evidence (`form_signatures`).
