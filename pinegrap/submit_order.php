@@ -1661,8 +1661,9 @@ function submit_order($type) {
                 AND (price > 0)";
         $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''), (string) $free_order_item['ship_to_id'])) or output_error('Query failed.');
         
-        // if a non-free order item could not be found, add error
-        if (mysqli_num_rows($result) == 0) {
+        // if a non-free order item could not be found, add error, unless the
+        // recipient collects the goods: there is no carriage to pay then
+        if ((mysqli_num_rows($result) == 0) && !pg_stock_pickup_free_lines_alone($free_order_item['ship_to_id'])) {
             $liveform->mark_error('free_order_item_error', lang(array('string' => '{var:1} is a free item that you have requested to ship with no non-free items. Free items must be shipped with at least one non-free item. You may update your order so that the item is shipped with at least one non-free item or you may remove the item.', 'vars' => array(h($free_order_item['short_description'] != '' ? $free_order_item['short_description'] : $free_order_item['product_name'])))));
         }
     }
