@@ -3145,6 +3145,7 @@
     "range": "aralık",
     "rangers on patrol": "korucu devriyede",
     "rate limit, requests per minute, ban, automatic ban, temporary ban, open at once, limit": "rate limit, requests per minute, ban, automatic ban, temporary ban, open at once, limit, hiz siniri, dakikada istek, yasak, otomatik yasak, gecici yasak, sinir",
+    "rate must be the sum of the rates in taxes, {var:1}. Leave it out, or send the sum.": "rate, taxes içindeki oranların toplamı olmalıdır: {var:1}. Göndermeyin ya da toplamı gönderin.",
     "rate of the expense date": "gider tarihinin kuru",
     "rate of the issue date": "düzenleme tarihinin kuru",
     "rate of the payment date": "ödeme tarihinin kuru",

@@ -267,6 +267,7 @@ function api_openapi_example_said()
     $change = array(array('type' => 'product', 'action' => 'update', 'id' => 1, 'fields' => array('price' => 1999), 'reason' => 'New price list'));
 
     // A box that starts the flow by hand.
+    $taxes = array(array('name' => 'GST', 'rate' => 5), array('name' => 'QST', 'rate' => 9.975));
     $boxes = array(array('id' => 'start', 'kind' => 'manual', 'label' => 'Start'));
 
     return array(
@@ -296,8 +297,8 @@ function api_openapi_example_said()
         'store.ship_date_adjustments.update' => array('zip_code_prefix' => '100'),
         'store.shipping_methods.create' => array('base_rates' => array(array('from_subtotal' => 0, 'rate' => 1999)), 'offered_on' => array(array('day' => 'mon', 'until' => '17:00')), 'label_driver' => null, 'label_service' => null, 'realtime_service' => null, 'realtime_rate' => null, 'excluded_transit_dates' => array('2026-12-25'), 'end_of_day' => '17:00'),
         'store.shipping_methods.update' => array('base_rates' => array(array('from_subtotal' => 0, 'rate' => 1999)), 'offered_on' => array(array('day' => 'mon', 'until' => '17:00')), 'label_driver' => null, 'label_service' => null, 'realtime_service' => null, 'realtime_rate' => null, 'excluded_transit_dates' => array('2026-12-25'), 'end_of_day' => '17:00'),
-        'store.tax_zones.create'        => array('states' => $states),
-        'store.tax_zones.update'        => array('states' => $states),
+        'store.tax_zones.create'        => array('rate' => 14.975, 'taxes' => $taxes, 'states' => $states),
+        'store.tax_zones.update'        => array('rate' => 14.975, 'taxes' => $taxes, 'states' => $states),
         'store.zones.create'            => array('states' => $states),
         'store.zones.update'            => array('states' => $states),
         'users.create'                  => array('start_page_id' => null),

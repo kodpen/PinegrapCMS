@@ -70,26 +70,137 @@ function pg_tax_zone_form_link_ids($posted)
 }
 
 /**
- * The posted form as the screens redraw it: the name trimmed, the rate as
- * typed (parse_tax_rate() reads it on the write) and the chosen country and
- * state ids. A missing or non-scalar value is empty.
+ * The posted form as the screens redraw it: the name trimmed, the taxes as
+ * typed (pg_zone_taxes_typed() reads them) and the chosen country and state
+ * ids. A missing or non-scalar value is empty.
  *
  * @param array $post The posted form ($_POST)
- * @return array  'name', 'tax_rate', 'allowed_countries', 'allowed_states'
+ * @return array  'name', 'taxes', 'allowed_countries', 'allowed_states'
  */
 function pg_tax_zone_form_post_values($post)
 {
-    $values = array();
-
-    foreach (array('name', 'tax_rate') as $key) {
-        $values[$key] = (isset($post[$key]) && is_scalar($post[$key])) ? (string) $post[$key] : '';
-    }
-
-    $values['name'] = trim($values['name']);
+    $values = array('name' => (isset($post['name']) && is_scalar($post['name'])) ? trim((string) $post['name']) : '');
+    $values['taxes'] = pg_tax_zone_form_post_taxes($post['tax_names'] ?? null, $post['tax_rates'] ?? null);
     $values['allowed_countries'] = pg_tax_zone_form_link_ids($post['allowed_countries'] ?? null);
     $values['allowed_states'] = pg_tax_zone_form_link_ids($post['allowed_states'] ?? null);
 
     return $values;
+}
+
+/**
+ * The posted rows of the Taxes part, as typed: a row left wholly blank beside
+ * another is dropped, and there is always one. Pure.
+ *
+ * @param mixed $names tax_names[]
+ * @param mixed $rates tax_rates[]
+ * @return array of ['name' => string, 'rate' => string]
+ */
+function pg_tax_zone_form_post_taxes($names, $rates)
+{
+    $names = is_array($names) ? array_values($names) : array();
+    $rates = is_array($rates) ? array_values($rates) : array();
+    $rows = array();
+
+    for ($i = 0; $i < max(count($names), count($rates)); $i++) {
+        $name = is_scalar($names[$i] ?? null) ? trim((string) $names[$i]) : '';
+        $rate = is_scalar($rates[$i] ?? null) ? trim((string) $rates[$i]) : '';
+
+        if (($name !== '') || ($rate !== '')) {
+            $rows[] = array('name' => $name, 'rate' => $rate);
+        }
+    }
+
+    return $rows ? $rows : array(array('name' => '', 'rate' => ''));
+}
+
+/**
+ * A row of the Taxes part: the name, the rate and the remove button. The
+ * column heads stand over the list, so each box carries its own name.
+ *
+ * @param array $tax     'name', 'rate' (as stored, or as typed on a refused post)
+ * @param int   $number  the row's place, 1 the first; 0 is the row "Add tax" copies
+ * @param bool  $several more rows than this one: the name is needed and the row can go
+ * @param array $errors  'name' and 'rate' => message
+ * @return string HTML
+ */
+function pg_tax_zone_form_tax_row($tax, $number, $several, $errors = array())
+{
+    // 8.250 as stored reads as 8.25 in the panel's separator; zero stays 0,
+    // not an empty box; what cannot be read stays as it was typed.
+    $rate = (string) $tax['rate'];
+    $rate = (pg_tax_rate_problem($rate) === '') ? str_replace('.', pg_number_separators()['decimal'], format_tax_rate(parse_tax_rate($rate))) : $rate;
+
+    $box = function ($field) use ($errors, $number) {
+        $message = (string) ($errors[$field] ?? '');
+        $id = 'tax_' . $field . '_' . $number . '_error';
+
+        return ($message === '') ? array('class' => '', 'aria' => '', 'text' => '') : array(
+            'class' => ' is-invalid',
+            'aria'  => ' aria-invalid="true" aria-describedby="' . $id . '"',
+            'text'  => '
+                                                <div id="' . $id . '" class="invalid-feedback d-block">' . h($message) . '</div>',
+        );
+    };
+    $name_box = $box('name');
+    $rate_box = $box('rate');
+
+    return '
+                                        <div class="row g-3 mb-3 align-items-start" data-pg-tax-row>
+                                            <div class="col">
+                                                <input type="text" name="tax_names[]" maxlength="50" value="' . h($tax['name']) . '" aria-label="' . h(lang('Name')) . '" class="form-control' . $name_box['class'] . '"' . ($several ? ' required' : '') . $name_box['aria'] . ' />' . $name_box['text'] . '
+                                            </div>
+                                            <div class="col-4">
+                                                <input ' . pg_tax_rate_box_attributes() . ' name="tax_rates[]" required' . (($rate === '') ? '' : ' value="' . h($rate) . '"') . ' aria-label="' . h(lang('Rate')) . ' (%)" class="form-control' . $rate_box['class'] . '"' . $rate_box['aria'] . ' />' . $rate_box['text'] . '
+                                            </div>
+                                            <div class="col-auto">
+                                                <button type="button" class="pg-icon-button' . ($several ? '' : ' invisible') . '" data-pg-tax-remove aria-label="' . h(lang('Remove')) . '" title="' . h(lang('Remove')) . '"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                                            </div>
+                                        </div>';
+}
+
+/**
+ * The Taxes card: a row for each tax, "Add tax" and what they come to. One row
+ * with an empty name is a zone with one tax that has no name.
+ *
+ * @param array  $rows       of ['name', 'rate'], at least one
+ * @param array  $errors     pg_zone_taxes_typed()['errors']
+ * @param string $total_text pg_tax_zone_form_rate_label() of their sum
+ * @return string HTML
+ */
+function pg_tax_zone_form_taxes_card($rows, $errors, $total_text)
+{
+    $messages = array();
+
+    foreach ((array) $errors as $error) {
+        $messages[(int) $error['row']][$error['field']] = $error['message'];
+    }
+
+    $output_rows = '';
+
+    foreach (array_values($rows) as $key => $row) {
+        $output_rows .= pg_tax_zone_form_tax_row($row, $key + 1, count($rows) > 1, $messages[$key] ?? array());
+    }
+
+    return '
+                            <div class="card mb-7">
+                                <h2 class="card-header bg-reset border-0 pg-title-section">
+                                    ' . lang('Taxes') . '
+                                </h2>
+                                <div class="card-body pt-0">
+                                    <div class="row g-3 mb-2" aria-hidden="true">
+                                        <div class="col form-label mb-0">' . lang('Name') . '</div>
+                                        <div class="col-4 form-label mb-0">' . lang('Rate') . ' (%)</div>
+                                        <div class="col-auto"><span class="pg-icon-button invisible" style="height:0;"></span></div>
+                                    </div>
+                                    <div id="tax_zone_taxes">' . $output_rows . '
+                                    </div>
+                                    <template id="tax_zone_tax_row">' . pg_tax_zone_form_tax_row(array('name' => '', 'rate' => ''), 0, true) . '
+                                    </template>
+                                    <button type="button" id="tax_zone_add_tax" class="pg-button pg-button-quiet pg-button-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('Add tax')) . '</button>
+                                    <p class="mt-5 mb-1">' . lang('Total rate') . ': <strong id="tax_zone_total" aria-live="polite">' . h($total_text) . '</strong></p>
+                                    <div class="form-text">' . h(lang('One tax needs no name. Where two or more are charged together, give each its name and its rate.')) . '</div>
+                                </div>
+                            </div>';
 }
 
 /**
@@ -404,11 +515,12 @@ function pg_tax_zone_form_overlap_box(array $lines)
  * countries and states as they are picked, then the screen's own rows: the
  * last change on edit); the screens wrap it in pg_tax_zone_form_layout().
  *
- * @param array|null $values          'name', 'tax_rate' (as stored, or as
- *                                    typed on a refused post); null on create
+ * @param array|null $values          'name', 'taxes' (as stored, or as typed
+ *                                    on a refused post), 'tax_rate' where the
+ *                                    zone has no named taxes; null on create
  * @param string     $country_options pg_tax_zone_form_choices()['countries']
  * @param string     $state_options   pg_tax_zone_form_choices()['states']
- * @param array      $errors          Field => message; 'name' is printed under the name field
+ * @param array      $errors          'name' => message, 'taxes' => pg_zone_taxes_typed()['errors']
  * @param string     $status_rows     More Summary rows (pg_tax_zone_form_status_row()), HTML
  * @return string  HTML
  */
@@ -416,11 +528,15 @@ function pg_tax_zone_form_cards($values, $country_options, $state_options, $erro
 {
     $name = ($values === null) ? '' : (string) ($values['name'] ?? '');
 
-    // 8.250 as stored reads as 8.25 and "8,25" as typed as 8.25; zero stays
-    // 0, not an empty box; an unreadable rate leaves the box empty.
-    $tax_rate = ($values === null) ? NULL : parse_tax_rate($values['tax_rate'] ?? '');
-    $tax_rate_text = ($tax_rate === NULL) ? '' : format_tax_rate($tax_rate);
-    $tax_rate_attribute = ($tax_rate === NULL) ? '' : ' value="' . h(str_replace('.', pg_number_separators()['decimal'], $tax_rate_text)) . '"';
+    $taxes = !empty($values['taxes']) ? array_values($values['taxes']) : array(array('name' => '', 'rate' => (string) ($values['tax_rate'] ?? '')));
+
+    // No total while no rate can be read.
+    $rates = array_filter(array_column($taxes, 'rate'), function ($rate) {
+        return (trim((string) $rate) !== '') && (pg_tax_rate_problem($rate) === '');
+    });
+    $total_text = $rates ? pg_tax_zone_form_rate_label(format_tax_rate(pg_zone_taxes_rate(array_map(function ($rate) {
+        return array('rate' => parse_tax_rate($rate));
+    }, $rates)))) : '';
 
     $name_error = isset($errors['name']) ? (string) $errors['name'] : '';
     $name_class = ($name_error !== '') ? ' is-invalid' : '';
@@ -431,7 +547,7 @@ function pg_tax_zone_form_cards($values, $country_options, $state_options, $erro
     $country_count = substr_count($country_options, ' selected="selected"');
 
     $summary = pg_tax_zone_form_status_row(lang('Name'), '<span id="tax_zone_summary_name">' . h($name) . '</span>', false)
-        . pg_tax_zone_form_status_row(lang('Tax Rate'), '<span id="tax_zone_summary_rate" data-template="' . h(lang('{var:1}%')) . '" data-decimal="' . h(pg_number_separators()['decimal']) . '">' . h(pg_tax_zone_form_rate_label($tax_rate_text)) . '</span>', false)
+        . pg_tax_zone_form_status_row(lang('Tax Rate'), '<span id="tax_zone_summary_rate" data-template="' . h(lang('{var:1}%')) . '" data-decimal="' . h(pg_number_separators()['decimal']) . '">' . h($total_text) . '</span>', false)
         . pg_tax_zone_form_status_row(lang('Countries'), '<span id="tax_zone_summary_countries">' . $country_count . '</span>', false)
         . pg_tax_zone_form_status_row(lang('States'), '<span id="tax_zone_summary_states">' . substr_count($state_options, ' selected="selected"') . '</span>', $status_rows === '')
         . $status_rows;
@@ -448,13 +564,9 @@ function pg_tax_zone_form_cards($values, $country_options, $state_options, $erro
                                             <label for="name" class="form-label">' . lang('Tax Zone Name') . '</label>
                                             <input type="text" name="name" id="name" maxlength="50" value="' . h($name) . '" placeholder="' . h(lang('Tax Zone Name')) . '" class="form-control' . $name_class . '" required' . $name_aria . ' />' . $name_feedback . '
                                         </div>
-                                        <div class="col-12 pg-field-span-3 my-3">
-                                            <label for="tax_rate" class="form-label">' . lang('Tax Rate') . ' (%)</label>
-                                            <input ' . pg_tax_rate_box_attributes() . ' name="tax_rate" id="tax_rate" required' . $tax_rate_attribute . ' class="form-control" />
-                                        </div>
                                     </div>
                                 </div>
-                            </div>
+                            </div>' . pg_tax_zone_form_taxes_card($taxes, $errors['taxes'] ?? array(), $total_text) . '
                             <div class="card mb-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">
                                     ' . lang('Tax Zone Countries') . '
@@ -502,17 +614,52 @@ function pg_tax_zone_form_cards($values, $country_options, $state_options, $erro
                                     jQuery(field).on("change", update);
                                 }
                                 var value = function (field) { return field.value; };
-                                // The rate as the tax zone list writes it: the panel
-                                // decimal separator and the sign where the language puts it;
-                                // an empty box leaves the row empty.
-                                var rate = function (field) {
+                                // What the taxes come to, as the tax zone list writes it: the
+                                // panel decimal separator and the sign where the language puts
+                                // it; empty while no rate can be read. Counted in thousandths,
+                                // so 5 and 9.975 are 14.975.
+                                var taxes = document.getElementById("tax_zone_taxes");
+                                var total = function () {
                                     var summary = document.getElementById("tax_zone_summary_rate");
-                                    if (field.value === "") return "";
-                                    return summary.getAttribute("data-template").replace("{var:1}", field.value.trim().replace(/[.,]/, summary.getAttribute("data-decimal")));
+                                    var units = 0;
+                                    var read = false;
+                                    taxes.querySelectorAll("[name=\'tax_rates[]\']").forEach(function (field) {
+                                        var typed = field.value.trim().replace(",", ".");
+                                        if ((typed === "") || !(Number(typed) >= 0)) return;
+                                        units += Math.round(Number(typed) * 1000);
+                                        read = true;
+                                    });
+                                    var text = read ? summary.getAttribute("data-template").replace("{var:1}", String(units / 1000).replace(".", summary.getAttribute("data-decimal"))) : "";
+                                    summary.textContent = text;
+                                    document.getElementById("tax_zone_total").textContent = text;
                                 };
+                                // One row alone needs no name and cannot go.
+                                var settle = function () {
+                                    var rows = taxes.querySelectorAll("[data-pg-tax-row]");
+                                    rows.forEach(function (row) {
+                                        row.querySelector("[name=\'tax_names[]\']").required = rows.length > 1;
+                                        row.querySelector("[data-pg-tax-remove]").classList.toggle("invisible", rows.length < 2);
+                                    });
+                                    total();
+                                };
+                                taxes.addEventListener("input", total);
+                                document.getElementById("tax_zone_add_tax").addEventListener("click", function () {
+                                    taxes.appendChild(document.getElementById("tax_zone_tax_row").content.cloneNode(true));
+                                    settle();
+                                    taxes.lastElementChild.querySelector("input").focus();
+                                });
+                                taxes.addEventListener("click", function (event) {
+                                    var button = event.target.closest("[data-pg-tax-remove]");
+                                    if (!button) return;
+                                    var row = button.closest("[data-pg-tax-row]");
+                                    var next = row.nextElementSibling || row.previousElementSibling;
+                                    if (!next) return;
+                                    next.querySelector("input").focus();
+                                    row.remove();
+                                    settle();
+                                });
                                 var count = function (field) { return String(field.selectedOptions.length); };
                                 follow("name", "tax_zone_summary_name", value);
-                                follow("tax_rate", "tax_zone_summary_rate", rate);
                                 follow("allowed_countries", "tax_zone_summary_countries", count);
                                 // The No country mark shows while no country is chosen.
                                 jQuery("#allowed_countries").on("change", function () {

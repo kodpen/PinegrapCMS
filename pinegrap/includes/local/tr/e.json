@@ -1216,6 +1216,7 @@
     "Enter a name of at most 100 characters.": "En fazla 100 karakterlik bir ad girin.",
     "Enter a name, a company, an e-mail address or a phone number.": "Bir ad, bir şirket, bir e-posta adresi ya da bir telefon numarası girin.",
     "Enter a name.": "Bir ad girin.",
+    "Enter a name: each of two or more taxes needs one.": "Bir ad yazın: iki ya da daha çok verginin her birinin adı olmalıdır.",
     "Enter a number above 0 and up to {1}.": "0'dan büyük ve en çok {1} olan bir sayı girin.",
     "Enter a number on each line.": "Her satıra bir sayı girin.",
     "Enter a number.": "Bir sayı girin.",
