@@ -13,7 +13,7 @@ module: unspaced_text
 
 ## What does a byte with no letter in the page say?
 - That the file is not in that page: the next one of the order is tried for the whole file. When none fits, the site's own page is read and the byte becomes U+FFFD.
-- No language is guessed from how often a letter comes: a Russian file on a Turkish site is read as 1254. A .csv's preview can be read in any other page from there (`platform/office-csv-character-sets.md`); "Save as data" there reads the file in the page picked ([[csv-read-in-a-picked-set]]). For another import the way out is to save the file as "CSV UTF-8" or UTF-8.
+- No language is guessed from how often a letter comes: a Russian file on a Turkish site is read as 1254. A .csv's preview can be read in any other page from there (`platform/office-csv-character-sets.md`); "Save as data" there reads the file in the page picked ([[csv-read-in-a-picked-set]]). The import forms have the choice too ([[csv-set-on-import-forms]]); for a feed or the API the way out is a file in UTF-8.
 - In a two-byte page a broken byte becomes U+FFFD too (PR #20330, `pg_csv_country_utf8()`; before, "?").
 
 ## What is believed before it?
