@@ -1618,6 +1618,10 @@ function api_customers_update($params) {
 
 	pg_contact_left_behind(array($id => $audit_before));
 
+	// The account's coming bookings are texted at the new number.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_details_moved.php');
+	pg_contact_details_moved($id, $audit_before);
+
 	$email = (string)api_value("SELECT email_address FROM contacts WHERE id = '" . $id . "' LIMIT 1");
 
 	api_customer_sync_opt_in($id, $email, api_customer_opt_in_sent($params));
