@@ -1052,6 +1052,11 @@ function pg_privacy_erase_tables()
         'import_reports' => array('table' => 'imports', 'find' => array('id' => 'import_report_ids'), 'action' => 'anonymise', 'fields' => array(
             'report' => '',
         )),
+        // The events about them an application or a chat service has not been
+        // sent yet go out without them (includes/fn/privacy_webhook_queue.php).
+        'webhook_queue' => array('table' => 'api_webhook_queue', 'find' => array('id' => 'webhook_event_ids'), 'action' => 'anonymise', 'fields' => array(
+            'payload' => '{name}',
+        )),
         // The ERP audit trail's lines of the person's current account, and
         // those with their e-mail address: the name goes, the row stays (_pg_privacy_erase_apply_erp_audit_log()).
         // Before the accounts, whose old title finds the log lines.
@@ -1542,6 +1547,7 @@ function pg_privacy_erase_labels()
         'site_log'                     => lang('Site log'),
         'product_audit'                => lang('Audit trail of products'),
         'import_reports'               => lang('Reports of imports'),
+        'webhook_queue'                => lang('Events waiting to be sent to applications'),
         'erp_audit_log'                => lang('ERP audit trail'),
         'erp_bank_ledger'              => lang('Account movements described by a bank line'),
         'erp_bank_cash'                => lang('Receipts and payments described by a bank line'),
@@ -3028,6 +3034,8 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     // So is what the flows hold of them.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_flows.php');
     $scope = pg_privacy_flow_scope($scope);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_webhook_queue.php');
+    $scope = pg_privacy_webhook_scope($scope);
     $result['erp_audit_left'] = $trail['left'];
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_names_left.php');
     $result['names_left'] = pg_privacy_names_left($scope);
@@ -3053,6 +3061,7 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
         $result['status'] = 'not_found';
     } elseif ($apply) {
         $result['tables'] = pg_privacy_erase_run($scope, true);
+        _pg_privacy_erase_apply_webhook_queue('', array(), $scope, '');
         _pg_privacy_erase_unproven_requests($scope);
 
         // Asking to be erased is a no to marketing. Written once the engine
