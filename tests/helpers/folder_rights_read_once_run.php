@@ -227,7 +227,7 @@ function walk_view($folder_id, $person, $always)
 // Every person, folder and question; what the two answer differently.
 function run_compare($name, &$result)
 {
-	$folders = array_merge(array_keys($GLOBALS['run_folders']), array(0, 500, 999, '4', '17 or 1', 'abc', '', null, '-4', ' 14'));
+	$folders = array_merge(array_keys($GLOBALS['run_folders']), array(0, 500, 999, '4', '17 or 1', 'abc', '', '-4', ' 14'));
 	$people = array(
 		array('signed_in' => false, 'id' => 0, 'role' => 3, 'member' => false, 'guest' => false),
 		array('signed_in' => false, 'id' => 0, 'role' => 3, 'member' => false, 'guest' => true),

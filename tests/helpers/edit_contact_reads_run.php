@@ -119,7 +119,7 @@ $pg_reads_db->exec('CREATE TABLE users_contact_groups_xref (user_id INT, contact
 $pg_reads_db->exec('CREATE TABLE contacts_contact_groups_xref (contact_id INT, contact_group_id INT)');
 $pg_reads_db->exec('CREATE TABLE opt_in (contact_id INT, contact_group_id INT, opt_in INT)');
 $pg_reads_db->exec('CREATE TABLE folder (folder_id INT, folder_parent INT)');
-$pg_reads_db->exec('CREATE TABLE aclfolder (aclfolder_user INT, aclfolder_folder INT, aclfolder_rights INT)');
+$pg_reads_db->exec('CREATE TABLE aclfolder (aclfolder_user INT, aclfolder_folder INT, aclfolder_rights INT, expiration_date TEXT DEFAULT "0000-00-00")');
 $pg_reads_db->exec('CREATE TABLE contacts (id INT, first_name TEXT, last_name TEXT, company TEXT, email_address TEXT, mobile_phone TEXT, home_phone TEXT, business_phone TEXT)');
 $pg_reads_db->exec('CREATE TABLE user (user_id INT, user_contact INT, user_role INT, user_manage_contacts TEXT, manage_erp INT)');
 
@@ -183,7 +183,7 @@ for ($at = 1; $at <= $pg_reads_many * 4; $at++) {
 	add('folder', array(array($at, (int) floor($at / 2))));
 }
 
-add('aclfolder', array(array(5, 3, 2), array(5, 4, 2), array(5, 2, 1), array(5, 5, 1), array(5, 900, 2), array(6, 2, 2), array(8, 6, 1), array(8, 6, 2), array(9, 1, 2)));
+add('aclfolder (aclfolder_user, aclfolder_folder, aclfolder_rights)', array(array(5, 3, 2), array(5, 4, 2), array(5, 2, 1), array(5, 5, 1), array(5, 900, 2), array(6, 2, 2), array(8, 6, 1), array(8, 6, 2), array(9, 1, 2)));
 
 foreach (array(5, 6, 7, 8, 9, 0) as $user_id) {
 	list($open, $queries) = counted(function () use ($user_id) { return pg_lead_journey_editable_folders($user_id); });
@@ -244,7 +244,7 @@ foreach ($pg_reads_kinds as $pg_reads_kind => $pg_reads_rights) {
 	add('user', array(array_merge(array($pg_reads_user, $pg_reads_contact), $pg_reads_rights)));
 
 	if (($pg_reads_kind === 'editor') || ($pg_reads_kind === 'viewer')) {
-		add('aclfolder', array(array($pg_reads_user, 3, ($pg_reads_kind === 'editor') ? 2 : 1)));
+		add('aclfolder (aclfolder_user, aclfolder_folder, aclfolder_rights)', array(array($pg_reads_user, 3, ($pg_reads_kind === 'editor') ? 2 : 1)));
 	}
 
 	list($accounts, $queries) = counted(function () use ($pg_reads_contact) { return pg_lead_journey_contact_accounts($pg_reads_contact); });
