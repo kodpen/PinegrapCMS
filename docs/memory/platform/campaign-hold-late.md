@@ -6,10 +6,10 @@ module: campaign_hold
 
 ## When is a bulk campaign held instead of sent?
 - Its start time is more than 24 hours ago (`PG_CAMPAIGN_LATE_SECONDS`, a constant): `pg_campaign_too_late()`, asked by `email_campaign_job.php` before either sending flow picks recipients.
-- Owner (2026-12-22): "if more than 24 hours have passed, it waits". Nobody expects an old offer days later.
+- Owner (2026-12-22): "if more than 24 hours have passed, it waits".
 - One already begun is held only when the job stood still: its last finished run (`pg_cron_health_last_runs()`) is older than `stale_after` in `pg_cron_jobs()` (6 hours). At 25 recipients a run a long list takes over a day, and it must run on.
 - Without a start time (`1000-01-01`) nothing is late.
-- Only `type = 'manual'`. Mails made for one person (abandoned cart, after an order, flows) go however late. Except [[automatic-mails-wait]].
+- Only `type = 'manual'`. Mails to one person (abandoned cart, after an order, flows) go however late. Except [[automatic-mails-wait]].
 - Maintenance mode stamps no run, so over 24 hours of it holds the campaign on the first run after it.
 
 ## What does held mean in the table?
@@ -21,10 +21,9 @@ module: campaign_hold
 - Each run of the campaign job removes the bell lines of e-mail campaigns no longer paused: released, cancelled or deleted from the list or through the API (`pg_email_campaign_held_bells_prune()`).
 
 ## How is an SMS campaign held?
-- `pg_sms_campaigns_run_due()` calls `pg_sms_campaigns_hold_late()` first; `sms_campaigns.status` becomes `paused`, a value of the VARCHAR column. It is edited, cancelled and deleted like a scheduled one; only `ready` is ever queued, and the calendar shows only `ready`, as for e-mail.
-- One whose scheduler may not send it is held before that: `sms-campaign-scheduler-right.md`.
+- `pg_sms_campaigns_run_due()` calls `pg_sms_campaigns_hold_late()` first; `sms_campaigns.status` becomes `paused`, a value of the VARCHAR column. It is edited and deleted like a scheduled one; only `ready` is ever queued, and the calendar shows only `ready`, as for e-mail.
 - Edit SMS Campaign shows the same question. Saved with "Send at this Date & Time" and the old time it asks for a new one; "Send now" goes however late.
-- A half-sent one needs no hold: it is queued whole and unsent messages expire after 6 hours. No bulk WhatsApp campaign exists.
+- A half-sent one needs no hold: it is queued whole and unsent messages expire after 6 hours.
 
 ## What do the two buttons do?
 - Edit Campaign shows "Send now" and "Cancel" (`pg_campaign_held_card()`, posted as `held_answer`). Send now sets the start time to now, or the next run would hold it again; Cancel sets `cancelled`. Both remove the bell line.
@@ -38,4 +37,4 @@ module: campaign_hold
 - The Send Campaign window asks the same (`pg_email_campaign_close_begun()`).
 - A booking's reminder: `commerce/booking-messages-taken-back.md`.
 
-Related: docs/memory/core/email-campaign-scheduler-right.md, docs/memory/platform/maintenance-mode-jobs-wait.md, docs/memory/platform/outage-catch-up-hunt.md
+Related: docs/memory/core/email-campaign-scheduler-right.md, docs/memory/platform/sms-campaign-scheduler-right.md, docs/memory/platform/maintenance-mode-jobs-wait.md, docs/memory/platform/outage-catch-up-hunt.md
