@@ -5317,7 +5317,7 @@ function ws_command_row_columns($viewer, $table_id)
         } elseif ($column['type'] === 'money') {
             $hint = (string) ($options['currency'] ?? '');
         } elseif ($column['type'] === 'link') {
-            $hint = lang('kind:id, such as contact:12');
+            $hint = ws_wtable_link_hint($options);
         } elseif ($column['type'] === 'list') {
             $hint = lang('One item a line.');
         }

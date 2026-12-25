@@ -251,6 +251,7 @@
 - board-tone-dots-phone-sheet.md: The column menu's eight colour dots on a phone's bottom sheet: why presses missed or chose a neighbour (an overflowing row panned the sheet sideways), how the row fits now (#15069)
 - board-trello-import-hunt.md: Hunt of the Workspace board's Trello import (plan workspace-board-depth BD6): what it fixed, what read clean, what was left
 - board-view-hunt.md: The bug hunt of a channel's Board view (columns, cards, covers, task drawer; 2026-12-11): two keyboard faults fixed, issue #14997 opened, what read clean
+- building-site-hunt.md: Bug hunt of a small construction firm's house extension over five months (2026-12-25, #20440), from the request and the quote to the hand-over: four faults fixed, what read clean, what was left
 - calendar-feed-hunt.md: Bug hunt of the calendar subscription address and the calendars it reads (2026-12-16): plan items read for the person, not the site; what read clean
 - calendar-later-days.md: An item with hours over several days on the Work Calendar and My calendar (plan item, booking, own iCal calendar, site event): first, last and continues, no time on the later days, one row in the List
 - calendar-sync-hunt.md: Bug hunts of calendar sync (2026-12-01, 2026-12-22): tasks, plans and bookings written to a person's Google or Outlook calendar, iCal addresses; what was fixed, read clean and left
@@ -641,6 +642,7 @@
 - plan-board-grid.md: Planning Board (workspace_board.php) Turkish name, grid columns, why .ws-board's min-width equals the grid minimum (#3815), its toolbar wrapping on a phone [decision: here]
 - planning-board-calendar-hunt.md: Bug hunt of the Planning Board and Work Calendar screens (2026-12-21, #17453): eight faults fixed (arrows, private task titles, a dragged task's days), what read clean, what was left
 - planning-board-later-days.md: The hour of a plan item over several days on the Planning Board: on its first day only, empty (not "00:00") on the later days, in the cell, the Team widget and GET /workspace/plan
+- plumbing-firm-hunt.md: Bug hunt of a plumbing firm's winter in Canada (#20435): visit requests, fitters' tasks, hours billed, two taxes, a deposit, a care plan; what was fixed, read clean, left
 - poll-agent-question-box.md: The agent question's box (agentQuestionNode() in workspace.js, AQ4b #9722): who it asks, the click or one Send, "Other" as a words field, the answered state, taken back; the Decisions tab line
 - poll-agent-question-dry-run.md: A dry run of POST /workspace/channels/{id}/polls reports the settings an agent question keeps (anonymous false, closes_at null) and agent_question (#9812)
 - poll-agent-question-reach.md: Where an agent question reaches the person it asks: the ring, Today, the Assistant card, the channel export, and tools/ws_poll.php ask (option pictures by message number), again, withdraw
@@ -1294,6 +1296,7 @@
 - workspace-groups-hunt.md: Hunt of 2026-12-05 on the Workspace channel groups and the colour palette (includes/workspace/groups.php): what was read, the two faults fixed, what was left
 - workspace-growth-terms.md: Shared names and single owners of the Workspace growth work (2026-10-23): workflow tables, Workspace canvas, quote kinds, registries, engine words, agent keys, one proposal route, personal by default
 - workspace-guest-cleared-room.md: A guest's requests on one message (file address, tick, reaction, vote, answer's quote) reach only the room's current conversation, after its clear floor, as the guest page lists it
+- workspace-guest-earlier-lines.md: How a guest page reads past the newest 80 lines (#20440): the button "Earlier messages", the action earlier, how the lines held stay true, when the page lets them go
 - workspace-guest-link-other-room.md: A guest link opened in a browser already in another guest room (#13632): which link asks, what "Open this conversation" and "Stay in the previous one" do, the link spent only when chosen [decision: here]
 - workspace-guest-poll-vote.md: A guest's vote on the guest page (ws_guest_vote()): chosen through ws_poll_vote_choice() as a person's vote is; a vote for an option staff left out is refused and the earlier vote stays (#14246)
 - workspace-guest-request-input.md: How the public guest page reads the strings of its JSON body and its cookie [decision: decisions-made-workspace-60.md]

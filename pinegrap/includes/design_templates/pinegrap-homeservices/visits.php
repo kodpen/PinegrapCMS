@@ -555,7 +555,7 @@ $visit_widgets = array(
                             )),
                             $el('div', 'd-flex gap-2 small text-body-secondary', lang('Note'), array(
                                 $icon('bi-chat-left-text', 'text-primary mt-1'),
-                                $span(lang('Another day, a question about the price or a photo of the job? Write to us below; we answer here and by e-mail.'), '', lang('Text')),
+                                $span(lang('Another day or a question about the price? Write to us below; we answer here and by e-mail.'), '', lang('Text')),
                             )),
                         ), $show_when('record_found')),
                     ), '', '8'),

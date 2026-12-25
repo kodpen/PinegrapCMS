@@ -93,7 +93,7 @@ function test_form_list_search_record_columns_wiring()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	pg_assert_contains('pg_sw_list_search_columns($search_fields,', $source);
-	pg_assert_contains('pg_sw_list_search_record_sql($search_columns, $search_query)', $source);
+	pg_assert_contains('pg_sw_list_search_record_sql($search_columns, $text)', $source);
 	pg_assert_contains("(!empty(\$search_field_ids) || !empty(\$search_columns))", $source);
 	// The fields and the columns are one set of ids, built once; the columns
 	// are read in the list's own form, under the viewer filter.

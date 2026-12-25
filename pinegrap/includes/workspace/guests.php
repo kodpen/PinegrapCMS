@@ -1739,6 +1739,119 @@ function ws_guest_row_shown($row, $traces)
 }
 
 /**
+ * The lines of a conversation a guest page may list, deleted ones among
+ * them. Pure.
+ *
+ * @param int   $channel_id
+ * @param int   $floor      ws_guest_room_floor()
+ * @param int[] $agent_apps
+ * @return string SQL
+ */
+function ws_guest_rows_sql($channel_id, $floor, $agent_apps)
+{
+    return "channel_id = '" . (int) $channel_id . "' AND kind IN ('message', 'decision', 'note', 'task') AND " . ws_guest_lines_sql($agent_apps) . "
+        AND id > '" . (int) $floor . "'";
+}
+
+/**
+ * Is there a line of the conversation before this one?
+ *
+ * @param array $context
+ * @param int   $first
+ * @return bool
+ */
+function ws_guest_has_earlier($context, $first)
+{
+    $channel_id = (int) $context['channel']['id'];
+
+    return ((int) $first > 0) && ((int) db_value("SELECT id FROM ws_messages WHERE "
+        . ws_guest_rows_sql($channel_id, ws_guest_room_floor($channel_id), array_keys(ws_guest_agent_apps())) . "
+        AND " . ws_guest_deleted_sql(ws_message_delete_trace_from()) . " AND id < '" . (int) $first . "' LIMIT 1") > 0);
+}
+
+/**
+ * The lines before the first one the guest's page holds, a page at a time:
+ * the page opens with the newest ones alone.
+ *
+ * @param array $context
+ * @param int   $before
+ * @return array messages, first, more
+ */
+function ws_guest_earlier($context, $before)
+{
+    $first = 0;
+    $messages = ((int) $before > 0) ? ws_guest_messages($context, 0, 80, array('before' => (int) $before), $first) : array();
+
+    return array('messages' => $messages, 'first' => $first, 'more' => ws_guest_has_earlier($context, $first));
+}
+
+/**
+ * What the mark a page holds (ws_guest_signature_mark()) says of its last
+ * read: the newest message then, and the last change of any. Pure.
+ *
+ * @param string $signature
+ * @return int[] last_id, changed
+ */
+function ws_guest_signature_read($signature)
+{
+    $parts = explode('.', (string) $signature);
+
+    return array('last_id' => (int) $parts[0], 'changed' => (int) ($parts[2] ?? 0));
+}
+
+/**
+ * May the earlier lines a page holds stay over the newest ones it is sent?
+ * Not when the conversation was cleared after them, nor when so much was
+ * written since the last read that lines between the two are missing. Pure.
+ *
+ * @param int $from    the first line the page holds
+ * @param int $first   the first of the newest lines
+ * @param int $last_id the newest message at the page's last read
+ * @param int $floor   ws_guest_room_floor()
+ * @return bool
+ */
+function ws_guest_earlier_stays($from, $first, $last_id, $floor)
+{
+    return ((int) $from > (int) $floor) && ((int) $first > 0) && ((int) $first <= (int) $last_id);
+}
+
+/**
+ * What changed, since the page's last read, in the earlier lines it holds:
+ * the ids, and the ones still shown as they read now. null when the page
+ * should let its earlier lines go.
+ *
+ * @param array  $context
+ * @param int    $from      the first line the page holds
+ * @param int    $first     the first of the newest lines
+ * @param string $signature the mark the page holds
+ * @return array|null ids, messages
+ */
+function ws_guest_earlier_changed($context, $from, $first, $signature)
+{
+    $channel_id = (int) $context['channel']['id'];
+    $floor = ws_guest_room_floor($channel_id);
+    $read = ws_guest_signature_read($signature);
+
+    if (!ws_guest_earlier_stays($from, $first, $read['last_id'], $floor)) {
+        return null;
+    }
+
+    $since = max(1, $read['changed']);
+    // A task card changes in ws_tasks and touches no message.
+    $ids = array_map('intval', (array) db_values("SELECT id FROM ws_messages WHERE " . ws_guest_rows_sql($channel_id, $floor, array_keys(ws_guest_agent_apps())) . "
+        AND id >= '" . (int) $from . "' AND id < '" . (int) $first . "'
+        AND (GREATEST(edited_at, deleted_at, touched_at, marked_at) >= '" . $since . "'
+            OR (kind = 'task' AND task_id IN (SELECT id FROM ws_tasks WHERE updated_at >= '" . $since . "')))
+        ORDER BY id LIMIT 201"));
+
+    if (count($ids) > 200) {
+        return null;
+    }
+
+    return array('ids' => $ids, 'messages' => empty($ids) ? array() : ws_guest_messages($context, 0, 200, array('ids' => $ids)));
+}
+
+/**
  * The messages of the guest's room as the guest reads them: drawn by the
  * same engine the staff's screen uses - formatting, tables, sums, code,
  * titled blocks, checklists - with the files and pictures, the polls and the
@@ -1753,9 +1866,12 @@ function ws_guest_row_shown($row, $traces)
  * @param array $context
  * @param int   $after  only the ones after this id
  * @param int   $limit
+ * @param array $span   before: only the ones before this id; ids: only these
+ * @param int   $first  set to the first id read, shown or not: what is
+ *                      earlier is read before it (ws_guest_earlier())
  * @return array[]
  */
-function ws_guest_messages($context, $after = 0, $limit = 80)
+function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &$first = 0)
 {
     $channel_id = (int) $context['channel']['id'];
     $guest_id = (int) $context['guest']['id'];
@@ -1768,20 +1884,24 @@ function ws_guest_messages($context, $after = 0, $limit = 80)
     // Files sent together are drawn as one message (ws_file_groups.php).
     $group_column = ws_file_group_ready() ? ', file_group' : '';
     $columns = "id, channel_id, deleted_at, parent_id, sender_kind, sender_id, kind, body, task_id, file_id, file_name, edited_at, created_at" . $group_column;
-    $where = "channel_id = '" . $channel_id . "' AND " . ws_guest_deleted_sql(ws_message_delete_trace_from()) . "
-        AND kind IN ('message', 'decision', 'note', 'task') AND " . ws_guest_lines_sql(array_keys($agent_apps)) . "
-        AND id > '" . $floor . "'";
+    $where = ws_guest_rows_sql($channel_id, $floor, array_keys($agent_apps)) . " AND " . ws_guest_deleted_sql(ws_message_delete_trace_from());
+    $only = ((int) ($span['before'] ?? 0) > 0) ? " AND id < '" . (int) $span['before'] . "'" : '';
+
+    if (isset($span['ids'])) {
+        $only .= " AND id IN (" . implode(',', array_merge(array(0), array_map('intval', $span['ids']))) . ")";
+    }
 
     $rows = array_reverse((array) db_items("SELECT " . $columns . "
         FROM ws_messages
         WHERE " . $where . "
-        AND id > '" . max((int) $after, $floor) . "'
+        AND id > '" . max((int) $after, $floor) . "'" . $only . "
         ORDER BY id DESC LIMIT " . max(1, min(200, (int) $limit))));
 
     // A group whose first files fall before the page's newest lines is read
     // whole, under the page's own filter, or its files would be drawn one by
     // one without the head that draws the grid.
     $rows = ws_file_group_whole($rows, max((int) $after, $floor), $columns, $where);
+    $first = empty($rows) ? 0 : min(array_map(function ($row) { return (int) $row['id']; }, $rows));
 
     // A deleted message is listed only where it left its line; the line
     // carries nothing of the message, so only kept lines are read further.
@@ -2625,9 +2745,11 @@ function ws_guest_signature_mark($row, $tasks)
  * @param array  $context
  * @param string $signature  what the page holds
  * @param int    $call_after the newest call signal id the page holds
+ * @param array  $held       earlier lines the page holds: from, the first of
+ *                           them, and signature, the mark of its last read
  * @return array
  */
-function ws_guest_state($context, $signature = '', $call_after = 0)
+function ws_guest_state($context, $signature = '', $call_after = 0, $held = array())
 {
     $channel = $context['channel'];
     $now = ws_guest_signature($context);
@@ -2659,7 +2781,14 @@ function ws_guest_state($context, $signature = '', $call_after = 0)
     );
 
     if (!$state['same']) {
-        $state['messages'] = ws_guest_messages($context);
+        $first = 0;
+        $state['messages'] = ws_guest_messages($context, 0, 80, array(), $first);
+        $state['first'] = $first;
+        $state['more'] = ws_guest_has_earlier($context, $first);
+
+        if (!empty($held['from'])) {
+            $state['earlier'] = ws_guest_earlier_changed($context, $held['from'], $first, $held['signature']);
+        }
     }
 
     // The room's live call and the guest's signals in it; nothing is asked
@@ -2678,11 +2807,12 @@ function ws_guest_state($context, $signature = '', $call_after = 0)
  *
  * claim (token, switch): the token taken, a session opened; while the
  * browser is in another guest's room, status ask until switch is 1. hello: the session this
- * browser already has, if any. state (signature, call_after), send (text,
- * parent_id), react (message_id, emoji), vote (poll_id, option_ids), check
+ * browser already has, if any. state (signature, call_after), earlier
+ * (before): the lines before one, send (text, parent_id, send_key), react (message_id, emoji), vote (poll_id, option_ids), check
  * (message_id, item, checked), call_join (call_id), call_leave (call_id),
  * call_signal (call_id, to_member_id, kind, body), call_sync (call_after, ice_until):
- * with the session and its csrf.
+ * with the session and its csrf. from: the first line of a page that holds
+ * earlier lines, with its signature.
  *
  * @param string $action
  * @param array  $request
@@ -2768,10 +2898,16 @@ function ws_guest_handle($action, $request)
         return array('status' => 'error', 'message' => lang('This conversation was shared with you to read only.'));
     }
 
+    $signature = ws_guest_request_text($request['signature'] ?? '');
+    $held = array('from' => (int) ($request['from'] ?? 0), 'signature' => $signature);
+
     switch ($action) {
 
         case 'state':
-            return ws_guest_state($context, ws_guest_request_text($request['signature'] ?? ''), (int) ($request['call_after'] ?? 0));
+            return ws_guest_state($context, $signature, (int) ($request['call_after'] ?? 0), $held);
+
+        case 'earlier':
+            return array('status' => 'ok') + ws_guest_earlier($context, (int) ($request['before'] ?? 0));
 
         // A guest joins the room's live call, leaves it and sends its
         // connection messages; it never starts one (calls.php).
@@ -2808,24 +2944,31 @@ function ws_guest_handle($action, $request)
             return $sent['ok'] ? array('status' => 'ok', 'signal_id' => $sent['signal_id']) : array('status' => 'error', 'message' => $sent['error']);
 
         case 'send':
-            $sent = ws_guest_send($context, ws_guest_request_text($request['text'] ?? ''), (int) ($request['parent_id'] ?? 0));
+            // Sent again after its answer was lost, it is the same message.
+            require_once(PG_FUNCTIONS_DIR . '/includes/panel/sent_once.php');
 
-            return $sent['ok'] ? ws_guest_state($context) : array('status' => 'error', 'message' => $sent['error']);
+            $sent = pg_panel_sent_once('ws_guest_send', $request, (int) $context['guest']['id'], function () use ($context, $request) {
+                $sent = ws_guest_send($context, ws_guest_request_text($request['text'] ?? ''), (int) ($request['parent_id'] ?? 0));
+
+                return $sent['ok'] ? array('status' => 'success') : array('status' => 'error', 'message' => $sent['error']);
+            });
+
+            return ($sent['status'] === 'success') ? ws_guest_state($context, '', 0, $held) : array('status' => 'error', 'message' => $sent['message']);
 
         case 'react':
             $reacted = ws_guest_react($context, (int) ($request['message_id'] ?? 0), ws_guest_request_text($request['emoji'] ?? ''));
 
-            return $reacted['ok'] ? ws_guest_state($context) : array('status' => 'error', 'message' => $reacted['error']);
+            return $reacted['ok'] ? ws_guest_state($context, '', 0, $held) : array('status' => 'error', 'message' => $reacted['error']);
 
         case 'vote':
             $voted = ws_guest_vote($context, (int) ($request['poll_id'] ?? 0), (array) ($request['option_ids'] ?? array()), ws_guest_request_text($request['other_text'] ?? ''));
 
-            return $voted['ok'] ? ws_guest_state($context) : array('status' => 'error', 'message' => $voted['error']);
+            return $voted['ok'] ? ws_guest_state($context, '', 0, $held) : array('status' => 'error', 'message' => $voted['error']);
 
         case 'check':
             $ticked = ws_guest_check($context, (int) ($request['message_id'] ?? 0), (int) ($request['item'] ?? 0), !empty($request['checked']));
 
-            return $ticked['ok'] ? ws_guest_state($context) : array('status' => 'error', 'message' => $ticked['error']);
+            return $ticked['ok'] ? ws_guest_state($context, '', 0, $held) : array('status' => 'error', 'message' => $ticked['error']);
     }
 
     return array('status' => 'error', 'message' => lang('Invalid request.'));
@@ -2872,6 +3015,7 @@ function ws_guest_page_strings()
         'switch_open'  => lang('Open this conversation'),
         'switch_stay'  => lang('Stay in the previous one'),
         'error'        => lang('Something went wrong. Please try again.'),
+        'earlier'      => lang('Earlier messages'),
         'offline'      => lang('The connection was lost. Trying again…'),
         'hint'         => lang('Enter sends, Shift+Enter starts a new line.'),
         'download'     => lang('Download'),
