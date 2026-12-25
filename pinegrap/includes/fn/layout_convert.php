@@ -1768,11 +1768,11 @@ function _pg_lc_order_preview_map($none)
 // list is added. The recipients are read once, their heading the first
 // recipient's values (a site shipping to several reports it); the items
 // the widget's order.items list, their event, schedule and shipped
-// quantity its row values; the parcels its order.parcels list; the
-// product form and gift card blocks the widget's parts. The totals,
-// billing and payment under the widget's flags; the recurring charges,
-// applied offers and gift cards, the receipt messages and the custom
-// forms' answers have no element and are reported.
+// quantity its row values; the parcels its order.parcels list, the applied
+// offers its order.offers list; the product form and gift card blocks the
+// widget's parts. The totals, billing and payment under the widget's
+// flags; the recurring charges, the applied gift cards, the receipt
+// messages and the custom forms' answers have no element and are reported.
 function _pg_lc_view_order_map($none)
 {
     $flag = function ($f) { return array('becomes' => 'flag', 'flag' => $f); };
@@ -1843,6 +1843,8 @@ function _pg_lc_view_order_map($none)
         // The stock template's plural headings: the widget's lists hold many.
         "h(count(\$recipient['shipping_tracking_numbers']) > 1 ? lang('Tracking Numbers') : lang('Tracking Number'))" => 'text:Tracking Numbers',
         "h(\$number_of_applied_gift_cards > 1 ? lang('Gift Cards') : lang('Gift Card'))" => 'text:Gift Cards',
+        "h(\$number_of_applied_offers > 1 ? lang('Applied Offers') : lang('Applied Offer'))" => 'text:Applied Offers',
+        "h(\$offer['description'])" => 'token:__offer_text',
     );
     foreach (array('salutation', 'first_name', 'last_name', 'company', 'address_1', 'address_2', 'city', 'state', 'country') as $part) {
         $echo['h($billing_' . $part . ')'] = 'token:__billing_' . $part;
@@ -1904,6 +1906,9 @@ function _pg_lc_view_order_map($none)
             // The widget draws nothing while the shop is off.
             '!pg_shop_off()' => $keep,
             '$number_of_applied_gift_cards > 1' => $keep,
+            '$applied_offers' => $flag('has_applied_offers'),
+            // The plural's list: the widget's holds many.
+            '$number_of_applied_offers > 1' => $keep,
             '$surcharge_info' => $flag('has_surcharge'),
             '$installment_charges_info' => $flag('has_installment_charges'),
             // The widget shows the amounts charged: no converted total.
@@ -1930,11 +1935,13 @@ function _pg_lc_view_order_map($none)
             "get_shipping_tracking_url(\$shipping_tracking_number['number'],\$recipient['shipping_method_code']) != ''" => 'widget',
             "\$shipping_tracking_number['url'] != ''" => 'widget',
             "\$recipient['arrival_date_custom']" => 'widget',
+            '$number_of_applied_offers > 1' => 'widget',
         ),
         'loop' => array(
             "\$recipient['shipping_tracking_numbers'] as \$key => \$shipping_tracking_number" => 'source:order.parcels',
             '$recipients as $recipient' => 'keep',
             "\$recipient['items'] as \$item" => 'source:order.items',
+            '$applied_offers as $offer' => 'source:order.offers',
         ),
         'replace' => array('/order_history_reorder.php?id=^^__order_id^^' => '^^__reorder_url^^'),
         'record' => true,

@@ -9736,6 +9736,7 @@ function pg_ov_layout_flags_named($tree_json)
 //   ^^__item_image_alt^^        alt text (short_description ?: name)
 //   ^^__item_qty^^              quantity
 //   ^^__item_price^^            unit price, formatted
+//   ^^__item_original_price^^   the unit price an offer lowered, formatted; empty when none did
 //   ^^__item_total^^            line total, formatted
 //   ^^__item_url^^              detail page link (products.address_name)
 //   ^^__item_ship_to^^          per-item shipping address summary (one-liner)
@@ -10063,8 +10064,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     $_ov_line_preorder = pg_order_item_preorder_ready();
     $item_rows = db_items(
         "SELECT oi.id AS item_id, oi.product_name,
-                oi.quantity, oi.price, oi.ship_to_id,
-                p.id AS product_id, p.address_name, p.enabled AS product_enabled, p.image_name,
+                oi.quantity, oi.price, oi.discounted_by_offer, oi.ship_to_id,
+                p.price AS product_price, p.id AS product_id, p.address_name, p.enabled AS product_enabled, p.image_name,
                 p.short_description, p.full_description,
                 p.form AS product_has_form, p.form_name, p.form_quantity_type,
                 p.gift_card AS product_is_gift_card,
@@ -10081,6 +10082,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
 
     $items = array();
     $_ov_today = pg_preorder_today();
+    // The price before an offer is looked up only for a design that shows it.
+    $_ov_was_named = strpos($tree_json, '__item_original_price') !== false;
     // The page a line's product opens on, as the cart links it.
     $_ov_detail_page = pg_sw_catalog_detail_page_name(0);
     if (is_array($item_rows)) {
@@ -10088,6 +10091,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             $qty        = (int)$r['quantity'];
             $unit_cents = (int)$r['price'];
             $line_cents = $unit_cents * $qty;
+            $was_cents  = $_ov_was_named
+                ? pg_sw_order_item_was_minor($order, $r, $order_charged['charged_currency'], defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '')
+                : null;
 
             $image_url = pg_product_picture_url($r['image_name'] ?? '', $output_base);
 
@@ -10125,6 +10131,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 'unit_cents'        => $unit_cents,
                 'line_cents'        => $line_cents,
                 'unit_price'        => $fmt_money($unit_cents),
+                'original_price'    => $was_cents !== null ? $fmt_money($was_cents) : '',
                 'line_total'        => $fmt_money($line_cents),
                 'image'             => $image_url,
                 'url'               => $item_url,
@@ -10498,6 +10505,11 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // given the returns card, shown while the setting is on
     // (show_returns_card, widgets_parts.php).
 
+    // The offers applied to the order, read only for a design that lists them
+    // or asks whether there are any.
+    $_ov_offer_rows = (strpos($tree_json, 'has_applied_offers') !== false || strpos($tree_json, 'order.offers') !== false)
+        ? pg_sw_list_offer_rows(pg_sw_list_order_applied_offers((int)$order['id'])) : array();
+
     $_ov_vis_ctx = array(
         'has_shipping'             => (bool)$has_shipping,
         'has_notes'                => trim($order_notes) !== '',
@@ -10518,6 +10530,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         'has_installment_charges'  => (int)$order['installment_charges'] > 0,
         // Totals row flags (parallel to express_order)
         'has_discount'             => (int)$order['discount']  > 0,
+        'has_applied_offers'       => $_ov_offer_rows !== array(),
         'has_tax'                  => (int)$order['tax']       > 0,
         'has_shipping_cost'        => (int)$order['shipping']  > 0,
         'has_surcharge'            => (int)$order['surcharge'] > 0,
@@ -10672,7 +10685,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         }
         // First: it marks the items that have form answers or gift cards.
         $_ov_item_rows = pg_sw_list_order_item_parts_read($items, $_ov_listed, $fmt_money, $fmt_gc_date);
-        pg_sw_list_publish('order', pg_sw_list_order_rows($_ov_shipments, $items, $tracking_parcels, $timeline_events) + $_ov_item_rows + $_ov_return_rows);
+        pg_sw_list_publish('order', pg_sw_list_order_rows($_ov_shipments, $items, $tracking_parcels, $timeline_events) + $_ov_item_rows + $_ov_return_rows
+            + array('order.offers' => array(0 => $_ov_offer_rows)));
     }
 
     // Build loop output
@@ -10689,6 +10703,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 '__item_name'              => h($item['name']),
                 '__item_qty'               => h((string)$item['qty']),
                 '__item_price'             => h($item['unit_price']),
+                '__item_original_price'    => h($item['original_price']),
                 '__item_total'             => h($item['line_total']),
                 '__item_image'             => h($item['image']),
                 // New: identifiers + alternate display names
