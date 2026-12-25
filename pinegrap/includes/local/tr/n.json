@@ -1657,6 +1657,7 @@
     "No card #{var:1}": "Kart yok #{var:1}",
     "No card at {var:1}": "{var:1} kartı yok",
     "No card at {var:1} carries this number (as of the last read).": "Son okumaya göre bu numarayı taşıyan bir {var:1} kartı yok.",
+    "No card data is removed: this takes the right \"{var:1}\". Selected orders that hold card data: {var:2}.": "Kart verisi kaldırılmaz: bunun için \"{var:1}\" yetkisi gerekir. Seçilen siparişlerden kart verisi taşıyanlar: {var:2}.",
     "No card matches this search.": "Bu aramaya uyan kart yok.",
     "No card outline": "Kart çerçevesi yok",
     "No card surcharge applies": "Kart ek ücreti uygulanmıyor",
