@@ -4571,11 +4571,21 @@ function pg_return_amount_cents($value, $currency = '')
  * @param int      $step       pg_order_money_step() of the order
  * @param int|null $order_tax  orders.tax; null when it is not known
  * @param array    $earlier    order item id => how many earlier refunds gave back
+ * @param mixed    $include    orders.prices_include_tax: the prices hold the tax
  * @return int minor units, never below zero
  */
-function pg_return_refund_estimate($lines, $quantities, $discount, $step = 1, $order_tax = null, $earlier = array())
+function pg_return_refund_estimate($lines, $quantities, $discount, $step = 1, $order_tax = null, $earlier = array(), $include = 0)
 {
     $lines = is_array($lines) ? $lines : array();
+
+    // Prices that hold their tax are what was paid: no tax comes back on top.
+    if (!empty($include)) {
+        $order_tax = 0;
+        $lines = array_map(function ($line) {
+            return array('tax_total' => 0, 'tax_rate' => null) + $line;
+        }, $lines);
+    }
+
     $quantities = (array) $quantities;
     $earlier = (array) $earlier;
     $discount = max(0, (int) $discount);
@@ -5062,7 +5072,7 @@ function pg_return_refund_plan($return)
     $lines = pg_order_discount_order_lines($lines, (int) $order['id']);
     $step = pg_order_money_step((int) $order['id']);
     $estimate = pg_return_refund_estimate($lines, $quantities, isset($order['discount']) ? (int) $order['discount'] : 0, $step,
-        (int) ($order['tax'] ?? 0), pg_return_refunded_quantities((int) $order['id'], (int) $return['id']));
+        (int) ($order['tax'] ?? 0), pg_return_refunded_quantities((int) $order['id'], (int) $return['id']), $order['prices_include_tax'] ?? 0);
     $erp = array('invoice_id' => 0, 'invoice_number' => '', 'quantities' => array());
 
     if (defined('ERP_ENABLED') && ERP_ENABLED) {

@@ -177,6 +177,9 @@ function get_order_receipt_content($properties) {
     // cart the visitor may have filled since (pg_order_page_figures()).
     $figures = pg_order_page_figures($row, $_SESSION['ecommerce'] ?? array());
 
+    // Whether the order's prices hold their tax: it is then said, not added.
+    $include_tax = pg_order_include_tax($order_id);
+
     // The shipping the order was charged stays after Shipping is switched off.
     $shipping_shown = pg_order_view_shipping_shown(ECOMMERCE_SHIPPING, $row);
 
@@ -1013,12 +1016,12 @@ function get_order_receipt_content($properties) {
                 $grand_tax = 0;
             }
             
-            $grand_total = $grand_total + $grand_tax;
+            $grand_total += $include_tax ? 0 : $grand_tax;
 
             $output_grand_tax =
                     '<tr class="order_totals data">
                         <td class="mobile_left" colspan="4" style="text-align: right">' . h(lang('Tax')) . ':</td>
-                        <td class="mobile_right" style="text-align: right">' . prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'html') . '</td>
+                        <td class="mobile_right" style="text-align: right">' . pg_order_tax_words_html($include_tax, (int) round($grand_tax * 100), prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'html')) . '</td>
                     </tr>';
         }
 
@@ -1145,12 +1148,12 @@ function get_order_receipt_content($properties) {
                             $payment_period['tax'] = 0;
                         }
 
-                        $payment_period_total = $payment_period['subtotal'] + $payment_period['tax'];
+                        $payment_period_total = $payment_period['subtotal'] + ($include_tax ? 0 : $payment_period['tax']);
 
                         $output_payment_periods .=
                                 '<tr class="order_totals data">
                                     <td class="mobile_left" colspan="' . ($recurring_columns - 1) . '" style="text-align: right">' . h(lang($payment_period_name)) . ' ' . h(lang('Tax')) . ':</td>
-                                    <td class="mobile_right" style="text-align: right">' . prepare_price_for_output($payment_period['tax'] * 100, FALSE, $discounted_price = '', 'html') . '</td>
+                                    <td class="mobile_right" style="text-align: right">' . pg_order_tax_words_html($include_tax, (int) round($payment_period['tax'] * 100), prepare_price_for_output($payment_period['tax'] * 100, FALSE, $discounted_price = '', 'html')) . '</td>
                                 </tr>';
 
                     } else {
@@ -1957,9 +1960,9 @@ function get_order_receipt_content($properties) {
                 $tax = 0;
             }
 
-            $total += $tax;
+            $total += $include_tax ? 0 : $tax;
 
-            $tax_info = prepare_price_for_output($tax * 100, false, $discounted_price = '', 'html');
+            $tax_info = pg_order_tax_words_html($include_tax, (int) round($tax * 100), prepare_price_for_output($tax * 100, false, $discounted_price = '', 'html'));
         }
 
         // The cost counts also when its product no longer ships or is gone.
@@ -2075,9 +2078,9 @@ function get_order_receipt_content($properties) {
                             $payment_period['tax'] = 0;
                         }
 
-                        $payment_period['total'] += $payment_period['tax'];
+                        $payment_period['total'] += $include_tax ? 0 : $payment_period['tax'];
 
-                        $payment_period['tax_info'] = prepare_price_for_output($payment_period['tax'] * 100, false, $discounted_price = '', 'html');
+                        $payment_period['tax_info'] = pg_order_tax_words_html($include_tax, (int) round($payment_period['tax'] * 100), prepare_price_for_output($payment_period['tax'] * 100, false, $discounted_price = '', 'html'));
                         
                     }
 

@@ -9666,7 +9666,7 @@ function pg_ov_layout_flags_named($tree_json)
 //   ^^__order_total^^           formatted with currency symbol
 //   ^^__order_subtotal^^        formatted
 //   ^^__order_discount^^        formatted
-//   ^^__order_tax^^             formatted
+//   ^^__order_tax^^             formatted; "... included" where the prices hold it
 //   ^^__order_shipping^^        formatted (shipping cost)
 //   ^^__order_surcharge^^       formatted (card surcharge)
 //   ^^__order_item_count^^      # of distinct line items
@@ -10814,7 +10814,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         // ── Totals breakdown (raw + formatted) ────────────────────────
         '__order_subtotal'   => $fmt_money((int)$order['subtotal']),
         '__order_discount'   => $fmt_money((int)$order['discount']),
-        '__order_tax'        => $fmt_money((int)$order['tax']),
+        '__order_tax'        => pg_order_tax_words(pg_order_include_tax($order['id']), (int)$order['tax'], $fmt_money((int)$order['tax'])),
         '__order_shipping'   => $fmt_money((int)$order['shipping']),
         '__order_surcharge'  => $fmt_money((int)$order['surcharge']),
 
