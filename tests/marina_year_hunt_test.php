@@ -2,9 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for a year of a marina's contracts and meters: a unit price written
- * with more decimals than a price keeps is refused, never read as thousands,
- * in the save (erp_price_decimals_lost()) and in the editor's preview.
+ * Tests for a year of a marina's contracts: what the late fee invoice and the
+ * draft made from hours say is in the customer's language, and a return names
+ * the repeat that goes on billing.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -38,4 +38,26 @@ function test_marina_year_hunt_late_fee_texts_in_the_customers_language()
 	pg_assert_same(2, count($panel['notes']), 'the rate and one invoice');
 	pg_assert_contains('15.04.2026', $panel['notes'][1], 'the due date in the Turkish form');
 	pg_assert_same(false, strpos(implode(' ', $panel['notes']), 'owed'), 'the notes in Turkish');
+}
+
+// The draft made from hours is read by the customer as well.
+function test_marina_year_hunt_hours_draft_in_the_customers_language()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/accounts.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/document.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_time.php');
+
+	$texts = pg_tr_hold_language('en', function () {
+		return ws_task_time_account_texts('2026-05-04', '2026-05-09', 'tr');
+	});
+	$turkish = pg_tr_hold_language('tr', function () {
+		return ws_task_time_bill_texts('2026-05-04', '2026-05-09');
+	});
+
+	pg_assert_same($turkish, $texts, 'the line and the note in the account\'s language');
+	pg_assert_same(false, strpos($texts['line'], 'Time spent'), 'not in the panel\'s');
+
+	$code = pg_test_function_source('ws_task_time_invoice');
+	pg_assert_contains('erp_account_language(', $code, 'the account is asked for its language');
+	pg_assert_same(false, strpos($code, 'ws_task_time_bill_texts('), 'no text in the panel\'s language');
 }
