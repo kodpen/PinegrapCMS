@@ -126,7 +126,9 @@ function pg_cart_billing_moved(array $cart, array $before, array $after)
  * Gives the unfinished carts of accounts the details that changed. The
  * checkout fills its form from the cart before the contact and writes the
  * form back to the contact, so a cart begun earlier brought the old details
- * back. An order under a payment keeps its billing details.
+ * back. A cart whose payment has started keeps its billing details. The payment
+ * service is not asked what became of it (pg_order_under_payment()): that can
+ * complete the order, and a change of address pays none.
  *
  * @param int[] $user_ids
  * @param array $before the details before, by contacts column
@@ -157,13 +159,19 @@ function pg_carts_take_details(array $user_ids, array $before, array $after)
             continue;
         }
 
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_under_payment.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_earlier.php');
 
-        if (pg_order_under_payment((int) $cart['id']) !== 'free') {
+        // Held while another request starts a payment of this cart.
+        if (!pg_payment_order_lock((int) $cart['id'], 3)) {
             continue;
         }
 
-        db("UPDATE orders SET " . implode(', ', $set) . " WHERE (id = '" . (int) $cart['id'] . "') AND (status = 'incomplete')");
+        $order = db_item("SELECT status, transaction_id, payment_method FROM orders WHERE id = '" . (int) $cart['id'] . "'");
+
+        if (is_array($order) && ($order['status'] === 'incomplete') && (pg_payment_earlier_driver($order) === '')) {
+            db("UPDATE orders SET " . implode(', ', $set) . " WHERE (id = '" . (int) $cart['id'] . "') AND (status = 'incomplete')");
+        }
+
         pg_payment_order_unlock((int) $cart['id']);
     }
 }

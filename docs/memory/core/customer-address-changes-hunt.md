@@ -16,7 +16,7 @@ module: contact_details_moved
 - The accounts whose contact it is: unfinished carts take address, name and phone; coming bookings and waiting back-in-stock requests take the phone. An account's own new address reaches them through `pg_email_move_bookings()`.
 - Only a detail that is the old one is replaced. A cart, booking or request made with somebody else's details keeps them; the name of a cart moves only when both its parts are the old ones.
 - A number still kept in another box of the contact, or only taken out, is no change. A back-in-stock request whose new number cannot be texted is sent by e-mail.
-- A cart under a payment is asked about first (`commerce/order-under-payment.md`) and keeps its details while the answer is open.
+- A cart whose payment has started keeps its details, refused ones too. `pg_order_under_payment()` is not called: its answer can complete the order and make gift cards, which a change of address must not (`test_api_sign_in_gift_cards_…` finds such a path).
 - A new screen that writes a contact's name, address or phone calls it as well. Imports and the checkout do not: an import may hold older data, and the checkout's phone belongs to one order.
 
 ## What read clean?

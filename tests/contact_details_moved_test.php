@@ -72,13 +72,15 @@ function test_contact_details_moved_change_a_cart_that_holds_the_old_ones()
 	pg_assert_same(array(), pg_cart_billing_moved($cart, $before, array('first_name' => '', 'last_name' => '', 'email_address' => '', 'mobile_phone' => '')), 'an emptied box has no successor');
 }
 
-// An order whose payment has started keeps its billing details.
-function test_contact_details_moved_ask_the_payment_of_the_cart_first()
+// A cart whose payment has started keeps its billing details, and a change of
+// address asks no payment service: the answer could complete the order.
+function test_contact_details_moved_leave_a_cart_whose_payment_started()
 {
 	$source = (string) preg_replace('/\s+/', ' ', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/contact_details_moved.php'));
-	$asked = strpos($source, "if (pg_order_under_payment((int) \$cart['id']) !== 'free') { continue; }");
+	$asked = strpos($source, "(pg_payment_earlier_driver(\$order) === '')");
 	$write = strpos($source, 'UPDATE orders');
 
-	pg_assert_true(($asked !== false) && ($write !== false) && ($asked < $write), 'the write comes after the question');
+	pg_assert_true(($asked !== false) && ($write !== false) && ($asked < $write), 'the write comes after the check');
+	pg_assert_true(strpos($source, 'pg_order_under_payment((int)') === false, 'no payment is asked about');
 	pg_assert_contains("pg_carts_take_details(array((int) \$user_id), array('email_address' => \$old), array('email_address' => \$new));", (string) preg_replace('/\s+/', ' ', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php')), 'an account\'s new address');
 }
