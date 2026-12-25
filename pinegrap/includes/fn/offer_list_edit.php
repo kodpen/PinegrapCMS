@@ -42,17 +42,21 @@ function pg_offer_edit_columns()
 
 /**
  * One offer as the list draws it, read through the editor's own view of the
- * offer (_pg_offer_load()) so the chips and the "incomplete" mark read it
- * the way the editor does.
+ * offer so the chips and the "incomplete" mark read it the way the editor
+ * does. A list hands in the state it read with the other offers'
+ * (_pg_offer_load_many()); without one the offer is loaded here.
  *
  * @param array  $row              an offers row with last_modified_username
  * @param array  $products         _pg_offer_products()
  * @param array  $shipping_methods _pg_offer_shipping_methods()
+ * @param array|null $state        the offer's state, null to load it
  * @return array
  */
-function pg_offer_list_entry($row, $products, $shipping_methods)
+function pg_offer_list_entry($row, $products, $shipping_methods, $state = null)
 {
-    $state = _pg_offer_load($row['id']);
+    if ($state === null) {
+        $state = _pg_offer_load($row['id']);
+    }
     $status = _pg_offer_status($row);
     $condition_chips = array();
     foreach ($state['conditions'] as $condition) {
@@ -73,7 +77,7 @@ function pg_offer_list_entry($row, $products, $shipping_methods)
         'status_label'    => _pg_offer_status_label($status),
         'enabled'         => ($row['status'] == 'enabled'),
         'require_code'    => (int) $row['require_code'],
-        'incomplete'      => _pg_offer_is_incomplete($state),
+        'incomplete'      => _pg_offer_is_incomplete($state, $products),
         'condition_chips' => $condition_chips,
         'action_chips'    => $action_chips,
         'upsell'          => ((int) $row['upsell'] == 1) && $state['conditions'],
