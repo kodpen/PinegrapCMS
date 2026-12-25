@@ -1404,7 +1404,8 @@ function pg_files_public_sql_for($folder_ids)
 
 /**
  * pg_files_public_sql_for() over this site's folder tree, read once per
- * request (pg_folder_access_tree()), without the files team chat messages
+ * request (pg_folder_access_tree()), without the folders of deleted notes
+ * and conversations and without the files team chat messages
  * carry: they lie in the public top folder by default, and get_file.php opens
  * them only to the conversation's sides.
  *
@@ -1413,8 +1414,9 @@ function pg_files_public_sql_for($folder_ids)
 function pg_files_public_sql()
 {
     $tree = pg_folder_access_tree();
+    $public = pg_folder_public_ids($tree['rows'], $tree['bin']);
 
-    return pg_files_public_sql_for(pg_folder_public_ids($tree['rows'], $tree['bin']))
+    return pg_files_public_sql_for(array_diff($public, pg_folders_left_ids($public)))
         . pg_files_not_chat_sql('files.id');
 }
 

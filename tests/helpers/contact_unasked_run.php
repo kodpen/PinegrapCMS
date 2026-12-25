@@ -96,6 +96,8 @@ function log_activity($text, $user = '') { }
 function pg_announce($event, $data, $options = array()) { }
 function pg_announce_contact_group_members($group_id, $added, $removed, $name = '') { }
 function pg_audit_created_rows($ids) { return array(); }
+function pg_audit_actor() { return array('source' => ''); }
+function ws_contact_opt_in_logged_back($plan) { }
 function pg_consent_log_record($event) { global $pg_unasked_log; $pg_unasked_log[] = $event['status'] . ' ' . $event['email']; return 1; }
 function pg_import_contact_lengths() { return array(); }
 function pg_import_contact_joins_hold($contact_id, array $group_ids) { }
@@ -118,7 +120,7 @@ foreach (array(
 	'includes/fn/mailchimp_opt_out.php' => array('pg_mailchimp_opt_out_query'),
 	'includes/fn/custom_form.php' => array('pg_cf_group_is_list', 'pg_cf_new_contact_opt_in_sql', 'pg_cf_new_contact_keeps_opt_out', 'pg_cf_new_contact_keep_opt_out'),
 	'includes/forms/contact_form.php' => array('pg_contact_form_sync_opt_in'),
-	'includes/api/resources/customers.php' => array('api_customer_sync_opt_in', 'api_customer_opt_in_sent', 'api_customer_writable', 'api_customer_set_clauses', 'api_customers_create'),
+	'includes/api/resources/customers.php' => array('api_customer_sync_opt_in', 'api_customer_log_opt_in', 'api_customer_opt_in_sent', 'api_customer_writable', 'api_customer_set_clauses', 'api_customers_create'),
 	'includes/fn/contacts.php' => array('pg_contact_import_list_opt_outs', 'pg_contact_import_keep_list_opt_outs'),
 	'includes/import/write_contact.php' => array('pg_import_contact_columns', 'pg_import_contact_values', 'pg_import_contact_pairs', 'pg_import_contact_from_columns', 'pg_import_contact_subscribed', 'pg_import_contact_unsubscribed', 'pg_import_contact_sms_record', 'pg_import_precheck_contact', 'pg_import_write_contact'),
 	'includes/fn/email_campaign_create.php' => array('pg_email_campaign_find_recipients', 'pg_email_campaign_pick_recipients'),

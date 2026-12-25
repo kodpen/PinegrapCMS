@@ -975,7 +975,9 @@ function pg_user_form_written_folders($folder_ids, $bin_folder_ids)
  * region made a shared component is not on the screen, so its grant stays
  * for the day the component is deleted and the region draws itself again. So
  * do the rights on a folder in the Recycle Bin: the folder trees leave it
- * out, and a restore brings the folder back with its rights.
+ * out, and a restore brings the folder back with its rights. A staff account
+ * keeps what tells it as the author of a deleted note's files
+ * (PG_FILE_AUTHOR_KEPT): its screen shows no folder rights.
  *
  * @param int|string $user_id
  * @param int $role  The role the user is saved with
@@ -989,7 +991,8 @@ function pg_user_form_save_access($user_id, $role, $post, $replace)
     if ($replace) {
         // Delete current access control records in order to add new ones.
         db_q("DELETE FROM aclfolder WHERE aclfolder_user = ?"
-            . ($bin_folder_ids ? " AND aclfolder_folder NOT IN (" . implode(',', $bin_folder_ids) . ")" : ""), array((string) $user_id)) or output_error('Query failed.');
+            . ($bin_folder_ids ? " AND aclfolder_folder NOT IN (" . implode(',', $bin_folder_ids) . ")" : "")
+            . (($role != 3) ? " AND expiration_date <> '" . PG_FILE_AUTHOR_KEPT . "'" : ""), array((string) $user_id)) or output_error('Query failed.');
     }
 
     // find all folders to write the access control list

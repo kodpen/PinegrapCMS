@@ -151,7 +151,8 @@ function pg_campaign_present_body_language($format, $body)
  * The language a waiting campaign was written in, when the site still
  * serves it beside its own; '' for the site's own language. One about an
  * order takes the language the customer ordered in. A plain booking
- * text may show it only by the service's translated name.
+ * text may show it only by its built-in subject or the service's translated
+ * name.
  *
  * @param array $row pg_campaign_present_rows() row
  * @return string
@@ -173,6 +174,13 @@ function pg_campaign_present_language(array $row)
 
     if (($code !== '') || ($row['format'] === 'html') || (strncmp($row['action'], 'booking_', 8) !== 0) || !($languages = pg_tr_served_languages())) {
         return $code;
+    }
+
+    // The site's own language is asked first: its wording may be another's too.
+    $spoken = pg_booking_mail_subject_language($row['action'], $row['subject'], array_merge(array(pg_tr_source_language()), $languages));
+
+    if ($spoken !== '') {
+        return ($spoken === pg_tr_source_language()) ? '' : $spoken;
     }
 
     $booking = pg_booking_message_row((int) $row['action_item_id']);
@@ -401,6 +409,12 @@ function pg_campaign_present_text(array $row, array &$drawn)
 
         if ($action === null) {
             return null;
+        }
+
+        if (isset($action['booking'])) {
+            $words = pg_booking_mail_words_read($row['action'], array('subject' => $row['profile_subject'], 'format' => $row['profile_format'], 'body' => $row['profile_body']));
+            $row['profile_subject'] = $words['subject'];
+            $row['profile_body'] = $words['body'];
         }
 
         $subject = isset($action['person']) ? pg_booking_mail_subject($row['profile_subject'], $action['person']) : (string) $row['profile_subject'];

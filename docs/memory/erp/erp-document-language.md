@@ -17,6 +17,7 @@ description: The language an ERP document and its e-mail are written in: the acc
 - A site whose files are newer than its database has no column: `erp_account_language_ready()` is false, the field is not drawn and every account reads as blank.
 
 - The line "Quote <number>" a quote's invoice draft carries under its notes is written in it too (`erp_quote_invoice_data()`); before #20256 it took the language of the person who pressed.
+- So are the drafts made for a customer without one typing them: the late fee invoice (`erp_late_fee_invoice_texts()`) the draft from a channel's hours (`ws_task_time_account_texts()`) and the one from a delivery note (`erp_waybill_invoice_note()`), since #20492.
 
 ## Which doors write the field?
 - The card's select, `POST` and `PATCH /erp/accounts` (a code the site does not have is refused with 422, "" clears it) and the accounts CSV: the last column, "Document language", read back by the import; an empty cell changes nothing, an unknown language is an error of the row.

@@ -3,7 +3,9 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Runs the three importers' own question about an address that answered
- * before against an in-memory SQLite copy of the tables it reads: the shop
+ * before against an in-memory SQLite copy of the tables it reads (the
+ * answers the audit trail alone holds are copied into the consent log first,
+ * as the upgrade step does, and the trail is emptied): the shop
  * import writes its contacts, the rows of Import Contacts and Import Users are
  * asked through the function both screens call. A process of its own, because
  * the test runner has the real db(). Prints one JSON object the tests of
@@ -61,13 +63,20 @@ function db_q($sql, $params = array())
 {
 	global $pdo;
 
+	// A write of the log the server refuses.
+	if (!empty($GLOBALS['log_fails']) && (strpos($sql, 'INSERT INTO consent_log') === 0)) {
+		return false;
+	}
+
 	$query = $pdo->prepare(pg_test_statement($sql));
 	$query->execute(array_values($params));
 
 	return $query;
 }
 function db($sql) { return db_q($sql); }
-function db_items($sql) { return (strpos($sql, 'SHOW COLUMNS') === 0) ? array() : db_q($sql)->fetchAll(PDO::FETCH_ASSOC); }
+// SQLite's parser is too small for the query of a number's holders: it gets
+// every contact with a phone, which PHP then reads as after MySQL.
+function db_items($sql) { $sql = (strpos($sql, 'SELECT id, first_name, last_name, mobile_phone,') === 0) ? "SELECT * FROM contacts WHERE mobile_phone != ''" : $sql; return (strpos($sql, 'SHOW COLUMNS') === 0) ? array() : db_q($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
 function db_value($sql) { $row = db_q($sql)->fetch(PDO::FETCH_NUM); return $row ? $row[0] : ''; }
 function insert_id() { global $pdo; return (int) $pdo->lastInsertId(); }
@@ -81,10 +90,15 @@ function pg_import_column_lengths($rows) { return array(); }
 function pg_contact_of_address($address) { return ($address === '') ? 0 : (int) db_value("SELECT id FROM contacts WHERE email_address = '" . e($address) . "' ORDER BY id LIMIT 1"); }
 function pg_contact_import_joins_add($joins, $contact_id, $group_ids) { return $joins; }
 
+function pg_audit_actor() { return array('source' => $GLOBALS['actor']); }
+function pg_announce_consent_changed($id, $row) { $GLOBALS['told'][] = $id; }
+function _pg_privacy_erase_shared_emails($emails, $scope) { return array_values(array_intersect($emails, array('erased_held@example.org'))); }
+
 // Functions of modules that need the whole site, taken out of them.
 foreach (array(
 	'includes/fn/consent.php' => array('pg_consent_category_letters'),
-	'includes/fn/privacy.php' => array('pg_privacy_normalize_email', 'pg_privacy_person_token', 'pg_privacy_is_person_token', 'pg_privacy_erase_audit_entry', 'pg_consent_contact_opt_in', 'pg_consent_log_purposes', 'pg_consent_log_purpose_valid', 'pg_consent_log_statuses', 'pg_consent_log_sources', 'pg_consent_log_row', 'pg_consent_log_ready', 'pg_consent_log_record'),
+	'includes/fn/privacy.php' => array('pg_privacy_normalize_email', 'pg_privacy_person_token', 'pg_privacy_is_person_token', 'pg_privacy_erase_audit_entry', 'pg_consent_log_current', 'pg_consent_log_change', 'pg_consent_contact_opt_in', 'pg_consent_log_purposes', 'pg_consent_log_purpose_valid', 'pg_consent_log_statuses', 'pg_consent_log_sources', 'pg_consent_log_row', 'pg_consent_log_ready', 'pg_consent_log_record'),
+	'includes/fn/privacy_export.php' => array('pg_privacy_export_phones'),
 	'includes/fn/audit.php' => array('pg_audit_ready', 'pg_audit_limits', 'pg_audit_json_flags', 'pg_audit_json', 'pg_audit_value', 'pg_audit_diff', 'pg_audit_secret_key', 'pg_audit_compact', 'pg_audit_json_text', 'pg_audit_redact', 'pg_audit_row'),
 	'includes/fn/contact_import.php' => array('pg_contact_import_opt_in', 'pg_contact_import_row_opt_in', 'pg_contact_import_hold_refusal'),
 	'includes/fn/core.php' => array('pg_csv_formula_starts', 'pg_csv_formula_unguard'),
@@ -107,6 +121,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/software_languages.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_unasked.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms.php');
 eval('?>' . str_replace('mysqli_insert_id(db::$con)', 'insert_id()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/import/write_contact.php')));
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/consent_trail.php');
 pg_sms_site_country('GB');
 
 // What happened to an address before, a second apart. $clock[0] is the time.
@@ -173,7 +188,12 @@ foreach ($cases as $name => $before) {
 	$before($name . '@example.com');
 }
 
-$out = array('rows' => array(), 'shop' => array());
+// The upgrade step's copy, in two ranges and once more; then the trail goes.
+$last = (int) db_value('SELECT MAX(id) FROM audit_log');
+$copied = array(pg_consent_trail_copy(0, 4) + pg_consent_trail_copy(4, $last), pg_consent_trail_copy(0, $last));
+db('DELETE FROM audit_log');
+
+$out = array('rows' => array(), 'shop' => array(), 'copied' => $copied);
 $counted = array('lines' => array(), 'more' => 0);
 
 foreach (array_keys($cases) as $n => $name) {
@@ -201,5 +221,50 @@ $empty = pg_contact_import_hold_refusal(pg_contact_import_row_opt_in(array('opt_
 $bare = pg_contact_import_hold_refusal(pg_contact_import_row_opt_in(array('opt_in' => 'yes'), ''), '', true);
 $out['left'] = array($no['held'], $no['refused'], $empty['held'], $empty['values']['opt_in_unasked'], $bare['values']['opt_in']);
 $out['report'] = pg_import_report_counted(json_decode((string) json_encode($counted), true));
+
+// What the writers of includes/fn/consent_staff.php add from now on. The
+// contacts of the rows are on file (50) or named by the case.
+db('DELETE FROM contacts');
+$actor = 'panel';
+$told = array();
+$from = 0;
+$scope = function (array $emails, array $phones = array()) { return array('emails' => $emails, 'phones' => $phones, 'contact_ids' => array(50)); };
+$live = array(
+	'staff_no'        => function ($a) { pg_consent_log_staff(50, $a, false, array('source' => 'panel', 'announce' => false)); },
+	'staff_again'     => function ($a) { pg_consent_log_staff(50, 'staff_no@example.org', false); },
+	'staff_yes'       => function ($a) { pg_consent_log_staff(50, $a, true); },
+	'application'     => function ($a) { $GLOBALS['actor'] = 'api'; pg_consent_log_staff(50, $a, false); $GLOBALS['actor'] = 'panel'; },
+	'visitor'         => function ($a) { $GLOBALS['actor'] = 'site'; pg_consent_log_staff(50, $a, false); $GLOBALS['actor'] = 'job'; pg_consent_log_staff(50, $a, false); $GLOBALS['actor'] = 'panel'; },
+	'no_address'      => function ($a) { pg_consent_log_staff(50, ' ', false); },
+	'moved'           => function ($a) { pg_test_said('before.' . $a, 'refused', 'unsubscribe', 50); $GLOBALS['from'] = (int) db_value('SELECT MAX(id) FROM consent_log'); pg_consent_log_staff(50, $a, false); },
+	'over_a_file_no'  => function ($a) { pg_test_said($a, 'refused', 'import', 50); $GLOBALS['from'] = (int) db_value('SELECT MAX(id) FROM consent_log'); pg_consent_log_staff(50, $a, false); },
+	'many'            => function ($a) { pg_consent_log_staff_many(array(array('contact_id' => 1, 'email' => $a), array('contact_id' => 2, 'email' => 'two.' . $a), array('contact_id' => 3, 'email' => strtoupper($a))), false); },
+	'not_written'     => function ($a) { $GLOBALS['log_fails'] = true; pg_consent_log_staff(50, $a, false); $GLOBALS['log_fails'] = false; },
+	'own_answer_kept' => function ($a) { pg_test_said($a, 'refused', 'unsubscribe', 0); $GLOBALS['from'] = (int) db_value('SELECT MAX(id) FROM consent_log'); pg_consent_log_staff(50, $a, false); },
+	'erased'          => function ($a) { pg_consent_log_erasure($GLOBALS['scope'](array($a), array('447911001111')), array()); },
+	'erased_twice'    => function ($a) { pg_consent_log_erasure($GLOBALS['scope'](array('erased@example.org'), array('447911001111')), array()); },
+	'erased_marked'   => function ($a) { pg_consent_log_erasure($GLOBALS['scope'](array($a), array('447911002222')), array(pg_privacy_person_token($a), pg_privacy_number_token('447911002222'))); },
+	'erased_held'     => function ($a) { db("INSERT INTO contacts (id, mobile_phone, business_country) VALUES (70, '07911 003333', 'GB')"); pg_consent_log_erasure($GLOBALS['scope'](array($a), array('447911003333')), array()); },
+);
+$out['live'] = array();
+$out['told'] = array();
+
+foreach ($live as $name => $write) {
+	$from = (int) db_value('SELECT MAX(id) FROM consent_log');
+	$told = array();
+	// A second answer of the contact would else be measured by its last one.
+	db('UPDATE consent_log SET contact_id = 0 WHERE contact_id = 50');
+	$write($name . '@example.org');
+	$rows = db_items("SELECT id, channel || ' ' || status || ' ' || source || ' ' || contact_id AS row FROM consent_log WHERE id > " . $from . " ORDER BY id");
+	$out['told'][$name] = count($told);
+	$asked = ($name === 'staff_again') ? 'staff_no' : (($name === 'erased_twice') ? 'erased' : $name);
+	$out['live'][$name] = array(
+		implode(', ', array_map(function ($row) use ($told) { return $row['row'] . ((strpos($row['row'], 'erasure') || in_array((int) $row['id'], $told, true)) ? '' : ' quiet'); }, $rows)),
+		pg_marketing_refused_before($asked . '@example.org', 'email', true) ? 'out' : 'in',
+	);
+}
+
+$out['number'] = array(pg_marketing_refused_before('', 'sms', true, '447911001111'), pg_marketing_refused_before('other@example.org', 'sms', true, '447911001111'), pg_marketing_refused_before('', 'sms', true, '447911002222'));
+$out['traced'] = (int) db_value("SELECT COUNT(*) FROM consent_log WHERE (ip != '') OR (user_agent != '')");
 
 echo json_encode($out);

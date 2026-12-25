@@ -1605,6 +1605,11 @@
         });
     };
 
+    // The name of a layer's icon in its row.
+    Editor.prototype.layerIcon = function (l) {
+        return LAYER_ICONS[l.type] || 'draw';
+    };
+
     // A layer's row, indented by its depth in the groups: a press on its
     // name selects it alone (Shift adds or takes it out). mask: a clipping
     // mask, marked after its name.
@@ -1615,7 +1620,7 @@
                 // The tool stays: one that does not select shows the
                 // handles while Ctrl or Cmd is held.
                 self.select(e.shiftKey ? ((on ? self.sel.filter(function (id) { return id !== l.id; }) : self.sel.concat([l.id]))) : [l.id]);
-            } }, [X.icon(LAYER_ICONS[l.type] || 'draw'), el('span', { text: self.layerName(l) })].concat(mask ? [this.clipMaskMark()] : [], this.followMark(l))),
+            } }, [X.icon(self.layerIcon(l)), el('span', { text: self.layerName(l) })].concat(mask ? [this.clipMaskMark()] : [], this.followMark(l))),
             this.flagButton([l.id], 'hidden', [t('hide'), t('show')], ['eye', 'eyeoff']),
             this.flagButton([l.id], 'locked', [t('lock'), t('unlock')], ['unlock', 'lock'])
         ]);

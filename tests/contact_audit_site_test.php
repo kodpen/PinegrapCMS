@@ -58,7 +58,7 @@ function test_contact_audit_site_storefront_writers_record_their_contacts()
 	$writers = array(
 		'includes/fn/auth.php'      => 4,
 		'includes/fn/signin.php'    => 1,
-		'my_account_profile.php'    => 2,
+		'includes/fn/member_profile.php' => 2,
 		'billing_information.php'   => 2,
 		'express_order.php'         => 2,
 		'submit_order.php'          => 2,

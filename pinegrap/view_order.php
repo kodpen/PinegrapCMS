@@ -235,7 +235,9 @@ if (!$_POST) {
 
     // The order row as read, for the head's pills: $row is reused below. With
     // it what came in of a bank transfer that does not cover the order.
-    $head_order = $row;
+    // With what its gift cards gave and what is owed of it, which its Refunded
+    // pill reads.
+    $head_order = pg_order_refund_cards_of($id) + $row;
     $head_order['part_payment'] = pg_order_part_payment_of($row);
 
     // The gift cards made only once the payment arrives, or once a person of
@@ -445,7 +447,7 @@ if (!$_POST) {
         // No name to draw letters from: the look's icon, named for a screen
         // reader. It opens nothing, so it is not a button.
         $output_contact_image = '
-        <span class="pg-icon-button pg-print-none" role="img" aria-label="' . h(($order_is_local && ($contact_id == '')) ? lang('Walk-in customer') : lang('No contact')) . '"><span class="bi ' . (($order_is_local && ($contact_id == '')) ? 'bi-person' : 'bi-question-circle') . '" aria-hidden="true"></span></span>';
+        <span class="pg-icon-button pg-print-none" role="img" aria-label="' . h(pg_order_view_no_contact_text($order_is_local && ($contact_id == ''), $billing_first_name, $billing_last_name, $billing_company, $billing_country)) . '"><span class="bi ' . (($order_is_local && ($contact_id == '')) ? 'bi-person' : 'bi-question-circle') . '" aria-hidden="true"></span></span>';
     } else {
         $output_contact_image = '
         <div class="col-auto pg-print-none">' . pg_avatar_markup_for($contact_first_name, $contact_last_name, '', isset($contact_id) ? $contact_id : '', 'pg-avatar-50') . '</div>';
@@ -704,8 +706,9 @@ if (!$_POST) {
     // The Customer card of the side panel: the picture, the contact's name
     // and the count of their placed orders (one query), then the rows that
     // hold a value.
-    // A counter sale with no contact was sold to whoever stood at the till.
-    $output_customer_who = '<span class="pg-text-meta">' . h(($order_is_local && ($contact_id == '')) ? lang('Walk-in customer') : lang('No contact')) . '</span>';
+    // A counter sale with no contact was sold to an ERP account without one,
+    // or to whoever stood at the till.
+    $output_customer_who = '<span class="pg-text-meta">' . h(pg_order_view_no_contact_text($order_is_local && ($contact_id == ''), $billing_first_name, $billing_last_name, $billing_company, $billing_country)) . '</span>';
 
     if ($contact_id != '') {
         // The contact's name, else the company, the e-mail address or the

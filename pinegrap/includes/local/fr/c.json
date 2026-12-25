@@ -632,6 +632,7 @@
     "Cancelled at the provider": "Annulé chez le prestataire",
     "Cancelled automatically: bank transfer not received within {var:1} days.": "Annulée automatiquement : virement non reçu sous {var:1} jours.",
     "Cancelled before its time; not sent.": "Annulé avant l’heure prévue ; non envoyé.",
+    "Cancelled booking e-mail": "E-mail de réservation annulée",
     "Cancelled bookings": "Réservations annulées",
     "Cancelled documents (listed, not counted)": "Documents annulés (listés, non comptés)",
     "Cancelled if it rains": "Annulé en cas de pluie",
