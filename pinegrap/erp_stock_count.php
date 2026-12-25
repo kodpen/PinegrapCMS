@@ -242,8 +242,8 @@ foreach ($gone as $item) {
 
 if ($output_rows === '') {
     // Only an open count the user can change has the scan form above.
-    $output_rows = '<tr data-pg-sort-fixed><td colspan="5" class="text-center fg-secondary py-7">'
-        . ($open ? lang('Nothing counted yet. Scan a barcode or type a product code above.') : lang('There is no product on this count.')) . '</td></tr>';
+    $output_rows = pg_table_empty_row(5,
+        $open ? lang('Nothing counted yet. Scan a barcode or type a product code above.') : lang('There is no product on this count.'));
 }
 
 $values = erp_stock_count_value_totals($value_lines);

@@ -7562,6 +7562,33 @@ body.pg-code-field-open {
   .erp-list-table.erp-audit-table > tbody > tr > td { display: block; height: auto; min-width: 0; padding: 2px 0; border-bottom: 0; }
 }
 
+/* The sentence of an empty table (pg_table_empty_row()): as wide as the part
+   of the table that is seen, which its scrolling parent measures, and kept
+   there while the headings are scrolled sideways. */
+div:has(> table > tbody > tr > .pg-table-empty) {
+  container-type: inline-size;
+}
+/* The class twice: a list's own cell rule (.erp-list-table > tbody > tr > td)
+   pads the cell. */
+table > tbody > tr > td.pg-table-empty.pg-table-empty {
+  min-width: 0;
+  padding: 0;
+}
+/* The audit trail's phone rows are blocks with a padding of their own. */
+.erp-list-table.erp-audit-table > tbody > tr:has(> .pg-table-empty) {
+  padding: 0;
+}
+.pg-table-empty > div {
+  position: sticky;
+  inset-inline-start: 0;
+  box-sizing: border-box;
+  width: 100cqi;
+  padding: 1.75rem 1rem;
+  text-align: center;
+  white-space: normal;
+  color: var(--pg-fg-2);
+}
+
 /* An ERP statement on paper: Edit Account and Edit Till print their
    movements alone, under a head the screen does not show
    (includes/erp/statement_print.php). Colours are written out, not read
