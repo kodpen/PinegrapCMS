@@ -3680,6 +3680,7 @@ CREATE TABLE `forms` (
   `complete` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `order_id` int(10) unsigned NOT NULL DEFAULT 0,
   `paid_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `gives_waiting` text DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `reference_code` (`reference_code`),
   KEY `page_id` (`page_id`),

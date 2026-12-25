@@ -1271,6 +1271,7 @@ function pg_privacy_erase_tables()
             'affiliate_code' => '',
             'http_referer'   => '',
             'quiz_score'     => 0,
+            'gives_waiting'  => null,
             // The address made from the title; its code still opens it.
             'address_name'   => '',
         )),
