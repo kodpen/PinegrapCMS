@@ -135,7 +135,7 @@ function pg_email_sql_literal($text)
 {
     $text = (string) $text;
 
-    return (strpos($text, '?') === false) ? "'" . e($text) . "'" : "_utf8mb4 X'" . bin2hex($text) . "'";
+    return (strpos($text, '?') === false) ? "'" . escape($text) . "'" : "_utf8mb4 X'" . bin2hex($text) . "'";
 }
 
 /**
