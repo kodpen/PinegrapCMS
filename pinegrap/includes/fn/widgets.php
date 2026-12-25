@@ -5254,7 +5254,8 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
             }
         }
 
-        // Fetch at most 200 completed submissions owned by this user.
+        // Fetch at most 200 completed submissions of this account.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/submission_customer.php');
         $submission_rows = db_items(
             "SELECT
                 forms.id,
@@ -5265,7 +5266,7 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
                 page.page_title AS form_name
              FROM forms
              LEFT JOIN page ON forms.page_id = page.page_id
-             WHERE forms.user_id = '" . e($uid) . "'
+             WHERE " . pg_submission_customer_account_where($uid, $viewer['email']) . "
                AND forms.complete = 1
                $form_where
              ORDER BY forms.submitted_timestamp DESC
