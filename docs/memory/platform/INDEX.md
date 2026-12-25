@@ -122,7 +122,7 @@
 - design-template-install-at-setup.md: The installer's Design step installs a template: the two requests, StyleDesigner.starterTree() API, home/staff keys, starter removal and preview lists
 - development-mode.md: Development mode from config.php or the Site Settings switch: the reader pg_development_mode(), what it changes (sources, no integrity check, no security alert), the save and audit [decision: here]
 - diagnostics-pages-hunt.md: Bug hunt of the panel JavaScript error reports and the System Info page (2026-12-19): what was fixed, what read clean
-- disable-functions-rule.md: Shared hosts remove functions via disable_functions; in PHP 8 they throw Error, so guard with function_exists() and treat their output as optional. ini_set() goes through pg_ini_set().
+- disable-functions-rule.md: Hosts remove functions via disable_functions, on PHP 8 a call throws: pg_ini_set(), pg_time_limit(), pg_ignore_user_abort(), others behind function_exists(); jobs lost when time runs out
 - disk-full-backup-hunt.md: Second full-disk hunt (2026-12-22, #18221): backup, restore, update backup, archive extraction and the exports; what was wrong, what is right, what is left
 - disk-full-hunt.md: What a full disk or an unwritable folder does to each write: the helpers that keep files whole, the test helper that imitates a full disk, what was fixed and what is left
 - dkim-key-in-file-manager.md: dkim.key never leaves the server through the panel (no view, archive, copy, rename, channel copy) and only staff may give a file that name; pg_file_withheld(), pg_file_name_reserved()
@@ -249,6 +249,7 @@
 - import-media.md: Content import pages and media (2026.11.0): page items as draft designer pages, attachments and body pictures fetched into Files, body addresses rewritten, notes in the report
 - import-my-site-hunt.md: Bug hunt of Import My Site (import_design.php), 2026-12-19: three faults fixed (page names, disk room, failed saves), what read clean, what was left
 - import-my-site-scans.md: Import My Site scans kept by id with their folder name; long names cut before the uniqueness check; empty URL parts; meta values read like Import ZIP File; backup of an existing file
+- import-product-kinds.md: What a shop import keeps of tax, tax class, gift cards, shipping, back order, brand, barcode and search texts, by platform; Shopify's renamed columns; what the report names, what no column carries
 - import-records.md: Content import record and comment writers (2026.11.0): a post as a record of the mapped form, field kinds, categories and tags, author account, late featured image, comment threads, undo paths
 - import-redirects.md: Content import redirects (2026.11.0): which items keep their old address as a 301 short link, destinations, refusals, report line, CSV download, undo [decision: decisions-made-schema-52.md]
 - import-screen.md: import.php screen rules: menu entry, picker choices (no Recycle Bin or Workspace, path labels), field rows by type, dry run refusals, discard and 7-day sweep, undo answers
