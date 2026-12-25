@@ -608,7 +608,7 @@ function erp_profitability_rate_rows()
                 'key' => (string) $key,
                 'label' => $label,
                 'percent' => ($rate === null) ? '' : erp_decimal_text((float) $rate['percent']),
-                'fixed' => (($rate === null) || ((int) $rate['fixed'] === 0)) ? '' : erp_money_input((int) $rate['fixed']),
+                'fixed' => (($rate === null) || ((int) $rate['fixed'] === 0)) ? '' : erp_money_input((int) $rate['fixed'], erp_base_currency()),
                 'set' => ($rate !== null),
             );
         }
