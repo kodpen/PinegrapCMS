@@ -264,6 +264,7 @@
 - classic-screens-fixes-2026-11.md: Classic (system-layout) storefront screen fixes: shipping method warnings, cart edit buttons and payments asterisk, catalog RSS top group, comments switch links, receipt labels and currency
 - classic-store-pages-language.md: Classic store pages and checkout steps (cart, express order, receipt, order preview, shipping, billing) print every visitor text through lang(); {var:n} keys (PR #4472, #4795)
 - clothing-shop-exchanges-hunt.md: Bug hunt of a clothing shop's exchanges (2026-12-24): returns in several parcels that add up to the cent, names on a translated page, how long an exchange takes today, what was left
+- coffee-roaster-month-hunt.md: Bug hunt of a small coffee roaster's month (2026-12-25, #20530): grinds, subscriptions, cafés on account, a coffee that runs out, what each coffee brought in; fixed, clean, left
 - commission-list-affiliate-join.md: Commission and recurring profile lists join one contact per affiliate code (the oldest); the status totals read commissions alone
 - commission-list-hunt.md: Bug hunt of the Commissions and Recurring Commission Profiles lists, Edit Commission and the status save (2026-12-19): what was fixed, what read clean, what was left
 - company-buys-hunt.md: Bug hunt of a business buying (2026-12-23, PR #18670): the company's name on carrier labels and panel returns, the tax boxes of the classic express order layout, what read clean, open issues
@@ -313,6 +314,7 @@
 - currency-rate-eight-decimals.md: currencies.exchange_rate is DECIMAL(18,8) from 2026.11.0 (#16195): eight-decimal rounders, the largest rate 9,999,999,999, how the list shows a rate; stored rates are not rewritten [decision: here]
 - customer-accounts-addresses-hunt.md: Bug hunt area 37, the shop customer's account (2026-11-24): address book, order history ownership, guest orders, erasure; what was fixed, the issue opened, what read clean [decision: decisions-made-product-109.md]
 - customer-back-after-years-hunt.md: Bug hunt (2026-12-23) of a customer back after two years: old cart, saved lines, addresses, orders and gift cards in a shop that changed; what was fixed, what read clean
+- customer-cancel-nothing-given.md: Until when a customer may cancel their own order: only while nothing of it was handed over, used or begun; the reason codes, who asks the one function, who does not [decision: here]
 - customer-other-language-after-order-hunt.md: Bug hunt (2026-12-23, #19306): the language of the texts, line mails, tickets, invoice mail and password reset a customer who reads another language gets after the order; what was left
 - customer-report-hunt.md: Bug hunt of the Customers Report screen and All Orders for Contact (2026-12-18): the fault fixed, what read clean, what was left as it is
 - customer-rhythm-curve-change.md: A stage the store's curve alone changed (architect, 2026-12-18, #16219): the stored stage follows the same night with no event, stage_at kept; why no event, what that leaves out [decision: here]
@@ -588,6 +590,7 @@
 - offer-use-at-submit.md: The checkout's submit asks again whether the offers an order uses still hold (dates, usage limit, code), under a lock per limited offer and single-use key code (pg_order_offer_use_check(), PR #11414) [decision: decisions-made-schema-69.md]
 - offline-payment-hunt.md: Bug hunt of cash on delivery, bank transfer and orders on account (2026-12-22, PR #17593): what the unpaid transfer sweep leaves out, credit limit, collection and payment name fixes, what read clean
 - old-order-breaks-hunt.md: Bug hunt (2026-12-23, #19103) of an order whose product breaks two years on: a repaired piece's parcel restarts nothing of the sale (pg_shipment_later_send()), what read clean, what was left
+- on-account-order-ships.md: An unpaid order placed on the ERP account (orders.erp_on_account 1) is prepared at once like cash on delivery; the one rule, its readers, the "Account needs attention" warning, the automatic label [decision: here]
 - one-complaint-five-doors-hunt.md: Bug hunt of one unhappy customer through form, e-mail, review, return and phone: the submission not naming its support request, the return without the contact; what was left
 - one-day-sale-hunt.md: Bug hunt of a shop's one-day sale (2026-12-23, #18939): offer, code, gift, page schedule and SMS from the week before to a later sale; what was fixed, what read clean, what was left [decision: decisions-made-product-324.md]
 - one-hour-sale-hunt.md: Bug hunt (2026-12-23) of a sale that lasts one hour, from the day before to the unpaid order: what was fixed, what read clean, what was left
