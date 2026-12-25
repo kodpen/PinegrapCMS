@@ -205,6 +205,7 @@ description: Generated from the module field of the memory files: each includes/
 - `completed_order_line`: [[cart-names-completed-order]]
 - `component_overrides`: [[component-options-model]], [[component-options-screen]], [[component-overrides-fields]], [[component-overrides-hunt]], [[component-overrides-model]], [[component-overrides-overview]], [[component-overrides-render]], [[component-overrides-this-place]], [[component-overrides-variant-places]], [[component-overrides-variants]], [[component-variant-typed-name]]
 - `config_text`: [[config-table-no-varchar]], [[job-pass-time-claim]]
+- `confirm_address`: [[confirm-my-address]]
 - `connect`: [[api-connected-accounts-redirect-issuer]], [[api-connected-accounts-renewal]]
 - `connect_stopped`: [[api-connected-accounts-stopped]]
 - `connections_registry`: [[connections-registry]], [[connections-registry-rows]]
