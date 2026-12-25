@@ -2331,16 +2331,20 @@ function ws_refs_resolve($viewer, $tokens)
 
     if (!empty($ids['receipt'])) {
         $rows = (defined('ERP_ENABLED') && ERP_ENABLED)
-            ? (array) db_items("SELECT c.id, c.doc_type, c.doc_date, c.amount, c.currency, " . ws_erp_receipt_number_sql() . " AS full_number, a.title AS account_title
+            ? (array) db_items("SELECT c.id, c.doc_type, c.doc_date, c.amount, c.currency, a.title AS account_title
                 FROM erp_cash_transactions c LEFT JOIN erp_accounts a ON a.id = c.account_id
                 WHERE c.id IN (" . $in('receipt') . ") AND c.doc_type IN ('collection', 'payment')")
             : array();
 
+        $receipt_numbers = $rows ? array_column((array) db_items("SELECT c.id, " . ws_erp_receipt_number_sql() . " AS full_number
+            FROM erp_cash_transactions c WHERE c.id IN (" . $in('receipt') . ")"), 'full_number', 'id') : array();
+
         foreach ($rows as $row) {
-            $title = ($row['doc_type'] === 'collection') ? lang('Receipt') : lang('Payment');
+            $title = (($row['doc_type'] === 'collection') ? lang('Receipt') : lang('Payment')) . ' '
+                . (((string) ($receipt_numbers[$row['id']] ?? '') !== '') ? $receipt_numbers[$row['id']] : '#' . (int) $row['id']);
 
             if ($viewer['erp_cash']) {
-                $put('receipt', $row['id'], $title . ' ' . (((string) $row['full_number'] !== '') ? $row['full_number'] : '#' . (int) $row['id']), $base . 'erp_receipt.php?id=' . (int) $row['id'],
+                $put('receipt', $row['id'], $title, $base . 'erp_receipt.php?id=' . (int) $row['id'],
                     trim((string) $row['account_title'] . ' · ' . ws_erp_money_out($row['amount'], $row['currency']) . ' · ' . $date_out($row['doc_date']), ' ·'),
                     '', true, 'bi-cash-coin');
                 $finish('receipt', $row['id'], ws_erp_money_out($row['amount'], $row['currency']), '');

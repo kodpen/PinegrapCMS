@@ -13313,6 +13313,6 @@ function upgrade_2026_11_0_erp_receipt_numbers() {
 
 	}
 
-	install_note(lang('ERP: a new receipt or payment takes a number of its own. Those recorded before the update stay without one.'));
+	install_note(lang('Cash and Bank: a new receipt or payment takes a number of its own. Those recorded before the update stay without one.'));
 
 }

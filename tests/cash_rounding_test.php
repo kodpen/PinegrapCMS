@@ -177,12 +177,12 @@ function erp_account_post($m)
 	erp_query("INSERT INTO erp_account_transactions (account_id, doc_date, kind, direction, amount, currency, exchange_rate, exchange_rate_date, exchange_rate_source, amount_base, doc_type, doc_id, description) VALUES ('" . implode("','", array($m['account_id'], $m['doc_date'], $m['kind'], $m['direction'], $m['amount'], $m['currency'], $m['exchange_rate'], $m['exchange_rate_date'] ?? '', $m['exchange_rate_source'] ?? '', $base, $m['doc_type'], $m['doc_id'], escape($m['description'] ?? ''))) . "')");
 	return mysqli_last();
 }
+require $pg_dir . '/includes/erp/receipt_numbers.php';
 require $pg_dir . '/includes/fn/order_currency.php';
 require $pg_dir . '/includes/erp/money.php';
 require $pg_dir . '/includes/erp/fx.php';
 require $pg_dir . '/includes/erp/remainder.php';
 require $pg_dir . '/includes/erp/cash_rounding.php';
-require $pg_dir . '/includes/erp/receipt_numbers.php';
 // The two readers of the returns need more of the shop than this has.
 function erp_invoice_returned_total($id) { return 0; }
 foreach (array('settlement', 'cash') as $file) {
