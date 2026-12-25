@@ -676,6 +676,8 @@ function pg_cf_load_page_fields($page_id)
             'regex_message'   => isset($validation_by_field[$id]) ? $validation_by_field[$id]['message'] : '',
             'rules'           => pg_cf_visitor_rules(isset($rules_by_field[$id]) ? $rules_by_field[$id] : '', (string)$r['type']),
             'options'         => isset($options_by_field[$id]) ? $options_by_field[$id] : array(),
+            // Marked as taken off the page with its answers kept.
+            'retired'         => (isset($rules_by_field[$id]) && strpos($rules_by_field[$id], '"retired":true') !== false),
         );
     }
     return $out;
@@ -964,6 +966,8 @@ function pg_cf_copy_page_fields($from_page_id, $to_page_id, $user_id)
             $drawn[] = (int)$row['id'];
             continue;
         }
+        // Kept only for the answers it has, and the copy has none.
+        if (isset($row['rules']) && strpos((string)$row['rules'], '"retired":true') !== false) continue;
         $id = pg_cf_insert_copied_row('form_fields', pg_cf_copy_row($row,
             array('page_id' => $to, 'user' => (int)$user_id, 'timestamp' => time())));
         if ($id <= 0) continue;
@@ -1521,11 +1525,11 @@ function pg_cf_list_fields($page_id)
     if ($page_id <= 0) return array();
 
     $fields = db_items(
-        "SELECT name, label, office_use_only FROM form_fields
+        "SELECT id, name, label, office_use_only" . (pg_schema_has('form_fields', 'rules') ? ", rules" : "") . " FROM form_fields
          WHERE page_id = '$page_id' AND form_type = 'custom'
              AND name != '' AND type != 'information'
          ORDER BY sort_order ASC, id ASC");
-    return is_array($fields) ? $fields : array();
+    return is_array($fields) ? pg_cf_asked_fields($fields, $page_id) : array();
 }
 
 /**
@@ -2135,7 +2139,9 @@ function pg_cf_translate_flag($wanted, $type, $stored = null)
  * that go with them - comes back so the caller can say so. A field that has
  * answers is deleted only when its id is in $settings['__delete_answers']
  * (the caller asked first: includes/fn/form_answers.php); without that word
- * its row and answers stay, no longer required, and its id is in 'kept'.
+ * its row and answers stay, no longer required, and its id is in 'kept'. An
+ * id in $settings['__keep_answers'] stays too, marked as no longer asked:
+ * from then on it is neither asked about nor in 'kept'.
  *
  * Every field is an array with the keys pg_cf_load_page_fields() returns.
  * Returns array('written', 'created', 'deleted', 'orphaned', 'lost_values',
@@ -2270,7 +2276,9 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
         // reworded "Other" option keeps the texts its answers stand behind.
         if ($has_rules) {
             $set['rules'] = pg_cf_rules_json(pg_cf_other_keep_earlier(isset($f['rules']) ? $f['rules'] : array(), $type,
-                ($id > 0 && isset($existing[$id])) ? $existing[$id] : null), $type);
+                ($id > 0 && isset($existing[$id])) ? $existing[$id] : null)
+                // A control never says it; a draft written onto its page does.
+                + (!empty($f['retired']) ? array('retired' => true) : array()), $type);
         }
 
         // A collection field's kind, kept only where the field's type can
@@ -2329,35 +2337,23 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
     $gone    = pg_form_answers_dropped($existing, array_keys($kept));
     $answers = pg_form_answers_counts(array_keys($gone));
-    $may_go  = pg_form_answers_word(isset($settings['__delete_answers']) ? $settings['__delete_answers'] : null);
+    $stay    = pg_form_answers_word(isset($settings['__keep_answers']) ? $settings['__keep_answers'] : null);
+    $may_go  = array_diff(pg_form_answers_word(isset($settings['__delete_answers']) ? $settings['__delete_answers'] : null), $stay);
     foreach ($gone as $id => $row) {
         $count = isset($answers[$id]) ? $answers[$id] : 0;
         if ($count > 0 && !in_array((int)$id, $may_go, true)) {
-            // Nobody said these answers may go. The question is on no page
-            // any more, so it must not refuse the submissions either. What it
-            // is (a scale, its "Other" option, the values its options had)
-            // stays: its answers are read by it.
-            $is = $has_rules ? pg_cf_rules_json(array_intersect_key(
-                pg_cf_rules_clean(isset($row['rules']) ? $row['rules'] : '', (string)$row['type']),
-                array('kind' => true, 'other' => true, 'earlier' => true, 'option_keys' => true)), (string)$row['type']) : null;
-            db("UPDATE form_fields SET required = 0" . ($has_rules ? ', rules = ' . ($is === null ? 'NULL' : "'" . e($is) . "'") : '') . " WHERE id = '" . (int)$id . "'");
-            $result['kept'][] = (int)$id;
+            // Nobody said these answers may go: the row and its answers stay.
+            // A question the person chose to take off that way is remembered
+            // as such and reported no more.
+            $was = $has_rules && pg_form_answers_marked($row);
+            $retire = $was || ($has_rules && in_array((int)$id, $stay, true));
+            if (!$was) pg_form_answers_keep_row($row, $retire);
+            if (!$retire) $result['kept'][] = (int)$id;
             continue;
         }
         $result['deleted']++;
         $result['lost_values'] += $count;
-        db("DELETE FROM form_field_options WHERE form_field_id = '" . (int)$id . "'");
-        db("DELETE FROM target_options WHERE trigger_form_field_id = '" . (int)$id . "'");
-        db("DELETE FROM product_submit_form_fields WHERE form_field_id = '" . (int)$id . "'");
-        // The uploads its records own go with it, as on Edit Field's Delete;
-        // what something else names stays (pg_record_files_owned()).
-        $of_field = "form_field_id = '" . (int)$id . "'";
-        $owned = pg_record_files_owned(db_values("SELECT file_id FROM form_data WHERE $of_field AND file_id > 0"), $of_field);
-        foreach (pg_record_files_delete($owned) as $file_name) {
-            log_activity(lang(array('string'=>'file ({var:1}) from a submitted form was deleted because a custom form field was deleted','vars'=>$file_name)));
-        }
-        db("DELETE FROM form_data WHERE form_field_id = '" . (int)$id . "'");
-        db("DELETE FROM form_fields WHERE id = '" . (int)$id . "'");
+        pg_form_answers_delete_field((int)$id);
     }
 
     // The pretty URL state before the settings are written: turning it on,
@@ -2421,7 +2417,7 @@ function pg_cf_refresh_address_names($page_id, $was_pretty, $sources_before)
              FROM forms
              INNER JOIN form_data ON form_data.form_id = forms.id AND form_data.data != ''
              INNER JOIN form_fields ON form_fields.id = form_data.form_field_id
-                 AND (" . (pg_coll_ready() ? "form_fields.collection_kind = 'slug' OR " : '') . "form_fields.rss_field = 'title')
+                 AND (" . (pg_coll_ready() ? "form_fields.collection_kind = 'slug' OR " : '') . "(form_fields.rss_field = 'title' AND form_fields.office_use_only = 0))
              WHERE forms.page_id = '$page_id' AND forms.address_name = ''
              ORDER BY forms.submitted_timestamp ASC, forms.id ASC");
     }
@@ -2864,6 +2860,22 @@ function pg_cf_write_field_options($page_id, $field_id, $type, $options)
 }
 
 /**
+ * A form's rows without the questions taken off the page while their answers
+ * were kept: no visitor is asked them, and a rule that names one is skipped,
+ * as for a field that is gone. Keys are kept.
+ *
+ * @param array[] $rows    form_fields rows: id, name, rules
+ * @param int     $page_id
+ * @return array[]
+ */
+function pg_cf_asked_fields($rows, $page_id)
+{
+    if (strpos(implode('', array_column((array)$rows, 'rules')), '"retired":true') === false) return $rows;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
+    return pg_form_answers_asked($rows, $page_id);
+}
+
+/**
  * Field rows of a designed form, keyed by lower-cased name, for the render
  * walker. Static per request: a page can carry the same widget more than once.
  */
@@ -2888,6 +2900,7 @@ function pg_cf_field_map($page_id)
          ORDER BY sort_order ASC, id ASC") as $row) {
         $map[mb_strtolower((string)$row['name'], 'UTF-8')] = $row;
     }
+    $map = pg_cf_asked_fields($map, $page_id);
     $cache[$page_id] = $map;
     return $map;
 }
@@ -4388,6 +4401,8 @@ function pg_cf_rules_clean($rules, $type = '')
         $other = pg_cf_other_clean($rules['other'], $type, isset($out['kind']['is']) ? $out['kind']['is'] : '');
         if ($other !== null) $out['other'] = $other;
     }
+    // Taken off the page with its answers kept (form_answers.php).
+    if (isset($rules['retired']) && $rules['retired'] === true) $out['retired'] = true;
     // The values the field's options had, and the design's element of each
     // (form_option_names.php).
     if ($type === '' || pg_cf_type_has_options($type)) {
@@ -6696,6 +6711,7 @@ function _pg_cf_seed_reference_labels($page_id)
              JOIN form_fields ON form_data.form_field_id = form_fields.id
              WHERE form_data.form_id = forms.id
                AND form_fields.rss_field = 'title'
+               AND form_fields.office_use_only = 0
              LIMIT 1) AS title
          FROM forms
          WHERE forms.page_id = '$page_id'
@@ -9287,7 +9303,7 @@ function pg_cf_quiz_rescore($form_id)
     $score = pg_cf_quiz_score(
         $fields,
         pg_cf_quiz_stored_values($fields, $rows),
-        pg_cf_shown_when_hidden($fields, pg_cf_quiz_stored_values($fields, $rows, true)),
+        pg_cf_shown_when_hidden(pg_cf_asked_fields($fields, $page_id), pg_cf_quiz_stored_values($fields, $rows, true)),
         pg_cf_quiz_options($fields));
 
     db_q("UPDATE forms SET quiz_score = ? WHERE id = ?", array((string) $score, (string) $form_id));

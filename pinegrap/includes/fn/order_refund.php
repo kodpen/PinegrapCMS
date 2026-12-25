@@ -346,6 +346,10 @@ function pg_order_refund_send_locked(array $plan, $log_user)
     db("INSERT INTO order_refunds (order_id, amount_cents, refund_type, transaction_id" . (($note !== '') ? ', notes' : '') . ", created_at)
         VALUES ('" . $order_id . "', '" . (int) $plan['cents'] . "', 'refund', '" . e($plan['reference']) . "'" . (($note !== '') ? ", '" . e($note) . "'" : '') . ", NOW())");
 
+    // The ratings, the review request and the delivery survey; read after the
+    // refund row above, whose note names the lines.
+    pg_review_order_refunded($order_id);
+
     // The refunded lines' event tickets become void and their places come
     // back, as with a refunded return. After the refund row above, whose note
     // makes the cancellation that may follow free only the rest; an amount

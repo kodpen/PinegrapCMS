@@ -2236,10 +2236,12 @@ function pg_order_quick_edit_columns()
 /**
  * The order list's status cell, drawn the one way the list and the answer to
  * a quick edit both use: the status pill, "Awaiting Payment" for a bank
- * transfer whose money has not arrived, and the Parasut mark.
+ * transfer whose money has not arrived, "Waiting for proof approval", and the
+ * Parasut mark.
  *
  * @param array $order      status, payment_method, paid_at, parasut_exported
- *                          and parasut_invoice_id of an order
+ *                          and parasut_invoice_id of an order, proof_waits
+ *                          (pg_order_proofs_waiting())
  * @param bool  $paid_known whether orders.paid_at exists (the 2026.4.4
  *                          upgrade); without it nothing is known to be unpaid
  * @return string
@@ -2261,6 +2263,10 @@ function pg_order_list_status_html($order, $paid_known)
     // here because a person may hide the Payment column.
     if ($paid_known && pg_order_awaiting_payment($order)) {
         $html .= ' ' . pg_pill(lang('Awaiting Payment'), 'amber');
+    }
+
+    if (!empty($order['proof_waits'])) {
+        $html .= ' ' . pg_pill(lang('Waiting for proof approval'), 'amber');
     }
 
     // parasut_exported is set by two different things: the spreadsheet export
@@ -2362,6 +2368,9 @@ function pg_order_quick_update($order_id, $field, $value)
             'previous'     => $previous,
         ));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+    $order['proof_waits'] = isset(pg_order_proofs_waiting(array($order_id))[$order_id]);
 
     return array(
         'ok'    => true,

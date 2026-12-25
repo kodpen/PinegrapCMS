@@ -119,6 +119,9 @@ function pg_order_bulk_left_texts($action, array $left)
             case 'refunded_in_box':
                 $text = lang(array('string' => '{var:1} order(s) have refunded units in a packed box and were skipped: mark them on the order', 'vars' => $vars));
                 break;
+            case 'proof':
+                $text = lang(array('string' => '{var:1} order(s) wait for the buyer to approve a proof and were skipped', 'vars' => $vars));
+                break;
             case 'shipped':
                 $text = ($action === 'cancel')
                     ? lang(array('string' => '{var:1} order(s) had already shipped and were skipped', 'vars' => $vars))

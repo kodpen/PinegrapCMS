@@ -21,6 +21,7 @@ include_once('liveform.class.php');
 include_once('includes/user_permissions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/user_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_records.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_ways_in.php');
 $liveform_view_users = new liveform('view_users');
@@ -524,11 +525,15 @@ if (!$_POST) {
     $left_behind = pg_user_left_behind($id);
     $still_has = pg_user_still_has($id, $allow_delete ? $user : null);
     $output_delete_button = pg_user_form_delete_button($allow_delete, $delete_note);
+    // Where each count leads, and the tasks among them this editor cannot see.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_held.php');
+    $held = pg_user_held_ways($id, $left_behind, $user);
 
     if ($allow_delete) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_recipients.php');
-        $left_text = trim(pg_user_left_behind_text($left_behind) . ' ' . implode(' ', pg_mail_recipients_left_lines(pg_mail_recipients_left(array($row['user_email'] ?? '')))));
-        $output_delete_button = pg_user_delete_question_button($output_delete_button, $left_text, $still_has);
+        $left_text = trim(pg_user_left_behind_text($left_behind, $held['hidden']) . ' ' . implode(' ', pg_mail_recipients_left_lines(pg_mail_recipients_left(array($row['user_email'] ?? '')))));
+        $output_delete_button = pg_user_delete_question_button($output_delete_button, $left_text, $still_has,
+            pg_user_left_behind_links(pg_user_left_behind_phrases($left_behind, 'delete', $held['hidden']), $held['ways']));
     }
 
     // Save asks the same before it disables the account, when there is
@@ -537,20 +542,24 @@ if (!$_POST) {
     $output_disable_question_script = '';
 
     if (($output_account_enabled_field !== '') && $account_enabled && $may_disable) {
-        $disable_question = pg_user_disable_question($left_behind, $still_has);
+        $disable_question = pg_user_disable_question($left_behind, $still_has, $held['hidden']);
 
         if ($disable_question !== '') {
+            $disable_links = pg_user_left_behind_links(pg_user_left_behind_phrases($left_behind, 'disable', $held['hidden']), $held['ways']);
             $output_disable_question_script = '
                 <script>
                     (function () {
                         var box = document.getElementById("account_enabled");
                         var save = document.getElementById("create_button");
                         var question = ' . json_encode($disable_question, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) . ';
+                        var links = ' . json_encode($disable_links, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) . ';
                         var ask = function () {
                             if (box.checked) {
                                 save.removeAttribute("data-confirm-content");
+                                save.removeAttribute("data-confirm-links");
                             } else {
                                 save.setAttribute("data-confirm-content", question);
+                                save.setAttribute("data-confirm-links", links);
                             }
                         };
 
@@ -1265,6 +1274,9 @@ if (!$_POST) {
                     <input type="hidden" id="send_to" name="send_to" value="' . (isset($_REQUEST['send_to']) ? h($_REQUEST['send_to']) : '') . '" />
                     <input type="hidden" name="current_url" value="' . h(get_request_uri()) . '" />
                     <input type="hidden" name="rights_was" value="' . $rights_digest . '" />
+                    ' . pg_form_opened_field($liveform->field_in_session('opened_values')
+                        ? $liveform->get_field_value('opened_values')
+                        : pg_form_opened_text(pg_user_form_opened_row($_GET['id']), pg_user_form_opened_kinds())) . '
                     ' . pg_user_form_layout('
 
                             <div class="card mb-5">
@@ -1472,6 +1484,10 @@ if (!$_POST) {
 
         $_POST['username'] = trim($_POST['username'] ?? '');
         $_POST['email'] = pg_email_address_pasted(trim($_POST['email'] ?? ''));
+
+        // A field of the account nobody changed here stands for what is
+        // stored now, in the checks and in everything the save sets off.
+        $_POST = pg_user_form_keep_unchanged($_POST, pg_user_form_opened_row($audit_user_id));
 
         // The save writes every right anew, so it is refused when they are no
         // longer the ones the screen opened with. A form without the field

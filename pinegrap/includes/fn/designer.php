@@ -6889,6 +6889,11 @@ function _apply_bindings($props, $rich_text = false)
         $suffix = '';
         if ($prop_name !== 'href' && isset($formats[$prop_name]) && $formats[$prop_name] !== '') {
             $format = preg_replace('/[^A-Za-z0-9 \/.:,\\-]/', '', (string)$formats[$prop_name]);
+            // Only a text is written with the marks of a language: an
+            // attribute keeps the number a script can read.
+            if ($prop_name !== 'text') {
+                $format = implode(' ', array_diff(explode(' ', $format), array('figure')));
+            }
             if ($format !== '') $suffix = '%%' . $format . '%%';
         }
 
@@ -12295,6 +12300,9 @@ function pg_designer_preview_widgets($page_id, $widgets, $comment_settings = arr
     $saved_get   = $_GET;
     $saved_seo   = pg_seo_rendering();
     $saved_throw = pg_error_throws();
+    // Figures read as on the page, not in the panel's language
+    // (pg_page_language()).
+    $drawing = new PgPageDrawing();
     pg_seo_rendering(true);
     pg_error_throws(true);
     pg_sw_preview_overrides($overrides);

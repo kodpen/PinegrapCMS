@@ -71,6 +71,19 @@ function api_require_scope($needed) {
 
 }
 
+// A route's permission, and that the route does not sell while the shop is off.
+function api_require_route($route) {
+
+	api_require_scope($route['scope']);
+
+	if (api_route_shop_shut($route)) {
+
+		api_fail(503, 'service_unavailable', lang('The shop is switched off on this site.'));
+
+	}
+
+}
+
 // Credentials off the wire, in order of preference.
 //
 // An application token (api_app_token(), Authorization: Bearer pgkt_...)

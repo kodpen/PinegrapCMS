@@ -61,6 +61,7 @@ function pg_order_refund_cards_stopped($order, $cards, $user = '') { $GLOBALS['f
 function pg_order_refund_cards_marker($cards) { return 'gift-cards:31'; }
 function pg_referral_order_refunded($id) { $GLOBALS['followed']['referral'] = $id; }
 function pg_order_auto_receipt_back($id) { $GLOBALS['followed']['receipt'] = $id; }
+function pg_review_order_refunded($id) { $GLOBALS['followed']['reviews'] = $id; }
 function process_order_cancellation($id) { $GLOBALS['followed']['cancelled'] = $id; return array('status' => 'success'); }
 function pg_order_refund_mail_refusal($order, $to) { return ''; }
 function pg_order_refund_cancel_mails() { return true; }
@@ -105,7 +106,7 @@ function test_refund_follow_ups_of_a_refund_by_lines()
 		return;
 	}
 
-	pg_assert_same(array('points' => array(11 => 2), 'tickets' => array(11 => 2), 'noted_first' => true, 'rights' => array(11 => 2), 'cards' => array(31), 'referral' => 5, 'receipt' => 5, 'mail' => array(1 => 2)), $part);
+	pg_assert_same(array('points' => array(11 => 2), 'reviews' => 5, 'tickets' => array(11 => 2), 'noted_first' => true, 'rights' => array(11 => 2), 'cards' => array(31), 'referral' => 5, 'receipt' => 5, 'mail' => array(1 => 2)), $part);
 
 	// All of it cancels the order, whose cancellation voids the commissions
 	// and writes to the customer.

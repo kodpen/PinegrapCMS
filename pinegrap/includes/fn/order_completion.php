@@ -1612,6 +1612,7 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
     // a proof is the sale's, whatever the product's switch says later.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
     pg_order_proof_mark_lines($order_id);
+    pg_order_proof_notify_staff($order_id);
 
     $user_id = $order['user_id'];
     $contact_id = $order['contact_id'];
