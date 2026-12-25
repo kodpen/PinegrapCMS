@@ -101,7 +101,7 @@ function lang($text)
 foreach (array('fn/pack' => array('pg_pack_product_facts'), 'fn/ai_write' => array('pg_ai_write_facts'),
 	'api/resources/products' => array('api_products_create_attributes', 'api_products_bundle_whole'),
 	'workspace/product_reach' => array('ws_pr_field_names', 'ws_pr_options_value', 'ws_pr_check', 'ws_pr_show'),
-	'api/outbound/listings' => array('mp_listing_attributes', 'mp_listing_attributes_of', 'mp_listing_variant_value', 'mp_listing_value')) as $file => $names) {
+	'api/outbound/listings' => array('mp_listing_attributes', 'mp_listing_attributes_of', 'mp_listing_variant_value', 'mp_listing_meant_option', 'mp_listing_value')) as $file => $names) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/' . $file . '.php'));
 
 	foreach ($names as $name) {

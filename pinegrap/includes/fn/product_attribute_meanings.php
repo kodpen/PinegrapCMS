@@ -24,6 +24,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_paging.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_several.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_several_options.php');
 
 /* ------------------------------------------------------------------ *
