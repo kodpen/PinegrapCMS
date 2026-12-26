@@ -962,7 +962,8 @@ function test_currency_step_typed_refund()
 		function pg_return_status_label($status) { return $status; }
 		function pg_return_refund_split($method, $amount, $remaining, $owed = 0) { return ($amount <= $remaining + $owed) ? array("payment" => $amount, "gift_card" => 0) : null; }
 		require $pg_dir . "/includes/fn/order_currency.php";
-		require $pg_dir . "/includes/api/resources/returns.php";
+		require dirname($pg_dir) . "/tests/helpers/file_alone.php";
+		pg_test_file_alone($pg_dir . "/includes/api/resources/returns.php");
 		$plan = function ($code, $remaining = 716400, $suggested = 100000) {
 			return array("driver" => "", "remaining" => $remaining, "gift_card_owed" => 0, "suggested" => $suggested, "order" => array("charged_currency" => $code, "status" => "complete"));
 		};

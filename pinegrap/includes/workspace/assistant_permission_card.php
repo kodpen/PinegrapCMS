@@ -621,6 +621,8 @@ function ws_ai_permission_give($user, $card_id)
  */
 function ws_ai_permission_ask_again($row)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
     $agent = (string) ($row['agent'] ?? 'claude');
     $origin = ws_ai_permission_origin($row);
     $asker = ws_ai_viewer((int) $row['requested_by']);

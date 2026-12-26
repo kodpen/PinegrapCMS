@@ -5,13 +5,17 @@ module: event_check_in_member
 ---
 
 ## What does the door say to a member number?
-- The guest search of `event_check_in.php` also reads the typed text as a member number (`pg_check_in_member_answer()`). The guests found stay first; the member's card stands under the list, whichever filter is on.
+- The guest search of `event_check_in.php` also reads the typed text as a member number (`pg_check_in_member_asked()`). The guests found stay first; the member's card stands under the list, whichever filter is on.
 - A membership sold in the shop takes its order's number as member number, so "5001" may find a guest by order number and a member: both are shown.
 - The card holds the name, the state (Active, Ended) and the end: "Valid until", "No end date", or "Ended on" in the danger colour. Nothing else of the contact is read; one without a name shows its company, else "No name", never the e-mail address (`pg_contact_heading_name()` on a row without it).
 - It has no button and checks nobody in: a member's entry is a ticket.
 - Whether it has ended is `pg_membership_ended()` on the site's date (`membership-expired-activation.md`): the last day still counts, no date is no end.
 
+## Is there a limit?
+- The door limits how many member numbers one account looks up in an hour. (`PG_CHECK_IN_MEMBER_HOUR`, `pg_check_in_member_asked()`)
+
 ## Which numbers are found?
+- Only a typed text with a digit in it is read as a member number; a name is a guest search alone.
 - The whole number, compared by the column's collation as sign-in and renewals do: letter case does not count, a part finds nothing. `contacts.member_id` has an index.
 - `member_id <> ''` stays in the statement: the collation reads a zero-width space as the empty text, which on 60,000 contacts matched the 20,000 without a member number (measured 2026-12-25).
 

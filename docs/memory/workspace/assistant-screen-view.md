@@ -7,14 +7,14 @@ module: assistant_panel
 ## What is it?
 - Owner (2026-12-21, `workflow/decisions-made-product-271.md`): the assistant sees the screen by the person's own switch. This is its text part (PP10).
 - Head of the panel's Assistant column: an eye icon button "Watch my screen" before "Open in Workspace" (`pg_assistant_panel_column()`, `data-pg-assistant-watch`, `aria-pressed`).
-- Off for everybody; kept for the session from screen to screen (`assistant-screen-view-switch.md`).
+- Off at first; kept for the session (`assistant-screen-view-switch.md`).
 - While on, the Context row shows the pill "Watching this screen" (look A's `.pg-pill.pg-tone-teal`) with a quiet "Stop" (`.pg-assistant-watching`, drawn by `pg_assistant_panel.js` after each mount).
-- Off, nothing more than the screen block is told (`assistant-screen-block.md` holds as it is).
+- Off, only the screen block is told (`assistant-screen-block.md`).
 
 ## What does the text hold?
 - Built in the browser by `assets/js/pg_assistant_watch.js` (`pgAssistantWatch.read()`), read as each line is sent, one value a line:
-- `Screen:` (the page title), the open dialog or drawer first ("Open dialog:", then "Behind it:"), then the screen in drawn order: `Heading:`, `Table:` with `Columns:` and at most 50 visible `Row:` lines (every body and the foot), `Field: Label = value` (as typed, unsaved too; a select's chosen text, a box on/off, chips, a rich text field's words), `Button:`, `Link:`, `Notice:`, last `Focused:`.
-- A window the column lives in (`ui/assistant-panel-over-window.md`) is read as the open dialog; the column in it is skipped.
+- `Screen:` (the page title), the open dialog or drawer first ("Open dialog:", then "Behind it:"), then the screen in drawn order: `Heading:`, `Table:` with `Columns:` and at most 50 visible `Row:` lines (every body and the foot), `Field: Label = value` (as typed, unsaved too; a select's chosen text, a box on/off, chips, a rich text field's words) and under it `Help:`, its help line (`ui/product-screen-help-lines.md`), `Button:`, `Link:`, `Notice:`, last `Focused:`.
+- A window the column lives in (`ui/assistant-panel-over-window.md`) is read as the open dialog, without the column.
 - The fields that may be filled go beside it as their own list (`assistant-screen-fill.md`).
 - The focused element is the last one outside the column: typing in the column does not hide it. Below 768 px the screen behind the covering column is inert by the column's own mark (`data-pg-assistant-inert`) and is still read.
 

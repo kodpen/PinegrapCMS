@@ -41,7 +41,7 @@ ERP (accounting) module: invoices, payments, waybills, cash, e-documents, report
 - `erp-profit-*`: 9 files.
 - `erp-purchase-*`: 6 files.
 - `erp-quote-*`: 17 files; start at `erp-quotes.md`.
-- `erp-receipt-*`: 6 files.
+- `erp-receipt-*`: 7 files.
 - `erp-recurring-*`: 6 files.
 - `erp-return-*`: 6 files.
 - `erp-stock-*`: 24 files; start at `erp-stock-overview.md`.

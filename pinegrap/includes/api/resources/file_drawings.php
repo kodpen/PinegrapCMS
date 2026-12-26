@@ -20,6 +20,9 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(dirname(__FILE__) . '/files.php');
+require_once(dirname(__FILE__) . '/file_drawings_3d.php');
+
 // What the drawing is built from, loaded only by a call that draws.
 function api_file_drawings_load() {
 
@@ -82,6 +85,8 @@ function api_file_drawing_unknown_field($layers, $fields) {
 //
 // $own is the file's (width, height), or null without one.
 function api_file_drawing_board($width, $height, $own) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_picture.php');
 
 	$min = PG_DESIGN_AI_PICTURE_SIDE_MIN;
 
@@ -180,6 +185,8 @@ function api_file_drawing_base($value) {
 // board. Pure.
 function api_file_drawing_with_base($doc, $base) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_picture.php');
+
 	$doc = json_decode(json_encode($doc));
 
 	$cover = pg_design_ai_picture_cover($base, $doc->artboard->width, $doc->artboard->height);
@@ -193,6 +200,8 @@ function api_file_drawing_with_base($doc, $base) {
 // The words of a refusal of pg_design_ai_picture_doc(), with the layer it
 // is about.
 function api_file_drawing_refusal($made) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_picture.php');
 
 	switch ($made['code']) {
 

@@ -260,7 +260,7 @@ function ws_api_claude_work_schema()
 function ws_api_claude_feedback($params)
 {
     $viewer = ws_api_claude_guard('workspace.claude.requests.feedback');
-    $talk = ws_api_claude_talk_request($viewer, $params['id'], lang('Feedback is drafted this way only for a request of a talk with an assistant.'));
+    $talk = ws_api_claude_talk_request($viewer, $params['id'], lang('Feedback is drafted this way only for a request of a talk with an assistant.'), array('talk', 'studio'));
     $row = $talk['row'];
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_feedback.php');

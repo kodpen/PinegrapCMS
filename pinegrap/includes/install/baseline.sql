@@ -4443,6 +4443,7 @@ CREATE TABLE `order_items` (
   `places_taken` int(10) unsigned DEFAULT NULL,
   `access_from` date DEFAULT NULL,
   `proof_required` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `product_title` varchar(255) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   KEY `order_id` (`order_id`),
   KEY `ship_to_id` (`ship_to_id`),

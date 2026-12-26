@@ -19,6 +19,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 // The name a file or page is searched by. A row in the Recycle Bin is
 // parked under "pgbin_<id>_<name>" (pg_recycle_park_name()), while the
 // content that names it still carries its own name, the one a restore gives
@@ -932,7 +934,7 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
         $usage_bound[] = array(
             lang('Proofs of order lines'),
             db_q(
-                "SELECT order_item_proofs.order_id, order_item_proofs.order_item_id, order_item_proofs.version, orders.order_number, order_items.product_name, products.short_description
+                "SELECT order_item_proofs.order_id, order_item_proofs.order_item_id, order_item_proofs.version, orders.order_number, order_items.product_name, " . pg_order_line_title_sql() . " AS short_description
                 FROM order_item_proofs
                 INNER JOIN orders ON orders.id = order_item_proofs.order_id
                 LEFT JOIN order_items ON order_items.id = order_item_proofs.order_item_id

@@ -167,8 +167,41 @@ function test_backup_folder_zip_writers_share_one_function()
 	$manager = (string) file_get_contents(PG_FUNCTIONS_DIR . '/backups.php');
 	$explorer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_backups.php');
 
-	pg_assert_contains('pg_backup_folder_zip_write($rootPath, $zip_file)', $manager);
-	pg_assert_contains('pg_backup_folder_zip_write($path, $zip_path)', $explorer);
+	pg_assert_contains('pg_backup_folder_zip_write($rootPath, $zip_file, $disk_message)', $manager);
+	pg_assert_contains('pg_backup_folder_zip_write($path, $zip_path, $disk_message)', $explorer);
 	pg_assert_false(strpos($manager, 'substr($filePath, strlen($rootPath) + 1)') !== false, 'no name built from a Windows path');
 	pg_assert_false(strpos($explorer . $manager, '->addFile(') !== false, 'neither writes entries of its own');
+}
+
+// A full disk is named with what is needed and free; any other failure is not
+// taken for one.
+function test_disk_full_message()
+{
+	$full = 'ZipArchive::close(): Write error: No space left on device';
+	$here = sys_get_temp_dir() . '/pg_disk_full.zip';
+
+	$text = pg_disk_full_message($here, 6291456, $full, 2097152);
+	pg_assert_contains(convert_bytes_to_string(6291456, 'auto'), $text, 'what is needed');
+	pg_assert_contains(convert_bytes_to_string(2097152, 'floor'), $text, 'what is free');
+
+	$plain = pg_disk_full_message($here, 6291456, $full, false);
+	pg_assert_true($plain !== '', 'the free space is not known');
+	pg_assert_false(strpos($plain, '{var') !== false);
+	pg_assert_same($plain, pg_disk_full_message($here, 6291456, 'Disk quota exceeded', 99999999), 'a quota: the disk has room, no figures');
+	pg_assert_same('', pg_disk_full_message($here, 6291456, 'Permission denied', 0), 'another reason');
+
+	// Without a reason the free space alone tells.
+	pg_assert_same($text, pg_disk_full_message($here, 6291456, '', 2097152));
+	pg_assert_same('', pg_disk_full_message($here, 6291456, '', 6291456), 'just enough');
+	pg_assert_same('', pg_disk_full_message($here, 6291456, '', false), 'not known');
+	pg_assert_same('', pg_disk_full_message($here, 0), 'measured here');
+	pg_assert_true(pg_disk_full_message($here, 1e30) !== '', 'measured here, too little');
+}
+
+// A failure that is not the disk's leaves the sentence empty.
+function test_backup_folder_zip_write_clears_the_disk_message()
+{
+	$message = 'left from before';
+	pg_assert_same(false, pg_backup_folder_zip_write(sys_get_temp_dir() . '/pg_no_such_backup', sys_get_temp_dir() . '/pg_no_such.zip', $message));
+	pg_assert_same('', $message);
 }

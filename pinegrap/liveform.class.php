@@ -337,6 +337,12 @@ class liveform {
             $output_aria_label = ' aria-label="' . h((string) $attributes['aria-label']) . '"';
         }
 
+        // Required while it is shown: the server refuses an empty one, and the
+        // browser would hold back a form whose hidden box is required.
+        if (($attributes['aria-required'] ?? '') === 'true') {
+            $output_aria_label .= ' aria-required="true"';
+        }
+
         // A hint printed under the field is tied to it by its id.
         $described_by = (isset($attributes['aria-describedby']) && is_scalar($attributes['aria-describedby'])) ? trim((string) $attributes['aria-describedby']) : '';
         if ($output_feedback_id !== '') {

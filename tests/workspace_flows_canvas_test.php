@@ -906,7 +906,7 @@ function test_workspace_flows_canvas_list_start_sentence_per_kind()
 function test_workspace_flows_canvas_list_carries_sentence_and_channel()
 {
 	$actions = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
-	$list = substr($actions, strpos($actions, "case 'ws_flow_list':"), 4000);
+	$list = substr($actions, strpos($actions, "case 'ws_flow_list':"), 5000);
 
 	pg_assert_contains('ws_flows_starts($viewer, $rows)', $list, 'starts read once for the list');
 	pg_assert_contains("'start_text'", $list, 'the start sentence');
@@ -3590,7 +3590,7 @@ JS
 // template" behind the config's template_save.
 function test_workspace_flows_canvas_saved_templates()
 {
-	$result = ws_flows_canvas_test_node(array('templatesKept', 'templateCard', 'savedMark', 'savedTools'), <<<'JS'
+	$result = ws_flows_canvas_test_node(array('templatesKept', 'offerCard', 'templateCard', 'savedMark', 'savedTools'), <<<'JS'
 var KINDS = { manual: { name: 'fl_kind_manual' } };
 var FL = { template_categories: { team: 'Team', site: 'Site', sales: 'Sales', saved: 'Saved on this site' } };
 K.flowIcon = function (kind) { return new FakeNode('svg', 'ws-flow-icon ' + kind); };

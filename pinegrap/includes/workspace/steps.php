@@ -2142,15 +2142,26 @@ function ws_step_settlement($ok, $failed_routed)
  * read as before it was converted. Any other run is the flow's name as the
  * run started and the run's number for {{run}}; a change posts its decision
  * under a scheduled action's card in that action's channel, and such a box
- * has neither: its run's result says what it changed. Pure.
+ * has neither: its run's result says what it changed. count_of names the run,
+ * whose window a count "since the last run" is counted in
+ * (ws_flow_count_window()). Pure.
  *
  * @param array      $run     ws_flow_runs row
  * @param array      $context ws_flow_run_context()
  * @param array|null $anchor  ws_scheduled() of the context's anchor_id
- * @return array id, message_id, channel_id, name, run_count, last_run_at
+ * @return array id, message_id, channel_id, name, run_count, count_of
  */
 function ws_step_action_row($run, $context, $anchor)
 {
+    $count_of = array(
+        'run'        => (int) $run['id'],
+        'flow_id'    => (int) ($run['flow_id'] ?? 0),
+        'version_id' => (int) ($run['version_id'] ?? 0),
+        'started_at' => (int) ($run['started_at'] ?? 0),
+        'sched_run'  => (int) ($context['sched_run'] ?? 0),
+        'event'      => ((string) ($context['event'] ?? '') !== ''),
+    );
+
     if (is_array($anchor) && ws_scheduled_anchor_converted($anchor) && ((int) $anchor['id'] === (int) ($context['anchor_id'] ?? 0))) {
         return array(
             'id'          => (int) $anchor['id'],
@@ -2158,7 +2169,7 @@ function ws_step_action_row($run, $context, $anchor)
             'channel_id'  => (int) ($anchor['channel_id'] ?? 0),
             'name'        => (string) $anchor['name'],
             'run_count'   => max(0, (int) ($anchor['run_count'] ?? 0) - 1),
-            'last_run_at' => (int) ($anchor['last_run_at'] ?? 0),
+            'count_of'    => $count_of,
         );
     }
 
@@ -2168,14 +2179,12 @@ function ws_step_action_row($run, $context, $anchor)
         'channel_id'  => 0,
         'name'        => (string) ($context['flow_name'] ?? ''),
         'run_count'   => max(0, (int) $run['id'] - 1),
-        'last_run_at' => 0,
+        'count_of'    => $count_of,
     );
 }
 
 /**
- * The converted scheduled action a run started from, as its steps count
- * from it: the action's run that started this one has already counted as
- * its last, so "since the last run" counts from the run before it.
+ * The converted scheduled action a run started from.
  *
  * @param array $context ws_flow_run_context()
  * @return array|null ws_scheduled(), null for a run no action started
@@ -2184,14 +2193,7 @@ function ws_step_run_anchor($context)
 {
     $anchor = ((int) ($context['anchor_id'] ?? 0) > 0) ? ws_scheduled((int) $context['anchor_id']) : null;
 
-    if (!is_array($anchor)) {
-        return null;
-    }
-
-    $anchor['last_run_at'] = (int) db_value("SELECT MAX(started_at) FROM ws_scheduled_runs
-        WHERE action_id = '" . (int) $anchor['id'] . "' AND id < '" . (int) ($context['sched_run'] ?? 0) . "'");
-
-    return $anchor;
+    return is_array($anchor) ? $anchor : null;
 }
 
 /**
@@ -2400,6 +2402,14 @@ function ws_step_run($run, $step, $node, $graph, $owner)
         $end = ws_step_settlement(false, $routed);
         ws_flow_step_settle($step, 'running', $end['status'], $end['outcome'], $refusal);
 
+        return;
+    }
+
+    // A flow writes so many messages in an hour: the box that would write the
+    // next one writes nothing and the run stops there, whole.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_message_ceiling.php');
+
+    if (ws_flow_messages_stop($run, $step, $kind, $check['action'], $row)) {
         return;
     }
 
@@ -2921,7 +2931,10 @@ function ws_flow_box_try($viewer, $flow, $data)
             return array('outcome' => ws_flow_condition_settlement($held['holds'])['outcome'], 'said' => $held['text']) + $answer;
         }
 
-        $held = ws_scheduled_rules_hold($owner, array($check['rule']), array('last_run_at' => 0));
+        // A count is read in the window of the run chosen; without one, in
+        // that of a run starting now.
+        $counted = ($run_id > 0) ? $run : array('id' => 0, 'flow_id' => (int) $flow['id']);
+        $held = ws_scheduled_rules_hold($owner, array($check['rule']), ws_step_action_row($counted, ($run_id > 0) ? ws_flow_run_context($run) : array(), null));
         $end = ws_flow_condition_settlement(!empty($held['ok']));
 
         return array(
@@ -4527,8 +4540,9 @@ function ws_step_row_check($viewer, $kind, $config)
     $table = ws_wtable((int) $config['table_id']);
     $gate = $table ? ws_wtable_flow_check($viewer, (int) $table['id'], 'edit') : 'refused';
 
+    // Not by its name: whoever asks may not reach the table.
     if ($gate === 'paused') {
-        return $refuse(lang(array('string' => 'The owner of the table “{var:1}” has left the team: nothing is written in it until they are back.', 'vars' => (string) $table['name'])), true);
+        return $refuse(lang('The owner of this table has left the team: nothing is written in it until they are back.'), true);
     }
 
     if ($gate !== '') {

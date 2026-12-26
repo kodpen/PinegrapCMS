@@ -19,6 +19,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/advanced_filters.php');
@@ -261,12 +263,14 @@ function pg_order_page_list_advanced(array $state, $order_date_type)
     }
 
     // order_items.product_name is the SKU (products.name); the name people
-    // know is products.short_description, so the filter matches either. A
+    // know is products.short_description, or the title the line keeps
+    // (pg_order_line_title_sql()), so the filter matches any of them. A
     // subquery, not a join: the order items exports read order_items
     // directly, without the order_items join.
     if ($value('product_name')) {
         $where .= ' AND (' . $like('order_items.product_name', $value('product_name'))
             . ' OR (order_items.product_id IN (SELECT products.id FROM products WHERE ' . $like('products.short_description', $value('product_name')) . '))'
+            . (pg_order_line_title_ready() ? ' OR ' . $like('order_items.product_title', $value('product_name')) : '')
             . pg_order_list_bundle_name_sql("'" . escape(pg_list_like_pattern($value('product_name'))) . "'", pg_schema_has('order_item_components')) . ')';
         $joins['order_items'] = ' LEFT JOIN order_items ON orders.id = order_items.order_id';
     }
@@ -726,7 +730,7 @@ function pg_order_page_list_search(array $filter)
         'orders.billing_first_name',
         'orders.billing_last_name',
         // The product the Products cell names: the first line's.
-        "(SELECT COALESCE(NULLIF(line_product.short_description, ''), line.product_name) FROM order_items AS line LEFT JOIN products AS line_product ON line_product.id = line.product_id"
+        "(SELECT " . pg_order_line_name_sql('line', 'line_product') . " FROM order_items AS line LEFT JOIN products AS line_product ON line_product.id = line.product_id"
             . ' WHERE line.order_id = orders.id' . pg_order_item_active_sql('line') . ' ORDER BY line.id LIMIT 1)',
         'user.user_username',
         'orders.tracking_code',

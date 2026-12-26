@@ -1039,6 +1039,8 @@ function _sc_flag_binned_pages($rows)
 // (`may_edit_content`). Both 0 before the schema step.
 function _sc_content_flags($rows, $user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+
     if (!is_array($rows) || empty($rows)) return is_array($rows) ? $rows : array();
 
     $ids = array();

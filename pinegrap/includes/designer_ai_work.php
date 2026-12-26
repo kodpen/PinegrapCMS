@@ -216,9 +216,15 @@ function pg_design_ai_work_line_of($name, $args, $result, $where = '')
             $line['n'] = (int) ($result['errors'] ?? 0);
             break;
 
+        // Its answer names what was loaded; the calls that follow are listed.
+        case 'load_tools':
+            return null;
+
         default:
+            // A tool of the talk (assistant_studio_records.php).
             if (!in_array($name, pg_design_ai_tool_names(), true)) {
-                return null;
+                $line['kind'] = 'talk';
+                $line['where'] = '';
             }
     }
 
@@ -661,6 +667,10 @@ function pg_design_ai_work_present($lines)
             case 'picture':
                 $what = lang('Drew a picture');
                 $result = (string) ($line['q'] ?? '');
+                break;
+
+            case 'talk':
+                $what = ws_talk_work_label((string) ($line['tool'] ?? ''));
                 break;
 
             case 'proposed':

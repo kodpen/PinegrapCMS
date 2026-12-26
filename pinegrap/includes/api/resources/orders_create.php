@@ -20,6 +20,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(dirname(__FILE__) . '/orders.php');
+
 // The ways of paying the route takes; the counter's local_sale_methods().
 function api_local_sale_methods() {
 
@@ -345,7 +347,8 @@ function api_orders_create($params) {
 
 	foreach ($rows as $row) {
 
-		$items[$row['product_id']] = array('quantity' => $row['quantity'], 'name' => (string)$row['name'], 'price' => $row['price']);
+		$items[$row['product_id']] = array('quantity' => $row['quantity'], 'name' => (string)$row['name'], 'price' => $row['price'],
+			'title' => isset($read['titles'][$row['product_id']]) ? $read['titles'][$row['product_id']] : '');
 
 	}
 

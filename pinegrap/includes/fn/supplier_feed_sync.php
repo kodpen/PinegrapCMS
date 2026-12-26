@@ -1292,7 +1292,7 @@ function pg_supplier_feed_pull_drop($feed, $reason)
  */
 function pg_supplier_feed_writers()
 {
-    if (!function_exists('api_inventory_apply')) {
+    if (!function_exists('api_inventory_apply') || !function_exists('api_products_set_price')) {
         if (!defined('PG_API_PANEL')) {
             define('PG_API_PANEL', true);
         }

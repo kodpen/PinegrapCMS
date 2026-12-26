@@ -43,7 +43,7 @@ function bell_lines_ahead_run($scenario)
 
 	foreach (array(
 		'workspace/access.php'         => array('ws_person_key', 'ws_can_read_channel', 'ws_channel', 'ws_channel_rows_held', 'ws_rows_ahead_store', 'ws_row_ahead', 'ws_channels_by_ids', 'ws_channels_hold', 'ws_channel_membership', 'ws_channel_membership_rows', 'ws_can_see_task', 'ws_task_assignee_ids'),
-		'workspace/frame.php'          => array('ws_thread', 'ws_thread_parent_channel', 'ws_channel_is_thread'),
+		'workspace/frame.php'          => array('ws_thread', 'ws_thread_rows', 'ws_thread_row_key', 'ws_thread_parent_channel', 'ws_channel_is_thread'),
 		'workspace/notice_places.php'  => array('ws_notice_thread_joinable', 'ws_notice_thread_join_line', 'ws_notice_parent_is_row', 'ws_notice_thread_is_place'),
 		'workspace/tasks.php'          => array('ws_task', 'ws_task_assignees_map'),
 		'workspace/messages.php'       => array('ws_message'),

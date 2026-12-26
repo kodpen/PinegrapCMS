@@ -870,7 +870,9 @@ function pg_privacy_request_gather_lists($mode, array $raw, $own = 0)
 
             $rows = (int) ($table['rows'] ?? 0) - (($key === 'privacy_requests') ? max(0, (int) $own) : 0);
 
-            if ($rows > 0) {
+            // No law keeps a row another record keeps: "Where the name may still
+            // stand" lists it.
+            if (($rows > 0) && ($key !== 'shared_rows')) {
                 // A submission other people answered stays for them, not
                 // because a law keeps it.
                 $list = ($key === 'kept_forms') ? 'answered' : ((($table['action'] ?? '') === 'delete') ? 'deleted' : 'kept');
@@ -1172,6 +1174,7 @@ function pg_privacy_request_answer_stepper(array $steps, $open, array $items)
  */
 function _pg_privacy_request_gather_notes(array $gathered)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_kept_threads.php');
 
     $lines = array_values(array_filter(pg_privacy_thread_notes((array) ($gathered['threads'] ?? array())), 'strlen'));
