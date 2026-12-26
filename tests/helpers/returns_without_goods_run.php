@@ -87,6 +87,7 @@ function mysqli_insert_id($con) { return (int) $con->lastInsertId(); }
 function pg_schema_has($table, $column = '') { return $column !== 'fit_quantity'; }
 function pg_audit_ready() { return true; }
 function pg_order_charged_ready() { return false; }
+function pg_order_in_move($order) { return $order; }
 function pg_order_mail_address($order_id) { return 'ann@example.test'; }
 function pg_order_mail_lang($language, $write) { return $write(); }
 function pg_person_name($first, $last, $country = '') { return trim($first . ' ' . $last); }
@@ -207,7 +208,7 @@ function shop(array $return = array(), array $items = array(11 => 2), $status = 
 	db::$keeps = true;
 	db::$meanwhile = null;
 
-	db::$con->exec("CREATE TABLE orders (id INT, order_number TEXT, status TEXT, user_id INT, billing_first_name TEXT, billing_last_name TEXT, billing_country TEXT, billing_company TEXT, total INT, gift_card_discount INT, refunded_amount INT, legal_acceptance TEXT)");
+	db::$con->exec("CREATE TABLE orders (id INT, order_number TEXT, status TEXT, user_id INT, billing_first_name TEXT, billing_last_name TEXT, billing_country TEXT, billing_company TEXT, total INT, gift_card_discount INT, refunded_amount INT, legal_acceptance TEXT, order_date INT DEFAULT 0)");
 	db::$con->exec("CREATE TABLE order_items (id INT, order_id INT, product_id INT, product_name TEXT, quantity INT, saved_for_later INT DEFAULT 0)");
 	db::$con->exec("CREATE TABLE products (id INT, short_description TEXT)");
 	db::$con->exec("CREATE TABLE order_refunds (order_id INT, amount_cents INT, refund_type TEXT, transaction_id TEXT, notes TEXT, created_at TEXT)");
@@ -218,7 +219,7 @@ function shop(array $return = array(), array $items = array(11 => 2), $status = 
 		requested_by INT DEFAULT 7, decided_by INT DEFAULT 0, requested_at INT DEFAULT 0, decided_at INT DEFAULT 0, shipped_at INT DEFAULT 0, received_at INT DEFAULT 0,
 		refunded_at INT DEFAULT 0, closed_at INT DEFAULT 0, updated_at INT DEFAULT 0, refund_amount INT DEFAULT 0, refund_method TEXT DEFAULT '',
 		refund_reference TEXT DEFAULT '', refund_unclear INT DEFAULT 0, refund_due_notified_at INT DEFAULT 0, refund_overdue_notified_at INT DEFAULT 0)");
-	db::$con->exec("INSERT INTO orders VALUES (5, '1042', '" . $status . "', 7, 'Ann', 'Fox', '', 'Acme', 5000, 0, 0, '')");
+	db::$con->exec("INSERT INTO orders VALUES (5, '1042', '" . $status . "', 7, 'Ann', 'Fox', '', 'Acme', 5000, 0, 0, '', 0)");
 	db::$con->exec("INSERT INTO products VALUES (1, 'Tulip bulbs'), (2, 'Mug'), (3, 'Gift set')");
 	db::$con->exec("INSERT INTO order_items (id, order_id, product_id, product_name, quantity) VALUES (11, 5, 1, 'bulbs', 3), (12, 5, 2, 'mug', 2), (13, 5, 3, 'set', 1)");
 

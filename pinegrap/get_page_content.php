@@ -1481,9 +1481,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/google_analytics.php');
 
                 // The order's amounts are in the currency it was charged in
-                // (pg_ga_purchase_event()), so that currency is read with them.
+                // (pg_ga_purchase_event()), so that currency is read with them,
+                // and what tells an order a move of the base has not reached.
                 $order = db_item(
                     "SELECT
+                        id,
+                        status,
                         order_number,
                         order_date,
                         total,

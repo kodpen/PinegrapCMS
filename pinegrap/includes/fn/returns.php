@@ -3350,9 +3350,11 @@ function pg_return_mail_context($return_id)
     $order = db_item(
         "SELECT id, order_number, user_id, billing_first_name, billing_last_name, billing_country"
         . (pg_order_charged_ready() ? ', charged_currency' : '')
-        . (pg_schema_has('orders', 'legal_acceptance') ? ', legal_acceptance' : '') . "
+        . (pg_schema_has('orders', 'legal_acceptance') ? ', legal_acceptance' : '') . ", status, order_date
         FROM orders
         WHERE id = '" . (int) $return['order_id'] . "'");
+    // The refund is in the old base while a move of it has not reached the order.
+    $order = pg_order_in_move($order);
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
     $to = is_array($order) ? pg_order_mail_address((int) $order['id']) : '';
@@ -5897,6 +5899,9 @@ function pg_return_refund_plan($return)
         return null;
     }
 
+    // An order a move of the base currency has not reached yet is refunded in
+    // the old one, and the plan's amounts name it.
+    $order = pg_order_in_move($order);
     $status = (string) $order['status'];
     $refunded = max(0, (int) (isset($order['refunded_amount']) ? $order['refunded_amount'] : 0));
     $waiting = pg_return_refund_payment_waiting($order);
