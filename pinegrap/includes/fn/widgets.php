@@ -4702,6 +4702,7 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
                 form_data.data,
                 form_data.name      AS data_name,
                 form_data.file_id   AS data_file_id,
+                form_data.form_field_id AS field_id,
                 form_fields.name    AS field_name,
                 form_fields.label   AS field_label,
                 form_fields.type    AS field_type,
@@ -4727,6 +4728,11 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
         // Preview drawn for a signed-in visitor.
         if (pg_preview_as_viewer()['signed_in'] && pg_preview_as_viewer()['preview']) {
             $data_rows = pg_preview_as_mask_rows((array)$data_rows);
+        }
+        // An e-mail prints a chosen option's text where a reader reads it.
+        if ($email_record_id > 0) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_mail_options.php');
+            $data_rows = pg_form_mail_option_rows($data_rows, $custom_form_page_id);
         }
         // The rows of the lists inside the record, drawn by the finish pass;
         // the record is this page's own words ('own').
@@ -4796,7 +4802,16 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
         $extra += array_map('h', $_fiv_entity);
         // The record is the page's record (page_facts.php), with its public
         // fields by name for the elements outside the widget.
-        pg_page_record_publish('form_record', $_fiv_entity + pg_sw_entity_field_values($data_rows, $custom), $data_rows);
+        $record_values = $_fiv_entity + pg_sw_entity_field_values($data_rows, $custom);
+        if ($email_record_id > 0) {
+            $texts = pg_form_mail_option_values($data_rows, $email_record_id, $custom, array_diff_key(array_intersect_key(pg_sw_standard_fields(), $form_row),
+                array_filter(array_flip(array_keys($custom)), 'pg_sw_form_field_wins', ARRAY_FILTER_USE_KEY)) + $extra);
+            $custom += $texts['custom'];
+            $record_values += $texts['fields'];
+            $loop_template = pg_form_mail_option_tokens($loop_template, $texts['names']);
+            $static_html   = pg_form_mail_option_tokens($static_html, $texts['names']);
+        }
+        pg_page_record_publish('form_record', $record_values, $data_rows);
 
         // Optional label tokens: {field}__label beside the value, when toggled on.
         if ($show_field_labels && is_array($data_rows)) {
