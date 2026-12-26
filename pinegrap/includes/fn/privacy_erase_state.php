@@ -486,7 +486,15 @@ function pg_privacy_erase_left_works()
 
         if (is_array($kept)) {
             $id = substr((string) $row['name'], strlen('privacy_erase_'));
-            $works[$id] = pg_privacy_erase_work(array('id' => $id) + $kept);
+            $work = pg_privacy_erase_work(array('id' => $id) + $kept);
+
+            // Whole, and its request closed: nothing is left of it.
+            if ($work->whole && ($work->request > 0) && in_array(db_value("SELECT status FROM privacy_requests WHERE id = '" . $work->request . "'"), array('answered', 'refused'), true)) {
+                pg_privacy_erase_forget($work);
+                continue;
+            }
+
+            $works[$id] = $work;
         }
     }
 

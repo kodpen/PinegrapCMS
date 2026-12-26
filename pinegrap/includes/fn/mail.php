@@ -3371,6 +3371,7 @@ function email($properties)
             $log .= pg_log_lang(array('string' => 'Body')) . ":\n" . $body;
         }
 
+        $log = pg_mail_failure_unnamed($log, $to, $properties);
         log_activity($log);
 
         // 'permanent' asks for the notice only when no later attempt can
@@ -3434,7 +3435,17 @@ function pg_mail_failure_body_shown($properties)
 {
     if (!is_array($properties)) return false;
     $format = isset($properties['format']) ? $properties['format'] : 'plain_text';
-    return ($format !== 'html') && empty($properties['secret']);
+    return ($format !== 'html') && empty($properties['secret']) && !isset($properties['unnamed']);
+}
+
+// The failure entry of a message whose recipient the site no longer keeps:
+// 'unnamed' => the word that stands for the address, wherever the entry or
+// the server's own answer in it has the address. Other entries stay as they
+// are. Pure.
+function pg_mail_failure_unnamed($log, $to, $properties)
+{
+    if (!is_array($properties) || !isset($properties['unnamed'])) return $log;
+    return str_ireplace(array_filter(array_map('strval', (array) $to), 'strlen'), (string) $properties['unnamed'], $log);
 }
 
 // Looks at 3 different areas of a submitted form in order to determine

@@ -336,6 +336,19 @@ function test_privacy_erase_held_request_is_read_by_nobody()
 	pg_assert_contains('pg_privacy_erase_held_requests()', pg_test_function_source('pg_privacy_address_names'), 'nor offered as a person of the address');
 }
 
+// The answer to an erased person that a server refuses: the site log says so
+// without the address, also where the server's own answer repeats it.
+function test_privacy_erase_refused_answer_leaves_no_address()
+{
+	$log = "550 <Dora@Example.com> unknown\nTo: dora@example.com\n";
+
+	pg_assert_same("550 <Deleted customer> unknown\nTo: Deleted customer\n", pg_mail_failure_unnamed($log, 'dora@example.com', array('unnamed' => 'Deleted customer')));
+	pg_assert_same($log, pg_mail_failure_unnamed($log, 'dora@example.com', array()), 'any other mail');
+	pg_assert_same($log, pg_mail_failure_unnamed($log, '', array('unnamed' => 'Deleted customer')));
+	pg_assert_false(pg_mail_failure_body_shown(array('format' => 'plain_text', 'unnamed' => 'Deleted customer')), 'nor its text');
+	pg_assert_contains("\$erase ? array('unnamed' => \$erased_word)", pg_test_function_source('pg_privacy_request_send'));
+}
+
 function test_privacy_erase_names_left_of_every_run()
 {
 	$got = pg_privacy_erase_names_left(

@@ -4373,7 +4373,14 @@ function _pg_privacy_erase_apply_erp_accounts($where, array $fields, array $scop
         return;
     }
 
+    // An erasure finished later finds the account again: its line is written.
+    $since = isset($scope['work']) ? (int) $scope['work']->at : 0;
+
     foreach ($scope['account_ids'] as $account_id) {
+        if (($since > 0) && db_value("SELECT id FROM erp_audit_log WHERE (event = 'erp.account.erased') AND (object_type = 'account') AND (object_id = '" . (int) $account_id . "') AND (created_at >= '" . $since . "') LIMIT 1")) {
+            continue;
+        }
+
         erp_audit_write(array(
             'event'       => 'erp.account.erased',
             'object_type' => 'account',

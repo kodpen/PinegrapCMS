@@ -736,8 +736,12 @@ function pg_privacy_request_send(array $request, $text, array $operator, $refuse
         );
     });
 
-    $send = function () use ($request, $site, $subject, $body, $link) {
-        return (bool) email(array(
+    // By then the person is erased: a refused mail leaves no address and no
+    // text in the site log.
+    $unnamed = $erase ? array('unnamed' => $erased_word) : array();
+
+    $send = function () use ($request, $site, $subject, $body, $link, $unnamed) {
+        return (bool) email($unnamed + array(
             'to'                 => (string) $request['email'],
             'from_name'          => $site,
             'from_email_address' => EMAIL_ADDRESS,
@@ -1968,7 +1972,7 @@ function pg_privacy_request_drawer(array $request, array $labels, $now, $tab = '
         . ($open ? '' : '<dt>' . h(lang('Handled by')) . '</dt><dd>' . h(pg_privacy_request_handler_text($handler)) . '</dd>'
             . '<dt>' . h(lang('Result')) . '</dt><dd>' . h($labels['results'][$request['result']] ?? '') . ' · ' . $time($request['closed_at']) . '</dd>')
         . '</dl>'
-        . '<h6 class="pg-title-status">' . h(lang('What the person asks')) . '</h6><p class="pg-text-2 text-break">' . nl2br(h((string) $request['message'])) . '</p>';
+        . (($shown !== $request) ? '' : '<h6 class="pg-title-status">' . h(lang('What the person asks')) . '</h6><p class="pg-text-2 text-break">' . nl2br(h((string) $request['message'])) . '</p>');
 
     if ($open) {
         $handlers = '<option value="0">' . h(lang('Nobody yet')) . '</option>';
@@ -1978,7 +1982,8 @@ function pg_privacy_request_drawer(array $request, array $labels, $now, $tab = '
         }
 
         $facts .= _pg_privacy_request_field('privacy_request_handler', lang('Handled by'), '<select class="pg-input" id="privacy_request_handler" name="assigned_user_id">' . $handlers . '</select>', lang('Reminders at 7 and 2 days go to this person.'))
-            . _pg_privacy_request_field('privacy_request_reason', lang('Why it is refused'), '<textarea class="pg-input" id="privacy_request_reason" name="reason" rows="3">' . h((string) $draft['reason']) . '</textarea>', lang('Only when you refuse: the reason is sent to the person.'));
+            // An erasure under way is not refused.
+            . ((($request['kind'] === 'erasure') && ($work !== null)) ? '' : _pg_privacy_request_field('privacy_request_reason', lang('Why it is refused'), '<textarea class="pg-input" id="privacy_request_reason" name="reason" rows="3">' . h((string) $draft['reason']) . '</textarea>', lang('Only when you refuse: the reason is sent to the person.')));
     }
 
     // History: the request's audit lines, newest first.
