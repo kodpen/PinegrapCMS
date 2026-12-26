@@ -7,7 +7,7 @@
  * waiting, listed over the conversation (the open items line in .ws-strip,
  * assets/js/workspace.js, drawOpenItems()) so that a reader who scrolled past one
  * still sees it. Each names its kind, its message, a short text and whether
- * it waits for the reader's own answer; the reader's own come first.
+ * it is asked of the reader by name (ws_waits_for_person()); those come first.
  *
  * It reads what the channel's cards read (interact.php, agent_question.php,
  * approvals.php, status.php) and gives no more than those cards show the
@@ -103,20 +103,21 @@ function ws_open_items_checkin_waiting($members, $answered, $people, $on_leave =
 }
 
 /**
- * Does a poll or an agent question wait for the reader? Only where its card
- * lets them answer: they may write in the channel, and a poll they have not
- * voted in, or a question that asks them. Pure.
+ * Does something open wait for this person? Only what is asked of them by
+ * name and what they may answer: an agent's question to them, an approval
+ * request with their answer pending. A poll and a check-in are asked of the
+ * whole channel and wait for nobody. The one rule of the channel's "waits
+ * for you" (ws_channel_open_items()) and of Today
+ * (ws_agent_questions_for(), ws_approvals_waiting()). Pure.
  *
- * @param bool $question it is an agent question
- * @param bool $asks_me  the question is open and asks the reader
- *                       (ws_agent_question_waits_for())
- * @param bool $voted    the reader voted in the poll
- * @param bool $can_post the reader may write in the channel
+ * @param string $kind       question, approval, poll, checkin
+ * @param bool   $asked      it asks this person and still lacks their answer
+ * @param bool   $can_answer they may write in the channel
  * @return bool
  */
-function ws_open_items_poll_mine($question, $asks_me, $voted, $can_post)
+function ws_waits_for_person($kind, $asked, $can_answer)
 {
-    return $can_post && ($question ? $asks_me : !$voted);
+    return $asked && $can_answer && in_array($kind, array('question', 'approval'), true);
 }
 
 /**
@@ -217,13 +218,6 @@ function ws_channel_open_items($viewer, $channel, $caller = null)
                 AND p.message_id > '" . (int) $floor . "'"
             . (ws_poll_again_ready() ? ' AND p.withdrawn_at = 0' : '') . "
             ORDER BY p.id DESC LIMIT 30");
-        $voted = array();
-
-        if (!empty($rows)) {
-            $ids = implode(',', array_map(function ($row) { return (int) $row['id']; }, $rows));
-            $voted = array_flip(array_map('intval', (array) db_values("SELECT DISTINCT poll_id FROM ws_poll_votes
-                WHERE poll_id IN (" . $ids . ") AND user_id = '" . $me . "'")));
-        }
 
         foreach ($rows as $row) {
             $question = $question_ready && ws_agent_question_is($row);
@@ -234,18 +228,13 @@ function ws_channel_open_items($viewer, $channel, $caller = null)
                 continue;
             }
 
-            $mine = ws_open_items_poll_mine(
-                $question,
-                $question,
-                isset($voted[(int) $row['id']]),
-                $can_post
-            );
+            $kind = $question ? 'question' : 'poll';
 
             $items[] = array(
-                'kind'       => $question ? 'question' : 'poll',
+                'kind'       => $kind,
                 'message_id' => (int) $row['message_id'],
                 'text'       => ws_open_items_short(ws_plain_text($viewer, (string) $row['body'])),
-                'mine'       => $mine,
+                'mine'       => ws_waits_for_person($kind, $question, $can_post),
             );
         }
     }
@@ -268,7 +257,7 @@ function ws_channel_open_items($viewer, $channel, $caller = null)
                 'kind'       => 'approval',
                 'message_id' => (int) $row['message_id'],
                 'text'       => ws_open_items_short($row['title']),
-                'mine'       => $can_post && ((string) ($row['decision'] ?? '') === 'pending'),
+                'mine'       => ws_waits_for_person('approval', (string) ($row['decision'] ?? '') === 'pending', $can_post),
                 'agent_pending' => ((string) ($row['agent_decision'] ?? '') === 'pending'),
             );
         }
@@ -296,7 +285,7 @@ function ws_channel_open_items($viewer, $channel, $caller = null)
                     'kind'       => 'checkin',
                     'message_id' => (int) $checkin['message_id'],
                     'text'       => ws_open_items_short($checkin['question']),
-                    'mine'       => $can_post && in_array($me, $members, true) && !in_array($me, $answered, true),
+                    'mine'       => ws_waits_for_person('checkin', in_array($me, $waiting, true), $can_post),
                 );
             }
         }

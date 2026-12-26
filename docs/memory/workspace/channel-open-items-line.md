@@ -5,7 +5,7 @@ description: A channel's open items on the "Waiting for you" chip (OI1 #9783) an
 
 ## Where are the open items shown?
 - On the "Waiting for you" chip of the channel bar and in its part of the panel (`barOpenItems()`, `workspace-channel-bar.md`): a row an item with its kind (Poll, Agent question, Check-in, Approval request), its short text and Go (`jumpTo(message_id, true)`).
-- An item waiting for the reader's own answer carries a "Waiting for you" pill and comes first; the chip and the part are amber while there is one. No item, or an earlier version of the conversation open: no chip.
+- An item asked of the reader by name carries a "Waiting for you" pill and comes first; the chip and the part are amber while there is one. No item, or an earlier version of the conversation open: no chip.
 
 ## Where does the list come from?
 - `ws_channel_open_items($viewer, $channel)` (`includes/workspace/open_items.php`), in `ws_channel_open`'s answer as `open_items`, in `ws_sync` when a message came or changed (a vote, answer, decision or close) and on the periodic `counts` look. The screen redraws only on a change.
@@ -14,7 +14,8 @@ description: A channel's open items on the "Waiting for you" chip (OI1 #9783) an
 - Each: `kind` (poll, question, checkin, approval), `message_id`, `text` (one line, 120 characters), `mine`. Order and bound (10, `WS_OPEN_ITEMS_MAX`): `ws_open_items_order()`; `tests/workspace_open_items_test.php`.
 
 ## When is an item the reader's own?
-- Poll: the reader may write in the channel and has not voted. Agent question: they may write too (a listed question already asks them); `ws_open_items_poll_mine()`. Approval: their `ws_approval_people` row is pending. Check-in: they are a member and have not answered.
+- `ws_waits_for_person($kind, $asked, $can_answer)`, the one rule of the channel's list and of Today's reads (`ws_agent_questions_for()`, `ws_approvals_waiting()`): an agent question that asks them, an approval with their `ws_approval_people` row pending, where they may write.
+- A poll and a check-in are asked of the whole channel: listed, never `mine`. Until #21301 the chip counted both, and said 3 where Today said 2.
 
 ## What does the API give?
 - `GET /workspace/channels/{id}` (and its MCP tool) carries `open_items` (kind, message_id, text, mine) from the same `ws_channel_open_items()`, read as the key's owner after `ws_api_channel_or_404()` (OI2 #9827, `api/workspace-channel-reads-api.md`).

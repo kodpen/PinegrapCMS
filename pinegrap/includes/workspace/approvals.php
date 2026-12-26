@@ -1502,7 +1502,8 @@ function ws_approvals_waiting($viewer, $limit = 5)
     foreach ($rows as $row) {
         $channel = ws_channel($row['channel_id']);
 
-        if (!$channel || !ws_can_post_channel($viewer, $channel)) {
+        // The query gives only what asks this person and is still pending.
+        if (!$channel || !ws_waits_for_person('approval', true, ws_can_post_channel($viewer, $channel))) {
             continue;
         }
 
