@@ -5704,24 +5704,6 @@ function waf_reference()
    ───────────────────────────────────────────────────────────────────────── */
 
 /**
- * A logged-in software user is exempt from content inspection.
- *
- * This is not laziness, it is a correctness requirement. A designer's region
- * saves (save_region_content.php), dynamic regions, custom styles and hook
- * code are literally HTML, JavaScript and SQL. Scanning an authenticated
- * designer saving a <script> block would make the product unusable while
- * catching nothing: whoever is logged in as a designer can already execute
- * code by design.
- *
- * The login screen itself has no session yet, so it is always inspected -
- * which is where credential attacks actually arrive.
- */
-function waf_user_is_authenticated()
-{
-    return (!empty($_SESSION['sessionusername']) || !empty($_SESSION['sessionuserid']));
-}
-
-/**
  * Whether a user row has work in the control panel: an administrator,
  * designer or manager (role below 3), or a role-3 user given a panel area
  * (contacts, visitors, ecommerce, forms, calendars, campaigns, ecommerce
@@ -5765,10 +5747,14 @@ function waf_panel_access_from_row($user_row, $has_edit_folder)
  * control panel (waf_panel_access_from_row()). The site's own members are
  * not staff, whatever their account holds.
  *
- * Staff are exempt from the sensitive rate limit, the concurrency ceiling,
- * the CAPTCHA and the form submission limits; a member signed in through a
- * form's auto-registration is not, or signing in would be the way around
- * every one of them.
+ * Staff are exempt from the signature scan, the rate limits, the concurrency
+ * ceiling, the CAPTCHA and the form submission limits; a member signed in
+ * through a form's auto-registration is not, or signing in would be the way
+ * around every one of them.
+ *
+ * For the scan this is a correctness requirement: region saves
+ * (save_region_content.php), dynamic regions, custom styles and hook code are
+ * literally HTML, JavaScript and SQL, written by people whose work it is.
  *
  * One user query and, for role 3, one folder query per account and request.
  * Fails closed: no session, no connection or no row is not staff.
@@ -6460,7 +6446,7 @@ function waf_run($stage = 'init')
         // The global limit is generous, so it runs at the router stage and
         // covers get_file.php, which never reaches init.php. The price: a
         // routed page or file is counted before the session starts, and the
-        // latch keeps the init stage from asking again, so the signed-in
+        // latch keeps the init stage from asking again, so the staff
         // exemption in waf_handle_rate_global() reaches only directly
         // requested scripts (api.php, save_region_content.php, the panel). A
         // signed-in designer hard-reloading a media-heavy page can meet the
@@ -6523,14 +6509,15 @@ function waf_run($stage = 'init')
 
         // ── Signature inspection ─────────────────────────────────────────
         // Init stage only: the session is what distinguishes a designer
-        // saving markup from an attacker sending the same bytes.
+        // saving markup from an attacker sending the same bytes. Staff alone
+        // are spared; a signed-in member is read like any visitor.
         if ($stage === 'init'
             && empty($done['scan'])
             && waf_setting('waf_signature_scan', 1)
         ) {
             $done['scan'] = true;
 
-            if (!waf_user_is_authenticated()) {
+            if (!waf_user_is_staff()) {
                 waf_handle_scan($ip, $blocking);
             }
         }
@@ -7968,10 +7955,10 @@ function waf_handle_rate_global($ip, $blocking)
         return;
     }
 
-    // Any session is exempt. The test is only ever true on a directly
+    // Signed-in staff are exempt. The test is only ever true on a directly
     // requested script: a routed page or file is counted at the router
     // stage, before the session starts, and latched (see waf_run()).
-    if (waf_user_is_authenticated()) {
+    if (waf_user_is_staff()) {
         return;
     }
 

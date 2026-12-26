@@ -128,7 +128,44 @@ function test_waf_subjects_api_allowance_exempts_staff_only()
 	$body = substr($waf, (int) $start, (int) strpos($waf, "\n}\n", (int) $start) - (int) $start);
 
 	pg_assert_contains('if (waf_user_is_staff()) {', $body);
-	pg_assert_false(strpos($body, 'waf_user_is_authenticated()') !== false, 'not any session');
+	pg_assert_false(strpos($body, "\$_SESSION['sessionuser") !== false, 'not any session');
+}
+
+// The content scan and the global limit spare staff alone, by the question
+// the sensitive limit asks, and nothing asks for a bare session any more.
+function test_waf_subjects_scan_and_global_limit_spare_staff_only()
+{
+	$waf = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
+	$start = strpos($waf, 'function waf_handle_rate_global(');
+	$body = substr($waf, (int) $start, (int) strpos($waf, "\n}\n", (int) $start) - (int) $start);
+
+	pg_assert_contains('if (waf_user_is_staff()) {', $body, 'the global limit');
+	pg_assert_same(1, preg_match('/if \(!waf_user_is_staff\(\)\) \{\s*waf_handle_scan\(\$ip, \$blocking\);/', $waf), 'the content scan');
+	pg_assert_false(function_exists('waf_user_is_authenticated'), 'a bare session is no exemption');
+}
+
+// Without a database connection nobody is staff, whatever the session holds:
+// the request is counted and scanned, never let through.
+function test_waf_subjects_staff_fails_closed()
+{
+	$session = isset($_SESSION) ? $_SESSION : null;
+
+	$_SESSION = array();
+	pg_assert_false(waf_user_is_staff(), 'no session');
+
+	$_SESSION = array('sessionusername' => 'someone');
+	pg_assert_false(waf_user_is_staff(), 'a name with no account id');
+
+	if (!class_exists('db', false) || empty(db::$con)) {
+		$_SESSION = array('sessionuserid' => 987654321);
+		pg_assert_false(waf_user_is_staff(), 'no connection');
+	}
+
+	if ($session === null) {
+		unset($_SESSION);
+	} else {
+		$_SESSION = $session;
+	}
 }
 
 // The Firewall settings screen warns when the operator's own request
