@@ -981,7 +981,7 @@ function ws_ai_agenda_rows($viewer, $kind, $try, $id, $max)
 
         // Narrowed before the limit, or a user's own calendar older than the
         // newest ones would not be found.
-        return (array) db_items("SELECT id, name, (SELECT COUNT(*) FROM calendar_events_calendars_xref x WHERE x.calendar_id = calendars.id) AS events
+        return (array) db_items("SELECT id, name, (SELECT COUNT(*) FROM calendar_events_calendars_xref x WHERE x.calendar_id = calendars.id) AS events" . ws_ai_changed_sql('calendars') . "
             FROM calendars WHERE " . $where . ws_ai_agenda_calendar_scope_sql($viewer) . " ORDER BY id DESC LIMIT " . (int) $max);
     }
 
@@ -997,7 +997,7 @@ function ws_ai_agenda_rows($viewer, $kind, $try, $id, $max)
     $where = ($id > 0) ? "b.id = '" . (int) $id . "'" : (ctype_digit($try) ? "(b.id = '" . (int) $try . "'" . $phone . ')'
         : (($try !== '') ? "(b.name LIKE '%" . $like . "%' OR b.email LIKE '%" . $like . "%' OR b.phone LIKE '%" . $like . "%'" . $phone . ')' : '1 = 1'));
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
-    $rows = (array) db_items("SELECT b.id, b.service_id, s.name AS service, b.staff_id, b.start_at, b.end_at, b.status, b.hold_until, b.name, b.email, b.phone" . pg_booking_row_took_sql('b') . "
+    $rows = (array) db_items("SELECT b.id, b.service_id, s.name AS service, b.staff_id, b.start_at, b.end_at, b.status, b.hold_until, b.name, b.email, b.phone" . pg_booking_row_took_sql('b') . ws_ai_changed_sql('bookings', 'b') . "
         FROM bookings b LEFT JOIN booking_services s ON s.id = b.service_id
         WHERE " . $where . str_replace('bookings.', 'b.', pg_booking_agenda_scope_sql($scope)) . " ORDER BY b.id DESC LIMIT " . (int) $max);
 

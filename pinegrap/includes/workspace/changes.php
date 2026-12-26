@@ -2595,9 +2595,10 @@ function ws_change_order_tracking_kept($shown, $asked, $stored)
  *
  * @param string $type
  * @param int    $id
+ * @param bool   $changed also when and by whom it was last changed (ws_ai_changed_sql())
  * @return array|null
  */
-function ws_change_record($type, $id)
+function ws_change_record($type, $id, $changed = false)
 {
     $types = ws_change_types();
 
@@ -2611,7 +2612,7 @@ function ws_change_record($type, $id)
     }
 
     $key = $types[$type]['key'] ?? 'id';
-    $row = db_item("SELECT * FROM " . $types[$type]['table'] . " WHERE " . $key . " = '" . (int) $id . "' LIMIT 1");
+    $row = db_item("SELECT *" . ($changed ? ws_ai_changed_sql($types[$type]['table'], '', $key) : '') . " FROM " . $types[$type]['table'] . " WHERE " . $key . " = '" . (int) $id . "' LIMIT 1");
 
     if (!is_array($row)) {
         return null;
