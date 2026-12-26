@@ -55,7 +55,7 @@ function test_request_memory_limit_files_loaded_where_used()
 
 	pg_assert_true(in_array('form_account.php', $loaded, true), 'the list holds what every request loads');
 
-	foreach (array('bank_number.php', 'form_account_mails.php', 'form_gives.php', 'form_finish.php', 'form_paid_link.php', 'privacy_erase_state.php', 'privacy_retention_overview.php') as $file) {
+	foreach (array('bank_number.php', 'customer_quantity_limit.php', 'form_account_mails.php', 'form_gives.php', 'form_finish.php', 'form_paid_link.php', 'privacy_erase_state.php', 'privacy_retention_overview.php') as $file) {
 		pg_assert_true(is_file(PG_FUNCTIONS_DIR . '/includes/fn/' . $file) && !in_array($file, $loaded, true), $file . ' is not part of every request');
 	}
 

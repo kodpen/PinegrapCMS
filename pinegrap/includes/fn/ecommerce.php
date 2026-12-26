@@ -12490,6 +12490,10 @@ function check_quantity($liveform)
             $liveform->add_notice(lang(array('string' => 'We\'re sorry, we allow a maximum quantity of {var:1} for {var:2}, so we have decreased the quantity for you.', 'vars' => $vars)));
         }
     }
+
+    // A maximum that counts the customer's earlier orders.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
+    pg_customer_quantity_hold_cart($liveform);
 }
 /**
  * How much of a cart line with no bundle the stock lets through, for
@@ -13744,6 +13748,12 @@ function pg_product_copy_extra_sql($row, $ai_fields, $now = null)
     if (array_key_exists('tax_class', $row)) {
         $columns .= 'tax_class,';
         $values .= "'" . pg_product_tax_class_parse($row['tax_class']) . "',";
+    }
+
+    // What the maximum quantity counts: the copy is held to the same limit.
+    if (array_key_exists('maximum_quantity_scope', $row) && array_key_exists('maximum_quantity_days', $row)) {
+        $columns .= 'maximum_quantity_scope, maximum_quantity_days,';
+        $values .= "'" . (((string) $row['maximum_quantity_scope'] === '1') ? 1 : 0) . "', '" . max(0, (int) $row['maximum_quantity_days']) . "',";
     }
 
     // Money the store passes on for its customer: a copy is the same charge.
@@ -18457,6 +18467,8 @@ function pg_products_import_fixed_column($heading)
         'default_quantity' => 'default_quantity',
         'minimum_quantity' => 'minimum_quantity',
         'maximum_quantity' => 'maximum_quantity',
+        'maximum_quantity_scope' => 'maximum_quantity_scope',
+        'maximum_quantity_days' => 'maximum_quantity_days',
         'address_name' => 'address_name',
         'title' => 'title',
         'meta_description' => 'meta_description',
