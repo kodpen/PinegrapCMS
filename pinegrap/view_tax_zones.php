@@ -69,6 +69,7 @@ $order_by = pg_list_order_by($sort_levels, array(
 // in the browser (browser mode) and keeps a heading's sort.
 $decimal = pg_number_separators()['decimal'];
 $list_rows = array();
+$list_zones = array();
 
 // The countries, states and named taxes of every zone, read once for the
 // whole list.
@@ -78,6 +79,7 @@ $taxes = pg_zone_taxes_by_zone();
 foreach ((array) db_items(pg_tax_zone_list_sql() . " ORDER BY " . $order_by) as $tax_zone) {
     $tax_zone += $places[(int) $tax_zone['id']] ?? array('countries' => array(), 'states' => array());
     $tax_zone['taxes'] = $taxes[(int) $tax_zone['id']] ?? array();
+    $list_zones[] = $tax_zone;
     $list_rows[] = array('id' => (int) $tax_zone['id'], 'cells' => pg_tax_zone_list_cells($tax_zone, $quick_edit, $decimal));
 }
 
@@ -88,6 +90,10 @@ $list = pg_list_table_printed(array(
     'rows' => $list_rows,
     'edit' => array('url' => 'view_tax_zones.php', 'columns' => $quick_edit),
 ));
+
+// What a shop in Canada may have to add to a province's zone itself.
+$provincial = pg_tax_zone_provincial_note($list_zones);
+$output_provincial = ($provincial !== '') ? '<div class="alert theme-info small text-break" role="note">' . h($provincial) . '</div>' : '';
 
 echo
     pg_page_shell([
@@ -107,6 +113,7 @@ echo
                 'primary' => array('label' => lang('Create'), 'url' => 'add_tax_zone.php', 'icon' => 'bi-plus-circle'),
                 'search'  => array(pg_list_table_search_box('view_tax_zones'), pg_list_sort_menu('view_tax_zones.php', $sort_columns, $sort_levels, $sort_default)),
             )) . '
+            ' . $output_provincial . '
             ' . pg_list_table_html($list['source'], $list['page'], lang('All Tax Zones')) . '
         </div>
     </div>

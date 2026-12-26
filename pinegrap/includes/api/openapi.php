@@ -1103,6 +1103,11 @@ function api_openapi_objects()
         'OrderReturn'  => 'api_order_return_schema',
         'OrderReturnRefund' => 'api_order_return_refund_schema',
         'OrderReturnWithdrawal' => 'api_order_return_withdrawal_schema',
+        'OrderProof'   => 'api_order_proof_schema',
+        'OrderProofFile' => 'api_order_proof_file_schema',
+        'OrderProofLine' => 'api_order_proof_line_schema',
+        'OrderProofState' => 'api_order_proof_state_schema',
+        'OrderProofWritten' => 'api_order_proof_written_schema',
         'CartQuote'    => 'api_cart_quote_schema',
         'CartQuoteLine' => 'api_cart_quote_line_schema',
         'Customer'     => 'api_customer_schema',
@@ -1120,6 +1125,7 @@ function api_openapi_objects()
         'Booking'      => 'api_booking_schema',
         'BookingSlot'  => 'api_booking_slot_schema',
         'StoreShippingMethod' => 'api_store_shipping_method_schema',
+        'StoreShippingMethodUpdated' => 'api_store_shipping_method_updated_schema',
         'StoreZone'    => 'api_store_zone_schema',
         'StoreTaxZone' => 'api_store_tax_zone_schema',
         'StoreState'   => 'api_store_state_schema',
@@ -1151,6 +1157,7 @@ function api_openapi_objects()
         'AuditLogEntry' => 'api_audit_log_schema',
         'DeletedRecord' => 'api_changes_deleted_schema',
         'Campaign'     => 'api_campaign_schema',
+        'CampaignUnfilledField' => 'api_campaign_unfilled_field_schema',
         'CampaignRecipient' => 'api_campaign_recipient_schema',
         'CampaignProfile' => 'api_campaign_profile_schema',
         'ContactGroup' => 'api_contact_group_schema',
@@ -1284,6 +1291,9 @@ function api_openapi_objects()
         'StorefrontWithdrawal' => 'api_storefront_withdrawal_schema',
         'StorefrontReturnOptions' => 'api_storefront_return_options_schema',
         'StorefrontReturn' => 'api_storefront_return_schema',
+        'StorefrontOrderProof' => 'api_storefront_order_proof_schema',
+        'StorefrontProof' => 'api_storefront_proof_schema',
+        'StorefrontProofFile' => 'api_storefront_proof_file_schema',
         'StorefrontAddress' => 'api_storefront_address_schema',
         'Me'             => 'api_auth_me_schema',
         'Device'         => 'api_device_schema',
@@ -1315,12 +1325,12 @@ function api_openapi_objects()
 /**
  * Loads the files the API's own objects are declared in.
  *
- * The declarations sit beside the presenters, in the resource files the API
- * entry loads for its handlers. The panel builds the same document for its
- * download link without loading the handlers, and a declaration that is not
- * loaded is skipped by api_openapi_components() - every reference to it would
- * then point at nothing and the document would be refused by the tools it is
- * made for. Loading them is enough: those files only declare functions.
+ * The declarations sit beside the presenters, in the resource files, of which
+ * a call loads only those of its own route (route_files.php) and the panel,
+ * which builds the same document for its download link, none. A declaration
+ * that is not loaded is skipped by api_openapi_components() - every reference
+ * to it would then point at nothing and the document would be refused by the
+ * tools it is made for. Loading them is enough: those files only declare functions.
  */
 function api_openapi_load_declarations()
 {

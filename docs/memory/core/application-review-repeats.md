@@ -1,11 +1,11 @@
 ---
 name: application-review-repeats
-description: A person who applied twice to one programme: the mark on the Entries and Decisions tabs, who counts as the same person, the notice before both decision e-mails go
+description: A person who applied twice to one programme: the mark on the Applications and Decisions tabs, who counts as the same person, the notice before both decision e-mails go
 module: application_repeats
 ---
 
 ## What does the mark say?
-- On the Entries and the Decisions tab an entry whose submitter has other entries in the programme, in any round or category, carries a button with their number. It opens the list: each other entry's code, linked, and its state (waiting, accepted, rejected, waitlisted, declined).
+- On the Applications and the Decisions tab an entry whose submitter has other entries in the programme, in any round or category, carries a button with their number. It opens the list: each other entry's code, linked, and its state (waiting, accepted, rejected, waitlisted, declined).
 - Code: `includes/fn/application_repeats.php`; tests: `tests/application_repeats_test.php`. The button names what is shared (address, account, contact, or several of them), the line under it the others' states; the list shows ten and says how many more.
 - It says what was found and calls nothing a mistake: a school or an office may share one address. Nothing is refused, hidden or deleted. A programme has no setting for several entries of one person, so the words are the same everywhere.
 - Before, a person with two entries got a refusal and an acceptance, and nobody saw it until both e-mails were out (#19081 found it).

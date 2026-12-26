@@ -31,6 +31,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
@@ -117,7 +119,7 @@ function pg_order_line_answers_line($order_id, $order_item_id, $units = null)
 {
     $row = db_item(
         "SELECT order_items.id, order_items.order_id, order_items.ship_to_id, order_items.quantity, order_items.product_name,
-            orders.order_number, orders.status, products.short_description, products.form_quantity_type
+            orders.order_number, orders.status, " . pg_order_line_title_sql() . " AS short_description, products.form_quantity_type
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
         LEFT JOIN products ON products.id = order_items.product_id

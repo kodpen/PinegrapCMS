@@ -27,6 +27,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_parity.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_move.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_module_reads.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // A staff member or a start makes a change a move; the tick alone does not.

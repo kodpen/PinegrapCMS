@@ -81,8 +81,8 @@ function test_layout_drawn_design_override_passed()
 	pg_assert_true(strpos($screen, 'pg_classic_widget_offers($tab_page_ids, $sd_layout_override)') !== false, 'the offers');
 
 	$plan = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_plan.php');
-	pg_assert_true(strpos($plan, "pg_classic_type_facts(array_keys(\$own_system), (string)(\$s['layout_type'] ?? ''))") !== false, 'the dry run');
+	pg_assert_true(strpos($plan, "pg_ltd_type_targets(\$own_system, (string)(\$s['layout_type'] ?? ''))") !== false, 'the dry run');
 
 	$run = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php');
-	pg_assert_true(strpos($run, 'pg_classic_type_facts(array_keys($pages), pg_layout_style_override($design_id))') !== false, 'the run');
+	pg_assert_true(strpos($run, 'pg_ltd_type_targets($names, pg_layout_style_override($design_id))') !== false, 'the run');
 }

@@ -20,6 +20,7 @@ if (!defined('PG_API_PANEL')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // A booking's decision names it without the customer, new or moved, and
@@ -70,7 +71,30 @@ function test_workspace_change_names_who_sees()
 
 	$map = pg_test_function_source('ws_changes_map');
 	pg_assert_contains('$sees = ws_change_sees($viewer, $type, $right, $row);', $map);
-	pg_assert_contains('if (!$sees && (ws_change_decision_private($type) || ', $map, 'nor is the customer\'s name the card\'s title');
+	pg_assert_contains("if (!\$sees) {\n            \$label = '';", $map, 'nor is the record\'s name the card\'s title');
+	pg_assert_contains("\$said = !\$sees && (\$record_html === '')", $map);
+}
+
+// A card without its values says in plain words what is done to a record of
+// the kind: to a member without the shop right, a product by its kind.
+function test_workspace_change_names_a_kind_in_plain_words()
+{
+	pg_assert_false(ws_change_sees(array('id' => 5, 'role' => 3), 'product', 'ecommerce', array('record_id' => 12, 'requested_by' => 9)));
+
+	$said = array(
+		'Product was added'                    => array('create', 'applied', false),
+		'Product to be added'                  => array('create', 'pending', false),
+		'Product was changed'                  => array('update', 'applied', false),
+		'Product to be changed'                => array('update', 'dismissed', false),
+		'Product was deleted'                  => array('delete', 'undone', false),
+		'Product to be deleted'                => array('delete', 'pending', false),
+		'Product was moved to the Recycle Bin' => array('delete', 'applied', true),
+		'Product to be moved to the Recycle Bin' => array('delete', 'pending', true),
+	);
+
+	foreach ($said as $words => $case) {
+		pg_assert_same($words, ws_change_kind_said('Product', $case[0], $case[1], $case[2]));
+	}
 }
 
 // A change that leaves the name as it is names the record it was made on; a
@@ -383,6 +407,7 @@ function test_workspace_change_names_every_user_field_is_decided()
 	pg_assert_same(array('role', 'email'), array_keys(ws_change_types()['user']['fields']));
 	pg_assert_same(array('email'), ws_change_decision_unsaid('user'));
 	pg_assert_same(array(), ws_change_decision_unsaid('stock'));
+	pg_assert_same(array('calendar_ids'), ws_change_decision_unsaid('calendar_event'));
 
 	foreach (array('ws_change_apply', 'ws_scheduled_change') as $door) {
 		pg_assert_contains('ws_ai_pk_own_talk($channel, (int) $viewer[\'id\'])', pg_test_function_source($door), $door . ' gives the values to the person\'s own talk alone');

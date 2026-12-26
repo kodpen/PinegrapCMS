@@ -17,8 +17,8 @@ module: order_tax_number
 - A cart opened through its link (`pg_cart_link_reset_columns()`) and an order handed to another person (`order_history_retrieve_order.php`) lose it with the billing block: every new personal column of `orders` belongs in both lists.
 
 ## How did the orders placed before get theirs?
-- The step `upgrade_2026_11_0_order_own_tax_number()` copies the card's once onto every order that is no cart, 5,000 ids at a time; `config_text.order_own_tax_number` holds the last id, then `done`, so a rerun copies nothing.
-- Sandbox, 200,000 orders of which 120,000 were filled (MariaDB, 2026-12-25): 2 s on InnoDB, 6.6 s on MyISAM, where each column copies the table.
+- The columns came with 11.0.407. The step `upgrade_2026_11_0_order_tax_number_fill()` (11.0.421) copies the card's once onto every order that is no cart, 5,000 ids at a time; `config_text.order_tax_number_fill` holds the last id, then `done`, so a rerun copies nothing.
+- Sandbox, 200,000 orders of which 120,000 were filled: 2.3 s on InnoDB, 1 s on MyISAM (MariaDB, 2026-12-26).
 
 ## Who reads it, and who does not yet?
 - The checkout's boxes (order, then the signed-in customer's card) and the ERP: `erp_sale_tax_number()`, the account an order opens (`erp_account_data_with_order()`; where the card names another number, the name and address come from the order's billing block too), the held invoice (`erp/erp-order-tax-number-difference.md`).

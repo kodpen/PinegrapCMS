@@ -762,7 +762,7 @@ function api_notifications_visible_count($rows, $rights) {
 
 	$count = 0;
 
-	foreach ($rows as $notification) {
+	foreach (pg_notification_rows_ahead($rows, (int)($rights['id'] ?? 0)) as $notification) {
 
 		if (pg_notification_visible($notification, $rights)) {
 
@@ -1044,7 +1044,7 @@ function api_notifications_list($params) {
 			ORDER BY notifications.timestamp DESC, notifications.id DESC
 			LIMIT " . $size);
 
-		foreach ($rows as $row) {
+		foreach (pg_notification_rows_ahead($rows, $user_id, true) as $row) {
 
 			$position = array('v' => (int)$row['timestamp'], 'i' => (int)$row['id']);
 
@@ -1110,7 +1110,7 @@ function api_notifications_targets($params, $rights, $read) {
 
 	if (!empty($params['all']) && $read) {
 
-		foreach (pg_notification_unread_rows($rights['id']) as $row) {
+		foreach (pg_notification_rows_ahead(pg_notification_unread_rows($rights['id']), $rights['id']) as $row) {
 
 			if (pg_notification_visible($row, $rights)) {
 

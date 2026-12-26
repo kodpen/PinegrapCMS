@@ -45,9 +45,6 @@ function pg_address_book_check($liveform, $controls, $user_id, $id, $address_typ
         }
     }
 
-    // A text longer than its column would lose its end in the database.
-    pg_address_liveform_lengths($liveform);
-
     $country = (string) $liveform->get_field_value('country');
 
     if ($country !== '') {
@@ -65,6 +62,11 @@ function pg_address_book_check($liveform, $controls, $user_id, $id, $address_typ
             $liveform->validate_required_field('zip_code', lang('Zip/Postal Code is required.'));
         }
     }
+
+    // A text longer than its column would lose its end in the database. After
+    // the required fields: a required check takes back the error of a field
+    // that holds a value.
+    pg_address_liveform_lengths($liveform);
 
     if ($address_type == 1) {
         $liveform->validate_required_field('address_type', lang(array('string' => '{var:1} is required.', 'vars' => array(lang('Address Type')))));

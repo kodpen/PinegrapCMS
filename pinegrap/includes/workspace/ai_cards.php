@@ -203,6 +203,8 @@ function ws_ai_card_work_told($request_id, $file)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_feedback.php');
+
     // A message to Kodpen, sent or not (ai_feedback.php).
     return array_merge($out, function_exists('ws_ai_feedback_told') ? ws_ai_feedback_told((array) $file) : array());
 }
@@ -471,6 +473,8 @@ function ws_ai_card_tool_run($row, $asker, $args)
     if (!ws_ai_card_handle_parse($args['handle'] ?? null)) {
         return array('error' => 'A handle is a card\'s name as the talk shows it, like c12 or d34.1.');
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
 
     // Asked in a channel: a card made after the person's own plans were
     // read may hold their words (ai_own_plans.php).

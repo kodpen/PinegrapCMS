@@ -116,7 +116,7 @@ $output_customer = function ($row) {
         $name = '#' . (int) $row['user_id'];
     }
 
-    return h($name) . (((string) $row['customer_email'] !== '') ? '<div class="small fg-secondary">' . h((string) $row['customer_email']) . '</div>' : '')
+    return h($name) . (((string) $row['customer_email'] !== '') ? '<div class="small fg-secondary">' . h(pg_privacy_shown_address($row['customer_email'], 'words')) . '</div>' : '')
         . (!empty($row['account_deleted']) ? '<div class="small fg-secondary">' . h(lang('Account deleted')) . '</div>' : '');
 };
 

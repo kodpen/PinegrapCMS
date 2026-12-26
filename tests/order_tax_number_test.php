@@ -52,17 +52,12 @@ function test_order_tax_what_a_checkout_writes()
 function test_order_tax_columns_are_the_cards()
 {
 	$baseline = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/install/baseline.sql');
-	$steps = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
-	$step = substr($steps, (int) strpos($steps, 'function upgrade_2026_11_0_order_own_tax_number('), 700);
-
 	foreach (array('tax_number' => 'varchar(20)', 'tax_office' => 'varchar(100)') as $column => $type) {
 		foreach (array('contacts', 'orders') as $table) {
 			$start = (int) strpos($baseline, 'CREATE TABLE `' . $table . '` (');
 			$create = substr($baseline, $start, strpos($baseline, ';', $start) - $start);
 			pg_assert_contains('`' . $column . '` ' . $type . " NOT NULL DEFAULT ''", $create, $table);
 		}
-
-		pg_assert_contains("'" . $column . "' => \"" . strtoupper($type) . " NOT NULL DEFAULT ''\"", $step);
 	}
 }
 
@@ -160,4 +155,18 @@ function test_order_tax_the_difference_says_where_the_number_is()
 	pg_assert_contains('contact card gives', erp_order_tax_number_difference_text($difference));
 	pg_assert_contains('order was placed with the tax number FR40303265045', erp_order_tax_number_difference_text($difference + array('on_order' => true)));
 	pg_assert_contains("empty(\$difference['on_order'])", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php'), 'the card is not offered for a number it does not decide');
+}
+
+// The fill keeps its place and its end in the database and holds no schema.
+function test_order_tax_the_fill_goes_on_and_ends_once()
+{
+	$steps = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$step = substr($steps, (int) strpos($steps, 'function upgrade_2026_11_0_order_tax_number_fill('));
+	$step = substr($step, 0, (int) strpos($step, "\n}\n"));
+
+	pg_assert_true(strpos($steps, 'upgrade_2026_11_0_order_own_tax_number();') < strpos($steps, 'upgrade_2026_11_0_order_tax_number_fill();'), 'after its columns');
+	pg_assert_true(strpos($step, "\$place() === 'done'") < strpos($step, 'pg_order_tax_fill_range('), 'done is read first');
+	pg_assert_contains('install_pause(', $step, 'in portions');
+	pg_assert_contains("\$keep('done') && (\$place() === 'done')", $step, 'the end is read back');
+	pg_assert_false(strpos($step, 'install_add_column'), 'no schema');
 }

@@ -96,12 +96,15 @@ function pg_product_zones_reaching_sql()
  * (pg_product_zones_reaching_sql()). The checkout ships such a product to no
  * address.
  *
+ * @param int[] $ids the products asked about, when they are known: only
+ *                   their zones are then read
  * @return string SQL condition on products
  */
-function pg_product_no_zone_where()
+function pg_product_no_zone_where($ids = array())
 {
     return "products.shippable = '1' AND products.id NOT IN (SELECT products_zones_xref.product_id FROM products_zones_xref"
-        . ' WHERE products_zones_xref.zone_id IN (' . pg_product_zones_reaching_sql() . '))';
+        . ' WHERE products_zones_xref.zone_id IN (' . pg_product_zones_reaching_sql() . ')'
+        . ($ids ? ' AND products_zones_xref.product_id IN (' . implode(', ', array_map('intval', $ids)) . ')' : '') . ')';
 }
 
 /**
@@ -243,15 +246,16 @@ function pg_product_list_filters($ships = null)
             'where' => pg_product_off_sale_part_bundles_where());
     }
 
-    // Offered only while the site runs a low-stock line: with none, nothing
-    // runs low (the dashboard's "Running low" reads the same condition).
-    $threshold = pg_product_stock_threshold();
+    // Offered only while the site has a threshold or a product with a minimum
+    // of its own: with neither, nothing runs low (the dashboard's "Running
+    // low" reads the same condition).
+    $low_where = pg_product_low_stock_site_where();
 
-    if ($threshold > 0) {
+    if ($low_where !== '') {
         $filters['low_stock_products'] = array(
             'label' => lang('Running low'),
-            'description' => lang(array('string' => 'Products on sale that track stock and have {var:1} or fewer left.', 'vars' => pg_format_number($threshold, 0))),
-            'where' => pg_product_low_stock_where($threshold));
+            'description' => pg_product_list_low_description(pg_product_stock_threshold(), pg_product_stock_minimums_used()),
+            'where' => $low_where);
     }
 
     // seo.php is not loaded by functions.php.
@@ -277,6 +281,25 @@ function pg_product_list_filters($ships = null)
 }
 
 /**
+ * The SELECT that counts the products of every view in one read of the
+ * table: a query for each view read all the products once a view.
+ *
+ * @param array  $filters  pg_product_list_filters()
+ * @param string $live_sql ' AND …' that leaves out the Recycle Bin, or ''
+ * @return string its columns are named after the views
+ */
+function pg_product_list_counts_sql($filters, $live_sql)
+{
+    $counts = array();
+
+    foreach ($filters as $option => $view) {
+        $counts[] = (($view['where'] !== '') ? 'COUNT(CASE WHEN ' . $view['where'] . ' THEN 1 END)' : 'COUNT(*)') . ' AS ' . $option;
+    }
+
+    return 'SELECT ' . implode(', ', $counts) . ' FROM products WHERE 1 = 1' . $live_sql;
+}
+
+/**
  * Is a view drawn in the filter menu: one offered 'while_any' only while it
  * holds a product or is the one shown. Pure.
  *
@@ -293,17 +316,18 @@ function pg_product_list_filter_offered($view, $count, $shown)
 /**
  * The price change methods of the Mass Change window (edit_products.php),
  * label => value. Each label shows a sample written the way the panel writes
- * an amount (pg_format_money()) and a percent ("{var:1}%"), so the sample
- * follows the site's separators and currency symbol.
+ * an amount (pg_money_text()) and a percent ("{var:1}%"), so the sample
+ * follows the site's separators and currency symbol. The labels are plain
+ * text: whoever prints them escapes them.
  *
- * @param string $symbol The base currency symbol as stored (HTML-safe; an
- *                       entity such as &#8378; is printed as it is)
+ * @param string $symbol The base currency symbol as stored (an entity such
+ *                       as &#8378; comes out as its character)
  * @return array label => '' (prompt), '2' increase, '1' decrease,
  *               '4' increase by percent, '3' decrease by percent
  */
 function pg_product_mass_price_method_options($symbol)
 {
-    $amount = pg_format_money(30, (string) $symbol);
+    $amount = pg_money_text(30, (string) $symbol);
     $percent = lang(array('string' => '{var:1}%', 'vars' => array(pg_format_number(30, 0))));
 
     return array(
@@ -802,6 +826,26 @@ function pg_product_list_selection_types()
 }
 
 /**
+ * What the "Running low" view lists, in words. Pure but for lang().
+ *
+ * @param int  $threshold the shop's threshold, 0 for none
+ * @param bool $minimums  whether products have a minimum of their own
+ * @return string
+ */
+function pg_product_list_low_description($threshold, $minimums)
+{
+    $left = pg_format_number((int) $threshold, 0);
+
+    if (!$minimums) {
+        return lang(array('string' => 'Products on sale that track stock and have {var:1} or fewer left.', 'vars' => $left));
+    }
+
+    return ((int) $threshold > 0)
+        ? lang(array('string' => 'Products on sale at or under their minimum in the ERP, and those without a minimum that have {var:1} or fewer left.', 'vars' => $left))
+        : lang('Products on sale at or under their minimum in the ERP.');
+}
+
+/**
  * A search word as the digits of a stored amount: an amount is shown with
  * two decimals and stored in minor units, so the shown digits are the stored
  * ones. '' for a word that is not an amount.
@@ -900,19 +944,27 @@ function pg_product_list_search_columns($view)
 }
 
 /**
- * The FROM of the list (without the word): the product with the names its cells show. Each
- * join finds one row at most, so a count over it counts products.
+ * The tables a list row's names come from beside products, and the traffic
+ * the impact figure sorts by. Every join finds one row at most and picks
+ * none, so the list table driver reads each only where the SQL names it.
  *
- * @return string
+ * The traffic is a sum over every product's visits: read for the sort alone.
+ * What a row prints is read for the rows of the batch
+ * (pg_product_list_impacts()).
+ *
+ * @return array alias => LEFT JOIN
  */
-function pg_product_list_from()
+function pg_product_list_joins()
 {
-    return 'products
-        LEFT JOIN user ON products.user = user.user_id
-        LEFT JOIN contact_groups ON contact_groups.id = products.contact_group_id
-        LEFT JOIN page AS email_page ON email_page.page_id = products.email_page
-        LEFT JOIN page ON page.page_id = products.send_to_page
-        LEFT JOIN folder ON folder.folder_id = products.private_folder';
+    $traffic = pg_seo_traffic_join('product', 'products.id');
+
+    return array(
+        'user' => 'LEFT JOIN user ON products.user = user.user_id',
+        'contact_groups' => 'LEFT JOIN contact_groups ON contact_groups.id = products.contact_group_id',
+        'email_page' => 'LEFT JOIN page AS email_page ON email_page.page_id = products.email_page',
+        'page' => 'LEFT JOIN page ON page.page_id = products.send_to_page',
+        'folder' => 'LEFT JOIN folder ON folder.folder_id = products.private_folder',
+    ) + (($traffic !== '') ? array('seo_traffic' => $traffic) : array());
 }
 
 /**
@@ -928,11 +980,11 @@ function pg_product_list_select($view)
         : '0';
 
     return 'products.id, products.name, products.enabled, products.image_name, products.inventory, products.inventory_quantity,
+        ' . pg_product_stock_minimum_sql() . ' AS min_quantity, ' . pg_product_stock_set_minimum_sql() . ' AS set_minimum,
         products.short_description, products.price, ' . ($view['compare_at'] ? 'products.compare_at_price, ' : '') . '
         products.taxable, products.form_name, products.seo_score,
         ' . (pg_seo_schema_ready() ? 'products.seo_flags, products.seo_checked_at,' : "'0' AS seo_flags, '0' AS seo_checked_at,") . '
         products.seo_analysis_current,
-        ' . pg_seo_impact_select('products.seo_score', 'products.seo_checked_at') . ',
         products.shippable, products.selection_type, products.default_quantity,
         products.custom_field_1, products.custom_field_2, products.custom_field_3, products.custom_field_4,
         products.weight, products.primary_weight_points, products.secondary_weight_points,
@@ -948,6 +1000,28 @@ function pg_product_list_select($view)
         ' . $barcodes . ' AS barcode_count,
         user.user_username AS user,
         products.out_of_stock, products.out_of_stock_timestamp, products.timestamp';
+}
+
+/**
+ * The products of a page with what the impact column prints: the recent
+ * visits of each, read for these products alone, and the figure they make
+ * with the score (pg_seo_impact_sql() is the same figure for the sort).
+ *
+ * @param array $products rows of pg_product_list_select()
+ * @return array the rows with seo_views and seo_impact
+ */
+function pg_product_list_impacts($products)
+{
+    $views = pg_seo_traffic_views('product', array_column($products, 'id'));
+
+    foreach ($products as $key => $product) {
+        $seen = $views[(int) $product['id']] ?? 0;
+        $products[$key]['seo_views'] = $seen;
+        // A score never worked out is stored as 0, which is no figure.
+        $products[$key]['seo_impact'] = ((int) $product['seo_checked_at'] > 0) ? pg_seo_impact_value($product['seo_score'], $seen) : null;
+    }
+
+    return $products;
 }
 
 /**
@@ -1016,7 +1090,7 @@ function pg_product_list_no_zone_ids($products)
 
     $result = db_q(
         'SELECT products.id FROM products WHERE products.id IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')'
-            . ' AND ' . pg_product_no_zone_where() . ' AND EXISTS (' . pg_product_zones_reaching_sql() . ')',
+            . ' AND ' . pg_product_no_zone_where($ids) . ' AND EXISTS (' . pg_product_zones_reaching_sql() . ')',
         $ids);
     $marked = array();
 
@@ -1153,6 +1227,7 @@ function pg_product_list_rows($view, $products, $choices = null)
         }), 'id');
     }
 
+    $products = pg_product_list_impacts($products);
     $more_images = ($view['show_image'] && $ids) ? pg_product_more_images($ids) : array();
 
     if ($view['show_image']) {
@@ -1514,11 +1589,11 @@ function pg_product_list_source($user, $params)
     $choices = array_intersect($view['columns'], pg_pb_quick_edit_choice_codes()) ? pg_pb_quick_edit_choices($user) : null;
     $quick_edit = pg_pb_quick_edit_columns($choices);
 
-    // The traffic behind the impact figure joins only the list's read.
     return pg_list_table_source(array(
         'list' => 'view_products',
         'columns' => pg_product_list_columns($view, $quick_edit),
-        'from' => pg_product_list_from() . ' ' . pg_seo_traffic_join('product', 'products.id'),
+        'from' => 'products',
+        'joins' => pg_product_list_joins(),
         'where' => $view['condition'],
         'id' => 'products.id',
         'id_order' => 'asc',
@@ -1645,14 +1720,14 @@ function pg_product_modify_dialog($form_id, $warning = '')
  */
 function pg_product_out_of_stock_menu_sql($catalog_bin)
 {
-    return 'SELECT COUNT(products.id) FROM products WHERE ' . pg_product_out_of_stock_where()
+    return 'SELECT COUNT(products.id) AS n FROM products WHERE ' . pg_product_out_of_stock_where()
         . ($catalog_bin ? " AND (products.recycled = '0')" : '');
 }
 
 /**
- * The main menu's Products count: the products out of stock, read once a
- * page and kept in the session for a minute, as the Orders count is, since
- * the menu is drawn on every panel page.
+ * The main menu's Products count: the products out of stock, the same number
+ * for everybody the Products screen lets in, worked out once a minute for the
+ * whole site as the Orders count is (pg_menu_count_kept()).
  *
  * @return int
  */
@@ -1660,21 +1735,14 @@ function pg_product_out_of_stock_menu_count()
 {
     static $result = null;
 
-    if ($result !== null) {
-        return $result;
-    }
+    if ($result === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/menu_counts.php');
 
-    $kept = $_SESSION['software']['menu_counts']['out_of_stock'] ?? null;
+        $result = pg_menu_count_kept('out_of_stock', function () {
+            $row = pg_menu_count_row(pg_product_out_of_stock_menu_sql(pg_catalog_bin_ready()));
 
-    if (is_array($kept) && (($kept['at'] ?? 0) > (time() - 60)) && (($kept['at'] ?? 0) <= time())) {
-        $result = (int) ($kept['count'] ?? 0);
-        return $result;
-    }
-
-    $result = (int) db_value(pg_product_out_of_stock_menu_sql(pg_catalog_bin_ready()));
-
-    if (isset($_SESSION)) {
-        $_SESSION['software']['menu_counts']['out_of_stock'] = array('count' => $result, 'at' => time());
+            return ($row === null) ? null : array('count' => (int) $row['n']);
+        })['count'];
     }
 
     return $result;

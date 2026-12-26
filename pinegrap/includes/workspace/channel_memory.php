@@ -500,7 +500,7 @@ function ws_memory_general_can($viewer, $claude = false)
     }
 
     $claude = $claude && function_exists('ws_claude_channel_allowed');
-    $key = (int) ($GLOBALS['ws_membership_generation'] ?? 0) . ':' . (int) ($viewer['id'] ?? 0) . ($claude ? ':claude' : '');
+    $key = (int) ($GLOBALS['ws_membership_generation'] ?? 0) . ':' . ws_person_key($viewer['id'] ?? 0) . ($claude ? ':claude' : '');
 
     if (!array_key_exists($key, $cache)) {
         $cache[$key] = ws_memory_general_reached(

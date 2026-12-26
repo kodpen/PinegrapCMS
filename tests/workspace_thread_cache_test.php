@@ -38,7 +38,11 @@ function test_ws_thread_cache_forget_moves_the_generation()
 	ws_thread_forget();
 
 	pg_assert_same($before + 1, (int) $GLOBALS['ws_thread_generation'], 'the generation moves');
-	pg_assert_true(strpos(ws_thread_cache_test_source('ws_thread'), 'ws_thread_generation') !== false, 'ws_thread() keys its cache on the generation');
+	pg_assert_true(strpos(ws_thread_cache_test_source('ws_thread_row_key'), 'ws_thread_generation') !== false, 'the key of a cached row carries the generation');
+
+	foreach (array('ws_thread', 'ws_threads_hold') as $function) {
+		pg_assert_true(strpos(ws_thread_cache_test_source($function), 'ws_thread_row_key(') !== false, $function . '() keys its cache on the generation');
+	}
 }
 
 // Every function that writes ws_threads makes ws_thread() read again after

@@ -78,6 +78,7 @@ foreach ($booking_services as $booking_service_id => $booking_service) {
 }
 
 $booking_zone = date_default_timezone_get();
+$booking_zone_note = pg_booking_agenda_zone_note(defined('USER_TIMEZONE') ? USER_TIMEZONE : '', $booking_zone, time());
 
 // The staff members the booking may go to, and whether it may move at all.
 $move_service = $booking ? ($booking_services[(int) $booking['service_id']] ?? null) : null;
@@ -243,7 +244,7 @@ if ($_POST) {
         go($back);
     }
 
-    $customer = pg_booking_customer(array('user_id' => $booking['user_id'], 'name' => $name, 'email' => $email, 'phone' => $phone, 'notes' => $notes));
+    $customer = pg_booking_customer(array('user_id' => $booking['user_id'], 'name' => $name, 'email' => pg_privacy_kept_address($email, $booking['email']), 'phone' => $phone, 'notes' => $notes));
     $cancel = ($status === 'cancelled') && ($booking['status'] !== 'cancelled');
 
     if ($cancel) {
@@ -517,6 +518,7 @@ if ($booking_id === 0) {
 <main id="content" class="container-fluid">
     ' . $liveform->output_errors() . '
     ' . $liveform->output_notices() . '
+    ' . $booking_zone_note . '
     ' . ($no_staff ? $output_no_staff : $choice_card . '
     <form action="edit_booking.php" method="post" id="booking_details">
         ' . get_token_field() . '
@@ -590,6 +592,7 @@ if ($move_step) {
 <main id="content" class="container-fluid">
     ' . $liveform->output_errors() . '
     ' . $liveform->output_notices() . '
+    ' . $booking_zone_note . '
     ' . pg_booking_move_step_html(array(
         'id'         => $booking_id,
         'updated_at' => (int) $booking['updated_at'],
@@ -623,7 +626,7 @@ if ($move_step) {
 if (!$liveform->field_in_session('name')) {
     $liveform->assign_field_value('status', $booking['status']);
     $liveform->assign_field_value('name', $booking['name']);
-    $liveform->assign_field_value('email', $booking['email']);
+    $liveform->assign_field_value('email', pg_privacy_shown_address($booking['email']));
     $liveform->assign_field_value('phone', $booking['phone']);
     $liveform->assign_field_value('notes', (string) $booking['notes']);
 }
@@ -775,6 +778,7 @@ pg_page_shell(array(
     ' . (($workspace_button !== '') ? pg_screen_toolbar(array('secondary' => array($workspace_button))) : '') . '
     ' . $liveform->output_errors() . '
     ' . $liveform->output_notices() . '
+    ' . $booking_zone_note . '
     ' . $liveform->get_warnings() . '
     ' . $move_notice . '
     ' . (($link_button !== '') ? '<form action="edit_booking.php" method="post" id="booking_link_form">

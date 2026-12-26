@@ -52,6 +52,8 @@ function pg_booking_staff_bell_by_customer($source)
  */
 function pg_booking_staff_bell_target($account, $takes, $actors)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+
     $user_id = (int) ($account['user_id'] ?? 0);
 
     if (($user_id > 0) && in_array($user_id, $actors, true)) {
@@ -259,7 +261,7 @@ function pg_booking_staff_bell_display($notification)
     $customer = $row ? (string) $row['name'] : '';
 
     if ($row && (trim($customer) === '')) {
-        $customer = (string) $row['email'];
+        $customer = pg_privacy_shown_address($row['email'], 'words');
     }
 
     return pg_booking_staff_bell_words($fact, $row ? (string) $row['service_name'] : '', $customer, $when)

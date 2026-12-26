@@ -95,5 +95,5 @@ function pg_open_cart_tax_clear($tax_on, $exempt_on)
         $done = db_q($statement[0], $statement[1]) && $done;
     }
 
-    return $done;
+    return ($tax_on || pg_tax_parts_open_carts_clear()) && $done;
 }

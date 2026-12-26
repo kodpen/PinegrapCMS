@@ -33,6 +33,8 @@ function pg_agent_guide_designer_tool_subtopics() {
 /* @pg-site-output */
 function pg_agent_guide_recipe_bind_list() {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
 	$ops = pg_design_ai_ops_guide();
 
 	return array(

@@ -469,6 +469,9 @@ if ($order_submitted == false) {
         }
     }
 
+    // The recipients whose shipping changes with a quantity.
+    $pg_shipping_due = array();
+
     // loop through all order items in order
     foreach ($order_items as $key => $order_item) {
         // An item's donation amount and quantity are one string each; one posted as an
@@ -547,11 +550,16 @@ if ($order_submitted == false) {
                 $result = db_q($query, array((string) $posted_quantity, (string) $order_item['id'])) or output_error('Query failed.');
 
                 // The units the line no longer holds and its recipient's shipping.
-                pg_express_order_quantity_written($order_item['id'], $order_item['quantity'], $posted_quantity);
+                $pg_shipping_due[] = pg_express_order_quantity_written($order_item['id'], $order_item['quantity'], $posted_quantity);
 
                 $order_items[$key]['quantity'] = $posted_quantity;
             }
         }
+    }
+
+    if ($pg_shipping_due) {
+        require_once(dirname(__FILE__) . '/shipping.php');
+        pg_shipping_costs_update($pg_shipping_due);
     }
 
     // if a special offer code field existed
@@ -1706,10 +1714,6 @@ if (ECOMMERCE_SHIPPING) {
         // A Turkish district is saved in its listed spelling.
         pg_place_liveform_fix($liveform, $prefix);
 
-        if (!$is_gateway_return) {
-            pg_address_liveform_lengths($liveform, $prefix);
-        }
-
         // Each recipient carries its own arrival date; one without a selection
         // must not inherit the previous recipient's row.
         $arrival_date = array('id' => '', 'code' => '', 'arrival_date' => '');
@@ -1793,6 +1797,12 @@ if (ECOMMERCE_SHIPPING) {
                     $prefix . 'zip_code',
                     lang('Zip/Postal Code is required.') . $output_message_ship_to_name);
             }
+        }
+
+        // After the required fields: a required check takes back the error of
+        // a field that holds a value.
+        if (!$is_gateway_return) {
+            pg_address_liveform_lengths($liveform, $prefix);
         }
 
         // If the country has been selected and the state has also been selected or the state is not

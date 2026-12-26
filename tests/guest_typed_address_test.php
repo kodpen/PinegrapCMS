@@ -81,6 +81,7 @@ $GLOBALS['account'] = $account;
 $GLOBALS['written'] = array();
 function e($s) { return $s; }
 function db($sql) {}
+function pg_db_not_keeping($work) { return $work(); }
 function db_q($sql, $values = array()) {
 	if (strpos($sql, 'FROM address_book') !== false) $GLOBALS['asked'] = $values;
 	else $GLOBALS['written'][] = preg_replace('/\s+/', ' ', trim($sql)) . ' ' . json_encode(array_values(array_filter($values)));

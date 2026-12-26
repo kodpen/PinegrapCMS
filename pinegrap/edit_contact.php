@@ -116,20 +116,6 @@ if (!$_POST) {
         </div>';
     }
 
-    // Where the contact was talked about in the workspace, its customer
-    // channels and the tasks about it.
-    if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
-        $workspace_contact = db_item("SELECT first_name, last_name, company FROM contacts WHERE id = '" . $id . "'");
-        $workspace_label = is_array($workspace_contact) ? pg_contact_heading_name($workspace_contact) : '';
-        $output_bar_links .= ws_record_button($user, 'contact', $id, $workspace_label, 'btn btn-link pg-link-secondary py-0 mb-3');
-    }
-
-    $output_orders_button = pg_screen_toolbar(array(
-        'secondary' => $output_bar_links,
-        'overflow'  => $output_bar_overflow,
-    )) . pg_membership_activation_card($id);
-
     $query =
         "SELECT
             contacts.id,
@@ -180,6 +166,20 @@ if (!$_POST) {
         WHERE contacts.id = ?";
     $result = db_q($query, array((string) $id)) or output_error('Query failed');
     $row = mysqli_fetch_assoc($result);
+
+    // Where the contact was talked about in the workspace, its customer
+    // channels and the tasks about it.
+    if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+        $workspace_label = is_array($row) ? pg_contact_heading_name($row) : '';
+        $output_bar_links .= ws_record_button($user, 'contact', $id, $workspace_label, 'btn btn-link pg-link-secondary py-0 mb-3');
+    }
+
+    $output_orders_button = pg_screen_toolbar(array(
+        'secondary' => $output_bar_links,
+        'overflow'  => $output_bar_overflow,
+    )) . pg_membership_activation_card($id);
+
     // Whose bookings they are is asked of the stored address, name and
     // numbers, not of a refused save's.
     $stored_row = $row;
@@ -239,11 +239,18 @@ if (!$_POST) {
             $row['expiration_date'] = '';
         }
 
-        $row['expiration_date'] = prepare_form_data_for_output($row['expiration_date'], 'date');
+        // A stored date that is none (2027-00-10) is shown as it is stored, so
+        // it posts back unchanged.
+        if (pg_date_input_iso($row['expiration_date']) !== '') {
+            $row['expiration_date'] = prepare_form_data_for_output($row['expiration_date'], 'date');
+        }
     }
 
     $contact_groups = pg_contact_form_groups($user);
     $stored_group_states = pg_contact_form_group_states($id, $contact_groups);
+
+    // Read once for the cards that ask whose accounts the contact has.
+    $contact_accounts = pg_lead_journey_contact_accounts($id);
 
     // The Parasut contact id: shown read-only-ish once the first invoice set
     // it, else a note; posted back unchanged either way.
@@ -299,7 +306,7 @@ if (!$_POST) {
                                         <div class="col-12 md:col-6 my-3">
                                             <label for="email_address" class="form-label pg-field-label">' . lang('Email') . '</label>
                                             <span class="pg-input">
-                                                <input value="' . $email_address . '" type="text" name="email_address" id="email_address" autocomplete="off" maxlength="100" inputmode="email" data-inputmask-alias="email" />
+                                                <input value="' . $email_address . '" type="text" name="email_address" id="email_address" autocomplete="off" maxlength="100" inputmode="email"' . pg_contact_form_email_mask($row['email_address'] ?? '') . ' />
                                                 ' . (($email_address !== '') ? '<a class="pg-icon-button pg-icon-button-sm" href="mailto:' . $email_address . '" aria-label="' . h(lang('Send Email')) . '"><span class="bi bi-envelope" aria-hidden="true"></span></a>' : '') . '
                                             </span>
                                         </div>
@@ -311,11 +318,11 @@ if (!$_POST) {
                                             <div class="pg-field-help" id="opt_in_hint">' . h(lang('This person has not been asked yet.')) . '</div>' : '') . '
                                         </div>' . pg_mail_bounce_contact_badge(pg_mail_bounce_row($row['email_address'])))
                             . pg_contact_form_detail_cards($row, $output_parasut, pg_contact_form_group_cells($contact_groups, pg_contact_form_sent_group_states($contact_groups, $stored_group_states, $sent)), null, pg_erp_store_country(), pg_tax_exemption_card($id))
-                            . pg_lead_journey_contact_card($id, $user)
+                            . pg_lead_journey_contact_card($id, $user, $contact_accounts)
                             . pg_customer_rhythm_contact_card($id, (string) $row['email_address'], $user)
-                            . pg_contact_bookings_card($id, $stored_row, $user)
+                            . pg_contact_bookings_card($id, $stored_row, $user, $contact_accounts['user_ids'])
                             . pg_feedback_contact_card($id, $row),
-                        pg_contact_form_picture_card($row, $avatar) . pg_lead_score_contact_card($id) . $output_connected_card,
+                        pg_contact_form_picture_card($row, $avatar) . pg_lead_score_contact_card($id, $contact_accounts) . $output_connected_card,
                         '
                                         ' . pg_save_bar_return_button() . '
                                         <button type="submit" name="submit_delete" value="Delete" class="btn my-1 btn-solid theme-danger" data-confirm-content="' . lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('contact')))) . '"><span class="material-icons me-3" aria-hidden="true">delete</span><span class="pg-btn-label">' . lang(array('string'=>'Delete') ) . '</span></button>
@@ -384,10 +391,12 @@ if (!$_POST) {
 
         // A box nobody changed here stands for what is stored now, in the
         // checks and in everything the save sets off.
-        $_POST = pg_contact_form_keep_unchanged($_POST, (array) db_item("SELECT * FROM contacts WHERE id = '" . (int) $id . "'"), AFFILIATE_PROGRAM == true);
+        $stored_row = (array) db_item("SELECT * FROM contacts WHERE id = '" . (int) $id . "'");
+        $untouched = pg_contact_form_untouched($_POST, AFFILIATE_PROGRAM == true);
+        $_POST = pg_contact_form_keep_unchanged($_POST, $stored_row, AFFILIATE_PROGRAM == true);
 
         // A refusal goes back to the form with what was typed.
-        $problem = pg_contact_form_problem($user, pg_contact_form_all_groups(), $_POST, $id);
+        $problem = pg_contact_form_problem($user, pg_contact_form_all_groups(), $_POST, $id, $untouched);
 
         if ($problem) {
             $send_to_query = pg_contact_form_send_to_query();
@@ -419,10 +428,16 @@ if (!$_POST) {
             $original_affiliate = (array) $row;
             $original_affiliate_approved = $row['affiliate_approved'];
 
-            $affiliate_code = pg_contact_form_affiliate_code($_POST, $contact_id);
+            // A code left alone is not asked again whether another contact has it.
+            $affiliate_code = pg_contact_form_affiliate_code_kept($_POST, $untouched)
+                ? pg_contact_form_affiliate_code($_POST, $contact_id, function () { return false; })
+                : pg_contact_form_affiliate_code($_POST, $contact_id);
 
             $columns += pg_contact_form_affiliate_columns($_POST, $affiliate_code);
         }
+
+        $kept_columns = pg_contact_form_kept_columns($columns, $stored_row, $untouched);
+        $columns = $kept_columns + $columns;
 
         $audit_before = pg_audit_fetch('contacts', (int) $contact_id);
 
@@ -433,9 +448,10 @@ if (!$_POST) {
             $columns['opt_in_unasked'] = '0';
         }
 
+        $written = array_diff_key($columns, $kept_columns);
         $assignments = array();
 
-        foreach (array_keys($columns) as $column) {
+        foreach (array_keys($written) as $column) {
             $assignments[] = $column . ' = ?';
         }
 
@@ -443,7 +459,7 @@ if (!$_POST) {
             "UPDATE contacts
             SET " . implode(', ', $assignments) . ", timestamp = UNIX_TIMESTAMP()
             WHERE id = ?",
-            array_merge(array_values($columns), array($contact_id))) or output_error('Query failed');
+            array_merge(array_values($written), array($contact_id))) or output_error('Query failed');
 
         // The other contacts with this address take a switch moved here; this
         // contact's own line is written below. With the switch left alone they

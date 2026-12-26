@@ -51,9 +51,14 @@ function test_designer_ai_work_refused_change_is_marked()
 	pg_assert_false($line['ok'], 'an error is a refused line');
 }
 
-function test_designer_ai_work_other_tools_leave_no_line()
+// A tool of the talk is listed by the talk's words and names no page.
+function test_designer_ai_work_lists_the_talks_tools()
 {
-	pg_assert_same(null, pg_design_ai_work_line_of('read_record', array(), array(), ''), 'only page tools are listed');
+	$line = pg_design_ai_work_line_of('read_record', array(), array(), 'Home');
+
+	pg_assert_same(array('talk', ''), array($line['kind'], $line['where']));
+	pg_assert_same(ws_talk_work_label('read_record'), pg_design_ai_work_present(array($line))[0]['what']);
+	pg_assert_same(null, pg_design_ai_work_line_of('load_tools', array(), array(), ''), 'what was loaded is no work');
 }
 
 function test_designer_ai_work_list_keeps_the_newest()

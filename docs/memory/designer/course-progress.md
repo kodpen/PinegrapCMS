@@ -11,12 +11,12 @@ module: courses
 ## What binds it?
 - Architect (2026-11-16, agent channel message 6553): three tables (course, lessons, progress); a form submission cannot be the done mark and a block's setting cannot open or close a lesson. The owner said yes to the tables (poll 91).
 - Owner (2026-11-05, #7204): no table of grants per order, so the enrolment day is read from the orders each time.
-- Architect (2026-11-17, message 9031): managers and above open the Courses screen (`workflow/decisions-made-product-74.md`). The owner accepted the screen's look (poll 141); the blocks' and certificate's pictures were dropped (message 9546), the unit tests pin them.
+- Architect (2026-11-17, message 9031): managers and above open the Courses screen (`workflow/decisions-made-product-74.md`). The owner accepted the screen's look (poll 141); the unit tests pin the blocks and the certificate.
 
 ## Which file holds what?
 - Tables, the open-lesson rule, rows written once, the code, personal data: `commerce/course-tables.md` (`includes/fn/courses.php`); the enrolment day: `commerce/course-enrolment-day.md`.
 - The gate in `get_page.php` and the classroom notice: `commerce/course-gate.md`. The Courses screen, problems, learners: `commerce/course-screen.md` (`includes/fn/courses_admin.php`).
-- `course_action.php` and the press's refusals: `commerce/course-blocks.md`; the palette blocks: `designer-blocks-course.md`. `certificate.php`, the public check, `course.completed`: `commerce/course-certificate.md`.
+- `course_action.php` and the press's refusals: `commerce/course-blocks.md`; the palette blocks: `designer-blocks-course.md`; pages without a block: `course-plain-pages.md`. `certificate.php`, the public check, `course.completed`: `commerce/course-certificate.md`.
 
 ## Which feature is built where? (checked 2026-11-20)
 - Z1 course row on a private folder, classroom, lessons: #10063. Z2 order, days, quiz and score: #10063, #10358. Z3 "Lessons in order": #10063. Z4 the switch, menu row, list and editor: #10280.

@@ -43,4 +43,4 @@ module: catalog_reach
 ## How does a site keep such products open to everybody?
 - The product group is listed on a public page too.
 
-Tests: `tests/catalog_reach_test.php`. Related: docs/memory/designer/catalog-listing-system-widget.md, docs/memory/designer/search-results-catalog-detail-page.md, docs/memory/commerce/product-feeds.md
+Tests: `tests/catalog_reach_test.php`. Related: docs/memory/commerce/private-page-notice.md, docs/memory/designer/catalog-listing-system-widget.md, docs/memory/designer/search-results-catalog-detail-page.md, docs/memory/commerce/product-feeds.md

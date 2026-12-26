@@ -45,19 +45,19 @@ function pg_order_shipped_mail_profile_sends($profile)
 }
 
 /**
- * Whether a flow mails the person an event is about: it starts on that
- * event and has a Send an e-mail box to the record's person, or to an
- * address read from the run. A box to an address typed out writes to the
- * shop's own people. Pure.
+ * What the Send an e-mail boxes of a flow send the person an event is about:
+ * the boxes to the record's person, or to an address read from the run, of a
+ * flow that starts on that event. A box to an address typed out writes to
+ * the shop's own people. Pure.
  *
  * @param  array|null $graph a flow's published graph
  * @param  string     $event e.g. order.shipped
- * @return bool
+ * @return int[] a page id for each box, 0 for one that sends a text
  */
-function pg_event_flow_mails_of($graph, $event)
+function pg_event_flow_mail_pages($graph, $event)
 {
     $starts = false;
-    $mails = false;
+    $pages = array();
 
     foreach ((array) ($graph['nodes'] ?? array()) as $node) {
         $kind = (string) ($node['kind'] ?? '');
@@ -68,17 +68,33 @@ function pg_event_flow_mails_of($graph, $event)
         }
 
         if (($kind === 'email') && (((string) ($config['recipient'] ?? '') === 'record_person') || (strpos((string) ($config['to'] ?? ''), '{{') !== false))) {
-            $mails = true;
+            $pages[] = max(0, (int) ($config['page_id'] ?? 0));
         }
     }
 
-    return $starts && $mails;
+    return $starts ? $pages : array();
+}
+
+/**
+ * Whether a flow mails the person an event is about: one of its boxes to
+ * them (pg_event_flow_mail_pages()) can send, a text or a page that is
+ * there. A box whose page was deleted fails at every run. Pure.
+ *
+ * @param  array|null $graph a flow's published graph
+ * @param  string     $event e.g. order.shipped
+ * @param  array      $there ids of the boxes' pages that are there
+ * @return bool
+ */
+function pg_event_flow_mails_of($graph, $event, $there = array())
+{
+    return (bool) array_intersect(pg_event_flow_mail_pages($graph, $event), array_merge(array(0), array_map('intval', $there)));
 }
 
 /**
  * Whether a live flow of this site mails the person an event is about
  * (pg_event_flow_mails_of()). A paused or deleted flow mails nobody, the one
- * a campaign profile became included.
+ * a campaign profile became included. The pages of all the flows are asked
+ * for in one query, and only when no box sends a text.
  *
  * @param  string $event
  * @return bool
@@ -92,13 +108,19 @@ function pg_event_flow_mails($event)
     $rows = db_items("SELECT v.graph FROM ws_flows f INNER JOIN ws_flow_versions v ON v.id = f.version_id
         WHERE f.status = 'live' AND v.graph LIKE '%\"" . e($event) . "\"%'");
 
+    $pages = array();
+
     foreach (is_array($rows) ? $rows : array() as $row) {
-        if (pg_event_flow_mails_of(json_decode((string) $row['graph'], true), $event)) {
+        $graph = json_decode((string) $row['graph'], true);
+
+        if (pg_event_flow_mails_of($graph, $event)) {
             return true;
         }
+
+        $pages = array_merge($pages, pg_event_flow_mail_pages($graph, $event));
     }
 
-    return false;
+    return $pages && db_values("SELECT page_id FROM page WHERE page_id IN (" . implode(', ', array_unique($pages)) . ")");
 }
 
 /**
@@ -173,7 +195,7 @@ function pg_order_ship_mail_address($order)
     $contact_id = (int) ($order['contact_id'] ?? 0);
     $address = ($contact_id > 0) ? (string) db_value("SELECT email_address FROM contacts WHERE id = '" . $contact_id . "'") : '';
 
-    return ($address !== '') ? $address : (string) ($order['billing_email_address'] ?? '');
+    return ($address !== '') ? $address : pg_privacy_shown_address($order['billing_email_address'] ?? '');
 }
 
 /**

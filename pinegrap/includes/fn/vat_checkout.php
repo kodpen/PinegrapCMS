@@ -263,6 +263,18 @@ function pg_vat_order_id($order_id)
 }
 
 /**
+ * A VAT id as a person reads it: "Erased" where an erasure took the number.
+ * Pure but for lang().
+ *
+ * @param string $vat_id orders.vat_id
+ * @return string
+ */
+function pg_vat_id_shown($vat_id)
+{
+    return pg_vat_id_erased($vat_id) ? lang('Erased') : (string) $vat_id;
+}
+
+/**
  * Runs the check for a checkout form and writes the order's VAT columns.
  * Called after the form's own checks, before its orders UPDATE; answers the
  * tax_exempt value that UPDATE writes. A refusal marks the tax number box;
@@ -429,10 +441,17 @@ function pg_vat_order_note(array $order)
     }
 
     $checked_at = (int) ($order['vat_checked_at'] ?? 0);
+    $day = ($checked_at > 0) ? date('Y-m-d H:i', $checked_at) : '';
 
-    $note = ($checked_at > 0)
-        ? lang(array('string' => 'Reverse charge: VAT id {var:1} confirmed by VIES on {var:2}.', 'vars' => array($vat_id, date('Y-m-d H:i', $checked_at))))
-        : lang(array('string' => 'Reverse charge: VAT id {var:1} confirmed by VIES.', 'vars' => array($vat_id)));
+    if (pg_vat_id_erased($vat_id)) {
+        $note = ($checked_at > 0)
+            ? lang(array('string' => 'Reverse charge: the VAT id (erased) was confirmed by VIES on {var:1}.', 'vars' => array($day)))
+            : lang('Reverse charge: the VAT id (erased) was confirmed by VIES.');
+    } else {
+        $note = ($checked_at > 0)
+            ? lang(array('string' => 'Reverse charge: VAT id {var:1} confirmed by VIES on {var:2}.', 'vars' => array($vat_id, $day)))
+            : lang(array('string' => 'Reverse charge: VAT id {var:1} confirmed by VIES.', 'vars' => array($vat_id)));
+    }
 
     $request_id = trim((string) ($order['vat_request_id'] ?? ''));
 

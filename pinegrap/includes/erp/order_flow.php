@@ -1365,6 +1365,8 @@ function erp_order_flow_card($order_id, $state = null)
         return '';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow_returns.php');
+
     $actions = erp_order_flow_actions();
     $tones = array(
         'done' => array('bi-check-circle-fill', 'fg-success'),
@@ -1459,6 +1461,7 @@ function erp_order_flow_card($order_id, $state = null)
                         ' . erp_waybill_addresses_rows((array) ($step['rows'] ?? array())) . '
                         ' . (($choices !== '') ? '<div class="d-flex flex-wrap gap-3 mt-3">' . $choices . '</div>' : '') . '
                         ' . (($links !== '') ? '<div class="d-flex flex-wrap gap-3 mt-3">' . $links . '</div>' : '') . '
+                        ' . (($key === 'invoice') ? erp_order_flow_returns_rows(erp_order_flow_returns($state['invoice'] ?? null)) : '') . '
                     </div>
                     ' . (($output_step_buttons !== '') ? '<div class="d-flex flex-wrap gap-3">' . $output_step_buttons . '</div>' : '') . '
                 </li>';
@@ -1502,7 +1505,7 @@ function erp_order_buyer_name($order)
     $person = pg_person_name($order['billing_first_name'] ?? '', $order['billing_last_name'] ?? '', $order['billing_country'] ?? '');
     $contact = pg_person_name($order['contact_first_name'] ?? '', $order['contact_last_name'] ?? '', $order['contact_country'] ?? '');
 
-    foreach (array($order['billing_company'] ?? '', $person, $order['contact_company'] ?? '', $contact, $order['account_title'] ?? '', $order['billing_email_address'] ?? '') as $name) {
+    foreach (array($order['billing_company'] ?? '', $person, $order['contact_company'] ?? '', $contact, $order['account_title'] ?? '', pg_privacy_shown_address($order['billing_email_address'] ?? '')) as $name) {
         if (trim((string) $name) !== '') {
             return trim((string) $name);
         }

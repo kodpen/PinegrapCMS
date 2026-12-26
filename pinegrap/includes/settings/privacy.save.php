@@ -225,3 +225,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         $a11y_statement_post = pg_a11y_statement_clean($a11y_statement_post);
         pg_config_text_save('a11y_statement', (implode('', $a11y_statement_post) === '') ? '' : json_encode($a11y_statement_post, JSON_UNESCAPED_UNICODE));
     }
+
+    // The location database, when its button asks for it. Last, so a slow
+    // download comes after everything this screen saves.
+    pg_geo_db_refresh_for_screen($liveform, (bool) post_value('geo_db_refresh'), false);

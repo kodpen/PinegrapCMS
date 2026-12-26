@@ -195,7 +195,7 @@ function test_privacy_document_mails_lose_the_person()
 	$tables = pg_privacy_erase_tables();
 
 	pg_assert_same(
-		array('find' => array('id' => 'document_mail_ids'), 'action' => 'anonymise', 'fields' => array('to_address' => '{token}', 'message' => '')),
+		array('last' => 1, 'find' => array('id' => 'document_mail_ids'), 'action' => 'anonymise', 'fields' => array('to_address' => '{token}', 'message' => '')),
 		$tables['erp_document_mails'] ?? null,
 		'the entry'
 	);

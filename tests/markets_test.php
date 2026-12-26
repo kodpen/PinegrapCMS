@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/language_map.php');
 
 // A stored rule is one of the three codes, 'none' for anything else.
 function test_markets_rounding_code()
@@ -103,6 +104,19 @@ function test_markets_country_summary_turkish_counts_countries()
 	pg_assert_true(isset($tr[$key]), 'the Turkish key exists');
 	pg_assert_true(strpos($tr[$key], 'ülke') !== false, 'the Turkish counts countries');
 	pg_assert_true(strpos($tr[$key], 'kişi') === false, 'the Turkish does not count people');
+}
+
+// The screen, its button and its columns say one word; a marketplace is another.
+function test_markets_screen_has_one_word_in_turkish()
+{
+	$words = pg_test_language_map('tr');
+
+	pg_assert_same(array('Pazarlar', 'Pazar', 'Pazar ekle'), array($words['Markets'], $words['Market'], $words['Add market']));
+	pg_assert_same('Pazaryerleri', $words['Marketplaces'], 'another screen, another word');
+	pg_assert_same('Piyasalar', $words['Financial Markets'], 'exchange rates and indexes');
+
+	$designer = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_true(strpos($designer, "_sdT('Markets')") === false, 'the block of exchange rates has its own key');
 }
 
 // A changed currency is refused while the market holds fixed prices; the

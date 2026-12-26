@@ -34,6 +34,13 @@ const PG_PAYMENT_LET_GO = 'let go';
 const PG_PAYMENT_LET_GO_SETTLED = 'let go, settled';
 
 /**
+ * The old PayPal Express Checkout of submit_order.php, which is no driver, and
+ * the mode it comes back with. Its reference is PayPal's token (EC-…).
+ */
+const PG_PAYMENT_EXPRESS = 'paypal_express';
+const PG_PAYMENT_EXPRESS_MODE = 'paypal_express_checkout_return';
+
+/**
  * A reference as it is compared. An iyzico mark is known by its conversation
  * id; the basket behind it is not posted back. Pure.
  *
@@ -77,6 +84,51 @@ function pg_payment_return_reference($key, $state, $return)
     }
 
     return '';
+}
+
+/**
+ * The order a PayPal Express return is for: the one the visit started the
+ * token's payment for, else the visit's cart. Pure.
+ *
+ * @param mixed $shop  $_SESSION['ecommerce']
+ * @param mixed $token the request's token parameter
+ * @return int 0 without a token or an order
+ */
+function pg_payment_express_return_order_id($shop, $token)
+{
+    if (!is_array($shop) || !is_string($token) || ($token === '')) {
+        return 0;
+    }
+
+    $kept = $shop['paypal_express'] ?? null;
+
+    if (is_array($kept) && isset($kept['order_id'], $kept['tokens']) && is_array($kept['tokens']) && in_array($token, $kept['tokens'], true)) {
+        return (int) $kept['order_id'];
+    }
+
+    return (isset($shop['order_id']) && is_scalar($shop['order_id'])) ? (int) $shop['order_id'] : 0;
+}
+
+/**
+ * Writes the token of a PayPal Express payment on its order, where a driver's
+ * payment keeps its reference. Called under the order's payment lock, before
+ * the visitor leaves for PayPal.
+ *
+ * @param int   $order_id
+ * @param mixed $token the TOKEN of PayPal's answer
+ * @return void
+ */
+function pg_payment_express_hold($order_id, $token)
+{
+    if (((int) $order_id <= 0) || !is_string($token) || ($token === '')) {
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_under_payment.php');
+    pg_order_payment_started_here($order_id);
+
+    db_q("UPDATE orders SET transaction_id = ? WHERE id = ? AND status = 'incomplete'",
+        array($token, (string) (int) $order_id)) or output_error('Query failed.');
 }
 
 /**
@@ -262,9 +314,9 @@ function pg_payment_not_current_sentence($given_back = false)
 
 /**
  * The answer to a return whose reference is not the order's current one.
- * PayPal and iyzico's 3-D Secure take money only when the store asks, which
- * it does not. Stripe and iyzico's own page take it themselves: they are
- * asked, and what they took is given back.
+ * PayPal (Express Checkout too) and iyzico's 3-D Secure take money only when
+ * the store asks, which it does not. Stripe and iyzico's own page take it
+ * themselves: they are asked, and what they took is given back.
  *
  * @param string        $key
  * @param array|null    $order     the orders row, null when it is gone
@@ -277,7 +329,7 @@ function pg_payment_not_current_answer($key, $order, $order_id, $reference, $cal
 {
     $log = array(pg_log_lang(array(
         'string' => 'A return from {var:1} was not taken for order #{var:2}: the order does not hold payment {var:3} any more.',
-        'vars'   => array(pg_payment_log_name($key), (int) $order_id, (string) $reference))));
+        'vars'   => array(((string) $key === PG_PAYMENT_EXPRESS) ? 'PayPal Express Checkout' : pg_payment_log_name($key), (int) $order_id, (string) $reference))));
     $raw = array('not_current' => true);
 
     if (!in_array((string) $key, array('stripe', 'pay_with_iyzico'), true) || (strpos((string) $reference, 'seti_') === 0)) {
@@ -300,8 +352,9 @@ function pg_payment_not_current_answer($key, $order, $order_id, $reference, $cal
 /**
  * Looks at a driver's return before the checkout writes anything: one whose
  * payment the order does not hold any more ends here, and the cart leaves the
- * visit. Any other goes on with the order's payment lock held to the end of
- * the request, so nobody can open the cart in between.
+ * visit, unless the payment it holds is a later one of the same visit (PayPal
+ * Express Checkout in two tabs). Any other goes on with the order's payment
+ * lock held to the end of the request, so nobody can open the cart in between.
  *
  * @param string $type_value order_preview or express_order
  * @param mixed  $mode       the request's mode parameter
@@ -309,20 +362,26 @@ function pg_payment_not_current_answer($key, $order, $order_id, $reference, $cal
  */
 function pg_payment_return_hold($type_value, $mode)
 {
+    $express = is_scalar($mode) && ((string) $mode === PG_PAYMENT_EXPRESS_MODE);
     $key = is_scalar($mode) ? array_search((string) $mode, pg_payment_return_modes(), true) : false;
 
-    if (($key === false) || !pg_payment_load($key)) {
+    if ($express) {
+        $key = PG_PAYMENT_EXPRESS;
+    } elseif (($key === false) || !pg_payment_load($key)) {
         return;
     }
 
     $shop = (isset($_SESSION['ecommerce']) && is_array($_SESSION['ecommerce'])) ? $_SESSION['ecommerce'] : array();
-    $reference = pg_payment_return_reference($key, $shop['payment_state'][$key] ?? array(), $_POST);
+    $token = (isset($_GET['token']) && is_string($_GET['token'])) ? $_GET['token'] : '';
+    $reference = $express ? $token : pg_payment_return_reference($key, $shop['payment_state'][$key] ?? array(), $_POST);
 
     if ($reference === '') {
         return;
     }
 
-    if ($key === 'iyzico') {
+    if ($express) {
+        $order_id = pg_payment_express_return_order_id($shop, $token);
+    } elseif ($key === 'iyzico') {
         $row = pg_payment_iyzico_threeds_find((string) $_POST['conversationId']);
         $order_id = is_array($row) ? (int) $row['order_id'] : 0;
 
@@ -354,6 +413,14 @@ function pg_payment_return_hold($type_value, $mode)
 
     foreach ($answer['log'] as $line) {
         log_activity($line);
+    }
+
+    if ($express && is_array($order) && ((string) $order['status'] === 'incomplete')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_under_payment.php');
+
+        if (pg_order_payment_is_mine($order_id)) {
+            pg_payment_return_stop($type_value, lang('The payment could not be verified. Please try again.'));
+        }
     }
 
     pg_payment_unclear_alert(pg_payment_unclear_line($key, $order_id, $answer), is_array($order) ? $order : array('id' => $order_id), false);

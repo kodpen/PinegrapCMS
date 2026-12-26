@@ -432,7 +432,7 @@ if (function_exists('erp_mail_ready') && erp_mail_ready()) {
         $mail_rows .= '
             <tr>
                 <td class="text-nowrap">' . h(prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $mail['created_at']), 'date and time')) . '</td>
-                <td class="text-break" style="min-width:14rem">' . h((string) $mail['to_address'])
+                <td class="text-break" style="min-width:14rem">' . h(pg_privacy_shown_address($mail['to_address'], 'words'))
                     . (((string) $mail['error'] !== '') ? '<div class="small fg-danger">' . h((string) $mail['error']) . '</div>' : '') . '</td>
                 <td>' . h(((string) $mail['created_by_name'] !== '') ? (string) $mail['created_by_name'] : '—') . '</td>
                 <td><span class="badge theme-' . h($status[1]) . '">' . h($status[0]) . '</span></td>
@@ -473,7 +473,7 @@ if (function_exists('erp_mail_ready') && erp_mail_ready()) {
                     <div class="form-text">' . lang('A new guest link is made for this e-mail; an earlier one stops working.') . '</div>
                 </div>' : '') . '
                 <div class="col-12 d-flex flex-wrap gap-3 align-items-center">
-                    <button type="submit" class="btn btn-sm btn-solid theme-primary"><i class="bi bi-envelope me-3" aria-hidden="true"></i>' . lang('Send the e-mail') . '</button>
+                    <button type="submit" class="pg-button pg-button-sm pg-button-quiet"><i class="bi bi-envelope" aria-hidden="true"></i>' . lang('Send the e-mail') . '</button>
                     <span class="small fg-secondary" role="status" aria-live="polite" data-erp-send-once-status></span>
                 </div>
             </form>';
@@ -558,7 +558,7 @@ if ($signature !== null) {
                             ' . erp_signature_pad_markup('signature', array('id' => 'erp_quote_signature')) . '
                         </div>
                         <div class="col-12">
-                            <button type="submit" class="btn btn-sm btn-solid theme-primary" data-confirm-content="' . h(lang('Keep this signature with the quote and mark it accepted? A signature cannot be removed.')) . '"><i class="bi bi-pen me-1" aria-hidden="true"></i>' . lang('Sign and accept') . '</button>
+                            <button type="submit" class="pg-button pg-button-sm pg-button-quiet" data-confirm-content="' . h(lang('Keep this signature with the quote and mark it accepted? A signature cannot be removed.')) . '"><i class="bi bi-pen" aria-hidden="true"></i>' . lang('Sign and accept') . '</button>
                         </div>
                     </form>
                 </div>
@@ -617,7 +617,7 @@ if (!$readonly && erp_quote_links_ready()) {
 
     $guest_buttons = '';
     if ($can_link) {
-        $guest_buttons .= $action_button('guest_link', lang('Create guest link'), 'bi-link-45deg', 'btn-outline theme-primary', ($live_link !== null) ? lang('Make a new guest link? The earlier one stops working.') : '');
+        $guest_buttons .= $action_button('guest_link', lang('Create guest link'), 'bi-link-45deg', 'pg-button pg-button-sm pg-button-quiet', ($live_link !== null) ? lang('Make a new guest link? The earlier one stops working.') : '');
     }
     if ($live_link !== null) {
         $guest_buttons .= ' ' . $action_button('guest_link_revoke', lang('Stop the link'), 'bi-x-circle', 'btn-outline theme-danger', lang('Stop the guest link? The customer can no longer open the quote with it.'));

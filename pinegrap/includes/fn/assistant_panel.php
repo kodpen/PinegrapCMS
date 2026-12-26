@@ -262,7 +262,7 @@ function pg_assistant_panel_screen($script)
 
 /**
  * The place a line is sent from: the dashboard's Assistant card, the
- * Workspace's talk (which names no screen or record) and the Artifact
+ * column on the Workspace (which names no screen or record) and the Artifact
  * Canvas's Assistant tab (which names its file by place_id) say so; every
  * other sender is the column on a panel screen. Pure.
  *
@@ -277,10 +277,13 @@ function pg_assistant_panel_place($asked)
 /**
  * The column's frame, printed by output_header() after the top bar: the
  * head (a back arrow on a phone, the title, "Watch my screen" pressed as
- * the session keeps it, "Open in Workspace", the place of "More", Close),
+ * the session keeps it, the place of "More", Close),
  * the Context row, the about line, the talk with its reading line until
  * assistant_talk_open answers, the place of a card that came from outside
  * the talk (ai_screen_outside.php), and the foot the writing box is drawn in.
+ * On the Workspace screen its lines carry the place "Workspace", which names
+ * no screen, and "Watch my screen" is left out: such a line is never sent
+ * with the screen's text (ws_talk_screen_view_of_request()).
  *
  * @param bool   $open   open for this session
  * @param string $screen pg_assistant_panel_screen()
@@ -290,18 +293,18 @@ function pg_assistant_panel_column($open, $screen)
 {
     $close = h(lang('Close'));
     $back = h(lang('Back'));
-    $workspace = h(lang('Open in Workspace'));
+    $place = ($screen === 'workspace.php') ? 'workspace' : '';
     $watch = h(lang('Watch my screen'));
     $watching = pg_assistant_panel_watching();
+    $watch_button = ($place !== '') ? '' : '
+                <button type="button" class="pg-icon-button pg-icon-button-sm pg-assistant-watch no-popover" data-pg-assistant-watch aria-pressed="' . ($watching ? 'true' : 'false') . '" aria-label="' . $watch . '" title="' . $watch . '"><i class="bi ' . ($watching ? 'bi-eye-fill' : 'bi-eye') . '" aria-hidden="true"></i></button>
+                ' . pg_assistant_panel_watch_menu();
 
     return '
-        <aside class="pg-assistant pg-print-none" id="assistant_panel" aria-labelledby="pg_assistant_title" data-pg-assistant-screen="' . h($screen) . '" data-pg-assistant-list-words="' . h(encode_json(array('sort' => lang('Sort'), 'rows' => lang('Rows shown')))) . '" data-pg-assistant-watch-words="' . h(encode_json(array('on' => lang('Watching this screen'), 'stop' => lang('Stop'), 'secret' => lang('This screen is marked secret: nothing on it is read.'), 'picture_on' => lang('As a picture'), 'picture_none' => lang('This browser cannot share the screen.'), 'picture_tab' => lang('Share this tab only: a window or the whole screen is not taken.')))) . '" data-pg-ref-words="' . h(encode_json(array('as_drop' => lang('Drop to talk about it')))) . '" data-pg-assistant-failed="' . h(lang('An error occurred.')) . '"' . ($open ? '' : ' hidden') . '>
+        <aside class="pg-assistant pg-print-none" id="assistant_panel" aria-labelledby="pg_assistant_title" data-pg-assistant-screen="' . h($screen) . '" data-pg-assistant-place="' . $place . '" data-pg-assistant-list-words="' . h(encode_json(array('sort' => lang('Sort'), 'rows' => lang('Rows shown')))) . '" data-pg-assistant-watch-words="' . h(encode_json(array('on' => lang('Watching this screen'), 'stop' => lang('Stop'), 'secret' => lang('This screen is marked secret: nothing on it is read.'), 'picture_on' => lang('As a picture'), 'picture_none' => lang('This browser cannot share the screen.'), 'picture_tab' => lang('Share this tab only: a window or the whole screen is not taken.')))) . '" data-pg-ref-words="' . h(encode_json(array('as_drop' => lang('Drop to talk about it')))) . '" data-pg-assistant-failed="' . h(lang('An error occurred.')) . '"' . ($open ? '' : ' hidden') . '>
             <div class="pg-assistant-head">
                 <button type="button" class="pg-icon-button pg-icon-button-sm pg-assistant-back no-popover" aria-label="' . $back . '" title="' . $back . '"><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
-                <h2 class="pg-title-status pg-assistant-title" id="pg_assistant_title">' . h(lang('Assistant')) . '</h2>
-                <button type="button" class="pg-icon-button pg-icon-button-sm pg-assistant-watch no-popover" data-pg-assistant-watch aria-pressed="' . ($watching ? 'true' : 'false') . '" aria-label="' . $watch . '" title="' . $watch . '"><i class="bi ' . ($watching ? 'bi-eye-fill' : 'bi-eye') . '" aria-hidden="true"></i></button>
-                ' . pg_assistant_panel_watch_menu() . '
-                <a class="pg-icon-button pg-icon-button-sm no-popover" href="workspace.php?assistant=" data-pg-assistant-workspace aria-label="' . $workspace . '" title="' . $workspace . '"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+                <h2 class="pg-title-status pg-assistant-title" id="pg_assistant_title">' . h(lang('Assistant')) . '</h2>' . $watch_button . '
                 <span class="pg-assistant-more"></span>
                 <button type="button" class="pg-icon-button pg-icon-button-sm pg-assistant-close no-popover" aria-label="' . $close . '" title="' . $close . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
             </div>
@@ -331,32 +334,9 @@ function pg_assistant_panel_watch_menu()
 }
 
 /**
- * The top bar's button on the Workspace screen, where no column is drawn:
- * it opens the person's talk with the first assistant as a conversation
- * there (workspace.php?assistant=, assistant_talk_side.php); the screen's
- * script answers its click in place.
- *
- * @return string HTML
- */
-function pg_assistant_panel_workspace_button()
-{
-    $label = h(lang('Ask the assistant'));
-
-    return '
-                <ul class="navbar-nav pg-assistant-nav">
-                    <li class="nav-item no-popover" title="' . $label . '">
-                        <a id="assistant_toggle" class="nav-link nav-link-sm no-popover" href="workspace.php?assistant=" data-pg-assistant-workspace>
-                            <span class="visually-hidden">' . $label . '</span>
-                            <span class="bi bi-stars" aria-hidden="true"></span>
-                        </a>
-                    </li>
-                </ul>';
-}
-
-/**
  * The assistants a person may talk with from the panel, in the order the
- * picker will offer them: Pinegrap AI, then Claude, each switched on with
- * its application. Pure.
+ * picker will offer them: those of ws_talk_assistants(), each switched on
+ * with its application.
  *
  * @param array $assistants ws_assistants()
  * @return array[] key, name, avatar
@@ -365,7 +345,7 @@ function pg_assistant_panel_assistants($assistants)
 {
     $out = array();
 
-    foreach (array('ai', 'claude') as $key) {
+    foreach (ws_talk_assistants() as $key) {
         if (isset($assistants[$key])) {
             $out[] = array(
                 'key'    => $key,
@@ -561,7 +541,10 @@ function pg_assistant_panel_about($user, $viewer, $kind, $id, $source)
 
 /**
  * The assistant a request names, or the first the person may talk with;
- * '' when there is none. Pure.
+ * '' when there is none. A model assistant that is not among them is given
+ * back as it was named, so nothing meant for it goes to another one: what
+ * asks it refuses (ws_talk_open()), what reads finds the person's old talk.
+ * Pure.
  *
  * @param array[] $assistants pg_assistant_panel_assistants()
  * @param mixed   $asked      the request's assistant
@@ -573,6 +556,10 @@ function pg_assistant_panel_pick($assistants, $asked)
         if ($assistant['key'] === $asked) {
             return $asked;
         }
+    }
+
+    if (is_string($asked) && (ws_talk_model_id($asked) > 0)) {
+        return $asked;
     }
 
     return (string) ($assistants[0]['key'] ?? '');
@@ -599,12 +586,20 @@ function pg_assistant_talk_open($user, $request)
     $assistants = pg_assistant_panel_assistants(ws_assistants());
     $data = array('words' => pg_assistant_panel_words() + pg_assistant_panel_context_words(), 'assistants' => $assistants);
     $key = pg_assistant_panel_pick($assistants, $request['assistant'] ?? pg_assistant_panel_chosen());
+    // A model assistant that can be asked no more: the person's old talk
+    // with it opens to read, and with none the first assistant does.
+    $closed = ws_talk_closed_reason($key);
+
+    if (($closed !== '') && !ws_talk_find($viewer, $key)) {
+        $key = pg_assistant_panel_pick($assistants, '');
+        $closed = '';
+    }
 
     if ($key === '') {
         return array('status' => 'success', 'data' => $data);
     }
 
-    $refused = ws_talk_open_refusal(ws_talk_ready(), $key, !empty($viewer['member']), ws_user_may_use_assistants((int) $viewer['id']), ws_talk_assistant_on($key));
+    $refused = ws_talk_open_refusal(ws_talk_ready(), $key, !empty($viewer['member']), ws_user_may_use_assistants((int) $viewer['id']), ($closed !== '') || ws_talk_assistant_on($key));
 
     if ($refused !== '') {
         return array('status' => 'error', 'message' => $refused);
@@ -618,27 +613,37 @@ function pg_assistant_talk_open($user, $request)
         return array('status' => 'success', 'data' => array('assistant' => $key, 'lines' => $past['lines'], 'earlier' => $past['earlier']));
     }
 
+    if ($closed !== '') {
+        // Drawn in the writing box's place.
+        $data['closed'] = $closed;
+        $assistants[] = array('key' => $key, 'name' => ws_talk_assistant_name($key), 'avatar' => ws_agent_avatar_url(array()), 'think' => false);
+    }
+
     $page = $talk ? ws_talk_page($viewer, $talk, max(0, (int) ($request['before_id'] ?? 0))) : array('lines' => array(), 'earlier' => false);
 
     $data['assistant'] = $key;
-    // The talk's row, 0 before its first line: the Workspace's head menu
-    // asks New conversation of it.
-    $data['channel_id'] = $talk ? (int) $talk['id'] : 0;
     $data['lines'] = $page['lines'];
     $data['earlier'] = $page['earlier'];
     $open = $talk ? ws_talk_open_requests($viewer, $talk) : array();
     // A piece waiting to be drawn keeps the talk read (assistant_talk_pieces.php).
     $pieces = $talk ? ws_talk_pieces_sync((int) $viewer['id'], (int) $talk['id'], null) : array('waiting' => false, 'rows' => array());
     $data['running'] = (count($open) > 0) || $pieces['waiting'];
+    $data['resting'] = (count($open) === 0) && $pieces['waiting'];
     $data['work'] = array_merge(ws_talk_work_running($open), $pieces['rows']);
     // The assistant waits while its person edits the line that asked it.
     $data['held'] = ws_talk_held_name($open);
     $data['assistants'] = pg_assistant_panel_lasts($viewer, $assistants);
 
+    if ($talk && ws_talk_questions_on()) {
+        $data['questions'] = pg_assistant_talk_questions($viewer, $talk);
+    }
+
     // Shown, the talk is read: the Workspace row's unread dot goes.
     if ($talk && ((int) ($request['before_id'] ?? 0) <= 0)) {
         ws_talk_side_read($viewer, $talk);
     }
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
+
     // The switch "Read my plans" of this talk (ai_own_plans.php).
     $data['plans'] = ws_ai_own_plans_view($key);
     $data['max'] = defined('WS_MESSAGE_MAX') ? WS_MESSAGE_MAX : 4000;
@@ -652,6 +657,8 @@ function pg_assistant_talk_open($user, $request)
 
     // The column is open: an answer now is read here, not rung in the bell.
     pg_assistant_panel_mark((int) $viewer['id'], true);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
+
     // So is "Watch my screen", for a look while a request runs (ai_screen.php).
     ws_ai_screen_keep((int) $viewer['id']);
 
@@ -712,6 +719,7 @@ function pg_assistant_talk_send($user, $request)
     // (assistant_panel_state) where the screen has one.
     if (pg_assistant_panel_place($request['place'] ?? '') === 'panel') {
         pg_assistant_panel_mark((int) $viewer['id'], true);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
         ws_ai_screen_keep((int) $viewer['id']);
     }
 
@@ -777,6 +785,8 @@ function pg_assistant_talk_send($user, $request)
     ws_talk_screen_picture_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], ws_talk_screen_picture_of_request($request, pg_assistant_panel_place($request['place'] ?? ''), $screen_text));
     // "Think deeply" was on, for an assistant that takes it.
     ws_talk_think_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], ws_talk_think_offered($key) && ws_talk_think_asked($request));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
+
     // "Read my plans" is on (ai_own_plans.php).
     ws_ai_own_plans_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id']);
 
@@ -884,6 +894,7 @@ function pg_assistant_talk_attach($user, $request)
 
     if ($place === 'panel') {
         pg_assistant_panel_mark((int) $viewer['id'], true);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
         ws_ai_screen_keep((int) $viewer['id']);
     }
 
@@ -919,6 +930,8 @@ function pg_assistant_talk_attach($user, $request)
     ws_talk_screen_view_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], $screen_text);
     ws_talk_screen_picture_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], ws_talk_screen_picture_of_request($request, $place, $screen_text));
     ws_talk_think_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], ws_talk_think_offered($key) && ws_talk_think_asked($request));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
+
     // "Read my plans" is on (ai_own_plans.php).
     ws_ai_own_plans_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id']);
 
@@ -990,10 +1003,17 @@ function pg_assistant_talk_sync($user, $request)
     $data = array(
         'lines'   => $lines,
         'running' => (count($open) > 0) || $pieces['waiting'] || (count($lines) < count($read)),
+        // Nothing but its pieces keeps the talk read: a new line may be asked.
+        'resting' => (count($open) === 0) && $pieces['waiting'] && (count($lines) >= count($read)),
         'work'    => array_merge(ws_talk_work_running($open), $pieces['rows']),
         'held'    => ws_talk_held_name($open),
         'pieces'  => $pieces['offered'],
     );
+
+    // The questions that wait, null while they are those the screen holds.
+    if (ws_talk_questions_on()) {
+        $data['questions'] = pg_assistant_talk_questions($viewer, $talk, is_string($request['questions'] ?? null) ? $request['questions'] : null);
+    }
 
     // A tab entered again: its answers with something left to decide, as
     // they stand now (another tab may have decided them).
@@ -1003,6 +1023,8 @@ function pg_assistant_talk_sync($user, $request)
         $data['again'] = ws_talk_view_lines($viewer, (array) db_items("SELECT * FROM ws_messages
             WHERE channel_id = '" . (int) $talk['id'] . "' AND id IN (" . implode(',', $again) . ") ORDER BY id"));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
 
     // An assistant's look at the screen waits for its text: the column
     // sends it with its next sync, which answers the look (ai_screen.php).
@@ -1076,26 +1098,26 @@ function pg_assistant_panel_chosen()
 {
     $key = (string) ($_SESSION['pg_assistant_panel_assistant'] ?? '');
 
-    return in_array($key, array('ai', 'claude'), true) ? $key : '';
+    return ws_talk_assistant_known($key) ? $key : '';
 }
 
 /**
  * Keeps the assistant chosen in the picker for the session.
  *
- * @param mixed $key ai | claude; anything else is not kept
+ * @param mixed $key ai | claude | model:<id>; anything else is not kept
  * @return void
  */
 function pg_assistant_panel_choose($key)
 {
-    if (in_array($key, array('ai', 'claude'), true)) {
+    if (is_string($key) && ws_talk_assistant_known($key)) {
         $_SESSION['pg_assistant_panel_assistant'] = $key;
     }
 }
 
 /**
  * The picker's rows: each assistant with the time of its talk's newest
- * line ("15:06", "Yesterday 09:12"), '' for a talk not begun. One query
- * for both talks, asked only when the column opens.
+ * line ("15:06", "Yesterday 09:12"), '' for a talk not begun. Two queries
+ * however many assistants there are, asked only when the column opens.
  *
  * @param array   $viewer     ws_viewer()
  * @param array[] $assistants pg_assistant_panel_assistants()
@@ -1105,17 +1127,19 @@ function pg_assistant_panel_lasts($viewer, $assistants)
 {
     $talks = array();
 
-    foreach ((array) $assistants as $assistant) {
-        $id = ws_talk_ids((int) $viewer['id'], $assistant['key'])[0] ?? 0;
-
-        if ($id > 0) {
-            $talks[$assistant['key']] = (int) $id;
+    if ((count($assistants) > 1) && ws_talk_ready()) {
+        // The oldest row of an assistant, as ws_talk_ids() gives it first.
+        foreach ((array) db_items("SELECT c.assistant, MIN(c.id) AS id FROM ws_channels c
+            INNER JOIN ws_channel_members m ON m.channel_id = c.id AND m.user_id = '" . (int) $viewer['id'] . "'
+            WHERE c.kind = 'assistant' AND c.created_by = '" . (int) $viewer['id'] . "'
+            GROUP BY c.assistant") as $row) {
+            $talks[(string) $row['assistant']] = (int) $row['id'];
         }
     }
 
     $times = array();
 
-    if (count($assistants) > 1 && $talks) {
+    if ($talks) {
         foreach ((array) db_items("SELECT channel_id, MAX(created_at) AS at FROM ws_messages
             WHERE channel_id IN (" . implode(',', array_values($talks)) . ") AND deleted_at = 0
             GROUP BY channel_id") as $row) {
@@ -1183,6 +1207,8 @@ function pg_assistant_talk_decide($user, $request)
             : array('status' => 'error', 'message' => $done['error']);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_feedback.php');
+
     // A message to Kodpen drafted in the talk (ai_feedback.php): sent by the
     // card itself before, or dismissed.
     $feedback = ws_ai_feedback_of($request['change_id'] ?? '');
@@ -1239,6 +1265,59 @@ function pg_assistant_talk_leave($user, $request)
         : array();
 
     return array('status' => 'success', 'data' => array('applied' => (int) $done['applied'], 'lines' => ws_talk_view_lines($viewer, $rows)));
+}
+
+/**
+ * The questions that wait in a talk (ws_talk_questions_view()).
+ *
+ * @param array       $viewer
+ * @param array       $talk
+ * @param string|null $known the stamp the screen holds
+ * @return array|null
+ */
+function pg_assistant_talk_questions($viewer, $talk, $known = null)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_questions.php');
+
+    return ws_talk_questions_view($viewer, $talk, $known);
+}
+
+/**
+ * assistant_talk_answers: the answers to the questions an assistant asked
+ * before a job, all in one call (ws_talk_questions_send()).
+ *
+ * @param array $user    from validate_user()
+ * @param array $request assistant, request_id, answers (list of poll_id, option_ids, other_text), skip ("Go on without answering")
+ * @return array status, message, data (lines, questions, running; a refusal: poll_id, questions)
+ */
+function pg_assistant_talk_answers($user, $request)
+{
+    $viewer = ws_viewer($user);
+    $key = pg_assistant_panel_pick(pg_assistant_panel_assistants(ws_assistants()), $request['assistant'] ?? '');
+    $talk = (($key !== '') && ws_talk_questions_on()) ? ws_talk_find($viewer, $key) : null;
+
+    if (!$talk) {
+        return array('status' => 'error', 'message' => lang('This assistant is not available.'));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_questions.php');
+
+    $done = ws_talk_questions_send($viewer, $talk, (int) ($request['request_id'] ?? 0), $request['answers'] ?? null, !empty($request['skip']));
+
+    // A refusal brings the questions as they stand, for the screen to draw.
+    if (!$done['ok']) {
+        return array('status' => 'error', 'message' => $done['error'], 'data' => array('poll_id' => $done['poll_id'], 'questions' => ws_talk_questions_view($viewer, $talk)));
+    }
+
+    $rows = $done['messages']
+        ? (array) db_items("SELECT * FROM ws_messages WHERE channel_id = '" . (int) $talk['id'] . "' AND id IN (" . implode(',', array_map('intval', $done['messages'])) . ") ORDER BY id")
+        : array();
+
+    return array('status' => 'success', 'data' => array(
+        'lines'     => ws_talk_view_lines($viewer, $rows),
+        'questions' => ws_talk_questions_view($viewer, $talk),
+        'running'   => $done['request_id'] > 0,
+    ));
 }
 
 /**
@@ -1719,9 +1798,7 @@ function pg_assistant_panel_view_about($source, $types, $scopes, $erp)
         return array('icon' => 'bi-list-ul');
     }
 
-    if (!function_exists('ws_report_ai_catalogue')) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
 
     $report = ws_report_ai_catalogue()[substr($source, 7)] ?? null;
 
