@@ -435,6 +435,9 @@ function test_privacy_erase_tables_are_consistent()
 function test_privacy_erase_continues_from_what_is_kept()
 {
 	$scope = privacy_erase_test_scope();
+	$scope += array_fill_keys(array_map(function ($entry) {
+		return 'number_' . $entry . '_ids';
+	}, array_keys(pg_privacy_erase_number_finds(pg_privacy_erase_tables()))), array(14));
 	$kept = array_merge(array('tokens'), array_keys(pg_privacy_erase_scope_ids($scope)));
 	$again = array('emails', 'plain_emails', 'phones', 'customer_keys', 'feedback_hashes', 'bounce_keys', 'public_addresses');
 	$anew = array();

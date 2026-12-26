@@ -12,7 +12,7 @@ module: privacy, privacy_erase_state, comment_delete, activitypub_moderation
 
 ## Which lists does nothing else find again?
 - `pg_privacy_erase_lone_ids()`: `remote_comment_ids`, `ap_follower_ids`, `ap_reaction_ids` (`pg_privacy_fediverse_ids()`: the account's address is not kept) and `request_ids` (`pg_privacy_erase_request_ids()`: the requests' section runs after the contact, the account and the address have gone).
-- A state over 60,000 bytes leaves the other lists out first.
+- So are the `number_*_ids`. A state over 60,000 bytes leaves the other lists out one by one until it fits, the longest first (`pg_privacy_erase_ids_to_drop()`); those are read again by the contact, the account or the address.
 
 ## What does the screen say of a Fediverse account?
 - `fediverse` in the state, `pg_privacy_erase_fediverse_text()`: `listed` says that what the account sent after the erasure began is not in it; `none` says nothing; `''` (no list is known) says the account, if one was given, has to be erased by its own address.

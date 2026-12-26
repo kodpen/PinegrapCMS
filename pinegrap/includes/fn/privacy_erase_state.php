@@ -452,7 +452,29 @@ function pg_privacy_erase_scope_ids(array $scope)
  */
 function pg_privacy_erase_lone_ids()
 {
-    return array('remote_comment_ids', 'ap_follower_ids', 'ap_reaction_ids', 'request_ids');
+    $by_number = array_map(function ($entry) {
+        return 'number_' . $entry . '_ids';
+    }, array_keys(pg_privacy_erase_number_finds(pg_privacy_erase_tables())));
+
+    return array_merge(array('remote_comment_ids', 'ap_follower_ids', 'ap_reaction_ids', 'request_ids'), $by_number);
+}
+
+/**
+ * The lists a state that is too large leaves out, in this order: the longest
+ * first, the contacts and accounts the others are read again by last. Pure.
+ *
+ * @param  array $ids  scope key => ids
+ * @return string[]
+ */
+function pg_privacy_erase_ids_to_drop(array $ids)
+{
+    $sizes = array_map(function ($list) {
+        return strlen((string) json_encode($list));
+    }, array_diff_key($ids, array_flip(pg_privacy_erase_lone_ids())));
+    arsort($sizes);
+    $roots = array_intersect_key($sizes, array('contact_ids' => 0, 'user_ids' => 0));
+
+    return array_keys(array_diff_key($sizes, $roots) + $roots);
 }
 
 /**
@@ -559,7 +581,7 @@ function pg_privacy_erase_keep($work)
 /**
  * What an erasure keeps, as text of at most 60,000 bytes. What is too large
  * goes in this order: the names left and the gifts, the lists of ids another
- * reading finds again, every list; a Fediverse account whose list went counts
+ * reading finds again one by one until it fits, every list; a Fediverse account whose list went counts
  * as not known.
  *
  * @param  array $kept
@@ -581,8 +603,12 @@ function pg_privacy_erase_kept_json(array $kept)
         }
     }
 
-    if (strlen($json) > 60000) {
-        $kept['ids'] = array_intersect_key($kept['ids'], array_flip(pg_privacy_erase_lone_ids()));
+    foreach (pg_privacy_erase_ids_to_drop($kept['ids']) as $list) {
+        if (strlen($json) <= 60000) {
+            break;
+        }
+
+        unset($kept['ids'][$list]);
         $json = (string) json_encode($kept);
     }
 

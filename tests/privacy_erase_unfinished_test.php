@@ -489,6 +489,17 @@ function test_privacy_erase_kept_text_drops_the_lone_lists_last()
 	pg_assert_same(array('remote_comment_ids' => array(7), 'request_ids' => array(9)), $got['ids'], 'the orders are read again, these are not');
 	pg_assert_same('listed', $got['fediverse']);
 
+	$some = $kept;
+	$some['ids'] += array('contact_ids' => range(1, 900), 'form_ids' => range(1, 500), 'number_sms_outbox_ids' => range(200000, 203000));
+	$some['ids']['order_ids'] = range(1000000, 1008000);
+	$got = $read($some);
+	pg_assert_same(array_diff_key($some['ids'], array('order_ids' => 0)), $got['ids'], 'only the longest list goes');
+
+	$some['ids']['form_ids'] = range(1000000, 1006000);
+	$some['ids']['contact_ids'] = range(100000, 104000);
+	$got = $read($some);
+	pg_assert_same(array(array('remote_comment_ids', 'request_ids', 'contact_ids', 'number_sms_outbox_ids'), 'listed'), array(array_keys($got['ids']), $got['fediverse']), 'one after another until it fits, the contacts last');
+
 	$many['ids']['remote_comment_ids'] = range(100000, 110000);
 	$got = $read($many);
 	pg_assert_same(array(array(), ''), array($got['ids'], $got['fediverse']), 'without its list the account is not known');
