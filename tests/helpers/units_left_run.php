@@ -82,28 +82,6 @@ function move() { S::$pdo->exec("UPDATE shipping_tracking_numbers SET status = '
 
 $out = array();
 
-fresh();
-$out['label'] = pg_units_parcel_short(2);
-$out['not left'] = pg_units_address_left(2);
-$out['arrival of a label'] = pg_units_address_left(2, true);
-move();
-$out['left'] = pg_units_address_left(2);
-$out['before the record'] = units();
-$out['written'] = pg_units_left_record(1, 2);
-$out['lines'] = lines();
-$out['after the record'] = units();
-$out['audit'] = S::$audit;
-// The rest came in: the next label holds it, the record does not move.
-S::$pdo->exec('UPDATE order_items SET stock_taken = 60 WHERE id = 7');
-$out['next label'] = pg_units_parcel_short(2);
-$out['again'] = array(pg_units_left_record(1, 2), lines()[7], count(S::$audit));
-
-fresh();
-S::$pdo->exec('UPDATE order_items SET shipped_quantity = 60, show_shipped_quantity = 1 WHERE id = 7');
-move();
-pg_units_left_record(1, 2);
-$out['typed'] = lines()[7];
-
 // What the doors that call an order shipped count of the same lines, and what
 // the next of them sends once the rest came in.
 require_once PG_FUNCTIONS_DIR . '/includes/fn/shipping_import.php';
@@ -127,6 +105,28 @@ $out['doors raised'] = array($write($out['doors'][2]), S::$audit[1][0]['shipped_
 S::$pdo->exec('UPDATE order_items SET stock_taken = 60 WHERE id = 7');
 S::$pdo->exec('UPDATE order_item_components SET stock_taken = 10');
 $out['doors'][] = marked();
+
+fresh();
+$out['label'] = pg_units_parcel_short(2);
+$out['not left'] = pg_units_address_left(2);
+$out['arrival of a label'] = pg_units_address_left(2, true);
+move();
+$out['left'] = pg_units_address_left(2);
+$out['before the record'] = units();
+$out['written'] = pg_units_left_record(1, 2);
+$out['lines'] = lines();
+$out['after the record'] = units();
+$out['audit'] = S::$audit;
+// The rest came in: the next label holds it, the record does not move.
+S::$pdo->exec('UPDATE order_items SET stock_taken = 60 WHERE id = 7');
+$out['next label'] = pg_units_parcel_short(2);
+$out['again'] = array(pg_units_left_record(1, 2), lines()[7], count(S::$audit));
+
+fresh();
+S::$pdo->exec('UPDATE order_items SET shipped_quantity = 60, show_shipped_quantity = 1 WHERE id = 7');
+move();
+pg_units_left_record(1, 2);
+$out['typed'] = lines()[7];
 
 foreach (array(
 	'marketplace' => array(36, array('type' => 'marketplace')),

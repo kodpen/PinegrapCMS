@@ -1762,6 +1762,8 @@ function api_orders_ship($params) {
 		pg_order_ship_mail_address($order),
 		$plan['new']);
 
+	$notice['waiting_lines'] = $plan['waiting_lines'];
+
 	// The carrier is written only into an empty slot. The code beside it is the
 	// shipping method the customer chose and paid for; a fulfilment system
 	// naming the carrier it happened to use must not overwrite that. A carrier
@@ -1834,8 +1836,7 @@ function api_orders_ship($params) {
 
 	$row = api_row(api_order_select() . " WHERE orders.id = '" . $id . "' LIMIT 1");
 
-	api_ok(api_order_present($row, null, api_order_shipments($id)) + $carrier_answer + $notice
-		+ array('waiting_lines' => $plan['waiting_lines']));
+	api_ok(api_order_present($row, null, api_order_shipments($id)) + $carrier_answer + $notice);
 
 }
 

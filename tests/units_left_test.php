@@ -63,18 +63,6 @@ function test_units_left_recorded_when_the_parcel_leaves()
 	$out = json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/units_left_run.php')), true);
 	pg_assert_true(is_array($out), 'the run answers');
 
-	pg_assert_same(array(7 => 36, 9 => 3), $out['label'], 'the label declares what is here');
-	pg_assert_same(array(false, true, true), array($out['not left'], $out['arrival of a label'], $out['left']), 'a bought label leaves once it moves or arrives');
-	pg_assert_same(array(7 => array(60, 0), 8 => array(3, 0), 9 => array(5, 0)), $out['before the record'], 'a number alone speaks for the whole line');
-	pg_assert_same(array(7 => 36, 9 => 3), $out['written'], 'the short lines are written');
-	pg_assert_same(array(7 => '1/36', 8 => '0/0', 9 => '1/3'), $out['lines'], 'the line that is all here is not');
-	pg_assert_same(array(7 => array(36, 24), 8 => array(3, 0), 9 => array(3, 2)), $out['after the record'], 'the rest is still to send');
-	pg_assert_same(array('shipped_quantity.7 Jar', 'shipped_quantity.9 Set', 'note'), array_keys($out['audit'][0][1]), 'one audit line names the lines and why');
-	pg_assert_true(strpos($out['audit'][0][1]['note'], 'the software recorded') !== false, 'and who wrote it');
-	pg_assert_same(array(9 => 0), $out['next label'], 'what came in goes with the next label');
-	pg_assert_same(array(array(), '1/36', 1), $out['again'], 'it is written once');
-	pg_assert_same('1/60', $out['typed'], 'a typed quantity stands');
-
 	$line = function ($id, $units, $waits = 0) {
 		return array('id' => $id, 'shipped_quantity' => $units) + ($waits ? array('waits' => $waits) : array());
 	};
@@ -86,6 +74,18 @@ function test_units_left_recorded_when_the_parcel_leaves()
 	), $out['doors'], 'a door counts what is here, nothing twice, and what came in since');
 	pg_assert_same(array(array(7 => 36, 9 => 3), array(), 1), $out['doors written'], 'written once');
 	pg_assert_same(array(array(7 => 46), '36', '46'), $out['doors raised'], 'the next door raises it');
+
+	pg_assert_same(array(7 => 36, 9 => 3), $out['label'], 'the label declares what is here');
+	pg_assert_same(array(false, true, true), array($out['not left'], $out['arrival of a label'], $out['left']), 'a bought label leaves once it moves or arrives');
+	pg_assert_same(array(7 => array(60, 0), 8 => array(3, 0), 9 => array(5, 0)), $out['before the record'], 'a number alone speaks for the whole line');
+	pg_assert_same(array(7 => 36, 9 => 3), $out['written'], 'the short lines are written');
+	pg_assert_same(array(7 => '1/36', 8 => '0/0', 9 => '1/3'), $out['lines'], 'the line that is all here is not');
+	pg_assert_same(array(7 => array(36, 24), 8 => array(3, 0), 9 => array(3, 2)), $out['after the record'], 'the rest is still to send');
+	pg_assert_same(array('shipped_quantity.7 Jar', 'shipped_quantity.9 Set', 'note'), array_keys($out['audit'][0][1]), 'one audit line names the lines and why');
+	pg_assert_true(strpos($out['audit'][0][1]['note'], 'the software recorded') !== false, 'and who wrote it');
+	pg_assert_same(array(9 => 0), $out['next label'], 'what came in goes with the next label');
+	pg_assert_same(array(array(), '1/36', 1), $out['again'], 'it is written once');
+	pg_assert_same('1/60', $out['typed'], 'a typed quantity stands');
 
 	foreach ($out['none'] as $name => $answers) {
 		pg_assert_same(array(array(), array()), $answers, $name . ': as the order says');
