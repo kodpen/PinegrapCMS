@@ -366,7 +366,7 @@ function test_workspace_change_names_decision_names_no_address()
 	);
 	$record = array('id' => 9, 'user_username' => 'ayse', 'user_email' => 'ayse.old@example.com', 'user_role' => 3);
 	$values = array_column($fields, 'to', 'name');
-	$changed = lang(array('string' => '{var:1}: changed', 'vars' => lang('E-mail')));
+	$changed = lang(array('string' => '{var:1}: changed', 'vars' => lang('User Email')));
 	$said = array(
 		'a proposal'                     => ws_change_decision_text($types, 'user', 'update', $fields, $values, $record, 9, array('ok' => true))['body'],
 		'a scheduled action\'s decision' => ws_scheduled_change_said($types, 'user', 'update', $fields, $values, $record, 9, array('ok' => true), 'Nightly', '', true)['body'],

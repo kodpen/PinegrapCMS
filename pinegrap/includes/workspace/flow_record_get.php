@@ -76,7 +76,7 @@ function ws_flow_record_get_fields()
             'short_description' => array('text', 'short_description', lang('Short description')),
             'price'             => array('money', 'price', lang('Price')),
             'enabled'           => array('bool', 'enabled', lang('On sale')),
-            'track_stock'       => array('bool', 'inventory', lang('Track Inventory')),
+            'track_stock'       => array('bool', 'inventory', lang('Inventory Tracking')),
             'quantity'          => array('number', 'inventory_quantity', lang('Quantity in stock')),
             'brand'             => array('text', 'brand', lang('Brand')),
             'gtin'              => array('text', 'gtin', lang('GTIN')),

@@ -2271,8 +2271,12 @@ Work through the queue:
       "id": ID, "fields": {"field": "new value"}, "product_ids": [ids],
       "reason": "..."}], at most 10, with every field the request asks for.
       action is update when left out; create takes no id, delete and invoice no
-      fields, add and remove product_ids instead of fields. The kinds, their actions and fields:
-        product (update, create, delete): name, title, short_description,
+      fields, add and remove product_ids instead of fields. In your text name a
+      field by its label, as change-types gives it and the card shows it, never
+      by its key, and give the value the card will write. A field the record does
+      not have: ask the person which one they mean and propose nothing for it.
+      The kinds, their actions and fields:
+        product (update, create, delete): name, title, product_name,
           full_description, details, meta_description, meta_keywords, keywords,
           brand, gtin, mpn, google_product_category, price (minor units, as
           GET /products gives it), enabled, taxable, tax_rate (a number such as 20,
@@ -2329,9 +2333,11 @@ Work through the queue:
           add_comment_only_for_submit_form_update, product_form, form_name,
           form_label_column_width and form_quantity_type.
           name is the Product ID / SKU, the shop's own short code, which no two
-          products share; short_description is the Product Name, which customers
-          see: a name, never a sentence (that goes into full_description). Asked
-          to rename a product, change name and short_description both where both
+          products share; product_name is the Product Name, which customers
+          see: a name, never a sentence (that goes into full_description). A
+          product has no short description: asked for one, ask whether the
+          Product Name, the Full Description or the Details is meant. Asked to
+          rename a product, change name and product_name both where both
           hold the old name. images are files already on the site, a picture
           drawn in the person's talk by the name it was given, or a canvas once
           it is saved into Files; nothing is fetched from another site. Asked

@@ -808,6 +808,13 @@ function ws_assist_api_changes_propose($params)
 
     ws_api_proposal_scopes($params['changes'] ?? array());
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    $misread = ws_change_fields_misread($params['changes'] ?? array());
+
+    if ($misread !== '') {
+        api_fail_validation($misread, 'changes');
+    }
+
     $checked = ws_changes_input($params['changes'] ?? array(), (int) $actor['id'], (int) $job['channel_id'], 0, true);
 
     if (!$checked['ok']) {

@@ -3847,6 +3847,17 @@ function ws_ai_propose_change($row, &$state, $args)
         return array('error' => 'A ' . $type . ' takes these actions: ' . implode(', ', $types[$type]['actions']) . '.');
     }
 
+    // A field by the name it was told by (change_fields.php): one the record
+    // does not have is refused with the nearest, never read as another.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    $misread = ws_change_fields_misread(array(array('type' => $type, 'action' => $action, 'fields' => array($field => ''))));
+
+    if ($misread !== '') {
+        return array('error' => preg_replace('/^changes\[0\]: /', '', $misread));
+    }
+
+    $field = ws_change_field_key($type, $field);
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
     // A store kind its application lacks the permission for (ai_store_kinds.php).
@@ -3968,7 +3979,11 @@ function ws_ai_propose_change($row, &$state, $args)
         }
     } elseif (($action !== 'delete') && ($action !== 'invoice') && !(($action === 'ship') && ($field === ''))) {
         if (($field === '') || !ws_change_field($types[$type], $field)) {
-            return array('error' => 'Name the field to set. A ' . $type . ' has these fields: ' . implode(', ', array_keys(ws_change_fields_for($types[$type], $action))) . '.');
+            $all = 'A ' . $type . ' has these fields: ' . implode(', ', array_map(function ($key) use ($type) {
+                return ws_change_field_called($type, $key);
+            }, array_keys(ws_change_fields_for($types[$type], $action)))) . '.';
+
+            return array('error' => (($field === '') ? 'Name the field to set.' : ws_change_field_unknown($type, $action, $field)) . ' ' . $all);
         }
 
         // "quantity = 50" for a count: the number in it.
@@ -4044,8 +4059,15 @@ function ws_ai_propose_change($row, &$state, $args)
         $state['new_last'][$type] = $new;
     }
 
+    // What the card writes, for the words of the answer. A new record that
+    // still misses a field is told by what it was given.
+    $card = $checked['ok']
+        ? ws_change_card_told($type, $action, $checked['rows'][0]['fields'] ?? array(), ($action === 'create') ? 0 : $id)
+        : ws_change_card_told($type, $action, ws_change_fields_typed($type, $change['fields']));
+
     return array(
         'ok'   => true,
+    ) + (empty($card) ? array() : array('card' => $card, 'words' => ws_change_card_told_note())) + array(
         'note' => 'Proposed, not done: it is shown under your answer and the person who asked applies it. '
             . ((((int) ($row['task_id'] ?? 0) > 0) || ((int) ($row['assist_job_id'] ?? 0) > 0) || in_array('task', ws_ai_new_names($state['proposals']), true)) ? '' : 'Before you answer: if the request also asks for a task, call propose_task for it now - a task only written in the answer cannot be opened. ')
             . 'Then call answer, saying that you propose it.'
@@ -4088,6 +4110,12 @@ function ws_ai_propose_bulk($row, &$state, $args)
     }
 
     $bulk['type'] = strtolower(trim((string) ($bulk['type'] ?? '')));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    $misread = ws_change_fields_misread(array(array('type' => $bulk['type'], 'action' => $bulk['action'] ?? '', 'bulk' => $bulk)));
+
+    if ($misread !== '') {
+        return array('error' => preg_replace('/^changes\[0\]: /', '', $misread));
+    }
 
     // Tasks and plan items: the permissions, and ids that were read
     // (bulk_work.php).
@@ -4137,6 +4165,7 @@ function ws_ai_propose_bulk($row, &$state, $args)
     return array(
         'ok'      => true,
         'matched' => $checked['matched'],
+    ) + ws_change_bulk_told($bulk, $checked['spec'], $checked['sample']) + array(
         'note'    => ((($bulk['action'] ?? '') === 'create')
             ? 'Proposed, not done: it makes ' . $checked['matched'] . ' new ' . (($bulk['type'] === 'variant_set') ? 'variant products' : 'products') . ', off sale unless a row sets enabled, when the person who asked applies it. Then call answer, saying what you propose and how many products it makes.'
             : 'Proposed, not done: it reaches ' . $checked['matched'] . ' records and the person who asked applies it. Then call answer, saying what you propose and how many records it reaches.'),
@@ -4756,6 +4785,7 @@ function ws_ai_changes_guide($asker, $channel_id)
     };
 
     $lines = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
 
     foreach (ws_change_types() as $key => $type) {
         if (!ws_change_allowed($asker, $key, ($key === 'channel') ? $channel_id : 0)) {
@@ -4770,7 +4800,7 @@ function ws_ai_changes_guide($asker, $channel_id)
         $fields = array();
 
         foreach ($type['fields'] as $name => $field) {
-            $fields[] = $name . $kind($field);
+            $fields[] = ws_change_field_told($key, $name, $field, $kind($field));
         }
 
         $line = '- ' . $key . ' (' . implode(', ', $type['actions']) . '): ' . implode(', ', $fields);
@@ -4779,7 +4809,7 @@ function ws_ai_changes_guide($asker, $channel_id)
             $extra = array();
 
             foreach ($type['create'] as $name => $field) {
-                $extra[] = $name . $kind($field);
+                $extra[] = ws_change_field_told($key, $name, $field, $kind($field));
             }
 
             $line .= '. A new one also takes ' . implode(', ', $extra);
@@ -4836,7 +4866,8 @@ function ws_ai_changes_guide($asker, $channel_id)
         return 'The person who asked may not change any record, so propose no changes.';
     }
 
-    return "Records whose changes you may propose (type (actions): fields):\n" . implode("\n", $lines) . "\n"
+    return "Records whose changes you may propose (type (actions): fields, each = its label on the edit screen):\n" . implode("\n", $lines) . "\n"
+        . 'To the person name a field by its label, never by its key. Asked for a field the record does not have, ask which one they mean: never write the value into another field. '
         . 'action is update when left out; create takes id 0, delete and invoice no field. The stock of a product is changed with type stock, field quantity and the product\'s id. A channel change takes the id of this channel and the whole summary as it should read. '
         . 'A deleted product, product group, page or file goes to the Recycle Bin; a deleted contact, offer or calendar event is gone for good.';
 }
@@ -6071,7 +6102,7 @@ function ws_ai_tools($row)
             $tools[] = $tool('propose_bulk_change', 'Propose one change for many records at once (every product, the products of a group, the pages whose meta description is empty, the tasks of a person...), or many new products, variant products, tasks or plan items at once (action create with rows): a week\'s plan or a team\'s work is one call of this, never one a task. The person who asked sees how many records it reaches and applies it.', array(
                 'type'        => array('type' => 'string', 'enum' => array_values(array_unique(array_merge(ws_bulk_types(), ws_bulk_create_types())))),
                 'action'      => array('type' => 'string', 'enum' => array('update', 'delete', 'create')),
-                'rows'        => array('type' => 'string', 'description' => 'create of tasks or plan items: a JSON list of objects of the fields a new one takes. create of products: a JSON list of objects, one per new product, of the fields a new product takes (name: the Product ID / SKU, short_description: the Product Name, price in minor units, images...), or placeholder: true in place of images; at most ' . WS_BULK_CREATE_MAX . '. create of variant_set: a JSON list of objects of the fields a new variant_set takes, one per variant product; at most ' . WS_BULK_SETS_MAX . '. pictures (type product, action update): a JSON list of {"id", "images"}, one per product; at most ' . WS_BULK_PICTURES_MAX . '.'),
+                'rows'        => array('type' => 'string', 'description' => 'create of tasks or plan items: a JSON list of objects of the fields a new one takes. create of products: a JSON list of objects, one per new product, of the fields a new product takes (name: the Product ID / SKU, product_name: the Product Name, price in minor units, images...), or placeholder: true in place of images; at most ' . WS_BULK_CREATE_MAX . '. create of variant_set: a JSON list of objects of the fields a new variant_set takes, one per variant product; at most ' . WS_BULK_SETS_MAX . '. pictures (type product, action update): a JSON list of {"id", "images"}, one per product; at most ' . WS_BULK_PICTURES_MAX . '.'),
                 'filter'      => array('type' => 'string', 'description' => 'type task: which tasks, a JSON object of person, channel_id, department_id, status, from, to, label, column, priority, search.'),
                 'fields'      => array('type' => 'string', 'description' => 'type task or plan_item, operation set: a JSON object of field => value, in place of field and value.'),
                 'from'        => array('type' => 'integer', 'description' => 'hand_over: the user id of who has the tasks.'),
@@ -6880,7 +6911,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
                 if (!empty($present['fields'])) {
                     $details = array();
 
-                    foreach ($present['fields'] as $field => $value) {
+                    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+
+                    foreach (ws_change_fields_named($tag[1], $present['fields']) as $field => $value) {
                         // Long words, and a document's lines (a list of
                         // objects), are read with read_record.
                         if ((is_string($value) && (mb_strlen($value) > 160)) || (is_array($value) && is_array(reset($value)))) {
@@ -6912,6 +6945,11 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
             if (empty($present['error'])) {
                 ws_ai_seen_add($state, '<#' . $type . ':' . (int) ($args['id'] ?? 0) . '>');
+            }
+
+            if (isset($present['fields'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+                $present['fields'] = ws_change_fields_named($type, $present['fields']);
             }
 
             return $present;

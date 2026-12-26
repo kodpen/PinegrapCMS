@@ -995,8 +995,10 @@ function ws_api_claude_task_schema()
     );
 }
 
-function ws_api_claude_change_fields_present($list)
+function ws_api_claude_change_fields_present($type, $list)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    $meant = ws_change_fields_meant($type);
     $out = array();
 
     foreach ((array) $list as $name => $field) {
@@ -1034,9 +1036,10 @@ function ws_api_claude_change_fields_present($list)
         }
 
         $out[] = array(
-            'name'   => (string) $name,
+            'name'   => ws_change_field_called($type, $name),
             'kind'   => (string) $field[0],
             'label'  => (string) $field[2],
+            'about'  => (string) ($meant[$name] ?? ''),
             'limit'  => $limit,
             'values' => $values,
         );
@@ -1058,17 +1061,17 @@ function ws_api_claude_change_type_present($key, $type)
         'type'          => (string) $key,
         'label'         => (string) $type['label'],
         'actions'       => array_values((array) $type['actions']),
-        'fields'        => ws_api_claude_change_fields_present($type['fields']),
-        'create_fields' => ws_api_claude_change_fields_present($type['create'] ?? array()),
-        'update_fields' => ws_api_claude_change_fields_present($type['update'] ?? array()),
-        'member_fields' => ws_api_claude_change_fields_present($type['members'] ?? array()),
+        'fields'        => ws_api_claude_change_fields_present($key, $type['fields']),
+        'create_fields' => ws_api_claude_change_fields_present($key, $type['create'] ?? array()),
+        'update_fields' => ws_api_claude_change_fields_present($key, $type['update'] ?? array()),
+        'member_fields' => ws_api_claude_change_fields_present($key, $type['members'] ?? array()),
         'required'      => array_values((array) ($type['required'] ?? array())),
     );
 }
 
 function ws_api_claude_change_type_schema()
 {
-    $field = array(array('name' => 'string', 'kind' => 'string', 'label' => 'string', 'limit' => 'object?', 'values' => 'string[]'));
+    $field = array(array('name' => 'string', 'kind' => 'string', 'label' => 'string', 'about' => 'string', 'limit' => 'object?', 'values' => 'string[]'));
 
     return array(
         'type'          => 'string',
@@ -1188,6 +1191,11 @@ function ws_api_claude_record($params)
 
     if (isset($read['error'])) {
         api_fail_not_found(lang('Record'));
+    }
+
+    if (isset($read['fields'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+        $read['fields'] = ws_change_fields_named($type, $read['fields']);
     }
 
     api_ok(ws_api_claude_record_present($read));
@@ -2481,6 +2489,22 @@ function ws_api_claude_talk_canvas_stop($channel_id)
 }
 
 /**
+ * Refuses an answer that names a field by a key which reads as a field the
+ * record does not have (ws_change_fields_misread()).
+ *
+ * @param mixed $changes as sent
+ */
+function ws_api_claude_fields_named($changes)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    $misread = ws_change_fields_misread($changes);
+
+    if ($misread !== '') {
+        api_fail_validation($misread, 'changes');
+    }
+}
+
+/**
  * Tells the assistant where the products its changes switch off go on being
  * sold, in warnings of the answer and of its rehearsal: the rehearsal comes
  * before the words are written, so they can say it.
@@ -2564,7 +2588,7 @@ function ws_api_claude_answer($params)
     if ($origin === 'editor') {
         $changes = ws_api_claude_place_changes($row, $params, 0);
 
-        api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'editor', 'changes' => count($changes['rows'])));
+        api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'editor', 'changes' => count($changes['rows']), 'cards' => ws_change_cards_fields_told($changes['rows'])));
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
         $text = ws_talk_screen_links_keep((int) $row['requested_by'], ws_answer_tags_said(ws_tokens_normalise(trim((string) $params['text'])), (int) $row['requested_by'], (int) $row['channel_id']));
@@ -2583,7 +2607,7 @@ function ws_api_claude_answer($params)
     if ((int) ($row['note_id'] ?? 0) > 0) {
         $changes = ws_api_claude_place_changes($row, $params, 0);
 
-        api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'note', 'changes' => count($changes['rows'])));
+        api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'note', 'changes' => count($changes['rows']), 'cards' => ws_change_cards_fields_told($changes['rows'])));
 
         // What it proposes stands in the asker's talk (assistant_task_note.php).
         $writer = ws_api_message_writer();
@@ -2623,7 +2647,7 @@ function ws_api_claude_answer($params)
 
         $changes = ws_api_claude_place_changes($row, $params, (int) $row['task_id']);
 
-        api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'task', 'changes' => count($changes['rows'])));
+        api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'task', 'changes' => count($changes['rows']), 'cards' => ws_change_cards_fields_told($changes['rows'])));
 
         ws_ai_cards_load();
         $writer = ws_api_message_writer();
@@ -2645,6 +2669,7 @@ function ws_api_claude_answer($params)
     // Checked before anything is written: a change that cannot be made
     // refuses the answer, so it comes back with the change fixed or left out.
     // A flow draft waits under the answer as an application's would.
+    ws_api_claude_fields_named($params['changes'] ?? array());
     $changes = ws_changes_input($params['changes'] ?? array(), (int) $row['requested_by'], (int) $row['channel_id'], 0, false, true, ws_ai_new_names(array('tasks' => $drafts)));
 
     if (!$changes['ok']) {
@@ -2699,6 +2724,7 @@ function ws_api_claude_answer($params)
         'channel_id' => (int) $channel['id'],
         'tasks'      => count($drafts),
         'changes'    => count($changes['rows']),
+        'cards'      => ws_change_cards_fields_told($changes['rows']),
     ) + ($fill ? array('fill' => $fill) : array()));
 
     $now = time();
@@ -2813,6 +2839,7 @@ function ws_api_claude_place_changes($row, $params, $task_id)
         api_fail_validation(preg_replace('/^changes\[/', 'tasks[', $tasks['error']), 'tasks');
     }
 
+    ws_api_claude_fields_named($params['changes'] ?? array());
     $changes = ws_changes_input($params['changes'] ?? array(), (int) $row['requested_by'], 0, (int) $task_id, false, true, ws_ai_new_names(array('tasks' => $drafts)));
 
     if (!$changes['ok']) {
