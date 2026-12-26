@@ -21,6 +21,9 @@ module: pdf_long_table
 ## Is the paper the same?
 - Byte for byte but for creation time and file id: letters and statements in English, Turkish, Arabic (also mirrored) and of a euro account, tables with rows of uneven height, row spans, counters (2026-12-26). Test: `tests/pdf_long_table_test.php`.
 
+## Why is its state a new stdClass?
+- Cast from a written-out array (`(object) array('held' => array(), …)`) it crashed PHP 7.1 (7.1.33) or read back wrong values once several papers were drawn in one process; with `new stdClass` and its fields set, the same tests pass three times out of three. An object that holds others in a ring is built that way.
+
 ## What are the figures?
 - `GET /erp/accounts/{id}/reconciliation` at 30,000 movements: 2.5 s before, 1.4 s after, on MariaDB and MySQL 8.0 alike (PHP 8.6 with OPcache, 2026-12-26). About 1.0 s of it is the PDF, the rest reads the 30,000 movements for the running balance.
 - The API renders the letter's HTML once and hands it to `erp_pdf_letters_api_warn()`; before, the check for letters the font lacks rendered it again.

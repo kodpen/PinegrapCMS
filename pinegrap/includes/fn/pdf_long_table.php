@@ -31,7 +31,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_pdf_long_table_prepare($dompdf)
 {
-    $state = (object) array('held' => array(), 'failed' => false);
+    // Not a cast array: the garbage collector of PHP 7.1 mixes the values of an
+    // object cast from a written-out array with those of the next one.
+    $state = new stdClass();
+    $state->held = array();
+    $state->failed = false;
     $callbacks = array();
 
     foreach ($dompdf->getCallbacks() as $event => $functions) {
