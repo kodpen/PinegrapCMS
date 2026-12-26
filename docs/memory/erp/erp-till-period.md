@@ -9,7 +9,7 @@ description: Edit Till reads the Cash Book for a period: "from" and "to" days, t
 - Before, a year's inspection or one month's reconciliation meant scrolling the whole book.
 
 ## How much of a book without a range is shown?
-- The latest 200 movements (`ERP_TILL_BOOK_ROWS`), after a "Balance carried forward" line. Over the table "Show older" brings five times as many and the link beside it the rest (`assets/js/erp_till_book.js`; without scripts the `movements` address does it). A book of 200 or fewer, and any period, is whole.
+- The latest 200 movements (`ERP_TILL_BOOK_ROWS`), after a "Balance carried forward" line. Over the table "Show older" brings five times as many and "Show all (n)" the rest (`assets/js/erp_till_book.js`; without scripts the `movements` address does it). A book of 200 or fewer, and any period, is whole.
 - The till's Balance, Movements and the closing balance are of the whole book, and a line's running balance is the same in every part (`erp_till_book_carried()`).
 - Paper is whole: the script reads all movements before the print dialog opens.
 - Why: a till of 3,164 movements was a page of 1.7 MB; it is 0.27 MB.
