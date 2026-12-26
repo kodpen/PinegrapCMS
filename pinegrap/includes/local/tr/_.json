@@ -80,6 +80,7 @@
     "\"{var:1}\" cannot be saved: {var:2}": "\"{var:1}\" kaydedilemiyor: {var:2}",
     "\"{var:1}\" changed on the site again after you opened this screen, so your answer was not saved. The new change is in the list now: carry it over too, then press again.": "\"{var:1}\" siz bu ekranı açtıktan sonra sitede yeniden değişti; yanıtınız kaydedilmedi. Yeni değişiklik artık listede: onu da taşıyıp düğmeye yeniden basın.",
     "\"{var:1}\" has no {var:2} widget for this yet. Add one to that page, or the links open a page that does not show the record.": "\"{var:1}\" sayfasında bunun için henüz {var:2} widget'ı yok. O sayfaya bir tane ekleyin; yoksa linkler kaydı göstermeyen bir sayfa açar.",
+    "\"{var:1}\" in the date column is not written the usual way: day first, or year, month and day. Choose how the bank writes its dates.": "Tarih sütunundaki \"{var:1}\" alışılmış biçimde yazılmamış: önce gün, ya da yıl, ay ve gün. Bankanın tarihleri nasıl yazdığını seçin.",
     "\"{var:1}\" in the report column is neither key_code nor offer_code.": "Rapor sütunundaki \"{var:1}\" ne key_code ne offer_code.",
     "\"{var:1}\" in the {var:2} column is neither yes nor no.": "{var:2} sütunundaki \"{var:1}\" ne evet ne hayır.",
     "\"{var:1}\" is also written in: {var:2}. Open each and change it.": "\"{var:1}\" şuralarda da yazılı: {var:2}. Her birini açıp değiştirin.",

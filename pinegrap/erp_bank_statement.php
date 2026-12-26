@@ -36,9 +36,9 @@ $readonly = defined('USER_ERP_READONLY') && USER_ERP_READONLY;
 
 // The first lines as the choices read them, for the column card.
 $card = ((string) $statement['till_kind'] === 'credit_card');
-$preview_html = function ($mapping, $rows) use ($statement, $card) {
+$preview_html = function ($mapping, $rows, $ask_sign = false) use ($statement, $card) {
     // The currency stands once, in the title: four columns fit a phone then.
-    $html = '<div data-erp-bank-preview><h3 class="pg-title-section mb-3">' . lang('How the first lines will be read') . ' · ' . h((string) $statement['till_currency']) . '</h3>';
+    $html = '<div data-erp-bank-preview' . ($ask_sign ? ' data-erp-bank-ask-sign' : '') . '><h3 class="pg-title-section mb-3">' . lang('How the first lines will be read') . ' · ' . h((string) $statement['till_currency']) . '</h3>';
     $check = erp_bank_mapping_check($mapping, $rows, $card);
 
     if (($mapping['date'] < 0) || (($mapping['amount'] < 0) && ($mapping['debit'] < 0) && ($mapping['credit'] < 0))) {
@@ -67,23 +67,38 @@ $preview_html = function ($mapping, $rows) use ($statement, $card) {
     if ($refusal !== '') {
         $html .= '<div class="alert theme-warning small mb-3" data-erp-bank-differs>' . h($refusal) . '</div>';
     } elseif ($check['balance'] !== null) {
-        $html .= '<p class="pg-text-2 mb-3" data-erp-bank-agrees><i class="bi bi-check2 fg-success me-1" aria-hidden="true"></i>' . h(lang('The running balance follows these lines from the first to the last.')) . '</p>';
+        $html .= '<p class="pg-text-2 mb-3" data-erp-bank-agrees><i class="bi bi-check2 fg-success me-1" aria-hidden="true"></i>' . h(erp_bank_letters_on_balance(erp_bank_letter_values(erp_bank_body($rows, $check['mapping']), $check['mapping']), $check['mapping'])
+                ? lang('The running balance follows these lines, but it has letters of its own, so it does not prove which letter is money in. Compare a line you know.')
+                : lang('The running balance follows these lines from the first to the last.')) . '</p>';
+    } else {
+        $html .= '<p class="pg-text-2 mb-3" data-erp-bank-unchecked><i class="bi bi-exclamation-triangle fg-warning me-1" aria-hidden="true"></i>' . h(lang('These lines are not checked against a running balance, so compare them with the statement itself before you take them in.')) . '</p>';
     }
 
     return $html . '<div class="table-responsive"><table class="table table-sm small mb-0"><thead><tr><th>' . lang('Date') . '</th><th>' . lang('Description') . '</th><th class="text-end">' . lang('Money out') . '</th><th class="text-end">' . lang('Money in') . '</th></tr></thead><tbody>' . $lines . '</tbody></table></div>'
         . '<p class="pg-text-2 mt-3 mb-0">' . h(lang(array('string' => 'In the whole file: {var:1} line(s) read, {var:2} left out.', 'vars' => array($preview['read'], $preview['left'])))) . '</p></div>';
 };
 
-// The side of each value of the Direction column, and what a minus beside
-// one means where the file does not say.
+// The side of each value of the Direction column and of each letter beside
+// the amounts, and what a minus beside one means where the file does not say.
 $sides_html = function ($mapping, $rows, $marks = null, $wrong = array()) use ($card) {
-    // Without a direction there is nothing to ask, and no gap in its place.
-    $html = '<div data-erp-bank-sides>';
     $body = erp_bank_body($rows, $mapping);
     $values = erp_bank_direction_values($body, $mapping);
+    $letters = erp_bank_letter_values($body, $mapping);
+    // The letters say what a plus means as well: it is not asked beside them.
+    $html = '<div data-erp-bank-sides' . (erp_bank_letters_direct($letters, $mapping['letters']) ? ' data-erp-bank-letters' : '');
+    $letters = erp_bank_letters_asked($letters);
 
-    if (!$values || !erp_bank_direction_fits($values) || in_array($mapping['direction'], array($mapping['amount'], $mapping['date']), true)) {
-        return '<div data-erp-bank-sides hidden></div>';
+    if (!erp_bank_direction_fits($values) || in_array($mapping['direction'], array($mapping['amount'], $mapping['date']), true)) {
+        $values = array();
+    }
+
+    if (!erp_bank_direction_fits($letters)) {
+        $letters = array();
+    }
+
+    // Without a direction there is nothing to ask, and no gap in its place.
+    if (!$values && !$letters) {
+        return $html . ' hidden></div>';
     }
 
     $select = function ($field, $label, $choices, $value, $guessed) use ($wrong) {
@@ -108,13 +123,22 @@ $sides_html = function ($mapping, $rows, $marks = null, $wrong = array()) use ($
         $boxes .= $select($field, lang(array('string' => '{var:1} · {var:2} line(s)', 'vars' => array(erp_bank_direction_label($value['label']), $value['lines']))), $sides, $side, $guessed);
     }
 
+    foreach ($letters as $key => $value) {
+        $key = (string) $key;
+        $field = erp_bank_direction_field(erp_bank_letter_column($mapping), $key);
+        $side = (string) ($mapping['letters'][$key] ?? '');
+        $guessed = ($side !== '') && in_array($field, (array) $marks, true);
+        $marked[] = $guessed ? $field : '';
+        $boxes .= $select($field, lang(array('string' => '{var:1} · {var:2} line(s)', 'vars' => array(($key === '') ? lang('Amounts without a letter') : '"' . $value['label'] . '"', $value['lines']))),
+            ($key === '') ? $sides : $sides + array('none' => lang('A currency, no direction')), $side, $guessed);
+    }
 
     // Asked only where the file leaves it open.
-    if (erp_bank_direction_minus($body, $mapping) === 'open') {
+    if (($mapping['amount'] >= 0) && (erp_bank_direction_minus($body, $mapping) === 'open')) {
         $boxes .= $select('minus', lang('A minus beside a direction'), array('repeat' => lang('says the same once more'), 'turn' => lang('turns the direction round')), $mapping['minus'], false);
     }
 
-    return $html . '<fieldset><legend class="pg-title-section mb-2">' . lang('What the directions mean') . '</legend>'
+    return $html . '><fieldset><legend class="pg-title-section mb-2">' . lang('What the directions mean') . '</legend>'
         . '<p class="pg-text-2">' . lang('A debit on a statement is money out of the account; the books read it the other way round.') . '</p>'
         . '<input type="hidden" name="side_marks" value="' . implode(',', array_filter($marked)) . '" /><div class="row g-3">' . $boxes . '</div></fieldset></div>';
 };
@@ -126,14 +150,15 @@ if ($_POST) {
     // not given: (int) read an array line, account, invoice or category as
     // record 1 and recorded the line there, an array column as column 1.
     pg_request_single_values(array_merge(array('erp_action', 'header', 'date_order', 'decimal', 'col_date', 'col_description', 'col_amount', 'col_debit', 'col_credit',
-        'col_direction', 'col_balance', 'amount_sign', 'minus', 'side_marks', 'separator', 'line_id', 'account_id', 'invoice_id', 'category_id'), preg_grep('/^side_/', array_map('strval', array_keys($_POST)))));
+        'col_direction', 'col_balance', 'amount_sign', 'sign_mark', 'minus', 'side_marks', 'separator', 'line_id', 'account_id', 'invoice_id', 'category_id'), preg_grep('/^side_/', array_map('strval', array_keys($_POST)))));
 
     // The columns the form holds, as erp_bank_statement_build() takes them. A
-    // date order, a decimal mark or a side not chosen stays '' (erp_bank_mapping_check()).
+    // date order, a decimal mark or a side not chosen stays '' (erp_bank_mapping_check()),
+    // and so does one only a running balance said that is no longer chosen.
     $posted_mapping = function ($rows) use ($statement) {
         $mapping = array(
             'header' => !empty($_POST['header']),
-            'date_order' => in_array($_POST['date_order'] ?? '', array('dmy', 'mdy', 'ymd'), true) ? $_POST['date_order'] : '',
+            'date_order' => in_array($_POST['date_order'] ?? '', array('dmy', 'mdy', 'ymd', 'ydm'), true) ? $_POST['date_order'] : '',
             'decimal' => in_array($_POST['decimal'] ?? '', array('comma', 'point'), true) ? $_POST['decimal'] : '',
             'date' => (int) ($_POST['col_date'] ?? -1),
             'description' => (int) ($_POST['col_description'] ?? -1),
@@ -145,6 +170,7 @@ if ($_POST) {
             'sign' => in_array($_POST['amount_sign'] ?? '', array('plus_in', 'plus_out'), true) ? $_POST['amount_sign'] : '',
             'minus' => in_array($_POST['minus'] ?? '', array('repeat', 'turn'), true) ? $_POST['minus'] : '',
             'directions' => array(),
+            'letters' => array(),
             // The split shown on the screen, not one posted with the columns.
             'separator' => erp_bank_csv_separator_key(erp_bank_statement_mapping($statement)['separator'] ?? 'auto'),
         );
@@ -155,6 +181,26 @@ if ($_POST) {
             if (in_array($side, array('in', 'out'), true)) {
                 $mapping['directions'][$key] = $side;
             }
+        }
+
+        $body = erp_bank_body($rows, $mapping);
+
+        // "Amounts without a letter" is asked only beside letters answered.
+        for ($pass = 0; $pass < 2; $pass++) {
+            foreach (array_keys(erp_bank_letter_values($body, $mapping)) as $key) {
+                $side = $_POST[erp_bank_direction_field(erp_bank_letter_column($mapping), $key)] ?? '';
+
+                if (in_array($side, array('in', 'out', 'none'), true)) {
+                    $mapping['letters'][$key] = $side;
+                }
+            }
+        }
+
+        $mapping = erp_bank_unproven_answers($mapping, $rows, !empty($_POST['sign_mark']), explode(',', (string) ($_POST['side_marks'] ?? '')));
+
+        // The side of the money as the letters say it, for the questions.
+        if (erp_bank_letters_direct(erp_bank_letter_values($body, $mapping), $mapping['letters'])) {
+            $mapping['sign'] = 'letters';
         }
 
         return $mapping;
@@ -216,7 +262,22 @@ if ($_POST) {
             }, array_keys($mapping['directions']));
         }
 
-        echo '<div data-erp-bank-answer>' . $sides_html($mapping, $rows, $marks) . $preview_html($mapping, $rows) . '</div>';
+        // So do the letters beside an amount column just chosen.
+        $values = erp_bank_letter_values($body, $mapping);
+        $letter_field = function ($key) use ($mapping) {
+            return erp_bank_direction_field(erp_bank_letter_column($mapping), $key);
+        };
+
+        if ($values && !array_filter(array_keys($values), function ($key) use ($letter_field) {
+            return isset($_POST[$letter_field($key)]);
+        })) {
+            $mapping['letters'] = erp_bank_letter_guess($body, $mapping, $values, erp_bank_heading($rows, $mapping, erp_bank_letter_column($mapping)), $card);
+            $marks = array_merge($marks, array_map($letter_field, array_keys($mapping['letters'])));
+        }
+
+        $ask_sign = ($mapping['sign'] === '') && !empty($_POST['sign_mark']) && (($_POST['amount_sign'] ?? '') !== '');
+
+        echo '<div data-erp-bank-answer>' . $sides_html($mapping, $rows, $marks) . $preview_html($mapping, $rows, $ask_sign) . '</div>';
         exit();
     }
 
@@ -510,9 +571,12 @@ if ((string) $statement['status'] === 'mapping') {
     $shown['sign'] = (string) $chosen('sign', 'amount_sign');
     $shown['minus'] = (string) $chosen('minus', 'minus');
     $shown['directions'] = $mapping['directions'];
-    $side_marks = array_map(function ($key) use ($shown) {
+    $shown['letters'] = $mapping['letters'];
+    $side_marks = array_merge(array_map(function ($key) use ($shown) {
         return erp_bank_direction_field($shown['direction'], $key);
-    }, $mapping['directions_guessed']);
+    }, $mapping['directions_guessed']), array_map(function ($key) use ($shown) {
+        return erp_bank_direction_field(erp_bank_letter_column($shown), $key);
+    }, $mapping['letters_guessed']));
     $side_errors = array();
 
     if ($posted) {
@@ -537,25 +601,65 @@ if ((string) $statement['status'] === 'mapping') {
             }
         }
 
+        $shown['letters'] = array();
+        $letters = erp_bank_letter_guess($body, $shown, erp_bank_letter_values($body, $shown), erp_bank_heading($rows, $shown, erp_bank_letter_column($shown)), $card);
+        $shown['letters'] = $letters;
+
+        foreach (array_keys(erp_bank_letter_values($body, array('letters' => array()) + $shown)) as $key) {
+            $field = erp_bank_direction_field(erp_bank_letter_column($shown), $key);
+
+            if ($liveform->field_in_session($field)) {
+                $shown['letters'][$key] = (string) $liveform->get_field_value($field);
+            } elseif (isset($letters[$key])) {
+                $side_marks[] = $field;
+            }
+
+            if ($liveform->check_field_error($field)) {
+                $side_errors[] = $field;
+            }
+        }
+
         if ($liveform->check_field_error('minus')) {
             $side_errors[] = 'minus';
         }
     }
 
     // What a plus means is asked of a single amount column without a
-    // Direction column beside it.
-    $sign_hidden = ($shown['amount'] < 0) || ($shown['direction'] >= 0);
-    $sign_open = ((string) $mapping['sign'] === '');
+    // Direction column or a letter beside it.
+    $by_letters = erp_bank_letters_direct(erp_bank_letter_values(erp_bank_body($rows, $shown), $shown), $shown['letters']);
+    $sign_hidden = ($shown['amount'] < 0) || ($shown['direction'] >= 0) || $by_letters;
+
+    // One refused because only a balance no longer chosen said it.
+    $sign_refused = $posted && $liveform->check_field_error('amount_sign');
+    if ($sign_refused) {
+        $liveform->assign_field_value('amount_sign', '');
+        $shown['sign'] = '';
+    }
+
+    // Filled in and not chosen by a person: the server is told, so that it
+    // asks once no balance is there to try it on.
+    $sign_mark = ($shown['sign'] !== '') && ($posted ? !empty($liveform->get_field_value('sign_mark')) : !$mapping['sign_asked']);
+    $sign_open = ((string) $mapping['sign'] === '') || $sign_refused;
     $sign_hint = $sign_hints[$mapping['why']] ?? lang('No running balance in the file says it. Compare a line you know.');
     $date_orders = array('dmy' => lang('day first'), 'mdy' => lang('month first'));
 
-    if (in_array('ymd', $mapping['date_orders'], true) || ($shown['date_order'] === 'ymd')) {
-        $date_orders['ymd'] = lang('year first');
+    foreach (array('ymd' => lang('year first'), 'ydm' => lang('year, day, month')) as $key => $label) {
+        if (in_array($key, $mapping['date_orders'], true) || ($shown['date_order'] === $key)) {
+            $date_orders[$key] = $label;
+        }
     }
 
     // The sign stands in a box of its own, hidden while it is not asked.
     $sign_select = str_replace('<div class="col-12 sm:col-6 lg:col-4">', '<div class="col-12 sm:col-6 lg:col-4" data-erp-bank-sign' . ($sign_hidden ? ' hidden' : '') . '>',
         $format_select('amount_sign', lang('What a plus means'), array('plus_in' => lang('A plus is money in'), 'plus_out' => lang('A plus is money out')), $sign_open, $sign_hint, 'sign'));
+
+    if ($sign_mark) {
+        $sign_select = substr($sign_select, 0, -6) . '<input type="hidden" name="sign_mark" value="1" /></div>';
+    }
+
+    if ($shown['sign'] === '') {
+        $shown['sign'] = $by_letters ? 'letters' : '';
+    }
 
     $head = '<tr>';
     for ($i = 0; $i < $width; $i++) {
@@ -579,7 +683,7 @@ if ((string) $statement['status'] === 'mapping') {
                         ' . $status_line(lang('Bank account'), h((string) $statement['till_name'])) . '
                         ' . $status_line(lang('File'), h((string) $statement['file_name'])) . '
                         ' . $status_line(lang('Uploaded'), h(prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $statement['created_at']), 'date and time', false))) . '
-                        ' . $status_line(lang('Lines'), (string) count($rows)) . '
+                        ' . $status_line(lang('Lines'), '<span data-erp-bank-lines="' . count($rows) . '">' . (count($rows) - ($shown['header'] ? 1 : 0)) . '</span>') . '
                     </div>
                 </div>';
 
@@ -600,7 +704,7 @@ if ((string) $statement['status'] === 'mapping') {
                     <p class="pg-text-2" data-erp-bank-intro>' . h($intro) . '</p>
                     <div class="row g-3">
                     ' . $select('col_date', 'date', lang('Date'), false, $unsure_hint('date')) . '
-                    ' . $format_select('date_order', lang('Dates are written'), $date_orders, $mapping['date_open'] || $liveform->check_field_error('date_order'), lang('Every date in this file can be read more than one way.')) . '
+                    ' . $format_select('date_order', lang('Dates are written'), $date_orders, $mapping['date_open'] || $liveform->check_field_error('date_order'), ($mapping['date_against'] !== '') ? erp_bank_date_against($mapping['date_against']) : lang('Every date in this file can be read more than one way.')) . '
                     ' . $select('col_description', 'description', lang('Description'), true, $unsure_hint('description')) . '
                     ' . $select('col_amount', 'amount', lang('Amount (+/−)'), true, $amount_hint) . '
                     ' . $sign_select . '
@@ -609,9 +713,9 @@ if ((string) $statement['status'] === 'mapping') {
                     ' . $select('col_credit', 'credit', lang('Money in'), true) . '
                     ' . $select('col_balance', 'balance', lang('Running balance'), true, lang('Not taken in: the lines are checked against it.')) . '
                     ' . $decimal_select . '
-                    <div class="col-12" data-erp-bank-sides-box' . ((strpos($sides, '<div data-erp-bank-sides hidden>') === 0) ? ' hidden' : '') . '>' . $sides . '</div>
+                    <div class="col-12" data-erp-bank-sides-box' . ((strpos($sides, ' hidden></div>') !== false) ? ' hidden' : '') . '>' . $sides . '</div>
                     <div class="col-12"><div class="form-field"><input class="check" type="checkbox" id="header_row" name="header" value="1"' . (($posted ? !empty($liveform->get_field_value('header')) : !empty($mapping['header'])) ? ' checked' : '') . ' /><label class="" for="header_row">' . lang('The first line is the column names') . '</label></div></div>
-                    <div class="col-12 form-text">' . lang('Either one amount column, with its plus and minus or a direction beside it, or a money-out and a money-in column. Lines without a date or an amount (totals, balances, headings) are left out.') . '</div>
+                    <div class="col-12 form-text">' . lang('Either one amount column, with its plus and minus, a letter such as D and C or a direction beside it, or a money-out and a money-in column. Lines without a date or an amount (totals, balances, headings) are left out.') . '</div>
                     <div class="col-12" data-erp-bank-preview-box aria-live="polite">' . $preview_html($shown, $rows) . '</div>
                     <div class="col-12 d-flex flex-wrap gap-3 align-items-center"><button type="submit" class="pg-button pg-button-fill">' . lang('Take the lines in') . '</button><span class="pg-text-2" role="status" aria-live="polite" data-erp-send-once-status></span></div>
                     </div>
@@ -875,13 +979,22 @@ pg_page_shell([
     var form = box.closest("form");
     var asked = 0;
     var sides = form.querySelector("[data-erp-bank-sides-box]");
-    // What a plus means is no question beside a direction or a column pair.
+    // What a plus means is no question beside a direction, letters or a
+    // column pair.
     function follow() {
-        form.querySelector("[data-erp-bank-sign]").hidden = Number(form.elements.col_amount.value) < 0 || Number(form.elements.col_direction.value) >= 0;
+        form.querySelector("[data-erp-bank-sign]").hidden = Number(form.elements.col_amount.value) < 0 || Number(form.elements.col_direction.value) >= 0 || !!sides.querySelector("[data-erp-bank-letters]");
+    }
+    // The heading row is no line.
+    function count() {
+        var lines = document.querySelector("[data-erp-bank-lines]");
+        lines.textContent = Number(lines.getAttribute("data-erp-bank-lines")) - (form.elements.header.checked ? 1 : 0);
     }
     form.addEventListener("change", function (event) {
         var mark = form.querySelector("[data-erp-bank-guessed=\"" + event.target.name + "\"]");
         if (mark) { mark.remove(); }
+        // A plus chosen by hand stands without a balance.
+        if (event.target.name === "amount_sign" && form.elements.sign_mark) { form.elements.sign_mark.remove(); }
+        count();
         // The server is told which directions are still the guess.
         var marks = sides.querySelector("[name=side_marks]");
         if (marks) {
@@ -904,6 +1017,16 @@ pg_page_shell([
                 var at = sides.contains(document.activeElement) ? document.activeElement.id : "";
                 sides.replaceChildren(asks);
                 sides.hidden = asks.hidden;
+                follow();
+                // Only the balance said what a plus means, and it is gone.
+                var plus = form.elements.amount_sign;
+                if (preview.hasAttribute("data-erp-bank-ask-sign")) {
+                    if (!plus.querySelector("option[value=\"\"]")) { plus.insertBefore(new Option("' . escape_javascript(lang('Choose')) . '", ""), plus.firstChild); }
+                    plus.value = "";
+                    if (form.elements.sign_mark) { form.elements.sign_mark.remove(); }
+                    mark = form.querySelector("[data-erp-bank-guessed=amount_sign]");
+                    if (mark) { mark.remove(); }
+                }
                 var again = at ? document.getElementById(at) : null;
                 if (again) { again.focus(); }
             } else {

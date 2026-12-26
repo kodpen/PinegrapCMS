@@ -203,7 +203,7 @@ function test_erp_bank_guess_date_order()
 	pg_assert_same(array('order' => '', 'open' => true), $order(array('03/04/2026', '05/04/2026')), 'open');
 	pg_assert_same(array('order' => '', 'open' => false), $order(array('04/04/2026', '05/05/2026')), 'the same day either way');
 	pg_assert_same(array('order' => 'dmy', 'open' => true), $order(array('03.04.2026', '05.04.2026')), 'points are day first');
-	pg_assert_same(array('order' => 'mdy', 'open' => true), $order(array('03.04.2026', '04.23.2026')), 'unless a cell says otherwise');
+	pg_assert_same(array('order' => '', 'open' => true), $order(array('03.04.2026', '04.23.2026')), 'a cell that says otherwise is asked about');
 	pg_assert_same(array('order' => '', 'open' => false), $order(array('2026-04-03')), 'year first');
 	pg_assert_same(array('order' => '', 'open' => true), $order(array('03/04/2026', '23/04/2026', '04/23/2026')), 'both ways');
 }

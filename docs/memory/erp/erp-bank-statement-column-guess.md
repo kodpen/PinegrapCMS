@@ -24,11 +24,13 @@ description: How the column screen of an ERP bank statement comes with its colum
 
 ## Day, month or year first, comma or point?
 - By the whole column (`erp_bank_date_order()`, `erp_bank_decimal_mark()`; the balance helps with the mark). What the file says wins over what is remembered.
-- Dates: a part that can be no month (23/04/2026) decides; then the lines' running order, the one reading whose days go one way; with a two-digit year also the part that does not change from line to line, which is the year. Dates with points are not month first. What is left with two readings is asked; "year first" is offered for two-digit years (PR #21375).
+- Dates: a part that can be no month (23/04/2026) decides; then the lines' running order, the one reading whose days go one way; with a two-digit year also the part that does not change from line to line, which is the year. What is left with two readings is asked; "year first" is offered for two-digit years (PR #21375).
 - Open in the whole column: "Choose" stands in the select, and `erp_bank_mapping_check()` refuses the statement until it is chosen. "Decimals are written" is drawn only where an amount reads both ways (1,234); it is stored as `decimal` in the statement's `mapping`.
+
+- Dates with points are day first, and a year of four digits in front has the month next. A value that contradicts it (09.23.2026, 2026.23.09) holds the statement, is named and asked, "month first" or "year, day, month" among the answers (PR #21576); before, the file was read month first in silence. An answer given for the bank account goes before the usual reading.
 
 ## What does the preview show?
 - Under the choices, the first six lines as they would be taken in and how many of the whole file are read and left out. A changed choice posts `erp_action=preview`, which writes nothing; the build and the preview share `erp_bank_line_read()`.
-- 3,000 lines of eight columns: guess 40 ms, preview 50 ms (PHP 8.3, 2026-12-26).
+- 3,000 lines of eight columns: guess 90 to 120 ms, check 120 to 165 ms (PHP 8.6, 2026-12-26).
 
 Related: docs/memory/erp/erp-bank-statements.md, docs/memory/erp/erp-bank-statement-lines.md

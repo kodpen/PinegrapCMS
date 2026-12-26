@@ -6,7 +6,7 @@ description: Start here for ERP bank statements: from the uploaded file to a rec
 ## Which steps does a statement go through, and where is each written?
 1. Reading the file (CSV, workbook, its separator, amounts): [[erp-bank-statements]]; its dates: [[erp-bank-statement-dates]].
 2. "Which column is which", the guess and the preview: [[erp-bank-statement-column-guess]].
-3. Which way the money went, and the running balance that holds the taking in: [[erp-bank-statement-money-side]].
+3. Which way the money went, and the running balance that holds the taking in: [[erp-bank-statement-money-side]]; a letter in the amount's own cell or on the balance: [[erp-bank-statement-letters]].
 4. The lines, each once, and recording one: [[erp-bank-statement-lines]].
 5. A line the books already have: [[erp-bank-statement-matching]].
 6. The account and invoice a line suggests: [[erp-bank-statement-suggestions]].
