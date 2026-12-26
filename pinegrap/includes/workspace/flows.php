@@ -2897,12 +2897,16 @@ function ws_flow_home_refusal($channel, $reads)
  * draft but does not publish it: a published flow opens its tasks in the
  * owner's name, with the owner's rights (an assign rule resolved through
  * them, the home channel they post in), so what it runs is the owner's
- * decision, as publishing is the person's own in the API.
+ * decision, as publishing is the person's own in the API. The quick setup's
+ * Summary asks this check too, about a flow not saved yet (id 0,
+ * ws_flow_quick_problems()), so it marks what publishing refuses.
  *
  * @param array $viewer
  * @param array $flow
  * @param array $data draft_rev (the one the draft was read at), optional
- * @return array ok, error, status, field, graph, json (the graph as it will be kept), problems, warnings
+ * @return array ok, error, status, field, graph, json (the graph as it will
+ *               be kept), problems: every fault of the draft, then every box
+ *               refused with the person's rights (box_refused)
  */
 function ws_flow_publish_check($viewer, $flow, $data = array())
 {
@@ -2934,9 +2938,80 @@ function ws_flow_publish_check($viewer, $flow, $data = array())
     // With the Workspace off a box that needs it is a problem too.
     $problems = array_merge(ws_flow_list_problems(ws_flow_problems($graph), $graph, $viewer, 'ws_flow_list_refusal', null, (int) $flow['id']), ws_flow_workspace_problems(ws_enabled(), $graph));
     $names = ws_flow_box_names($graph['nodes']);
+    // Every box refused is named, not the first alone; one with a problem of
+    // its settings already is not asked about twice.
+    $told = array_flip(array_filter(array_map('strval', array_column($problems, 'node')), 'strlen'));
+    $refused = array();
+    $refuse = function ($node, $text) use (&$told, &$refused) {
+        $told[(string) $node['id']] = true;
+        $refused[] = ws_flow_problem('box_refused', (string) $node['id'], null, $text);
+    };
+
+    // A step is checked as the scheduled action's step is, with the owner's
+    // rights: a channel they may write in, addresses that are good. It is
+    // checked again each time the box runs.
+    foreach ($graph['nodes'] as $node) {
+        if (isset($told[(string) $node['id']])) {
+            continue;
+        }
+
+        if (!empty(ws_flow_kinds()[$node['kind']]['step'])) {
+            $step = ws_step_check($viewer, $node['kind'], $node['config'], ws_flow_starts_on_join($graph));
+
+            if (!$step['ok']) {
+                $refuse($node, lang(array('string' => 'The box {var:1}: {var:2}', 'vars' => array(($names[(string) $node['id']] ?? ws_flow_box_name($node)), $step['error']))));
+                continue;
+            }
+        }
+
+        // A box that starts the flow on its own: a time still to come, an
+        // event whose records the owner sees, a channel they read.
+        if (isset(ws_flow_anchor_kinds()[$node['kind']])) {
+            $anchor = ws_flow_anchor_check($viewer, $node['kind'], $node['config']);
+
+            if (!$anchor['ok']) {
+                $refuse($node, lang(array('string' => 'The box {var:1}: {var:2}', 'vars' => array(($names[(string) $node['id']] ?? ws_flow_box_name($node)), $anchor['error']))));
+                continue;
+            }
+        }
+
+        // A condition: a count or a record the owner may read.
+        if ($node['kind'] === 'condition') {
+            $condition = ws_flow_condition_check($viewer, $node['config']);
+            // A task field's value is checked as its column's.
+            $error = $condition['ok'] ? ws_flow_condition_task_field_fault($node['config'], $graph) : (string) $condition['error'];
+
+            if ($error !== '') {
+                $refuse($node, lang(array('string' => 'The box {var:1}: {var:2}', 'vars' => array(($names[(string) $node['id']] ?? ws_flow_box_name($node)), $error))));
+                continue;
+            }
+        }
+
+        // Another flow: one the owner runs, live and started by hand.
+        if ($node['kind'] === 'start_flow') {
+            $chain = ws_flow_chain_check($viewer, (int) $flow['id'], $node['config']);
+
+            if (!$chain['ok']) {
+                $refuse($node, lang(array('string' => 'The box {var:1}: {var:2}', 'vars' => array(($names[(string) $node['id']] ?? ws_flow_box_name($node)), $chain['error']))));
+                continue;
+            }
+        }
+    }
+
+    foreach ($graph['nodes'] as $node) {
+        if (($node['kind'] !== 'task') || empty($node['config']['assignees']) || isset($told[(string) $node['id']])) {
+            continue;
+        }
+
+        $task = ws_task_create_check($viewer, array('title' => $node['config']['title'], 'assignees' => $node['config']['assignees']));
+
+        if (!$task['ok']) {
+            $refuse($node, lang(array('string' => 'The task box {var:1}: {var:2}', 'vars' => array(($names[(string) $node['id']] ?? ws_flow_box_name($node)), $task['error']))));
+        }
+    }
 
     if (!empty($problems)) {
-        return ws_flow_refusal(lang(array('string' => 'Fix the flow before it is published: {var:1}', 'vars' => $problems[0]['text']))) + array('problems' => $problems);
+        return ws_flow_refusal(lang(array('string' => 'Fix the flow before it is published: {var:1}', 'vars' => $problems[0]['text']))) + array('problems' => array_merge($problems, $refused));
     }
 
     // A role-3 member publishes only what their own flow may hold, a home
@@ -2948,59 +3023,8 @@ function ws_flow_publish_check($viewer, $flow, $data = array())
         return ws_flow_refusal($kept['refusal'], 422, $kept['field']);
     }
 
-    // A step is checked as the scheduled action's step is, with the owner's
-    // rights: a channel they may write in, addresses that are good. It is
-    // checked again each time the box runs.
-    foreach ($graph['nodes'] as $node) {
-        if (!empty(ws_flow_kinds()[$node['kind']]['step'])) {
-            $step = ws_step_check($viewer, $node['kind'], $node['config'], ws_flow_starts_on_join($graph));
-
-            if (!$step['ok']) {
-                return ws_flow_refusal(lang(array('string' => 'The box {var:1}: {var:2}', 'vars' => array(($names[(string) $node['id']] ?? ws_flow_box_name($node)), $step['error']))));
-            }
-        }
-
-        // A box that starts the flow on its own: a time still to come, an
-        // event whose records the owner sees, a channel they read.
-        if (isset(ws_flow_anchor_kinds()[$node['kind']])) {
-            $anchor = ws_flow_anchor_check($viewer, $node['kind'], $node['config']);
-
-            if (!$anchor['ok']) {
-                return ws_flow_refusal(lang(array('string' => 'The box {var:1}: {var:2}', 'vars' => array(($names[(string) $node['id']] ?? ws_flow_box_name($node)), $anchor['error']))));
-            }
-        }
-
-        // A condition: a count or a record the owner may read.
-        if ($node['kind'] === 'condition') {
-            $condition = ws_flow_condition_check($viewer, $node['config']);
-            // A task field's value is checked as its column's.
-            $error = $condition['ok'] ? ws_flow_condition_task_field_fault($node['config'], $graph) : (string) $condition['error'];
-
-            if ($error !== '') {
-                return ws_flow_refusal(lang(array('string' => 'The box {var:1}: {var:2}', 'vars' => array(($names[(string) $node['id']] ?? ws_flow_box_name($node)), $error))));
-            }
-        }
-
-        // Another flow: one the owner runs, live and started by hand.
-        if ($node['kind'] === 'start_flow') {
-            $chain = ws_flow_chain_check($viewer, (int) $flow['id'], $node['config']);
-
-            if (!$chain['ok']) {
-                return ws_flow_refusal(lang(array('string' => 'The box {var:1}: {var:2}', 'vars' => array(($names[(string) $node['id']] ?? ws_flow_box_name($node)), $chain['error']))));
-            }
-        }
-    }
-
-    foreach ($graph['nodes'] as $node) {
-        if (($node['kind'] !== 'task') || empty($node['config']['assignees'])) {
-            continue;
-        }
-
-        $task = ws_task_create_check($viewer, array('title' => $node['config']['title'], 'assignees' => $node['config']['assignees']));
-
-        if (!$task['ok']) {
-            return ws_flow_refusal(lang(array('string' => 'The task box {var:1}: {var:2}', 'vars' => array(($names[(string) $node['id']] ?? ws_flow_box_name($node)), $task['error']))));
-        }
+    if (!empty($refused)) {
+        return ws_flow_refusal($refused[0]['text']) + array('problems' => $refused);
     }
 
     $json = json_encode($graph, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

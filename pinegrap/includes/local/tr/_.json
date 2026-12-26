@@ -3623,6 +3623,7 @@
     "{var:1}: changed on {var:2} records ({var:3})": "{var:1}: {var:2} kayıtta değişti ({var:3})",
     "{var:1}: choose a tax code from the list.": "{var:1}: listeden bir vergi kodu seçin.",
     "{var:1}: choose a tax rate from the list.": "{var:1}: listeden bir vergi oranı seçin.",
+    "{var:1}: choose a value.": "{var:1}: bir değer seçin.",
     "{var:1}: choose an account from the list.": "{var:1}: listeden bir hesap seçin.",
     "{var:1}: choose the location, open to sale, that takes the units fit for sale.": "{var:1}: satılabilir adetlerin gireceği, satışa açık konumu seçin.",
     "{var:1}: days since": "{var:1}: üzerinden geçen gün",

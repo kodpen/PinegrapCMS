@@ -1181,18 +1181,19 @@ function ws_flow_quick_setup($viewer, $data)
 }
 
 /**
- * What the choices would leave unfinished, before anything is saved: the
- * graph ws_flow_quick_setup() would make (ws_flow_quick_graph()) and the
- * draft problems its save reports (ws_flow_problems(), with the Workspace
- * off also ws_flow_workspace_problems()), each with the id of its box.
- * The Summary marks the steps by them. Pure.
+ * What keeps the choices from starting, before anything is saved: the graph
+ * ws_flow_quick_setup() would make (ws_flow_quick_graph()), asked of the
+ * publish check itself (ws_flow_publish_check()) as a flow of the person's
+ * with no id yet. The Summary marks the steps by the answer, so it says
+ * ready only where publishing says yes. A refusal of the whole flow, such as
+ * its home channel's, is a problem of no box.
  *
- * @param array $catalogue    ws_flow_quick_catalogue()
- * @param array $choices      see the file's docblock
- * @param bool  $workspace_on ws_enabled()
+ * @param array $viewer
+ * @param array $catalogue ws_flow_quick_catalogue()
+ * @param array $choices   see the file's docblock, and channel_id (home)
  * @return array ok, error, status, field, problems (node, code, text)
  */
-function ws_flow_quick_problems($catalogue, $choices, $workspace_on = true)
+function ws_flow_quick_problems($viewer, $catalogue, $choices)
 {
     $built = ws_flow_quick_graph($catalogue, $choices);
 
@@ -1200,9 +1201,17 @@ function ws_flow_quick_problems($catalogue, $choices, $workspace_on = true)
         return ws_flow_refusal($built['error'], 422, $built['field']) + array('problems' => array());
     }
 
+    $check = ws_flow_publish_check($viewer, array('id' => 0, 'owner_id' => (int) $viewer['id'], 'channel_id' => max(0, (int) ($choices['channel_id'] ?? 0)),
+        'name' => $built['name'], 'status' => 'draft', 'draft' => json_encode($built['graph'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'draft_rev' => 1, 'version_id' => 0));
+    $found = (array) ($check['problems'] ?? array());
+
+    if (!$check['ok'] && empty($found)) {
+        $found[] = ws_flow_problem('refused', null, null, (string) $check['error']);
+    }
+
     $problems = array();
 
-    foreach (array_merge(ws_flow_problems($built['graph']), ws_flow_workspace_problems($workspace_on, $built['graph'])) as $problem) {
+    foreach ($found as $problem) {
         $problems[] = array('node' => (string) ($problem['node'] ?? ''), 'code' => (string) ($problem['code'] ?? ''), 'text' => (string) ($problem['text'] ?? ''));
     }
 
@@ -1210,11 +1219,11 @@ function ws_flow_quick_problems($catalogue, $choices, $workspace_on = true)
 }
 
 /**
- * The quick setup's dry check for a person: what ws_flow_quick_setup()
- * would save as draft problems for the same choices, nothing saved.
+ * The quick setup's dry check for a person: what publishing would refuse of
+ * the same choices, nothing saved.
  *
  * @param array $viewer
- * @param array $data   the choices
+ * @param array $data   the choices and channel_id (home)
  * @return array ok, error, status, field, problems
  */
 function ws_flow_quick_check($viewer, $data)
@@ -1225,7 +1234,7 @@ function ws_flow_quick_check($viewer, $data)
         return ws_flow_refusal(lang('Only people in the team can build flows.'), 403) + array('problems' => array());
     }
 
-    return ws_flow_quick_problems(ws_flow_quick_catalogue($fill), $data, ws_enabled());
+    return ws_flow_quick_problems($viewer, ws_flow_quick_catalogue($fill), $data);
 }
 
 /**

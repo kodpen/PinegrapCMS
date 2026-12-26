@@ -34,9 +34,10 @@ function ws_flow_recipes_orders($make)
             $make->mail(lang('How was your order?'), array(lang('Hello {{customer}},'),
                 lang('We hope you are happy with your order {{trigger.order_number}}. We would be glad if you told others about it in a review.')), 'marketing'),
         ), lang('Waits until the order is marked as delivered, then seven days. An order nobody marks as delivered, such as a download or a ticket, is not asked about.')),
-        // The approval needs a channel to be asked in and the change the
-        // order's new status; the dialog asks both with the steps' own
-        // settings. The change box changes the order that started the run.
+        // How big is big is asked first (only_when). The approval needs a
+        // channel to be asked in and the change the order's new status; the
+        // Summary marks both until the steps' own settings give them. The
+        // change box changes the order that started the run.
         $make->recipe('approve_order', lang('Ask for approval on a big order'), 'bi-person-check', array('event:order.created'), array(
             array('kind' => 'approval', 'config' => array('channel_id' => 0, 'title' => lang('Go ahead with {{record_title}}?'), 'text' => '{{record}}',
                 'approvers' => array($make->me), 'rule' => 'any', 'closes_in' => 48)),
@@ -44,7 +45,8 @@ function ws_flow_recipes_orders($make)
                 'fields' => array('status' => ''))),
             $make->mail(lang('Your order is approved'), array(lang('Hello {{customer}},'),
                 lang('We have checked your order {{trigger.order_number}} and are preparing it now.'))),
-        )),
+        ), lang('Only for an order whose total is at least the amount you give.'),
+            array('only_when' => array(array('field' => 'record.total', 'op' => 'gte', 'value' => '')))),
         $make->recipe('win_back', lang('Ask the customer back'), 'bi-person-heart', array('no_order'), array(
             $make->mail(lang('We miss you'), array(lang('Hello {{trigger.name}},'),
                 lang('It has been a while since your last order. Have a look at what is new with us.')), 'marketing'),
