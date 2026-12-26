@@ -4929,6 +4929,10 @@ function pg_catalog_variant_set_create($data, $user = null, $opts = array())
         pg_variant_price_rules_store($group_id, $data['price_rules'], $data['price_base']);
     }
 
+    // The search pages' tag clouds offer the set's own keywords.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+    pg_tag_cloud_follow_set($group_id);
+
     return array('group_id' => $group_id, 'product_ids' => $product_ids, 'name' => $name, 'errors' => array(),
         'parent_note' => ($open['reason'] !== '') ? pg_catalog_restore_note($name, $open, $open['live'], $open['binned']) : '');
 }
