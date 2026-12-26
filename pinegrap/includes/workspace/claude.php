@@ -2240,6 +2240,10 @@ Work through the queue:
       steps you took with POST /workspace/claude/requests/{id}/work (read,
       search, report with its key, proposal): they are the work list under
       your answer, and a report read gives it the button to that report.
+      When only that person can tell you something that changes what you would
+      do in their talk, ask before you make anything, once a job, with
+      POST /workspace/claude/requests/{id}/questions: it ends the request
+      instead of an answer, and what they chose comes in a new one's brief.
       Asked in the person's talk with you, in a note or on a task for a design, a document to download
       or a drawing (a poster, a price list, a slide), draw it on the Artifact
       Canvas with POST /workspace/claude/requests/{id}/canvas (action draw with

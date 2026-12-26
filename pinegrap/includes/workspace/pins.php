@@ -91,10 +91,11 @@ function ws_pin_close_due($pinned_id, $shown_id)
  * @param array  $channel
  * @param int    $message_id
  * @param int    $shown_id with a take-off, the pin the person saw; 0 for any
- * @param string $by       an assistant doing it for $viewer (its name), '' for the person
+ * @param string $by       an assistant or an application doing it (its name), '' for the person
+ * @param bool   $asked    whether $by does it because $viewer asked
  * @return array ok, error
  */
-function ws_channel_pin_message($viewer, $channel, $message_id, $shown_id = 0, $by = '')
+function ws_channel_pin_message($viewer, $channel, $message_id, $shown_id = 0, $by = '', $asked = true)
 {
     if (!ws_can_pin($viewer, $channel)) {
         return array('ok' => false, 'error' => lang('You cannot post in that channel.'));
@@ -103,6 +104,13 @@ function ws_channel_pin_message($viewer, $channel, $message_id, $shown_id = 0, $
     $message_id = (int) $message_id;
     $actor = '<@user:' . (int) $viewer['id'] . '>';
     $by = (string) $by;
+
+    // An application that acts by itself is named alone.
+    if (($by !== '') && !$asked) {
+        $actor = $by;
+        $by = '';
+    }
+
     $current = ws_channel_pinned_message($channel);
     $pinned_id = $current ? (int) $current['id'] : 0;
 

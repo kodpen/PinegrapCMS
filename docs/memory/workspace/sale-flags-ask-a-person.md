@@ -4,7 +4,7 @@ description: Putting a product on sale and switching an offer are asked of a per
 ---
 
 ## Who puts a product on sale or switches an offer when an assistant proposes it?
-- A person. Owner (2026-12-26): putting a product on sale or taking it off, and switching an offer on or off, is asked of a person every time when an assistant does it.
+- A person. Owner (2026-12-26): putting a product on sale or taking it off, and switching an offer on or off, is asked of a person every time when an assistant does it, unless a person allowed it for good (`assistant-standing-leave.md`).
 - A person's own press on the product's or the offer's screen, and a flow's change box whose record a person typed or the run's own event gave, are not asked again. An ordinary application's key works as before.
 
 ## Where does the rule stand?
@@ -22,7 +22,7 @@ description: Putting a product on sale and switching an offer are asked of a per
 
 ## What does the card say?
 - "Allow" (filled) and "No", from `ws_change_asks_words()`, on this change alone: "Apply all" and "Approve all" leave it out. "Writes the new values to this record. You can undo it for 7 days." A bulk change says "This cannot be undone."
-- "Is there a standing permission" is asked in `ws_change_standing_permission()`, which answers no; the kinds that may ever have one are `ws_change_standing_kinds()`: product `enabled`, offer `status`.
+- "Is there a standing permission" is asked in `ws_change_standing_permission()`; the kinds that may ever have one are `ws_change_standing_kinds()`: product `enabled`, offer `status`. How one is given and when it holds: `assistant-standing-leave.md`.
 
 ## Why does this card have Undo after a person pressed Allow?
 - `ws_agent_undo_asked()` opens it for an update of those two kinds, for 7 days, with the right read again. Any other change a person applied has none, as before. No Undo for a bulk change, a new record, a product group (it writes its products too), or with a field of tier 3 beside it.

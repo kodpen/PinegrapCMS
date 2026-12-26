@@ -4,7 +4,7 @@ description: Bug hunt of the ERP reconciliation letter (2026-12-18): what was fi
 ---
 
 ## What was fixed?
-- The letter and its covering e-mail asked to compare "the balance below" (Turkish "Aşağıdaki bakiyeyi"), but both print the balance above that sentence. Now "Please compare this balance with your own records…" in both (`includes/erp/reconciliation.php`).
+- The letter and its covering e-mail asked to compare "the balance below" (Turkish "Aşağıdaki bakiyeyi"), but both print the balance above that sentence. Now both print `label.intro`, "Please compare this balance with your own records…" (`includes/erp/reconciliation.php`).
 - The reply box's signature lines (Name, date / Stamp and signature) printed short (150px) with a second border under the caption: the template's `.reply .line` rule, meant for the "Our records show a balance of" blank, also reached `.sign .line` inside the box. The blank is now `<span class="blank">` with its own rule (`reconciliation_default.html`). A template saved on the ERP settings screen before this keeps its own copy.
 - On a phone the preview iframe squeezed the A4 letter to 390px: the Credit and Balance columns and the reference block fell out of view. The iframe is now at least 182mm wide (A4 less the 14mm margins) in an `overflow-x-auto` card body, so it scrolls sideways as it prints (`erp_reconciliation.php`).
 - Pinned by `tests/erp_reconciliation_letter_test.php`.

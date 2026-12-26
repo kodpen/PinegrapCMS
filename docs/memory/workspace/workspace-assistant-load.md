@@ -5,7 +5,7 @@ description: What loads the assistant's tools and kinds of change (ai_tool_files
 
 ## Which of the assistant's files does the Workspace's bootstrap.php load?
 - `ai.php` itself with what every screen asks of it: is Pinegrap AI on, who may ask it, the queue, a waiting request (about 180 functions outside the assistant call it, so it stays). With it `ai_list.php`: the small looks other files ask, such as `ws_ai_bk_import_waiting()`.
-- Not the 75 files that carry out its work: tools, kinds of change, prompts' parts, canvas drawing, the digest. A Site API call, its routes built, compiles 1,201 files where it compiled 1,262 (the routes load some of them).
+- Not the 76 files that carry out its work: tools, kinds of change, prompts' parts, canvas drawing, the digest. A Site API call, its routes built, compiles 1,201 files where it compiled 1,262 (the routes load some of them).
 
 ## How does a caller get them?
 - `ai_kind_files.php`: the kinds of `ws_change_types()` in files of their own. Whoever reads the catalogue, checks, shows or writes a change requires it (`changes.php`, `change_names.php`, `bulk.php` …).
