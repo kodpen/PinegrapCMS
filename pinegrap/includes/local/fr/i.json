@@ -1778,7 +1778,7 @@
     "It has been quiet here since {var:1}.": "C’est calme ici depuis {var:1}.",
     "It has expired or was removed in Figma. Make a new one in Figma's settings and save it here.": "Expiré ou retiré dans Figma. Créez-en un nouveau dans les paramètres de Figma et enregistrez-le ici.",
     "It has more decimals than the new column keeps.": "Contient plus de décimales que la nouvelle colonne n’en garde.",
-    "It has no application to write through: choose one on its card.": "Aucune application pour écrire : choisissez-en une sur sa carte.",
+    "It has no application to write through: open it in Site Settings and save it, and one is made.": "Aucune application pour écrire : ouvrez-le dans les Paramètres du site et enregistrez-le, une application sera créée.",
     "It has no classroom page: a closed lesson shows its notice on a page of its own.": "N’a pas de page de salle de classe : une leçon fermée affiche son avis sur sa propre page.",
     "It has no design element; the site draws it as before": "Sans élément de design ; le site le dessine comme avant",
     "It has no lessons yet.": "N’a pas encore de leçons.",

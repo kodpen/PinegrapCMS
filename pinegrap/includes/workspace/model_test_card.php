@@ -82,6 +82,14 @@ function ws_model_test_card($agent, $admin, $run = null, $message = '')
         $says[] = lang('Its service, model or address was changed after its test. Until the test is passed again it answers in channels alone.');
     }
 
+    if (!$run && $admin && ws_agent_token_limit_ready()) {
+        $limit = ws_agent_token_limit((int) $agent['id']);
+
+        if (($limit > 0) && ws_agent_token_limit_reached(ws_agent_month_tokens((int) $agent['id']), $limit)) {
+            $says[] = lang('This month\'s token limit is reached: the test still runs, and what it spends is counted over it.');
+        }
+    }
+
     if (!$admin) {
         $says[] = lang('An administrator can set this up.');
     }

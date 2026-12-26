@@ -60,6 +60,8 @@ function db($sql)
 
 	if (strpos($sql, 'RELEASE_LOCK') !== false) { $GLOBALS['locked'] = false; return true; }
 	if (preg_match("/^UPDATE ws_agents SET (door_failures = 0, )?door_error = '(.*)' WHERE id = '3'$/s", $sql, $match)) { $agent['door_error'] = stripslashes($match[2]); return true; }
+	// The month's requests of the assistant: it had none.
+	if (strpos($sql, 'SELECT COALESCE(SUM(tokens_in + tokens_out), 0) FROM ws_ai_requests') === 0) { return 0; }
 	// The loop's own count of a request: a test's has no row.
 	if (preg_match("/^UPDATE ws_ai_requests SET .* WHERE id = '0'/s", $sql)) { return true; }
 
@@ -95,7 +97,8 @@ function ws_person_ask_again($id) { $GLOBALS['ws_person_asks']++; }
 function ws_ai_viewer($id) { return $GLOBALS['person']['member'] ? $GLOBALS['person'] : null; }
 function ws_model_agent_row($id) { return ((int) $id === 3) ? $GLOBALS['agent'] : null; }
 function ws_model_agent_missing($agent) { return ($agent['status'] === 'active') ? '' : 'It is paused.'; }
-function ws_agent_token_refusal($agent) { return ''; }
+function ws_agent_token_limit_ready() { return true; }
+function ws_agent_token_limit($id) { return (int) ($GLOBALS['agent']['token_limit'] ?? 0); }
 function ws_agent_unseal($sealed) { return ''; }
 function pg_icon($name = '') { return ''; }
 function ws_model_http($agent, $method, $path, $payload = null, $timeout = 60)
@@ -274,6 +277,29 @@ $scenarios = array(
 		$fault = '';
 		$agent['model'] = ' ';
 		return $out + array('no model' => ws_model_test_action('ws_model_test_start', array('agent_id' => 3)));
+	},
+	'tokens' => function () {
+		global $agent, $texts, $fault;
+		// The month's limit is long reached: the test runs all the same.
+		$agent['token_limit'] = 1;
+		$texts['ws_model_test_spent_3'] = json_encode(array('month' => ws_agent_month_start(time()), 'tokens' => 5));
+		$out = array('before' => ws_agent_month_tokens(3), 'card' => ws_model_test_card($agent, true));
+		$out['whole'] = told(run()) + array('month' => ws_agent_month_tokens(3), 'answers' => count($GLOBALS['payloads']));
+		// Cut short: what was answered until then is counted.
+		$texts['ws_model_test_spent_3'] = json_encode(array('month' => ws_agent_month_start(time()) - 86400, 'tokens' => 900000));
+		$out['last month'] = ws_agent_month_tokens(3);
+		$GLOBALS['payloads'] = array();
+		run(function ($i, $token) {
+			if ($i === 4) { ws_model_test_action('ws_model_test_stop', array('agent_id' => 3, 'run' => $token)); }
+		});
+		$out['cut'] = array('month' => ws_agent_month_tokens(3), 'answers' => count($GLOBALS['payloads']));
+		// A service that answers nothing spends nothing.
+		$fault = 'down';
+		run();
+		$out['down'] = ws_agent_month_tokens(3);
+		$agent['token_limit'] = 0;
+		$out['no limit'] = ws_model_test_card($agent, true);
+		return $out;
 	},
 	'cards' => function () {
 		global $agent, $fault, $texts;

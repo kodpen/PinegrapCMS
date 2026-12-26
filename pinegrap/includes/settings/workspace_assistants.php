@@ -92,7 +92,17 @@ if (ws_claude_schema_ready()) {
 // Each agent's activity and form, and Add an agent, open in drawers whose
 // fields and buttons join the settings form by its id.
 $ws_all = '';
-$ws_card = ws_agents_settings_card($ws_viewer, $ws_form, $ws_all);
+// The assistant the save before this draw added: read once, and never by the
+// dialog's search index, which draws every category.
+$ws_added = 0;
+
+if (isset($_SESSION['software']['ws_assistant_added']) && !isset($_GET['search'])) {
+    $ws_added = (int) $_SESSION['software']['ws_assistant_added'];
+    unset($_SESSION['software']['ws_assistant_added']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_setup.php');
+}
+
+$ws_card = ws_agents_settings_card($ws_viewer, $ws_form, $ws_all, $ws_added);
 
 if ($ws_card !== '') {
     $ws_apps = ws_agents_settings_apps();
