@@ -3684,7 +3684,6 @@
     "The certificate has run out": "Le certificat a expiré",
     "The certificate is given once every lesson of the course is done.": "Le certificat est remis une fois toutes les leçons du cours terminées.",
     "The certificate of {var:1} could not be read: {var:2}": "Impossible de lire le certificat de {var:1} : {var:2}",
-    "The certificate of {var:1} ends in {var:2} days ({var:3})": "Le certificat de {var:1} expire dans {var:2} jours ({var:3})",
     "The certificate of {var:1} ends in {var:2} day{suffix:2} ({var:3})": "Le certificat de {var:1} expire dans {var:2} jour{suffix:2} ({var:3})",
     "The certificate of {var:1} ran out on {var:2}": "Le certificat de {var:1} a expiré le {var:2}",
     "The certificate runs out soon": "Le certificat expire bientôt",

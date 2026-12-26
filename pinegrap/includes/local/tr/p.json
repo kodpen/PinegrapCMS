@@ -40,6 +40,8 @@
     "PHP error log (php.ini)": "PHP hata günlüğü (php.ini)",
     "PHP errors": "PHP hataları",
     "PHP errors in an hour": "Bir saatteki PHP hatası",
+    "PHP errors recorded in the last hour: {var:1}.": "Son bir saatte kaydedilen PHP hatası: {var:1}.",
+    "PHP errors recorded in the last hour: {var:1}. The most frequent ({var:2} time{suffix:2}): {var:3}": "Son bir saatte kaydedilen PHP hatası: {var:1}. En sık görülen ({var:2} kez): {var:3}",
     "PHP fixes": "PHP düzeltmeleri",
     "PHP has no certificate store of its own on this server and the bundled data/cacert.pem is missing: outbound HTTPS calls - updates, Pinegrap AI, payments, webhooks - fail. Update the CA certificate bundle.": "Bu sunucuda PHP'nin kendine ait bir sertifika deposu yok ve paketle gelen data/cacert.pem eksik: giden HTTPS çağrıları - güncellemeler, Pinegrap AI, ödemeler, webhook'lar - başarısız oluyor. CA sertifika paketini güncelleyin.",
     "PHP has no certificate store of its own on this server; outbound HTTPS is verified against the bundled data/cacert.pem.": "Bu sunucuda PHP'nin kendine ait bir sertifika deposu yok; giden HTTPS bağlantıları paketle gelen data/cacert.pem ile doğrulanıyor.",

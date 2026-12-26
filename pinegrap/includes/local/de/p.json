@@ -37,6 +37,8 @@
     "PHP error log (php.ini)": "PHP-Fehlerprotokoll (php.ini)",
     "PHP errors": "PHP-Fehler",
     "PHP errors in an hour": "PHP-Fehler pro Stunde",
+    "PHP errors recorded in the last hour: {var:1}.": "In der letzten Stunde protokollierte PHP-Fehler: {var:1}.",
+    "PHP errors recorded in the last hour: {var:1}. The most frequent ({var:2} time{suffix:2}): {var:3}": "In der letzten Stunde protokollierte PHP-Fehler: {var:1}. Der häufigste ({var:2}-mal): {var:3}",
     "PHP fixes": "PHP-Korrekturen",
     "PHP has no certificate store of its own on this server and the bundled data/cacert.pem is missing: outbound HTTPS calls - updates, Pinegrap AI, payments, webhooks - fail. Update the CA certificate bundle.": "PHP hat auf diesem Server keinen eigenen Zertifikatsspeicher und die mitgelieferte data/cacert.pem fehlt: Ausgehende HTTPS-Aufrufe - Updates, Pinegrap AI, Zahlungen, Webhooks - schlagen fehl. Aktualisieren Sie das CA-Zertifikatspaket.",
     "PHP has no certificate store of its own on this server; outbound HTTPS is verified against the bundled data/cacert.pem.": "PHP hat auf diesem Server keinen eigenen Zertifikatsspeicher; ausgehendes HTTPS wird gegen die mitgelieferte data/cacert.pem geprüft.",

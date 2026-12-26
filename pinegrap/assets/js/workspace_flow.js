@@ -2825,7 +2825,7 @@
     function templateCard(template, into) {
         var start = KINDS[template.start];
         var drawn = offerCard(template, template.graph.nodes.map(function (node) { return K.flowIcon(node.kind); }), start ? t(start.name) : '',
-            [t('fl_tpl_boxes', template.boxes)].concat(template.threads ? [t('fl_tpl_threads', template.threads)] : []), template.saved ? savedMark(template) : null);
+            [(template.boxes === 1) ? t('fl_tpl_boxes_one') : t('fl_tpl_boxes', template.boxes)].concat(template.threads ? [t('fl_tpl_threads', template.threads)] : []), template.saved ? savedMark(template) : null);
         var card = drawn.card;
         var use = drawn.use;
 

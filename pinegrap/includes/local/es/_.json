@@ -882,8 +882,6 @@
     "{var:1} Orders were synced with MailChimp.": "{var:1} pedidos se sincronizaron con MailChimp.",
     "{var:1} PDF": "PDF de {var:1}",
     "{var:1} PHP errors in the last day · nothing sent": "{var:1} errores de PHP en el último día · no se envió nada",
-    "{var:1} PHP errors were recorded in the last hour.": "Se registraron {var:1} errores de PHP en la última hora.",
-    "{var:1} PHP errors were recorded in the last hour. The most frequent ({var:2} times): {var:3}": "Se registraron {var:1} errores de PHP en la última hora. El más frecuente ({var:2} veces): {var:3}",
     "{var:1} PHP error{suffix:1} in the last day": "{var:1} error(es) de PHP en el último día",
     "{var:1} PHP error{suffix:1} in the last day · nothing sent": "{var:1} error(es) de PHP en el último día · no se envió nada",
     "{var:1} Page Design Studio pages drawn again so far, {var:2} still to go. Press Save and rebuild page HTML again to go on.": "{var:1} páginas de Page Design Studio dibujadas de nuevo hasta ahora; faltan {var:2}. Pulse otra vez Guardar y reconstruir el HTML de la página para continuar.",

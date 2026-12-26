@@ -3798,7 +3798,6 @@
     "The certificate is given once every lesson of the course is done.": "Sertifika, kursun tüm dersleri tamamlandığında verilir.",
     "The certificate is no longer on this contact.": "Belge artık bu kişide değil.",
     "The certificate of {var:1} could not be read: {var:2}": "{var:1} sertifikası okunamadı: {var:2}",
-    "The certificate of {var:1} ends in {var:2} days ({var:3})": "{var:1} sertifikası {var:2} gün sonra bitiyor ({var:3})",
     "The certificate of {var:1} ends in {var:2} day{suffix:2} ({var:3})": "{var:1} sertifikası {var:2} gün sonra bitiyor ({var:3})",
     "The certificate of {var:1} ran out on {var:2}": "{var:1} sertifikasının süresi {var:2} tarihinde doldu",
     "The certificate runs out soon": "Sertifikanın süresi yakında doluyor",

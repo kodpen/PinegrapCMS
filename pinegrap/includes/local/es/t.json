@@ -3684,7 +3684,6 @@
     "The certificate has run out": "El certificado ha caducado",
     "The certificate is given once every lesson of the course is done.": "El certificado se entrega cuando se han completado todas las lecciones del curso.",
     "The certificate of {var:1} could not be read: {var:2}": "No se pudo leer el certificado de {var:1}: {var:2}",
-    "The certificate of {var:1} ends in {var:2} days ({var:3})": "El certificado de {var:1} termina en {var:2} días ({var:3})",
     "The certificate of {var:1} ends in {var:2} day{suffix:2} ({var:3})": "El certificado de {var:1} termina en {var:2} día{suffix:2} ({var:3})",
     "The certificate of {var:1} ran out on {var:2}": "El certificado de {var:1} caducó el {var:2}",
     "The certificate runs out soon": "El certificado caduca pronto",
