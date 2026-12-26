@@ -117,7 +117,7 @@ if (!$_POST) {
 } else {
     validate_token_field();
 
-    $_REQUEST = pg_form_opened_post($_POST, $now) + $_REQUEST;
+    $_REQUEST = pg_form_opened_post($_POST, $now) + array_diff_key($_REQUEST, $_POST);
     $liveform->add_fields_to_session();
 
     if ($liveform->get_field_value('submit_delete') == 'Delete') {

@@ -154,3 +154,13 @@ function test_the_names_alone_with_groups_and_blank_numbers()
 	pg_assert_same(array('sort_order'), pg_form_opened_names($opened, array('start' => '10:00', 'end' => '13:00', 'sort_order' => ''), $now, array(), $groups), 'one of a group changed: the group is written as posted');
 	pg_assert_same(array(), pg_form_opened_names(null, array(), $now), 'a form without the hidden field');
 }
+
+function test_the_editor_orders_a_tags_attributes()
+{
+	$digest = function ($html) { return pg_form_opened_digest($html, 'html'); };
+	$stored = '<p>See <img src="a.png" alt="A red cup" style="width:10px"> now</p>';
+
+	pg_assert_same($digest($stored), $digest("<p>See <img alt=\"A red cup\" src=\"a.png\" style=\"width:10px\" /> now</p>\r\n"), 'a picture in the text is no change of its own');
+	pg_assert_true($digest($stored) !== $digest(str_replace('red', 'blue', $stored)), 'another alt');
+	pg_assert_true($digest($stored) !== $digest(str_replace('a.png', 'b.png', $stored)), 'another picture');
+}

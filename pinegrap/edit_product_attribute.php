@@ -121,7 +121,7 @@ if (!$_POST) {
     
     // Name, label and options as they are stored now where nobody changed
     // them here: an option added meanwhile is not taken off its products.
-    $_REQUEST = pg_form_opened_post($_POST, $now) + $_REQUEST;
+    $_REQUEST = pg_form_opened_post($_POST, $now) + array_diff_key($_REQUEST, $_POST);
     $_REQUEST['options'] = pg_product_attribute_form_options_kept($_POST['options'] ?? '', $_POST['options_was'] ?? null, $stored_options);
     $_REQUEST['options_was'] = encode_json($stored_options);
     $liveform->add_fields_to_session();
