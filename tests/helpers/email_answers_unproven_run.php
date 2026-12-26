@@ -33,7 +33,7 @@ require __DIR__ . '/sqlite.php';
 
 $pg_unproven_db = pg_test_sqlite();
 pg_test_sqlite_function($pg_unproven_db, 'UNIX_TIMESTAMP', function () { return 500; }, 0);
-$pg_unproven_db->exec('CREATE TABLE contacts (id INTEGER PRIMARY KEY, email_address TEXT, opt_in INT, opt_in_unasked INT DEFAULT 0, timestamp INT, iys_email_status TEXT)');
+$pg_unproven_db->exec('CREATE TABLE contacts (id INTEGER PRIMARY KEY, email_address TEXT, opt_in INT, opt_in_unasked INT DEFAULT 0, timestamp INT, iys_email_status TEXT, mobile_phone TEXT DEFAULT \'\', home_country TEXT, business_country TEXT)');
 $pg_unproven_db->exec('CREATE TABLE user (user_id INT, user_contact INT, user_email TEXT, user_email_verified_at INT)');
 $pg_unproven_db->exec("CREATE TABLE contact_groups (id INT, email_subscription INT, email_subscription_type TEXT)");
 $pg_unproven_db->exec("INSERT INTO contact_groups VALUES (8, 1, 'open'), (9, 1, 'closed')");
@@ -68,20 +68,26 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_unasked.php');
 
 $pg_unproven_privacy = str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy.php'));
 
-foreach (array('pg_privacy_normalize_email', 'pg_privacy_person_token', 'pg_privacy_is_person_token', 'pg_consent_contact_opt_in', 'pg_consent_staff_session', 'pg_consent_log_person_where', 'pg_consent_log_rows', 'pg_consent_log_current') as $pg_unproven_name) {
+foreach (array('pg_privacy_normalize_email', 'pg_privacy_person_token', 'pg_privacy_is_person_token', 'pg_consent_contact_opt_in', 'pg_consent_staff_session', 'pg_consent_log_person_where', 'pg_consent_log_rows', 'pg_consent_log_current',
+	'pg_consent_log_purposes', 'pg_consent_log_purpose_valid', 'pg_consent_log_change', 'pg_consent_log_mail_waits', 'pg_consent_log_changes', 'pg_consent_answer_origin', 'pg_consent_log_proving_sources', 'pg_consent_log_resubscribes', 'pg_consent_log_answers',
+	'pg_consent_checkout_answers', 'pg_consent_checkout_person', 'pg_consent_log_checkout', 'pg_consent_sms_start', 'pg_consent_sms_start_for') as $pg_unproven_name) {
 	if (!function_exists($pg_unproven_name) && preg_match('/^function ' . $pg_unproven_name . '\(.*?^}/ms', $pg_unproven_privacy, $pg_unproven_found)) {
 		eval($pg_unproven_found[0]);
 	}
 }
 
 function pg_consent_log_ready() { return true; }
+function pg_consent_category_letters() { return array(); }
+function pg_sms_number($input, $country = '') { return preg_match('/^(?:\+?90|0)?(5\d{9})$/D', str_replace(' ', '', (string) $input), $found) ? ('90' . $found[1]) : ''; }
+function pg_sms_contact_countries($contact) { return array((string) ($contact['home_country'] ?? ''), (string) ($contact['business_country'] ?? '')); }
+function validate_email_address($email) { return strpos((string) $email, '@') > 0; }
 
 // A second apart, as the visits are.
 function pg_consent_log_record(array $event)
 {
 	static $now = 1000;
 	db("INSERT INTO consent_log (created_at, user_id, contact_id, person_token, channel, purpose, status, source) VALUES ('" . (int) ($event['created_at'] ?? ++$now) . "', '" . (int) ($event['user_id'] ?? 0) . "', '" . (int) ($event['contact_id'] ?? 0)
-		. "', '" . e(pg_privacy_person_token($event['email'])) . "', '" . e($event['channel']) . "', '" . e($event['purpose']) . "', '" . e($event['status']) . "', '" . e($event['source']) . "')");
+		. "', '" . e(pg_privacy_person_token($event['email'] ?? '')) . "', '" . e($event['channel']) . "', '" . e($event['purpose']) . "', '" . e($event['status']) . "', '" . e($event['source']) . "')");
 
 	return 1;
 }
@@ -123,6 +129,61 @@ function sign_up($answer)
 	}
 
 	return $written['kept'];
+}
+
+// The SMS box's last answer, as the consent log has it.
+function logged_sms($status, $source, $user_id = 0, $contact_id = 0)
+{
+	pg_consent_log_record(array('channel' => 'sms', 'purpose' => 'marketing', 'status' => $status, 'email' => 'ada@example.com', 'user_id' => $user_id, 'contact_id' => $contact_id, 'source' => $source));
+}
+
+// The posted form of a checkout.
+class PgUnprovenForm
+{
+	public $values = array();
+
+	public function get_field_value($name) { return $this->values[$name] ?? ''; }
+}
+
+// A signed-in buyer's checkout that does not update contact 3. Each box as it
+// was drawn, left alone ('leave') or answered ('1', '0'), null for one the
+// page did not draw. $typed: the billing address and phone.
+function checkout_alone($email, $sms = null, $typed = array(), $new_contact = false)
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_opt_in.php');
+
+	if ($new_contact) {
+		db("INSERT INTO contacts (id, email_address, opt_in, opt_in_unasked) VALUES (3, '', 0, 1)");
+	}
+
+	$contact = $new_contact ? array() : db_item("SELECT * FROM contacts WHERE id = 3");
+	$start = array('email' => pg_marketing_box_value('email', $contact, '1'), 'sms' => pg_marketing_box_value('sms', $contact, '1'));
+	$form = new PgUnprovenForm();
+	$form->values = array(
+		'billing_email_address' => $typed[0] ?? 'ada@example.com',
+		'billing_phone_number'  => $typed[1] ?? '0532 123 45 67',
+		'opt_in_displayed'      => ($email !== null) ? 'true' : '',
+		'opt_in'                => ($email === 'leave') ? $start['email'] : (string) $email,
+		'opt_in_sms_shown'      => ($sms !== null) ? '1' : '',
+		'opt_in_sms'            => ($sms === 'leave') ? $start['sms'] : (string) $sms,
+	);
+	pg_checkout_opt_in_alone($form, 3, $new_contact, 5, !$new_contact);
+
+	return $start['email'] . '/' . $start['sms'];
+}
+
+// The SMS box of a checkout that updates the contact, or a guest's.
+function checkout_sms($answer, $signed_in = true, $typed = 'ada@example.com')
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_opt_in.php');
+	$user_id = $signed_in ? 5 : 0;
+	$start = pg_marketing_box_value('sms', $signed_in ? db_item("SELECT * FROM contacts WHERE id = 3") : array(), '1');
+	$written = pg_checkout_opt_in(false, false, '', 3, $typed, $user_id);
+	db("UPDATE contacts SET email_address = '" . e($typed) . "' WHERE id = 3");
+	pg_consent_log_checkout($typed, $user_id, 3, '', false, 0,
+		pg_checkout_sms_answers($written, array('sms:marketing' => ((($answer === 'leave') ? $start : $answer) === '1')), 3, $typed, $user_id));
+
+	return $start;
 }
 
 // What a checkout writes to the order's contact 3: the box as it was drawn,
@@ -170,7 +231,7 @@ foreach (db_items("SELECT * FROM contacts ORDER BY id") as $pg_unproven_row) {
 }
 
 $pg_unproven_out['log'] = array_map(function ($row) {
-	return $row['purpose'] . ' ' . $row['status'] . ' ' . $row['source'];
+	return (($row['channel'] === 'sms') ? 'sms ' : '') . $row['purpose'] . ' ' . $row['status'] . ' ' . $row['source'];
 }, db_items("SELECT * FROM consent_log ORDER BY id"));
 $pg_unproven_out['lists'] = array_map(function ($row) {
 	return $row['contact_id'] . ' ' . $row['contact_group_id'] . ' ' . $row['opt_in'];

@@ -248,7 +248,7 @@ function submit_order($type) {
     // If we could not find a contact, then create one.
     if (!$contact_id) {
         // The contact starts opted out: an answer of the e-mail box is
-        // written below, and only when the buyer lets the contact be updated.
+        // written below.
         $query =
             "INSERT INTO contacts
             SET
@@ -817,7 +817,8 @@ function submit_order($type) {
                 // payment page never brings back, and the contact keeps the
                 // answer then too. A gateway return skips this block.
                 pg_consent_log_checkout($liveform->get_field_value('billing_email_address'), $user_id, $contact_id, ($opt_in_written['answered'] ? 'true' : ''), $ghost, $opt_in,
-                    pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms'), $liveform->get_field_value('billing_country')));
+                    pg_checkout_sms_answers($opt_in_written, pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms'), $liveform->get_field_value('billing_country')),
+                        (int) $contact_id, $liveform->get_field_value('billing_email_address'), (int) $user_id));
             } else {
                 if ($liveform->field_in_session('tax_number')) {
                     // The card is not updated from the billing block, but a card with no
@@ -829,6 +830,11 @@ function submit_order($type) {
                 // So does a card without a phone, when the form had no "Update my
                 // contact info" box for the buyer to answer.
                 pg_checkout_fill_contact_phone((int) $contact_id, (string) $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('update_contact_displayed'), (int) $user_id);
+
+                // The marketing boxes are questions of their own: their answers are
+                // written whether or not the contact takes the billing block.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_opt_in.php');
+                pg_checkout_opt_in_alone($liveform, (int) $contact_id, $contact_made_here, (int) $user_id);
             }
         }
         
