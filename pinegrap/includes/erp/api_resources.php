@@ -955,13 +955,14 @@ function erp_api_accounts_reconciliation($params)
         'reply_days' => $params['reply_days'] ?? 7,
     ));
 
-    $pdf = erp_reconciliation_pdf($account_id, $options);
+    $html = erp_reconciliation_html($account_id, $options);
+    $pdf = ($html === false) ? false : erp_invoice_pdf($html);
 
     if ($pdf === false) {
         api_fail(503, 'service_unavailable', lang('The PDF library is not installed.'));
     }
 
-    erp_pdf_letters_api_warn('reconciliation', $account_id, lang('Reconciliation Letter'), $options);
+    erp_pdf_letters_api_warn('reconciliation', $account_id, lang('Reconciliation Letter'), $options, $html);
 
     api_ok(erp_api_document_present(erp_reconciliation_file_name($account_id, $options['as_of']) . '.pdf', 'application/pdf', $pdf));
 }
