@@ -25,6 +25,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 /**
  * Whether the columns of a line's fit units are there (step 11.0.373).
  *
@@ -174,7 +176,7 @@ function pg_return_stock_lines(array $return)
     }
 
     if (pg_bundles_ready()) {
-        foreach (db_items("SELECT order_item_id, product_id, quantity, " . (pg_stock_returned_ready('order_item_components') ? 'stock_returned, stock_taken' : 'NULL AS stock_returned, NULL AS stock_taken') . " FROM order_item_components WHERE order_item_id IN (" . $in . ") ORDER BY id") as $row) {
+        foreach (db_items("SELECT order_item_id, product_id, quantity, " . (pg_order_part_title_ready() ? 'product_title' : "''") . " AS product_title, " . (pg_stock_returned_ready('order_item_components') ? 'stock_returned, stock_taken' : 'NULL AS stock_returned, NULL AS stock_taken') . " FROM order_item_components WHERE order_item_id IN (" . $in . ") ORDER BY id") as $row) {
             $contents[(int) $row['order_item_id']][] = $row;
             $product_ids[] = (int) $row['product_id'];
         }
@@ -245,7 +247,8 @@ function pg_return_stock_lines(array $return)
  * @param array $orders     order line id => product_id, stock_returned, stock_taken
  * @param array $contents   order line id => the parts of a set as sold:
  *                          product_id, quantity (in one set), stock_returned,
- *                          stock_taken
+ *                          stock_taken, product_title (the name it was sold
+ *                          under)
  * @param array $products   id => name, short_description, inventory, bundle,
  *                          recycled
  * @param array $moves      the return's stock moves, oldest first
@@ -272,6 +275,7 @@ function pg_return_stock_lines_of(array $items, array $orders, array $contents, 
         $said = isset($item['fit_quantity']) ? (int) $item['fit_quantity'] : null;
         $own = isset($rows[$id]) ? $rows[$id] : array();
         $set = $own || isset($contents[$id]);
+        $titles = array_column(array_reverse($contents[$id] ?? array()), 'product_title', 'product_id');
 
         if ($own) {
             $sold = array_map(function ($row) use ($quantity) {
@@ -308,7 +312,7 @@ function pg_return_stock_lines_of(array $items, array $orders, array $contents, 
             $parts[$product_id] = array(
                 'product_id' => $product_id,
                 'name'       => $set
-                    ? (($product === null) ? lang('A removed product') : pg_product_title_text(pg_product_store_name($product['short_description'], $product['name'])))
+                    ? pg_order_part_name((($titles[$product_id] ?? '') !== '') ? $titles[$product_id] : ($product['short_description'] ?? ''), $product['name'] ?? '')
                     : (string) $item['name'],
                 'each'       => max(1, (int) $part['quantity']),
                 'units'      => max(1, (int) $part['quantity']) * $quantity,

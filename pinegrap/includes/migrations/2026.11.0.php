@@ -420,6 +420,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_content_date_index();     // 11.0.431
 	upgrade_2026_11_0_order_item_preorder_index(); // 11.0.432
 	upgrade_2026_11_0_order_document_source();  // 11.0.433
+	upgrade_2026_11_0_form_data_part();         // 11.0.434
 	upgrade_2026_11_0_order_pack_parcels();     // 11.0.435
 	upgrade_2026_11_0_ws_memory_kinds();        // 11.0.437
 
@@ -3666,7 +3667,8 @@ function upgrade_2026_11_0_product_bundles() {
 
 	// stock_taken: the units the sale took from the stock; stock_returned: those
 	// a cancel put back. NULL is not recorded. unit_price: the price of the part
-	// itself at the sale, 0 not kept.
+	// itself at the sale, 0 not kept. product_title: the name it was sold under,
+	// '' not kept.
 	install_create_table('order_item_components', "CREATE TABLE order_item_components (
 		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		order_id       INT UNSIGNED NOT NULL DEFAULT 0,
@@ -3677,6 +3679,7 @@ function upgrade_2026_11_0_product_bundles() {
 		stock_taken    INT UNSIGNED NULL DEFAULT NULL,
 		stock_returned INT UNSIGNED NULL DEFAULT NULL,
 		unit_price     BIGINT NOT NULL DEFAULT 0,
+		product_title  VARCHAR(255) NOT NULL DEFAULT '',
 		PRIMARY KEY (id),
 		KEY idx_order_item (order_item_id),
 		KEY idx_order (order_id)
@@ -15560,6 +15563,55 @@ function upgrade_2026_11_0_order_item_preorder_index() {
 function upgrade_2026_11_0_order_document_source() {
 
 	install_add_column('order_documents', 'source', "VARCHAR(16) NOT NULL DEFAULT '' AFTER user_agent");
+
+}
+
+// 11.0.434 - The answers of a bundle's parts. A part with a product form of
+// its own (a cup with a text engraved on it) is asked on the bundle's order
+// line, and part_product_id says which of the line's products an answer
+// belongs to; 0 is the line's own form, which every row so far is. Not read
+// from form_fields.product_id: a product form made again from its template
+// has new fields, and the answers given before point to none.
+//
+// Added last and in place where the server can, else the table is copied
+// (install_heavy_tables()). No index: a line's answers are found by
+// order_item_id. A second run finds the column and does nothing.
+//
+// order_item_components.product_title is the name a part was sold under, as
+// order_items.product_title is the line's, so its answers and the contents
+// keep a name when the product is renamed or deleted. '' says it was not kept,
+// as for every bundle sold before the step; none is filled.
+function upgrade_2026_11_0_form_data_part() {
+
+	$columns = array(
+		'part_product_id' => "INT UNSIGNED NOT NULL DEFAULT 0",
+	);
+
+	if (!install_add_columns_instant('form_data', $columns)) {
+
+		foreach ($columns as $column => $definition) {
+
+			if (install_pass_spent() && !install_column_exists('form_data', $column)) {
+
+				install_pause(lang(array('string' => 'form_data: a large table; {var:1} follows in the next pass', 'vars' => $column)));
+
+			}
+
+			install_add_column('form_data', $column, $definition);
+
+		}
+
+	}
+
+	if (install_pass_spent() && install_table_exists('order_item_components') && !install_column_exists('order_item_components', 'product_title')) {
+
+		install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'order_item_components.product_title')));
+
+	}
+
+	install_add_column('order_item_components', 'product_title', "VARCHAR(255) NOT NULL DEFAULT ''");
+
+	install_note(lang('Orders: an answer to a product form can belong to a product inside a bundle, and every page and print of the order shows it under that product. Orders so far stay as they are.'));
 
 }
 
