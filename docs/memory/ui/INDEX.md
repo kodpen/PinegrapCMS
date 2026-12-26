@@ -996,6 +996,7 @@
 - notification-links.md: Bell, banner and System Status link only to screens the reader may use: Repair Software for role 0 off hosting; form submissions for the folder's editors
 - notifications-menu.md: The bell's drawer #notifications at the right edge: opened by the bell, Ctrl+Q, pgBellOpen(); head, events, focus; only the list scrolls; the poll redraws when the count moves [decision: decisions-made-panel-4.md]
 - notifications-one-inbox.md: The bell as the one inbox (#3817): filters in bell-filters.md, a flow's runs folded, pgBellOpen(), the bell's count and the menu's Workspace count [decision: decisions-made-panel-4.md, decisions-made-workspace-5.md]
+- number-box-paste.md: What a paste does in a panel box with a number mask (decimal, integer, currency): what is selected is replaced, how the figure is read, what leaves the box as it was (#21322)
 - offer-code-key-codes.md: A saved offer's code change moves its key codes to the new code (unless another offer keeps the old one); the editor warns while the code changes; All Key Codes names an orphan
 - offer-editor-dates.md: Offer editor dates (Options → Validity): a day the month does not have is no date, and the server's date message goes when a date or the period is edited
 - offer-editor-start.md: Create Offer's first use (OE1): the empty Offer Code named under its field, the template card folded to "Start from another template", a template over rows asks first, Copy for new key codes
