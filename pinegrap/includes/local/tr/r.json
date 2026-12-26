@@ -3210,6 +3210,7 @@
     "record what the policy would refuse, refuse nothing": "politikanın neyi reddedeceğini kaydet, hiçbir şeyi reddetme",
     "recording, video, slides": "kayıt, video, slaytlar",
     "records": "kayıtta",
+    "recovery code, {var:1} left": "kurtarma kodu, {var:1} kod kaldı",
     "recurring commission profile ({var:1}) was modified": "yinelenen komisyon profili ({var:1}) düzenlendi",
     "recurring payment job expired membership for {var:1} user(s), revoked private access for {var:2} user(s), and sent e-mail to {var:3} user(s)": "yinelenen ödeme işi {var:1} kullanıcının üyeliğini sonlandırdı, {var:2} kullanıcının özel erişimini kaldırdı ve {var:3} kullanıcıya e-posta gönderdi",
     "recurring tasks, feature request": "yinelenen görevler, özellik isteği",

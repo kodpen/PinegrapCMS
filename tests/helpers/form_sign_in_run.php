@@ -122,7 +122,7 @@ eval('namespace PgFormSignIn; function request() {' . $block . '}');
 
 // The sign-in custom_form.php makes for the account it has just opened.
 $form = source('custom_form.php');
-$from = (int) strpos($form, 'pg_session_sign_in($user_id, $username);');
+$from = (int) strpos($form, 'pg_session_sign_in($user_id, $username, \'form\');');
 $call = substr($form, $from, (int) strpos($form, 'require_once(', $from) - $from);
 eval('namespace PgFormSignIn; function form_sign_in($user_id, $username) {' . $call . '}');
 
