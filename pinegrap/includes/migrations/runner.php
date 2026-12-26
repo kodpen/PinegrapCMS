@@ -2067,6 +2067,12 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 
 				install_note(lang('The site has no encryption key yet. System Status says what to do.'));
 
+				if (count($result['undone']) > 0) {
+
+					$result['undone'][] = lang('The site has no encryption key yet. System Status says what to do.');
+
+				}
+
 			}
 
 		}
