@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
+
 // A product row as pg_product_feed_products() reads it (values are strings,
 // as they come from the database).
 function product_feeds_test_row($overrides = array())
@@ -362,8 +364,10 @@ function test_product_feeds_sale_dates()
 
 	$reason = null;
 	$end = date('Y-m-d', strtotime('+5 days'));
-	$row = pg_product_feed_google_row(product_feeds_test_item(array(), array('sale_price' => 119900, 'sale_end' => $end)), $reason);
-	pg_assert_same(date('Y-m-d\TH:iO', strtotime('today')) . '/' . date('Y-m-d\TH:iO', strtotime($end . ' 23:59')), $row['sale_price_effective_date']);
+	list($today, $row) = pg_test_in_one(PG_TEST_ONE_DAY, function () use ($end, &$reason) {
+		return array(strtotime('today'), pg_product_feed_google_row(product_feeds_test_item(array(), array('sale_price' => 119900, 'sale_end' => $end)), $reason));
+	});
+	pg_assert_same(date('Y-m-d\TH:iO', $today) . '/' . date('Y-m-d\TH:iO', strtotime($end . ' 23:59')), $row['sale_price_effective_date']);
 	pg_assert_true(in_array('sale_price_effective_date', pg_product_feed_columns('google_xml'), true), 'a column of its own');
 	pg_assert_same(false, isset(pg_product_feed_google_row(product_feeds_test_item(array(), array('sale_price' => null, 'sale_end' => $end)), $reason)['sale_price_effective_date']), 'no sale price, no dates');
 }

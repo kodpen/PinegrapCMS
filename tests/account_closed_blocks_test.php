@@ -21,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_event_tickets.php');
@@ -1206,7 +1207,11 @@ function test_account_blocks_volunteering_section_unchanged()
 	$views = account_blocks_test_volunteering();
 	$form = array('action' => '/pinegrap/volunteer.php', 'hidden' => '<input type="hidden" name="token" value="t">');
 	foreach (array('the site' => pg_volunteer_page_site_classes(), 'the signed page' => pg_volunteer_page_secure_classes()) as $look => $classes) {
-		pg_assert_same(account_blocks_test_volunteering_as_development_printed($views, $form, $classes), pg_volunteer_page_html($views, $form, $classes), $look);
+		// Whether a document has run out is asked of today's date.
+		list($old, $new) = pg_test_in_one(PG_TEST_ONE_DAY, function () use ($views, $form, $classes) {
+			return array(account_blocks_test_volunteering_as_development_printed($views, $form, $classes), pg_volunteer_page_html($views, $form, $classes));
+		});
+		pg_assert_same($old, $new, $look);
 	}
 	$programmes = pg_volunteer_account_programmes($views, '/my-account');
 	pg_assert_same(5, substr_count(pg_volunteer_account_html($programmes), 'pg-sw-volunteering'), 'a card a programme');
