@@ -99987,8 +99987,8 @@ const StyleDesigner = (function () {
             _changedOn.pages = _changedOn.pages.filter(function (m) { return !_pgSaveHold[m.page.key]; });
             _pgTabsAfterSave(data);
             _pgKeepUnsaved(_changedOn);
-            _pgStyleAdopt(data, _asSent.style);
             _pgSaveHold = {};
+            _pgStyleAdopt(data, _asSent.style);
             // Its record is written anew, whatever the browser holds of it.
             if (_refusedPages.indexOf(_pgActivePage()) !== -1) scheduleAutosave();
         };
