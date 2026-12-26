@@ -41,6 +41,7 @@ function get_absolute_time($properties) { return date('Y-m-d', $properties['time
 function pg_format_number($number) { return (string) $number; }
 function pg_email_spellings(array $addresses) { return array_map('mb_strtolower', $addresses); }
 function pg_json_encode_answer($value) { return json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); }
+function pg_sms_number_variants($digits) { return array('+' . $digits, $digits, '0' . substr($digits, 2), substr($digits, 2)); }
 function pg_audit_ready() { return true; }
 function pg_audit_json_flags() { return JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES; }
 function pg_privacy_person_token($email) { return hash('sha256', $email); }
@@ -61,6 +62,8 @@ foreach (array(
 	'includes/fn/privacy_export.php'        => array('_pg_privacy_export_in', '_pg_privacy_export_any', '_pg_privacy_export_ids', '_pg_privacy_export_column'),
 	'includes/fn/list_import_run_erase.php' => array('pg_list_run_row_of'),
 	'includes/fn/privacy_copied_texts.php'  => null,
+	'includes/fn/privacy_sent_copies.php'   => array('pg_privacy_note_numbers'),
+	'includes/fn/privacy_own_memory.php'    => null,
 	'includes/fn/privacy_names_left.php'    => null,
 	'includes/fn/privacy_workspace_names.php' => null,
 	'includes/fn/privacy_webhook_queue.php' => null,
@@ -85,6 +88,10 @@ foreach (array(
 
 state::$pdo = new \PDO('sqlite::memory:');
 state::$pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+// Called as MySQL's operator is: the pattern first.
+state::$pdo->sqliteCreateFunction('REGEXP', function ($pattern, $value) {
+	return preg_match('/' . $pattern . '/', (string) $value);
+}, 2);
 
 $tables = array(
 	'erp_accounts'             => 'id, title, notes',
@@ -109,6 +116,8 @@ $tables = array(
 	'orders'                   => 'id, billing_first_name, billing_last_name',
 	'comments'                 => 'id, name, published, created_user_id, remote_actor',
 	'order_documents'          => 'id, order_id, html',
+	'ws_channel_memory'        => 'id, channel_id, user_id, title, text, tags, project',
+	'user'                     => 'user_id, user_username',
 );
 
 foreach ($tables as $table => $columns) {

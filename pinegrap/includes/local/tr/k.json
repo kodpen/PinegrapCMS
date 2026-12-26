@@ -211,6 +211,7 @@
     "Kept to weekday mornings, never on Sundays": "Hafta içi sabahlarla sınırlı, pazar günleri asla",
     "Kept under professional secrecy, whether or not we take the matter.": "Dosyayı alsak da almasak da meslek sırrı olarak saklanır.",
     "Kept until deleted": "Silinene kadar tutuluyor",
+    "Kept until deleted; a record with an expiry date goes {var:1} day{suffix:1} after it. A person's own goes with their account": "Silinene kadar tutulur; bitiş tarihi olan kayıt o tarihten {var:1} gün sonra silinir. Kişinin kendi belleği hesabıyla birlikte silinir",
     "Kept up to date": "Güncel tutulur",
     "Kept warm and humid all year": "Bütün yıl sıcak ve nemli tutulur",
     "Kept what the site is for": "Sitenin amacı kaydedildi",

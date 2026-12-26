@@ -16,7 +16,8 @@ description: The three kinds of memory in ws_channel_memory (a channel's, a pers
 
 ## Where does a person's record never show?
 - Every query over the table carries `ws_memory_shared_sql()` (`user_id = 0`), names one person (`$user_id` of `ws_memory_rows()` and `ws_memory_projects()`, `user_id` in the options of `ws_memory_index_rows()` and `ws_memory_search_page()`), or reads one record by its id and asks the gate. `tests/workspace_memory_kinds_test.php` fails a new query that does neither.
-- Not even for its owner, where others read the answer or the permission was given for channels: a flow's assistant job and its box, the job's record, an agent's brief, the API's record routes (404), the names an erasure lists.
+- Not even for its owner, where others read the answer or the permission was given for channels: a flow's assistant job and its box, the job's record, an agent's brief and the API's record routes (404).
+- An erasure says whose own memory holds the erased name, never a record; an export run by staff gives number and dates (`core/person-assistant-memory-privacy.md`).
 - No note tells a channel of its change (`ws_memory_note_of()`): the general memory's note goes to every agent channel.
 
 ## May a record change its kind?
