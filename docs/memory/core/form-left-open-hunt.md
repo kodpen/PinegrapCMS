@@ -5,7 +5,7 @@ module: form_opened_values
 ---
 
 ## What does the save of a form left open write?
-- A save writes what the person changed, not what the screen happened to show.
+- What the person changed, not what the screen showed.
 - `includes/fn/form_opened_values.php` (loaded by the screens that use it): the form carries `opened_values`, a short digest of each stored column as it was drawn. The save compares what it would write with the digest, as the column stores it, so a money mask, a date format or a line ending is no change. NULL and 0 differ (`products.tax_rate`: NULL is the default rate, 0 is exempt).
 - Columns that mean something together are given as a group: one changed, all are written.
 - A form without the field is written as posted. A refused save carries the first digests on.
@@ -20,9 +20,7 @@ module: form_opened_values
 - Edit Account (ERP): credit limit, status, payment days, tax number, linked contact.
 - Edit Comment: a comment taken off the site was published again. Published, its date and its end are one choice.
 - Edit User: the account fields nobody changed stay as stored.
-- From #21729 also Edit Short Link, Edit Contact Group, Edit Campaign and Edit Common Region (`ui/open-screen-site-records.md`).
-
-- Edit Event, Calendar, Event Location, Ad, Ad Region and Auto Dialog wrote every untouched field back, the time and the room of a moved event among them: `ui/open-screen-bookings-ads.md`.
+- From #21729 also Edit Short Link, Edit Contact Group, Edit Campaign and Edit Common Region (`ui/open-screen-site-records.md`); from #21728 Edit Event (its time and room), Calendar, Event Location, Ad, Ad Region and Auto Dialog (`ui/open-screen-bookings-ads.md`).
 
 ## What read clean?
 - Already guarded: View Order, returns, product stock, prices, measures, groups and pictures, Edit Product Group, Edit Page, a menu item, a contact's opt-in and groups, a user's rights, reward points, a submitted form, an offer's Enabled, a gift card, a key code, a draft invoice, a purchase order, Next Order Number, a booking, an SMS campaign, Workspace notes.
@@ -33,6 +31,6 @@ module: form_opened_values
 - A bundle's Backorder box and the Bundle card are written as the screen shows them.
 - A plain text where the last save wins is no fault: a short link's address, for one.
 - Guarded since: offers, shipping methods and zones, tax zones, countries, states, arrival dates, ship date adjustments, verified addresses, referral sources, product attributes (`ui/open-screen-shop-records.md`).
-- Not followed: the site settings panes, My Account in two tabs, the cart in two tabs, the designer beside a page's settings, a folder's rights, ERP till and waybill, ads, supplier feeds.
+- Not followed: the site settings panes, My Account in two tabs, the cart in two tabs, the designer beside a page's settings, a folder's rights, ERP till and waybill, supplier feeds.
 
 Tests: `form_opened_values_test.php`, `*_form_left_open_test.php`, `erp_account_left_open_test.php`. Related: docs/memory/ui/two-people-one-record-hunt.md, docs/memory/commerce/order-screen-opened-earlier.md.

@@ -17,7 +17,6 @@ module: assistant_panel, list_table
 
 ## Which kind does a card tell?
 - The tag of its kind in `ws_change_types()`, or the kind's own name where it has no tag.
-- Done as well: `booking`, `calendar_event`, `calendar`, `event_location`, `ad`, `ad_region`, `auto_dialog`, and a view that is no list table (`open-screen-bookings-ads.md`).
 
 | Kind told | Changes | Screens |
 |---|---|---|
@@ -34,7 +33,7 @@ module: assistant_panel, list_table
 | `shipping_method`, `shipping_zone`, `tax_zone`, `country`, `state`, `currency`, `arrival_date`, `ship_date_adjustment`, `verified_address`, `referral_source`, `product_attribute` | the same | their list and edit screen under Commerce: done |
 | `ad`, `ad_region`, `common_region`, `auto_dialog`, `menu_item` | the same | their list and edit screen |
 
-- `user_account`, `contact_group`, `campaign`, `form`, `comment`, `short_link`, `menu_item`, `common_region`: done, `open-screen-site-records.md`.
+- `user_account`, `contact_group`, `campaign`, `form`, `comment`, `short_link`, `menu_item`, `common_region`: done, `open-screen-site-records.md`. The calendar, booking and ad kinds, and a view that is no list table: done, `open-screen-bookings-ads.md`.
 - Without a list and edit screen of this kind: `setting`, `file`, `folder` (File Manager), `translation_update`, `exchange_rates` and the Workspace's own kinds (tasks, notes, channels, tables), which its screen reads itself.
 
 ## What can still join?

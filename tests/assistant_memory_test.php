@@ -432,7 +432,7 @@ function test_assistant_memory_stands_where_the_cache_is_kept()
 	pg_assert_same(array_slice($one, 0, 2), array_slice($two, 0, 2), 'the turns before it stay as they were');
 
 	$studio = pg_test_function_source('pg_design_ai_start');
-	pg_assert_contains('$before = array_merge(ws_assistant_memory_told($row, $asker), pg_design_ai_work_brief($row));', $studio);
+	pg_assert_contains('$before = array_merge(ws_assistant_memory_told($row, $asker), pg_design_ai_work_brief($row),', $studio);
 	pg_assert_same(2, substr_count($studio, 'array_merge($before, '), 'a page\'s and a whole site\'s request');
 }
 
