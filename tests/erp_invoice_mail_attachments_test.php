@@ -65,6 +65,7 @@ function pg_mail_failure_sentence($text) { return $text; }
 function erp_pdf_letters_log() {}
 function erp_pdf_letters_api_warn() {}
 function erp_account_language() { return ''; }
+function erp_account_country() { return 'GB'; }
 function erp_outsider_lang($language, $build) { return $build(); }
 function erp_reconciliation_sender() { return 'shop@example.test'; }
 function erp_mail_invoice_html() { return 'The covering text'; }
