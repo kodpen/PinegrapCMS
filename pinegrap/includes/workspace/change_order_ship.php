@@ -400,7 +400,8 @@ function ws_order_ship_show($type, $name, $value)
 
 /**
  * The card's line about the customer's e-mail for an order, after what is
- * to be taken out of a packed box first.
+ * to be taken out of a packed box first and the units that are not in the
+ * shop yet.
  *
  * @param int $order_id
  * @return string
@@ -418,10 +419,10 @@ function ws_order_ship_mail_warning($order_id)
 
     foreach ($addresses as $address) {
         $mark = pg_order_ship_mark_read((int) $order_id, (int) $address['id']);
-        $ask = (string) ($mark['ask'] ?? '');
+        $texts = array_filter(array((string) ($mark['ask'] ?? ''), pg_units_waiting_text($mark['waits'] ?? 0)), 'strlen');
 
-        if ($ask !== '') {
-            $lines[] = ((count($addresses) > 1) ? ws_order_ship_address_label($address, false) . ': ' : '') . $ask;
+        if ($texts) {
+            $lines[] = ((count($addresses) > 1) ? ws_order_ship_address_label($address, false) . ': ' : '') . implode(' ', $texts);
         }
     }
 

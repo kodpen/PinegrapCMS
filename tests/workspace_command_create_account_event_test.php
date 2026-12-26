@@ -242,7 +242,9 @@ function test_workspace_command_create_account_event_write()
 
 	$changes = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
 	$account = workspace_command_create_account_event_test_body($changes, 'ws_change_write_erp_account');
-	pg_assert_contains('$saved = erp_account_save($data);', $account, 'the ERP\'s own save');
+	pg_assert_contains('$saved = ws_change_ea_save($data, $split[\'links\']);', $account, 'the save with its contact, discount and prices');
+	$save = workspace_command_create_account_event_test_body((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_account.php'), 'ws_change_ea_save');
+	pg_assert_contains('return erp_account_save($data);', $save, 'the ERP\'s own save');
 	pg_assert_contains('erp_tax_number_check(', $account, 'its tax number check');
 	pg_assert_contains('An account with this tax number already exists', $account, 'an active account\'s number refused');
 

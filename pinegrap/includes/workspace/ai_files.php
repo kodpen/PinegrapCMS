@@ -558,6 +558,20 @@ function ws_ai_file_channel_reached($asker, $channel)
 }
 
 /**
+ * Whether the service behind the running request is given a PDF at all:
+ * Pinegrap AI's own is, a model assistant's by its provider's `files` mark
+ * (ws_model_marks()).
+ *
+ * @return bool
+ */
+function ws_ai_file_pdf_taken()
+{
+    $running = function_exists('ws_model_running') ? ws_model_running() : null;
+
+    return !$running || (ws_model_marks((string) $running['provider'])['files'] !== '');
+}
+
+/**
  * read_file: the file a message carries, read for the person who asked.
  *
  * @param array $row   ws_ai_requests row
@@ -607,6 +621,10 @@ function ws_ai_file_tool_run($row, &$state, $asker, $args)
 
         if ($size <= 0) {
             return $answer + array('error' => 'The file could not be read.');
+        }
+
+        if (!ws_ai_file_pdf_taken()) {
+            return $answer + array('error' => 'Your service takes no PDF, so it cannot be shown to you. Say so in your answer and name the file.');
         }
 
         if ($size > WS_AI_FILE_PDF_MAX) {

@@ -190,7 +190,9 @@ function test_flow_ways_assistant_never_above_proposes()
 	$levels = array_unique(array_values($job['areas']));
 	sort($levels);
 
-	pg_assert_same(array('propose', 'read'), $levels);
+	// What makes a picture or a design is off, as nobody has said it may.
+	pg_assert_same(array('off', 'propose', 'read'), $levels);
+	pg_assert_same('off', $job['areas']['makes']);
 	pg_assert_false($job['tier3']);
 	pg_assert_false($job['publish']);
 	pg_assert_same(array('none'), flow_ways_test_next($marked['assistant_daily'], 'job', 'nothing'));

@@ -68,7 +68,7 @@ function ws_webhook_event_payloads()
 		return array('id' => 2048, 'channel_id' => 14, 'flow_id' => 9, 'flow_name' => 'New order follow-up', 'run' => array('id' => 2048, 'flow_id' => 9, 'version_id' => 31, 'version' => 4, 'status' => $status, 'started_by' => 0, 'actor_id' => 12, 'channel_id' => 14, 'contact_id' => 884, 'boxes_run' => 5, 'started_at' => '2026-11-17T09:00:00Z', 'updated_at' => '2026-11-17T09:02:10Z', 'finished_at' => $finished));
 	};
 
-	$box = 'The box: node_id, kind, name, status, outcome, task_id, attempt, finished_at, outputs and result (name, outputs and result null for a run of a channel that is not public); null when no box stands for it.';
+	$box = 'The box: node_id, kind, name, status, outcome, task_id, attempt, finished_at, outputs and result (name, outputs and result null for a run of a channel that is not public); null when no box stands for it. The body carries the flow\'s own values as the run kept them.';
 
 	$box_sample = function ($status, $outcome, $result) {
 		return array('node_id' => 'n7', 'kind' => 'webhook', 'name' => 'Tell the warehouse', 'status' => $status, 'outcome' => $outcome, 'task_id' => null, 'attempt' => 1, 'finished_at' => '2026-11-17T09:02:10Z', 'outputs' => array('status_code' => 200), 'result' => $result);
@@ -341,7 +341,7 @@ function ws_webhook_event_payloads()
 		),
 
 		'workspace.flow.run.waiting' => array(
-			'fields' => $run + array('waiting' => array('object', 'The box that waits (node_id, kind, name, status, attempt, outputs, result) and what for: for (task, approval, delay, retry, hours, assistant, agent or ai), task_id, approval_id, until, job_id (an assistant\'s job, GET /workspace/assist-jobs/{id}), request_id (an agent\'s request).')),
+			'fields' => $run + array('waiting' => array('object', 'The box that waits (node_id, kind, name, status, attempt, outputs, result) and what for: for (task, approval, delay, retry, hours, assistant, agent or ai), task_id, approval_id, until, job_id (an assistant\'s job, GET /workspace/assist-jobs/{id}), request_id (an agent\'s request). The body carries the flow\'s own values as the run kept them.')),
 			'sample' => $run_sample('waiting', null) + array('waiting' => array('node_id' => 'n4', 'kind' => 'task', 'name' => 'Check the parcel', 'status' => 'waiting', 'attempt' => 1, 'outputs' => array(), 'result' => '', 'for' => 'task', 'task_id' => 735, 'approval_id' => null, 'until' => null, 'job_id' => null, 'request_id' => null))
 		),
 

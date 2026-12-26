@@ -158,5 +158,6 @@ function test_verified_address_list_answers_quick_edit_before_its_access_check()
 	$gate = strpos($source, 'validate_ecommerce_access($user);');
 	pg_assert_true(($request !== false) && ($gate !== false) && ($request < $gate), 'JSON answer before the screen gate');
 	pg_assert_contains("return (\$user['role'] < 3) || !empty(\$user['manage_ecommerce']);", $source, 'the screen\'s commerce rights');
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/verified_shipping_address_list.php');
 	pg_assert_contains("'edit' => array('url' => 'view_verified_shipping_addresses.php', 'columns' => \$quick_edit)", $source, 'the list offers quick edit');
 }

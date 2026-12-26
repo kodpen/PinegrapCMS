@@ -39,7 +39,7 @@ function test_explorer_list_handler_lives_in_its_own_file()
 	pg_assert_contains("pg_explorer_handle_list_all_files(\$type, \$request, \$user, \$folders_that_user_has_access_to);", $handler, 'the flat views');
 	pg_assert_contains("if (!defined('PG_FUNCTIONS_DIR')) {", $handler, 'gate');
 	pg_assert_false(strpos($handler, '__FILE__') !== false, 'paths built from PG_FUNCTIONS_DIR');
-	pg_assert_same(2, substr_count($handler, "require_once(PG_FUNCTIONS_DIR . '/seo.php');"), 'seo.php from the product root');
+	pg_assert_same(3, substr_count($handler, "require_once(PG_FUNCTIONS_DIR . '/seo.php');"), 'seo.php from the product root');
 	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/explorer/handle_list.php');", $explorer, 'loaded by the explorer');
 }
 

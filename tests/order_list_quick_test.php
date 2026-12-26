@@ -615,7 +615,9 @@ function test_order_to_ship_menu_is_wired()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
 	pg_assert_contains("\$orders_to_ship = pg_order_to_ship_menu_count();", $source, 'the Orders row reads the count');
-	pg_assert_contains("pg_order_to_ship_menu_url(\$orders_to_ship['oldest'], time())", $source, 'the entry opens the filtered list');
+	pg_assert_contains('pg_menu_to_ship_entry($orders_to_ship, $output_parent_target)', $source, 'the entry');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/menu_to_ship.php');
+	pg_assert_contains("pg_order_to_ship_menu_url(\$to_ship['oldest'], time())", $source, 'the entry opens the filtered list');
 	pg_assert_contains("'{var:1} order(s) to ship'", $source, 'the hover sentence');
 }
 

@@ -346,7 +346,7 @@ function pg_dashboard_ops_shipping()
     $older = pg_older_orders_line($scope['since']);
 
     if ($older !== null) {
-        $output_rows .= '<a class="pg-filter-more fg-2" href="' . h($older['url']) . '">' . h($older['text']) . ' <i class="bi bi-arrow-right-short" aria-hidden="true"></i></a>';
+        $output_rows .= '<a class="pg-filter-more pg-older-orders fg-2" href="' . h($older['url']) . '">' . h($older['text']) . ' <i class="bi bi-arrow-right-short" aria-hidden="true"></i></a>';
     }
 
     // Twelve slots is a readable meter at the narrowest column; past that the

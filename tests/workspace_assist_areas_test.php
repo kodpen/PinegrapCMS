@@ -24,14 +24,14 @@ function test_workspace_assist_areas_registry()
 {
 	$rows = ws_assist_area_rows();
 
-	pg_assert_same(array('page_info', 'page_text', 'page_new', 'records', 'form_new', 'translations', 'comments', 'redirects', 'files', 'products', 'review_dates', 'workspace'), array_keys($rows), 'twelve areas in the tab\'s order');
+	pg_assert_same(array('page_info', 'page_text', 'page_new', 'records', 'form_new', 'translations', 'comments', 'redirects', 'files', 'makes', 'products', 'review_dates', 'workspace'), array_keys($rows), 'thirteen areas in the tab\'s order');
 	// Creating forms is ready with its own module (workspace_flow_assist_form_new_test.php).
 	unset($rows['form_new']);
 
 	$ready = array_keys(array_filter($rows, function ($row) {
 		return $row['ready'];
 	}));
-	pg_assert_same(array('page_info', 'page_text', 'page_new', 'records', 'translations', 'comments', 'redirects', 'files', 'products', 'review_dates', 'workspace'), $ready, 'the areas ready now');
+	pg_assert_same(array('page_info', 'page_text', 'page_new', 'records', 'translations', 'comments', 'redirects', 'files', 'makes', 'products', 'review_dates', 'workspace'), $ready, 'the areas ready now');
 
 	$types = ws_change_types();
 
@@ -94,7 +94,10 @@ function test_workspace_assist_levels()
 function test_workspace_assist_presets()
 {
 	$reads = ws_assist_preset_levels('reads', 'apply');
+	pg_assert_same('off', $reads['makes'], '"Reads only" makes nothing');
+	unset($reads['makes']);
 	pg_assert_same(array('read'), array_values(array_unique($reads)));
+	$reads['makes'] = 'off';
 
 	$editor = ws_assist_preset_levels('editor', 'apply');
 	pg_assert_same('propose', $editor['page_info']);
@@ -131,7 +134,7 @@ function test_workspace_assist_areas_normalize()
 	pg_assert_same('propose', $default['page_info'], 'a box without areas');
 	pg_assert_same('propose', $default['records']);
 	pg_assert_same('read', $default['products']);
-	pg_assert_same(12, count($default));
+	pg_assert_same(13, count($default));
 
 	$out = ws_assist_areas_normalize(array('files' => 'off', 'records' => 'read', 'products' => 'everything', 'page_info' => 1, 'unknown' => 'apply'));
 	pg_assert_same('off', $out['files']);
@@ -144,6 +147,31 @@ function test_workspace_assist_areas_normalize()
 	pg_assert_same($default, $box['areas'], 'the box keeps the areas');
 	pg_assert_same(array(), $box['scope']);
 	pg_assert_same(array(), $box['never']);
+}
+
+// Pictures and designs: Off or Makes, and a box saved before the area keeps
+// what its preset means.
+function test_workspace_assist_areas_makes()
+{
+	pg_assert_same(array('off', 'propose'), ws_assist_area_levels('makes'));
+	pg_assert_same(ws_assist_levels_offered(), ws_assist_area_levels('files'));
+	pg_assert_same(array('off', 'off', 'propose', 'propose'), array_map(function ($level) {
+		return ws_assist_areas_normalize(array('makes' => $level))['makes'];
+	}, ws_assist_levels_offered()), 'Applies is Makes, Reads is Off');
+
+	foreach (array('reads' => 'off', 'editor' => 'propose', 'full' => 'propose') as $preset => $makes) {
+		foreach (array('propose', 'apply') as $ceiling) {
+			$old = ws_assist_preset_levels($preset, $ceiling);
+			pg_assert_same($makes, $old['makes'], $preset);
+			unset($old['makes']);
+			pg_assert_same($makes, ws_assist_areas_normalize($old)['makes'], 'an old box of ' . $preset . ' at ' . $ceiling);
+			pg_assert_same($makes !== 'off', in_array($old, ws_assist_area_makes_maps(), true), 'the tab is told of ' . $preset);
+			$old['files'] = 'off';
+			pg_assert_same('off', ws_assist_areas_normalize($old)['makes'], 'a box of its own levels gains nothing');
+		}
+	}
+
+	pg_assert_same('off', ws_assist_areas_normalize(array('makes' => 'off') + ws_assist_preset_levels('full', 'apply'))['makes'], 'Off chosen stays off');
 }
 
 function test_workspace_assist_scope_normalize()

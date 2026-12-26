@@ -9,8 +9,13 @@
  * column. pg_order_tax_reasons() is the one list of the codes and
  * pg_order_tax_reason() the one place that picks one.
  *
+ * pg_orders_tax_reason_lines() is the one place that reads it back, for the
+ * papers of an order.
+ *
  * Not loaded by functions.php: what writes a line's tax requires it
- * (update_order_item_taxes(), pg_local_order_complete(), the renewal order).
+ * (update_order_item_taxes(), pg_local_order_complete(), the renewal order),
+ * and what reads the reason (pg_vat_order_outside_countries(),
+ * erp_india_invoice_titles()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -219,4 +224,99 @@ function pg_order_tax_reason_renewal($order, $product_id, $ship_to_id, array $pl
         'list_country' => $list_country,
         'date' => $date,
     ));
+}
+
+/**
+ * The active lines of orders with why each was sold without tax, and what a
+ * paper asks beside it: the product's and the line's own tax fields, where
+ * the line went and whether it was collected at the shop. One query for all
+ * of them.
+ *
+ * @param array $order_ids
+ * @return array order id => rows in the order of the lines: tax_reason ('' too before the column exists), price,
+ *               tax_rate, tax_total, tax_country, ship_to_id, taxable,
+ *               product_rate, tax_class, product_start, ship_country,
+ *               ship_state, pickup, recurring_payment_period,
+ *               recurring_start_date
+ */
+function pg_orders_tax_reason_lines(array $order_ids)
+{
+    $order_ids = array_values(array_unique(array_filter(array_map('intval', $order_ids))));
+
+    if (!$order_ids) {
+        return array();
+    }
+
+    $pickup = pg_schema_has('shipping_methods', 'stock_location_id');
+
+    $lines = array();
+
+    foreach ((array) db_items(
+        "SELECT order_items.order_id, order_items.price, order_items.tax_rate, order_items.tax_total, order_items.ship_to_id,
+            order_items.recurring_payment_period, order_items.recurring_start_date,
+            " . (pg_order_tax_reason_ready() ? 'order_items.tax_reason' : "'' AS tax_reason") . ",
+            " . (pg_schema_has('order_items', 'tax_country') ? 'order_items.tax_country' : "'' AS tax_country") . ",
+            products.taxable, products.tax_rate AS product_rate, products.start AS product_start,
+            " . (pg_schema_has('products', 'tax_class') ? 'products.tax_class' : "'' AS tax_class") . ",
+            ship_tos.country AS ship_country, ship_tos.state AS ship_state,
+            " . ($pickup ? 'shipping_methods.stock_location_id' : '0') . " AS pickup
+        FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        LEFT JOIN ship_tos ON ship_tos.id = order_items.ship_to_id" . ($pickup ? "
+        LEFT JOIN shipping_methods ON shipping_methods.id = ship_tos.shipping_method_id" : '') . "
+        WHERE order_items.order_id IN (" . implode(', ', $order_ids) . ")" . pg_order_item_active_sql() . "
+        ORDER BY order_items.id") as $line) {
+        $lines[(int) $line['order_id']][] = $line;
+    }
+
+    return $lines;
+}
+
+/**
+ * Whether the goods themselves are the reason: not taxable, or taxed at 0 %.
+ * Pure.
+ *
+ * @param string $reason
+ * @return bool
+ */
+function pg_order_tax_reason_is_goods($reason)
+{
+    return in_array((string) $reason, array('goods_exempt', 'goods_zero'), true);
+}
+
+/**
+ * The foreign countries an order's lines went to without tax because the
+ * address was in no tax zone, by the reason kept on the lines: each named
+ * once in the order of the lines. null when no line has a reason, so the
+ * order cannot tell. A line collected at the shop was delivered nowhere, a
+ * line that costs nothing owes no explanation, and the shop's own country is
+ * not outside. Pure.
+ *
+ * @param array  $lines           an order's, of pg_orders_tax_reason_lines()
+ * @param string $billing_country ISO code, for a line without a recipient
+ * @param string $site_country    ISO code of the seller
+ * @return array|null ISO codes
+ */
+function pg_order_tax_reason_countries(array $lines, $billing_country, $site_country)
+{
+    $site_country = strtoupper(trim((string) $site_country));
+    $countries = array();
+    $told = false;
+
+    foreach ($lines as $line) {
+        $reason = (string) ($line['tax_reason'] ?? '');
+        $told = $told || ($reason !== '');
+
+        if (($reason !== 'no_zone') || ((int) $line['price'] <= 0) || !empty($line['pickup'])) {
+            continue;
+        }
+
+        $country = strtoupper(trim((string) (((int) $line['ship_to_id'] > 0) ? $line['ship_country'] : $billing_country)));
+
+        if (($country !== '') && ($site_country !== '') && ($country !== $site_country) && !in_array($country, $countries, true)) {
+            $countries[] = $country;
+        }
+    }
+
+    return $told ? $countries : null;
 }

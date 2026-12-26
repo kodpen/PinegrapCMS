@@ -105,22 +105,11 @@ function pg_verified_address_list_columns($edit)
 /**
  * The list's query, without its ORDER BY.
  *
- * @param int    $id       one address only, 0 for all
- * @param string $state_id the state filter, '[All]' or '' for every state
+ * @param int $id one address only, 0 for all
  * @return string
  */
-function pg_verified_address_list_sql($id = 0, $state_id = '')
+function pg_verified_address_list_sql($id = 0)
 {
-    $where = array();
-
-    if ((int) $id > 0) {
-        $where[] = "verified_shipping_addresses.id = '" . (int) $id . "'";
-    }
-
-    if (((string) $state_id !== '') && ((string) $state_id !== '[All]')) {
-        $where[] = "verified_shipping_addresses.state_id = '" . escape((string) $state_id) . "'";
-    }
-
     return "SELECT
             verified_shipping_addresses.id,
             verified_shipping_addresses.company,
@@ -141,7 +130,7 @@ function pg_verified_address_list_sql($id = 0, $state_id = '')
         LEFT JOIN countries ON states.country_id = countries.id
         LEFT JOIN user AS created_user ON verified_shipping_addresses.created_user_id = created_user.user_id
         LEFT JOIN user AS last_modified_user ON verified_shipping_addresses.last_modified_user_id = last_modified_user.user_id"
-        . ($where ? ' WHERE ' . implode(' AND ', $where) : '');
+        . (((int) $id > 0) ? " WHERE verified_shipping_addresses.id = '" . (int) $id . "'" : '');
 }
 
 /**

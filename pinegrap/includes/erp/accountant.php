@@ -263,7 +263,7 @@ function erp_accountant_lines($documents)
     $by_invoice = array();
 
     foreach (array_chunk($ids, 500) as $chunk) {
-        foreach ((array) db_items("SELECT invoice_id, tax_rate, line_total, discount_amount, tax_total, withholding_code, withholding_rate"
+        foreach ((array) db_items("SELECT id, invoice_id, tax_rate, line_total, discount_amount, tax_total, withholding_code, withholding_rate"
             . ($tax2 ? ", tax2_rate, tax2_amount" : ", 0 AS tax2_rate, 0 AS tax2_amount")
             . ($withholding ? ", withholding_amount" : ", 0 AS withholding_amount")
             . ($on_behalf ? ", on_behalf" : ", 0 AS on_behalf") . "
