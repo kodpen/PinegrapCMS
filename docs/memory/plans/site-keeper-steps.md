@@ -1,6 +1,6 @@
 ---
 name: site-keeper-steps
-description: Steps SK1-SK17 of plans/site-keeper.md: what each builds, what it waits for, the schema question, what is open for the owner and for the architect
+description: Steps SK1-SK18 of plans/site-keeper.md: what each builds, what it waits for, the schema question, what is open for the owner and for the architect
 ---
 
 ## What comes first?
@@ -25,6 +25,7 @@ description: Steps SK1-SK17 of plans/site-keeper.md: what each builds, what it w
 - SK14 The screen: the set-up steps and the seven parts.
 - SK16 Oversight (`site-keeper-oversight.md`): the rehearsal, "This week" and "Skip", the second check, one mail a matter, the ageing permission, cost, "Copy the duties", the stop for a faulty model version.
 - SK17 Edges (`site-keeper-edges.md`): "Tell the keeper", "Seen" and escalation, "Do not touch" by default, an act done once, updates, connected accounts, "Planned articles".
+- SK18 "Mend the pages" (`site-keeper-page-mending.md`): the three counts first, then the duty.
 - SK15 An outside agent as keeper: duties and wakes over the API, the brief, the MCP tools, the instructions' text.
 - Close-out: the lasting decisions to `workspace/`, an overview file, this plan deleted.
 
