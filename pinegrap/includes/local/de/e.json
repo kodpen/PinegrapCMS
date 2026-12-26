@@ -929,7 +929,6 @@
     "Empty button/link": "Leere Schaltfläche/leerer Link",
     "Empty canvas": "Leere Leinwand",
     "Empty cart message": "Nachricht bei leerem Warenkorb",
-    "Empty for any kind.": "Leer für jede Art.",
     "Empty for every linked row; else a JSON list of conditions on the other table's columns, as the tables API takes them.": "Leer für jede verknüpfte Zeile; sonst eine JSON-Liste von Bedingungen auf die Spalten der anderen Tabelle, wie die Tabellen-API sie annimmt.",
     "Empty for no deadline; at most 720 hours (30 days). A request with no decision by then expires.": "Leer für keine Frist; höchstens 720 Stunden (30 Tage). Eine Anfrage ohne Entscheidung bis dahin läuft ab.",
     "Empty for no last day.": "Leer für keinen letzten Tag.",

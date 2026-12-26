@@ -5371,7 +5371,8 @@ function ws_command_row_columns($viewer, $table_id)
         } elseif ($column['type'] === 'money') {
             $hint = (string) ($options['currency'] ?? '');
         } elseif ($column['type'] === 'link') {
-            $hint = ws_wtable_link_hint($options);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_kinds.php');
+            $hint = ws_wtable_kinds_hint($options, ws_wtable_site_kinds());
         } elseif ($column['type'] === 'list') {
             $hint = lang('One item a line.');
         }
