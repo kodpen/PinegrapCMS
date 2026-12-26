@@ -470,7 +470,7 @@ function pg_booking_manage_cancelled_text($mailed)
 
 /**
  * A signed-in member's bookings with the service's and staff member's
- * names, the latest 50.
+ * names and those of the rooms and devices they took, the latest 50.
  *
  * @param int $user_id
  * @return array
@@ -481,13 +481,15 @@ function pg_booking_customer_rows($user_id)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
+
     $rows = (array) db_items(
         "SELECT
             bookings.*,
             booking_services.name AS service_name,
             user.user_username AS staff_username,
             contacts.first_name AS staff_first_name,
-            contacts.last_name AS staff_last_name
+            contacts.last_name AS staff_last_name" . pg_booking_row_took_sql() . "
         FROM bookings
         LEFT JOIN booking_services ON booking_services.id = bookings.service_id
         LEFT JOIN booking_staff ON booking_staff.id = bookings.staff_id
@@ -504,14 +506,14 @@ function pg_booking_customer_rows($user_id)
         $rows[$index]['staff_name'] = $name;
     }
 
-    return pg_booking_deposit_rows($rows);
+    return pg_booking_deposit_rows(pg_booking_rows_took($rows));
 }
 
 /**
  * The member's bookings as the my_account widget shows them, split into
  * upcoming and past: each with its service, status (its words and its
- * badge's tone: warning, success or secondary), when it is, its staff and
- * deposit in one line, and for an upcoming one with a manage token the
+ * badge's tone: warning, success or secondary), when it is, its staff, room
+ * and deposit in one line, and for an upcoming one with a manage token the
  * manage page's address, its button words and the .ics address. What the
  * bookings section (pg_booking_customer_section_html()) and the booking
  * lists (pg_sw_list_account_booking_rows()) both draw.
@@ -537,12 +539,14 @@ function pg_booking_customer_view_rows($rows, $now)
             $times = pg_booking_message_times((int) $row['start_at'], (int) $row['end_at'], $context['zone'], $context['date_code'], $context['time_code']);
             $status = (string) $row['status'];
             $deposit = pg_booking_deposit_words(pg_booking_deposit_view($row));
+            $resources = pg_booking_resources_told($row);
             $view = array(
                 'id' => (int) $row['id'], 'service' => (string) $row['service_name'], 'status' => $status,
                 'status_label' => pg_booking_customer_status_label($status),
                 'tone' => isset($tones[$status]) ? $tones[$status] : 'secondary',
                 'details' => $times['date'] . ' ' . $times['time']
                     . (((string) $row['staff_name'] !== '') ? ' · ' . (string) $row['staff_name'] : '')
+                    . (($resources !== '') ? ' · ' . $resources : '')
                     . (($deposit !== '') ? ' · ' . $deposit : ''),
                 'manage_url' => '', 'manage_label' => '', 'ics_url' => '', 'note' => '',
             );

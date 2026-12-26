@@ -126,6 +126,7 @@
 - booking-repeated-hour.md: The hour the clocks repeat in autumn: how a booking's time names which of the two it is (CEST, CET) on pages, mails, SMS and staff screens; the skipped spring hour in the API
 - booking-resources-model.md: Rooms and devices for bookings: the three tables, the pure rules of what is free (needs met, the pick, busy with buffers, days out of use) and their readers in includes/fn/booking_resources.php
 - booking-resources-taken.md: How a booking takes the room and device its service needs: the doors, the order of the locks, what a move or a live hold keeps, a paid late hold, when the uses are deleted with their booking
+- booking-resources-told.md: Where a booking's room or device is named: to the customer (mail, text, manage page, My bookings, calendar file) only with "Name it to the customer" on, to the staff in the Workspace always
 - booking-retention.md: How long bookings are kept (cancelled rows pruned after 400 days by the general job) and what the personal data export and erasure do with a person's bookings (#5032) [decision: decisions-made-product-19.md]
 - booking-staff-leaves-hunt.md: Bug hunt of a business that takes bookings and loses one of its staff (2026-12-23): leave, taking over, the manage page, messages, reports; what it fixed, read clean and left
 - booking-tells-staff.md: Who is told in the bell and on their devices when a customer books, moves or cancels a booking: the booking's staff member, else whoever manages bookings; what is told to nobody
@@ -878,7 +879,9 @@
 - orders-list-hidden-by-filters.md: Orders list (view_orders.php): opens on every type; the line and links naming what the Type and Status filters hide; the empty screen with Add order (OL1) [decision: here]
 - orders-list-quick-filters.md: All Orders quick filters (Awaiting payment, To ship, Shipped, Delivered): SQL held equal to the pills by an SQLite test, counts over the other filters (#11208) [decision: decisions-made-panel-15.md]
 - orders-list-state-filter.md: The orders list's Billing and Shipping State filters join states by code inside the address's own country (pg_order_list_state_join()), since a state code is unique only per country
+- orders-over-years-indexes-measured.md: Two indexes and a stored "may be to ship" mark measured for the To ship list on a million orders and not taken; the figures and what each would cost
 - orders-over-years-late-counts.md: All Orders over a period of more than 50,000 orders opens first and its quick filters' counts are filled in by one later request; the threshold, the request, the waiting mark, how it was measured
+- orders-over-years-late-figures.md: To ship, Shipped, Delivered and proof lists over more than 50,000 orders draw rows first, total and export later; the two forms of the To ship query, page times
 - orders-over-years-speed.md: Speed of All Orders (view_orders.php) over a period of years on a shop with a million orders: one query for the figures, how it is read, the traps, what stays slow
 - orders-paged-list.md: Commerce > Orders reads its rows in batches on the server (list table driver); its rights, search, sort, bulk choice over the whole range, and the range that ended in an error
 - orders-payment-list-file.md: Import Payments (Orders list): a carrier's or payment service's list of collected money read from a CSV or Excel file: columns, order or tracking number, decimal mark, what is left alone, totals

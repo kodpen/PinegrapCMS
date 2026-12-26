@@ -79,7 +79,7 @@ function ws_ai_agenda_kinds($bookings = null)
             'required' => array('name'),
             'names'    => array('name'),
             'fields'   => array(
-                'name' => array('text', 100, lang('Name'), 'name'),
+                'name' => array('text', 100, lang(array('string' => '{var:1} Name', 'vars' => lang('Calendar'))), 'name'),
             ),
             'guide'    => 'A calendar holds events (kind calendar_event, which names its calendar_ids). Its name is unique among calendars. delete removes only an empty one: its events are deleted or moved first',
         );
@@ -996,18 +996,21 @@ function ws_ai_agenda_rows($viewer, $kind, $try, $id, $max)
     $phone = pg_phone_search_or_sql(array('b.phone'), $try);
     $where = ($id > 0) ? "b.id = '" . (int) $id . "'" : (ctype_digit($try) ? "(b.id = '" . (int) $try . "'" . $phone . ')'
         : (($try !== '') ? "(b.name LIKE '%" . $like . "%' OR b.email LIKE '%" . $like . "%' OR b.phone LIKE '%" . $like . "%'" . $phone . ')' : '1 = 1'));
-    $rows = (array) db_items("SELECT b.id, b.service_id, s.name AS service, b.staff_id, b.start_at, b.end_at, b.status, b.hold_until, b.name, b.email, b.phone
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
+    $rows = (array) db_items("SELECT b.id, b.service_id, s.name AS service, b.staff_id, b.start_at, b.end_at, b.status, b.hold_until, b.name, b.email, b.phone" . pg_booking_row_took_sql('b') . "
         FROM bookings b LEFT JOIN booking_services s ON s.id = b.service_id
         WHERE " . $where . str_replace('bookings.', 'b.', pg_booking_agenda_scope_sql($scope)) . " ORDER BY b.id DESC LIMIT " . (int) $max);
 
     $staff = $rows ? pg_booking_agenda_staff() : array();
+    // The rooms and devices it took, also one the customer is not told of.
+    $rows = pg_booking_rows_took($rows);
 
     foreach ($rows as $i => $row) {
         $rows[$i]['email'] = pg_privacy_shown_address($row['email'], 'words');
         $rows[$i]['staff'] = (string) ($staff[(int) $row['staff_id']]['name'] ?? '');
         $rows[$i]['start'] = date('Y-m-d H:i', (int) $row['start_at']);
         $rows[$i]['moves'] = pg_booking_agenda_moves_now($row, time());
-        unset($rows[$i]['start_at'], $rows[$i]['end_at'], $rows[$i]['hold_until']);
+        unset($rows[$i]['start_at'], $rows[$i]['end_at'], $rows[$i]['hold_until'], $rows[$i]['resources_told']);
     }
 
     return $rows;

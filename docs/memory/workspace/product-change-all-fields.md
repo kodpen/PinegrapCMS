@@ -15,7 +15,7 @@ module: product_parts
 - A barcode, an HS code and a VAT exemption code are marked `'whole'` in their row (fifth item): one past its column is refused, while a common text is cut.
 
 ## What is refused, and what waits for a person?
-- A barcode is added, never replaced or taken off; stock by location beside Track Inventory; a bundle's own tracking or stock; a price on a bundle priced as a sum (`ws_pf_bundle_refusal()`, which reads the bundle as the change leaves it, so "off, price 700" in one card is taken).
+- A barcode is added, never replaced or taken off; stock by location beside Inventory Tracking; a bundle's own tracking or stock; a price on a bundle priced as a sum (`ws_pf_bundle_refusal()`, which reads the bundle as the change leaves it, so "off, price 700" in one card is taken).
 - Barcode, pre-order date, stock by location and the four bundle fields are tier 3: never applied at once, no Undo. The others go back.
 - A pre-order date set aside while units are on hand still shows and can be cleared: the card reads the stored date, the API object only a running one.
 

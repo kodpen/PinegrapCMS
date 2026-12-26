@@ -658,7 +658,7 @@
 - my-tasks-hunt.md: Second bug hunt of My Tasks (2026-12-22, PR #17573) - list, Board, add line, noticed tasks, count beside the name: eight faults fixed, what read clean, what was left
 - my-tasks-over-limit.md: My Tasks of a person with more than 500 tasks - the List in batches with "Show more", whole counts of the Board's columns and the date groups, my_tasks_over_limit.php (#18073)
 - new-messages-count-index.md: Why the whole count of a Workspace channel's new messages stays slow at 100,000 unread, the covering index on ws_messages that was measured and refused, and what to do if it is slow on a real site [decision: here]
-- new-product-options-prices-address.md: What a new product an assistant proposes may carry (options, prices by market, catalog name, On sale), how it is held against its variant set, and why On sale waits for a person
+- new-product-options-prices-address.md: What a new product an assistant proposes may carry (options, prices by market, catalog name, Enabled), how it is held against its variant set, and why Enabled waits for a person
 - note-document-head.md: A note's head is the document head (#12312): My Notes' card head, a channel note's Edit window and Write a note window; what each holds, Undo and Redo off the rows, Close asking
 - note-media-missing.md: A note picture whose file does not load becomes a "This file is not available." card, drawn in the browser on the error event; Edit the picture hidden, text unchanged
 - note-media.md: A note line linking only to a file of this site is drawn as the file in the read view (ws_render_body, note_media.php) and as a media card in the writing box (workspace_editor.js)
@@ -993,6 +993,7 @@
 - workspace-change-choices.md: A choice a person makes as they apply a change card: the switch that starts off and the tick a step needs, how a kind declares one, which roads can never set it, where it is kept [decision: decisions-made-product-301.md]
 - workspace-change-event-moved.md: A repeating calendar event moved to another day by a Workspace change: its cancelled dates are cleared, the card says how many, a new clock time keeps them, Undo cancels them again
 - workspace-change-event-reserved.md: The card that deletes or moves a calendar event somebody has reserved: the places it names, the person's switch to tell the people who reserved, what the decision says afterwards
+- workspace-change-field-labels.md: Which words name a field of a proposed change: the edit screen's label, one list for card, decision, assistant and its proposal's answer; a product's refused short_description
 - workspace-change-form-complete.md: An assistant's or application's change (kind form) that completes a submitted form: a person applies it, the screen's own function, an empty required field, what its card names, no Undo
 - workspace-change-measures.md: A product's weight and sizes in the Workspace's record changes: the unit taken beside the figure ("300 g"), a bare figure stays pounds and inches, cards and drawers in the site's Units
 - workspace-change-moves.md: Change card fields with no stored value (a note's group, a workbook's cells, a checklist tick): which stand alone, pairs Pinegrap AI names one by one, a late approval

@@ -925,6 +925,9 @@
         this.levels = sortParse(root.getAttribute('data-pg-list-sort'));
         this.next = root.getAttribute('data-pg-list-next') || null;
         this.total = parseInt(root.getAttribute('data-pg-list-total'), 10) || 0;
+        // Rows drawn before they were counted: until the number comes there
+        // is no count beside the title, no Select all and no export.
+        this.uncounted = (root.getAttribute('data-pg-list-total') === '');
         // When the total was counted, on the server's clock, and the highest
         // id in it: what Select all stands for, however long the list is open.
         this.counted = Date.now() / 1000 + clockOffset(root.getAttribute('data-pg-list-now'), Date.now() / 1000);
@@ -984,6 +987,7 @@
         this.watch();
         this.watchThumbs(this.tbody);
         this.watchPhone();
+        this.countLater();
 
         root.pgListTable = this;
 
@@ -2189,7 +2193,7 @@
             var shown = this.order();
 
             this.replace(function () { this.selectIds(shown); });
-        } else {
+        } else if (!this.uncounted) {
             var counted = this.counted;
             var newest = this.newest;
 
@@ -2373,7 +2377,7 @@
         var title = head ? head.querySelector('.pg-navhead-title') : null;
         var box;
 
-        if (!title || (this.root.getAttribute('data-pg-list-head-count') === '0') || !document.body.classList.contains('pg-measure-list') || (document.querySelectorAll('.pg-list-table').length !== 1)) {
+        if (!title || this.uncounted || (this.root.getAttribute('data-pg-list-head-count') === '0') || !document.body.classList.contains('pg-measure-list') || (document.querySelectorAll('.pg-list-table').length !== 1)) {
             return;
         }
 
@@ -2953,6 +2957,36 @@
         });
     };
 
+    /** The number of rows, when they were counted and the highest id then. */
+    Driver.prototype.setTotal = function (total, now, newest) {
+        this.total = total;
+        this.counted = now || (Date.now() / 1000);
+        this.newest = newest || 0;
+        this.uncounted = false;
+    };
+
+    /**
+     * The count of a list drawn without one, sent by its screen as the event
+     * 'pg-list-table:counted' (detail: total, now) on the list's root. A list
+     * searched meanwhile has the count of its search and keeps it.
+     */
+    Driver.prototype.countLater = function () {
+        var self = this;
+
+        if (!this.uncounted) {
+            return;
+        }
+
+        this.root.addEventListener('pg-list-table:counted', function (event) {
+            var detail = event.detail || {};
+
+            if (self.uncounted && (typeof detail.total === 'number')) {
+                self.setTotal(detail.total, detail.now, 0);
+                self.paint();
+            }
+        });
+    };
+
     Driver.prototype.take = function (answer, reset) {
         var self = this;
         var fragment = document.createDocumentFragment();
@@ -2964,9 +2998,7 @@
         }
 
         if (typeof answer.total === 'number') {
-            this.total = answer.total;
-            this.counted = answer.now || (Date.now() / 1000);
-            this.newest = answer.newest || 0;
+            this.setTotal(answer.total, answer.now, answer.newest);
         }
 
         answer.rows.forEach(function (data) {

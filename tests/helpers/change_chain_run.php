@@ -297,6 +297,7 @@ take('change_new', array('ws_change_new_name', 'ws_change_new_ref', 'ws_change_n
 take('changes', array('ws_changes_input', 'ws_changes_store', 'ws_change_store_row', 'ws_change_row_of_chain', 'ws_change_apply_check', 'ws_change_apply_record_check', 'ws_change_apply', 'ws_change_dismiss_check'));
 take('agent_tiers', array('ws_change_asks_fields', 'ws_change_asks_always', 'ws_change_row_names', 'ws_change_row_asks_always', 'ws_change_standing_kinds', 'ws_change_standing_permission', 'ws_agent_undo_asked'));
 take('assist_card', array('ws_assist_decide_all_takes'));
+take('change_fields');
 take('change_chain');
 take('change_chain_steps');
 take('change_chain_card');

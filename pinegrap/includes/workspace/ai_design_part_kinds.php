@@ -32,35 +32,37 @@ function ws_ai_dp_kinds()
         return $more + array('label' => $label, 'right' => 'designs', 'tag' => '', 'scope' => 'design:read', 'table' => $table,
             'actions' => array('create', 'update', 'delete'), 'required' => array('name'), 'names' => array('name'), 'fields' => $fields, 'guide' => $guide);
     };
-    $name = array('text', 100, lang('Name'), 'name');
+    $name = function ($label) {
+        return array('text', 100, $label, 'name');
+    };
     $pixels = array(0, 9999);
 
     return array(
         'ad' => $kind(lang('Ad'), 'ads', array(
-            'name'         => $name,
+            'name'         => $name(lang(array('string' => '{var:1} Name', 'vars' => lang('Ad')))),
             'ad_region_id' => array('int', array(1, 2147483647), lang('Ad Region'), 'ad_region_id'),
-            'content'      => array('long', 200000, lang('Content'), 'content'),
+            'content'      => array('long', 200000, lang('Ad Content'), 'content'),
             'caption'      => array('long', 200000, lang('Caption'), 'caption'),
             'label'        => array('text', 255, lang('Label'), 'label'),
             'sort_order'   => array('int', $pixels, lang('Sort Order'), 'sort_order'),
         ), 'A new one names name and ad_region_id (search_records type ad_region). content and caption are HTML; label is its tab and sort_order its place in a dynamic region, 0 for random'),
 
         'ad_region' => $kind(lang('Ad Region'), 'ad_regions', array(
-            'name'                => $name,
+            'name'                => $name(lang(array('string' => '{var:1} Name', 'vars' => lang('Ad Region')))),
             'display_type'        => array('enum', array('static', 'dynamic'), lang('Display Type'), 'display_type'),
             'transition_type'     => array('enum', array('slide', 'fade'), lang('Transition Type'), 'transition_type'),
             'transition_duration' => array('int', $pixels, lang('Transition Duration'), 'transition_duration'),
-            'autoplay'            => array('bool', 0, lang('Autoplay'), 'slideshow'),
+            'autoplay'            => array('bool', 0, lang('Enable Autoplay'), 'slideshow'),
             'interval'            => array('int', array(1, 999), lang('Interval'), 'slideshow_interval'),
-            'continuous'          => array('bool', 0, lang('Continuous'), 'slideshow_continuous'),
+            'continuous'          => array('bool', 0, lang('Play Continuously'), 'slideshow_continuous'),
         ), 'static shows one ad at a time, dynamic all of them with tabs and transitions. transition_duration in milliseconds, interval in seconds. Page styles place it by its name (English letters, numbers, dashes). One that still has ads is not deleted', array('tier3' => array('name'))),
 
         'auto_dialog' => $kind(lang('Auto Dialog'), 'auto_dialogs', array(
-            'name'         => $name,
-            'enabled'      => array('bool', 0, lang('Enabled'), 'enabled'),
-            'content'      => array('enum', array('url', 'component'), lang('Content'), 'content'),
+            'name'         => $name(lang('Name')),
+            'enabled'      => array('bool', 0, lang('Enable Auto Dialog'), 'enabled'),
+            'content'      => array('enum', array('url', 'component'), lang('What does it show?'), 'content'),
             'url'          => array('text', 255, lang('URL'), 'url'),
-            'component_id' => array('int', array(0, 2147483647), lang('Shared component'), 'component_id'),
+            'component_id' => array('int', array(0, 2147483647), lang('Shared Component'), 'component_id'),
             'width'        => array('int', $pixels, lang('Width'), 'width'),
             'height'       => array('int', $pixels, lang('Height'), 'height'),
             'delay'        => array('int', array(0, 2147483), lang('Delay'), 'delay'),
@@ -73,7 +75,7 @@ function ws_ai_dp_kinds()
         ), 'A pop-up that opens for visitors by itself, off until enabled is true. A new one names name and url (http, https or a path on this site), or content component with component_id. width and height in pixels (0 fits its content), delay in seconds, frequency in hours (0 opens once a visitor), page the name of the only page it opens on. audience cart: only visitors with a product in the cart'),
 
         'common_region' => $kind(lang('Common Region'), 'cregion', array(
-            'name'    => array('text', 100, lang('Name'), 'cregion_name'),
+            'name'    => array('text', 100, lang('Common Region Name'), 'cregion_name'),
             'content' => array('long', 200000, lang('Content'), 'cregion_content'),
         ), 'content is HTML shown on every page whose style places the region by its name. One drawn by a shared component keeps its content in the Page Design Studio and is not deleted', array('key' => 'cregion_id', 'names' => array('cregion_name'), 'tier3' => array('name'))),
     );
