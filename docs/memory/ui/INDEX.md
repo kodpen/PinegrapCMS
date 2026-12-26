@@ -617,6 +617,7 @@
 - image-editor-fill.md: The Artifact Canvas's Fill part and gradient on shapes (ML1): the grad value, the model's FILL section, both renderers, the gradient bar, the server and a slide
 - image-editor-follow.md: The Artifact Canvas's Follow (Animate tool): a layer moves with an area boxed on a video, by an own template-matching tracker; its numbers, limits and checks [decision: decisions-made-product-63.md, decisions-made-product-69.md, decisions-made-product-80.md]
 - image-editor-fonts.md: The Artifact Canvas's Google Fonts choice in the Text tool and the one font catalogue it shares with the visual designer
+- image-editor-frames-empty.md: The Artifact Canvas's question before a save, export, download or send with an empty photo frame - what counts as empty, the three answers, the same warning in the API and the assistants
 - image-editor-frames.md: The Artifact Canvas's photo frames (AC10): the Picture frames set in Elements, the frame layer type and its fields, a picture dropped or picked into it, the photo moved and zoomed inside, how it saves
 - image-editor-full-screen.md: The Artifact Canvas full screen button: window class, browser full screen on the inner .pgie box (never the dialog), Escape, fullscreenchange, why the talk's live region once scrolled the dialog
 - image-editor-glass-blend-motion.md: Artifact Canvas glass with a blend mode, in a blended group, and on a moving layer: what it blurs in a save (blendPaint's under canvas) and how the stage keeps its backdrop in place (glassMoved)
