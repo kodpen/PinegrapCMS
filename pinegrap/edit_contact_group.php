@@ -260,9 +260,9 @@ if (!$_POST) {
     } else {
         // A field nobody changed here stands for what is stored now, in the
         // checks and in the save. A switch turned off meanwhile has no field.
-        $not_posted = array_diff_key($_REQUEST, $_POST);
-        $_POST = pg_contact_group_form_keep($_POST, pg_contact_group_form_now($stored_fields));
-        $_REQUEST = $_POST + $not_posted;
+        $kept = pg_contact_group_form_keep($_POST, pg_contact_group_form_now($stored_fields));
+        $_REQUEST = $kept + array_diff_key($_REQUEST, $_POST);
+        $_POST = $kept;
         $liveform->add_fields_to_session();
 
         pg_contact_group_form_validate_name($liveform, (string) $id);

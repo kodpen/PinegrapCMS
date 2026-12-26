@@ -110,7 +110,7 @@ function test_open_site_saves_keep_first()
 {
 	foreach (array(
 		'edit_short_link' => array('pg_short_link_form_keep($_POST, ', '$liveform->add_fields_to_session();'),
-		'edit_contact_group' => array('$_POST = pg_contact_group_form_keep(', '$posted_rules = '),
+		'edit_contact_group' => array('$kept = pg_contact_group_form_keep(', '$posted_rules = '),
 		'edit_email_campaign' => array('$_POST = pg_email_campaign_form_keep(', '$field_errors = pg_email_campaign_field_errors('),
 		'edit_common_region' => array('$untouched = pg_common_region_form_untouched(', '$name_error = pg_region_name_refusal('),
 	) as $file => $order) {
@@ -168,8 +168,9 @@ function test_open_site_refresh_passes_the_screens_gate()
 
 function test_open_site_records_are_found_by_what_an_element_shows()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/edit_contact_group.php');
-	pg_assert_contains('$not_posted = array_diff_key($_REQUEST, $_POST);', $source, 'the request does not bring back a switch turned off meanwhile');
+	foreach (array('edit_contact_group', 'edit_short_link') as $file) {
+		pg_assert_contains(' + array_diff_key($_REQUEST, $_POST);', file_get_contents(PG_FUNCTIONS_DIR . '/' . $file . '.php'), $file . ': the request does not bring back a switch turned off meanwhile');
+	}
 
 	$got = open_screen_follows_form(<<<'JS'
 		var mine = window.pgRecordFollow.mine, told = [{kind: 'page', id: 7, gone: false}, {kind: 'form', id: 7, gone: true}, {kind: 'order', id: 7, gone: false}];

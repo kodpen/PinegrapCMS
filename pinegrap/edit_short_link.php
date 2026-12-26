@@ -196,7 +196,7 @@ if (!$_POST) {
     
     // A field nobody changed here stands for what is stored now, in the
     // checks and in the save.
-    $_REQUEST = pg_short_link_form_keep($_POST, pg_short_link_form_now($short_link)) + $_REQUEST;
+    $_REQUEST = pg_short_link_form_keep($_POST, pg_short_link_form_now($short_link)) + array_diff_key($_REQUEST, $_POST);
     $liveform->add_fields_to_session();
 
     // A field posted as a list (product_id[]=x) counts as not given: the
