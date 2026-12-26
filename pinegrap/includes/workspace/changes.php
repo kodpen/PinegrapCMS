@@ -5035,11 +5035,6 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $spec = json_decode((string) $row['fields'], true);
             $held = (array) json_decode((string) $row['snapshot'], true);
 
-            // Rows another card holds or did are off it, and its line says so.
-            if (isset($held['twins'])) {
-                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
-            }
-
             // E-mail conversations: only those of a channel the reader reads.
             if (ws_ai_mk_is($spec)) {
                 $bulk['sample'] = ws_ai_mk_sample_for($viewer, $bulk['sample']);
@@ -5085,7 +5080,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 // Asked every time: the card's two answers.
                 'words'        => $asks ? ws_change_asks_words() : null,
                 // Allowed by a person, it has no Undo (ws_agent_undo_asked()).
-                'note'         => trim(($asks ? lang('This cannot be undone.') : '') . ' ' . (($sees && isset($held['twins'])) ? ws_change_twins_line($held) : '')),
+                'note'         => $asks ? lang('This cannot be undone.') : '',
                 'picture'      => ($pending && $sees) ? ws_picture_line_bulk($spec, $viewer) : null,
                 'off_sale'     => $sees ? ws_off_sale_line_bulk($spec, $row, $viewer) : null,
                 'bulk'         => array(
@@ -5113,6 +5108,13 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 'undone_by'    => (string) ($people[(int) ($row['undone_by'] ?? 0)]['name'] ?? ''),
                 'undone'       => ((int) ($row['undone_at'] ?? 0) > 0) ? ws_time_label($row['undone_at']) : '',
             );
+
+            // Rows another card holds or did are off it, and its line says so.
+            if ($sees && isset($held['twins'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+                $at = count($out[(int) $row[$by]]) - 1;
+                $out[(int) $row[$by]][$at]['note'] = trim($out[(int) $row[$by]][$at]['note'] . ' ' . ws_change_twins_line($held));
+            }
 
             continue;
         }
