@@ -12,6 +12,7 @@ description: An anonymous poll keeps no link between a vote and its voter once i
 ## What replaces the voter?
 - Both numbers at once: `user_id` 2147483647 (`WS_POLL_NOBODY`) and a `guest_id` counted down from it, `created_at` 0. A person's vote has `guest_id` 0 and a guest's `user_id` 0, so both set is a kind of its own and no account or guest reads it as theirs. The columns are unsigned: a negative number does not fit.
 - One number a voter, whatever options they ticked, so the count of voters stays. The order is shuffled.
+- An agent's vote gets such a number too and keeps `app_id` 2147483647: the agents' count stays (`agent-poll-votes.md`).
 - Whoever reads `ws_poll_votes` asks `ws_poll_vote_is_nobodys()` or only counts; a test lists the files that read the table.
 
 ## When is it done?

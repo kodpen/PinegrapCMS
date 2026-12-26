@@ -12,6 +12,7 @@ description: An application agent's own routes as MCP tools ('mcp' => 'agent', #
 - Only a key used as itself whose application has an active `app` agent: `pg_mcp_agent_routes_open($device, $agent)` (pure) with `api_current_device()` and `ws_api_agent_caller_row()`, read once a request by `pg_mcp_caller_is_agent()`; `pg_mcp_routes()` passes it to `pg_mcp_routes_for($schema, $scopes, $agent)`.
 - Never: an OAuth connection or a team devices session (device rows: they act as their person, who must not answer or report as the agent), a key with no active agent (none, paused, or a model agent). The key's scopes still decide each tool. Same on the compact address (`tools_find`, `tools_describe`).
 - `pg_mcp_route_is_offered($route, $agent = false)`: an `'agent'` row is offered only when `$agent === true`; `'mcp' => false` stays off for everyone. The handlers still call `ws_api_agent_caller()` (403 otherwise).
+- `workspace.polls.vote` is marked so too (#21704): the agent votes as itself in its agent channel's polls (`workspace/agent-poll-votes.md`).
 
 ## Do they fit the tool budget?
 - `tests/mcp_tool_budget_test.php` measures them (it builds the list with `$agent` true). Answer, progress, brief, report and wake set moved lookup text to `details` (OpenAPI only); the shared closing sentence is "For an active application agent's own key only (Workspace Settings, Agents): any other caller 403 forbidden."
