@@ -607,6 +607,17 @@ CREATE TABLE `calendar_event_locations` (
   `created_timestamp` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `calendar_event_products` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `calendar_event_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `product_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `places` smallint(5) unsigned NOT NULL DEFAULT 1,
+  `sort_order` int(10) unsigned NOT NULL DEFAULT 0,
+  `max_per_date` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_event_product` (`calendar_event_id`,`product_id`),
+  KEY `idx_product` (`product_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `calendar_event_view_pages` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `page_id` int(10) unsigned NOT NULL DEFAULT 0,
@@ -658,6 +669,7 @@ CREATE TABLE `calendar_events` (
   `recurrence_day_fri` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `recurrence_day_sat` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `unpublish_days` smallint(5) unsigned NOT NULL DEFAULT 0,
+  `reservations_close_minutes` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `product_id` (`product_id`),
   KEY `published` (`published`),
@@ -2208,6 +2220,22 @@ CREATE TABLE `email_campaigns` (
   KEY `created_timestamp` (`created_timestamp`),
   KEY `start_time` (`start_time`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `email_confirmations` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `kind` varchar(20) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '',
+  `user_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `email` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
+  `data` text DEFAULT NULL,
+  `token_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `refuse_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `created_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `expires_at` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_request` (`kind`,`email`,`user_id`),
+  UNIQUE KEY `uniq_token` (`token_hash`),
+  UNIQUE KEY `uniq_refuse` (`refuse_hash`),
+  KEY `idx_expires` (`expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `email_recipients` (
   `email_address` varchar(100) NOT NULL DEFAULT '',
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -2238,6 +2266,7 @@ CREATE TABLE `erp_account_prices` (
   `discount_rate` decimal(6,3) NOT NULL DEFAULT 0.000,
   `updated_by` int(10) unsigned NOT NULL DEFAULT 0,
   `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `price_fine` bigint(20) NOT NULL DEFAULT 0,
   PRIMARY KEY (`account_id`,`product_id`),
   KEY `idx_product` (`product_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -2258,6 +2287,7 @@ CREATE TABLE `erp_account_transactions` (
   `description` varchar(255) NOT NULL DEFAULT '',
   `created_by` int(10) unsigned NOT NULL DEFAULT 0,
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `held_deposit` tinyint(3) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_statement` (`account_id`,`doc_date`,`id`),
   KEY `idx_document` (`doc_type`,`doc_id`)
@@ -2388,6 +2418,8 @@ CREATE TABLE `erp_cash_accounts` (
   `currency` char(3) NOT NULL DEFAULT '',
   `iban` varchar(34) NOT NULL DEFAULT '',
   `bank_name` varchar(100) NOT NULL DEFAULT '',
+  `swift_code` varchar(11) NOT NULL DEFAULT '',
+  `routing_code` varchar(34) NOT NULL DEFAULT '',
   `opening_balance` bigint(20) NOT NULL DEFAULT 0,
   `balance` bigint(20) NOT NULL DEFAULT 0,
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
@@ -2419,6 +2451,9 @@ CREATE TABLE `erp_cash_transactions` (
   `order_id` int(10) unsigned NOT NULL DEFAULT 0,
   `account_title` varchar(255) NOT NULL DEFAULT '',
   `account_tax_number` varchar(32) NOT NULL DEFAULT '',
+  `series` varchar(10) NOT NULL DEFAULT '',
+  `issue_year` smallint(5) unsigned NOT NULL DEFAULT 0,
+  `full_number` varchar(32) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   KEY `idx_book` (`cash_account_id`,`doc_date`,`id`),
   KEY `idx_document` (`doc_type`,`doc_id`),
@@ -2619,6 +2654,7 @@ CREATE TABLE `erp_expense_categories` (
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
   `tax_deductible` tinyint(1) NOT NULL DEFAULT 1,
+  `on_behalf` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_sort` (`is_active`,`sort_order`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -2688,6 +2724,7 @@ CREATE TABLE `erp_expenses` (
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
   `recurrence_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `on_behalf` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_date` (`expense_date`),
   KEY `idx_category` (`category_id`,`expense_date`),
@@ -2743,6 +2780,8 @@ CREATE TABLE `erp_invoice_items` (
   `offer_discount_rate` decimal(6,3) NOT NULL DEFAULT 0.000,
   `withholding_amount` bigint(20) NOT NULL DEFAULT 0,
   `source_line` varchar(16) NOT NULL DEFAULT '',
+  `unit_price_fine` bigint(20) NOT NULL DEFAULT 0,
+  `on_behalf` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_invoice` (`invoice_id`,`line_no`),
   KEY `idx_product` (`product_id`),
@@ -2773,6 +2812,18 @@ CREATE TABLE `erp_invoice_recurrences` (
   KEY `idx_due` (`status`,`next_date`),
   KEY `idx_source` (`source_invoice_id`),
   KEY `idx_account` (`account_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `erp_invoice_tax_parts` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `invoice_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `invoice_item_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `name` varchar(50) NOT NULL DEFAULT '',
+  `rate` decimal(6,3) NOT NULL DEFAULT 0.000,
+  `amount` bigint(20) NOT NULL DEFAULT 0,
+  `position` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_invoice` (`invoice_id`),
+  KEY `idx_invoice_item` (`invoice_item_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `erp_invoices` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -2902,6 +2953,8 @@ CREATE TABLE `erp_product_costs` (
   `last_cost_date` date NOT NULL DEFAULT '0000-00-00',
   `last_move_id` bigint(20) unsigned NOT NULL DEFAULT 0,
   `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `avg_cost_fine` bigint(20) NOT NULL DEFAULT 0,
+  `last_cost_fine` bigint(20) NOT NULL DEFAULT 0,
   PRIMARY KEY (`product_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `erp_purchase_orders` (
@@ -3014,12 +3067,13 @@ CREATE TABLE `erp_settlements` (
   `account_txn_id` bigint(20) unsigned NOT NULL DEFAULT 0,
   `account_id` int(10) unsigned NOT NULL DEFAULT 0,
   `doc_date` date NOT NULL DEFAULT '0000-00-00',
+  `changed_on` date NOT NULL DEFAULT '0000-00-00',
   `amount` bigint(20) NOT NULL DEFAULT 0,
   `amount_base` bigint(20) NOT NULL DEFAULT 0,
   `created_by` int(10) unsigned NOT NULL DEFAULT 0,
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uniq_pair` (`invoice_id`,`account_txn_id`),
+  UNIQUE KEY `uniq_pair_day` (`invoice_id`,`account_txn_id`,`changed_on`),
   KEY `idx_invoice` (`invoice_id`),
   KEY `idx_txn` (`account_txn_id`),
   KEY `idx_account` (`account_id`,`doc_date`)
@@ -3096,6 +3150,7 @@ CREATE TABLE `erp_stock_moves` (
   `created_by` int(10) unsigned NOT NULL DEFAULT 0,
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   `stock_changed` int(11) DEFAULT NULL,
+  `unit_cost_fine` bigint(20) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_line_product` (`kind`,`line_id`,`product_id`),
   KEY `idx_product` (`product_id`,`id`),
@@ -3683,6 +3738,7 @@ CREATE TABLE `forms` (
   `order_id` int(10) unsigned NOT NULL DEFAULT 0,
   `paid_at` int(10) unsigned NOT NULL DEFAULT 0,
   `gives_waiting` text DEFAULT NULL,
+  `made_by_order_item_id` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `reference_code` (`reference_code`),
   KEY `page_id` (`page_id`),
@@ -3690,7 +3746,8 @@ CREATE TABLE `forms` (
   KEY `submitted_timestamp` (`submitted_timestamp`),
   KEY `address_name` (`address_name`(250)),
   KEY `complete` (`complete`),
-  KEY `idx_order_id` (`order_id`)
+  KEY `idx_order_id` (`order_id`),
+  KEY `idx_made_by_order_item` (`made_by_order_item_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `gift_cards` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -4445,6 +4502,7 @@ CREATE TABLE `order_items` (
   `places_taken` int(10) unsigned DEFAULT NULL,
   `access_from` date DEFAULT NULL,
   `proof_required` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `tax_reason` varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   KEY `order_id` (`order_id`),
   KEY `ship_to_id` (`ship_to_id`),
@@ -4506,6 +4564,27 @@ CREATE TABLE `order_receipt_pages` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `page_id` (`page_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `order_refund_attempts` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `order_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `return_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `order_refund_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `user_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `checked_user_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `created_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `settled_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `amount` int(11) NOT NULL DEFAULT 0,
+  `payment_service` varchar(40) NOT NULL DEFAULT '',
+  `status` varchar(20) NOT NULL DEFAULT 'asked',
+  `reference` varchar(190) NOT NULL DEFAULT '',
+  `message` varchar(255) NOT NULL DEFAULT '',
+  `source` varchar(20) NOT NULL DEFAULT '',
+  `attempt_key` char(40) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `details` text DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_attempt_key` (`attempt_key`),
+  KEY `idx_order_status` (`order_id`,`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `order_refunds` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `order_id` int(10) unsigned NOT NULL,
@@ -4552,6 +4631,7 @@ CREATE TABLE `order_return_items` (
   `fit_quantity` int(10) unsigned DEFAULT NULL,
   `fit_location_id` int(10) unsigned NOT NULL DEFAULT 0,
   `pieces` text DEFAULT NULL,
+  `exchange_product_id` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_return_item` (`return_id`,`order_item_id`),
   KEY `idx_order_item` (`order_item_id`)
@@ -4583,6 +4663,8 @@ CREATE TABLE `order_returns` (
   `refund_reference` varchar(255) NOT NULL DEFAULT '',
   `refund_unclear` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `withdrawal_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `exchange_order_id` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_order` (`order_id`),
   KEY `idx_status` (`status`,`requested_at`),
@@ -4599,6 +4681,37 @@ CREATE TABLE `order_tax_parts` (
   PRIMARY KEY (`id`),
   KEY `idx_order` (`order_id`),
   KEY `idx_order_item` (`order_item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `order_withdrawal_items` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `withdrawal_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `order_item_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `quantity` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_withdrawal_item` (`withdrawal_id`,`order_item_id`),
+  KEY `idx_order_item` (`order_item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `order_withdrawals` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `order_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `user_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `name` varchar(150) NOT NULL DEFAULT '',
+  `email` varchar(255) NOT NULL DEFAULT '',
+  `whole` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `note` text DEFAULT NULL,
+  `source` varchar(16) NOT NULL DEFAULT '',
+  `language` varchar(16) NOT NULL DEFAULT '',
+  `status` varchar(16) NOT NULL DEFAULT 'received',
+  `submitted_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `receipt_sent_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `handled_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `handled_by` int(10) unsigned NOT NULL DEFAULT 0,
+  `staff_note` text DEFAULT NULL,
+  `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_order` (`order_id`),
+  KEY `idx_status` (`status`,`submitted_at`),
+  KEY `idx_updated` (`updated_at`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `orders` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -4694,6 +4807,11 @@ CREATE TABLE `orders` (
   `payment_driver` varchar(32) NOT NULL DEFAULT '',
   `notes` text DEFAULT NULL,
   `prices_include_tax` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `follows_order_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `follows_kind` varchar(16) NOT NULL DEFAULT '',
+  `key_code` varchar(50) NOT NULL DEFAULT '',
+  `tax_number` varchar(20) NOT NULL DEFAULT '',
+  `tax_office` varchar(100) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   UNIQUE KEY `reference_code` (`reference_code`),
   KEY `order_date` (`order_date`),
@@ -4708,7 +4826,8 @@ CREATE TABLE `orders` (
   KEY `idx_order_date` (`order_date`),
   KEY `idx_erp_invoice` (`erp_invoice_id`),
   KEY `idx_erp_on_account` (`erp_on_account`,`erp_account_id`),
-  KEY `idx_contact` (`contact_id`)
+  KEY `idx_contact` (`contact_id`),
+  KEY `idx_follows_order` (`follows_order_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `page` (
   `page_id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -5038,6 +5157,7 @@ CREATE TABLE `product_attribute_options` (
   `color2` char(6) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT '',
   `image_name` varchar(255) NOT NULL DEFAULT '',
   `amount` decimal(15,4) NOT NULL DEFAULT 0.0000,
+  `meaning_value` varchar(24) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   KEY `product_attribute_id` (`product_attribute_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -5315,6 +5435,10 @@ CREATE TABLE `products` (
   `created_timestamp` int(10) unsigned NOT NULL DEFAULT 0,
   `access_when_paid` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `proof_required` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `on_behalf` tinyint(1) NOT NULL DEFAULT 0,
+  `maximum_quantity_scope` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `maximum_quantity_days` smallint(5) unsigned NOT NULL DEFAULT 0,
+  `withdrawal_exempt` varchar(16) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   KEY `timestamp` (`timestamp`),
   KEY `name` (`name`),
@@ -7167,6 +7291,7 @@ CREATE TABLE `ws_agents` (
   `report_at` int(10) unsigned NOT NULL DEFAULT 0,
   `duty` text DEFAULT NULL,
   `context_size` int(10) unsigned NOT NULL DEFAULT 0,
+  `hourly_max` smallint(5) unsigned NOT NULL DEFAULT 30,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_handle` (`handle`),
   KEY `idx_app` (`app_id`),
