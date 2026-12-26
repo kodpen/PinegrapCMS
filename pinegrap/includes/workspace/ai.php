@@ -1877,6 +1877,11 @@ function ws_ai_step($row)
         return $done;
     }
 
+    // Cut off at the length its model may write: the turn's last call is the
+    // one that was being written. Some services close its JSON themselves, so
+    // that it reads as whole.
+    $cut = ((string) ($response['json']['choices'][0]['finish_reason'] ?? '') === 'length') ? count($calls) - 1 : -1;
+
     // What goes back into the conversation is well-formed whatever the model
     // wrote: arguments that are not JSON are kept as {} and answered with an
     // error, so the next call does not stumble over them.
@@ -1895,6 +1900,7 @@ function ws_ai_step($row)
             ),
             'valid'    => is_array($args),
             'args'     => is_array($args) ? $args : array(),
+            'cut'      => ($index === $cut),
         );
     }
 
@@ -1929,6 +1935,13 @@ function ws_ai_step($row)
         // file read): each reads on a fresh answer.
         if (($index > 0) && ws_request_step_ends($row)) {
             return 'done';
+        }
+
+        // Never run half: what the call would have changed stays as it was.
+        if ($call['cut']) {
+            $state['messages'][] = ws_ai_tool_message($call['id'], null, 'Your turn was cut off at its length while this call was written, so it was not run and nothing was changed. Make it again, smaller: split the work over several calls.');
+            $held = true;
+            continue;
         }
 
         if (!$call['valid']) {
@@ -2158,7 +2171,7 @@ function ws_ai_holds_answer($name, $result)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_ai.php');
 
-    if (!$page && !in_array($name, array_merge(array('propose_task', 'propose_change', 'propose_bulk_change', 'draw_3d'), ws_canvas_ai_tool_names(), ws_page_ai_tool_names()), true)) {
+    if (!$page && !in_array($name, array_merge(array('propose_task', 'propose_change', 'propose_bulk_change', 'draw_3d', 'change_canvas'), ws_canvas_ai_tool_names(), ws_page_ai_tool_names()), true)) {
         return false;
     }
 
@@ -3605,7 +3618,7 @@ function ws_ai_deliver($row, $text, $proposals)
     }
 
     if (!empty($pages) && ws_design_ai()) {
-        pg_design_ai_store_proposals($row, $pages, 'ai', (int) $app['id'], (int) $channel['id'], (int) $sent['message_id']);
+        pg_design_ai_store_proposals($row, $pages, (string) $row['agent'], (int) $app['id'], (int) $channel['id'], (int) $sent['message_id']);
     }
 
     db("UPDATE ws_ai_requests SET status = 'answered', reply_message_id = '" . (int) $sent['message_id'] . "',

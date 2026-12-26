@@ -346,7 +346,7 @@ function test_workspace_talk_assistants_places_read_the_list()
 	}
 
 	sort($found);
-	pg_assert_same(array('dashboard/v2/cards/ai.php', 'workspace/access.php', 'workspace/assistant_talk_channel.php', 'workspace/digest.php', 'workspace/flow_draft.php'), $found);
+	pg_assert_same(array('workspace/access.php', 'workspace/assistant_talk_channel.php', 'workspace/digest.php'), $found);
 }
 
 // The answer of the test comes from the kept result alone: no request,

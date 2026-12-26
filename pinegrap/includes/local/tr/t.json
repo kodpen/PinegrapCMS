@@ -12581,6 +12581,7 @@
     "This assistant has to pass its test again. The conversation stays here to read; nothing new can be asked until then.": "Bu asistanın testini yeniden geçmesi gerekiyor. Konuşma okunmak üzere burada kalır; o zamana kadar yeni bir şey sorulamaz.",
     "This assistant is not available.": "Bu asistan kullanılamıyor.",
     "This assistant is not switched on.": "Bu asistan açık değil.",
+    "This assistant is shown no pictures: it knows the canvas by the list of its layers.": "Bu asistana resim gösterilmez: tuvali katmanlarının listesinden tanır.",
     "This assistant is switched off. The conversation stays here to read; nothing new can be asked.": "Bu asistan kapalı. Konuşma okunmak üzere burada kalır; yeni bir şey sorulamaz.",
     "This assistant was removed. The conversation stays here to read; nothing new can be asked.": "Bu asistan kaldırıldı. Konuşma okunmak üzere burada kalır; yeni bir şey sorulamaz.",
     "This attribute is on {var:1} products and {var:2} product groups. Send force=true to take it off them and delete it.": "Bu nitelik {var:1} üründe ve {var:2} ürün grubunda kullanılıyor. Onlardan kaldırıp silmek için force=true gönderin.",
