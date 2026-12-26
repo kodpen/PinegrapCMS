@@ -38,6 +38,80 @@ function pg_acct_newest_total($listed, $limit, $sql)
 }
 
 /**
+ * How many cancelled and ended subscriptions of the customer the page draws,
+ * and how many there are: the others are all drawn.
+ *
+ * @param int   $user_id
+ * @param array $rows pg_subscription_customer_rows(), or the rows made of them
+ * @param array $tree the page's tree, for the limits of its own lists
+ * @return array listed, total
+ */
+function pg_subscription_customer_over_count($user_id, $rows, $tree = array())
+{
+    $listed = count(array_diff(array_column((array) $rows, 'status'), pg_subscription_renewal_charging_statuses()));
+    $total = pg_acct_newest_total($listed, PG_SUBSCRIPTION_CUSTOMER_LIMIT,
+        "SELECT COUNT(*) FROM subscriptions AS s WHERE " . pg_subscription_customer_where($user_id, false));
+
+    return array(pg_acct_newest_drawn($tree, 'subscriptions', $listed), $total);
+}
+
+/**
+ * The rows of an account.subscriptions list with a limit set in the editor:
+ * every one that can still charge the customer, and the newest $limit of the
+ * others. Pure.
+ *
+ * @param array $rows  pg_sw_list_account_subscription_rows()' rows, each part
+ *                     newest first
+ * @param int   $limit
+ * @return array the rows, in their order
+ */
+function pg_acct_newest_subscriptions($rows, $limit)
+{
+    $charging = pg_subscription_renewal_charging_statuses();
+
+    return array_values(array_filter($rows, function ($row) use ($charging, &$limit) {
+        return in_array($row['__subscription_status'], $charging, true) || ($limit-- > 0);
+    }));
+}
+
+/**
+ * How many of the $listed rows a page draws, by the limits set on its opened
+ * lists: the widest one counts, and the closed section has none. A list with
+ * settings that cannot be read draws nothing. Pure.
+ *
+ * @param array  $tree
+ * @param string $kind   the list's source is account.<kind>, its section <kind>
+ * @param int    $listed
+ * @return int
+ */
+function pg_acct_newest_drawn($tree, $kind, $listed)
+{
+    $limits = array();
+    $walk = function ($node) use (&$walk, &$limits, $kind) {
+        $props = (array) ($node['props'] ?? array());
+
+        if (($props['_bindings']['section'] ?? '') === $kind) {
+            $limits[] = 0;
+        } elseif ((($node['type'] ?? '') === 'loop_area') && (($props['source'] ?? '') === 'account.' . $kind)) {
+            $spec = pg_sw_list_spec($props);
+
+            if (is_array($spec)) {
+                $limits[] = $spec['limit'];
+            }
+        }
+
+        foreach ((array) ($node['children'] ?? array()) as $child) {
+            if (is_array($child)) {
+                $walk($child);
+            }
+        }
+    };
+    $walk((array) $tree);
+
+    return (!$limits || in_array(0, $limits, true)) ? (int) $listed : min((int) $listed, max($limits));
+}
+
+/**
  * The sentence of a list that leaves rows out. Pure but for the language.
  *
  * @param string $kind   documents, orders, subscriptions or tickets

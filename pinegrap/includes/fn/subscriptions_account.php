@@ -426,24 +426,6 @@ function pg_subscription_customer_rows($user_id)
 }
 
 /**
- * How many cancelled and ended subscriptions of the customer the list holds,
- * and how many there are: the others are all listed.
- *
- * @param int   $user_id
- * @param array $rows pg_subscription_customer_rows(), or the rows made of them
- * @return array listed, total
- */
-function pg_subscription_customer_over_count($user_id, $rows)
-{
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_newest.php');
-
-    $listed = count(array_diff(array_column((array) $rows, 'status'), pg_subscription_renewal_charging_statuses()));
-
-    return array($listed, pg_acct_newest_total($listed, PG_SUBSCRIPTION_CUSTOMER_LIMIT,
-        "SELECT COUNT(*) FROM subscriptions AS s WHERE " . pg_subscription_customer_where($user_id, false)));
-}
-
-/**
  * The words a customer reads for a status.
  *
  * @param string $status
