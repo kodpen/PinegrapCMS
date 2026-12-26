@@ -4280,11 +4280,13 @@ function ws_ai_text($viewer, $body, $refs = null, $limit = 0)
  * @param array $viewer
  * @param array $row   ws_messages row
  * @param int   $limit characters of the words and of the transcript, 0 for all
+ * @param array|null $refs ws_refs_resolve() of its tags for this viewer; read
+ *                         here when null
  * @return string
  */
-function ws_ai_heard_text($viewer, $row, $limit = 0)
+function ws_ai_heard_text($viewer, $row, $limit = 0, $refs = null)
 {
-    $text = ws_ai_text($viewer, (string) $row['body'], null, $limit);
+    $text = ws_ai_text($viewer, (string) $row['body'], $refs, $limit);
 
     if (!function_exists('ws_voice_state_of') || !ws_voice_is_recording((string) ($row['file_name'] ?? ''))) {
         return $text;
