@@ -67,8 +67,7 @@ function erp_pdf_letters_api_warn() {}
 function erp_account_language() { return ''; }
 function erp_outsider_lang($language, $build) { return $build(); }
 function erp_reconciliation_sender() { return 'shop@example.test'; }
-function erp_storefront_paid_ids() { return array(1 => true); }
-function erp_held_money_texts() { return array(); }
+function erp_mail_invoice_html() { return 'The covering text'; }
 function erp_invoice_lines_have_source() { return true; }
 function erp_invoice_public_number($id) { return (string) $id; }
 function erp_invoice_template() { return ''; }
@@ -103,7 +102,7 @@ db("CREATE TABLE erp_invoices (id INTEGER, order_id INTEGER, parent_invoice_id I
 db("CREATE TABLE erp_invoice_items (id INTEGER, invoice_id INTEGER, line_no INTEGER, source_line, quantity, unit_code, unit_price, line_total, discount_amount)");
 db("CREATE TABLE ws_task_time (id INTEGER PRIMARY KEY, task_id INTEGER, user_id INTEGER, minutes INTEGER, worked_on, note, invoice_id INTEGER)");
 db("INSERT INTO erp_accounts VALUES (3, 'Client', 'client@example.test', '', 1)");
-db("INSERT INTO erp_invoices VALUES (1, 0, 0, '', 'draft', 'sales', 'invoice', '2026-12-20', '2026-12-30', '', 1, 36000, 0, 0, 0, 36000, 0, 3, 'Client', '', '', '')");
+db("INSERT INTO erp_invoices VALUES (1, 0, 0, '', 'draft', 'sales', 'invoice', '2026-12-20', '2026-12-30', '', 1, 36000, 0, 0, 0, 36000, 36000, 3, 'Client', '', '', '')");
 db("INSERT INTO erp_invoice_items VALUES (1, 1, 1, 'task5', '1.5', 'HUR', 24000, 36000, 0)");
 db("INSERT INTO ws_task_time VALUES (1, 5, 7, 90, '2026-12-01', 'Claim drafted', 1)");
 
@@ -127,9 +126,12 @@ $ask = function ($dry) use ($state) {
 $out = array();
 PHP;
 
-	// mysqli_insert_id() has no connection here; the row's id is SQLite's.
+	// mysqli_insert_id() has no connection here: the row's id is SQLite's. The
+	// covering text is not what these tests read, and the invoice is paid, so
+	// nothing is looked up for it.
 	$script = str_replace("require \$pg_dir . '/includes/erp/mail.php';",
-		"eval('?>' . str_replace('mysqli_insert_id(db::\$con)', '\$GLOBALS[\"pdo\"]->lastInsertId()', file_get_contents(\$pg_dir . '/includes/erp/mail.php')));", $script);
+		"eval('?>' . str_replace(array('mysqli_insert_id(db::\$con)', 'function erp_mail_invoice_html('), array('\$GLOBALS[\"pdo\"]->lastInsertId()', 'function pg_test_unread_html('), file_get_contents(\$pg_dir . '/includes/erp/mail.php')));", $script);
+
 	$run = pg_test_php_run($script . "\n" . $body . "\n"
 		. "array_map('unlink', glob(FILE_DIRECTORY_PATH . '/*'));\nrmdir(FILE_DIRECTORY_PATH);\necho json_encode(\$out);");
 
