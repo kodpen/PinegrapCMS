@@ -264,3 +264,37 @@ function test_event_ticket_form_one_product_keeps_its_page()
 	pg_assert_contains("add_order_item(\$calendar_event['product_id'], 1, 0, '', '', \$calendar_event_id, \$recurrence_number)", $reserve);
 	pg_assert_true(strpos($reserve, 'pg_event_date_full($calendar_event)') < strpos($reserve, 'pg_event_ticket_form_add('), 'the page\'s checks come before the cart');
 }
+
+// A request for a kind of ticket names a product: whatever reads or removes
+// stock_notify by product says which of the two requests it means.
+function test_event_ticket_form_every_reader_by_product_leaves_the_events_out()
+{
+	$bare = array();
+
+	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR, FilesystemIterator::SKIP_DOTS)) as $file) {
+		$path = str_replace('\\', '/', substr($file->getPathname(), strlen(PG_FUNCTIONS_DIR) + 1));
+
+		if ((substr($path, -4) !== '.php') || (strpos($path, 'data/') === 0) || (strpos($path, 'includes/migrations/') === 0)) {
+			continue;
+		}
+
+		$source = (string) file_get_contents($file->getPathname());
+
+		if ((strpos($source, 'stock_notify') === false) || !preg_match_all('/\b(?:FROM|JOIN|UPDATE)\s+stock_notify\b/', $source, $found, PREG_OFFSET_CAPTURE)) {
+			continue;
+		}
+
+		foreach ($found[0] as $match) {
+			// To the end of the statement.
+			$rest = substr($source, $match[1], 900);
+			$statement = substr($rest, 0, strpos($rest, ';') ?: 900);
+
+			if (preg_match('/\bproduct_id\s*(?:=|<|>|IN\b|BETWEEN\b)/', $statement) && !preg_match('/pg_stock_notify_product_only_sql|pg_stock_notify_waiting_where|calendar_event_id/', $statement)) {
+				$bare[] = $path;
+			}
+		}
+	}
+
+	pg_assert_same(array(), $bare, 'ask pg_stock_notify_waiting_where(\'product\', …) or add pg_stock_notify_product_only_sql()');
+	pg_assert_same('DELETE FROM stock_notify WHERE product_id = \'6\'', pg_stock_notify_forget_sql('product_id', 6), 'a deleted product takes the requests for its kind with it');
+}
