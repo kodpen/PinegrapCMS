@@ -14,6 +14,7 @@
 - activitypub-comments.md: Fediverse replies as comments: which inReplyTo addresses find a thread, how a note becomes a comments row, moderation and mails, a Delete of the note, a site reply sent back as a Note. [decision: here]
 - activitypub-decisions.md: Why the Fediverse (ActivityPub) feature is shaped as it is: off by default, one actor, no library, what is published, remote replies as comments, WAF rules, the decided tables; where each part lives [decision: decisions-made-product-19.md, decisions-made-product-24.md, decisions-made-schema-10.md]
 - activitypub-email-hidden.md: E-mail protection (EMAIL_PROTECTION) and the posts sent to Fediverse followers: which texts of an Article lose an address, what stays, why an update of the site sends no old post again, replies
+- activitypub-exact-addresses.md: How the Fediverse compares an account's address and a note's: six exact columns, the host in lower case, the path as it is; what the step does with rows stored with capitals in the host [decision: here]
 - activitypub-inbox-hunt.md: Bug hunt of the ActivityPub inbox, inbound replies and moderation (2026-12-19): what was fixed, what read clean, what was left as an issue.
 - activitypub-inbox.md: The ActivityPub inbox: the checks a delivery passes, what each activity does to ap_followers, ap_reactions and ap_outbox, the AP4 hooks, the log and the inbox's WAF bucket.
 - activitypub-late-record-date.md: Which published date a record carries to Fediverse followers when it comes on the site long after it was sent (completed, approved, a field changed), and which records keep an older date
@@ -46,6 +47,7 @@
 - backup-cloud-folder-new-hostname.md: Backups card, cloud destinations: the warning when a new Hostname starts a new backup folder, its two buttons, the kept folder names, the Site Log line [decision: decisions-made-product-287.md]
 - backup-download-disk-full.md: Backup Manager Download and File Manager Zip of a folder backup on a full disk: the page says the disk is full, what is needed and free, and how the cause is told
 - backup-folder-download-zip.md: Backup Manager Download and File Manager Zip of a folder backup: one writer with "/" names; the archive inside the folder is rebuilt when the backup was updated after it.
+- backup-full-disk-doors.md: Taking a backup on a full disk: the Backup button, the automatic backup (log, bell, e-mail), the backups before an update and before the version's steps say so; how the cause outlives the clean-up
 - backup-manager-names-and-list.md: Backup Manager: the folder name (no basename, 100 characters), reserved names, starter-dump delete, overwrite question, step errors, list order, incomplete folders (no dump or writer marker) [decision: decisions-made-product-26.md]
 - backup-object-storage.md: The backup destination "S3-compatible storage" (remote type s3): its own card fields mapped onto the shared object storage client, multipart upload, the bucket's retention prune
 - backup-remote-stored-secret.md: Settings › Backups: an empty FTP password box keeps the stored password only for the same host, port and TLS; the S3 secret key is kept as is, since SigV4 never sends it
@@ -138,7 +140,8 @@
 - docker-image-publishing.md: Docker images on GHCR (PR #737): docker-publish.yml per published release (no pre-release), pinegrap-app/-web on amd64 and arm64, tags v<version> and latest, re-run by tag, PG_IMAGE_TAG, visibility
 - docker.md: docker/ compose stack (PR #565): app (PHP-FPM 8.3), web (nginx), MariaDB 10.11, cron gated on the database version, one-shot install service, data volume, nginx rules in step, CI check
 - document-archive-hunt.md: Bug hunt of an institution's document archive (2026-12-23, 3,400 files): same-name uploads at one moment, "Where is it used?" of a file a folder view page lists; what read clean, what was left
-- download-assistant-download-and-unpack.md: Root download_assistant.php: folder and entries checked before unpacking, streamed https-only download capped at 300 MB, package always removed, own headers, one-card screen (#12681)
+- download-assistant-download-and-unpack.md: Root download_assistant.php: folder and entries checked before unpacking, https-only download capped at 300 MB, own headers, one-card screen without script (#12681)
+- download-assistant-parts.md: The download assistant fetches the package in parts of 10 s without a script, by a Refresh header; when a part is refused, what pauses a run, where the package lies and when it goes (#21352)
 - download-assistant-session.md: Who starts the session in the root download_assistant.php: pinegrap/init.php on an installed site, the assistant itself (da_session_start()) only before an install (#10439)
 - download-assistant-signature.md: Root download_assistant.php checks manifest.json and its .sig before the package (#12682): unsigned only when both are 404, half an answer fails, OpenSSL required, size and SHA-256 of the entry [decision: decisions-made-product-130.md]
 - drawing-3d-client.md: The client of the Kodpen API's 3D drawing address (drawing_3d.php): what a call sends, its functions and results, what is kept in data/cache/drawing_3d, when 3D is offered, the stand-in for sandboxes
@@ -532,7 +535,7 @@
 - page-cache-record-address.md: Page cache on a news site (#19354 A, B): a session with only an unsent form's CAPTCHA stays anonymous; a public record's own address (?r= alone, or its name) is kept, by our file cache only
 - page-cache-starter-figures.md: Page cache figures per shipped template (2026-12-25): pages kept of the sitemap's addresses and what keeps the others out (site form, cart button, event address or calendar), and how to measure again
 - page-cache-starter-sites.md: Page cache on the shipped starter sites (#19354): how many public pages each template keeps, the forms that keep the others out, proven by taking them away; a look at a calendar and the visit [decision: here]
-- page-delete-names-flows.md: The question before a page is binned or deleted names the live flows that send it as an e-mail (#21133): Edit Page, the Pages list's Delete Selected, which flows, what the File Manager does not ask
+- page-delete-names-flows.md: The question before a page is binned or deleted names the live flows that send it as an e-mail (#21133): Edit Page, the Pages list, the File Manager; which flows, which doors say nothing
 - page-file-cache.md: Pinegrap's own page cache on disk (PR #1402): router serving, the key, when a page is stored, stale copies, the sweep, what a hit skips
 - page-number-in-request.md: A script given a page's number names the page only to a visitor who may open it, else one "not found" (404): pg_page_for_visitor(), which root scripts ask it, which read a number otherwise [decision: here]
 - page-rename-follow.md: What takes a renamed page's new name (pg_page_rename_follow()): widget settings by page name, promoted search results, Cookie Policy Address, Canonical Address; what does not
@@ -715,6 +718,7 @@
 - update-channel-sends-line.md: The line under Update channel that says what license and update checks send Kodpen: its wording, the true list it is written from, why it says what is not sent
 - update-channel-stable-beta.md: Update channel (stable/beta): config key, pg_update_channel() for every caller, a beta site also follows stable, download_assistant stays stable, switching, version format. [decision: decisions-made-product-119.md]
 - update-check-errors.md: How the software update check reports a failed answer (HTTP status, cURL, invalid), the checks-off state, its single Site Log line, and the one "update available" bell row.
+- update-download-in-parts.md: Software Updater and Repair Software fetch the package in 10 s steps with HTTP Range: what a step does, when it falls back to one request, how it goes on after a reload, what ends the part file
 - update-download-slow-line.md: The updater's package download on a slow line: ends when it stands still 30 s, not after 120 s; one hour at most; the session is free meanwhile; the screen's sentences and the way by hand
 - update-member-post-kept.md: A signed-in member's cart, checkout or site form sent between an update's files and its database steps: kept in the session with a 503 notice, never stored; payment returns go on (PR #18391)
 - update-package-extraction.md: How update packages must be downloaded and extracted (pg_extract_archive, pg_looks_like_zip) so a partial install is never reported as success. [decision: decisions-made-product-385.md, decisions-made-product-386.md]

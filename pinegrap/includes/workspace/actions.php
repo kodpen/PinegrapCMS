@@ -547,7 +547,9 @@ function ws_handle_action($action, $request)
             // Incoming e-mail's look, on a site without flows, nothing.
             if (!ws_enabled()) {
                 if (pg_flows_enabled() && function_exists('ws_scheduled_run')) {
-                    ws_scheduled_run();
+                    ws_request_carry(function () {
+                        ws_scheduled_run();
+                    });
                 }
 
                 return ws_action_ok();
@@ -569,7 +571,9 @@ function ws_handle_action($action, $request)
 
             // Scheduled actions whose time has come (scheduled.php).
             if (function_exists('ws_scheduled_run')) {
-                ws_scheduled_run();
+                ws_request_carry(function () {
+                    ws_scheduled_run();
+                });
             }
 
             // Task reminders whose time has come, and the tasks that went
@@ -663,7 +667,9 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('That scheduled action could not be found.'));
             }
 
-            $ran = ws_scheduled_execute($scheduled['id'], true, array('by_user' => (int) $viewer['id']));
+            $ran = ws_request_carry(function () use ($scheduled, $viewer) {
+                return ws_scheduled_execute($scheduled['id'], true, array('by_user' => (int) $viewer['id']));
+            });
 
             if ($ran === '') {
                 return ws_action_error(lang('It is running already, or it cannot run any more.'));
@@ -1020,13 +1026,13 @@ function ws_handle_action($action, $request)
             }
 
             if ($action === 'ws_flow_publish') {
-                $result = ws_flow_publish($viewer, $flow, array('draft_rev' => (int) ($request['draft_rev'] ?? 0)));
+                $result = ws_flow_publish($viewer, $flow, array('draft_rev' => (int) ($request['draft_rev'] ?? 0), 'web_address' => $request['web_address'] ?? ''));
             } elseif ($action === 'ws_flow_pause') {
                 $result = ws_flow_pause($viewer, $flow);
             } elseif ($action === 'ws_flow_resume') {
                 // The version it was paused at, not the draft
                 // (ws_flow_resume_check()).
-                $result = ws_flow_resume($viewer, $flow);
+                $result = ws_flow_resume($viewer, $flow, array('web_address' => $request['web_address'] ?? ''));
             } else {
                 $result = ws_flow_bin($viewer, $flow);
             }
@@ -1199,14 +1205,15 @@ function ws_handle_action($action, $request)
             return ws_action_ok(array('flow' => ws_flow_detail($viewer, ws_flow_for($viewer, $result['flow_id'], 'edit')),
                 'published' => $result['published'], 'publish_error' => $result['publish_error']));
 
-        // The Summary's dry check: what the same choices would leave
-        // unfinished in the draft, each with its box; nothing is saved.
+        // The Summary's dry check: what publishing the same choices would
+        // refuse, each with its box; nothing is saved.
         case 'ws_flow_quick_check':
             $result = ws_flow_quick_check($viewer, array(
                 'start'     => (string) ($request['start'] ?? ''),
                 'config'    => is_array($request['config'] ?? null) ? $request['config'] : array(),
                 'only_when' => is_array($request['only_when'] ?? null) ? $request['only_when'] : array(),
                 'steps'     => is_array($request['steps'] ?? null) ? $request['steps'] : array(),
+                'channel_id' => (int) ($request['channel_id'] ?? 0),
             ));
 
             if (!$result['ok']) {
@@ -2250,6 +2257,8 @@ function ws_handle_action($action, $request)
         // can_copy says whether the viewer may send a copy as .xlsx
         // (ws_file_office_copy).
         case 'ws_file_office':
+            pg_office_load();
+
             $message = ws_message((int) ($request['message_id'] ?? 0));
             $channel = $message ? ws_channel($message['channel_id']) : null;
 
@@ -2324,6 +2333,8 @@ function ws_handle_action($action, $request)
         // person's own file (the old one stays as an earlier version) or
         // sent as an edited copy of somebody else's, the way a text file is.
         case 'ws_file_office_save':
+            pg_office_load();
+
             $target = ws_file_edit_target($viewer, (int) ($request['message_id'] ?? 0), 'office');
 
             if (!is_array($target)) {
@@ -2367,6 +2378,8 @@ function ws_handle_action($action, $request)
         // to the original, for whoever may read and post in the channel; the
         // copy is then changed as any workbook is.
         case 'ws_file_office_copy':
+            pg_office_load();
+
             $message = ws_message((int) ($request['message_id'] ?? 0));
             $channel = $message ? ws_channel($message['channel_id']) : null;
 
@@ -2408,6 +2421,8 @@ function ws_handle_action($action, $request)
         // the upload checks of any file; the screen then opens it for
         // editing, where saving puts the edited file in its place.
         case 'ws_file_office_new':
+            pg_office_load();
+
             $channel = ws_action_channel($viewer, $request, 'post');
 
             if (!is_array($channel)) {
@@ -2700,7 +2715,7 @@ function ws_handle_action($action, $request)
 
             // Nothing below changes the channel's row, or a settings text.
             ws_channel_hold($channel['id']);
-            pg_config_text_ahead(array('ws_voice_url', 'ws_voice_key', 'ws_voice_model', 'ws_voice_error', 'ws_calls', 'ws_calls_turn_secret', 'ws_delete_trace_from', 'ws_link_preview_off'));
+            pg_config_text_ahead(array('ws_voice_url', 'ws_voice_key', 'ws_voice_model', 'ws_voice_error', 'ws_calls', 'ws_calls_turn_secret', 'ws_delete_trace_from', 'ws_link_preview_off', 'ws_model_tests'));
 
             $around = (int) ($request['message_id'] ?? 0);
 
@@ -2951,16 +2966,10 @@ function ws_handle_action($action, $request)
                             WHERE " . (empty($cards) ? "t.updated_at >= '" . $since . "'" : "(t.updated_at >= '" . $since . "' OR t.id IN (" . implode(',', $cards) . "))") . " AND " . ws_task_live_sql('t') . "
                             LIMIT " . (50 + count($cards)));
 
-                        $ids = array();
+                        $drawn = ws_task_cards($viewer, $changed);
 
                         foreach ($changed as $task) {
-                            $ids[] = (int) $task['id'];
-                        }
-
-                        $assignees = ws_task_assignees_map($ids);
-
-                        foreach (ws_tasks_with_field_lines($changed) as $task) {
-                            $out['tasks'][] = array('id' => (int) $task['id'], 'html' => ws_task_card_html($viewer, $task, $assignees[(int) $task['id']] ?? array()));
+                            $out['tasks'][] = array('id' => (int) $task['id'], 'html' => $drawn[(int) $task['id']]['html']);
                         }
                     }
                 } else {

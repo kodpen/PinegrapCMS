@@ -1091,7 +1091,9 @@ function ws_personal_plan_inbox_describe($viewer, $row, $base)
     $day = '';
 
     if (ws_personal_plan_repeat_ready() && ws_personal_plan_repeats($plan)) {
-        $time = ws_personal_plan_reminded_time($plan, (int) ($row['created_at'] ?? 0), ws_personal_plan_skips(array((int) $plan['id']))[(int) $plan['id']] ?? array());
+        $skips = ws_row_ahead('plan_skips', $plan['id']);
+        $skips = ($skips !== false) ? $skips : (ws_personal_plan_skips(array((int) $plan['id']))[(int) $plan['id']] ?? array());
+        $time = ws_personal_plan_reminded_time($plan, (int) ($row['created_at'] ?? 0), $skips);
 
         if ($time) {
             $plan = array_merge($plan, array('starts_at' => $time['starts_at'], 'ends_at' => $time['ends_at']));
@@ -1149,7 +1151,7 @@ function ws_personal_plan_js_strings()
         'plan_remind'    => lang('Reminder'),
         'plan_no_remind' => lang('No reminder'),
         // A lead the list does not offer, set over the API: its minutes.
-        'plan_remind_minutes' => ws_js_template('{var:1} minutes before', 1),
+        'plan_remind_minutes' => ws_js_template('{var:1} minute{suffix:1} before', 1),
         'plan_private'   => lang('Only you see this plan.'),
         'plan_saved'     => lang('The plan is saved.'),
         'plan_deleted'   => lang('The plan is deleted.'),

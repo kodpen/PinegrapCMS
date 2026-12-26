@@ -24,7 +24,7 @@ require_once(__DIR__ . '/helpers/php_run.php');
 function erp_refund_elsewhere_test_run($case, $steps)
 {
 	return pg_test_php_run('$case = ' . var_export($case + array(
-		'currency' => 'USD', 'rate' => 1, 'amount' => 4000, 'date' => '2026-10-02', 'locked' => '', 'bounced' => false, 'status' => 'paid', 'fail' => '',
+		'currency' => 'USD', 'rate' => 1, 'amount' => 4000, 'date' => '2026-10-02', 'bounced' => false, 'status' => 'paid', 'fail' => '',
 	), true) . ";\n" . <<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
 define('PG_ERP_ENTRY', true);
@@ -49,8 +49,6 @@ function pg_send_to_url($fallback = '') { return $GLOBALS['case']['send_to'] ?? 
 function get_token_field() { return '<input name="token">'; }
 function prepare_form_data_for_output($value) { return $value; }
 function pg_base_move_erp_carried($code) { return false; }
-function erp_lock_date() { return $GLOBALS['case']['locked']; }
-function erp_locked($date) { return (erp_lock_date() !== '') && ($date <= erp_lock_date()); }
 function erp_can_record_receipt() { return true; }
 function erp_db_error() { return 'db'; }
 function erp_tx_error() { return 'tx'; }
@@ -58,6 +56,7 @@ function erp_tx_begin() { $GLOBALS['tx'][0]++; return true; }
 function erp_tx_commit() { $GLOBALS['tx'][1]++; return true; }
 function erp_tx_rollback() { $GLOBALS['tx'][2]++; return true; }
 function erp_lock_rows($table, array $ids) { $GLOBALS['locks'][$table] = array_values($ids); return $GLOBALS['case']['fail'] !== $table; }
+function erp_receipt_series_lock($doc_kind, $date) { $GLOBALS['locks']['series'] = array($doc_kind, $date); return true; }
 function erp_cheque_for_cash($id) { return array('id' => $id); }
 function erp_cheque_allocation_refusal($cheque) { return $GLOBALS['case']['bounced'] ? 'bounced' : ''; }
 function erp_settle($data) { $GLOBALS['row']['amount'] = $data['amount']; $GLOBALS['row']['doc_date'] = $data['doc_date']; $GLOBALS['base'] = $data['amount_base']; return true; }
@@ -131,19 +130,6 @@ function test_erp_refund_elsewhere_in_other_currencies()
 	pg_assert_contains('1,500', $yen['log'][0]);
 }
 
-// A filed day reads as it was filed: the allocation stays, whoever asks.
-function test_erp_refund_elsewhere_in_a_closed_period()
-{
-	$run = erp_refund_elsewhere_test_run(array('locked' => '2026-10-31'), '$answers[] = erp_refund_elsewhere_free($take(1500), 1007);');
-
-	pg_assert_same(false, $run['answers'][0]['success'] ?? json_encode($run));
-	pg_assert_same(array(4000, '2026-10-02'), array($run['row']['amount'], $run['row']['doc_date']));
-	pg_assert_same(array(), $run['log']);
-
-	$open = erp_refund_elsewhere_test_run(array('locked' => '2026-10-01'), '$answers[] = erp_refund_elsewhere_free($take(1500), 1007);');
-	pg_assert_same(2500, $open['row']['amount'], 'the first open day is open');
-}
-
 function test_erp_refund_elsewhere_a_press_asks_again()
 {
 	$run = erp_refund_elsewhere_test_run(array(), '$answers[] = erp_refund_elsewhere_free($take(4000), 1007, 2, function () use ($take) { return $take(1000); });
@@ -167,7 +153,7 @@ function test_erp_refund_elsewhere_with_the_payment()
 function test_erp_refund_elsewhere_notes()
 {
 	$run = erp_refund_elsewhere_test_run(array(), <<<'PHP'
-$note = array('order_id' => 12, 'order_number' => '1007', 'waits' => false, 'invoice_id' => 7, 'full_number' => 'INV-7', 'account_id' => 3, 'amount' => 4000, 'currency' => 'USD', 'free' => 4000, 'locked' => '');
+$note = array('order_id' => 12, 'order_number' => '1007', 'waits' => false, 'invoice_id' => 7, 'full_number' => 'INV-7', 'account_id' => 3, 'amount' => 4000, 'currency' => 'USD');
 $answers[] = erp_refund_elsewhere_html(array($note), true, true);
 $answers[] = erp_refund_elsewhere_html(array($note), false, true);
 $answers[] = erp_refund_elsewhere_html(array(array('waits' => true) + $note), false, false);
@@ -175,8 +161,6 @@ $answers[] = erp_refund_elsewhere_html(array(), true, true);
 $answers[] = erp_refund_elsewhere_pressed(array('refund_elsewhere' => '12:7:4000'));
 $answers[] = erp_refund_elsewhere_pressed(array('refund_elsewhere' => '12:7'));
 $answers[] = erp_refund_elsewhere_pressed(array('refund_elsewhere' => array('12:7:4000')));
-$answers[] = erp_refund_elsewhere_html(array(array('free' => 0, 'locked' => 'Books are closed.') + $note), false, true);
-$answers[] = erp_refund_elsewhere_html(array(array('free' => 1500, 'locked' => 'Books are closed.') + $note), false, true);
 PHP
 	);
 	$html = $run['answers'] ?? array(json_encode($run), '', '');
@@ -193,12 +177,6 @@ PHP
 	pg_assert_same(array(12, 7, 4000), $html[4]);
 	pg_assert_same(null, $html[5]);
 	pg_assert_same(null, $html[6]);
-	pg_assert_contains(' disabled aria-describedby="erp_refund_elsewhere_locked_12_7"', $html[7], 'a closed period: the button says why it is off');
-	pg_assert_contains('id="erp_refund_elsewhere_locked_12_7">Books are closed.', $html[7]);
-	pg_assert_true(strpos($html[7], 'data-confirm-content') === false);
-	pg_assert_contains('value="12:7:1500"', $html[8], 'only the open part is taken off');
-	pg_assert_contains('15.00', $html[8]);
-	pg_assert_contains('Books are closed.', $html[8]);
 }
 
 function test_erp_refund_elsewhere_form_keeps_send_to()

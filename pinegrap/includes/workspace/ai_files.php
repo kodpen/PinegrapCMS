@@ -56,7 +56,9 @@ function ws_ai_file_read_as($name)
         return 'text';
     }
 
-    if (function_exists('pg_office_preview_kind') && (pg_office_preview_kind($name) !== '')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/office.php');
+
+    if (pg_office_preview_kind($name) !== '') {
         return 'office';
     }
 
@@ -256,6 +258,8 @@ function ws_ai_file_office_text($read)
  */
 function ws_ai_file_office_read($path, $name)
 {
+    pg_office_load();
+
     if ((string) $path === '') {
         return array('ok' => false, 'error' => 'The file could not be read.');
     }
@@ -276,6 +280,8 @@ function ws_ai_file_office_read($path, $name)
  */
 function ws_ai_file_sheet_facts($path, $name, $read)
 {
+    pg_office_load();
+
     if (!ws_file_is_text($name) || !isset($read['csv']['delimiter'])) {
         return array();
     }
@@ -494,8 +500,9 @@ function ws_ai_request_files($row)
  * What sends an answer back before it is written, '' for nothing: a PDF
  * read in the same turn that the model has not yet seen, or, once a
  * request, the request's files never read (marked warned). A request whose
- * tools are its own (an MCP server's, a flow's job, the daily digest) has
- * no read_file and is not sent back.
+ * tools are its own (an MCP server's, the daily digest) has no read_file
+ * and is not sent back; a flow's job came with no message, so it only waits
+ * for a PDF.
  *
  * @param array $row
  * @param array $state
@@ -503,13 +510,17 @@ function ws_ai_request_files($row)
  */
 function ws_ai_files_answer_note($row, &$state)
 {
-    if (((int) ($row['mcp_server_id'] ?? 0) > 0) || ((int) ($row['assist_job_id'] ?? 0) > 0)
+    if (((int) ($row['mcp_server_id'] ?? 0) > 0)
         || (function_exists('ws_digest_ai_is_request') && ws_digest_ai_is_request($row))) {
         return '';
     }
 
     if (!empty($state['file_parts_due'])) {
         return 'The PDF you read is shown to you after this step. Call answer once you have read it.';
+    }
+
+    if ((int) ($row['assist_job_id'] ?? 0) > 0) {
+        return '';
     }
 
     $note = ws_ai_files_unread_note(ws_ai_request_files($row), $state);
@@ -631,7 +642,8 @@ function ws_ai_file_tool_run($row, &$state, $asker, $args)
         // Handed back by a message_file change saved over the file.
         $path = ws_ai_file_path((int) $message['file_id']);
 
-        if (($path !== '') && function_exists('pg_office_version')) {
+        if ($path !== '') {
+            pg_office_load();
             $answer['version'] = pg_office_version($path);
         }
     } else {

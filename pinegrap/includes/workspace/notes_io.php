@@ -434,7 +434,7 @@ function ws_note_export_vault($viewer, $zip_path)
     }
 
     if ($left_out > 0) {
-        $zip->addFromString(lang('Locked notes') . '.txt', lang(array('string' => '{var:1} locked notes were left out of this export. Export a locked note on its own with the lock open.', 'vars' => $left_out)) . "\n");
+        $zip->addFromString(lang('Locked notes') . '.txt', (((int) $left_out === 1) ? lang('1 locked note was left out of this export. Export a locked note on its own with the lock open.') : lang(array('string' => '{var:1} locked notes were left out of this export. Export a locked note on its own with the lock open.', 'vars' => $left_out))) . "\n");
     }
 
     // close() is where the archive is written: a failed write, or one that

@@ -36,7 +36,7 @@ if (!defined('PG_ERP_ENTRY')) {
  * @param array $items   erp_invoice_items rows
  * @param int   $step    pg_currency_minor_step() of the invoice's currency
  * @return array error ('' | none | untied), hourly (every line is billed by
- *               the hour), rows (the entries by day, with rate and amount),
+ *               the hour), rows (the entries by day, with rate, an exact price, and amount),
  *               adjusted, adjusted_minutes, discount, amount, minutes
  */
 function erp_hours_list_rows($entries, $items, $step = 1)
@@ -53,10 +53,11 @@ function erp_hours_list_rows($entries, $items, $step = 1)
         }
 
         $key = $task_id . ':' . erp_source_line_person($item['source_line']);
-        $line = $lines[$key] ?? array('quantity' => 0, 'total' => 0, 'rate' => (int) $item['unit_price'], 'hourly' => true);
+        $rate = erp_price_exact($item, 'unit_price');
+        $line = $lines[$key] ?? array('quantity' => 0, 'total' => 0, 'rate' => $rate, 'hourly' => true);
         $line['quantity'] += (float) $item['quantity'];
         $line['total'] += (int) $item['line_total'];
-        $line['hourly'] = $line['hourly'] && ((string) $item['unit_code'] === 'HUR') && ($line['rate'] === (int) $item['unit_price']);
+        $line['hourly'] = $line['hourly'] && ((string) $item['unit_code'] === 'HUR') && ($line['rate'] === $rate);
         $lines[$key] = $line;
         $list['discount'] += (int) $item['discount_amount'];
     }
@@ -87,7 +88,7 @@ function erp_hours_list_rows($entries, $items, $step = 1)
         if (!$line['hourly']) {
             $list['hourly'] = false;
         } elseif (abs($hours - $line['quantity']) >= 0.00005) {
-            $amount = (int) pg_round_to_step(erp_line_total($line['rate'], $hours), $step);
+            $amount = (int) pg_round_to_step(erp_price_line_total($line['rate'], $hours), $step);
             $changed = (int) round($line['quantity'] * 60) - array_sum($minutes);
             $list['adjusted'] += $line['total'] - $amount;
             $list['adjusted_minutes'] += $changed;
@@ -220,7 +221,7 @@ function erp_hours_list_view($document, $list, $names, $invoice, $options)
             'person' => (string) ($names[(int) $row['user_id']] ?? ''),
             'work' => (trim((string) $row['note']) !== '') ? (string) $row['note'] : $label['list_title'],
             'time' => erp_hours_list_time($row['minutes']),
-            'rate' => $rates ? $money($row['rate']) : '',
+            'rate' => $rates ? erp_price_out($row['rate'], (string) $invoice['currency']) : '',
             'amount' => $rates ? $money($row['amount']) : '',
         );
     }
@@ -306,9 +307,12 @@ function erp_hours_list_entries($invoice_id)
  */
 function erp_hours_list_of($invoice)
 {
+    // The column is there once the site's update has run.
+    $fine = pg_schema_has('erp_invoice_items', 'unit_price_fine') ? ' unit_price_fine,' : '';
+
     return erp_hours_list_rows(
         erp_hours_list_entries($invoice['id']),
-        (array) db_items("SELECT source_line, quantity, unit_code, unit_price, line_total, discount_amount FROM erp_invoice_items WHERE invoice_id = '" . (int) $invoice['id'] . "' ORDER BY line_no, id"),
+        (array) db_items("SELECT source_line, quantity, unit_code, unit_price," . $fine . " line_total, discount_amount FROM erp_invoice_items WHERE invoice_id = '" . (int) $invoice['id'] . "' ORDER BY line_no, id"),
         pg_currency_minor_step((string) $invoice['currency'])
     );
 }
@@ -540,7 +544,8 @@ function erp_hours_list_tasks($invoice_id, $entries)
 }
 
 /**
- * May this person see an invoice's hours one by one? Whoever reads the
+ * May this person make an invoice's list of hours, or look at one drawn from
+ * the hours as they are now? Whoever reads the
  * channels they were written in, as on the tasks themselves: the ERP right
  * alone opens no private channel.
  *
@@ -573,12 +578,54 @@ function erp_hours_list_may_read($user, $tasks)
 }
 
 /**
+ * The list as somebody who can open the invoice opens it in the panel: the
+ * copy kept, on a draft the one drawn when it was attached. It is the
+ * invoice's paper and asks for no right beyond the invoice's. A preview is
+ * drawn from the hours as they are now, so it is for those who read their
+ * channel.
+ *
+ * @param array      $user    validate_user()
+ * @param array      $invoice erp_invoices row
+ * @param array|null $preview names, rates: draw one anew; null opens the copy
+ * @return array file (files row plus 'path', or null), html (a preview), error in words
+ */
+function erp_hours_list_open($user, $invoice, $preview = null)
+{
+    $invoice_id = (int) $invoice['id'];
+
+    if ($preview !== null) {
+        if (!erp_hours_list_may_read($user, erp_hours_list_tasks($invoice_id, erp_hours_list_entries($invoice_id)))) {
+            return array('file' => null, 'html' => '', 'error' => lang('The hours are seen by the people of their channel alone.'));
+        }
+
+        $drawn = erp_hours_list_html($invoice_id, $preview);
+
+        return array('file' => null, 'html' => $drawn['html'], 'error' => erp_hours_list_refusal($drawn['error']));
+    }
+
+    // erp_hours_list_file() hands out nothing of a draft: its drawing goes to
+    // no customer.
+    if (((string) $invoice['status'] === 'draft') && (erp_hours_list_kept($invoice_id) !== null)) {
+        $file = erp_archive_file('hours', $invoice_id);
+        $opened = array('file' => $file, 'error' => ($file !== null) ? '' : lang('The list of hours could not be read. Try again later.'));
+    } else {
+        $opened = erp_hours_list_file($invoice_id);
+    }
+
+    if (($opened['file'] === null) && ($opened['error'] === '')) {
+        $opened['error'] = lang('No list of hours goes with this invoice.');
+    }
+
+    return $opened + array('html' => '');
+}
+
+/**
  * What the invoice's screens show of the list: whether there is one, what
  * may be done with it and why not. Null where the invoice has no hours.
  *
  * @param array $user    validate_user()
  * @param array $invoice erp_invoices row
- * @return array|null kept, may (see and choose), readonly, error, hourly, no_note
+ * @return array|null kept, may (make, renew and take off), readonly, error, hourly, no_note
  */
 function erp_hours_list_state($user, $invoice)
 {
@@ -634,21 +681,26 @@ function erp_hours_list_card($state, $invoice, $action = '')
         return '<a class="pg-button pg-button-sm pg-button-quiet" href="' . h($address) . '" target="_blank" rel="noopener"' . $mark . '><i class="bi ' . $icon . '" aria-hidden="true"></i>' . h($label) . '</a>';
     };
 
-    if (!$draft && ($kept !== null)) {
-        $body .= '<p class="mb-3">' . h(lang('A list of hours goes with this invoice. It stays as it was made, whatever is changed on the hours.')) . '</p>'
-            . ($state['may'] ? '<div class="d-flex flex-wrap gap-3 mb-3">' . $link($url, 'bi-file-earmark-pdf', lang('Open the list')) . $link($url . '&download=1', 'bi-download', lang('Download')) . '</div>' : '');
+    $later = lang('It is drawn once more when the invoice is issued and stays as it is from then on.');
+
+    // The copy kept opens for everybody who can open the invoice.
+    if ($kept !== null) {
+        $body .= '<p class="mb-3">' . h($draft
+                ? (lang('A list of hours goes with this invoice.') . ($state['may'] ? '' : (' ' . $later)))
+                : lang('A list of hours goes with this invoice. It stays as it was made, whatever is changed on the hours.')) . '</p>
+            <div class="d-flex flex-wrap gap-3 mb-3">' . $link($url, 'bi-file-earmark-pdf', lang('Open the list')) . $link($url . '&download=1', 'bi-download', lang('Download')) . '</div>';
     }
 
     if (!$state['may']) {
-        $body .= '<p class="small fg-secondary mb-0">' . h(lang('The hours are seen by the people of their channel alone.')) . ' '
-            . (($draft && ($kept !== null)) ? h(lang('A list of hours goes with this invoice.')) : '') . '</p>';
+        $body .= '<p class="small fg-secondary mb-0">' . h(lang('Only people who read the channel of these hours can make or replace the list.')) . '</p>';
     } elseif (!$state['readonly'] && (($state['error'] === '') || $draft)) {
         $fields = ($draft ? '<input type="hidden" name="hours_list_shown" value="1">' . $box('hours_list', lang('Attach a list of the hours'), $kept !== null, 'pg-switch') : '')
             . $box('hours_names', lang('With the names of the people'), $choice['names'])
             . $box('hours_rates', lang('With the hourly rates and amounts'), $choice['rates'])
             . '<p class="small fg-secondary">' . h(lang('Day by day, with the notes written beside the time as they stand. The customer gets it with the invoice, by e-mail and under My Invoices.'))
+            . ' ' . h(lang('Whoever can open this invoice can open this list.'))
             . (($state['no_note'] > 0) ? ' ' . h(lang(array('string' => 'Time entries without a note: {var:1}. The list says "Time spent" there.', 'vars' => $state['no_note']))) : '')
-            . ($draft ? ' ' . h(lang('It is drawn once more when the invoice is issued and stays as it is from then on.')) : '') . '</p>'
+            . ($draft ? ' ' . h($later) : '') . '</p>'
             . (($state['error'] !== '') ? '<div class="alert theme-warning small">' . h(erp_hours_list_refusal($state['error'])) . '</div>' : '');
         $preview = $link($url . '&preview=1&names=1&rates=1', 'bi-eye', $draft ? lang('Preview of the saved draft') : lang('Preview'), ' data-erp-hours-preview');
 
@@ -664,7 +716,7 @@ function erp_hours_list_card($state, $invoice, $action = '')
                 </div>
             </form>';
     } elseif ($kept === null) {
-        $body .= '<p class="small fg-secondary mb-0">' . h(erp_hours_list_refusal($state['error'])) . '</p>';
+        $body .= '<p class="small fg-secondary mb-0">' . h(($state['error'] !== '') ? erp_hours_list_refusal($state['error']) : lang('No list of hours goes with this invoice.')) . '</p>';
     }
 
     // The preview opens with the boxes as they are ticked at that moment.

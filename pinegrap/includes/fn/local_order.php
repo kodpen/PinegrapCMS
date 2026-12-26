@@ -1037,6 +1037,28 @@ function pg_local_order_stock_lock_held($answer)
 }
 
 /**
+ * Why a counter sale's line is charged no tax (order_items.tax_reason): the
+ * goods or the exempt buyer, else the store's own zone, where every counter
+ * sale is taxed (local_sale_line_rate()).
+ *
+ * @param array $line       pg_local_order_lines(): rate, taxable, tax_rate
+ * @param bool  $tax_exempt the sale is without tax
+ * @return string
+ */
+function pg_local_order_tax_reason($line, $tax_exempt)
+{
+    if ((float) $line['rate'] > 0) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_reason.php');
+
+    // The counter takes no rate from the EU list, so a rate class says nothing.
+    return pg_order_tax_reason($line, array('tax_on' => pg_tax_switched_on(), 'rate' => $line['rate'], 'mode' => $tax_exempt ? 'exempt' : 'taxed', 'ship_to_id' => 0,
+        'country' => (string) pg_erp_store_country(), 'site_country' => '', 'zone_rate' => local_sale_zone_rate(), 'list_country' => '', 'date' => date('Y-m-d')));
+}
+
+/**
  * Complete an incomplete order as a local sale.
  *
  * In order: pg_local_order_check(), the order is claimed with a conditional
@@ -1129,10 +1151,12 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
     // then 0 (pg_order_line_tax_rate()) and tax_rate stays NULL here too.
     $totals = local_sale_totals($lines);
     $with_rate = pg_tax_switched_on() && pg_schema_has('order_items', 'tax_rate');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_reason.php');
 
     foreach ($lines as $line) {
         db("UPDATE order_items SET tax_total = '" . (int) $line['tax'] . "', tax = '0'"
             . ($with_rate ? ", tax_rate = '" . number_format((float) $line['rate'], 3, '.', '') . "'" : "")
+            . pg_order_tax_reason_set_sql(pg_local_order_tax_reason($line, $tax_exempt))
             . " WHERE id = '" . (int) $line['id'] . "'");
     }
 
@@ -1191,6 +1215,10 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
             last_modified_timestamp = '" . $now . "',
             ip_address = IFNULL(INET_ATON('" . escape(pg_auth_request_address()) . "'), 0)
         WHERE id = '" . $order_id . "'");
+
+    // The number on the picked contact's card, before the invoice asks for it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+    pg_order_tax_settle($order_id);
 
     // A counter sale is handed over at the till: the recipient the cart
     // writer opened ('myself', no address) is dropped, so the order screen

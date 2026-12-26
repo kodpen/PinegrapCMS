@@ -365,7 +365,8 @@ function ws_file_edit_target($viewer, $message_id, $kind, $part = '')
     if ($kind === 'image') {
         $fits = (ws_file_kind($message['file_name']) === 'image');
     } elseif ($kind === 'office') {
-        $fits = function_exists('pg_office_kind') && (pg_office_kind($message['file_name']) !== '');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/office.php');
+        $fits = (pg_office_kind($message['file_name']) !== '');
     } else {
         $fits = ws_file_is_text($message['file_name']);
     }
@@ -399,6 +400,8 @@ function ws_file_edit_target($viewer, $message_id, $kind, $part = '')
  */
 function ws_file_office_edited($message, $changes, $version)
 {
+    pg_office_load();
+
     $fail = function ($error) {
         return array('ok' => false, 'error' => $error, 'data' => '');
     };
@@ -530,7 +533,9 @@ function ws_file_edit_kind($name)
         return 'image';
     }
 
-    if (function_exists('pg_office_kind') && (pg_office_kind($name) !== '')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/office.php');
+
+    if (pg_office_kind($name) !== '') {
         return 'office';
     }
 
@@ -740,10 +745,10 @@ function ws_file_edit_js_strings()
         // The channel's Files tab: the mark beside its name and the
         // gallery's next page; Show more / Show less also open and close a
         // long decision on the Decisions tab.
-        'tab_files_count'      => ws_js_template('{var:1} files', 1),
+        'tab_files_count'      => ws_js_template('{var:1} file{suffix:1}', 1),
         'pane_show_more'       => lang('Show more'),
         'pane_show_less'       => lang('Show less'),
-        'files_more_pictures'  => ws_js_template('Show {var:1} more pictures', 1),
+        'files_more_pictures'  => ws_js_template('Show {var:1} more picture{suffix:1}', 1),
         'files_older'          => lang('Show older files'),
         'file_edit_image'      => lang('Edit in Artifact Canvas'),
         'file_edit_text'       => lang('Open the text'),

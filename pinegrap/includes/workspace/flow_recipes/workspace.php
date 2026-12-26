@@ -27,5 +27,10 @@ function ws_flow_recipes_workspace($make)
             $make->task(lang('Handle {{record_title}}'), 1),
             $make->tell('{{event}}: {{record}}'),
         )),
+        // What it does is the person's to type.
+        $make->recipe('assist_daily', lang('Give the assistant a daily job'), 'bi-stars', array('schedule'), array(
+            $make->assist(''),
+            $make->tell(lang('The assistant\'s daily job: {{node.step1.proposed}} proposed, {{node.step1.count}} applied. {{node.step1.summary}}') . "\n" . '{{node.step1.error}}'),
+        ), lang('You write the job. It runs every morning and only proposes; you decide.'), array('config' => $make->daily('09:00'))),
     );
 }

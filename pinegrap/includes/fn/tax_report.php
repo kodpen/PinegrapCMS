@@ -19,6 +19,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_order.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_state.php');
 
 /**
@@ -145,7 +146,8 @@ function pg_tax_report_in_base(array $amounts, array $order, $base)
  *                       and apart (pg_orders_shipping_apart())
  * @param array  $parts  pg_order_tax_parts() rows of its charges; null for an order whose tax has no names
  * @param string $base   BASE_CURRENCY_CODE
- * @return array  entries => [country, name, rate (string|null), line (int|null), charge (bool), taxable, tax],
+ * @return array  entries => [country, name, rate (string|null), line (int|null), charge (bool), taxable, tax,
+ *                other (bool: taxed without a name in an order that has named taxes)],
  *                lines => id => [taxable, tax, quantity], charges, paid, step
  */
 function pg_tax_report_sale(array $order, array $lines, $parts, $base)
@@ -156,8 +158,9 @@ function pg_tax_report_sale(array $order, array $lines, $parts, $base)
         return (int) $line['tax'];
     }, $lines), $order, $base);
     $left = pg_order_base_amount((int) $order['tax'], $order, $base);
+    $named = ($parts !== null);
 
-    if ($parts === null) {
+    if (!$named) {
         $parts = array();
 
         foreach (pg_order_charge_taxes($lines, pg_order_charges_with_tax($order, $lines), $step) as $rate => $tax) {
@@ -203,6 +206,10 @@ function pg_tax_report_sale(array $order, array $lines, $parts, $base)
         $rate = number_format((float) $parts[$key]['rate'], 3, '.', '');
         $country = $countries[$parts[$key]['name'] . '|' . $rate] ?? (reset($lines)['country'] ?? '');
         $sale['entries'][] = array('country' => $country, 'name' => (string) $parts[$key]['name'], 'rate' => $rate, 'line' => null, 'charge' => true, 'taxable' => 0, 'tax' => $tax);
+    }
+
+    foreach ($sale['entries'] as $key => $entry) {
+        $sale['entries'][$key]['other'] = $named && ($entry['name'] === '') && ($entry['rate'] !== '0.000');
     }
 
     return $sale;
@@ -372,8 +379,8 @@ function pg_tax_report_empty()
 function pg_tax_report_add(array $report, array $sale, $sold, array $back)
 {
     foreach ($sale['entries'] as $key => $entry) {
-        $row = $entry['country'] . '|' . $entry['name'] . '|' . $entry['rate'];
-        $report['rows'] += array($row => array('country' => $entry['country'], 'name' => $entry['name'], 'rate' => $entry['rate'], 'taxable' => 0, 'tax' => 0, 'charges' => 0, 'back' => 0));
+        $row = $entry['country'] . '|' . $entry['name'] . '|' . $entry['rate'] . '|' . (int) $entry['other'];
+        $report['rows'] += array($row => array('country' => $entry['country'], 'name' => $entry['name'], 'other' => $entry['other'], 'rate' => $entry['rate'], 'taxable' => 0, 'tax' => 0, 'charges' => 0, 'back' => 0));
 
         if ($sold) {
             $report['rows'][$row]['taxable'] += $entry['taxable'];
@@ -397,12 +404,13 @@ function pg_tax_report_add(array $report, array $sale, $sold, array $back)
  * only when there is some. A row with no figure is left out. Pure.
  *
  * @param array $report
- * @return array  rows => [country, name, rate, taxable, tax, charges, back, rest][], total => the same figures,
- *                figures => string[]
+ * @return array  rows => [country, name, other, rate, taxable, tax, charges, back, rest][], total => the same figures,
+ *                figures => string[], unnamed => whether a row holds tax of orders stored without tax names
  */
 function pg_tax_report_rows(array $report)
 {
     $rows = array();
+    $unnamed = false;
     $total = array('taxable' => $report['taxable'], 'tax' => 0, 'charges' => 0, 'back' => 0, 'rest' => 0);
 
     foreach ($report['rows'] as $row) {
@@ -412,27 +420,45 @@ function pg_tax_report_rows(array $report)
 
         $row['rest'] = $row['tax'] + $row['charges'] - $row['back'];
         $rows[] = $row;
+        $unnamed = $unnamed || (($row['name'] === '') && !$row['other'] && ($row['tax'] || $row['charges'] || $row['back']));
 
         foreach (array('tax', 'charges', 'back', 'rest') as $name) {
             $total[$name] += $row[$name];
         }
     }
 
-    // The tax without a name after the named ones of its country.
+    // The tax without a name after the named ones of its country, that of
+    // orders without any name last.
     usort($rows, function ($a, $b) {
-        return array($a['country'], $a['name'] === '', $a['name'], (float) $a['rate']) <=> array($b['country'], $b['name'] === '', $b['name'], (float) $b['rate']);
+        return array($a['country'], $a['name'] === '', !$a['other'], $a['name'], (float) $a['rate']) <=> array($b['country'], $b['name'] === '', !$b['other'], $b['name'], (float) $b['rate']);
     });
 
     $charges = array_filter(array_column($rows, 'charges')) ? array('charges') : array();
 
-    return array('rows' => $rows, 'total' => $total, 'figures' => array_merge(array('taxable', 'tax'), $charges, array('back', 'rest')));
+    return array('rows' => $rows, 'total' => $total, 'figures' => array_merge(array('taxable', 'tax'), $charges, array('back', 'rest')), 'unnamed' => $unnamed);
 }
 
 /**
- * The CSV's rows: the table's, with plain amounts, and its total. Pure.
+ * The name a row stands under: the tax's own, "Other tax" beside the named
+ * ones of its order, else the shop's tax name of today. Pure but for lang().
+ *
+ * @param array  $row   pg_tax_report_rows()
+ * @param string $word  pg_store_tax_word()
+ * @return string  plain text, not escaped
+ */
+function pg_tax_report_name(array $row, $word)
+{
+    return (($row['name'] === '') && !$row['other']) ? (string) $word : pg_tax_part_name($row['name']);
+}
+
+/**
+ * The CSV's rows: the table's, with plain amounts, its total, and the line
+ * about orders without tax names where the table holds some. Pure but for
+ * lang().
  *
  * @param array $table   pg_tax_report_rows()
- * @param array $labels  country, name, rate and a word for each figure; word (the site's for a tax without a name), total
+ * @param array $labels  country, name, rate and a word for each figure; word (pg_store_tax_word()), total,
+ *                       unnamed (the line)
  * @return array of rows
  */
 function pg_tax_report_csv_rows(array $table, array $labels)
@@ -443,10 +469,10 @@ function pg_tax_report_csv_rows(array $table, array $labels)
         $csv[0][] = $labels[$name];
     }
 
-    foreach (array_merge($table['rows'], array($table['total'] + array('country' => $labels['total'], 'name' => null, 'rate' => null))) as $row) {
+    foreach (array_merge($table['rows'], array($table['total'] + array('country' => $labels['total'], 'name' => null, 'other' => false, 'rate' => null))) as $row) {
         $line = array(
             pg_csv_formula_guard($row['country']),
-            pg_csv_formula_guard(($row['name'] === '') ? $labels['word'] : (string) $row['name']),
+            ($row['name'] === null) ? '' : pg_csv_formula_guard(pg_tax_report_name($row, $labels['word'])),
             ($row['rate'] === null) ? '' : pg_oss_rate_text($row['rate']),
         );
 
@@ -455,6 +481,10 @@ function pg_tax_report_csv_rows(array $table, array $labels)
         }
 
         $csv[] = $line;
+    }
+
+    if ($table['unnamed']) {
+        $csv[] = array_pad(array($labels['unnamed']), count($csv[0]), '');
     }
 
     return $csv;

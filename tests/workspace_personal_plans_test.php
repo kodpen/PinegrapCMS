@@ -225,7 +225,7 @@ function test_workspace_personal_plan_drawer_keeps_a_lead_off_the_list()
 
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_my_calendar.js'));
 
-	pg_assert_contains("remindOptions.push([remindValue, s('plan_remind_minutes').replace('{1}', remindValue)]);", $source, 'the drawer adds the plan\'s own lead');
+	pg_assert_contains("remindOptions.push([remindValue, s('plan_remind_minutes').replace('{1}', remindValue).replace('{s1}', (remindValue === '1') ? '' : 's')]);", $source, 'the drawer adds the plan\'s own lead');
 	pg_assert_same(0, substr_count($source, "remind.value = '';"), 'and never empties a reminder it was given');
 }
 

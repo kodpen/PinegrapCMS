@@ -156,14 +156,14 @@ function pg_design_ai_tab_answer($row, $text)
         return 0;
     }
 
-    $config = ((string) $row['agent'] === 'ai') ? ws_ai_config() : ws_claude_config();
+    $app = pg_design_ai_app((string) $row['agent']);
     $writer = ws_talk_answer_writer(ws_ai_viewer((int) $row['requested_by']), $channel);
 
-    if (!$writer || ((int) ($config['app_id'] ?? 0) <= 0)) {
+    if (!$writer || !$app) {
         return 0;
     }
 
-    $sent = ws_talk_answer_send($writer, $channel, $row, (string) $text, array('app_id' => (int) $config['app_id']));
+    $sent = ws_talk_answer_send($writer, $channel, $row, (string) $text, array('app_id' => (int) $app['id']));
 
     if (!$sent['ok']) {
         return 0;
@@ -549,8 +549,8 @@ function pg_design_ai_tab_page($viewer, $talk, $page_id, $before = 0, $past = fa
 /**
  * What the tab knows of the talk beside its lines: its assistant, the
  * page's place and its words, the lines of the conversations before the
- * last New conversation, and the Context of the next request
- * (ws_talk_context()) with the assistant's window.
+ * last New conversation, and the Context of the conversation
+ * (ws_talk_context(), without the talk's own tools) with the assistant's window.
  *
  * @param array      $viewer
  * @param array|null $talk
@@ -572,7 +572,7 @@ function pg_design_ai_tab_head($viewer, $talk, $agent, $page_id)
         'previous'   => ($floor > 0) ? (int) db_value("SELECT COUNT(*) FROM ws_messages
             WHERE channel_id = '" . (int) $talk['id'] . "' AND id <= '" . $floor . "' AND deleted_at = 0 AND sender_kind <> 'system'") : 0,
         'window'     => function_exists('ws_talk_window') ? ws_talk_window($agent) : 0,
-        'context'    => $talk ? ws_talk_context($talk, $viewer) : null,
+        'context'    => $talk ? ws_talk_context($talk, $viewer, 0, false) : null,
     );
 }
 
@@ -634,5 +634,5 @@ function pg_design_ai_tab_told($row)
     $channel = (((int) ($row['channel_id'] ?? 0) > 0) && function_exists('ws_talk_told_parts')) ? ws_channel((int) $row['channel_id']) : null;
     $asker = ws_channel_is_assistant_talk($channel) ? ws_ai_viewer((int) $row['requested_by']) : null;
 
-    return $asker ? ws_talk_told_parts($asker, $channel, $row, ((string) $row['agent'] !== 'ai')) : array();
+    return $asker ? ws_talk_told_parts($asker, $channel, $row, ((string) $row['agent'] === 'claude')) : array();
 }

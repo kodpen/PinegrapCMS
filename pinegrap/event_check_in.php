@@ -232,7 +232,7 @@ if ($request !== '') {
     event_check_in_json(array('ok' => false, 'code' => 'request', 'message' => lang('Unknown request.')), 400);
 }
 
-$picks = pg_event_tickets_ready() ? pg_check_in_picks($user, $event_access) : array();
+$picks = pg_event_tickets_ready() ? pg_check_in_picks($user) : array();
 $selected = pg_event_tickets_ready() ? pg_check_in_pick_asked($_GET['pick'] ?? null, $_GET['event'] ?? null, $picks) : null;
 
 // The address of a day that is over opens the day that runs; its file can

@@ -260,7 +260,7 @@ function ws_message_payloads($viewer, $rows, $options = array())
             $senders[] = (int) $row['sender_id'];
         }
 
-        if ((int) $row['task_id'] > 0) {
+        if (($row['kind'] === 'task') && ((int) $row['task_id'] > 0)) {
             $task_ids[] = (int) $row['task_id'];
         }
 
@@ -280,16 +280,9 @@ function ws_message_payloads($viewer, $rows, $options = array())
 
     $refs = ws_refs_resolve($viewer, $tokens);
     $people = ws_people($senders);
-    $tasks = array();
     $words = !empty($options['words']);
-
-    if (!empty($task_ids) && !$words) {
-        foreach (ws_tasks_with_field_lines((array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', array_unique($task_ids)) . ") AND " . ws_task_live_sql())) as $task) {
-            $tasks[(int) $task['id']] = $task;
-        }
-    }
-
-    $assignees = ws_task_assignees_map(array_keys($tasks));
+    $task_cards = (empty($task_ids) || $words) ? array()
+        : ws_task_cards($viewer, (array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', array_unique($task_ids)) . ") AND " . ws_task_live_sql()));
 
     // Reactions, ticks and polls: one query each for the whole page.
     $ids = array();
@@ -320,7 +313,7 @@ function ws_message_payloads($viewer, $rows, $options = array())
         );
 
         return array_map(function ($row) use ($viewer, $refs, $people, $extra) {
-            return ws_message_payload($viewer, $row, $refs, $people, array(), array(), $extra);
+            return ws_message_payload($viewer, $row, $refs, $people, array(), $extra);
         }, array_values($rows));
     }
 
@@ -436,7 +429,7 @@ function ws_message_payloads($viewer, $rows, $options = array())
     $out = array();
 
     foreach ($rows as $row) {
-        $out[] = ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $extra);
+        $out[] = ws_message_payload($viewer, $row, $refs, $people, $task_cards, $extra);
     }
 
     return $out;
@@ -492,11 +485,12 @@ function ws_message_files_read($rows)
 }
 
 /**
- * One message as the screen draws it.
+ * One message as the screen draws it; $task_cards is ws_task_cards() of the
+ * page's tasks.
  *
  * @return array
  */
-function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $extra = array())
+function ws_message_payload($viewer, $row, $refs, $people, $task_cards, $extra = array())
 {
     $deleted = ((int) $row['deleted_at'] > 0);
     $id = (int) $row['id'];
@@ -756,6 +750,8 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
                 $voice = isset($extra['voices']) ? ($extra['voices'][(int) $row['file_id']] ?? null) : ws_voice_panel_present((int) $row['file_id']);
             }
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/office.php');
+
             $payload['file'] = array(
                 // The file's own id: a poll option's picture names it.
                 'id'       => (int) $row['file_id'],
@@ -799,7 +795,7 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
                 // A Word or Excel file opens in the preview window, read on
                 // the server (ws_file_office); a .csv or .tsv too, as a
                 // sheet only looked at, beside its text window.
-                'office'   => function_exists('pg_office_preview_kind') && (pg_office_preview_kind($row['file_name']) !== ''),
+                'office'   => (pg_office_preview_kind($row['file_name']) !== ''),
                 'message_id' => (int) $id,
                 'versions' => (int) ($extra['versions'][$id] ?? 0),
                 // A recording's length, waveform and transcript (voice.php).
@@ -815,10 +811,10 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
         return $payload;
     }
 
-    if (($row['kind'] === 'task') && isset($tasks[(int) $row['task_id']])) {
-        $payload['task_html'] = ws_task_card_html($viewer, $tasks[(int) $row['task_id']], $assignees[(int) $row['task_id']] ?? array());
+    if (($row['kind'] === 'task') && isset($task_cards[(int) $row['task_id']])) {
+        $payload['task_html'] = $task_cards[(int) $row['task_id']]['html'];
         // "Delete" in the card's menu (ws_task_can_delete()).
-        $payload['task_can_delete'] = ws_task_can_delete($viewer, $tasks[(int) $row['task_id']]);
+        $payload['task_can_delete'] = $task_cards[(int) $row['task_id']]['can_delete'];
     } elseif (($row['kind'] === 'task') && ((int) $row['task_id'] > 0) && !$deleted) {
         // The card of a deleted task says so instead of standing empty.
         $payload['task_html'] = '<div class="ws-task-card ws-task-card-hidden">' . h(ws_task_number($row['task_id']) . ' · ' . lang('This task was deleted.')) . '</div>';

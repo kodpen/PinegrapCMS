@@ -24,12 +24,14 @@ require_once(__DIR__ . '/helpers/php_run.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // file and file_gone of ws_message_payload() for each row, the files table
-// holding $stored (id => name). Every other function it calls answers false.
+// holding $stored (id => name). Every other function it calls answers false, but
+// for the office reader's, which it loads itself.
 function workspace_message_file_gone_test_payloads($rows, $stored)
 {
 	preg_match('/^function ws_message_payload\(.*?^\}$/ms', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php'), $match);
 
 	return pg_test_php_run('define("PATH", "/");
+define("PG_FUNCTIONS_DIR", $pg_dir);
 $stored = ' . var_export($stored, true) . ';
 $source = ' . var_export($match[0] ?? '', true) . ';
 function db_value($sql) { preg_match("/id = \'(\d+)\'/", $sql, $m); return $GLOBALS["stored"][(int) $m[1]] ?? ""; }
@@ -40,7 +42,7 @@ function ws_canvas_picture_url($url, $canvas) { return $url; }
 function ws_app_line_flags() { return array("one_line" => false, "mentions_me" => false); }
 preg_match_all("/(?<![\w\$>])([a-z_][a-z0-9_]*)\(/", $source, $calls);
 foreach (array_unique($calls[1]) as $name) {
-	if (!function_exists($name) && !in_array($name, array("ws_message_payload", "array", "isset", "empty", "if", "elseif", "function", "use", "foreach", "return"), true)) {
+	if (!function_exists($name) && !in_array($name, array("ws_message_payload", "array", "isset", "empty", "if", "elseif", "function", "use", "foreach", "return", "require_once", "pg_office_preview_kind"), true)) {
 		eval("function " . $name . "() { return false; }");
 	}
 }
@@ -49,7 +51,7 @@ $out = array();
 foreach (' . var_export($rows, true) . ' as $row) {
 	$row += array("id" => 7, "channel_id" => 1, "parent_id" => 0, "file_group" => 0, "kind" => "message", "sender_kind" => "user", "sender_id" => 1,
 		"body" => "", "deleted_at" => 0, "edited_at" => 0, "created_at" => 1, "task_id" => 0, "marked_by" => 0, "locked" => 0, "via_client_id" => 0, "file_id" => 0, "file_name" => "");
-	$payload = ws_message_payload(array("id" => 1, "role" => 0), $row, array(), array(1 => array("id" => 1, "name" => "A")), array(), array(), array("can_post" => array(1 => true)));
+	$payload = ws_message_payload(array("id" => 1, "role" => 0), $row, array(), array(1 => array("id" => 1, "name" => "A")), array(), array("can_post" => array(1 => true)));
 	$out[] = array($payload["file"] ? $payload["file"]["name"] : null, $payload["file_gone"] ?? null);
 }
 echo json_encode($out);');

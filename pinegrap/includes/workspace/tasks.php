@@ -372,9 +372,11 @@ function ws_tasks_with_parts($rows)
  * @param array|null $assignees ws_task_assignees_map() of the rows, for a
  *                              caller that asks for the people of each task
  *                              by its number
+ * @param bool       $drawn     false for a caller that asks who may see the
+ *                              tasks and draws no column and no field
  * @return array what ws_tasks_ahead_end() puts back
  */
-function ws_tasks_ahead($viewer, $rows, $assignees = null)
+function ws_tasks_ahead($viewer, $rows, $assignees = null, $drawn = true)
 {
     $store = &ws_rows_ahead_store();
     $before = array('store' => $store, 'channels' => ws_channel_rows_held());
@@ -411,8 +413,11 @@ function ws_tasks_ahead($viewer, $rows, $assignees = null)
 
     ws_channels_hold($channel_ids, (int) $viewer['id']);
     ws_rows_ahead_keep('channel', array_diff($channel_ids, array_keys($held)), array());
-    ws_channel_stages_read($of_tasks);
-    ws_task_fields_read($of_tasks);
+
+    if ($drawn) {
+        ws_channel_stages_read($of_tasks);
+        ws_task_fields_read($of_tasks);
+    }
 
     return $before;
 }
@@ -2480,6 +2485,41 @@ function ws_tasks_stage_sql($stage, $stages)
 }
 
 /**
+ * The cards of tasks inside a channel, what they are drawn from read for all
+ * of them at once. Who may see and change each is asked a task at a time.
+ *
+ * @param array   $viewer
+ * @param array[] $rows ws_tasks rows
+ * @return array task id => html (ws_task_card_html()), can_delete
+ *               (ws_task_can_delete())
+ */
+function ws_task_cards($viewer, $rows)
+{
+    if (empty($rows)) {
+        return array();
+    }
+
+    $assignees = ws_task_assignees_map(array_column($rows, 'id'));
+    $before = ws_tasks_ahead($viewer, $rows);
+    ws_people($assignees ? array_merge(...array_values($assignees)) : array());
+    $covers = ws_task_covers_map($viewer, $rows);
+    $cards = array();
+
+    foreach (ws_tasks_with_parts($rows) as $task) {
+        $task_id = (int) $task['id'];
+        $task['_ws_cover'] = $covers[$task_id] ?? null;
+        $cards[$task_id] = array(
+            'html'       => ws_task_card_html($viewer, $task, $assignees[$task_id] ?? array()),
+            'can_delete' => ws_task_can_delete($viewer, $task),
+        );
+    }
+
+    ws_tasks_ahead_end($before);
+
+    return $cards;
+}
+
+/**
  * A task as a card inside a channel: title, people, due date and the buttons
  * that move it along, drawn for this reader.
  *
@@ -2511,7 +2551,7 @@ function ws_task_card_html($viewer, $task, $assignees)
 
     if ($brief['progress'] !== null) {
         $share = $brief['progress'];
-        $share_label = lang(array('string' => '{var:1} of {var:2} items done', 'vars' => array($share['done'], $share['total'])));
+        $share_label = lang(array('string' => '{var:1} of {var:2} item{suffix:2} done', 'vars' => array($share['done'], $share['total']), 'suffix' => array('', ((int) $share['total'] === 1) ? '' : 's')));
 
         // The bar is named with the sentence; the wrapper's title only
         // serves the mouse.
@@ -2526,7 +2566,7 @@ function ws_task_card_html($viewer, $task, $assignees)
     }
 
     if ((int) ($task['notes_count'] ?? 0) > 0) {
-        $progress .= '<div class="ws-task-card-notes"><i class="bi bi-journal-text me-1"></i>' . h(lang(array('string' => '{var:1} notes', 'vars' => (int) $task['notes_count']))) . '</div>';
+        $progress .= '<div class="ws-task-card-notes"><i class="bi bi-journal-text me-1"></i>' . h(lang(array('string' => '{var:1} note{suffix:1}', 'vars' => (int) $task['notes_count'], 'suffix' => ((int) $task['notes_count'] === 1) ? '' : 's'))) . '</div>';
     }
 
     // Waiting for open tasks (task_links.php): said on the card, and asked
@@ -2559,9 +2599,10 @@ function ws_task_card_html($viewer, $task, $assignees)
             . '<i class="bi ' . $part[2] . '" aria-hidden="true"></i>' . h($part[3]) . '</button>';
     }
 
-    // The cover the Board shows (ws_task_files.php); hidden where the
-    // browser turned the Board's "Show covers" off.
-    $cover = ws_task_covers_map($viewer, array($task))[(int) $task['id']] ?? null;
+    // The cover the Board shows (ws_task_files.php), handed in by
+    // ws_task_cards(); hidden where the browser turned the Board's "Show
+    // covers" off.
+    $cover = array_key_exists('_ws_cover', $task) ? $task['_ws_cover'] : (ws_task_covers_map($viewer, array($task))[(int) $task['id']] ?? null);
     $cover = $cover ? '<img class="ws-task-card-cover" src="' . h($cover['url']) . '" alt="" loading="lazy">' : '';
 
     // The status pill reads the channel's own column where it is named apart

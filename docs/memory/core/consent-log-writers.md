@@ -9,11 +9,11 @@ description: Who writes consent_log rows: own e-mail and SMS marketing answers (
 
 ## When is a row written?
 - `pg_consent_log_answers()` (`includes/fn/privacy.php`) reads the person's rows once, writes only answers that differ from the last recorded one (`pg_consent_log_changes()`; none or `pending` counts as no answer). A second one-click POST writes nothing, a no after an unanswered confirmation mail does. The baseline is the log.
-- Person: `email` after the save (the token), `user_id`, `contact_id`; activation and the preferences form add `previous_email`, the address before the save, read with them but never stored. ip, user agent: the request's.
+- Person: `email` after the save (the token), `user_id`, `contact_id`; activation and the preferences form add `previous_email`, the address before the save, read with them but never stored.
 
 ## Which writers?
 - `signup`: `pg_member_register()`, `pg_member_activate()` (`auth.php`) when `$opts['opt_in_asked']`; a ticked KVKK box adds `contract:kvkk` (commerce/checkout-kvkk-notice.md). The entrance scripts set it for a post without `pg_widget_id` (the legacy screen) as `pg_sign_up_opt_in_asked()` reads the posted `opt_in_displayed` ([[opt-in-not-asked]]), for a widget post only when `pg_member_widget_asks_opt_in()` finds a non-hidden control named `opt_in` in that widget's tree of that type.
-- `email_preferences.php` form: `account` when signed in, else `unsubscribe` (signed link). `marketing` as `pg_email_preferences_answer()` decides: a list ticked now is a yes, a first box not drawn no answer (`email-preferences-list-tick.md`); a list per drawn box, `refused` for all of them when the first box was cleared.
+- `email_preferences.php` form: `account` when signed in (`account_unproven`: [[email-answers-own-contacts]]), else `unsubscribe` (signed link). `marketing` as `pg_email_preferences_answer()` decides: a list ticked now is a yes, a first box not drawn no answer (`email-preferences-list-tick.md`); a list per drawn box, `refused` for all of them when the first box was cleared.
 - One-click POST: `marketing` refused, `unsubscribe`, with the account using the address and its contact, else the first contact with it.
 - `checkout`: `pg_consent_log_checkout()` right after the `UPDATE contacts` that writes `opt_in`, e-mail and SMS (`consent-log-checkout-writer.md`).
 - `custom_form.php`, `form`: `group:<id>` granted on a single opt-in sign-up again, `marketing` granted when a member's sign-up to a mailing list switched `contacts.opt_in` on (`form-single-opt-in-resubscribe.md`); `confirm_subscription.php` the same.
@@ -25,4 +25,4 @@ description: Who writes consent_log rows: own e-mail and SMS marketing answers (
 
 The cookie notice's answers (channel `cookie`, source `banner`): `consent-log-cookie-notice.md`.
 
-Gaps, tests: consent-log-writer-gaps.md. See consent-log-and-audit-trail.md, docs/memory/platform/sms-and-iys-rules.md
+Gaps, tests: consent-log-writer-gaps.md. See consent-log-and-audit-trail.md, sms-and-iys-rules.md

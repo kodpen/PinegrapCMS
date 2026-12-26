@@ -107,6 +107,7 @@
 - catalog-filter-group-cards.md: Which group cards a Catalog List keeps while the price, stock or attribute filter is on: only a group with a matching product in its tree; the card's range and count, search and filter together
 - catalog-filter-into-groups.md: The filter a visitor chose in a Catalog List (price, stock, attributes, sort) goes along in its links to groups; what stays behind, the stock box, the chip of an attribute the group lacks
 - catalog-item-checkout-options-tab.md: The product page starter's Checkout Options tab (catalog_item_view) is bound to the store's switched-on payment methods, with real fees, or not drawn (#4556); saved trees untouched
+- catalog-list-choice-by-kind.md: The designed Catalog List draws a variant set's colour or swatch as dots on its card and in the filter, and a card follows the chosen colour: its member's picture, price and link (#21319)
 - catalog-listing-open-blocks.md: Catalog listing blocks opened (CB6b): the category tree and the filters offcanvas drawn on the canvas from twins of pure PHP builders, settings only
 - catalog-listing-subtree-sort.md: Catalog listing widget's catalog-order sort while a search or filter spans the group subtree: the product's lowest sort order, not an arbitrary group row.
 - catalog-listing-system-widget.md: catalog_listing system widget defaults (PHP and designer JS), a card's own flags, group cards (browse/select), group scope rules, the subtree helper (no recursive SQL) and group price range rules.
@@ -711,7 +712,7 @@
 - designer-aspect-ratio-object-fit.md: Aspect Ratio as CSS aspect-ratio on any element (DO9): the prop, presets, per size, today's ratio box kept until changed; Object Fit and Focus on a video
 - designer-assistant-apply-answers.md: Assistant Apply's "Unexpected token '<'" (#8970): its cause, class names sent as lists (#9093), what an operation's fields accept, how the Assistant actions keep their answer JSON (#9093)
 - designer-assistant-apply-preview.md: A proposal's After tree without writing (#15369): pg_design_ai_apply_plan() behind Apply, ai_preview / ai_preview_page and the API dry run; answer, refusal codes
-- designer-assistant-context.md: The Studio Assistant tab's Context row (four kinds, Compress, the fold at 90 %) and the ring beside Send (Today, This month, Context), where each figure comes from (SA3) [decision: decisions-made-product-215.md]
+- designer-assistant-context.md: The Studio Assistant tab's Context row (five kinds, Compress, the fold at 90 %) and the ring beside Send (Today, This month, Context), where each figure comes from (SA3) [decision: decisions-made-product-215.md]
 - designer-assistant-overview.md: The Page Design Studio's Assistant as a whole (start file): the tab, the rules every part keeps, the owner's decisions, which file holds each part, what was left out [decision: decisions-made-product-204.md, decisions-made-product-225.md]
 - designer-assistant-site-api.md: A request for the whole site over the API and MCP (SW5): GET /design/search as find_text, set on the page proposal route, Claude's routine and design block, the guide's line, the limits
 - designer-assistant-site-component.md: A shared component as a place of its own in a site request to the designer Assistant (SW4): component_id, the proposal with node_id *component:ID, its card, apply and take back
@@ -886,6 +887,7 @@
 - designer-console-count.md: Page Design Studio bottom panel (BP4): the canvas page's errors counted outside the Console tab, on the shut strip and as "2 errors" in the status bar [decision: decisions-made-product-166.md]
 - designer-console-line.md: Page Design Studio bottom panel, the Console's line (BP3): JavaScript run on the canvas page, the result rows, the history, the first paste's question, who has it [decision: decisions-made-product-166.md]
 - designer-console-list.md: Page Design Studio bottom panel, the Console tab's list (BP2): the hook in the canvas document, the rows, the filter, Clear, the empty line, the count on the tab, "Page loaded again" [decision: decisions-made-product-166.md]
+- designer-content-roles-component-read.md: What a content role reads in the Page Design Studio: what belongs to the pages it may open and the components opened to it; the two functions every call asks, what it costs
 - designer-content-roles-panels.md: The Attributes and Styles panels at content level: read-only outside a marked area, User Styles always, _sdPanelLockReason / _sdPanelLock, the refused commit points
 - designer-content-roles-save-gate.md: Designer content roles (manager/user): what they may edit, how pg_designer_merge_restricted_tree() merges a save, note stamping, body classes, locked vs hidden.
 - designer-content-roles-text-nodes.md: Which designer nodes a manager or user may edit as text outside a marked area (_sdIsTextNode()): content, semantic, the btn and badge components; why not an old card.
@@ -1181,6 +1183,7 @@
 - designer-video-item.md: Palette > Content > Video: a <video> with controls, no autoplay; its panel (file, poster, "Use a frame of the video", switches), "Fill its box", what a player holds
 - designer-widget-ghosts-and-edit-chips.md: Canvas ghost records of listing widgets (designer/widget_ghosts); the edit pencil on records (pg_sw_add_edit_chip()): who sees it, inline !important look, its page stylesheet.
 - designs-list-held-drafts.md: "Put on the site" on the designs list leaves a draft that a release bundle, an experiment or a prototype link's approval holds, and its notice names what holds it (#18887)
+- detail-date-filter.md: A detail widget keeps back what its list keeps back: the Site health hint "Detail Date Filters" and the upgrade step that adds the date filter of the list; what counts, what it costs
 - display-conditions-hunt.md: Bug hunt of the display conditions outside widgets (visit facts, audience, page record) (2026-12-17): two faults fixed, what read clean, what was left
 - document-paragraphs.md: A .docx, .md or .txt turned into the paragraphs the designer's document reader takes (includes/fn/document_paragraphs.php): styles, bold leads, pictures taken out, limits, how much was read
 - document-reader.md: The designer's document reader (assets/js/pg_document_reader.js): paragraphs with their styles in, sections with kinds, items and unsure marks out; pasted text to paragraphs; rules, test

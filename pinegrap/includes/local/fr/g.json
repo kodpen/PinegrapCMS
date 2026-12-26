@@ -526,7 +526,7 @@
     "Give your name or order number at the counter during the pickup window.": "Donnez votre nom ou votre numéro de commande au comptoir pendant le créneau de retrait.",
     "Give your time in the field, at events, in the office or with your profession: tell us how you would like to help.": "Donnez de votre temps sur le terrain, lors d’événements, au bureau ou par votre métier : dites-nous comment vous souhaitez aider.",
     "Give your time where it helps most. Tell us how you would like to help; we answer everyone within a week.": "Donnez de votre temps là où il aide le plus. Dites-nous comment vous souhaitez aider ; nous répondons à tous sous une semaine.",
-    "Give {var:1} access on “{var:2}”? It reaches {var:3} groups inside it and {var:4} channels ({var:5} of them private): {var:6} new memberships. Channels moved into these groups later are opened to them too.": "Donner à {var:1} l’accès sur « {var:2} » ? Cela touche {var:3} groupes à l’intérieur et {var:4} canaux (dont {var:5} privés) : {var:6} nouvelles appartenances. Les canaux déplacés plus tard dans ces groupes leur sont aussi ouverts.",
+    "Give {var:1} access on “{var:2}”? It reaches {var:3} group{suffix:3} inside it and {var:4} channel{suffix:4} ({var:5} of them private): {var:6} new membership{suffix:6}. Channels moved into these groups later are opened to them too.": "Donner à {var:1} l’accès sur « {var:2} » ? Cela touche {var:3} groupes à l’intérieur et {var:4} canaux (dont {var:5} privés) : {var:6} nouvelles appartenances. Les canaux déplacés plus tard dans ces groupes leur sont aussi ouverts.",
     "Give {var:1} conversations to {var:2}": "Confier {var:1} conversations à {var:2}",
     "Give {var}": "Donner {var}",
     "Given": "Donné",

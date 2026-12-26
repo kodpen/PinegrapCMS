@@ -9941,6 +9941,9 @@ const StyleDesigner = (function () {
         // member's view; the canvas draws it as it will look (its status
         // line, Continue and empty line stay hidden).
         '[data-pg-course][hidden] { display:block !important; }',
+        // Its bar without a height class, on a theme that sets the bar's
+        // height to auto: open here as pg_course.js opens it on the site.
+        '.progress[data-pg-course-bar] .progress-bar { min-height:.75rem; }',
         // A star rating's row (board N1): the same text as the site's
         // pg_cf_rating_css() (includes/fn/custom_form_kind.php).
         '.pg-rating{display:flex;flex-wrap:wrap;gap:.25rem;clear:left}.pg-rating .btn{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}.pg-rating[data-pg-rating=number] .btn-check:checked+.btn,.pg-rating[data-pg-rating=number] .btn:has(~.btn-check:checked){color:#000;background-color:var(--bs-warning);border-color:var(--bs-warning)}.pg-rating[data-pg-rating=star] .btn,.pg-rating[data-pg-rating=heart] .btn{padding:0;font-size:0;border-color:transparent!important;background:none!important;color:var(--bs-warning)!important}.pg-rating[data-pg-rating=star] .btn::before{content:"\\2606";font-size:28px;line-height:1}.pg-rating[data-pg-rating=star] .btn-check:checked+.btn::before,.pg-rating[data-pg-rating=star] .btn:has(~.btn-check:checked)::before{content:"\\2605"}.pg-rating[data-pg-rating=heart] .btn::before{content:"\\2661";font-size:28px;line-height:1}.pg-rating[data-pg-rating=heart] .btn-check:checked+.btn::before,.pg-rating[data-pg-rating=heart] .btn:has(~.btn-check:checked)::before{content:"\\2665"}',
@@ -18017,7 +18020,8 @@ const StyleDesigner = (function () {
         var series = (name === 'data.series') ? _sdDataViewSeriesRows(node) : null;
         var rows = series ? series.slice(1) : _SD_ORDER_LINE_LISTS[name] ? [_sdOrderSampleLineTwo((_sysWidgetRenderCfg || {}).regionType)]
             : (_SD_ONE_ROW_LISTS[name] ? [] : (SD_LIST_SAMPLE_ROWS[name] || [{}, {}]));
-        var limit = parseInt(node.props.limit, 10);
+        // The sample subscriptions can all still charge, so no limit cuts them.
+        var limit = (name === 'account.subscriptions') ? 0 : parseInt(node.props.limit, 10);
         return (limit > 0) ? rows.slice(0, limit - 1) : rows;
     }
 
@@ -46723,7 +46727,9 @@ const StyleDesigner = (function () {
             var limit = parseInt(p.limit, 10);
             html += row(esc(_sdT('Rows to show')),
                 '<input type="number" min="0" max="100" step="1" class="form-control form-control-sm sd-list-limit" value="' + ((limit > 0 && limit <= 100) ? limit : 0) + '" aria-label="' + esc(_sdT('Rows to show')) + '">' +
-                note(_sdT('0 shows every row; at most 100.'), false));
+                note(p.source === 'account.subscriptions'
+                    ? _sdT('Counts the cancelled and ended subscriptions alone, as every one that can still charge is always shown; 0 shows them all, at most 100.')
+                    : _sdT('0 shows every row; at most 100.'), false));
             var oOpts = '';
             SW_LIST_ORDERS.forEach(function (o) {
                 oOpts += '<option value="' + o[0] + '"' + (o[0] === (p.order || '') ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
@@ -56203,15 +56209,42 @@ const StyleDesigner = (function () {
             + '</div>';
     }
 
-    // The attribute filters (pg_catalog_attribute_filters_html()); `query`
-    // gives the query string of an attribute's parameter and value.
+    // One attribute of the filter drawn by its kind
+    // (pg_catalog_choice_filter_html()): links that are radios of one group.
     /* @pg-site-output */
-    function _sdCatalogAttrFiltersHtml(attrs, picked, style, query, widgetId) {
+    function _sdCatalogChoiceFilterHtml(def, act, look, query) {
+        var name = '', title = String(def.attr_label);
+        var link = function (kind, label, option, value, on) {
+            return _sdVariantOptionLabel(kind, label, option, '', '')
+                .replace(/^<label class="([^"]*)" for=""/, '<a class="$1" role="radio" aria-checked="' + (on ? 'true' : 'false') + '" href="?' + esc(query(value)).replace(/\$/g, '$$$$') + '"')
+                .replace(/<\/label>$/, '</a>');
+        };
+        var links = link('button', _sdT('All'), {}, '', act === 0);
+        (def.options || []).forEach(function (o) {
+            var oid = parseInt(o.option_id, 10) || 0;
+            if (oid === act) name = String(o.option_label);
+            links += link(look.kind, String(o.option_label), (look.options || {})[oid] || {}, oid, oid === act);
+        });
+        return '<div class="small fw-semibold mb-1">' + esc(title)
+            + (name === '' ? '' : '<span class="pg-attr-chosen' + (/:\s*$/.test(title) ? '' : ' pg-attr-colon') + '">' + esc(name) + '</span>') + '</div>'
+            + '<div class="pg-attr-options" role="radiogroup" aria-label="' + esc(title) + '">' + links + '</div>';
+    }
+
+    // The attribute filters (pg_catalog_attribute_filters_html()); `query`
+    // gives the query string of an attribute's parameter and value; `looks`
+    // are those drawn by their kind (_sdVariantAttrLooks()).
+    /* @pg-site-output */
+    function _sdCatalogAttrFiltersHtml(attrs, picked, style, query, widgetId, looks) {
         var out = '<div class="pg-sw-attr-filters mb-3">';
         Object.keys(attrs || {}).forEach(function (aid) {
             var def = attrs[aid], pk = 'pg_attr_' + aid;
             var act = (picked && picked[aid] != null) ? (parseInt(picked[aid], 10) || 0) : 0;
-            out += '<div class="pg-sw-attr-group mb-2"><div class="small fw-semibold mb-1">' + esc(String(def.attr_label)) + '</div>';
+            out += '<div class="pg-sw-attr-group mb-2">';
+            if (looks && looks[aid]) {
+                out += _sdCatalogChoiceFilterHtml(def, act, looks[aid], function (v) { return query(pk, v); }) + '</div>';
+                return;
+            }
+            out += '<div class="small fw-semibold mb-1">' + esc(String(def.attr_label)) + '</div>';
             if (style === 'buttons') {
                 out += '<div class="d-flex flex-wrap gap-1">'
                     + '<a href="?' + esc(query(pk, '')) + '" class="btn btn-sm ' + (act === 0 ? 'btn-secondary' : 'btn-outline-secondary') + '">' + esc(_sdT('All')) + '</a>';
@@ -56261,8 +56294,8 @@ const StyleDesigner = (function () {
     function _sdCatalogSectionHtml(section, cfg) {
         var c = cfg || {};
         var attrs = function () {
-            return c.show_attribute_filters ? _sdCatalogAttrFiltersHtml(SD_CATALOG_FILTER_ATTRS, SD_CATALOG_FILTER_PICKED,
-                c.attribute_filter_style === 'buttons' ? 'buttons' : 'checkboxes', _sdCatalogSampleQuery, 0) : '';
+            return c.show_attribute_filters ? _sdVariantAttrStyles() + _sdCatalogAttrFiltersHtml(SD_CATALOG_FILTER_ATTRS, SD_CATALOG_FILTER_PICKED,
+                c.attribute_filter_style === 'buttons' ? 'buttons' : 'checkboxes', _sdCatalogSampleQuery, 0, _sdVariantAttrLooks()) : '';
         };
         if (section === 'group_tree') {
             return (c.group_navigation === 'none') ? '' : _sdCatalogGroupTreeHtml(SD_CATALOG_GROUPS_SAMPLE, SD_CATALOG_ACTIVE_GROUP, 0);
@@ -78998,7 +79031,7 @@ const StyleDesigner = (function () {
                 ['__return_item_qty_label', _sdT('Label of the quantity box')],
                 ['__return_item_qty',       _sdT('Quantity entered')],
                 ['__return_item_qty_invalid', _sdT('Error class of the quantity box')],
-                ['__return_item_pieces_html', _sdT('Pieces that carry their own details, to tick (HTML)')]
+                ['__return_item_pieces_html', _sdT('Pieces to tick, and money back or another size or colour (HTML)')]
             ]
         },
         'account.orders': {
@@ -108883,6 +108916,9 @@ const StyleDesigner = (function () {
         'pg-circle-60':    '.pg-circle-60 { width: 60px; height: 60px; }',
         'pg-spacer-40':    '.pg-spacer-40 { width: 40px; }',
         'pg-progress-8':   '.pg-progress-8 { height: 8px; }',
+        // A bar with no text inside: its fill holds it open where the theme
+        // sets the bar's height to auto (the older starter themes).
+        'pg-progress-12':  '.pg-progress-12 { height: .75rem; } .pg-progress-12 .progress-bar { min-height: .75rem; }',
         'pg-progress-18':  '.pg-progress-18 { height: 18px; }',
         'pg-sticky-1':     '.pg-sticky-1 { top: 1rem; }',
         'pg-tracking':     '.pg-tracking { letter-spacing: .1em; }',

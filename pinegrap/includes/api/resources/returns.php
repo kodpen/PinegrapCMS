@@ -746,7 +746,8 @@ function api_return_write_refuse($code, $message) {
 // and order.return.approved, .received and .refunded. A refund through the
 // payment service whose answer was unclear keeps the return refunded with
 // refund.unclear true, as the screen does; the answer is 200 with that
-// return, and staff check the service's own screen.
+// return, nothing is booked, and order.return.refunded is announced once the
+// refund attempt is settled as paid on the order's screen.
 function api_returns_update($params) {
 
 	$row = api_return_load_or_fail($params['id']);
@@ -865,6 +866,13 @@ function api_returns_update($params) {
 		$done = pg_return_refund((int)$row['id'], $options, $user_id);
 
 		if (!$done['ok'] && ($done['code'] !== 'unclear')) {
+
+			// Another refund of the order waits for a clear answer.
+			if ($done['code'] === 'refund_unclear') {
+
+				api_fail(409, 'refund_unclear', $done['error'], null, null, (int)$done['attempt']);
+
+			}
 
 			api_return_write_refuse($done['code'], $done['error']);
 

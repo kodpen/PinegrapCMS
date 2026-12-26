@@ -177,6 +177,12 @@ function ws_call_notice_call($row)
         return null;
     }
 
+    $call = ws_row_ahead('call', (int) ($row['id'] ?? 0));
+
+    if ($call !== false) {
+        return $call;
+    }
+
     $call = db_item("SELECT * FROM ws_calls
         WHERE channel_id = '" . (int) $row['channel_id'] . "' AND started_at <= '" . (int) $row['created_at'] . "'
         ORDER BY id DESC LIMIT 1");
@@ -265,11 +271,13 @@ function ws_call_notice_now($row)
         return array('state' => 'missed', 'call' => null);
     }
 
-    $joined = (int) db_value("SELECT COUNT(*) FROM ws_call_members
-        WHERE call_id = '" . (int) $call['id'] . "' AND guest_id = 0 AND user_id = '" . (int) $row['user_id'] . "'") > 0;
+    $joined = ws_row_ahead('call_joined', (int) ($row['id'] ?? 0));
+    $joined = (int) (($joined !== false) ? $joined : db_value("SELECT COUNT(*) FROM ws_call_members
+        WHERE call_id = '" . (int) $call['id'] . "' AND guest_id = 0 AND user_id = '" . (int) $row['user_id'] . "'")) > 0;
     $live_users = ((string) $call['state'] === 'live') ? ws_call_live_users(ws_call_members_live($call['id'])) : array();
     // Asked of an ended call too: a group's line reads as ended, not missed.
-    $people = ws_call_channel_people($call['channel_id']);
+    $people = ws_row_ahead('call_people', $call['channel_id']);
+    $people = ($people !== false) ? (int) $people : ws_call_channel_people($call['channel_id']);
 
     return array(
         'state' => ws_call_notice_state($call, (int) $row['user_id'], $joined, $live_users, $people, time()),

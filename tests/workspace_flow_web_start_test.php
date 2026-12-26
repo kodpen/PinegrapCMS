@@ -211,7 +211,7 @@ function test_workspace_flow_web_start_sealed()
 	}
 
 	pg_assert_true($found, 'in the reseal registry');
-	pg_assert_contains('encrypt_string_with_iv(', pg_test_function_source('ws_flow_web_renew'));
+	pg_assert_contains('encrypt_string_with_iv(', pg_test_function_source('ws_flow_web_renew_write'));
 }
 
 // A JSON decimal reaches the run written out as a person writes it: 1500.0

@@ -68,7 +68,7 @@ function test_workspace_flow_resume_writes_once()
 	$check = ws_flow_versions_test_source('ws_flow_resume_check');
 
 	pg_assert_contains('ws_flow_share_manager($viewer, $flow)', $check);
-	pg_assert_contains("ws_flow_publish_check(\$viewer, array('draft' => (string) \$version['graph']) + \$flow)", $check);
+	pg_assert_contains("ws_flow_publish_check(\$viewer, array('draft' => (string) \$version['graph']) + \$flow, ", $check);
 
 	$resume = ws_flow_versions_test_source('ws_flow_resume');
 

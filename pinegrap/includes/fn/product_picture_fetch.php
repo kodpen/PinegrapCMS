@@ -511,7 +511,12 @@ function pg_product_picture_fetch_write($product_id, $row, $settled, $url, $name
 
     $audit_before = pg_audit_fetch('products', $product_id);
 
-    pg_product_images_write($product_id, $pictures);
+    // An option of a view bound to the address follows it to the file.
+    $moved = array_fill_keys(array_filter($current, function ($picture) use ($url) {
+        return pg_product_picture_fetch_address($picture) === $url;
+    }), $name);
+
+    pg_product_images_write($product_id, $pictures, 'db', $moved);
     pg_audit_record('update', 'products', $product_id, $audit_before);
     pg_announce('product.updated', array('id' => $product_id, 'name' => (string) ($audit_before['name'] ?? '')));
 

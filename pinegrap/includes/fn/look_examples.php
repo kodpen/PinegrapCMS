@@ -108,11 +108,12 @@ function pg_look_examples($prefix = 'light')
     $sections[] = array(
         'id'      => 'choice',
         'title'   => lang('Segmented control and status'),
-        'classes' => array('.pg-seg', '.pg-seg-item', '.pg-seg-count', 'aria-pressed', '.pg-pill', '.pg-tone-teal', '.pg-tone-amber', '.pg-tone-blue', '.pg-tone-rose', '.pg-tone-gray', '.pg-code-chip'),
+        'classes' => array('.pg-seg', '.pg-seg-item', '.pg-seg-count', '.pg-seg-count-late', 'spinner-border', 'aria-pressed', '.pg-pill', '.pg-tone-teal', '.pg-tone-amber', '.pg-tone-blue', '.pg-tone-rose', '.pg-tone-gray', '.pg-code-chip'),
         'html'    => '<div class="pg-look-line"><span class="pg-seg" role="group" aria-label="' . h(lang('Filter')) . '">'
             . '<button type="button" class="pg-seg-item" aria-pressed="true">' . h(lang('All')) . '</button>'
             . '<button type="button" class="pg-seg-item" aria-pressed="false">' . h(lang('Waiting')) . ' <span class="pg-seg-count">6</span></button>'
             . '<button type="button" class="pg-seg-item" aria-pressed="false">' . h(lang('On the way')) . ' <span class="pg-seg-count">12</span></button>'
+            . '<button type="button" class="pg-seg-item" aria-pressed="false">' . h(lang('Draft')) . ' <span class="pg-seg-count pg-seg-count-late pg-tabular"><span class="spinner-border" aria-hidden="true"></span><span class="visually-hidden">' . h(lang('Loading...')) . '</span></span></button>'
             . '</span></div><div class="pg-look-line">'
             . '<span class="pg-pill pg-tone-teal">' . h(lang('Paid')) . '</span>'
             . '<span class="pg-pill pg-tone-amber">' . h(lang('Waiting')) . '</span>'
@@ -845,7 +846,7 @@ function pg_look_examples_talk_samples($now)
         return nl2br(h($text));
     };
     $context = function ($conversation) {
-        return ws_talk_context_view(array('conversation' => $conversation, 'screen' => 1800, 'tools' => 9200), 100000, 0) + array('usage' => null, 'cache' => null);
+        return ws_talk_context_view(array('conversation' => $conversation, 'screen' => 1800, 'tools' => 9200, 'rules' => 1700), ws_talk_window('ai'), 0, ws_talk_limit_view(0, 'ai')['limit']) + array('usage' => null, 'cache' => null);
     };
     $talk = array(
         'words'      => pg_assistant_panel_words() + pg_assistant_panel_context_words(),

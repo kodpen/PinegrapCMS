@@ -23,9 +23,9 @@
  * pg_assert_same() (strict ===), pg_assert_true(), pg_assert_false() and
  * pg_assert_contains(); a failed assertion is counted and the test carries
  * on, an exception (or a PHP warning/notice, which is turned into one) ends
- * the test as ERROR. pinegrap/functions.php and the ERP money module are
- * already loaded; anything that queries the database belongs in a sandbox
- * check (tools/setup_sandbox.sh), not here.
+ * the test as ERROR. pinegrap/functions.php, the ERP money module and the
+ * office files (pg_office_load()) are already loaded; anything that queries
+ * the database belongs in a sandbox check (tools/setup_sandbox.sh), not here.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -68,6 +68,11 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/money.php');
+
+// The office files, which functions.php leaves to what uses them: many tests
+// call them by name. That the product loads them on every way to them is read
+// from the code (tests/functions_manifest_load_test.php), not seen here.
+pg_office_load();
 
 // -- assertions --------------------------------------------------------------
 

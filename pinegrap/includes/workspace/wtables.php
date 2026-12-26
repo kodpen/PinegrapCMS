@@ -1409,8 +1409,7 @@ function ws_wtables_select_sql()
 
 /**
  * Is the owner of a table in the team still? Asked once a request per
- * owner: a list asks it for every table. For an assistant's request a
- * disabled owner is not (ws_request_sharer_off()).
+ * owner: a list asks it for every table. A disabled account is.
  *
  * @param int   $user_id
  * @param int[] $also    the other owners the caller is about to ask, read in
@@ -1432,7 +1431,7 @@ function ws_wtable_owner_present($user_id, $also = array())
 
     $seen += ws_members_among(array_diff(array_map('intval', array_merge(array($user_id), (array) $also)), array_keys($seen)));
 
-    return !empty($seen[$user_id]) && !ws_request_sharer_off($user_id);
+    return !empty($seen[$user_id]);
 }
 
 /**

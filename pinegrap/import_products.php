@@ -454,6 +454,7 @@ if (!$_POST) {
     $prices_with_comma = $layout['prices_with_comma'];
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_product_defaults.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_on_behalf.php');
     $products_taxed_by_default = 0;
     $products_given_zones = 0;
     $new_zone_ids = pg_pb_new_product_zone_ids();
@@ -1233,6 +1234,8 @@ if (!$_POST) {
                     // value than it had.
                     $row_changed = (mysqli_affected_rows(db::$con) > 0);
 
+                    pg_products_on_behalf_untax(array($product_id));
+
                     if (($picture_position !== false) && pg_products_import_picture_leaves_gallery($product_id, $row[$picture_position])) {
                         $row_changed = true;
                     }
@@ -1551,6 +1554,8 @@ if (!$_POST) {
                 $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
                 
                 $product_id = mysqli_insert_id(db::$con);
+
+                pg_products_on_behalf_untax(array($product_id));
 
                 // A shippable product in no zone ships nowhere and holds up
                 // the cart it is in; the file has no column for zones.
@@ -1967,6 +1972,10 @@ function convert_column_name($column_name)
         // Customs data (2026.11.0), on the same condition.
         if (($column === 'hs_code') || ($column === 'origin_country')) {
             return pg_product_customs_ready() ? $column : false;
+        }
+
+        if ($column === 'on_behalf') {
+            return pg_schema_has('products', 'on_behalf') ? $column : false;
         }
 
         if ($column === 'access_when_paid') {

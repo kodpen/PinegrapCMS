@@ -255,42 +255,18 @@ function pg_waiting_notice_roads($notices, $phone, $email)
 
 /**
  * Why the site sends no WhatsApp message for a queue notice, whoever it is
- * for: what pg_whatsapp_message_queue() refuses before it looks at the
- * number.
+ * for (pg_whatsapp_messages_refusal()).
  *
  * @param array $kinds the notices asked about; one that can go is enough
  * @return string '' when it does
  */
 function pg_waiting_whatsapp_refusal($kinds = array('taken', 'ahead', 'called'))
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_messages.php');
 
-    if (function_exists('pg_demo') && pg_demo()) {
-        return lang('No WhatsApp message is sent from a demonstration site.');
-    }
-
-    if (!pg_whatsapp_queue_ready() || !pg_whatsapp_ready()) {
-        return lang('WhatsApp is not set up.');
-    }
-
-    $settings = pg_whatsapp_message_settings();
-
-    foreach ($kinds as $kind) {
-        $event = $settings['queue_' . $kind];
-
-        if (!$event['on']) {
-            continue;
-        }
-
-        list($name, $language) = array_pad(explode('|', $event['template'], 2), 2, '');
-        $template = pg_whatsapp_template_find($name, $language);
-
-        if (pg_whatsapp_message_components($template, $event['vars'], array())['ok'] && (strtoupper((string) $template['category']) !== 'MARKETING')) {
-            return '';
-        }
-    }
-
-    return lang('No WhatsApp template is ready for the queue\'s messages.');
+    return pg_whatsapp_messages_refusal(array_map(function ($kind) {
+        return 'queue_' . $kind;
+    }, $kinds), lang('No WhatsApp template is ready for the queue\'s messages.'));
 }
 
 /**

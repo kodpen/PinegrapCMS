@@ -35,6 +35,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/repeat_date.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf.php');
 
 /**
  * Whether the recurrence table is there (2026.4.4, 4.96).
@@ -811,12 +812,13 @@ function erp_expense_recurring_skipped_text($dates)
  * @param array  $skipped  Dates this run has skipped before it, Y-m-d: kept
  *                         on the repeat beside the expense written after
  * @return array ['state' => 'written' | 'skipped' | 'failed' | 'gone',
- *               'next_date' => string, 'ended' => bool, 'error' => string]
+ *               'next_date' => string, 'ended' => bool, 'error' => string,
+ *               'tell' => string[] (what the bell says of the date, kinds of erp_alert_expense_repeat())]
  */
 function erp_expense_recurring_write($id, $date, $skipped = array())
 {
-    $answer = function ($state, $next_date = '', $ended = false, $error = '') {
-        return array('state' => $state, 'next_date' => $next_date, 'ended' => $ended, 'error' => $error);
+    $answer = function ($state, $next_date = '', $ended = false, $error = '', $tell = array()) {
+        return array('state' => $state, 'next_date' => $next_date, 'ended' => $ended, 'error' => $error, 'tell' => $tell);
     };
 
     if (!erp_tx_begin()) {
@@ -844,7 +846,7 @@ function erp_expense_recurring_write($id, $date, $skipped = array())
         db("UPDATE erp_expense_recurrences SET last_error = '" . escape(mb_substr($error, 0, 255)) . "', updated_at = '" . time() . "'
             WHERE id = '" . (int) $id . "' AND next_date = '" . escape($date) . "' AND status = 'active'");
 
-        return $answer('failed', '', false, $error);
+        return $answer('failed', '', false, $error, array('failed'));
     };
 
     if (erp_lock_refusal($date) !== '') {
@@ -852,7 +854,7 @@ function erp_expense_recurring_write($id, $date, $skipped = array())
         db("UPDATE erp_expense_recurrences SET " . $moved . ", last_error = '" . escape(erp_expense_recurring_skipped_text($skipped)) . "'
             WHERE id = '" . (int) $id . "'");
 
-        return erp_tx_commit() ? $answer('skipped', $following, $ended) : $fail(lang('The repeat could not be saved.'));
+        return erp_tx_commit() ? $answer('skipped', $following, $ended, '', $ended ? array('skipped', 'ended') : array('skipped')) : $fail(lang('The repeat could not be saved.'));
     }
 
     // The save would refuse both in the words of its form, which has a box
@@ -906,6 +908,7 @@ function erp_expense_recurring_write($id, $date, $skipped = array())
         'tax_rate' => (float) $recurrence['tax_rate'],
         'tax_amount' => null,
         'tax_deductible' => ((int) $recurrence['tax_deductible'] === 1),
+        'on_behalf' => erp_on_behalf_recurrence($recurrence),
         'due_date' => (!$pay && ((int) $recurrence['due_days'] > 0)) ? date('Y-m-d', strtotime($date . ' +' . (int) $recurrence['due_days'] . ' day')) : '',
         'pay' => $pay,
         'cash_account_id' => (int) $recurrence['cash_account_id'],
@@ -922,7 +925,7 @@ function erp_expense_recurring_write($id, $date, $skipped = array())
             last_error = '" . escape(erp_expense_recurring_skipped_text($skipped)) . "'
         WHERE id = '" . (int) $id . "'");
 
-    return erp_tx_commit() ? $answer('written', $following, $ended) : $fail(lang('The expense was not saved.'));
+    return erp_tx_commit() ? $answer('written', $following, $ended, '', $ended ? array('ended') : array()) : $fail(lang('The expense was not saved.'));
 }
 
 /**
@@ -960,16 +963,16 @@ function erp_expense_recurring_run($today = null, $limit = 50)
             } elseif ($made['state'] === 'skipped') {
                 $result['skipped']++;
                 $skipped[] = $date;
-                // Said after the commit that moved the date on, so once.
-                erp_alert_expense_repeat((int) $recurrence['id'], $date);
-            } else {
-                if ($made['state'] === 'failed') {
-                    $result['errors'][] = '#' . (int) $recurrence['id'] . ' ' . $date . ': ' . $made['error'];
-                }
-                break;
+            } elseif ($made['state'] === 'failed') {
+                $result['errors'][] = '#' . (int) $recurrence['id'] . ' ' . $date . ': ' . $made['error'];
             }
 
-            if ($made['ended']) {
+            // Said outside the transaction, once the date's fate is settled.
+            foreach ($made['tell'] as $kind) {
+                erp_alert_expense_repeat((int) $recurrence['id'], $kind, $date);
+            }
+
+            if ($made['ended'] || ($made['next_date'] === '')) {
                 break;
             }
 

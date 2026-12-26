@@ -1126,6 +1126,10 @@ if ($order_submitted == false) {
             unset($_SESSION['software']['update_contact']);
         }
 
+        // The order keeps the number typed for it, whatever the card below keeps.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+        pg_order_tax_save_typed((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $liveform);
+
         // If the user is not logged in or is ghosting or if the user is logged in and wants
         // his/her contact info updated with billing info, then update contact.
         if (!USER_LOGGED_IN or $ghost or ((isset($_SESSION['software']['update_contact']) ? $_SESSION['software']['update_contact'] : null) !== false)) {
@@ -1148,8 +1152,9 @@ if ($order_submitted == false) {
             
             // The box's answer where the screen drew it; without the box a contact
             // made above starts at 0 and one found keeps its own opt_in.
-            $contact_opt_in = pg_consent_contact_opt_in(($liveform->get_field_value('opt_in_displayed') === 'true'), !empty($new_contact_id), $opt_in);
-            $sql_opt_in = ($contact_opt_in !== null) ? (pg_contact_opt_in_sql(($liveform->get_field_value('opt_in_displayed') === 'true'), !empty($new_contact_id), $opt_in) . ', ') : '';
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_opt_in.php');
+            $opt_in_written = pg_checkout_opt_in(($liveform->get_field_value('opt_in_displayed') === 'true'), !empty($new_contact_id), $opt_in, (int) $contact_id, $liveform->get_field_value('billing_email_address'), $user_id);
+            $sql_opt_in = $opt_in_written['set'];
 
             $contact_old_email = db_value("SELECT email_address FROM contacts WHERE id = '" . (int) $contact_id . "'");
 
@@ -1184,14 +1189,12 @@ if ($order_submitted == false) {
             // order started at 0 because nobody was asked.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 
-            if (($contact_opt_in === null) && pg_email_given($contact_old_email, $liveform->get_field_value('billing_email_address'))) {
+            if (!$opt_in_written['answered'] && empty($new_contact_id) && pg_email_given($contact_old_email, $liveform->get_field_value('billing_email_address'))) {
                 pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('billing_email_address'), true, ((int) $user_id > 0));
             }
 
-            // A no on the drawn box is the address's: its other contacts go off too.
-            if (($contact_opt_in === '0') && ($liveform->get_field_value('opt_in_displayed') === 'true')) {
-                pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('billing_email_address'), true);
-            }
+            // The other contacts of a proven address, and an answer that waits.
+            pg_checkout_opt_in_spread($opt_in_written, (int) $contact_id, $liveform->get_field_value('billing_email_address'), $user_id);
 
             pg_email_move_waiting_mail($contact_old_email, $liveform->get_field_value('billing_email_address'));
 
@@ -1202,13 +1205,13 @@ if ($order_submitted == false) {
             // The box's answer goes to the consent log as the contact now
             // holds it, here where the contact takes it: the order may never
             // be submitted, and the contact keeps the answer then too.
-            pg_consent_log_checkout($liveform->get_field_value('billing_email_address'), $user_id, $contact_id, $liveform->get_field_value('opt_in_displayed'), $ghost, $opt_in,
+            pg_consent_log_checkout($liveform->get_field_value('billing_email_address'), $user_id, $contact_id, ($opt_in_written['answered'] ? 'true' : ''), $ghost, $opt_in,
                 pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms'), $liveform->get_field_value('billing_country')));
         } else {
             if ($liveform->field_in_session('tax_number')) {
                 // The card is not updated from the billing block, but a card with no
-                // tax number still takes the one typed here: the order keeps none of
-                // its own, and the account its invoice goes to is opened from the card.
+                // tax number still takes the one typed here, for the customer's next
+                // order; this one keeps its own (pg_order_tax_save_typed()).
                 pg_checkout_fill_contact_tax((int) $contact_id, (string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('tax_office'), (string) $liveform->get_field_value('billing_country'), (int) $user_id, empty($new_contact_id));
             }
 
@@ -1347,7 +1350,7 @@ foreach ($order_items as $order_item) {
             }
             
             $recurring_number_of_payments = $order_item['number_of_payments'];
-            $recurring_start_date = date('Y-m-d', time() + (86400 * $order_item['start']));
+            $recurring_start_date = _pg_cart_recurring_defaults(array('recurring_start_days' => $order_item['start']))['start_date'];
         }
         
         // update recurring fields for order item

@@ -403,6 +403,17 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_return_item_parts();      // 11.0.414
 	upgrade_2026_11_0_ws_time_rates();          // 11.0.415
 	upgrade_2026_11_0_list_reader_indexes();    // 11.0.416
+	upgrade_2026_11_0_opt_in_confirmation();    // 11.0.417
+	upgrade_2026_11_0_contact_binding_text();   // 11.0.418
+	upgrade_2026_11_0_conversation_parts();     // 11.0.419
+	upgrade_2026_11_0_fediverse_addresses_exact(); // 11.0.420
+	upgrade_2026_11_0_order_tax_number_fill();  // 11.0.421
+	upgrade_2026_11_0_beta_shipping_mail_flow(); // 11.0.422
+	upgrade_2026_11_0_erp_account_copy_fill();  // 11.0.423
+	upgrade_2026_11_0_detail_date_filter();     // 11.0.424
+	upgrade_2026_11_0_booking_resources();      // 11.0.425
+	upgrade_2026_11_0_file_version_artifact();  // 11.0.426
+	upgrade_2026_11_0_ai_change_chains();       // 11.0.427
 
 }
 
@@ -1893,10 +1904,12 @@ function upgrade_2026_11_0_page_cache_generation() {
 //     the palette files (their unquoted `[data-bs-theme=light]` is not the
 //     panel's block, and they set every colour again in their dark block).
 // A row that is not a JSON list, has no User Styles entry or holds no old
-// block is left as it is, so a second run changes nothing: the rows alone say
-// what is done. Every pass reads them from the first one, after a pause, a cut
-// or on a database restored from a backup, and no place is kept outside the
-// database.
+// block is left as it is, so a second run changes nothing. A pass reads the
+// rows from the first one, after a pause, a cut or on a database restored from
+// a backup, until a pass has read them all: the config_text row
+// theme_light_selector then keeps that they are done. The table is made by a
+// later step (11.0.48), so an update from a release reads them in its first
+// two passes. No place is kept outside the database.
 function upgrade_2026_11_0_theme_light_selector() {
 
 	if (!function_exists('pg_theme_vars_upgrade_assets_json')) {
@@ -1907,11 +1920,27 @@ function upgrade_2026_11_0_theme_light_selector() {
 
 	}
 
-	$designs = upgrade_2026_11_0_theme_light_selector_rows('style', 'style_id', 'style_custom_css', 'pg_theme_vars_upgrade_assets_json');
+	$designs = $pages = $templates = 0;
 
-	$pages = upgrade_2026_11_0_theme_light_selector_rows('page', 'page_id', 'page_custom_css', 'pg_theme_vars_upgrade_assets_json');
+	if (install_place('theme_light_selector') !== 'done') {
 
-	$templates = upgrade_2026_11_0_theme_light_selector_rows('design_template', 'id', 'template_json', 'pg_theme_vars_upgrade_template_json');
+		// The pass's second of its first rewritten row: on a site whose designs take
+		// the budget to read, a pass still goes on for a while from there.
+		$since = null;
+
+		$designs = upgrade_2026_11_0_theme_light_selector_rows($since, 'style', 'style_id', 'style_custom_css', 'pg_theme_vars_upgrade_assets_json');
+
+		$pages = upgrade_2026_11_0_theme_light_selector_rows($since, 'page', 'page_id', 'page_custom_css', 'pg_theme_vars_upgrade_assets_json');
+
+		$templates = upgrade_2026_11_0_theme_light_selector_rows($since, 'design_template', 'id', 'template_json', 'pg_theme_vars_upgrade_template_json');
+
+		if (install_table_exists('config_text')) {
+
+			install_place_keep('theme_light_selector', 'done');
+
+		}
+
+	}
 
 	$files = upgrade_2026_11_0_theme_light_selector_files();
 
@@ -1934,7 +1963,7 @@ function upgrade_2026_11_0_theme_light_selector() {
 // used its time budget the version pauses, but only after a row was
 // rewritten: such a row is never rewritten again, so the passes come to an
 // end, and rows that only had to be read never cause another pass.
-function upgrade_2026_11_0_theme_light_selector_rows($table, $id_column, $column, $rewrite) {
+function upgrade_2026_11_0_theme_light_selector_rows(&$since, $table, $id_column, $column, $rewrite) {
 
 	static $changed = array();
 
@@ -1984,7 +2013,13 @@ function upgrade_2026_11_0_theme_light_selector_rows($table, $id_column, $column
 
 		$changed[$key]++;
 
-		if (install_pass_seconds() >= install_pause_budget()) {
+		if ($since === null) {
+
+			$since = install_pass_seconds();
+
+		}
+
+		if (install_slice_spent($since)) {
 
 			install_pause('Visual designer: splitting the old Themes panel light colours, ' . $table . ' up to id ' . $last . '.');
 
@@ -4739,6 +4774,8 @@ function upgrade_2026_11_0_commission_cancel_marker() {
 // newest version write no row. The pixels are a file under
 // data/file_versions/ named stored_name, never served by URL. Deleting the
 // file deletes its rows and files; the original plus the last 10 saves stay.
+// artifact is 1 for a version made in the Artifact Canvas
+// (pg_file_version_artifact(); upgrade_2026_11_0_file_version_artifact()).
 function upgrade_2026_11_0_file_versions() {
 
 	install_create_table('file_versions', "CREATE TABLE file_versions (
@@ -4756,9 +4793,11 @@ function upgrade_2026_11_0_file_versions() {
 		user_id      INT UNSIGNED NOT NULL DEFAULT 0,
 		source       VARCHAR(16) NOT NULL DEFAULT 'save',
 		created_at   INT UNSIGNED NOT NULL DEFAULT 0,
+		artifact     TINYINT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (version_id),
 		UNIQUE KEY idx_file_version (file_id, version_no),
-		KEY idx_file_created (file_id, created_at)
+		KEY idx_file_created (file_id, created_at),
+		KEY idx_artifact (artifact, file_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_note('Image versions: every save in the image editor keeps a version of the picture; the original and the last 10 saves can be previewed and restored from the editor.');
@@ -5605,7 +5644,7 @@ function upgrade_2026_11_0_activitypub() {
 
 	install_create_table('ap_followers', "CREATE TABLE ap_followers (
 		id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
-		actor_id     VARCHAR(255) NOT NULL DEFAULT '',
+		actor_id     VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
 		inbox        VARCHAR(255) NOT NULL DEFAULT '',
 		shared_inbox VARCHAR(255) NOT NULL DEFAULT '',
 		name         VARCHAR(100) NOT NULL DEFAULT '',
@@ -5618,7 +5657,7 @@ function upgrade_2026_11_0_activitypub() {
 	install_create_table('ap_outbox', "CREATE TABLE ap_outbox (
 		id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		activity_id VARCHAR(255) NOT NULL DEFAULT '',
-		inbox       VARCHAR(255) NOT NULL DEFAULT '',
+		inbox       VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
 		body        MEDIUMTEXT NULL,
 		attempts    TINYINT UNSIGNED NOT NULL DEFAULT 0,
 		next_at     INT UNSIGNED NOT NULL DEFAULT 0,
@@ -5631,7 +5670,7 @@ function upgrade_2026_11_0_activitypub() {
 	install_create_table('ap_blocks', "CREATE TABLE ap_blocks (
 		id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		kind       ENUM('actor','domain') NOT NULL DEFAULT 'actor',
-		value      VARCHAR(255) NOT NULL DEFAULT '',
+		value      VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
 		created_at INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		UNIQUE KEY idx_block (kind, value(191))
@@ -5640,8 +5679,8 @@ function upgrade_2026_11_0_activitypub() {
 	// Instantly where the server can, so a site with many comments does not
 	// wait for a copy of the table; copied otherwise.
 	$remote = array(
-		'remote_actor' => "VARCHAR(255) NOT NULL DEFAULT ''",
-		'remote_id'    => "VARCHAR(255) NOT NULL DEFAULT ''",
+		'remote_actor' => "VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT ''",
+		'remote_id'    => "VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT ''",
 	);
 
 	if (!install_add_columns_instant('comments', $remote)) {
@@ -5792,7 +5831,7 @@ function upgrade_2026_11_0_ap_reactions() {
 	install_create_table('ap_reactions', "CREATE TABLE ap_reactions (
 		id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		kind         ENUM('like','announce') NOT NULL DEFAULT 'like',
-		actor_id     VARCHAR(255) NOT NULL DEFAULT '',
+		actor_id     VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
 		object_id    VARCHAR(255) NOT NULL DEFAULT '',
 		activity_id  VARCHAR(255) NOT NULL DEFAULT '',
 		reaction_key CHAR(40) NOT NULL DEFAULT '',
@@ -11530,13 +11569,15 @@ function upgrade_2026_11_0_bell_rows_reference_gone() {
 // (pg_lead_repair_contact()). Rows only, no schema change; a second run
 // finds every row in place.
 //
-// forms and orders have no index on their contact, so each is walked once
-// by its primary key in windows, keeping every wanted contact's first form
-// or order; bookings and invoices are read per batch of contacts by their
-// indexes. The walk keeps its place across pauses as the 11.0.32 step does.
+// forms and orders have no index on their contact, so each is read once a
+// pass by its primary key in windows, keeping every wanted contact's first
+// form or order; bookings and invoices are read per batch of contacts by
+// their indexes. The contacts are judged in id order, and the config_text row
+// lead_repair keeps the last one and the rows written, 'done' at the end: a
+// pass goes on after it, and a pass of a later step or a rerun reads nothing.
 function upgrade_2026_11_0_lead_repair() {
 
-	if (!install_table_exists('lead_visits') || !install_table_exists('contact_journey') || !function_exists('pg_lead_repair_contact')) {
+	if (!install_table_exists('lead_visits') || !install_table_exists('contact_journey') || !install_table_exists('config_text') || !function_exists('pg_lead_repair_contact')) {
 
 		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'lead_visits')));
 
@@ -11544,9 +11585,22 @@ function upgrade_2026_11_0_lead_repair() {
 
 	}
 
+	$kept = install_place('lead_repair');
+
+	if ($kept === 'done') {
+
+		install_skipped(lang('Lead sources: every contact with a tied visit before its first act already has its row'));
+
+		return;
+
+	}
+
+	$kept = json_decode($kept, true);
+	$place = array('after' => (int) ($kept['after'] ?? 0), 'lead' => (int) ($kept['lead'] ?? 0), 'customer' => (int) ($kept['customer'] ?? 0), 'again' => !empty($kept['again']));
+
 	// The contacts still lacking a row, read in batches of contact ids.
 	$wanted = array();
-	$after = 0;
+	$after = $place['after'];
 
 	do {
 
@@ -11556,27 +11610,84 @@ function upgrade_2026_11_0_lead_repair() {
 
 	} while ($after > 0);
 
-	$progress = &upgrade_2026_11_0_lead_repair_progress();
+	$found = $wanted ? upgrade_2026_11_0_lead_repair_found($wanted) : array();
 
-	if (!$wanted) {
+	// Each contact judged and written, in batches of contacts.
+	$ids = array_keys($wanted);
+	sort($ids);
 
-		@unlink(upgrade_2026_11_0_lead_repair_progress_file());
+	$since = install_pass_seconds();
+	$judged = false;
 
-		install_skipped(lang('Lead sources: no contact with a tied visit lacks its lead or customer row'));
+	foreach (array_chunk($ids, 200) as $chunk) {
 
-		return;
+		// A pass that has judged a batch and used its budget stops before
+		// the next one.
+		if ($judged && install_slice_spent($since)) {
+
+			install_place_keep('lead_repair', json_encode($place));
+
+			install_pause(lang(array('string' => 'Lead sources: writing the rows of the contacts passed over, up to contact {var:1}', 'vars' => $place['after'])));
+
+		}
+
+		$records = pg_lead_repair_rows($chunk);
+
+		foreach ($chunk as $contact_id) {
+
+			foreach (pg_lead_repair_contact($contact_id, $wanted[$contact_id], array_merge($records[$contact_id] ?? array(), array_values($found[$contact_id] ?? array()))) as $kind => $verdict) {
+
+				if ($verdict === 'mark') {
+
+					$place[($kind === PG_LEAD_JOURNEY_LEAD) ? 'lead' : 'customer']++;
+
+				}
+
+				$place['again'] = $place['again'] || in_array($verdict, array('busy', 'not_ready'), true);
+
+			}
+
+			$place['after'] = $contact_id;
+
+		}
+
+		$judged = true;
 
 	}
 
+	// A contact another request held is judged again by the next run.
+	install_place_keep('lead_repair', $place['again'] ? '' : 'done');
+
+	if (($place['lead'] + $place['customer']) > 0) {
+
+		install_ran(lang(array('string' => 'Lead sources: {var:1} lead rows and {var:2} customer rows of contacts passed over written', 'vars' => array($place['lead'], $place['customer']))));
+
+		install_note('Lead sources: contacts that a staff booking, a deposit booking, a counter sale or a marketplace order had kept out of the report now count from their first act.');
+
+	} elseif (!$wanted) {
+
+		install_skipped(lang('Lead sources: no contact with a tied visit lacks its lead or customer row'));
+
+	} else {
+
+		install_skipped(lang('Lead sources: every contact with a tied visit before its first act already has its row'));
+
+	}
+
+}
+
+// The first complete form and the first complete order of each wanted contact:
+// contact id => form, order => the record as pg_lead_repair_act() reads it.
+function upgrade_2026_11_0_lead_repair_found($wanted) {
+
 	$kinds = array('form' => PG_LEAD_JOURNEY_LEAD, 'order' => PG_LEAD_JOURNEY_CUSTOMER);
+	$found = array();
 
 	foreach (array('form' => 'forms', 'order' => 'orders') as $act => $table) {
 
 		$max = (int) db_value("SELECT MAX(id) FROM `$table`");
 
-		while ($progress['walk'][$act] < $max) {
-
-			$from = $progress['walk'][$act];
+		for ($from = 0; $from < $max; $from += 20000) {
 
 			foreach (pg_lead_repair_slice($act, $from, $from + 20000) as $row) {
 
@@ -11588,133 +11699,13 @@ function upgrade_2026_11_0_lead_repair() {
 
 				}
 
-				$kept = $progress['found'][$contact_id][$act] ?? null;
+				$kept = $found[$contact_id][$act] ?? null;
 
 				$first = pg_lead_repair_first($kinds[$act], $kept ? array($kept, $row) : array($row));
 
 				if ($first !== null) {
 
-					$progress['found'][$contact_id][$act] = array('act' => $act, 'id' => $first['id'], 'status' => 'complete', 'complete' => 1, 'at' => $first['at']);
-
-				}
-
-			}
-
-			$progress['walk'][$act] = $from + 20000;
-
-			if (install_pass_seconds() >= install_pause_budget()) {
-
-				upgrade_2026_11_0_lead_repair_progress_save();
-
-				install_pause(lang(array('string' => 'Lead sources: reading the contacts\' first acts, {var:1} up to id {var:2}', 'vars' => array($table, $progress['walk'][$act]))));
-
-			}
-
-		}
-
-	}
-
-	// Each contact judged and written, in batches of contacts.
-	$ids = array_keys($wanted);
-	sort($ids);
-
-	$written = false;
-
-	foreach (array_chunk(array_values(array_filter($ids, function ($id) use ($progress) { return $id > $progress['done']; })), 200) as $chunk) {
-
-		// A pass that has written a batch and used its budget stops before
-		// the next one.
-		if ($written && (install_pass_seconds() >= install_pause_budget())) {
-
-			upgrade_2026_11_0_lead_repair_progress_save();
-
-			install_pause(lang(array('string' => 'Lead sources: writing the rows of the contacts passed over, up to contact {var:1}', 'vars' => $progress['done'])));
-
-		}
-
-		$records = pg_lead_repair_rows($chunk);
-
-		foreach ($chunk as $contact_id) {
-
-			foreach (pg_lead_repair_contact($contact_id, $wanted[$contact_id], array_merge($records[$contact_id] ?? array(), array_values($progress['found'][$contact_id] ?? array()))) as $kind => $verdict) {
-
-				if ($verdict === 'mark') {
-
-					$progress['marked'][$kind]++;
-
-				}
-
-			}
-
-			$progress['done'] = $contact_id;
-
-		}
-
-		$written = true;
-
-	}
-
-	$leads = $progress['marked'][PG_LEAD_JOURNEY_LEAD];
-	$customers = $progress['marked'][PG_LEAD_JOURNEY_CUSTOMER];
-
-	@unlink(upgrade_2026_11_0_lead_repair_progress_file());
-
-	if (($leads + $customers) > 0) {
-
-		install_ran(lang(array('string' => 'Lead sources: {var:1} lead rows and {var:2} customer rows of contacts passed over written', 'vars' => array($leads, $customers))));
-
-		install_note('Lead sources: contacts that a staff booking, a deposit booking, a counter sale or a marketplace order had kept out of the report now count from their first act.');
-
-	} else {
-
-		install_skipped(lang('Lead sources: every contact with a tied visit before its first act already has its row'));
-
-	}
-
-}
-
-// Where the step got to: each table's walk, the first form and order found
-// per wanted contact, the last contact written and the rows written. Kept in
-// memory within a request and in a data/temp file named after the database
-// between requests, read only while under ten minutes old; without it the
-// step starts over and finds the rows it already wrote in place.
-function upgrade_2026_11_0_lead_repair_progress_file() {
-
-	return dirname(__FILE__) . '/../../data/temp/upgrade_lead_repair_' . substr(md5(defined('DB_DATABASE') ? (string) DB_DATABASE : ''), 0, 8) . '.json';
-
-}
-
-function &upgrade_2026_11_0_lead_repair_progress() {
-
-	static $progress = null;
-
-	if ($progress === null) {
-
-		$progress = array('walk' => array('form' => 0, 'order' => 0), 'found' => array(), 'done' => 0, 'marked' => array(PG_LEAD_JOURNEY_LEAD => 0, PG_LEAD_JOURNEY_CUSTOMER => 0));
-
-		$saved = @json_decode((string) @file_get_contents(upgrade_2026_11_0_lead_repair_progress_file()), true);
-
-		if (is_array($saved) && isset($saved['time'], $saved['walk']['form'], $saved['walk']['order'], $saved['done']) && is_array($saved['found'] ?? null) && ((time() - (int) $saved['time']) < 600)) {
-
-			$progress['walk'] = array('form' => (int) $saved['walk']['form'], 'order' => (int) $saved['walk']['order']);
-
-			$progress['done'] = (int) $saved['done'];
-
-			foreach (array(PG_LEAD_JOURNEY_LEAD, PG_LEAD_JOURNEY_CUSTOMER) as $kind) {
-
-				$progress['marked'][$kind] = (int) ($saved['marked'][$kind] ?? 0);
-
-			}
-
-			foreach ($saved['found'] as $contact_id => $acts) {
-
-				foreach (array('form', 'order') as $act) {
-
-					if (isset($acts[$act]['id'], $acts[$act]['at'])) {
-
-						$progress['found'][(int) $contact_id][$act] = array('act' => $act, 'id' => (int) $acts[$act]['id'], 'status' => 'complete', 'complete' => 1, 'at' => (int) $acts[$act]['at']);
-
-					}
+					$found[$contact_id][$act] = array('act' => $act, 'id' => $first['id'], 'status' => 'complete', 'complete' => 1, 'at' => $first['at']);
 
 				}
 
@@ -11724,21 +11715,7 @@ function &upgrade_2026_11_0_lead_repair_progress() {
 
 	}
 
-	return $progress;
-
-}
-
-function upgrade_2026_11_0_lead_repair_progress_save() {
-
-	$file = upgrade_2026_11_0_lead_repair_progress_file();
-
-	if (!is_dir(dirname($file))) {
-
-		@mkdir(dirname($file), 0755, true);
-
-	}
-
-	@file_put_contents($file, json_encode(array('time' => time()) + upgrade_2026_11_0_lead_repair_progress()), LOCK_EX);
+	return $found;
 
 }
 
@@ -14462,5 +14439,876 @@ function upgrade_2026_11_0_list_reader_indexes() {
 	}
 
 	install_note(lang('Seven lists and counts are read through indexes of their own, among them the page views of a product and the files of a folder. No record is changed.'));
+
+}
+
+// 11.0.417 - With double opt-in on, a contact's opt-in follows its
+// confirmation (includes/fn/opt_in_confirmation.php): the step brings the
+// stored contacts to that rule once, refused where the address had refused,
+// else not asked. Only a contact that the consent log and the audit trail both
+// show is changed, each with one line in the consent log. No schema change;
+// nothing is announced or mailed.
+//
+// The consent log is read by its primary key, 5,000 lines at a time. The
+// config_text row opt_in_confirmation keeps the last line read, so a pass or a
+// request cut short goes on from there, and 'done' at the end. A site that
+// never asked for a confirmation gets no row.
+function upgrade_2026_11_0_opt_in_confirmation() {
+
+	foreach (array('consent_log', 'audit_log', 'contacts', 'config_text') as $table) {
+
+		if (!install_table_exists($table)) {
+
+			install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table)));
+
+			return;
+
+		}
+
+	}
+
+	$place = (string) db_value("SELECT value FROM config_text WHERE name = 'opt_in_confirmation'");
+	$first = 0;
+
+	if (($place !== 'done') && install_column_exists('contacts', 'opt_in_unasked') && (pg_privacy_person_token('a@example.com') !== '')) {
+
+		$first = (int) db_value("SELECT MIN(id) FROM consent_log WHERE (id > '" . (int) $place . "') AND (channel = 'email') AND (status = 'pending') AND (source = 'form')");
+
+	}
+
+	static $changed = 0;
+
+	if (($first <= 0) && (($place === '') || ($place === 'done'))) {
+
+		install_skipped(lang('Contacts: no opt-in waits for a confirmation'));
+
+		return;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/opt_in_confirmation.php');
+
+	$keep = function ($value) {
+
+		return db_q("INSERT INTO config_text (name, value) VALUES ('opt_in_confirmation', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)", array((string) $value)) !== false;
+
+	};
+
+	$after = $first - 1;
+	$last = ($first > 0) ? (int) db_value("SELECT MAX(id) FROM consent_log") : 0;
+	$read = false;
+
+	while (($first > 0) && ($after < $last)) {
+
+		if ($read && (install_pass_seconds() >= install_pause_budget())) {
+
+			install_pause(lang(array('string' => 'Contacts: the opt-ins are being matched with their confirmations, line {var:1} of {var:2}', 'vars' => array($after, $last))));
+
+		}
+
+		$to = min($last, $after + 5000);
+		$count = pg_opt_in_confirmation_apply($after, $to);
+
+		if (($count === false) || !$keep($to)) {
+
+			return;
+
+		}
+
+		$changed += $count;
+		$after = $to;
+		$read = true;
+
+	}
+
+	$keep('done');
+
+	if ($changed > 0) {
+
+		install_ran(lang(array('string' => 'Contacts: the opt-in of {var:1} contacts is off until they confirm it', 'vars' => $changed)));
+
+	} else {
+
+		install_skipped(lang('Contacts: no opt-in waits for a confirmation'));
+
+	}
+
+}
+
+// 11.0.418 - The contact binding of a form field is plain text:
+// form_fields.contact_field, VARCHAR(32) DEFAULT NULL. As a list of values it
+// did not hold opt_in_sms and stored it as ''. The bindings are the list of
+// pg_cf_contact_fields(), which every save checks. Stored values and the
+// collation stay. A designed form saved before has its binding in its layout:
+// the rows that lost it get it from there.
+function upgrade_2026_11_0_contact_binding_text() {
+
+	$column = install_table_exists('form_fields') ? db_item("SHOW FULL COLUMNS FROM `form_fields` WHERE Field = 'contact_field'") : null;
+
+	if (!is_array($column) || !$column) {
+
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'form_fields.contact_field')));
+
+		return;
+
+	}
+
+	if (stripos((string) $column['Type'], 'enum(') !== 0) {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'form_fields.contact_field VARCHAR')));
+
+	} else {
+
+		if (install_pass_spent()) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'form_fields.contact_field')));
+
+		}
+
+		$collation = (string) ($column['Collation'] ?? '');
+
+		install_modify_column('form_fields', 'contact_field', "VARCHAR(32)"
+			. ((preg_match('/^\w+$/', $collation) === 1) ? ' COLLATE ' . $collation : '')
+			. " DEFAULT NULL");
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_binding_fill.php');
+
+	$filled = pg_form_binding_fill('opt_in_sms');
+
+	if ($filled > 0) {
+
+		install_ran(lang(array('string' => 'Forms: {var:1} question{suffix:1} connected to SMS Opt-In in the design took that connection again. Answers sent before are not recorded as consent.', 'vars' => array($filled), 'suffix' => array(($filled === 1) ? '' : 's'))));
+
+	}
+
+}
+
+// 11.0.419 - A person's conversations with their assistants
+// (includes/workspace/assistant_conversations.php): ws_channel_eras.
+// continues_id is the kept conversation this one goes on from, in any talk
+// of the same person, 0 for none, with an index for "is this one continued";
+// pinned_at is when its person pinned it, 0 for not pinned;
+// ws_channels.era_continues is what the conversation of now goes on from.
+// Every row there stands alone and unpinned, as before: nothing is filled.
+function upgrade_2026_11_0_conversation_parts() {
+
+	install_add_column('ws_channel_eras', 'continues_id', "INT UNSIGNED NOT NULL DEFAULT 0");
+	install_add_column('ws_channel_eras', 'pinned_at', "INT UNSIGNED NOT NULL DEFAULT 0");
+	install_add_index('ws_channel_eras', 'idx_continues', 'INDEX idx_continues (continues_id)');
+
+	install_add_column('ws_channels', 'era_continues', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+}
+
+// 11.0.420 - The addresses of Fediverse accounts and notes compare exactly
+// (includes/fn/activitypub_inbox.php, activitypub_outbox.php,
+// activitypub_moderation.php): ap_blocks.value, ap_followers.actor_id,
+// ap_reactions.actor_id, ap_outbox.inbox, comments.remote_actor and
+// comments.remote_id.
+//
+// The host of an address has no letter case and is written in lower case
+// (pg_ap_address()); the path is the account's own, so two that differ in a
+// letter's case or accent are two accounts. The steps that create the tables
+// and add the two columns of comments have the same shape; this one is for a
+// database that ran them before. 11.0.392 reads the same columns from
+// pg_exact_columns(), so most are exact when this step looks. The keys are
+// rebuilt by the MODIFY; rows that differed under the looser collation differ
+// under the exact one, so no key can refuse a row.
+//
+// Rows stored with capitals in the host are written over in lower case, or
+// the exact comparison would not find them. A reaction's key is made of its
+// actor's address, so it is made again. A row whose lower-case twin is there
+// (the same account, kind and object) goes. The second run finds none.
+function upgrade_2026_11_0_fediverse_addresses_exact() {
+
+	$columns = array(
+		array('ap_followers', 'actor_id'),
+		array('ap_reactions', 'actor_id'),
+		array('ap_blocks', 'value'),
+		array('ap_outbox', 'inbox'),
+		array('comments', 'remote_actor'),
+		array('comments', 'remote_id'),
+	);
+
+	foreach ($columns as $address) {
+
+		list($table, $name) = $address;
+
+		if (!install_table_exists($table)) {
+
+			continue;
+
+		}
+
+		$column = db_item("SHOW FULL COLUMNS FROM " . $table . " WHERE Field = '" . $name . "'");
+
+		if (is_array($column) && isset($column['Collation']) && ($column['Collation'] === 'utf8mb4_bin')) {
+
+			install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => $table . '.' . $name . ' (utf8mb4_bin)')));
+
+		} else {
+
+			if (install_pass_spent()) {
+
+				install_pause(lang(array('string' => 'Fediverse addresses: {var:1} follows in the next pass', 'vars' => $table . '.' . $name)));
+
+			}
+
+			install_modify_column($table, $name, "VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT ''");
+
+		}
+
+		// Scheme, host and port: all before the third slash.
+		$host = "SUBSTRING_INDEX(old." . $name . ", '/', 3)";
+		$lower = "CONCAT(LOWER(" . $host . "), SUBSTRING(old." . $name . ", CHAR_LENGTH(" . $host . ") + 1))";
+		$capitals = "(old." . $name . " LIKE '%://%') AND (" . $host . " NOT LIKE '%?%') AND (BINARY " . $host . " <> BINARY LOWER(" . $host . "))";
+		$twin = "new." . $name . " = " . $lower;
+		$key = '';
+
+		if ($table === 'ap_reactions') {
+
+			$twin = "new.reaction_key = SHA1(CONCAT(old.kind, '\n', " . $lower . ", '\n', old.object_id))";
+			$key = "old.reaction_key = SHA1(CONCAT(old.kind, '\n', " . $lower . ", '\n', old.object_id)), ";
+
+		} elseif ($table === 'ap_blocks') {
+
+			$twin .= " AND new.kind = old.kind";
+
+		}
+
+		db("UPDATE IGNORE " . $table . " AS old SET " . $key . "old." . $name . " = " . $lower . " WHERE " . $capitals);
+
+		// A delivery and a comment have no twin: no unique key holds them.
+		if (($table !== 'ap_outbox') && ($table !== 'comments')) {
+
+			db("DELETE old FROM " . $table . " AS old INNER JOIN " . $table . " AS new ON " . $twin . " AND new.id <> old.id WHERE " . $capitals);
+
+		}
+
+	}
+
+}
+
+// 11.0.421 - The orders placed before 11.0.407 get, once, the tax number and
+// the tax office their screen shows today, the contact card's
+// (pg_order_tax_fill_range(), includes/fn/order_tax_number.php), so a card
+// changed later leaves them as they are. A cart takes its number when it is
+// placed. No schema change.
+//
+// Orders are walked by their primary key, 5,000 ids at a time. The config_text
+// row order_tax_number_fill keeps the last id done, so a pass or a request cut
+// short goes on from there, and 'done' at the end, so a rerun never copies a
+// card that changed since. The end is said from that row as it is read back,
+// not from what this request counted: another one may have filled the orders.
+function upgrade_2026_11_0_order_tax_number_fill() {
+
+	foreach (array('orders.tax_number', 'orders.tax_office', 'config_text.value') as $name) {
+
+		list($table, $column) = explode('.', $name);
+
+		if (!install_table_exists($table) || !install_column_exists($table, $column)) {
+
+			install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $name)));
+
+			return;
+
+		}
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+
+	$place = function () {
+
+		return (string) db_value("SELECT value FROM config_text WHERE name = 'order_tax_number_fill'");
+
+	};
+
+	$keep = function ($value) {
+
+		return db_q("INSERT INTO config_text (name, value) VALUES ('order_tax_number_fill', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)", array((string) $value)) !== false;
+
+	};
+
+	if ($place() === 'done') {
+
+		install_skipped(lang('Orders: every order already keeps its own tax number'));
+
+		return;
+
+	}
+
+	$after = (int) $place();
+	$last = (int) db_value("SELECT MAX(id) FROM orders");
+	$read = false;
+
+	while ($after < $last) {
+
+		if ($read && (install_pass_seconds() >= install_pause_budget())) {
+
+			install_pause(lang(array('string' => 'Orders: the tax numbers are being copied from the contact cards, order {var:1} of {var:2}', 'vars' => array($after, $last))));
+
+		}
+
+		$to = min($last, $after + 5000);
+
+		if ((pg_order_tax_fill_range($after, $to) === false) || !$keep($to)) {
+
+			return;
+
+		}
+
+		$after = $to;
+		$read = true;
+
+	}
+
+	if ($keep('done') && ($place() === 'done')) {
+
+		install_ran(lang('Orders: every order placed until now keeps the tax number of its contact card'));
+
+	}
+
+}
+
+// The "Order Shipped" e-mail of a shop installed from a beta of this
+// version becomes a flow, as a new shop's does. Its installer wrote the profile
+// after the step for upgraded sites had set its mark, so the profile
+// stood above the mark and stayed one. No schema: the step marks the
+// conversion due once more and the general job turns the profile
+// (includes/fn/campaign_profile_switch.php). Only the installer's own profile
+// counts, and only while no person made or changed one since. An upgraded
+// site has no new_installation row; with the flow there, or the profile under
+// the mark, a second run marks nothing.
+function upgrade_2026_11_0_beta_shipping_mail_flow() {
+
+	foreach (array('email_campaign_profiles', 'ws_flows', 'config_text') as $table) {
+
+		if (!install_table_exists($table)) {
+
+			install_skipped($table . ' does not exist, skipped');
+
+			return;
+
+		}
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+
+	$mark = pg_profile_flow_switch_mark_beta_site(time());
+
+	if ($mark['error'] !== '') {
+
+		install_note(lang('E-mail campaign profiles: they keep sending as profiles, because the data folder cannot be written; make it writable and run the upgrade steps again to turn them into flows.'));
+
+	} elseif ($mark['marked']) {
+
+		install_note(lang('The shipping e-mail written at the installation becomes an automation flow at the general job\'s next run.'));
+
+	} else {
+
+		install_skipped('no untouched shipping e-mail of a beta\'s installer left as a profile, skipped');
+
+	}
+
+}
+
+// 11.0.423 - The receipts, payments, cheques and notes written before their
+// tables kept a name take the name and tax number their account has now, once
+// (erp_cash_transactions, erp_cheques: account_title, account_tax_number; read
+// by includes/erp/account_copy.php). Only an empty copy is filled, both columns
+// at once; no other column is written. A bounce takes the copy of its cheque
+// and a cancellation that of the movement it takes back, so the two sides
+// carry one name even when the account was renamed between two passes. A row
+// without an account, or whose account is gone or has no name, stays empty.
+// The rows go in pieces of 5,000 ids with a pause between them; the rows still
+// empty say where the next pass goes on, and a rerun finds none.
+function upgrade_2026_11_0_erp_account_copy_fill() {
+
+	foreach (array('erp_cheques', 'erp_cash_transactions') as $table) {
+
+		foreach (array('account_title', 'account_tax_number') as $column) {
+
+			if (!install_table_exists($table) || !install_column_exists($table, $column)) {
+
+				install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table . '.' . $column)));
+
+				return;
+
+			}
+
+		}
+
+	}
+
+	// Each: the table walked, the rows still due, the statements of a piece.
+	$walks = array(
+		array(
+			'table'      => 'erp_cheques',
+			'due'        => "FROM erp_cheques AS w INNER JOIN erp_accounts AS a ON a.id = w.account_id
+				WHERE w.account_title = '' AND TRIM(a.title) <> ''",
+			'statements' => array(
+				"UPDATE erp_cheques AS w INNER JOIN erp_accounts AS a ON a.id = w.account_id
+				SET w.account_title = TRIM(a.title), w.account_tax_number = TRIM(a.tax_number)
+				WHERE w.account_title = '' AND TRIM(a.title) <> ''",
+			),
+		),
+		array(
+			'table'      => 'erp_cheques',
+			'due'        => "FROM erp_cheques AS w INNER JOIN erp_cash_transactions AS c ON c.id = w.close_cash_id
+				WHERE w.status = 'bounced' AND c.account_title = '' AND w.account_title <> ''",
+			'statements' => array(
+				"UPDATE erp_cash_transactions AS c INNER JOIN erp_cheques AS w ON w.close_cash_id = c.id
+				SET c.account_title = w.account_title, c.account_tax_number = w.account_tax_number
+				WHERE w.status = 'bounced' AND c.account_title = '' AND w.account_title <> ''",
+			),
+		),
+		array(
+			'table'      => 'erp_cash_transactions',
+			'due'        => "FROM erp_cash_transactions AS w INNER JOIN erp_accounts AS a ON a.id = w.account_id
+				WHERE w.account_title = '' AND TRIM(a.title) <> ''",
+			'statements' => array(
+				"UPDATE erp_cash_transactions AS w INNER JOIN erp_accounts AS a ON a.id = w.account_id
+				SET w.account_title = TRIM(a.title), w.account_tax_number = TRIM(a.tax_number)
+				WHERE w.doc_type <> 'cancel' AND w.account_title = '' AND TRIM(a.title) <> ''",
+				// A cancellation has a higher id than the movement it takes
+				// back, so that one was filled in this piece or before it.
+				"UPDATE erp_cash_transactions AS w INNER JOIN erp_cash_transactions AS o ON o.id = w.doc_id
+				SET w.account_title = o.account_title, w.account_tax_number = o.account_tax_number
+				WHERE w.doc_type = 'cancel' AND w.account_title = '' AND o.account_title <> ''",
+				// One whose movement is no longer there.
+				"UPDATE erp_cash_transactions AS w INNER JOIN erp_accounts AS a ON a.id = w.account_id
+				SET w.account_title = TRIM(a.title), w.account_tax_number = TRIM(a.tax_number)
+				WHERE w.doc_type = 'cancel' AND w.account_title = '' AND TRIM(a.title) <> ''",
+			),
+		),
+	);
+
+	$filled = 0;
+
+	foreach ($walks as $walk) {
+
+		$due = db_item("SELECT COUNT(*) AS due, MIN(w.id) AS first_id, MAX(w.id) AS last_id " . $walk['due']);
+
+		if (!is_array($due) || ((int) $due['due'] === 0)) {
+
+			continue;
+
+		}
+
+		$after = (int) $due['first_id'] - 1;
+		$last = (int) $due['last_id'];
+
+		while ($after < $last) {
+
+			if (($filled > 0) && (install_pass_seconds() >= install_pause_budget())) {
+
+				install_pause(lang(array('string' => 'The older receipts and cheques are taking the name of their account: {var:1}, up to number {var:2}', 'vars' => array($walk['table'], $after))));
+
+			}
+
+			$to = (int) db_value("SELECT id FROM " . $walk['table'] . " WHERE id > '" . $after . "' ORDER BY id LIMIT 4999, 1");
+
+			if (($to === 0) || ($to > $last)) {
+
+				$to = $last;
+
+			}
+
+			foreach ($walk['statements'] as $statement) {
+
+				db($statement . " AND w.id > '" . $after . "' AND w.id <= '" . $to . "'");
+
+			}
+
+			$filled++;
+			$after = $to;
+
+		}
+
+		install_ran($walk['table'] . ': ' . (int) $due['due'] . ' row(s) took the name and tax number of their account');
+
+	}
+
+	if ($filled === 0) {
+
+		install_skipped('erp_cash_transactions, erp_cheques: every row with an account already keeps its name');
+
+		return;
+
+	}
+
+	install_note(lang('Accounting: older receipts, payments, cheques and notes now keep the name and tax number their account had at the update. An account renamed later no longer changes them.'));
+
+}
+
+// The settings and layout of a widget as one fingerprint, without what an
+// installation fills in itself: the ids of the nodes and pages, the name a
+// linked page got ("/episodes-2" reads "episodes"), the sample date, and the
+// order of the keys.
+function upgrade_2026_11_0_widget_fingerprint($config, $tree) {
+
+	$plain = function ($node) use (&$plain) {
+
+		unset($node['_id']);
+
+		foreach ($node as $key => $value) {
+
+			if (is_array($value)) {
+
+				$node[$key] = $plain($value);
+
+			} elseif (in_array($key, array('page_id', 'custom_form_page_id'), true)) {
+
+				$node[$key] = 'page';
+
+			} elseif (($key === 'href') && is_string($value) && (strpos($value, '/') === 0)) {
+
+				$node[$key] = preg_replace('/-\d+$/', '', substr($value, strrpos($value, '/') + 1));
+
+			}
+
+		}
+
+		if (isset($node['text'], $node['_bindings']['text']) && ($node['_bindings']['text'] === 'aired') && (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $node['text']) === 1)) {
+
+			$node['text'] = 'day';
+
+		}
+
+		if (array_keys($node) !== range(0, count($node) - 1)) {
+
+			ksort($node, SORT_STRING);
+
+		}
+
+		return $node;
+
+	};
+
+	return sha1((string) json_encode(array($plain((array) $config), $plain((array) $tree))));
+
+}
+
+// 11.0.424 - A detail widget keeps back what its list keeps back. The date
+// filter is added where the stored widget is still exactly the template's,
+// every public list of its form has that filter and the form has the date. A
+// widget that was changed is named and left alone. Only the settings are
+// written. A rerun finds the filter there.
+function upgrade_2026_11_0_detail_date_filter() {
+
+	$origin = 'pinegrap-podcast/episode_detail';
+	$field = 'aired';
+	$nothing = 'shared_components: every detail widget of the template keeps back what its list keeps back';
+	$widgets = array();
+
+	foreach (install_table_exists('shared_components') ? (array) db_items("SELECT id, name, system_region_config FROM shared_components WHERE system_region_config LIKE '%pinegrap-podcast%episode_detail%' ORDER BY id") : array() as $row) {
+
+		$config = json_decode((string) $row['system_region_config'], true);
+
+		// A page that is not published yet is named by its tab.
+		if (is_array($config) && (($config['template_origin'] ?? '') === $origin) && (($config['regionType'] ?? '') === 'form_item_view') && is_numeric($config['custom_form_page_id'] ?? '')) {
+
+			$widgets[] = array('id' => (int) $row['id'], 'name' => (string) $row['name'], 'config' => $config);
+
+		}
+
+	}
+
+	// A new installation leaves here, before a file is loaded.
+	if (!$widgets) {
+
+		install_skipped($nothing);
+
+		return;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/detail_date_filter.php');
+
+	// The template's widget in each wording and language it was given out in.
+	$shipped = array(
+		'3792d201df443877dd0034ad0816be587d64cdf4',
+		'94581721b3798926e0670b42a0f17108bc751e34',
+		'f0f34b17bc37a010b61c1b4214316ab53a6c8565',
+		'3b102c032593f0930b545909d2ec8aab3a8786b6',
+		'0d2fe65cc9ab7d844e11cba73d3f788044e0c414',
+		'3dc9bc3d1fb191f1a2a52662547b11f8a6a83176',
+		'61b7539c8ebeebf768146dc043c55e80f62b6ffd',
+		'32fd8a127c068d4581b2a8b7b7bafad33ec1285b',
+	);
+
+	$types = pg_record_file_widget_types();
+	$added = 0;
+	$changed = array();
+
+	foreach ($widgets as $widget) {
+
+		$form = (int) $widget['config']['custom_form_page_id'];
+
+		if (!pg_record_file_widget_public($widget['config']) || isset(pg_detail_date_filter_fields($widget['config'])['until'][$field])) {
+
+			continue;
+
+		}
+
+		$lists = array();
+		$unheld = 0;
+
+		foreach ((array) db_items("SELECT system_region_config FROM shared_components WHERE system_region_config LIKE '%" . $form . "%'") as $row) {
+
+			$list = json_decode((string) $row['system_region_config'], true);
+
+			if (is_array($list) && (($types[(string) ($list['regionType'] ?? '')] ?? '') === 'form_list_view') && pg_record_file_widget_form_matches($list, $form, '') && pg_record_file_widget_public($list)) {
+
+				$lists[] = $list;
+				$unheld += isset(pg_detail_date_filter_fields($list)['until'][$field]) ? 0 : 1;
+
+			}
+
+		}
+
+		if (!in_array($field, pg_detail_date_filter_held($lists), true)) {
+
+			continue;
+
+		}
+
+		$tree = json_decode((string) db_value("SELECT tree_json FROM shared_components WHERE id = '" . $widget['id'] . "'"), true);
+
+		if (($unheld > 0)
+			|| !is_array($tree)
+			|| !in_array(upgrade_2026_11_0_widget_fingerprint($widget['config'], $tree), $shipped, true)
+			|| ((int) db_value("SELECT COUNT(*) FROM form_fields WHERE page_id = '" . $form . "' AND name = '" . $field . "' AND type = 'date'") === 0)) {
+
+			$changed[] = $widget['name'];
+
+			continue;
+
+		}
+
+		$config = $widget['config'];
+		unset($config['template_origin']);
+		$config['filters'] = array(array('field' => $field, 'operator' => 'is less than or equal to', 'value' => '', 'dynamic_value' => 'current date'));
+		$config['template_origin'] = $origin;
+
+		db("UPDATE shared_components SET system_region_config = '" . e(json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "' WHERE id = '" . $widget['id'] . "'");
+
+		$added++;
+
+	}
+
+	if ($added > 0) {
+
+		// Pages kept before the filter are drawn again.
+		if (function_exists('pg_page_cache_bump')) {
+
+			pg_page_cache_bump();
+
+		}
+
+		install_ran('shared_components: ' . $added . ' detail widget(s) took the date filter of their list');
+		install_note(($added === 1) ? lang('Design: 1 detail widget now keeps back what its list keeps back.') : lang(array('string' => 'Design: {var:1} detail widgets now keep back what their list keeps back.', 'vars' => $added)));
+
+	} elseif (!$changed) {
+
+		install_skipped($nothing);
+
+	}
+
+	if ($changed) {
+
+		$left = (count($changed) === 1)
+			? lang(array('string' => 'Design: the detail widget "{var:1}" was changed on this site and is left as it is. A detail widget keeps back what its list keeps back: give it the date filter of the list.', 'vars' => $changed[0]))
+			: lang(array('string' => 'Design: these detail widgets were changed on this site and are left as they are: {var:1}. A detail widget keeps back what its list keeps back: give them the date filter of the list.', 'vars' => implode(', ', $changed)));
+
+		if ($added > 0) {
+
+			install_note($left);
+
+		} else {
+
+			install_skipped($left);
+
+		}
+
+	}
+
+}
+
+// 11.0.425 - The rooms and devices of bookings
+// (includes/fn/booking_resources.php). booking_resources: one row a room or
+// device; customer_sees 1 names it in the messages to the customer, exceptions
+// are its days out of use in the shape of booking_staff.exceptions.
+// booking_service_resources: what a service needs, one of each need_group; the
+// key keeps a resource in one group of a service. booking_resource_uses: what
+// a booking took, kept after it ends or is cancelled. New tables only, no row
+// is written, and a site without a resource books as before.
+function upgrade_2026_11_0_booking_resources() {
+
+	install_create_table('booking_resources', "CREATE TABLE booking_resources (
+		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		name           VARCHAR(100) NOT NULL DEFAULT '',
+		enabled        TINYINT UNSIGNED NOT NULL DEFAULT 1,
+		customer_sees  TINYINT UNSIGNED NOT NULL DEFAULT 1,
+		sort_order     SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		exceptions     TEXT NULL,
+		created_at     INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_at     INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_create_table('booking_service_resources', "CREATE TABLE booking_service_resources (
+		service_id   INT UNSIGNED NOT NULL DEFAULT 0,
+		resource_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		need_group   TINYINT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (service_id, resource_id),
+		KEY idx_resource (resource_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_create_table('booking_resource_uses', "CREATE TABLE booking_resource_uses (
+		booking_id   INT UNSIGNED NOT NULL DEFAULT 0,
+		resource_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (booking_id, resource_id),
+		KEY idx_resource (resource_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+}
+
+// 11.0.426 - The versions made in the Artifact Canvas: file_versions.artifact
+// and its index. A database made since has both from the table's own step;
+// one that ran the earlier shape gets them here. The rows already there take
+// their mark from their documents.
+function upgrade_2026_11_0_file_version_artifact() {
+
+	if (!install_table_exists('file_versions')) {
+
+		install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => 'file_versions')));
+
+		return;
+
+	}
+
+	if (install_pass_spent() && !install_column_exists('file_versions', 'artifact')) {
+
+		install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'file_versions.artifact')));
+
+	}
+
+	install_add_column('file_versions', 'artifact', "TINYINT UNSIGNED NOT NULL DEFAULT 0");
+
+	if (install_pass_spent() && !install_index_exists('file_versions', 'idx_artifact')) {
+
+		install_pause(lang(array('string' => 'The index {var:1} follows in the next pass', 'vars' => 'file_versions.idx_artifact')));
+
+	}
+
+	install_add_index('file_versions', 'idx_artifact', 'INDEX idx_artifact (artifact, file_id)');
+
+	upgrade_2026_11_0_file_version_artifact_fill();
+
+	install_note(lang('The pictures, animations, videos and presentations made in the Artifact Canvas are marked as such.'));
+
+}
+
+// Marks the rows there before the column, whichever run added it: ids in
+// slices, one document in memory at a time, the marks of a slice in one
+// short write. A document that cannot be read leaves its row at 0, and one
+// over the megabyte a save keeps is not loaded. Once the pass's time is
+// spent the rows read and found to be no artifact are set to 2, which every
+// reader of the column takes as unmarked: the next pass reads only what is
+// still 0, so each one moves on however the upgrade is driven. The last pass
+// puts them back to 0.
+function upgrade_2026_11_0_file_version_artifact_fill() {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_version_rows.php');
+
+	$after = 0;
+
+	do {
+
+		$ids = (array) db_values(
+			"SELECT version_id
+			FROM file_versions
+			WHERE
+				(version_id > '" . $after . "')
+				AND (artifact = 0)
+				AND (redacted = 0)
+			ORDER BY version_id
+			LIMIT 200");
+
+		$artifacts = array();
+
+		$paused = false;
+
+		foreach ($ids as $id) {
+
+			$after = (int) $id;
+
+			$json = (string) db_value(
+				"SELECT doc_json
+				FROM file_versions
+				WHERE
+					(version_id = '" . $after . "')
+					AND (LENGTH(doc_json) <= 1048576)");
+
+			if (pg_file_version_artifact($json) === 1) {
+
+				$artifacts[] = $after;
+
+			}
+
+			if (install_pass_seconds() >= install_pause_budget()) {
+
+				$paused = true;
+
+				break;
+
+			}
+
+		}
+
+		if (count($artifacts) > 0) {
+
+			db("UPDATE file_versions SET artifact = 1 WHERE version_id IN (" . implode(', ', $artifacts) . ")");
+
+		}
+
+		if ($paused) {
+
+			db("UPDATE file_versions SET artifact = 2 WHERE (version_id <= '" . $after . "') AND (artifact = 0)");
+
+			install_pause(lang(array('string' => 'The versions made in the Artifact Canvas are being marked, up to number {var:1}', 'vars' => $after)));
+
+		}
+
+	} while (count($ids) > 0);
+
+	db("UPDATE file_versions SET artifact = 0 WHERE artifact = 2");
+
+}
+
+// 11.0.427 - The proposed changes that belong to one chain, applied one after
+// the other: chain_id is the same on all of them (0: no chain, a change of its
+// own as every row so far) and chain_position is the place of each, from 1.
+// No row is changed.
+function upgrade_2026_11_0_ai_change_chains() {
+
+	if (!install_table_exists('ws_ai_changes')) {
+
+		install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => 'ws_ai_changes')));
+
+		return;
+
+	}
+
+	install_add_column('ws_ai_changes', 'chain_id', "INT UNSIGNED NOT NULL DEFAULT 0");
+	install_add_column('ws_ai_changes', 'chain_position', "TINYINT UNSIGNED NOT NULL DEFAULT 0");
+	install_add_index('ws_ai_changes', 'idx_chain', "INDEX idx_chain (chain_id)");
+
+	install_note(lang('The changes an assistant proposes can belong together in one chain, in order. No record is changed.'));
 
 }

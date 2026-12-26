@@ -41,6 +41,7 @@ require_once(dirname(__FILE__) . '/seo_structure.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_several_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_sample.php');
 
 
 /* ------------------------------------------------------------------ *
@@ -76,7 +77,7 @@ function pg_pb_attributes()
                 id,
                 product_attribute_id,
                 label,
-                sort_order
+                sort_order" . (pg_product_attribute_kinds_ready() ? ", color, color2, image_name" : "") . "
             FROM product_attribute_options
             ORDER BY
                 product_attribute_id,
@@ -90,6 +91,42 @@ function pg_pb_attributes()
     }
 
     $cache = $attributes ? $attributes : array();
+
+    return $cache;
+}
+
+
+/**
+ * pg_pb_attributes() for a screen that draws the options: a swatch whose
+ * picture was deleted has none, and is its label again. The File Manager is
+ * asked once for all of them.
+ *
+ * @return array
+ */
+function pg_pb_attributes_drawn()
+{
+    static $cache = NULL;
+
+    if ($cache !== NULL) {
+        return $cache;
+    }
+
+    $cache = pg_pb_attributes();
+    $swatches = array();
+
+    foreach ($cache as $attribute_id => $attribute) {
+        $kind = pg_product_attribute_setting($attribute_id)['kind'];
+
+        foreach (isset($attribute['options']) ? $attribute['options'] : array() as $index => $option) {
+            if (pg_product_attribute_option_drawn($kind, $option) === PG_ATTRIBUTE_KIND_SWATCH) {
+                $swatches[] = array('attribute_id' => $attribute_id, 'index' => $index, 'image_name' => $option['image_name']);
+            }
+        }
+    }
+
+    foreach (pg_product_rows_pictures_shown($swatches) as $swatch) {
+        $cache[$swatch['attribute_id']]['options'][$swatch['index']]['image_name'] = $swatch['image_name'];
+    }
 
     return $cache;
 }
@@ -473,6 +510,7 @@ function pg_pb_product_attribute_rows($product_id)
             products_attributes_xref.attribute_id,
             products_attributes_xref.option_id,
             products_attributes_xref.sort_order,
+            " . (pg_product_attribute_kinds_ready() ? "products_attributes_xref.image_name," : "") . "
             product_attributes.name AS attribute_name,
             product_attribute_options.label AS option_label
         FROM products_attributes_xref
@@ -973,6 +1011,13 @@ function pg_pb_update_row($table, $data, $id_column, $id, $guard = array())
         "UPDATE `" . $table . "`
         SET " . implode(', ', $assignments) . "
         WHERE `" . $id_column . "` = '" . (int) $id . "'" . $where);
+
+    // Only a write that names a tax or the mark asks, and none of those has
+    // a guard: mysqli_affected_rows() stays the caller's to read.
+    if (($table === 'products') && !$guard && array_intersect_key($data, array('on_behalf' => 1, 'taxable' => 1, 'tax_rate' => 1, 'tax_class' => 1))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_on_behalf.php');
+        pg_products_on_behalf_untax(array($id));
+    }
 }
 
 
@@ -1012,8 +1057,9 @@ function pg_pb_managed_product_columns()
  * The fields the product form draws as a list, with how deep, for
  * pg_request_unexpected_lists(): the ticked catalog groups and shipping
  * zones, the picked images, the bundle's items and quantities, each stock
- * location's count, the count it was drawn with and its shelf, and the ticks
- * of an attribute a product can have several of. Any
+ * location's count, the count it was drawn with and its shelf, the ticks
+ * of an attribute a product can have several of, and the pictures of the
+ * ways to look at the product with those the screen was opened with. Any
  * other field posted as a list makes the create and the edit screen refuse
  * the save, so a new list field is named here too.
  *
@@ -1031,6 +1077,8 @@ function pg_pb_list_fields()
         'stock_location_was' => 1,
         'product_bin' => 1,
         'several_options' => 1,
+        'view_pictures' => 1,
+        'view_were' => 1,
     );
 }
 
@@ -1890,6 +1938,11 @@ function pg_pb_create_product($product, $relations = array())
 
     $product = pg_product_day_added_row($product, $product['timestamp']);
     $product_id = pg_pb_insert_row('products', $product);
+
+    if (!empty($product['on_behalf'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_on_behalf.php');
+        pg_products_on_behalf_untax(array($product_id));
+    }
 
     // The first price of the product starts its history, right after the row
     // exists so that a failure further down cannot leave it out. A variant
@@ -3181,7 +3234,7 @@ function pg_pb_render_dimensions($selected_option_ids = array(), $default_option
     // choices are drawn. Edit Product describes one product: a quality with
     // one option is drawn too, but an attribute it may hold several of has a
     // list of its own (pg_product_several_fields_html()).
-    $attributes = $single_choice ? array_diff_key(pg_pb_attributes(), array_flip(pg_product_attribute_hold_ids())) : pg_product_attribute_without_several(pg_pb_attributes());
+    $attributes = $single_choice ? array_diff_key(pg_pb_attributes_drawn(), array_flip(pg_product_attribute_hold_ids())) : pg_product_attribute_without_several(pg_pb_attributes_drawn());
 
     $output   = '';
     $rendered = 0;
@@ -3227,20 +3280,27 @@ function pg_pb_render_dimensions($selected_option_ids = array(), $default_option
  * built by the same code as the ones drawn on page load — the alternative is a
  * PHP markup twin in JavaScript that silently drifts.
  *
- * @param array $option  id, label
- * @param bool  $checked
+ * A color or a swatch stands before the label, and a number has its unit.
+ *
+ * @param array      $option  id, label, and color, color2, image_name where the site has them
+ * @param bool       $checked
+ * @param array|null $setting its attribute's pg_product_attribute_setting()
  * @return string
  */
-function pg_pb_render_option_chip($option, $checked = FALSE)
+function pg_pb_render_option_chip($option, $checked = FALSE, $setting = NULL)
 {
     $checked_attribute = $checked ? ' checked="checked"' : '';
+    $setting = ($setting === NULL) ? pg_product_attribute_settings_of(array()) : $setting;
+    $words = pg_product_attribute_sample_drawn(pg_product_attribute_option_drawn($setting['kind'], $option))
+        ? h($option['label'])
+        : pg_product_attribute_sample($setting['kind'], $option, $setting['unit']);
 
     return
         '<input type="checkbox" class="btn-check pg-pb-option" autocomplete="off"
             id="pg_pb_opt_' . h($option['id']) . '"
             value="' . h($option['id']) . '"
             data-label="' . h($option['label']) . '"' . $checked_attribute . ' />
-        <label class="btn btn-sm btn-outline theme-primary" for="pg_pb_opt_' . h($option['id']) . '">' . h($option['label']) . '</label>';
+        <label class="btn btn-sm btn-outline theme-primary" for="pg_pb_opt_' . h($option['id']) . '">' . pg_product_attribute_dot($setting['kind'], $option) . $words . '</label>';
 }
 
 
@@ -3260,6 +3320,7 @@ function pg_pb_render_attribute_card($attribute, $selected_option_ids = array(),
 {
     $output_default_options = '<option value="">-' . lang('None') . '-</option>';
     $output_options         = '';
+    $setting                = pg_product_attribute_setting($attribute['id']);
 
     foreach ($attribute['options'] as $option) {
 
@@ -3268,11 +3329,11 @@ function pg_pb_render_attribute_card($attribute, $selected_option_ids = array(),
         $output_default_options .=
             '<option value="' . h($option['id']) . '"' . $option_selected . '>' . h($option['label']) . '</option>';
 
-        $output_options .= pg_pb_render_option_chip($option, in_array((int) $option['id'], $selected_option_ids));
+        $output_options .= pg_pb_render_option_chip($option, in_array((int) $option['id'], $selected_option_ids), $setting);
     }
 
     return
-        '<div class="pg-pb-attribute card mb-3" data-attr-id="' . h($attribute['id']) . '" data-attr-name="' . h($attribute['name']) . '" data-attr-title="' . h(pg_product_attribute_title($attribute['label'] ?? '', $attribute['name'])) . '">
+        '<div class="pg-pb-attribute card mb-3" data-attr-id="' . h($attribute['id']) . '" data-attr-name="' . h($attribute['name']) . '" data-attr-title="' . h(pg_product_attribute_title($attribute['label'] ?? '', $attribute['name'])) . '"' . (($setting['role'] !== PG_ATTRIBUTE_ROLE_CHOICE) ? ' data-pg-no-choice' : '') . '>
             <div class="card-body py-3 px-5">
 
                 <div class="d-flex align-items-center gap-3 mb-3">
@@ -3292,7 +3353,10 @@ function pg_pb_render_attribute_card($attribute, $selected_option_ids = array(),
                     </div>
                 </div>
 
-                <div class="d-flex flex-wrap gap-1 align-items-center mb-3 pg-pb-chiprow">' . $output_options . '
+                <div class="d-flex flex-wrap gap-1 align-items-center mb-3 pg-pb-chiprow">' . $output_options . (($setting['kind'] === PG_ATTRIBUTE_KIND_NUMBER) ? '
+                </div>
+
+                ' . pg_pb_render_number_box($attribute, $setting) : '
                     <span class="pg-pb-option-add d-inline-flex align-items-center gap-1">
                         <button type="button" class="btn btn-sm btn-outline theme-secondary rounded-pill pg-pb-option-add-open" title="' . lang('Add Option') . '"><i class="bi bi-plus-lg"></i></button>
                         <span class="pg-pb-option-add-form d-none input-group input-group-sm" style="width:16rem;">
@@ -3301,7 +3365,7 @@ function pg_pb_render_attribute_card($attribute, $selected_option_ids = array(),
                             <button type="button" class="btn btn-outline theme-secondary pg-pb-option-add-cancel" title="' . lang('Cancel') . '"><i class="bi bi-x-lg"></i></button>
                         </span>
                     </span>
-                </div>
+                </div>') . '
 
                 ' . ($single_choice
                     /* The default option belongs to a variant set: it says which
@@ -3315,6 +3379,31 @@ function pg_pb_render_attribute_card($attribute, $selected_option_ids = array(),
 
             </div>
         </div>';
+}
+
+
+/**
+ * The number box of an attribute of the kind number, in place of the "+": a
+ * number typed there ticks the option it names, and one no option has yet is
+ * added (product_attribute_action.php).
+ *
+ * @param array $attribute id, name
+ * @param array $setting   pg_product_attribute_setting()
+ * @return string
+ */
+function pg_pb_render_number_box($attribute, $setting)
+{
+    $id = 'pg_pb_number_' . (int) $attribute['id'];
+
+    return
+        '<div class="pg-pb-option-add mb-3" data-pg-number>
+                    <div class="d-flex flex-wrap gap-3 align-items-center">
+                        <label class="form-control form-adorn form-adorn-end" style="width:12rem;">' . (($setting['unit'] !== '') ? '<span class="form-adorn-text" aria-hidden="true">' . h($setting['unit']) . '</span>' : '') . '<input type="text" class="form-ghost pg-pb-option-add-input" id="' . $id . '" inputmode="decimal" maxlength="255" autocomplete="off" placeholder="' . h(lang('Type a number')) . '" aria-label="' . h(lang(array('string' => 'A number for {var:1}', 'vars' => array($attribute['name'])))) . '" aria-describedby="' . $id . '_help" /></label>
+                        <button type="button" class="pg-button pg-button-quiet pg-button-sm pg-pb-option-add-save">' . h(lang('Use this number')) . '</button>
+                        <div class="invalid-feedback w-100 mt-0"></div>
+                    </div>
+                    <div class="form-text" id="' . $id . '_help">' . h(lang('A number that is not above yet is added to the list, for other products too.')) . '</div>
+                </div>';
 }
 
 
@@ -6289,6 +6378,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
         'option_n'           => lang(array('string' => 'Option {var:1}', 'vars' => array('{n}'))),
         "'No Thanks' Option" => lang('\'No Thanks\' Option'),
         'required_sku'       => lang(array('string' => '{var:1} is required', 'vars' => array(lang('Product ID / SKU')))),
+        'number_not_used'    => lang('This number is not on the product yet: press "Use this number", or empty the box.'),
         'price_negative'     => lang(array('string' => '{var:1} cannot be negative.', 'vars' => array(lang('Unit Price')))),
         'price_not_number'   => lang(array('string' => '{var:1} must be a number.', 'vars' => array(lang('Unit Price')))),
         'price_too_fine'     => lang(array('string' => '{var:1}: {var:2} has more than two decimals.', 'vars' => array(lang('Unit Price'), '{price}'))),
@@ -6412,6 +6502,15 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     // Shipping has a card of its own, after Variants: with the store's
     // Shipping switch off there is nothing to put in it, so no card.
     $output_shipping_card = '';
+
+    // The ways to look at the product, each option bound to one of the
+    // pictures below; a new product has none yet.
+    $output_view_fields = '';
+
+    if ($pg_mode === 'edit') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_view_form.php');
+        $output_view_fields = pg_product_view_fields_html(pg_pb_attributes(), $v('pg_pb_option_pictures', array()), $v('selected_images', array()));
+    }
 
     if ($output_shippable !== '') {
         $output_shipping_card =
@@ -6861,7 +6960,8 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                                     </div>',
                                             ))) . '
                                 </div>
-                                ' . pg_product_several_fields_html(pg_pb_attributes(), $v('pg_pb_selected_option_ids', array())) . '
+                                ' . pg_product_several_fields_html(pg_pb_attributes_drawn(), $v('pg_pb_selected_option_ids', array()), ($pg_mode !== 'edit')) . '
+                                ' . $output_view_fields . '
                             </div>
                         </div>
                     </div>
@@ -7701,8 +7801,14 @@ function pg_pb_load_product($product_id)
     // product's attributes, one per attribute — not a matrix.
     $row['pg_pb_selected_option_ids'] = array();
 
+    $row['pg_pb_option_pictures'] = array();
+
     foreach (pg_pb_product_attribute_rows($product_id) as $attribute_row) {
         $row['pg_pb_selected_option_ids'][] = (int) $attribute_row['option_id'];
+
+        if ((string) ($attribute_row['image_name'] ?? '') !== '') {
+            $row['pg_pb_option_pictures'][(int) $attribute_row['option_id']] = $attribute_row['image_name'];
+        }
     }
 
     // The switch is called product_form and the column is called form. The
@@ -9801,6 +9907,12 @@ function pg_pb_quick_update($product_id, $field, $value, $user = null, $was = nu
         }
 
         pg_audit_record('update', 'products', $product_id, $audit_before);
+
+        // A product paid on the customer's behalf stays without tax: the
+        // list shows what was stored.
+        if ($field === 'taxable') {
+            $product['taxable'] = (string) db_value("SELECT taxable FROM products WHERE id = '" . (int) $product_id . "'");
+        }
 
         if ($field === 'price') {
             pg_price_history_record($product_id, 'panel');
