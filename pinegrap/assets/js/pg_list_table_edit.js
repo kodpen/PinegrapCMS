@@ -526,6 +526,13 @@
         return group;
     }
 
+    /** The line under a price box goes once the box holds another figure. */
+    function settlePrice(quick) {
+        if (quick && quick.def.price_box && window.pgPriceBox) {
+            window.pgPriceBox.settle(quick.control);
+        }
+    }
+
     D.openField = function (cell) {
         var self = this;
         var def = this.editDef(cell);
@@ -609,6 +616,15 @@
         cell.pgQuickHtml = cell.innerHTML;
         cell.pgQuickName = rowNameText(cell);
         cell.pgQuick = { control: control, note: note, def: def };
+
+        if (def.price_box) {
+            // The line under a price box is named after its box.
+            control.id = note.id + '-box';
+            control.addEventListener('input', function () {
+                settlePrice(cell.pgQuick);
+            });
+        }
+
         cell.textContent = '';
         cell.appendChild(control);
         cell.appendChild(note);
@@ -780,6 +796,7 @@
             tintSelect(quick.control);
         }
 
+        settlePrice(quick);
         this.fieldNote(cell, '');
     };
 
@@ -946,6 +963,7 @@
                 this.showSearch(cell, String(view.value));
             } else if (!typed && cell.pgQuick) {
                 cell.pgQuick.control.value = String(view.value);
+                settlePrice(cell.pgQuick);
 
                 if (cell.pgQuick.control.tagName === 'SELECT') {
                     tintSelect(cell.pgQuick.control);
@@ -1037,6 +1055,12 @@
 
         if (!quick) {
             return;
+        }
+
+        // What the person wrote in a price box is written out as it is read,
+        // before it is compared and sent (pg_price_box.js).
+        if (quick.def.price_box && cell.pgQuickTyped && window.pgPriceBox) {
+            window.pgPriceBox.leave(quick.control, quick.def.price_box);
         }
 
         if (cell.pgQuickBusy) {
