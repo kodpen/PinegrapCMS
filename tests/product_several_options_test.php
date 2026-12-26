@@ -228,7 +228,7 @@ function test_product_several_options_every_door()
 
 	$builder = $read('product_builder.php');
 	pg_assert_same(3, substr_count($builder, 'pg_product_options_screen_write('), 'Edit Product, a new product and each of a new set');
-	pg_assert_contains('pg_product_attribute_without_several(pg_pb_attributes())', $builder);
+	pg_assert_contains('pg_product_attribute_without_several(pg_pb_attributes_drawn())', $builder);
 	pg_assert_contains('pg_product_several_fields_html(', $builder);
 	pg_assert_contains('pg_product_several_fold_rows(', $read('includes/fn/widgets_lists_product.php'));
 	pg_assert_same(2, substr_count($read('get_catalog_detail.php'), 'pg_product_several_page_html('), 'both branches of the classic page');
