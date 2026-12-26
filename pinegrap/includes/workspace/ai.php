@@ -1969,6 +1969,7 @@ function ws_ai_step($row)
     // model has not seen what went wrong, and its words would describe a
     // change or a drawing that is not there.
     $held = false;
+    $unseen = false;
 
     foreach ($kept as $index => $call) {
         $name = $call['function']['name'];
@@ -2063,6 +2064,18 @@ function ws_ai_step($row)
                 continue;
             }
 
+            // A card proposed in this very turn: read before the answer
+            // (change_after_look.php).
+            if ($unseen && ($steps < $most - 2)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
+                $cards = ws_own_cards_note($state, $unseen);
+
+                if ($cards !== '') {
+                    $state['messages'][] = ws_ai_tool_message($call['id'], null, $cards);
+                    continue;
+                }
+            }
+
             // Shown once its changes are applied where a leave stands.
             ws_talk_job_settle($row);
             $done = ws_ai_finish_answer($row, $state, $said, $steps, '', $call['id'], isset($call['args']['proposals']) ? (int) $call['args']['proposals'] : null);
@@ -2137,6 +2150,7 @@ function ws_ai_step($row)
         // under the answer (assistant_permission_needs.php).
         $result = ws_ai_permission_tool_run($row, $state, $name, $call['args']);
         $held = $held || ws_ai_holds_answer($name, $result);
+        $unseen = $unseen || !empty($result['card']);
 
         if (isset($result['error']) && in_array($name, array('propose_task', 'propose_change', 'propose_bulk_change'), true)) {
             $state['propose_refused'] = 1;
@@ -4046,6 +4060,7 @@ function ws_ai_propose_change($row, &$state, $args)
     }
 
     $state['proposals']['changes'][$key] = $change;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
 
     if ($new !== '') {
         $state['new_last'][$type] = $new;
@@ -4059,7 +4074,8 @@ function ws_ai_propose_change($row, &$state, $args)
             . (($new !== '') ? ws_ai_new_told_name($new) : '')
             . ((!$checked['ok'] && ($action === 'create')) ? ' Still missing for the new record: ' . preg_replace('/^changes\[0\]: /', '', $checked['error']) : '')
             . (!empty($waits) ? ' Still missing for this change, call propose_change for it now: ' . implode(', ', $waits) . '.' : ''),
-    ) + ws_off_sale_told($checked['ok'] ? $checked['rows'] : array(), ws_ai_viewer((int) $row['requested_by']));
+    ) + ($checked['ok'] ? array('card' => ws_own_card_lines($checked['rows'][0])) : array())
+        + ws_off_sale_told($checked['ok'] ? $checked['rows'] : array(), ws_ai_viewer((int) $row['requested_by']));
 }
 
 /**

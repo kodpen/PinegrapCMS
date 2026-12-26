@@ -2270,6 +2270,8 @@ Work through the queue:
       "changes": [{"type": "...", "action": "update|create|delete|add|remove|invoice",
       "id": ID, "fields": {"field": "new value"}, "product_ids": [ids],
       "reason": "..."}], at most 10, with every field the request asks for.
+      Read your own cards first: the same answer sent with X-Dry-Run: true
+      writes nothing and gives them as "cards"; put right what is wrong there.
       action is update when left out; create takes no id, delete and invoice no
       fields, add and remove product_ids instead of fields. The kinds, their actions and fields:
         product (update, create, delete): name, title, short_description,

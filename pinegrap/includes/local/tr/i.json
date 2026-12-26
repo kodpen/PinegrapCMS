@@ -1905,6 +1905,7 @@
     "It is offered at checkout, but not on these pages, whose own layout does not draw it: {var:1}. Draw {var:2} in their layout under Edit Layout, or press Regenerate layout there, which drops the page's own changes.": "Ödeme adımında sunuluyor ama kendi düzeni onu çizmeyen şu sayfalarda görünmüyor: {var:1}. Düzeni Düzenle ekranında düzenlerine {var:2} ekleyin ya da orada Düzeni yeniden oluştur'a basın; bu, sayfanın kendi değişikliklerini siler.",
     "It is offered at checkout.": "Ödeme adımında sunuluyor.",
     "It is on but the key cannot be read (recovery codes only)": "Açık ama anahtar okunamıyor (yalnız kurtarma kodları)",
+    "It is on sale and has no price.": "Satışta ve fiyatı yok.",
     "It is our anniversary. One of us does not eat shellfish; a quiet table by the window would be lovely.": "Evlilik yıl dönümümüz. Birimiz kabuklu deniz ürünü yemiyor; pencere kenarında sakin bir masa çok güzel olur.",
     "It is our anniversary: a quiet room high up, if one is free, and a table on the terrace for the first evening.": "Yıl dönümümüz: boşsa üst katlarda sessiz bir oda ve ilk akşam için terasta bir masa.",
     "It is our honeymoon: a quiet room if one is free, and we would love the balloon flight on the first morning.": "Balayımızdayız: boşsa sessiz bir oda isteriz, balon uçuşu da ilk sabah olursa çok seviniriz.",

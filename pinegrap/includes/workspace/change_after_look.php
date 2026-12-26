@@ -34,6 +34,10 @@ if (!defined('WS_AFTER_LOOK_ROUNDS')) {
 /** The faults kept of a card; the rest are counted. */
 if (!defined('WS_AFTER_LOOK_KEPT')) {
     define('WS_AFTER_LOOK_KEPT', 12);
+
+// What an assistant reads of its own card: fields, and characters a value.
+define('WS_OWN_CARD_FIELDS', 12);
+define('WS_OWN_CARD_VALUE', 160);
 }
 
 /* ---------------------------------------------------------------------------
@@ -752,4 +756,66 @@ function ws_after_look_fix($viewer, $request_id)
     ws_message_touch((int) $row['reply_message_id']);
 
     return array('ok' => true, 'error' => '');
+}
+
+/**
+ * A proposed change as its card will stand, for the assistant that made it to
+ * read before it answers: what is asked for and what the card says part here
+ * (a price read in another unit, a name that met another record).
+ *
+ * @param array $row a row of ws_changes_input()
+ * @return string[] a line a field, the first one the record's
+ */
+function ws_own_card_lines($row)
+{
+    $type = (string) $row['type'];
+    $record_id = (int) $row['record_id'];
+    $said = function ($text) {
+        return trim(mb_substr(preg_replace('/\s+/u', ' ', (string) $text), 0, WS_OWN_CARD_VALUE));
+    };
+    $lines = array(trim($row['action'] . ' ' . $type . ' ' . (($record_id > 0) ? $record_id : '')));
+
+    // Many records: the rule and how many it reaches.
+    if ($row['action'] === 'bulk') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk.php');
+        $lines[] = $said(ws_bulk_summary((array) $row['fields'] + array('fields' => array(), 'only_empty' => '', 'scope' => 'all'), (int) ($row['snapshot']['matched'] ?? 0), true));
+
+        return $lines;
+    }
+
+    // A deletion's fields say what goes, which its first line has said.
+    $fields = ($row['action'] === 'delete') ? array() : array_values(array_filter((array) $row['fields'], function ($item) {
+        return is_array($item) && isset($item['name']);
+    }));
+
+    foreach (array_slice($fields, 0, WS_OWN_CARD_FIELDS) as $item) {
+        $from = ($row['action'] === 'update') ? $said(ws_change_show($type, $item['name'], $item['from'] ?? '', WS_OWN_CARD_VALUE, $record_id)) : '';
+        $to = $said(ws_change_item_show($type, $item, WS_OWN_CARD_VALUE, $record_id));
+        $lines[] = $item['name'] . ': ' . (($from !== '') ? $from . ' -> ' : '') . (($to !== '') ? $to : '(empty)');
+    }
+
+    if (count($fields) > WS_OWN_CARD_FIELDS) {
+        $lines[] = (count($fields) - WS_OWN_CARD_FIELDS) . ' more fields';
+    }
+
+    return $lines;
+}
+
+/**
+ * What an answer written in the same turn as its proposals is told, once a
+ * request: the cards had not been read when its words were written.
+ *
+ * @param array $state the conversation, by reference: own_cards_told
+ * @param bool  $fresh whether a card was made in the answer's own turn
+ * @return string '' when every card was read
+ */
+function ws_own_cards_note(&$state, $fresh)
+{
+    if (!$fresh || !empty($state['own_cards_told'])) {
+        return '';
+    }
+
+    $state['own_cards_told'] = 1;
+
+    return 'You wrote this answer before you had read your own cards. They are in the answers above, under "card", as the person will see them. Read them against what was asked: put right with a new proposal what is wrong or missing, then call answer again. If they are right, call answer again with the same words.';
 }
