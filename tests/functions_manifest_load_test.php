@@ -77,6 +77,32 @@ function functions_manifest_load_test_known()
 		'includes/workspace/mail_phone.php ws_mail_phone_resend_send() -> whatsapp_reply.php',
 		'submit_order.php submit_order() -> cart_restored_shipping.php',
 		'view_order.php () -> order_state_mails.php',
+		// What the call asks holds only where the branch that loads the file ran, by a
+		// second variable or one a function fills.
+		'get_page_content.php get_page_content() -> cart_header_late.php',
+		'get_page_content.php get_page_content() -> legacy_bootstrap.php',
+		'includes/api/resources/returns.php api_returns_update() -> returns_stock.php',
+		'includes/dashboard/brief.php pg_dashboard_brief() -> form_visitor.php',
+		'includes/explorer/recycle_pages_styles.php pg_recycle_style() -> design_leftovers.php',
+		'includes/fn/calendar.php get_calendar() -> calendar_month.php',
+		'includes/fn/designer.php pg_designer_delete_design() -> design_leftovers.php',
+		'includes/fn/product_several_options.php pg_product_options_screen_write() -> product_view_pictures.php',
+		'includes/fn/mail.php send_comment_email_to_watchers() -> comment_record_threads.php',
+		'includes/fn/submitted_form_contacts.php pg_submitted_form_contacts_delete() -> user_write.php',
+		'includes/fn/widgets.php _render_system_widget_calendar_view() -> widgets_calendar_day.php',
+		'includes/fn/widgets.php _render_system_widget_form_item_view() -> account_opening.php',
+		'includes/fn/widgets.php _render_system_widget_form_list() -> widgets_list_search.php',
+		'includes/panel/software.php pg_panel_software_backup() -> backup_full_disk.php',
+		// Loaded by who hands over what it works on.
+		'includes/dashboard/brief.php pg_dashboard_brief_zone_method_advice() -> commerce_settings_fold.php',
+		'includes/dashboard/brief.php pg_dashboard_brief_zone_method_advice() -> zone_without_method.php',
+		'includes/explorer/handle_files.php pg_explorer_handle_paste() -> page_copy_parts.php',
+		'includes/fn/designer_ai_picture.php pg_design_ai_picture_forget() -> picture_drawing_3d.php',
+		'includes/fn/output.php pg_account_menu() -> assistant_panel.php',
+		'includes/fn/privacy_imports.php pg_privacy_import_paths() -> importers.php',
+		'includes/fn/record_moved_address.php pg_record_moved_live_pages() -> activitypub_outbox.php',
+		'includes/fn/subscription_customer_price.php pg_subscription_price_hint_html() -> product_off_sale.php',
+		'includes/settings/contact.php () -> user_picker.php',
 		// Loaded with the fee, the link or the picture there is something to say of;
 		// without it there is nothing to say.
 		'includes/api/resources/forms.php api_form_sender_left_present() -> form_fee_delete.php',
@@ -179,12 +205,14 @@ function test_a_module_apart_is_loaded_by_what_names_it()
 
 	pg_assert_true(count($apart) > 600, 'the modules apart are found: ' . count($apart));
 
-	list($seen, $missing) = file_loads_missing($apart, array(), array(), array(), true);
+	list($seen, $missing) = file_loads_missing($apart);
 	$pairs = functions_manifest_load_test_pairs($missing);
+	// Read with the tickets of an event (docs/memory/core/function-file-every-path.md).
+	unset($pairs['includes/fn/ecommerce.php check_reservations() -> event_ticket_kinds.php']);
 	$known = array_flip(functions_manifest_load_test_known());
 
 	pg_assert_true($seen > 10000, 'the callers are found: ' . $seen);
-	pg_assert_same(array(), array_diff_key($pairs, $known), 'add require_once(PG_FUNCTIONS_DIR . \'/includes/fn/<module>\') before the line that names it');
+	pg_assert_same(array(), array_diff_key($pairs, $known), 'add require_once(PG_FUNCTIONS_DIR . \'/includes/fn/<module>\') before the line that names it, in its branch or above it: a load in another branch leaves this one without the function');
 	pg_assert_same(array(), array_keys(array_diff_key($known, $pairs)), 'loaded now: take these off functions_manifest_load_test_known()');
 }
 
@@ -267,6 +295,51 @@ function test_every_way_of_naming_a_module_is_seen()
 			pg_assert_same($says, $product('', $code('', $load)), $name . 'loaded after it');
 			pg_assert_same($says, $product('', $code('if ($GLOBALS["other"]) { ' . $load . ' } ')), $name . 'loaded in another branch');
 		}
+	}
+}
+
+// A load in a branch counts for a call further down only where the call asks
+// everything the branch asked, or for what only that branch fills.
+function test_a_load_in_a_branch_counts_where_the_same_is_asked()
+{
+	$load = 'require_once(PG_FUNCTIONS_DIR . "/includes/fn/pg_apart.php");';
+	$says = array('pg_screen.php pg_work() names pg_apart_door of pg_apart.php');
+	$product = function ($code) {
+		return functions_manifest_load_test_product(array(
+			'init.php' => 'require_once(PG_FUNCTIONS_DIR . "/functions.php");',
+			'functions.php' => 'function pg_kept_other() {}',
+			'includes/fn/pg_apart.php' => 'function pg_apart_door() {}',
+			'pg_screen.php' => 'include("init.php"); function pg_work($cards, $total, $lines) { ' . $code . ' } pg_work(1, 2, array());',
+		), 'includes/fn/pg_apart.php');
+	};
+	$right = array(
+		'the same if' => 'if ($cards) { ' . $load . ' } if ($cards) { pg_apart_door(); }',
+		'the same and more' => 'if (($total > 0) && $cards) { ' . $load . ' } if ($cards && $lines && ($total > 0)) { pg_apart_door(); }',
+		'one if in another' => 'if ($total > 0) { if ($cards) { ' . $load . ' } } if ($total > 0 and $cards) { pg_apart_door(); }',
+		'above the branch' => $load . ' if ($cards) { pg_apart_door(); }',
+		'what only the branch fills' => '$told = null; if ($total > 0) { ' . $load . ' $told = $total; } if ($told !== null) { pg_apart_door(); }',
+		'the same in the line' => '$told = array(); if ($cards) { ' . $load . ' $told[] = 1; } return array($lines ? 1 : 2, $told ? pg_apart_door() : 0);',
+		'an if without a block' => 'if ($cards) { ' . $load . ' } if ($cards) $told = pg_apart_door();',
+		'the if again in the line' => 'if ($cards) { ' . $load . ' } return !($cards ? pg_apart_door() : false);',
+	);
+	$wrong = array(
+		'less than the if' => 'if (($total > 0) && $cards) { ' . $load . ' } if ($cards) { pg_apart_door(); }',
+		'either of two' => 'if ($total || $cards) { ' . $load . ' } if ($lines) { pg_apart_door(); }',
+		'the other branch' => 'if ($cards) { ' . $load . ' } else { pg_apart_door(); }',
+		'a list that may be empty' => 'if ($lines) { ' . $load . ' } foreach (pg_apart_door() as $line) {}',
+		'filled before the branch too' => '$told = $lines; if ($total > 0) { ' . $load . ' $told = $total; } if ($told) { pg_apart_door(); }',
+		'either of two without a block' => 'if ($cards) { ' . $load . ' } if ($total || $cards) $told = pg_apart_door();',
+		'after the colon' => 'if ($cards) { ' . $load . ' } return $cards ? 1 : pg_apart_door();',
+		'asked for another part of the line' => 'if ($cards) { ' . $load . ' } return array($cards && $total, pg_apart_door());',
+		'a loop that may not run' => 'foreach ($lines as $line) { ' . $load . ' } pg_apart_door();',
+	);
+
+	foreach ($right as $name => $code) {
+		pg_assert_same(array(), $product($code), $name);
+	}
+
+	foreach ($wrong as $name => $code) {
+		pg_assert_same($says, $product($code), $name);
 	}
 }
 

@@ -253,3 +253,15 @@ function test_google_reviews_job_reads_asked_languages()
 	pg_assert_true(pg_grev_ask_stale(array('fetched_at' => $now), $now), 'no ask kept yet');
 	pg_assert_false(pg_grev_ask_stale(null, $now), 'nothing kept: the page reads, which counts as its ask');
 }
+
+// pg_curl_run() refuses an address to check while the checker is not loaded,
+// which the Connections page did not load before.
+function test_google_reviews_fetch_loads_the_address_check()
+{
+	require_once __DIR__ . '/helpers/file_loads.php';
+
+	$loads = file_loads_read(PG_FUNCTIONS_DIR . '/includes/fn/google_reviews.php')['loads']['pg_grev_fetch'];
+
+	pg_assert_same('includes/api/outbound/http.php', $loads[0][1], 'the file is loaded');
+	pg_assert_same(1, count($loads[0][0]), 'whoever asks, in no branch');
+}

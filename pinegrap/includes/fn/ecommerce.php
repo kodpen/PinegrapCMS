@@ -18304,6 +18304,8 @@ function pg_products_import_price_read($value, $comma = false)
         return $too_large;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
+
     // Bounded as a float, before the int cast: on a 32-bit build the cast
     // would wrap an amount above the top into a wrong or negative price.
     $amount = pg_amount_figure_minor(pg_pb_price_figure($figure));
