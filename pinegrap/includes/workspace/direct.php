@@ -453,6 +453,8 @@ function ws_direct_action_classes()
         'ws_ack_people'        => 'item',
         'ws_task_save'         => 'item',
         'ws_task_time_unlink'  => 'item',
+        'ws_time_rates'        => 'item',
+        'ws_time_rates_save'   => 'item',
         'ws_meeting_transfer'  => 'item',
         'ws_channel_customer'  => 'item',
         'ws_channel_customer_history' => 'item',

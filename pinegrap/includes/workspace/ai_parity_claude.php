@@ -349,6 +349,7 @@ function ws_ai_parity_screen_actions()
         'ws_task_approval_create'       => 'owed:an approval asked for about a task',
         'ws_task_time_invoice'          => 'owed:a channel\'s logged time put on an invoice',
         'ws_task_time_unlink'           => 'owed:logged time taken off its invoice',
+        'ws_time_rates_save'            => 'left_out:workspace/hours-stored-rates',
         'ws_task_purge'                 => 'left_out:workspace/workspace-api-task-bin',
         'ws_meeting_note'               => 'owed:a meeting\'s note opened from the meeting',
         'ws_meeting_transfer'           => 'owed:a meeting note\'s decisions and action items brought into the channel',

@@ -6599,11 +6599,18 @@ function ws_handle_action($action, $request)
             if (($action === 'ws_task_time_channel') && !empty($request['people'])) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_time_rates.php');
 
-                return ws_action_ok(array('people' => ws_task_time_can_invoice($viewer, $user, $channel)
-                    ? ws_task_time_invoice_people($channel, (string) ($request['from'] ?? ''), (string) ($request['to'] ?? '')) : array()));
+                return ws_action_ok(ws_task_time_can_invoice($viewer, $user, $channel)
+                    ? ws_task_time_invoice_people($channel, (string) ($request['from'] ?? ''), (string) ($request['to'] ?? '')) : array('people' => array()));
             }
 
             return ws_action_ok(array('card' => ws_task_time_channel($viewer, $user, $channel)));
+
+        // The stored hourly rates of a channel, and a person's own (time_rates.php).
+        case 'ws_time_rates':
+        case 'ws_time_rates_save':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/time_rates.php');
+
+            return ws_time_rates_answer($viewer, $user, $request, ($action === 'ws_time_rates_save'));
 
         // The reader's own time, week by week (My time on the tasks screen).
         case 'ws_task_time_mine':

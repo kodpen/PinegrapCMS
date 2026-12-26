@@ -1457,6 +1457,8 @@ function ws_task_time_channel($viewer, $user, $channel)
         'invoices'       => $invoices,
         'held_note'      => ws_task_time_held_note($held_entries, $held_minutes),
         'can_invoice'    => $can_invoice,
+        // Whether the card types the channel's hourly rates (time_rates.php).
+        'can_rate'       => ws_task_time_can_rate($user),
         // The home currency, which the draft and its rate are in.
         'currency'       => defined('BASE_CURRENCY_CODE') ? strtoupper((string) BASE_CURRENCY_CODE) : '',
         'tax'            => $can_invoice ? ws_task_time_channel_tax($channel) : null,
@@ -1464,6 +1466,24 @@ function ws_task_time_channel($viewer, $user, $channel)
         // The first day the draft form opens with.
         'from'           => ws_task_time_form_from(date('Y-m-01'), $sums['unbilled_from'] ?? null),
     );
+}
+
+/**
+ * May this person read and write the stored hourly rates? As
+ * ws_time_rates_may(), which is loaded only then.
+ *
+ * @param array $user validate_user()
+ * @return bool
+ */
+function ws_task_time_can_rate($user)
+{
+    if (!defined('ERP_ENABLED') || !ERP_ENABLED || !pg_schema_has('ws_time_rates')) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/time_rates.php');
+
+    return ws_time_rates_may($user);
 }
 
 /**
@@ -1846,7 +1866,8 @@ function ws_task_time_unbilled_sql($channel_id, $from, $to)
  * @param array $user    validate_user()
  * @param array $channel
  * @param array $data    from, to (Y-m-d), rate (typed money), rates (user id
- *                       => typed money, that person's own), tax_rate
+ *                       => typed money, that person's own; an empty one for
+ *                       everybody else the form showed), tax_rate
  * @return array ok, error, field, invoice_id, entries, minutes
  */
 function ws_task_time_invoice($viewer, $user, $channel, $data)
@@ -1910,6 +1931,10 @@ function ws_task_time_invoice($viewer, $user, $channel, $data)
 
         return $fail(lang('There is no unbilled billable time on the channel\'s tasks in those days.'), 'from');
     }
+
+    $shown = array_keys(is_array($data['rates'] ?? null) ? $data['rates'] : array());
+    $rates['rates'] = ws_task_time_rates_unshown($rates['rates'], $shown,
+        $shown ? ws_time_rates_for(array_column($rows, 'user_id'), $account_id, $channel['id'], erp_base_currency()) : array());
 
     if (ws_task_time_rates_missing($rows, $rates['rates']) > 0) {
         erp_tx_rollback();
@@ -2423,6 +2448,13 @@ function ws_task_time_js_strings()
         'tt_lines_person'    => lang('One line for each task and person, as the rates differ.'),
         'tt_person_rates'    => lang('A rate of their own'),
         'tt_person_rates_help' => lang('Used on this draft alone. An empty box takes the hourly rate above.'),
+        'tt_rates'           => lang('Hourly rates'),
+        'tt_rates_help'      => lang('Fills an invoice draft made from this channel\'s hours. 0 is work that is not charged, an empty box is no rate.'),
+        'tt_rate_everyone'   => ws_js_template('Everyone ({var:1})', 1),
+        'tt_rate_add'        => lang('A rate for one person'),
+        'tt_rate_pick'       => lang('Choose a person'),
+        'tt_rates_save'      => lang('Save the rates'),
+        'tt_rates_saved'     => lang('The hourly rates were saved.'),
         'tt_from'            => lang('First day'),
         'tt_to'              => lang('Last day'),
         'tt_rate'            => ws_js_template('Hourly rate ({var:1})', 1),

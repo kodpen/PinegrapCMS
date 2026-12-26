@@ -1716,6 +1716,11 @@ function pg_privacy_export_collect(array $found)
         $workspace[] = ws_personal_plans_export($contact_ids, $limit);
     }
 
+    // The hourly rates kept for the person, the record they are for by number.
+    if (pg_schema_has('ws_time_rates')) {
+        $workspace[] = _pg_privacy_export_select("SELECT 'hourly_rate' AS record, id, rate, currency, erp_account_id, channel_id, updated_at FROM ws_time_rates WHERE user_id > 0 AND " . _pg_privacy_export_in('user_id', $user_ids) . " ORDER BY id", $user_ids);
+    }
+
     // The notes that go with the person's account.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_notes.php');
     $workspace[] = pg_privacy_own_notes_export($user_ids, $limit);

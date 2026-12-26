@@ -24,6 +24,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_records.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_ways_in.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/time_rates_cards.php');
 $liveform_view_users = new liveform('view_users');
 $liveform = new liveform('edit_user');
 $liveform_credit = new liveform('edit_user_store_credit');
@@ -210,6 +211,24 @@ if (isset($_POST['pg_credit_action'])) {
 
     header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY
         . '/edit_user.php?id=' . $id . $credit_send_to . '#store_credit');
+
+    exit();
+}
+
+// The person's own hourly rate, a form of its own (time_rates_cards.php).
+if (($_POST['step'] ?? '') === 'time_rates') {
+
+    validate_token_field();
+
+    if (!ws_time_rates_card_may($user, (int) $id)) {
+        output_error(lang('Access denied.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    }
+
+    ws_time_rates_card_post('user_id', $id, $_POST, (int) $user['id']);
+
+    $rate_send_to = (is_string($_POST['send_to'] ?? null) && ($_POST['send_to'] !== '')) ? '&send_to=' . urlencode($_POST['send_to']) : '';
+
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_user.php?id=' . $id . $rate_send_to . '#time_rates');
 
     exit();
 }
@@ -1364,6 +1383,7 @@ if (!$_POST) {
                 </form>
                 ' . $output_disable_question_script . '
                 ' . $output_sessions_panel . '
+                ' . (ws_time_rates_card_may($user, (int) $id) ? ws_time_rates_card_html('user_id', $id, 'edit_user.php', is_string($_REQUEST['send_to'] ?? null) ? $_REQUEST['send_to'] : '') : '') . '
                 ' . (pg_credit_staff_allowed($user) ? pg_credit_staff_panel_html($id, isset($_REQUEST['send_to']) && is_string($_REQUEST['send_to']) ? $_REQUEST['send_to'] : '', time(), ($liveform_credit->get_field_value('id') === (string) $id) ? $liveform_credit : null) : '') . '
             </div>
         </div>

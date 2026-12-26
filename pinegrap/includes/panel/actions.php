@@ -457,6 +457,7 @@ function pg_panel_actions()
         'ws_task_time_start', 'ws_task_time_stop', 'ws_task_time_add',
         'ws_task_time_update', 'ws_task_time_delete', 'ws_task_time_channel',
         'ws_task_time_invoice', 'ws_task_time_unlink', 'ws_task_time_mine',
+        'ws_time_rates', 'ws_time_rates_save',
         'ws_task_link_add', 'ws_task_link_remove', 'ws_task_delegate',
         'ws_task_delegation', 'ws_task_delegation_stop',
         'ws_task_approval_create', 'ws_approval_guest_resend',
