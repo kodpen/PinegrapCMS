@@ -8,7 +8,8 @@
 # deprecates says nothing: the whole suite passed before the push and failed
 # on CI, which nobody could see before.
 #
-# A cloud session runs it once, by hand or from a SessionStart hook. It
+# A cloud session runs it when it starts (a SessionStart hook in
+# .claude/settings.json), or once by hand where there is no such hook. It
 # changes the machine it runs on, so with --session-start it does nothing
 # outside a cloud session (CLAUDE_CODE_REMOTE=true): never on anybody's own
 # computer.

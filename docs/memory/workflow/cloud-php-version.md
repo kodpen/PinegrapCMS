@@ -7,8 +7,9 @@ description: tools/install_ci_php.sh gives a cloud session the PHP version CI's 
 - The image brings 8.3, CI runs the tests on 8.6. What 8.4 to 8.6 deprecate says nothing on 8.3: the whole suite passed before the push and the run on CI was red, with a "Run failed" e-mail to the owner.
 
 ## What does it do?
-- Run by hand, once in a session: `bash tools/install_ci_php.sh`. No hook starts it; that waits for the owner's yes. It installs `php8.6-cli` with mbstring, mysql, gd, intl, xml, zip, curl and sqlite3 from `ppa:ondrej/php`, then `update-alternatives` makes it `php`. About 15 s the first time (2026-12-25), nothing (0.06 s) when `php` is that version already. Its one line always says which PHP the session has now.
-- With `--session-start` (for a SessionStart hook) it does nothing unless `CLAUDE_CODE_REMOTE=true`.
+- A SessionStart entry in `.claude/settings.json` (#21203) starts it in a cloud session; a session without the entry runs `bash tools/install_ci_php.sh` once by hand. It installs `php8.6-cli` with mbstring, mysql, gd, intl, xml, zip, curl and sqlite3 from `ppa:ondrej/php`, then `update-alternatives` makes it `php`. About 15 s the first time (2026-12-25), nothing (0.06 s) when `php` is that version already. Its one line always says which PHP the session has now.
+- With `--session-start`, as the entry calls it, it does nothing unless `CLAUDE_CODE_REMOTE=true`: on a Windows computer it ended in 0.14 s with nothing printed.
+- The start by itself was not yet seen in a cloud session (2026-12-26): the first one after both have landed shows it in its first line.
 - Never while a push runs its tests: they lose their PHP.
 
 ## How far is the package source trusted?
