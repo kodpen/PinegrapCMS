@@ -392,7 +392,6 @@ function pg_duplicate_product_list_rows(array $rows, array $columns)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
 
     $list_rows = array();
-    $selection_types = pg_duplicate_product_list_selection_types();
     $zones = array();
 
     if (isset($columns['allowed_zones'])) {
@@ -401,103 +400,115 @@ function pg_duplicate_product_list_rows(array $rows, array $columns)
     }
 
     foreach (pg_product_rows_pictures_shown($rows) as $row) {
-        $product_id = $row['id'];
-
-        // An enabled product's name and short description are green, a
-        // disabled one's red.
-        $color_class = ($row['enabled'] == 1) ? 'fg-success' : 'fg-danger';
-
-        // Untracked inventory shows a dash; a tracked one is green from
-        // 10 up, amber below and red at 0.
-        if ($row['inventory'] == 1) {
-            $quantity = (int) $row['inventory_quantity'];
-            $inventory_class = ($quantity == 0) ? 'fg-danger' : (($quantity >= 10) ? 'fg-success' : 'fg-warning');
-            $inventory_cell = pg_list_cell((string) $quantity, 'align-middle h5 fw-bolder ' . $inventory_class, array('data-pg-sort-value' => $quantity));
-        } else {
-            $inventory_cell = pg_list_cell('<span title="' . h(lang('Inventory tracking is not active for this product/service')) . '">-</span>', 'align-middle h5 fw-bolder fg-success', array('data-pg-sort-value' => -1));
-        }
-
-        $cells = array(
-            'image' => pg_list_cell(pg_product_image_cell_content('product-' . (int) $product_id, $row['image_name'], $row['name'], $row['short_description']), 'align-middle text-start'),
-            'id' => pg_list_cell(h($row['name']), 'align-middle ' . $color_class),
-            'short_description' => pg_list_cell(h($row['short_description']), 'align-middle ' . $color_class),
-            'enabled' => pg_list_table_check_cell($row['enabled'] == 1),
-            'price' => pg_list_cell(prepare_amount($row['price'] / 100), 'align-middle text-end', array('data-pg-sort-value' => (int) $row['price'])),
-            'inventory_quantity' => $inventory_cell,
-            'taxable' => pg_list_table_check_cell($row['taxable'] == 1),
-            'product_form' => pg_list_cell(h($row['form_name'])),
-            'selection_type' => pg_list_cell($selection_types[$row['selection_type'] ?? ''] ?? ''),
-            'default_quantity' => pg_list_cell(h($row['default_quantity'] ?? '')),
-            'shippable' => pg_list_table_check_cell(($row['shippable'] ?? '') == 1),
-            'custom_field_1' => pg_list_cell(h($row['custom_field_1'] ?? '')),
-            'custom_field_2' => pg_list_cell(h($row['custom_field_2'] ?? '')),
-            'custom_field_3' => pg_list_cell(h($row['custom_field_3'] ?? '')),
-            'custom_field_4' => pg_list_cell(h($row['custom_field_4'] ?? '')),
-            'recurring_payment' => pg_list_table_check_cell(($row['recurring'] ?? '') == 1),
-            'allow_to_schedule' => pg_list_table_check_cell(($row['recurring_schedule_editable_by_customer'] ?? '') == 1),
-            // A start page and a private folder count only while the
-            // product grants private access.
-            'set_start_page' => pg_list_cell((($row['grant_private_access'] ?? '') == '1') ? h($row['start_page'] ?? '') : ''),
-            'grant_private_access' => pg_list_cell((($row['grant_private_access'] ?? '') == '1') ? h($row['private_folder'] ?? '') : ''),
-            'order_receipt_message' => pg_list_table_check_cell(($row['order_receipt_message'] ?? '') != ''),
-            'order_receipt_bcc' => pg_list_cell(h($row['order_receipt_bcc_email_address'] ?? '')),
-            'email_page' => pg_list_cell(h($row['email_page'] ?? '')),
-            'email_page_bcc' => pg_list_cell(h($row['email_bcc'] ?? '')),
-            'contact_group' => pg_list_cell(h($row['contact_group_name'] ?? '')),
-            'last_modified' => pg_list_table_when_cell($row['timestamp'], (string) ($row['user'] ?? '')),
-            'out_of_stock_date' => pg_list_cell(get_relative_time(array('timestamp' => $row['out_of_stock_timestamp'])), 'align-middle', array('data-pg-sort-value' => (int) $row['out_of_stock_timestamp'])),
-        );
-
-        if (isset($columns['start'])) {
-            $recurring_start = (int) ($row['recurring_start'] ?? 0);
-            $number_of_payments = (int) ($row['number_of_payments'] ?? 0);
-
-            $cells['start'] = pg_list_cell(h(($recurring_start != 0) ? $recurring_start . (($recurring_start == 1) ? ' Day' : ' Days') : 'Immediately'), 'align-middle', array('data-pg-sort-value' => $recurring_start));
-            $cells['number_of_payments'] = pg_list_cell(h(($number_of_payments != 0) ? (string) $number_of_payments : 'Unlimited'), 'align-middle text-center', array('data-pg-sort-value' => $number_of_payments));
-            $cells['payment_period'] = pg_list_cell(h($row['payment_period'] ?? ''));
-        }
-
-        if (isset($columns['membership_renewal'])) {
-            $membership_renewal = (int) ($row['membership_renewal'] ?? 0);
-
-            $cells['membership_renewal'] = pg_list_cell(h(($membership_renewal != 0) ? $membership_renewal . (($membership_renewal == 1) ? ' Day' : ' Days') : ''), 'align-middle', array('data-pg-sort-value' => $membership_renewal));
-        }
-
-        if (isset($columns['weight'])) {
-            // Weight and sizes in the site's Units choice.
-            $dimensions = pg_measure_dimensions_text($row['length'], $row['width'], $row['height'], pg_site_metric_units());
-
-            $product_zones = $zones[(int) $product_id] ?? array('allowed' => array(), 'disallowed' => array());
-
-            $cells['weight'] = pg_list_cell(h(pg_measure_weight_text($row['weight'], pg_site_metric_units())), 'align-middle text-center', array('data-pg-sort-value' => $row['weight']+0));
-            $cells['pwp'] = pg_list_cell(h($row['primary_weight_points']), 'align-middle text-center');
-            $cells['swp'] = pg_list_cell(h($row['secondary_weight_points']), 'align-middle text-center');
-            $cells['dim'] = pg_list_cell($dimensions, 'align-middle', array('data-pg-sort-value' => $row['length']+0));
-            $cells['cont_req'] = pg_list_table_check_cell((bool) $row['container_required']);
-            $cells['prep'] = pg_list_cell(h($row['preparation_time']), 'align-middle text-center');
-            $cells['free_ship'] = pg_list_table_check_cell($row['free_shipping'] == 1);
-            $cells['extra_ship'] = pg_list_cell(pg_format_money($row['extra_shipping_cost'] / 100, BASE_CURRENCY_SYMBOL), 'align-middle text-end', array('data-pg-sort-value' => (int) $row['extra_shipping_cost']));
-            $cells['allowed_zones'] = pg_list_cell(implode(',<br />', array_map('h', $product_zones['allowed'])));
-            $cells['disallowed_zones'] = pg_list_cell(implode(',<br />', array_map('h', $product_zones['disallowed'])));
-        }
-
-        // What "Export this view to Excel" writes: the product's own
-        // figures and moment; a word with no figure keeps its text.
-        $cells = pg_list_cells_export($cells, array(
-            'price' => array('money', (int) $row['price']),
-            'inventory_quantity' => array('number', ($row['inventory'] == 1) ? (int) $row['inventory_quantity'] : false),
-            'default_quantity' => array('number', $row['default_quantity'] ?? null),
-            'pwp' => array('number', $row['primary_weight_points'] ?? null),
-            'swp' => array('number', $row['secondary_weight_points'] ?? null),
-            'prep' => array('number', $row['preparation_time'] ?? null),
-            'extra_ship' => array('money', (int) ($row['extra_shipping_cost'] ?? 0)),
-            'out_of_stock_date' => array('datetime', pg_list_export_time($row['out_of_stock_timestamp'] ?? null)),
-        ));
-
-        $list_rows[] = array('id' => (int) $product_id, 'cells' => array_intersect_key($cells, $columns));
+        $list_rows[] = pg_duplicate_product_list_row($row, $columns, $zones[(int) $row['id']] ?? array('allowed' => array(), 'disallowed' => array()));
     }
 
     return $list_rows;
+}
+
+/**
+ * One row of the list.
+ *
+ * @param array $row           a record, its picture settled
+ * @param array $columns       pg_duplicate_product_list_columns()
+ * @param array $product_zones 'allowed', 'disallowed': zone names
+ * @return array array('id', 'cells')
+ */
+function pg_duplicate_product_list_row(array $row, array $columns, array $product_zones)
+{
+    $selection_types = pg_duplicate_product_list_selection_types();
+    $product_id = $row['id'];
+
+    // An enabled product's name and short description are green, a
+    // disabled one's red.
+    $color_class = ($row['enabled'] == 1) ? 'fg-success' : 'fg-danger';
+
+    // Untracked inventory shows a dash; a tracked one is green from
+    // 10 up, amber below and red at 0.
+    if ($row['inventory'] == 1) {
+        $quantity = (int) $row['inventory_quantity'];
+        $inventory_class = ($quantity == 0) ? 'fg-danger' : (($quantity >= 10) ? 'fg-success' : 'fg-warning');
+        $inventory_cell = pg_list_cell((string) $quantity, 'align-middle h5 fw-bolder ' . $inventory_class, array('data-pg-sort-value' => $quantity));
+    } else {
+        $inventory_cell = pg_list_cell('<span title="' . h(lang('Inventory tracking is not active for this product/service')) . '">-</span>', 'align-middle h5 fw-bolder fg-success', array('data-pg-sort-value' => -1));
+    }
+
+    $cells = array(
+        'image' => pg_list_cell(pg_product_image_cell_content('product-' . (int) $product_id, $row['image_name'], $row['name'], $row['short_description']), 'align-middle text-start'),
+        'id' => pg_list_cell(h($row['name']), 'align-middle ' . $color_class),
+        'short_description' => pg_list_cell(h($row['short_description']), 'align-middle ' . $color_class),
+        'enabled' => pg_list_table_check_cell($row['enabled'] == 1),
+        'price' => pg_list_cell(prepare_amount($row['price'] / 100), 'align-middle text-end', array('data-pg-sort-value' => (int) $row['price'])),
+        'inventory_quantity' => $inventory_cell,
+        'taxable' => pg_list_table_check_cell($row['taxable'] == 1),
+        'product_form' => pg_list_cell(h($row['form_name'])),
+        'selection_type' => pg_list_cell($selection_types[$row['selection_type'] ?? ''] ?? ''),
+        'default_quantity' => pg_list_cell(h($row['default_quantity'] ?? '')),
+        'shippable' => pg_list_table_check_cell(($row['shippable'] ?? '') == 1),
+        'custom_field_1' => pg_list_cell(h($row['custom_field_1'] ?? '')),
+        'custom_field_2' => pg_list_cell(h($row['custom_field_2'] ?? '')),
+        'custom_field_3' => pg_list_cell(h($row['custom_field_3'] ?? '')),
+        'custom_field_4' => pg_list_cell(h($row['custom_field_4'] ?? '')),
+        'recurring_payment' => pg_list_table_check_cell(($row['recurring'] ?? '') == 1),
+        'allow_to_schedule' => pg_list_table_check_cell(($row['recurring_schedule_editable_by_customer'] ?? '') == 1),
+        // A start page and a private folder count only while the
+        // product grants private access.
+        'set_start_page' => pg_list_cell((($row['grant_private_access'] ?? '') == '1') ? h($row['start_page'] ?? '') : ''),
+        'grant_private_access' => pg_list_cell((($row['grant_private_access'] ?? '') == '1') ? h($row['private_folder'] ?? '') : ''),
+        'order_receipt_message' => pg_list_table_check_cell(($row['order_receipt_message'] ?? '') != ''),
+        'order_receipt_bcc' => pg_list_cell(h($row['order_receipt_bcc_email_address'] ?? '')),
+        'email_page' => pg_list_cell(h($row['email_page'] ?? '')),
+        'email_page_bcc' => pg_list_cell(h($row['email_bcc'] ?? '')),
+        'contact_group' => pg_list_cell(h($row['contact_group_name'] ?? '')),
+        'last_modified' => pg_list_table_when_cell($row['timestamp'], (string) ($row['user'] ?? '')),
+        'out_of_stock_date' => pg_list_cell(get_relative_time(array('timestamp' => $row['out_of_stock_timestamp'])), 'align-middle', array('data-pg-sort-value' => (int) $row['out_of_stock_timestamp'])),
+    );
+
+    if (isset($columns['start'])) {
+        $recurring_start = (int) ($row['recurring_start'] ?? 0);
+        $number_of_payments = (int) ($row['number_of_payments'] ?? 0);
+
+        $cells['start'] = pg_list_cell(h(($recurring_start != 0) ? $recurring_start . (($recurring_start == 1) ? ' Day' : ' Days') : 'Immediately'), 'align-middle', array('data-pg-sort-value' => $recurring_start));
+        $cells['number_of_payments'] = pg_list_cell(h(($number_of_payments != 0) ? (string) $number_of_payments : 'Unlimited'), 'align-middle text-center', array('data-pg-sort-value' => $number_of_payments));
+        $cells['payment_period'] = pg_list_cell(h($row['payment_period'] ?? ''));
+    }
+
+    if (isset($columns['membership_renewal'])) {
+        $membership_renewal = (int) ($row['membership_renewal'] ?? 0);
+
+        $cells['membership_renewal'] = pg_list_cell(h(($membership_renewal != 0) ? $membership_renewal . (($membership_renewal == 1) ? ' Day' : ' Days') : ''), 'align-middle', array('data-pg-sort-value' => $membership_renewal));
+    }
+
+    if (isset($columns['weight'])) {
+        // Weight and sizes in the site's Units choice.
+        $dimensions = pg_measure_dimensions_text($row['length'], $row['width'], $row['height'], pg_site_metric_units());
+
+        $cells['weight'] = pg_list_cell(h(pg_measure_weight_text($row['weight'], pg_site_metric_units())), 'align-middle text-center', array('data-pg-sort-value' => $row['weight']+0));
+        $cells['pwp'] = pg_list_cell(h($row['primary_weight_points']), 'align-middle text-center');
+        $cells['swp'] = pg_list_cell(h($row['secondary_weight_points']), 'align-middle text-center');
+        $cells['dim'] = pg_list_cell($dimensions, 'align-middle', array('data-pg-sort-value' => $row['length']+0));
+        $cells['cont_req'] = pg_list_table_check_cell((bool) $row['container_required']);
+        $cells['prep'] = pg_list_cell(h($row['preparation_time']), 'align-middle text-center');
+        $cells['free_ship'] = pg_list_table_check_cell($row['free_shipping'] == 1);
+        $cells['extra_ship'] = pg_list_cell(pg_format_money($row['extra_shipping_cost'] / 100, BASE_CURRENCY_SYMBOL), 'align-middle text-end', array('data-pg-sort-value' => (int) $row['extra_shipping_cost']));
+        $cells['allowed_zones'] = pg_list_cell(implode(',<br />', array_map('h', $product_zones['allowed'])));
+        $cells['disallowed_zones'] = pg_list_cell(implode(',<br />', array_map('h', $product_zones['disallowed'])));
+    }
+
+    // What "Export this view to Excel" writes: the product's own
+    // figures and moment; a word with no figure keeps its text.
+    $cells = pg_list_cells_export($cells, array(
+        'price' => array('money', (int) $row['price']),
+        'inventory_quantity' => array('number', ($row['inventory'] == 1) ? (int) $row['inventory_quantity'] : false),
+        'default_quantity' => array('number', $row['default_quantity'] ?? null),
+        'pwp' => array('number', $row['primary_weight_points'] ?? null),
+        'swp' => array('number', $row['secondary_weight_points'] ?? null),
+        'prep' => array('number', $row['preparation_time'] ?? null),
+        'extra_ship' => array('money', (int) ($row['extra_shipping_cost'] ?? 0)),
+        'out_of_stock_date' => array('datetime', pg_list_export_time($row['out_of_stock_timestamp'] ?? null)),
+    ));
+
+    return array('id' => (int) $product_id, 'cells' => array_intersect_key($cells, $columns));
 }
 
 /**
