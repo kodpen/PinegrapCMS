@@ -5,10 +5,14 @@ description: waf_honest_mentions(): which messages about code, a path, a map or 
 
 ## Which messages about code pass the firewall?
 - `waf_honest_mentions()` in `waf.php` lists, per rule, a mention by what surrounds it; `waf_read_past()` takes it out of the value and the rule reads the rest. The rules' own patterns and scores are unchanged.
-- Passing: a sum after a word (`Is 2 and 2 = 4`), `in "Red" or "red" = "dark red"`, `can sleep(8) hours`, a Google Maps or YouTube embed exactly as the service hands it out, a bare `<svg>` or `<iframe>`, `/etc/hosts`, `/etc/my.cnf`, `/var/log/…`, `C:\Windows\System32…`, `win.ini`, `cmd.exe`, `../../images/a.png`, a bare command name in backticks, `function () { a(); };`, the Content-Type line of a mail pasted with From, Subject and Date.
+- Passing: a sum after a word (`Is 2 and 2 = 4`), `in "Red" or "red" = "dark red"`, `can sleep(8) hours`, a Google Maps or YouTube embed exactly as the service hands it out, a bare `<svg>` or `<iframe>`, `/etc/hosts`, `/etc/my.cnf`, `/var/log/…`, `C:\Windows\System32…`, `cmd.exe`, `../../images/a.png`, a bare command name in backticks, `function () { a(); };`, the Content-Type line of a mail pasted with From, Subject and Date.
 - Symptom: a contact form, ticket, review or forum post answered 403 and five of them in ten minutes banned the address.
 
+## What did the mentions cost and win?
+- Finding (2026-12-26): of 177 honest sentences the old rules refused 60, the new ones 19. Of 278 attack samples, each put into sentences (words before, after and both, 1 to 30 in a field, 83,400 scans), 13 pass that were refused before: xss-tag 2 (a bare tag), lfi-traverse 1, lfi-windows 3, lfi-unix 3, rce-shell 4 (one bare command name in backticks, four ways); every other rule 0. Measure the next change against these.
+
 ## What limits a mention?
+- It stands free: a quote, a comment mark, a semicolon or an operator touching it on either side makes it no mention.
 - Only a form field's value (`BODY`), never its name, the address, a cookie or a header: there the same text is still refused.
 - Most need a sentence around them (`waf_line_is_sentence()`): enough words, no `;|&<>=` or other sign SQL, a shell or markup needs, no command as the line's first word.
 - A path straight after a command's name (`cat /etc/hosts`, `type C:\Windows\System32\…`) is no mention, also inside a sentence (`waf_command_before_mention()`).
@@ -18,7 +22,7 @@ description: waf_honest_mentions(): which messages about code, a path, a map or 
 
 ## Which honest messages stay refused?
 - The text is the same as an attack: `UNION SELECT`, `<script`, `<link rel=stylesheet href=…>`, `onclick="…()"`, a command with arguments in backticks, a ```` ```bash ```` block, `&& python app.py`, `file:///C:/…`, serialized PHP. Do not open these.
-- `/etc/passwd`, `/etc/shadow`, a `.exe` under System32 and `System32\config` in any sentence.
+- `win.ini` and `boot.ini`, classic probes, in any sentence; `/etc/passwd`, `/etc/shadow`, a `.exe` under System32 and `System32\config` in any sentence.
 
 ## How is a new mention added?
 - Ask why the attack cannot have this shape (SQL allows no number or call after a plain word; a shell cannot parse `{ a(); }`), add the sentence and its nearest attacks to `tests/waf_rules_corpus_test.php`, and see the attacks refused by the old `waf.php` too.

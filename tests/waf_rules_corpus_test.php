@@ -275,8 +275,6 @@ function waf_rules_corpus_test_honest_messages()
 		'Missing file C:\\Windows\\System32\\msvcp140.dll when I start the program',
 		'The file C:\\Windows\\System32\\kernel32.dll is damaged',
 		'Can I delete C:\\WINDOWS\\system32\\spool\\PRINTERS safely?',
-		'The old win.ini file is still there',
-		'Do I need boot.ini on Windows 11?',
 		'How do I open cmd.exe?',
 		'../../images/logo.svg is broken on the contact page',
 		'The picture ../../img/team/photo.jpg does not load',
@@ -374,6 +372,9 @@ function waf_rules_corpus_test_near_attacks()
 		'x`id`',
 		'a b c`id`',
 		'a b c `id`; ls',
+		'please echo a b c `id` d',
+		'My dear old friend 127.0.0.1 `id`',
+		'The old win.ini file is still there',
 		'a b c `id -u` d',
 		'a b c `rm -rf /` d',
 		'x=`id`',
@@ -474,6 +475,53 @@ function test_waf_rules_corpus_words_before_a_path()
 	foreach (array('I cannot open /etc/hosts on my computer', 'The file /etc/hosts is empty here', 'I do not find /var/log/syslog on it', 'No more space, /var/log/syslog is full') as $value) {
 		list($score, $hits) = waf_rules_corpus_test_scan('BODY:message', $value);
 		pg_assert_same(0, $score, $value . ': ' . $hits);
+	}
+}
+
+// A mention stands free. With a quote, a comment mark, a semicolon or an
+// operator touching it on either side, the rule reads it as it is.
+function test_waf_rules_corpus_a_mention_stands_free()
+{
+	$mentions = array(
+		array('rce-shell', 'Should I use ', '`id`', ' or something else here'),
+		array('sqli-numeq', 'Is ', '2 and 2 = 4', ''),
+		array('sqli-tauto', 'Do you have it in ', '"Red" or "red" = "dark red"', ' for me'),
+		array('sqli-timing', 'My little baby can ', 'sleep(8)', ' hours'),
+		array('xss-tag', 'Here is the map: ', '<iframe src="https://www.google.com/maps/embed?pb=1"></iframe>', ''),
+		array('xss-tag', 'My ', '<svg>', ' file does not upload'),
+		array('rce-shellshock', 'Here is ', 'function () { a(); };', ''),
+		array('lfi-unix', 'The log is in ', '/var/log/apache2/error.log', ''),
+		array('lfi-unix', 'I edited ', '/etc/hosts', ' on my computer'),
+		array('lfi-windows', 'The folder ', 'C:\\Windows\\System32', ' is full'),
+		array('lfi-traverse', 'The picture ', '../../images/a.png', ' is not shown'),
+		array('proto-crlf', "From: a@example.com\r\nSubject: b\r\nDate: c\r\n", 'Content-Type: text/plain', "\r\n\r\nHello"),
+	);
+	$patterns = array_column(waf_rules(), 're', 'id');
+
+	foreach ($mentions as $mention) {
+		list($rule, $before, $text, $after) = $mention;
+		list($score, $hits) = waf_rules_corpus_test_scan('BODY:message', $before . $text . $after);
+		pg_assert_same(0, $score, $before . $text . $after . ': ' . $hits);
+		$read = 0;
+
+		foreach (array("'", '"', ';', '--', '/*', '*/', '#', '||', '&&', '=', '|', '<', '`') as $sign) {
+			foreach (array($before . $sign . $text . $after, $before . $text . $sign . $after) as $value) {
+				if (preg_match($patterns[$rule], $value) !== 1) {
+					continue;
+				}
+
+				$read++;
+				list($score) = waf_rules_corpus_test_scan('BODY:message', $value);
+				pg_assert_true($score >= waf_rules_corpus_test_threshold(), $value . ' scored ' . $score);
+			}
+		}
+
+		pg_assert_true($read >= 13, $rule . ' was tried with ' . $read);
+	}
+
+	foreach (array('My little baby\' and sleep(8) hours', 'My little baby" and sleep(8) hours', 'My little baby can and sleep(8) hours') as $value) {
+		list($score) = waf_rules_corpus_test_scan('BODY:message', $value);
+		pg_assert_true($score >= waf_rules_corpus_test_threshold(), $value . ' scored ' . $score);
 	}
 }
 

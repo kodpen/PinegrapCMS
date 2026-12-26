@@ -2705,10 +2705,15 @@ function waf_rules()
  *   the mention (waf_line_is_sentence()); 0 where the sign is exact enough;
  * - check: a function given the match, or
  * - when: a function given the whole value, which must return true;
+ * - check_line: a function given the line without its mentions;
  * - alone: what the rest of the value must not hold;
  * - path: true when a command's name straight before the mention makes it an
  *   argument ("please cat /etc/hosts");
  * - encoded: true when the value may carry percent-encoding.
+ *
+ * A mention stands free: a space, a bracket, the line's end or a full stop,
+ * comma, colon, question or exclamation mark beside it, never a quote, a
+ * comment mark, a semicolon or an operator.
  *
  * waf_read_past() takes the mentions out and the rule reads what is left, so
  * an attack beside an honest mention is still met. Texts that are the same as
@@ -2742,7 +2747,7 @@ function waf_honest_mentions()
         // "Is 2 and 2 = 4": a sum after a word. An injection appended to a
         // name ("Room 1 and 1=2") is written without the spaces.
         'sqli-numeq' => array(
-            array('sign' => '/(?:^|(?<=[\s(]))(?!' . $sql . '\s)' . $letters . '{2,}\s+\K(\d{1,6})\s+and\s+(\d{1,6})\s+=\s+(\d{1,7})(?![\w.])/i',
+            array('sign' => '/(?:^|(?<=[\s(]))(?!' . $sql . '\s)' . $letters . '{2,}\s+\K(\d{1,6})\s+and\s+(\d{1,6})\s+=\s+(\d{1,7})' . $after . '/i',
                   'words' => 1, 'check' => 'waf_mention_is_sum'),
         ),
         // in "Red" or "red" = "dark red": every quote opens and closes
@@ -2759,7 +2764,7 @@ function waf_honest_mentions()
         // A map or a video as the service hands it out to be pasted, and a
         // bare tag name in a sentence. Any other markup beside it ends that.
         'xss-tag' => array(
-            array('sign' => '/<iframe' . $attribute . '\s+src="https:\/\/(?:www\.google\.com\/maps\/embed(?:\/v1\/[a-z]+)?\?[^"<>]{1,4000}|www\.youtube(?:-nocookie)?\.com\/embed\/[\w\-]{1,40}(?:\?[\w=&;%.\-]{0,200})?)"' . $attribute . '\s*>\s*<\/iframe>/i',
+            array('sign' => '/' . $before . '<iframe' . $attribute . '\s+src="https:\/\/(?:www\.google\.com\/maps\/embed(?:\/v1\/[a-z]+)?\?[^"<>]{1,4000}|www\.youtube(?:-nocookie)?\.com\/embed\/[\w\-]{1,40}(?:\?[\w=&;%.\-]{0,200})?)"' . $attribute . '\s*>\s*<\/iframe>' . $after . '/i',
                   'words' => 0, 'alone' => '/<\s*[a-z!\/?]/i', 'encoded' => true),
             array('sign' => '/' . $before . '<(?:svg|iframe|object|embed|math|marquee|applet|frameset)>' . $after . '/i',
                   'words' => 3, 'alone' => '/<\s*[a-z!\/?]/i'),
@@ -2767,13 +2772,13 @@ function waf_honest_mentions()
         // A path inside a sentence. As a file name the sentence leads
         // nowhere; the account files are never read past.
         'lfi-unix' => array(
-            array('sign' => '/' . $before . '(`?)\/(?:etc\/(?:hosts|my\.cnf)|var\/log(?:\/(?!\.)[\w.\-]+)*+\/?)\1' . $after . '/',
+            array('sign' => '/' . $before . '(`?)\/(?:etc\/(?:hosts|my\.cnf)|var\/log(?:\/(?!\.)[\w.\-]+)*+\/?)(?<!-)\1' . $after . '/',
                   'words' => 3, 'path' => true),
         ),
         'lfi-windows' => array(
-            array('sign' => '/' . $before . '[a-z]:\\\\windows\\\\system32(?![\w.\-\\\\]*\.(?:exe|com|bat|cmd|ps1|vbs|msc)\b)(?:\\\\(?!config\b)(?!\.)[\w.\-]+)*+\\\\?' . $after . '/i',
+            array('sign' => '/' . $before . '[a-z]:\\\\windows\\\\system32(?![\w.\-\\\\]*\.(?:exe|com|bat|cmd|ps1|vbs|msc)\b)(?:\\\\(?!config\b)(?!\.)[\w.\-]+)*+\\\\?(?<!-)' . $after . '/i',
                   'words' => 3, 'path' => true),
-            array('sign' => '/' . $before . '(?:(?:boot|win)\.ini|cmd\.exe)' . $after . '/i',
+            array('sign' => '/' . $before . 'cmd\.exe' . $after . '/i',
                   'words' => 3, 'path' => true),
         ),
         // A picture, style or script file of a page, and words after it.
@@ -2781,20 +2786,21 @@ function waf_honest_mentions()
             array('sign' => '/' . $before . '(?:\.\.\/){2,5}[\w\-]+(?:[\/.][\w\-]+)*\.(?:png|jpe?g|gif|webp|svg|ico|css|js|woff2?|ttf)' . $after . '/i',
                   'words' => 3, 'path' => true),
         ),
-        // `id` or `python` as a name: no argument, in a sentence.
+        // `id` or `python` as a name: no argument, in a sentence that names
+        // no address and no other command.
         'rce-shell' => array(
             array('sign' => '/' . $before . '`(?:ls|id|pwd|wget|curl|bash|sh|python|perl|ruby|chmod|chown|rm|mv|cp|nslookup|dig)[\d.]*`' . $after . '/',
-                  'words' => 3),
+                  'words' => 3, 'check_line' => 'waf_line_names_no_target'),
         ),
         // A JavaScript function whose body is empty or begins with a call:
         // a shell cannot parse either.
         'rce-shellshock' => array(
-            array('sign' => '/\bfunction(?:\s+\w+)?\s*\(\s*\)\s*\{\s*(?:(?:return\s+)?[a-z_][\w.]*\([^(){}|&`\/$]{0,40}\)\s*(?:;[^{}|&`\/$]{0,40})?)?\}/i',
+            array('sign' => '/' . $before . 'function(?:\s+\w+)?\s*\(\s*\)\s*\{\s*(?:(?:return\s+)?[a-z_][\w.]*\([^(){}|&`\/$]{0,40}\)\s*(?:;[^{}|&`\/$]{0,40})?)?\}\s*;' . $after . '/i',
                   'words' => 0),
         ),
         // The Content-Type line of a mail pasted with its headers.
         'proto-crlf' => array(
-            array('sign' => '/^content-type:[ \t]*[a-z]+\/[\w.+\-]+(?:[ \t]*;[ \t]*[a-z\-]+="?[\w.+=\/:\-]+"?)*+[ \t]*;?[ \t]*$/i',
+            array('sign' => '/^content-type:[ \t]*[a-z]+\/[\w.+\-]+(?:[ \t]*;[ \t]*[a-z\-]+="?[\w.+=\/:\-]+"?)*+(?<!-)[ \t]*$/i',
                   'words' => 0, 'when' => 'waf_value_is_pasted_mail'),
         ),
     );
@@ -2811,6 +2817,18 @@ function waf_honest_mentions()
 function waf_mention_is_sum(array $match)
 {
     return ((int) $match[1] + (int) $match[2]) === (int) $match[3];
+}
+
+/**
+ * Whether a line around a command's name is without an IP address and a
+ * command that prints or runs what follows.
+ *
+ * @param string $line
+ * @return bool
+ */
+function waf_line_names_no_target($line)
+{
+    return preg_match('/\d+\.\d+\.\d+\.\d+|(?<![\w\x80-\xff])(?:echo|printf|print|eval|exec|xargs|sudo|ping|cat)(?![\w\x80-\xff])/i', $line) === 0;
 }
 
 /**
@@ -2941,7 +2959,8 @@ function waf_read_past($rule_id, $value, $encoded, &$left = WAF_MAX_MENTIONS)
             }
 
             if (!is_string($rest) || ($rest === $line)
-                || (!empty($mention['path']) && waf_command_before_mention($rest))) {
+                || (!empty($mention['path']) && waf_command_before_mention($rest))
+                || (isset($mention['check_line']) && !$mention['check_line']($rest))) {
                 continue;
             }
 
