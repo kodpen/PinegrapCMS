@@ -264,7 +264,7 @@ if ($editable) {
                 <td>' . (int) $line['line_no'] . '</td>
                 <td class="text-break">' . h((string) $line['description']) . ((trim((string) ($line['product_name'] ?? '')) !== '' && (trim((string) $line['product_name']) !== trim((string) $line['description']))) ? '<div class="small fg-secondary">' . h((string) $line['product_name']) . '</div>' : '') . erp_line_code_html($codes[(int) ($line['product_id'] ?? 0)] ?? '', $line['description']) . '</td>
                 <td class="text-end text-nowrap">' . $quantity($line['quantity'], $line['unit_code'] ?? '') . '</td>
-                <td class="text-end">' . $money($line['unit_price']) . '</td>
+                <td class="text-end">' . h(erp_price_out(erp_price_exact($line, 'unit_price'), (string) $order['currency'])) . '</td>
                 <td class="text-end">' . (((int) $line['discount_amount'] > 0) ? $money($line['discount_amount']) : '') . '</td>
                 <td class="text-end">' . h(erp_percent_text($line['tax_rate'])) . '</td>
                 <td class="text-end">' . $money($base + (int) $line['tax_total']) . '</td>

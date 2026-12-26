@@ -71,6 +71,7 @@ function erp_fx_rate_for($currency, $date) { return null; }
 function erp_lock_date() { return $GLOBALS['lock']; }
 function erp_lock_refusal($date) { return (($GLOBALS['lock'] !== '') && ($date <= $GLOBALS['lock'])) ? 'locked' : ''; }
 function erp_db_error() { return 'busy'; }
+function erp_price_exact($row, $column) { return ((float) ($row[$column] ?? 0) == 0) ? '0' : (string) $row[$column]; }
 function erp_account_due_date($account_id, $issue_date) { return date('Y-m-d', strtotime($issue_date . ' +30 days')); }
 function erp_lock_rows($table, array $ids) { return $GLOBALS['row_free']; }
 function erp_alert_invoice_repeat($id, $kind, $date) { $GLOBALS['told'][] = $GLOBALS['depth'] . ' #' . $id . ' ' . $kind . ' ' . $date; return 1; }

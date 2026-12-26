@@ -10237,7 +10237,7 @@
             }
         };
 
-        ['pickerCheck', 'recordQuery', 'openPicker', 'drawPicker', 'fitPicker', 'pickerKey', 'pick', 'closePicker', 'blurPicker', 'pickerPressStart', 'tokens', 'insertTrigger', 'beforeCaret'].forEach(function (name) {
+        ['pickerCheck', 'recordQuery', 'openPicker', 'withSetup', 'showSetup', 'drawPicker', 'fitPicker', 'pickerKey', 'pick', 'closePicker', 'blurPicker', 'pickerPressStart', 'tokens', 'insertTrigger', 'beforeCaret'].forEach(function (name) {
             field[name] = app[name];
         });
 
@@ -10403,7 +10403,7 @@
             }
         };
 
-        ['pickerCheck', 'recordQuery', 'openPicker', 'drawPicker', 'placePicker', 'fitPicker', 'pickerKey', 'pick', 'closePicker', 'blurPicker', 'pickerPressStart', 'tokens', 'insertTrigger', 'beforeCaret', 'insertPulled'].forEach(function (name) {
+        ['pickerCheck', 'recordQuery', 'openPicker', 'withSetup', 'showSetup', 'drawPicker', 'placePicker', 'fitPicker', 'pickerKey', 'pick', 'closePicker', 'blurPicker', 'pickerPressStart', 'tokens', 'insertTrigger', 'beforeCaret', 'insertPulled'].forEach(function (name) {
             field[name] = app[name];
         });
 
@@ -32323,14 +32323,14 @@
                 var noteAssistants = function () {
                     if (BOOT.claude && (!needle || foldText('claude').indexOf(needle) === 0)) {
                         items.push(BOOT.claude.token
-                            ? { label: 'Claude', meta: t('claude_meta'), icon: 'bi-stars', token: BOOT.claude.token, shown: '@Claude' }
-                            : { label: 'Claude', meta: t('claude_not_ready'), icon: 'bi-stars', insert: '@Claude ' });
+                            ? { house: 'claude', label: 'Claude', meta: t('claude_meta'), icon: 'bi-stars', token: BOOT.claude.token, shown: '@Claude' }
+                            : { house: 'claude', label: 'Claude', meta: t('claude_not_ready'), icon: 'bi-stars', insert: '@Claude ' });
                     }
 
                     if (BOOT.ai && (!needle || foldText('ai').indexOf(needle) === 0 || foldText('pinegrap').indexOf(needle) === 0)) {
                         items.push(BOOT.ai.token
-                            ? { label: BOOT.ai.name, meta: BOOT.ai.handle, icon: 'bi-cpu', token: BOOT.ai.token, shown: BOOT.ai.handle }
-                            : { label: BOOT.ai.name, meta: t('ai_not_ready'), icon: 'bi-cpu', insert: BOOT.ai.handle + ' ' });
+                            ? { house: 'ai', label: BOOT.ai.name, meta: BOOT.ai.handle, icon: 'bi-cpu', token: BOOT.ai.token, shown: BOOT.ai.handle }
+                            : { house: 'ai', label: BOOT.ai.name, meta: t('ai_not_ready'), icon: 'bi-cpu', insert: BOOT.ai.handle + ' ' });
                     }
                 };
 
@@ -32360,7 +32360,7 @@
                 if (self.notesMode) {
                     noteAssistants();
                     noteModels();
-                    self.drawPicker(items);
+                    self.drawPicker(self.withSetup(items, query));
                     return;
                 }
 
@@ -32377,18 +32377,18 @@
                 // set it up or open the channel to it.
                 if (BOOT.claude && self.channel && (!needle || foldText('claude').indexOf(needle) === 0)) {
                     if (BOOT.claude.token && self.channel.claude && self.channel.claude.available) {
-                        items.push({ label: 'Claude', meta: t('claude_meta'), icon: 'bi-stars', token: BOOT.claude.token, shown: '@Claude' });
+                        items.push({ house: 'claude', label: 'Claude', meta: t('claude_meta'), icon: 'bi-stars', token: BOOT.claude.token, shown: '@Claude' });
                     } else {
-                        items.push({ label: 'Claude', meta: BOOT.claude.ready ? t('claude_closed_here') : t('claude_not_ready'), icon: 'bi-stars', insert: '@Claude ' });
+                        items.push({ house: 'claude', label: 'Claude', meta: BOOT.claude.ready ? t('claude_closed_here') : t('claude_not_ready'), icon: 'bi-stars', insert: '@Claude ' });
                     }
                 }
 
                 // Pinegrap AI the same way, with @ai.
                 if (BOOT.ai && self.channel && (!needle || foldText('ai').indexOf(needle) === 0 || foldText('pinegrap').indexOf(needle) === 0)) {
                     if (BOOT.ai.token && self.channel.ai && self.channel.ai.available) {
-                        items.push({ label: BOOT.ai.name, meta: BOOT.ai.handle, icon: 'bi-cpu', token: BOOT.ai.token, shown: BOOT.ai.handle });
+                        items.push({ house: 'ai', label: BOOT.ai.name, meta: BOOT.ai.handle, icon: 'bi-cpu', token: BOOT.ai.token, shown: BOOT.ai.handle });
                     } else {
-                        items.push({ label: BOOT.ai.name, meta: BOOT.ai.ready ? t('ai_closed_here') : t('ai_not_ready'), icon: 'bi-cpu', insert: BOOT.ai.handle + ' ' });
+                        items.push({ house: 'ai', label: BOOT.ai.name, meta: BOOT.ai.ready ? t('ai_closed_here') : t('ai_not_ready'), icon: 'bi-cpu', insert: BOOT.ai.handle + ' ' });
                     }
                 }
 
@@ -32426,7 +32426,7 @@
                     }
                 });
 
-                self.drawPicker(items.slice(0, 10));
+                self.drawPicker(self.withSetup(items, query, 10));
                 return;
             }
 
@@ -32530,6 +32530,70 @@
                     self.drawPicker(people.concat(rows), t('hash_nothing', search.trim()));
                 }).catch(function () {});
             }, 220);
+        },
+
+        // The rows of an @ list with the assistants that are not set up in
+        // it, at the end and never cut (pg_assistant_setup.js), where the box
+        // can ask an assistant. The first list of a place is drawn without
+        // them and again once the server has said which they are; until then
+        // a Claude or a Pinegrap AI that is not ready is held back, and a
+        // list with nothing else says it is searching.
+        withSetup: function (items, query, most) {
+            var self = this;
+            var setup = window.pgAssistantSetup;
+            var place = self.channel ? self.channel.id : 0;
+
+            if (!setup || !(self.channel || self.notesMode || self.asksAssistants)) {
+                return most ? items.slice(0, most) : items;
+            }
+
+            var data = setup.cached(place);
+
+            if (!data) {
+                setup.load(place).then(function () {
+                    var at = self.pickerIndex;
+
+                    if (self.picker && (self.pickerMode === 'people') && setup.cached(place)) {
+                        self.openPicker('people', self.pickerQuery, self.pickerStart);
+
+                        // The row reached with the arrows meanwhile.
+                        while ((at > 0) && (at < self.pickerItems.length) && (self.pickerIndex < at)) {
+                            self.pickerKey({ key: 'ArrowDown', preventDefault: function () {} });
+                        }
+                    }
+                });
+                items = items.filter(function (item) {
+                    return !item.house || BOOT[item.house].ready;
+                }).slice(0, most || items.length);
+
+                return items.length ? items : null;
+            }
+
+            var found = setup.match(data, query, items.map(function (item) { return item.house || item.token || ''; }));
+            var rows = found.map(function (row) {
+                return { label: row.label, icon: row.item.icon, setup: row, usage: { words: data.words.mark, title: setup.title(row, data.words) } };
+            });
+
+            items = items.filter(function (item) {
+                return !found.some(function (row) {
+                    return (row.item.key === item.house) || (row.item.token && (row.item.token === item.token));
+                });
+            });
+
+            return (most ? items.slice(0, Math.max(0, most - rows.length)) : items).concat(rows);
+        },
+
+        // The card of an assistant that is not set up, above the box it was
+        // named in; the focus comes back to the box when it closes.
+        showSetup: function (row) {
+            var self = this;
+            var before = self.input;
+
+            while (before.parentNode && (before.parentNode !== self.composerWrap)) {
+                before = before.parentNode;
+            }
+
+            window.pgAssistantSetup.show(before, self.channel ? self.channel.id : 0, row, function () { self.input.focus(); });
         },
 
         drawPicker: function (items, emptyText) {
@@ -33113,8 +33177,9 @@
                 return;
             }
 
-            // A titled block: what was typed goes, the block comes in its place.
-            if (item.block) {
+            // What was typed goes: a titled block comes in its place, the card
+            // of an assistant that is not set up comes above the box.
+            if (item.block || item.setup) {
                 var self = this;
 
                 if (this.rich) {
@@ -33128,6 +33193,12 @@
                 }
 
                 this.closePicker();
+
+                if (item.setup) {
+                    this.autosize();
+                    this.showSetup(item.setup);
+                    return;
+                }
 
                 api('ws_block_pull', { id: item.block }).then(function (data) { self.insertPulled(data); }).catch(fail);
                 return;
