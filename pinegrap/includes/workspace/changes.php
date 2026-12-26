@@ -5234,16 +5234,17 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
 
         // What the reader may not open is headed by its kind and what is done
         // to it, which the chip need not repeat; so is a record whose tag
-        // the kind's right keeps from the reader.
-        if (!$sees && ($types[$type]['right'] !== '')) {
+        // the kind's right keeps from the reader. The person who asked is
+        // told its number as well, which the chip of a closed record lacks.
+        $number = (!$sees && $asker && ((int) $row['record_id'] > 0) && ws_change_decision_numbered($type)) ? ' #' . (int) $row['record_id'] : '';
+
+        if (!$sees && (($types[$type]['right'] !== '') || (($number !== '') && empty($refs[$types[$type]['tag'] . ':' . (int) $row['record_id']]['known'])))) {
             $record_html = '';
         }
 
         $said = !$sees && ($record_html === '') && ($type !== 'setting');
 
         if ($said) {
-            // The person who asked is told the record's number as well.
-            $number = ($asker && ((int) $row['record_id'] > 0) && ws_change_decision_numbered($type)) ? ' #' . (int) $row['record_id'] : '';
             $label = ws_change_kind_said($types[$type]['label'] . $number, $action, (string) $row['status'], ws_change_binned($type));
         }
 

@@ -1,0 +1,28 @@
+---
+name: workspace-change-asker
+description: What the person who asked for a change reads on its card once there is a record: its values, reason and refusal follow the record's right at each read, else kind and number; the exceptions
+---
+
+## What does the person who asked read?
+- Architect (2026-12-26): they keep the line that a proposal was made and what became of it, by kind and number ("Page #4 was changed"). Its values, reason and refusal follow the record's right, asked at each read, by the rule of every other reader (`workspace-change-readers.md`).
+- `ws_change_asker_reads()` (`change_names.php`, pure) says when having asked is enough; `ws_change_sees()`, `ws_ai_tk_sees()` and `ws_ai_bk_sees()` ask it.
+
+## When is having asked enough?
+- A record not made yet (`record_id` 0) and new records in bulk: there is none to ask. Once made, the record is asked.
+- A kind that is closed (no right, no gate).
+- A manager who asked, as ever.
+
+## And a change of many?
+- `ws_change_sees_many()` asks every record it reaches, of who asked too. Bulk tasks and plan items: each row by `ws_change_sees()`, without the cut to the first five other readers get.
+
+## A record that was deleted?
+- It is gone, so a card that asks the record shows the user role its kind and number alone, also after their own deletion. The card then says only "This deletes the record for good."; that what it held stays is said where the kind's right alone decides and to the managers (`ws_change_deleted_kept()`).
+
+## Where else is a proposal told to who asked?
+- In a talk with an assistant: the told block and `read_card` ask `ws_change_values_read()` with the asker's access now, and give the title and state alone where it says no.
+- The API's answer is the card's (`hidden`, no fields, no reason).
+
+## How is it tested?
+- `tests/workspace_change_readers_test.php`, `tests/workspace_change_open_test.php` (who asked beside every other reader, kind by kind).
+
+Related: workspace-change-readers.md, channel-readers-open-record.md, assistant-talk-cards-read.md

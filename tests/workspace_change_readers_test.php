@@ -187,7 +187,7 @@ function test_workspace_change_readers_one_gate()
 	pg_assert_contains('ws_change_reader_record($viewer, $type, $id)', pg_test_function_source('ws_change_reader_name'));
 	pg_assert_contains("if (!\$sees) {\n            \$label = '';", pg_test_function_source('ws_changes_map'));
 	pg_assert_same(false, strpos(pg_test_function_source('ws_guest_messages'), 'ws_changes_map('), 'a guest is given no change cards');
-	pg_assert_contains("if (!\$sees && (\$types[\$type]['right'] !== '')) {\n            \$record_html = '';", pg_test_function_source('ws_changes_map'));
+	pg_assert_contains("if (!\$sees && ((\$types[\$type]['right'] !== '') || ((\$number !== '') && empty(\$refs[\$types[\$type]['tag'] . ':' . (int) \$row['record_id']]['known'])))) {\n            \$record_html = '';", pg_test_function_source('ws_changes_map'));
 	pg_assert_contains("ws_change_kind_said(\$types[\$type]['label'] . \$number, \$action,", pg_test_function_source('ws_changes_map'));
 }
 
