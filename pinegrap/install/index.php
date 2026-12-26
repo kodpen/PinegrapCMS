@@ -1914,7 +1914,7 @@ if (
 
 (defined('DB_HOST') == true) and (DB_HOST != '') and (!(db::$con = @mysqli_connect(DB_HOST, DB_USERNAME, DB_PASSWORD, DB_DATABASE)))) {
 
-	exit(lang('It appears that a site may already be installed here.  If you want to reinstall please remove all content from the config.php file and then refresh this page.'));
+	output_install_database_fault(mysqli_connect_errno());
 
 }
 
@@ -8165,6 +8165,87 @@ function install_cut_run_continues() {
 function install_cut_run_without_administrator() {
 
 	return (install_cut_run_is_new_site() == true) && (pg_install_cut_without_administrator() == true);
+
+}
+
+// The database that data/config.php names cannot be reached. The site installed there is left
+// alone, and the answer says what happened in the form the request can read: 503, or a failing
+// exit status on the command line, so that nothing that watches reads it as done. $errno:
+// mysqli_connect_errno(). This function never returns.
+function output_install_database_fault($errno) {
+
+	global $install_cli;
+
+	require_once(dirname(__FILE__) . '/../includes/fn/install_database_fault.php');
+
+	$kind = pg_install_database_fault_kind($errno);
+
+	$answer = pg_install_database_fault_answer(PHP_SAPI, $_REQUEST, $_POST);
+
+	if ($answer == 'text') {
+
+		if ($install_cli == true) {
+
+			install_cli_finish('error', pg_install_database_fault_line($kind), 1);
+
+		}
+
+		print 'error: ' . pg_install_database_fault_line($kind) . "\n";
+
+		exit(1);
+
+	}
+
+	set_response_code(503);
+
+	header('Retry-After: 30');
+
+	header('Cache-Control: no-store');
+
+	if ($answer == 'cron') {
+
+		header('Content-Type: text/plain; charset=utf-8');
+
+		exit('error: ' . pg_install_database_fault_line($kind) . "\n");
+
+	}
+
+	$words = pg_install_database_fault_words($kind);
+
+	if ($answer == 'json') {
+
+		header('Content-Type: application/json; charset=utf-8');
+
+		$message = $words['happened'] . ' ' . $words['todo'];
+
+		print json_encode(array('ok' => false, 'state' => 'error', 'status' => 'error', 'error' => $message, 'message' => $message));
+
+		exit();
+
+	}
+
+	// The installation's own form, posted into the screen's hidden frame: the screen shows
+	// this result under its steps, and Try again posts the form again.
+	if ($answer == 'frame') {
+
+		start_install_stream();
+
+		print '
+		<div id="pg_stream_result">' . pg_install_ui_fault(
+			lang('The database of this site cannot be reached'),
+			'<div class="small mt-1">' . h($words['happened'] . ' ' . $words['todo']) . '</div><div class="small mt-3">' . h($words['keep']) . '</div>',
+			'<button type="button" class="pg-button pg-button-fill" onclick="pg_install_retry();"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>' . h(lang('Try again')) . '</button>'
+		) . '</div>
+		<script>pg_install_stream_complete();</script>' . get_footer();
+
+		exit();
+
+	}
+
+	// A language asked for in the address stays when the page is opened again.
+	print get_header() . pg_install_ui_page($GLOBALS['software_version'], pg_install_ui_database_fault($words, 'index.php' . (isset($_GET['local']) ? '?local=' . rawurlencode(SOFTWARE_LANGUAGE) : ''))) . get_footer();
+
+	exit();
 
 }
 
