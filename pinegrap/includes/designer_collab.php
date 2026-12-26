@@ -282,7 +282,7 @@ function pg_collab_user_brief($user_id)
  * Page names are resolved here so the tooltip can say where somebody is
  * rather than showing an id.
  */
-function pg_collab_peers($session_key, $style_id)
+function pg_collab_peers($session_key, $style_id, $open = null)
 {
     if (!pg_collab_ready()) return array();
     $session_key = pg_collab_clean_key($session_key);
@@ -305,6 +305,11 @@ function pg_collab_peers($session_key, $style_id)
     $out = array();
     foreach ((array)$rows as $row) {
         $brief = pg_collab_user_brief($row['user_id']);
+        // On a page the asker's editor does not open: here, on no page.
+        if ($open !== null && !isset($open[(int)$row['page_id']])) {
+            $row['page_id'] = 0;
+            $row['page_title'] = $row['page_name'] = $row['lock_key'] = '';
+        }
         $label = trim((string)$row['page_title']);
         if ($label === '') $label = (string)$row['page_name'];
         $out[] = array(

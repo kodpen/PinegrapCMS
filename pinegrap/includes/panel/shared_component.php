@@ -51,7 +51,7 @@ function pg_panel_shared_component($request, $action)
     // opened to content editors, saved by an operator it names, under the
     // page's merge (includes/designer_access.php checks both).
     $sub = isset($request['sub_action']) ? $request['sub_action'] : '';
-    $_sc_read_only = array('list', 'usage_all', 'prefetch', 'get',
+    $_sc_read_only = array('list', 'usage_all', 'prefetch',
                            'list_custom_forms', 'list_form_item_view_pages', 'list_product_groups',
                            'list_calendars', 'list_calendar_event_pages', 'list_regions');
     require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
@@ -82,6 +82,11 @@ function pg_panel_shared_component($request, $action)
                      FROM shared_components
                      ORDER BY name ASC"
             );
+            // For a content role: the components it reads.
+            if (is_array($rows) && !pg_designer_is_full($user)) {
+                $sc_read = array_flip(pg_designer_components_read(array_column($rows, 'id'), $user));
+                $rows    = array_values(array_filter($rows, function ($sc_row) use ($sc_read) { return isset($sc_read[(int)$sc_row['id']]); }));
+            }
             respond(array('status' => 'success', 'items' => _sc_content_flags($rows, $user)));
             break;
 
@@ -91,7 +96,19 @@ function pg_panel_shared_component($request, $action)
         // referencing style names. Used by the "Ortak" palette tab to show
         // a "N stilde" badge + pre-populate the delete confirmation.
         case 'usage_all':
-            respond(array('status' => 'success', 'usage' => pg_shared_component_usage(null)));
+            $sc_usage = pg_shared_component_usage(null);
+            // For a content role: the components it reads, and of the pages
+            // they are on those the editor opens for it.
+            if (!pg_designer_is_full($user)) {
+                $sc_open  = pg_designer_pages_open($user);
+                $sc_usage = array_intersect_key($sc_usage, array_flip(pg_designer_components_read(array_keys($sc_usage), $user)));
+                foreach ($sc_usage as $sc_key => $sc_places) {
+                    $sc_usage[$sc_key] = array_values(array_filter($sc_places, function ($sc_place) use ($sc_open) {
+                        return isset($sc_open[(int)$sc_place['page_id']]);
+                    }));
+                }
+            }
+            respond(array('status' => 'success', 'usage' => $sc_usage));
             break;
 
         // ── PREFETCH ─────────────────────────────────────────────────────
@@ -109,7 +126,8 @@ function pg_panel_shared_component($request, $action)
             if (empty($sc_ids)) {
                 respond(array('status' => 'success', 'items' => array()));
             }
-            $sc_ids_str = implode(',', $sc_ids);
+            $sc_ids = pg_designer_components_read($sc_ids, $user);
+            $sc_ids_str = $sc_ids ? implode(',', $sc_ids) : '0';
             $rows = db_items(
                 "SELECT id, name, tree_json, system_region_config
                      FROM shared_components
