@@ -214,9 +214,11 @@ function pg_product_attribute_option_styles()
 /**
  * What the designer's canvas draws its sample choice with: the pressed kinds
  * the shop's choices have, and the styles. Empty in a shop whose choices are
- * all lists, where the canvas draws lists as the page does.
+ * all lists, where the canvas draws lists as the page does. The filters are
+ * the kinds the Catalog List filters by a range or a tick.
  *
- * @return array kinds (PG_ATTRIBUTE_KIND_… => true) and styles, or none
+ * @return array kinds (PG_ATTRIBUTE_KIND_… => true) and styles, filters (the
+ *               same) and filter_styles, or none
  */
 function pg_product_attribute_canvas_sample()
 {
@@ -228,5 +230,10 @@ function pg_product_attribute_canvas_sample()
         }
     }
 
-    return $kinds ? array('kinds' => $kinds, 'styles' => pg_product_attribute_option_styles()) : array();
+    $sample = $kinds ? array('kinds' => $kinds, 'styles' => pg_product_attribute_option_styles()) : array();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_list_range.php');
+    $filters = array_fill_keys(pg_catalog_range_kinds(), true);
+
+    return $sample + ($filters ? array('filters' => $filters, 'filter_styles' => pg_catalog_range_styles()) : array());
 }

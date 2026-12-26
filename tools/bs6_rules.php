@@ -795,6 +795,7 @@ function bs6_site_functions()
 {
 	return array(
 		'includes/fn/booking_deposit_pay.php' => array('pg_booking_pay_html'),
+		'includes/fn/catalog_list_range.php' => array('pg_catalog_range_filter_html'),
 		'includes/fn/completed_order_line.php' => array('pg_completed_order_line_html'),
 		'includes/fn/course_blocks.php' => array('pg_course_standard_done', 'pg_course_standard_lessons', 'pg_course_standard_progress'),
 		'includes/fn/customer_order_cancel.php' => array('pg_customer_order_cancel_block', 'pg_customer_order_cancel_html'),

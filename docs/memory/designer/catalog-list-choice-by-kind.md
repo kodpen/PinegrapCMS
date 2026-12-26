@@ -14,7 +14,7 @@ module: catalog_list_choice
 - None on a card that does not draw its picture, in a table or a list row, in a card that is one link, or for a list without a product page.
 
 ## What does the filter do with a colour?
-- `pg_catalog_attribute_filters_html()` draws an attribute of the kind colour, swatch or button as one radio group of links, "All" first, whatever "Attribute filter style" says; the other kinds stay as they were. An option without its colour or picture is a button with its label. A `view` is never in the filter.
+- `pg_catalog_attribute_filters_html()` draws an attribute of the kind colour, swatch or button as one radio group of links, "All" first, whatever "Attribute filter style" says; text stays a list; a number and a yes or no: [[catalog-list-number-yesno-filter]]. An option without its colour or picture is a button with its label. A `view` is never in the filter.
 - With a colour or swatch chosen, a set's card shows the first member, in the set's order, that meets all the filters: its picture, link and price. The price goes through the list's own reading (offers, currency, tax note); `__variant_count` still counts every match.
 
 ## Where is the code?
