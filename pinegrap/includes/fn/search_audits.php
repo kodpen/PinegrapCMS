@@ -5,7 +5,7 @@
  * Search and audits screen (search_audits.php): what each of the four
  * background engines (search index, SEO scores, HTML structure,
  * accessibility) is doing, its last full run, its progress and failures,
- * its scheduled job switch, and one bounded tick of Run now
+ * whether it runs on a schedule, and one bounded tick of Run now
  * (search_audits_run.php).
  *
  * Loaded by the screen, its run endpoint and the installer, not by
@@ -20,6 +20,8 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_cron_list.php');
 
 /**
  * The engines in the order the screen lists them, keyed by the name the
@@ -639,20 +641,18 @@ function pg_search_audits_tick($key, $budget, $start)
  * @param array  $engine pg_search_audits_engines() entry.
  * @param array  $rows   pg_cron_run_rows() (null before the table exists).
  * @param array  $done   pg_cron_health_last_runs().
- * @param bool|null $selected Whether the job is switched on, when this request
- *        has just changed it (JOB_DISPATCH still holds the list it started with).
  * @param bool $driving The screen is running this pass with Run now: between
  *        its requests no lock is held, and the card is still drawn as running.
  * @return array 'status' is the job's own state; 'running' also counts $driving.
  */
-function pg_search_audits_engine_state($key, $engine, $rows, $done, $selected = null, $driving = false)
+function pg_search_audits_engine_state($key, $engine, $rows, $done, $driving = false)
 {
     $jobs = pg_cron_jobs();
     $job = $engine['job'];
     $now = time();
     $row = (is_array($rows) && isset($rows[$job])) ? $rows[$job] : array('last_run_at' => 0, 'locked_until' => 0);
     $master = defined('JOB_DISPATCH_ENABLED') && JOB_DISPATCH_ENABLED;
-    $selected = ($selected === null) ? pg_search_audits_selected($job) : (bool) $selected;
+    $selected = pg_search_audits_selected($job);
 
     $status = pg_search_audits_status($now, isset($jobs[$job]['interval']) ? (int) $jobs[$job]['interval'] : 86400, $master && $selected, (int) $row['locked_until'], (int) $row['last_run_at']);
 
@@ -749,13 +749,9 @@ function pg_search_audits_card($state)
             </div>';
     }
 
-    $switch_id = 'search_audits_switch_' . $key;
-
-    $output_switch = '
-        <div class="form-field mb-0">
-            <div class="switch"><input type="checkbox" id="' . $switch_id . '" data-pg-audit-switch="' . h($key) . '"' . ($state['selected'] ? ' checked="checked"' : '') . '/></div>
-            <label class="small" for="' . $switch_id . '">' . h(lang('Run on schedule')) . '</label>
-        </div>';
+    // The job is switched on and off in one place, its row in Scheduled jobs.
+    $output_schedule = '
+        <div class="small">' . h(($state['master'] && $state['selected']) ? lang('Scheduled') : lang('Not scheduled')) . ' &middot; <a href="' . h(pg_settings_link('maintenance', pg_maintenance_cron_row_id($state['job']))) . '" aria-label="' . h(lang('Scheduled jobs') . ': ' . $engine['label']) . '">' . h(lang('Scheduled jobs')) . '</a></div>';
 
     $output_report = ($engine['report'] !== '')
         ? '<a class="btn btn-sm btn-text theme-secondary" href="' . h($engine['report']) . '"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>' . h($engine['report_label']) . '</a>'
@@ -777,7 +773,7 @@ function pg_search_audits_card($state)
                 <div class="small mt-5" role="status" data-pg-audit-note></div>
             </div>
             <div class="card-footer d-flex flex-wrap align-items-center gap-5">
-                ' . $output_switch . '
+                ' . $output_schedule . '
                 <div class="ms-auto d-flex gap-3">
                     ' . $output_report . '
                     <button type="button" class="btn btn-sm btn-solid theme-secondary" data-pg-audit-run="' . h($key) . '"' . ($running ? ' disabled' : '') . '><i class="bi bi-play-fill me-1" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Run now')) . '</span></button>

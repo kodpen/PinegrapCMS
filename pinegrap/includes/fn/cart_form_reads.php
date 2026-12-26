@@ -201,6 +201,9 @@ function pg_cart_form_answers($order_item_ids)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+
+    // The answers of a bundle's parts are not the line's own form's.
     return pg_cart_form_answer_groups(db_items(
         "SELECT
             form_data.order_item_id,
@@ -210,7 +213,7 @@ function pg_cart_form_answers($order_item_ids)
             form_fields.type
         FROM form_data
         LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
-        WHERE form_data.order_item_id IN ($ids)
+        WHERE form_data.order_item_id IN ($ids)" . pg_form_data_part_sql(0) . "
         ORDER BY form_data.id"));
 }
 

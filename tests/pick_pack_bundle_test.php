@@ -67,17 +67,22 @@ function test_pick_pack_bundle_without_component_rows_stays_itself()
 }
 
 // A paper or a feed shows the bundle as it was sold and names its products
-// for the whole line; a product since removed keeps its units.
+// for the whole line; a product since removed keeps its units and the name it
+// was sold under.
 function test_pick_bundle_contents_count_the_whole_line()
 {
 	$rows = array(
 		array('product_id' => 7, 'quantity' => 1, 'code' => 'MUG', 'short_description' => '<b>Blue mug</b>'),
 		array('product_id' => 8, 'quantity' => 3, 'code' => null, 'short_description' => null),
+		array('product_id' => 9, 'quantity' => 1, 'code' => null, 'short_description' => 'Tea'),
+		array('product_id' => 10, 'quantity' => 1, 'code' => 'BAG', 'short_description' => ''),
 	);
 
 	pg_assert_same(array(
 		array('units' => 2, 'code' => 'MUG', 'name' => 'Blue mug'),
-		array('units' => 6, 'code' => '', 'name' => ''),
+		array('units' => 6, 'code' => '', 'name' => lang('A removed product')),
+		array('units' => 2, 'code' => '', 'name' => 'Tea'),
+		array('units' => 2, 'code' => 'BAG', 'name' => ''),
 	), pg_pick_bundle_contents($rows, 2));
 	pg_assert_same(array(), pg_pick_bundle_contents(array(), 2));
 

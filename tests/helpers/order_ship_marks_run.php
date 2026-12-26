@@ -45,7 +45,6 @@ function pg_order_gift_card_owed_sql($id, $refunds) { return '0'; }
 function pg_stock_web_sql($table = 'products', $asker = 'visitor') { return $table . '.inventory_quantity'; }
 function pg_catalog_bin_ready() { return false; }
 function pg_product_several_rows($ids) { return array(); }
-function pg_product_title_text($text) { return (string) $text; }
 // The notes draw() writes, read as fn/store_credit_points.php reads them.
 function pg_credit_points_screen_noted($notes)
 {
@@ -63,6 +62,7 @@ function pg_shipment_parcels_returned($parcels)
 	return $parcels && !array_diff(array_column($parcels, 'status'), array('returned'));
 }
 
+require_once PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php';
 require_once PG_FUNCTIONS_DIR . '/includes/fn/pick_pack.php';
 require_once PG_FUNCTIONS_DIR . '/includes/fn/preorder.php';
 require_once PG_FUNCTIONS_DIR . '/includes/fn/units_left.php';
@@ -79,7 +79,7 @@ foreach (array(
 	"CREATE TABLE orders (id INT, order_number TEXT DEFAULT '100', status TEXT, type TEXT DEFAULT '', order_date INT, total INT DEFAULT 1000, payment_method TEXT DEFAULT 'Credit Card', transaction_id TEXT DEFAULT '', refund_status TEXT DEFAULT '', refunded_amount INT DEFAULT 0, paid_at INT DEFAULT 1, erp_on_account INT DEFAULT 0)",
 	"CREATE TABLE ship_tos (id INT, order_id INT, ship_date TEXT DEFAULT '0000-00-00', delivery_date TEXT DEFAULT '0000-00-00', delivered_told_at INT DEFAULT 0, ship_to_name TEXT DEFAULT '')",
 	"CREATE TABLE order_items (id INT, order_id INT, ship_to_id INT, product_id INT, product_name TEXT DEFAULT '', product_title TEXT DEFAULT '', quantity INT, shipped_quantity INT, show_shipped_quantity INT, stock_taken INT, preorder_date TEXT, saved_for_later INT)",
-	"CREATE TABLE order_item_components (id INT, order_item_id INT, product_id INT, quantity INT, stock_taken INT)",
+	"CREATE TABLE order_item_components (id INT, order_item_id INT, product_id INT, quantity INT, stock_taken INT, product_title TEXT DEFAULT '')",
 	"CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, carrier TEXT DEFAULT '', tracking_url TEXT DEFAULT '', source TEXT, status TEXT, status_at INT DEFAULT 0, shipped_at INT, delivered_at INT, created_at INT, format_warning INT DEFAULT 0)",
 	"CREATE TABLE order_refunds (id INTEGER PRIMARY KEY, order_id INT, refund_type TEXT, amount_cents INT, notes TEXT, created_at TEXT)",
 	"CREATE TABLE order_packs (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, parcel_no INT DEFAULT 1, location_id INT DEFAULT 0, status INT, short_at INT, scanned INT, scan_lines TEXT, missing TEXT, wave_id INT DEFAULT 0, packer_id INT DEFAULT 0, started_at INT DEFAULT 0, packed_at INT DEFAULT 0, units INT DEFAULT 0, refused INT DEFAULT 0)",
@@ -119,7 +119,7 @@ function draw($order_id)
 		$box[$address][] = $in_box + array('quantity' => $in_box['scanned']);
 
 		if ($product === 9) {
-			S::$pdo->exec('INSERT INTO order_item_components VALUES (' . $line . ', ' . $line . ', 6, 2, ' . $pick(array(2 * $quantity, 0, mt_rand(0, 2 * $quantity))) . ')');
+			S::$pdo->exec('INSERT INTO order_item_components (id, order_item_id, product_id, quantity, stock_taken) VALUES (' . $line . ', ' . $line . ', 6, 2, ' . $pick(array(2 * $quantity, 0, mt_rand(0, 2 * $quantity))) . ')');
 		}
 
 		if (mt_rand(1, 3) === 1) {
