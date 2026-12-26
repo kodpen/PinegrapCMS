@@ -13,9 +13,10 @@ description: One list of checkout payment methods (pg_payment_checkout_methods()
 ## Who reads it?
 - submit_order.php: `$known_payment_methods` = `pg_payment_method_values()`; `$allowed_payment_methods` = `pg_payment_checkout_methods()`; the "nothing to prepare" switch lets an enabled driver's method through (its driver pays it).
 - Designer express order widget (`_eo_render_payment_methods*()`): the whole list with `card_brands` (card only while a brand, Troy included, is on), then the account, both through `_eo_payment_methods_offered()`. An order with a recurring line gets no redirect method and not the account (#18870; before, the submit refused them). With none left it says there is not an available payment method.
-- Classic order preview and express order (get_order_preview.php, get_express_order.php, both layouts and both templates): built-in methods keep their own markup; the drivers' methods get a radio after them (`$payment_driver_methods` in custom layouts), count in the block condition, the "only method" checks, the surcharge note and the "no payment method" error.
+- Classic order preview and express order (get_order_preview.php, get_express_order.php, both layouts and both templates): built-in methods, Pay With Iyzico included on both, keep their own markup; the drivers' methods get a radio after them (`$payment_driver_methods` in custom layouts), count in the block condition, the "only method" checks, the surcharge note and the "no payment method" error.
 - order_preview.php: CSRF skip and page id check use `pg_payment_is_return_mode()`, as express_order.php.
-- view_orders.php filter, view_order_report.php options, `pg_legal_document_payment_methods()`, `erp_payment_method_code()` (a driver's method is ODEMEARACISI): append the drivers' methods.
+- view_orders.php filter (its SQL in `includes/fn/order_page_list.php`) and view_order_report.php options: `pg_payment_method_values()`, every method.
+- `pg_legal_document_payment_methods()`, `erp_payment_method_code()` (a driver's method is ODEMEARACISI): append the drivers' methods.
 
 ## What still needs a hand edit for a new method?
 - `orders.payment_method` ENUM: a migration step appends it (`install_column_info()`, `install_modify_column()`).

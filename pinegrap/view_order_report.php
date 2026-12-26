@@ -419,10 +419,10 @@ if (!$_POST) {
     $field_options[] = array('name' => '', 'value' => '</optgroup>');
 
     $field_options[] = array('name' => lang('Payment'), 'value' => '<optgroup>');
-    // The methods the store has always listed, then each redirect driver's.
-    $payment_method_options = array(array('name' => lang('Credit/Debit Card'), 'value' => 'Credit/Debit Card'), array('name' => lang('PayPal Express Checkout'), 'value' => 'PayPal Express Checkout'), array('name' => lang('Offline Payment'), 'value' => 'Offline Payment'));
-    foreach (array_keys(pg_payment_driver_methods()) as $payment_method_driver) {
-        $payment_method_options[] = array('name' => pg_payment_method_label($payment_method_driver), 'value' => $payment_method_driver);
+    // Every method a checkout stores (pg_payment_method_values()).
+    $payment_method_options = array();
+    foreach (pg_payment_method_values() as $payment_method_value) {
+        $payment_method_options[] = array('name' => pg_payment_method_label($payment_method_value), 'value' => $payment_method_value);
     }
     $field_options[] = array('name' => lang('Payment Method'), 'value' => 'payment_method', 'value_options' => $payment_method_options);
     if (pg_payment_provider_listed('order_report_filters', array('field'))) {
