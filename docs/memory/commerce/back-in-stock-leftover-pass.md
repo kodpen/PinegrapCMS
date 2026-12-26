@@ -10,7 +10,7 @@ module: stock_notify
 - General job pass: always to the queue, 500 rows a run.
 
 ## What sends the rows left waiting?
-- `pg_stock_notify_send_waiting()` in `job.php`, every run, after the daily trim. `pg_stock_notify_pass_products_sql()` lists products with waiting rows (`product_id > 0`, `sent_at = 0`) that are enabled and in stock or untracked, oldest request first.
+- `pg_stock_notify_send_waiting()` in `job.php`, every run, after the daily trim. `pg_stock_notify_pass_products_sql()` lists products with waiting rows (`product_id > 0`, `calendar_event_id = 0`, `sent_at = 0`) that are enabled and in stock or untracked, oldest request first.
 - `pg_stock_notify_pass_run()` reads each product again and skips one sold out since the list was read; the run stops at 500 rows in all. Rows are claimed before the mail, as on every send, so a sale announced meanwhile never mails a row twice.
 - Rows past the limit, and rows put back when their mail failed (`pg_stock_notify_unclaim()`), are sent by the next run.
 

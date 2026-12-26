@@ -6151,8 +6151,8 @@ function _pg_qty_stepper_inline_js()
     document.addEventListener('keydown', function(e){
         if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
         var box = e.target;
-        // The cart, the express order, the product page, the order form's rows.
-        if (!box || box.type !== 'text' || !/^(?:quantity|quantity\[\d+\]|quantities\[\d+\]|product_\d+)$/.test(box.name || '')) return;
+        // The cart, the express order, the product page, the order form's rows, an event's kinds.
+        if (!box || box.type !== 'text' || !/^(?:quantity|quantity\[\d+\]|quantities\[\d+\]|product_\d+|ticket_quantity\[\d+\])$/.test(box.name || '')) return;
         e.preventDefault();
         step(box, e.key === 'ArrowUp' ? 1 : -1);
     });
