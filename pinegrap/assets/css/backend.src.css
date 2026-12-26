@@ -41908,6 +41908,13 @@ select.pg-list-table-field option.private {
   white-space: normal;
   text-align: start;
 }
+/* What a price box says it read (pg_price_box.js), under its cell's box. */
+.pg-list-table-field + [data-pg-price-told] {
+  margin-top: 0.125rem;
+  font-size: var(--pg-text-meta);
+  white-space: normal;
+  text-align: start;
+}
 .pg-list-table-grid > tbody > tr > td.pg-list-table-saved {
   animation: pgListTableSaved 1.2s ease-out;
 }
