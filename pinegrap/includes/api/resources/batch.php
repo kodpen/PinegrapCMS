@@ -316,9 +316,18 @@ function api_batch_entry_refusal($index, $error) {
 
 }
 
+// The permission an entry's route asks for, as a call of its own is asked
+// (api_require_route()).
+function api_batch_require_scope($scope, $route) {
+
+	api_require_scope(api_route_scope($route, api_current_scopes()));
+
+}
+
 // Runs one entry and answers array('status', 'etag', 'body'). $count_hit is
 // called first (the rate limit; it may refuse with 429), $require_scope with
-// the route's scope. Everything the entry sets is put back afterwards.
+// the route's scope and the route. Everything the entry sets is put back
+// afterwards.
 function api_batch_run_entry($index, $entry, $routes, $count_hit, $require_scope) {
 
 	$saved = array(
@@ -396,7 +405,7 @@ function api_batch_run_entry($index, $entry, $routes, $count_hit, $require_scope
 
 			if ($route['scope'] !== '') {
 
-				call_user_func($require_scope, api_route_scope($route, api_current_scopes()));
+				call_user_func($require_scope, $route['scope'], $route);
 
 			}
 
@@ -584,6 +593,6 @@ function api_batch_run($params) {
 	// An entry with a field it does not take is refused in its own row.
 	api_unread_take();
 
-	api_ok(array('responses' => api_batch_answers($entries, api_all_routes(), 'api_batch_count_hit', 'api_require_scope')));
+	api_ok(array('responses' => api_batch_answers($entries, api_all_routes(), 'api_batch_count_hit', 'api_batch_require_scope')));
 
 }
