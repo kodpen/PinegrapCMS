@@ -16,6 +16,7 @@ install_rename_column($t, $old, $new, $def);            // passes if old is miss
 install_rename_table($old, $new);  install_set_engine($t, 'InnoDB');
 install_table_exists / install_column_exists / install_index_exists / install_column_info($t, $c)
 install_note('...');   // note shown on screen under that version
+install_undone(__FUNCTION__, lang('...'));   // the step lacks something and must run again (`update-steps-left-undone.md`)
 ```
 
 ## What are the probe and data-statement rules?
