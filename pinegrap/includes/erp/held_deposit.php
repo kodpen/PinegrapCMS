@@ -27,6 +27,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
 /**
  * Whether the mark can be kept: code runs before the site's update does.
  *
@@ -58,8 +60,7 @@ function erp_held_deposit_free_sql($alias, $as_of = '', $column = 'amount')
         return $alias . '.' . $column;
     }
 
-    return "IF(" . $alias . ".held_deposit = 0, " . $alias . "." . $column . ", COALESCE((SELECT SUM(hs." . $column . ") FROM erp_settlements hs
-                WHERE hs.account_txn_id = " . $alias . ".id" . (($as_of !== '') ? " AND hs.doc_date <= '" . escape($as_of) . "'" : '') . "), 0))";
+    return "IF(" . $alias . ".held_deposit = 0, " . $alias . "." . $column . ", " . pg_erp_settled_sql('e.account_txn_id = ' . $alias . '.id', $as_of, $column) . ")";
 }
 
 /**
@@ -396,7 +397,8 @@ function erp_held_deposit_html($rows, $direction = 'sales', $can_open = null)
  * An account's statement as it is printed and mailed: the deposits stand apart
  * from the payments, after one line with the total owed without them. What was
  * set against an invoice is a payment among the movements from its day, and
- * comes off the deposits. The two parts end on the ledger's own balance.
+ * comes off the deposits; what was taken back from one is a line of the day it
+ * was taken back. The two parts end on the ledger's own balance.
  *
  * @param array  $statement  erp_account_statement()
  * @param int    $account_id
@@ -414,12 +416,11 @@ function erp_held_deposit_statement($statement, $account_id, $from = '', $to = '
     $before = ((string) $from !== '') ? date('Y-m-d', strtotime($from . ' -1 day')) : '';
     $held = ($before !== '') ? erp_held_deposit_position($account_id, '', $before) : 0;
     $set = (array) db_items("SELECT s.id, s.doc_date, s.amount, s.amount_base, t.currency, t.direction, t.doc_type, t.doc_id, i.full_number
-        FROM erp_settlements s
+        FROM " . pg_erp_settlement_days_sql("e.account_txn_id IN (SELECT d.id FROM erp_account_transactions d WHERE d.account_id = '" . (int) $account_id . "' AND d.held_deposit = 1)"
+            . (((string) $from !== '') ? " AND e.doc_date >= '" . escape($from) . "'" : '')
+            . (((string) $to !== '') ? " AND e.doc_date <= '" . escape($to) . "'" : '')) . " s
         INNER JOIN erp_account_transactions t ON t.id = s.account_txn_id
         LEFT JOIN erp_invoices i ON i.id = s.invoice_id
-        WHERE t.account_id = '" . (int) $account_id . "' AND t.held_deposit = 1"
-            . (((string) $from !== '') ? " AND s.doc_date >= '" . escape($from) . "'" : '')
-            . (((string) $to !== '') ? " AND s.doc_date <= '" . escape($to) . "'" : '') . "
         ORDER BY s.doc_date ASC, s.id ASC");
 
     return erp_held_deposit_statement_split($statement, $held, $set);
@@ -430,7 +431,8 @@ function erp_held_deposit_statement($statement, $account_id, $from = '', $to = '
  *
  * @param array $statement  erp_account_statement()
  * @param int   $held       the deposits' ledger position before the first day
- * @param array $set        what was set against invoices in the period
+ * @param array $set        what was set against invoices in the period; an
+ *                          amount below 0 was taken back from one
  * @return array
  */
 function erp_held_deposit_statement_split($statement, $held, $set)
@@ -451,10 +453,21 @@ function erp_held_deposit_statement_split($statement, $held, $set)
     }
 
     foreach ($set as $row) {
-        $row['description'] = lang(array(
-            'string' => ((string) $row['doc_type'] === 'payment') ? 'Deposit of payment #{var:1} set against invoice {var:2}' : 'Deposit of receipt #{var:1} set against invoice {var:2}',
-            'vars' => array((int) $row['doc_id'], (string) $row['full_number']),
-        ));
+        $is_payment = ((string) $row['doc_type'] === 'payment');
+
+        // Taken back, the money goes the other way: no amount below 0 is shown.
+        if ((int) $row['amount'] < 0) {
+            $words = $is_payment ? 'Deposit of payment #{var:1} taken back from invoice {var:2}' : 'Deposit of receipt #{var:1} taken back from invoice {var:2}';
+            $row = array(
+                'direction' => ((string) $row['direction'] === 'debit') ? 'credit' : 'debit',
+                'amount' => -(int) $row['amount'],
+                'amount_base' => -(int) $row['amount_base'],
+            ) + $row;
+        } else {
+            $words = $is_payment ? 'Deposit of payment #{var:1} set against invoice {var:2}' : 'Deposit of receipt #{var:1} set against invoice {var:2}';
+        }
+
+        $row['description'] = lang(array('string' => $words, 'vars' => array((int) $row['doc_id'], (string) $row['full_number'])));
         $row['doc_type'] = 'deposit_set';
         $money[] = $row;
         $deposits[] = array('direction' => ((string) $row['direction'] === 'debit') ? 'credit' : 'debit') + $row;
@@ -794,7 +807,8 @@ function erp_held_deposit_give_back_refusal($receipt, $amount, $day)
 /**
  * Sets a part of a deposit against an open invoice of its account: damage, a
  * last rent. The invoice is covered from today, not from the day the deposit
- * came in: until now the money covered nothing.
+ * came in: until now the money covered nothing. A part on an invoice that has
+ * some of it already follows erp_settlement_write().
  *
  * @param int $cash_id
  * @param int $invoice_id
@@ -814,8 +828,7 @@ function erp_held_deposit_set_against($cash_id, $invoice_id, $amount, $created_b
         return array('success' => false, 'error' => lang('Enter an amount greater than zero.'));
     }
 
-    $already = (int) db_value("SELECT COALESCE(SUM(amount), 0) FROM erp_settlements
-        WHERE account_txn_id = '" . (int) $receipt['ledger_id'] . "' AND invoice_id = '" . (int) $invoice_id . "'");
+    $already = (int) db_value("SELECT " . pg_erp_settled_sql("e.account_txn_id = '" . (int) $receipt['ledger_id'] . "' AND e.invoice_id = '" . (int) $invoice_id . "'"));
 
     $result = erp_settlement_allocate(array(
         'invoice_id' => (int) $invoice_id,
@@ -836,20 +849,4 @@ function erp_held_deposit_set_against($cash_id, $invoice_id, $amount, $created_b
     )));
 
     return array('success' => true, 'error' => '');
-}
-
-/**
- * The day a deposit's money counts on an invoice: today, or the day the first
- * part of it was set against that invoice, as the two are one row.
- *
- * @param int $txn_id
- * @param int $invoice_id
- * @return string  Y-m-d
- */
-function erp_held_deposit_allocation_day($txn_id, $invoice_id)
-{
-    $first = (string) db_value("SELECT doc_date FROM erp_settlements
-        WHERE account_txn_id = '" . (int) $txn_id . "' AND invoice_id = '" . (int) $invoice_id . "' LIMIT 1");
-
-    return ($first !== '') ? $first : date('Y-m-d');
 }

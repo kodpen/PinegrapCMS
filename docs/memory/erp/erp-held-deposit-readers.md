@@ -12,7 +12,7 @@ description: Who reads the mark of a deposit that is to be given back: it covers
 
 ## Where is it named?
 - On a line of its own, per currency, never added to other money: Aging (under the table; "Deposits held" in the file), the ERP Dashboard's overdue accounts ("Deposit held", under "Unallocated"), the Balance card of Edit Account, an open invoice, the reminder and the staff's digest, the late fee panel, the letter, My Invoices (token `__held_deposit`, flag `has_held_deposit`), the invoice's e-mail (the invoice's currency alone).
-- The Statement of Edit Account and the letter's movements (`erp_held_deposit_statement()`): the payments, "Total owed, without the deposits", then the deposits, ending on the ledger's balance. What was set against an invoice is a payment there from its day.
+- The Statement of Edit Account and the letter's movements (`erp_held_deposit_statement()`): the payments, "Total owed, without the deposits", then the deposits, ending on the ledger's balance. What was set against an invoice is a payment there from its day; what was taken back from one has its own line on the day it was taken back ("Deposit of receipt #12 taken back from invoice INV-7"), the amount in the other column and never below 0.
 
 ## What does a new reader of an account's money do?
 - Money no document has taken: `erp_aging_unallocated()` or `erp_account_open_deposits()`, which leave deposits out. What an account owes: `erp_credit_owed()`. A query of its own over receipts leaves out `held_deposit` rows (`erp_held_deposit_ordinary_sql()`).

@@ -82,6 +82,7 @@ function pg_order_cod_on_road_sql($alias, $day) { return ''; }
 function pg_erp_returns_join_sql($day) { return "LEFT JOIN (SELECT 0 AS id, 0 AS returned, 0 AS returned_base, '' AS last_return) ret ON ret.id = i.id"; }
 $locked = '';
 function erp_lock_refusal($date) { return (($GLOBALS['locked'] !== '') && ($date <= $GLOBALS['locked'])) ? 'locked' : ''; }
+function erp_lock_date() { return $GLOBALS['locked']; }
 function erp_locked($date) { return erp_lock_refusal($date) !== ''; }
 function erp_lock_refused($refusal) {}
 function erp_db_error() { return ''; }
@@ -216,7 +217,7 @@ function test_erp_held_deposit_is_set_against_a_document_by_hand()
 		$answers["mark"] = erp_held_deposit_mark($id, false)["success"];
 		$answers["taken"] = array(erp_settlement_remove((int) db_value("SELECT id FROM erp_settlements"))["success"], erp_held_deposit_amounts(3), state(3) === state(4));
 		$back = back($id, 5); $answers["closing"] = erp_settlement_allocate(array("invoice_id" => 50, "account_txn_id" => (int) erp_receipt($back["cash_id"])["ledger_id"], "amount" => 5, "from_deposit" => true))["success"];
-		$locked = day(0); $answers["locked"] = array(erp_held_deposit_set_against($id, 30, 5)["error"], back($id, 5)["error"]);');
+		$locked = day(0); $answers["locked"] = back($id, 5)["error"];');
 
 	if ($run === null) {
 		return;
@@ -228,7 +229,83 @@ function test_erp_held_deposit_is_set_against_a_document_by_hand()
 	pg_assert_same(false, $run['mark'], 'the mark stays once a document took money');
 	pg_assert_same(array(true, array('GBP' => 200000), true), $run['taken'], 'taken off the invoice it is held again');
 	pg_assert_same(false, $run['closing'], 'money that gives a deposit back pays no invoice');
-	pg_assert_same(array('locked', 'locked'), $run['locked'], 'the period lock holds for both steps');
+	pg_assert_same('locked', $run['locked'], 'the period lock holds for the money that leaves the till');
+}
+
+// An allocation of a closed period changes on a later row: taken back whole,
+// put back in part and raised once more after the next period was closed.
+// closed(n) is a deposit whose 600.00 went on invoice 30 in a period closed
+// since, n the days between its lock and today.
+const ERP_HELD_DEPOSIT_TEST_CLOSED = '$closed = function ($more = array()) use (&$locked) {
+		$id = deposit(3, 200000, 75, $more); erp_held_deposit_set_against($id, 30, 60000);
+		erp_query("UPDATE erp_settlements SET doc_date = \'" . day(40) . "\'"); $locked = day(30);
+		return $id;
+	};
+	$rows = function () { return array_map(function ($row) { return array((int) round((strtotime(TODAY) - strtotime($row["doc_date"])) / 86400), (int) $row["amount"]); }, db_items("SELECT doc_date, amount FROM erp_settlements ORDER BY id")); };
+	$words = function ($from = "") { $statement = erp_held_deposit_statement(erp_account_statement(3, $from), 3, $from); $lines = array();
+		foreach ($statement["rows"] as $row) { if (($row["doc_type"] === "deposit_set") || !empty($row["heading"])) { $lines[] = array($row["doc_date"], $row["description"], $row["direction"], (int) $row["amount_base"], $row["running_balance"]); } }
+		return array($lines, $statement["closing"], end($statement["rows"])["running_balance"]); };
+	';
+
+function test_erp_held_deposit_is_set_against_an_invoice_whose_part_is_of_a_closed_period()
+{
+	$run = erp_held_deposit_test_answers(ERP_HELD_DEPOSIT_TEST_CLOSED . '$id = $closed(); $filed = state(3);
+		$answers["more"] = array(erp_held_deposit_set_against($id, 30, 10000)["error"], $rows(), erp_invoice_open_amount(30));
+		$answers["off"] = array(erp_settlement_remove((int) db_value("SELECT MIN(id) FROM erp_settlements"))["error"], $rows(), erp_held_deposit_amounts(3), erp_invoice_open_amount(30));
+		$locked = day(20); $answers["again"] = array(erp_held_deposit_set_against($id, 30, 25000)["error"], $rows(), erp_held_deposit_amounts(3), erp_invoice_open_amount(30));
+		$answers["new"] = array(erp_held_deposit_set_against($id, 31, 5000)["error"], $rows()[3] ?? null);');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array('', array(array(40, 60000), array(29, 10000)), 30000), $run['more'], 'a second part is written on the first open day');
+	pg_assert_same(array('', array(array(40, 60000), array(29, -60000)), array('GBP' => 200000), 100000), $run['off'], 'taken back whole');
+	pg_assert_same(array('', array(array(40, 60000), array(29, -60000), array(19, 25000)), array('GBP' => 175000), 75000), $run['again'], 'put back after the next close');
+	pg_assert_same(array('', array(0, 5000)), $run['new'], 'on another invoice it counts from today');
+}
+
+// The statement is a paper for the customer: each day says in words what was
+// done on it, and no amount stands below 0.
+function test_erp_held_deposit_statement_names_what_was_taken_back()
+{
+	$steps = '$answers["filed"] = $words(); erp_settlement_remove((int) db_value("SELECT MIN(id) FROM erp_settlements")); $answers["whole"] = $words();
+		erp_held_deposit_set_against($id, 30, 20000); $answers["part"] = $words(); $answers["late"] = $words(day(35));
+		$locked = day(20); erp_held_deposit_set_against($id, 30, 10000); $answers["back"] = $words();';
+	$run = erp_held_deposit_test_answers(ERP_HELD_DEPOSIT_TEST_CLOSED . '$id = $closed(); ' . $steps . ' $answers["days"] = array(day(40), day(29), day(19));');
+
+	if ($run === null) {
+		return;
+	}
+
+	list($set, $off, $more) = $run['days'];
+	$on = 'Deposit of receipt #1 set against invoice INV-30';
+	$back = 'Deposit of receipt #1 taken back from invoice INV-30';
+	$owed = 'Total owed, without the deposits';
+
+	pg_assert_same(array(array(array($set, $on, 'credit', 60000, 140000), array('', $owed, '', 0, 140000), array($set, $on, 'debit', 60000, 0)), 0, 0), $run['filed'], 'as it was filed');
+	pg_assert_same(array(array(array($set, $on, 'credit', 60000, 140000), array($off, $back, 'debit', 60000, 200000), array('', $owed, '', 0, 200000),
+		array($set, $on, 'debit', 60000, 60000), array($off, $back, 'credit', 60000, 0)), 0, 0), $run['whole'], 'taken back whole');
+	pg_assert_same(array(array(array($set, $on, 'credit', 60000, 140000), array($off, $back, 'debit', 40000, 180000), array('', $owed, '', 0, 180000),
+		array($set, $on, 'debit', 60000, 40000), array($off, $back, 'credit', 40000, 0)), 0, 0), $run['part'], 'taken back in part');
+	pg_assert_same(array(array(array($off, $back, 'debit', 40000, 180000), array('', $owed, '', 0, 180000), array('', 'Deposits held before this period', '', 0, 40000),
+		array($off, $back, 'credit', 40000, 0)), 0, 0), $run['late'], 'a statement that begins after it was set');
+	pg_assert_same(array(array($off, $back, 'debit', 40000, 180000), array($more, $on, 'credit', 10000, 170000)), array_slice($run['back'][0], 1, 2), 'and put back');
+}
+
+// Pure: a supplier's deposit, and one in another currency.
+function test_erp_held_deposit_statement_words_of_a_supplier_and_a_currency()
+{
+	$run = erp_held_deposit_test_answers('$row = array("id" => 1, "doc_date" => day(5), "amount" => -40000, "amount_base" => -34400, "currency" => "EUR", "direction" => "debit", "doc_type" => "payment", "doc_id" => 7, "full_number" => "INV-50");
+		$answers = array_map(function ($row) { return array($row["description"], $row["direction"], $row["amount"], $row["amount_base"], $row["running_balance"]); },
+			erp_held_deposit_statement_split(array("opening" => 0, "rows" => array(), "closing" => 0), 34400, array($row))["rows"]);');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array('Deposit of payment #7 taken back from invoice INV-50', 'credit', 40000, 34400, -68800), $run[0]);
+	pg_assert_same(array('debit', 40000, 34400, 0), array_slice($run[3], 1));
 }
 
 // A deposit in euros beside rents in pounds and ordinary money.
