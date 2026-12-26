@@ -1507,6 +1507,8 @@
     "Charged each month until you cancel it under My Account.": "Hesabım sayfasından iptal edene kadar her ay ücret alınır.",
     "Charged on the same day each month, with a receipt by e-mail": "Her ay aynı gün tahsil edilir, makbuzu e-postayla gelir",
     "Charged once for each delivery address, however many items it gets.": "Teslimat adresi başına bir kez alınır; adrese giden ürün sayısı fark etmez.",
+    "Charged once, one day after you order.": "Siparişten bir gün sonra bir kez tahsil edilir.",
+    "Charged once, {var:1} days after you order.": "Siparişten {var:1} gün sonra bir kez tahsil edilir.",
     "Charged to your customer account": "Cari hesabınıza işlenir",
     "Charges Due Today Row": "Bugünün Ücretleri Satırı",
     "Charges in four hours": "Dört saatte şarj olur",

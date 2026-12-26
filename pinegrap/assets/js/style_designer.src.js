@@ -19905,7 +19905,7 @@ const StyleDesigner = (function () {
         // Cart totals — shared with express_order, which renders the same
         // cart and so uses the same names.
         '__cart_subtotal': 1, '__cart_tax': 1, '__cart_shipping': 1,
-        '__cart_discount': 1, '__cart_gift_card_discount': 1,
+        '__cart_discount': 1, '__cart_gift_card_discount': 1, '__cart_store_credit': 1,
         '__cart_surcharge': 1, '__cart_total': 1,
         '__cart_total_with_surcharge': 1, '__cart_total_charged': 1,
         '__cart_today_total': 1, '__cart_recurring_total': 1,
@@ -19915,7 +19915,7 @@ const StyleDesigner = (function () {
         '__item_price_block_html': 1, '__item_total_block_html': 1,
         // Order view — the placed order's own totals.
         '__order_subtotal': 1, '__order_tax': 1, '__order_shipping': 1,
-        '__order_discount': 1, '__order_surcharge': 1, '__order_total': 1,
+        '__order_discount': 1, '__order_surcharge': 1, '__order_store_credit': 1, '__order_total': 1,
         '__installment_charges': 1, '__installment_per_month': 1
     };
 
@@ -20076,6 +20076,8 @@ const StyleDesigner = (function () {
         '__item_preorder_label': _sdT('Pre-order, ships from {var:1}', _sdDateSample(false)),
         '__preorder_label': _sdT('Pre-order, ships from {var:1}', _sdDateSample(false)),
         '__preorder_date': _sdDateSample(false),
+        // A product page's sentence about a subscription.
+        '__renewal_words': _sdT('Subscription: charged when you order, then again {var:1} until it is cancelled.', _sdT('every month')),
         '__arrival_date': _sdDateSample(false),
         // Favourites: the day a product was saved.
         '__added_date': _sdDateSample(false),
@@ -20373,6 +20375,11 @@ const StyleDesigner = (function () {
                    '<div class="text-muted mb-1"><i class="bi bi-bookmark-check me-1"></i>' +
                    esc(_sdT('This cart is saved. To return to it later, use this link:')) + '</div>' +
                    '<a href="#" class="small text-break">' + esc(url) + '</a></div>';
+        },
+        // pg_renewal_notice_html(): a line per subscription in the cart.
+        '__renewal_notice': function () {
+            return '<div class="pg-renewal-notice alert alert-info small mb-3"><div class="pg-renewal-line"><strong>' + esc(_sdT('Ceramic Mug')) + '</strong>: ' +
+                   esc(_sdT('After today\'s payment, {var:1} is charged again {var:2} until it is cancelled.', [_sdMoney(120), _sdT('every month')])) + '</div></div>';
         },
         // The catalog's blocks, in the markup widgets_catalog.php gives them;
         // controls disabled.
@@ -53732,7 +53739,8 @@ const StyleDesigner = (function () {
             ['__out_of_stock_message',_sdT('Out of stock message')],
             ['__preorder',           _sdT('On pre-order (0/1)')],
             ['__preorder_date',      _sdT('Pre-order ships from (date)')],
-            ['__preorder_label',     _sdT('Pre-order note')]
+            ['__preorder_label',     _sdT('Pre-order note')],
+            ['__renewal_words',      _sdT('How often a subscription is charged (empty for a product sold once; stands above Add to Cart when left out)')]
         ]},
         { label: _sdT('Identification'), tokens: [
             ['__sku',           'SKU (= MPN)'],
@@ -54436,6 +54444,7 @@ const StyleDesigner = (function () {
             ['__cart_tax',                  _sdT('VAT (currency)')],
             ['__cart_shipping',             _sdT('Shipping (currency)')],
             ['__cart_gift_card_discount',   _sdT('Gift card discount (currency)')],
+            ['__cart_store_credit',         _sdT('Store credit in the gift card discount (currency); placed, the discount is the other cards alone')],
             ['__cart_surcharge',            _sdT('Card surcharge (currency)')],
             ['__surcharge_percentage',      _sdT('Card surcharge percentage')],
             ['__cart_total',                _sdT('Total — without the surcharge (currency)')],
@@ -54747,7 +54756,8 @@ const StyleDesigner = (function () {
             ['__pending_offers',           _sdT('Campaign gifts — form with an Add button (HTML)')],
             ['__special_offer_code',       _sdT('Current offer code (text)')],
             ['__checkout_url',             _sdT('Checkout page URL (for a link href)')],
-            ['__saved_cart_link',          _sdT('Saved Cart Link — alert box (HTML; empty when there is no order)')]
+            ['__saved_cart_link',          _sdT('Saved Cart Link — alert box (HTML; empty when there is no order)')],
+            ['__renewal_notice',           _sdT('What subscriptions charge after today (HTML; stands above the checkout button when left out)')]
         ]},
         { label: _sdT('Product row (loop_area)'), tokens: [
             ['__item_name',              _sdT('Product name (products.name — usually the SKU/code)')],
@@ -54811,7 +54821,7 @@ const StyleDesigner = (function () {
             ['__currency_selector',        _sdT('Currency picker — its own form (HTML)')],
             ['__cart_today_total',         _sdT('Amount charged today (empty without a recurring row)')],
             ['__cart_recurring_total',     _sdT('Amount charged each period (empty without a recurring row)')],
-            ['__has_recurring_items',      _sdT('Whether the cart has a recurring product (1 / empty)')]
+            ['__has_recurring_items',      _sdT('Whether something in the cart is first charged on a later day (1 / empty)')]
         ]},
         { label: _sdT('Classic cart page'), tokens: [
             ['__cart_payment_periods_html', _sdT('Recurring totals, one line per payment period (HTML)')],
@@ -54849,6 +54859,7 @@ const StyleDesigner = (function () {
             ['__order_tax',       _sdT('Tax (VAT)')],
             ['__order_shipping',  _sdT('Shipping cost')],
             ['__order_surcharge', _sdT('Card surcharge')],
+            ['__order_store_credit', _sdT('Store credit in the gift card discount (currency); placed, the discount is the other cards alone')],
             ['__order_total',     _sdT('Grand total')]
         ]},
         { label: _sdT('Payment information'), tokens: [
@@ -55022,6 +55033,7 @@ const StyleDesigner = (function () {
             ['__cart_tax',                        _sdT('VAT (currency)')],
             ['__cart_shipping',                   _sdT('Shipping (currency)')],
             ['__cart_gift_card_discount',         _sdT('Gift card discount (currency)')],
+            ['__cart_store_credit',               _sdT('Store credit in the gift card discount (currency); placed, the discount is the other cards alone')],
             ['__cart_surcharge',                  _sdT('Card surcharge (currency)')],
             ['__cart_total',                      _sdT('Total — without the surcharge (currency)')],
             ['__cart_total_with_surcharge',       _sdT('Total — with the surcharge (currency)')],
@@ -55029,6 +55041,7 @@ const StyleDesigner = (function () {
             ['__currency_disclaimer',             _sdT('Exchange rate note (another currency)')],
             ['__cart_count',                      _sdT('Number of cart items')],
             ['__cart_count_label',                _sdT('Number of cart items + label')],
+            ['__renewal_notice',                  _sdT('What subscriptions charge after today (HTML; stands above the checkout button when left out)')],
             ['__currency_symbol',                 _sdT('Currency symbol (₺ / $ / €)')],
             ['__form_id',                         _sdT('Form id (for hidden inputs)')],
             // Raw integer cents — for data attributes and this widget's own
@@ -57122,7 +57135,7 @@ const StyleDesigner = (function () {
                 list('checkout.gift_cards', [
                     _sdPartEl('li', 'list-group-item d-flex flex-wrap justify-content-between gap-2', _sdT('Gift Card'), {}, [
                         _sdPartEl('span', '', _sdT('Gift Card'), {}, [
-                            _sdPartSentence('span', '', _sdT('Gift card code (masked)'), _sdT('Gift Card') + ' {var:1}', '__gift_card_code'),
+                            _sdPartSentence('span', '', _sdT('Gift card code (masked)'), '{var:1}', '__gift_card_code'),
                             _sdPartSentence('span', 'small text-muted', _sdT('Remaining Balance'), '(' + _sdT('Remaining Balance') + ': {var:1})', '__gift_card_balance')
                         ]),
                         _sdPartEl('span', '', _sdT('Amount taken from the card'), {}, [
@@ -57284,7 +57297,7 @@ const StyleDesigner = (function () {
     function _sdOpGiftCardsHtml(cards) {
         var html = (cards || []).map(function (c) {
             return '<li class="list-group-item d-flex flex-wrap justify-content-between gap-2">'
-                + '<span>' + esc(_sdT('Gift Card')) + ' ' + esc(c.code)
+                + '<span>' + esc(c.code)
                 + ' <span class="small text-muted">(' + esc(_sdT('Remaining Balance')) + ': ' + c.balance + ')</span></span>'
                 + '<span>-' + c.amount + ' <a class="small ms-2" href="' + esc(c.url) + '">' + esc(_sdT('Remove')) + '</a></span></li>';
         }).join('');
@@ -59606,6 +59619,8 @@ const StyleDesigner = (function () {
             ['has_returns',             _sdT('The order has return requests')],
             ['has_proofs',              _sdT('The order has proofs, or waits for one')],
             ['has_gift_card_discount',  _sdT('Gift cards pay part of the order')],
+            ['has_store_credit_line', _sdT('Store credit pays part of the order')],
+            ['has_gift_card_line',   _sdT('A gift card other than store credit pays part of the order')],
             ['has_po_number',           _sdT('A PO number was given')],
             ['is_tax_exempt',           _sdT('The order is tax-exempt')],
             ['has_vat_note',            _sdT('A VAT id VIES confirmed puts the order under reverse charge')],
@@ -59634,6 +59649,8 @@ const StyleDesigner = (function () {
             ['has_tax',              _sdT('There is tax')],
             ['has_shipping_cost',    _sdT('There is a shipping cost')],
             ['has_gift_card',        _sdT('A gift card is applied')],
+            ['has_store_credit_line', _sdT('Store credit pays part of the order')],
+            ['has_gift_card_line',   _sdT('A gift card other than store credit pays part of the order')],
             ['has_surcharge',        _sdT('There is a card surcharge')],
             ['has_foreign_currency', _sdT('The visitor reads another currency than the one charged')],
             // A classic express order layout's two tables, totals and
@@ -59667,7 +59684,7 @@ const StyleDesigner = (function () {
         ],
         shopping_cart: [
             ['has_items',            _sdT('The cart has items')],
-            ['has_recurring_items',  _sdT('The cart has a recurring product')],
+            ['has_recurring_items',  _sdT('Something in the cart is first charged on a later day')],
             // A classic cart layout's two tables and its totals.
             ['has_today_items',             _sdT('Something is charged today')],
             ['has_today_non_donations',     _sdT('Something other than a donation is charged today')],
@@ -60012,6 +60029,8 @@ const StyleDesigner = (function () {
             ['has_tax',                    _sdT('Tax is charged')],
             ['has_shipping',               _sdT('Items are shipped')],
             ['has_gift_card_discount',     _sdT('Gift cards pay part of the order')],
+            ['has_store_credit_line', _sdT('Store credit pays part of the order')],
+            ['has_gift_card_line',   _sdT('A gift card other than store credit pays part of the order')],
             ['has_surcharge',              _sdT('A card surcharge applies')],
             ['surcharge_message',          _sdT('The surcharge applies to card payments only (other methods offered)')],
             ['has_currency_disclaimer',    _sdT('The visitor reads another currency than the one charged')],

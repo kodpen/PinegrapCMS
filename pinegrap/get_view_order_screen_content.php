@@ -1193,6 +1193,7 @@ function get_view_order_screen_body($properties)
             // get applied gift cards in order to output them
             $query =
                 "SELECT
+                    id,
                     code,
                     new_balance,
                     givex
@@ -1208,13 +1209,6 @@ function get_view_order_screen_body($properties)
                 $applied_gift_cards[] = $row;
             }
             
-            $output_gift_card_label = h(lang('Gift Card'));
-            
-            // if there is more than 1 applied gift card, then name them in the plural
-            if (count($applied_gift_cards) > 1) {
-                $output_gift_card_label = h(lang('Gift Cards'));
-            }
-            
             // update the grand total
             $grand_total = $grand_total - $gift_card_discount;
             
@@ -1225,11 +1219,15 @@ function get_view_order_screen_body($properties)
                 $grand_total = 0;
             }
             
-            $output_gift_card_discount =
-                '<tr class="gift_card_discount">
-                    <td class="mobile_left" colspan="' . (4 + $number_of_shipped_quantity_columns) . '" style="text-align: right">' . $output_gift_card_label . ':</td>
-                    <td class="mobile_right" style="text-align: right; white-space: nowrap">-' . prepare_price_for_output($gift_card_discount * 100, FALSE, $discounted_price = '', 'html') . '</td>
-                </tr>';
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+
+            foreach (pg_credit_order_totals_lines($order_id, $gift_card_discount * 100) as $totals_line) {
+                $output_gift_card_discount .=
+                    '<tr class="gift_card_discount">
+                        <td class="mobile_left" colspan="' . (4 + $number_of_shipped_quantity_columns) . '" style="text-align: right">' . h($totals_line['label']) . ':</td>
+                        <td class="mobile_right" style="text-align: right; white-space: nowrap">-' . prepare_price_for_output($totals_line['amount'], FALSE, $discounted_price = '', 'html') . '</td>
+                    </tr>';
+            }
         }
 
         $output_surcharge = '';
@@ -1489,17 +1487,16 @@ function get_view_order_screen_body($properties)
         if (($gift_card_discount > 0)  && (count($applied_gift_cards) > 0)) {
             $output_applied_gift_cards =
                 '<div class="applied_gift_cards" style="margin-bottom: 1em">
-                    <div class="heading">' . h(lang('Applied Gift Cards')) . '</div>
+                    <div class="heading">' . h(pg_credit_applied_heading(pg_credit_applied_cards($order_id))) . '</div>
                     <div class="data">
                     <ul style="margin-top: 0em">';
             
+            // A customer's store credit is named as such, not by a code they never saw.
+            $store_credit_ids = pg_credit_applied_ids($order_id);
+
             // loop through applied gift cards in order to prepare to output them
             foreach ($applied_gift_cards as $applied_gift_card) {
-                if ($applied_gift_card['givex'] == 0) {
-                    $protected_gift_card_code = protect_gift_card_code($applied_gift_card['code']);
-                } else {
-                    $protected_gift_card_code = protect_givex_gift_card_code($applied_gift_card['code']);
-                }
+                $protected_gift_card_code = pg_credit_applied_name($applied_gift_card, $store_credit_ids);
                 
                 $output_applied_gift_cards .= '<li>' . h($protected_gift_card_code) . ' (' . h(lang('Remaining Balance')) . ': ' . pg_base_move_past_card_text($order_id, $applied_gift_card['new_balance']) . ')</li>';
             }
@@ -2177,6 +2174,9 @@ function get_view_order_screen_body($properties)
                 ORDER BY id ASC");
                 
             // Loop through the applied gift cards to prepare info for each one.
+            // A customer's store credit is named as such, not by a code they never saw.
+            $store_credit_ids = pg_credit_applied_ids($order_id);
+
             foreach ($applied_gift_cards as $key => $gift_card) {
 
                 $gift_card['amount_info'] = prepare_price_for_output($gift_card['amount'] * 100, false, $discounted_price = '', 'html');
@@ -2185,11 +2185,7 @@ function get_view_order_screen_body($properties)
 
                 $gift_card['new_balance_info'] = pg_base_move_past_card_text($order_id, round($gift_card['new_balance'] * 100));
 
-                if ($gift_card['givex'] == 0) {
-                    $gift_card['protected_code'] = protect_gift_card_code($gift_card['code']);
-                } else {
-                    $gift_card['protected_code'] = protect_givex_gift_card_code($gift_card['code']);
-                }
+                $gift_card['protected_code'] = pg_credit_applied_name($gift_card, $store_credit_ids);
 
                 $applied_gift_cards[$key] = $gift_card;
 
@@ -2446,6 +2442,10 @@ function get_view_order_screen_body($properties)
             $output_order_state .= pg_order_note_mail_html($order_note, $own_layout, 'order_note', lang('Your note'));
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+        $gift_card_fields = pg_credit_layout_fields($order_id, (float) $gift_card_discount * 100,
+            function ($minor) { return prepare_price_for_output($minor, false, $discounted_price = '', 'html'); });
+
         $content = render_layout(array(
             'page_id' => $page_id,
             'messages' => $form->get_messages(),
@@ -2472,6 +2472,11 @@ function get_view_order_screen_body($properties)
             'number_of_applied_gift_cards' => count($applied_gift_cards),
             'gift_card_discount' => $gift_card_discount,
             'gift_card_discount_info' => $gift_card_discount_info,
+            // Its two parts by name: the customer's store credit and the plain cards.
+            'store_credit_info' => $gift_card_fields['store_credit_info'],
+            'plain_gift_card_info' => $gift_card_fields['plain_gift_card_info'],
+            'gift_card_label' => $gift_card_fields['gift_card_label'],
+            'applied_gift_cards_label' => $gift_card_fields['applied_gift_cards_label'],
             'number_of_installment' => $number_of_installment,
             'installment_charges' => $installment_charges,
             'installment_charges_info' => $installment_charges_info,

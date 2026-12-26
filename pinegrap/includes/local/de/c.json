@@ -1486,6 +1486,8 @@
     "Charged each month until you cancel it under My Account.": "Jeden Monat berechnet, bis Sie es unter „Mein Konto“ kündigen.",
     "Charged on the same day each month, with a receipt by e-mail": "Jeden Monat am selben Tag abgebucht, mit Quittung per E-Mail",
     "Charged once for each delivery address, however many items it gets.": "Einmal pro Lieferadresse berechnet, egal wie viele Artikel dorthin gehen.",
+    "Charged once, one day after you order.": "Einmalige Abbuchung einen Tag nach der Bestellung.",
+    "Charged once, {var:1} days after you order.": "Einmalige Abbuchung {var:1} Tage nach der Bestellung.",
     "Charged to your customer account": "Wird Ihrem Kundenkonto belastet",
     "Charges Due Today Row": "Zeile „Heute fällige Gebühren“",
     "Charges in four hours": "Lädt in vier Stunden",

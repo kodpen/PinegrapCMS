@@ -579,6 +579,7 @@ if (!$_POST) {
         // get applied gift cards in order to output them
         $query =
             "SELECT
+                id,
                 gift_card_id,
                 code,
                 amount,
@@ -597,13 +598,12 @@ if (!$_POST) {
             $applied_gift_cards[] = $row;
         }
         
-        $output_gift_card_label_plural_suffix = '';
-        
-        // if there is more than 1 applied gift card, then prepare to output gift card label plural suffix
-        if (count($applied_gift_cards) > 1) {
-            $output_gift_card_label_plural_suffix = 's';
+        // The customer's store credit and the plain cards, each by its name.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+
+        foreach (pg_credit_order_totals_lines($id, $gift_card_discount * 100) as $totals_line) {
+            $output_gift_card_discount_row .= pg_order_view_kv(h($totals_line['label']), '-' . $order_amount($totals_line['amount'] / 100));
         }
-        $output_gift_card_discount_row = pg_order_view_kv(lang(array('string'=>'Gift Card{suffix:1}','vars'=>array(),'suffix'=>array($output_gift_card_label_plural_suffix))), '-' . $order_amount($gift_card_discount));
     }
     // A credit card surcharge and the instalment fee: rows of the Payment
     // card's totals only when the order has them (the number of instalments
@@ -2113,6 +2113,8 @@ if (!$_POST) {
     // this double check is not redundant, because there can be a situation where there is a discount with no gift cards if there was an error when the gift card transaction was submitted
     if (($gift_card_discount > 0)  && (count($applied_gift_cards) > 0)) {
         $output_applied_gift_card_rows = '';
+        // A customer's store credit is told apart from the gift cards.
+        $store_credit_ids = pg_credit_applied_ids($id);
 
         // loop through applied gift cards in order to prepare to output them
         foreach ($applied_gift_cards as $applied_gift_card) {
@@ -2124,7 +2126,7 @@ if (!$_POST) {
 
             $output_applied_gift_card_rows .=
                 '<div class="d-flex justify-content-between gap-3">
-                    <span class="translateable fg-secondary">' . lang('Code') . '</span>
+                    <span class="translateable fg-secondary">' . (isset($store_credit_ids[(int) $applied_gift_card['id']]) ? lang('Store credit') : lang('Code')) . '</span>
                     <span class="text-end text-break">' . $output_gift_card_code . '</span>
                 </div>
                 <div class="d-flex justify-content-between gap-3">
@@ -2152,7 +2154,7 @@ if (!$_POST) {
         $output_applied_gift_cards =
             '<div class="card pg-card mt-5">
                     <h2 class="card-header bg-reset border-0 pg-title-section">
-                        ' . lang('Applied Gift Cards') . '
+                        ' . h(pg_credit_applied_heading(pg_credit_applied_cards($id))) . '
                     </h2>
                     <div class="card-body">
                         ' . $output_applied_gift_card_rows . '

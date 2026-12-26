@@ -1486,6 +1486,8 @@
     "Charged each month until you cancel it under My Account.": "Se cobra cada mes hasta que lo cancele en Mi cuenta.",
     "Charged on the same day each month, with a receipt by e-mail": "Se cobra el mismo día de cada mes, con un recibo por correo electrónico",
     "Charged once for each delivery address, however many items it gets.": "Se cobra una vez por cada dirección de entrega, sin importar cuántos artículos reciba.",
+    "Charged once, one day after you order.": "Se cobra una sola vez, un día después del pedido.",
+    "Charged once, {var:1} days after you order.": "Se cobra una sola vez, {var:1} días después del pedido.",
     "Charged to your customer account": "Se carga a su cuenta de cliente",
     "Charges Due Today Row": "Fila de cargos que vencen hoy",
     "Charges in four hours": "Se carga en cuatro horas",

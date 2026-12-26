@@ -82,6 +82,16 @@ function test_legal_documents_lines_table()
 	pg_assert_contains('<thead>', $html, 'header');
 }
 
+// A subscription's line says how often and how much is charged again.
+function test_legal_documents_line_names_the_repeat()
+{
+	$line = array('name' => 'Magazine', 'quantity' => 1, 'unit_price' => 5000, 'line_total' => 5000);
+	$html = pg_legal_document_lines_html(array($line + array('repeat' => 'After today <again> every month.')), 'legal_documents_test_money');
+
+	pg_assert_contains('<td>Magazine<br><small>After today &lt;again&gt; every month.</small></td>', $html, 'the repeat under the name');
+	pg_assert_false(strpos(pg_legal_document_lines_html(array($line + array('repeat' => '')), 'legal_documents_test_money'), '<small>'), 'a line sold once');
+}
+
 // Zero amounts leave their field empty (so [[...]] drops the row), the total
 // and subtotal always print, and both discounts add up.
 function test_legal_documents_values_from_order()

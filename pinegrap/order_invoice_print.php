@@ -192,14 +192,15 @@ $tax_amount = function ($cents) use ($fmt, $include_tax) {
     return pg_order_tax_words($include_tax, $cents, '<bdi dir="ltr">' . h($fmt($cents)) . '</bdi>');
 };
 
-// The captions of the totals rows (pg_order_print_totals()).
+// The captions of the totals rows (pg_order_print_totals()); a gift card row
+// brings its own.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
 $total_labels = array(
     'subtotal'            => lang('Subtotal'),
     'discount'            => lang('Discount'),
     'tax'                 => lang('Tax'),
     'shipping'            => lang('Shipping'),
     'surcharge'           => lang('Surcharge'),
-    'gift_card'           => lang('Gift Card'),
     'installment_charges' => lang('Installment Charge'),
     'total'               => lang('Total'),
 );
@@ -343,7 +344,7 @@ header('Content-Type: text/html; charset=utf-8');
     </table>
 
     <div class="totals">
-        <?php foreach (pg_order_print_totals($order) as $total_row):
+        <?php foreach (pg_order_print_totals($order, pg_credit_order_totals_lines((int) $order['id'], (int) $order['gift_card_discount'])) as $total_row):
             $total_amount = '<bdi dir="ltr">' . ($total_row['negative'] ? '-' : '') . h($fmt($total_row['amount'])) . '</bdi>';
         ?>
             <?php if ($total_row['key'] === 'tax'):
@@ -352,7 +353,7 @@ header('Content-Type: text/html; charset=utf-8');
             <?php endforeach;
                 continue;
             endif; ?>
-            <div class="row<?= $total_row['grand'] ? ' grand' : '' ?>"><span><?= h($total_labels[$total_row['key']]) ?></span><span><?= $total_amount ?></span></div>
+            <div class="row<?= $total_row['grand'] ? ' grand' : '' ?>"><span><?= h($total_row['label'] ?? $total_labels[$total_row['key']]) ?></span><span><?= $total_amount ?></span></div>
         <?php endforeach; ?>
         <?php if ((int)$order['payment_installment'] > 1): ?>
             <div class="row" style="font-size:.85rem;color:#6c757d">

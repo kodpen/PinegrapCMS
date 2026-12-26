@@ -747,8 +747,6 @@ function get_order_receipt_in_plain_text_content($order_id)
             $applied_gift_cards[] = $row;
         }
         
-        $output_gift_card_label = (count($applied_gift_cards) > 1) ? lang('Gift Cards') : lang('Gift Card');
-        
         // update the grand total
         $grand_total = $grand_total - $gift_card_discount;
         
@@ -759,9 +757,13 @@ function get_order_receipt_in_plain_text_content($order_id)
             $grand_total = 0;
         }
 
-        $output_gift_card_discount =
-            $output_gift_card_label . ': -' . prepare_price_for_output($gift_card_discount * 100, FALSE, $discounted_price = '', 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE) . "\n" .
-            "\n";
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+
+        foreach (pg_credit_order_totals_lines($order_id, $gift_card_discount * 100) as $totals_line) {
+            $output_gift_card_discount .= $totals_line['label'] . ': -' . prepare_price_for_output($totals_line['amount'], FALSE, $discounted_price = '', 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE) . "\n";
+        }
+
+        $output_gift_card_discount .= "\n";
     }
 
     $output_surcharge = '';
@@ -1041,7 +1043,7 @@ function get_order_receipt_in_plain_text_content($order_id)
     // this double check is not redundant, because there can be a situation where there is a discount with no gift cards if there was an error when the gift card transaction was submitted
     if (($gift_card_discount > 0)  && (count($applied_gift_cards) > 0)) {
         $output_applied_gift_cards .=
-            ((count($applied_gift_cards) > 1) ? lang('Applied Gift Cards') : lang('Applied Gift Card')) . ':' . "\n" .
+            pg_credit_applied_heading(pg_credit_applied_cards($order_id)) . ':' . "\n" .
             '-------------------------' . "\n";
         
         // loop through applied gift cards in order to prepare to output them
