@@ -106,7 +106,8 @@ function ws_flow_template_setting_types()
  *                    columns a template asks), posts_why (why Pinegrap AI
  *                    has no place to write a post in, '' while it has one),
  *                    assist (the templates with the assistant box:
- *                    ws_flow_templates_assist()); what the site has, read
+ *                    ws_flow_templates_assist()), ways (what
+ *                    ws_flow_templates_ways() needs); what the site has, read
  *                    by ws_flow_template_usable(): site_events,
  *                    site_metrics, starts_off, modules, workspace
  * @return array[] see the file's docblock, each marked usable or not
@@ -872,7 +873,9 @@ function ws_flow_templates_specs($fill)
         'edges' => array(array('start', 'read', 'next'), array('read', 'none', 'done'), array('none', 'stop', 'yes'), array('none', 'mail', 'no')));
 
     // The ready flows with an assistant, in a group of their own.
-    return array_merge($out, ws_flow_templates_assist($fill, array('today' => $today, 'tomorrow' => $tomorrow, 'monday' => $monday, 'month' => $first_of_month)));
+    require_once(__DIR__ . '/flow_templates_ways.php');
+
+    return array_merge($out, ws_flow_templates_ways($fill, array('today' => $today, 'tomorrow' => $tomorrow)), ws_flow_templates_assist($fill, array('today' => $today, 'tomorrow' => $tomorrow, 'monday' => $monday, 'month' => $first_of_month)));
 }
 
 /**
@@ -990,6 +993,12 @@ function ws_flow_template_unusable_reason($code, $detail = '')
             return lang('Make a list page open to everyone and a contact group to use this template.');
         case 'form_rows':
             return lang('Make a form, and a Data table with a record link column that takes submitted forms, to use this template.');
+        case 'hand_group':
+            return lang('Make a contact group filled by hand to use this template.');
+        case 'assist':
+            return lang('Turn on “Assistant jobs in flows” in Site Settings to use this template.');
+        case 'assist_level':
+            return lang('Set the “Highest level” of “Assistant jobs in flows” in Site Settings to “Proposes” to use this template.');
     }
 
     return lang('Update the site to use this template: what it needs is not installed yet.');
@@ -1064,6 +1073,9 @@ function ws_flow_template_usable($template, $fill)
         }
     }
 
+    // What a template says of itself that its boxes do not (`lack`), before
+    // anything they do: the store that is off, not the group to make in it.
+    $off = ((string) ($template['lack'] ?? '') !== '') ? (string) $template['lack'] : $off;
     $roles = ws_flow_template_roles_of($template);
 
     if (($off === '') && $roles && !ws_flow_template_roles_tables($template, $fill['tables'] ?? array())) {
@@ -1098,6 +1110,7 @@ function ws_flow_templates_marked($templates, $fill)
             continue;
         }
 
+        unset($template['lack']);
         $out[] = array_merge($template, array(
             'usable'          => ($usable['state'] === 'ok'),
             'unusable_code'   => $usable['code'],
@@ -1133,9 +1146,14 @@ function ws_flow_template_build($spec)
     $settings = array();
     $column = 0;
 
+    // A fourth part makes it an arrow back, with the most times it is
+    // taken; the box it leads to keeps its own place.
     foreach ($spec['edges'] as $edge) {
-        $depth[$edge[1]] = ($depth[$edge[0]] ?? 0) + 1;
-        $edges[] = array('from' => $edge[0], 'to' => $edge[1], 'on' => $edge[2]);
+        if (!isset($edge[3])) {
+            $depth[$edge[1]] = ($depth[$edge[0]] ?? 0) + 1;
+        }
+
+        $edges[] = array('from' => $edge[0], 'to' => $edge[1], 'on' => $edge[2]) + (isset($edge[3]) ? array('back' => (int) $edge[3]) : array());
     }
 
     foreach ($spec['boxes'] as $id => $box) {
@@ -1157,7 +1175,8 @@ function ws_flow_template_build($spec)
         }
     }
 
-    $graph = ws_flow_graph_normalize(array('v' => 1, 'nodes' => $nodes, 'edges' => $edges, 'notes' => array()));
+    $graph = ws_flow_graph_normalize(array('v' => 1, 'nodes' => $nodes, 'edges' => $edges, 'notes' => array())
+        + (isset($spec['leave']) ? array('leave' => $spec['leave']) : array()));
 
     return array(
         'key'      => $spec['key'],
@@ -1171,7 +1190,7 @@ function ws_flow_template_build($spec)
         'threads'  => count(ws_flow_template_threads($graph)),
         'settings' => array_values($settings),
         'motion'   => ws_flow_template_motion($graph),
-    );
+    ) + (isset($spec['lack']) ? array('lack' => $spec['lack']) : array());
 }
 
 /**
@@ -1915,6 +1934,8 @@ function ws_flow_templates_for($viewer, $scheduled = null, $lists = array())
         return array();
     }
 
+    require_once(__DIR__ . '/flow_templates_ways.php');
+
     $tables = $lists['tables'] ?? (function_exists('ws_flow_row_tables') ? ws_flow_row_tables($viewer) : array());
 
     $fill = array(
@@ -1936,6 +1957,7 @@ function ws_flow_templates_for($viewer, $scheduled = null, $lists = array())
         'tables'    => $tables,
         'posts_why' => (string) ($lists['posts_why'] ?? (ws_step_post_box_why($viewer)['text'] ?? '')),
         'assist'   => ws_flow_templates_assist_fill($viewer),
+        'ways'     => ws_flow_templates_ways_fill($viewer, $lists),
         // What the site has, whoever asks: an event or count it lacks lists
         // a template as not usable, one the person may not read leaves it
         // out (ws_flow_template_usable()).

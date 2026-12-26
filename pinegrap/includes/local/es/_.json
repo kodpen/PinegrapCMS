@@ -3804,6 +3804,7 @@
     "{{count:orders_new}} new orders since the last look. Sales today: {{count:sales_today}}.": "{{count:orders_new}} pedidos nuevos desde la última consulta. Ventas de hoy: {{count:sales_today}}.",
     "{{count:stock_low:5}} products have 5 or fewer left in stock.": "A {{count:stock_low:5}} productos les quedan 5 unidades o menos en existencias.",
     "{{count:tasks_overdue}} tasks have gone past their due date. The list is under My Tasks.": "{{count:tasks_overdue}} tareas han pasado su fecha límite. La lista está en Mis tareas.",
+    "{{node.ask.answer|If you would like to know why, answer this e-mail.}}": "{{node.ask.answer|Si desea saber el motivo, responda a este correo.}}",
     "{{record_title}} is running low. Approve to order more, or reject to leave it as it is.": "{{record_title}} se está agotando. Apruebe para pedir más o rechace para dejarlo como está.",
     "{{record}} is waiting for approval.": "{{record}} espera aprobación.",
     "{{source}} finished: {{source_result}}": "{{source}} terminó: {{source_result}}",

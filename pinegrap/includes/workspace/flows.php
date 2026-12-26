@@ -5338,7 +5338,8 @@ function ws_flow_js_config($viewer, $mode)
 
     if ($staff_build && is_array($scheduled ?? null) && function_exists('ws_flow_templates_for')) {
         $templates = ws_flow_templates_for($viewer, $scheduled, array('reads' => $steps['reads'], 'tables' => $steps['tables'],
-            'posts_why' => (string) ($steps['posts_why']['text'] ?? '')));
+            'posts_why' => (string) ($steps['posts_why']['text'] ?? ''), 'groups' => $steps['groups'], 'no_order' => $steps['no_order'],
+            'sms' => $steps['sms'], 'assist' => $steps['assist']));
     }
 
     // What the quick setup offers the person (flow_quick.php), a role-3

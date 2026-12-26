@@ -3567,10 +3567,14 @@
             control = dateInput('time', value, function (typed) { answers.time = typed; });
         } else if ((type === 'page') || (type === 'group')) {
             // The list pages a records box may read, the contact groups an
-            // e-mail box may send to; the server checks both on publish.
+            // e-mail box may send to, those a contact group box may change;
+            // the server checks each on publish.
+            var changes = setting.targets.some(function (target) {
+                return (template.graph.nodes || []).some(function (node) { return (node.id === target[0]) && (node.kind === 'contact_group'); });
+            });
             var choices = (type === 'page')
                 ? recordsPages().map(function (item) { return [item.id, item.title ? item.title + ' (' + item.name + ')' : item.name]; })
-                : mailGroups().map(function (item) { return [item.id, item.name]; });
+                : (changes ? stepLists().groups : mailGroups()).map(function (item) { return [item.id, item.name]; });
             var listed = choices.some(function (item) { return item[0] === value; });
 
             answers[type] = listed ? value : 0;
