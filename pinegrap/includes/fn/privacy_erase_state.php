@@ -471,6 +471,41 @@ function pg_privacy_erase_request_ids(array $scope)
 }
 
 /**
+ * The entries that find a row by a phone number alone, or by a mark made
+ * from one: the state keeps no number, and nobody is asked for it again.
+ * Pure.
+ *
+ * @param  array $tables  pg_privacy_erase_tables()
+ * @return array[]  entry => its find columns of that kind
+ */
+function pg_privacy_erase_number_finds(array $tables)
+{
+    return array_filter(array_map(function (array $spec) {
+        return array_intersect($spec['find'], array('phones', 'feedback_hashes'));
+    }, $tables));
+}
+
+/**
+ * The rows those entries find, by their ids: number_<entry>_ids.
+ *
+ * @param array $scope  see pg_privacy_erase_scope()
+ * @return array[]
+ */
+function pg_privacy_erase_number_ids(array $scope)
+{
+    $tables = pg_privacy_erase_tables();
+    $ids = array();
+
+    foreach (pg_privacy_erase_number_finds($tables) as $entry => $find) {
+        $table = $tables[$entry]['table'] ?? $entry;
+        $where = pg_schema_has($table, (string) key($find)) ? pg_privacy_erase_where($find, $scope, $table) : '';
+        $ids['number_' . $entry . '_ids'] = ($where === '') ? array() : _pg_privacy_export_ids(db_values("SELECT id FROM `" . $table . "` WHERE " . $where . " ORDER BY id"));
+    }
+
+    return $ids;
+}
+
+/**
  * A scope with the ids an earlier run of the same erasure had found, so
  * that a record whose finder is gone is still found. Pure.
  *
@@ -1022,6 +1057,11 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
 
         $where = pg_privacy_erase_where($spec['find'], $scope, $table);
 
+        // The rows a number led to when the erasure began.
+        if (!empty($scope['number_' . $key . '_ids'])) {
+            $where = _pg_privacy_export_any(array($where, _pg_privacy_export_in('id', $scope['number_' . $key . '_ids'])));
+        }
+
         // An entry may narrow the rows its find columns match.
         if (($where !== '') && isset($spec['where'])) {
             $where = '(' . $where . ') AND ' . $spec['where'];
@@ -1214,6 +1254,7 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     }
 
     $scope['request_ids'] = pg_privacy_erase_request_ids($scope);
+    $scope = pg_privacy_erase_number_ids($scope) + $scope;
 
     $result['requests'] = pg_privacy_erase_open_requests($scope, $let_through);
 

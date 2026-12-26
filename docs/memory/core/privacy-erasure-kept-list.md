@@ -7,6 +7,7 @@ module: privacy, privacy_erase_state, comment_delete, activitypub_moderation
 ## What does a continued erasure find its records by?
 - By the list written down when it began: `pg_privacy_erase_start()` keeps every `*_ids` list of the scope and the address tokens; `pg_privacy_erase_scope_kept()` puts them back.
 - An entry that finds by an address or a number instead is read anew from the contact, the account, the orders or the address typed again, so it runs before mark 3.
+- What a phone number leads to is kept by its ids too (`pg_privacy_erase_number_ids()`: texts, WhatsApp messages, tickets, feedback): a number is not asked for again, and the contact that has it can be deleted by hand meanwhile.
 - A new entry finds by a kept list. `test_privacy_erase_continues_from_what_is_kept` fails on a key the state does not keep.
 
 ## Which lists does nothing else find again?

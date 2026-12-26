@@ -452,6 +452,18 @@ function test_privacy_erase_continues_from_what_is_kept()
 	pg_assert_same(array('privacy_requests' => array('request_ids')), $anew);
 	pg_assert_contains("\$scope['request_ids'] = pg_privacy_erase_request_ids(\$scope);", pg_test_function_source('pg_privacy_erase'));
 
+	// A number is not asked for again as an address is: the ids it led to
+	// are written down.
+	$by_number = pg_privacy_erase_number_finds(pg_privacy_erase_tables());
+
+	foreach (pg_privacy_erase_tables() as $key => $spec) {
+		pg_assert_same((bool) array_intersect($spec['find'], array('phones', 'feedback_hashes')), isset($by_number[$key]), $key);
+	}
+
+	pg_assert_same(array('recipient' => 'phones'), $by_number['sms_outbox']);
+	pg_assert_same(array('number_sms_outbox_ids' => array(4)), pg_privacy_erase_scope_ids(array('number_sms_outbox_ids' => array(4))), 'kept with the others');
+	pg_assert_contains("\$scope = pg_privacy_erase_number_ids(\$scope) + \$scope;", pg_test_function_source('pg_privacy_erase'));
+
 	foreach (pg_privacy_erase_lone_ids() as $list) {
 		pg_assert_true(in_array($list, $kept, true), $list . ' is kept');
 	}
