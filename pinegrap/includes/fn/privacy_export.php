@@ -44,7 +44,7 @@ function pg_privacy_export_sections()
         'two_step'           => lang('Two-step verification'),
         'identities'         => lang('Connected sign-in accounts'),
         'passkeys'           => lang('Passkeys'),
-        'email_confirmations' => lang('Sign-ups waiting for confirmation'),
+        'email_confirmations' => lang('Requests waiting for the link of their e-mail'),
         'push_subscriptions' => lang('Device notifications'),
         'site_push'          => lang('Site notifications'),
         'contact'            => lang('Contact'),
@@ -1330,7 +1330,8 @@ function pg_privacy_export_collect(array $found, $operator_id = 0)
         );
     }
 
-    // A sign-up that waits for the link of its e-mail, without the links.
+    // A sign-up, a new address or a form's record that waits for the link of
+    // its e-mail, without the links.
     if (pg_schema_has('email_confirmations')) {
         $waiting_where = _pg_privacy_export_any(array(
             _pg_privacy_export_in('user_id', $user_ids),

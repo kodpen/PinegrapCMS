@@ -49,6 +49,8 @@ function test_account_opening_form_answers_every_address_alike()
 		$none = _account_opening_run($case + array('address' => 'none'));
 		pg_assert_same(9, $none['made'], 'the account is opened');
 		pg_assert_same(1, count($none['mails']), 'its link goes by an e-mail of its own');
+		pg_assert_same(null, $none['record'], 'the record names no account');
+		pg_assert_same(array(array(8 => 0)), $none['kept'], 'its link is tied to the record');
 		pg_assert_same('a@example.com', $none['mails'][0][0]);
 		pg_assert_contains('/set-password?k=', $none['mails'][0][2]);
 		pg_assert_same(0, $none['seen']['sign_ins'] + $none['seen']['cookies'], 'nobody is signed in');
@@ -62,6 +64,7 @@ function test_account_opening_form_answers_every_address_alike()
 		foreach (array('known', 'unproven', 'blocked', 'held') as $address) {
 			$other = _account_opening_run($case + array('address' => $address));
 			pg_assert_same($none['seen'], $other['seen'], $address . ' ' . json_encode($case));
+			pg_assert_same(array(null, array()), array($other['record'], $other['kept']));
 			pg_assert_same(0, $other['made']);
 			pg_assert_same(array(), $other['mails']);
 		}
@@ -82,6 +85,7 @@ function test_account_opening_form_that_changes_nothing()
 {
 	$off = _account_opening_run(array('hidden' => false));
 	pg_assert_same(1, $off['seen']['sign_ins'], 'the setting is off: signed in');
+	pg_assert_same(array(9, array()), array($off['record'], $off['kept']), 'and the record is the new account\'s');
 	pg_assert_same('a@example.com', $off['seen']['session']['software']['custom_form_auto_registration'][8]['email_address']);
 	pg_assert_same(false, strpos(json_encode($off), 'If we opened'), 'and no new sentence');
 

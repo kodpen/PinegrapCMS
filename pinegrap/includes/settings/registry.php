@@ -293,7 +293,7 @@ function pg_settings_categories()
                     . ', ' . lang('microsoft, entra, azure, outlook, office 365, sign in with microsoft, sso')
                     . ', ' . lang('apple, icloud, sign in with apple, services id, team id, key id, p8')),
                 'pgset-captcha'    => pg_settings_keywords(lang('captcha, spam, robot, bot, turnstile, cloudflare, hcaptcha, site key, secret key, stopforumspam, form limits, blocked email')),
-                'pgset-membership' => pg_settings_keywords(lang('membership, registration, sign up, signup, approval, verification, member number')),
+                'pgset-membership' => pg_settings_keywords(lang('membership, registration, sign up, signup, approval, verification, member number, account exists, e-mail address, disclose, hide')),
                 'pgset-audit'      => pg_settings_keywords(lang('audit, audit trail, changes, history, retention, kvkk, gdpr, who changed')),
                 'pgset-deletion'   => pg_settings_keywords(lang('bulk delete, mass deletion, delete all, clear log') . ', ' . lang('workspace, bulk changes, assistant, delete in bulk, claude, pinegrap ai')),
                 'pgset-encryption' => pg_settings_keywords(lang('encryption, encryption key, config.php, card number, two-step, secret, openssl')),
