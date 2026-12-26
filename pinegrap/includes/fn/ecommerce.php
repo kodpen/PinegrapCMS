@@ -18343,6 +18343,8 @@ function pg_products_import_price_read($value, $comma = false)
         return $too_large;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
+
     // Bounded as a float, before the int cast: on a 32-bit build the cast
     // would wrap an amount above the top into a wrong or negative price.
     $amount = pg_amount_figure_minor(pg_pb_price_figure($figure));
@@ -18666,27 +18668,6 @@ function pg_products_import_headings($headings, $convert)
         'column_names' => $column_names,
         'submit_form_fields' => $submit_form_fields,
         'unknown_headings' => $unknown_headings);
-}
-
-/**
- * Whether an update row's enabled cell disables the product (the import then
- * drops its tag cloud keywords). An empty cell leaves the product as it is;
- * any other cell is read as the TINYINT column stores it in a non-strict
- * session: a number rounded, a word as 0. Compared loosely, '' == 0 held on
- * PHP 7 and an enabled product lost its keywords. Pure.
- *
- * @param mixed $cell the enabled cell, '' when empty
- * @return bool
- */
-function pg_products_import_disables($cell)
-{
-    $cell = trim((string) $cell);
-
-    if ($cell === '') {
-        return false;
-    }
-
-    return ((int) round((float) $cell)) === 0;
 }
 
 // The text of one column of a CSV row: '' when the file has no such column

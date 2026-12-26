@@ -2888,9 +2888,7 @@ function output_error($error_message, $response_code = 0)
         }
         // A designed error page (error_page widget) prints the message and
         // the code in its own layout rather than the block above.
-        if (function_exists('pg_sw_error_context')) {
-            pg_sw_error_context($error_message, $response_code);
-        }
+        pg_sw_error_context($error_message, $response_code);
         // While the site's pages are held there is no error page to draw it
         // in (get_error_screen()): the notice stands under the site's name.
         if (((int) $response_code === 503) && pg_page_type_screen_kept_to_panel()) {

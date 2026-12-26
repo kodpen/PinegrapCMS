@@ -90,6 +90,34 @@ function pg_sw_list_sources()
         + pg_sw_list_paging_sources() + pg_sw_list_folder_view_sources() + pg_sw_list_data_sources();
 }
 
+// The folder view source, in the shape of pg_sw_list_sources(): every page
+// with a list asks for it, the widget's own file is there only where a folder
+// view is drawn. The name comes first: the A to Z order compares a row's
+// first value.
+function pg_sw_list_folder_view_sources()
+{
+    return array(
+        'folder_view.children' => array(
+            'family'       => 'folder_view',
+            'key'          => '__folder_item_key',
+            'label'        => lang('Entries of a folder'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__folder_item_name', lang('Entry name')),
+                array('__folder_item_key', lang('Folder of the entry (empty for a page or a file)')),
+                array('__folder_item_url', lang('Entry address (empty for a folder)')),
+                array('__folder_item_description', lang('Entry description')),
+                array('__folder_item_is_folder', lang('The entry is a folder (1 or empty)')),
+                array('__folder_item_is_page', lang('The entry is a page (1 or empty)')),
+                array('__folder_item_is_file', lang('The entry is a file (1 or empty)')),
+                array('__folder_item_is_design', lang('The file is a design file (1 or empty)')),
+                array('__folder_item_access', lang('Access of the folder (public, private, guest, registration or membership)')),
+            ),
+        ),
+    );
+}
+
 // The sources a widget kind offers (source => descriptor): the form record
 // sources in the two form views, the product sources in the catalog detail
 // view and, but for the products bought together (a cross-sell lookup per
@@ -142,16 +170,6 @@ function pg_sw_kind_lists($kind)
 function pg_sw_list_key_guard($family)
 {
     return ($family === 'product') ? array('^^__row_type^^', 'group') : null;
-}
-
-// Whether a tree node is a list: a loop_area whose props.source is a
-// non-empty string. An unknown source is still a list (it draws nothing),
-// never the main loop.
-function pg_sw_list_is_sourced($node)
-{
-    return is_array($node) && isset($node['type']) && $node['type'] === 'loop_area'
-        && isset($node['props']) && is_array($node['props'])
-        && isset($node['props']['source']) && is_string($node['props']['source']) && $node['props']['source'] !== '';
 }
 
 // $nodes with the children of every list emptied, at any depth: what the
@@ -796,20 +814,32 @@ function pg_sw_lists_guard_addresses($html, $map)
 // $html (a list row's template) with every link to $token as plain text:
 // the <a> becomes a <span> with its classes and its content, without the
 // attributes that belong to a link. A link drawn as a button keeps its look,
-// switched off. For a row whose record has no page open to the visitor; any
-// other link of the row, and the same token elsewhere, stay.
+// switched off. A tag that holds the address and is no whole link (an <a>
+// a design of the site's own never closed, an <area>) loses its href alone:
+// an empty one would open the page again. For a row whose record has no page
+// open to the visitor; any other link of the row, and the same token
+// elsewhere, stay.
 function pg_sw_lists_unlink($html, $token)
 {
     if (strpos($html, $token) === false) return $html;
     $attrs = '(?:[^<>"\']|"[^"]*"|\'[^\']*\')*';
-    $out = preg_replace_callback('/<a\b(' . $attrs . ')>(.*?)<\/a\s*>/is', function ($m) use ($token) {
-        if (!preg_match('/\shref\s*=\s*(?:"[^"]*' . preg_quote($token, '/') . '|\'[^\']*' . preg_quote($token, '/') . '|' . preg_quote($token, '/') . ')/i', $m[1])) return $m[0];
+    $quoted = preg_quote($token, '/');
+    $href  = '/\shref\s*=\s*(?:"[^"]*' . $quoted . '[^"]*"|\'[^\']*' . $quoted . '[^\']*\'|' . $quoted . '[^\s"\'>]*)/i';
+    $out = preg_replace_callback('/<a\b(' . $attrs . ')>(.*?)<\/a\s*>/is', function ($m) use ($href) {
+        if (!preg_match($href, $m[1])) return $m[0];
         $button = preg_match('/\sclass\s*=\s*["\'](?:[^"\']*\s)?btn(?=[\s"\'])/i', $m[1]) === 1;
         $left = (string)preg_replace('/\s(?:href|target|rel|download|hreflang|ping|type|role|data-pg-bind)(?:\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s"\'>]+))?(?=\s|\/|$)/i', '', $m[1]);
+        // What Bootstrap lights up under the pointer, or stretches over a card.
+        $left = (string)preg_replace('/(\sclass\s*=\s*["\'](?:[^"\']*\s)?)(?:list-group-item-action|stretched-link)(?=[\s"\'])\s*/i', '$1', $left);
         if ($button) $left = preg_replace('/(\sclass\s*=\s*["\'])/i', '$1disabled ', $left, 1) . ' aria-disabled="true"';
         return '<span' . rtrim($left, " /\n\t") . '>' . $m[2] . '</span>';
     }, $html);
-    return ($out === null) ? $html : $out;
+    if ($out === null) return $html;
+    if (strpos($out, $token) === false) return $out;
+    $rest = preg_replace_callback('/<[a-z]' . $attrs . '>/i', function ($m) use ($href) {
+        return (string)preg_replace($href, '', $m[0]);
+    }, $out);
+    return ($rest === null) ? $out : $rest;
 }
 
 // $html (a list row's template) with $token written as $drawn where it
@@ -918,8 +948,8 @@ function pg_sw_lists_expand($html, $nonce, $scope, $published, &$cut)
                     $template = pg_form_mail_option_tokens($template, array('__value_text' => 'value_shown'));
                 }
                 // A row whose record has no page open to the visitor names the
-                // address that is not to be a link.
-                if (isset($row['unlinked'])) $template = pg_sw_lists_unlink($template, '^^' . $row['unlinked'] . '^^');
+                // address (or addresses) that are not to be a link.
+                foreach (isset($row['unlinked']) ? (array)$row['unlinked'] : array() as $name) $template = pg_sw_lists_unlink($template, '^^' . $name . '^^');
                 unset($row['unlinked']);
                 foreach (pg_sw_escape_token_values($row) + pg_sw_finish_position_values($i, $count) as $name => $value) {
                     $map['^^' . $name . '^^'] = (string)$value;

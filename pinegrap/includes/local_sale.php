@@ -1735,7 +1735,7 @@ function local_sale_finished($cart_id)
  * sale.
  *
  * @param array $user
- * @param array $input  pay_method, pay_till, received (kuruş, display only), pay_parts, credit_seen
+ * @param array $input  pay_method, pay_till, received (kuruş, display only), pay_parts, credit_seen, limit_seen
  * @return array
  */
 function local_sale_complete($user, $input)
@@ -2153,6 +2153,25 @@ function local_sale_credit_note($user, $totals)
 }
 
 /**
+ * The warning of a sale past a product's maximum for one customer, as the
+ * cart stands (pg_customer_quantity_staff()).
+ *
+ * @param int $order_id the cart
+ * @return array  html ('' within it), key
+ */
+function local_sale_limit_note($order_id)
+{
+    $customer = local_sale_customer();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
+    $limit = pg_customer_quantity_staff($order_id, $customer ? (int) $customer['contact_id'] : 0);
+
+    return array(
+        'html' => ($limit['text'] === '') ? '' : '<div class="alert theme-warning d-flex gap-3 mt-5 mb-0 small"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i><span>' . h($limit['text']) . '</span></div>',
+        'key' => $limit['key'],
+    );
+}
+
+/**
  * The customer box, closed (the search opens in place of it, in the script).
  *
  * @param array $user
@@ -2436,7 +2455,8 @@ function local_sale_render_pay($user)
     // leaves unpaid; the script fills it (refreshWalkin()).
     $invoice = '<div id="pg_sale_invoice">' . local_sale_render_invoice_note($user) . '</div>';
     $output .= ($erp ? '<div>' . $invoice . '<div aria-live="polite"><div class="pg-sale-note" id="pg_sale_walkin" hidden><i class="bi bi-person-x" aria-hidden="true"></i><span></span></div></div></div>' : $invoice)
-        . '<div id="pg_sale_credit" data-sale-when="later"></div>';
+        . '<div id="pg_sale_credit" data-sale-when="later"></div>'
+        . '<div id="pg_sale_limit" aria-live="polite"></div>';
 
     $output .= '<button type="button" class="btn btn-solid theme-success pg-sale-go no-submit" id="pg_sale_complete" disabled>'
         . '<i class="bi bi-check2-circle" aria-hidden="true"></i><span>' . lang('Complete the sale') . '</span><kbd>F9</kbd></button>';
@@ -2624,8 +2644,10 @@ function local_sale_payload($user, $res, $with_customer)
             'summary' => local_sale_render_summary($totals, $exempt),
             'agreed' => local_sale_agreed_text($lines, $user),
             'credit' => local_sale_credit_note($user, $totals),
+            'limit' => local_sale_limit_note($order_id),
         ),
         'credit_key' => (string) ($res['credit_key'] ?? ''),
+        'limit_key' => (string) ($res['limit_key'] ?? ''),
         'tax_exempt' => array('on' => $exempt, 'price_label' => local_sale_till_price_label($exempt), 'html' => local_sale_render_tax_exempt()),
     );
 

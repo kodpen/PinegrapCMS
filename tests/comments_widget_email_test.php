@@ -1291,7 +1291,7 @@ function test_comments_widget_email_mail_wiring()
 	pg_assert_contains("URL_SCHEME . HOSTNAME_SETTING . PATH . \$page_name . \$query_string . '#c-' . \$comment_id", $mail, 'the watchers\' View or Reply link, unchanged');
 	pg_assert_false(strpos(comments_widget_email_test_php_body('send_comment_email_to_administrators'), 'get_page_content('), 'the administrators\' e-mail draws no page');
 
-	$widgets = comments_widget_email_test_source('includes/fn/widgets.php');
+	$widgets = comments_widget_email_test_source('includes/fn/widget_helpers.php');
 	$doc = strpos($widgets, 'function pg_sw_render_context(');
 	pg_assert_true(($doc !== false) && (strpos(substr($widgets, max(0, $doc - 2000), 2000), "'comment_id'") !== false), 'the render context names comment_id');
 }

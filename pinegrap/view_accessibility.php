@@ -62,6 +62,7 @@ if ($ready && isset($_GET['pdf'])) {
 // The accessibility statement as a printable page, for a site without a page
 // carrying the Accessibility Statement widget (includes/fn/widgets_accessibility.php).
 if ($ready && isset($_GET['statement'])) {
+    pg_widget_load('accessibility');
     header('Content-Type: text/html; charset=utf-8');
     echo pg_a11y_statement_html(pg_a11y_statement_parts(pg_a11y_statement_settings(), pg_a11y_statement_data(), pg_a11y_rules(), HOSTNAME_SETTING));
     exit();

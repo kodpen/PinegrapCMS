@@ -513,6 +513,30 @@ function ws_forward_to_channel($viewer, $message_ids, $target, $comment = '', $o
 }
 
 /**
+ * A copy's words as the one who forwards them reads them: a person as they
+ * are, an application as it is given the message they come from.
+ *
+ * @param array $viewer
+ * @param array $copy ws_forward_copies()
+ * @return string
+ */
+function ws_forward_body_as_read($viewer, $copy)
+{
+    $body = (string) $copy['body'];
+
+    if (!isset($viewer['record_scopes'])) {
+        return $body;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
+
+    $source = ws_message((int) $copy['source_message_id']);
+    $read = is_array($source) ? (string) ws_rows_as_read($viewer, array($source))[0]['body'] : '';
+
+    return (is_array($source) && ($read !== (string) $source['body'])) ? $read : ws_app_text_as_read($body, $viewer['record_scopes']);
+}
+
+/**
  * Everything a forward into a note is checked against before anything is
  * written, shared by the panel and the external API (its dry run included):
  * the messages, then the note as ws_note_save_check() sees it - one the
@@ -567,7 +591,9 @@ function ws_forward_to_note_check($viewer, $message_ids, $note_id = 0, $comment 
             $places[$place] = ($channel && ws_can_read_channel($viewer, $channel)) ? ' · ' . ws_forward_place($channel) : '';
         }
 
-        $words = ws_forward_words($answers, $copy['source_message_id'], $copy['source_sender_kind'], $copy['source_sender_id'], $copy['body'], $people);
+        // The note keeps what the one who forwards may read, an application by
+        // its scopes.
+        $words = ws_forward_words($answers, $copy['source_message_id'], $copy['source_sender_kind'], $copy['source_sender_id'], ws_forward_body_as_read($viewer, $copy), $people);
         $sender = $words['sender'];
         $head = '**' . ($sender ? $sender['name'] : lang('Someone')) . '** · ' . pg_short_time_text($copy['source_created_at']) . $places[$place];
         $text = trim($words['text']);
