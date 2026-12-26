@@ -87,6 +87,7 @@ function erp_invoice_form_line($source, $stored = false)
             'source_line' => $tie['key'],
             'replacement' => $tie['answer'],
             'picked' => $picked,
+            'on_behalf' => isset($source['on_behalf']) ? (empty($source['on_behalf']) ? '0' : '1') : '',
         );
     }
 
@@ -106,7 +107,61 @@ function erp_invoice_form_line($source, $stored = false)
         'withholding_rate' => trim((string) ($source['withholding_rate'] ?? '')),
         'source_line' => trim((string) ($source['source_line'] ?? '')),
         'replacement' => trim((string) ($source['replacement'] ?? '')),
+        // '' is a line that does not say whether it is marked, not one that
+        // is not (erp_invoice_form_on_behalf()).
+        'on_behalf' => trim((string) ($source['on_behalf'] ?? '')),
     );
+}
+
+/**
+ * Every display row with its mark "Paid on the customer's behalf" said: a
+ * row that says nothing (a quote or a template written before the field was
+ * there, a row the server filled from a product) is unmarked on a document
+ * saved before and has its product's mark on a new one, as saving it without
+ * the field would give it (erp_on_behalf_fill()). Pure.
+ *
+ * @param array $lines     Display rows, see erp_invoice_form_line()
+ * @param array $products  product id => marked or not, empty for a stored document
+ * @return array
+ */
+function erp_invoice_form_on_behalf($lines, $products)
+{
+    foreach ($lines as $index => $line) {
+        $said = (string) ($line['on_behalf'] ?? '');
+        $lines[$index]['on_behalf'] = ($said !== '')
+            ? (($said === '0') ? '0' : '1')
+            : (empty($products[(int) ($line['product_id'] ?? 0)]) ? '0' : '1');
+    }
+
+    return $lines;
+}
+
+/**
+ * The switch of a line that is paid on the customer's behalf, and the
+ * sentence erp_invoice_editor.js shows under it while the line is sold and
+ * its tax boxes are off. The hidden box says "not marked": an unchecked
+ * switch sends nothing, and a line that says nothing keeps its stored mark.
+ *
+ * @param int|string $index
+ * @param array      $line  Display row, see erp_invoice_form_line()
+ * @return string  HTML, '' until the site's update has run
+ */
+function erp_invoice_form_line_on_behalf($index, $line)
+{
+    if (!erp_on_behalf_ready()) {
+        return '';
+    }
+
+    $name = h('lines[' . $index . '][on_behalf]');
+    $id = h('line_on_behalf_' . $index);
+
+    return '
+                    <input type="hidden" name="' . $name . '" value="0" />
+                    <div class="form-field mt-3">
+                        <div class="switch"><input type="checkbox" role="switch" id="' . $id . '" name="' . $name . '" value="1"' . (erp_on_behalf_marked($line) ? ' checked' : '') . ' aria-describedby="erp_on_behalf_hint" data-erp-on-behalf /></div>
+                        <label class="small" for="' . $id . '">' . h(lang('Paid on the customer\'s behalf')) . '</label>
+                    </div>
+                    <div class="form-text small mt-1 d-none" data-erp-on-behalf-note>' . h(lang('No tax on this line: the customer pays back what was paid on their behalf.')) . '</div>';
 }
 
 /**
@@ -444,7 +499,7 @@ function erp_invoice_form_line_row($liveform, $index, $line, $withholding_shown 
                     'type' => 'text', 'id' => $id('description'), 'name' => $name('description'),
                     'value' => $line['description'],
                     'class' => 'form-control form-control-sm', 'maxlength' => '255', 'autocomplete' => 'off',
-                    'aria-label' => lang('Description'))) . $task_hint . erp_invoice_form_line_question($liveform, $index, $line) . '</td>
+                    'aria-label' => lang('Description'))) . $task_hint . erp_invoice_form_line_on_behalf($index, $line) . erp_invoice_form_line_question($liveform, $index, $line) . '</td>
                 <td>' . $liveform->output_field(array(
                     'type' => 'text', 'id' => $id('quantity'), 'name' => $name('quantity'),
                     'value' => $line['quantity'],
@@ -640,6 +695,8 @@ function erp_invoice_form_currency($posted, $fx_on, $stored, $base)
  */
 function erp_invoice_form_cards($liveform, $options = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf_form.php');
+
     $lines = isset($options['lines']) ? (array) $options['lines'] : erp_invoice_form_lines($liveform);
     // A quote (includes/erp/quotes.php) is always a sale and runs until a
     // date rather than falling due on one. A purchase order
@@ -724,6 +781,7 @@ function erp_invoice_form_cards($liveform, $options = array())
     // marked as such, as a pick in the open page marks it.
     $terms_account_id = $is_purchase || $is_order ? 0 : (int) $liveform->get_field_value('account_id');
     $ordered = erp_invoice_form_ordered($options['stored'] ?? null);
+    $lines = erp_invoice_form_on_behalf($lines, empty($options['stored']) ? erp_on_behalf_products(array_column($lines, 'product_id')) : array());
     $output_rows = '';
     foreach (array_values($lines) as $index => $line) {
         $line['ordered'] = $ordered[strtolower((string) ($line['source_line'] ?? ''))] ?? array();
@@ -875,6 +933,8 @@ function erp_invoice_form_cards($liveform, $options = array())
         <div class="card-body">
             <div class="form-text mt-0 mb-3"><span id="erp_barcode_hint">' . lang('Scan a barcode or type a SKU and press Enter: the product lands on a line, or its quantity goes up by one.') . '</span>' . (($withholding_shown || erp_turkish_features())
                 ? ' <span id="erp_withholding_hint">' . lang('The buyer pays part of the VAT to the tax office: pick the withholding code on each line it applies to.') . ' ' . lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Withholding'), lang('Withholding code and the share of the VAT the buyer pays to the tax office.')))) . '</span>'
+                : '') . (erp_on_behalf_ready()
+                ? ' <span id="erp_on_behalf_hint">' . h(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Paid on the customer\'s behalf'), erp_on_behalf_help())))) . '</span>'
                 : '') . '</div>
             <div class="table-responsive">
                 <table class="table table-sm align-middle mb-0" data-erp-lines-table style="min-width:66rem">
@@ -1256,6 +1316,15 @@ function erp_invoice_form_read($liveform, $user, $stored = null)
                 'withholding_rate' => $number($line['withholding_rate'] ?? '', 'erp_fx_rate_in'),
                 'source_line' => $tie['source_line'],
             );
+        }
+
+        // A line's mark is said only when the form said it: without the
+        // field the server keeps the stored one (erp_on_behalf_fill()).
+        foreach (array_values($posted_lines) as $index => $line) {
+            $said = is_array($line) ? ($line['on_behalf'] ?? '') : '';
+            if (is_string($said) && trim($said) !== '') {
+                $lines[$index]['on_behalf'] = empty(trim($said)) ? 0 : 1;
+            }
         }
     }
 
