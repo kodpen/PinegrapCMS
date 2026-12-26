@@ -5274,6 +5274,24 @@ function pg_page_form_style_ok($posted, $device, $style, $stored, $mobile_on)
 }
 
 /**
+ * The two style ids a new page is stored with. A basic user chooses none: a
+ * style named in the request is not taken, and 0, never NULL, says that the
+ * page takes its folder's. Pure.
+ *
+ * @param int   $role   The user's role
+ * @param array $source The submitted fields
+ * @return string[] page_style, mobile_style_id
+ */
+function pg_page_form_new_page_styles($role, $source)
+{
+    if ((int) $role >= 3) {
+        return array('0', '0');
+    }
+
+    return array((string) (int) ($source['style'] ?? 0), (string) (int) ($source['mobile_style_id'] ?? 0));
+}
+
+/**
  * The style errors of a page save, as field => message: a style deleted
  * while the form was open, or one its picker does not offer.
  *

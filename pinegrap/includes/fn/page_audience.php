@@ -566,7 +566,7 @@ function pg_audience_returning_in_use_read($fetch, array $scope)
 
     // A page that names no design takes one from a folder above it.
     $design = "(style.style_id IN (page.page_style, page.mobile_style_id)
-        OR ((page.page_style = 0 OR page.mobile_style_id = 0)
+        OR ((page.page_style = 0 OR page.page_style IS NULL OR page.mobile_style_id = 0)
             AND EXISTS (SELECT 1 FROM folder AS above WHERE style.style_id IN (above.folder_style, above.mobile_style_id))))";
     $no_tree = '(' . $scope['tree'] . ' IS NULL OR ' . $scope['tree'] . " = '')";
 
