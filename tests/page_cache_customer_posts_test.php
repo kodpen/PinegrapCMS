@@ -148,7 +148,7 @@ function page_cache_customer_posts_test_list()
 		),
 		'staff' => array(
 			'add_ad.php', 'audit_run.php', 'backups.php', 'edit_ad.php', 'edit_booking.php', 'edit_calendar_event_location.php', 'edit_volunteer_programme.php',
-			'editor_add_file.php', 'erp_account_quick.php', 'erp_taxpayer_lookup.php', 'google_taxonomy_action.php', 'image_editor_api.php', 'pack.php',
+			'editor_add_file.php', 'erp_account_quick.php', 'erp_taxpayer_lookup.php', 'google_taxonomy_action.php', 'image_editor_api.php', 'move_event_ticket.php', 'pack.php',
 			'pick_wave.php', 'picker.php', 'place_coordinates.php', 'product_attribute_action.php', 'queue_desk.php', 'save_region_content.php',
 			'search_audits_run.php', 'view_ads.php', 'view_pick_waves.php', 'view_volunteer_programmes.php', 'workspace_board_import.php',
 			'workspace_calendar_feed.php', 'workspace_file_save.php', 'workspace_mcp.php', 'workspace_meeting_link.php', 'workspace_my_calendar.php',

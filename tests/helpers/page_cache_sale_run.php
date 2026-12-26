@@ -117,6 +117,7 @@ foreach (array(
 	'includes/fn/stock_sales.php' => array('pg_stock_taken_ready', 'pg_stock_taken_record', 'pg_stock_returned_ready', 'pg_stock_put_back_record', 'pg_stock_sale_amount',
 		'pg_stock_order_take_sql', 'pg_stock_order_take', 'pg_stock_put_back_units'),
 	'includes/fn/order_completion.php' => array('pg_order_complete_line_stock'),
+	'includes/fn/order_follow_counts.php' => array('pg_order_own_sale_sql'),
 	'includes/fn/ecommerce.php' => array('pg_offer_usage_counts'),
 ) as $file => $functions) {
 	foreach ($functions as $function) {
