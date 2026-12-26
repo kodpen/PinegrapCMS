@@ -4596,6 +4596,7 @@
     "The days orders are prepared; the handling time counts only these.": "Siparişlerin hazırlandığı günler; hazırlama süresi yalnızca bunları sayar.",
     "The days parcels are handed to the carrier.": "Paketlerin taşıyıcıya teslim edildiği günler.",
     "The days the checkout offers this method.": "Ödeme adımının bu yöntemi sunduğu günler.",
+    "The days the shop is closed, and when reorder reminders are announced, are set in the Customers Report.": "Mağazanın kapalı olduğu günler ve yeniden sipariş hatırlatmalarının ne zaman duyurulacağı Müşteri Raporu'nda ayarlanır.",
     "The days we visit each area": "Her bölgeyi ziyaret ettiğimiz günler",
     "The days you stand in for {var:1} have moved": "Vekil olduğunuz günler değişti: {var:1}",
     "The deadline has to be later than now.": "Son tarih şu andan sonra olmalı.",

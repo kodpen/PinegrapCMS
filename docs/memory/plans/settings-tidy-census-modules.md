@@ -10,9 +10,6 @@ Findings of 2026-12-25, from code and a sandbox, beside `settings-tidy-census.md
 ## Which are scattered, by the category that mends them?
 
 Ecommerce
-- Closed periods: Customers Report › Rhythm settings (`view_customer_report.php?part=rhythm`, `shop_closed_periods`). The shop's, not a report's; read by the rhythm pass only. No SS card.
-- Rhythm settings, same drawer (`customer_rhythm_settings`; hourly pass, report, API); its sister Sales watch is a card (`#pgset-sales-watch`).
-- Delivery problems › settings drawer (`view_delivery_problems.php`, `delivery_tower_settings`; hourly pass): no SS line leads to it.
 - "Edit Template" of barcode labels: product editor only (`barcode_label_template`; label printing). SS › Store has Default barcode type, no link.
 - Image code template: no control; each product or group save rewrites the site's default (`product_image_code_template`; new products). No home.
 
