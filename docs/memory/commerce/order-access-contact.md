@@ -6,6 +6,7 @@ module: order_completion
 
 ## Whose are an order's rights?
 - An order's rights are its buyer's: one order is asked through `pg_order_rights_user_id($order)`, a list through `pg_order_rights_orders_sql($user_id)`, never `orders.user_id` itself. A row given without `type` and `contact_id` has them read by its `id`.
+- A counter sale (`orders.type = 'local'`) belongs to one account, in a list as on its own page: `pg_order_rights_contact_user_id($contact_id)` names the account that holds the rights of a contact's counter sales, and both readers ask it.
 
 ## Which contact gets an order's membership?
 - `pg_order_rights_contact_id($user_id, $contact_id)`: the contact of the order's account (`user.user_contact`, when it still exists), else the order's own. A renewal line and the reward goal both use it. A signed-in member's membership is read from that contact.
