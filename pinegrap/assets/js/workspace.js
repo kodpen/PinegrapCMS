@@ -1685,6 +1685,97 @@
         return Math.max(0, Math.round(whole - view.offsetTop - view.height));
     }
 
+    // What a keyboard leaves to be seen of the window. under: what it hides at
+    // the foot; over: how far the browser moved the window's head out of
+    // sight to show the field; low: so little is left that a drawer's head
+    // and foot would take it all. tablet: a strip under 120 px there is a
+    // plugged-in keyboard's bar of shortcuts, not a keyboard; touch: a finger
+    // is the pointer. Pure.
+    function keyboardRoom(view, whole, tablet, touch) {
+        var under = toastHidden(view, whole);
+
+        if (tablet && (under < 120)) {
+            under = 0;
+        }
+
+        var over = under ? Math.max(0, Math.round(view.offsetTop)) : 0;
+
+        return { under: under, over: over, low: !!touch && ((whole - under - over) < 240) };
+    }
+
+    var keyboard = { under: 0, over: 0, low: false };
+
+    // The part of the window that can be seen, for a box placed by a script.
+    function seenWindow() {
+        return { top: keyboard.over, bottom: window.innerHeight - keyboard.under };
+    }
+
+    // The field being written in, brought into the sight of the drawer,
+    // dialog or sheet that has just become shorter. A formatted box is taller
+    // than its words: there the line with the caret counts.
+    function seeField() {
+        var field = document.activeElement;
+
+        if (!field || !typingField(field) || !field.closest('.drawer, .dialog, .ws-cb-sheet, .ws-fl-box')) {
+            return;
+        }
+
+        if (field.isContentEditable) {
+            var caret = window.getSelection().focusNode;
+
+            caret = (caret && (caret.nodeType === 3)) ? caret.parentNode : caret;
+            field = (caret && field.contains(caret)) ? caret : field;
+        }
+
+        field.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+
+    // Tells the stylesheet of the keyboard: --ws-kb and --ws-kb-top (under
+    // and over) with .ws-kb-up while it hides a part of the window, .ws-kb-low
+    // while little is left. Where the browser shortens the window itself,
+    // what stands at its foot moves by itself and only the last two matter.
+    (function () {
+        var root = document.documentElement;
+        var tablet = window.matchMedia('(min-width: 768px) and (min-height: 501px)');
+        var view = window.visualViewport;
+        var seen = 0;
+
+        function tell() {
+            var whole = root.clientHeight;
+            var height = view ? view.height : whole;
+
+            keyboard = keyboardRoom(view, whole, tablet.matches, touchScreen());
+
+            if (keyboard.under) {
+                root.style.setProperty('--ws-kb', keyboard.under + 'px');
+                root.style.setProperty('--ws-kb-top', keyboard.over + 'px');
+            } else {
+                root.style.removeProperty('--ws-kb');
+                root.style.removeProperty('--ws-kb-top');
+            }
+
+            root.classList.toggle('ws-kb-up', keyboard.under > 0);
+            root.classList.toggle('ws-kb-low', keyboard.low);
+
+            // Only a shorter window hides the field: a finger moving the
+            // page keeps what it moved to.
+            if (touchScreen() && (height < seen)) {
+                seeField();
+            }
+
+            seen = height;
+        }
+
+        window.addEventListener('resize', tell);
+
+        if (view) {
+            view.addEventListener('resize', tell);
+            view.addEventListener('scroll', tell);
+        }
+
+        tell();
+    }());
+
     // Puts the corner over the feet of what it stands in: the open drawer or
     // dialog, or the page, and over the keyboard. An element observed anew is
     // told of on the next frame, so while a notice stands this runs on every
@@ -3312,35 +3403,45 @@
             box = ctxAnchor.getBoundingClientRect();
         }
 
-        ctxAt = box ? { dx: x - box.left, dy: y - box.top, above: !!above } : null;
+        ctxAt = box ? { dx: x - box.left, dy: y - box.top, above: !!above } : { dx: x, dy: y, above: !!above };
     }
 
-    // Puts the open menu at the same offset from its button, kept in the
-    // window. Its height is read again: a taller window lets it grow.
+    // An open box with a field of its own (the emoji list's search): on a
+    // touch screen the keyboard that field opens moves the box, where any
+    // other change of the window closes it.
+    function ctxOwnField() {
+        return !!ctxNode && !ctxAnchor && touchScreen()
+            && !!ctxNode.querySelector('input:not([type="checkbox"], [type="radio"]), textarea, [contenteditable="true"]');
+    }
+
+    // Puts the open menu at the same offset from its button, or at the point
+    // it was asked for, kept in the part of the window that is seen. Its
+    // height is read again: a taller window lets it grow.
     function ctxPlace() {
         ctxPlaceTimer = 0;
 
-        if (!ctxNode || !ctxAnchor || !ctxAt) {
+        if (!ctxNode || !ctxAt || (!ctxAnchor && !ctxOwnField())) {
             return;
         }
 
         // A submenu does not follow the menu: it closes.
         closeSub(false);
 
-        var now = ctxAnchor.getBoundingClientRect();
+        var now = ctxAnchor ? ctxAnchor.getBoundingClientRect() : { left: 0, top: 0 };
 
         // The button left the page or is no longer drawn: nothing to stand by.
-        if (!ctxAnchor.isConnected || (!now.width && !now.height)) {
+        if (ctxAnchor && (!ctxAnchor.isConnected || (!now.width && !now.height))) {
             closeCtx();
             return;
         }
 
         var height = ctxNode.offsetHeight;
-        var x = now.left + ctxAt.dx;
+        var seen = seenWindow();
+        var x = ctxAnchor ? (now.left + ctxAt.dx) : (parseFloat(ctxNode.style.left) || 0);
         var y = now.top + ctxAt.dy - (ctxAt.above ? height : 0);
 
         ctxNode.style.left = Math.max(8, Math.min(x, window.innerWidth - ctxNode.offsetWidth - 8)) + 'px';
-        ctxNode.style.top = Math.max(8, Math.min(y, window.innerHeight - height - 8)) + 'px';
+        ctxNode.style.top = Math.max(seen.top + 8, Math.min(y, seen.bottom - height - 8)) + 'px';
     }
 
     // After the box has settled: bindFit() lays it out a frame later.
@@ -3689,7 +3790,9 @@
         function keepInside() {
             var top = parseFloat(menu.style.top) || 0;
 
-            menu.style.top = Math.max(8, Math.min(top, window.innerHeight - menu.offsetHeight - 8)) + 'px';
+            var seen = seenWindow();
+
+            menu.style.top = Math.max(seen.top + 8, Math.min(top, seen.bottom - menu.offsetHeight - 8)) + 'px';
         }
 
         // A pointer resting on a row of the first list: a submenu row opens
@@ -3881,6 +3984,7 @@
 
         var width = menu.offsetWidth;
         var height = menu.offsetHeight;
+        var seen = seenWindow();
         var asked = y;
 
         if (above) {
@@ -3888,7 +3992,7 @@
         }
 
         menu.style.left = Math.max(8, Math.min(x, window.innerWidth - width - 8)) + 'px';
-        menu.style.top = Math.max(8, Math.min(y, window.innerHeight - height - 8)) + 'px';
+        menu.style.top = Math.max(seen.top + 8, Math.min(y, seen.bottom - height - 8)) + 'px';
 
         ctxNode = menu;
         ctxOpenedAt = Date.now();
@@ -4078,7 +4182,7 @@
 
         ctxChangedAt = Date.now();
 
-        if (ctxAfterChange(ctxWidth, window.innerWidth, !!ctxAnchor) === 'close') {
+        if (ctxAfterChange(ctxWidth, window.innerWidth, !!ctxAnchor || ctxOwnField()) === 'close') {
             closeCtx();
         } else {
             ctxPlaceSoon();
@@ -4086,11 +4190,12 @@
     });
 
     // A phone's keyboard may change only the visual viewport (iOS): a menu
-    // of the writing box follows it; any other menu is left as it was.
+    // of the writing box follows it, and so does a box with a field of its
+    // own; any other menu is left as it was.
     if (window.visualViewport) {
         ['resize', 'scroll'].forEach(function (name) {
             window.visualViewport.addEventListener(name, function () {
-                if (ctxNode && ctxAnchor) {
+                if (ctxNode && (ctxAnchor || ctxOwnField())) {
                     ctxChangedAt = Date.now();
                     ctxPlaceSoon();
                 }
@@ -4108,7 +4213,8 @@
         }
 
         var now = Date.now();
-        var after = ctxAfterScroll(!!ctxAnchor, ctxUntilSettled, now - ctxOpenedAt, now - ctxChangedAt);
+        var own = ctxOwnField();
+        var after = ctxAfterScroll(!!ctxAnchor || own, ctxUntilSettled || own, now - ctxOpenedAt, now - ctxChangedAt);
 
         if (after === 'place') {
             ctxPlaceSoon();
@@ -4964,7 +5070,8 @@
 
     // A box that floats like a context menu and closes like one: a click
     // elsewhere, Escape, a scroll or a resize (one of the writing box moves
-    // with its button instead, ctxFollow()). "above" places it over the
+    // with its button instead, ctxFollow(), and one with a field of its own
+    // stays above the keyboard, ctxOwnField()). "above" places it over the
     // point instead of under it (for the composer, at the bottom).
     function floatBox(x, y, content, className, above) {
         closeCtx();
@@ -4981,6 +5088,7 @@
 
         var width = box.offsetWidth;
         var height = box.offsetHeight;
+        var seen = seenWindow();
         var asked = y;
 
         if (above) {
@@ -4988,7 +5096,9 @@
         }
 
         box.style.left = Math.max(8, Math.min(x, window.innerWidth - width - 8)) + 'px';
-        box.style.top = Math.max(8, Math.min(y, window.innerHeight - height - 8)) + 'px';
+        box.style.top = Math.max(seen.top + 8, Math.min(y, seen.bottom - height - 8)) + 'px';
+        // Its own field opens the keyboard: a scroll from now on is that one's.
+        box.addEventListener('focusin', function () { ctxChangedAt = Date.now(); });
 
         ctxNode = box;
         ctxOpenedAt = Date.now();
