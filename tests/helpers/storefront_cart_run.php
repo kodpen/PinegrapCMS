@@ -28,6 +28,8 @@ class S
 	public static $pdo;
 	public static $headers = array();
 	public static $app = 7;
+	public static $per_minute = 120;
+	public static $address = 'a';
 	public static $dry = false;
 	public static $method = 'POST';
 	public static $payment = 'free';
@@ -59,7 +61,10 @@ function api_value($sql)
 function escape($value) { return str_replace("'", "''", (string) $value); }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function api_header($name) { return S::$headers[$name] ?? ''; }
-function api_current_app() { return array('id' => S::$app); }
+function api_current_app() { return array('id' => S::$app, 'rate_limit_per_min' => S::$per_minute); }
+function api_storefront_address_subject() { return 'storefront:' . S::$app . ':' . S::$address; }
+function waf_setting($name, $default) { return $default; }
+function waf_rate_record($subject, $scope, $window) { return S::$hits[$subject . $scope] = waf_rate_hits($subject, $scope, $window) + 1; }
 function api_extra_headers($name, $value) {}
 function api_fail($status, $code, $message, $field = null, $errors = null, $id = null, $more = array()) { throw new Refused($status . ' ' . $code . (isset($more['order_number']) ? ' ' . $more['order_number'] : '')); }
 function api_fail_not_found($what = '') { throw new Refused('404 not_found'); }
@@ -119,6 +124,8 @@ function fresh()
 	S::$pdo->exec('INSERT INTO order_items (order_id) VALUES (1), (3), (4), (5)');
 	S::$headers = array();
 	S::$app = 7;
+	S::$per_minute = 120;
+	S::$address = 'a';
 	S::$dry = false;
 	S::$payment = 'free';
 	S::$locked = array();
@@ -222,6 +229,48 @@ try {
 S::$dry = true;
 api_storefront_cart_limit(array('order_id' => 5, 'user_id' => 0));
 $out['rehearsal_counted'] = S::$hits['storefront:cart:5sfc'] ?? 0;
+
+// $times codes that open nothing, or right ones; how many got past the limits.
+function codes($times, $right, $before = null)
+{
+	$taken = 0;
+
+	for ($i = 0; $i < $times; $i++) {
+		if ($before !== null) {
+			$before($i);
+		}
+
+		try {
+			api_storefront_coupon_guard();
+
+			if (!$right) {
+				api_storefront_coupon_failed();
+			}
+
+			$taken++;
+		} catch (Refused $e) {
+			continue;
+		}
+	}
+
+	return $taken;
+}
+
+fresh();
+S::$dry = true;
+$out['codes']['rehearsed'] = codes(140, false);
+$out['codes']['right_after'] = codes(1, true);
+S::$app = 8;
+$out['codes']['other_application'] = codes(1, true);
+fresh();
+$out['codes']['many_carts'] = codes(140, false, function ($i) { S::$headers = array('Pinegrap-Cart-Token' => token(1 + $i % 5, 'X' . $i)); });
+fresh();
+$out['codes']['right_inside'] = array(codes(29, false), codes(5, true));
+fresh();
+$out['codes']['address_changed'] = codes(1000, false, function ($i) { S::$address = 'a' . $i; });
+fresh();
+S::$per_minute = 600;
+$out['codes']['busier_application'] = codes(4000, false, function ($i) { S::$address = 'a' . $i; });
 
 // Prices of a buyer are written on a cart of theirs alone.
 foreach (array('guest_cart_guest' => array(1, 0), 'guest_cart_customer' => array(1, 2), 'own_cart' => array(4, 2), 'own_cart_guest' => array(4, 0), 'other_cart' => array(4, 3)) as $name => $case) {

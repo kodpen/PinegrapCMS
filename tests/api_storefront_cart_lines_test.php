@@ -80,7 +80,13 @@ function test_storefront_cart_line_delete_and_coupon()
 	$got = _storefront_cart_lines_run();
 
 	pg_assert_same(array('200', '409 offer_gift', '404 not_found'), array_column(array_values($got['delete']), 0));
-	pg_assert_same(array('200', '409 coupon_invalid', '409 coupon_invalid', 'rehearsed updated'), array_column(array_values($got['coupon']), 0));
+
+	foreach (array('ended' => true, 'blank' => true, 'ended_dry' => true, 'fine' => false, 'dry' => false) as $case => $counted) {
+		pg_assert_same($counted, in_array('counted', $got['coupon'][$case][1], true), $case . ': a code that opened nothing is counted, rehearsed or not');
+	}
+
+	pg_assert_false(in_array('coupon', $got['coupon']['past'][1], true), 'past the limit no code is looked at');
+	pg_assert_same(array('200', '409 coupon_invalid', '409 coupon_invalid', 'rehearsed updated', '409 coupon_invalid', '429 rate_limited'), array_column(array_values($got['coupon']), 0));
 
 	foreach (array($got['delete']['gift'], $got['delete']['none'], $got['coupon']['ended'], $got['coupon']['blank'], $got['coupon']['dry']) as $case) {
 		pg_assert_false(in_array('write', $case[1], true), $case[0]);

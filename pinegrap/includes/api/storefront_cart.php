@@ -431,6 +431,69 @@ function api_storefront_cart_limit($shopper) {
 
 }
 
+// The counters of codes that opened nothing: subject => scope, limit, seconds.
+// By application and address, the website's own limit for a call worth
+// guessing at (Site Settings, Sign-in, Forms and Checkout); by the application
+// alone, since the address is its own word. Neither is the cart's: a new cart
+// begins no new count. An application that may make more calls serves more
+// shoppers.
+function api_storefront_coupon_limits() {
+
+	$app = api_current_app();
+
+	return array(
+		api_storefront_address_subject()      => array('sfg', max(1, (int)waf_setting('waf_rate_limit_sensitive', 30)), 60),
+		'storefront:codes:' . (int)$app['id'] => array('sfg', max(600, 5 * (int)($app['rate_limit_per_min'] ?? 0)), 3600)
+	);
+
+}
+
+// Asked before a code is looked at, so that the answer past the limit says
+// nothing of it.
+function api_storefront_coupon_guard() {
+
+	foreach (api_storefront_coupon_limits() as $subject => $limit) {
+
+		if (waf_rate_hits($subject, $limit[0], $limit[2]) >= $limit[1]) {
+
+			api_storefront_coupon_refused($limit[2]);
+
+		}
+
+	}
+
+}
+
+// Counts a code that opened nothing, in a rehearsal too: it says as much of
+// the code as the real call.
+function api_storefront_coupon_failed() {
+
+	$over = 0;
+
+	foreach (api_storefront_coupon_limits() as $subject => $limit) {
+
+		if (waf_rate_record($subject, $limit[0], $limit[2]) > $limit[1]) {
+
+			$over = $limit[2];
+
+		}
+
+	}
+
+	if ($over > 0) {
+
+		api_storefront_coupon_refused($over);
+
+	}
+
+}
+
+function api_storefront_coupon_refused($seconds) {
+
+	api_storefront_too_many($seconds, lang('Too many codes were tried. Please wait a while and try again.'));
+
+}
+
 /* ---------------------------------------------------------------------------
    The cart as it stands now
    --------------------------------------------------------------------------- */

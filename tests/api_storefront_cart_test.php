@@ -253,6 +253,19 @@ function test_storefront_cart_answer_has_the_documented_keys()
 	pg_assert_same('The price of A&B has changed.', $message['message']);
 }
 
+function test_storefront_coupon_codes_are_limited()
+{
+	$got = _storefront_cart_run()['codes'];
+
+	pg_assert_same(30, $got['rehearsed'], 'of 140, rehearsed');
+	pg_assert_same(0, $got['right_after'], 'past the limit a right code gets the same answer');
+	pg_assert_same(1, $got['other_application']);
+	pg_assert_same(30, $got['many_carts'], 'a new cart begins no new count');
+	pg_assert_same(array(29, 5), $got['right_inside'], 'inside the limit a right code works, and is not counted');
+	pg_assert_same(600, $got['address_changed'], 'an address of its own each time: the application\'s ceiling');
+	pg_assert_same(3000, $got['busier_application'], 'it grows with the calls the application may make');
+}
+
 function test_storefront_cart_gets_the_prices_of_its_owner_alone()
 {
 	pg_assert_same(array('guest_cart_guest' => 'refreshed', 'guest_cart_customer' => '500 server_error', 'own_cart' => 'refreshed', 'own_cart_guest' => '500 server_error', 'other_cart' => '500 server_error'), _storefront_cart_run()['refresh']);

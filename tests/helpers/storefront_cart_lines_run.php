@@ -85,6 +85,8 @@ function pg_line_quantity_refusal_take() { return S::$case['line_refusal'] ?? ''
 function pg_cart_line_quantity_write($order_id, $id, $quantity, $before) { asked('write', null); }
 function pg_shipping_costs_update($ids) { S::$asked[] = 'shipping'; }
 function pg_cart_remove_line($id) { asked('write', null); }
+function api_storefront_coupon_guard() { asked('guard', null); if (!empty(S::$case['past'])) { throw new Answered('429 rate_limited'); } }
+function api_storefront_coupon_failed() { S::$asked[] = 'counted'; }
 function pg_special_offer_code_running($code) { return asked('coupon', true); }
 function update_order_item_prices() {}
 function apply_offers_to_cart() {}
@@ -130,7 +132,8 @@ $out['set'] = array(
 	'gift' => $set(5, array('line' => $gift)), 'donation' => $set(5, array('line' => array('added_by_offer' => '0', 'selection_type' => 'donation') + $gift)), 'none' => $set(5, array('line' => null)),
 );
 $out['delete'] = array('fine' => sent('api_storefront_cart_line_delete', array('id' => 4)), 'gift' => sent('api_storefront_cart_line_delete', array('id' => 4), array('line' => $gift)), 'none' => sent('api_storefront_cart_line_delete', array('id' => 4), array('line' => null)));
-$out['coupon'] = array('fine' => sent('api_storefront_cart_coupon', array('code' => ' X ')), 'ended' => sent('api_storefront_cart_coupon', array('code' => 'X'), array('coupon' => false)), 'blank' => sent('api_storefront_cart_coupon', array('code' => '  ')), 'dry' => sent('api_storefront_cart_coupon', array('code' => 'X'), array('dry' => true)));
+$out['coupon'] = array('fine' => sent('api_storefront_cart_coupon', array('code' => ' X ')), 'ended' => sent('api_storefront_cart_coupon', array('code' => 'X'), array('coupon' => false)), 'blank' => sent('api_storefront_cart_coupon', array('code' => '  ')), 'dry' => sent('api_storefront_cart_coupon', array('code' => 'X'), array('dry' => true)),
+	'ended_dry' => sent('api_storefront_cart_coupon', array('code' => 'X'), array('coupon' => false, 'dry' => true)), 'past' => sent('api_storefront_cart_coupon', array('code' => 'X'), array('past' => true)));
 
 // Every route on a cart that is being paid for.
 foreach (array('create' => array(), 'get' => array(), 'line_add' => array('product_id' => 70), 'line_update' => array('id' => 4, 'quantity' => 1), 'line_delete' => array('id' => 4),

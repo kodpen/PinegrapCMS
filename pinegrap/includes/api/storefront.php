@@ -514,12 +514,13 @@ function api_storefront_routes() {
 			'path'    => '/storefront/cart/coupon',
 			'scope'   => 'storefront:cart',
 			'handler' => 'api_storefront_cart_coupon',
+			'shopper_address' => true,
 			'cart_token' => true,
 			'mcp'     => false,
 			'dry_run' => true,
 			'returns' => 'StorefrontCart',
 			'summary' => 'Put a coupon on the cart',
-			'description' => 'Puts the code on the cart in place of the one it has, and answers the cart. A code whose conditions are not met yet stays on the cart and starts to count once they are; messages has coupon_not_met then. 409 coupon_invalid: unknown or expired; the cart keeps the code it had.',
+			'description' => 'Puts the code on the cart in place of the one it has, and answers the cart. A code whose conditions are not met yet stays on the cart and starts to count once they are; messages has coupon_not_met then. 409 coupon_invalid: unknown or expired; the cart keeps the code it had. Codes that open nothing are counted, a rehearsal\'s too, by the application with the shopper\'s address and by the application alone, whatever the cart; past the limit every code is 429 with Retry-After. A front end that serves many shoppers from one address sends each one\'s own in Pinegrap-Shopper-Address.',
 			'params'  => array(
 				array('name' => 'code', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'required' => true)
 			)

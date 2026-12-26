@@ -579,7 +579,11 @@ function api_storefront_cart_coupon($params) {
 
 	api_storefront_cart_change(function ($order_id) use ($code) {
 
+		api_storefront_coupon_guard();
+
 		if (($code === '') || !pg_special_offer_code_running($code)) {
+
+			api_storefront_coupon_failed();
 
 			api_fail(409, 'coupon_invalid', lang(array('string' => 'The coupon "{var:1}" is invalid or expired.', 'vars' => array($code))), 'code');
 
