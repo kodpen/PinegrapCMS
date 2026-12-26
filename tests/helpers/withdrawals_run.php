@@ -25,7 +25,9 @@ if (PHP_SAPI !== 'cli') {
 error_reporting(E_ALL);
 ini_set('display_errors', '1');
 
+require_once(__DIR__ . '/sqlite.php');
 require_once(dirname(__DIR__, 2) . '/pinegrap/functions.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 date_default_timezone_set('UTC');
 define('ECOMMERCE_SHIPPING', true);
@@ -42,6 +44,7 @@ class db
 }
 
 function pg_schema_has($table, $column = '') { return db::$ready; }
+function pg_returns_ready() { return db::$ready; }
 function mysqli_insert_id($con) { return (int) $con->lastInsertId(); }
 function pg_return_lock_name($order_id) { return 'lock_' . $order_id; }
 function e($value) { return $value; }
@@ -85,10 +88,17 @@ function db_value($sql)
 	return db_q($sql)->fetchColumn();
 }
 
-eval('namespace PgWithdrawals; ' . preg_replace('/^<\?php/', '', str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php'))));
+function source($path) { return str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $path)); }
 
-db::$con = new \PDO('sqlite::memory:');
-db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+eval('namespace PgWithdrawals; ' . preg_replace('/^<\?php/', '', source('withdrawals.php')));
+
+// The readers of an order's refunds and of a line's name, the product's own.
+foreach (array('store_credit_points.php' => 'pg_credit_points_(?:lines|orders)_counted', 'order_line_title.php' => 'pg_order_line_title_(?:ready|sql)') as $path => $names) {
+	preg_match_all('/^function ' . $names . '\(.*?^\}/ms', source($path), $found);
+	eval('namespace PgWithdrawals; ' . implode("\n", $found[0]));
+}
+
+db::$con = \pg_test_sqlite();
 
 // 1 is a mug, 2 an engraved ring without the right, 3 a download. Order 10
 // holds three mugs and a ring sent to an address and a download; 11 is a cart,
@@ -98,8 +108,9 @@ $day = strtotime('2026-12-01 10:00:00');
 foreach (array(
 	"CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, type TEXT, order_date INT)",
 	"CREATE TABLE products (id INTEGER PRIMARY KEY, short_description TEXT, withdrawal_exempt TEXT, shippable INT, selection_type TEXT, membership_renewal INT DEFAULT 0, grant_private_access INT DEFAULT 0, recurring INT DEFAULT 0, gives_tickets INT DEFAULT 0)",
-	"CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, product_id INT, product_name TEXT, quantity INT, saved_for_later INT DEFAULT 0)",
-	"CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INT, status TEXT, shipped_at INT DEFAULT 0, received_at INT DEFAULT 0, refunded_at INT DEFAULT 0, withdrawal_id INT DEFAULT 0)",
+	"CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, product_id INT, product_name TEXT, product_title TEXT DEFAULT '', quantity INT, saved_for_later INT DEFAULT 0)",
+	"CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INT, status TEXT, shipped_at INT DEFAULT 0, received_at INT DEFAULT 0, refunded_at INT DEFAULT 0, refund_amount INT DEFAULT 0, withdrawal_id INT DEFAULT 0)",
+	"CREATE TABLE order_refunds (id INTEGER PRIMARY KEY, order_id INT, refund_type TEXT, notes TEXT)",
 	"CREATE TABLE order_return_items (return_id INT, order_item_id INT, quantity INT)",
 	"CREATE TABLE order_withdrawals (id INTEGER PRIMARY KEY, order_id INT, user_id INT, name TEXT, email TEXT, whole INT, note TEXT, source TEXT, language TEXT, status TEXT, submitted_at INT, updated_at INT)",
 	"CREATE TABLE order_withdrawal_items (id INTEGER PRIMARY KEY, withdrawal_id INT, order_item_id INT, quantity INT)",
@@ -174,6 +185,23 @@ $result['refused'] = pg_withdrawal_taken_of_order(10);
 db::$con->exec("INSERT INTO order_returns (id, order_id, status, withdrawal_id) VALUES (1, 10, 'approved', 1), (2, 10, 'requested', 0), (3, 10, 'rejected', 0)");
 db::$con->exec("INSERT INTO order_return_items VALUES (1, 101, 1), (2, 103, 1), (3, 101, 1)");
 $result['with returns'] = array(pg_withdrawal_taken_of_order(10), pg_withdrawal_returns_of_order(10));
+
+// Pieces the order screen refunded by lines, beside the two taken: 1 and 2
+// are about the same pieces, 3 are more. A refund of an amount names none.
+$refund = function ($notes) {
+	db::$con->exec("DELETE FROM order_refunds");
+	db::$con->exec("INSERT INTO order_refunds (order_id, refund_type, notes) VALUES (10, 'refund', '" . $notes . "')");
+
+	return pg_withdrawal_taken_of_order(10);
+};
+$result['refunded by lines'] = array($refund(''), $refund('lines:101=1'), $refund('gift-cards:4 lines:101=3,-1=1'));
+$result['refunded, nothing left'] = $short(pg_withdrawal_create(10, $ada + array('lines' => array(101 => 1)), array('time' => $at('10 09:07:00'))));
+$refund('');
+
+// The name the buyer read when the order was placed.
+db::$con->exec("UPDATE order_items SET product_title = 'Mug, blue' WHERE id = 101");
+db::$con->exec("UPDATE products SET short_description = 'Mug 2027' WHERE id = 1");
+$result['names'] = array_column(pg_withdrawal_order_state(10, '2026-12-11')['lines'], 'name', 'code');
 
 // Five in an hour, a sixth when the first is older than that.
 db::$con->exec("UPDATE order_items SET quantity = 30 WHERE id = 101");

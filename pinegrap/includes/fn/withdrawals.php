@@ -11,7 +11,8 @@
  *   pg_withdrawal_exempt_reasons()  why a product has no right of withdrawal
  *   pg_withdrawal_line_exempt()     whether an order line has it, today
  *   pg_withdrawal_order_state()     what may be withdrawn from, until when
- *   pg_withdrawal_taken()           the pieces statements and returns hold
+ *   pg_withdrawal_taken()           the pieces statements, returns and
+ *                                   refunds hold
  *   pg_withdrawal_check()           a statement read and checked, unwritten
  *   pg_withdrawal_create()          a statement written with its lines
  *   pg_withdrawals_of_order()       the statements of an order
@@ -35,6 +36,8 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 // The longest name, address and note, in characters.
 define('PG_WITHDRAWAL_NAME_MAX', 150);
@@ -350,16 +353,20 @@ function pg_withdrawal_line_period($from, $order_end, $delivery, $today)
 /**
  * The pieces of each order line that are taken: by the statements that hold
  * theirs and by the return requests that hold goods. A return opened from a
- * statement is about the same pieces, so of the two the larger counts. Pure.
+ * statement is about the same pieces, so of the two the larger counts. So it
+ * is with the pieces the order screen refunded by lines, which may have
+ * answered a statement; only a return that paid money names others. Pure.
  *
  * @param array $statements rows: withdrawal_id, status, order_item_id,
  *                          quantity
  * @param array $returns    rows: withdrawal_id (0 for a return of its own),
  *                          order_item_id, quantity, and what
  *                          pg_return_holds_goods() reads
+ * @param array $refunds    pg_credit_points_lines_counted(): order line id =>
+ *                          screen, paid
  * @return array order line id => pieces
  */
-function pg_withdrawal_taken(array $statements, array $returns)
+function pg_withdrawal_taken(array $statements, array $returns, array $refunds = array())
 {
     $stated = array();
     $sent_back = array();
@@ -387,6 +394,12 @@ function pg_withdrawal_taken(array $statements, array $returns)
 
         foreach (array_keys($by_statement + $by_return) as $withdrawal_id) {
             $taken[$item_id] += max($by_statement[$withdrawal_id] ?? 0, $by_return[$withdrawal_id] ?? 0);
+        }
+    }
+
+    foreach ($refunds as $item_id => $by_way) {
+        if ((int) ($by_way['screen'] ?? 0) > 0) {
+            $taken[$item_id] = max($taken[$item_id] ?? 0, (int) $by_way['screen'] + (int) ($by_way['paid'] ?? 0));
         }
     }
 
@@ -487,7 +500,7 @@ function pg_withdrawal_order_state($order_id, $today = '')
             order_items.product_id,
             order_items.product_name,
             order_items.quantity,
-            products.short_description,
+            " . pg_order_line_title_sql() . " AS title,
             products.withdrawal_exempt,
             products." . implode(', products.', $columns) . "
         FROM order_items
@@ -501,7 +514,7 @@ function pg_withdrawal_order_state($order_id, $today = '')
 
     foreach ($rows as $row) {
         $id = (int) $row['id'];
-        $name = trim((string) $row['short_description']);
+        $name = trim((string) $row['title']);
         $line_taken = $taken[$id] ?? 0;
         $left = max(0, (int) $row['quantity'] - $line_taken);
         $exempt = pg_withdrawal_line_exempt($row);
@@ -557,7 +570,8 @@ function pg_withdrawal_taken_of_order($order_id)
                 order_return_items.quantity
             FROM order_returns
             INNER JOIN order_return_items ON order_return_items.return_id = order_returns.id
-            WHERE order_returns.order_id = '" . (int) $order_id . "'"));
+            WHERE order_returns.order_id = '" . (int) $order_id . "'"),
+        pg_credit_points_lines_counted($order_id));
 }
 
 /* ---------------------------------------------------------------------------
@@ -602,7 +616,7 @@ function pg_withdrawal_refusal($code, array $vars = array())
             return lang('Nothing in this order carries a right of withdrawal.');
 
         case 'nothing_left':
-            return lang('Everything in this order has already been withdrawn from or is being returned.');
+            return lang('Everything in this order has already been withdrawn from, returned or refunded.');
 
         case 'name':
             return lang('Please enter your name.');

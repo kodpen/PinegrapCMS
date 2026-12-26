@@ -1059,12 +1059,14 @@ function pg_privacy_erase_tables()
 
     return array(
         // A statement of withdrawal stays with its order as the order does;
-        // one made for somebody else's order is found by its address.
-        'order_withdrawals' => array('find' => array('order_id' => 'order_ids', 'email' => 'emails'), 'action' => 'anonymise', 'fields' => array(
-            'name'    => '{name}',
-            'email'   => '{token}',
-            'note'    => '',
-            'user_id' => 0,
+        // one made for somebody else's order is found by its account or its
+        // address.
+        'order_withdrawals' => array('find' => array('order_id' => 'order_ids', 'user_id' => 'user_ids', 'email' => 'emails'), 'action' => 'anonymise', 'fields' => array(
+            'name'       => '{name}',
+            'email'      => '{token}',
+            'note'       => '',
+            'staff_note' => '',
+            'user_id'    => 0,
         )),
         'ship_tos' => array('find' => array('order_id' => 'order_ids'), 'action' => 'anonymise', 'fields' => array(
             'ship_to_name' => '',

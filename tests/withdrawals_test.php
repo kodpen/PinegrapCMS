@@ -96,6 +96,12 @@ function test_withdrawals_pieces_taken()
 	pg_assert_same(array(7 => 5), pg_withdrawal_taken(array($statement(1, 'received', 3)), array($return(1, 'approved', 2), $return(0, 'requested', 2), $return(0, 'rejected', 9))), 'a return opened from the statement is about its pieces');
 	pg_assert_same(array(7 => 4), pg_withdrawal_taken(array($statement(1, 'received', 1)), array($return(1, 'approved', 2), $return(1, 'approved', 2))), 'two returns of one statement');
 	pg_assert_same(array(7 => 2), pg_withdrawal_taken(array($statement(1, 'refused', 2)), array($return(1, 'received', 2))), 'goods that came back count whatever became of the statement');
+
+	$refunds = function ($screen, $paid = 0) { return array(7 => array('screen' => $screen, 'paid' => $paid)); };
+	pg_assert_same(array(7 => 2), pg_withdrawal_taken(array(), array(), $refunds(2)), 'refunded by lines with no statement and no return');
+	pg_assert_same(array(7 => 2), pg_withdrawal_taken(array($statement(1, 'handled', 2)), array(), $refunds(2)), 'the refund that answered the statement');
+	pg_assert_same(array(7 => 3), pg_withdrawal_taken(array(), array($return(0, 'refunded', 1)), $refunds(2, 1)), 'a return that was paid is about other pieces');
+	pg_assert_same(array(7 => 1), pg_withdrawal_taken(array(), array($return(0, 'refunded', 1)), array(7 => array('screen' => 1, 'recorded' => 1))), 'a return recorded with 0 after the refund is about its pieces');
 }
 
 function test_withdrawals_state_of_the_lines()
@@ -209,7 +215,7 @@ function test_withdrawals_written()
 	pg_assert_same(array(true, array(101 => 1), 'Ada Lovelace', array(0, 0)), $run['checked'], 'the first step writes nothing');
 	pg_assert_same(array(true, '', 1, 0, array(101 => 1)), $run['part']);
 	pg_assert_same(array('GET lock_10', 'RELEASE lock_10'), $run['locks'], 'the lock a return request takes');
-	pg_assert_same(array(10, 7, 'link', 'de', 'received', 0, array(101 => 1)), array($run['row']['order_id'], $run['row']['user_id'], $run['row']['source'], $run['row']['language'], $run['row']['status'], $run['row']['whole'], $run['row']['lines']));
+	pg_assert_same(array(10, 7, 'link', 'de', 'received', 0, array(101 => 1)), array((int) $run['row']['order_id'], (int) $run['row']['user_id'], $run['row']['source'], $run['row']['language'], $run['row']['status'], (int) $run['row']['whole'], $run['row']['lines']));
 	pg_assert_same($run['row']['submitted_at'], $run['row']['updated_at']);
 	pg_assert_same(array(true, '', 1, 1, array(101 => 1)), $run['repeated'], 'answered with the first one');
 	pg_assert_same(array(true, '', 2, 0, array(101 => 1)), $run['a minute later']);
@@ -222,6 +228,9 @@ function test_withdrawals_written()
 	pg_assert_same(array(array(3, 2, 1), '', array(3)), $run['of the order'], 'the newest first; an unknown source is not stored');
 	pg_assert_same(array(101 => 2), $run['refused']);
 	pg_assert_same(array(array(101 => 2, 103 => 1), array(1 => array(1))), $run['with returns']);
+	pg_assert_same(array(array(101 => 2, 103 => 1), array(101 => 2, 103 => 1), array(101 => 3, 103 => 1)), $run['refunded by lines'], 'the order screen gave pieces back: the larger count, never both');
+	pg_assert_same(array(false, 'nothing_left', 0, 0, array()), $run['refunded, nothing left']);
+	pg_assert_same(array('MUG' => 'Mug, blue', 'RING' => 'Ring', 'SONG' => 'Song'), $run['names'], 'a product renamed since does not rename what was bought');
 	pg_assert_same(array('', '', 'often', ''), $run['often'], 'five in an hour');
 	pg_assert_same(array(array('open' => false, 'code' => 'not_ready', 'until' => '', 'estimated' => false, 'lines' => array()), array(false, 'not_ready', 0, 0, array()), array(), null, array(), array(), null), $run['before the upgrade'], 'no table is asked');
 }
@@ -305,4 +314,13 @@ function test_withdrawals_product_mark()
 function test_withdrawals_go_with_the_order()
 {
 	pg_assert_contains("pg_withdrawals_delete_for_order(\$order['id']);", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/delete_order.php'));
+}
+
+// Two people of one address: a statement is told apart by its account, else
+// by the name typed into it.
+function test_withdrawals_whose_statement_it_is()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+
+	pg_assert_same(array('email' => 'email', 'user' => 'user_id', 'name' => array('name')), pg_privacy_address_owners()['order_withdrawals'] ?? null);
 }
