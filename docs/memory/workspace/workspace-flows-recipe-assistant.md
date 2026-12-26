@@ -3,7 +3,7 @@ name: workspace-flows-recipe-assistant
 description: "Complete with an assistant" as a step of a ready setup in Flows quick setup: its job preset set by the server, who is offered it, what a site lacks, the five setups
 ---
 
-## How does a ready setup carry an assistant's job? (#21310)
+## How does a ready setup carry an assistant's job? (#21327)
 - `$make->assist($instruction, $job)` (`WsFlowRecipeParts`), one in a setup, not inside another box. `$job`: `proposes` (area keys; every area when not given), `source` (a list's records), `record` (`product`, `page`: only who reads those is offered it), `closes_in`. Code: `includes/workspace/flow_quick_assist.php`, loaded where the recipes are read, not by `bootstrap.php`.
 - The box stays in `ws_flow_quick_kinds_left_out()`: it is in no list of single steps.
 - A later step reads the job by its place: `{{node.step1.summary}}`, `proposed`, `count`, `error`. The next step comes on "always": the person is told however the job ended.
