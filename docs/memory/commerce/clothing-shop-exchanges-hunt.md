@@ -5,7 +5,7 @@ module: returns
 ---
 
 ## How does a shop exchange a piece today?
-- There is no exchange record: the goods come back as a return and the other size is a new order (`order-returns-scope.md`). The buyer writes the wanted size into the note; "The size or fit is wrong" is a reason.
+- The buyer chooses the wanted size or colour on the return form (`order-return-exchange-wish.md`); the goods come back as a return and the other size is a new order made by hand (`order-returns-scope.md`). "The size or fit is wrong" is a reason.
 - The shortest way is the refund as store credit: the credit pays the new piece at the checkout by itself. The buyer orders again and pays the shipping again; the dearer piece's difference is paid there, the cheaper one's stays as credit.
 - The shop cannot place an order that is shipped for a buyer (Create Order and `POST /orders` are counter sales), and nothing holds the wanted size until the goods are back.
 - At the counter: Record a Return (received at once), the money from the till, then a new sale.

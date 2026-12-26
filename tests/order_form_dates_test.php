@@ -50,6 +50,7 @@ function db_item($sql) { return array('id' => '4', 'form_name' => 'F', 'submitte
 function db_items($sql) { $rows = array(); foreach ($GLOBALS['given'][0] as $i => $f) { $rows[] = array('form_field_id' => $i + 1, 'value' => $f[1], 'name' => 'f', 'type' => $f[0], 'wysiwyg' => 0, 'upload_folder_id' => 0); } return $rows; }
 function db_q($sql, $params = array()) { return true; }
 function pg_form_page_sql($alias) { return '1'; }
+function pg_schema_has($table, $column = '') { return true; }
 function pg_record_revisions_forget($id) {}
 function create_auto_email_campaigns($request) {}
 function pg_announce($event, $data = array(), $options = array()) { return 0; }

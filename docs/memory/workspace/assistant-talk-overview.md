@@ -15,7 +15,7 @@ description: Start file of the assistant talk: one private talk between a person
 - The rules every change keeps: `assistant-talk-rules.md`.
 
 ## Which file holds what?
-- The store, gates and readers that leave it out: `assistant-talk-server.md`. Asking, the answer, a line's place: `assistant-talk-ask.md`. What is told, Compress, New conversation, Context: `assistant-talk-told.md`; the screen: `assistant-screen-block.md`.
+- Store, gates, left out by: `assistant-talk-server.md`. Asking, the answer, a line's place: `assistant-talk-ask.md`. Told, Compress, New conversation, Context: `assistant-talk-told.md`; past ones: `assistant-conversations-readers.md`; the screen: `assistant-screen-block.md`.
 - A line's bar, reactions, Reply: `assistant-talk-line-bar.md`; Edit: `assistant-talk-line-edit.md`.
 - The Workspace's group and screen: `assistant-talk-workspace-screen.md`. A channel's "Remember" card: `assistant-talk-channel-consent.md`.
 - The panel's column: `ui/assistant-panel.md` (states and actions `-talk.md`, Context row and commands `-context.md`, cards and picker `-cards.md`, "Apply all" `-cards-all.md`, what a screen names `-screen.md`); the writing box: `ui/assistant-writing-box.md`; the dashboard's field: `ui/dashboard-v2-ai-card-ask.md`.
@@ -26,7 +26,7 @@ description: Start file of the assistant talk: one private talk between a person
 - The right: `core/assistant-right.md`; "Use by person": `assistant-use-by-person.md`. The drawing: `ui/assistant-talk-drawing.md`.
 
 ## What was left out?
-- An application agent, a talk of three, a history delete, a video by Claude.
+- An application agent, a talk of three, a video by Claude.
 - Link buttons in the Studio's tab; a question's options as buttons; an API route that opens a person's own talk to their session; a sweep of the request files under `data/assistant_talk/`.
 
 ## How is a part added?

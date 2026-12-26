@@ -97,7 +97,8 @@ foreach ($rows as $row) {
 
     foreach ($row['items'] as $item) {
         $quantity += (int) $item['quantity'];
-        $names[] = (string) $item['name'] . ' × ' . (int) $item['quantity'];
+        $names[] = (string) $item['name'] . ' × ' . (int) $item['quantity']
+            . (!empty($item['exchange']) ? ' (' . lang(array('string' => 'Wants instead: {var:1}', 'vars' => array($item['exchange']))) . ')' : '');
     }
 
     $order_number = ((string) $row['order_number'] !== '') ? (string) $row['order_number'] : (string) (int) $row['order_id'];

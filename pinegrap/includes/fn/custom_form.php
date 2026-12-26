@@ -129,13 +129,31 @@ function pg_cf_contact_fields()
     return $out;
 }
 
-// Bindings in pg_cf_contact_fields() that are no contacts column: opt_in_sms
-// is the SMS marketing answer, kept only as a consent_log row, so every path
-// that reads or writes contacts.<contact_field> skips it.
+/**
+ * Whether a field's binding is the name of a contacts column: one of
+ * pg_cf_contact_fields() but the SMS question. Every path that reads or writes
+ * contacts.<contact_field> asks; any other value is no binding.
+ *
+ * @param mixed $contact_field form_fields.contact_field
+ * @return bool
+ */
 function pg_cf_contact_column($contact_field)
 {
-    $contact_field = (string)$contact_field;
-    return $contact_field !== '' && $contact_field !== 'opt_in_sms';
+    static $columns = null;
+    if ($columns === null) $columns = array_diff_key(pg_cf_contact_fields(), array('' => 1, 'opt_in_sms' => 1));
+    return is_string($contact_field) && isset($columns[$contact_field]);
+}
+
+/**
+ * Whether a field is the SMS marketing question, whose answer is kept only as
+ * a consent_log row.
+ *
+ * @param mixed $contact_field form_fields.contact_field
+ * @return bool
+ */
+function pg_cf_contact_sms($contact_field)
+{
+    return $contact_field === 'opt_in_sms';
 }
 
 /**
@@ -237,8 +255,7 @@ function pg_cf_drop_sms_question($fields, $contact, $query = array())
     $number = (is_array($contact) && isset($contact['mobile_phone'])) ? $contact['mobile_phone'] : '';
     $drawn  = null;
     foreach ($fields as $key => $field) {
-        if (!is_array($field) || !isset($field['contact_field']) || pg_cf_contact_column($field['contact_field'])
-            || (string)$field['contact_field'] === '') continue;
+        if (!is_array($field) || !isset($field['contact_field']) || !pg_cf_contact_sms($field['contact_field'])) continue;
         if ($drawn === null) $drawn = pg_cf_sms_question_drawn(pg_cf_fields_ask_mobile($fields, $query), $number, null, pg_sms_contact_countries($contact));
         if (!$drawn) unset($fields[$key]);
     }
@@ -255,12 +272,8 @@ function pg_cf_drop_sms_question($fields, $contact, $query = array())
  */
 function pg_cf_sms_start_value($contact)
 {
-    if (!is_array($contact) || empty($contact['id'])) return '';
-    $person = array(
-        'email'      => isset($contact['email_address']) ? (string)$contact['email_address'] : '',
-        'contact_id' => (int)$contact['id'],
-    );
-    return pg_consent_sms_start_for($person) ? '1' : '0';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_opt_in.php');
+    return pg_marketing_box_start('sms', $contact);
 }
 
 /**
@@ -2174,6 +2187,7 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_upload_folder.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_binding_save.php');
 
     $valid_types    = pg_cf_field_types();
     $valid_rss      = pg_cf_rss_fields();
@@ -2190,7 +2204,7 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     $existing = array();
     $old_list = array();
     foreach ((array)db_items(
-        "SELECT id, name, label, type, wysiwyg, rss_field, office_use_only"
+        "SELECT id, name, label, type, wysiwyg, contact_field, rss_field, office_use_only"
          . ($has_translate ? ", translate_values" : "") . ($has_rules ? ", rules" : "") . " FROM form_fields
          WHERE page_id = '$page_id' AND form_type = 'custom'
          ORDER BY sort_order ASC, id ASC") as $row) {
@@ -2241,8 +2255,7 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
                                                        ($id > 0 && isset($existing[$id])) ? $existing[$id] : null),
             'rss_field'                         => (isset($f['rss_field']) && isset($valid_rss[(string)$f['rss_field']]))
                                                        ? (string)$f['rss_field'] : '',
-            'contact_field'                     => (isset($f['contact_field']) && isset($valid_contact[(string)$f['contact_field']]))
-                                                       ? (string)$f['contact_field'] : '',
+            'contact_field'                     => pg_cf_contact_field_save_value($f, (string)($existing[$id]['contact_field'] ?? ''), $valid_contact),
             'default_value'                     => mb_substr((string)(isset($f['default_value']) ? $f['default_value'] : ''), 0, 255),
             'use_folder_name_for_default_value' => !empty($f['folder_default']) ? 1 : 0,
             'size'                              => max(0, (int)(isset($f['size']) ? $f['size'] : 0)),
@@ -3114,10 +3127,10 @@ function pg_cf_field_initial_value($field, $lf, $folder_id = 0, $url_value = '')
     if (!empty($field['contact_field'])) {
         $contact = pg_cf_submitter_contact();
         $key     = (string)$field['contact_field'];
-        if (!pg_cf_contact_column($key)) {
+        if (pg_cf_contact_sms($key)) {
             $start = pg_cf_sms_start_value($contact);
             if ($start !== '') return $start;
-        } elseif (isset($contact[$key]) && $contact[$key] !== '') {
+        } elseif (pg_cf_contact_column($key) && isset($contact[$key]) && $contact[$key] !== '') {
             return (string)$contact[$key];
         }
     }

@@ -300,8 +300,10 @@ function _render_system_widget_billing_information($tree_json, $widget_id, $cfg 
             $signed_in && (isset($_SESSION['software']['update_contact']) && $_SESSION['software']['update_contact'] === false), $tax_card);
         if ($values['billing_country'] === '') $values['billing_country'] = _pg_acct_default_country();
         $values['notes'] = (string)($order['notes'] ?? '');
-        // The SMS box starts ticked, as the e-mail box of a new order does.
-        $values['opt_in_sms'] = '1';
+        // Both start ticked on a new order, empty over the buyer's refusal.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_opt_in.php');
+        $values['opt_in'] = pg_marketing_box_value('email', $contact, $values['opt_in']);
+        $values['opt_in_sms'] = pg_marketing_box_value('sms', $contact, '1');
         if ($custom_form && $order_id > 0) {
             _pg_sa_prefill_custom_form($lf, "form_data.order_id = '" . $order_id . "' AND form_data.ship_to_id = '0' AND form_data.order_item_id = '0'");
         }
