@@ -72,9 +72,9 @@ require_once(dirname(dirname(__DIR__)) . '/pinegrap/includes/api/resources/store
 
 function fresh()
 {
-	S::$pdo = new PDO('sqlite::memory:');
-	S::$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-	S::$pdo->sqliteCreateFunction('GREATEST', 'max', 2);
+	require_once(__DIR__ . '/sqlite.php');
+	S::$pdo = pg_test_sqlite();
+	pg_test_sqlite_function(S::$pdo, 'GREATEST', 'max', 2);
 	S::$pdo->exec('CREATE TABLE user (user_id INT, user_username TEXT, user_contact INT, user_disabled_at INT)');
 	S::$pdo->exec("INSERT INTO user VALUES (1, 'staff', 11, 0), (2, 'member', 12, 0)");
 	S::$pdo->exec("CREATE TABLE auth_tokens (selector TEXT PRIMARY KEY, validator_hash TEXT, user_id INT, expires_at INT, created_at INT,
