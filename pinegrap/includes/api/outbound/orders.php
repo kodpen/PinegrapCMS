@@ -647,8 +647,8 @@ function mp_order_mark_dates($order_id, $stage) {
 // here ever took this money - the marketplace did - so asking one to give it
 // back would at best fail and at worst refund a different order.
 //
-// Its stock is put back always (put_stock_back true): the shop's own cancel
-// keeps the stock of an order with a tracking number, but a marketplace
+// Its stock is put back always, the units marked as sent too: the shop's own
+// cancel keeps those out, but a marketplace
 // cancel means the buyer changed their mind and the goods never moved, and
 // every other marketplace is still being told there is one fewer than there
 // is. The put-back pushes the stock out (pg_order_stock_put_back()).
@@ -670,7 +670,7 @@ function mp_order_cancel($account, $package, $map) {
 	));
 
 	$outcome = function_exists('process_order_cancellation')
-		? process_order_cancellation($order_id, $reason, true, 0, false, true)
+		? process_order_cancellation($order_id, $reason, true, 0, false, true, null, null, null, array('sent_stock_back' => true))
 		: array('status' => 'error', 'message' => '');
 
 	if ($outcome['status'] === 'shipped') {

@@ -2141,7 +2141,7 @@ function pg_require_owed_install_run($row)
     $state = pg_restore_state_read();
 
     if (!is_array($state) || !isset($state['phase'], $state['owed']) || ($state['phase'] !== 'upgrade')
-        || !pg_install_owed_outstanding($state['owed'], is_file(pg_install_owed_design_note_path()), time())) {
+        || !pg_install_owed_outstanding($state['owed'], pg_install_design_waits(pg_install_owed_design_note_path()), time())) {
         return;
     }
 

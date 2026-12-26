@@ -453,6 +453,7 @@ function api_storefront_order_present($order, $titles, $days) {
 		),
 		'billing_address' => api_storefront_pick($order['billing_address'], array('line_1', 'line_2', 'city', 'state', 'zip', 'country')),
 		'totals'  => api_storefront_pick($order['totals'], api_order_money_fields()),
+		'tax_lines' => $order['tax_lines'],
 		'payment' => array(
 			'method'           => $payment['shown'],
 			'paid_with'        => $payment['paid_with'],
@@ -543,6 +544,7 @@ function api_storefront_order_present($order, $titles, $days) {
 			'quantity'    => $item['quantity'],
 			'price'       => $item['price'],
 			'tax'         => $item['tax'],
+			'tax_lines'   => $item['tax_lines'],
 			'shipment_id' => isset($shown[(int)$item['ship_to_id']]) ? $item['ship_to_id'] : null,
 			'access_from' => $item['access_from'],
 			'answers'     => $answers,
@@ -635,6 +637,7 @@ function api_storefront_order_schema() {
 		),
 		'billing_address' => $full['billing_address'],
 		'totals'  => $full['totals'],
+		'tax_lines' => $full['tax_lines'],
 		'payment' => array(
 			'method'           => 'string',
 			'paid_with'        => 'string',
@@ -659,6 +662,7 @@ function api_storefront_order_schema() {
 			'quantity'    => 'integer',
 			'price'       => 'integer',
 			'tax'         => 'integer',
+			'tax_lines'   => $full['tax_lines'],
 			'shipment_id' => 'integer?',
 			'access_from' => 'date?',
 			'answers'     => array(array(

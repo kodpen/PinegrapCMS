@@ -21,7 +21,7 @@ module: order_list
 
 ## Where else is "To ship" counted?
 - The main menu's Orders row (MB3): a red count of the orders "To ship" keeps over every period and filter, hover "{var:1} order(s) to ship", and a "To ship" entry under All Orders while the count is above zero.
-- `pg_order_to_ship_menu_count()` runs `pg_order_to_ship_menu_sql()` (the same `pg_order_list_quick_sql('to_ship', …)`, never a copy) once a page and keeps it in the session for 60 seconds: it reads every complete order.
+- `pg_order_to_ship_menu_count()` runs `pg_order_to_ship_menu_sql()` (the same rule asked of each line, `pg_order_list_quick_sql('to_ship_line', …)`, never a copy) once a page and keeps it in the session for 60 seconds: it reads every line (`to-ship-count-speed.md`).
 - The entry opens `pg_order_to_ship_menu_url()`: `view_orders.php?reset=true&quick=to_ship`, plus a start date on the oldest order to ship when that is older than the default month, so the list shows what the menu counted.
 
 ## How are the labels written in Turkish?

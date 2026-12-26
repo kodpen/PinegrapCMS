@@ -727,7 +727,7 @@ function pg_pack_after_packed(array $address, array $pack, $user_id)
         'refused' => (int) $pack['refused'],
     ), $label);
 
-    $rows = array(array('tone' => 'teal', 'text' => lang(array('string' => '{var:1} units checked into the box', 'vars' => array((int) $pack['units']))), 'url' => ''));
+    $rows = array(array('tone' => 'teal', 'text' => lang(array('string' => ((int) $pack['units'] === 1) ? '{var:1} unit checked into the box' : '{var:1} units checked into the box', 'vars' => array((int) $pack['units']))), 'url' => ''));
 
     $label_row = pg_pack_label($address, $user_id);
 
@@ -1074,7 +1074,7 @@ function pg_pack_after_short(array $address, array $pack, array $fixes, $user_id
 
     $missing = array_sum($pack['missing']);
 
-    pg_ops_alert('pack_short', lang(array('string' => 'Order {var:1} was closed short: {var:2} units missing.', 'vars' => array($address['order_number'], $missing))));
+    pg_ops_alert('pack_short', lang(array('string' => ($missing === 1) ? 'Order {var:1} was closed short: {var:2} unit missing.' : 'Order {var:1} was closed short: {var:2} units missing.', 'vars' => array($address['order_number'], $missing))));
 
     pg_announce('order.pack_short', pg_pack_event_payload($pack + array('order_id' => $address['order_id'], 'wave_id' => $address['wave_id']), $address['order_number']));
 

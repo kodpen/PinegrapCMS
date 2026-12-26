@@ -1156,11 +1156,19 @@ function get_view_order_screen_body($properties)
             
             $grand_total += $include_tax ? 0 : $grand_tax;
 
-            $output_grand_tax =
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+            $money = function ($cents) use ($include_tax) {
+                return pg_order_tax_words_html($include_tax, $cents, prepare_price_for_output($cents, false, '', 'html'));
+            };
+            $output_grand_tax = '';
+
+            foreach (pg_tax_rows(pg_order_tax_lines($order_id, (int) round($grand_tax * 100), ($status === 'incomplete') ? (int) round($order_discount * 100) : null), lang('Tax'), pg_order_tax_words_html($include_tax, (int) round($grand_tax * 100), prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'html')) . (($status === 'incomplete') ? pg_cart_tax_taken_out_html($order_id) : ''), $money) as $tax_row) {
+                $output_grand_tax .=
                     '<tr class="order_totals data">
-                        <td class="mobile_left" colspan="' . (4 + $number_of_shipped_quantity_columns) . '" style="text-align: right">' . h(lang('Tax')) . ':</td>
-                        <td class="mobile_right" style="text-align: right">' . pg_order_tax_words_html($include_tax, (int) round($grand_tax * 100), prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'html')) . (($status === 'incomplete') ? pg_cart_tax_taken_out_html($order_id) : '') . '</td>
+                        <td class="mobile_left" colspan="' . (4 + $number_of_shipped_quantity_columns) . '" style="text-align: right">' . $tax_row['label_html'] . ':</td>
+                        <td class="mobile_right" style="text-align: right">' . $tax_row['amount'] . '</td>
                     </tr>';
+            }
         }
 
         // if there was at least one shipping recipient for this order, output grand shipping total
@@ -2120,7 +2128,11 @@ function get_view_order_screen_body($properties)
 
             $total += $include_tax ? 0 : $tax;
 
-            $tax_info = pg_order_tax_words_html($include_tax, (int) round($tax * 100), prepare_price_for_output($tax * 100, false, $discounted_price = '', 'html')) . (($status === 'incomplete') ? pg_cart_tax_taken_out_html($order_id) : '');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+            $tax_info = pg_tax_lines_html(pg_order_tax_lines($order_id, (int) round($tax * 100), ($status === 'incomplete') ? (int) round($discount * 100) : null),
+                pg_order_tax_words_html($include_tax, (int) round($tax * 100), prepare_price_for_output($tax * 100, false, $discounted_price = '', 'html')), function ($cents) {
+                    return prepare_price_for_output($cents, false, '', 'html');
+                }) . (($status === 'incomplete') ? pg_cart_tax_taken_out_html($order_id) : '');
         }
 
         // The cost counts also when its product no longer ships or is gone.

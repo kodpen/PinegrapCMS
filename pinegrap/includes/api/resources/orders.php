@@ -92,6 +92,9 @@ function api_order_present($row, $items = null, $shipments = null) {
 		// on a site without the column (2026.11.0).
 		'prices_include_tax' => array_key_exists('prices_include_tax', $row) ? ((int)$row['prices_include_tax'] === 1) : null,
 		'totals' => array(),
+		// totals.tax by the names of the buyer's zone, as the order was sold.
+		'tax_lines' => api_order_tax_lines_present(isset($row['tax_lines']) ? $row['tax_lines']
+			: (api_orders_tax_lines(array($row['id']))[(int)$row['id']]['order'] ?? array())),
 		// paid_with: a card order's card brand, or the method that paid it
 		// (iDEAL, Klarna, BLIK, ...) as orders.card_type keeps it; '' for
 		// another method or when the service named none.
@@ -163,6 +166,43 @@ function api_order_present($row, $items = null, $shipments = null) {
 
 }
 
+// The named taxes of these orders and of their lines (pg_orders_tax_lines()):
+// one query while none of them has any.
+function api_orders_tax_lines($order_ids) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+
+	return pg_orders_tax_lines($order_ids);
+
+}
+
+// pg_tax_lines_sum() as the API writes it. name is null for the tax of goods
+// whose zone has no names, rate null where the line did not keep it. Pure.
+function api_order_tax_lines_present($lines) {
+
+	$out = array();
+
+	foreach ($lines as $line) {
+
+		$out[] = array(
+			'name'   => ($line['name'] !== '') ? $line['name'] : null,
+			'rate'   => ($line['rate'] !== '') ? (float)$line['rate'] : null,
+			'amount' => api_money($line['amount'])
+		);
+
+	}
+
+	return $out;
+
+}
+
+// What api_order_tax_lines_present() returns, a line of it.
+function api_order_tax_line_schema() {
+
+	return array('name' => 'string?', 'rate' => 'number?', 'amount' => 'integer');
+
+}
+
 // A date column, as a date or as nothing.
 //
 // The shipping columns are DATE and empty is the zero date rather than NULL, so
@@ -229,7 +269,7 @@ function api_order_shipment_address($row) {
 // ship_date is presented for what it is. It is a PLANNED dispatch date on many
 // configurations, filled in when the order is placed, which is why the store
 // itself does not read it to decide whether an order has gone out
-// (_order_has_shipped reads the tracking numbers). A client that treats a date
+// (pg_order_parcels_left() reads the tracking numbers). A client that treats a date
 // here as proof of dispatch would be wrong in the same way.
 function api_order_shipments($order_id) {
 
@@ -679,9 +719,11 @@ function api_orders_list($params) {
 
 	$out = array();
 
+	$taxes = api_orders_tax_lines(array_column($rows, 'id'));
+
 	foreach ($rows as $row) {
 
-		$out[] = api_order_present($row);
+		$out[] = api_order_present($row + array('tax_lines' => $taxes[(int)$row['id']]['order'] ?? array()));
 
 	}
 
@@ -783,6 +825,7 @@ function api_order_full($id) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
 
 	$proofs = pg_order_proofs_of_orders($id)[$id]['lines'] ?? array();
+	$taxes = api_orders_tax_lines(array($id))[$id] ?? array('order' => array(), 'sold' => array());
 
 	foreach ($item_rows as $item) {
 
@@ -800,6 +843,7 @@ function api_order_full($id) {
 			// which is what a caller needs to show a line; multiplying this by
 			// the quantity would count it again.
 			'tax'            => api_money($item['tax_total']),
+			'tax_lines'      => api_order_tax_lines_present($taxes['sold'][(int)$item['id']] ?? array()),
 			'shipping'       => api_money($item['shipping']),
 			// The first day of the access the line gives to a private folder:
 			// null for a line that gives none, and for one sold on pre-order
@@ -817,7 +861,7 @@ function api_order_full($id) {
 
 	}
 
-	$order = api_order_present($row, $items, api_order_shipments($id)) + api_order_stock_put_back_notes($id);
+	$order = api_order_present($row + array('tax_lines' => $taxes['order']), $items, api_order_shipments($id)) + api_order_stock_put_back_notes($id);
 
 	$order['booking'] = api_order_booking_present(pg_booking_deposit_of_order($id, null, (int)$row['deposit_booking_id']));
 
@@ -1226,11 +1270,12 @@ function api_orders_update($params) {
 				return lang(array('string' => 'Cancelled through the API by {var:1}.', 'vars' => $app['name']));
 			};
 
-		// put_stock_back left out: the default, put back unless a parcel
-		// of the order left (pg_order_cancel_puts_stock_back()).
+		// put_stock_back is about the units that have not left the shop, put
+		// back when it is left out (pg_order_cancel_stock_back()).
 		$put_stock_back = isset($params['put_stock_back']) ? (bool)$params['put_stock_back'] : null;
 
-		$outcome = process_order_cancellation($id, $reason, true, (int)$app['owner']['id'], null, $put_stock_back, $cancel_subscriptions, !empty($params['confirm_money_elsewhere']), $cancel_booking);
+		$outcome = process_order_cancellation($id, $reason, true, (int)$app['owner']['id'], null, $put_stock_back, $cancel_subscriptions, !empty($params['confirm_money_elsewhere']), $cancel_booking,
+			array('sent_stock_back' => !empty($params['put_sent_stock_back'])));
 
 		// Part of the payment the cancel would refund pays another invoice.
 		if ($outcome['status'] === 'money_elsewhere') {
@@ -1482,7 +1527,7 @@ function api_orders_update_sql($id, $set, $from = null) {
 // Recording that an order went out.
 //
 // The number is the event, not the date. The store's own answer to "has this
-// shipped" is whether a tracking number exists (_order_has_shipped), because
+// shipped" is whether a tracking number exists (pg_order_parcels_left()), because
 // ship_tos.ship_date is a planned dispatch date on many configurations and is
 // filled in when the order is placed. So this endpoint is about the numbers;
 // the dates are there for a caller that keeps them.
@@ -2779,6 +2824,7 @@ function api_order_schema() {
 			'installment_charges' => 'integer',
 			'total'     => 'integer'
 		),
+		'tax_lines' => array(api_order_tax_line_schema()),
 		'payment' => array(
 			'method'         => 'string',
 			'transaction_id' => 'string?',
@@ -2810,6 +2856,7 @@ function api_order_schema() {
 			'quantity'       => 'integer',
 			'price'          => 'integer',
 			'tax'            => 'integer',
+			'tax_lines'      => array(api_order_tax_line_schema()),
 			'shipping'       => 'integer',
 			'access_from'    => 'date?',
 			'answers'        => array(api_order_answer_schema()),

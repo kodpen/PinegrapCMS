@@ -36,6 +36,8 @@
 - assistant-actions-steps-screen.md: Plan assistant-actions, steps AA14-AA17: the assistant fills the open panel form and saves nothing, the Add Product screen with its variants, Claude's half, the screen over MCP
 - assistant-actions-steps-work.md: Plan assistant-actions, steps AA4-AA8: a task whole in one proposal, work given out as one card, decisions and messages made tasks, plan items for people, a person's own plan drafted
 - assistant-actions.md: Plan (owner 2026-12-23): Pinegrap AI and Claude (MCP too) do a person's everyday work, tasks, plans, whole products with variants, and fill an open screen's fields; steps AA1-AA22
+- assistant-asks-alike-steps.md: Steps AS1-AS6 of the plan assistant-asks-alike: one builder for the asking cards, the tool that asks before a job, the stack in the talk, the screen question, Claude's half, close-out
+- assistant-asks-alike.md: Plan (owner 2026-12-26): everything an assistant asks a person in a talk looks alike, and Pinegrap AI asks questions before a job as a stack of cards like the channel's agent questions; AS1-AS6
 - assistant-daily-digest.md: Plan (owner 2026-12-10): a daily digest Pinegrap AI or Claude writes, switched on in Site Settings and shown on the dashboard's Assistant card, which is improved with it; steps DD1-DD3
 - assistant-reach-design.md: Plan assistant-reach, step AR1: a page's content or design asked in the panel's or the Workspace's talk runs as the Studio's request; its card with Apply, Open in the Studio, Dismiss, Take back
 - assistant-reach-records.md: Plan assistant-reach, steps AR5-AR7, written from census AR2: a product's pictures, options and prices, a page's address, folder and search engine fields, an order marked as shipped
@@ -102,6 +104,10 @@
 - flow-draft-in-assistant.md: Plan (owner 2026-12-24): an assistant asks for a permission it lacks with a card in every assistant window; the Flows gallery card opens the Assistant column; steps FA1-FA5
 - flow-job-same-abilities-steps.md: Steps FJ1-FJ9 of plans/flow-job-same-abilities.md: what each builds for a flow's assistant job, what stays left out of a job and why, what is open
 - flow-job-same-abilities.md: Plan (owner 2026-12-25): the assistant of a flow's "Complete with an assistant" box gets what an assistant window has: canvas, pictures, photos, 3D, documents, page design; steps FJ1-FJ9
+- flow-ready-setups-recipes.md: The recipes the plan flow-ready-setups adds to Flows quick setup, by area: start, then steps; thirty-eight, five with an assistant
+- flow-ready-setups-steps.md: Steps RS1-RS8 of the plan flow-ready-setups: the "Ready setups" entry, three rounds of recipes, the assistant as a recipe's step, two rounds of templates, the lists for the assistants, close-out
+- flow-ready-setups-templates.md: The flow templates the plan flow-ready-setups adds: seven complex ones (content calendar, triage, weekly round, win-back, launch, first week, checked daily job) and eight plain
+- flow-ready-setups.md: Plan (owner 2026-12-26): dozens of ready choices in Flows quick setup (a post written, a daily job for the assistant, more) and valuable flow templates, seven of them complex; RS1-RS8
 - flow-writes-post.md: Plan (owner 2026-12-23): a flow box "Write a post" asks Pinegrap AI for a post where the site keeps its posts, a draft by default, live at once with the box's switch; FW1-FW2
 - github-channel-connection.md: Plan (owner 2026-11-08): connect GitHub with OAuth from Settings › Connections, the site sets its own webhook on chosen repositories and writes CI, pull request and label lines into a channel
 - global-features.md: Owner (2026-11-27, poll 246): nine features for selling and working outside Turkey; their order, which plan carries each, which start with a census because they may need a table
@@ -207,3 +213,4 @@
 - widget-parts-selectable.md: Plan (owner 2026-12-20): system widget parts still drawn as one piece are opened into elements picked in the tree, the HTML and by a click; census done (WS1), opening steps WS2-WS9, one at a time
 - withdrawal-online-rules.md: Plan withdrawal-online, the rules every step keeps: the doors, the two steps and their labels, the period, the receipt, what a statement holds, what staff do with it, what is stored
 - withdrawal-online.md: Plan (owner 2026-12-25, polls 489 and 492): the online withdrawal function EU law asks of a shop since 19 June 2026, behind a switch that starts off; steps WD1-WD6
+- workspace-assistant-column.md: Plan (owner 2026-12-26): in the Workspace an assistant's row opens the Assistant column on the right, the talk in the centre goes, and the flow card opens the column too; AC1-AC2

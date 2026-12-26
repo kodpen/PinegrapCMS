@@ -1071,10 +1071,7 @@ function ws_ai_bk_import_step($viewer, $stage, $progress)
  */
 function ws_ai_bk_import_continue($limit = 1)
 {
-    $directory = ws_note_import_temp_dir();
-    $waiting = ($directory === '') ? array() : (array) glob($directory . '/ws_board_import_*/change.txt');
-
-    foreach ($waiting as $mark) {
+    foreach (ws_ai_bk_import_waiting() as $mark) {
         $dir = dirname($mark);
 
         if (($limit <= 0) || !is_file($dir . '/write.json') || !ws_ai_bk_import_lock_ready()) {

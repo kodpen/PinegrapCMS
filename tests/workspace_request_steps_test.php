@@ -47,7 +47,7 @@ function workspace_request_steps_run($scenario)
 	$sources = '';
 
 	foreach (array(
-		'access.php'       => array('ws_person_key', 'ws_person_ask_again', 'ws_rights', 'ws_rights_is_member', 'ws_rights_team_replies', 'ws_lead_task_departments', 'ws_can_read_channel', 'ws_channel', 'ws_channel_rows_held', 'ws_channels_by_ids', 'ws_channels_hold', 'ws_channel_membership', 'ws_channel_membership_rows', 'ws_channel_membership_forget', 'ws_channels_can_read_ahead', 'ws_can_see_task', 'ws_task_assignee_ids', 'ws_channel_is_assistant_talk', 'ws_talk_assistant_on', 'ws_user_may_use_assistants', 'ws_assistants_right_verdict', 'ws_talk_read_verdict'),
+		'access.php'       => array('ws_person_key', 'ws_person_ask_again', 'ws_rights', 'ws_rights_is_member', 'ws_rights_team_replies', 'ws_lead_task_departments', 'ws_can_read_channel', 'ws_channel', 'ws_rows_ahead_store', 'ws_row_ahead', 'ws_channel_rows_held', 'ws_channels_by_ids', 'ws_channels_hold', 'ws_channel_membership', 'ws_channel_membership_rows', 'ws_channel_membership_forget', 'ws_channels_can_read_ahead', 'ws_can_see_task', 'ws_task_assignee_ids', 'ws_channel_is_assistant_talk', 'ws_talk_assistant_on', 'ws_user_may_use_assistants', 'ws_assistants_right_verdict', 'ws_talk_read_verdict'),
 		'frame.php'        => array('ws_viewer', 'ws_viewer_rights'),
 		'notes.php'        => array('ws_note', 'ws_note_access', 'ws_note_access_of', 'ws_note_shares_map', 'ws_note_channel_of'),
 		'note_lock.php'    => array('ws_note_lock_row', 'ws_note_lock_has', 'ws_note_behind_lock', 'ws_note_locked_by_owner'),
@@ -236,7 +236,7 @@ function run($place, $script, $sql = array(), $tool_sql = array(), $most = 20)
 }
 PHP;
 
-	$result = pg_test_php_run($world . "\neval(" . var_export(str_replace('mysqli_affected_rows(db::$con)', 'affected()', $sources), true) . ");\n"
+	$result = pg_test_php_run($world . "\neval(" . var_export(str_replace(array('mysqli_affected_rows(db::$con)', "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');"), array('affected()', ''), $sources), true) . ");\n"
 		. "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');\n" . $scenario);
 
 	if (is_array($result) && isset($result['error']) && is_string($result['error'])) {

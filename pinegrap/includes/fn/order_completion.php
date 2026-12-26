@@ -4894,39 +4894,9 @@ function pg_order_complete_line_comments(array $line, array $variable_fields, ar
                 AND (item_id = '$item_id')
                 AND (item_type = '$item_type')");
 
-        // The submitted form's comment count and newest comment, keeping its views.
+        // The submitted form's comment count and newest comment follow.
         if ($item_id) {
-            $number_of_views = db_value("SELECT number_of_views FROM submitted_form_info WHERE (submitted_form_id = '$item_id') AND (page_id = '$page_id')");
-
-            $query =
-                "SELECT COUNT(*)
-                FROM comments
-                WHERE
-                    (page_id = ?)
-                    AND (item_id = ?)
-                    AND (item_type = 'submitted_form')
-                    AND (published = '1')";
-            $result = db_q($query, array((string) $page_id, (string) $item_id)) or output_error('Query failed.');
-            $row = mysqli_fetch_row($result);
-            $published_comments = $row[0];
-
-            $query = "DELETE FROM submitted_form_info WHERE (submitted_form_id = ?) AND (page_id = ?)";
-            db_q($query, array((string) $item_id, (string) $page_id)) or output_error('Query failed.');
-
-            $query =
-                "INSERT INTO submitted_form_info (
-                    submitted_form_id,
-                    page_id,
-                    number_of_views,
-                    number_of_comments,
-                    newest_comment_id)
-                 VALUES (
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?)";
-            db_q($query, array((string) $item_id, (string) $page_id, (string) $number_of_views, (string) $published_comments, (string) $comment_id)) or output_error('Query failed.');
+            pg_comment_refresh_record_info($page_id, $item_type, $item_id);
         }
 
         send_comment_email_to_administrators($comment_id);

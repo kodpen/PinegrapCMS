@@ -608,7 +608,7 @@ function test_legal_documents_token_matches()
 function test_legal_documents_payment_methods()
 {
 	pg_assert_same(array('Credit/Debit Card', 'PayPal Express Checkout', 'Offline Payment', 'Pay With Iyzico', 'PayPal Checkout', 'PayTR'), array_keys(pg_legal_document_payment_methods()), 'the built-in values, then the shipped redirect drivers\'');
-	pg_assert_same('Pay With Iyzico', pg_legal_document_payment_label('Pay With Iyzico'), 'a known method by its label');
+	pg_assert_same('Pay with iyzico', pg_legal_document_payment_label('Pay With Iyzico'), 'a known method by its label');
 	pg_assert_same('Something else', pg_legal_document_payment_label('Something else'), 'an unknown one as it is');
 }
 

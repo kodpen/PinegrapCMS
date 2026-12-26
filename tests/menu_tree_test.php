@@ -94,7 +94,7 @@ function test_menu_page_link_is_encoded()
 
 	$options = menu_tree_test_function_source('includes/fn/content.php', 'get_menu_item_options');
 
-	pg_assert_contains('ORDER BY sort_order, id', $options, 'parent picker in printing order');
+	pg_assert_contains('pg_menu_tree($menu_id)', $options, 'parent picker in printing order');
 }
 
 // The menu items screen lists a menu depth first from the top level, each row
@@ -241,6 +241,6 @@ function test_menu_items_screen_shows_link_note()
 {
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_menu_items.php');
 
-	pg_assert_contains("pg_menu_item_link_note(\$menu_item, 'pg_menu_page_offline')", $screen, 'the Link cell asks the note');
+	pg_assert_contains("pg_menu_item_link_note(\$menu_item, \$page_offline)", $screen, 'the Link cell asks the note');
 	pg_assert_contains('LEFT JOIN page ON page.page_id = menu_items.link_page_id', $screen, 'the page is read with the items');
 }

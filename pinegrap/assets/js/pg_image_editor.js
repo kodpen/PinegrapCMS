@@ -2904,14 +2904,21 @@
 
         // Nothing changed is nothing to write over; export settings are a
         // change (the export part). Save over a file leaves the canvas open
-        // as it is; a canvas posted elsewhere (url) closes. One whose last
-        // save lost its layers is written again.
-        if (((mode === 'replace') || (mode === 'url')) && !this.dirty && !this.unkept && !(this.exportRequest && this.exportRequest())) {
-            if (mode === 'url') {
-                this.finish(null);
-            }
+        // as it is; a canvas posted elsewhere (url) closes, and a new one
+        // with nothing on it says so. One whose last save lost its layers is
+        // written again.
+        if (!this.dirty && !this.unkept && !(this.exportRequest && this.exportRequest())) {
+            var unchanged = M.saveUnchanged({ mode: mode, blank: !!this.opts.blank, reopened: !!this.reopened, doc: this.doc });
 
-            return;
+            if (unchanged !== 'save') {
+                if (unchanged === 'close') {
+                    this.finish(null);
+                } else if (unchanged === 'empty') {
+                    this.showMessage(t('canvasEmpty'), true);
+                }
+
+                return;
+            }
         }
 
         this.hideMessage();
@@ -3086,7 +3093,7 @@
 
         // Pictures the save kept as files: their layers point at them.
         if (this.takePictures) {
-            this.takePictures(r.pictures);
+            this.takePictures(r.pictures, r.turns);
         }
 
         // "Save as a presentation" wrote a .pptx beside a .png canvas: the

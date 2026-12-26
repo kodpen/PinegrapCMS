@@ -270,7 +270,6 @@ function order_line_title_test_product_readers()
 		'includes/fn/stock_sales.php: pg_order_stock_take_again' => 'the product whose stock is short',
 		'mailchimp.php: mailchimp_sync_orders' => 'sends the shop\'s product records',
 		'view_orders.php: ' => 'best sellers, a row a product',
-		'view_shipping_report.php: ' => 'units to ship, a row a product',
 	);
 }
 

@@ -79,8 +79,14 @@ function test_claude_drawing3d_routes()
 
 	// Every field of draw_3d is a field of the route.
 	preg_match_all("/^            '([a-z_]+)' +=> array\\('type'/m", substr(pg_test_function_source('ws_canvas_ai_drawing_tools'), (int) strpos(pg_test_function_source('ws_canvas_ai_drawing_tools'), "\$tool('draw_3d'")), $fields);
-	pg_assert_same(array('as', 'scene', 'from', 'change'), $fields[1]);
-	pg_assert_same(array_merge(array('id'), $fields[1], array('message_id')), array_column($routes['workspace.claude.requests.drawing_draft']['params'], 'name'));
+	pg_assert_same(array('as', 'scene', 'from', 'change', 'turning'), $fields[1]);
+
+	// Each is handed on, and one that turns is kept so.
+	foreach ($fields[1] as $field) {
+		pg_assert_contains("'" . $field . "' => 1", pg_test_function_source('ws_api_claude_drawing_draft'));
+	}
+
+	pg_assert_same(array('id', 'as', 'scene', 'from', 'change', 'message_id', 'turning'), array_column($routes['workspace.claude.requests.drawing_draft']['params'], 'name'));
 
 	// Paid in the register of both assistants.
 	pg_assert_same('workspace.claude.requests.drawing_guide', ws_ai_parity_tools()['read_3d_guide']);
@@ -206,6 +212,7 @@ function test_claude_drawing3d_refusals()
 		pg_assert_same(array(422, 'validation_failed', 'as'), $told(array('scene' => '{}')));
 		pg_assert_same(array(422, 'validation_failed', 'scene'), $told(array('as' => 'thing', 'scene' => '{"a":"' . str_repeat('x', PG_DRAWING_3D_SCENE_BYTES) . '"}')), 'a recipe too long');
 		pg_assert_same(array(422, 'validation_failed', 'change'), $told(array('from' => 'l1', 'change' => '[1]')));
+		pg_assert_same(array(422, 'validation_failed', 'turning'), $told(array('as' => 'ground', 'scene' => CANVAS_AI_DRAWING3D_SCENE, 'turning' => true)), 'a ground does not turn');
 		pg_assert_same(array(422, 'validation_failed', 'from'), $told(array('from' => 'l9', 'change' => '{}')), 'a layer that is not on this canvas');
 		pg_assert_same(array(422, 'validation_failed', 'scene'), $told($scene, $other(array('refuse' => true))), 'refused by the address');
 		pg_assert_same(array(429, 'rate_limited', null), $told($scene, array('rate' => function () {

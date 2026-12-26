@@ -427,19 +427,6 @@ function pg_volunteer_no_show_pass($programme_id, $now)
 }
 
 /**
- * The volunteer's name on a list row.
- *
- * @param array $row first_name, last_name, business_country, email_address
- * @return string
- */
-function _pg_volunteer_row_name(array $row)
-{
-    $name = pg_person_name($row['first_name'], $row['last_name'], $row['business_country']);
-
-    return ($name !== '') ? $name : (string) $row['email_address'];
-}
-
-/**
  * The coordinator's list of a day: every signed place on the programme's
  * shifts starting that day, by start and name.
  *

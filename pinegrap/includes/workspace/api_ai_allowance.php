@@ -48,6 +48,7 @@ function ws_api_ai_allowance_get($params)
     ws_api_viewer();
     ws_ai_quota_refresh();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_allowance.php');
     api_ok(ws_api_ai_allowance_present(ws_ai_allowance_figures(pg_ai_quota(), time())));
 }
 

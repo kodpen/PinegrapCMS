@@ -372,6 +372,11 @@ function ws_channel($channel_id)
         return $held[(int) $channel_id];
     }
 
+    // Looked for with others, and not there.
+    if (ws_row_ahead('channel', $channel_id) === null) {
+        return null;
+    }
+
     $row = db_item("SELECT * FROM ws_channels WHERE id = '" . (int) $channel_id . "'");
 
     return is_array($row) ? $row : null;
@@ -388,6 +393,34 @@ function &ws_channel_rows_held()
     static $rows = array();
 
     return $rows;
+}
+
+/**
+ * The rows read ahead of a list of inbox lines (rows_ahead.php):
+ * kind => (id => row, null for one that is not there); empty otherwise.
+ *
+ * @return array by reference
+ */
+function &ws_rows_ahead_store()
+{
+    static $store = array();
+
+    return $store;
+}
+
+/**
+ * One row read ahead.
+ *
+ * @param string $kind
+ * @param int    $id
+ * @return mixed|false the row, null when it was asked for and is not there,
+ *                     false when it was not read ahead: the caller reads it
+ */
+function ws_row_ahead($kind, $id)
+{
+    $store = &ws_rows_ahead_store();
+
+    return (isset($store[$kind]) && array_key_exists((int) $id, $store[$kind])) ? $store[$kind][(int) $id] : false;
 }
 
 /**
@@ -618,8 +651,9 @@ function ws_can_read_channel($rights, $channel)
 }
 
 /**
- * Reads the person's membership of the private channels among these rows in
- * one query, before ws_can_read_channel() asks it for each of them.
+ * Reads the person's membership of the channels among these rows that it
+ * opens (private ones, a guest's, a mailbox's room) in one query, before
+ * ws_can_read_channel() asks it for each of them.
  *
  * @param array   $rights
  * @param array[] $channels ws_channels rows
@@ -632,7 +666,7 @@ function ws_channels_can_read_ahead($rights, $channels)
     $wanted = array();
 
     foreach (empty($rights['member']) ? array() : (array) $channels as $channel) {
-        if (is_array($channel) && ((string) $channel['kind'] === 'private') && !array_key_exists($prefix . (int) $channel['id'] . $suffix, $rows)) {
+        if (is_array($channel) && in_array((string) $channel['kind'], array('private', 'guest', 'mailbox'), true) && !array_key_exists($prefix . (int) $channel['id'] . $suffix, $rows)) {
             $wanted[(int) $channel['id']] = (int) $channel['id'];
         }
     }
@@ -771,6 +805,12 @@ function ws_can_manage_channel($rights, $channel)
  */
 function ws_task_assignee_ids($task_id)
 {
+    $ahead = ws_row_ahead('task_people', $task_id);
+
+    if ($ahead !== false) {
+        return $ahead;
+    }
+
     return array_map('intval', (array) db_values("SELECT user_id FROM ws_task_assignees
         WHERE task_id = '" . (int) $task_id . "' ORDER BY assigned_at, user_id"));
 }

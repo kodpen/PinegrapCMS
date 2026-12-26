@@ -13,7 +13,7 @@ description: Site Settings window wording in Turkish (#5029, PR #5079): mid-sent
 - `lang($info[0])` of `pg_tr_known_languages()` plus the native name: "Almanca - Deutsch (de)". Every English name in that list has a Turkish key; `tests/settings_turkish_texts_test.php` fails for a new language without one.
 
 ## Which terms are settled?
-- "Ödeme Yöntemleri" (not "Metodları"), "para birimi" in two words, "çalışma süresi denetimi" for the uptime check, the brand as "iyzico" in labels (Iyzipay stays in log messages), "… Etkinleştir" / "… Kabul Et" (not "-in"), "ve" instead of "&" in card titles.
+- "Ödeme Yöntemleri" (not "Metodları"), "para birimi" in two words, "çalışma süresi denetimi" for the uptime check, the brand as "iyzico" in labels and log messages (`commerce/iyzico-one-name.md`), "… Etkinleştir" / "… Kabul Et" (not "-in"), "ve" instead of "&" in card titles.
 
 ## Why does a category switch ask its own question?
 - `ask(switching)` in `backend.src.js`: `choose()` passes `true` and reads `data-pgswitch` / `data-pgswitchdiscard` ("… Yine de bu bölümden çıkılsın mı?" / "Kaydetmeden Geç"); closing keeps `data-pgleave` / `data-pgdiscard`. Before, a switch asked "Yine de kapatılsın mı?" with "Kaydetmeden Kapat" though the window stayed open.

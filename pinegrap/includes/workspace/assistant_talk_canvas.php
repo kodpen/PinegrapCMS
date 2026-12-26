@@ -33,13 +33,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-// Free photos added by source and id (canvas_ai_photos.php).
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_photos.php');
-
-// The modern looks a layer and the ground may take (canvas_look_fields.php).
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look_fields.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layer_write.php');
-
 // The notes pinned on the canvas (assistant_talk_canvas_notes.php).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_canvas_notes.php');
 
@@ -772,6 +765,8 @@ function ws_canvas_ai_drawing_named($words)
  */
 function ws_talk_canvas_no_drawing($row, $words)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
+
     if (!ws_canvas_ai_drawing_named($words) || !in_array(ws_assistant_window_of($row), array('talk', 'canvas', 'channel'), true)) {
         return array();
     }
@@ -929,6 +924,7 @@ function ws_talk_canvas_asked($request_id)
  */
 function ws_talk_canvas_op_fields()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look_fields.php');
     $looks = ws_canvas_look_keys();
 
     return array(
@@ -958,6 +954,7 @@ function ws_talk_canvas_op_fields()
  */
 function ws_talk_canvas_style_fields($kind)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look_fields.php');
     $looks = ws_canvas_look_kind_keys($kind);
 
     if ($kind === 'text') {
@@ -1007,6 +1004,10 @@ function ws_talk_canvas_add_kind($op)
  */
 function ws_talk_canvas_ops_text()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layer_write.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_photos.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look_fields.php');
+
     return 'Operations, in order: add (type text with text, x, y, w: the text\'s box width, its lines wrapped to it and align working inside it (without w the text is as wide as its longest line), size, font (' . implode(', ', ws_canvas_write_stacks()) . '), weight, color, align (left, center or right), name; '
         . 'type shape with shape rectangle, ellipse or line, x, y, w, h, color (a shape with a color comes filled), fill (#rrggbb, or "none" for an outline only), stroke (the outline\'s width), radius (a rectangle\'s corners), name; a line takes x, y, x2, y2 for its two ends, color and stroke; '
         . 'type svg with svg (a whole <svg> element with the SVG namespace, cleaned as the canvas\'s Import cleans a file), x, y, w, name; '
@@ -1119,6 +1120,7 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null, $before = array(
         return array('ok' => false, 'operations' => array(), 'error' => 'change_canvas works only on a request asked from an open Artifact Canvas. Nothing was changed.');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai.php');
     $ops = function_exists('ws_canvas_ai_operations') ? ws_canvas_ai_operations($value) : null;
 
     if ($ops === null) {
@@ -1157,6 +1159,8 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null, $before = array(
         }
 
         $clean = array('op' => $name);
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look_fields.php');
 
         foreach ($op as $key => $value) {
             if ($key === 'op') {
@@ -1208,6 +1212,8 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null, $before = array(
             } elseif (!is_string($value) || (mb_strlen($value) > (($key === 'text') ? 2000 : (($key === 'address') ? 120 : 80)))) {
                 return $refuse('"' . $key . '" must be a short text.');
             }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layer_write.php');
 
             // The canvas passes over a font or an alignment it does not have.
             if (($key === 'font') && !in_array($value, ws_canvas_write_stacks(), true)) {
@@ -1463,6 +1469,8 @@ function ws_talk_canvas_add_fault($op)
         return 'address is a browser window\'s line.';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look_fields.php');
+
     if (($type === 'layout') && (ws_canvas_look_layout($op['grid'] ?? null) === null)) {
         return 'type layout takes grid, one of ' . implode(', ', ws_canvas_look_layout_ids()) . '.';
     }
@@ -1480,6 +1488,7 @@ function ws_talk_canvas_add_fault($op)
     }
 
     if ($type === 'photo') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_photos.php');
         $why = ws_canvas_ai_photo_fault($op);
 
         if ($why !== '') {
@@ -1552,6 +1561,7 @@ function ws_talk_canvas_ground_check($op)
 
     foreach (array('gradient', 'texture') as $key) {
         if (array_key_exists($key, $op)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look_fields.php');
             $got = ws_canvas_look_value($key, $op[$key], true);
 
             if (!$got['ok']) {
@@ -1719,6 +1729,7 @@ function ws_talk_canvas_ops_keep($request_id, $operations, $photos)
         $refused = ws_talk_canvas_room(count($ops), count($operations));
 
         if ($refused === '') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_photos.php');
             $refused = ws_canvas_ai_photo_room((int) ($file['photos'] ?? 0), $photos);
         }
 
@@ -1778,6 +1789,7 @@ function ws_talk_canvas_tool_run($row, &$state, $args)
         return array('error' => $steps['error']);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_photos.php');
     $photos = ws_canvas_ai_photo_count($checked['operations']);
     $refused = ws_talk_canvas_ops_keep((int) $row['id'], $steps['operations'], $photos);
 
@@ -1789,6 +1801,7 @@ function ws_talk_canvas_tool_run($row, &$state, $args)
     // panel's dialog counts it.
     foreach ($steps['found'] as $photo) {
         if ($photo['source'] === 'unsplash') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_photos.php');
             ws_canvas_photo_unsplash_track($photo['record'], $photo['key']);
         }
     }
@@ -1812,7 +1825,10 @@ function ws_talk_canvas_tool_run($row, &$state, $args)
  */
 function ws_talk_canvas_photo_step($op, $source, $record)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_photos.php');
     $step = ws_canvas_ai_photo_step($op, $source, $record);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look_fields.php');
 
     // The looks, and the thing of a 3D drawing it is laid on.
     foreach (array_merge(ws_canvas_look_keys(), array('on')) as $key) {
@@ -1837,6 +1853,7 @@ function ws_talk_canvas_photo_step($op, $source, $record)
  */
 function ws_talk_canvas_photo_steps($row, $state, $ops)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_photos.php');
     $count = ws_canvas_ai_photo_count($ops);
 
     if ($count === 0) {

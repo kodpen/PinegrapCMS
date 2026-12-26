@@ -68,6 +68,7 @@ assets/js/pg_image_editor_shadow.js
 assets/js/pg_image_editor_drawing3d.js
 assets/js/pg_image_editor_drawing3dhand.js
 assets/js/pg_image_editor_drawing3dloop.js
+assets/js/pg_image_editor_drawing3dturning.js
 assets/js/pg_image_editor_light.js
 assets/js/pg_image_editor_style.js
 assets/js/workspace_dates.js
