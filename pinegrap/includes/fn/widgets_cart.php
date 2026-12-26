@@ -4916,8 +4916,9 @@ function pg_cart_refused_qty_box($html, $name, $lf)
 //
 // @param array $row  Cart row with product columns payment_period,
 //                    product_number_of_payments, recurring_start_days
+// @param int|null $now  Unix timestamp; the current time when null
 // @return array      period, payments (int), start_date (Y-m-d)
-function _pg_cart_recurring_defaults($row)
+function _pg_cart_recurring_defaults($row, $now = null)
 {
     $period = trim((string)($row['payment_period'] ?? ''));
     if ($period === '') $period = 'Monthly';
@@ -4925,7 +4926,7 @@ function _pg_cart_recurring_defaults($row)
     return array(
         'period'     => $period,
         'payments'   => (int)($row['product_number_of_payments'] ?? 0),
-        'start_date' => date('Y-m-d', pg_calendar_days_later(max(0, $days))),
+        'start_date' => date('Y-m-d', pg_calendar_days_later(max(0, $days), $now)),
     );
 }
 

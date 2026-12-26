@@ -34,7 +34,9 @@ require_once(__DIR__ . '/helpers/source_reader.php');
  *
  * $model is the script of the model: for each call the tools it asks for
  * ("read" reads channel 10 and note 20 as the tools do, "look" channel 13,
- * "shared" flow 40 and table 50, "start" asks to run flow 40), or words. $during
+ * "shared" flow 40 and table 50, "start" asks to run flow 40), or words;
+ * array('finish', 'calls') gives the calls with their raw arguments and the
+ * reason the turn ended. $during
  * holds SQL run while call n is under way, $after_tool the same for tool n.
  *
  * @param string $scenario
@@ -143,6 +145,10 @@ function ws_ai_http($method, $path, $payload, $timeout)
 	$GLOBALS['log'][] = 'model ' . $n;
 	$said = $GLOBALS['model'][$n - 1] ?? array('answer');
 	outside($GLOBALS['during'][$n] ?? '');
+	if (isset($said['calls'])) {
+		foreach ($said['calls'] as $i => $call) { $said['calls'][$i] = array('id' => $n . '_' . $i, 'function' => array('name' => $call[0], 'arguments' => $call[1])); }
+		return array('http' => 200, 'json' => array('choices' => array(array('finish_reason' => $said['finish'], 'message' => array('content' => '', 'tool_calls' => $said['calls'])))));
+	}
 	$calls = array();
 	foreach ((array) $said as $i => $name) { $calls[] = array('id' => $n . '_' . $i, 'function' => array('name' => $name, 'arguments' => '{"text":"Done"}')); }
 	return array('http' => 200, 'json' => array('choices' => array(array('message' => is_string($said) ? array('content' => $said) : array('content' => '', 'tool_calls' => $calls)))));
@@ -226,6 +232,7 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $id = '
 	return 'done';
 }
 function ws_model_test_passed($assistant, $part = '') { return (int) db_value("SELECT COUNT(*) FROM ws_model_tests" . (($assistant !== '') ? " WHERE assistant = '" . e($assistant) . "'" : '')) > 0; }
+function ws_ai_test_site($row = array(), $set = null) { return false; }
 function ws_model_agent_row($id) { return db_item("SELECT * FROM ws_agents WHERE id = " . (int) $id); }
 function ws_model_agent_missing($agent) { return ($agent['status'] === 'active') ? '' : 'off'; }
 function ws_model_channel_verdict($channel, $reach) { return true; }
@@ -402,6 +409,39 @@ PHP
 
 	pg_assert_same(array('model 1', 'read 1:person channel note', 'read 2:person channel note', 'model 2', 'read 3:person channel note', 'model 3', 'answered'), $run['channel']['log'], 'each call once, in order');
 	pg_assert_same(array('model 1', 'read 1:person channel note', 'model 2', 'answered'), $run['words']['log'], 'an answer in words');
+}
+
+// A turn cut off at its length, and arguments that are no JSON: that call is
+// never run, the whole ones before it are, and the model is told.
+function test_workspace_request_steps_never_run_half_a_call()
+{
+	$run = workspace_request_steps_run(<<<'PHP'
+$out = array();
+$whole = '{"text":"Done"}';
+foreach (array('talk', 'model talk') as $place) {
+	$out[$place . ' closed for it'] = run($place, array(array('finish' => 'length', 'calls' => array(array('read', $whole), array('read', '{"operations":[{"op":"remove"}]}'))), 'Ready.'));
+	$out[$place . ' broken'] = run($place, array(array('finish' => 'tool_calls', 'calls' => array(array('read', '{"operations":[{"op":"rem'), array('read', $whole))), 'Ready.'));
+	$out[$place . ' answer with it'] = run($place, array(array('finish' => 'length', 'calls' => array(array('change_canvas', $whole), array('answer', '{"text":"Hal"}'))), 'Ready.'));
+	$out[$place . ' whole'] = run($place, array(array('finish' => 'tool_calls', 'calls' => array(array('read', $whole))), 'Ready.'));
+}
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	foreach (array('talk', 'model talk') as $place) {
+		foreach (array('closed for it', 'broken', 'whole') as $name) {
+			pg_assert_same(1, count(preg_grep('/^read /', $run[$place . ' ' . $name]['log'])), $place . ', ' . $name . ': one call ran');
+			pg_assert_same('answered', $run[$place . ' ' . $name]['status'], $place . ', ' . $name . ': the next turn answers');
+			pg_assert_same(2, count(preg_grep('/^model /', $run[$place . ' ' . $name]['log'])), $place . ', ' . $name . ': the model is asked again');
+		}
+
+		$half = $run[$place . ' answer with it']['log'];
+		pg_assert_same(array('model 1', 'model 2', 'answered'), array_values(preg_grep('/^change_canvas/', $half, PREG_GREP_INVERT)), $place . ': half an answer is not written');
+	}
 }
 
 // Closed while the model writes: no tool of that round runs, no model call

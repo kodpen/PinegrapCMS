@@ -929,7 +929,7 @@ function erp_edoc_inbox_proposal($row)
     // As the draft will be built: in whole units of a currency without
     // decimals, the supplier's hundredths then a rounding.
     $step = pg_currency_minor_step($currency);
-    $built = erp_manual_lines_build($mapped['lines'], $step);
+    $built = erp_manual_lines_build($mapped['lines'], $step, 'purchase');
 
     if ($built['error'] !== '') {
         $refusals[] = $built['error'];

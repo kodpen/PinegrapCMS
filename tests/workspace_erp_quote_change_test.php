@@ -56,7 +56,8 @@ function test_workspace_erp_quote_lines_are_read_in_one_shape()
 	), workspace_erp_quote_change_test_limit());
 
 	pg_assert_true(is_array($lines), 'the lines are taken');
-	pg_assert_same(ws_change_erp_line_fields(), array_keys($lines[0]), 'every field, in order');
+	$fields = array_values(array_diff(ws_change_erp_line_fields(), array('on_behalf')));
+	pg_assert_same($fields, array_keys($lines[0]), 'every field, in order; on_behalf only when it was sent');
 
 	pg_assert_same(12, $lines[0]['product_id'], 'the product');
 	pg_assert_same('', $lines[0]['description'], 'its description is left to the product');
@@ -146,7 +147,8 @@ function test_workspace_erp_quote_lines_read_back_from_a_quote()
 
 	$lines = ws_change_erp_lines_from_built($built);
 
-	pg_assert_same(ws_change_erp_line_fields(), array_keys($lines[0]), 'the fields a change takes, and only those');
+	pg_assert_same(array_values(array_diff(ws_change_erp_line_fields(), array('on_behalf'))), array_keys($lines[0]), 'the fields a change takes, and only those');
+	pg_assert_same(true, ws_change_erp_lines_from_built(array($built[0] + array('on_behalf' => 1)))[0]['on_behalf'], 'a marked line says so');
 	pg_assert_same('C62', $lines[0]['unit'], 'unit_code is the unit');
 	pg_assert_same(5.0, $lines[0]['discount_rate'], 'the typed discount');
 	pg_assert_same(array(), ws_change_erp_lines_from_built(null), 'no lines stored');
@@ -156,6 +158,20 @@ function test_workspace_erp_quote_lines_read_back_from_a_quote()
 	pg_assert_same(array(7), ws_change_current_value(array('ids', 'erp_account', 'Current account', 'account_id'), array('account_id' => '7')), 'the account');
 	pg_assert_same(array(), ws_change_current_value(array('ids', 'erp_account', 'Current account', 'account_id'), array('account_id' => '0')), 'no account');
 	pg_assert_same('Masa', ws_change_current_value(array('erp_lines', array(100, 255), 'Lines', 'line_data'), array('line_data' => json_encode($built)))[0]['description'], 'the lines');
+}
+
+// A line paid on the customer's behalf needs no VAT rate and keeps none.
+function test_workspace_erp_quote_line_on_behalf()
+{
+	$line = array('description' => 'Customs duty', 'unit_price' => 5000, 'on_behalf' => true);
+	$lines = ws_change_erp_lines(array($line, array('on_behalf' => false, 'tax_rate' => 20) + $line, array('tax_rate' => 20, 'tax2_rate' => 5) + $line), workspace_erp_quote_change_test_limit());
+
+	pg_assert_true(is_array($lines), 'the lines are taken');
+	pg_assert_same(array(true, 0.0), array($lines[0]['on_behalf'], $lines[0]['tax_rate']));
+	pg_assert_same(array(false, 20.0), array($lines[1]['on_behalf'], (float) $lines[1]['tax_rate']));
+	pg_assert_same(array(0.0, 0.0), array($lines[2]['tax_rate'], $lines[2]['tax2_rate']), 'a rate sent with the mark is taken off');
+	pg_assert_true(is_string(ws_change_erp_lines(array(array('on_behalf' => 'yes') + $line), workspace_erp_quote_change_test_limit())), 'only true or false');
+	pg_assert_contains("Paid on the customer's behalf", ws_change_erp_line_text($lines[0], ''));
 }
 
 // A line in words: quantity and description, the unit price, the VAT and

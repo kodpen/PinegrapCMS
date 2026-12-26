@@ -22,6 +22,7 @@ if (!validate_erp_access($user, 'cash')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/bank_number.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/list_export.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_cash');
@@ -84,13 +85,15 @@ foreach ($cash_accounts as $till) {
 
 // The balance stands before the bank and the IBAN, which a cash till does not
 // have: a phone's card shows the first four columns after the name.
+// An account of a country without the IBAN keeps its account number there.
+$number_heading = in_array('account', array_map('pg_bank_number_kind', array_column($cash_accounts, 'iban')), true) ? lang('IBAN or account number') : lang('IBAN');
 $columns = array(
     'name' => array('heading' => lang('Name'), 'kind' => 'link'),
     'kind' => array('heading' => lang('Type')),
     'balance' => array('heading' => lang('Balance'), 'kind' => 'money'),
     'currency' => array('heading' => lang('Currency')),
     'bank' => array('heading' => lang('Bank')),
-    'iban' => array('heading' => lang('IBAN')),
+    'iban' => array('heading' => $number_heading),
     'movements' => array('heading' => lang('Movements'), 'kind' => 'number'),
 );
 $sort_columns = pg_list_table_printed_sort_columns($columns);

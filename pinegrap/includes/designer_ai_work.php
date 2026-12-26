@@ -711,6 +711,9 @@ function pg_design_ai_work_for_card($row, $viewer_id)
     $work = pg_design_ai_work_read((int) $row['id']);
 
     return array(
+        // A model assistant's own name, kept once it is offered no more.
+        'agent_label'  => ((string) $row['agent'] !== 'ai') && pg_design_ai_in_steps($row['agent']) && pg_design_ai_workspace()
+            ? ws_talk_assistant_name($row['agent']) : '',
         'work'         => pg_design_ai_work_present($work['lines']),
         'resumable'    => pg_design_ai_work_resumable($row, $viewer_id, $work),
         'continued_by' => (int) $work['continued_by'],
@@ -724,7 +727,7 @@ function pg_design_ai_work_for_card($row, $viewer_id)
         'attachments'  => function_exists('pg_design_ai_attach_present') ? pg_design_ai_attach_present((array) $work['attachments']) : array(),
         // Compress reaches Pinegrap AI's conversation while it runs, or the
         // transcript a stopped request keeps for "Go on".
-        'compressible' => ((string) $row['agent'] === 'ai') && ((int) $row['requested_by'] === (int) $viewer_id)
+        'compressible' => pg_design_ai_in_steps($row['agent']) && ((int) $row['requested_by'] === (int) $viewer_id)
             && (in_array((string) $row['status'], array('queued', 'sent', 'running'), true) || !empty($work['transcript'])),
     );
 }

@@ -6,7 +6,7 @@ description: "The Next invoice number box in Site Settings › Accounting › Do
 ## How does a firm that moves in go on with its own invoice numbers? (#19551)
 - Owner (2026-12-24): the next invoice number can be typed (poll 430). Reason: a firm that changes to Pinegrap in the middle of a year must not start again at 1.
 - Site Settings › Accounting › Documents, "Next invoice number" under Invoice series. After invoice 147 elsewhere it enters 148; the line under the box shows the whole number the next invoice takes.
-- "Next numbers of the other documents", folded at the card's foot, is the same box for sales returns, purchase returns, delivery notes, quotes and purchase orders (`erp_next_number_kinds()`). Purchase invoices are not there: the number that counts is the supplier's. Receipts and payments take no number from a series, though the ENUM names them.
+- "Next numbers of the other documents", folded at the card's foot, is the same box for sales returns, purchase returns, delivery notes, quotes, purchase orders, receipts and payments (`erp_next_number_kinds()`). Purchase invoices are not there: the number that counts is the supplier's. A receipt has no number column, so the last one is found by its id (`erp-receipt-numbers.md`).
 - Code: `includes/erp/numbering_start.php`. No column holds the number: N is written into the `erp_document_series` row as `last_number` = N - 1, and `erp_next_number()` stays the only place that counts.
 
 ## When is it locked?
