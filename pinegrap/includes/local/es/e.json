@@ -237,6 +237,7 @@
     "ERP quote {var:1} was written through the API.": "La cotización del ERP {var:1} se redactó mediante la API.",
     "ERP receipt #{var:1} for account #{var:2} was recorded through the API.": "El cobro del ERP n.º {var:1} de la cuenta n.º {var:2} se registró mediante la API.",
     "ERP receipt #{var:1} was cancelled through the API: {var:2}": "El cobro del ERP n.º {var:1} se canceló mediante la API: {var:2}",
+    "ERP receipt {var:1} was e-mailed to {var:2} through the API.": "El recibo del ERP {var:1} se envió por correo a {var:2} mediante la API.",
     "ERP return {var:1} was raised against invoice {var:2} through the API.": "La devolución del ERP {var:1} se emitió contra la factura {var:2} mediante la API.",
     "ERP stock count #{var:1} was started through the API.": "El recuento de existencias del ERP n.º {var:1} se inició mediante la API.",
     "ERP stock count {var:1} was applied through the API: {var:2} of {var:3} product(s) changed.": "El recuento de existencias del ERP {var:1} se aplicó mediante la API: cambiaron {var:2} de {var:3} producto(s).",
