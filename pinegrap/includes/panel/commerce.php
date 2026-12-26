@@ -1469,6 +1469,10 @@ function pg_panel_menu_to_ship_count($request, $action)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/menu_to_ship.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/older_waiting.php');
+    // The older line's window. The count loads these too, but only the request
+    // that counts: one given the kept number has to bring its own.
+    require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_9.php');
 
     $held = pg_session_release();
     $to_ship = pg_order_to_ship_menu_count(true);
