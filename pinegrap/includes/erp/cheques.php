@@ -973,6 +973,7 @@ function erp_cheque_step($id, $step, $options, $user_id)
         $reason = mb_substr(trim((string) ($options['reason'] ?? '')), 0, 150);
         $posted = erp_post_receipt(array(
             'direction' => 'payment',
+            'closes_deposit' => is_array($opened) && (erp_held_deposit_state($opened)['mark'] === 1),
             'account_id' => $to_account,
             'cash_account_id' => (int) $cheque['portfolio_till_id'],
             'amount' => (int) $cheque['amount'],

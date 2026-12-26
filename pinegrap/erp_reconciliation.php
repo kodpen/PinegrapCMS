@@ -115,6 +115,13 @@ foreach (array('sales', 'purchase') as $held_direction) {
     }
 }
 
+// A deposit to be given back is in the balance as well, on a line of its own.
+foreach (array('sales', 'purchase') as $held_direction) {
+    foreach (erp_held_deposit_staff_texts(erp_held_deposit_amounts($account_id, $held_direction, $options['as_of']), $held_direction) as $held_text) {
+        $output_held .= '<div class="pg-text-2 mb-3">' . h($held_text . ' ' . lang('The letter says so.')) . '</div>';
+    }
+}
+
 $pdf_url = 'get_erp_reconciliation_pdf.php?' . h($query);
 $pdf_letters = erp_pdf_letters_of('reconciliation', $account_id, $options);
 
