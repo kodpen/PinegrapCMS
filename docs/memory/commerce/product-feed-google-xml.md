@@ -12,7 +12,7 @@ description: The fourth product feed format, google_xml (PR #10133): Google Merc
 - `tests/product_feeds_test.php` parses the XML and checks each item equals the TSV line field by field.
 
 ## How is the file written?
-- `<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">`, one `<channel>` with title and description (the seller name, else "Products") and link (the seller website, else the site address), then one `<item>` per row.
+- `<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">`, one `<channel>` with title and description (the seller name, `product-feed-seller.md`, else "Products") and link (the seller website, else the site address), then one `<item>` per row.
 - Every field is a `g:` element in the column order, as Google's example writes `g:title`, `g:link`, `g:description`. A list (`additional_image_link`) is one element per image, as Google asks for a repeated attribute; an empty field is not written.
 - Every value goes through `pg_product_feed_xml_text()`: broken UTF-8 replaced, control bytes XML 1.0 cannot carry dropped (tab and line breaks kept), `& < > " '` as entities, so `]]>` is never raw. No CDATA.
 - Streamed like JSON Lines: the writer writes the head at open, items per chunk, the foot at close; the work file is the feed and is renamed over the old one (`product-feed-streaming.md`). A failed build writes no foot and keeps the old file.

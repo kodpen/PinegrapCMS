@@ -11,6 +11,7 @@ module: commerce_settings_fold
 - Store: "Next order number 10234 · tax-exempt orders allowed" (the second part only with Tax and Allow tax-exempt on), pill On. Tax on, no tax zone with a country and no rates by country: "Tax is on, but no tax zone covers a country: no tax is charged", amber "No tax zone", attention.
 - Payment methods: the methods on by name, in the checkout's order (the card gateway's name or "Cards", PayPal Express Checkout, Pay with iyzico, the redirect drivers, Offline payments). None on: "No payment method is on", amber "None", attention.
 - Payment methods needing keys: a method switched on whose keys are not all on Connections (the card gateway, PayPal Express Checkout, Pay with iyzico on iyzico's keys, a redirect driver such as PayTR): "Connect {name} in Connections" for the first in the checkout's order, amber "Not connected", attention (`pg_commerce_fold_unconnected()`).
+- Inside the row, under the switch: `commerce/checkout-driver-keys-required.md`.
 - Disconnect on a page keeps the switch on; before the 2026-12-06 hunt (#13889) only the card gateway was read and a disconnected PayTR showed as working.
 - Shipping: "Off" with its switch off; else "One recipient an order" / "Several recipients an order", then the carriers connected (`pg_carrier_api_connected()`, `pg_label_ready()`).
 - Shipping with no enabled, unended, unprotected method whose zone lists a country (`pg_shipping_method_reaches_sql()`): "No shipping method reaches a country yet", amber "None", attention; a missing key first.
@@ -23,6 +24,6 @@ module: commerce_settings_fold
 
 ## How are the programmes' figures written?
 - Affiliate: the decimal(5,2) column's rate without trailing zeros and with the panel's decimal mark ("%12,5", not "%12.50"), `pg_commerce_fold_affiliate($store_on, $on, $rate, $decimal)`.
-- Referral: the reward as its box shows it (`pg_referral_settings_for_input()`, "1.250,00"); any digit but zero is a reward. Before the 2026-11-29 hunt (#12443) `is_numeric()` read "25,00" as none, so a Turkish panel said only "On".
+- Referral: the reward as its box shows it (`pg_referral_settings_for_input()`, "1.250,00"); any digit but zero is a reward.
 
 Related: docs/memory/ui/settings-ecommerce.md, docs/memory/ui/settings-fold-rows.md

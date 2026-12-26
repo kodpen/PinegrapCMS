@@ -28,6 +28,7 @@ if (!defined('PG_INIT_LOADED')) {
 require_once(__DIR__ . '/helpers/php_run.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/storefront_account.php');
 
 function _storefront_account_routes()
 {
@@ -76,17 +77,18 @@ function _storefront_account_order()
 		'billing_address' => array('line_1' => 'Hauptstr. 1', 'line_2' => '', 'city' => 'Berlin', 'state' => '', 'zip' => '10115', 'country' => 'DE'),
 		'currency' => 'EUR',
 		'totals' => array('subtotal' => 2000, 'discount' => 0, 'tax' => 380, 'shipping' => 500, 'surcharge' => 0, 'gift_card_discount' => 0, 'installment_charges' => 0, 'total' => 2880, 'commission' => 'STAFF', 'cost' => 'STAFF'),
+		'tax_lines' => array(array('name' => 'GST', 'rate' => 5.0, 'amount' => 100), array('name' => 'QST', 'rate' => 9.975, 'amount' => 280)),
 		'payment' => array('method' => 'STAFF', 'transaction_id' => 'STAFF', 'paid_with' => 'Visa', 'provider' => 'STAFF', 'paid_at' => null, 'awaiting_payment' => false, 'to_record' => 'STAFF',
 			'shown' => 'Credit/Debit Card', 'card' => '************1111'),
 		'offer_code' => '', 'payment_installment' => 1, 'type' => 'STAFF', 'cancelled_at' => null, 'cancellation_reason' => '',
 		'refund_status' => 'STAFF', 'refunded_amount' => 0, 'tax_exempt' => 'STAFF', 'vat_id' => 'STAFF', 'vat_checked_at' => 'STAFF', 'vat_request_id' => 'STAFF',
 		'notes' => 'STAFF', 'commission' => 'STAFF', 'anything_added_later' => 'STAFF', 'booking' => 'STAFF',
 		'items' => array(array(
-			'id' => 11, 'product_id' => 41, 'name' => 'CGB-076', 'catalogue_name' => 'STAFF', 'ship_to_id' => 21, 'quantity' => 2, 'price' => 1000, 'tax' => 380, 'shipping' => 'STAFF', 'cost' => 'STAFF', 'access_from' => null,
+			'id' => 11, 'product_id' => 41, 'name' => 'CGB-076', 'catalogue_name' => 'STAFF', 'ship_to_id' => 21, 'quantity' => 2, 'price' => 1000, 'tax' => 380, 'tax_lines' => array(array('name' => 'GST', 'rate' => 5.0, 'amount' => 100), array('name' => 'QST', 'rate' => 9.975, 'amount' => 280)), 'shipping' => 'STAFF', 'cost' => 'STAFF', 'access_from' => null,
 			'answers' => array(array('unit' => 1, 'field_id' => 'STAFF', 'name' => 'engraving', 'label' => null, 'value' => 'Hi', 'file' => null)),
 			'components' => array(array('product_id' => 42, 'name' => 'STAFF', 'description' => 'Mug', 'quantity' => 1))
 		), array(
-			'id' => 12, 'product_id' => null, 'name' => 'GONE', 'catalogue_name' => 'STAFF', 'ship_to_id' => 22, 'quantity' => 1, 'price' => 0, 'tax' => 0, 'shipping' => 0, 'access_from' => null, 'answers' => array(), 'components' => array()
+			'id' => 12, 'product_id' => null, 'name' => 'GONE', 'catalogue_name' => 'STAFF', 'ship_to_id' => 22, 'quantity' => 1, 'price' => 0, 'tax' => 0, 'tax_lines' => array(), 'shipping' => 0, 'access_from' => null, 'answers' => array(), 'components' => array()
 		)),
 		'shipments' => array(
 			_storefront_account_shipment(21, true),
@@ -182,7 +184,7 @@ function _storefront_account_run()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
 	$own = '';
 
-	foreach (array('pg_order_rights_orders_sql', 'pg_order_history_sql') as $name) {
+	foreach (array('pg_order_rights_contact_account_sql', 'pg_order_rights_sales_contact_id', 'pg_order_account_orders_sql', 'pg_order_rights_orders_sql', 'pg_order_history_sql') as $name) {
 		$start = strpos($source, "\nfunction " . $name . '(');
 		$own .= ($start === false) ? '' : substr($source, $start, strpos($source, "\n}\n", $start) - $start + 3);
 	}
@@ -228,7 +230,8 @@ function pg_order_customer_state_of($row) { return array('text' => '', 'stage' =
 PHP
 		. $own . <<<'PHP'
 
-require $pg_dir . '/includes/api/resources/storefront_account.php';
+require dirname($pg_dir) . '/tests/helpers/file_alone.php';
+pg_test_file_alone($pg_dir . '/includes/api/resources/storefront_account.php');
 function answer($id, $call, $params) {
 	global $user;
 	$user = $id;

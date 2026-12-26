@@ -52,12 +52,12 @@ function test_claude_drawing3d_routes()
 		pg_assert_same(array($is[0], '/workspace/claude/requests/{id}/' . $is[1], $is[2], false), array($route['method'] ?? '', $route['path'] ?? '', $route['scope'] ?? '', $route['mcp'] ?? null), $id);
 		pg_assert_true(in_array($id, ws_api_claude_session_routes(), true), $id . ' answers the asker\'s session');
 		pg_assert_contains("ws_api_claude_drawing_request(\$params, '" . $id . "')", pg_test_function_source($route['handler']), 'gated by its own id');
-		pg_assert_contains('not_canvas', $route['description']);
+		pg_assert_contains('409', $route['description']);
 	}
 
 	$gate = pg_test_function_source('ws_api_claude_drawing_request');
 
-	foreach (array('ws_api_claude_guard(', 'ws_api_claude_talk_request(', "api_fail(409, 'not_canvas'") as $part) {
+	foreach (array('ws_api_claude_guard(', 'ws_api_claude_talk_request(') as $part) {
 		pg_assert_contains($part, $gate);
 	}
 
@@ -69,10 +69,24 @@ function test_claude_drawing3d_routes()
 	$steps = array_column($routes['workspace.claude.requests.canvas_steps']['params'], null, 'name')['operations'];
 	pg_assert_true(isset($steps['of']['drawing'], $steps['of']['cover'], $steps['of']['on']) && !empty($steps['more_fields']));
 
+	// A design of the talk is read in the talk's own answer, through Claude's
+	// application.
+	pg_assert_contains("ws_talk_answering(\$asked['channel']", pg_test_function_source('ws_api_claude_drawing_run'));
+	pg_assert_contains("'app' => ws_claude_app()", pg_test_function_source('ws_api_claude_drawing_run'));
+	pg_assert_true(isset(array_column($routes['workspace.claude.requests.canvas']['params'], null, 'name')['drawing']), 'the ground of a new design');
+	pg_assert_same(array('svg' => 's', 'drawing' => 'd1', 'operations' => array(array('op' => 'add'))), ws_api_claude_canvas_args(array('action' => 'draw', 'svg' => 's', 'drawing' => 'd1', 'operations' => array(array('op' => 'add'))))['args']);
+	pg_assert_contains('POST /workspace/claude/requests/57/3d-drafts', ws_api_claude_canvas_error_text('ask for it with draw_3d', 57));
+
 	// Every field of draw_3d is a field of the route.
 	preg_match_all("/^            '([a-z_]+)' +=> array\\('type'/m", substr(pg_test_function_source('ws_canvas_ai_drawing_tools'), (int) strpos(pg_test_function_source('ws_canvas_ai_drawing_tools'), "\$tool('draw_3d'")), $fields);
-	pg_assert_same(array('as', 'scene', 'from', 'change'), $fields[1]);
-	pg_assert_same(array_merge(array('id'), $fields[1]), array_column($routes['workspace.claude.requests.drawing_draft']['params'], 'name'));
+	pg_assert_same(array('as', 'scene', 'from', 'change', 'turning', 'seconds'), $fields[1]);
+
+	// Each is handed on, and one that turns is kept so.
+	foreach ($fields[1] as $field) {
+		pg_assert_contains("'" . $field . "' => 1", pg_test_function_source('ws_api_claude_drawing_draft'));
+	}
+
+	pg_assert_same(array('id', 'as', 'scene', 'from', 'change', 'message_id', 'turning', 'seconds'), array_column($routes['workspace.claude.requests.drawing_draft']['params'], 'name'));
 
 	// Paid in the register of both assistants.
 	pg_assert_same('workspace.claude.requests.drawing_guide', ws_ai_parity_tools()['read_3d_guide']);
@@ -95,15 +109,21 @@ function test_claude_drawing3d_brief()
 	pg_assert_same(0, preg_match('/draw_3d|read_3d_guide|change_canvas|next turn/', $told), 'no tool Claude does not have');
 	pg_assert_contains('(it is shown to you with the next turn)', $source, 'the words the picture\'s address stands for');
 
-	// Not offered: nothing. The day used up: the reason, no route.
+	// Not offered: nothing, and nothing once the day is used up.
 	foreach (array(array('key' => ''), array('on' => false), array('demo' => true)) as $more) {
 		pg_assert_same(array(), ws_canvas_ai_drawing_brief(57, $tools, $more + $context), json_encode($more));
 	}
 
 	pg_drawing_3d_state_set(array('used_until' => array('draft' => DRAWING_3D_TEST_NOW + 3600)), $context);
-	$told = implode("\n", ws_canvas_ai_drawing_brief(57, $tools, $context));
-	pg_assert_contains('used up; they start again at', $told);
-	pg_assert_false(strpos($told, '3d-drafts'), 'no route then');
+	pg_assert_same(array(), ws_canvas_ai_drawing_brief(57, $tools, $context), 'the day used up: no route');
+	pg_assert_same(array(), ws_canvas_design3d_brief(57, $context));
+
+	// The reason stands beside the request, one sentence from one function
+	// for both assistants, for a request that names 3D.
+	$closed = ws_canvas_ai_drawing_closed($context);
+	pg_assert_contains('used up; they start again at', implode('', ws_canvas_ai_drawing_closed_told('3D bir kapak', $closed)));
+	$brief = pg_test_function_source('ws_ai_briefing');
+	pg_assert_contains('$asked = array_merge($asked, ws_talk_canvas_no_drawing($row, $request_text));', $brief);
 
 	// This site has no key: a brief from an open canvas has no word of 3D.
 	canvas_ai_drawing3d_test_request(function ($row) {
@@ -198,6 +218,7 @@ function test_claude_drawing3d_refusals()
 		pg_assert_same(array(422, 'validation_failed', 'as'), $told(array('scene' => '{}')));
 		pg_assert_same(array(422, 'validation_failed', 'scene'), $told(array('as' => 'thing', 'scene' => '{"a":"' . str_repeat('x', PG_DRAWING_3D_SCENE_BYTES) . '"}')), 'a recipe too long');
 		pg_assert_same(array(422, 'validation_failed', 'change'), $told(array('from' => 'l1', 'change' => '[1]')));
+		pg_assert_same(array(422, 'validation_failed', 'turning'), $told(array('as' => 'ground', 'scene' => CANVAS_AI_DRAWING3D_SCENE, 'turning' => true)), 'a ground does not turn');
 		pg_assert_same(array(422, 'validation_failed', 'from'), $told(array('from' => 'l9', 'change' => '{}')), 'a layer that is not on this canvas');
 		pg_assert_same(array(422, 'validation_failed', 'scene'), $told($scene, $other(array('refuse' => true))), 'refused by the address');
 		pg_assert_same(array(429, 'rate_limited', null), $told($scene, array('rate' => function () {

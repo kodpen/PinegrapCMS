@@ -27,6 +27,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/store.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/store_currencies.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // Kind => its routes' prefix, the setting's pg_* save and its delete.

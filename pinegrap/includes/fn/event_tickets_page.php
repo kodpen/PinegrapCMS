@@ -24,6 +24,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 
 /**
@@ -76,17 +78,23 @@ function pg_event_tickets_page_find($order_id, $token)
 
     $key = pg_event_tickets_key();
 
-    if (!pg_event_tickets_link_token_valid((int) $order_id, $token, $key)) {
+    if (!pg_event_tickets_link_token_valid((int) $order_id, $token, $key) && !pg_event_tickets_link_token_valid((int) $order_id, $token, $key, true)) {
         return null;
     }
 
     $order = db_item(
-        "SELECT id, order_number, order_date, status, billing_first_name, billing_last_name, billing_country
+        "SELECT id, order_number, order_date, status, billing_first_name, billing_last_name, billing_country, billing_email_address
         FROM orders
         WHERE (id = '" . (int) $order_id . "')
             AND EXISTS (SELECT 1 FROM event_tickets WHERE event_tickets.order_id = orders.id)");
 
-    return is_array($order) ? $order : null;
+    if (!is_array($order) || !pg_event_tickets_link_token_valid((int) $order_id, $token, $key, pg_privacy_order_erased($order))) {
+        return null;
+    }
+
+    unset($order['billing_email_address']);
+
+    return $order;
 }
 
 /**
@@ -109,7 +117,7 @@ function pg_event_tickets_page_rows($order_id)
             event_tickets.code_hash,
             event_tickets.state,
             event_tickets.used_at,
-            COALESCE(NULLIF(products.short_description, ''), order_items.product_name, '') AS product_title
+            COALESCE(NULLIF(" . pg_order_line_title_sql() . ", ''), order_items.product_name, '') AS product_title
         FROM event_tickets
         LEFT JOIN order_items ON order_items.id = event_tickets.order_item_id
         LEFT JOIN products ON products.id = event_tickets.product_id

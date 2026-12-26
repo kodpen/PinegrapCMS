@@ -135,6 +135,16 @@ function test_two_zones_one_without_names_carry_an_empty_name()
 	pg_assert_same(array('GST', 'QST', ''), array_column(erp_document_taxes($sale['taxes'], $sale['built']['totals']['tax_total']), 'name'));
 }
 
+function test_the_names_read_as_on_the_order()
+{
+	$taxes = erp_document_taxes(array(
+		1 => array(array('name' => '', 'rate' => '13.000', 'amount' => 650)),
+		2 => array(array('name' => 'GST', 'rate' => '5.000', 'amount' => 250), array('name' => 'Levy', 'rate' => '0.000', 'amount' => 0)),
+	), 900);
+
+	pg_assert_same(array('GST 5%', 'Other tax 13%'), array_map('pg_tax_line_name', $taxes));
+}
+
 function test_two_zones_of_one_rate_share_a_charge_by_their_goods()
 {
 	$sale = erp_doc_taxes_order(array(array(3000, 1, array('A' => 6, 'B' => 4)), array(6000, 1, array('C' => 10))), array('shipping' => 1100, 'surcharge' => 333));

@@ -372,15 +372,27 @@ function pg_short_link_quick_same(array $link, $field, $value, array $page_types
 }
 
 /**
- * The list's query, without its ORDER BY: the links but a workspace guest's
- * way in and those in the Recycle Bin.
+ * The links the list shows: all but a workspace guest's way in and those in
+ * the Recycle Bin.
  *
- * @param int $id one link only, 0 for all
- * @return string
+ * @return string SQL
  */
-function pg_short_link_list_sql($id = 0)
+function pg_short_link_list_where()
 {
     $live = pg_short_link_live_filter();
+
+    return "short_links.destination_type <> 'workspace_guest'" . (($live !== '') ? ' AND ' . $live : '');
+}
+
+/**
+ * The query of the list's rows, without an order.
+ *
+ * @param int|int[] $ids the links to read, one id or a list
+ * @return string
+ */
+function pg_short_link_list_sql($ids)
+{
+    $ids = array_map('intval', (array) $ids);
 
     return "SELECT
             short_links.id,
@@ -411,9 +423,8 @@ function pg_short_link_list_sql($id = 0)
         LEFT JOIN files ON short_links.file_id = files.id
         LEFT JOIN user AS created_user ON short_links.created_user_id = created_user.user_id
         LEFT JOIN user AS last_modified_user ON short_links.last_modified_user_id = last_modified_user.user_id
-        WHERE short_links.destination_type <> 'workspace_guest'"
-        . (($live !== '') ? ' AND ' . $live : '')
-        . (((int) $id > 0) ? " AND short_links.id = '" . (int) $id . "'" : '');
+        WHERE " . pg_short_link_list_where() . "
+            AND short_links.id IN (" . implode(', ', $ids ? $ids : array(0)) . ")";
 }
 
 /**

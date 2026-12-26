@@ -1274,6 +1274,11 @@ function pg_supplier_feed_error_text($error, $read = null)
         return pg_csv_open_message($error, $read);
     }
 
+    // A feed whose rows a spreadsheet kept in one cell each.
+    if ($error === 'rows') {
+        $error = 'parse';
+    }
+
     $texts = array(
         'open'       => lang('The downloaded feed could not be opened.'),
         'write'      => lang('The server could not write a temporary file.'),
@@ -1318,8 +1323,10 @@ function pg_supplier_feed_list()
         FROM supplier_feeds
         ORDER BY supplier_feeds.name, supplier_feeds.id");
 
+    $runs = $feeds ? pg_supplier_feed_last_runs() : array();
+
     foreach ($feeds as $index => $feed) {
-        $feeds[$index]['run'] = pg_supplier_feed_last_run($feed['id']);
+        $feeds[$index]['run'] = $runs[(int) $feed['id']] ?? null;
     }
 
     return $feeds;
@@ -1336,6 +1343,33 @@ function pg_supplier_feed_last_run($id)
     $run = db_item("SELECT status, started_at, ended_at, detail FROM supplier_feed_runs WHERE feed_id = '" . (int) $id . "' ORDER BY started_at DESC, id DESC LIMIT 1");
 
     return is_array($run) ? $run : null;
+}
+
+/**
+ * The last run of every feed, read in one query: the run
+ * pg_supplier_feed_last_run() gives for each. The newest run of a feed is
+ * looked up on the key (feed_id, started_at), so the pull history is not
+ * read through.
+ *
+ * @return array feed id => run (a feed never pulled is left out)
+ */
+function pg_supplier_feed_last_runs()
+{
+    $runs = array();
+
+    foreach ((array) db_items(
+        "SELECT supplier_feeds.id AS feed_id, last_run.status, last_run.started_at, last_run.ended_at, last_run.detail
+        FROM supplier_feeds
+        INNER JOIN supplier_feed_runs AS last_run ON last_run.id =
+            (SELECT newest.id FROM supplier_feed_runs AS newest
+                WHERE newest.feed_id = supplier_feeds.id
+                ORDER BY newest.started_at DESC, newest.id DESC LIMIT 1)") as $run) {
+        $feed_id = (int) $run['feed_id'];
+        unset($run['feed_id']);
+        $runs[$feed_id] = $run;
+    }
+
+    return $runs;
 }
 
 /**
@@ -1445,9 +1479,8 @@ function pg_supplier_feed_delete($id)
         }
     }
 
-    if (function_exists('pg_supplier_feed_spool_clear')) {
-        pg_supplier_feed_spool_clear($id);
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/supplier_feed_drafts.php');
+    pg_supplier_feed_spool_clear($id);
 }
 
 /**

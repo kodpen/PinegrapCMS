@@ -470,7 +470,7 @@ function pg_company_renamed_places()
         array('whatsapp_templates', '1', array('components'), lang('WhatsApp messages'), 'open'),
         array('feedback_surveys', 'archived_at = 0', array('texts'), lang('Feedback'), 'open'),
         array('volunteer_programmes', '1', array('texts'), lang('Volunteering'), 'open'),
-        array('application_programs', '1', array('texts'), lang('Applications'), 'open'),
+        array('application_programs', '1', array('texts'), lang('Application programmes'), 'open'),
         array('email_campaign_profiles', '1', array('from_name', 'from_email_address', 'reply_email_address', 'bcc_email_address', 'subject', 'body'), lang('Campaign Profiles'), 'open'),
         array('email_campaigns', "status <> 'complete'", array('from_name', 'from_email_address', 'reply_email_address', 'bcc_email_address', 'subject', 'body'), lang('Campaigns'), 'open'),
     ));

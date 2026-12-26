@@ -48,7 +48,7 @@ $tables = array(
 	'order_tax_parts' => 'id INTEGER PRIMARY KEY, order_id INTEGER, order_item_id INTEGER, name, rate, amount INTEGER, position INTEGER',
 	'contact_tax_exemptions' => 'contact_id INTEGER, country, state, valid_until',
 	'orders' => "id INTEGER, user_id INTEGER, contact_id INTEGER, status, type, order_date INTEGER, tax_exempt INTEGER, vat_id, billing_country, billing_state, prices_include_tax INTEGER, transaction_id, payment_method, order_number,
-		discount INTEGER DEFAULT 0, tax INTEGER DEFAULT 0, shipping INTEGER DEFAULT 0, surcharge INTEGER DEFAULT 0, installment_charges INTEGER DEFAULT 0, total INTEGER DEFAULT 0, refunded_amount INTEGER DEFAULT 0, refund_status DEFAULT ''",
+		discount INTEGER DEFAULT 0, tax INTEGER DEFAULT 0, shipping INTEGER DEFAULT 0, surcharge INTEGER DEFAULT 0, installment_charges INTEGER DEFAULT 0, total INTEGER DEFAULT 0, refunded_amount INTEGER DEFAULT 0, refund_status DEFAULT '', billing_address_1 DEFAULT '', billing_city DEFAULT '', billing_zip_code DEFAULT ''",
 	'ship_tos' => 'id INTEGER, order_id INTEGER, country, state, shipping_cost INTEGER DEFAULT 0',
 	'products' => 'id INTEGER, taxable INTEGER, tax_rate, tax_class, selection_type, recurring INTEGER, start INTEGER',
 	'order_items' => "id INTEGER, order_id INTEGER, ship_to_id INTEGER, product_id INTEGER, price INTEGER, quantity INTEGER, tax INTEGER DEFAULT 0, tax_total INTEGER DEFAULT 0, tax_rate, tax_country, recurring_payment_period DEFAULT '', recurring_start_date DEFAULT '', saved_for_later INTEGER DEFAULT 0",
@@ -91,6 +91,7 @@ function db_q($sql, array $values = array())
 }
 function doors_fetch($result) { return array_shift($result->rows); }
 function db($sql) { return db_q($sql); }
+function db_q_rows($sql, array $params = array()) { return db_q($sql, $params)->rows; }
 function db_items($sql) { return db_q($sql)->rows; }
 function db_item($sql) { return db_items($sql)[0] ?? null; }
 function db_values($sql) { return array_map('current', db_items($sql)); }
@@ -110,6 +111,7 @@ function escape($value) { return e($value); }
 function h($value) { return (string) $value; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function output_error($message) { throw new RuntimeException($message); }
+function _eo_default_country() { return ''; }
 function pg_config_text($name) { global $case; return (($name === 'ecommerce_prices_include_tax') && $case['include']) ? '1' : ''; }
 function pg_config_text_claim($name, $expected, $value) { return true; }
 function pg_market_cart_step($order_id) { global $case; return $case['step']; }
@@ -139,7 +141,7 @@ function doors_load($module, $only = null)
 	unlink($file);
 }
 
-foreach (array('tax_inside', 'cart_tax_inside', 'tax_eu_rates', 'tax_shop_rate', 'vat_check', 'vat_checkout', 'tax_exemption', 'charges_untaxed', 'order_currency', 'order_discount_donation', 'tax_parts', 'tax_parts_order', 'local_order') as $module) {
+foreach (array('tax_inside', 'cart_tax_inside', 'tax_eu_rates', 'tax_shop_rate', 'vat_check', 'vat_checkout', 'tax_exemption', 'charges_untaxed', 'order_currency', 'order_discount_donation', 'tax_parts', 'tax_parts_order', 'tax_parts_lines', 'local_order') as $module) {
 	require_once PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php';
 }
 
@@ -242,6 +244,29 @@ foreach ($case['steps'] as $step) {
 
 		case 'charged':
 			$answer = pg_order_tax_parts_charged(50);
+			break;
+
+		// What a page prints: a placed order's lines, an open one's with its discount.
+		case 'lines':
+			$tax = isset($step[1]) ? pg_order_items_charged_tax(db_values('SELECT id FROM order_items'), $step[1]) : (int) db_value('SELECT tax FROM orders');
+			$statements = 0;
+			$answer = array('tax' => $tax, 'lines' => pg_order_tax_lines(50, $tax, $step[1] ?? null));
+			break;
+
+		case 'list':
+			$answer = pg_orders_tax_lines(array(50, 51))[50] ?? null;
+			break;
+
+		// The cart page before the checkout's tax pass.
+		case 'cart':
+			require_once PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php';
+			$lines = pg_shop_own_rate_lines(pg_cart_tax_lines_today(db_items('SELECT order_items.price, order_items.quantity, order_items.tax_total, order_items.recurring_start_date, order_items.ship_to_id,
+				order_items.tax_rate AS charged_rate, products.taxable, products.tax_rate, products.tax_class, products.recurring, products.start AS start_days, products.selection_type
+				FROM order_items LEFT JOIN products ON products.id = order_items.product_id ORDER BY order_items.id'), 50));
+			$estimate = array(pg_shop_own_rate(), $step[1] ?? 0, date('Y-m-d'), false, $case['step'], $case['include']);
+			$tax = pg_cart_estimate_tax($lines, ...$estimate);
+			$statements = 0;
+			$answer = array('tax' => $tax, 'lines' => pg_cart_tax_lines(50, $lines, $tax, $estimate));
 			break;
 
 		case 'back':

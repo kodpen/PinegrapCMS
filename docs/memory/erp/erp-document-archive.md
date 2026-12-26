@@ -4,12 +4,12 @@ description: ERP documents kept as issued (4.65, includes/erp/archive.php): what
 ---
 
 ## What is kept, and where?
-- The PDF a sales invoice or delivery note was issued with, the provider's copy of an e-document once GİB accepted it (only when the bytes are a PDF), every e-mailed reconciliation letter (with an `erp_reconciliation_log` row) and expense receipts (a new photo is kept beside the old one, `$again`: erp-expense-receipts.md).
+- The PDF a sales invoice or delivery note was issued with, the provider's copy of an e-document once GİB accepted it (only when the bytes are a PDF), every e-mailed reconciliation letter (with an `erp_reconciliation_log` row), a list of hours (`erp-hours-list.md`) and expense receipts (a new photo is kept beside the old one, `$again`: erp-expense-receipts.md).
 - Through `includes/erp/archive.php` only (`erp_archive_store()`): the file directory (`FILE_DIRECTORY_PATH`) and a `files` row with `folder = 0`, `erp_doc_type` / `erp_doc_id` set, named `erp-<type>-<number>-<random>.pdf`. The first copy is the document; a later call returns it.
 - Written to a temporary file, then renamed; never ask `is_writable()` (Windows reads the read-only flag).
 
 ## Why is nothing of ours kept for a purchase invoice?
-- Its document is the supplier's (the incoming e-invoice). Our sales layout printed the store as its seller (#3997, decided in #4104). `erp_archive_keeps_rendering($direction)` (sales only) gates `erp_event_invoice()`'s deferral, `erp_archive_invoice()`, the pack's kept/rendered copy, the PDF / Download buttons of `edit_erp_invoice.php` and the drawer, and `get_erp_invoice_pdf.php` (a notice page). Purchase PDFs kept before stay, unused. Test: `tests/erp_purchase_invoice_no_pdf_test.php`.
+- Its document is the supplier's (the incoming e-invoice). Our sales layout printed the store as its seller (#3997, decided in #4104). `erp_archive_keeps_rendering($direction)` (sales only) gates `erp_event_invoice()`'s deferral, `erp_archive_invoice()`, the pack's kept/rendered copy, the PDF / Download buttons of `edit_erp_invoice.php` and the drawer, and `get_erp_invoice_pdf.php` (a notice page). Test: `tests/erp_purchase_invoice_no_pdf_test.php`.
 - The file manager's Purchase invoices folder lists each as its record (#4320, bug #4216): `erp_files_invoice_target()` names it by its number without `.pdf`, opens `edit_erp_invoice.php`, has no type, download or kept copy (`source = 'record'`). Test: `tests/erp_files_purchase_invoice_test.php`.
 
 ## When is it rendered?

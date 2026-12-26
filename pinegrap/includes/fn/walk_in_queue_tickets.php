@@ -8,8 +8,9 @@
  * queue" ends it. A number gets a notice when it is taken and when few are
  * ahead, each once, and one called notice for each call: a number put back
  * to waiting (moved back by Not here, sent to another service) is told
- * again when a desk calls it anew. They go by WhatsApp or SMS to the phone
- * given for the number, or by e-mail when only an e-mail is given. They are service messages (kind queue): no marketing consent is
+ * again when a desk calls it anew. They go to the phone given for the
+ * number, by WhatsApp or else SMS, and by e-mail when neither takes the
+ * message. They are service messages (kind queue): no marketing consent is
  * asked and they carry no promotion. The reading and the texts are pure;
  * the rest needs pg_waiting_ready().
  *
@@ -229,22 +230,120 @@ function pg_waiting_notice_reference($ticket, $kind)
 }
 
 /**
- * Where a number's notices go: 'phone' (WhatsApp or SMS) when a phone is
- * given and either is on, 'email' when only an e-mail is given and e-mail
- * is on, '' for none. Pure.
+ * The roads a number's notice is tried on, in their order: the phone first
+ * (WhatsApp, then SMS), then the e-mail address, each when the place's
+ * switch is on and the number has what it needs. Pure.
  *
  * @param array  $notices the place's notices settings
  * @param string $phone
  * @param string $email
- * @return string
+ * @return array of 'whatsapp', 'sms' and 'email'
  */
-function pg_waiting_notice_channel($notices, $phone, $email)
+function pg_waiting_notice_roads($notices, $phone, $email)
 {
-    if ((string) $phone !== '') {
-        return (!empty($notices['sms']) || !empty($notices['whatsapp'])) ? 'phone' : '';
+    $given = array('whatsapp' => (string) $phone, 'sms' => (string) $phone, 'email' => (string) $email);
+    $roads = array();
+
+    foreach ($given as $road => $address) {
+        if (($address !== '') && !empty($notices[$road])) {
+            $roads[] = $road;
+        }
     }
 
-    return (((string) $email !== '') && !empty($notices['email'])) ? 'email' : '';
+    return $roads;
+}
+
+/**
+ * Why the site sends no WhatsApp message for a queue notice, whoever it is
+ * for: what pg_whatsapp_message_queue() refuses before it looks at the
+ * number.
+ *
+ * @param array $kinds the notices asked about; one that can go is enough
+ * @return string '' when it does
+ */
+function pg_waiting_whatsapp_refusal($kinds = array('taken', 'ahead', 'called'))
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
+
+    if (function_exists('pg_demo') && pg_demo()) {
+        return lang('No WhatsApp message is sent from a demonstration site.');
+    }
+
+    if (!pg_whatsapp_queue_ready() || !pg_whatsapp_ready()) {
+        return lang('WhatsApp is not set up.');
+    }
+
+    $settings = pg_whatsapp_message_settings();
+
+    foreach ($kinds as $kind) {
+        $event = $settings['queue_' . $kind];
+
+        if (!$event['on']) {
+            continue;
+        }
+
+        list($name, $language) = array_pad(explode('|', $event['template'], 2), 2, '');
+        $template = pg_whatsapp_template_find($name, $language);
+
+        if (pg_whatsapp_message_components($template, $event['vars'], array())['ok'] && (strtoupper((string) $template['category']) !== 'MARKETING')) {
+            return '';
+        }
+    }
+
+    return lang('No WhatsApp template is ready for the queue\'s messages.');
+}
+
+/**
+ * Why each of a place's switched-on notice channels cannot send on this
+ * site.
+ *
+ * @param array $notices the place's notices settings
+ * @param array $kinds   the notices asked about
+ * @return array channel => reason, for those that cannot
+ */
+function pg_waiting_notice_refusals($notices, $kinds = array('taken', 'ahead', 'called'))
+{
+    return array_filter(array(
+        'whatsapp' => empty($notices['whatsapp']) ? '' : pg_waiting_whatsapp_refusal($kinds),
+        'sms'      => empty($notices['sms']) ? '' : pg_sms_site_refusal(),
+    ));
+}
+
+/**
+ * What a person has to give to be told when their turn comes: 'phone' when
+ * the site can send a message to one, else 'email' when the place sends
+ * e-mails, '' when nothing is sent. Pure.
+ *
+ * @param array $notices  the place's notices settings
+ * @param array $refusals pg_waiting_notice_refusals()
+ * @return string
+ */
+function pg_waiting_notice_asks($notices, $refusals)
+{
+    $roads = array_diff(pg_waiting_notice_roads($notices, '1', '1'), array_keys($refusals));
+
+    if (array_intersect($roads, array('whatsapp', 'sms'))) {
+        return 'phone';
+    }
+
+    return $roads ? 'email' : '';
+}
+
+/**
+ * The line under the fields of the number page and the kiosk: what to give
+ * to be told, '' when the place tells nobody.
+ *
+ * @param array $notices the place's notices settings
+ * @return string
+ */
+function pg_waiting_notice_promise($notices)
+{
+    $lines = array(
+        'phone' => lang('Give a phone number to get a message when your turn comes.'),
+        'email' => lang('Give an e-mail address to get a message when your turn comes.'),
+    );
+
+    return $lines[pg_waiting_notice_asks($notices, pg_waiting_notice_refusals($notices, array('called')))] ?? '';
 }
 
 /**
@@ -750,9 +849,10 @@ function pg_waiting_notify_ahead($place, $service, $now = null)
 
 /**
  * Sends one notice of a number, once: its bit is claimed first with one
- * conditional UPDATE, so two requests never send it twice. A phone gets
- * WhatsApp when the place and the event are set for it (a utility
- * template), else SMS; an e-mail only when no phone is given. Quiet:
+ * conditional UPDATE, so two requests never send it twice. The roads of
+ * pg_waiting_notice_roads() are tried in turn until one takes the message:
+ * one refused before it is handed over, whatever the reason, falls to the
+ * next, and one that was taken and fails later sends no second. Quiet:
  * nothing set up sends nothing.
  *
  * @param array  $ticket the row
@@ -764,10 +864,10 @@ function pg_waiting_notify_ahead($place, $service, $now = null)
 function pg_waiting_notify($ticket, $place, $kind, $extra = array())
 {
     $notices = $place['settings']['notices'];
-    $channel = pg_waiting_notice_channel($notices, $ticket['phone'], $ticket['email']);
+    $roads = pg_waiting_notice_roads($notices, $ticket['phone'], $ticket['email']);
     $bit = pg_waiting_notice_bit($kind);
 
-    if (($channel === '') || ($bit === 0)) {
+    if (!$roads || ($bit === 0)) {
         return false;
     }
 
@@ -791,28 +891,30 @@ function pg_waiting_notify($ticket, $place, $kind, $extra = array())
     }, $kind === 'taken');
     $reference = pg_waiting_notice_reference($ticket, $kind);
 
-    if ($channel === 'email') {
-        return (bool) email(array(
-            'to'                 => (string) $ticket['email'],
-            'from_name'          => defined('ORGANIZATION_NAME') ? ORGANIZATION_NAME : '',
-            'from_email_address' => defined('EMAIL_ADDRESS') ? EMAIL_ADDRESS : '',
-            'subject'            => $values['place'] . ': ' . $values['number'],
-            'body'               => $text,
-            'queue'              => true,
-        ));
+    foreach ($roads as $road) {
+        if ($road === 'whatsapp') {
+            $taken = pg_whatsapp_message_queue('queue_' . $kind, pg_sms_dial($ticket['phone']), $values, $reference);
+        } elseif ($road === 'sms') {
+            // A number the provider does not text is not queued: only the
+            // general job would find it refused, too late for the next road.
+            $taken = pg_sms_reachable((string) $ticket['phone'], pg_sms_provider()) && pg_sms_enqueue(pg_sms_dial($ticket['phone']), $text, 'queue', array('reference' => $reference, 'expires_at' => time() + PG_WAITING_NOTICE_EXPIRES))['ok'];
+        } else {
+            $taken = email(array(
+                'to'                 => (string) $ticket['email'],
+                'from_name'          => defined('ORGANIZATION_NAME') ? ORGANIZATION_NAME : '',
+                'from_email_address' => defined('EMAIL_ADDRESS') ? EMAIL_ADDRESS : '',
+                'subject'            => $values['place'] . ': ' . $values['number'],
+                'body'               => $text,
+                'queue'              => true,
+            ));
+        }
+
+        if ($taken) {
+            return true;
+        }
     }
 
-    $to = pg_sms_dial($ticket['phone']);
-
-    if (!empty($notices['whatsapp']) && pg_whatsapp_message_queue('queue_' . $kind, $to, $values, $reference)) {
-        return true;
-    }
-
-    if (empty($notices['sms'])) {
-        return false;
-    }
-
-    return !empty(pg_sms_enqueue($to, $text, 'queue', array('reference' => $reference, 'expires_at' => time() + PG_WAITING_NOTICE_EXPIRES))['ok']);
+    return false;
 }
 
 /**

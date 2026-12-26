@@ -329,8 +329,9 @@ function ws_question_ring_pick($mentioned, $owners, $reads = null)
 }
 
 /**
- * The members of the departments these questions mention, read in one query
- * into $held, for a caller that asks about several questions.
+ * The members of the departments these questions mention, and the rights of
+ * the people they mention, read in a query each into $held, for a caller
+ * that asks about several questions.
  *
  * @param array[] $rows rows with body
  * @param array   $held see ws_question_asked_ids()
@@ -353,6 +354,15 @@ function ws_question_departments_hold($rows, &$held)
             $held['departments'][(int) $row['department_id']][] = (int) $row['user_id'];
         }
     }
+
+    // The rights of everybody they mention, which ws_question_reads() asks.
+    $people = array();
+
+    foreach ((array) $rows as $row) {
+        $people = array_merge($people, ws_question_mentioned_ids(ws_tokens($row['body']), $held));
+    }
+
+    $held['rights'] = ($held['rights'] ?? array()) + ws_rights_for_ids(array_diff($people, array_keys($held['rights'] ?? array())));
 }
 
 /**
@@ -419,6 +429,13 @@ function ws_question_owner_ids($channel_id, &$held)
 
     if (!isset($held['owners'][$channel_id])) {
         $channel = ws_question_place($channel_id, $held);
+
+        // A talk's questions are asked of its one person, who is a member of
+        // it and no owner.
+        if ($channel && ws_channel_is_assistant_talk($channel)) {
+            return $held['owners'][$channel_id] = array((int) $channel['created_by']);
+        }
+
         $place = (function_exists('ws_thread_parent_channel') ? ws_thread_parent_channel($channel) : null) ?: $channel;
         $held['owners'][$channel_id] = $place ? array_map('intval', (array) db_values("SELECT user_id FROM ws_channel_members
             WHERE channel_id = '" . (int) $place['id'] . "' AND role = 'owner'")) : array();
@@ -440,7 +457,11 @@ function ws_question_reads($user_id, $channel_id, &$held)
     $key = (int) $channel_id . ':' . (int) $user_id;
 
     if (!isset($held['reads'][$key])) {
-        $held['reads'][$key] = ws_is_team_member($user_id) && ws_can_read_channel(ws_rights_for_id($user_id), ws_question_place($channel_id, $held));
+        if (!isset($held['rights'][(int) $user_id])) {
+            $held['rights'][(int) $user_id] = ws_rights_for_id($user_id);
+        }
+
+        $held['reads'][$key] = ws_is_team_member($user_id) && ws_can_read_channel($held['rights'][(int) $user_id], ws_question_place($channel_id, $held));
     }
 
     return $held['reads'][$key];
@@ -490,6 +511,12 @@ function ws_question_asked_ids($channel, $tokens, &$held = array())
 function ws_question_ring($channel, $message_id, $tokens)
 {
     $rung = array();
+
+    // A talk is on its person's screen, with a mark of its own for what is
+    // unread: a round of four questions does not ring four times.
+    if (ws_channel_is_assistant_talk($channel)) {
+        return $rung;
+    }
 
     foreach (ws_question_asked_ids($channel, $tokens) as $user_id) {
         $mention = (int) db_value("SELECT id FROM ws_inbox
@@ -1069,7 +1096,7 @@ function ws_poll_edit_check($viewer, $poll, $data, $as_app = 0)
     }
 
     if ((int) ($poll['withdrawn_at'] ?? 0) > 0) {
-        return $fail(lang('The poll was taken back.'), 'withdrawn_at');
+        return $fail(ws_poll_withdrawn_text($poll), 'withdrawn_at');
     }
 
     if (((int) $poll['closed_at'] > 0) || (((int) $poll['closes_at'] > 0) && ((int) $poll['closes_at'] <= time()))) {
@@ -1269,12 +1296,20 @@ function ws_polls_map($message_ids, $viewer)
     $held = array();
     $polls = ws_agent_questions_hold($polls, $held);
 
-    foreach ((array) db_items("SELECT poll_id, option_id, user_id" . ($guest_votes ? ', guest_id' : ', 0 AS guest_id') . ($parts_ready ? ', other_text' : ", '' AS other_text") . " FROM ws_poll_votes WHERE poll_id IN (" . implode(',', $poll_ids) . ") ORDER BY created_at") as $row) {
+    foreach ((array) db_items("SELECT poll_id, option_id, user_id" . ($guest_votes ? ', guest_id' : ', 0 AS guest_id') . ($parts_ready ? ', other_text' : ", '' AS other_text") . ", created_at FROM ws_poll_votes WHERE poll_id IN (" . implode(',', $poll_ids) . ") ORDER BY created_at") as $row) {
         $votes[(int) $row['poll_id']][] = $row;
-        $user_ids[] = (int) $row['user_id'];
+
+        if (!ws_poll_vote_is_nobodys($row)) {
+            $user_ids[] = (int) $row['user_id'];
+        }
     }
 
     $people = ws_people($user_ids);
+    // The application behind each poll in the reader's own name, where
+    // nothing above read it: only there does it say whose question it is.
+    $asker_apps = ws_message_app_ids(array_map(function ($poll) use ($viewer) {
+        return (!isset($poll['asker_app']) && ((int) $poll['created_by'] === (int) $viewer['id'])) ? (int) $poll['message_id'] : 0;
+    }, $polls));
     $out = array();
 
     foreach ($polls as $poll) {
@@ -1286,6 +1321,10 @@ function ws_polls_map($message_ids, $viewer)
         $mine = array();
         $my_text = '';
         $people_voted = array();
+        $words = array();
+        // An anonymous poll that takes no more votes reads for everybody as
+        // for somebody who did not vote, its voters replaced yet or not.
+        $over = $anonymous && ws_poll_anonymous_over($poll, ws_poll_in_past($poll));
 
         foreach ($votes[$poll_id] ?? array() as $vote) {
             $option_id = (int) $vote['option_id'];
@@ -1293,19 +1332,29 @@ function ws_polls_map($message_ids, $viewer)
             $counts[$option_id] = ($counts[$option_id] ?? 0) + 1;
             $people_voted[($voter_guest > 0) ? 'g' . $voter_guest : (int) $vote['user_id']] = true;
 
-            // The words on the "Other" row go with the voter's name, so an
-            // anonymous poll shows none of them.
+            // The words on the "Other" row go with the voter's name; an
+            // anonymous poll lists them alone (poll_anonymous.php).
             $text = (string) $vote['other_text'];
 
-            if (!$anonymous && ($voter_guest > 0) && function_exists('ws_guest_sender')) {
+            if ($anonymous) {
+                if (($text !== '') && ws_poll_words_shown($vote, ws_poll_words_since())) {
+                    $words[$option_id][] = $text;
+                }
+            } elseif (ws_poll_vote_is_nobodys($vote)) {
+                // Counted, and nobody's.
+            } elseif (($voter_guest > 0) && function_exists('ws_guest_sender')) {
                 $voter = ws_guest_sender($voter_guest);
                 $voters[$option_id][] = array('id' => 0, 'name' => (string) $voter['name'], 'avatar' => (string) $voter['avatar'], 'guest' => true, 'text' => $text);
-            } elseif (!$anonymous) {
+            } else {
                 $voters[$option_id][] = array('id' => (int) $vote['user_id'], 'name' => $people[(int) $vote['user_id']]['name'] ?? ws_person_name($vote['user_id']),
                     'avatar' => $people[(int) $vote['user_id']]['avatar'] ?? '', 'text' => $text);
             }
 
-            if (($guest_reader > 0) ? ($voter_guest === $guest_reader) : (($voter_guest === 0) && ((int) $vote['user_id'] === (int) $viewer['id']))) {
+            // A replaced voter has both numbers, so it is no reader's vote.
+            $is_reader = ($guest_reader > 0) ? (((int) $vote['user_id'] === 0) && ($voter_guest === $guest_reader))
+                : (($voter_guest === 0) && ((int) $vote['user_id'] === (int) $viewer['id']));
+
+            if ($is_reader && !$over) {
                 $mine[] = $option_id;
                 $my_text = ($text !== '') ? $text : $my_text;
             }
@@ -1328,6 +1377,8 @@ function ws_polls_map($message_ids, $viewer)
                 'mine'        => $is_mine,
                 'leading'     => ($top > 0) && ($count === $top),
                 'voters'      => $voters[$option_id] ?? array(),
+                // An anonymous poll's words, nobody's name with them.
+                'words'       => $part['other'] ? ws_poll_words_sort($poll_id, $words[$option_id] ?? array()) : array(),
                 'description' => $part['description'],
                 'picture'     => $pictures[$part['file_id']] ?? null,
                 'links'       => $part['links'],
@@ -1344,7 +1395,7 @@ function ws_polls_map($message_ids, $viewer)
         // The person who asked, with the question their own message; an
         // application's poll is changed and taken back through its key, never
         // by its owner (ws_poll_is_asker()).
-        $own_question = ws_poll_person_asked($poll, $viewer['id'], (int) ($poll['asker_app'] ?? ws_message_app_id($poll['message_id'])));
+        $own_question = ws_poll_person_asked($poll, $viewer['id'], (int) ($poll['asker_app'] ?? ($asker_apps[(int) $poll['message_id']] ?? 0)));
 
         if (!isset($held['can_post'][(int) $poll['channel_id']])) {
             $held['can_post'][(int) $poll['channel_id']] = ws_can_post_channel($viewer, $channel);
@@ -1442,7 +1493,7 @@ function ws_poll_vote_state($poll, $in_past, $now = null)
 
     // Taken back by its asker (poll_again.php): greyed, no vote, no result.
     if ((int) ($poll['withdrawn_at'] ?? 0) > 0) {
-        return array('ok' => false, 'error' => lang('The poll was taken back.'), 'field' => 'withdrawn_at', 'expired' => false);
+        return array('ok' => false, 'error' => ws_poll_withdrawn_text($poll), 'field' => 'withdrawn_at', 'expired' => false);
     }
 
     if ((int) $poll['closed_at'] > 0) {
@@ -1490,8 +1541,16 @@ function ws_poll_vote_check($viewer, $poll)
         return array('ok' => false, 'error' => lang('That poll could not be found.'), 'field' => 'message_id', 'expired' => false);
     }
 
-    if (!ws_can_post_channel($viewer, ws_channel($poll['channel_id']))) {
+    $channel = ws_channel($poll['channel_id']);
+
+    if (!ws_can_post_channel($viewer, $channel)) {
         return array('ok' => false, 'error' => lang('You cannot post in that channel.'), 'field' => '', 'expired' => false);
+    }
+
+    // The questions before a job are answered together
+    // (ws_talk_questions_send()): one answer alone would wake the assistant.
+    if (ws_agent_question_is($poll) && ws_channel_is_assistant_talk($channel)) {
+        return array('ok' => false, 'error' => lang('Answer the assistant\'s questions in its talk, all together.'), 'field' => '', 'expired' => false);
     }
 
     // Only the people an agent question asks answer it.
@@ -1670,7 +1729,13 @@ function ws_poll_close($viewer, $poll)
     // would bring the deleted question back into the channel.
     $message = ws_message((int) $poll['message_id']);
 
+    $over = ws_poll_anonymous_over(array('closed_at' => $now) + $poll);
+
     if (!is_array($message) || ((int) $message['deleted_at'] > 0)) {
+        if ($over) {
+            ws_poll_anonymise((int) $poll['id']);
+        }
+
         return array('ok' => true, 'error' => '', 'result_message_id' => 0);
     }
 
@@ -1687,6 +1752,12 @@ function ws_poll_close($viewer, $poll)
     // A guest of the room votes with user_id 0 and their own guest_id.
     $guest_votes = function_exists('ws_guest_votes_ready') && ws_guest_votes_ready();
     $tally = ws_poll_result_tally($labels, (array) db_items("SELECT option_id, user_id" . ($guest_votes ? ', guest_id' : ', 0 AS guest_id') . " FROM ws_poll_votes WHERE poll_id = '" . (int) $poll['id'] . "'"));
+
+    // Counted: an anonymous poll keeps nothing of who voted from here on.
+    if ($over) {
+        ws_poll_anonymise((int) $poll['id']);
+    }
+
     $counts = $tally['counts'];
     $voters = $tally['voters'];
     $top = $tally['top'];
@@ -1716,7 +1787,7 @@ function ws_poll_close($viewer, $poll)
         // A disabled account keeps its role and rights, so it is still a
         // member here; nothing is written in its name.
         if ($asker['member'] && !pg_user_id_is_disabled((int) $poll['created_by']) && ws_can_post_channel($asker, $channel)) {
-            $sent = ws_message_send($asker, $channel, $body, array('kind' => 'decision', 'parent_id' => (int) $poll['message_id'], 'app_id' => $app_id));
+            $sent = ws_message_send($asker, $channel, $body, array('kind' => 'decision', 'parent_id' => (int) $poll['message_id'], 'app_id' => $app_id, 'unattended' => true));
             $result_id = $sent['ok'] ? (int) $sent['message_id'] : 0;
         }
 

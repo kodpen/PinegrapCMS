@@ -50,7 +50,7 @@ function assistant_task_cards_load()
 		'ws_claude_channel_allowed'      => 'return $GLOBALS["atc"]["claude"];',
 		'ws_agent_task_problem'          => 'return $GLOBALS["atc"]["agent"];',
 		'ws_claude_app'                  => 'return array("id" => 8);',
-		'ws_ai_app'                      => 'return array("id" => 7);',
+		'ws_talk_assistant_app'          => 'return array("id" => (func_get_arg(0) === "claude") ? 8 : 7);',
 		'ws_claude_schema_ready'         => 'return true;',
 		'ws_task_is_open'                => 'return func_get_arg(0) === "doing";',
 		'ws_task_delegation_run_check'   => 'return array("ok" => $GLOBALS["atc"]["run"] === "", "error" => $GLOBALS["atc"]["run"]);',

@@ -91,6 +91,8 @@ function ws_change_decision_left_out($type, $named = true)
         'task_time'      => array('note'),
     );
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
     return $left_out[(string) $type] ?? (function_exists('ws_ai_bk_left_out') ? ws_ai_bk_left_out($type, $named) : array());
 }
 
@@ -111,6 +113,8 @@ function ws_change_decision_unsaid($type)
         'user'             => array('email'),
         'product'          => array('order_receipt_bcc_email_address', 'email_bcc'),
         'form'             => array('answers'),
+        // An event is open by one of its calendars, not by each of them.
+        'calendar_event'   => array('calendar_ids'),
         'form_new'         => array('notify_email'),
         // A carrier may be a person, whose tax number is their identity number.
         'shipping_method'  => array('carrier_tax_number'),
@@ -401,7 +405,8 @@ function ws_change_bulk_values_said($type, $names = array(), $named = false)
 /**
  * Whether a field's new value is shown to each reader as they may see it: a
  * new campaign's contact groups and the one a product's buyers join
- * (ws_ai_cn_groups_show()). Pure.
+ * (ws_ai_cn_groups_show()), an event's calendars
+ * (ws_change_calendars_of()). Pure.
  *
  * @param string $type
  * @param string $name
@@ -410,6 +415,10 @@ function ws_change_bulk_values_said($type, $names = array(), $named = false)
 function ws_change_reader_field($type, $name)
 {
     if (((string) $type === 'product') && ((string) $name === 'contact_group_id')) {
+        return true;
+    }
+
+    if (((string) $type === 'calendar_event') && ((string) $name === 'calendar_ids')) {
         return true;
     }
 
@@ -471,27 +480,55 @@ function ws_change_place_gated()
  * The kinds with a right that is narrowed for the user role to some of its
  * records, which their card asks as well: a submitted form by the folder of
  * its form, an event by its calendars, a record's review date by the folder
- * and the person. Pure.
+ * and the person, a contact and a contact group by the groups given to the
+ * person, a campaign by who made it. Pure.
  *
  * @return string[]
  */
 function ws_change_right_narrowed()
 {
-    return array('form', 'record_new', 'calendar_event', 'record_review_date');
+    return array('form', 'record_new', 'record_translation', 'record_review_date', 'calendar_event', 'calendar', 'event_location',
+        'contact', 'contact_group', 'group_members', 'campaign');
 }
 
 /**
- * Whether a card that does not show its values leaves out the name its change
- * gives the record as well. Pure.
+ * The heading of a card that does not show its values and whose record is not
+ * shown by its tag: what is done to a record of the kind, in plain words.
+ * A name is one of the values. Pure.
  *
- * @param string $type
- * @param string $right the kind's right (ws_change_types())
- * @return bool
+ * @param string $label  the kind's label
+ * @param string $action create, update, delete, ...
+ * @param string $status ws_ai_changes.status
+ * @param bool   $binned a deletion goes to the Recycle Bin (ws_change_binned())
+ * @return string
  */
-function ws_change_name_held($type, $right)
+function ws_change_kind_said($label, $action, $status, $binned = false)
 {
-    return ((string) $right === '') || ws_change_decision_private($type) || ws_change_in_folder($type)
-        || in_array((string) $type, ws_change_right_narrowed(), true);
+    $done = in_array((string) $status, array('applied', 'undone'), true);
+
+    if ((string) $action === 'create') {
+        $words = $done ? '{var:1} was added' : '{var:1} to be added';
+    } elseif (((string) $action === 'delete') && $binned) {
+        $words = $done ? '{var:1} was moved to the Recycle Bin' : '{var:1} to be moved to the Recycle Bin';
+    } elseif ((string) $action === 'delete') {
+        $words = $done ? '{var:1} was deleted' : '{var:1} to be deleted';
+    } else {
+        $words = $done ? '{var:1} was changed' : '{var:1} to be changed';
+    }
+
+    return lang(array('string' => $words, 'vars' => (string) $label));
+}
+
+/**
+ * The kinds whose cards ask many records in one query for a reader below the
+ * managers (ws_change_rows_reached()). Pure.
+ *
+ * @return string[]
+ */
+function ws_change_asked_together()
+{
+    return array('redirect', 'review_date', 'record_review_date', 'record_translation', 'translation_update',
+        'calendar_event', 'calendar', 'contact', 'contact_group', 'group_members', 'campaign');
 }
 
 /**
@@ -529,6 +566,8 @@ function ws_change_place_reached($viewer, $type, $row)
 
         return is_array($task) && ws_can_see_task($viewer, $task);
     };
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
     switch ((string) $type) {
         case 'mail_reply':
@@ -583,12 +622,20 @@ function ws_change_place_reached($viewer, $type, $row)
         case 'comment':
             return ($id > 0) && ws_change_allowed($viewer, 'comment', $id);
 
-        // As the decision asks each reader of the channel.
+        // As the decision asks each reader of the channel. A new one of these
+        // is in nobody's calendars or contact groups yet.
         case 'redirect':
         case 'review_date':
         case 'record_review_date':
+        case 'record_translation':
         case 'translation_update':
-            return ws_change_people_open(array($viewer), $type, $ids);
+        case 'calendar':
+        case 'event_location':
+        case 'contact':
+        case 'contact_group':
+        case 'group_members':
+        case 'campaign':
+            return isset($row['reached']) ? $row['reached'] : ws_change_people_open(array($viewer), $type, $ids);
 
         // A new one by the calendars it will stand in.
         case 'calendar_event':
@@ -598,7 +645,7 @@ function ws_change_place_reached($viewer, $type, $row)
                 }
             }
 
-            return ws_change_people_open(array($viewer), $type, $ids);
+            return isset($row['reached']) ? $row['reached'] : ws_change_people_open(array($viewer), $type, $ids);
 
         // A submitted form has a folder, its form's, before it is made too.
         case 'form':
@@ -650,6 +697,8 @@ function ws_change_sees($viewer, $type, $right, $row)
     if ((string) $type === 'own_plan') {
         return ((int) ($viewer['id'] ?? 0) > 0) && ((int) ($row['requested_by'] ?? 0) === (int) $viewer['id']);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
     // An e-mail conversation: whoever reads the channel it is kept in.
     if ((string) $type === 'mail_state') {
@@ -706,8 +755,9 @@ function ws_change_sees($viewer, $type, $right, $row)
 /**
  * Whether a reader sees the values, the search words and the names on the card
  * of a change of many: they hold the kind's right and, for pages, files and
- * events, open every record it is on. E-mail conversations, tasks and plan
- * items are kept to the rows a reader sees instead (ws_changes_map()).
+ * the kinds of ws_change_right_narrowed(), open every record it is on. E-mail
+ * conversations, tasks and plan items are kept to the rows a reader sees
+ * instead (ws_changes_map()).
  *
  * @param array  $viewer
  * @param string $type
@@ -725,7 +775,7 @@ function ws_change_sees_many($viewer, $type, $right, $row)
         return true;
     }
 
-    if (!in_array((string) $type, array('page', 'file', 'calendar_event'), true)) {
+    if (!in_array((string) $type, array_merge(array('page', 'file'), ws_change_right_narrowed()), true)) {
         return ((string) $right !== '');
     }
 
@@ -934,6 +984,7 @@ function ws_change_decision_number_told($type, $record_id, $channel_id, $values 
         return true;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     $kept = ws_ai_mk_channel((int) $record_id);
 
     return ($kept && ((int) $kept['id'] === (int) $channel_id)) || ws_channel_is_assistant_talk(ws_channel((int) $channel_id));
@@ -993,6 +1044,8 @@ function ws_change_decision_named($viewer, $type, $record, $channel, $change = a
  */
 function ws_change_name_after($kind, $type, $values, $record, $named)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
     // A board's names stay with the people who read it.
     if (!$named && function_exists('ws_ai_bk_scopes') && isset(ws_ai_bk_scopes()[(string) $type])) {
         return '';
@@ -1174,6 +1227,8 @@ function ws_change_reader_name($viewer, $type, $id)
     $id = (int) $id;
 
     if (in_array((string) $type, array('task_note_edit', 'task_time', 'task_restore'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
         return ws_ai_tk_name($viewer, (string) $type, $id);
     }
 
@@ -1203,6 +1258,8 @@ function ws_change_reader_record($viewer, $type, $id)
 {
     $id = (int) $id;
     $record = null;
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
     switch ((string) $type) {
         case 'note':

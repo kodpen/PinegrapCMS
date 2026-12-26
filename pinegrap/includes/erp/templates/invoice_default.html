@@ -33,14 +33,16 @@
            .is_internet_sale .payment_method_label .payment_date
            .shipment_date .carrier_title .carrier_vkn .web_address .notes
            .is_purchase .supplier_invoice_no .supplier_invoice_date
-           .has_waybills .waybills
+           .has_waybills .waybills .place_of_supply
   waybills (list) .text is the number of a delivery note the goods of the
   invoice's order went with, in the order they were issued; .next is set on
   every one but the first
   lines    (list) .no .description .product_code .quantity .unit .unit_name
            .unit_price .discount
            .has_discount .base .tax_rate .tax .total .withholding
-           .tax2_rate .tax2
+           .tax2_rate .tax2 .hs_code
+  place_of_supply (the state the goods go to) and a line's hs_code are set for
+  a seller in India and empty everywhere else.
   lines_size is small or smaller when the amounts of the lines are so long
   that the columns would not fit on the paper, empty otherwise.
   unit_name is the unit as a person reads it (kilogram for KGM), printed
@@ -68,7 +70,7 @@
            .gift_card .internet_sale .sale_address .payment_method
            .payment_date .carrier .carrier_tax_id .shipment_date .note
            .generated_at .tax_inclusive .withholding .amount_payable .tax2
-           .signed_by .cancelled
+           .signed_by .cancelled .place_of_supply .hs_code
   A cancelled invoice (invoice.is_cancelled) prints label.cancelled as a
   ribbon at the top and in the footer of every page. A template that does not
   print label.cancelled anywhere gets a plain ribbon put in at the top.
@@ -156,7 +158,8 @@
                 {{#invoice.against_number}}<tr><td class="k">{{label.returned_invoice}}</td><td class="v">{{invoice.against_number}}</td></tr>{{/invoice.against_number}}
                 {{#invoice.order_number}}<tr><td class="k">{{label.order_no}}</td><td class="v">{{invoice.order_number}}</td></tr>{{/invoice.order_number}}
                 {{#invoice.has_waybills}}<tr><td class="k">{{label.waybill_no}}</td><td class="v">{{#invoice.waybills}}{{#next}}<br>{{/next}}{{text}}{{/invoice.waybills}}</td></tr>{{/invoice.has_waybills}}
-                {{#invoice.po_number}}<tr><td class="k">{{label.po_no}}</td><td class="v">{{invoice.po_number}}</td></tr>{{/invoice.po_number}}
+                {{#invoice.po_number}}<tr><td class="k">{{label.po_no}}</td><td class="v">{{invoice.po_number}}</td></tr>{{/invoice.po_number}}{{#invoice.place_of_supply}}
+                <tr><td class="k">{{label.place_of_supply}}</td><td class="v" style="white-space:normal">{{invoice.place_of_supply}}</td></tr>{{/invoice.place_of_supply}}
                 <tr><td class="k">{{label.currency}}</td><td class="v">{{invoice.currency}}</td></tr>
                 {{#invoice.is_foreign}}<tr><td class="k">{{label.exchange_rate}}</td><td class="v">{{invoice.exchange_rate}}</td></tr>
                 <tr><td class="k">{{label.exchange_rate_date}}</td><td class="v">{{invoice.exchange_rate_date}}</td></tr>{{/invoice.is_foreign}}
@@ -202,7 +205,7 @@
         {{#lines}}
         <tr>
             <td class="c no">{{no}}</td>
-            <td>{{description}}{{#product_code}}<div class="muted"><span dir="ltr">{{product_code}}</span></div>{{/product_code}}{{#withholding}}<div class="muted">{{withholding}}</div>{{/withholding}}</td>
+            <td>{{description}}{{#product_code}}<div class="muted"><span dir="ltr">{{product_code}}</span></div>{{/product_code}}{{#hs_code}}<div class="muted">{{label.hs_code}}: <span dir="ltr">{{hs_code}}</span></div>{{/hs_code}}{{#withholding}}<div class="muted">{{withholding}}</div>{{/withholding}}</td>
             <td class="n">{{quantity}}{{#unit_name}} <span class="unit">{{unit_name}}</span>{{/unit_name}}</td>
             <td class="n">{{unit_price}}</td>
             <td class="n">{{#has_discount}}&minus;{{discount}}{{/has_discount}}</td>

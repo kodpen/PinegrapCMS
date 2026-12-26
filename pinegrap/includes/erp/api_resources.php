@@ -229,7 +229,7 @@ function erp_api_account_present($row)
         'is_person' => ((int) $row['is_person'] === 1),
         'tax_number' => (string) $row['tax_number'],
         'tax_office' => (string) $row['tax_office'],
-        'email' => (string) $row['email'],
+        'email' => pg_privacy_shown_address($row['email'], 'api'),
         'phone' => (string) $row['phone'],
         'address' => array(
             'line_1' => (string) $row['address'],
@@ -288,7 +288,7 @@ function erp_api_account_schema()
         'is_person' => 'boolean',
         'tax_number' => 'string',
         'tax_office' => 'string',
-        'email' => 'string',
+        'email' => 'string?',
         'phone' => 'string',
         'address' => array(
             'line_1' => 'string',
@@ -811,7 +811,7 @@ function erp_api_accounts_update($params)
         }
     }
 
-    if (($data['email'] !== '') && function_exists('validate_email_address') && !validate_email_address($data['email'])) {
+    if (($data['email'] !== '') && ($data['email'] !== (string) $account['email']) && function_exists('validate_email_address') && !validate_email_address($data['email'])) {
         api_fail_validation(lang('That is not an e-mail address.'), 'email');
     }
 
@@ -1189,7 +1189,7 @@ function erp_api_invoice_schema()
             'sent_at' => 'datetime?',
         ),
         'notes' => 'string',
-        'tax_lines' => array(array('name' => 'string', 'rate' => 'number', 'amount' => 'integer')),
+        'tax_lines' => array(array('name' => 'string?', 'rate' => 'number', 'amount' => 'integer')),
         'lines' => array(array(
             'id' => 'integer',
             'line_no' => 'integer',
@@ -1207,7 +1207,7 @@ function erp_api_invoice_schema()
             'tax_total' => 'integer',
             'tax2_rate' => 'number',
             'tax2_amount' => 'integer',
-            'tax_lines' => array(array('name' => 'string', 'rate' => 'number', 'amount' => 'integer')),
+            'tax_lines' => array(array('name' => 'string?', 'rate' => 'number', 'amount' => 'integer')),
             'vat_exemption_code' => 'string',
             'withholding_rate' => 'number',
             'withholding_code' => 'string',
@@ -3361,6 +3361,9 @@ function erp_api_stock_level_present($row)
         // Units at locations closed to sale: in neither quantity nor low.
         'closed_quantity' => (int) ($row['closed_quantity'] ?? 0),
         'minimum' => $minimum,
+        // A set's minimum is bought as its parts; a part says what they need.
+        'bundle' => ((string) ($row['bundle'] ?? '0') === '1'),
+        'minimum_for_bundles' => (int) ($row['set_minimum'] ?? 0),
         // The Minimum stock screen's rule: on sale and at or under a minimum.
         'low' => erp_stock_level_low($row),
     );
@@ -3377,6 +3380,8 @@ function erp_api_stock_level_schema()
         'quantity' => 'integer',
         'closed_quantity' => 'integer',
         'minimum' => 'integer',
+        'bundle' => 'boolean',
+        'minimum_for_bundles' => 'integer',
         'low' => 'boolean',
     );
 }
@@ -3400,7 +3405,7 @@ function erp_api_stock_levels($params)
     $from = "FROM products p LEFT JOIN erp_stock_minimums m ON m.product_id = p.id";
 
     $page = erp_api_page("SELECT p.id, p.name AS product_sku, p.short_description AS product_name,
-            p.inventory_quantity, p.enabled, COALESCE(m.min_quantity, 0) AS min_quantity " . $from,
+            p.inventory_quantity, p.enabled, " . erp_stock_minimum_columns_sql() . " " . $from,
         $where, '', 'p.id', $params, $from);
 
     $out = array();
@@ -3452,7 +3457,7 @@ function erp_api_stock_move_present($row)
         'direction' => (string) $row['direction'],
         'quantity' => (float) $row['quantity'],
         'unit_cost' => api_money($row['unit_cost']),
-        'cost_total' => api_money($row['cost_total']),
+        'cost_total' => api_money(pg_round_to_step((int) $row['cost_total'], erp_home_unit())),
         'stock_effect' => $effect,
         'stock_after' => ($effect === 'applied') ? (int) $row['stock_after'] : null,
         'invoice_id' => (int) $row['invoice_id'],

@@ -15,7 +15,7 @@ description: Reference price on the storefront: __reference_price / __reference_
 - `manual`: the compare-at price when above the price shown, offer or not.
 
 ## How is a page read?
-- `pg_price_reference_page($items, $now)`: `$items` is id => `price` shown (minor units, rounded) and `reduced`. At most two statements per page, never per product: `pg_price_history_page_since_sql()` (the oldest start of a reduced product's current price) and one `pg_price_history_window_sql()` from that moment minus the rule's days to now.
+- `pg_price_reference_page($items, $now)`: `$items` is id => `price` shown (minor units, rounded) and `reduced`. Two statements a page (a third after a first row of 0): `pg_price_history_page_since_sql()` (the oldest start of a reduced product's current price) and one `pg_price_history_window_sql()` from that moment minus the rule's days to now.
 - Rows are grouped by product; each product's end comes from `pg_price_history_reference_window_end()`, then `pg_price_history_reference()`. Under `manual` one `compare_at_price` read instead, behind `pg_compare_at_price_ready()`.
 - Both readers skip rows of another currency (base-currency-move-catalogue-job.md).
 - `pg_price_history_reference_window_end($rows, $now, $current)`: the newest row at or before now starts the current price; when the row before it is higher, the window ends at that row's `changed_at`, else now (product-reference-price-decisions.md). A row stamped after now is ignored.

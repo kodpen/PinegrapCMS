@@ -38,6 +38,7 @@ define('ENCRYPTION_KEY', 'a key of the test');
 
 class db
 {
+	public static $told = array();
 	public static $con = null;
 	public static $changed = 0;
 	public static $language = 'site';
@@ -48,6 +49,11 @@ class db
 	public static $key = 'a key of the test';
 	public static $waits = false;
 	public static $texts = array();
+	public static $shopper = 0;
+	public static $dry = false;
+	public static $asked = array();
+	public static $closed = array();
+	public static $queries = 0;
 }
 
 function lang($value)
@@ -58,6 +64,7 @@ function lang($value)
 
 	return is_array($value) ? $value['string'] : $value;
 }
+function pg_privacy_order_erased($order) { return strlen((string) ($order['billing_email_address'] ?? '')) === 64; }
 function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
 function pg_schema_has($table, $column = '') { return true; }
 function pg_order_item_active_sql($table = 'order_items') { return ' AND (' . $table . '.saved_for_later = 0)'; }
@@ -83,6 +90,7 @@ function pg_shipment_rows_ready() { return false; }
 function pg_shipment_left_shop_sql($alias, $ready = null) { return "(TRIM(" . $alias . ".number) <> '')"; }
 function pg_order_line_refunded_sql($line) { return ''; }
 function pg_returns_ready() { return false; }
+function pg_announce($event, $data) { db::$told[] = array($event, $data); }
 function pg_order_touch_sql() { return 'last_modified_timestamp = 1'; }
 function pg_encryption_key_own() { return db::$key; }
 function pg_config_text($name) { return db::$texts[$name] ?? ''; }
@@ -107,6 +115,7 @@ function db_q($sql, array $params = array())
 		$statement->bindValue($index + 1, $value, is_int($value) ? \PDO::PARAM_INT : \PDO::PARAM_STR);
 	}
 	$statement->execute();
+	db::$queries++;
 	db::$changed = $statement->rowCount();
 
 	return $statement;
@@ -122,7 +131,7 @@ require(PG_FUNCTIONS_DIR . '/includes/fn/encryption_key.php');
 require(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
 
 // What the modules load is here already, or has its stand-in above.
-foreach (array('order_proofs', 'order_proofs_buyer', 'order_proofs_mail', 'order_proofs_reminder') as $module) {
+foreach (array('order_line_title', 'order_proofs', 'order_proofs_buyer', 'order_proofs_mail', 'order_proofs_reminder') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
 	eval('namespace PgOrderProofsBuyer; ' . preg_replace(array('/^<\?php/', '/^\s*require_once\(.*$/m'), '', $source));
 }
@@ -130,6 +139,39 @@ foreach (array('order_proofs', 'order_proofs_buyer', 'order_proofs_mail', 'order
 // Of the panel's module the one function that mails.
 preg_match('/^function pg_order_proof_tell_buyer\(.*?^}/ms', str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_panel.php')), $tell);
 eval('namespace PgOrderProofsBuyer; ' . preg_replace('/^\s*require_once\(.*$/m', '', $tell[0]));
+
+// The storefront API's routes over the same model. An answer or a refusal ends
+// a call, so both are thrown; whose order it is, is api_storefront_order_row()'s.
+class Answered extends \Exception
+{
+	public $sent;
+	public function __construct(array $sent) { parent::__construct(''); $this->sent = $sent; }
+}
+function api_storefront_customer() { return array('user_id' => db::$shopper); }
+function api_storefront_order_row($user_id, $number)
+{
+	$row = db_item("SELECT id, status FROM orders WHERE user_id = " . (int) $user_id . " AND user_id > 0 AND order_number = " . (int) $number);
+
+	return $row ?: api_fail_not_found('Order');
+}
+function api_time($time) { return ($time > 0) ? gmdate('Y-m-d\TH:i:s\Z', $time) : null; }
+function api_order_label_base_url() { return 'https://shop.example.test/pinegrap/integration.php'; }
+function api_fail($status, $code, $message, $field = null) { throw new Answered(array($status, $code, $field, $message)); }
+function api_fail_not_found($what) { api_fail(404, 'not_found', $what); }
+function api_ok($data, $status = 200) { throw new Answered(array($status, $data)); }
+function api_send_file($path, $mime, $name, $inline = false) { throw new Answered(array(200, $path, $name, $inline)); }
+function api_dry_run_stop($would, $resource, $detail = array()) { if (db::$dry) { throw new Answered(array('dry', $would, $detail)); } }
+function detect_mime_type($path) { return 'image/png'; }
+function pg_file_refused($id, $person = null) { db::$asked[] = array($id, $person); return in_array($id, db::$closed, true); }
+
+if (!defined('PG_API_ENTRY')) {
+	define('PG_API_ENTRY', true);
+}
+
+$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/order_proofs.php'));
+preg_match_all('/^function (?:api_order_proof_refusal|api_order_proof_refuse)\(.*?^}/ms', $source, $refusals);
+$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/storefront_proofs.php'));
+eval('namespace PgOrderProofsBuyer; ' . implode("\n", $refusals[0]) . preg_replace(array('/^<\?php/', '/^\s*require_once\(.*$/m'), '', $source));
 
 db::$con = new \PDO('sqlite::memory:');
 db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
@@ -140,7 +182,7 @@ db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
 foreach (array(
 	"CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, order_number INT, reference_code TEXT, user_id INT, contact_id INT DEFAULT 0, type TEXT DEFAULT '', billing_first_name TEXT DEFAULT 'Ada', billing_last_name TEXT DEFAULT 'Berg', billing_country TEXT DEFAULT 'DE', billing_email_address TEXT, legal_acceptance TEXT, last_modified_timestamp INT DEFAULT 0)",
 	"CREATE TABLE products (id INTEGER PRIMARY KEY, short_description TEXT, proof_required INT, order_receipt_bcc_email_address TEXT)",
-	"CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT DEFAULT 0, product_id INT, product_name TEXT, saved_for_later INT DEFAULT 0, proof_required INT DEFAULT 0, quantity INT DEFAULT 1, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0)",
+	"CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT DEFAULT 0, product_id INT, product_name TEXT, product_title TEXT DEFAULT '', saved_for_later INT DEFAULT 0, proof_required INT DEFAULT 0, quantity INT DEFAULT 1, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0)",
 	"CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, order_id INT, ship_date TEXT DEFAULT '0000-00-00')",
 	"CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT)",
 	"CREATE TABLE files (id INTEGER PRIMARY KEY, name TEXT)",
@@ -282,6 +324,77 @@ for ($id = 1000; $id < 1300; $id++) {
 	db::$con->exec("INSERT INTO order_item_proofs (order_id, order_item_id, version, file_id, note, status, sent_at) VALUES (" . $id . ", " . $id . ", 1, 1, '', 'sent', " . ($noon - 40 * $day) . ")");
 }
 $result['reminder many'] = array($run($noon), $run($noon + 60), $run($noon + 120), $run($noon + 180));
+
+// The storefront API. Order 20 is account 9's, its line 201 has two versions
+// and 202 none; order 21 is account 8's.
+db::$con->exec("INSERT INTO orders (id, status, order_number, reference_code, user_id, billing_email_address, legal_acceptance) VALUES (20, 'complete', 2020, 'R20', 9, 'ada@example.test', 'de'), (21, 'complete', 2021, 'R21', 8, 'eve@example.test', '')");
+db::$con->exec("INSERT INTO order_items (id, order_id, product_id, product_name, proof_required) VALUES (201, 20, 1, 'RNG-1', 1), (202, 20, 1, 'RNG-1', 1), (203, 20, 2, 'BOX', 0), (211, 21, 1, 'RNG-1', 1)");
+$call = function ($handler, array $params, $shopper = 9, $dry = false) {
+	db::$shopper = $shopper;
+	db::$dry = $dry;
+
+	try {
+		call_user_func(__NAMESPACE__ . '\\' . $handler, $params);
+	} catch (Answered $answered) {
+		return $answered->sent;
+	}
+
+	return 'fell through';
+};
+$reply = function ($id, $answer, $name = 'Ada', $note = '', $more = array()) use ($call) {
+	return $call('api_storefront_customer_proof_answer', $more + array('number' => 2020, 'id' => $id, 'answer' => $answer, 'name' => $name, 'note' => $note), $more['shopper'] ?? 9, $more['dry'] ?? false);
+};
+$file = function ($id, $shopper = 9, $number = 2020) use ($call) { return $call('api_storefront_customer_proof_file', array('number' => $number, 'id' => $id), $shopper); };
+$lines = function ($status = 'complete') { return api_storefront_order_proofs(array('id' => 20, 'status' => $status), 2020); };
+$mails();
+db::$told = array();
+
+$api_first = pg_order_proof_send(201, 1, 'Look', 7, $noon)['proof']['id'];
+$foreign = pg_order_proof_send(211, 3, '', 7, $noon)['proof']['id'];
+// Before PHP 8.1 the test database gives numbers back as text.
+$api = array('ids' => array((int) $api_first, (int) $foreign), 'waiting' => $lines(), 'cancelled' => $lines('cancelled')[201]['versions'][0]['can_answer']);
+$api['file'] = array($file($api_first), db::$asked);
+$api['not theirs'] = array($file($api_first, 8), $file($foreign), $file($foreign, 9, 2021), $file($foreign, 9, 9999), $file(9999), $file($api_first, 0),
+	$reply($api_first, 'approved', 'Eve', '', array('shopper' => 8)), $reply($foreign, 'approved'), $reply($foreign, 'approved', 'Ada', '', array('number' => 2021)));
+db::$closed = array(1);
+$api['closed file'] = array($file($api_first), $reply($api_first, 'approved'));
+db::$closed = array();
+$api['fields'] = array($reply($api_first, 'approved', ' '), $reply($api_first, 'changes', 'Ada', ' '), $reply($api_first, 'changes', 'Ada', str_repeat('x', 5001)));
+db::$gone = array('ring one.png');
+$api['gone'] = array($file($api_first), $reply($api_first, 'approved'));
+db::$gone = array();
+$api['dry'] = array($reply($api_first, 'changes', 'Ada', 'Bigger', array('dry' => true)), $reply($api_first, 'approved', '', '', array('dry' => true))[2]);
+db::$told = array();
+$api['untouched'] = array((string) db_value("SELECT status FROM order_item_proofs WHERE id = " . (int) $api_first), $mails());
+$api['changes'] = array($reply($api_first, 'changes', 'Ada', 'Bigger'), $reply($api_first, 'changes', 'Ada', 'Bigger')[0], $reply($api_first, 'changes', 'Ada', 'Bigger', array('dry' => true))[0],
+	array_column($mails(), 0), array_column(db::$told, 0));
+$api['answered'] = $reply($api_first, 'approved');
+$api_second = pg_order_proof_send(201, 2, 'Bigger now', 7, $noon + 60)['proof']['id'];
+$api['newer'] = array($reply($api_first, 'approved'), $lines()[201]['state'], array_column($lines()[201]['versions'], 'status'), array_column($lines()[201]['versions'], 'can_answer'));
+db::$told = array();
+$api['approved'] = array($reply($api_second, 'approved'), count($mails()), array_column(db::$told, 0), $lines()[201]['waits']);
+$staff = pg_order_proof_send(202, 3, '', 7, $noon)['proof']['id'];
+pg_order_proof_answer($staff, 'approved', 'Staff Name', 'By phone', 7, $noon + 5);
+$api['staff'] = $lines()[202];
+$often = pg_order_proof_send(202, 3, '', 7, $noon)['proof']['id'];
+for ($version = 100; $version < 110; $version++) {
+	db::$con->exec("INSERT INTO order_item_proofs (order_id, order_item_id, version, file_id, note, status, answered_at) VALUES (20, 202, " . (-$version) . ", 1, '', 'replaced', 4102444800)");
+}
+$api['often'] = $reply($often, 'approved');
+db::$con->exec("UPDATE orders SET status = 'cancelled' WHERE id = 20");
+$api['order cancelled'] = $reply($often, 'approved');
+db::$queries = 0;
+$lines();
+$api['queries'] = array(db::$queries);
+for ($id = 2001; $id <= 2050; $id++) {
+	db::$con->exec("INSERT INTO order_items (id, order_id, product_id, product_name, proof_required) VALUES (" . $id . ", 20, 1, 'RNG-1', 1)");
+	db::$con->exec("INSERT INTO order_item_proofs (order_id, order_item_id, version, file_id, note, status, sent_at) VALUES (20, " . $id . ", 1, 1, '', 'sent', " . $noon . ")");
+}
+db::$queries = 0;
+$api['queries'][] = count($lines());
+$api['queries'][] = db::$queries;
+$result['api'] = $api;
+$mails();
 
 db::$con->exec("UPDATE orders SET status = 'cancelled' WHERE id = 10");
 $result['cancelled'] = array($state(101, $token(101), 0, 0), pg_order_proof_mail_sent($third), $answer(101, $third, 'approved', 'Ada'));

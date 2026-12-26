@@ -11,7 +11,7 @@ module: application_programs, page_copy_parts
 - Pages copied together led back to last term's: `designer/copied-pages-links.md`.
 - An entry kept the category and the "Not eligible" of the answers first sent after an answer was corrected: `application-entry-paths.md`.
 - "Add programme" offered forms in the Recycle Bin, which take no entry. A programme already on one stays on the list.
-- Entries tab on a phone: the category switch was wider than the screen and pushed the page sideways; its choices now wrap (`pg-seg-wrap`). The empty tables of Entries and Decisions cut their sentence there; it begins at the edge.
+- Applications tab on a phone: the category switch was wider than the screen and pushed the page sideways; its choices now wrap (`pg-seg-wrap`). The empty tables of Applications and Decisions cut their sentence there; it begins at the edge.
 
 ## What was tried on the sandbox?
 - Three students with accounts: one saved for later and came back, one changed an answer on their record page. Decisions, the waitlist call by itself, the decision e-mails through a local mail server, the result on the record page.
@@ -19,7 +19,7 @@ module: application_programs, page_copy_parts
 
 ## What read clean?
 - The waitlist call takes the best waiting entry of the declined one's category once; the counts on Decisions follow. A mail that did not go keeps waiting.
-- A removed reviewer's sent scores stay in the means; "Give out entries" passes their open ones on.
+- A removed reviewer's sent scores stay in the means; "Give out applications" passes their open ones on.
 - Class access from a form or a product: extended from the later end, given again to a returning student.
 - Refund and cancel of access and membership days, tickets and the calendar's moved or removed dates: read in memory only (`commerce/order-cancel-folder-access.md`, `commerce/event-changed-after-sale-hunt.md`).
 

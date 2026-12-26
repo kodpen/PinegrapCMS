@@ -18,6 +18,9 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(dirname(__FILE__) . '/forms.php');
+require_once(dirname(__FILE__) . '/orders.php');
+
 // The HTTP answer of a refusal of pg_order_line_answers_refusal() or of the
 // save: array(status, code, message, field). An order never placed and a
 // cancelled one have the codes POST /orders/{id}/shipment gives them. Pure.

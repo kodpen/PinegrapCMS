@@ -31,6 +31,7 @@ if (!defined('PG_ERP_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_order.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
 
 /**
  * The parts of the lines an order's invoice is written with. A line of goods
@@ -264,7 +265,8 @@ function erp_document_tax_parts_delete($invoice_id)
 
 /**
  * A document's taxes by name and rate, in the order its lines first carry
- * them. Parts that do not come to the document's tax are not printed: the
+ * them, the tax without a name last, as an order prints them
+ * (pg_tax_lines_sum()). Parts that do not come to the document's tax are not printed: the
  * paper then has its one tax line. Pure.
  *
  * @param array $lines      line id => parts, one document of erp_document_tax_parts()
@@ -282,19 +284,19 @@ function erp_document_taxes(array $lines, $tax_total)
         }
     }
 
-    return (array_sum(array_column($taxes, 'amount')) === (int) $tax_total) ? array_values($taxes) : array();
-}
+    if (array_sum(array_column($taxes, 'amount')) !== (int) $tax_total) {
+        return array();
+    }
 
-/**
- * A named tax as a person reads it: "GST 5%"; the store's own word for its
- * tax where the part has no name.
- *
- * @param array $part  'name', 'rate'
- * @return string
- */
-function erp_document_tax_text(array $part)
-{
-    return (((string) $part['name'] !== '') ? (string) $part['name'] : erp_tax_label('tax')) . ' ' . erp_percent_text($part['rate']);
+    // A zone's tax at 0 % that took nothing says nothing.
+    $taxes = array_filter($taxes, function ($tax) {
+        return ($tax['amount'] !== 0) || ((float) $tax['rate'] > 0);
+    });
+    $bare = array_filter($taxes, function ($tax) {
+        return (string) $tax['name'] === '';
+    });
+
+    return array_values(array_diff_key($taxes, $bare) + $bare);
 }
 
 /**
@@ -309,7 +311,7 @@ function erp_document_tax_rows(array $invoice)
     $rows = array();
 
     foreach (erp_document_taxes(erp_document_tax_parts((int) $invoice['id'])[(int) $invoice['id']] ?? array(), (int) $invoice['tax_total']) as $tax) {
-        $rows[] = array('label' => erp_document_tax_text($tax), 'amount' => $tax['amount']);
+        $rows[] = array('label' => pg_tax_line_name($tax), 'amount' => $tax['amount']);
     }
 
     if (count($rows) > 1) {
@@ -320,14 +322,15 @@ function erp_document_tax_rows(array $invoice)
 }
 
 /**
- * Parts as the API answers them.
+ * Parts as the API answers them, as an order's (api_order_tax_lines_present()):
+ * name is null for the tax of a zone without names.
  *
  * @param array $parts
- * @return array  of ['name', 'rate' => float, 'amount' => int]
+ * @return array  of ['name' => string|null, 'rate' => float, 'amount' => int]
  */
 function erp_document_taxes_api(array $parts)
 {
     return array_map(function ($part) {
-        return array('name' => (string) $part['name'], 'rate' => (float) $part['rate'], 'amount' => api_money($part['amount']));
+        return array('name' => ((string) $part['name'] !== '') ? (string) $part['name'] : null, 'rate' => (float) $part['rate'], 'amount' => api_money($part['amount']));
     }, array_values($parts));
 }

@@ -1218,6 +1218,8 @@ function ws_claude_summary_text($request_id)
  */
 function ws_claude_summary_instruction()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_ai.php');
+
     return implode("\n", array_merge(ws_digest_ai_ask_lines(), array(''), ws_digest_ai_rule_lines(ws_ai_language_name())));
 }
 
@@ -1237,8 +1239,11 @@ function ws_claude_summary_instruction()
  */
 function ws_claude_summary_brief_parts($context, $people, $memory_parts, $moment = '', $sheet = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_claude.php');
     $sheet = ($sheet === null) ? ws_digest_claude_rows() : (array) $sheet;
     $standing = array_merge(array('People in the workspace:', pg_ai_data_block('people', (string) $people), ''), (array) $memory_parts);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_sheet.php');
 
     return ws_ai_briefing_order(array(
         'standing' => $standing,
@@ -1275,6 +1280,8 @@ function ws_claude_summary_queue($now)
         return false;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_ai.php');
+
     return ws_digest_queue_once(function () use ($now) {
         return ws_claude_summary_queue_write($now);
     });
@@ -1294,6 +1301,8 @@ function ws_claude_summary_wanted($now)
     if (($summary['hour'] === WS_CLAUDE_SUMMARY_OFF) || ($summary['channel_id'] <= 0)) {
         return false;
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_sheet.php');
 
     // A quiet day: the sheet was gathered and had nothing.
     if (ws_digest_sheet_quiet(ws_digest_config(), $now)) {
@@ -1337,7 +1346,10 @@ function ws_claude_summary_queue_write($now)
         return false;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_claude.php');
     $gathered = ws_digest_claude_gather(ws_ai_viewer((int) $app['owner_user_id']), (int) $now);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_sheet.php');
 
     if (!ws_digest_sheet_asks($gathered['topics'], $gathered['rows'])) {
         ws_digest_sheet_mark_quiet((int) $now);
@@ -1414,7 +1426,7 @@ function ws_claude_requests_map($message_ids)
 
     $rows = (array) db_items("SELECT * FROM ws_ai_requests WHERE message_id IN (" . implode(',', $message_ids) . ") ORDER BY id");
 
-    return function_exists('ws_agent_requests_by_message') ? ws_agent_requests_by_message($rows) : array();
+    return function_exists('ws_agent_requests_by_message') ? ws_agent_requests_by_message(ws_agent_requests_with_agents($rows)) : array();
 }
 
 /**
@@ -2481,8 +2493,10 @@ Work through the queue:
       classes cannot express goes into one {"op": "css"} for the page. Never
       write <script>, event handlers, frames or forms. The page is not changed
       until a designer previews and applies the proposal. Then answer as in c;
-      a request from the editor takes text only: one or two sentences on what
-      you propose.
+      a request from the editor is answered in one or two sentences on what you
+      propose. When it also asks to change the site's records or for tasks (a
+      price, a product, a task for somebody), they go into "changes" and "tasks"
+      as above and wait in the person's talk with you, on cards of their own.
       With design.scope "site" it is about the whole site: design.page_id is
       only the page the person stood on. Find where the topic is written with
       GET /design/search?q=...&request={id}, read only the pages that matter

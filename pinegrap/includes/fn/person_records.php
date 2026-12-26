@@ -508,7 +508,7 @@ function pg_person_card_shell_html($class, $body, $actions = '')
  *
  * @param array $records pg_person_records()
  * @param array $options class (the card's margin), missing (the body when no
- *                       record is tied), send_to (where the contact's screen
+ *                       record is tied), below (HTML under it), send_to (where the contact's screen
  *                       returns to), open_account (pg_person_may_open_account())
  * @return string
  */
@@ -521,7 +521,7 @@ function pg_person_records_card_html($records, $options = array())
     $ledger = pg_person_ledger_html($records, !empty($options['open_account']));
 
     return pg_person_card_shell_html($options['class'] ?? 'mb-5',
-        (($body !== '') ? $body : ($options['missing'] ?? ''))
+        (($body !== '') ? $body : ($options['missing'] ?? '')) . ($options['below'] ?? '')
             . (($ledger !== '') ? '
                 <div class="d-flex flex-column align-items-start gap-1">' . $ledger . '</div>' : ''),
         ($contact_url !== '') ? '<a class="pg-button pg-button-ghost pg-button-sm" href="' . h($contact_url) . '">' . h(lang('Open contact')) . '</a>' : '');

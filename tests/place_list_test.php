@@ -535,3 +535,14 @@ function test_place_list_find_site_bound()
 	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/place_map.php') . pg_test_read_source(PG_FUNCTIONS_DIR . '/place_coordinates.php');
 	pg_assert_same(false, strpos($panel, 'pg_place_list_find_site_held'), 'the panel\'s lookups keep their own spacing');
 }
+
+// On a right-to-left page a number such as "+1 555 000 00 00" was drawn from
+// its last group to its first, and "9.8 km" with the unit in front.
+function test_place_list_cards_keep_numbers_in_order()
+{
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_map.js');
+	$card = substr($js, (int) strpos($js, 'function card('), 2500);
+
+	pg_assert_contains("piece.dir = 'ltr';", $card, 'the phone');
+	pg_assert_contains("length.dir = 'auto';", $card, 'the distance');
+}

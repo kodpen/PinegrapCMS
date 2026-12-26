@@ -22,6 +22,7 @@ if (!defined('PG_API_PANEL')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // Whether a member reads the card of a change somebody asked for, with no
@@ -131,15 +132,10 @@ function test_workspace_change_readers_one_gate()
 {
 	pg_assert_contains('ws_change_reader_record($viewer, $type, ', pg_test_function_source('ws_change_sees'));
 	pg_assert_contains('ws_change_reader_record($viewer, $type, $id)', pg_test_function_source('ws_change_reader_name'));
-	pg_assert_contains('if (!$sees && ws_change_name_held($type, $right)) {', pg_test_function_source('ws_changes_map'));
-
-	foreach (array_merge(ws_change_right_narrowed(), array('contact', 'booking', 'page', 'redirect')) as $type) {
-		pg_assert_true(ws_change_name_held($type, 'some_right') || ws_change_name_held($type, ''), $type);
-	}
-
-	pg_assert_true(ws_change_name_held('calendar_event', 'calendars'));
-	pg_assert_true(ws_change_name_held('kind_added_later', ''));
-	pg_assert_false(ws_change_name_held('kind_added_later', 'ecommerce'));
+	pg_assert_contains("if (!\$sees) {\n            \$label = '';", pg_test_function_source('ws_changes_map'));
+	pg_assert_same(false, strpos(pg_test_function_source('ws_guest_messages'), 'ws_changes_map('), 'a guest is given no change cards');
+	pg_assert_contains("if (!\$sees && (\$types[\$type]['right'] !== '')) {\n            \$record_html = '';", pg_test_function_source('ws_changes_map'));
+	pg_assert_contains("ws_change_kind_said(\$types[\$type]['label'], \$action,", pg_test_function_source('ws_changes_map'));
 }
 
 // A kind whose right is narrowed holds that right and has a gate for its
@@ -169,7 +165,7 @@ function test_workspace_change_readers_bulk_kinds()
 
 	foreach (array_unique(array_merge(ws_bulk_types(), ws_bulk_create_types(), array('kind_added_later'))) as $type) {
 		$right = (string) ((ws_change_types() + pg_test_ws_change_types())[$type]['right'] ?? '');
-		$narrowed = in_array($type, array('page', 'file', 'calendar_event'), true);
+		$narrowed = in_array($type, array_merge(array('page', 'file'), ws_change_right_narrowed()), true);
 
 		if (!$narrowed) {
 			pg_assert_same($right !== '', ws_change_sees_many(array($right => true) + $viewer, $type, $right, $row), $type);

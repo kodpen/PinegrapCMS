@@ -310,6 +310,7 @@ function pg_sw_list_order_sources()
                 array('__return_item_ordered', lang('Ordered')),
                 array('__return_item_left', lang('How many may go back')),
                 array('__return_item_gift_card', lang('Gift card (1 or empty)')),
+                array('__return_item_none', lang('Why nothing may go back')),
                 array('__return_item_qty_label', lang('Label of the quantity box')),
                 array('__return_item_qty', lang('Quantity entered')),
                 array('__return_item_qty_invalid', lang('Error class of the quantity box')),
@@ -372,7 +373,7 @@ function pg_sw_list_order_sources()
             ),
         ),
         // The member's subscriptions (pg_subscription_customer_view_rows()),
-        // newest first; the action forms are the section's own, with the
+        // those that can still charge first; the action forms are the section's own, with the
         // form token.
         'account.subscriptions' => array(
             'family'       => 'account',
@@ -1068,13 +1069,14 @@ function pg_sw_list_order_rows($shipments, $items, $parcels, $steps)
 }
 
 // An order history row's total as plain text: in the order's own currency
-// when it is kept in another than the base (charged_currency), else with the
-// base symbol as before. $o['total'] is in major units.
+// when it is kept in another than the base (charged_currency; the old base
+// while a move of the base has not reached the order, pg_order_in_move()),
+// else with the base symbol as before. $o['total'] is in major units.
 function pg_sw_list_account_order_total($o)
 {
     $total = isset($o['total']) ? $o['total'] : 0;
-    $code = pg_order_currency_code(isset($o['charged_currency']) ? $o['charged_currency'] : '');
-    if (($code !== '') && ($code !== pg_order_currency_code(defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''))) {
+    $base = defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '';
+    if (pg_order_amount_currency($o, $base) !== pg_order_currency_code($base)) {
         return pg_order_money($o, (int)round((float)$total * 100));
     }
     return html_entity_decode(prepare_amount($total), ENT_QUOTES | ENT_HTML5, 'UTF-8');
@@ -1405,6 +1407,14 @@ function pg_sw_list_order_item_parts_rows(&$items, $fields, $data, $gift_cards, 
     return $out;
 }
 
+// Why nothing of a delivery line may go back, where the design's own words
+// (a gift card, already in a return) do not say it; else ''.
+function pg_sw_order_return_item_none($line)
+{
+    $text = ((int)$line['returnable'] > 0 || !empty($line['gift_card'])) ? '' : pg_return_none_text($line);
+    return ($text === lang('Already in a return')) ? '' : $text;
+}
+
 // The rows of the return form lists: array('order.return_deliveries' =>
 // array(0 => rows), 'order.return_delivery_lines' => array(delivery id =>
 // rows)). $deliveries: pg_return_customer_view()'s deliveries (ship_to_id,
@@ -1422,6 +1432,7 @@ function pg_sw_list_order_return_form_rows($deliveries, $sent = array())
     $sent_id = (is_array($sent) && isset($sent['ship_to_id'])) ? (int)$sent['ship_to_id'] : 0;
     $reasons = pg_return_reasons();
     $several = (count($deliveries) > 1);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_sent.php');
     foreach ($deliveries as $delivery) {
         if (!is_array($delivery)) continue;
         $id = (int)$delivery['ship_to_id'];
@@ -1443,11 +1454,13 @@ function pg_sw_list_order_return_form_rows($deliveries, $sent = array())
                 '__return_item_ordered'   => (string)(int)$line['quantity'],
                 '__return_item_left'      => (string)$left,
                 '__return_item_gift_card' => !empty($line['gift_card']) ? '1' : '',
+                '__return_item_none'      => pg_sw_order_return_item_none($line),
                 '__return_item_qty_label' => lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string)$line['name']))),
                 '__return_item_qty'       => $box['value'],
                 '__return_item_qty_invalid' => $box['invalid'] ? 'is-invalid' : '',
-                // The system's own ticks (pg_sw_order_return_pieces_wire()).
-                '__return_item_pieces_html' => pg_return_pieces_form_html($line, $mine ? ($sent['pieces'][(int)$line['id']] ?? array()) : array()),
+                // The system's own ticks (pg_sw_order_return_pieces_wire()),
+                // after how many were sent.
+                '__return_item_pieces_html' => pg_return_sent_html($line, 'small text-muted') . pg_return_pieces_form_html($line, $mine ? ($sent['pieces'][(int)$line['id']] ?? array()) : array()),
             );
         }
         if (!$any) continue;

@@ -41,6 +41,8 @@ define('OUTPUT_PATH', '/');
 define('OUTPUT_SOFTWARE_DIRECTORY', 'pinegrap');
 
 function lang($text) { return is_array($text) ? (string) $text['string'] : (string) $text; }
+function pg_privacy_is_person_token($token) { return false; }
+function pg_privacy_shown_address($email, $as = '') { return (string) $email; }
 function h($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
 function escape($value) { return addslashes((string) $value); }
 function prepare_form_data_for_output($value, $type) { return (string) $value; }

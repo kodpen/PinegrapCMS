@@ -51,7 +51,7 @@ function pg_email_campaign_opt_in_condition($subscription_group)
 }
 
 /**
- * FROM and JOIN part shared by the recipient and the count queries.
+ * FROM and JOIN part of the recipient query.
  *
  * @param bool $join_opt_in join the per-group opt_in rows
  * @return string
@@ -96,24 +96,45 @@ function pg_email_campaign_recipient_query($purpose, $subscription_group)
 }
 
 /**
- * The query counting one group's addresses (total) and those of them the
- * commercial rule takes (opted_in); its one placeholder is the contact group
- * id. An address held by several contacts counts once in any letter case,
- * and an accent makes another one, as a campaign has one recipient per address
+ * How many addresses each of these groups holds (total) and how many of them
+ * the commercial rule takes (opted_in), in one read. An address held by
+ * several contacts counts once in any letter case, and an accent makes
+ * another one, as a campaign has one recipient per address
  * (pg_email_campaign_find_recipients()).
  *
- * @param bool $subscription_group the group's email_subscription is on
- * @return string
+ * The per-group opt_in rows are joined for a subscription group alone, so in
+ * any other group the condition finds none and asks contacts.opt_in only.
+ *
+ * @param array $group_ids
+ * @return array group id => array('total' => int, 'opted_in' => int), zeros
+ *               for a group without an address
  */
-function pg_email_campaign_group_count_query($subscription_group)
+function pg_email_campaign_group_counts(array $group_ids)
 {
-    $subscription_group = (bool) $subscription_group;
+    $counts = array_fill_keys(array_map('intval', $group_ids), array('total' => 0, 'opted_in' => 0));
 
-    return 'SELECT
-            COUNT(DISTINCT ' . pg_email_address_exact_sql('contacts.email_address') . ') AS total,
-            COUNT(DISTINCT CASE WHEN ' . pg_email_campaign_opt_in_condition($subscription_group) . ' THEN ' . pg_email_address_exact_sql('contacts.email_address') . ' END) AS opted_in
-        ' . pg_email_campaign_recipient_from($subscription_group) . "
-        WHERE (contacts_contact_groups_xref.contact_group_id = ?) AND (contacts.email_address != '')";
+    if (!$counts) {
+        return array();
+    }
+
+    $address = pg_email_address_exact_sql('contacts.email_address');
+
+    $rows = db_items('SELECT
+            contacts_contact_groups_xref.contact_group_id,
+            COUNT(DISTINCT ' . $address . ') AS total,
+            COUNT(DISTINCT CASE WHEN ' . pg_email_campaign_opt_in_condition(true) . ' THEN ' . $address . ' END) AS opted_in
+        FROM contacts_contact_groups_xref
+        INNER JOIN contact_groups ON contact_groups.id = contacts_contact_groups_xref.contact_group_id
+        LEFT JOIN contacts ON contacts_contact_groups_xref.contact_id = contacts.id
+        LEFT JOIN opt_in ON (contact_groups.email_subscription = 1) AND (contacts_contact_groups_xref.contact_id = opt_in.contact_id) AND (contacts_contact_groups_xref.contact_group_id = opt_in.contact_group_id)
+        WHERE (contacts_contact_groups_xref.contact_group_id IN (' . implode(', ', array_keys($counts)) . ")) AND (contacts.email_address != '')
+        GROUP BY contacts_contact_groups_xref.contact_group_id");
+
+    foreach ($rows as $row) {
+        $counts[(int) $row['contact_group_id']] = array('total' => (int) $row['total'], 'opted_in' => (int) $row['opted_in']);
+    }
+
+    return $counts;
 }
 
 /**

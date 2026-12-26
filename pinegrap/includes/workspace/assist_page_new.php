@@ -385,6 +385,8 @@ function ws_assist_pn_form_name($page_id)
  */
 function ws_assist_pn_check($viewer, $type, $action, $record, $values)
 {
+    ws_assist_pn_load();
+
     // A page a person sent to the Recycle Bin is restored there, not
     // published or binned again from a proposal.
     if ((($type === 'page_publish') || ($action === 'delete')) && !empty($record['__pn_binned'])) {
@@ -487,6 +489,8 @@ function ws_assist_pn_form_block($form_page, $user_id)
  */
 function ws_change_write_page_new($viewer, $action, $record, $values)
 {
+    ws_assist_pn_load();
+
     $fail = function ($error) use ($record) {
         return array('ok' => false, 'error' => $error, 'id' => is_array($record) ? (int) $record['id'] : 0);
     };
@@ -851,6 +855,8 @@ function ws_assist_pn_tool_args($args, $config, $places, $folder, $reach)
  */
 function ws_assist_pn_tool_run($row, &$state, $args)
 {
+    ws_assist_pn_load();
+
     $job = ws_assist_job((int) $row['assist_job_id']);
 
     if (!$job) {

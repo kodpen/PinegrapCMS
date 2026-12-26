@@ -10376,6 +10376,29 @@
         return (c.presentation || ((Number(c.scenes) || 0) > 1)) ? 'pptx' : 'png';
     }
 
+    // What a save of a document nothing was changed in does (c: { mode,
+    // blank, reopened, doc }): over its file the canvas stays as it is
+    // (stay); one opened for another place (url) closes (close), but a new
+    // canvas is sent when it opened with something on it (save) and says
+    // that it is empty when not (empty).
+    function saveUnchanged(c) {
+        c = c || {};
+
+        if (c.mode === 'replace') {
+            return 'stay';
+        }
+
+        if (c.mode !== 'url') {
+            return 'save';
+        }
+
+        if (!c.blank || c.reopened) {
+            return 'close';
+        }
+
+        return (((c.doc || {}).layers || []).length || (sceneCount(c.doc) > 1)) ? 'save' : 'empty';
+    }
+
     // Whether a canvas kept as a .png that gained a second scene is told,
     // once an editor (c.said), it can be saved as a presentation.
     function pptxNoticeDue(c) {
@@ -10533,7 +10556,7 @@
 
     var SCENES = {
         sceneStripPlace: sceneStripPlace, sceneStripFolded: sceneStripFolded, sceneStripScroll: sceneStripScroll, scenesPdfOffered: scenesPdfOffered, sceneStillNote: sceneStillNote,
-        canvasSaveKind: canvasSaveKind, pptxNoticeDue: pptxNoticeDue, saveArrowRows: saveArrowRows, slideBoxes: slideBoxes,
+        canvasSaveKind: canvasSaveKind, saveUnchanged: saveUnchanged, pptxNoticeDue: pptxNoticeDue, saveArrowRows: saveArrowRows, slideBoxes: slideBoxes,
         SCENE_MAX: SCENE_MAX, SCENE_LAYERS_MAX: SCENE_LAYERS_MAX, SCENE_TRANSITIONS: SCENE_TRANSITIONS, SCENE_TRANSITION_MIN: SCENE_TRANSITION_MIN,
         SCENE_TRANSITION_MAX: SCENE_TRANSITION_MAX, sceneCount: sceneCount, sceneIndex: sceneIndex, sceneTransition: sceneTransition, sceneList: sceneList,
         sceneStart: sceneStart, sceneOpen: sceneOpen, sceneAdd: sceneAdd, sceneDelete: sceneDelete, sceneMove: sceneMove, sceneSet: sceneSet,
@@ -18716,7 +18739,70 @@
         return colorMatrix(colorValues({ adjust: l.adjust || {}, filter: l.filter || 'none', duo: l.duo }));
     }
 
-    var FRAMES = { FRAME_ZOOM: FRAME_ZOOM, frameShapes: frameShapes, frameLayer: frameLayer, frameClear: frameClear, frameFill: frameFill,
+    // Whether a frame comes out empty: no photo in it, not hidden, and some
+    // of its turned box on the board (board: { x, y, w, h }).
+    function frameEmptyOn(l, board) {
+        var b;
+
+        if (!l || (l.type !== 'frame') || l.hidden || frameFit(l)) {
+            return false;
+        }
+
+        b = bounds([l]);
+
+        return (b.x < board.x + board.w) && (b.x + b.w > board.x) && (b.y < board.y + board.h) && (b.y + b.h > board.y);
+    }
+
+    // The empty frames a document would be drawn with, by scene in playing
+    // order: [{ index, id, name, ids }], only the scenes that have one (id ''
+    // without scenes); openOnly looks at the open scene alone.
+    function framesEmpty(doc, openOnly) {
+        var size, crop, board;
+
+        if (!doc) {
+            return [];
+        }
+
+        size = docSize(doc);
+        crop = (!doc.artboard && doc.geometry && doc.geometry.crop) || { x: 0, y: 0 };
+        board = { x: crop.x || 0, y: crop.y || 0, w: size.w, h: size.h };
+
+        return sceneList(doc).map(function (s, i) {
+            return { index: i, id: s.id, name: s.name, open: s.open, ids: s.layers.filter(function (l) { return frameEmptyOn(l, board); }).map(function (l) { return l.id; }) };
+        }).filter(function (s) {
+            return (s.ids.length > 0) && (!openOnly || s.open);
+        });
+    }
+
+    // Those frames (framesEmpty()'s answer) taken out of their scenes; a
+    // layer attached to one lets go where it stands. doc changed in place,
+    // returned.
+    function framesDrop(doc, found) {
+        var drop = function (layers, ids) {
+            return groupTidy(layers.filter(function (l) { return ids.indexOf(l.id) < 0; }));
+        };
+
+        found.forEach(function (f) {
+            var kept;
+
+            if (f.open) {
+                doc.layers = drop(doc.layers || [], f.ids);
+
+                return;
+            }
+
+            doc.scenes.forEach(function (s) {
+                if (s.id === f.id) {
+                    kept = { scene: s.id, layers: drop(s.layers || [], f.ids) };
+                    s.layers = attachKeep({ scene: s.id, layers: s.layers }, kept).layers;
+                }
+            });
+        });
+
+        return doc;
+    }
+
+    var FRAMES = { FRAME_ZOOM: FRAME_ZOOM, framesEmpty: framesEmpty, framesDrop: framesDrop, frameShapes: frameShapes, frameLayer: frameLayer, frameClear: frameClear, frameFill: frameFill,
         frameFit: frameFit, frameMove: frameMove, frameZoom: frameZoom,
         cropRefusal: cropRefusal, cropPhoto: cropPhoto, cropPoint: cropPoint, cropPlace: cropPlace, cropHeld: cropHeld, cropLayer: cropLayer,
         layerAdjustable: layerAdjustable, layerColor: layerColor,

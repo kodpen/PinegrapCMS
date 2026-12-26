@@ -9,7 +9,8 @@
  * kind's score and the answer rate, the frequent words of the comments with
  * no AI (counted, stop words per language), the workbook rows, and the
  * contact card's scores. A report counts the surveys sent in its months;
- * a staff member's figures need 5 answers and a manager.
+ * a staff member's figures need 5 answers and a manager, and no total
+ * tells the score of a staff member with fewer.
  *
  * Loaded by messages_survey_results.php, messages_surveys.php (the
  * Surveys / Results segments) and edit_contact.php.
@@ -32,9 +33,12 @@ define('PG_FEEDBACK_STAFF_MIN', 5);
 /** Frequent words shown beside the comments. */
 define('PG_FEEDBACK_WORDS_MAX', 20);
 
-/** Comments read for the frequent words; the newest are listed. */
+/** Answers with a comment or an extra answer read for the frequent words and Excel; the newest are listed. */
 define('PG_FEEDBACK_COMMENTS_READ', 2000);
 define('PG_FEEDBACK_COMMENTS_SHOWN', 50);
+
+/** Extra questions with a column of their own on Excel's Comments sheet. */
+define('PG_FEEDBACK_SHEET_QUESTIONS', 20);
 
 /**
  * The groupings of the results table, in the order of the choice. English;
@@ -201,17 +205,18 @@ function pg_feedback_report_group_sql($grouping, array $months)
 /**
  * Counted cells folded into rows: per key the surveys sent, the answers,
  * the answer rate, the low answers and the kind's sum
- * (pg_feedback_sum()); and the same for all of them. Pure.
+ * (pg_feedback_sum()) and the answers with an extra question answered; and
+ * the same for all of them. Pure.
  *
  * @param int   $kind
- * @param array $cells each k (key), s (score), a (1 answered), n (count)
+ * @param array $cells each k (key), s (score), a (1 answered), n (count), x (those with an extra answer)
  * @return array rows (key => row, in the order met), total
  */
 function pg_feedback_report_fold($kind, array $cells)
 {
     $scores = array();
     $rows = array();
-    $blank = array('sent' => 0, 'answered' => 0, 'low' => 0);
+    $blank = array('sent' => 0, 'answered' => 0, 'low' => 0, 'extra' => 0);
     $total = $blank;
     $all = array();
 
@@ -236,6 +241,9 @@ function pg_feedback_report_fold($kind, array $cells)
         $rows[$key]['low'] += $low;
         $total['answered'] += $count;
         $total['low'] += $low;
+        $extra = min($count, max(0, (int) ($cell['x'] ?? 0)));
+        $rows[$key]['extra'] += $extra;
+        $total['extra'] += $extra;
         $fill = array_fill(0, $count, (int) $cell['s']);
         $scores[$key] = array_merge($scores[$key], $fill);
         $all = array_merge($all, $fill);
@@ -285,6 +293,146 @@ function pg_feedback_report_score_text($kind, array $sum)
 function pg_feedback_report_few($grouping, array $row)
 {
     return ($grouping === 'staff') && ((int) $row['answered'] < PG_FEEDBACK_STAFF_MIN);
+}
+
+/**
+ * Whether a set of answers tells the score of a staff member held back:
+ * every answer is of such people, and they are one person or have fewer
+ * than PG_FEEDBACK_STAFF_MIN together. An answer of no staff member, or of
+ * one who is shown, is not theirs. The rule of every row and total. Pure.
+ *
+ * @param int   $answered the answers of the set
+ * @param array $theirs   staff member held back => answers in the set
+ * @return bool
+ */
+function pg_feedback_report_tells(int $answered, array $theirs)
+{
+    $sum = array_sum($theirs);
+
+    return ($sum > 0) && ($sum >= $answered) && ((count($theirs) < 2) || ($sum < PG_FEEDBACK_STAFF_MIN));
+}
+
+/**
+ * What a report holds back so that no total tells the score of a staff
+ * member with fewer than PG_FEEDBACK_STAFF_MIN answers: the total less the
+ * figures shown is what the hidden people answered. So the next smallest
+ * staff members are hidden with them, until at least two people with
+ * PG_FEEDBACK_STAFF_MIN answers together are. Where the staff members do
+ * not suffice, their Total row is held back; and the report's own totals
+ * as well, unless answers of no staff member stand among them. The rows of
+ * another grouping are pg_feedback_report_hold_rows()'s. Pure.
+ *
+ * @param int   $kind
+ * @param array $cells    the report's cells by staff member (pg_feedback_report_fold())
+ * @param int   $answered every answer of the report
+ * @return array rows (string[], the staff members held back), table (bool,
+ *               their Total row is), total (bool, the report's totals are)
+ */
+function pg_feedback_report_hold($kind, array $cells, $answered)
+{
+    $answers = array();
+
+    foreach (pg_feedback_report_fold($kind, $cells)['rows'] as $id => $row) {
+        if (((int) $id > 0) && ($row['answered'] > 0)) {
+            $answers[(int) $id] = $row['answered'];
+        }
+    }
+
+    $ids = array_keys($answers);
+    usort($ids, function ($a, $b) use ($answers) {
+        return ($answers[$a] - $answers[$b]) ?: ($a - $b);
+    });
+    $theirs = array();
+
+    foreach ($ids as $id) {
+        $few = ($answers[$id] < PG_FEEDBACK_STAFF_MIN);
+
+        // The fewest answers come first: without one under the least
+        // number nobody is hidden.
+        if (!$few && !pg_feedback_report_tells(array_sum($theirs), $theirs)) {
+            break;
+        }
+
+        $theirs[$id] = $answers[$id];
+    }
+
+    return array(
+        'rows'  => array_map('strval', array_keys($theirs)),
+        'table' => pg_feedback_report_tells(array_sum($answers), $theirs),
+        'total' => pg_feedback_report_tells((int) $answered, $theirs),
+    );
+}
+
+/**
+ * The rows another grouping holds back: each one that tells the score of a
+ * staff member held back (pg_feedback_report_tells()). Where these rows
+ * together tell one as well, the Total less the rows shown would: the next
+ * smallest row goes with them, or the Total row where there is none. Pure.
+ *
+ * @param array $answers row key => answers
+ * @param array $people  row key => (staff member => answers)
+ * @param array $hold    pg_feedback_report_hold()
+ * @return array rows (string[], every row held back), few (string[], those
+ *               that tell a score and have fewer than PG_FEEDBACK_STAFF_MIN
+ *               answers), table, total (bool)
+ */
+function pg_feedback_report_hold_rows(array $answers, array $people, array $hold)
+{
+    $held = array_flip($hold['rows']);
+    $rows = array();
+    $few = array();
+    $rest = array();
+    $theirs = array();
+
+    foreach ($answers as $key => $count) {
+        $mine = array_intersect_key($people[$key] ?? array(), $held);
+
+        if (pg_feedback_report_tells($count, $mine)) {
+            $rows[] = (string) $key;
+
+            if ($count < PG_FEEDBACK_STAFF_MIN) {
+                $few[] = (string) $key;
+            }
+
+            foreach ($mine as $id => $n) {
+                $theirs[$id] = ($theirs[$id] ?? 0) + $n;
+            }
+        } elseif ($count > 0) {
+            $rest[$key] = $count;
+        }
+    }
+
+    $table = $hold['total'];
+
+    if (pg_feedback_report_tells(array_sum($theirs), $theirs)) {
+        if ($rest) {
+            $rows[] = (string) array_search(min($rest), $rest, true);
+        } else {
+            $table = true;
+        }
+    }
+
+    return array('rows' => $rows, 'few' => $few, 'table' => $table, 'total' => $hold['total']);
+}
+
+/**
+ * Why a row's figures are held back: few, fewer than PG_FEEDBACK_STAFF_MIN
+ * answers of a staff member, or of staff members held back alone; further,
+ * any other row that would tell a score held back. Pure.
+ *
+ * @param array  $hold     the report's hold (pg_feedback_report_read())
+ * @param string $grouping
+ * @param string $key
+ * @param array  $row
+ * @return string few, further, or '' for a row that shows
+ */
+function pg_feedback_report_row_held(array $hold, $grouping, $key, array $row)
+{
+    if (pg_feedback_report_few($grouping, $row) || in_array((string) $key, $hold['few'] ?? array(), true)) {
+        return 'few';
+    }
+
+    return (!isset($hold['rows']) || in_array((string) $key, $hold['rows'], true)) ? 'further' : '';
 }
 
 /**
@@ -453,6 +601,60 @@ function pg_feedback_report_sheet(array $head, array $lines)
 }
 
 /**
+ * The head and lines of Excel's Comments sheet: when, survey, score,
+ * comment, then a column for each extra question, so its answers sort and
+ * filter; the questions past PG_FEEDBACK_SHEET_QUESTIONS, and an answer
+ * whose question was not kept, share a last column. Pure but for lang().
+ *
+ * @param array[] $comments pg_feedback_report_comments()
+ * @return array head, lines (as pg_feedback_report_sheet() takes them)
+ */
+function pg_feedback_report_notes(array $comments)
+{
+    $columns = array();
+    $lines = array();
+    $rests = array();
+
+    foreach ($comments as $index => $comment) {
+        $lines[$index] = array(array('date' => date('Y-m-d H:i', (int) $comment['answered_at'])), (string) $comment['survey'], (int) $comment['score'], (string) $comment['comment']);
+
+        foreach ($comment['answers'] as $answer) {
+            $question = $answer['question'];
+
+            if (($question !== '') && !isset($columns[$question]) && (count($columns) < PG_FEEDBACK_SHEET_QUESTIONS)) {
+                $columns[$question] = 4 + count($columns);
+            }
+
+            if (($question !== '') && isset($columns[$question]) && !isset($lines[$index][$columns[$question]])) {
+                $lines[$index][$columns[$question]] = $answer['answer'];
+            } else {
+                $rests[$index][] = (($question !== '') ? $question . ': ' : '') . $answer['answer'];
+            }
+        }
+    }
+
+    $head = array_merge(array(lang('Answered'), lang('Survey'), lang('Score'), lang('Comment')), array_map('strval', array_keys($columns)));
+    $width = count($head);
+
+    if ($rests) {
+        $head[] = lang('Other extra answers');
+    }
+
+    foreach ($lines as $index => $line) {
+        $line += array_fill(0, $width, null);
+        ksort($line);
+
+        if ($rests) {
+            $line[$width] = isset($rests[$index]) ? implode("\n", $rests[$index]) : null;
+        }
+
+        $lines[$index] = $line;
+    }
+
+    return array($head, $lines);
+}
+
+/**
  * The panel screen an answer's record opens on, '' for none. Pure.
  *
  * @param string $type feedback_responses.record_type
@@ -547,6 +749,17 @@ function pg_feedback_report_where(array $scope, $touchpoint, array $bounds)
 }
 
 /**
+ * The SQL condition of a row that holds an extra answer: a JSON list of
+ * entries, as pg_feedback_answer_write() stores it.
+ *
+ * @return string
+ */
+function pg_feedback_answers_sql()
+{
+    return "(COALESCE(r.answers, '') LIKE '[{%')";
+}
+
+/**
  * A report's counted cells for a grouping, and its open follow-ups.
  *
  * @param array    $scope
@@ -554,8 +767,11 @@ function pg_feedback_report_where(array $scope, $touchpoint, array $bounds)
  * @param string   $grouping
  * @param string[] $months
  * @return array cells (pg_feedback_report_fold()), whole (every send's
- *               cells, null when the grouping keeps every send), open,
- *               read (false when a query failed and the figures are not whole)
+ *               cells, null when the grouping keeps every send), open, hold
+ *               (rows: the keys held back, null for all; few: those
+ *               with few answers; table: the Total
+ *               row; total: the report's totals; everything when a query
+ *               failed), read (false when a query failed and the figures are not whole)
  */
 function pg_feedback_report_read(array $scope, $touchpoint, $grouping, array $months)
 {
@@ -563,7 +779,7 @@ function pg_feedback_report_read(array $scope, $touchpoint, $grouping, array $mo
     $group = pg_feedback_report_group_sql($grouping, $months);
     $from = ' FROM feedback_responses r INNER JOIN feedback_surveys s ON s.id = r.survey_id WHERE ' . $where['sql'];
     $cells = array();
-    $result = db_q('SELECT ' . $group['key'] . ' AS k, r.score AS s, (r.status = ' . PG_FEEDBACK_ANSWERED . ') AS a, COUNT(*) AS n' . $from . $group['where'] . ' GROUP BY k, s, a', $where['params']);
+    $result = db_q('SELECT ' . $group['key'] . ' AS k, r.score AS s, (r.status = ' . PG_FEEDBACK_ANSWERED . ') AS a, COUNT(*) AS n, SUM(' . pg_feedback_answers_sql() . ') AS x' . $from . $group['where'] . ' GROUP BY k, s, a', $where['params']);
     $read = (bool) $result;
 
     while ($result && ($row = mysqli_fetch_assoc($result))) {
@@ -584,9 +800,41 @@ function pg_feedback_report_read(array $scope, $touchpoint, $grouping, array $mo
         }
     }
 
+    // The same totals stand over every grouping, so what they would tell is
+    // asked whatever the grouping: each row's answers by staff member, and
+    // those of the sends the grouping leaves out, in one read.
+    $staff = $cells;
+    $people = array();
+
+    if ($grouping !== 'staff') {
+        $staff = array();
+        $result = db_q('SELECT ' . $group['key'] . ' AS k, r.staff_user_id AS u, (1 = 1' . $group['where'] . ') AS kept, COUNT(*) AS n' . $from . ' AND r.staff_user_id <> 0 AND r.status = ' . PG_FEEDBACK_ANSWERED . ' GROUP BY k, u, kept', $where['params']);
+        $read = $read && $result;
+
+        while ($result && ($row = mysqli_fetch_assoc($result))) {
+            $staff[] = array('k' => $row['u'], 's' => '0', 'a' => '1', 'n' => $row['n']);
+
+            if ((int) $row['kept'] === 1) {
+                $people[(string) $row['k']][(int) $row['u']] = (int) $row['n'];
+            }
+        }
+    }
+
+    $hold = pg_feedback_report_hold($scope['kind'], $staff, pg_feedback_report_total($scope['kind'], array('cells' => $cells, 'whole' => $whole))['answered']);
+
+    if ($grouping !== 'staff') {
+        $hold = pg_feedback_report_hold_rows(array_map(function ($row) {
+            return $row['answered'];
+        }, pg_feedback_report_fold($scope['kind'], $cells)['rows']), $people, $hold);
+    }
+
+    if (!$read) {
+        $hold = array('rows' => null, 'table' => true, 'total' => true);
+    }
+
     $open = db_q('SELECT COUNT(*)' . $from . ' AND r.band = ' . PG_FEEDBACK_BAND_LOW . ' AND r.task_id <> 0 AND r.outcome = 0', $where['params']);
 
-    return array('cells' => $cells, 'whole' => $whole, 'open' => $open ? (int) mysqli_fetch_row($open)[0] : 0, 'read' => $read && $open);
+    return array('cells' => $cells, 'whole' => $whole, 'open' => $open ? (int) mysqli_fetch_row($open)[0] : 0, 'hold' => $hold, 'read' => $read && $open);
 }
 
 /**
@@ -652,20 +900,22 @@ function pg_feedback_report_labels($grouping, array $keys)
 }
 
 /**
- * The comments of a report's answers, newest first, of a band or all.
+ * What people wrote in a report's answers, newest first, of a band or all:
+ * the answers with a comment, an extra question answered, or both.
  *
  * @param array  $scope
  * @param string $touchpoint
  * @param int[]  $bounds
  * @param int    $band 0 for all
- * @return array[] id, answered_at, survey, score, band, comment, record_type, record_id
+ * @return array[] id, answered_at, survey, score, band, comment, answers
+ *                 (pg_feedback_answers_read()), record_type, record_id
  */
 function pg_feedback_report_comments(array $scope, $touchpoint, array $bounds, $band)
 {
     $where = pg_feedback_report_where($scope, $touchpoint, $bounds);
-    $sql = "SELECT r.id, r.answered_at, s.name AS survey, r.score, r.band, r.comment, r.record_type, r.record_id
+    $sql = "SELECT r.id, r.answered_at, s.name AS survey, r.score, r.band, r.comment, r.answers, r.record_type, r.record_id
         FROM feedback_responses r INNER JOIN feedback_surveys s ON s.id = r.survey_id
-        WHERE " . $where['sql'] . " AND r.status = " . PG_FEEDBACK_ANSWERED . " AND r.comment IS NOT NULL AND r.comment <> ''";
+        WHERE " . $where['sql'] . " AND r.status = " . PG_FEEDBACK_ANSWERED . " AND (COALESCE(r.comment, '') <> '' OR " . pg_feedback_answers_sql() . ")";
 
     if ($band > 0) {
         $sql .= ' AND r.band = ' . (int) $band;
@@ -675,7 +925,12 @@ function pg_feedback_report_comments(array $scope, $touchpoint, array $bounds, $
     $result = db_q($sql . ' ORDER BY r.answered_at DESC LIMIT ' . PG_FEEDBACK_COMMENTS_READ, $where['params']);
 
     while ($result && ($row = mysqli_fetch_assoc($result))) {
-        $out[] = $row;
+        $row['answers'] = pg_feedback_answers_read($row['answers']);
+
+        // A stored value nothing can be read from leaves a line with no words.
+        if (((string) $row['comment'] !== '') || $row['answers']) {
+            $out[] = $row;
+        }
     }
 
     return $out;
@@ -690,7 +945,7 @@ function pg_feedback_report_comments(array $scope, $touchpoint, array $bounds, $
  * @param string $email
  * @param string $phone
  * @param string|array $country the contact's, as pg_sms_number() takes it
- * @return array[] answered_at, survey, kind, score, band
+ * @return array[] answered_at, survey, kind, score, band, answers (as stored)
  */
 function pg_feedback_contact_scores($contact_id, $email, $phone, $country = '')
 {
@@ -707,7 +962,7 @@ function pg_feedback_contact_scores($contact_id, $email, $phone, $country = '')
     // so the placeholders are bound by db_q().
     $out = array();
     $result = db_q(
-        "SELECT r.answered_at, s.name AS survey, s.kind, r.score, r.band
+        "SELECT r.answered_at, s.name AS survey, s.kind, r.score, r.band, r.answers
         FROM feedback_responses r INNER JOIN feedback_surveys s ON s.id = r.survey_id
         WHERE " . $match . " AND r.status = " . PG_FEEDBACK_ANSWERED . "
         ORDER BY r.answered_at DESC LIMIT 50", $params);
@@ -721,7 +976,7 @@ function pg_feedback_contact_scores($contact_id, $email, $phone, $country = '')
 
 /**
  * The contact card's "Scores": a plain row per answer, date, survey and
- * the score's pill. '' before the update or with no answer.
+ * the score's pill, its extra answers under it. '' before the update or with no answer.
  *
  * @param int   $contact_id
  * @param array $contact the contacts row
@@ -745,7 +1000,8 @@ function pg_feedback_contact_card($contact_id, array $contact)
     foreach ($scores as $score) {
         $rows .= '<div class="pg-gather-line"><span>' . h(get_absolute_time(array('timestamp' => (int) $score['answered_at'], 'type' => 'date', 'format' => 'plain_text'))) . '</span>'
             . '<span class="text-break">' . h((string) $score['survey']) . ' · ' . h(lang($kinds[(int) $score['kind']] ?? 'NPS')) . '</span>'
-            . '<span class="pg-gather-line-end">' . pg_feedback_score_pill((int) $score['score'], (int) $score['band']) . '</span></div>';
+            . '<span class="pg-gather-line-end">' . pg_feedback_score_pill((int) $score['score'], (int) $score['band']) . '</span></div>'
+            . pg_feedback_answers_html(pg_feedback_answers_read($score['answers'] ?? null));
     }
 
     return '

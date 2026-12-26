@@ -392,3 +392,26 @@ function test_image_editor_send_short_main_label()
 	pg_assert_same('Send', ws_canvas_js_strings()['canvas_send_short'] ?? null, 'the short word is a label');
 	pg_assert_same('Put in place', ws_file_edit_js_strings()['file_edit_put_short'] ?? null, 'its short word is a label');
 }
+
+// Save with nothing changed: over a file the canvas stays as it is, one
+// opened for another place closes, and a new canvas with nothing on it says
+// so instead of closing without a word.
+function test_image_editor_send_of_an_unchanged_canvas()
+{
+	$r = image_editor_send_node(
+		'var c = function (o) { return M.saveUnchanged(o); };'
+		. 'console.log(JSON.stringify({'
+		. ' empty: c({ mode: "url", blank: true, doc: { layers: [] } }),'
+		. ' filled: c({ mode: "url", blank: true, doc: { layers: [{ id: 1 }] } }),'
+		. ' reopened: c({ mode: "url", blank: true, reopened: true, doc: { layers: [{ id: 1 }] } }),'
+		. ' picture: c({ mode: "url", doc: { layers: [] } }),'
+		. ' over: c({ mode: "replace", doc: { layers: [] } }),'
+		. ' fresh: c({ mode: "new", blank: true, doc: { layers: [] } }) }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('empty' => 'empty', 'filled' => 'save', 'reopened' => 'close', 'picture' => 'close', 'over' => 'stay', 'fresh' => 'save'), $r);
+}

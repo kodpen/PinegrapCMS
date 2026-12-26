@@ -65,6 +65,7 @@ function ws_agent_request_api_routes()
             'returns'     => array('list' => 'WorkspaceClaudeRequest'),
             'summary'     => 'The requests waiting for the calling agent',
             'description' => 'A message that woke the agent in a channel (its handle, its wake rule) made one request for it; a task a person handed to the agent made one with task filled and no message. status open (the default) is what waits to be claimed, oldest first, leaving out a request whose message the writer is editing now; all is the latest 50 of every state.' . $only,
+            'details'     => 'A request on a task gives the agent that task in the task block, as in the brief, without tasks:read, while the request is open, the person who asked sees the task and its channel allows the agent; else the block is empty.',
             'params'      => array(
                 array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('open', 'running', 'answered', 'failed', 'cancelled', 'all'), 'default' => 'open'),
             ),
@@ -148,7 +149,7 @@ function ws_agent_request_api_routes()
             'returns'     => 'WorkspaceClaudeBrief',
             'summary'     => 'What the agent is told before it starts',
             'description' => 'One text: who the agent is, now, who asked, where (the channel or discussion, or the schedule that woke it and the channels it is in), the request inside a data block, the channel\'s memory index and decision lines, the loop-guard text unless the channel switched it off, the site\'s MCP address and the scopes of the key, the routes that close the request, the language of the answer and the rules.' . $only,
-            'details'     => 'A wake request (no message) carries its note as the request. 403 forbidden once the channel the request was asked in (or the task\'s channel) no longer allows the agent: nothing of it is read then. A record a tag names is spelled out with the scope that reads such a record (customers:read for a contact, tasks:read for a task), else by kind and number (Contact #12), by the scopes of the key.',
+            'details'     => 'A wake request (no message) carries its note as the request. 403 forbidden once the channel the request was asked in (or the task\'s channel) no longer allows the agent: nothing of it is read then. 409 closed for a request on a task that is closed: the task is given only while the request is open. A record a tag names is spelled out with the scope that reads such a record (customers:read for a contact, tasks:read for a task), else by kind and number (Contact #12), by the scopes of the key.',
             'params'      => array($id),
         ),
         array(
@@ -387,6 +388,11 @@ function ws_api_agent_request_brief($params)
     ws_api_agent_request_reach_stop($agent, $row);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
     ws_api_request_place_stop($row);
+
+    // A request on a task gives the task while it is open (ws_task_run_given()).
+    if (((int) ($row['task_id'] ?? 0) > 0) && !ws_delegation_status_open($row['status'])) {
+        api_fail(409, 'closed', lang('This request is already closed.'));
+    }
 
     // A flow job's hand-over (assist_agents.php).
     if ((int) ($row['assist_job_id'] ?? 0) > 0) {

@@ -628,7 +628,7 @@ function erp_export_rows_csv_accounts($accounts, $profile)
             $words['person'][((int) $a['is_person'] === 1) ? 1 : 0],
             pg_csv_formula_guard($a['tax_number']),
             pg_csv_formula_guard($a['tax_office']),
-            pg_csv_formula_guard($a['email']),
+            pg_csv_formula_guard(pg_privacy_shown_address($a['email'])),
             pg_csv_formula_guard($a['phone']),
             pg_csv_formula_guard($a['address']),
             pg_csv_formula_guard($a['district']),
@@ -734,7 +734,7 @@ function erp_export_rows_csv_invoices($invoices, $profile)
 
             if (erp_export_names_taxes()) {
                 $rows[count($rows) - 1][] = pg_csv_formula_guard(implode('; ', array_map(function ($tax) use ($profile) {
-                    return erp_document_tax_text($tax) . ' ' . number_format($tax['amount'] / 100, 2, $profile['decimal'], '');
+                    return pg_tax_line_name($tax) . ': ' . number_format($tax['amount'] / 100, 2, $profile['decimal'], '');
                 }, $line['taxes'] ?? array())));
             }
         }
@@ -849,7 +849,7 @@ function erp_export_rows_parasut_contacts($accounts, $profile)
             (string) $a['title'],
             '',
             ((string) $a['kind'] === 'supplier') ? 'T' : 'M',
-            (string) $a['email'],
+            pg_privacy_shown_address($a['email']),
             '',
             $address,
             (string) $a['district'],

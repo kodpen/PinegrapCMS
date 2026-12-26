@@ -5,8 +5,8 @@ priority: 6
 ---
 
 ## What does the product page draw?
-- A shopper's choice is drawn by its attribute's kind: text as today, colour as dots, swatch as small pictures, buttons as buttons. The designed page (`_civ_expand_variant_attr_markers()` in `widgets_catalog.php`, script `pg_civ_variants.js`) and the classic one (`get_catalog_detail.php`, `software.init_product_attributes()`) both do; a widget's own `variant_render_style` still wins where a designer set one.
-- An option that no member of the set has with the options already chosen is struck through and cannot be chosen; its name says "Not available with {option}". One that exists and is out of stock is treated as today.
+- A shopper's choice is drawn by its attribute's kind: text as today, colour as dots, swatch as small pictures, buttons as buttons. The designed page (`_civ_expand_variant_attr_markers()` in `widgets_catalog.php`, script `pg_civ_variants.js`) and the classic one (`get_catalog_detail.php`, `software.init_product_attributes()`) both do; a widget's own `variant_render_style` wins where set.
+- An option that no member of the set has with the options chosen before it on the page is struck through and cannot be chosen; its name says "Not available with {option}" ([[product-choice-by-kind]]). One that exists and is out of stock is treated as today.
 - The chosen option's name stands beside the attribute's title ("Colour: Red") and is said to a screen reader when it changes.
 - A product of use `quality` prints its options under the plain attributes as today; a colour or swatch quality prints its dot beside the word.
 

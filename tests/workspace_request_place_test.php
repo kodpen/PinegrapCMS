@@ -111,7 +111,7 @@ function test_workspace_request_place_every_reader_asks_it()
 
 	foreach (array(
 		array('ai.php', 'ws_ai_briefing', 'ws_request_place('),
-		array('ai.php', 'ws_ai_step', 'ws_request_place('),
+		array('ai.php', 'ws_ai_step', 'ws_request_step_ends('),
 		array('ai.php', 'ws_ai_deliver', 'ws_request_place('),
 		array('ai.php', 'ws_ai_finish_fail', 'ws_request_place('),
 		array('ai.php', 'ws_ai_latest_requests', 'ws_requests_as_read_by('),
@@ -164,17 +164,18 @@ function workspace_request_place_run($scenario)
 	$sources = '';
 
 	foreach (array(
-		'access.php'         => array('ws_can_read_channel', 'ws_channel', 'ws_channel_rows_held', 'ws_channels_by_ids', 'ws_channels_hold', 'ws_channel_membership', 'ws_channel_membership_rows', 'ws_channel_membership_forget', 'ws_channels_can_read_ahead', 'ws_can_see_task', 'ws_task_assignee_ids', 'ws_channel_is_assistant_talk', 'ws_talk_read_verdict'),
+		'access.php'         => array('ws_person_key', 'ws_person_ask_again', 'ws_can_read_channel', 'ws_channel', 'ws_channel_rows_held', 'ws_rows_ahead_store', 'ws_row_ahead', 'ws_channels_by_ids', 'ws_channels_hold', 'ws_channel_membership', 'ws_channel_membership_rows', 'ws_channel_membership_forget', 'ws_channels_can_read_ahead', 'ws_can_see_task', 'ws_task_assignee_ids', 'ws_channel_is_assistant_talk', 'ws_talk_read_verdict', 'ws_talk_model_id', 'ws_talk_closed_reason'),
 		'notes.php'          => array('ws_note', 'ws_note_access', 'ws_note_access_of', 'ws_note_for', 'ws_note_shares_map'),
 		'tasks.php'          => array('ws_task', 'ws_task_assignees_map'),
 		'messages.php'       => array('ws_message', 'ws_item_of'),
 		'agent_wait.php'     => array('ws_agent_waited_of'),
 		'refs.php'           => array('ws_rows_as_read'),
+		'change_scopes.php'  => array('ws_change_kind_read', 'ws_change_named_kinds'),
 		'agent_shown.php'    => array('ws_agent_request_parse'),
 		'assistant_talk_told.php' => array('ws_talk_asker_reads'),
-		'ai.php'             => array('ws_ai_finish_fail'),
-		'delegation.php'     => array('ws_task_delegation_told'),
-		'api_claude.php'     => array('ws_api_claude_request_present'),
+		'ai.php'             => array('ws_ai_finish_fail', 'ws_ai_type_scope'),
+		'delegation.php'     => array('ws_task_delegation_told', 'ws_task_run_given', 'ws_delegation_status_open'),
+		'api_claude.php'     => array('ws_api_claude_request_present', 'ws_api_claude_task_present'),
 	) as $file => $names) {
 		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
 
@@ -258,7 +259,15 @@ function ws_person_name($id) { return 'Person ' . $id; }
 function ws_api_voice_transcript($message) { return ''; }
 function ws_api_request_files($message) { return $message ? array('file of ' . $message['id']) : array(); }
 function ws_api_claude_request_asker($message) { return array('app_id' => 0); }
-function ws_api_claude_task_present($row) { return array('id' => (int) ($row['task_id'] ?? 0), 'title' => empty($row['task_id']) ? '' : 'Paint the door'); }
+function ws_api_reader($viewer) { return $viewer; }
+function ws_task_number($id) { return 'T' . $id; }
+function ws_change_viewer_for_id($id) { return ws_viewer_of($id); }
+function pg_user_id_is_disabled($id) { return (int) db_value("SELECT off FROM user WHERE id = " . (int) $id) > 0; }
+function ws_task_delegation_context($asker, $row) { $task = ws_task($row['task_id']); return ($task && ws_can_see_task($asker, $task)) ? array('task' => $task, 'delegated' => true, 'earlier' => array()) : null; }
+function ws_task_run_may_read($is_agent, $problem, $in_channel, $allowed) { return true; }
+function ws_claude_channel_allowed($channel) { return true; }
+function ws_assistant_is_agent($agent) { return false; }
+function ws_ai_task_present($asker, $task) { return $task + array('number' => '', 'description' => '', 'status' => '', 'priority' => '', 'start_date' => null, 'due_date' => null, 'assignees' => array(), 'notes' => array()); }
 $pdo->exec("CREATE TABLE user (id INT, role INT, member INT, off INT DEFAULT 0);
 INSERT INTO user VALUES (1, 3, 1, 0), (2, 3, 1, 0), (3, 0, 1, 0), (4, 1, 1, 0), (8, 3, 0, 0), (9, 3, 1, 1);
 CREATE TABLE ws_channels (id INT, name TEXT, kind TEXT, created_by INT DEFAULT 0, assistant TEXT DEFAULT '');
@@ -324,6 +333,7 @@ $places = array(
 	'channel note' => array(array('note_id' => 22), "DELETE FROM ws_channel_members WHERE channel_id = 10 AND user_id = 1", "INSERT INTO ws_channel_members VALUES (10, 1)"),
 	'locked note' => array(array('note_id' => 20), "UPDATE ws_notes SET locked = 1 WHERE id = 20", "UPDATE ws_notes SET locked = 0 WHERE id = 20"),
 	'task'      => array(array('task_id' => 30), "DELETE FROM ws_channel_members WHERE channel_id = 10 AND user_id = 1", "INSERT INTO ws_channel_members VALUES (10, 1)"),
+	'task, account off' => array(array('task_id' => 30), "UPDATE user SET off = 1 WHERE id = 1", "UPDATE user SET off = 0 WHERE id = 1"),
 	'talk'      => array(array('channel_id' => 12, 'message_id' => 62), "DELETE FROM ws_channel_members WHERE channel_id = 12", "INSERT INTO ws_channel_members VALUES (12, 1)"),
 	'page'      => array(array('page_id' => 40, 'requested_by' => 4), "UPDATE user SET role = 3 WHERE id = 4", "UPDATE user SET role = 1 WHERE id = 4"),
 	'person'    => array(array('channel_id' => 11, 'message_id' => 61), "UPDATE user SET off = 1 WHERE id = 1", "UPDATE user SET off = 0 WHERE id = 1"),
@@ -356,6 +366,7 @@ PHP
 		'channel note'      => array('The asking line||0||Minutes All agreed||', $note),
 		'locked note'       => array('The asking line||0||Costs Twelve a month||', $note),
 		'task'              => array('The asking line||0|||Paint the door|', 'The task could not be found, or the person who asked may no longer see it.'),
+		'task, account off' => array('The asking line||0|||Paint the door|', 'The person who asked is no longer a member of the workspace.'),
 		'talk'              => array('Ask in the talk||1|talk|||', 'The channel could not be found.'),
 		'page'              => array('The asking line||0||||prices', 'Only designers can ask an assistant to change a page.'),
 		'person'            => array('Ask in the hall||1|hall|||', 'The person who asked is no longer a member of the workspace.'),

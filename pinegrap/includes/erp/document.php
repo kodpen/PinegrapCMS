@@ -219,7 +219,8 @@ function erp_template_scalar($value)
 /**
  * A DATE column for the page: an unset date prints nothing rather than a
  * formatted zero. While a language is held for an outsider the day is
- * written that language's way.
+ * written that language's way, with the month as a word where that is
+ * another order than the site's (pg_paper_date()).
  *
  * @param string $value
  * @param string $type  'date' or 'date and time'
@@ -234,6 +235,13 @@ function erp_document_date($value, $type = 'date')
     }
 
     if (pg_tr_held_language() !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/paper_date.php');
+        $worded = pg_paper_date($value, $type);
+
+        if ($worded !== '') {
+            return $worded;
+        }
+
         return (string) prepare_form_data_for_output($value, $type, false, pg_sw_default_date_format($type));
     }
 
@@ -372,6 +380,8 @@ function erp_invoice_document_labels()
         'returned_invoice' => lang('Returned Invoice'),
         'order_no' => lang('Order No'),
         'po_no' => lang('PO Number'),
+        'place_of_supply' => lang('Place of Supply'),
+        'hs_code' => lang('HS Code'),
         'waybill_no' => lang('Delivery Note No'),
         'order' => lang('Order'),
         'currency' => lang('Currency'),
@@ -643,6 +653,10 @@ function erp_invoice_document_data($invoice_id, $source = null)
     $account['locality'] = erp_address_locality($account, $account['country']);
     $account['address_lines'] = erp_template_text_rows(erp_address_lines($account, $account['country']));
 
+    // A seller in India names the state the goods go to and each line's HS code.
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/india_papers.php');
+    $in_india = !is_array($source) && erp_seller_in_india();
+
     $doc_type = (string) $invoice['doc_type'];
     $is_return = ($doc_type === 'return');
 
@@ -713,6 +727,8 @@ function erp_invoice_document_data($invoice_id, $source = null)
         'waybills' => erp_template_text_rows($waybills),
         // The buyer's own number for the purchase, by which its books find the invoice.
         'po_number' => trim((string) ($invoice['po_number'] ?? '')),
+        // Empty but for a seller in India.
+        'place_of_supply' => $in_india ? erp_india_place_of_supply($invoice, $account, $seller) : '',
         'against_number' => $against_number,
         'currency' => $currency,
         'is_foreign' => $is_foreign,
@@ -759,6 +775,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
             'description' => (string) $row['description'],
             // Empty when the line has no product or its description says it.
             'product_code' => erp_line_code_shown($codes[(int) ($row['product_id'] ?? 0)] ?? '', $row['description']),
+            'hs_code' => ($in_india && ((string) $invoice['direction'] !== 'purchase')) ? trim((string) ($row['gtip'] ?? '')) : '',
             'withholding' => ($withholding_code !== '')
                 ? lang(array('string' => 'VAT withholding {var:1}: {var:2}', 'vars' => array(
                     erp_withholding_label($withholding_code, (float) $row['withholding_rate'], false),
