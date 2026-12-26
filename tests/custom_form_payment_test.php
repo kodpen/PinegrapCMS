@@ -223,14 +223,14 @@ function test_form_payment_state()
 	pg_assert_same('refunded', pg_form_payment_state(array('order_id' => 4, 'paid_at' => 1700000000, 'fee_ended' => 'refunded')), 'the money went back');
 	pg_assert_same('cancelled', pg_form_payment_state(array('order_id' => 4, 'paid_at' => 0, 'fee_ended' => 'cancelled')), 'a cancelled order waits for no payment');
 	pg_assert_same('paid', pg_form_payment_state(array('order_id' => 4, 'paid_at' => 1700000000, 'fee_ended' => '')), 'an order that goes on');
+	pg_assert_same('unpaid', pg_form_payment_state(array('order_id' => 4, 'paid_at' => 1700000000, 'fee_ended' => 'taken_back')), 'its payment was taken back');
 	pg_assert_same('none', pg_form_payment_state(array('order_id' => 0, 'fee_ended' => 'cancelled')), 'no order');
 }
 
 function test_form_payment_unpaid_condition()
 {
 	$where = pg_form_payment_unpaid_where('forms');
-	pg_assert_contains('forms.order_id > 0 AND forms.paid_at = 0', $where, 'records with a fee order not yet paid');
-	pg_assert_contains(pg_form_payment_ended_sql('forms') . " = ''", $where, 'and neither cancelled nor refunded');
+	pg_assert_contains('forms.order_id > 0 AND ' . pg_form_payment_ended_sql('forms') . " = CASE WHEN forms.paid_at = 0 THEN '' ELSE 'taken_back' END", $where, 'a fee order not yet paid, or whose payment was taken back; neither cancelled nor refunded');
 	pg_assert_contains('orders.id = f.order_id', pg_form_payment_ended_sql('f'), 'the alias of the query');
 }
 
