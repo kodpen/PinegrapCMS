@@ -2450,7 +2450,6 @@ function get_system_status_checks()
         'Object Storage'           => 'Storage',
         'Detail Date Filters'      => 'Date filters',
         'Regions of Closed Pages'  => 'Closed pages',
-        'Workspace Memory'         => 'Memory',
         'Canvas Drawing'           => 'Canvas',
         'Unlisted Proxy'           => 'Proxy',
         'Payment Mode'             => 'Payments',
