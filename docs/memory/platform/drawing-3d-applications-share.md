@@ -22,6 +22,6 @@ module: drawing_3d_share
 ## Where is the figure kept?
 - `config_text` row `drawing_3d`, field `applications`, beside the site's mark (`site`), which is never touched.
 
-Tests: `tests/api_canvas_drawing_3d_test.php`.
+Tests: `tests/workspace_api_canvas_drawing_3d_test.php`.
 
 Related: docs/memory/platform/drawing-3d-client.md, docs/memory/platform/drawing-3d-refusals.md, docs/memory/ui/connections-drawing-3d-page.md

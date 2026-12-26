@@ -127,13 +127,9 @@ function ws_api_canvas_drawings($channel, $drawing, $operations, $parent_id = 0)
         $placed = $known['placed'];
     }
 
-    $ids = array_diff($names, array_keys($drawn));
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/file_drawings_3d.php');
 
-    if ($ids) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/file_drawings_3d.php');
-    }
-
-    foreach ($ids as $id) {
+    foreach (array_diff($names, array_keys($drawn)) as $id) {
         $one = api_file_drawing_3d_drawn($id, api_current_app());
 
         if (is_string($one)) {

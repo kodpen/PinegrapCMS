@@ -20,6 +20,6 @@ description: A 3D drawing on a channel's canvas over the API and MCP: drawing an
 - 6 drafts and 3 placed an answer, as in a talk. No loop: a channel's canvas has no Files.
 - Its brief has one line (`ws_api_canvas_drawing_brief()`), the guide's `note` the rest, with the channel's canvas routes in place of the talk's (`ws_api_canvas_drawing_in_channel()`).
 
-Tests: `tests/api_canvas_drawing_3d_test.php`.
+Tests: `tests/workspace_api_canvas_drawing_3d_test.php`.
 
 Related: docs/memory/api/api-3d-drawings.md, docs/memory/api/mcp-3d-drawings.md, docs/memory/platform/drawing-3d-applications-share.md, docs/memory/workspace/agent-canvas-edit.md
