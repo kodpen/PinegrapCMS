@@ -7,8 +7,9 @@
  * Channels where the team talks, tasks with owners and dates, and a planning
  * board that knows how much of each person's day is already spoken for. The
  * screens (workspace*.php), the panel's AJAX door (api.php, ws_* actions) and
- * the external API (includes/workspace/api.php) all load this file and nothing
- * else; it pulls in the rest of the module.
+ * the external API (includes/workspace/api.php) all load this file; it pulls in
+ * what most of the module calls. A file one screen, job or command needs is
+ * loaded by the function that calls it (tests/workspace_files_apart_load_test.php).
  *
  * Every file here holds functions only, so loading the module costs a parse
  * and nothing more. The panel's header and main menu load only frame.php,
