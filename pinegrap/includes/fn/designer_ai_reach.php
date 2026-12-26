@@ -194,9 +194,10 @@ function pg_design_ai_talk_card($proposal, $revertible, $decided, $open_url, $ma
         }
     }
 
-    // Folded past the first rows, every rule that goes can be read.
-    $more = max(0, count($rows) - PG_DESIGN_AI_TAB_CARD_ROWS);
-    $rows = array_slice($rows, 0, PG_DESIGN_AI_TAB_CARD_ROWS);
+    // Folded past the first rows, every rule that goes can be read, and
+    // the lines past them with it.
+    $more = $rules ? 0 : max(0, count($rows) - PG_DESIGN_AI_TAB_CARD_ROWS);
+    $rows = $rules ? $rows : array_slice($rows, 0, PG_DESIGN_AI_TAB_CARD_ROWS);
 
     foreach ($rules as $rule) {
         $rows[] = array('label' => lang('Goes from the page\'s CSS'), 'from' => '', 'to' => $rule, 'html' => '');

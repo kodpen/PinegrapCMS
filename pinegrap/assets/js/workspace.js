@@ -24362,13 +24362,16 @@
                 (proposal.css || []).forEach(function (css) {
                     var line = el('div', css.kind === 'lost' ? 'ws-change-warning' : 'ws-draft-meta');
 
+                    var fold = (css.rules.length > 6) ? el('details', '') : null;
+                    var first = fold ? el('summary', '') : line;
+
                     if (css.kind === 'lost') {
-                        line.appendChild(icon('bi-exclamation-triangle', 'me-1'));
+                        first.appendChild(icon('bi-exclamation-triangle', 'me-1'));
                     }
 
-                    if (css.rules.length > 6) {
-                        var fold = el('details', '');
-                        fold.appendChild(el('summary', '', css.line));
+                    if (fold) {
+                        first.appendChild(document.createTextNode(css.line));
+                        fold.appendChild(first);
                         fold.appendChild(document.createTextNode(css.rules.join(' · ')));
                         line.appendChild(fold);
                     } else {

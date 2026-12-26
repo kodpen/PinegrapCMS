@@ -181,6 +181,17 @@ function test_designer_ai_css_two_operations_in_one_proposal()
 	pg_assert_true(_designer_ai_css_run('', array(array('op' => 'css_add', 'css' => '.x{color:red}'), array('op' => 'css', 'css' => '')))['ok'], 'only its own rules stood there');
 }
 
+// A mend sends the page's whole list again: the page did not change, so the
+// hash the first list carried still is the one that stands.
+function test_designer_ai_css_a_mend_round_carries_the_same_hash()
+{
+	$hash = pg_design_ai_css_hash('.a{color:red}');
+
+	foreach (array('.b{color:red}', '.b{color:red} .c{color:blue}') as $css) {
+		pg_assert_true(_designer_ai_css_run('.a{color:red}', array(array('op' => 'css', 'css' => $css, 'css_hash' => $hash)))['ok']);
+	}
+}
+
 // The block is an element of the tree: no other operation takes it away.
 function test_designer_ai_css_block_is_no_element()
 {
@@ -330,6 +341,7 @@ function test_designer_ai_css_talk_card_folds_a_long_list()
 	pg_assert_contains('.r11', $texts, 'every rule is on the card');
 	pg_assert_same(PG_DESIGN_AI_TAB_CARD_ROWS, $card['fold'], 'and the long list is folded');
 	pg_assert_same(0, $card['more']);
+	pg_assert_same(4 + 12, count($card['rows']), 'the lines and the rules that go');
 }
 
 /* ---------------------------------------------------------------------------
