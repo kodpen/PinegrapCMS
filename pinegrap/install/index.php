@@ -343,6 +343,9 @@ require_once(dirname(__FILE__) . '/../includes/fn/install_region.php');
 // The country the first step asks, and what a site starts with in each.
 require_once(dirname(__FILE__) . '/../includes/fn/install_country.php');
 
+// another language chosen on the screen, and what a version's database step says in it
+require_once(dirname(__FILE__) . '/../includes/fn/install_language.php');
+
 // What a copy of a site sends out, and what waits on it.
 require_once(dirname(__FILE__) . '/../includes/fn/site_outside.php');
 require_once(dirname(__FILE__) . '/../includes/fn/site_copy.php');
@@ -1541,34 +1544,6 @@ function get_install_changelog_sections() {
 
 }
 
-// Returns what the changelog says about the database changes of a version, so the upgrade screen can
-// tell the administrator what every step does.  Empty when the version does not say anything.
-function get_install_schema_note($version_number) {
-
-	$sections = get_install_changelog_sections();
-
-	if (!isset($sections[$version_number])) {
-
-		return '';
-
-	}
-
-	foreach ($sections[$version_number]['entries'] as $entry) {
-
-		$tag = mb_strtoupper($entry['tag']);
-
-		if (($tag == 'ŞEMA') || ($tag == 'SEMA') || ($tag == 'SCHEMA') || ($tag == 'SCHEME')) {
-
-			return get_install_short_text($entry['text'], 150);
-
-		}
-
-	}
-
-	return '';
-
-}
-
 // Shortens a piece of text for the narrow panels on this screen.
 function get_install_short_text($text, $length) {
 
@@ -2182,6 +2157,14 @@ if ((isset($_POST['install_action'])) && ($_POST['install_action'] == 'test_data
 
 }
 
+// Another language chosen on the screen: what was typed waits in the session for the page that
+// the address then draws in that language.
+if ((isset($_POST['install_action'])) && ($_POST['install_action'] == 'language') && ($automated_upgrade == false)) {
+
+	output_install_language_switch($liveform);
+
+}
+
 // The upgrade screen applies one version per request through this answer, and it can write
 // a backup of the database before the first one.  Both are only answered after the lock, so
 // on a site that already exists they can only be used by an administrator.
@@ -2433,15 +2416,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 							$upgrade_version_state = 'warning';
 
-							$upgrade_version_note = lang('the database is updated');
-
-							$upgrade_schema_note = get_install_schema_note($upgrade_version['number']);
-
-							if ($upgrade_schema_note != '') {
-
-								$upgrade_version_note = $upgrade_schema_note;
-
-							}
+							$upgrade_version_note = pg_install_schema_note($upgrade_version['number']);
 
 						}
 
@@ -3001,6 +2976,19 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 	}
 
+	// the language was changed: the step that was open, and the passwords to type again
+	$install_language_step = ((isset($_SESSION['software']['install']['language_step'])) && (is_array($_SESSION['software']['install']['language_step'])))
+		? $_SESSION['software']['install']['language_step']
+		: array('step' => 0, 'again' => array());
+
+	unset($_SESSION['software']['install']['language_step']);
+
+	if ($install_error_step == 0) {
+
+		$install_error_step = $install_language_step['step'];
+
+	}
+
 	// let an administrator see that the screen is unlocked and for how long
 	$output_unlock_notice = '';
 
@@ -3064,7 +3052,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 					' . $output_unlock_notice . '
 					' . (($upgrade_option == true) ? '<button type="button" class="pg-button pg-button-quiet pg-button-sm" id="pg_back_to_upgrade"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . lang('Software upgrade') . '</button>' : '') . '
 				</div>' : '') . '
-				<form method="post" enctype="multipart/form-data" id="install_form" style="margin: 0px" novalidate>
+				<form method="post" enctype="multipart/form-data" id="install_form" style="margin: 0px" novalidate data-pg-language="' . h(((defined('ENFORCEMENT_SOFTWARE_LANGUAGE')) && (ENFORCEMENT_SOFTWARE_LANGUAGE !== '')) ? '' : SOFTWARE_LANGUAGE) . '">
     	  	  	  	' . get_token_field() . '
 					<input type="hidden" name="progress_id" id="progress_id" value="">
 					<input type="hidden" name="restore_id" id="restore_id" value="' . h($install_unfinished_restore_id) . '">
@@ -3096,8 +3084,8 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 							),
 							'sources' => $output_restore_unfinished . $output_source_warning . $output_starter_sites . $output_backup_source . $output_upload_area
 						)) . '
-						' . pg_install_ui_database_step($liveform) . '
-						' . pg_install_ui_administrator_step($liveform) . '
+						' . pg_install_ui_database_step($liveform, in_array('db_password', $install_language_step['again'], true)) . '
+						' . pg_install_ui_administrator_step($liveform, in_array('admin_password', $install_language_step['again'], true)) . '
 
 						' . pg_install_ui_design_step(array(
 							'purposes' => pg_install_ui_design_purposes($install_design_purposes, pg_launch_journey_purpose_cards()),
@@ -3146,6 +3134,9 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 		// The installation runs in a hidden frame and calls these three functions while it works, so
 		// the output appears inside the card on this page.
+		// The page address in the language it is drawn in, for the requests and links of this script.
+		var pg_install_address = window.location.pathname + "?local=' . rawurlencode(SOFTWARE_LANGUAGE) . '";
+
 		var pg_install_started = false;
 
 		var pg_install_finished = false;
@@ -3268,6 +3259,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			var panel = $(".pg-step-panel[data-panel=5]");
 			if (panel.length === 0) { return; }
 			panel.addClass("pg-install-running");
+			$(".pg-install-top-language").addClass("d-none");
 			panel.find(".pg-install-lead").removeClass("d-none");
 			panel.find(".pg-install-heading").text("' . escape_javascript(lang('The installation is running')) . '");
 			panel.find(".pg-install-lead").text("' . escape_javascript(lang('Please do not close this window. Each step is listed as it is done.')) . '");
@@ -3337,7 +3329,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			holder.removeClass("d-none").html("<div class=\"small fg-secondary mt-5\"><span class=\"spinner-border spinner-border-sm me-3\"></span>" + working + "</div>");
 			pg_install_say_now(working);
 			$.ajax({
-				url: window.location.pathname + "?install_action=design_template",
+				url: pg_install_address + "&install_action=design_template",
 				type: "POST",
 				dataType: "json",
 				timeout: 0,
@@ -3347,7 +3339,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 					// The new pages are written into the site search behind the finished screen;
 					// the request goes on when the screen is left (keepalive).
 					if ((answer.search) && (window.fetch)) {
-						window.fetch(window.location.pathname + "?install_action=search_index", {
+						window.fetch(pg_install_address + "&install_action=search_index", {
 							method: "POST",
 							credentials: "same-origin",
 							keepalive: true,
@@ -3405,7 +3397,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		// every version (which statements were already in place) and, when a step failed, the
 		// version, the message and the statement.  "after" runs once with the answer.
 		function pg_install_poll(after) {
-			$.get(window.location.pathname, {
+			$.get(pg_install_address, {
 				install_action: "progress",
 				progress_id: $("#progress_id").val(),
 				at: new Date().getTime()
@@ -3563,7 +3555,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				$("#pg_run_now").text("' . escape_javascript(lang('Version')) . ' " + pg_upgrade_current);
 			}
 			$.ajax({
-				url: window.location.pathname,
+				url: pg_install_address,
 				type: "POST",
 				dataType: "json",
 				timeout: 0,
@@ -3691,7 +3683,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				"<div class=\"pg-install-fault\"><div class=\"alert theme-warning d-flex gap-3 align-items-start py-3 px-5 small mb-0\" role=\"alert\"><i class=\"bi bi-exclamation-triangle-fill\" aria-hidden=\"true\"></i><div class=\"flex-grow-1\">" + safe.innerHTML + "</div></div>" +
 				"<div class=\"pg-install-result-actions\">" +
 				(refresh_only ? "" : "<button type=\"button\" class=\"pg-button pg-button-fill\" onclick=\"pg_upgrade_resume();\"><i class=\"bi bi-arrow-repeat\" aria-hidden=\"true\"></i>' . escape_javascript(lang('Continue')) . '</button>") +
-				"<a class=\"pg-button " + (refresh_only ? "pg-button-fill" : "pg-button-quiet") + "\" href=\"" + window.location.pathname + "\"><i class=\"bi bi-arrow-clockwise\" aria-hidden=\"true\"></i>' . escape_javascript(lang('Refresh')) . '</a>" +
+				"<a class=\"pg-button " + (refresh_only ? "pg-button-fill" : "pg-button-quiet") + "\" href=\"" + pg_install_address + "\"><i class=\"bi bi-arrow-clockwise\" aria-hidden=\"true\"></i>' . escape_javascript(lang('Refresh')) . '</a>" +
 				"</div></div>");
 			pg_install_focus_result();
 		}
@@ -3707,7 +3699,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				"<div class=\"small mt-1\">" + safe.innerHTML + "</div>" +
 				"<div class=\"small mt-1\">' . escape_javascript(lang('The versions that were applied are recorded. Sign in again and open this screen; the upgrade continues from the version that was recorded last.')) . '</div>" +
 				"</div></div>" +
-				"<div class=\"pg-install-result-actions\"><a class=\"pg-button pg-button-fill\" href=\"" + window.location.pathname + "\"><i class=\"bi bi-arrow-clockwise\" aria-hidden=\"true\"></i>' . escape_javascript(lang('Refresh')) . '</a></div>" +
+				"<div class=\"pg-install-result-actions\"><a class=\"pg-button pg-button-fill\" href=\"" + pg_install_address + "\"><i class=\"bi bi-arrow-clockwise\" aria-hidden=\"true\"></i>' . escape_javascript(lang('Refresh')) . '</a></div>" +
 				"</div>");
 			pg_install_focus_result();
 		}
@@ -3866,7 +3858,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		// button was pressed.
 		function pg_install_check_database_state() {
 			if ((!$.trim($("#db_host").val())) || (!$.trim($("#db_database").val()))) { return; }
-			$.post(window.location.pathname, {
+			$.post(pg_install_address, {
 				install_action: "test_database",
 				token: $("input[name=token]").val(),
 				db_host: $("#db_host").val(),
@@ -3902,7 +3894,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			var button = $(".pg-step-panel[data-panel=2] .pg-install-next");
 			pg_install_testing = true;
 			button.prop("disabled", true).attr("aria-busy", "true");
-			$.post(window.location.pathname, {
+			$.post(pg_install_address, {
 				install_action: "test_database",
 				token: $("input[name=token]").val(),
 				db_host: $("#db_host").val(),
@@ -4306,7 +4298,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			if (kinds.length === 0) { submit({}); return; }
 			button.prop("disabled", true);
 			status.attr("class", "small fg-secondary mt-5").html("<span class=\"spinner-border spinner-border-sm me-3\"></span>' . escape_javascript(lang('Preparing the design template…')) . '");
-			$.get(window.location.pathname, { install_action: "designer_i18n", language: language }, null, "json").done(function(map) {
+			$.get(pg_install_address, { install_action: "designer_i18n", language: language }, null, "json").done(function(map) {
 				window.sdDesign = { i18n: ((map) && (typeof map === "object")) ? map : {} };
 				var build = function() {
 					var starters = {};
@@ -4525,7 +4517,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				$("#submit").prop("disabled", true);
 				result.attr("class", "small fg-secondary").text("' . escape_javascript(lang('The backup is being written. Depending on the size of the database this takes between a few seconds and a few minutes.')) . '");
 				$.ajax({
-					url: window.location.pathname,
+					url: pg_install_address,
 					type: "POST",
 					dataType: "json",
 					timeout: 0,
@@ -4642,7 +4634,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			// If the form came back with an error, then open the step that holds it.
 			var error_step = ' . (int) $install_error_step . ';
 
-			pg_install_set_step((error_step > 0) ? error_step : 1);
+			pg_install_set_step((error_step > 0) ? error_step : 1, ' . (($install_language_step['step'] > 0) ? 'true' : 'false') . ');
 
 			pg_install_update_mode();
 
@@ -7153,6 +7145,35 @@ function output_install_restore_discard() {
 // Answers the "test the connection" button on the install screen.  It only reports what the
 // installation itself would find, so nothing is written and nothing is remembered.  This function
 // prints a small json answer and never returns.
+// Keeps the form without its passwords and sends the browser to the address of the chosen language,
+// the same one as a link with ?local= opens. A request without the session's token or with a
+// language that is not offered only opens the screen again.
+function output_install_language_switch($liveform) {
+
+	$language = ((isset($_POST['default_software_language'])) && (is_string($_POST['default_software_language']))) ? $_POST['default_software_language'] : '';
+
+	$known = ((isset($_POST['token'])) && (is_string($_POST['token'])) && (!empty($_SESSION['software']['token'])) && (hash_equals((string) $_SESSION['software']['token'], $_POST['token'])));
+
+	if (($known == false) || (!pg_software_language_offered($language))) {
+
+		header('Location: ' . PATH . SOFTWARE_DIRECTORY . '/install/', true, 303);
+
+		exit();
+
+	}
+
+	$_SESSION['software']['install']['language_step'] = pg_install_language_step($_POST['install_step'] ?? 1, $_POST['typed_passwords'] ?? '');
+
+	$_REQUEST = pg_install_language_fields($_POST, $language);
+
+	$liveform->add_fields_to_session();
+
+	header('Location: ' . PATH . SOFTWARE_DIRECTORY . '/install/?local=' . $language, true, 303);
+
+	exit();
+
+}
+
 function output_install_database_test() {
 
 	header('Content-Type: application/json; charset=utf-8');

@@ -39,4 +39,4 @@ description: changelog.txt format (English, only plan-driven major features as [
 
 ## Which code reads changelog.txt?
 - `pg_changelog_sections()` / `pg_changelog_preamble()` in `includes/fn/system_status.php` (panel release notes, dashboard "update pending" check) and the separate copy in `install/index.php` (install and upgrade screens). Both accept the rule above or below the version; keep them in step.
-- The upgrade screen shows each version's `[SCHEME]` text next to its step, cut at 150 characters.
+- The upgrade screen does not print the `[SCHEME]` line, as it is English only. A line that warns the person (takes a while, copy something first) needs its translated sentence in `pg_install_schema_warnings()`; `tests/install_language_test.php` fails without it (`platform/install-language-switch.md`).
