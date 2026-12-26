@@ -82,7 +82,9 @@ function test_workspace_flow_assist_undo_gate_wiring()
 	pg_assert_contains("'tier3_site'   => !empty(\$site['tier3'])", $gate);
 
 	pg_assert_contains("!empty(\$config['tier3'])", workspace_flow_assist_undo_test_source('ws_assist_job_tools'), 'a deletion is offered with tier 3 on');
-	pg_assert_contains('ws_assist_gate($job, $type, $action, $id, ($field !== \'\') ? array($field) : array())', workspace_flow_assist_undo_test_source('ws_assist_tool_run'), 'propose_change asks with its field');
+	$run = workspace_flow_assist_undo_test_source('ws_assist_tool_run');
+	pg_assert_contains('ws_assist_gate($job, $type, $action, $id, $fields)', $run, 'propose_change asks with its fields');
+	pg_assert_contains('$fields = ws_ai_fields_sent($args);', $run, 'every one of them, field or fields');
 }
 
 // "Applies": the answered request writes each change the gate lets apply,

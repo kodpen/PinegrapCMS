@@ -1120,6 +1120,8 @@ function ws_api_claude_record_present($read)
         'about'  => (string) ($read['about'] ?? ''),
         'status' => (string) ($read['status'] ?? ''),
         'fields' => isset($read['fields']) ? (object) $read['fields'] : null,
+        // Field => what of it is here, for a text cut short.
+        'shortened' => isset($read['shortened']) ? (object) $read['shortened'] : null,
         'lines'  => isset($read['lines']) ? array_values($read['lines']) : null,
         'can_now' => isset($read['can_now']) ? (object) $read['can_now'] : null,
     );
@@ -1136,6 +1138,7 @@ function ws_api_claude_record_schema()
         'about'  => 'string',
         'status' => 'string',
         'fields' => 'object?',
+        'shortened' => 'object?',
         'lines'  => 'WorkspaceRecordLine[]?',
         'can_now' => 'object?',
     );
