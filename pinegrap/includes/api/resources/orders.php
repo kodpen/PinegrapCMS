@@ -2258,7 +2258,10 @@ function api_order_return_present($row, $reasons = null, $windows = array(), $pa
 		// The last day of the refund, and whether a payment of the order is
 		// recorded, in full or in part, to give back by then.
 		'refund_deadline'  => ($refund_due !== '') ? $refund_due : null,
-		'payment_recorded' => ($refund_due !== '') ? ($payment['payment'] !== 'none') : null
+		'payment_recorded' => ($refund_due !== '') ? ($payment['payment'] !== 'none') : null,
+		// What the return's screen suggests giving back, where one return was
+		// asked for and it can be refunded (api_return_with_suggestion()).
+		'refund_suggested' => isset($row['refund_suggested']) ? (int)$row['refund_suggested'] : null
 	);
 
 }
@@ -2804,7 +2807,7 @@ function api_order_return_schema() {
 		'items'           => array(array(
 			'order_item_id'   => 'integer',
 			'quantity'        => 'integer',
-			'parts'           => array(array('product_id' => 'integer', 'quantity' => 'integer', 'kept_quantity' => 'integer', 'fit_quantity' => 'integer?')),
+			'parts'           => array(array('product_id' => 'integer', 'quantity' => 'integer', 'kept_quantity' => 'integer', 'kept_amount' => 'integer', 'fit_quantity' => 'integer?')),
 			'fit_quantity'    => 'integer?',
 			'fit_location_id' => 'integer?',
 			'pieces'          => 'integer[]?',
@@ -2828,7 +2831,8 @@ function api_order_return_schema() {
 		'withdrawal'      => 'OrderReturnWithdrawal?',
 		'return_shipping_paid_by' => 'string?',
 		'refund_deadline' => 'date?',
-		'payment_recorded' => 'boolean?'
+		'payment_recorded' => 'boolean?',
+		'refund_suggested' => 'integer?'
 	);
 
 }

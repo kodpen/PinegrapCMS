@@ -1,0 +1,514 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * What the parts of a returned set that the buyer kept take off the refund.
+ *
+ * A set sold for 150 with parts of 100, 60 and 40 comes back without the 40:
+ * the refund is lowered by the part's share of what the set comes to, by the
+ * parts' own prices at the sale. The amount is worked out once, when staff
+ * say what came back, and stands on the part's row
+ * (order_return_item_parts.kept_amount); the suggested refund and the return
+ * invoice both read it there, so they agree to the cent.
+ *
+ * Loaded by its callers.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+
+/**
+ * The price each part of a set is weighed by: its price at the sale when
+ * every part has one, else the prices of the day, else one for each, which
+ * counts the units. Only the proportion between the parts matters. Pure.
+ *
+ * @param array $parts product id => sold (0: not known), today
+ * @return array product id => weight of one unit
+ */
+function pg_return_kept_prices(array $parts)
+{
+    $sold = array();
+    $today = array();
+
+    foreach ($parts as $product_id => $part) {
+        $sold[$product_id] = max(0, (int) $part['sold']);
+        $today[$product_id] = max(0, (int) $part['today']);
+    }
+
+    if ($sold && (min($sold) > 0)) {
+        return $sold;
+    }
+
+    return (array_sum($today) > 0) ? $today : array_map(function () {
+        return 1;
+    }, $today);
+}
+
+/**
+ * What the kept units of returned sets take off the refund, part by part:
+ * their value over the value of all units, times what the sets come to. The
+ * amount is rounded once and shared out by largest remainder, so the parts
+ * add up to it, and all units kept take off all of it. Pure.
+ *
+ * @param int   $worth  what the refund gives for the returned sets, tax
+ *                      included, minor units
+ * @param array $parts  product id => quantity (units in the returned sets),
+ *                      kept_quantity, sold, today (prices of one unit)
+ * @param int   $step   the currency's smallest unit in hundredths
+ * @return array product id => amount, never below zero
+ */
+function pg_return_kept_amounts($worth, array $parts, $step = 1)
+{
+    $worth = max(0, (int) $worth);
+    $prices = pg_return_kept_prices($parts);
+    $kept = array();
+    $all = 0;
+
+    foreach ($parts as $product_id => $part) {
+        $units = max(0, (int) $part['quantity']);
+        $kept[$product_id] = min($units, max(0, (int) $part['kept_quantity'])) * $prices[$product_id];
+        $all += $units * $prices[$product_id];
+    }
+
+    $value = array_sum($kept);
+
+    if (($worth === 0) || ($value <= 0) || ($all <= 0)) {
+        return array_map(function () {
+            return 0;
+        }, $kept);
+    }
+
+    $total = ($value === $all) ? $worth : min($worth, (int) pg_round_to_step((int) round($worth * ($value / $all)), $step));
+
+    return pg_tax_spread($total, $kept, $step);
+}
+
+/**
+ * Whether every unit of every part of the returned sets was kept: the goods
+ * of the line did not come back at all. Pure.
+ *
+ * @param array $parts product id => quantity, kept_quantity
+ * @return bool
+ */
+function pg_return_kept_whole(array $parts)
+{
+    $units = 0;
+
+    foreach ($parts as $part) {
+        if ((int) $part['kept_quantity'] < (int) $part['quantity']) {
+            return false;
+        }
+
+        $units += (int) $part['quantity'];
+    }
+
+    return $units > 0;
+}
+
+/**
+ * The prices of a returned set's parts: what each cost by itself at the sale
+ * (order_item_components.unit_price) and what it costs today, both in the
+ * order's currency.
+ *
+ * @param int   $order_item_id
+ * @param int[] $product_ids
+ * @return array product id => sold, today
+ */
+function pg_return_kept_part_prices($order_item_id, array $product_ids)
+{
+    $prices = array();
+    $ids = array_filter(array_unique(array_map('intval', $product_ids)));
+
+    foreach ($ids as $id) {
+        $prices[$id] = array('sold' => 0, 'today' => 0);
+    }
+
+    if (!$ids) {
+        return $prices;
+    }
+
+    if (pg_schema_has('order_item_components', 'unit_price')) {
+        foreach ((array) db_items("SELECT product_id, MAX(unit_price) AS unit_price FROM order_item_components
+            WHERE order_item_id = '" . (int) $order_item_id . "'
+            GROUP BY product_id") as $row) {
+            if (isset($prices[(int) $row['product_id']])) {
+                $prices[(int) $row['product_id']]['sold'] = (int) $row['unit_price'];
+            }
+        }
+    }
+
+    if (min(array_column($prices, 'sold')) > 0) {
+        return $prices;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundles.php');
+
+    $order = db_item("SELECT orders.* FROM orders
+        INNER JOIN order_items ON order_items.order_id = orders.id
+        WHERE order_items.id = '" . (int) $order_item_id . "'
+        LIMIT 1");
+
+    foreach ((array) db_items("SELECT id, price FROM products WHERE id IN (" . implode(',', $ids) . ")") as $row) {
+        $prices[(int) $row['id']]['today'] = pg_bundle_part_unit_price((int) $row['price'], $order);
+    }
+
+    return $prices;
+}
+
+/**
+ * What each part of a returned set takes off the refund, for the rows
+ * pg_return_stock_parts_write() is about to write.
+ *
+ * @param int   $return_id
+ * @param int   $order_item_id
+ * @param array $values pg_return_stock_part_values()
+ * @return array product id => kept_amount
+ */
+function pg_return_kept_of_values($return_id, $order_item_id, array $values)
+{
+    if (array_sum(array_column($values, 'kept_quantity')) <= 0) {
+        return array_fill_keys(array_keys($values), 0);
+    }
+
+    $return = pg_return_load((int) $return_id);
+    $order = $return ? db_item("SELECT * FROM orders WHERE id = '" . (int) $return['order_id'] . "'") : null;
+
+    if (!$order) {
+        return array_fill_keys(array_keys($values), 0);
+    }
+
+    $figures = pg_return_refund_figures((int) $return['id'], pg_order_in_move($order), pg_return_refund_quantities($return));
+
+    foreach (pg_return_kept_part_prices($order_item_id, array_keys($values)) as $product_id => $price) {
+        $values[$product_id] += $price;
+    }
+
+    return pg_return_kept_amounts($figures['worth']((int) $order_item_id), $values, $figures['step']);
+}
+
+/**
+ * Returned sets whose buyer kept something, as pieces of their order lines:
+ * those of the order's refunded returns, the oldest refund first, or of one
+ * return alone.
+ *
+ * @param int  $order_id
+ * @param int  $return_id 0: every refunded return of the order
+ * @param bool $received  with those whose goods are here and whose refund is
+ *                        still to come, after the refunded ones
+ * @return array order item id => list of quantity (returned sets), whole
+ *               (nothing of them came back), kept (units), amount, parts (product id =>
+ *               quantity, kept_quantity, kept_amount); a line without a kept
+ *               part has its pieces too, with an amount of 0
+ */
+function pg_return_kept_pieces($order_id, $return_id = 0, $received = false)
+{
+    $pieces = array();
+
+    if (!pg_return_stock_parts_ready()) {
+        return $pieces;
+    }
+
+    $rows = (array) db_items("SELECT order_return_items.return_id, order_return_items.order_item_id, order_return_items.quantity
+        FROM order_returns
+        INNER JOIN order_return_items ON order_return_items.return_id = order_returns.id
+        WHERE (order_returns.order_id = '" . (int) $order_id . "')
+            AND " . (((int) $return_id > 0) ? "(order_returns.id = '" . (int) $return_id . "')"
+                : ("((order_returns.refunded_at > 0)" . ($received ? " OR (order_returns.status IN ('received', 'closed') AND (order_returns.received_at > 0))" : "") . ")")) . "
+        ORDER BY (order_returns.refunded_at = 0), order_returns.refunded_at, order_returns.id, order_return_items.id");
+    $parts = pg_return_stock_part_rows(array_column($rows, 'return_id'));
+
+    foreach ($rows as $row) {
+        $of_line = $parts[(int) $row['return_id']][(int) $row['order_item_id']] ?? array();
+        $pieces[(int) $row['order_item_id']][] = array(
+            'quantity' => (int) $row['quantity'],
+            'whole'    => pg_return_kept_whole($of_line),
+            'kept'     => array_sum(array_column($of_line, 'kept_quantity')),
+            'amount'   => array_sum(array_column($of_line, 'kept_amount')),
+            'parts'    => $of_line,
+        );
+    }
+
+    return $pieces;
+}
+
+/**
+ * What was kept of $count units of an order line, the first $from units
+ * having gone back before: the pieces are laid one after another, those of
+ * which nothing came back last, since no return invoice carries them. A piece
+ * taken in part gives its share. Pure.
+ *
+ * @param array     $pieces one line's of pg_return_kept_pieces()
+ * @param float|int $from
+ * @param float|int $count
+ * @param int       $step
+ * @return array amount, whole (units of which nothing came back), parts
+ *               (product id => units, amount; only the kept ones)
+ */
+function pg_return_kept_over(array $pieces, $from, $count, $step = 1)
+{
+    $kept = array('amount' => 0, 'whole' => 0, 'parts' => array());
+    $start = 0;
+    $end = (float) $from + (float) $count;
+    $came = array_filter($pieces, function ($piece) {
+        return empty($piece['whole']);
+    });
+
+    foreach (array_merge($came, array_filter($pieces, function ($piece) {
+        return !empty($piece['whole']);
+    })) as $piece) {
+        $units = (float) $piece['quantity'];
+        $over = min($end, $start + $units) - max((float) $from, $start);
+        $start += $units;
+
+        if (($over <= 0.00001) || ($units <= 0)) {
+            continue;
+        }
+
+        $share = min(1, $over / $units);
+        $amounts = array();
+
+        foreach ($piece['parts'] as $product_id => $part) {
+            if ((int) $part['kept_quantity'] > 0) {
+                $amounts[$product_id] = (int) $part['kept_amount'];
+            }
+        }
+
+        if (($share < 0.99999) && (array_sum($amounts) > 0)) {
+            $amounts = pg_tax_spread((int) pg_round_to_step((int) round(array_sum($amounts) * $share), $step), $amounts, $step);
+        }
+
+        foreach ($amounts as $product_id => $amount) {
+            $before = $kept['parts'][$product_id] ?? array('units' => 0, 'amount' => 0);
+            $kept['parts'][$product_id] = array(
+                'units'  => $before['units'] + (int) round($piece['parts'][$product_id]['kept_quantity'] * $share),
+                'amount' => $before['amount'] + $amount,
+            );
+            $kept['amount'] += $amount;
+        }
+
+        $kept['whole'] += !empty($piece['whole']) ? $over : 0;
+    }
+
+    return $kept;
+}
+
+/**
+ * The kept parts of a return with what each takes off its refund, one entry
+ * a part of a line, for the return's screen, the API and the assistant.
+ *
+ * @param int $order_id
+ * @param int $return_id
+ * @return array amount (all of them), whole (order item id => amount, the
+ *               lines of which nothing came back), parts (list of
+ *               order_item_id, product_id, name, units, amount)
+ */
+function pg_return_kept_of_return($order_id, $return_id)
+{
+    $kept = array('amount' => 0, 'whole' => array(), 'parts' => array());
+
+    foreach (((int) $return_id > 0) ? pg_return_kept_pieces($order_id, $return_id) : array() as $item_id => $pieces) {
+        foreach ($pieces as $piece) {
+            $kept['amount'] += $piece['amount'];
+
+            if ($piece['whole']) {
+                $kept['whole'][$item_id] = $piece['amount'];
+            }
+
+            foreach ($piece['parts'] as $product_id => $part) {
+                if ($part['kept_quantity'] > 0) {
+                    $kept['parts'][] = array('order_item_id' => $item_id, 'product_id' => $product_id, 'units' => $part['kept_quantity'], 'amount' => $part['kept_amount']);
+                }
+            }
+        }
+    }
+
+    $names = pg_return_kept_names(array_column($kept['parts'], 'product_id'));
+
+    foreach ($kept['parts'] as $index => $part) {
+        $kept['parts'][$index]['name'] = $names[$part['product_id']];
+    }
+
+    return $kept;
+}
+
+/**
+ * The names the parts of a set are written with.
+ *
+ * @param int[] $product_ids
+ * @return array product id => name, plain text
+ */
+function pg_return_kept_names(array $product_ids)
+{
+    $ids = array_filter(array_unique(array_map('intval', $product_ids)));
+    $names = array_fill_keys($ids, lang('A removed product'));
+
+    if ($ids) {
+        foreach ((array) db_items("SELECT id, name, short_description FROM products WHERE id IN (" . implode(',', $ids) . ")") as $row) {
+            $names[(int) $row['id']] = pg_product_title_text(pg_product_store_name($row['short_description'], $row['name']));
+        }
+    }
+
+    return $names;
+}
+
+/**
+ * The share of each returned line the buyer kept, by value: 1 for a line of
+ * which nothing came back.
+ *
+ * @param int $order_id
+ * @param int $return_id
+ * @return array order item id => 0..1, only the lines with a kept part
+ */
+function pg_return_kept_shares($order_id, $return_id)
+{
+    if ((int) $return_id <= 0) {
+        return array();
+    }
+
+    $shares = array();
+    $figures = null;
+    $of_lines = pg_return_kept_pieces($order_id, (int) $return_id);
+
+    foreach ($of_lines as $item_id => $pieces) {
+        $amount = array_sum(array_column($pieces, 'amount'));
+
+        if ($pieces[0]['whole'] || ($amount <= 0)) {
+            $shares += $pieces[0]['whole'] ? array($item_id => 1.0) : array();
+            continue;
+        }
+
+        if ($figures === null) {
+            $order = db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'");
+            $figures = pg_return_refund_figures((int) $return_id, pg_order_in_move($order), array_map(function ($of_line) {
+                return array_sum(array_column($of_line, 'quantity'));
+            }, $of_lines));
+        }
+
+        $worth = $figures['worth']($item_id);
+        $shares[$item_id] = ($worth > 0) ? min(1.0, $amount / $worth) : 0.0;
+    }
+
+    return $shares;
+}
+
+/**
+ * How many units of each order line a return holds. Pure.
+ *
+ * @param array $return pg_return_load()
+ * @return array order item id => quantity
+ */
+function pg_return_refund_quantities(array $return)
+{
+    $quantities = array();
+
+    foreach ($return['items'] as $item) {
+        $quantities[(int) $item['order_item_id']] = ($quantities[(int) $item['order_item_id']] ?? 0) + (int) $item['quantity'];
+    }
+
+    return $quantities;
+}
+
+/**
+ * What returned units of an order come to, before a kept part is taken off:
+ * with the ERP on, its own figure for the same lines
+ * (erp_order_refund_rest()), else pg_return_refund_estimate(). Earlier
+ * refunds of the order are counted, the return's own is not.
+ *
+ * @param int   $return_id  left out of the earlier refunds, 0 for none
+ * @param array $order      the orders row, pg_order_in_move()
+ * @param array $quantities order item id => quantity
+ * @return array lines (order item id => row, as the estimate takes them),
+ *               step, source (erp_order_refund_lines(), null), map
+ *               (pg_return_erp_line_map(), null), estimate, erp (invoice_id,
+ *               invoice_number, quantities), worth (order item id => what
+ *               the units of that line alone come to)
+ */
+function pg_return_refund_figures($return_id, array $order, array $quantities)
+{
+    $order_id = (int) $order['id'];
+    $rows = db_items(
+        "SELECT order_items.id, order_items.product_id, order_items.price, order_items.quantity, order_items.tax_total,
+            " . (pg_schema_has('order_items', 'tax_rate') ? "order_items.tax_rate," : "") . " products.selection_type
+        FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE (order_items.order_id = '" . $order_id . "') AND (order_items.saved_for_later = 0)
+        ORDER BY order_items.id");
+    $lines = array();
+    $products = array();
+
+    foreach ($rows as $row) {
+        $lines[(int) $row['id']] = $row + array('donation' => ($row['selection_type'] === 'donation'));
+        $products[(int) $row['id']] = (int) $row['product_id'];
+    }
+
+    $lines = pg_order_discount_order_lines($lines, $order_id);
+    $step = pg_order_money_step($order_id);
+    $earlier = pg_return_refunded_quantities($order_id, (int) $return_id);
+    $of = function (array $units) use ($lines, $order, $step, $earlier) {
+        return pg_return_refund_estimate($lines, $units, isset($order['discount']) ? (int) $order['discount'] : 0, $step,
+            (int) ($order['tax'] ?? 0), $earlier, $order['prices_include_tax'] ?? 0);
+    };
+    $figures = array(
+        'lines'    => $lines,
+        'step'     => $step,
+        'source'   => null,
+        'map'      => null,
+        'estimate' => $of($quantities),
+        'erp'      => array('invoice_id' => 0, 'invoice_number' => '', 'quantities' => array()),
+    );
+    $built = array('error' => 'none', 'lines' => array());
+
+    if (defined('ERP_ENABLED') && ERP_ENABLED) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
+
+        $source = erp_order_refund_lines($order_id);
+        $map = ($source !== null) ? pg_return_erp_line_map($products, $source) : null;
+        $figures['source'] = $source;
+        $figures['map'] = $map;
+        $chosen = array();
+
+        foreach ($quantities as $item_id => $count) {
+            if (($map === null) || !isset($map[$item_id])) {
+                $chosen = array();
+                break;
+            }
+
+            $chosen[$map[$item_id]] = $count;
+        }
+
+        if (!empty($chosen)) {
+            $built = erp_order_refund_rest($source, $chosen);
+
+            if ($built['error'] === '') {
+                $figures['estimate'] = (int) $built['amount'];
+
+                if ($source['source'] === 'invoice') {
+                    $figures['erp'] = array(
+                        'invoice_id'     => (int) $source['invoice_id'],
+                        'invoice_number' => (string) $source['invoice_number'],
+                        'quantities'     => $built['quantities'],
+                    );
+                }
+            }
+        }
+    }
+
+    $figures['worth'] = function ($item_id) use ($figures, $built, $quantities, $of) {
+        $line = $figures['map'][$item_id] ?? 0;
+
+        return (($built['error'] === '') && isset($built['lines'][$line]))
+            ? max(0, (int) $built['lines'][$line])
+            : $of(array($item_id => $quantities[$item_id] ?? 0));
+    };
+
+    return $figures;
+}

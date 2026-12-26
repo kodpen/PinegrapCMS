@@ -719,7 +719,8 @@ function test_currency_step_part_wiring()
 {
 	$root = PG_FUNCTIONS_DIR . '/includes/';
 	$wanted = array(
-		'fn/returns.php'            => array('pg_order_money_step((int) $order[\'id\'])', '$credit_rate, pg_order_money_step((int) $return[\'order_id\']))'),
+		'fn/returns.php'            => array('$credit_rate, pg_order_money_step((int) $return[\'order_id\']))'),
+		'fn/returns_kept.php'       => array('$step = pg_order_money_step($order_id);'),
 		'fn/order_export.php'       => array('(int) $order[\'tax\'], pg_currency_minor_step(pg_order_amount_currency($order'),
 		'fn/order_list.php'         => array("(int) \$order['tax'],\n                pg_currency_minor_step(pg_order_amount_currency(\$order"),
 		'fn/ecommerce.php'          => array('pg_offer_quantity_ceiling($list_cents, $own_cents, $campaigns, $step), $step)'),
@@ -734,7 +735,7 @@ function test_currency_step_part_wiring()
 		}
 	}
 
-	foreach (array('fn/returns.php', 'fn/store_credit_refunds.php', 'fn/subscription_renewal.php', 'fn/order_export.php', 'fn/tax_oss_report.php', 'erp/returns.php', 'erp/order_refund.php', 'erp/order_bridge.php', 'erp/money.php') as $file) {
+	foreach (array('fn/returns.php', 'fn/returns_kept.php', 'erp/return_kept.php', 'fn/store_credit_refunds.php', 'fn/subscription_renewal.php', 'fn/order_export.php', 'fn/tax_oss_report.php', 'erp/returns.php', 'erp/order_refund.php', 'erp/order_bridge.php', 'erp/money.php') as $file) {
 		foreach (file($root . $file) as $number => $code) {
 			// A percentage has two decimals in every currency.
 			if (strpos($code, '$percent') === false) {

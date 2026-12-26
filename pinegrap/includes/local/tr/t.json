@@ -3607,6 +3607,7 @@
     "The buyer is signed in": "Alıcı oturum açmış",
     "The buyer is still in the contact group {var:1}, which a product of this order joins.": "Alıcı hâlâ {var:1} kişi grubunda; bu siparişin bir ürünü kişiyi bu gruba ekliyor.",
     "The buyer is told by e-mail.": "Alıcıya e-postayla bildirilir.",
+    "The buyer kept every part of these sets, so there is nothing for a return invoice to take back.": "Müşteri bu setlerin bütün parçalarını kendinde tuttu; iade faturasının geri alacağı bir şey yok.",
     "The buyer paid at the counter, but the payment is not recorded yet. No reminder and no late payment fee goes out for this invoice.": "Alıcı ödemeyi kasada yaptı ama tahsilat henüz kaydedilmedi. Bu fatura için hatırlatma gönderilmez, vade farkı işlemez.",
     "The buyer pays part of the VAT to the tax office: pick the withholding code on each line it applies to.": "KDV'nin bir kısmını alıcı vergi dairesine öder: tevkifat kodunu uygulandığı her satırda seçin.",
     "The buyer rejected the e-Invoice.": "Alıcı e-Faturayı reddetti.",
