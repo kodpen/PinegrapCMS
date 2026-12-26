@@ -618,3 +618,16 @@ function test_workspace_flow_quick_js_assistant_preset_is_sent()
 		pg_assert_false(isset($steps[1]['preset']));
 	}
 }
+
+// A flow of a ready setup is named after it; one chosen step by step takes
+// its start's sentence.
+function test_workspace_flow_quick_js_named_after_the_setup()
+{
+	$out = workspace_flow_quick_js_test_run('return [Q.fresh("manual", { title: "Give the assistant a daily job", steps: [] }).name, Q.fresh("manual").name];');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('Give the assistant a daily job', ''), $out);
+}

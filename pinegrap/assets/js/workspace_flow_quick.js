@@ -282,7 +282,9 @@
                 return { field: row.field, op: row.op, value: String(row.value), asked: true };
             }),
             steps: recipe ? fromRecipe(recipe, []) : [],
-            name: '',
+            // Named after the ready setup: several start at a time, and
+            // the start's sentence tells none of them apart.
+            name: String(own.title || ''),
             publish: true
         };
     }
@@ -1524,7 +1526,9 @@
 
         startTile.appendChild(K.icon(area ? area.icon : 'bi-lightning'));
 
-        var startItem = summaryLine(startTile, start.label, whenLines(start), 0, [
+        // A start at a time says when, as its box does on the canvas.
+        var time = (start.kind === 'schedule') ? boxMeta({ id: 'start', kind: start.kind, label: '', config: state.chosen.config || {} }, null) : '';
+        var startItem = summaryLine(startTile, start.label, [time].filter(Boolean).concat(whenLines(start)), 0, [
             tool('bi-pencil', t('fl_quick_change_start'), 'start', function () {
                 state.stage = 'start';
                 draw();
