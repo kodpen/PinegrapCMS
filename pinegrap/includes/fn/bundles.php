@@ -1185,9 +1185,49 @@ function pg_bundle_sale_ref($line)
 }
 
 /**
+ * A part's own selling price as the order it is sold in keeps it
+ * (order_item_components.unit_price): products.price, the field a bundle
+ * priced as its products' total adds up (pg_bundle_price()), in the currency
+ * the order's lines are stored in. Tax is in it or not as the shop typed it,
+ * the same for every part of one bundle, so the parts of a line compare with
+ * each other. A priced part never comes out as 0, which stands for "not
+ * kept"; an order whose rate is not known keeps none. Pure but for
+ * pg_order_in_move().
+ *
+ * @param int         $price  products.price, base minor units
+ * @param array|null  $order  charged_currency, charged_rate, and for an order
+ *                            a move of the base has not reached id, status
+ *                            and order_date
+ * @param string|null $base   BASE_CURRENCY_CODE when omitted
+ * @return int minor units of the order's currency
+ */
+function pg_bundle_part_unit_price($price, $order, $base = null)
+{
+    $price = max(0, (int) $price);
+    $order = pg_order_in_move(is_array($order) ? $order : array());
+    $base = pg_order_currency_code(($base === null) ? (defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '') : $base);
+    $code = pg_order_currency_code(isset($order['charged_currency']) ? $order['charged_currency'] : '');
+
+    if (($price === 0) || ($code === '') || ($code === $base)) {
+        return $price;
+    }
+
+    $rate = isset($order['charged_rate']) ? (float) $order['charged_rate'] : 0.0;
+
+    if ($rate <= 0) {
+        return 0;
+    }
+
+    $step = pg_currency_minor_step($code);
+
+    return max($step, (int) pg_round_to_step((int) round($price / $rate), $step));
+}
+
+/**
  * Take a sold bundle line off its components' stock and keep the contents
- * it was sold with in order_item_components, so a later edit of the bundle
- * never changes this order, its return or its invoice.
+ * it was sold with in order_item_components, each with its cost and its own
+ * selling price, so a later edit of the bundle or of a part's price never
+ * changes this order, its return or its invoice.
  *
  * Each tracked component with stock left goes down by its quantity per
  * bundle times the line's quantity (pg_stock_order_take(), as a plain line)
@@ -1207,7 +1247,8 @@ function pg_bundle_take_stock($order_item_id, $bundle_id, $quantity, $source, $l
     $order_item_id = (int) $order_item_id;
     $quantity = max(0, (int) $quantity);
     $order = db_item(
-        "SELECT order_items.order_id, orders.order_number
+        "SELECT order_items.order_id, orders.order_number, orders.id, orders.status, orders.order_date"
+            . (pg_order_charged_ready() ? ', orders.charged_currency, orders.charged_rate' : '') . "
         FROM order_items
         LEFT JOIN orders ON orders.id = order_items.order_id
         WHERE order_items.id = '" . $order_item_id . "'
@@ -1218,15 +1259,26 @@ function pg_bundle_take_stock($order_item_id, $bundle_id, $quantity, $source, $l
     // the old one: a part kept without a cost is worked out at its average
     // later.
     $costs = pg_schema_has('erp_product_costs') && !pg_base_move_waits('erp');
+    $prices = pg_schema_has('order_item_components', 'unit_price');
+    // The same for the prices of the catalogue, which nothing works out
+    // later: such a sale keeps none.
+    $priced = $prices && !pg_base_move_waits('catalogue');
 
     foreach (pg_bundle_items($bundle_id) as $component) {
         $product_id = (int) $component['product_id'];
         $per_bundle = max(1, (int) $component['quantity']);
         $unit_cost = $costs ? (int) db_value("SELECT avg_cost FROM erp_product_costs WHERE product_id = '" . $product_id . "'") : 0;
 
+        $values = array($order_id, $order_item_id, $product_id, $per_bundle, $unit_cost);
+
+        if ($prices) {
+            $values[] = $priced ? pg_bundle_part_unit_price($component['price'], $order) : 0;
+        }
+
         db_q(
-            "INSERT INTO order_item_components (order_id, order_item_id, product_id, quantity, unit_cost) VALUES (?, ?, ?, ?, ?)",
-            array($order_id, $order_item_id, $product_id, $per_bundle, $unit_cost));
+            "INSERT INTO order_item_components (order_id, order_item_id, product_id, quantity, unit_cost" . ($prices ? ', unit_price' : '') . ")
+            VALUES (?, ?, ?, ?, ?" . ($prices ? ', ?' : '') . ")",
+            $values);
 
         // The component row keeps what this sale took (stock_taken), so a
         // cancel puts back only that; an untracked component took nothing and

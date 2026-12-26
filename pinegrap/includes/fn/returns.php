@@ -2318,6 +2318,15 @@ function pg_returns_delete_for_order($order_id)
         return;
     }
 
+    // The parts of returned sets first: they are found by their line.
+    if (pg_schema_has('order_return_item_parts')) {
+        db("DELETE order_return_item_parts
+            FROM order_return_item_parts
+            JOIN order_return_items ON order_return_items.id = order_return_item_parts.return_item_id
+            JOIN order_returns ON order_returns.id = order_return_items.return_id
+            WHERE order_returns.order_id = '" . (int) $order_id . "'");
+    }
+
     db("DELETE order_return_items
         FROM order_return_items
         JOIN order_returns ON order_returns.id = order_return_items.return_id

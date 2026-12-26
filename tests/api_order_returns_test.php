@@ -159,9 +159,15 @@ function test_api_order_returns_present_a_refunded_return()
 	pg_assert_same('123456', $return['carrier_code']);
 	pg_assert_same('YK9876', $return['tracking_number']);
 	pg_assert_same(array(
-		array('order_item_id' => 9009, 'quantity' => 2, 'fit_quantity' => 1, 'fit_location_id' => 4, 'pieces' => null),
-		array('order_item_id' => 9010, 'quantity' => 1, 'fit_quantity' => null, 'fit_location_id' => null, 'pieces' => null),
+		array('order_item_id' => 9009, 'quantity' => 2, 'fit_quantity' => 1, 'fit_location_id' => 4, 'pieces' => null, 'parts' => array()),
+		array('order_item_id' => 9010, 'quantity' => 1, 'fit_quantity' => null, 'fit_location_id' => null, 'pieces' => null, 'parts' => array()),
 	), $return['items'], 'ids and quantities, and where nobody said what is fit for sale, null');
+
+	$cup = array('product_id' => 72, 'quantity' => 4, 'kept_quantity' => 1, 'fit_quantity' => 2);
+	$card = array('product_id' => 74, 'quantity' => 2, 'kept_quantity' => 0, 'fit_quantity' => null);
+	$set = api_order_return_present(api_order_returns_test_row(array('part_rows' => array(9010 => array(72 => $cup, 74 => $card)))));
+	pg_assert_same(array(), $set['items'][0]['parts'], 'a line that is no set');
+	pg_assert_same(array($cup, $card), $set['items'][1]['parts'], 'a set by its parts');
 	pg_assert_same(array(), $return['stock_moves'], 'a read moves nothing');
 	pg_assert_same('2026-10-23T05:00:00Z', $return['requested_at']);
 	pg_assert_same('2026-10-25T07:00:00Z', $return['refunded_at']);

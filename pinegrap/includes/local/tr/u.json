@@ -186,6 +186,7 @@
     "Units found": "Bulunan adet",
     "Units in the box": "Kutudaki adet",
     "Units missing": "Eksik ürünler",
+    "Units of a part the buyer kept go into no stock.": "Alıcıda kalan parçalar hiçbir stoğa girmez.",
     "Units of measure": "Ölçü birimleri",
     "Units on no note yet: {var:1}. The next note lists {var:2}.": "Henüz irsaliyede olmayan adet: {var:1}. Sıradaki irsaliyeye {var:2} adet yazılır.",
     "Units read from the headings: {var:1}": "Başlıklardan okunan birimler: {var:1}",

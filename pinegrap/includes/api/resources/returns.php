@@ -111,17 +111,32 @@ function api_return_goods_read($items) {
 
 		$parts = array();
 
+		$kept = array();
+
 		foreach ((isset($item['parts']) && is_array($item['parts'])) ? $item['parts'] : array() as $part) {
 
 			$product_id = (is_array($part) && isset($part['product_id'])) ? (int)pg_stock_clean_quantity($part['product_id']) : 0;
 
-			if (($product_id <= 0) || isset($parts[$product_id]) || !isset($part['fit_quantity']) || !api_return_fit_quantity_ok($part['fit_quantity'])) {
+			if (($product_id <= 0) || isset($parts[$product_id]) || isset($kept[$product_id])
+				|| (!isset($part['fit_quantity']) && !isset($part['kept_quantity']))
+				|| (isset($part['fit_quantity']) && !api_return_fit_quantity_ok($part['fit_quantity']))
+				|| (isset($part['kept_quantity']) && !api_return_fit_quantity_ok($part['kept_quantity']))) {
 
-				return array('ok' => false, 'message' => lang('Each entry of parts names a product_id of the set, each once, and its fit_quantity.'), 'said' => array());
+				return array('ok' => false, 'message' => lang('Each entry of parts names a product_id of the set, each once, with its fit_quantity, its kept_quantity or both.'), 'said' => array());
 
 			}
 
-			$parts[$product_id] = (int)$part['fit_quantity'];
+			if (isset($part['fit_quantity'])) {
+
+				$parts[$product_id] = (int)$part['fit_quantity'];
+
+			}
+
+			if (isset($part['kept_quantity'])) {
+
+				$kept[$product_id] = (int)$part['kept_quantity'];
+
+			}
 
 		}
 
@@ -131,7 +146,7 @@ function api_return_goods_read($items) {
 			'location'       => isset($item['fit_location_id']) ? (int)$item['fit_location_id'] : 0,
 			'unfit_location' => isset($item['unfit_location_id']) ? (int)$item['unfit_location_id'] : 0,
 			'reason'         => (isset($item['unfit_reason']) && is_scalar($item['unfit_reason'])) ? (string)$item['unfit_reason'] : ''
-		);
+		) + ($kept ? array('kept' => $kept) : array());
 
 	}
 
@@ -307,6 +322,8 @@ function api_returns_list($params) {
 	$windows = api_return_windows_of_orders($rows);
 
 	$payments = api_order_return_payments($rows);
+
+	$rows = api_order_returns_with_parts($rows);
 
 	$out = array();
 

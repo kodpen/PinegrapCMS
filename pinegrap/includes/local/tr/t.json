@@ -10245,6 +10245,7 @@
     "The stock location the goods were taken from no longer exists, so {var:1} unit(s) went back to {var:2}: {var:3}.": "Ürünlerin alındığı stok konumu artık yok; bu yüzden {var:1} adet {var:2} konumuna geri kondu: {var:3}.",
     "The stock locations could not all be saved.": "Stok konumlarının tümü kaydedilemedi.",
     "The stock of a bundle follows its products and is not set on it.": "Bir paketin stoku ürünlerini izler, paketin kendisinde ayarlanmaz.",
+    "The stock of its parts is not tracked. Enter how many units of each the buyer kept, 0 when everything came back; leave the boxes empty while it is not known.": "Parçalarının stoğu tutulmuyor. Her birinden alıcıda kaç adet kaldığını girin, hepsi geri geldiyse 0; henüz bilinmiyorsa kutuları boş bırakın.",
     "The stock of orders whose parcel has not left is put back.": "Kolisi yola çıkmamış siparişlerin stoğu geri konur.",
     "The stock of these products stayed above the count (counted / stock now), because other stock locations still hold pieces of them: {var:1}. Correct the stock at those locations.": "Bu ürünlerin stoğu sayımın üstünde kaldı (sayılan / şimdiki stok), çünkü başka stok konumlarında hâlâ adetleri var: {var:1}. Stoğu o konumlarda düzeltin.",
     "The stock of this product changed after the list was drawn: it is now {var:1}. The count you typed was not saved.": "Bu ürünün stoğu liste açıldıktan sonra değişti: şimdi {var:1}. Yazdığınız adet kaydedilmedi.",
