@@ -28,4 +28,4 @@ module: site_key_check
 - A backup taken before a reset needs the key of its own day.
 
 ## Tried
-- MySQL 8.0.46 (2026-12-26), 495 tables: right, wrong, missing key, row missing, nothing sealed, empty key defined, own key on the server. Tests: `tests/site_key_check_test.php`.
+- MySQL 8.0.46 (2026-12-26), 495 tables: right, wrong, missing key, row missing, nothing sealed, empty key defined, own key on the server. Right, wrong and missing key on MariaDB 11.8.10 and MySQL 8.4 too. All four dumps carry the row, none the key. Tests: `tests/site_key_check_test.php`.
