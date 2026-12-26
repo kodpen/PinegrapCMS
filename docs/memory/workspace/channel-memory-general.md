@@ -18,7 +18,7 @@ description: A memory record's project (ws_channel_memory.project) and the gener
 - A record holding a secret, an e-mail address or a phone does not move (`channel-memory-secrets.md`).
 
 ## What does an agent's brief carry of it?
-- In an agent channel no guest reads, for an asker who keeps it (`ws_memory_brief_general()`), "General memory, shared by the agent channels" comes first in `ws_memory_digest()`, each line `- #id Project: title [tags]`, then the channel's index and decisions, all inside `WS_MEMORY_DIGEST_MAX`. Past 40 live records it is told by its projects (`channel-memory-brief-projects.md`). A general line left out adds `workspace.memory.general.list` to the closing count.
+- An application's brief: in an agent channel no guest reads, for an asker who keeps it (`ws_memory_brief_general()`), "General memory of the site" comes first in `ws_memory_digest()`, each line `- #id Project: title [tags]`, then the channel's index and decisions, all inside `WS_MEMORY_DIGEST_MAX`. Past 40 live records it is told by its projects (`channel-memory-brief-projects.md`). A general line left out adds `workspace.memory.general.list` to the closing count.
 
 ## What does the sweep do with them?
 - `ws_memory_sweep()` deletes a general record only once it expired 30 days ago: it has no channel to lose (`OR (c.id IS NULL AND m.channel_id > 0)`).
