@@ -89,9 +89,15 @@ function pg_form_opened_digest($value, $kind)
         $value = pg_normalize_amount($value);
         $value = is_numeric($value) ? number_format((float) $value, 4, '.', '') : $value;
     } elseif ($kind === 'html') {
-        // The rich text editor's own spacing, entities and closed tags.
+        // The rich text editor's own spacing, entities, closed tags and order
+        // of a tag's attributes.
+        $value = preg_replace_callback('/<(\/?[a-z][^<>]*?)\s*\/?>/i', function ($tag) {
+            preg_match_all('/[^\s"\'=<>]+(?:\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s"\'<>]+))?/', $tag[1], $parts);
+            sort($parts[0], SORT_STRING);
+
+            return '<' . implode(' ', $parts[0]) . '>';
+        }, (string) $value) ?? $value;
         $value = preg_replace('/[\s\x{00A0}]+/u', '', html_entity_decode((string) $value, ENT_QUOTES, 'UTF-8')) ?? $value;
-        $value = str_replace('/>', '>', $value);
     }
 
     $value = is_bool($value) ? ($value ? '1' : '0') : trim(str_replace(array("\r\n", "\r"), "\n", (string) $value));
