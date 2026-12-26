@@ -281,6 +281,56 @@ function pg_sw_default_parts_apply($tree_json, $kind, $cfg = array(), $email = f
     return ($out === false) ? $tree_json : $out;
 }
 
+// The place of the stored label "breadcrumb" among $node's attributes, when
+// $node is a nav around a catalog path; -1 for any other element and for a
+// nav whose label the designer wrote. The path is the crumbs list, or an old
+// placement not turned into it yet (a section binding, the inner token).
+function pg_sw_breadcrumb_label_at($node)
+{
+    $props = (is_array($node) && isset($node['props']) && is_array($node['props'])) ? $node['props'] : array();
+    if (!isset($props['tag']) || $props['tag'] !== 'nav' || !isset($props['_attrs']) || !is_array($props['_attrs'])) return -1;
+    foreach ($props['_attrs'] as $i => $a) {
+        if (!is_array($a) || !isset($a['name'], $a['value']) || $a['value'] !== 'breadcrumb' || strtolower((string)$a['name']) !== 'aria-label') continue;
+        if (isset($props['_bindings']['section']) && $props['_bindings']['section'] === 'breadcrumb') return $i;
+        return pg_sw_placed($node, array('catalog.crumbs', '__breadcrumb_inner_html')) ? $i : -1;
+    }
+    return -1;
+}
+
+// $tree_json with the label of each catalog path said in the page's
+// language. The attribute is named in the node's _softwareAttrs: words of
+// the software, which the translation neither looks up nor counts
+// (pg_tr_node_fields()). JSON without such a label comes back as it is.
+function pg_sw_say_labels($tree_json)
+{
+    $tree_json = (string)$tree_json;
+    if (strpos($tree_json, '"breadcrumb"') === false) return $tree_json;
+    $tree = json_decode($tree_json, true);
+    if (!is_array($tree) || !pg_sw_say_labels_tree($tree)) return $tree_json;
+    $out = json_encode($tree, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    return ($out === false) ? $tree_json : $out;
+}
+
+// pg_sw_say_labels() for $node and all under it. Returns whether anything
+// changed.
+function pg_sw_say_labels_tree(&$node)
+{
+    if (!is_array($node)) return false;
+    $changed = false;
+    $at = pg_sw_breadcrumb_label_at($node);
+    if ($at !== -1) {
+        $node['props']['_attrs'][$at]['value'] = lang('Breadcrumb');
+        $node['props']['_softwareAttrs'] = array('aria-label');
+        $changed = true;
+    }
+    if (isset($node['children']) && is_array($node['children'])) {
+        foreach (array_keys($node['children']) as $i) {
+            $changed = pg_sw_say_labels_tree($node['children'][$i]) || $changed;
+        }
+    }
+    return $changed;
+}
+
 // Whether $tree is the placeholder a design template leaves for the editor
 // to fill with the kind's starter layout (_swIsTemplatePlaceholder()): a
 // root holding one empty loop area. It draws nothing, and gets no part.
@@ -1153,8 +1203,10 @@ function pg_sw_part_catalog_crumbs($cfg = array(), $when = true)
     )));
 }
 
-// The breadcrumb a catalog widget drew: a nav of $class said as
-// "breadcrumb" around the crumbs, drawn only when the widget draws a path.
+// The breadcrumb a catalog widget drew: a nav of $class around the crumbs,
+// drawn only when the widget draws a path. Its label is stored as the word
+// "breadcrumb", here and in the editor's part, and said in the page's
+// language where the tree is read for a render (pg_sw_say_labels()).
 function pg_sw_part_catalog_breadcrumb($class)
 {
     return array(pg_sw_part_el('nav', $class, 'Breadcrumb', array_merge(
