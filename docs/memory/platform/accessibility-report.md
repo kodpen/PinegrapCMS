@@ -21,7 +21,7 @@ module: a11y
 - The state file also adds up the pass's checked and failed pages; a finished pass keeps them in `config_text` `a11y_last_pass` (JSON, no schema). The PDF and the statement read it through `pg_a11y_pass_record()`: "M of N published pages checked" when some could not be rendered, never the whole scope as checked (#5853). With no record yet the scope stands in.
 
 ## Where is the report shown?
-- `view_accessibility.php` (managers and up), linked from the main menu's Pages panel the Pages list's SEO buttons and the panel search.
+- `view_accessibility.php` (managers and up), linked from the main menu's Pages panel, the Pages list's SEO buttons and the panel search.
 - A checklist row per check in criterion number order (`pg_a11y_rules_by_criterion()`, the filter and the PDF too, #5857; the registry keeps its own order), the findings worst first (1,000 rows; a cut list reads "first N of M" under the table and in the PDF, #5858). Filter by check or criterion: `accessibility-report-filter.md`.
 - Check Pages Now (`audit_run.php`: the same pass, anonymous, `SEO_ANALYZE_BUTTON_BUDGET`, resumes at the job's place, takes the job's lock: a run already going gives the notice "Another run of this pass is going"), and the PDF.
 - Download PDF: `pg_a11y_report_html()` (checklist then up to 2,000 findings) rendered by `pg_privacy_export_pdf()` (dompdf); fixed column widths and word breaks keep a long page name inside the page. Both say a check covers only part of a criterion.

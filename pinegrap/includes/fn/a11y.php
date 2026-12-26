@@ -1300,22 +1300,128 @@ function pg_a11y_result_state($found, $last_run)
 }
 
 /**
+ * The checks a filter value of the report stands for: a check's code is that
+ * check, a criterion's number ('1.4.3') every check of the criterion. Pure.
+ *
+ * @param mixed $filter The address's 'code' value.
+ * @param array $rules  pg_a11y_rules()
+ * @return string[] none for an empty or unknown value: every finding
+ */
+function pg_a11y_filter_codes($filter, $rules)
+{
+    if (!is_string($filter) || ($filter === '')) {
+        return array();
+    }
+
+    if (isset($rules[$filter])) {
+        return array($filter);
+    }
+
+    $codes = array();
+
+    foreach ($rules as $code => $rule) {
+        if ((string) $rule['criterion'] === $filter) {
+            $codes[] = (string) $code;
+        }
+    }
+
+    return $codes;
+}
+
+/**
+ * The SQL condition that keeps the findings to the given checks. Pure.
+ *
+ * @param string[] $codes pg_a11y_filter_codes(); none for every check
+ * @return string
+ */
+function pg_a11y_filter_sql($codes)
+{
+    if (!$codes) {
+        return "(LEFT(seo_issue.code, 5) = 'a11y_')";
+    }
+
+    // Check codes hold lower case letters, digits and underscores only.
+    return "(seo_issue.code IN ('" . implode("', '", preg_replace('/[^a-z0-9_]/', '', $codes)) . "'))";
+}
+
+/**
+ * The name of a filter value: "1.4.3 Contrast (Minimum)" for a criterion, the
+ * criterion's number and the check's sentence for a check, '' for none.
+ *
+ * @param string $filter
+ * @param array  $rules pg_a11y_rules()
+ * @return string plain text
+ */
+function pg_a11y_filter_label($filter, $rules)
+{
+    if (!pg_a11y_filter_codes($filter, $rules)) {
+        return '';
+    }
+
+    if (isset($rules[$filter])) {
+        return $rules[$filter]['criterion'] . ' ' . pg_a11y_issue_label($filter);
+    }
+
+    $criteria = pg_a11y_criteria();
+
+    return trim($filter . ' ' . (isset($criteria[$filter]) ? $criteria[$filter] : ''));
+}
+
+/**
+ * The Automatic check picklist: every check in the order given and, before
+ * the checks of a criterion that has several, the criterion itself.
+ *
+ * @param array $rules pg_a11y_rules_by_criterion()
+ * @return array<string,string> filter value => plain text
+ */
+function pg_a11y_filter_options($rules)
+{
+    $options = array('' => lang('All checks'));
+
+    foreach ($rules as $code => $rule) {
+        $criterion = (string) $rule['criterion'];
+
+        if (!isset($options[$criterion]) && (count(pg_a11y_filter_codes($criterion, $rules)) > 1)) {
+            $options[$criterion] = lang(array('string' => '{var:1} (all checks)', 'vars' => array(pg_a11y_filter_label($criterion, $rules))));
+        }
+
+        $options[$code] = pg_a11y_filter_label($code, $rules);
+    }
+
+    return $options;
+}
+
+/**
+ * Pages and occurrences the filtered findings add up to, counted as
+ * pg_a11y_report_summary() counts them for one check.
+ *
+ * @param string $filter One check or criterion, or '' for all.
+ * @return array pages, occurrences
+ */
+function pg_a11y_report_totals($filter)
+{
+    $row = db_item(
+        "SELECT COUNT(DISTINCT seo_issue.entity_id) AS pages, COALESCE(SUM(seo_issue.occurrences), 0) AS occurrences
+        FROM seo_issue
+        WHERE (seo_issue.entity_type = 'page') AND " . pg_a11y_filter_sql(pg_a11y_filter_codes($filter, pg_a11y_rules())) . " AND " . pg_a11y_page_scope_sql('seo_issue.entity_id', pg_a11y_covered_page_ids()));
+
+    return array('pages' => (int) ($row['pages'] ?? 0), 'occurrences' => (int) ($row['occurrences'] ?? 0));
+}
+
+/**
  * Findings with their page, worst first, at most $limit of them.
  *
- * @param string $code One check, or '' for all.
+ * @param string $filter One check or criterion, or '' for all (pg_a11y_filter_codes()).
  * @param int $limit
  * @return array
  */
-function pg_a11y_report_rows($code, $limit)
+function pg_a11y_report_rows($filter, $limit)
 {
-    $rules = pg_a11y_rules();
-    $sql_code = isset($rules[$code]) ? " AND (seo_issue.code = '" . e($code) . "')" : " AND (LEFT(seo_issue.code, 5) = 'a11y_')";
-
     return db_items(
         "SELECT seo_issue.entity_id AS page_id, page.page_name, seo_issue.code, seo_issue.severity, seo_issue.occurrences, seo_issue.detail, seo_issue.source
         FROM seo_issue
         JOIN page ON page.page_id = seo_issue.entity_id
-        WHERE (seo_issue.entity_type = 'page')" . $sql_code . " AND " . pg_a11y_page_scope_sql('seo_issue.entity_id', pg_a11y_covered_page_ids()) . "
+        WHERE (seo_issue.entity_type = 'page') AND " . pg_a11y_filter_sql(pg_a11y_filter_codes($filter, pg_a11y_rules())) . " AND " . pg_a11y_page_scope_sql('seo_issue.entity_id', pg_a11y_covered_page_ids()) . "
         ORDER BY FIELD(seo_issue.severity, 'error', 'warning', 'notice'), seo_issue.code, page.page_name
         LIMIT " . (int) $limit);
 }
@@ -1323,19 +1429,16 @@ function pg_a11y_report_rows($code, $limit)
 /**
  * How many findings the report holds, for the note under a cut list.
  *
- * @param string $code One check, or '' for all.
+ * @param string $filter One check or criterion, or '' for all (pg_a11y_filter_codes()).
  * @return int
  */
-function pg_a11y_report_count($code)
+function pg_a11y_report_count($filter)
 {
-    $rules = pg_a11y_rules();
-    $sql_code = isset($rules[$code]) ? " AND (seo_issue.code = '" . e($code) . "')" : " AND (LEFT(seo_issue.code, 5) = 'a11y_')";
-
     return (int) db_value(
         "SELECT COUNT(*)
         FROM seo_issue
         JOIN page ON page.page_id = seo_issue.entity_id
-        WHERE (seo_issue.entity_type = 'page')" . $sql_code . " AND " . pg_a11y_page_scope_sql('seo_issue.entity_id', pg_a11y_covered_page_ids()));
+        WHERE (seo_issue.entity_type = 'page') AND " . pg_a11y_filter_sql(pg_a11y_filter_codes($filter, pg_a11y_rules())) . " AND " . pg_a11y_page_scope_sql('seo_issue.entity_id', pg_a11y_covered_page_ids()));
 }
 
 /**

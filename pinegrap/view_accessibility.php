@@ -32,7 +32,10 @@ $ready = pg_seo_structure_schema_ready() && class_exists('DOMDocument');
 // with a short budget, rendered as a visitor who is not signed in, as the job
 // renders. It carries on where the job stopped and returns here.
 
-$code = (isset($_GET['code']) && is_string($_GET['code']) && isset(pg_a11y_rules()[$_GET['code']])) ? $_GET['code'] : '';
+// The Findings table's filter: a check's code or a criterion's number. An
+// unknown value shows every finding.
+$filter_codes = pg_a11y_filter_codes($_GET['code'] ?? '', pg_a11y_rules());
+$code = $filter_codes ? $_GET['code'] : '';
 // The end of the last full pass: the job's completion marker, which a tick
 // that stopped with pages left does not move.
 $runs = pg_cron_health_last_runs();
@@ -99,22 +102,32 @@ $criteria = pg_a11y_criteria();
 // Criterion number order, as the PDF lists them.
 $rules = pg_a11y_rules_by_criterion(pg_a11y_rules());
 $output_checklist = '';
+// The links end at the Findings heading: the browser scrolls to it and
+// focuses it, with or without a script.
+$findings_anchor = '#a11y-findings';
 
 foreach ($rules as $rule_code => $rule) {
     $found = isset($summary[$rule_code]) ? $summary[$rule_code] : null;
     $state = pg_a11y_result_state($found, $last_run);
 
     if ($state === 'found') {
-        $result = '<a class="pg-link-danger" href="view_accessibility.php?code=' . h($rule_code) . '">' . h(lang(array('string' => '{var:1} page(s), {var:2} time(s)', 'vars' => array($found['pages'], $found['occurrences'])))) . '</a>';
+        $result = '<a class="pg-link-danger" href="view_accessibility.php?code=' . h($rule_code) . $findings_anchor . '">' . h(lang(array('string' => '{var:1} page(s), {var:2} time(s)', 'vars' => array($found['pages'], $found['occurrences'])))) . '</a>';
     } elseif ($state === 'ok') {
         $result = '<span class="fg-success"><i class="bi bi-check-lg me-1" aria-hidden="true"></i>' . h(lang('No problem found')) . '</span>';
     } else {
         $result = '<span class="fg-secondary">' . h(lang('Not checked yet')) . '</span>';
     }
 
+    $output_criterion = h($rule['criterion']);
+
+    // A link when any check of the criterion found something.
+    if (array_intersect_key($summary, array_flip(pg_a11y_filter_codes($rule['criterion'], $rules)))) {
+        $output_criterion = '<a href="view_accessibility.php?code=' . h(rawurlencode($rule['criterion'])) . $findings_anchor . '" title="' . h(lang('Show the findings of this criterion')) . '">' . $output_criterion . '</a>';
+    }
+
     $output_checklist .=
         '<tr>
-            <td class="align-middle text-nowrap">' . h($rule['criterion']) . ' <span class="fg-secondary">' . h(isset($criteria[$rule['criterion']]) ? $criteria[$rule['criterion']] : '') . '</span></td>
+            <td class="align-middle text-nowrap">' . $output_criterion . ' <span class="fg-secondary">' . h(isset($criteria[$rule['criterion']]) ? $criteria[$rule['criterion']] : '') . '</span></td>
             <td class="align-middle">' . h($rule['level']) . '</td>
             <td class="align-middle">' . h(pg_a11y_issue_label($rule_code)) . '</td>
             <td class="align-middle">' . $result . '</td>
@@ -148,10 +161,18 @@ foreach ($report_rows as $row) {
         </tr>';
 }
 
-$code_options = array('' => lang('All checks'));
+// A criterion with one check has no option of its own: the check is selected.
+$code_options = pg_a11y_filter_options($rules);
+$code_selected = isset($code_options[$code]) ? $code : $filter_codes[0];
 
-foreach ($rules as $rule_code => $rule) {
-    $code_options[$rule_code] = $rule['criterion'] . ' ' . pg_a11y_issue_label($rule_code);
+$output_filter = '';
+
+if ($code !== '') {
+    $totals = pg_a11y_report_totals($code);
+    $output_filter = '<p class="card-body pt-3 pb-5 mb-0">'
+        . h(lang(array('string' => 'Shown: {var:1}', 'vars' => array(pg_a11y_filter_label($code, $rules)))))
+        . ' <span class="fg-secondary">' . h(lang(array('string' => '{var:1} page(s), {var:2} time(s)', 'vars' => array($totals['pages'], $totals['occurrences'])))) . '</span>'
+        . ' <a class="ms-3" href="view_accessibility.php' . $findings_anchor . '">' . h(lang('Show all findings')) . '</a></p>';
 }
 
 // HTML: the relative time is a <time> element; the texts are escaped here.
@@ -180,7 +201,7 @@ echo pg_page_shell($shell) . '
                     '<a class="pg-button pg-button-ghost" href="' . h(pg_settings_link('privacy', 'pgset-a11y-statement')) . '"><i class="bi bi-universal-access" aria-hidden="true"></i>' . h(lang('Create the statement page')) . '</a>',
                     '<a class="pg-button pg-button-ghost" href="view_accessibility.php?statement=1" target="_blank" rel="noopener"><i class="bi bi-printer" aria-hidden="true"></i>' . h(lang('Print the statement')) . '</a>',
                 ),
-                'search'    => pg_filter_select('code', $code_options, $code, array('label' => lang('Automatic check'), 'icon' => 'funnel', 'action' => 'view_accessibility.php')),
+                'search'    => pg_filter_select('code', $code_options, $code_selected, array('label' => lang('Automatic check'), 'icon' => 'funnel', 'action' => 'view_accessibility.php')),
             ), array('class' => 'my-3')) . '
             <p class="small fg-secondary mb-0">' . $output_status . '</p>
             <div class="card my-7">
@@ -195,8 +216,9 @@ echo pg_page_shell($shell) . '
                 </div>
             </div>
             <div class="card my-7">
-                <h2 class="card-header bg-reset border-0 pg-title-section">' . h(lang('Findings')) . '</h2>
+                <h2 class="card-header bg-reset border-0 pg-title-section" id="a11y-findings" tabindex="-1">' . h(lang('Findings')) . '</h2>
                 <div class="card-body p-0">
+                    ' . $output_filter . '
                     ' . (($output_rows === '')
                         ? '<p class="fg-secondary m-7">' . h($last_run ? lang('Nothing was found.') : lang('Not checked yet')) . '</p>'
                         : '<div class="table-responsive">
