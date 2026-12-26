@@ -128,7 +128,7 @@ function pg_event_ticket_move_refusal_text($refusal)
         case 'returned':
             return lang('Every ticket of this reservation was refunded: there is nothing to move.');
         case 'used':
-            return lang('A ticket of this reservation was already checked in, so it stays on its date.');
+            return lang('A ticket of this reservation was already checked in, so it stays on its date. If that was a mistake, a manager can undo the check-in on Ticket check-in; then it can be moved.');
         case 'moved':
             return lang('This reservation was moved in the meantime. Close this window and look at its date.');
         case 'full':

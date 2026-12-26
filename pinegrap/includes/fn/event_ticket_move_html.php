@@ -121,6 +121,9 @@ function pg_event_ticket_move_pick_html(array $line, array $user, $from, $now)
         . $row(lang(array('string' => 'Order #{var:1}', 'vars' => array($line['order_number']))), (int) $line['pieces'] . ' × ' . $line['title'])
         . $row(lang('Date now'), pg_event_ticket_move_when($side, $number))
         . '</div>'
+        . '<p class="pg-text-2 mb-5">' . h(((int) $line['pieces'] === 1)
+            ? lang('One ticket moves.')
+            : lang(array('string' => 'All {var:1} tickets of this reservation move together.', 'vars' => array((int) $line['pieces'])))) . '</p>'
         . '<div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-3"><h3 class="pg-title-status mb-0" id="pg_ticket_move_dates">' . h(lang('New date')) . '</h3>'
         . '<div><label class="pg-field-label" for="pg_ticket_move_from">' . h(lang('From day')) . '</label>'
         . '<input type="date" class="pg-input" id="pg_ticket_move_from" min="' . h(date('Y-m-d', $now)) . '" value="' . h($from) . '" autocomplete="off" data-tm-from data-pg-date></div></div>'

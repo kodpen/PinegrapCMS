@@ -7,11 +7,11 @@ module: event_ticket_move, event_ticket_move_html
 ## How is a sold ticket moved to another date?
 - "Move to another date" on a reservation line of View Order, or on a guest's row at the door, opens a window: what moves (pieces × kind, read only), the dates with enough places from a day on with their places left, "Tell the buyer by e-mail" (on), "Move" (`move_event_ticket.php`).
 - To another date of the same event, or of a published event that sells the same product. The price paid stays, no money field is touched, nothing changes in the ERP.
-- The whole line moves, never a part: a line holds one date, a ticket's code is drawn from its line and unit, and invoice lines stand for order lines by their position. At the door a guest's row moves the whole reservation.
+- Moving a part of a line is not built: a line holds one date, a ticket's code is drawn from its line and unit, and invoice lines stand for order lines by their position. At the door a guest's row moves the whole reservation.
 - The tickets keep their codes: the old paper is answered "Ticket for another event or date" with the new day under the old date, and is valid on the new one.
 
 ## What is not moved?
-- A line with a ticket already checked in (a series ticket: entered on any date), a cancelled order's, one whose every piece was refunded. The window says which. An unpaid placed order moves.
+- A line with a ticket already checked in (a series ticket: entered on any date), a cancelled order's, one whose every piece was refunded. The window says why, and that a manager can undo a check-in. An unpaid order moves.
 - Refunded pieces stay void; only the pieces that stand take places on the new date.
 - Not offered: a date that is over, removed, without enough places, or past the kind's "Most per date". "Bookings close" does not bind staff. A series that shares its places is one choice.
 - A reservation on a removed date can be moved (its guests are still listed at the door).
@@ -21,7 +21,7 @@ module: event_ticket_move, event_ticket_move_html
 - The old date is posted with the move: pressed twice, or moved by two people, the second finds the line gone and moves nothing.
 - With "Tickets" off the old places come back too (a cancel gives none back then).
 - A piece takes the places of its kind on the new event. `places_taken` is written anew, NULL where the new event has no limit.
-- A piece without a place may be moved away from the one it was sold beside: line by line is the only way.
+- A piece without a place may leave the one it was sold beside.
 
 ## What follows a move?
 - The old date's waiting list is mailed as on a cancel, also when only a "Most per date" opened.
