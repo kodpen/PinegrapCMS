@@ -55,6 +55,17 @@ namespace PgChangeOpen {
 		return array_map('current', db_items($sql));
 	}
 
+	function db_q($sql, $values = array())
+	{
+		$asked = Site::$db->prepare($sql);
+
+		foreach ($values as $at => $value) {
+			$asked->bindValue($at + 1, $value);
+		}
+
+		return $asked->execute();
+	}
+
 	function e($value) { return \SQLite3::escapeString((string) $value); }
 	function pg_designer_not_binned_sql($column) { return ' AND ' . $column . ' NOT IN (9, 10)'; }
 
@@ -119,12 +130,17 @@ namespace PgChangeOpen {
 	{
 		public static $products = array();
 		public static $events = array();
+		public static $fails = false;
 		public static $asked = 0;
 	}
 
 	function pg_site_products_shown($ids)
 	{
 		Shown::$asked++;
+
+		if (Shown::$fails) {
+			throw new \Error('no catalog');
+		}
 
 		return array_intersect_key(Shown::$products, array_flip($ids));
 	}
@@ -172,7 +188,7 @@ namespace {
 			$own = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/change_open.php');
 			preg_match_all('/^function (ws_[a-z_]+)\(/m', $own, $found);
 
-			foreach (array_merge($found[1], array('ws_change_in_folder', 'ws_change_decision_named', 'ws_change_sees', 'ws_change_sees_many', 'ws_change_place_reached', 'ws_change_calendar_access', 'ws_bulk_reached', 'ws_bulk_match', 'pg_folder_edit_access')) as $function) {
+			foreach (array_merge($found[1], array('ws_change_in_folder', 'ws_change_decision_named', 'ws_change_sees', 'ws_change_sees_many', 'ws_change_place_reached', 'ws_change_calendar_access', 'ws_bulk_reached', 'ws_bulk_match', 'pg_folder_edit_access', 'ws_task_whole_kept', 'ws_change_calendar_event_dates_keep')) as $function) {
 				$source .= pg_test_function_source($function) . "\n";
 			}
 
@@ -903,6 +919,10 @@ namespace {
 		pg_assert_same(array(), _workspace_change_open_said('product', $shown, null, array('enabled')), 'disabled by the change');
 		pg_assert_same(array(), _workspace_change_open_said('product', null, null, array(), 'create'), 'added, not on sale');
 		pg_assert_same(array(), _workspace_change_open_said('product', null, null, array(), 'delete'), 'deleted, was not on sale');
+
+		$event = array('name' => 'Fair', 'location' => 'Hall', 'start_time' => '2030-05-01', 'end_time' => null);
+		pg_assert_same(array(), _workspace_change_open_said('calendar_event', null, $event, array('published', 'location')), 'published by the change');
+		pg_assert_same(array(), _workspace_change_open_said('calendar_event', $event, null, array('published', 'location')), 'withdrawn by the change');
 	}
 
 	function test_workspace_change_open_site_side_of_an_event()
@@ -949,6 +969,55 @@ namespace {
 		pg_assert_same(3, \PgChangeOpen\Shown::$asked);
 	}
 
+	// A look at the site that fails stops no change: the kind alone is told.
+	function test_workspace_change_open_site_side_fails_quietly()
+	{
+		if (!_workspace_change_open_site()) {
+			return;
+		}
+
+		\PgChangeOpen\Shown::$products = array(1 => array('name' => 'City bike', 'price' => 1000));
+		\PgChangeOpen\Shown::$fails = true;
+		$before = \PgChangeOpen\ws_change_site_before('product', 'update', 1);
+		$created = \PgChangeOpen\ws_change_site_after('product', 'create', 1, null);
+		$many = \PgChangeOpen\ws_change_site_bulk_before(array('type' => 'product', 'action' => 'update'), array(1));
+		\PgChangeOpen\Shown::$fails = false;
+
+		pg_assert_same(array(null, array(), array()), array($before, $created, $many));
+	}
+
+	// What is kept for the card stands beside what the Undo reads, and takes
+	// nothing from it.
+	function test_workspace_change_open_site_side_is_kept_beside_the_undo()
+	{
+		if (!_workspace_change_open_site()) {
+			return;
+		}
+
+		$db = \PgChangeOpen\Site::$db;
+		$undo = array('before' => array('title' => 'Old'), 'after' => array('title' => 'New'));
+		$moved = array(array('name' => 'start_time', 'from' => '2030-05-01 10:00:00', 'to' => '2030-05-02 10:00:00'));
+		$dates = array('numbers' => array(2, 5), 'repeat' => array('recurrence' => 1));
+		$facts = array(array('name' => 'name', 'to' => 'Fair'));
+		$db->exec('CREATE TABLE ws_ai_changes (id INTEGER, fields TEXT, snapshot TEXT)');
+		$db->exec("INSERT INTO ws_ai_changes VALUES (1, '', '" . SQLite3::escapeString(json_encode(array('task_undo' => $undo))) . "'), (2, '" . SQLite3::escapeString(json_encode($moved)) . "', NULL), (3, '', 'not json')");
+
+		\PgChangeOpen\ws_change_calendar_event_dates_keep(2, $moved, $dates);
+
+		foreach (array(1, 2, 3) as $id) {
+			\PgChangeOpen\ws_change_site_keep($id, $facts);
+		}
+
+		$row = $db->querySingle('SELECT * FROM ws_ai_changes WHERE id = 1', true);
+		pg_assert_same($facts, json_decode($row['snapshot'], true)['site']);
+		pg_assert_same($undo, \PgChangeOpen\ws_task_whole_kept(array('record_type' => 'task') + $row));
+
+		$row = $db->querySingle('SELECT * FROM ws_ai_changes WHERE id = 2', true);
+		pg_assert_same(array('site' => $facts), json_decode($row['snapshot'], true));
+		pg_assert_same($dates, json_decode($row['fields'], true)[0]['dates_was'], 'the cancelled dates the Undo gives back');
+		pg_assert_same('not json', $db->querySingle('SELECT snapshot FROM ws_ai_changes WHERE id = 3'), 'what it cannot read stays');
+	}
+
 	// A change of many: only where every record is on the site, in as many
 	// questions for a thousand as for one.
 	function test_workspace_change_open_site_side_of_many()
@@ -981,7 +1050,7 @@ namespace {
 	}
 
 	// The cards a reader may not read: what was kept with the change made, the
-	// name alone of one still to be made, asked once for all of them.
+	// kind alone of one still to be made, and nothing asked of the site.
 	function test_workspace_change_open_site_side_on_the_cards()
 	{
 		if (!_workspace_change_open_site()) {
@@ -1015,11 +1084,9 @@ namespace {
 		pg_assert_contains('“City bike” (', $label[1]);
 		pg_assert_contains('Price: “' . ws_money_out(900) . '” → “' . ws_money_out(1000) . '”', $label[1]);
 		pg_assert_same('plain', $label[2], 'nothing was kept');
-		pg_assert_contains('“Road bike” (', $label[3]);
-		pg_assert_false(strpos($label[3], '20.00') !== false, 'a proposal gives no price');
-		pg_assert_same(array('plain', 'plain'), array($label[4], $label[5]), 'not on the site; not there yet');
+		pg_assert_same(array('plain', 'plain', 'plain'), array($label[3], $label[4], $label[5]), 'still to be made');
 		pg_assert_same('“City bike” (Price: “' . ws_money_out(900) . '” → “' . ws_money_out(1000) . '”) …', $label[6]);
 		pg_assert_same(array('plain', 'plain'), array($label[7], $label[8]), 'a card that is read, and a kind without a public side');
-		pg_assert_same(1, \PgChangeOpen\Shown::$asked, '48 cards');
+		pg_assert_same(0, \PgChangeOpen\Shown::$asked, '48 cards');
 	}
 }

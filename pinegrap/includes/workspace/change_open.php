@@ -761,7 +761,8 @@ function ws_change_site_fields()
 /**
  * What a visitor reads of these records on the site now, by the rules the
  * site map lists them by (includes/fn/site_records.php). The number of
- * queries does not grow with the records.
+ * queries does not grow with the records. A look that fails answers as if none
+ * were on the site: it never stops the change that asked.
  *
  * @param string $type
  * @param int[]  $ids
@@ -776,15 +777,19 @@ function ws_change_site_records($type, $ids)
         return array();
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_records.php');
+    try {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_records.php');
 
-    if ((string) $type === 'calendar_event') {
-        return pg_site_events_shown($ids);
+        if ((string) $type === 'calendar_event') {
+            return pg_site_events_shown($ids);
+        }
+
+        return array_map(function ($product) {
+            return array('short_description' => $product['name'], 'price' => $product['price']);
+        }, pg_site_products_shown($ids));
+    } catch (\Throwable $error) {
+        return array();
     }
-
-    return array_map(function ($product) {
-        return array('short_description' => $product['name'], 'price' => $product['price']);
-    }, pg_site_products_shown($ids));
 }
 
 /**
@@ -1083,9 +1088,9 @@ function ws_change_site_beside($type, $facts)
 }
 
 /**
- * Heads the cards a reader may not read with the public side of their change:
- * of one that was made what was kept with it, of one still to be made the
- * name the site shows now, asked once for all of a kind.
+ * Heads the cards a reader may not read with the public side of their change,
+ * as it was kept when the change was made. One still to be made says its kind
+ * alone: what it proposes is not on the site. Pure.
  *
  * @param array[] $rows ws_ai_changes
  * @param array   $out  ws_changes_map(): the cards by message or request
@@ -1094,60 +1099,38 @@ function ws_change_site_beside($type, $facts)
 function ws_change_site_cards($rows, $out)
 {
     $types = ws_change_types();
-    $of = array();
-    $ask = array();
+    $kept = array();
 
     foreach ($rows as $row) {
-        $type = (string) $row['record_type'];
+        if (isset(ws_change_site_fields()[(string) $row['record_type']]) && in_array((string) $row['status'], array('applied', 'undone'), true)) {
+            $held = json_decode((string) ($row['snapshot'] ?? ''), true);
 
-        if (isset(ws_change_site_fields()[$type])) {
-            $of[(int) $row['id']] = $row;
-        }
-    }
-
-    foreach ($out as $cards) {
-        foreach ($cards as $card) {
-            $row = $of[(int) ($card['id'] ?? 0)] ?? null;
-
-            if ($row && !empty($card['hidden']) && in_array((string) $row['action'], array('update', 'delete'), true) && !in_array((string) $row['status'], array('applied', 'undone'), true)) {
-                $ask[(string) $row['record_type']][] = (int) $row['record_id'];
+            if (!empty($held['site']) && is_array($held['site'])) {
+                $kept[(int) $row['id']] = array($row, $held['site']);
             }
         }
-    }
-
-    foreach ($ask as $type => $ids) {
-        $ask[$type] = ws_change_site_records($type, $ids);
     }
 
     foreach ($out as $place => $cards) {
         foreach ($cards as $at => $card) {
-            $row = $of[(int) ($card['id'] ?? 0)] ?? null;
-
-            if (!$row || empty($card['hidden'])) {
+            if (empty($card['hidden']) || !isset($kept[(int) ($card['id'] ?? 0)])) {
                 continue;
             }
 
+            list($row, $facts) = $kept[(int) $card['id']];
             $type = (string) $row['record_type'];
-            $action = (string) $row['action'];
-            $kept = json_decode((string) ($row['snapshot'] ?? ''), true);
-            $kept = is_array($kept['site'] ?? null) ? $kept['site'] : array();
 
-            if ($action === 'bulk') {
-                $out[$place][$at]['record_label'] = ws_change_site_bulk_said($types[$type], $type, $kept, (int) ($card['count'] ?? 0));
+            if ((string) $row['action'] === 'bulk') {
+                $out[$place][$at]['record_label'] = ws_change_site_bulk_said($types[$type], $type, $facts, (int) ($card['count'] ?? 0));
                 continue;
             }
 
-            if (!in_array((string) $row['status'], array('applied', 'undone'), true)) {
-                $now = $ask[$type][(int) $row['record_id']] ?? null;
-                $kept = ($now && ($action !== 'create')) ? array(array('name' => ws_change_site_fields()[$type][0], 'to' => (string) $now[ws_change_site_fields()[$type][0]])) : array();
-            }
-
-            $name = ws_change_site_name($type, $kept);
+            $name = ws_change_site_name($type, $facts);
 
             if ($name !== '') {
                 $out[$place][$at]['record_label'] = implode(' · ', array_merge(
-                    array(ws_change_kind_said('“' . $name . '” (' . $types[$type]['label'] . ')', $action, (string) $row['status'], ws_change_binned($type))),
-                    ws_change_site_lines($types[$type], $type, ws_change_site_beside($type, $kept))
+                    array(ws_change_kind_said('“' . $name . '” (' . $types[$type]['label'] . ')', (string) $row['action'], (string) $row['status'], ws_change_binned($type))),
+                    ws_change_site_lines($types[$type], $type, ws_change_site_beside($type, $facts))
                 ));
             }
         }

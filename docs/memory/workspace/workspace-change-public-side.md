@@ -23,9 +23,11 @@ module: site_records
 - Both: what was not on the site is not told because it is now, nor the other way round. A deleted record is asked before the write, a new one after.
 
 ## What does a card of the same change say?
-- What the decision said: `ws_change_site_keep()` keeps the facts in the change's `snapshot` (key `site`), so an applied card asks nothing of the catalog and says no more later; `ws_change_cards_told()` puts them on the card.
-- A single proposal still waiting names the record as the site names it now, never the proposed value; one batched question for all cards of a request.
-- Kind alone: a waiting bulk proposal, a bulk create, a change applied before facts were kept, and one that puts the record on or off the site.
+- What the decision said: `ws_change_site_keep()` keeps the facts in the change's `snapshot` (key `site`), merged beside what an Undo keeps there, so an applied card asks nothing of the catalog and goes on telling what was public when it was applied; `ws_change_cards_told()` puts them on the card.
+- Kind alone: a proposal still waiting (its value is not on the site), a bulk create, a change applied before facts were kept, and one that puts the record on or off the site.
+
+## What if the look at the site fails?
+- The change is applied all the same and tells the kind alone.
 
 ## Many records at once?
 - Told only when every record of the change has the public side, in the same number of queries for 1 and 1,000 records; the first five are written out.
