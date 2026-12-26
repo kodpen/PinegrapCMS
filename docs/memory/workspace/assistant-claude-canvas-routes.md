@@ -13,6 +13,7 @@ description: Claude's two canvas routes in a person's talk: a design drawn, read
 - Both: open to the asker's own session (`ws_api_claude_session_routes()`), `dry_run`, `mcp` false; 409 `closed`, 409 `not_talk` outside a talk (`ws_api_claude_talk_request()`); `canvas` and `canvas-photos` serve a task's, a note's and the Studio's request too (`assistant-task-made-cards.md`, `assistant-note-made-cards.md`). Through an OAuth connection another person's request is a 404 first, closed or open.
 - A conflict of the runner ("Read it again with read_canvas.") is told with this route's action read instead (`ws_api_claude_canvas_error_text()`). Each call leaves a row on the request's work list (`ws_talk_work_tool()`); a read does not.
 - `ws_canvas_ai_offered()` / `ws_canvas_ai_tool_run()` take the writing application (Pinegrap AI's when null) and the maker (`ws_canvas_ai_by()`'s second argument).
+- A draw and an edit answer `look` and `warnings` (`assistant-looks-at-canvas.md`).
 
 ## What does Claude hear about them?
 - The routine's text (`ws_claude_routine_text()`): the design route in a talk, the steps route when the brief carries a canvas block, the channel route never in a talk, and a list screen's records read with the screen block's Shows and Filters, not the first of an unfiltered list (the price-list fault on dev).

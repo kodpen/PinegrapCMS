@@ -1720,6 +1720,8 @@ function ws_ai_step($row)
         return 'step';
     }
 
+    // The rounds of look and mend are counted apart (ai_look_rounds.php).
+    $most += (int) ($state['look_turns'] ?? 0);
     $model = ws_ai_model();
 
     // Counted before the call: a web server that cuts the request off in the
@@ -1773,6 +1775,13 @@ function ws_ai_step($row)
     ), ws_ai_call_timeout());
 
     $problem = ws_ai_response_problem($response);
+
+    if (!empty($state['looked']) && ($problem === '')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_look_rounds.php');
+        $spent = ws_ai_usage_tokens($response['json'] ?? null);
+        ws_look_cost($row, $spent['in'] + $spent['out']);
+        unset($state['looked']);
+    }
 
     // The model may have written for a minute: asked anew before anything it
     // asked for is read, made or written, and before it is called again.
@@ -2010,7 +2019,7 @@ function ws_ai_step($row)
             }
 
             if ($held && ($steps < $most - 2)) {
-                $state['messages'][] = ws_ai_tool_message($call['id'], null, 'A tool above answered with an error or a warning, so what it was to make or change is not there. Fix that first, then call answer again.');
+                $state['messages'][] = ws_ai_tool_message($call['id'], null, 'A tool above answered with an error, a warning or a picture and faults to look at. Deal with that first, then call answer again.');
                 continue;
             }
 
@@ -2157,7 +2166,8 @@ function ws_ai_turn_order($calls)
  * page, live page, canvas or 3D drawing tool that answered with an error, or whose
  * arguments were not valid JSON (it never ran): the answer was written
  * before the model saw the result and would describe what is not there.
- * A page tool's warning holds it back too.
+ * A page tool's warning holds it back too, and a canvas that is to be
+ * looked at or mended first (canvas_look.php).
  *
  * @param string     $name
  * @param array|null $result null when the arguments were not valid JSON
@@ -2179,7 +2189,7 @@ function ws_ai_holds_answer($name, $result)
         return true;
     }
 
-    return isset($result['error']) || ($page && isset($result['warning']));
+    return isset($result['error']) || ($page && isset($result['warning'])) || !empty($result['mend']) || !empty($result['shown']);
 }
 
 /**

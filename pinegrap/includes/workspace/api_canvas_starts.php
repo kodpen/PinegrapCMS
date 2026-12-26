@@ -183,7 +183,7 @@ function ws_api_canvas_new_version($viewer, $message, $channel, $params)
         'message_id' => (int) $message['id'],
         'version'    => $version + 1,
         'layers'     => count($doc->layers),
-        'warnings'   => ws_canvas_empty_frames_warnings(ws_canvas_empty_frames($doc)),
+        'warnings'   => ws_canvas_check_warnings($doc),
     ) + $words);
 
     $why = '';

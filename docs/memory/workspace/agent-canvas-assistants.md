@@ -17,6 +17,7 @@ description: Pinegrap AI and model assistants draw, read and edit Workspace canv
 - Arguments stay flat: `operations` is a JSON list in a string (`ws_canvas_ai_operations()`; one object alone is a list of one).
 - A drawn or edited canvas sets `$state['canvas_done']`, so the answer "I drew it" is not sent back as a claim of a change nobody proposed (`ws_ai_finish_answer()`).
 - A canvas tool that answers with an error holds back the answer of the same turn, and an answer written before `draw_canvas` is made after it (`workspace-ai-turn-calls.md`).
+- After a draw and an edit the assistant gets the picture and the check of the drawing, and mends it: `assistant-looks-at-canvas.md`.
 
 ## What does the model read?
 - `ws_canvas_ai_present()` over `ws_canvas_read()`: message id, artboard, picture, version, layers and versions without empty fields, an svg layer's markup cut at 3000 characters (the tool answer is cut at 12000 as a whole), times as UTC dates.
@@ -24,4 +25,4 @@ description: Pinegrap AI and model assistants draw, read and edit Workspace canv
 - A 3D drawing's layer: `drawing3d`, its things and free sides (`assistant-design-3d-drawings.md`).
 
 ## Tests?
-- `tests/workspace_canvas_ai_test.php`: the maker, the operations, the read, the names against `ws_ai_tool_names()` and flat arguments. The tool runs need a database and a model; not run live.
+- `tests/workspace_canvas_ai_test.php`: the maker, the operations, the read, the names against `ws_ai_tool_names()` and flat arguments. Draw and edit ran on a sandbox with a stand-in for the model, in a talk and a channel.

@@ -6833,6 +6833,10 @@ body.toolbar {
   height: 0.75rem;
   border-width: 0.15em;
 }
+.pg-assistant-steps .bi-exclamation-triangle,
+.pg-text-meta.pg-assistant-card-warning {
+  color: var(--pg-warning-fg-emphasis);
+}
 .pg-assistant-steps .bi-hourglass-split {
   color: var(--pg-fg-3);
 }
@@ -37520,6 +37524,9 @@ a.ws-tag-card-head:focus-visible span {
     margin-top: .45rem;
 }
 /* A line under the cards: a piece still being drawn, or why one is not there. */
+.pg-assistant-made > .pg-assistant-steps {
+    margin-top: .5rem;
+}
 .pg-assistant-made > .pg-text-meta:not(:empty) {
     margin: .5rem 0 0;
 }

@@ -200,3 +200,11 @@ function test_claude_canvas_routine()
 	pg_assert_contains('POST /workspace/claude/requests/{id}/canvas ', $text);
 	pg_assert_contains('POST /workspace/claude/requests/{id}/canvas-steps', $text);
 }
+
+function test_claude_canvas_look_names_the_routes_own_words()
+{
+	$text = ws_api_claude_canvas_look_text('The check found what "faults" lists. Mend it now with edit_canvas on this version.');
+
+	pg_assert_same('The check found what "warnings" lists. Mend it now with the action edit on this version.', $text);
+	pg_assert_same('', ws_api_claude_canvas_look_text(''));
+}
