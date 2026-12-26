@@ -119,6 +119,7 @@ if (!$_POST) {
             'save_bar' => '
             <nav class="buttons navigation text-center mb-7" aria-label="' . h(lang('data edit buttons')) . '">
                 <div class="container">
+                    ' . erp_zero_price_ask((string) $liveform->get_field_value('zero_price_question'), 'button[name="erp_action"][value="issue"]', lang('Issue the invoice with a line at 0?'), lang('Issue It Like This')) . '
                     <div class="btn-group flex-wrap justify-content-center">
                         <button type="submit" name="erp_action" value="draft" data-pg-save-shortcut class="btn my-1 btn-outline theme-secondary"><i class="bi bi-save me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Save Draft') . '</span></button>
                         <button type="submit" name="erp_action" value="issue" class="btn my-1 btn-solid theme-success"><i class="bi bi-receipt me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Issue the Invoice') . '</span></button>
@@ -142,7 +143,7 @@ if (!$_POST) {
     // Every field of the form but the lines is one value. One posted as an
     // array counts as not given: (int) read an array account as account 1,
     // (string) wrote "Array" into the notes and trim() stopped the request.
-    pg_request_single_values(array_merge(erp_invoice_form_single_fields(), array('erp_action')));
+    pg_request_single_values(array_merge(erp_invoice_form_single_fields(), array('erp_action', 'zero_price_ok', 'zero_price_question')));
 
     $liveform->add_fields_to_session();
 
@@ -164,9 +165,11 @@ if (!$_POST) {
 
     if ($action === 'issue') {
 
+        $data['zero_price_ok'] = ((string) ($_POST['zero_price_ok'] ?? '') === '1');
         $result = erp_invoice_create_manual($data);
 
         if (!$result['success']) {
+            $liveform->assign_field_value('zero_price_question', !empty($result['zero_price']) ? $result['error'] : '');
             $liveform->mark_error($result['field'] ?? '_error', h($result['error']));
             go($self_url);
         }

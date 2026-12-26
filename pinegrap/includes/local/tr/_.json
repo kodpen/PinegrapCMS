@@ -74,6 +74,7 @@
     "\"earlier\" or \"later\" is required.": "\"Önce\" veya \"sonra\" gereklidir.",
     "\"page\" on the current language, empty otherwise": "Geçerli dilde \"page\", diğerlerinde boş",
     "\"{1}\" is saved as a team template. The team can use it under New roadmap on a customer's card.": "\"{1}\" ekip şablonu olarak kaydedildi. Ekip onu bir müşterinin kartında Yeni yol haritası altında kullanabilir.",
+    "\"{var:1}\" (its product is priced in {var:2})": "\"{var:1}\" (ürünün fiyatı {var:2} olarak tutuluyor)",
     "\"{var:1}\" ({var:2} answer{suffix:2})": "\"{var:1}\" ({var:2} yanıt)",
     "\"{var:1}\" and its notes are deleted. The pages stay.": "\"{var:1}\" ve notları silinir. Sayfalar kalır.",
     "\"{var:1}\" cannot be saved: {var:2}": "\"{var:1}\" kaydedilemiyor: {var:2}",

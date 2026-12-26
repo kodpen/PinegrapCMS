@@ -838,6 +838,11 @@ function erp_api_invoices_issue($params)
         api_fail_validation($refusal[0], $refusal[1]);
     }
 
+    if (empty($params['confirm_zero_price'])
+        && (($refusal = erp_zero_price_refusal($built['lines'], $currency, (string) $invoice['direction'])) !== '')) {
+        api_fail(409, 'zero_price', $refusal, 'confirm_zero_price');
+    }
+
     $grand_total_base = ($currency === $base) ? (int) $built['totals']['grand_total'] : erp_home_value((int) $built['totals']['grand_total'], $rate);
 
     if (((string) $invoice['direction'] === 'sales') && function_exists('erp_credit_refusal')
@@ -852,7 +857,7 @@ function erp_api_invoices_issue($params)
         'grand_total' => (int) $built['totals']['grand_total'],
     ));
 
-    $issued = erp_invoice_issue((int) $invoice['id'], erp_api_owner()['id']);
+    $issued = erp_invoice_issue((int) $invoice['id'], erp_api_owner()['id'], !empty($params['confirm_zero_price']));
 
     if (empty($issued['success'])) {
         // Another request issued it meanwhile: the same 409 as when it
@@ -860,6 +865,11 @@ function erp_api_invoices_issue($params)
         // one that deleted the draft: the 404 of an unknown id.
         if (erp_api_invoice_status_now((int) $invoice['id']) !== 'draft') {
             api_fail(409, 'invoice_not_draft', lang('Only a draft can be issued.'));
+        }
+
+        // A line set to 0 between the check above and the issue.
+        if (!empty($issued['zero_price'])) {
+            api_fail(409, 'zero_price', (string) $issued['error'], 'confirm_zero_price');
         }
 
         api_fail_validation((string) $issued['error']);
@@ -1500,6 +1510,14 @@ function erp_api_invoices_recurrence($params)
 
     $mode = ((string) ($params['mode'] ?? 'draft') === 'issue') ? 'issue' : 'draft';
 
+    if (($mode === 'issue') && empty($params['confirm_zero_price'])) {
+        $lines = (array) db_items("SELECT product_id, description, unit_price, line_total FROM erp_invoice_items WHERE invoice_id = '" . (int) $invoice['id'] . "' ORDER BY line_no ASC, id ASC");
+
+        if (($refusal = erp_zero_price_refusal($lines, (string) $invoice['currency'], 'sales')) !== '') {
+            api_fail(409, 'zero_price', $refusal, 'confirm_zero_price');
+        }
+    }
+
     api_dry_run_stop('created', 'erp_invoice_recurrence', array(
         'invoice_id' => (int) $invoice['id'],
         'every_months' => $every,
@@ -1513,6 +1531,7 @@ function erp_api_invoices_recurrence($params)
         'first_date' => $first,
         'end_date' => $end,
         'mode' => $mode,
+        'zero_price_ok' => !empty($params['confirm_zero_price']),
     ), erp_api_owner()['id']);
 
     if (empty($started['success'])) {
