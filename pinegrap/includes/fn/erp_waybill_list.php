@@ -57,7 +57,7 @@ function pg_erp_waybill_list_states()
 {
     return pg_erp_waybill_list_filters() + array(
         'outside' => lang('Invoiced outside Pinegrap'),
-        'sent_again' => lang('Sent again: waits for no invoice'),
+        'sent_again' => lang('Sent again, no invoice'),
         'before' => lang('Before the books start'),
     );
 }
@@ -245,7 +245,7 @@ function pg_erp_waybill_list_rows(array $waybills, $back)
             $output_state = ($kept_out === 'invoiced_outside')
                 ? pg_pill(lang('Invoiced outside Pinegrap'))
                 : (($kept_out === 'before_books') ? pg_pill(lang('Before the books start'))
-                    : (($kept_out === 'sent_again') ? pg_pill(lang('Sent again: waits for no invoice')) : pg_pill(lang('Not yet invoiced'), 'primary')));
+                    : (($kept_out === 'sent_again') ? pg_pill(lang('Sent again, no invoice')) : pg_pill(lang('Not yet invoiced'), 'primary')));
         }
 
         $output_invoice = '';
