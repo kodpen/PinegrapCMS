@@ -45,11 +45,15 @@ foreach (array(
     'erp_invoice_items' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_no INTEGER DEFAULT 1, product_id INTEGER, quantity REAL, line_total INTEGER DEFAULT 0, discount_amount INTEGER DEFAULT 0, parent_line_id INTEGER DEFAULT 0',
     'erp_invoice_item_components' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_id INTEGER, product_id INTEGER, quantity INTEGER',
     'supplier_feed_items' => 'product_id INTEGER, active INTEGER DEFAULT 1, dismissed INTEGER DEFAULT 0',
-    'erp_product_costs' => 'product_id INTEGER PRIMARY KEY, avg_cost INTEGER DEFAULT 0, avg_cost_fine INTEGER DEFAULT 0, costed_quantity REAL DEFAULT 0, last_cost INTEGER DEFAULT 0, last_cost_fine INTEGER DEFAULT 0, last_cost_date DEFAULT \'0000-00-00\', last_move_id INTEGER DEFAULT 0, updated_at INTEGER DEFAULT 0',
-    'erp_stock_moves' => 'id INTEGER PRIMARY KEY, product_id INTEGER, invoice_id INTEGER, line_id INTEGER, kind, direction, quantity REAL, cost_total INTEGER, unit_cost INTEGER, unit_cost_fine INTEGER DEFAULT 0,'
+    'erp_product_costs' => 'product_id INTEGER PRIMARY KEY, avg_cost INTEGER DEFAULT 0, costed_quantity REAL DEFAULT 0, last_cost INTEGER DEFAULT 0, last_cost_date DEFAULT \'0000-00-00\', last_move_id INTEGER DEFAULT 0, updated_at INTEGER DEFAULT 0',
+    'erp_stock_moves' => 'id INTEGER PRIMARY KEY, product_id INTEGER, invoice_id INTEGER, line_id INTEGER, kind, direction, quantity REAL, cost_total INTEGER, unit_cost INTEGER,'
         . ' stock_wanted INTEGER, stock_applied INTEGER DEFAULT 0, stock_after INTEGER DEFAULT 0, reverses_id INTEGER DEFAULT 0, doc_date, created_by INTEGER, created_at INTEGER, UNIQUE (kind, line_id, product_id)',
 ) as $table => $columns) {
     $pdo->exec('CREATE TABLE ' . $table . ' (' . $columns . ')');
+}
+
+foreach (array('avg_cost_fine' => 'erp_product_costs', 'last_cost_fine' => 'erp_product_costs', 'unit_cost_fine' => 'erp_stock_moves') as $column => $table) {
+    $pdo->exec('ALTER TABLE ' . $table . ' ADD COLUMN ' . $column . ' INTEGER DEFAULT 0');
 }
 
 $changed = 0;

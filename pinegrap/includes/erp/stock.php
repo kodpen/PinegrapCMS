@@ -221,6 +221,43 @@ function erp_stock_cost_text($row, $column)
 }
 
 /**
+ * What a sale's goods cost: its units at the average, rounded once, with what
+ * the roundings of the product's sales before it left open. 10,000 screws at
+ * 0.0085 cost 85.00 whether they leave in one sale or one by one, where each
+ * sale rounded on its own would take 0.01 and 100.00 in all. A sale's cost is
+ * never more than one hundredth from its own exact figure.
+ *
+ * @param int       $product_id
+ * @param int|float $average   millionths
+ * @param float     $quantity
+ * @return int  hundredths
+ */
+function erp_stock_sale_cost($product_id, $average, $quantity)
+{
+    $cost = (int) erp_price_line_total(erp_price_from_units($average, 6), $quantity);
+
+    if (($average <= 0) || !pg_stock_cost_fine('unit_cost') || ((fmod($average, 10000) == 0) && erp_stock_whole($quantity))) {
+        return $cost;
+    }
+
+    $rest = (float) db_value("SELECT SUM(CASE WHEN sold.direction = 'out' THEN sold.rest ELSE -sold.rest END) FROM (
+        SELECT m.direction, m.quantity * " . pg_stock_cost_sql('unit_cost', 'm') . " - m.cost_total AS rest
+        FROM erp_stock_moves m
+        LEFT JOIN erp_stock_moves undone ON undone.id = m.reverses_id
+        WHERE m.product_id = '" . (int) $product_id . "'
+          AND (m.kind IN ('sale', 'sales_return')
+            OR (m.kind = 'cancel' AND undone.kind IN ('sale', 'sales_return')))
+        ORDER BY m.id DESC
+        LIMIT " . (int) ERP_STOCK_REST_MOVES . ") sold");
+
+    // Sales from before the fine columns can leave more than one sale makes
+    // good; each later one then takes its half.
+    $rest = max(-0.5, min(0.5, round($rest, 6)));
+
+    return ($rest == 0) ? $cost : (int) max(0, round(round($average * $quantity / 10000 + $rest, 6)));
+}
+
+/**
  * The units of a product that were bought and are not sold yet, by the
  * documents: its purchase moves, less what orders and typed invoices sold.
  * An invoice raised from an order says what the order says, so only the order
@@ -498,43 +535,6 @@ function erp_stock_average_without($average, $units, $quantity, $cost, $unit_cos
     }
 
     return (($result > $high) && (($slack === null) || ($result <= $high + $slack))) ? $high : $result;
-}
-
-/**
- * What a sale's goods cost: its units at the average, rounded once, with what
- * the roundings of the product's sales before it left open. 10,000 screws at
- * 0.0085 cost 85.00 whether they leave in one sale or one by one, where each
- * sale rounded on its own would take 0.01 and 100.00 in all. A sale's cost is
- * never more than one hundredth from its own exact figure.
- *
- * @param int       $product_id
- * @param int|float $average   millionths
- * @param float     $quantity
- * @return int  hundredths
- */
-function erp_stock_sale_cost($product_id, $average, $quantity)
-{
-    $cost = (int) erp_price_line_total(erp_price_from_units($average, 6), $quantity);
-
-    if (($average <= 0) || !pg_stock_cost_fine('unit_cost') || ((fmod($average, 10000) == 0) && erp_stock_whole($quantity))) {
-        return $cost;
-    }
-
-    $rest = (float) db_value("SELECT SUM(CASE WHEN sold.direction = 'out' THEN sold.rest ELSE -sold.rest END) FROM (
-        SELECT m.direction, m.quantity * " . pg_stock_cost_sql('unit_cost', 'm') . " - m.cost_total AS rest
-        FROM erp_stock_moves m
-        LEFT JOIN erp_stock_moves undone ON undone.id = m.reverses_id
-        WHERE m.product_id = '" . (int) $product_id . "'
-          AND (m.kind IN ('sale', 'sales_return')
-            OR (m.kind = 'cancel' AND undone.kind IN ('sale', 'sales_return')))
-        ORDER BY m.id DESC
-        LIMIT " . (int) ERP_STOCK_REST_MOVES . ") sold");
-
-    // Sales from before the fine columns can leave more than one sale makes
-    // good; each later one then takes its half.
-    $rest = max(-0.5, min(0.5, round($rest, 6)));
-
-    return ($rest == 0) ? $cost : (int) max(0, round(round($average * $quantity / 10000 + $rest, 6)));
 }
 
 /**
