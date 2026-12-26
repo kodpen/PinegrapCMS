@@ -30,11 +30,13 @@ if (!defined('PG_VISITORS_TRAFFIC_NOTE_BUCKETS')) {
 /**
  * The traffic section.
  *
- * @param array $period pg_visitor_period()
- * @param array $user   validate_user()
+ * @param array  $period pg_visitor_period()
+ * @param array  $user   validate_user()
+ * @param string $later  where the tooltip lines are asked for after the page
+ *                       (pg_visitors_later()), '' to read them now
  * @return string HTML
  */
-function pg_visitors_section_traffic(array $period, array $user)
+function pg_visitors_section_traffic(array $period, array $user, $later = '')
 {
     $now = pg_visitor_totals((int) $period['from_ts'], (int) $period['to_ts'] - 1);
     $before = $period['compare']
@@ -55,7 +57,8 @@ function pg_visitors_section_traffic(array $period, array $user)
         'no_page'         => pg_visitor_no_page_visits((int) $period['from_ts'], (int) $period['to_ts'] - 1),
         'series'          => $series,
         'previous_series' => $previous_series,
-        'notes'           => pg_visitors_traffic_notes($period, array_keys($series)),
+        'notes'           => ($later === '') ? pg_visitors_traffic_notes($period, array_keys($series)) : array(),
+        'notes_later'     => (count($series) <= PG_VISITORS_TRAFFIC_NOTE_BUCKETS) ? $later : '',
         'backfill'        => (is_array($state) && empty($state['done']) && ($state['max_id'] > 0)),
     ));
 }
@@ -72,6 +75,7 @@ function pg_visitors_section_traffic(array $period, array $user)
  *   series           pg_visitor_traffic() of the period
  *   previous_series  the same of the earlier period, array() for none
  *   notes            the tooltip line of each bucket, in order
+ *   notes_later      where those lines are asked for after the page, or ''
  *   backfill         true while the rollup backfill is still running
  *
  * @param array $period  pg_visitor_period()
@@ -123,7 +127,10 @@ function pg_visitors_traffic_render(array $period, array $figures)
             ? lang('The figures are still being built from the visit history; this section fills in as that finishes.')
             : '');
     } else {
-        $line = pg_visitors_traffic_chart($period, $figures);
+        $line = pg_visitors_traffic_chart($period, $figures)
+            . (!empty($figures['notes_later'])
+                ? pg_visitors_later_wait('traffic', $figures['notes_later'], '', lang('Reading the most viewed content of each point…'))
+                : '');
     }
 
     $aside = $figures['backfill']

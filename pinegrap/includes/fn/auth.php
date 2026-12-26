@@ -7234,19 +7234,20 @@ function pg_order_new_account_for_customer($audience, $ghost)
 
 /**
  * The copies of an order receipt e-mail: one to the customer with the BCC
- * addresses, or, when the order opened an account, the customer's copy alone
- * (it carries the set password link) and one copy for each BCC address.
+ * addresses, or, when the customer's copy carries a link that is theirs alone
+ * (to set a password, to withdraw from the order), that copy alone and one
+ * copy for each BCC address.
  *
  * @param string $customer_email_address
  * @param array  $bcc_email_addresses
- * @param bool   $new_account
+ * @param bool   $apart the customer's copy is sent alone
  * @return array list of array('to' => string, 'bcc' => array, 'audience' => 'customer'|'store')
  */
-function pg_order_receipt_copies($customer_email_address, $bcc_email_addresses, $new_account)
+function pg_order_receipt_copies($customer_email_address, $bcc_email_addresses, $apart)
 {
     $bcc_email_addresses = array_values(array_filter((array) $bcc_email_addresses, 'strlen'));
 
-    if (!$new_account || (count($bcc_email_addresses) === 0)) {
+    if (!$apart || (count($bcc_email_addresses) === 0)) {
         return array(array('to' => (string) $customer_email_address, 'bcc' => $bcc_email_addresses, 'audience' => 'customer'));
     }
 

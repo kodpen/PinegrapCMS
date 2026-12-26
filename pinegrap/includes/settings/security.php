@@ -299,6 +299,7 @@ $security_parts['captcha'] = array('html' => $security_card('pgset-captcha', lan
 $account_existence_switch = !$account_existence_offered ? '' : $security_switch('account_existence_hidden', 'account_existence_hidden', $account_existence_hidden,
     lang('Do not say whether an address has an account'),
     lang('Sign-up, forms, the checkout, a change of address and sign-in with a provider then answer every address in the same way.')
+    . ' ' . lang('An offer for new contacts still goes by whether the address is already a contact; its code is e-mailed to that address.')
     . (($account_existence_hidden && pg_account_existence_mail_stopped()) ? '<div class="alert theme-warning mt-3 mb-0 py-3 small" role="alert"><i class="bi bi-exclamation-triangle-fill me-3" aria-hidden="true"></i>' . lang('This site cannot send e-mail now, so a sign-up waits for an e-mail that will not arrive.') . ' <a class="pg-link-secondary" href="' . h(pg_settings_link('mail_sending', 'pgset-mail-system')) . '">' . lang('E-mail sending') . '</a></div>' : ''));
 
 $security_parts['membership'] = array('html' => $security_card('pgset-membership', lang('Registration and membership'), '

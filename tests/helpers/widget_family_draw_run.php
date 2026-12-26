@@ -5,7 +5,7 @@
  * Hands a page to _expand_system_widgets() in a process that has only what
  * functions.php loads, one widget at a time, and prints as JSON which widget
  * files each one brought and which undefined function or class ended it. The
- * widgets' rows are given here; what a renderer reads itself finds no
+ * widgets' rows are given here (kind, or kind:mode); what a renderer reads itself finds no
  * connection and ends there, after its file has come. A process of its own,
  * because the test runner loads the families for the tests that call them.
  *
@@ -47,7 +47,7 @@ $draw = function ($page, $kind) use ($widget_files) {
 		'id' => 7,
 		'name' => 'One',
 		'tree_json' => '{"type":"root","props":{},"children":[{"type":"heading","props":{"content":"Text"},"children":[]}]}',
-		'system_region_config' => json_encode(array('regionType' => $kind)),
+		'system_region_config' => json_encode(array_filter(array('regionType' => strtok($kind . ':', ':'), 'mode' => (string) substr((string) strstr($kind, ':'), 1)))),
 	)));
 	$before = $widget_files();
 	$ended = '';

@@ -11,6 +11,7 @@ description: Start file of the assistant's chains: which file says what a chain 
 
 ## Which file for which area?
 
+- An order's documents, as built: `assistant-chain-order-documents.md`.
 - Bookings and site events: `assistant-chains-census-bookings.md`.
 - Forms and paid forms: `assistant-chains-census-forms.md`.
 - Returns: `assistant-chains-census-returns.md`.

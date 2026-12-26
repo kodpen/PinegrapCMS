@@ -8147,7 +8147,7 @@ const StyleDesigner = (function () {
                 lnk.rel = 'stylesheet';
                 lnk.dataset.gf = name;
                 lnk.href = googleFontUrl(name);
-                canvasDoc.head.appendChild(lnk);
+                _sdCanvasSheetAdd(lnk);
             }
         });
     }
@@ -9269,7 +9269,12 @@ const StyleDesigner = (function () {
         _SD_BX + '.sd-wrap[data-content-type="image"]:has(> img.w-100), .sd-wrap[data-content-type="image"]:has(> img.d-block) { display:block !important; width:100% !important; }',
         _SD_BX + '.sd-wrap[data-content-type="image"]:has(> img.img-fluid) { display:block !important; max-width:100% !important; }',
         // height:auto removed — explicit height values (from p.height / style attr) should not be overridden
-        _SD_BX + '.sd-wrap[data-content-type="image"] > img { display:block; max-width:100%; }',
+        _SD_BX + '.sd-wrap[data-content-type="image"] > img { max-width:100%; }',
+        // An img-fluid picture's wrapper is as wide as its place, so inside it
+        // the picture keeps the page's own display: text-center / text-end and
+        // the design's rules place it as on the page. In a flex or grid parent
+        // the page makes it a block. :where() keeps the rule's weight.
+        _SD_BX + '.sd-wrap[data-content-type="image"] > img:where(:not(.img-fluid), .card > * > *, [class*="-flex"] > * > *, [class*="-grid"] > * > *) { display:block; }',
         // Empty image placeholder — fills column width, provides a clickable target before a src is chosen
         '.sd-img-placeholder { width:100%; min-height:140px; background:linear-gradient(135deg,#e0c3fc,#8ec5fc); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.4rem; border-radius:.25rem; cursor:pointer; }',
         '.sd-img-placeholder .bi-image { font-size:2.5rem; color:rgba(0,0,0,.25); }',
@@ -22572,6 +22577,7 @@ const StyleDesigner = (function () {
             __installment_count: '3', __installment_charges: money(0), __installment_per_month: money(394.63),
             __tracking_codes: 'TRK-000123',
             __withdrawal_text: _sdT('Last day of the right of withdrawal: {var:1}', day),
+            __withdrawal_online_label: _sdT('Withdraw from contract here'),
             __access_waiting_text: _sdT('What you bought is not open yet. The shop has been told; write to them with your order number if it takes long.'),
             __no_renewal_text: _sdT('The subscription in this order will not renew by itself.'),
             __item_member_line: 'M-1042 · ' + _sdT('Your membership is open in your account.'),
@@ -23222,6 +23228,184 @@ const StyleDesigner = (function () {
         if (!_sdEntityBox) _sdEntityBox = document.createElement('textarea');
         _sdEntityBox.innerHTML = String(s);
         return _sdEntityBox.value;
+    }
+
+    // A content element that keeps its text as markup (props.text printed as
+    // written); every other element's text is plain and printed escaped.
+    function _sdTextIsMarkup(node) {
+        return !!(node && node.type === 'content' && node.props && _SD_RICH_TEXT_CONTENT[node.props.contentType] === 1);
+    }
+
+    // An element's own text on one line, as a person reads it.
+    function _sdTextWords(node) {
+        var p = (node && node.props) || {};
+        var t = String(p.text || '').replace(/<[^>]*>/g, ' ');
+        return (_sdTextIsMarkup(node) ? _sdDecodeEntities(t) : t.replace(/&nbsp;/g, ' ')).replace(/\s+/g, ' ').trim();
+    }
+
+    // A markup text opened for somebody who writes words, not code:
+    //   shown()           the text as the page reads it: "Q&A" for
+    //                     "Q&amp;A", a line break for <br>, no tag
+    //   set(value, caret) the words as they are now (`caret`: where the
+    //                     writing stands in them); answers the markup to
+    //                     store. What was typed goes in as text: "<b>" is
+    //                     stored "&lt;b&gt;", Enter as <br>. The tags and the
+    //                     untouched words keep their bytes, and the words
+    //                     put back as they were give the first text back.
+    // One object serves one field while it is written in: an element emptied
+    // of its words waits there for new ones and is left out of the answer.
+    function _sdWordsOpen(text) {
+        text = String(text == null ? '' : text);
+        // Each unit: its markup and the characters it shows ('' for a tag).
+        // `safe`: how a bare "&" or "<" is written once the text changes,
+        // as new words beside it could make a code or a tag with it.
+        // `open` / `close` name an element's two ends; `keep`: it had no
+        // words from the start (an icon), so it is never taken for emptied.
+        var RE = /<!--[\s\S]*?-->|<(script|style|svg|math|template|textarea|select|iframe)\b[\s\S]*?<\/\1\s*>|<\/?[a-z](?:"[^"]*"|'[^']*'|[^'">])*>|&(?:#\d+|#x[\da-f]+|[a-z][a-z\d]*);?|[ \t\r\n\f]+|[\s\S]/gi;
+        var VOID = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/;
+        var BLOCK = /^(?:p|div|ul|ol|li|h[1-6]|table|tr|dl|dt|dd|blockquote|pre|figure|figcaption)$/;
+        var units, first, at, stored;
+
+        function code(c) {
+            return c === '\n' ? '<br>' : c.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\u00a0/g, '&nbsp;');
+        }
+
+        function read() {
+            var m, u, last = '', gap = null;
+            units = [];
+            at = -1;
+            RE.lastIndex = 0;
+            while ((m = RE.exec(text)) !== null) {
+                u = { raw: m[0], shown: '' };
+                var tag = /^<(\/?)([a-z][^\s\/>]*)/i.exec(m[0]);
+                if (tag && m[0].length > 1 && !m[1]) {
+                    var name = tag[2].toLowerCase();
+                    if (name === 'br') u.shown = '\n';
+                    else if (tag[1]) u.close = name;
+                    else if (!VOID.test(name) && !/\/>$/.test(m[0])) u.open = name;
+                    // A block's two ends part its words from those beside it.
+                    if (!gap && (u.open || u.close) && BLOCK.test(name) && last !== '' && last !== '\n') gap = u;
+                } else if (!tag && m[0].indexOf('<!--') !== 0) {
+                    if (m[0].charAt(0) === '&') {
+                        var said = m[0].length > 1 ? _sdDecodeEntities(m[0]) : '&';
+                        if (said === m[0] && said !== '&') { RE.lastIndex -= m[0].length - 1; u.raw = said = '&'; }
+                        u.shown = said.replace(/\u00a0/g, ' ');
+                        if (u.raw.slice(-1) !== ';') u.safe = said.split('').map(code).join('');
+                    } else if (/^[ \t\r\n\f]/.test(m[0])) {
+                        // Space around a line break of the page draws nothing.
+                        u.shown = (/[\r\n]/.test(m[0]) && (last === '' || last === '\n' || gap || RE.lastIndex === text.length)) ? '' : ' ';
+                    } else {
+                        u.shown = m[0];
+                        if (m[0] === '<') u.safe = '&lt;';
+                    }
+                    if (gap && u.shown !== '') { gap.shown = '\n'; gap.stays = true; gap = null; }
+                }
+                units.push(u);
+                if (u.shown !== '') last = u.shown;
+            }
+            pairs(function (open) { open.keep = true; });
+            first = shown();
+            stored = text;
+        }
+
+        // The units without the elements that hold nothing; `found` is told
+        // each such element's opening tag and keeps it when it is given.
+        function pairs(found) {
+            var out = [];
+            units.forEach(function (u) {
+                var top = out[out.length - 1];
+                if (u.close && top && top.open === u.close && !top.keep) {
+                    if (found) found(top);
+                    else { out.pop(); return; }
+                }
+                out.push(u);
+            });
+            return out;
+        }
+
+        function shown() {
+            return units.map(function (u) { return u.shown; }).join('');
+        }
+
+        // Where words typed at `pos` go when nothing was taken out there:
+        // on from the character before them, at a line's start before the
+        // next one, and outside a link that ends or begins there.
+        function place(pos) {
+            var from = 0, n = 0, i, k;
+            for (i = 0; i < units.length && n < pos; i++) {
+                n += units[i].shown.length;
+                if (units[i].shown !== '') from = i + 1;
+            }
+            i = from;
+            var before = from > 0 ? units[from - 1] : null;
+            while (i < units.length && units[i].shown === '') i++;
+            if (before && before.shown !== '' && before.shown !== '\n') {
+                for (k = i - 1; k >= from; k--) if (units[k].close === 'a') return k + 1;
+                return from;
+            }
+            for (k = before && before.shown === '\n' ? from : 0; k < i; k++) if (units[k].open === 'a') return k;
+            return i;
+        }
+
+        function set(value, caret) {
+            value = String(value == null ? '' : value).replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ');
+            if (value === first) { read(); return text; }
+            var old = shown();
+            if (value === old) return stored;
+            // The part that changed: what stands after the caret is as it was.
+            var most = Math.min(old.length, value.length);
+            var room = (typeof caret === 'number' && caret >= 0) ? Math.min(most, Math.max(0, value.length - caret)) : most;
+            var end = 0, pre = 0;
+            while (end < room && old.charAt(old.length - 1 - end) === value.charAt(value.length - 1 - end)) end++;
+            while (pre < most - end && old.charAt(pre) === value.charAt(pre)) pre++;
+            var typed = value.slice(pre, value.length - end);
+            var to = old.length - end;
+            var spot = -1, n = 0, out = [];
+            var mark = typed.split('').map(function (c) { return { raw: code(c), shown: c }; });
+
+            // Several characters written as one code, cut where the change
+            // begins or ends, are written one by one.
+            if (units.some(function (u) { n += u.shown.length; return u.shown.length > 1; })) {
+                n = 0;
+                units.forEach(function (u) {
+                    var a = n;
+                    n += u.shown.length;
+                    if (!((a < pre && pre < n) || (a < to && to < n))) { out.push(u); return; }
+                    u.shown.split('').forEach(function (c) { out.push({ raw: code(c), shown: c }); });
+                    at = -1;
+                });
+                units = out;
+                out = [];
+            }
+            n = 0;
+
+            if (to === pre) {
+                // Writing goes on where the last words went.
+                if (at !== -1) {
+                    n = units.slice(0, at).reduce(function (sum, u) { return sum + u.shown.length; }, 0);
+                    if (n === pre) spot = at;
+                }
+                if (spot === -1) spot = place(pre);
+                out = units;
+            } else {
+                units.forEach(function (u) {
+                    var a = n, b = n + u.shown.length;
+                    n = b;
+                    if (u.shown === '' || b <= pre || a >= to) { out.push(u); return; }
+                    if (spot === -1) spot = out.length;
+                    // A paragraph's end stays; only its line break goes.
+                    if (u.stays) { u.shown = ''; u.stays = false; out.push(u); return; }
+                });
+            }
+            units = out.slice(0, spot).concat(mark, out.slice(spot));
+            at = spot + mark.length;
+
+            stored = pairs(null).map(function (u) { return u.safe || u.raw; }).join('');
+            return stored;
+        }
+
+        read();
+        return { shown: shown, set: set, stored: function () { return stored; } };
     }
 
     // ── Address labels that follow the country ─────────────────────────
@@ -28870,7 +29054,7 @@ const StyleDesigner = (function () {
                                             _bkH('span', _sdT('Roast'), 'text-body-secondary'),
                                             _bkH('span', roast, 'fw-semibold')
                                         ]),
-                                        _bkDiv('progress', _sdT('Roast Level'), [
+                                        _bkDiv('progress pg-progress-fill', _sdT('Roast Level'), [
                                             _bkDiv('progress-bar ' + width, _sdT('Roast Bar'))
                                         ], [
                                             { name: 'role',          value: 'progressbar' },
@@ -29139,7 +29323,7 @@ const StyleDesigner = (function () {
                                             _bkH('span', _sdT('Upgrade progress'), 'text-body-secondary'),
                                             _bkH('span', _sdT('75%'), 'fw-semibold')
                                         ]),
-                                        _bkDiv('progress', _sdT('Progress'), [ _bkDiv('progress-bar w-75', _sdT('Progress Bar')) ], [
+                                        _bkDiv('progress pg-progress-fill', _sdT('Progress'), [ _bkDiv('progress-bar w-75', _sdT('Progress Bar')) ], [
                                             { name: 'role',          value: 'progressbar' },
                                             { name: 'aria-label',    value: _sdT('Upgrade progress') },
                                             { name: 'aria-valuenow', value: '75' },
@@ -35318,7 +35502,7 @@ const StyleDesigner = (function () {
                 return {
                     name: _sdPartTreeLabel(n, getNodeLabel(n)),
                     label: p._label ? String(p._label) : '',
-                    text: String(p.text || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(),
+                    text: _sdTextWords(n),
                     cls: p.cssClass ? String(p.cssClass) : '',
                     id: p.id ? String(p.id) : ''
                 };
@@ -39888,6 +40072,14 @@ const StyleDesigner = (function () {
             typeof software_directory !== 'undefined' ? software_directory : 'pinegrap');
     }
 
+    // Puts a stylesheet of the design at the end of the canvas <head>, ahead
+    // of the theme file's link: the page prints the theme file after
+    // everything the design loads, its User Styles included. The link itself
+    // stays where it is; moving it would load the file again.
+    function _sdCanvasSheetAdd(el) {
+        canvasDoc.head.insertBefore(el, canvasDoc.getElementById('sd-custom-theme'));
+    }
+
     // Brings one family of canvas <link>s (ids prefix0, prefix1, …) to the
     // wanted hrefs. The links that already match from the start are kept:
     // removing a stylesheet and adding it back drops every animation and
@@ -39907,7 +40099,7 @@ const StyleDesigner = (function () {
             // most CDNs do). Same-origin URLs ignore the attribute.
             if (cors) link.crossOrigin = 'anonymous';
             link.href = hrefs[j];
-            canvasDoc.head.appendChild(link);
+            _sdCanvasSheetAdd(link);
         }
     }
 
@@ -39993,7 +40185,7 @@ const StyleDesigner = (function () {
 
         var pgStyle = canvasDoc.getElementById('pg-page-css');
         if (inlineCss.trim()) {
-            if (!pgStyle) { pgStyle = canvasDoc.createElement('style'); pgStyle.id = 'pg-page-css'; canvasDoc.head.appendChild(pgStyle); }
+            if (!pgStyle) { pgStyle = canvasDoc.createElement('style'); pgStyle.id = 'pg-page-css'; _sdCanvasSheetAdd(pgStyle); }
             if (pgStyle.textContent !== inlineCss) pgStyle.textContent = inlineCss;
         } else {
             if (pgStyle) pgStyle.parentNode.removeChild(pgStyle);
@@ -40004,7 +40196,7 @@ const StyleDesigner = (function () {
         var _lastExt = canvasDoc.querySelectorAll('link[id^="pg-ext-css-"]');
         _lastExt = _lastExt.length ? _lastExt[_lastExt.length - 1] : null;
         if (pgStyle && _lastExt && (pgStyle.compareDocumentPosition(_lastExt) & Node.DOCUMENT_POSITION_FOLLOWING)) {
-            canvasDoc.head.appendChild(pgStyle);
+            _sdCanvasSheetAdd(pgStyle);
         }
 
         // Defensive: drop any stale pg-page-overlays element. The iframe
@@ -40025,7 +40217,7 @@ const StyleDesigner = (function () {
             if (!usEl) {
                 usEl = canvasDoc.createElement('style');
                 usEl.id = 'pg-user-styles';
-                canvasDoc.head.appendChild(usEl);
+                _sdCanvasSheetAdd(usEl);
             }
             if (usEl.textContent !== userStylesCss) usEl.textContent = userStylesCss;
         } else if (usEl) {
@@ -40093,11 +40285,12 @@ const StyleDesigner = (function () {
         // any other style we just created/updated above would otherwise sit
         // after it and break the cascade for handwritten rules.
         // Only a stylesheet after it counts: the scripts live in <head> too,
-        // and moving a <style> re-adds it for nothing.
+        // and moving a <style> re-adds it for nothing. The theme file's link
+        // is the one that belongs after it (_sdCanvasSheetAdd()).
         if (usEl && usEl.parentNode === canvasDoc.head) {
             var _after = usEl.nextElementSibling;
-            while (_after && _after.tagName === 'SCRIPT') _after = _after.nextElementSibling;
-            if (_after) canvasDoc.head.appendChild(usEl);
+            while (_after && (_after.tagName === 'SCRIPT' || _after.id === 'sd-custom-theme')) _after = _after.nextElementSibling;
+            if (_after) _sdCanvasSheetAdd(usEl);
         }
 
         // The look and the palette go back right after Bootstrap, which the
@@ -40117,8 +40310,9 @@ const StyleDesigner = (function () {
     // when the real content lives elsewhere (a stylesheet's rules, a script's
     // code). The order follows the preview (_sdPreviewDocHtml()), the closest
     // client-side mirror of get_page_content.php: the look and the palette
-    // go right after the Bootstrap row, the user styles close the head, the
-    // scripts come in the front end's order (linked, JSON, classic, modules).
+    // go right after the Bootstrap row, the user styles and then the theme
+    // file close the head, the scripts come in the front end's order (linked,
+    // JSON, classic, modules).
     function _sdPageFrameRows() {
         var head = [], foot = [];
         var row = function (tag, attrs, inner, comment) {
@@ -40172,11 +40366,11 @@ const StyleDesigner = (function () {
             if (f.content) inlineNames.push(f.name || '');
         });
         if (!themeDone && themeRows.length) themeRows.forEach(function (r) { head.push(r); });
+        if (inlineNames.length) head.push(row('style', [['id', 'pg-page-css']], '/* ' + inlineNames.join(', ') + ' */', true));
+        if (userStyles) head.push(row('style', [['id', 'pg-user-styles']], '…', true));
         // The theme file (style.theme_id, or a moved design's classic theme).
         var themeFile = _sdThemeInUse();
         if (themeFile && themeFile.name.indexOf('.css') !== -1) head.push(row('link', [['rel', 'stylesheet'], ['href', themeFile.url]]));
-        if (inlineNames.length) head.push(row('style', [['id', 'pg-page-css']], '/* ' + inlineNames.join(', ') + ' */', true));
-        if (userStyles) head.push(row('style', [['id', 'pg-user-styles']], '…', true));
 
         var jsRows = _sdAssetsInPlay(assets.jsFiles);
         var classic = [];
@@ -41986,7 +42180,7 @@ const StyleDesigner = (function () {
     function _sdTreeRowHint(node, max) {
         function own(n) {
             var p = (n && n.props) || {};
-            var t = String(p.text || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ');
+            var t = _sdTextWords(n);
             // A sentence keeps the places of its child elements as {var:N}.
             if (p._sentence) t = t.replace(/\{var(:\d+)?\}/g, ' ');
             t = t.replace(/\s+/g, ' ').trim();
@@ -42717,32 +42911,12 @@ const StyleDesigner = (function () {
         buildTreeItems(ul, chain.next, depth, lvl + chain.hidden.length);
     }
 
-    // The icon of a node's row in the overview (and of its tree search result).
+    // The icon of a node's row in the overview (and of its tree search
+    // result): _sdIdIcon()'s, a placed component's in its colour.
     function _sdTreeIconHtml(node) {
-        var icon = '<span class="bi bi-box"></span>';
-        var cType = node.props && node.props.contentType ? node.props.contentType : node.type;
-        var cntDef = COMPONENTS[node.type] || CONTENT[cType];
-        if (cntDef && cntDef.icon) icon = '<span class="bi ' + cntDef.icon + '"></span>';
-        if (node.type === 'row' || node.type === 'col') icon = '<span class="bi bi-layout-split"></span>';
-        if (node.type === 'root') icon = '<span class="bi bi-filetype-html"></span>';
-        if (node.type === 'shared_ref') {
-            var _sid_tree = (node.props && node.props.sharedId) ? parseInt(node.props.sharedId, 10) : 0;
-            var _cachedTree = _sid_tree > 0 ? _sharedCache[_sid_tree] : null;
-            var _isSysWidgetTree = !!(_cachedTree && _cachedTree.system_region_config);
-            icon = _isSysWidgetTree
-                ? '<span class="bi bi-cpu" style="color:#6366f1"></span>'
-                : '<span class="bi bi-puzzle-fill" style="color:#22c55e"></span>';
-        }
-        if (node.type === 'semantic') {
-            var semTagIcons = { nav: 'bi-signpost-2', ul: 'bi-list-ul', ol: 'bi-list-ol', li: 'bi-dash-lg',
-                button: 'bi-hand-index', a: 'bi-link-45deg', form: 'bi-input-cursor-text',
-                header: 'bi-layout-text-window-reverse', footer: 'bi-layout-text-window',
-                section: 'bi-layers', article: 'bi-file-text', main: 'bi-body-text',
-                aside: 'bi-layout-sidebar-reverse', h1: 'bi-type-h1', h2: 'bi-type-h2', h3: 'bi-type-h3',
-                span: 'bi-fonts', p: 'bi-paragraph', div: 'bi-bounding-box' };
-            icon = '<span class="bi ' + (semTagIcons[node.props.tag] || 'bi-code-slash') + '"></span>';
-        }
-        return icon;
+        var icon = _sdIdIcon(node);
+        var color = node.type !== 'shared_ref' ? '' : (icon === 'bi-cpu' ? '#6366f1' : '#22c55e');
+        return '<span class="bi ' + icon + '"' + (color ? ' style="color:' + color + '"' : '') + '></span>';
     }
 
     // `depth` is where the row is drawn, `lvl` its level in the page (deeper
@@ -44975,25 +45149,29 @@ const StyleDesigner = (function () {
 
     // ── The identity row and the section heads of the single element's panel
 
-    // The identity row's icon: the one the Overview gives the element; a
-    // heading shows its own level's glyph (an H2 heading 'bi-type-h2').
+    // An element's icon, the same in the Overview, its search, "Move to" and
+    // the head of Options. A heading shows its own level's glyph (an H2
+    // heading 'bi-type-h2'), one drawn with another tag that tag's.
     function _sdIdIcon(node) {
         var p = node.props || {};
-        var lvl = /^h([1-6])$/.exec(String(p.tag || '').toLowerCase());
-        if (lvl && (p.contentType === 'heading' || node.type === 'semantic')) return 'bi-type-h' + lvl[1];
+        var heading = node.type === 'content' && p.contentType === 'heading';
+        var tag = String(p.tag || (heading ? 'h2' : '')).toLowerCase();
         if (node.type === 'root') return 'bi-filetype-html';
         if (node.type === 'row' || node.type === 'col') return 'bi-layout-split';
-        if (node.type === 'shared_ref') return 'bi-puzzle-fill';
-        if (node.type === 'semantic') {
-            var semTagIcons = { nav: 'bi-signpost-2', ul: 'bi-list-ul', ol: 'bi-list-ol', li: 'bi-dash-lg',
+        if (node.type === 'shared_ref') {
+            var placed = _sharedCache[parseInt(p.sharedId, 10) || 0];
+            return (placed && placed.system_region_config) ? 'bi-cpu' : 'bi-puzzle-fill';
+        }
+        if (heading || node.type === 'semantic') {
+            if (/^h[1-6]$/.test(tag)) return 'bi-type-' + tag;
+            return { nav: 'bi-signpost-2', ul: 'bi-list-ul', ol: 'bi-list-ol', li: 'bi-dash-lg',
                 button: 'bi-hand-index', a: 'bi-link-45deg', form: 'bi-input-cursor-text',
                 header: 'bi-layout-text-window-reverse', footer: 'bi-layout-text-window',
                 section: 'bi-layers', article: 'bi-file-text', main: 'bi-body-text',
-                aside: 'bi-layout-sidebar-reverse', h1: 'bi-type-h1', h2: 'bi-type-h2', h3: 'bi-type-h3',
-                span: 'bi-fonts', p: 'bi-paragraph', div: 'bi-bounding-box' };
-            return semTagIcons[p.tag] || 'bi-code-slash';
+                aside: 'bi-layout-sidebar-reverse',
+                span: 'bi-fonts', p: 'bi-paragraph', div: 'bi-bounding-box' }[tag] || (heading ? 'bi-fonts' : 'bi-code-slash');
         }
-        var def = COMPONENTS[node.type] || CONTENT[p.contentType || node.type];
+        var def = COMPONENTS[node.type === 'component' ? p.componentType : node.type] || CONTENT[p.contentType || node.type];
         return (def && def.icon) || 'bi-box';
     }
 
@@ -45784,6 +45962,10 @@ const StyleDesigner = (function () {
             // well: changing a sentence and leaving its translation behind
             // would put two different texts on the site.
             var _roTr = _roText ? _sdTrSection(selectedNode) : '';
+            // The words as the page reads them; a line break right after
+            // <textarea> is not read, so a leading one is written twice.
+            var _roWords = !_roText ? '' : (_sdTextIsMarkup(selectedNode)
+                ? _sdWordsOpen(selectedNode.props.text).shown() : String(selectedNode.props.text || ''));
             panel.innerHTML =
                 (_roTr ? '<div class="sd-tab-content">' + _roTr + '</div>' : '') +
                 '<div class="sd-props-readonly">' +
@@ -45800,8 +45982,9 @@ const StyleDesigner = (function () {
                     '</div>' +
                     (_roText
                         ? '<div class="sd-prop-row"><label class="sd-prop-label">' + esc(_sdT('Text')) + '</label>' +
-                          '<div class="sd-prop-control"><textarea class="form-control form-control-sm" data-prop="text" rows="3">' +
-                          esc(String(selectedNode.props.text || '')) + '</textarea></div></div>'
+                          '<div class="sd-prop-control"><textarea class="form-control form-control-sm" data-prop="text" rows="3"' +
+                          (_sdTextIsMarkup(selectedNode) ? ' data-sd-words' : '') + '>' +
+                          esc(_roWords.replace(/^\n/, '\n\n')) + '</textarea></div></div>'
                         : '') +
                     (_roImage
                         ? '<div class="sd-prop-row"><label class="sd-prop-label">' + esc(_sdT('Image')) + '</label>' +
@@ -53079,7 +53262,8 @@ const StyleDesigner = (function () {
     var SD_PAGE_FACTS = [
         ['__visit_signed_in',      _sdT('Visitor is signed in')],
         ['__visit_cart_has_items', _sdT('Cart has products')],
-        ['__visit_cart_count',     _sdT('Number of products in the cart')]
+        ['__visit_cart_count',     _sdT('Number of products in the cart')],
+        ['__shop_withdrawal_online', _sdT('Buyers can withdraw from an order online')]
     ];
 
     // The page's record (pg_page_record_tokens()): whether the record the
@@ -55192,7 +55376,9 @@ const StyleDesigner = (function () {
             ['__legal_contract_url',    _sdT('Distance Sales Contract copy URL (kept with the order)')],
             ['__legal_kvkk_url',        _sdT('Personal Data Notice copy URL (kept with the order)')],
             ['__withdrawal_deadline',   _sdT('Last day of the right of withdrawal')],
-            ['__withdrawal_text',       _sdT('The right of withdrawal line (last day, estimate or end)')]
+            ['__withdrawal_text',       _sdT('The right of withdrawal line (last day, estimate or end)')],
+            ['__withdrawal_online_url', _sdT('Online withdrawal link')],
+            ['__withdrawal_online_label', _sdT('Online withdrawal link text')]
         ]},
         { label: _sdT('Account and access'), tokens: [
             ['__new_account_email',            _sdT('New account email (when the order opened one)')],
@@ -59029,6 +59215,7 @@ const StyleDesigner = (function () {
     var SW_DEFAULT_TAILS = {
         order_view: [
             [['__return_form', '__returns', 'order.returns', 'order.return_deliveries'], function (cfg, tree) { return _sdPartOrderReturns(); }],
+            [['__withdrawal_online_url'], function (cfg, tree) { return _sdPartOrderWithdrawal(); }],
             [['__legal_preinfo_url', '__legal_contract_url', '__legal_kvkk_url'], function (cfg, tree) { return _sdPartOrderLegal(tree); }],
             [['__legal_kvkk_url'], function (cfg, tree) { return _sdPartOrderLegalKvkk(tree); }]
         ]
@@ -59735,6 +59922,16 @@ const StyleDesigner = (function () {
         ])];
     }
 
+    // The link to the online withdrawal (pg_sw_part_order_withdrawal()).
+    function _sdPartOrderWithdrawal() {
+        return [_sdPartEl('div', 'container pb-4 pg-ov-withdrawal', _sdT('Online withdrawal'), { _bindings: { eo_visible_if: 'can_withdraw_online' } }, [
+            _sdPartEl('a', 'btn btn-outline-secondary text-wrap', _sdT('Link to withdraw'), {
+                text: _sdT('Withdraw from contract here'), href: '#',
+                _bindings: { href: '__withdrawal_online_url', text: '__withdrawal_online_label' }
+            })
+        ])];
+    }
+
     // One line of the legal documents card (pg_sw_part_order_legal_link()).
     function _sdPartOrderLegalLink(label, token, flag) {
         return _sdPartEl('li', '', label, { _bindings: { eo_visible_if: flag } }, [
@@ -59956,6 +60153,7 @@ const StyleDesigner = (function () {
             ['withdrawal_deadline_firm', _sdT('The withdrawal deadline is firm and still ahead')],
             ['withdrawal_deadline_estimated', _sdT('The withdrawal deadline is an estimate')],
             ['withdrawal_ended',        _sdT('The right of withdrawal has ended')],
+            ['can_withdraw_online',     _sdT('The buyer can withdraw from the order online')],
             ['can_cancel',              _sdT('The order can be cancelled')],
             ['cancel_needs_refund',     _sdT('Cancelling the order leaves staff a payment to refund by hand')],
             ['is_cancelled',            _sdT('The order is cancelled')],
@@ -70355,9 +70553,18 @@ const StyleDesigner = (function () {
         document.querySelectorAll('#sd-properties select[data-prop], #sd-properties input[data-prop], #sd-properties textarea[data-prop]').forEach(function (el) {
             var isCb = el.type === 'checkbox';
             var eventName = isCb ? 'change' : (el.tagName === 'SELECT' ? 'change' : 'input');
+            // The Text field of somebody who edits content holds words, not
+            // markup: they are written into the text it was opened with.
+            var words = null;
             el.addEventListener(eventName, function () {
                 if (!selectedNode) return;
                 var prop = this.dataset.prop;
+                var wordsText = null;
+                if (this.hasAttribute('data-sd-words')) {
+                    if (!words || words.stored() !== selectedNode.props.text) words = _sdWordsOpen(selectedNode.props.text);
+                    wordsText = words.set(this.value, this.selectionEnd);
+                    if (wordsText === selectedNode.props.text) return;
+                }
                 // A length of the Sizing rows: an invalid one is not written
                 // and says why under the field (D13).
                 var _lenKind = this.getAttribute('data-sd-len');
@@ -70375,7 +70582,9 @@ const StyleDesigner = (function () {
                 // into the edit made before it.
                 if (el.tagName === 'SELECT' || isCb) saveState();
                 else saveState(_sdEditRun('prop:' + prop));
-                if (this.type === 'checkbox') {
+                if (wordsText !== null) {
+                    selectedNode.props[prop] = wordsText;
+                } else if (this.type === 'checkbox') {
                     selectedNode.props[prop] = this.checked;
                 } else if (this.type === 'number') {
                     selectedNode.props[prop] = parseInt(this.value, 10) || 0;
@@ -109301,7 +109510,7 @@ const StyleDesigner = (function () {
         'pg-circle-40':    '.pg-circle-40 { width: 40px; height: 40px; }',
         'pg-circle-60':    '.pg-circle-60 { width: 60px; height: 60px; }',
         'pg-spacer-40':    '.pg-spacer-40 { width: 40px; }',
-        'pg-progress-8':   '.pg-progress-8 { height: 8px; }',
+        'pg-progress-8':   '.pg-progress-8 { height: 8px; } .pg-progress-8 .progress-bar { min-height: 8px; }',
         // A bar with no text inside: its fill holds it open where the theme
         // sets the bar's height to auto (the older starter themes).
         'pg-progress-12':  '.pg-progress-12 { height: .75rem; } .pg-progress-12 .progress-bar { min-height: .75rem; }',
@@ -109450,8 +109659,14 @@ const StyleDesigner = (function () {
         // and below an offcanvas or a dialog (1045, 1055).
         'pg-to-top':          '.pg-to-top { width: 3rem; height: 3rem; z-index: 1035; transition: opacity .2s ease, visibility .2s ease; }\n' +
                               '@media (prefers-reduced-motion: reduce) { .pg-to-top { transition: none; } }',
+        // A bar that takes its height from Bootstrap or the look. A theme file
+        // loaded after the design may open the track to the height of its
+        // content; the fill then holds it at the same height. A height given
+        // to the track still wins: a taller one stretches the fill, a lower
+        // one cuts it.
+        'pg-progress-fill':   '.pg-progress-fill .progress-bar { min-height: var(--bs-progress-height); }',
         'pg-scroll-progress': '.pg-scroll-progress { --bs-progress-height: .25rem; z-index: 1035; }\n' +
-                              '.pg-scroll-progress .progress-bar { transition: none; }'
+                              '.pg-scroll-progress .progress-bar { min-height: var(--bs-progress-height); transition: none; }'
     };
     // ctype -> the rules that block needs. Kept next to the rules so adding a
     // block is one line in each, and a block that needs nothing says nothing.
@@ -109470,6 +109685,8 @@ const StyleDesigner = (function () {
         'progress':             ['pg-progress-18'],
         'back-to-top':          ['pg-to-top'],
         'scroll-progress':      ['pg-scroll-progress'],
+        'menu-origins':         ['pg-progress-fill'],
+        'maintenance-centered': ['pg-progress-fill'],
         'turning-object':       ['pg-turn'],
         'faq-categorized':      ['pg-sticky-1'],
         'timeline-horizontal':  ['pg-circle-60'],
@@ -114731,6 +114948,7 @@ const StyleDesigner = (function () {
             _sdFxSpec: _sdFxSpec,
             _sdFxTakes: _sdFxTakes,
             _sdImgInRatio: _sdImgInRatio,
+            _sdIsContentLevel: _sdIsContentLevel,
             _sdIsFormStepBreak: _sdIsFormStepBreak,
             _sdIsSentence: _sdIsSentence,
             _sdLegacyRegionForget: _sdLegacyRegionForget,
@@ -114789,6 +115007,7 @@ const StyleDesigner = (function () {
             _sdStateNode: _sdStateNode,
             _sdStateWrite: _sdStateWrite,
             _sdT: _sdT,
+            _sdTextIsMarkup: _sdTextIsMarkup,
             _sdTfOrigins: _sdTfOrigins,
             _sdThemeDrawerFromSettings: _sdThemeDrawerFromSettings,
             _sdThemeFind: _sdThemeFind,
@@ -114801,6 +115020,7 @@ const StyleDesigner = (function () {
             _sdUsesBootstrap: _sdUsesBootstrap,
             _sdWinKeep: _sdWinKeep,
             _sdWirePaletteItems: _sdWirePaletteItems,
+            _sdWordsOpen: _sdWordsOpen,
             _serializeInlineDecls: _serializeInlineDecls,
             _sharedCache: _sharedCache,
             _sharedDirty: _sharedDirty,

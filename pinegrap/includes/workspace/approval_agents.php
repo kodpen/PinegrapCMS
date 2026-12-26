@@ -634,11 +634,11 @@ function ws_approval_agent_decide_check($agent, $approval, $decision, $note = nu
     }
 
     if ((int) $approval['closed_at'] > 0) {
-        return $fail(lang('The approval request is closed.'));
+        return $fail(ws_approval_closed_error($approval));
     }
 
     if (((int) $approval['closes_at'] > 0) && ((int) $approval['closes_at'] <= time())) {
-        return $fail(lang('The approval request is closed.'), true);
+        return $fail(ws_approval_closed_error($approval), true);
     }
 
     $answer = ws_approval_agents_ready() ? db_item("SELECT decision FROM ws_approval_agents

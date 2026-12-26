@@ -50,9 +50,11 @@ require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/figures.php');
  * @param int      $only   the record a goal narrows to, 0 for none
  * @param callable $base   (string $expr) => SQL of the amount in base
  * @param int[]    $cards  the gift card products (pg_gift_card_sale_products())
+ * @param string   $own    pg_order_own_sale_sql(), for the counts of orders
+ *                         and customers; revenue sums every order
  * @return string|null SQL; null for a metric counted elsewhere
  */
-function pg_dashboard_v2_goal_sql($metric, $since, $only, $base, $cards = array())
+function pg_dashboard_v2_goal_sql($metric, $since, $only, $base, $cards = array(), $own = '')
 {
     $since = (int) $since;
     $only = (int) $only;
@@ -66,7 +68,7 @@ function pg_dashboard_v2_goal_sql($metric, $since, $only, $base, $cards = array(
 
     switch ((string) $metric) {
         case 'customers':
-            $counted = "orders.status IN ('complete', 'exported') AND orders.order_date > 0";
+            $counted = "orders.status IN ('complete', 'exported') AND orders.order_date > 0" . $own;
             $given = "TRIM(orders.billing_email_address) <> ''";
             $address = "LOWER(TRIM(orders.billing_email_address))";
             // The address of a contact's earliest order that has one: the
@@ -91,14 +93,19 @@ function pg_dashboard_v2_goal_sql($metric, $since, $only, $base, $cards = array(
         case 'aov':
             if ($narrowed) {
                 return "SELECT COALESCE(SUM(" . $base($line) . "), 0) AS amount, COUNT(DISTINCT orders.id) AS orders"
-                    . " FROM order_items INNER JOIN orders ON orders.id = order_items.order_id WHERE " . $done . " AND " . $goods;
+                    . " FROM order_items INNER JOIN orders ON orders.id = order_items.order_id WHERE " . $done . $own . " AND " . $goods;
             }
-            return "SELECT COALESCE(SUM(" . $base('orders.total') . "), 0) AS amount, COUNT(*) AS orders FROM orders WHERE " . $done;
+            return "SELECT COALESCE(SUM(" . $base('orders.total') . "), 0) AS amount, COUNT(*) AS orders FROM orders WHERE " . $done . $own;
         case 'revenue':
             if (!$narrowed) {
                 return "SELECT COALESCE(SUM(" . $base('orders.total') . "), 0) FROM orders WHERE " . $done;
             }
             break;
+    }
+
+    // The dashboard's chip counts every order; without the condition it is asked.
+    if (((string) $metric === 'orders') && !$narrowed && ($own !== '')) {
+        return "SELECT COUNT(*) FROM orders WHERE orders.status != 'incomplete' AND orders.order_date >= " . $since . $own;
     }
 
     if (!$narrowed) {
@@ -111,7 +118,7 @@ function pg_dashboard_v2_goal_sql($metric, $since, $only, $base, $cards = array(
             return "SELECT COUNT(*) FROM forms WHERE forms.page_id = " . $only . " AND forms.submitted_timestamp >= " . $since . " AND " . pg_form_visitor_sql();
         case 'orders':
             return "SELECT COUNT(DISTINCT orders.id) FROM orders INNER JOIN order_items ON order_items.order_id = orders.id"
-                . " WHERE orders.status != 'incomplete' AND orders.order_date >= " . $since . " AND " . $in_group;
+                . " WHERE orders.status != 'incomplete' AND orders.order_date >= " . $since . $own . " AND " . $in_group;
         case 'revenue':
             return "SELECT COALESCE(SUM(" . $base($line) . "), 0) FROM order_items INNER JOIN orders ON orders.id = order_items.order_id"
                 . " WHERE " . $done . " AND " . $goods;
@@ -157,6 +164,8 @@ function pg_dashboard_v2_goal_raw($metric, $user, $since, $only = 0)
         return pg_order_base_sql($expr);
     };
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+    $own = pg_order_own_sale_sql();
     $cards = array();
 
     if (((int) $only > 0) && in_array($metric, pg_dashboard_v2_goal_net_metrics(), true)) {
@@ -165,11 +174,11 @@ function pg_dashboard_v2_goal_raw($metric, $user, $since, $only = 0)
     }
 
     if ($metric === 'aov') {
-        $row = db_item(pg_dashboard_v2_goal_sql($metric, $since, $only, $base, $cards));
+        $row = db_item(pg_dashboard_v2_goal_sql($metric, $since, $only, $base, $cards, $own));
         return array('amount' => is_array($row) ? (float) ($row['amount'] ?? 0) : 0.0, 'orders' => is_array($row) ? (int) ($row['orders'] ?? 0) : 0);
     }
 
-    $sql = pg_dashboard_v2_goal_sql($metric, $since, $only, $base, $cards);
+    $sql = pg_dashboard_v2_goal_sql($metric, $since, $only, $base, $cards, $own);
 
     if ($metric === 'revenue') {
         return (float) db_value($sql);

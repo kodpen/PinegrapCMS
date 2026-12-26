@@ -414,8 +414,8 @@ function pg_order_access_membership_waits($order_id, $contact_id, $user_id)
 
 /**
  * What an order sold and gave to no account, and why. Read from the order as
- * it stands: a cancelled or incomplete order, a counter sale and lines
- * refunded in full wait for nothing, and what the account with the billing
+ * it stands: a cancelled or incomplete order, a counter sale, goods sent
+ * again and lines refunded in full wait for nothing, and what the account with the billing
  * e-mail was given since is left out. Membership days wait only for an
  * account that exists: without one they are the contact's, who becomes a
  * member by registering.
@@ -427,17 +427,20 @@ function pg_order_access_membership_waits($order_id, $contact_id, $user_id)
  */
 function pg_order_access_waiting($order_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
     $order_id = (int) $order_id;
     $nothing = array('folders' => array(), 'membership' => false, 'reason' => '', 'user_id' => 0, 'order_id' => $order_id);
 
     $order = db_item(
-        "SELECT status, user_id, contact_id, billing_email_address" . (pg_schema_has('orders', 'type') ? ", type" : ", '' AS type") . "
+        "SELECT status, user_id, contact_id, billing_email_address" . (pg_schema_has('orders', 'type') ? ", type" : ", '' AS type")
+            . (pg_schema_has('orders', 'follows_kind') ? ", follows_kind" : '') . "
         FROM orders
         WHERE id = '$order_id'");
 
     if (!is_array($order)
         || ((int) $order['user_id'] > 0)
         || ((string) $order['type'] === 'local')
+        || !pg_order_gave($order)
         || !in_array((string) $order['status'], array('complete', 'exported'), true)) {
         return $nothing;
     }
@@ -810,6 +813,7 @@ function pg_order_access_last_order($user_id, $product_sql)
 
     // A file request (get_file.php) does not load it.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
 
     $page = (string) get_page_type_url('view order');
 
@@ -820,7 +824,7 @@ function pg_order_access_last_order($user_id, $product_sql)
         WHERE
             " . pg_order_rights_orders_sql($user_id) . "
             AND (orders.status IN ('complete', 'exported'))
-            AND (" . $product_sql . ")";
+            AND (" . $product_sql . ")" . pg_order_gave_sql();
 
     if (($page !== '') && pg_order_access_page_reorders($page)) {
         $order = db_item("SELECT orders.id, orders.order_number" . $sold . "
@@ -929,6 +933,7 @@ function pg_order_access_bought($user_id, $today)
 {
     pg_order_paid_access_visit_open(pg_order_rights_orders_sql($user_id));
     pg_preorder_visit_open(pg_order_rights_orders_sql($user_id), $today);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
 
     $rows = db_items(
         "SELECT
@@ -945,7 +950,7 @@ function pg_order_access_bought($user_id, $today)
             AND (orders.status IN ('complete', 'exported'))
             AND (products.grant_private_access = '1')
             AND (products.private_folder > 0)
-            AND (aclfolder.aclfolder_rights = 1)" . pg_preorder_access_open_sql() . "
+            AND (aclfolder.aclfolder_rights = 1)" . pg_order_gave_sql() . pg_preorder_access_open_sql() . "
         GROUP BY products.id, " . pg_order_line_title_sql() . ", aclfolder.expiration_date
         ORDER BY name ASC, products.id ASC");
     $rows = pg_order_access_newest_names(is_array($rows) ? $rows : array());

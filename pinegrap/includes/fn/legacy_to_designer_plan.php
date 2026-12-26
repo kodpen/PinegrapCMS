@@ -351,6 +351,7 @@ function pg_ltd_widget_config($target)
     } elseif ($kind === 'comments') {
         // The new widget's look: the starter layout's options
         // (pg_comments_widget_new_look_options()).
+        pg_widget_load('comments');
         $cfg += array('order' => 'oldest', 'featured' => 'first', 'per_page' => 0) + pg_comments_widget_new_look_options();
     }
     return $cfg;

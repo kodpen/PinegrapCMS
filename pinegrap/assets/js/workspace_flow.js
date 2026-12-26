@@ -1200,10 +1200,16 @@
         }
 
         if ((node.kind === 'webhook') || (node.kind === 'web_check')) {
-            return config.url ? config.url.replace(/^https:\/\//i, '').split('/')[0] : t('fl_url_none');
+            return config.url ? hostOf(config.url) : t('fl_url_none');
         }
 
         return (node.kind === 'end') ? t('fl_end_meta') : '';
+    }
+
+    // The host of an address, for the words, as ws_scheduled_host(): what
+    // stands before and after it is not for reading. Pure.
+    function hostOf(url) {
+        return String(url).trim().replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').split(/[\/?#\\]/)[0].split('@').pop().replace(/:.*$/, '');
     }
 
     // ── Start ──────────────────────────────────────────────────────────
@@ -4912,7 +4918,7 @@
         box.classList.add('wsf-run-' + (STEP_STATES[status] ? status : 'none'));
         head.appendChild(runBadge(STEP_STATES, status));
 
-        // A box an arrow leads back over: which of its passes this is.
+        // A box a loop ran more than once: which of its rounds this is.
         if (pass) {
             head.appendChild(el('span', 'pg-pill wsf-run-pass', pass));
         }
@@ -4930,11 +4936,13 @@
 
     // The pass of a box a return arrow runs again, as the run shown left it:
     // "2 of 5" for its second time of at most five (the first and the
-    // arrow's four returns). '' for any other box, or one not reached.
+    // arrow's four returns); of a box in a loop's body, "Round 2 of 5" of
+    // the rounds the loop has begun. '' for any other box, or one not reached.
     function passText(node, step) {
         var back = step ? returnOf(node.id) : null;
+        var rounds = back ? null : runRounds(node.id);
 
-        return back ? t('fl_run_pass', String((step.pass || 0) + 1), String(back.times + 1)) : '';
+        return back ? t('fl_run_pass', String((step.pass || 0) + 1), String(back.times + 1)) : (rounds ? t('fl_run_round', String(rounds.shown), String(rounds.total)) : '');
     }
 
     function place(box, item) {
@@ -11397,6 +11405,8 @@
             refreshNode(node);
         });
         box.appendChild(channelChoice(label, pick, node.config, optional));
+
+        return pick;
     }
 
     // The channel a mention of the flow by name starts it in, and what counts.
@@ -12296,6 +12306,36 @@
         box.appendChild(fold);
     }
 
+    // Who may be asked for approval in a channel (ws_flow_approvers), kept
+    // for a minute: their ids, null while they are not known. A first call
+    // asks the server and calls `then` with the answer in place.
+    function approversOf(channelId, then) {
+        var kept = state.approvers = state.approvers || {};
+        var known = kept[channelId];
+
+        if (!channelId || !state.edit) {
+            return null;
+        }
+
+        if (!known || (Date.now() - known.at > 60000)) {
+            var asked = kept[channelId] = { at: Date.now(), ids: known ? known.ids : null };
+
+            K.api('ws_flow_approvers', { channel_id: channelId }).then(function (data) {
+                var changed = JSON.stringify(asked.ids) !== JSON.stringify(data.people);
+
+                asked.ids = data.people;
+
+                if (changed) {
+                    then();
+                }
+            }).catch(function () {
+                // The whole team is offered; publishing says who cannot.
+            });
+        }
+
+        return kept[channelId].ids;
+    }
+
     // An approval box: the channel it asks in, the people asked, the text,
     // whether one approval or all of them settle it, and the hours it gives
     // them (WS_STEP_APPROVAL_CLOSES_MAX); the title is the box's.
@@ -12303,8 +12343,21 @@
         var config = node.config;
         var rule = K.select([['any', t('fl_approval_any')], ['all', t('fl_approval_all')]], config.rule || 'any');
 
-        channelField(box, node, t('fl_approval_channel'), t('fl_post_pick'));
-        box.appendChild(field(t('fl_approval_who'), peopleList(node, el('div', 'wsf-people'), 'approvers', 50), t('fl_approval_who_help')));
+        var pick = channelField(box, node, t('fl_approval_channel'), t('fl_post_pick'));
+        var who = el('div', 'wsf-people');
+
+        // Those who may answer in the channel; everybody while none is picked
+        // or the answer is not here.
+        var people = function () {
+            var known = approversOf(config.channel_id, people);
+
+            K.clear(who);
+            peopleList(node, who, 'approvers', 50, t('fl_approval_who'), null, known);
+        };
+
+        people();
+        pick.addEventListener('change', people);
+        box.appendChild(field(t('fl_approval_who'), who, t('fl_approval_who_help')));
         box.appendChild(valueField(node, t('fl_description'), config.text, 4000, function (value) {
             config.text = value;
             refreshNode(node);
@@ -16118,8 +16171,12 @@
         var kinds = stepLists().changes;
         var options = [['', t('fl_change_pick')]];
 
+        // A kind no box can change is named only where the box holds it
+        // (ws_flow_change_offers()).
         Object.keys(kinds).forEach(function (key) {
-            options.push([key, kinds[key].label]);
+            if ((kinds[key].offered !== false) || (config.record === key)) {
+                options.push([key, kinds[key].label]);
+            }
         });
 
         if (config.record && !kinds[config.record]) {
@@ -16345,7 +16402,7 @@
     // The team as ticks, with a filter once it is long, drawn into wrap: the
     // ids go into the box's settings under key (assignees by default), at
     // most max of them.
-    function peopleList(node, wrap, key, max, label, saved) {
+    function peopleList(node, wrap, key, max, label, saved, only) {
         var config = node.config;
         var list = el('div', 'wsf-people-list');
 
@@ -16353,7 +16410,11 @@
         max = max || 20;
 
         var chosen = config[key] || [];
-        var team = BOOT.people || [];
+        // only: the ids offered, null for everybody. Somebody chosen already
+        // stays in the list, to be taken off.
+        var team = (BOOT.people || []).filter(function (member) {
+            return !only || (only.indexOf(member.id) !== -1) || (chosen.indexOf(member.id) !== -1);
+        });
 
         list.setAttribute('role', 'group');
         list.setAttribute('aria-label', label || t('fl_assign_people'));
@@ -16405,8 +16466,17 @@
             }
 
             row.appendChild(document.createTextNode(member.name));
+
+            if (only && (only.indexOf(member.id) === -1)) {
+                row.appendChild(el('span', 'small fg-secondary', '(' + t('fl_approval_who_out') + ')'));
+            }
+
             list.appendChild(row);
         });
+
+        if (only && !team.length) {
+            wrap.appendChild(el('p', 'small fg-secondary mb-0', t('fl_approval_who_none')));
+        }
 
         wrap.appendChild(list);
 
@@ -18636,16 +18706,120 @@
         return !!(run && ((run.status === 'running') || (run.status === 'waiting')));
     }
 
-    // The box of the run shown; a later pass of a box stands for it.
+    // The rows of a box in the run shown, a row for each pass of it.
+    function runRows(id) {
+        return state.run ? (state.run.steps || []).filter(function (step) { return step.node_id === id; }) : [];
+    }
+
+    // The box of the run shown at the round picked for its loop (null when
+    // that round did not reach it), else at its last one.
     function stepOf(id) {
-        return state.run ? ((state.run.steps || []).filter(function (step) { return step.node_id === id; }).pop() || null) : null;
+        var rows = runRows(id);
+        var picked = pickedRound(id);
+
+        return ((picked === null) ? rows : rows.filter(function (step) { return (step.pass || 0) === picked; })).pop() || null;
+    }
+
+    // What the boxes that run round together share: the For each box of a
+    // body, the return arrow of the boxes it runs again; '' outside both.
+    function roundKey(id) {
+        var back = returnOf(id);
+
+        return loopOf(flowLoops(), id) || (back ? back.from + '>' + back.to : '');
+    }
+
+    // The pass picked for a box's loop, null while none is: the run's last.
+    function pickedRound(id) {
+        var picks = state.rounds || {};
+        var pass = Object.keys(picks).length ? picks[roundKey(id)] : undefined;
+
+        return (pass === undefined) ? null : pass;
+    }
+
+    // The rounds of a box a loop ran more than once: the one shown and how
+    // many the loop has begun, counted from one, and the passes of the box
+    // before and after it (null for none). Null for any other box.
+    function runRounds(id) {
+        var rows = runRows(id);
+        var key = (rows.length && ((state.run.steps || []).some(function (step) { return (step.pass || 0) > 0; }))) ? roundKey(id) : '';
+
+        if (!key) {
+            return null;
+        }
+
+        var passes = state.run.steps.filter(function (step) { return roundKey(step.node_id) === key; }).map(function (step) { return step.pass || 0; });
+        var own = rows.map(function (step) { return step.pass || 0; });
+        // The passes of a return arrow count from 0, a loop's from 1.
+        var from = returnOf(id) ? 0 : 1;
+        var total = Math.max.apply(null, passes) + 1 - from;
+        var picked = pickedRound(id);
+        var shown = (picked === null) ? own[own.length - 1] : picked;
+        var before = own.filter(function (pass) { return pass < shown; });
+        var after = own.filter(function (pass) { return pass > shown; });
+
+        return (total < 2) ? null : { shown: shown + 1 - from, total: total, before: before.length ? before[before.length - 1] : null, after: after.length ? after[0] : null };
+    }
+
+    // One pick for every box of a loop, so the values a box received are
+    // those of the round shown. The box's last round lets go of the pick:
+    // the run is followed again.
+    function pickRound(id, pass, focus) {
+        var rows = runRows(id);
+        var node = nodeById(id);
+
+        state.rounds = state.rounds || {};
+
+        if (!rows.length || (pass >= (rows[rows.length - 1].pass || 0))) {
+            delete state.rounds[roundKey(id)];
+        } else {
+            state.rounds[roundKey(id)] = pass;
+        }
+
+        var rounds = runRounds(id);
+        var step = stepOf(id);
+
+        state.refocus = focus;
+        drawRunViews();
+        refocus();
+        announce(t('fl_run_pair', t('fl_run_round', String(rounds.shown), String(rounds.total)), (node ? nameOf(node) + ' ' : '') + stepWord(step ? step.status : 'none')));
+    }
+
+    // "Round 2 of 5" of a box with the way to the round before and the one
+    // after; null for a box run once. name: the place it is drawn in, for
+    // the focus.
+    function roundPicker(node, name) {
+        var rounds = runRounds(node.id);
+
+        if (!rounds) {
+            return null;
+        }
+
+        var wrap = el('div', 'd-flex flex-wrap align-items-center gap-2 my-2 wsf-run-rounds');
+
+        wrap.setAttribute('role', 'group');
+        wrap.setAttribute('aria-label', t('fl_run_rounds'));
+        wrap.appendChild(el('span', 'pg-pill', t('fl_run_round', String(rounds.shown), String(rounds.total))));
+
+        [['before', 'fl_run_round_before', 'bi-chevron-left'], ['after', 'fl_run_round_after', 'bi-chevron-right']].forEach(function (way, index, ways) {
+            var button = K.lookButton('pg-button pg-button-quiet pg-button-sm', t(way[1]), way[2]);
+
+            button.disabled = rounds[way[0]] === null;
+            button.setAttribute('data-refocus', name + '-' + way[0]);
+            button.addEventListener('click', function () {
+                // At either end the button pressed goes off: the other one.
+                pickRound(node.id, rounds[way[0]], name + '-' + way[0] + ' ' + name + '-' + ways[1 - index][0]);
+            });
+            wrap.appendChild(button);
+        });
+
+        return wrap;
     }
 
     // The row of box `id` a reader shown at `reader`'s row reads: inside a
     // loop the row of the same pass, else the box's last one.
     function runStepOf(id, reader) {
         var pass = reader ? (reader.pass || 0) : 0;
-        var same = pass ? (state.run.steps || []).filter(function (step) { return (step.node_id === id) && (step.pass === pass); }).pop() : null;
+        var same = (pass || (reader && (pickedRound(id) === 0))) ? (state.run.steps || []).filter(function (step) { return (step.node_id === id) && ((step.pass || 0) === pass); }).pop() : null;
 
         return same || stepOf(id);
     }
@@ -19478,6 +19652,7 @@
 
         stopPoll();
         state.run = run;
+        state.rounds = {};
         state.poll.note = null;
         state.edit = false;
         state.graph = graphOf(run.graph);
@@ -19504,6 +19679,7 @@
     function endRun() {
         stopPoll();
         state.run = null;
+        state.rounds = {};
         state.poll.note = null;
         state.stash = null;
 
@@ -19661,6 +19837,12 @@
         wrap.appendChild(el('div', 'fw-semibold mb-1', nameOf(node)));
         wrap.appendChild(stepBadge(node, step));
 
+        var rounds = roundPicker(node, 'run-round');
+
+        if (rounds) {
+            wrap.appendChild(rounds);
+        }
+
         [metaOf(node), (step && step.started_at) ? t('fl_run_at', when(step.started_at)) : '', (step && step.finished_at) ? t('fl_run_ended', when(step.finished_at)) : ''].forEach(function (text) {
             if (text) {
                 facts.appendChild(el('li', '', text));
@@ -19695,8 +19877,9 @@
 
         // A failed box (one that stopped half way too) is tried again or
         // skipped by the flow's owner, in whose name it runs; a run done or
-        // cancelled takes neither.
-        if (state.flow && state.flow.manage && step && (step.status === 'failed') && (['done', 'cancelled', 'left'].indexOf(state.run.status) < 0)) {
+        // cancelled takes neither. The server mends the last round, so an
+        // earlier one offers neither.
+        if (state.flow && state.flow.manage && step && (step === runRows(node.id).pop()) && (step.status === 'failed') && (['done', 'cancelled', 'left'].indexOf(state.run.status) < 0)) {
             var mend = el('div', 'd-flex flex-wrap gap-3 mt-3');
             var retry = K.lookButton('pg-button pg-button-quiet pg-button-sm', t('fl_step_retry'), 'bi-arrow-repeat');
             var skip = K.lookButton('pg-button pg-button-quiet pg-button-sm', t('fl_step_skip'), 'bi-skip-forward');
@@ -20034,12 +20217,17 @@
         var meta = metaOf(node);
 
         var badgeLine = box.appendChild(el('p', 'mb-1'));
-        var pass = passText(node, step);
+        var rounds = roundPicker(node, 'run-oround-' + node.id);
+        var pass = rounds ? '' : passText(node, step);
 
         badgeLine.appendChild(stepBadge(node, step));
 
         if (pass) {
             badgeLine.appendChild(el('span', 'pg-pill wsf-run-pass', pass));
+        }
+
+        if (rounds) {
+            box.appendChild(rounds);
         }
 
         // An untitled box's heading is already its short line.
@@ -20131,7 +20319,13 @@
             return { text: '', note: t((['done', 'failed'].indexOf(step.status) < 0) ? 'fl_run_value_pending' : 'fl_run_value_empty') };
         }
 
-        return { text: String(value) };
+        // An outcome and a status are codes: the list of values says them in
+        // words (shown), the filled field keeps what the box really read.
+        if (key === 'outcome') {
+            return { text: String(value), shown: OUTCOMES[value] || /^(class|arm)_/.test(value) ? outcomeText(node, value) : String(value) };
+        }
+
+        return (key === 'status') ? { text: String(value), shown: stepWord(value) } : { text: String(value) };
     }
 
     // A value a For each box gives the boxes of its loop at the pass the
@@ -20219,7 +20413,7 @@
 
                 line.appendChild(K.icon(thread.from ? 'bi-arrow-return-right' : 'bi-exclamation-triangle', 'wsf-outline-read-icon'));
                 line.appendChild(el('span', '', thread.label + ': '));
-                line.appendChild(el('span', value.note ? 'fst-italic' : 'fg-body wsf-run-result', value.note || value.text));
+                line.appendChild(el('span', value.note ? 'fst-italic' : 'fg-body wsf-run-result', value.note || value.shown || value.text));
                 list.appendChild(line);
             });
             wrap.appendChild(list);

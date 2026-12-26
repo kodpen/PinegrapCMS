@@ -690,7 +690,7 @@ function pg_order_send_again_dialog($order_id, array $deliveries, array $typed, 
                     <div class="mt-3" data-send-again="note"' . (($kind === 'resend_other') ? '' : ' hidden') . '>
                         <label class="form-label" for="send_again_note">' . h(lang('The reason')) . '</label>
                         <textarea class="form-control" id="send_again_note" name="send_again_note" rows="2" maxlength="' . PG_ORDER_SEND_AGAIN_NOTE_LENGTH . '" aria-describedby="send_again_note_help"' . (($kind === 'resend_other') ? ' required' : ' disabled') . '>' . h($note) . '</textarea>' . $told(array('send_again_note')) . '
-                        <div class="form-text" id="send_again_note_help">' . h(lang('Only staff read it, in the Site Log.')) . '</div>
+                        <div class="form-text" id="send_again_note_help">' . h(lang('Only staff read it, in the order\'s staff note.')) . '</div>
                     </div>
                 </fieldset>
             </div>

@@ -195,6 +195,6 @@ function test_workspace_flow_mend_canvas()
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 
 	pg_assert_contains("K.api('ws_flow_step_mend'", $js);
-	pg_assert_true((bool) preg_match("/state\.flow && state\.flow\.manage && step && \(step\.status === 'failed'\)/", $js));
+	pg_assert_true((bool) preg_match("/state\.flow && state\.flow\.manage && step && \(step === runRows\(node\.id\)\.pop\(\)\) && \(step\.status === 'failed'\)/", $js));
 	pg_assert_contains("'ws_flow_step_mend'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/actions.php'));
 }

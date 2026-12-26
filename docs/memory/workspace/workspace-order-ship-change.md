@@ -5,7 +5,7 @@ module: order_ship_mark
 ---
 
 ## What is it?
-- Action `ship` of the `order` kind in `ws_change_types()`, beside `update`; its fields are the kind's `ship` list, read by `ws_change_fields_for()` and `ws_change_field()`. Code: `includes/workspace/change_order_ship.php`.
+- Action `ship` of the `order` kind in `ws_change_types()`, beside `update` and the documents (`assistant-chain-order-documents.md`); its fields are the kind's `ship` list, read by `ws_change_fields_for()` and `ws_change_field()`. Code: `includes/workspace/change_order_ship.php`.
 - Proposed like every kind: Claude's `changes`, Pinegrap AI's `propose_change` (action `ship`, field may be empty), an application's `workspace.changes.propose`. The person applies it on the card.
 
 ## Which fields?

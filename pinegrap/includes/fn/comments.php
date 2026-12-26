@@ -162,9 +162,11 @@ function pg_comment_product_view_rating_shown($page_id, $product_id)
 {
     $page_id = (is_scalar($page_id) && !is_bool($page_id)) ? (int) $page_id : 0;
 
-    if (($page_id <= 0) || !function_exists('pg_comments_page_has_widget')) {
+    if ($page_id <= 0) {
         return false;
     }
+
+    pg_widget_load('comments');
 
     $page = db_item("SELECT page_type, comments, comments_rating FROM page WHERE page_id = '" . $page_id . "'");
 
@@ -3335,6 +3337,7 @@ function pg_comment_read_elsewhere(array $comment)
 function pg_comment_read_elsewhere_with(array $comment, $switch = 'pg_comment_likes_switch')
 {
     $pages = pg_comment_read_elsewhere($comment);
+    pg_widget_load('comments');
 
     foreach ($pages as $id) {
         if (pg_comment_likes_page_decision(pg_comment_likes_page_widgets($id), pg_comments_page_facts($id)['blocks'], 'standard', $switch)) {

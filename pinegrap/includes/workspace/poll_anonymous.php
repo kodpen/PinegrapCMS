@@ -10,7 +10,9 @@
  * from the same number, given in a shuffled order, with the time cleared. A
  * voter's options keep one number, so the count of voters stays. A person's
  * vote has guest_id 0 and a guest's user_id 0: both set is the kind of its
- * own, and no account or guest is ever read from it.
+ * own, and no account or guest is ever read from it. An agent's vote
+ * (poll_agent_votes.php) becomes such a number too and keeps app_id
+ * WS_POLL_NOBODY: that it was an agent's stays, not which one's.
  *
  * The words of the "Other" row are shown to every reader of the poll without
  * a name, picture or time, in an order that says nothing of who voted when.
@@ -108,9 +110,9 @@ function ws_poll_words_sort($poll_id, $texts)
  * The numbers the voters get: one each, in a shuffled order, counted down
  * from below the lowest already given. Pure but for the shuffle.
  *
- * @param array $votes  rows of user_id, guest_id; replaced ones are left out
+ * @param array $votes  rows of user_id, guest_id, app_id; replaced ones are left out
  * @param int   $lowest the lowest number given in this poll, 0 for none
- * @return array "user_id:guest_id" => number
+ * @return array "user_id:guest_id" => number; "0:0:app_id" for an agent
  */
 function ws_poll_anonymous_numbers($votes, $lowest = 0)
 {
@@ -118,7 +120,8 @@ function ws_poll_anonymous_numbers($votes, $lowest = 0)
 
     foreach ((array) $votes as $vote) {
         if (!ws_poll_vote_is_nobodys($vote)) {
-            $voters[(int) $vote['user_id'] . ':' . (int) $vote['guest_id']] = true;
+            $app_id = (int) ($vote['app_id'] ?? 0);
+            $voters[(int) $vote['user_id'] . ':' . (int) $vote['guest_id'] . (($app_id > 0) ? ':' . $app_id : '')] = true;
         }
     }
 
@@ -249,6 +252,8 @@ function ws_poll_anonymise($poll_id)
     }
 
     require_once(dirname(__FILE__) . '/poll_vote_write.php');
+    require_once(dirname(__FILE__) . '/poll_agent_votes.php');
+    $agents = ws_poll_agent_votes_ready();
     $lock = e(ws_poll_vote_lock_name(defined('DB_DATABASE') ? DB_DATABASE : '', $poll_id));
 
     // Held by a vote: the general job comes back to it.
@@ -257,7 +262,7 @@ function ws_poll_anonymise($poll_id)
     }
 
     $out['words'] = ws_poll_old_words_empty($poll_id);
-    $votes = (array) db_items("SELECT DISTINCT user_id, guest_id FROM ws_poll_votes WHERE poll_id = '" . $poll_id . "' AND (user_id = 0 OR guest_id = 0)");
+    $votes = (array) db_items("SELECT DISTINCT user_id, guest_id" . ($agents ? ', app_id' : '') . " FROM ws_poll_votes WHERE poll_id = '" . $poll_id . "' AND (user_id = 0 OR guest_id = 0)");
     $lowest = (int) db_value("SELECT MIN(guest_id) FROM ws_poll_votes WHERE poll_id = '" . $poll_id . "' AND user_id > 0 AND guest_id > 0");
     $numbers = ws_poll_anonymous_numbers($votes, $lowest);
 
@@ -266,13 +271,14 @@ function ws_poll_anonymise($poll_id)
         $pairs = array();
 
         foreach ($part as $voter => $number) {
-            list($user_id, $guest_id) = array_map('intval', explode(':', $voter));
-            $cases .= " WHEN user_id = '" . $user_id . "' AND guest_id = '" . $guest_id . "' THEN " . (int) $number;
-            $pairs[] = "(user_id = '" . $user_id . "' AND guest_id = '" . $guest_id . "')";
+            list($user_id, $guest_id, $app_id) = array_map('intval', explode(':', $voter . ':0'));
+            $is = "user_id = '" . $user_id . "' AND guest_id = '" . $guest_id . "'" . ($agents ? " AND app_id = '" . $app_id . "'" : '');
+            $cases .= " WHEN " . $is . " THEN " . (int) $number;
+            $pairs[] = "(" . $is . ")";
         }
 
         // guest_id first: MySQL gives a later assignment the new value.
-        db("UPDATE ws_poll_votes SET guest_id = CASE" . $cases . " ELSE guest_id END, user_id = '" . WS_POLL_NOBODY . "', created_at = 0
+        db("UPDATE ws_poll_votes SET guest_id = CASE" . $cases . " ELSE guest_id END, user_id = '" . WS_POLL_NOBODY . "', created_at = 0" . ($agents ? ", app_id = CASE WHEN app_id > 0 THEN " . WS_POLL_NOBODY . " ELSE 0 END" : '') . "
             WHERE poll_id = '" . $poll_id . "' AND (" . implode(' OR ', $pairs) . ")");
     }
 

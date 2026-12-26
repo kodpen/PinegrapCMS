@@ -607,13 +607,13 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         // Each pass keeps its own record of the pages a comments widget drew:
         // an e-mail or another page drawn meanwhile neither adds to it nor
         // clears it.
-        $pg_cw_prev = function_exists('pg_comments_widget_pages') ? pg_comments_widget_pages(array()) : null;
+        $pg_cw_prev = pg_comments_widget_pages(array());
         // A widget's own layout can place shared components and other
         // widgets; their markers come out of the widget's render. The Cart
         // Link widgets are drawn last, once the cart is priced.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_header_late.php');
         $content = pg_cart_link_expand_last($content, $mode, $email, $page_type);
-        if (is_array($pg_cw_prev)) $pg_cw_pages = pg_comments_widget_pages($pg_cw_prev);
+        $pg_cw_pages = pg_comments_widget_pages($pg_cw_prev);
         if (is_array($pg_sw_prev_ctx)) pg_sw_render_context($pg_sw_prev_ctx);
 
         // A list page asked for a page past its last one is not there: a
@@ -4162,6 +4162,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             // no second reader of the add_comment form state and no append to the
             // System region. A comments-block marker is still emptied further down,
             // as $comments_block_html stays empty.
+            if ($comments_settings['enabled']) {
+                pg_widget_load('comments');
+            }
+
             if ($comments_settings['enabled'] && (($comments_record === null) || $comments_record['visible']) && (!$comments_product_view || ($comments_product_item !== null)) && !pg_comments_widget_drawn($system_region_properties['page_id'], $pg_cw_pages)) {
                 $item_id = '0';
                 $item_type = '';
@@ -5633,6 +5637,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             // if there is any extra system content (a comment e-mail's fixed comment markup), then output it now,
             // unless a comments widget on this e-mail page drew that comment in its own layout in this pass
             // (widgets_comments.php)
+            if ($extra_system_content != '') {
+                pg_widget_load('comments');
+            }
+
             if (($extra_system_content != '') && ($primary_system_region == TRUE) && pg_comments_email_keeps_fixed_markup($email, $page_id, $pg_cw_pages)) {
                 $system_output .= $extra_system_content;
             }

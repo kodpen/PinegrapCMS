@@ -172,6 +172,8 @@ function test_order_send_again_keeps_the_reason_for_staff()
 	pg_assert_same(50, $out['no_mail']['order_id'], 'a broken mail leaves the order');
 	pg_assert_same(false, $out['no_mail']['mailed']);
 	pg_assert_true(strpos(json_encode($out['no_mail']['did']), 'Another reason: Crushed by the van') !== false);
+	pg_assert_true(in_array('staff note 50 Crushed by the van', $out['no_mail']['did'], true), 'the words stand on the new order');
+	pg_assert_true(strpos(json_encode($out['not_completed']['did']), 'staff note') === false);
 	pg_assert_true(strpos($out['body'], '2 × Cup &lt;b&gt;') !== false);
 	pg_assert_true(strpos($out['body'], '&lt;Ada&gt;') !== false);
 	pg_assert_true(strpos($out['body'], '<a ') === false, 'no link without an address');

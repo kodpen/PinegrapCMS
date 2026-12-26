@@ -180,6 +180,12 @@ function pg_money_figure($amount, $code)
  */
 function pg_money_sign_choice()
 {
+    // Every page and mail with a price asks this first; the switch of the
+    // online withdrawal, asked beside prices, comes in the same read.
+    if (function_exists('pg_config_text_ahead') && !array_key_exists('currency_sign', pg_config_texts_kept())) {
+        pg_config_text_ahead(array('currency_sign', 'withdrawal_online'));
+    }
+
     $choice = function_exists('pg_config_text') ? pg_config_text('currency_sign') : '';
 
     return in_array($choice, array('before', 'after'), true) ? $choice : '';

@@ -185,5 +185,5 @@ function test_order_view_told_flags_and_values()
 	$told = order_access_sale_test_told(array('account_email' => 'a&b@example.test', 'waiting' => 'x'));
 	pg_assert_same(array('has_new_account', 'has_access_waiting'), array_keys(array_filter(pg_order_view_told_flags($told))));
 	pg_assert_same('a&amp;b@example.test', pg_order_view_told_values($told)['__new_account_email'], 'escaped once');
-	pg_assert_same(count(pg_order_view_told_flags($told)), count(pg_order_view_told_values($told)), 'a flag for each');
+	pg_assert_same(count(pg_order_view_told_flags($told)) + 1, count(pg_order_view_told_values($told)), 'a flag for each, and the words of the link to withdraw');
 }

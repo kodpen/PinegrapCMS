@@ -206,6 +206,7 @@ function ws_inbox_rows_ahead($viewer, $rows, $describe = false)
 
     if ($describe) {
         $channel_ids = array_merge($channel_ids, ws_inbox_words_ahead($rows, $of));
+        ws_inbox_titles_ahead($viewer);
     }
 
     $channel_ids = ws_rows_ahead_ids($channel_ids);
@@ -254,6 +255,29 @@ function ws_inbox_words_ahead($rows, $of)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bell_words_ahead.php');
 
     return array_merge($channel_ids, ws_bell_words_ahead($of));
+}
+
+/**
+ * Reads the titles of requests to approve a change that these lines tell, and
+ * the messages that hold one, for this reader (ws_titles_as_read()), all at
+ * once: ws_app_texts_as_read() keeps what it answered.
+ *
+ * @param array $viewer
+ */
+function ws_inbox_titles_ahead($viewer)
+{
+    $store = &ws_rows_ahead_store();
+    $titles = array_values(array_filter($store['approval'] ?? array()));
+
+    if ($titles) {
+        ws_titles_as_read($viewer, $titles);
+    }
+
+    $messages = array_values(array_filter($store['message'] ?? array()));
+
+    if ($messages) {
+        ws_titles_as_read($viewer, $messages, 'body');
+    }
 }
 
 /**

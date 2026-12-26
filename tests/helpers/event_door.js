@@ -111,7 +111,7 @@ let answer = function () { return { ok: true }; };
     'check_in_day_open'].forEach(function (id) { byId[id] = element('div'); });
 
 // The words are their own keys, so a scenario names the text it expects.
-byId.check_in.attributes['data-texts'] = JSON.stringify(['scan', 'stop', 'aim', 'failed', 'none', 'check_in', 'checked_in',
+byId.check_in.attributes['data-texts'] = JSON.stringify(['scan', 'stop', 'aim', 'failed', 'none', 'check_in', 'move', 'checked_in',
     'undo', 'undone', 'checking', 'several', 'several_help', 'more', 'loading', 'list_failed', 'entry_in'].reduce(function (all, key) { all[key] = key; return all; }, { camera: { refused: 'refused', taken: 'taken', reader: 'no reader' } }));
 byId.check_in_pick.value = 'e-12-4';
 byId.check_in_answer.classList.add('d-none');

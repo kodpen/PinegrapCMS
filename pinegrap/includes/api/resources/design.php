@@ -45,7 +45,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_calls.php');
 
 // What pg_design_ai_proposals_open() reads of a design_proposals row.
-define('API_DESIGN_PROPOSAL_PLACE', 'id, request_id, requested_by, app_id, channel_id, message_id');
+define('API_DESIGN_PROPOSAL_PLACE', 'id, request_id, requested_by, agent, app_id, channel_id, message_id');
 
 // A clean 503 on a site that has not taken the upgrade, instead of a failed
 // query.

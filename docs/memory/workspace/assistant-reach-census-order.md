@@ -15,7 +15,7 @@ description: Census AR2, order: View Order buttons no kind has (refund, Mark as 
 - Mark as shipped for one address (`submit_mark_shipped`): `pg_order_ship_mark_read()`, `pg_order_ship_mark_request()`, then `update_order()`. The kind's `ship` action writes it the same way (`workspace-order-ship-change.md`).
 - Shipping save (`submit_save`) for every address: ship and delivery dates (`pg_order_ship_date_parse()`), a carrier for each tracking number (`pg_shipment_rows()`), shipped quantities by line (`shipped_quantity`), all through `update_order()`. The kind writes tracking numbers of one address only.
 - Delete (`submit_delete`): `delete_order()` (`delete_order.php`).
-- Documents: the invoice (posts to `add_erp_invoice.php`), Issue the Delivery Note (`add_erp_waybill.php`), a return (`add_erp_return.php`), the shipping label (`shipment_label.php`), and Paraşüt's invoice and e-irsaliye (`parasut_action`, refused by `parasut_order_status_refusal()`).
+- Documents: the invoice (posts to `add_erp_invoice.php`), Issue the Delivery Note (`add_erp_waybill.php`), a return (`add_erp_return.php`), the shipping label (`shipment_label.php`), and Paraşüt's invoice and e-irsaliye (`parasut_action`, refused by `parasut_order_status_refusal()`). The ERP's own are actions of the kind (`assistant-chain-order-documents.md`); Paraşüt's and the label are not.
 
 ## What does this mean for a step?
 - Each action has one function already, so an order's reach grows by actions of the kind (as `erp_quote` has `invoice`), not by fields. Money leaving the shop (refund, store credit) and deleting are a risk tier question for the architect (`workspace/agent-risk-tiers.md`).

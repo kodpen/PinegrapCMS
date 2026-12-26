@@ -597,6 +597,24 @@ StyleDesigner.definePart('overrides', function (K) {
         return String(v == null ? '' : v).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
     }
 
+    // Whether a text field's value is markup (a heading, a paragraph: its
+    // words are printed as written) or plain words.
+    function isMarkup(sid, f) {
+        var at = f.kind === 'text' ? locate(sid, f.id) : null;
+        return !!(at && K._sdTextIsMarkup(at.node));
+    }
+
+    // A text field's value on one line, without its codes.
+    function wordsOf(sid, f, v) {
+        return isMarkup(sid, f) ? K._sdWordsOpen(v).shown().replace(/\s+/g, ' ').trim() : plainOf(v);
+    }
+
+    // A field shown as the page reads it, its markup kept by the core: a
+    // markup text of a place, for somebody who edits content only.
+    function wordsField(sid, f) {
+        return K._sdIsContentLevel() && isMarkup(sid, f);
+    }
+
     function placeValuesOf(ref) {
         var v = ref && ref.props ? ref.props._place : null;
         return (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
@@ -660,7 +678,7 @@ StyleDesigner.definePart('overrides', function (K) {
         return fieldsOf(sid);
     }
 
-    function placeControl(f, values, ro) {
+    function placeControl(f, values, ro, sid) {
         var dis = ro ? ' disabled' : '';
         var mine = hasOwn(values, f.id) ? CO.cleanValue(f.kind, values[f.id]) : null;
         var idAttr = ' data-co-field="' + esc(f.id) + '" id="sd-co-f-' + esc(f.id) + '"';
@@ -671,8 +689,10 @@ StyleDesigner.definePart('overrides', function (K) {
                 '<span class="sd-co-shown">' + esc(on ? _sdT('Shown') : _sdT('Hidden')) + '</span></label>';
         }
         if (f.kind === 'text') {
+            var words = wordsField(sid, f);
+            var held = mine === null ? '' : (words ? K._sdWordsOpen(mine).shown().replace(/^\n/, '\n\n') : mine);
             return '<textarea class="form-control form-control-sm" rows="2"' + idAttr + dis +
-                ' placeholder="' + esc(plainOf(f.value)) + '">' + esc(mine === null ? '' : mine) + '</textarea>';
+                ' placeholder="' + esc(wordsOf(sid, f, f.value)) + '">' + esc(held) + '</textarea>';
         }
         var hint = f.kind === 'picture' ? String((f.value && f.value.src) || '') : String(f.value || '');
         var cur = f.kind === 'picture' ? (mine ? mine.src : '') : (mine === null ? '' : mine);
@@ -706,7 +726,7 @@ StyleDesigner.definePart('overrides', function (K) {
                 (ch ? '<button type="button" class="sd-chg-reset" data-co-reset="' + esc(f.id) + '"' + (ro ? ' disabled' : '') +
                     ' title="' + esc(_sdT('Reset to the component')) + '" aria-label="' + esc(_sdT('Reset {var} to the component', f.label || kindName(f.kind))) + '"></button>' : '') +
                 '<label class="sd-prop-label' + (ch ? ' sd-prop-modified' : '') + '" for="sd-co-f-' + esc(f.id) + '">' + label + '</label>' +
-                '<div class="sd-prop-control">' + placeControl(f, values, ro) + '</div></div>';
+                '<div class="sd-prop-control">' + placeControl(f, values, ro, sid) + '</div></div>';
         });
         h += '<div class="sd-co-foot"><span>' + esc(_sdT('The rest is the same in every place.')) + '</span>' +
             (opts.mayEdit ? '<button type="button" class="btn btn-sm btn-outline theme-secondary" data-co-edit>' + esc(_sdT('Edit the component')) + '</button>' : '') +
@@ -790,10 +810,28 @@ StyleDesigner.definePart('overrides', function (K) {
             var id = e.target.getAttribute && e.target.getAttribute('data-co-field');
             if (!id) return;
             e.stopPropagation();
-            give(id, e.target.type === 'checkbox' ? e.target.checked : e.target.value);
+            give(id, e.target.type === 'checkbox' ? e.target.checked : (writeWords(e.target, id) ? e.target._sdWords.stored() : e.target.value));
         });
+        // Words written into a markup text go in as they are typed, so a
+        // bold word beside them stays bold. False for any other field.
+        var writeWords = function (box, id) {
+            var at = holder._sdCoPlace, f = fieldOf(id);
+            if (!f || !wordsField(at.sid, f)) return false;
+            if (!box._sdWords) {
+                var mine = CO.cleanValue('text', placeValuesOf(at.ref)[id]);
+                // The component's own words typed again are no change.
+                box._sdWords = K._sdWordsOpen(mine === null ? '' : mine);
+                box._sdOwn = K._sdWordsOpen(f.value).shown();
+            }
+            box._sdWords.set(box.value, box.selectionEnd);
+            if (box.value === box._sdOwn) box._sdWords = K._sdWordsOpen(f.value);
+            return true;
+        };
         holder.addEventListener('input', function (e) {
-            if (e.target.getAttribute && e.target.getAttribute('data-co-field')) e.stopPropagation();
+            var id = e.target.getAttribute && e.target.getAttribute('data-co-field');
+            if (!id) return;
+            e.stopPropagation();
+            writeWords(e.target, id);
         });
         holder.addEventListener('keydown', function (e) {
             var t = e.target;
@@ -804,6 +842,7 @@ StyleDesigner.definePart('overrides', function (K) {
                 e.preventDefault();
                 e.stopPropagation();
                 t.value = t.defaultValue;
+                t._sdWords = null;
                 t.classList.remove('is-invalid');
                 var why = holder.querySelector('[data-co-why="' + t.getAttribute('data-co-field') + '"]');
                 if (why) { why.textContent = ''; why.style.display = ''; }
@@ -827,7 +866,7 @@ StyleDesigner.definePart('overrides', function (K) {
             var first = changed[0], v = values[first.id];
             var text = first.kind === 'variant' ? (placeVariantName(sid, ref) || CO.placeVariant(ref))
                 : first.kind === 'option' ? first.text
-                : (first.kind === 'shown' ? _sdT('Hidden') : plainOf(first.kind === 'picture' ? (v && v.src) || v : v));
+                : (first.kind === 'shown' ? _sdT('Hidden') : (first.kind === 'picture' ? plainOf((v && v.src) || v) : wordsOf(sid, first, v)));
             sum = { count: changed.length, kind: 'value', text: text, swatch: '' };
         }
         hdr.insertAdjacentHTML('beforeend', K._sdSectHeadExtras(sum));
@@ -853,8 +892,11 @@ StyleDesigner.definePart('overrides', function (K) {
             el.removeEventListener('keydown', onKey, true);
             el.removeEventListener('blur', onBlur);
             if (!keep) { el.innerHTML = before; K.render(); return; }
-            var text = el.innerHTML.replace(/(?:\s*<br\s*\/?>)+\s*$/i, '').trim();
-            if (text === before.trim()) { K.render(); return; }
+            if (el.innerHTML.trim() === before.trim()) { K.render(); return; }
+            // A plain text keeps the words, not the browser's codes for them.
+            var text = isMarkup(sid, field)
+                ? el.innerHTML.replace(/(?:\s*<br\s*\/?>)+\s*$/i, '').trim()
+                : el.textContent.replace(/\u00a0/g, ' ').trim();
             var r = placeSet(placeValuesOf(ref), field, text);
             if (r.refused) { el.innerHTML = before; K.render(); return; }
             placeWrite(ref, r.values);
