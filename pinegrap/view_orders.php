@@ -458,7 +458,9 @@ $orders_previous_sql = substr_replace($orders_filtered_sql, $where_previous_peri
 // sellers by quantity, named as the catalog names them (order_items.product_name
 // is the SKU), and the orders by payment method. A counter sale keeps its
 // payment in the ERP's receipts, not on the order: it counts as a counter
-// sale, not as "None". Answered as markup for the strip's script.
+// sale, not as "None". Rows with the same figure go by the product and by the
+// method: the server answers ties in any order. Answered as markup for the
+// strip's script.
 if (($_GET['summary'] ?? '') === '1') {
     $top_products = array();
 
@@ -471,7 +473,7 @@ if (($_GET['summary'] ?? '') === '1') {
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE order_items.order_id IN (SELECT f.id FROM ($orders_filtered_sql) AS f)
         GROUP BY order_items.product_id
-        ORDER BY quantity DESC
+        ORDER BY quantity DESC, order_items.product_id
         LIMIT 5") as $top_row) {
 
         $top_products[] = array('label' => pg_product_title_text($top_row['name']), 'value' => (float) $top_row['quantity']);
@@ -483,7 +485,7 @@ if (($_GET['summary'] ?? '') === '1') {
         "SELECT IF(f.payment_method = '' AND f.type = 'local', '#local', f.payment_method) AS payment_method, COUNT(*) AS n
         FROM ($orders_filtered_sql) AS f
         GROUP BY 1
-        ORDER BY n DESC") as $payment_row) {
+        ORDER BY n DESC, 1") as $payment_row) {
 
         $payment_split[] = array(
             'label' => ((string) $payment_row['payment_method'] === '#local') ? lang('Counter sale') : (((string) $payment_row['payment_method'] === '') ? lang('None') : pg_payment_method_label($payment_row['payment_method'])),
