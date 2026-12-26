@@ -2340,7 +2340,8 @@ Work through the queue:
           name and is not on sale unless enabled is true. A deleted one goes to the
           Recycle Bin.
         stock (update): quantity (the new count)
-        order (update, ship): status (incomplete|complete|exported|cancelled), notes,
+        order (update, ship): status (incomplete|complete|exported|cancelled), notes
+          (the buyer's), staff_note (the staff's own, never the buyer's),
           cancellation_reason (with cancelled only), cancel_booking (with
           cancelled only: whether the booking whose deposit the order is goes
           with it; true when left out), po_number, custom_field_1,

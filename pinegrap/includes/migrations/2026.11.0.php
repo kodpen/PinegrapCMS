@@ -409,6 +409,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_fediverse_addresses_exact(); // 11.0.420
 	upgrade_2026_11_0_order_tax_number_fill();  // 11.0.421
 	upgrade_2026_11_0_beta_shipping_mail_flow(); // 11.0.422
+	upgrade_2026_11_0_order_staff_note();       // 11.0.423
 
 }
 
@@ -14804,5 +14805,18 @@ function upgrade_2026_11_0_beta_shipping_mail_flow() {
 		install_skipped('no untouched shipping e-mail of a beta\'s installer left as a profile, skipped');
 
 	}
+
+}
+
+// 11.0.423 - orders.staff_note, what the staff write on an order for each
+// other; no buyer reads it. orders.return_paid, what a return paid on the order
+// it is exchanged for, in minor units. Both in one ALTER: where the server
+// cannot add them in place, the orders are copied once.
+function upgrade_2026_11_0_order_staff_note() {
+
+	install_add_columns('orders', array(
+		'staff_note'  => "TEXT NULL",
+		'return_paid' => "INT UNSIGNED NOT NULL DEFAULT 0",
+	));
 
 }

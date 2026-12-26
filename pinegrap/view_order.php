@@ -440,6 +440,7 @@ if (!$_POST) {
     $custom_field_2 = $row['custom_field_2'] ?? '';
     $po_number = $row['po_number'] ?? '';
     $order_note = $row['notes'] ?? '';
+    $order_staff_note = $row['staff_note'] ?? '';
     $payment_method = $row['payment_method'];
     $ip_address = $row['ip_address'];
     $parasut_invoice_id  = $row['parasut_invoice_id']  ?? '';
@@ -3091,6 +3092,8 @@ if (!$_POST) {
     // The buyer's note, the card the Pack screen shows a parcel's note in: it
     // stands above the shipments, to be read before anything is packed.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_staff_note.php');
+    $output_staff_note_card = pg_order_staff_note_view($id, $order_staff_note);
     $output_note_text = pg_order_note_html($order_note);
     $output_note_card = ($output_note_text === '') ? '' :
         '<section class="pg-kind-card pg-tone-amber" id="order_note" aria-labelledby="order_note_title">
@@ -3294,7 +3297,7 @@ if (!$_POST) {
                              room), the ERP documents, then the later cards. -->
                         <div class="col-12 lg:col-8 2xl:col-9 order-1">
                             <div class="d-flex flex-column gap-7">
-                                ' . $output_note_card . '
+                                ' . $output_note_card . $output_staff_note_card . '
                                 ' . (($output_shipping_details !== '') ? '<div class="pg-order-shipments">' . $output_shipping_details . '</div>' : '') . '
                                 ' . $output_payment_card . '
                                 ' . pg_order_view_card_flush($output_erp_card) . '
@@ -3347,6 +3350,7 @@ if (!$_POST) {
         // delivery: asked again here, sent with the confirmation on a yes.
         $output_refund_question .
         pg_order_proof_dialogs($id) .
+        pg_order_staff_note_form($id) .
         (pg_shipment_labels_ready() ? pg_shipment_label_confirm_markup(pg_shipment_label_confirm_take($id), get_token_field(), pg_send_to_url('')) : '') .
         '<form method="post" action="shipment_label.php" id="shipment-label-form" class="d-none">
             ' . get_token_field() . '
