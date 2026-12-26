@@ -267,7 +267,7 @@ function pg_return_exchange_order_read($return, $now)
             'step'     => $first['step'],
         ),
         'earlier' => pg_return_refunded_quantities($order_id, (int) $return['id']),
-        'worth'   => max(0, min((int) $plan['estimate'], (int) $plan['credit_remaining'])),
+        'worth'   => max(0, min((int) $plan['rest'], (int) $plan['credit_remaining'])),
         'charged' => pg_return_exchange_delivery_charged(),
         'refusal' => pg_return_exchange_order_refusal($return, $plan, $lines, pg_base_move_waits()),
     );
@@ -284,7 +284,8 @@ function pg_return_exchange_order_read($return, $now)
  */
 function pg_return_exchange_order_refusal($return, array $plan, array $lines, $moving)
 {
-    if (!in_array((string) $return['status'], array('approved', 'shipped', 'received'), true) || ((int) $return['refunded_at'] > 0)) {
+    if (!pg_return_exchange_freed($return)
+        && (!in_array((string) $return['status'], array('approved', 'shipped', 'received'), true) || ((int) $return['refunded_at'] > 0))) {
         return lang('An exchange order is made from a return that was approved and not refunded.');
     }
 

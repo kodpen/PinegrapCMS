@@ -629,6 +629,8 @@ function pg_order_follow_complete($order_id, array $first, array $amounts, $now)
         'last_modified_timestamp' => (int) $now,
         'transaction_id'          => '',
         'paid_at'                 => (int) $now,
+        'affiliate_code'          => (string) ($amounts['affiliate_code'] ?? ''),
+        'commission'              => (int) ($amounts['commission'] ?? 0),
     );
 
     if (array_key_exists('checkout_page_id', $order)) {
@@ -643,6 +645,7 @@ function pg_order_follow_complete($order_id, array $first, array $amounts, $now)
         'receipt'          => $settings['receipt'],
         'renewal'          => true,
         'legal_acceptance' => array('language' => $first['language']),
+        'affiliate_rate'   => $amounts['affiliate_rate'] ?? null,
         'still_due'        => $due,
         'left_out'         => $left_out,
     ));

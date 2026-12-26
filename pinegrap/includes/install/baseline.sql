@@ -4822,6 +4822,7 @@ CREATE TABLE `orders` (
   `prices_include_tax` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `follows_order_id` int(10) unsigned NOT NULL DEFAULT 0,
   `follows_kind` varchar(16) NOT NULL DEFAULT '',
+  `return_paid` int(10) unsigned NOT NULL DEFAULT 0,
   `key_code` varchar(50) NOT NULL DEFAULT '',
   `tax_number` varchar(20) NOT NULL DEFAULT '',
   `tax_office` varchar(100) NOT NULL DEFAULT '',

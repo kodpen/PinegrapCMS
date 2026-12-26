@@ -406,6 +406,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_opt_in_confirmation();    // 11.0.417
 	upgrade_2026_11_0_contact_binding_text();   // 11.0.418
 	upgrade_2026_11_0_conversation_parts();     // 11.0.419
+	upgrade_2026_11_0_return_paid();            // 11.0.430
 
 }
 
@@ -14587,5 +14588,26 @@ function upgrade_2026_11_0_conversation_parts() {
 	install_add_index('ws_channel_eras', 'idx_continues', 'INDEX idx_continues (continues_id)');
 
 	install_add_column('ws_channels', 'era_continues', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+}
+
+// 11.0.430 - What a return paid of the order it was exchanged into, minor
+// units of that order's currency (includes/fn/order_return_paid.php):
+// orders.return_paid, 0 for every order there.
+function upgrade_2026_11_0_return_paid() {
+
+	$columns = array('return_paid' => "INT UNSIGNED NOT NULL DEFAULT 0");
+
+	if (!install_add_columns_instant('orders', $columns)) {
+
+		if (install_pass_spent() && !install_column_exists('orders', 'return_paid')) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'orders.return_paid')));
+
+		}
+
+		install_add_column('orders', 'return_paid', $columns['return_paid']);
+
+	}
 
 }

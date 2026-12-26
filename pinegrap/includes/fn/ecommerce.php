@@ -1694,8 +1694,8 @@ function pg_order_gift_card_short_select_sql(string $table = 'orders', bool $rea
 }
 
 /**
- * The words that name an order waiting for the part its gift cards left
- * unpaid, with the amount in the order's own currency (pg_order_money()).
+ * The words that name an order waiting for the part its gift cards or an
+ * exchange left unpaid, with the amount in the order's own currency (pg_order_money()).
  * Plain text the caller escapes.
  *
  * @param array $order Row carrying gift_card_short and charged_currency
@@ -1703,7 +1703,9 @@ function pg_order_gift_card_short_select_sql(string $table = 'orders', bool $rea
  */
 function pg_order_gift_card_short_label(array $order): string
 {
-    return lang(array('string' => 'Awaiting {var:1} (gift cards)', 'vars' => array(pg_order_money($order, (int) ($order['gift_card_short'] ?? 0)))));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+    return pg_order_short_text($order, 'label');
 }
 
 /**
@@ -1724,7 +1726,7 @@ function pg_order_gift_card_short_paid(int $order_id, int $user_id = 0): int
         return 0;
     }
 
-    $order = db_item("SELECT order_number, paid_at, total, gift_card_short" . (pg_order_charged_ready() ? ', charged_currency' : '') . " FROM orders WHERE id = '" . $order_id . "'");
+    $order = db_item("SELECT order_number, paid_at, total, gift_card_short" . (pg_schema_has('orders', 'follows_kind') ? ', follows_kind' : '') . (pg_order_charged_ready() ? ', charged_currency' : '') . " FROM orders WHERE id = '" . $order_id . "'");
     $amount = (int) ($order['gift_card_short'] ?? 0);
 
     if ($amount <= 0) {
@@ -1738,7 +1740,8 @@ function pg_order_gift_card_short_paid(int $order_id, int $user_id = 0): int
         return 0;
     }
 
-    log_activity(lang(array('string' => 'Order (#{var:1}): the payment of {var:2} the gift cards did not cover was recorded.', 'vars' => array((string) $order['order_number'], pg_order_money($order, $amount)))));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    log_activity(pg_order_short_text($order, 'log', $amount));
 
     if (pg_order_gift_card_short_paid_runs_steps($order)) {
         pg_order_paid_steps($order_id);
@@ -15685,13 +15688,18 @@ function pg_order_cancel_refund_owed(array $order)
         && (($method === 'Offline Payment') || pg_order_payment_may_pend($method, (string) ($order['transaction_id'] ?? '')) || pg_order_card_uncharged($order));
 
     $came = pg_order_cancel_received($order);
-    $came = ($came !== null) ? $came : ($unpaid ? 0 : (int) round((float) ($order['total'] ?? 0)));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    // What a return paid, and what this order's returns paid others with, is
+    // no money a cancellation gives back.
+    $came = ($came !== null) ? $came : ($unpaid ? 0 : pg_order_money_asked($order));
     $payment = max(0, $came - (int) round((float) ($order['refunded_amount'] ?? 0)));
     if (array_key_exists('gift_card_owed', $order)) {
         $gift_card = max(0, (int) round((float) $order['gift_card_owed']));
     } else {
         $gift_card = ((int) ($order['id'] ?? 0) > 0) ? pg_order_gift_card_owed((int) $order['id']) : 0;
     }
+
+    list($payment, $gift_card) = pg_order_money_kept($payment, $gift_card, pg_order_exchanged_away($order));
 
     return array('payment' => $payment, 'gift_card' => $gift_card, 'total' => $payment + $gift_card);
 }
@@ -15701,7 +15709,9 @@ function pg_order_cancel_refund_owed(array $order)
 // schema has not got them, as the PHP side reads them.
 function pg_order_cancel_refund_owed_sql($has_paid_at, $has_refunded_amount)
 {
-    $payment = $has_refunded_amount ? 'GREATEST(0, CAST(orders.total AS SIGNED) - CAST(COALESCE(orders.refunded_amount, 0) AS SIGNED))' : 'orders.total';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    $total = pg_order_money_asked_sql();
+    $payment = $has_refunded_amount ? 'GREATEST(0, CAST(' . $total . ' AS SIGNED) - CAST(COALESCE(orders.refunded_amount, 0) AS SIGNED))' : $total;
 
     if ($has_paid_at) {
         $payment = "(CASE WHEN ((orders.payment_method = 'Offline Payment') OR " . pg_order_card_uncharged_sql() . ' OR ' . pg_order_payment_may_pend_sql('orders') . ") AND orders.paid_at = 0 THEN 0 ELSE " . $payment . " END)";
@@ -15713,7 +15723,9 @@ function pg_order_cancel_refund_owed_sql($has_paid_at, $has_refunded_amount)
     }
 
     // order_refunds arrived with refunded_amount (2026.1.14).
-    return '(' . $payment . ' + ' . pg_order_gift_card_owed_sql('orders.id', $has_refunded_amount) . ')';
+    $owed = $payment . ' + ' . pg_order_gift_card_owed_sql('orders.id', $has_refunded_amount);
+
+    return pg_order_return_paid_ready() ? 'GREATEST(0, ' . $owed . ' - ' . pg_order_exchanged_away_sql() . ')' : '(' . $owed . ')';
 }
 
 // What gift cards really gave an order, in minor units: the sum of its
@@ -16019,8 +16031,9 @@ function pg_order_cancel_settle(array $order, $unread = false, $attempt_refund =
         : (bool) $attempt_refund;
     $driver = pg_payment_cancel_driver($order);
 
-    $plan = pg_order_cancel_payment_plan(
-        $order['total'],
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    $plan = pg_order_cancel_plan_kept(pg_order_cancel_payment_plan(
+        pg_order_money_asked($order),
         $order['refunded_amount'],
         $order['payment_method'],
         (string) ($order['transaction_id'] ?? ''),
@@ -16029,7 +16042,7 @@ function pg_order_cancel_settle(array $order, $unread = false, $attempt_refund =
         ($order['paid_at'] === null) ? null : (int) $order['paid_at'],
         pg_order_card_uncharged($order),
         pg_order_cancel_received($order)
-    ) + array('driver' => $driver, 'unread' => false, 'elsewhere' => array('amount' => 0), 'asks' => false);
+    ), pg_order_exchanged_away($order)) + array('driver' => $driver, 'unread' => false, 'elsewhere' => array('amount' => 0), 'asks' => false);
 
     if ($plan['action'] !== 'void') {
         return $plan;

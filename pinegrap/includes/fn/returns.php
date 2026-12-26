@@ -398,7 +398,25 @@ function pg_return_can_refund($return)
 {
     $status = (string) ($return['status'] ?? '');
 
-    return ($status === 'received') || (($status === 'approved') && pg_return_without_goods($return));
+    return ($status === 'received') || (($status === 'approved') && pg_return_without_goods($return)) || pg_return_exchange_freed($return);
+}
+
+/**
+ * Whether a refunded return is open again: it paid an exchange order that was
+ * cancelled since, so what it paid is to be given back, or to pay another.
+ *
+ * @param array $return a row of order_returns
+ * @return bool
+ */
+function pg_return_exchange_freed($return)
+{
+    if (((string) ($return['status'] ?? '') !== 'refunded') || ((int) ($return['exchange_order_id'] ?? 0) <= 0) || !empty($return['refund_unclear'])) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+    return pg_order_return_paid_freed((int) $return['exchange_order_id'], (int) ($return['refunded_at'] ?? 0));
 }
 
 /**
@@ -2265,6 +2283,16 @@ function pg_return_move($return_id, $to, $options = array())
         return $refuse(pg_return_not_refundable_text());
     }
 
+    // Its worth paid another order: that one is cancelled first.
+    if (in_array($to, array('rejected', 'closed', 'given_back'), true) && ((int) ($return['exchange_order_id'] ?? 0) > 0) && ($from !== 'refunded')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange_order.php');
+        $exchange_order = pg_return_exchange_order($return);
+
+        if ($exchange_order !== null) {
+            return $refuse(lang(array('string' => 'Order {var:1} was made in exchange for this return: cancel that order first.', 'vars' => array((string) $exchange_order['order_number']))));
+        }
+    }
+
     // A page opened before staff said so may still offer it.
     if (($to === 'shipped') && pg_return_without_goods($return)) {
         return $refuse(lang('Nothing has to be sent back for this return.'));
@@ -4082,6 +4110,15 @@ function pg_return_staff_move($return_id, $to, $options = array(), $user_id = 0)
             break;
     }
 
+    // The goods of a return whose worth paid another order: nothing is left.
+    if (($to === 'received') && ((int) ($after['exchange_order_id'] ?? 0) > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange_press.php');
+
+        if (pg_return_exchange_finish((int) $after['id'], $user_id)) {
+            $after = pg_return_load($after['id']);
+        }
+    }
+
     // The move stands whatever happens to the mail.
     $mailed = $notify ? false : null;
     $mail_error = '';
@@ -5832,9 +5869,12 @@ function pg_return_part_received(array $order)
     }
 
     $money = pg_return_received($order);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    // What a return paid came in with the order, though no receipt says so.
+    $money['received'] += pg_order_return_paid($order);
     // Marked paid, the receipts are that payment and not the part the gift
     // cards left short (pg_order_cod_remainder()).
-    $asked = (int) $order['total'] + ((!$counter && ((int) ($order['paid_at'] ?? 0) === 0)) ? max(0, (int) ($order['gift_card_short'] ?? 0)) : 0);
+    $asked = (int) $order['total'] + ((!$counter && ((int) ($order['paid_at'] ?? 0) === 0)) ? pg_order_short_beside_total($order) : 0);
 
     return (($money['received'] < $asked) && ($counter || ($money['received'] > 0))) ? $money : null;
 }
@@ -5861,7 +5901,8 @@ function pg_return_refund_most(array $order, array $money, $value)
     $gift_card_owed = max(0, (int) $money['gift_card_owed']);
     $received = max(0, (int) $money['received']);
     $closed = max(0, (int) $money['closed']);
-    $asked = (int) $order['total'] + max(0, (int) ($order['gift_card_short'] ?? 0));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    $asked = (int) $order['total'] + pg_order_short_beside_total($order);
     $kept = max(0, $asked + $gift_card - $closed - max(0, (int) $value));
     $payment = max(0, $received - max(0, (int) ($order['refunded_amount'] ?? 0)));
     $most = max(0, $payment + $gift_card_owed - $kept);
@@ -5939,6 +5980,9 @@ function pg_return_refund_waiting_text($plan = array())
  *                    give back), driver (key, '' when the money cannot be
  *                    sent back from here), driver_label, elsewhere (the
  *                    provider whose keys are gone, ''), estimate,
+ *                    exchanged (what of it paid the order the return was
+ *                    exchanged into), given (what a refund of this return
+ *                    gave back already), rest (the estimate less the two),
  *                    suggested, part (null, or for an order paid in part
  *                    received, kept and open of pg_return_refund_most(),
  *                    with invoice_id), erp (invoice_id, invoice_number,
@@ -5964,13 +6008,26 @@ function pg_return_refund_plan($return)
         $waiting = ((int) $order['total'] > 0) && ($counter_received <= 0);
     }
 
-    $remaining = pg_return_refund_payment_left(($counter_received === null) ? (int) $order['total'] : min((int) $order['total'], $counter_received), $refunded, $waiting);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    // What a return paid of this order goes back by hand with a return of its
+    // lines; what its buyer still owes has not come in.
+    $return_paid = pg_order_return_paid($order);
+    $total = pg_order_money_asked($order) + $return_paid;
+    $remaining = pg_return_refund_payment_left(($counter_received === null) ? $total : min($total, $counter_received), $refunded, $waiting && ($return_paid <= 0));
     // orders.total has the gift card part taken off already: what the cards
     // and store credit gave, less what a return gave back of it, can still
     // come back as store credit or a recorded refund, never through the
     // payment service.
     $gift_card_owed = pg_order_gift_card_owed((int) $order['id']);
     $driver = function_exists('pg_payment_refund_driver') ? pg_payment_refund_driver($order) : '';
+
+    // What this order's returns paid other orders with is not on it any more.
+    $away = pg_order_exchanged_away($order);
+    list($remaining, $gift_card_owed) = pg_order_money_kept($remaining, $gift_card_owed, $away);
+
+    if ($return_paid > 0) {
+        $driver = '';
+    }
 
     // The same conditions the order screen offers its refund on.
     if (($driver !== '') && ((trim((string) $order['transaction_id']) === '') || in_array($status, array('cancelled', 'incomplete'), true) || ($remaining <= 0))) {
@@ -6060,17 +6117,22 @@ function pg_return_refund_plan($return)
 
             $money += array(
                 'gift_card'      => (int) db_value('SELECT ' . pg_order_gift_card_redeemed_sql("'" . (int) $order['id'] . "'")),
-                'gift_card_owed' => $gift_card_owed,
+                'gift_card_owed' => pg_order_gift_card_owed((int) $order['id']),
             );
             $part = pg_return_refund_most($order, $money, max($value, $money['returned']));
-            $remaining = $part['remaining'];
-            $gift_card_owed = $part['gift_card_owed'];
+            list($remaining, $gift_card_owed) = pg_order_money_kept($part['remaining'], $part['gift_card_owed'], $away);
             $part = array('invoice_id' => (int) $order['erp_invoice_id']) + $part;
             $waiting = $waiting && ($money['received'] <= 0);
             $driver = ($remaining > 0) ? $driver : '';
             $definition = ($driver !== '') ? $definition : null;
         }
     }
+
+    // What the order it was exchanged into took of the return's worth, and
+    // what an earlier refund of it gave already.
+    $exchanged = pg_order_return_paid_now((int) ($return['exchange_order_id'] ?? 0));
+    $given = ((int) ($return['refunded_at'] ?? 0) > 0) ? max(0, (int) ($return['refund_amount'] ?? 0)) : 0;
+    $rest = max(0, (int) $estimate - $exchanged - $given);
 
     return array(
         'order'        => array(
@@ -6093,9 +6155,13 @@ function pg_return_refund_plan($return)
         // The provider that took the payment, when the store has no keys for it.
         'elsewhere'        => pg_payment_provider_without_keys($order),
         'estimate'         => $estimate,
+        'exchanged'        => $exchanged,
+        'given'            => $given,
+        // What the return is still worth, whatever is left on the order.
+        'rest'             => $rest,
         // The form opens on the driver when there is one, which can give
         // back payment money alone.
-        'suggested'        => min($estimate, ($driver !== '') ? $remaining : $remaining + $gift_card_owed),
+        'suggested'        => min($rest, ($driver !== '') ? $remaining : $remaining + $gift_card_owed),
         'part'             => $part,
         'erp'          => $erp,
     );
@@ -6387,6 +6453,13 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         return $fail($refusal, 'amount');
     }
 
+    // What paid the exchange order, or went back already, is not given twice.
+    if ((((int) $plan['exchanged'] > 0) || $plan['given'] > 0) && ($amount > (int) $plan['rest'])) {
+        $release();
+
+        return $fail(lang(array('string' => 'This return paid an exchange order or was refunded in part already: at most {var:1} can be given back.', 'vars' => array(pg_return_money_text((int) $plan['rest'], $plan['order'])))), 'amount_exceeds');
+    }
+
     $split = pg_return_refund_split($method, $amount, $plan['remaining'], $plan['gift_card_owed']);
 
     if ($split === null) {
@@ -6430,7 +6503,12 @@ function pg_return_refund($return_id, $options, $user_id = 0)
     }
 
     $before = db_item("SELECT * FROM order_returns WHERE id = '" . (int) $return['id'] . "'");
-    $moved = pg_return_move($return['id'], 'refunded', array('by' => 'staff', 'user_id' => (int) $user_id));
+    // A return whose exchange order was cancelled is refunded for the rest:
+    // it stands as refunded already, and its goods were counted back then.
+    $freed = pg_return_exchange_freed($return);
+    $given = $freed ? (int) ($before['refund_amount'] ?? 0) : 0;
+    $moved = $freed ? array('ok' => true, 'error' => '', 'return' => $return)
+        : pg_return_move($return['id'], 'refunded', array('by' => 'staff', 'user_id' => (int) $user_id));
 
     if (!$moved['ok']) {
         $release();
@@ -6443,7 +6521,11 @@ function pg_return_refund($return_id, $options, $user_id = 0)
     $kept = pg_schema_has('order_returns', 'refund_method');
     $credit = 0;
 
-    $unmove = function () use ($return, $status_before) {
+    $unmove = function () use ($return, $status_before, $freed) {
+        if ($freed) {
+            return;
+        }
+
         db("UPDATE order_returns SET status = '" . e($status_before) . "', refunded_at = 0" . pg_return_touch_sql() . "
             WHERE (id = '" . (int) $return['id'] . "') AND (status = 'refunded')");
     };
@@ -6507,7 +6589,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         // than a clear one of 0. The answer below overwrites it.
         if ($kept) {
             db("UPDATE order_returns
-                SET refund_amount = '" . (int) $amount . "',
+                SET refund_amount = '" . ($given + (int) $amount) . "',
                     refund_method = 'driver',
                     refund_reference = '',
                     refund_unclear = 1" . pg_return_touch_sql() . "
@@ -6536,7 +6618,10 @@ function pg_return_refund($return_id, $options, $user_id = 0)
 
             log_activity($unclear['log'], $log_user);
         } elseif (!$answer['success']) {
-            db("UPDATE order_returns SET status = '" . e($status_before) . "', refunded_at = 0"
+            db($freed ? "UPDATE order_returns SET refund_amount = '" . $given . "', refund_method = '" . e($before['refund_method']) . "',
+                    refund_reference = '" . e($before['refund_reference']) . "', refund_unclear = 0" . pg_return_touch_sql() . "
+                WHERE id = '" . (int) $return['id'] . "'"
+                : "UPDATE order_returns SET status = '" . e($status_before) . "', refunded_at = 0"
                 . ($kept ? ", refund_amount = 0, refund_method = '', refund_reference = '', refund_unclear = 0" : "") . pg_return_touch_sql() . "
                 WHERE (id = '" . (int) $return['id'] . "') AND (status = 'refunded')");
 
@@ -6596,7 +6681,8 @@ function pg_return_refund($return_id, $options, $user_id = 0)
     // adds the columns the refund works as it did.
     if ($kept) {
         db("UPDATE order_returns
-            SET refund_amount = '" . (int) $amount . "',
+            SET refund_amount = '" . ($given + (int) $amount) . "',
+                " . ($freed ? "refunded_at = '" . time() . "'," . (($plan['exchanged'] > 0) ? "" : " exchange_order_id = 0,") : "") . "
                 refund_method = '" . e($method) . "',
                 refund_reference = '" . e($reference) . "',
                 refund_unclear = '" . (($unclear !== null) ? 1 : 0) . "'" . pg_return_touch_sql() . "
@@ -6607,11 +6693,13 @@ function pg_return_refund($return_id, $options, $user_id = 0)
     // the request that moved the return to refunded gets here.
     $returned_quantities = array();
 
-    foreach ((array) $return['items'] as $item) {
+    foreach ($freed ? array() : (array) $return['items'] as $item) {
         $returned_quantities[(int) $item['order_item_id']] = ($returned_quantities[(int) $item['order_item_id']] ?? 0) + (int) $item['quantity'];
     }
 
-    pg_credit_points_lines_refunded($return['order_id'], $returned_quantities, array('id' => (int) $return['id'], 'amount' => (int) $amount));
+    if (!$freed) {
+        pg_credit_points_lines_refunded($return['order_id'], $returned_quantities, array('id' => (int) $return['id'], 'amount' => (int) $amount));
+    }
 
     // A referral's reward, when what is left of the order no longer counts.
     pg_referral_order_refunded($return['order_id']);
@@ -6630,15 +6718,17 @@ function pg_return_refund($return_id, $options, $user_id = 0)
     }
 
     // And the folder access and the membership days those lines gave.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_rights.php');
-    pg_order_refund_rights_back($return['order_id'], $returned_quantities, array('id' => (int) $return['id'], 'amount' => (int) $amount));
+    if (!$freed) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_rights.php');
+        pg_order_refund_rights_back($return['order_id'], $returned_quantities, array('id' => (int) $return['id'], 'amount' => (int) $amount));
 
-    // The returned units' event tickets become void and their places come
-    // back; a return reopened later does not give them back.
-    pg_event_tickets_return_refunded($return['order_id'], $returned_quantities, array('id' => (int) $return['id'], 'amount' => (int) $amount));
+        // The returned units' event tickets become void and their places come
+        // back; a return reopened later does not give them back.
+        pg_event_tickets_return_refunded($return['order_id'], $returned_quantities, array('id' => (int) $return['id'], 'amount' => (int) $amount));
 
-    // The ratings, the review request and the delivery survey.
-    pg_review_order_refunded($return['order_id']);
+        // The ratings, the review request and the delivery survey.
+        pg_review_order_refunded($return['order_id']);
+    }
 
     $release();
 
@@ -6690,7 +6780,9 @@ function pg_return_refund($return_id, $options, $user_id = 0)
 
     $vars = array((int) $return['id'], $plan['order']['order_number'], pg_return_money_text($amount, $plan['order']));
 
-    if ($method === 'credit') {
+    if (($amount === 0) && ((int) $plan['exchanged'] > 0)) {
+        log_activity(lang(array('string' => 'Return request {var:1} of order {var:2} is finished: its worth paid the exchange order.', 'vars' => $vars)), $log_user);
+    } elseif ($method === 'credit') {
         log_activity(lang(array('string' => 'Return request {var:1} of order {var:2} was refunded as store credit: {var:3}, the card holds {var:4}.', 'vars' => array_merge($vars, array(pg_return_money_text($credit))))), $log_user);
     } else {
         log_activity(($method === 'driver')

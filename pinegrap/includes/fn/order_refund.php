@@ -26,6 +26,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_earlier.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_rights.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_unclear.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
 
 /**
  * Whether a person refunds by line and quantity instead of by amount: with
@@ -129,7 +130,9 @@ function pg_order_refund_plan($order_id, array $ask)
     }
 
     $plan['order'] = $order;
-    $plan['remaining'] = (int) $order['total'] - (int) ($order['refunded_amount'] ?? 0);
+    // What a return paid, and what this order's returns paid others with, is
+    // not the payment service's to give back.
+    $plan['remaining'] = pg_order_money_asked($order) - (int) ($order['refunded_amount'] ?? 0) - pg_order_exchanged_away($order);
     $closed = pg_order_refund_closed($order);
 
     if ($closed !== null) {
