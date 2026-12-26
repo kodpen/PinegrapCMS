@@ -325,7 +325,7 @@ description: Generated from the module field of the memory files: each includes/
 - `designer_ai_site`: [[assistant-site-add]], [[assistant-site-add-hunt]]
 - `designer_ai_talk`: [[assistant-page-conversation]], [[assistant-tab-elsewhere-links]]
 - `designer_ai_vars`: [[assistant-move-to-variables]]
-- `designer_block_rule_fixes`: [[block-rule-fixes]], [[block-rule-fixes-earlier]]
+- `designer_block_rule_fixes`: [[block-rule-fixes]], [[block-rule-fixes-earlier]], [[long-steps-place-in-database]]
 - `designer_fx`: [[designer-interactions]], [[designer-interactions-chapter]], [[designer-interactions-count]], [[designer-interactions-hunt]], [[designer-interactions-more-entrances]], [[designer-interactions-script-urls]], [[designer-interactions-values]], [[designer-options-curve]], [[designer-video-autoplay]], [[video-gallery-site-hunt]]
 - `designer_library`: [[designer-library-item]], [[designer-library-missing-pictures]], [[designer-my-library-manage]], [[my-library-hunt]]
 - `designer_library_io`: [[designer-library-export-import]], [[designer-library-import-checks]], [[my-library-hunt]]
