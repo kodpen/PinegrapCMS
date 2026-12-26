@@ -451,6 +451,7 @@
 - first-parcels-abroad-hunt.md: Bug hunt of a shop that sends its first parcels abroad (2026-12-23): customs value after an order discount, a long street on the classic shipping page; what read clean, what was left
 - flooring-shop-hunt.md: Bug hunt of a flooring shop (2026-12-25): laminate sold by the box and spoken of in square metres, 19 boxes with 12 in stock, a contractor's quote in m², a part return; fixed, read clean, left [decision: decisions-made-product-379.md]
 - florist-week-hunt.md: Bug hunt of a florist's busiest week in the Netherlands (2026-12-24, PR #20255): bouquets for several people on chosen days, card text, a moved day, the day's work, a part refund, a standing order
+- flow-mails-the-customer.md: When a live flow counts as mailing the customer of an event (pg_event_flow_mails()), a box whose page was deleted (#21133), who asks, what a run does with a binned page [decision: here]
 - food-bank-winter-hunt.md: Bug hunt of a food bank's winter (2026-12-25): goods given and handed on at no price, partner orders, volunteer shifts, gifts of money and their papers; what was fixed, read clean and left
 - form-fields-zero-id-query-trap.md: Product-form reads must pin form_type = 'product' (template rows have page_id and product_id 0); the deleted-product receipt bug and the empty-id rule.
 - form-list-view-screen-hunt.md: Second bug hunt of the Edit Form List View screen (2026-12-06): the page id its save writes to, the Day(s) Ago count, the filter count; what read clean and what was left
@@ -902,6 +903,7 @@
 - personalised-goods-hunt.md: Bug hunt of a shop that sells personalised goods (#19077, 2026-12-23): the text or picture of each piece from the cart to the prints and the orders CSV; fixed, read clean, left
 - pet-shop-hunt.md: Hunt of a pet shop's year (2026-12-25, #20673) - a renewal's recipient, recurring charges by the line sold; what read clean, what was left
 - phone-customer-hunt.md: Bug hunt of a customer without an e-mail address who shops by phone (2026-12-23): search by number, shipment notice, MailChimp; what read clean, what is left
+- phone-number-that-can-exist.md: Which phone number the checkout, the address book, My Account's profile and the storefront API take (4 to 15 digits, the usual marks, an extension), who checks it, and what an old bad number does [decision: here]
 - phone-order-hunt.md: Bug hunt of an order taken on the phone (2026-12-25, #20728): staff acting as the caller; consent, site log and session faults fixed, what read clean, what was left
 - pick-pack-bundles.md: A bundle line picked and packed as its components: units multiplied, a product also sold alone summed, old orders unchanged (#15115) [decision: here]
 - pick-pack-hunt.md: Bug hunt of pick and pack (2026-12-11): stale pick list after a cancel, untick place, a tick reopening a closed wave; bundles now picked as their products (#15115); what read clean
