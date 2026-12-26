@@ -119,7 +119,7 @@ install_once() {
 	local cookies="$WORK/cookies_$label.txt"
 	local answer="$WORK/answer_$label.html"
 	local form="$WORK/form_$label.html"
-	local token restore_id
+	local token restore_id restore_accept
 
 	# The installer only runs against a config file without connection details; the
 	# second run replaces the first one's tables, as a reinstallation does.
@@ -138,6 +138,7 @@ install_once() {
 	fi
 
 	restore_id=""
+	restore_accept=""
 
 	for _ in $(seq 1 100); do
 		curl -sS -m 1800 -b "$cookies" -c "$cookies" \
@@ -159,10 +160,18 @@ install_once() {
 			-d "send_email=false" \
 			-d "reinstall_software=1" \
 			${restore_id:+-d "restore_id=$restore_id"} \
+			${restore_accept:+-d "restore_accept=$restore_accept"} \
 			"${EXTRA[@]}" \
 			"$BASE_URL/pinegrap/install/" > "$answer"
 
 		restore_id="$(grep -oE 'pg_install_stream_continue\("[^"]+"\)' "$answer" | head -1 | sed -E 's/.*\("([^"]+)"\).*/\1/' || true)"
+
+		# The Turkish starter of the tests holds only the text parts of its files, so the
+		# screen asks before it goes on; any other run that is asked fails.
+		if [ -z "$restore_id" ] && [ -z "$restore_accept" ] && [ "$label" = "reinstall" ]; then
+			restore_accept="$(grep 'id="pg_restore_question"' "$answer" | grep -oE "restore_accept[^>]*" | grep -oE '[a-f0-9]{16}' | head -1 || true)"
+			restore_id="$restore_accept"
+		fi
 
 		if [ -z "$restore_id" ]; then
 			break
