@@ -403,7 +403,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_return_item_parts();      // 11.0.414
 	upgrade_2026_11_0_ws_time_rates();          // 11.0.415
 	upgrade_2026_11_0_list_reader_indexes();    // 11.0.416
-	upgrade_2026_11_0_ai_change_chains();       // 11.0.430
+	upgrade_2026_11_0_ai_change_chains();       // 11.0.427
 
 }
 
@@ -14466,7 +14466,7 @@ function upgrade_2026_11_0_list_reader_indexes() {
 
 }
 
-// 11.0.430 - The proposed changes that belong to one chain, applied one after
+// 11.0.427 - The proposed changes that belong to one chain, applied one after
 // the other: chain_id is the same on all of them (0: no chain, a change of its
 // own as every row so far) and chain_position is the place of each, from 1.
 // No row is changed.
