@@ -1533,6 +1533,9 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
             'order_number' => $order_number,
             'order_date' => $values['order_date'],
             'user_id' => $user_id,
+            // On a site that does not say whether an address has an account
+            // a guest's records name none (form_record_account.php).
+            'record_user_id' => empty($context['new_account']['one_answer']) ? $user_id : 0,
             'contact_id' => $contact_id,
             'reference_code' => $context['reference_code'],
             'created_user_id' => $context['created_user_id'],
@@ -1702,7 +1705,8 @@ function pg_order_nothing_owed(array $values, $gift_card_short)
  * @param array $order the order's variables (pg_order_line_variable_fields():
  *                     billing columns, total, order_number, order_date) and
  *                     user_id, contact_id, reference_code, created_user_id,
- *                     actor; stock_source (default checkout) names the sale
+ *                     actor; record_user_id (default user_id) the account the
+ *                     submitted forms are stored with; stock_source (default checkout) names the sale
  *                     on the stock moves, local_sale for a counter sale;
  *                     access_waits_payment (default false): the order still
  *                     owes something, so a product that opens its access
@@ -1893,7 +1897,7 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
                         $product,
                         array(
                             'id' => $order_id,
-                            'user_id' => $user_id,
+                            'user_id' => $order['record_user_id'] ?? $user_id,
                             'contact_id' => $contact_id,
                             'billing_email_address' => $order['billing_email_address']),
                         $variable_fields,
@@ -4397,6 +4401,14 @@ function pg_order_complete_line_form_update(array $line, array $variable_fields,
 function pg_order_line_watcher(array $line)
 {
     if ($line['add_watcher'] == '') {
+        return array();
+    }
+
+    // On a site that does not say whether an address has an account, an
+    // address names nobody; a username does.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_existence.php');
+
+    if (validate_email_address($line['add_watcher']) && pg_account_existence_hidden()) {
         return array();
     }
 
