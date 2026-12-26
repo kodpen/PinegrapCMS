@@ -61,7 +61,7 @@ function pg_privacy_export_sections()
         'cart_quotes'        => lang('Cart quotes'),
         'form_submissions'   => lang('Form submissions'),
         'signatures'         => lang('Signatures'),
-        'applications'       => lang('Applications'),
+        'applications'       => (lang(array('string' => 'Applications (to a programme)', 'if_known' => true)) ?? lang('Applications')),
         'comments'           => lang('Comments and reviews'),
         'comment_likes'      => lang('Comment likes'),
         'fediverse'          => lang('Fediverse follow, likes and boosts'),
