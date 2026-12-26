@@ -69,6 +69,8 @@ function db($sql) {
 	global $pdo, $writes, $stop_after;
 	if (($stop_after !== null) && (count($writes) >= $stop_after)) { throw new RuntimeException('cut'); }
 	$writes[] = $sql;
+	// The place a step keeps (install_place_keep()).
+	$sql = str_replace('ON DUPLICATE KEY UPDATE value = VALUES(value)', 'ON CONFLICT(name) DO UPDATE SET value = excluded.value', $sql);
 	if (!preg_match('/^UPDATE (\w+) AS (\w+)\s+(INNER JOIN .*?)\s+SET (.*?)\s+WHERE (.*)$/s', $sql, $m)) { return $pdo->exec($sql) !== false; }
 	preg_match_all('/' . $m[2] . '\.(\w+) = (.+?)(?=, ' . $m[2] . '\.\w+ = |$)/s', $m[4], $sets, PREG_SET_ORDER);
 	$read = array();

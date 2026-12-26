@@ -199,6 +199,7 @@ function erp_audit_open_sentence_keys()
         'erp receipt (#{var:1}) was cancelled' => array(),
         'erp receipt (#{var:1}) was tied to order ({var:2})' => array(2 => '[0-9A-Za-z_-]+'),
         'erp receipt {var:1} was e-mailed to {var:2}' => array(),
+        'ERP receipt {var:1} was e-mailed to {var:2} through the API.' => array(),
         'erp receipt was recorded' => array(),
         'erp reconciliation letter for account ({var:1}) was e-mailed to {var:2}' => array(),
         'erp reconciliation letter template was changed' => array(),

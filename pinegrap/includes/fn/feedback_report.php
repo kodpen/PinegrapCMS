@@ -512,9 +512,35 @@ function pg_feedback_lower($text, $lang)
 }
 
 /**
+ * A comment's words without its markup: tags, comments and what a script or
+ * style element holds are left out, entities read as their characters. A
+ * lone "<" (3 < 5) stays. Pure.
+ *
+ * @param string $comment
+ * @return string
+ */
+function pg_feedback_comment_words($comment)
+{
+    $text = (string) $comment;
+
+    // Twice: markup kept as entities is markup once they are read.
+    for ($pass = 0; $pass < 2; $pass++) {
+        $text = (string) preg_replace(
+            array('~<(script|style)\b[^>]*>.*?</\1\s*>~isu', '~<!--.*?-->~su', '~</?[a-z][a-z0-9-]*(?:\s[^<>]*|/)?>~iu'),
+            ' ',
+            $text
+        );
+        $text = ($pass === 0) ? html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8') : $text;
+    }
+
+    return $text;
+}
+
+/**
  * The frequent words of the comments: each word counted once a comment,
  * words of fewer than three letters, numbers and the language's stop words
- * left out; the most frequent first, a tie by the word. No AI. Pure.
+ * left out, and markup; the most frequent first, a tie by the word. No AI.
+ * Pure.
  *
  * @param array  $comments
  * @param string $lang     the comments' language (the site's first)
@@ -531,7 +557,7 @@ function pg_feedback_words(array $comments, $lang, $max)
             continue;
         }
 
-        $words = preg_split('/[^\p{L}\p{M}\p{N}]+/u', pg_feedback_lower($comment, $lang), -1, PREG_SPLIT_NO_EMPTY);
+        $words = preg_split('/[^\p{L}\p{M}\p{N}]+/u', pg_feedback_lower(pg_feedback_comment_words($comment), $lang), -1, PREG_SPLIT_NO_EMPTY);
 
         foreach (array_unique((array) $words) as $word) {
             if ((mb_strlen($word, 'UTF-8') < 3) || isset($stop[$word]) || preg_match('/^\p{N}+$/u', $word)) {
