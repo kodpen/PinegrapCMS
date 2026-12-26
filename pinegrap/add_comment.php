@@ -38,7 +38,7 @@ $liveform->add_fields_to_session();
 // Every field this handler reads holds one value. One posted as an array
 // (message[]=) counts as not given, as for an empty field, instead of reaching
 // the string functions and stopping the request on PHP 8.
-pg_liveform_single_values($liveform, array('send_to', 'page_id', 'item_id', 'item_type', 'name', 'name_type', 'message', 'watcher', 'parent_id', 'kind', 'rating', 'publish', 'publish_date_and_time', 'publish_cancel'));
+pg_liveform_single_values($liveform, array('send_to', 'page_id', 'item_id', 'item_type', 'name', 'name_type', 'message', 'watcher', 'parent_id', 'kind', 'rating', 'no_stars', 'publish', 'publish_date_and_time', 'publish_cancel'));
 
 // The form uploads one attachment; a multi-file post (file[]=) is no attachment.
 if (isset($_FILES['file']) && !is_string($_FILES['file']['name'] ?? null)) {
@@ -71,6 +71,7 @@ $query =
         page_folder as folder_id,
         page_type,
         comments,
+        comments_rating,
         comments_label,
         comments_allow_new_comments,
         comments_disallow_new_comment_message,
@@ -104,6 +105,7 @@ $page_name = $row['page_name'];
 $folder_id = $row['folder_id'];
 $page_type = $row['page_type'];
 $comments = $row['comments'];
+$comments_rating = $row['comments_rating'];
 $comments_label = $row['comments_label'];
 $comments_allow_new_comments = $row['comments_allow_new_comments'];
 $comments_disallow_new_comment_message = $row['comments_disallow_new_comment_message'];
@@ -175,6 +177,21 @@ if (check_view_access($folder_id) == false) {
 
 // validate fields that need to be validated
 $liveform->validate_required_field('message', lang(array('string'=>'A {var:1} is required.','vars'=>$output_comment_label_lowercase)));
+
+// A comment on a page with stars carries one (includes/fn/comment_stars.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_stars.php');
+
+if (pg_comment_star_missing(array(
+    'comments' => $comments,
+    'comments_rating' => $comments_rating,
+    'rating' => $rating,
+    'parent_id' => $parent_id_posted,
+    'question' => $question_post,
+    'no_stars' => $liveform->get_field_value('no_stars'),
+    'page_id' => $page_id,
+))) {
+    $liveform->mark_error('rating', h(pg_comment_star_words()));
+}
 
 // If the user selected the publish schedule option, then validate those fields.
 if ($liveform->get_field_value('publish') == 'schedule') {
