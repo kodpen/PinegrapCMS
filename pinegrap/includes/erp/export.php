@@ -707,7 +707,8 @@ function erp_export_rows_csv_invoices($invoices, $profile)
                 pg_csv_formula_guard($line['description']),
                 erp_export_rate($line['quantity'], $profile, 4),
                 pg_csv_formula_guard($line['unit_code']),
-                erp_export_amount($line['unit_price'], $profile),
+                // Finer than a hundredth as it is: quantity x price is the line.
+                erp_decimal_text(erp_price_exact($line, 'unit_price'), array('decimal' => $profile['decimal'], 'thousands' => ''), 2),
                 erp_export_amount($line['discount_amount'], $profile),
                 erp_export_rate($line['tax_rate'], $profile, 3),
                 erp_export_amount($line['tax_total'], $profile),
@@ -935,7 +936,7 @@ function erp_export_rows_parasut_invoices($invoices, $profile)
             // The sheet has no line total: Paraşüt multiplies the two.
             $line = erp_line_at_its_price($line);
             $goods = array(
-                (string) $line['description'],
+                erp_line_sent_text($line),
                 '',
                 '',
                 erp_export_rate($line['quantity'], $profile, 4),

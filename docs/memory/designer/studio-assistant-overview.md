@@ -16,6 +16,7 @@ description: Start file of the studio-assistant-* cluster: which file holds whic
 - A missing Page design permission: `studio-assistant-permission.md`.
 - Whose request a call of the tab works on, how a call is added: `studio-assistant-calls.md`.
 - A fault of the site during a request: `studio-assistant-site-fault.md`.
+- 3D drawings for a picture of the page, both assistants, and their row on the work list: `studio-assistant-3d-drawings.md`.
 
 ## How is a part added?
 - One topic file `studio-assistant-<part>.md`, named here in the list above.

@@ -57,6 +57,7 @@ function pg_erp_waybill_list_states()
 {
     return pg_erp_waybill_list_filters() + array(
         'outside' => lang('Invoiced outside Pinegrap'),
+        'sent_again' => lang('Sent again, no invoice'),
         'before' => lang('Before the books start'),
     );
 }
@@ -69,14 +70,16 @@ function pg_erp_waybill_list_states()
  *
  * @param string $outside erp_order_outside_sql('o')
  * @param string $before  erp_order_before_books_sql('o')
+ * @param string $again   erp_order_sent_again_sql('o')
  * @return string
  */
-function pg_erp_waybill_list_state_sql($outside, $before)
+function pg_erp_waybill_list_state_sql($outside, $before, $again = '(1 = 0)')
 {
     return "CASE WHEN w.status = 'cancelled' THEN 'cancelled'
         WHEN i.id IS NOT NULL AND i.status = 'draft' THEN 'drafted'
         WHEN i.id IS NOT NULL AND i.status <> 'cancelled' THEN 'invoiced'
         WHEN o.id IS NOT NULL AND " . $outside . " THEN 'outside'
+        WHEN o.id IS NOT NULL AND " . $again . " THEN 'sent_again'
         WHEN o.id IS NOT NULL AND " . $before . " THEN 'before'
         ELSE 'open' END";
 }
@@ -241,7 +244,8 @@ function pg_erp_waybill_list_rows(array $waybills, $back)
             $kept_out = erp_order_kept_out($waybill, $books_start_time);
             $output_state = ($kept_out === 'invoiced_outside')
                 ? pg_pill(lang('Invoiced outside Pinegrap'))
-                : (($kept_out === 'before_books') ? pg_pill(lang('Before the books start')) : pg_pill(lang('Not yet invoiced'), 'primary'));
+                : (($kept_out === 'before_books') ? pg_pill(lang('Before the books start'))
+                    : (($kept_out === 'sent_again') ? pg_pill(lang('Sent again, no invoice')) : pg_pill(lang('Not yet invoiced'), 'primary')));
         }
 
         $output_invoice = '';
@@ -304,7 +308,7 @@ function pg_erp_waybill_list_source($user, $params)
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/list_export.php');
 
     $filter = pg_erp_waybill_list_filter(is_array($params) ? ($params['filter'] ?? '') : '');
-    $state = pg_erp_waybill_list_state_sql(erp_order_outside_sql('o'), erp_order_before_books_sql('o'));
+    $state = pg_erp_waybill_list_state_sql(erp_order_outside_sql('o'), erp_order_before_books_sql('o'), erp_order_sent_again_sql('o'));
     $columns = pg_erp_waybill_list_columns($state);
     $list_state = pg_list_state('erp_waybills', pg_list_table_sort_columns(pg_list_table_columns($columns)), pg_erp_waybill_list_default_sort());
     // The rows after the first batch are built by another address, so the way
@@ -325,7 +329,8 @@ function pg_erp_waybill_list_source($user, $params)
         'id' => 'w.id',
         'id_order' => 'desc',
         'select' => 'w.*, a.title AS live_account_title, o.order_number, o.id AS order_exists, o.order_date, '
-            . (erp_invoiced_outside_ready() ? 'o.erp_invoiced_outside' : '0') . ' AS erp_invoiced_outside,
+            . (erp_invoiced_outside_ready() ? 'o.erp_invoiced_outside' : '0') . ' AS erp_invoiced_outside, '
+            . (pg_schema_has('orders', 'follows_kind') ? 'o.follows_kind' : "''") . ' AS follows_kind,
             i.full_number AS invoice_number, i.status AS invoice_status, ' . pg_erp_waybill_list_lines_sql() . ' AS line_count',
         'search' => pg_erp_waybill_list_search($state),
         'levels' => $list_state['sorts'],

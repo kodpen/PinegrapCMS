@@ -407,6 +407,7 @@
 - password-min-length.md: A chosen password needs 8 characters while Require Strong Password is off: pg_password_refusal() on sign-up, Set/Change Password [decision: decisions-made-product-320.md]
 - password-pages-hunt.md: Bug hunt of the visitor password pages (2026-12-06, #13906): forgot, reset, set and change password; four fixes, what read clean, what is left
 - pdf-letters-not-drawn.md: Chinese, Japanese, Korean and Thai letters are empty boxes in an ERP PDF: the shop is told before it sends or downloads one, by part, with the browser's Print beside it; no font is shipped [decision: here]
+- pdf-long-table-speed.md: Why a PDF with a long table (the ERP reconciliation letter, an account's statement) was slow in dompdf, how its rows are held back page by page, which papers take it, figures
 - pdf-right-to-left-layout.md: A PDF written in Arabic, Hebrew, Persian or Urdu is laid out from right to left - where it is mirrored, what is not turned round, which papers take it and which keep their places
 - pdf-right-to-left.md: Arabic, Persian, Urdu, Kurdish, Pashto and Hebrew in PDFs drawn by dompdf - letters joined, lines in reading order, figures that keep theirs, what the font lacks, which papers take it, copied text
 - pdf-template-fonts.md: A document template's own font (@font-face) in a PDF: pg_pdf_options() makes dompdf's options for every PDF, fonts are kept under data/cache/dompdf, never in includes/; what may be emptied

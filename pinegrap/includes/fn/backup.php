@@ -1170,6 +1170,9 @@ function pg_backup_dump_tables($path)
 function pg_backup_dump_database($file)
 {
     include_once(PG_FUNCTIONS_DIR . '/mysqldump.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_key_check.php');
+
+    pg_site_key_check_renew();
 
     $part = $file . '.part';
 
