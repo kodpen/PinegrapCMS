@@ -37656,6 +37656,36 @@ a.ws-tag-card-head:focus-visible span {
   font-style: italic;
   color: var(--pg-fg-2);
 }
+.ws-approval-address {
+  flex-basis: 100%;
+  order: 1;
+  margin-top: -.35rem;
+  padding-inline-start: 1.95rem;
+  color: var(--pg-fg-2);
+  overflow-wrap: anywhere;
+}
+.ws-approval-mail {
+  display: grid;
+  gap: .35rem;
+  justify-items: start;
+  margin-top: .6rem;
+  font-size: var(--pg-text-base);
+}
+.ws-approval-mail-words {
+  width: 100%;
+  max-height: 20rem;
+  padding: .5rem .6rem;
+  overflow: auto;
+  border: 1px solid var(--pg-border-color);
+  border-radius: var(--ws-radius-xs);
+  background: var(--pg-bg-1);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.ws-approval-mail-subject {
+  margin-bottom: .35rem;
+  font-weight: 600;
+}
 .ws-approval-guest {
   font-size: .68rem;
   font-weight: 500;

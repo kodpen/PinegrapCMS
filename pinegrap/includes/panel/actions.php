@@ -466,7 +466,7 @@ function pg_panel_actions()
         'ws_time_rates', 'ws_time_rates_save',
         'ws_task_link_add', 'ws_task_link_remove', 'ws_task_delegate',
         'ws_task_delegation', 'ws_task_delegation_stop',
-        'ws_task_approval_create', 'ws_approval_guest_resend',
+        'ws_task_approval_create', 'ws_approval_guest_resend', 'ws_approval_guests_send',
         'ws_mcp_connect', 'ws_mcp_disconnect_me',
         'ws_flow_list', 'ws_flow_get', 'ws_flow_create', 'ws_flow_save',
         'ws_flow_publish', 'ws_flow_pause', 'ws_flow_resume', 'ws_flow_bin', 'ws_flow_take',

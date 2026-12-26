@@ -381,6 +381,7 @@ function ws_ai_parity_screen_actions()
         'ws_guest_relink'               => 'left_out:api/channel-api-not-built',
         'ws_guest_end'                  => 'left_out:api/channel-api-not-built',
         'ws_approval_guest_resend'      => 'left_out:api/channel-api-not-built',
+        'ws_approval_guests_send'       => 'left_out:workspace/approval-guests-wait-send',
         'ws_page_consent'               => 'left_out:api/channel-api-not-built',
         'ws_sms_reply'                  => 'owed:an answer sent by SMS',
         'ws_mail_resend'                => 'owed:an e-mail that was not sent, sent again',
