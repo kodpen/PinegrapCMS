@@ -1478,6 +1478,8 @@
                 error.field = json ? json.field : '';
                 error.code = (json && json.code) ? json.code : '';
                 error.stale = !!(json && json.stale);
+                // A memory record as it stands now, changed meanwhile.
+                error.entry = (json && json.entry) ? json.entry : null;
                 // The notes lock's refusals: the note behind it, the shares
                 // a lock takes back, the pause left, the lock's state.
                 error.note = (json && json.note) ? json.note : null;
@@ -16559,20 +16561,20 @@
             }).catch(fail);
         },
 
-        // The general memory the agent channels share, read outside a
-        // channel (assets/js/workspace_memory.js); ws_memory_list refuses
-        // whoever keeps none.
+        // The Memory screen outside a channel, on its General tab
+        // (assets/js/workspace_memory.js); ws_memory_list refuses whoever
+        // may not read it.
         showMemory: function () {
             if (!window.PGWsMemory) {
                 return;
             }
 
-            var node = offcanvas('ws-memory-general', t('mem_general'));
+            var node = offcanvas('ws-memory-general', t('tab_memory'));
             var body = clear(node.querySelector('.drawer-body'));
             // Wide enough for a row's tags and date beside its name.
             node.style.setProperty('--pg-drawer-width', '48rem');
             node.querySelector('.drawer-footer').classList.add('d-none');
-            window.PGWsMemory.mount(body, { general: true });
+            window.PGWsMemory.mount(body, null);
             showOffcanvas(node);
         },
 

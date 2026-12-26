@@ -574,7 +574,7 @@ function ws_memory_general_reached($channels, $can_post, $allowed = null)
  * Whether this person keeps the general memory: they may post in an agent
  * channel (the channel memory's rule carried over). Keepers read and write
  * it beside those ws_memory_can_read() and ws_memory_can_write() let in; the
- * API's general routes and the Workspace list's entry ask this rule alone. An application
+ * API's general routes ask this rule alone. An application
  * acts as the person who owns it; the application Claude works through
  * ($claude) only while Claude may be asked in such a channel, as it reads a
  * channel only where it may be asked (ws_api_channel_or_404()).
@@ -710,26 +710,32 @@ function ws_memory_can_write($viewer, $channel)
 }
 
 /**
- * The memory a panel action addresses: general=1 the general memory (for
- * whoever keeps it), otherwise the channel of channel_id as
+ * The memory a panel action addresses, for whoever may read it: general=1
+ * the general memory, mine=1 the viewer's own (no person's id is taken from
+ * the request), otherwise the channel of channel_id as
  * ws_action_channel() reads it.
  *
  * @param array $viewer
  * @param array $request
- * @return array|string the channel (ws_memory_general_channel() for the
- *                      general memory), or the refusal
+ * @return array|string a place as ws_memory_check() takes it, or the refusal
  */
 function ws_memory_action_channel($viewer, $request)
 {
-    if (empty($request['general'])) {
+    $mine = !empty($request['mine']);
+
+    if (!$mine && empty($request['general'])) {
         return ws_action_channel($viewer, $request);
     }
 
-    if (!ws_memory_project_ready()) {
+    if ($mine ? !ws_memory_person_ready() : !ws_memory_project_ready()) {
         return lang('The database has to be updated first.');
     }
 
-    return ws_memory_general_can($viewer) ? ws_memory_general_channel() : lang('The general memory is kept by whoever may post in an agent channel.');
+    if ($mine) {
+        return ws_memory_person_is($viewer, $viewer['id'] ?? 0) ? ws_memory_person_place($viewer['id']) : lang('Only a member of the team has a memory of their own.');
+    }
+
+    return ws_memory_general_reach($viewer, false) ? ws_memory_general_channel() : lang('The general memory is read by whoever may use assistants or may post in an agent channel.');
 }
 
 /**
@@ -970,48 +976,6 @@ function ws_memory_panel_expiry($day, $kept, $current)
     }
 
     return ($day === '') ? 0 : (int) strtotime($day . ' 23:59:59');
-}
-
-/**
- * One part of the Memory tab: a memory's records with their text and the
- * line a row shows, under their project headings (ws_memory_groups()).
- * With a search only the records holding every word, the expired ones too,
- * WS_MEMORY_PANEL_SEARCH at most.
- *
- * @param string   $key        general | channel
- * @param int      $channel_id 0 for the general memory
- * @param bool     $can_post   whoever reads it may write it
- * @param bool     $can_move   its records move to the general memory
- * @param string[] $terms      ws_memory_search_terms(), none for every record
- * @return array key, can_post, can_move, count, more (a search found more
- *               than it shows), groups
- */
-function ws_memory_panel_part($key, $channel_id, $can_post, $can_move = false, $terms = array())
-{
-    $more = false;
-
-    if ($terms) {
-        $page = ws_memory_search_page($channel_id, $terms, array('expired' => true, 'limit' => WS_MEMORY_PANEL_SEARCH));
-        $rows = $page['rows'];
-        $more = $page['more'];
-    } else {
-        $rows = ws_memory_rows($channel_id);
-    }
-
-    $entries = array();
-
-    foreach ($rows as $row) {
-        $entries[] = ws_memory_present($row) + array('first_line' => ws_memory_panel_line($row['text'], $terms));
-    }
-
-    return array(
-        'key'      => $key,
-        'can_post' => (bool) $can_post,
-        'can_move' => (bool) $can_move,
-        'count'    => count($entries),
-        'more'     => $more,
-        'groups'   => ws_memory_groups($entries),
-    );
 }
 
 /**
@@ -1328,7 +1292,7 @@ function ws_memory_move_fault($row, $channel, $can_post, $can_general)
     }
 
     if (!$can_general) {
-        return array('error' => lang('The general memory is kept by whoever may post in an agent channel.'), 'forbidden' => true);
+        return array('error' => ws_memory_write_refusal('general'), 'forbidden' => true);
     }
 
     return null;
@@ -1705,7 +1669,7 @@ function ws_memory_guests_read($channel)
 }
 
 /**
- * The words of the Memory tab (assets/js/workspace_memory.js).
+ * The words of the Memory screen (assets/js/workspace_memory.js).
  *
  * @return array key => text
  */
@@ -1716,9 +1680,8 @@ function ws_memory_js_strings()
         'mem_open'          => lang('Channel memory'),
         'mem_help'          => lang('What the members and the agents of this channel should keep knowing. Agents see the titles and tags in every request and read the entries they need.'),
         'mem_empty'         => lang('Nothing in this channel\'s memory yet.'),
-        'mem_add'           => lang('New entry'),
-        'mem_edit'          => lang('Edit'),
-        'mem_edit_title'    => lang('Edit entry'),
+        'mem_add'           => lang('New record'),
+        'mem_edit_title'    => lang('Memory record'),
         'mem_delete'        => lang('Delete'),
         'mem_delete_ask'    => lang('Delete this memory entry? It cannot be undone.'),
         'mem_title'         => lang('Title'),
@@ -1735,20 +1698,29 @@ function ws_memory_js_strings()
         'mem_saved'         => lang('Saved.'),
         'mem_expired'       => lang('Expired'),
         'mem_pin_mark'      => lang('Pinned'),
-        'mem_by'            => ws_js_template('Written by {var:1}', 1),
-        'mem_changed_by'    => ws_js_template('Changed by {var:1}', 1),
+        'mem_by'            => ws_js_template('Written by {var:1} on {var:2}', 2),
+        'mem_by_via'        => ws_js_template('Written by {var:1} through {var:2} on {var:3}', 3),
+        'mem_changed'       => ws_js_template('changed by {var:1} on {var:2}', 2),
+        'mem_changed_via'   => ws_js_template('changed by {var:1} through {var:2} on {var:3}', 3),
+        'mem_last_via'      => ws_js_template('{var:1}, through {var:2}', 2),
+        'mem_new'           => lang('New'),
         'mem_until'         => ws_js_template('Until {var:1}', 1),
-        'mem_general'       => lang('General memory'),
-        'mem_general_help'  => lang('Shared by every agent channel.'),
-        'mem_general_kept'  => lang('General memory, shared by every agent channel.'),
+        'mem_tab_general'   => lang('General'),
+        'mem_tab_channel'   => lang('This channel'),
+        'mem_tab_person'    => lang('Mine'),
+        'mem_lead_general'  => lang('Every assistant and agent of the site reads this. No passwords, keys or personal details.'),
+        'mem_lead_channel'  => lang('Whoever reads this channel, and its assistants. No passwords, keys or personal details.'),
+        'mem_lead_person'   => lang('Only you and the assistant working for you. No passwords or keys.'),
         'mem_general_empty' => lang('Nothing in the general memory yet.'),
-        'mem_channel'       => lang('This channel\'s memory'),
+        'mem_person_empty'  => lang('Nothing in your memory yet.'),
+        'mem_example'       => lang('For example: We write to customers formally and sign with the shop\'s name.'),
+        'mem_stored'        => ws_js_template('Stored now: {var:1}', 1),
+        'mem_stored_none'   => lang('empty'),
         'mem_project'       => lang('Project'),
-        'mem_project_help'  => lang('Entries are listed under their project. Left empty, under No project.'),
+        'mem_project_help'  => lang('Records are listed under their project. Left empty, under No project.'),
         'mem_no_project'    => lang('No project'),
-        'mem_changed_on'    => ws_js_template('Changed on {var:1}', 1),
         'mem_move'          => lang('Move to the general memory'),
-        'mem_move_ask'      => lang('Move this entry to the general memory? Every agent channel sees it then.'),
+        'mem_move_ask'      => lang('Move this entry to the general memory? Every assistant and agent of the site reads it then.'),
         'mem_moved'         => lang('Moved to the general memory.'),
         'mem_search'        => lang('Search the memory'),
         'mem_search_none'   => lang('No entry holds these words.'),

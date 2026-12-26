@@ -5777,76 +5777,17 @@ function ws_handle_action($action, $request)
                 'scope'    => (count($ids) > 1) ? 'agents' : 'channel',
             ));
 
-        // A channel's memory (channel_memory.php): every entry with its
-        // text, the expired ones too; written by whoever may post here.
-        // general=1 addresses the general memory (channel_id 0) instead,
-        // kept by whoever may post in an agent channel. search=<words>
-        // keeps the entries holding every word, as the API's search.
+        // The Memory screen (channel_memory_panel.php): the general memory
+        // (general=1), the viewer's own (mine=1) or a channel's.
         case 'ws_memory_list':
-            $channel = ws_memory_action_channel($viewer, $request);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_memory_panel.php');
 
-            if (!is_array($channel)) {
-                return ws_action_error($channel);
-            }
-
-            // In an agent channel, for whoever keeps it, the general memory
-            // comes first as its own part; a channel's records move there.
-            $parts = array();
-            $terms = ws_memory_search_terms($request['search'] ?? '');
-            // While a guest reads the channel its tab leaves the general part
-            // out, and its records still move.
-            $general = !ws_memory_is_general($channel, 'id') && ws_memory_brief_general($viewer, $channel);
-            $move = !ws_memory_is_general($channel, 'id') && ws_agent_channel_is($channel) && ws_memory_general_can($viewer);
-
-            if ($general) {
-                $parts[] = ws_memory_panel_part('general', 0, true, false, $terms);
-            }
-
-            $parts[] = ws_memory_panel_part(ws_memory_is_general($channel, 'id') ? 'general' : 'channel', $channel['id'], ws_memory_can_write($viewer, $channel), $move, $terms);
-
-            return ws_action_ok(array('parts' => $parts, 'search' => (bool) $terms));
+            return ws_memory_panel_list($viewer, $request);
 
         case 'ws_memory_save':
-            $channel = ws_memory_action_channel($viewer, $request);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_memory_panel.php');
 
-            if (!is_array($channel)) {
-                return ws_action_error($channel);
-            }
-
-            $current = null;
-
-            if ((int) ($request['id'] ?? 0) > 0) {
-                $current = ws_memory_row((int) $request['id']);
-
-                if (!$current || !ws_memory_in_place($current, $channel)) {
-                    return ws_action_error(lang('That memory entry could not be found.'));
-                }
-            }
-
-            // The expiry comes as the date field's day, kept to its end;
-            // a day left as it was keeps the stored moment.
-            $expires = trim((string) ($request['expires'] ?? ''));
-            $input = array(
-                'title'      => (string) ($request['title'] ?? ''),
-                'text'       => (string) ($request['text'] ?? ''),
-                'tags'       => (string) ($request['tags'] ?? ''),
-                'pinned'     => !empty($request['pinned']),
-                'expires_at' => ws_memory_panel_expiry($expires, !empty($request['expires_kept']), $current),
-            );
-
-            if (array_key_exists('project', $request)) {
-                $input['project'] = (string) $request['project'];
-            }
-
-            $check = ws_memory_check($viewer, $channel, $input, $current);
-
-            if (!$check['ok']) {
-                return ws_action_error($check['error'], $check['field']);
-            }
-
-            $id = ws_memory_save($channel['id'], $check['values'], 'user', $viewer['id'], $current);
-
-            return ws_action_ok(array('entry' => ws_memory_present(ws_memory_row($id))));
+            return ws_memory_panel_save($viewer, $request);
 
         case 'ws_memory_delete':
             $row = ws_memory_row((int) ($request['id'] ?? 0));

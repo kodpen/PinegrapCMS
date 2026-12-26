@@ -3921,7 +3921,7 @@ function ws_command_live_memory($viewer, $channel, $rest)
     $entry = ws_command_memory_entry($rest, '');
 
     if ($entry === null) {
-        return array('line' => lang('Will open New entry of the channel\'s memory'), 'warnings' => array());
+        return array('line' => lang('Will open New record of the channel\'s memory'), 'warnings' => array());
     }
 
     $max = defined('WS_MEMORY_TITLE_MAX') ? WS_MEMORY_TITLE_MAX : 150;

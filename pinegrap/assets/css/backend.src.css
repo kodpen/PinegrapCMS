@@ -25151,9 +25151,8 @@ a.ws-chip-message:hover,
 .ws-summary-layout .card {
   border-radius: .875rem;
 }
-/* The Memory tab (workspace_memory.js): in an agent channel the general
-   memory and the channel's own as two parts, each a card of project
-   headings that fold, one row per record under each. */
+/* The Memory screen (workspace_memory.js): a tab's records as a card of
+   project headings that fold, one row per record under each. */
 .ws-memory {
   display: flex;
   flex-direction: column;
@@ -25166,24 +25165,22 @@ a.ws-chip-message:hover,
   background: var(--pg-card-bg);
   overflow: hidden;
 }
-.ws-memory-part-head {
+.ws-memory-lead {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: .75rem;
   padding: .75rem .9rem;
 }
-.ws-memory-part-head > div {
-  flex: 1 1 20rem;
+.ws-memory-tabs {
+  align-self: flex-start;
 }
-.ws-memory-part-title {
-  margin: 0;
+.ws-memory-bar .ws-memory-add {
+  margin-left: auto;
 }
 .ws-memory-part > .ws-empty {
   margin: 0 .9rem .9rem;
 }
-/* The search box over both parts; the parts under it keep the gap. */
 .ws-memory-results {
   display: flex;
   flex-direction: column;
@@ -25220,10 +25217,11 @@ a.ws-chip-message:hover,
 }
 .ws-memory-row {
   display: grid;
-  grid-template-columns: 1.25rem minmax(0, 1fr) auto auto auto;
+  grid-template-columns: 1.25rem minmax(0, 1fr) auto auto auto auto;
   align-items: center;
   gap: .75rem;
   padding: .5rem .9rem .5rem 1.75rem;
+  cursor: pointer;
   border-top: 1px solid var(--pg-border-color);
 }
 .ws-memory-row:hover {
@@ -25250,6 +25248,22 @@ a.ws-chip-message:hover,
   font-weight: var(--pg-weight-strong);
   overflow-wrap: anywhere;
 }
+.ws-memory-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.ws-memory-writer {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+  max-width: 10rem;
+  overflow-wrap: anywhere;
+}
 .ws-memory-line {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -25269,7 +25283,16 @@ a.ws-chip-message:hover,
   display: flex;
   gap: .25rem;
 }
+.ws-memory-actions:empty {
+  display: none;
+}
 @container (max-width: 40rem) {
+  .ws-memory-bar .ws-bar-search {
+    flex: 1 1 8rem;
+  }
+  .ws-memory-tags:empty {
+    display: none;
+  }
   .ws-memory-row {
     grid-template-columns: 1.25rem minmax(0, 1fr) auto;
     padding-left: .9rem;
@@ -25280,9 +25303,14 @@ a.ws-chip-message:hover,
     justify-content: flex-start;
     max-width: none;
   }
-  .ws-memory-actions {
+  .ws-memory-writer {
     grid-column: 3;
     grid-row: 1;
+  }
+  .ws-memory-actions {
+    grid-column: 3;
+    grid-row: 2;
+    justify-content: flex-end;
   }
 }
 /* An empty channel pane (Tasks, Decisions, Files, Notes, Summary, Board,
