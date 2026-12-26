@@ -60,6 +60,11 @@ function pg_xlsx_clean_text($value)
 {
     $value = (string) $value;
 
+    // Nearly every value: UTF-8 with nothing to drop.
+    if (preg_match('/^[\x20-\x{FFFD}\x{10000}-\x{10FFFF}\t\n\r]*+$/Du', $value) === 1) {
+        return $value;
+    }
+
     if (preg_match('//u', $value) !== 1) {
         $substitute = mb_substitute_character();
         mb_substitute_character(0xFFFD);

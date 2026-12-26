@@ -257,6 +257,13 @@ if (isset($shop['marked'])) {
             return array($row['key'], (float) $row['rate'], (int) $row['net'], (int) $row['tax_amount']);
         }, array_values((array) $rows));
     };
+    // The same year asked for one month at a time: a month is read alone.
+    $out['vat_year'] = $vat['documents'];
+    $out['vat_by_month'] = array();
+    foreach (range(1, 12) as $month) {
+        $from = sprintf('2026-%02d-01', $month);
+        $out['vat_by_month'] = array_merge($out['vat_by_month'], erp_vat_report($from, date('Y-m-t', strtotime($from)))['documents']);
+    }
     $profitability = erp_profitability_report('2026-01-01', '2026-12-31');
     $out['marked'] = array(
         'totals' => array_intersect_key($report['totals'], array_flip(array('revenue', 'cogs', 'purchase_costs', 'expenses', 'net'))),
