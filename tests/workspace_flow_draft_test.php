@@ -985,7 +985,8 @@ function test_ws_flow_card_graph_wiring()
 
 	$entry = workspace_flow_draft_code('ws_flow_draft_change_entry');
 	pg_assert_contains("'window'", $entry, 'the card says when it draws the flow');
-	pg_assert_contains('$asker', substr($entry, strpos($entry, "'window'"), 200), 'for the asker only');
+	pg_assert_contains('$sees', substr($entry, strpos($entry, "'window'"), 200), 'for who reads the draft only');
+	pg_assert_contains("['requested_by']", workspace_flow_draft_code('ws_flow_draft_sees'), 'the asker, and nobody else');
 
 	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	$case = strpos($actions, "case 'ws_flow_draft_graph':");

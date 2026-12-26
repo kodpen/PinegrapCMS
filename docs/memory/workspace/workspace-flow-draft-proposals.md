@@ -16,7 +16,7 @@ description: An application, or Claude in a channel answer, proposes a flow as a
 
 ## How is it kept and opened?
 - A `ws_ai_changes` row, record_type `flow` (VARCHAR(20), no schema change), action draft, record_id 0; snapshot `{sentence '', data {name, channel_id, graph}, notes, channel_id}`.
-- Card: `ws_flow_draft_change_entry()`; only the person it waits for sees the start (`ws_flow_start_text()`), up to 12 boxes and the problems. `can_apply` false; `ws_change_apply_check()` refuses type flow.
+- Card: `ws_flow_draft_change_entry()`; only the person it waits for (`workspace-flow-draft-readers.md`) sees the start (`ws_flow_start_text()`), up to 12 boxes and the problems. `can_apply` false; `ws_change_apply_check()` refuses type flow.
 - Panel action `ws_flow_from_draft` calls `ws_flow_draft_open()`: a flow row here, a scheduled row through `ws_scheduled_draft_flow_open()`. One opening per card at a time under `GET_LOCK` (`ws_flow_draft_open_lock()`, PR #14309: two clicks or tabs saved two flows). Both write with `ws_flow_draft_opened()`: `ws_flow_save()` as a new draft flow of the person (home dropped when no longer readable), row applied with `flow_id`.
 - Publishing stays the person's own session (#1708 rule).
 

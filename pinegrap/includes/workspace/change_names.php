@@ -714,7 +714,8 @@ function ws_change_deleted_kept($viewer, $type, $right)
 /**
  * Whether a person reads what a stored change proposes, for the places that
  * tell it without its card: the card's rule, of a change of many for every
- * record it is on. What is not a kind of record keeps its own rule.
+ * record it is on, of a flow draft for the flow it is about. What is not a
+ * kind of record keeps its own rule.
  *
  * @param array $viewer
  * @param array $row    ws_ai_changes
@@ -724,6 +725,10 @@ function ws_change_values_read($viewer, $row)
 {
     $type = (string) ($row['record_type'] ?? '');
     $kind = ws_change_types()[$type] ?? null;
+
+    if ($type === 'flow') {
+        return ws_flow_draft_sees($viewer, $row, json_decode((string) ($row['snapshot'] ?? ''), true));
+    }
 
     if ($kind === null) {
         return true;
