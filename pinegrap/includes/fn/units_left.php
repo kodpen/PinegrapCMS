@@ -238,6 +238,58 @@ function pg_units_address_left($ship_to_id, $labels = false)
 }
 
 /**
+ * Order lines of an address with 'held' on those the shop holds only a part
+ * of: the shipped quantity such a line has once everything here has left. A
+ * door that calls the address shipped counts no line above it
+ * (pg_shipping_full_items(), pg_shipping_sent_items()).
+ *
+ * @param array $items      order_items rows: id, shipped_quantity
+ * @param int   $ship_to_id
+ * @return array
+ */
+function pg_units_held_lines(array $items, $ship_to_id)
+{
+    $short = pg_units_parcel_short($ship_to_id);
+
+    foreach ($items as $i => $item) {
+        if (isset($short[(int) $item['id']])) {
+            $items[$i]['held'] = (int) $item['shipped_quantity'] + $short[(int) $item['id']];
+        }
+    }
+
+    return $items;
+}
+
+/**
+ * The units a door left uncounted because they are not in the shop yet. Pure.
+ *
+ * @param array $sent list of id, shipped_quantity, waits (units; only on a
+ *                    line that is short)
+ * @return int
+ */
+function pg_units_waiting(array $sent)
+{
+    return (int) array_sum(array_column($sent, 'waits'));
+}
+
+/**
+ * The sentence for pg_units_waiting(), plain text.
+ *
+ * @param int $units
+ * @return string '' for none
+ */
+function pg_units_waiting_text($units)
+{
+    if ((int) $units <= 0) {
+        return '';
+    }
+
+    return ((int) $units === 1)
+        ? lang('1 unit is not in the shop yet and keeps waiting.')
+        : lang(array('string' => '{var:1} units are not in the shop yet and keep waiting.', 'vars' => array(pg_format_number((int) $units, 0))));
+}
+
+/**
  * Writes what the first parcel of an address carried, as the shipped quantity
  * of each line the shop held only a part of. A line with a quantity keeps it.
  *
@@ -251,18 +303,48 @@ function pg_units_address_left($ship_to_id, $labels = false)
  */
 function pg_units_left_record($order_id, $ship_to_id)
 {
+    return pg_units_left_write($order_id, pg_units_parcel_short($ship_to_id, true));
+}
+
+/**
+ * Writes the units that left as the shipped quantity of lines the shop holds
+ * only a part of, with an audit line and a Site Log line that say the
+ * software counted them and why. A quantity is never lowered.
+ *
+ * @param int   $order_id
+ * @param array $units    order_items.id => the line's shipped quantity
+ * @param bool  $raise    a line that has a quantity takes a higher one: a
+ *                        door that sends what came in since
+ * @return array order_items.id => units written
+ */
+function pg_units_left_write($order_id, array $units, $raise = false)
+{
     $written = array();
     $before = array();
     $after = array();
+    $told = array();
 
-    foreach (pg_units_parcel_short($ship_to_id, true) as $id => $units) {
-        // A quantity typed since the read stands.
-        db("UPDATE order_items SET shipped_quantity = '" . (int) $units . "', show_shipped_quantity = '1'
-            WHERE (id = '" . (int) $id . "') AND (show_shipped_quantity = 0) AND (shipped_quantity = 0)");
+    foreach ($units as $id => $count) {
+        $line = db_item("SELECT id, product_name, quantity, shipped_quantity, show_shipped_quantity FROM order_items WHERE id = '" . (int) $id . "'");
+        $typed = $line && (!empty($line['show_shipped_quantity']) || ((int) $line['shipped_quantity'] > 0));
 
-        if ((int) db_value("SELECT ROW_COUNT()") > 0) {
-            $written[$id] = (int) $units;
+        if (!$line || ($typed && (!$raise || ((int) $line['shipped_quantity'] >= (int) $count)))) {
+            continue;
         }
+
+        // A quantity typed since the read stands.
+        db("UPDATE order_items SET shipped_quantity = '" . (int) $count . "', show_shipped_quantity = '1'
+            WHERE (id = '" . (int) $id . "') AND (show_shipped_quantity = '" . (int) $line['show_shipped_quantity'] . "') AND (shipped_quantity = '" . (int) $line['shipped_quantity'] . "')");
+
+        if ((int) db_value("SELECT ROW_COUNT()") <= 0) {
+            continue;
+        }
+
+        $written[(int) $id] = (int) $count;
+        $field = 'shipped_quantity.' . (int) $id . ' ' . $line['product_name'];
+        $before[$field] = $typed ? (string) (int) $line['shipped_quantity'] : '';
+        $after[$field] = (string) (int) $count;
+        $told[] = $line['product_name'] . ' ' . (int) $count . '/' . (int) $line['quantity'];
     }
 
     if (!$written) {
@@ -270,15 +352,6 @@ function pg_units_left_record($order_id, $ship_to_id)
     }
 
     $order_number = (string) db_value("SELECT order_number FROM orders WHERE id = '" . (int) $order_id . "'");
-    $told = array();
-
-    foreach ((array) db_items("SELECT id, product_name, quantity FROM order_items WHERE id IN (" . implode(',', array_keys($written)) . ") ORDER BY id") as $line) {
-        $field = 'shipped_quantity.' . (int) $line['id'] . ' ' . $line['product_name'];
-        $before[$field] = '';
-        $after[$field] = (string) $written[(int) $line['id']];
-        $told[] = $line['product_name'] . ' ' . $written[(int) $line['id']] . '/' . (int) $line['quantity'];
-    }
-
     $why = pg_log_lang(array(
         'string' => 'Order {var:1}: the parcel left while the shop held only a part of the goods, so the software recorded as shipped only what the parcel carried ({var:2}).',
         'vars'   => array($order_number, implode(', ', $told)),

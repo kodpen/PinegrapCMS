@@ -141,6 +141,7 @@ function update_order($request, $locked = false) {
     }
 
     $order['recipients'] = array();
+    $short_items = array();
 
     $invoice_ship_date = pg_shipment_correction_invoice_date($order['id']);
     $audit_before = pg_audit_ready() ? pg_shipment_correction_audit_read($order['id']) : null;
@@ -355,6 +356,13 @@ function update_order($request, $locked = false) {
 
                 $show_shipped_quantity = $shipped['show'];
                 $shipped_quantity = $shipped['quantity'];
+
+                // What a door counted of a line that is short is no figure
+                // the person typed: it is written below, on its own line.
+                if (!empty($item_request['waits'])) {
+                    $short_items[(int) $item['id']] = (int) $shipped_quantity;
+                    continue;
+                }
             
                 db("UPDATE order_items
                     SET
@@ -392,6 +400,10 @@ function update_order($request, $locked = false) {
     db("UPDATE orders SET last_modified_timestamp = UNIX_TIMESTAMP()
         WHERE id = '" . e($order['id']) . "'");
 
+    $audit_after = ($audit_before !== null) ? pg_shipment_correction_audit_read($order['id']) : null;
+
+    pg_units_left_write($order['id'], $short_items, true);
+
     // The order's ERP invoice states the ship date until its e-document goes.
     if ($invoice_ship_date !== null) {
         pg_shipment_correction_invoice_follow($order['id'], $invoice_ship_date);
@@ -405,7 +417,7 @@ function update_order($request, $locked = false) {
     // changed none leaves no line.
     if ($audit_before !== null) {
         pg_audit('update', 'order', (int) $order['id'], $audit_before,
-            pg_shipment_correction_audit_read($order['id']), pg_audit_label_of('orders', $order));
+            $audit_after, pg_audit_label_of('orders', $order));
     }
 
     // A number typed here, or the arrival of a labelled parcel, sends off what

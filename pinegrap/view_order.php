@@ -1327,6 +1327,7 @@ if (!$_POST) {
                         '<div class="pg-shipment-mark pg-print-none mt-5">
                             <button type="submit" name="submit_mark_shipped" value="' . $ship_to_id . '" class="pg-button pg-button-quiet pg-button-sm" aria-describedby="pg_ship_mark_help_' . $ship_to_id . '"' . pg_order_ship_mark_ask_attribute($ship_mark['ask']) . '><i class="bi bi-truck" aria-hidden="true"></i>' . h(lang('Mark as shipped')) . '</button>
                             <p class="form-text fg-secondary mb-0 mt-2" id="pg_ship_mark_help_' . $ship_to_id . '">' . h(lang('Saves today as the ship date with the tracking numbers and stays on this order.')) . '</p>
+                            ' . (($ship_mark['waits'] > 0) ? '<p class="form-text fg-secondary mb-0" data-pg-ship-waits><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>' . h(pg_units_waiting_text($ship_mark['waits'])) . '</p>' : '') . '
                             ' . pg_order_ship_mark_mail_line(pg_order_shipped_mail_status(), pg_order_cancellation_mails_customer($head_order), $ship_mark_address) . '
                         </div>';
                 }
@@ -3878,7 +3879,7 @@ if (!$_POST) {
         $ship_mark_tracking = pg_order_opened_tracking_request($_POST, $ship_to_id, pg_shipment_rows($ship_to_id));
 
         // A shipped quantity typed beside a line is what goes today; a line
-        // nobody touched goes in full.
+        // nobody touched goes in full, or as far as the shop holds it.
         $ship_mark_typed = pg_order_opened_shipped_request($_POST, $ship_mark['items']);
 
         if ($ship_mark_typed['error'] !== '') {
@@ -3908,7 +3909,8 @@ if (!$_POST) {
 
         // The saved values are drawn, not what was posted.
         $liveform->remove_form();
-        $liveform->add_notice(lang('The shipment has been marked shipped.'));
+        $ship_mark_waits = pg_units_waiting_text(pg_units_waiting($ship_mark_request['items']));
+        $liveform->add_notice(lang('The shipment has been marked shipped.') . (($ship_mark_waits !== '') ? ' ' . h($ship_mark_waits) : ''));
         go($back);
 
     // if the user selected to delete this order, then delete it

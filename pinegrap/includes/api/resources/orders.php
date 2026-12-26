@@ -1719,7 +1719,7 @@ function api_orders_ship($params) {
 		pg_order_ship_mail_address($order),
 		$plan['new']));
 
-	$detail += $notice;
+	$detail += $notice + array('waiting_lines' => $plan['waiting_lines']);
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_ship.php');
 
@@ -1797,6 +1797,15 @@ function api_orders_ship($params) {
 
 	}
 
+	// A bought label that left with a part of a line counts as reported, as the
+	// tracking number file does it: named again once the rest came in, it must
+	// not count units that are not in its box.
+	if ($plan['waiting_lines'] && is_array($outcome) && (($outcome['status'] ?? '') === 'success')) {
+
+		pg_shipment_label_reported((int)$recipient['id'], api_orders_ship_labels($numbers, pg_shipping_sent_parcels((int)$recipient['id'])), 'api');
+
+	}
+
 	pg_order_ship_mark_unlock($id);
 
 	pg_order_proof_ship_release((int)$recipient['id'], '');
@@ -1825,7 +1834,8 @@ function api_orders_ship($params) {
 
 	$row = api_row(api_order_select() . " WHERE orders.id = '" . $id . "' LIMIT 1");
 
-	api_ok(api_order_present($row, null, api_order_shipments($id)) + $carrier_answer + $notice);
+	api_ok(api_order_present($row, null, api_order_shipments($id)) + $carrier_answer + $notice
+		+ array('waiting_lines' => $plan['waiting_lines']));
 
 }
 
@@ -1897,8 +1907,9 @@ function api_orders_ship_notice($notify, $mails_customer, $mail_status, $address
 // What POST /orders/{id}/shipment writes as the store stands now: 'request',
 // the address's part of the update_order() request with the lines the parcel
 // counts as sent (pg_shipping_sent_items_read(), the tracking number file's
-// own; a call without tracking_numbers reports no parcel and counts none), and
-// 'new', whether it records something new (pg_order_ship_report_new()).
+// own; a call without tracking_numbers reports no parcel and counts none),
+// 'new', whether it records something new (pg_order_ship_report_new()), and
+// 'waiting_lines', the lines counted short because the rest is not in the shop.
 function api_orders_ship_plan($order_id, $recipient, $params, $numbers) {
 
 	$ship_to_id = (int)$recipient['id'];
@@ -1916,6 +1927,7 @@ function api_orders_ship_plan($order_id, $recipient, $params, $numbers) {
 
 	return array(
 		'request' => $request,
+		'waiting_lines' => api_orders_ship_waiting_lines($items),
 		'new'     => pg_order_ship_report_new(
 			isset($request['tracking_numbers']) ? $request['tracking_numbers'] : array(),
 			pg_shipping_sent_parcels($ship_to_id),
@@ -1923,6 +1935,50 @@ function api_orders_ship_plan($order_id, $recipient, $params, $numbers) {
 			((string)$request['ship_date'] !== (string)$recipient['ship_date'])
 				|| (($carrier !== '') && ((string)$recipient['shipping_method_code'] === '')))
 	);
+
+}
+
+// What the answer says of the lines whose rest is not in the shop yet: the
+// units counted as sent and those that keep waiting. Pure.
+function api_orders_ship_waiting_lines($items) {
+
+	$lines = array();
+
+	foreach ($items as $item) {
+
+		if (!empty($item['waits'])) {
+
+			$lines[] = array(
+				'line_id' => (int)$item['id'],
+				'sent'    => (int)$item['shipped_quantity'],
+				'waiting' => (int)$item['waits']
+			);
+
+		}
+
+	}
+
+	return $lines;
+
+}
+
+// The bought labels among the numbers sent, as the address has them. Pure.
+function api_orders_ship_labels($numbers, $stored) {
+
+	$named = array_fill_keys(array_map('pg_shipment_number_key', $numbers), true);
+	$labels = array();
+
+	foreach ($stored as $parcel) {
+
+		if (isset($named[pg_shipment_number_key($parcel['number'])]) && !pg_order_ship_mark_told(array($parcel))) {
+
+			$labels[] = $parcel['number'];
+
+		}
+
+	}
+
+	return $labels;
 
 }
 
@@ -2806,14 +2862,16 @@ function api_order_return_refund_schema() {
 }
 
 // The answer of POST /orders/{id}/shipment: the order, and the carrier the
-// call sent as pg_shipment_api_carrier() reads it.
+// call sent as pg_shipment_api_carrier() reads it, what the customer hears
+// and the lines counted short.
 function api_order_shipment_schema() {
 
 	return api_order_schema() + array(
 		'carrier'      => 'string?',
 		'carrier_name' => 'string?',
 		'warning'      => 'string?',
-		'customer_notice' => 'string'
+		'customer_notice' => 'string',
+		'waiting_lines'   => array(array('line_id' => 'integer', 'sent' => 'integer', 'waiting' => 'integer'))
 	);
 
 }

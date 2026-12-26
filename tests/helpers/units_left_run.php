@@ -104,6 +104,30 @@ move();
 pg_units_left_record(1, 2);
 $out['typed'] = lines()[7];
 
+// What the doors that call an order shipped count of the same lines, and what
+// the next of them sends once the rest came in.
+require_once PG_FUNCTIONS_DIR . '/includes/fn/shipping_import.php';
+
+function marked()
+{
+	$items = pg_shipping_mark_lines(S::$pdo->query('SELECT id, quantity, shipped_quantity, show_shipped_quantity FROM order_items ORDER BY id')->fetchAll(PDO::FETCH_ASSOC), 2, null);
+
+	return array(pg_shipping_bulk_mark_left($items), pg_shipping_mark_items($items, null));
+}
+
+fresh();
+$out['doors'] = array(marked());
+$write = function ($sent) { return pg_units_left_write(1, array_column(array_filter($sent[1], function ($line) { return isset($line['waits']); }), 'shipped_quantity', 'id'), true); };
+$out['doors written'] = array($write($out['doors'][0]), $write($out['doors'][0]), count(S::$audit));
+S::$pdo->exec('UPDATE order_items SET shipped_quantity = 3, show_shipped_quantity = 1 WHERE id = 8');
+$out['doors'][] = marked();
+S::$pdo->exec('UPDATE order_items SET stock_taken = 46 WHERE id = 7');
+$out['doors'][] = marked();
+$out['doors raised'] = array($write($out['doors'][2]), S::$audit[1][0]['shipped_quantity.7 Jar'], S::$audit[1][1]['shipped_quantity.7 Jar']);
+S::$pdo->exec('UPDATE order_items SET stock_taken = 60 WHERE id = 7');
+S::$pdo->exec('UPDATE order_item_components SET stock_taken = 10');
+$out['doors'][] = marked();
+
 foreach (array(
 	'marketplace' => array(36, array('type' => 'marketplace')),
 	'counter'     => array(36, array('type' => 'local')),

@@ -75,6 +75,18 @@ function test_units_left_recorded_when_the_parcel_leaves()
 	pg_assert_same(array(array(), '1/36', 1), $out['again'], 'it is written once');
 	pg_assert_same('1/60', $out['typed'], 'a typed quantity stands');
 
+	$line = function ($id, $units, $waits = 0) {
+		return array('id' => $id, 'shipped_quantity' => $units) + ($waits ? array('waits' => $waits) : array());
+	};
+	pg_assert_same(array(
+		array(true, array($line(7, 36, 24), $line(8, 3), $line(9, 3, 2))),
+		array(false, array($line(7, 36, 24), $line(8, 3), $line(9, 3, 2))),
+		array(true, array($line(7, 46, 14), $line(8, 3), $line(9, 3, 2))),
+		array(true, array($line(7, 60), $line(8, 3), $line(9, 5))),
+	), $out['doors'], 'a door counts what is here, nothing twice, and what came in since');
+	pg_assert_same(array(array(7 => 36, 9 => 3), array(), 1), $out['doors written'], 'written once');
+	pg_assert_same(array(array(7 => 46), '36', '46'), $out['doors raised'], 'the next door raises it');
+
 	foreach ($out['none'] as $name => $answers) {
 		pg_assert_same(array(array(), array()), $answers, $name . ': as the order says');
 	}
