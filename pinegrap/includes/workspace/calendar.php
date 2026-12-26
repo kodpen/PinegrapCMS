@@ -348,11 +348,11 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
 
     $readable = array();
 
-    foreach (ws_channels_for($viewer) as $channel) {
+    foreach (ws_channels_for($viewer, false, WS_SIDE_UNREAD_CAP) as $channel) {
         $readable[$channel['id']] = $channel;
     }
 
-    foreach (ws_channels_for($viewer, true) as $channel) {
+    foreach (ws_channels_for($viewer, true, WS_SIDE_UNREAD_CAP) as $channel) {
         $readable[$channel['id']] = $channel;
     }
 

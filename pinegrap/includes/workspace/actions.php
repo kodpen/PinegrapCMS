@@ -2534,7 +2534,7 @@ function ws_handle_action($action, $request)
             $workspace = ws_enabled();
             $lean = !empty($request['lean']);
             $places = ($workspace && !$lean)
-                ? ws_notice_apply($viewer, ws_channels_for($viewer), ws_threads_for($viewer))
+                ? ws_notice_apply($viewer, ws_channels_for($viewer, false, WS_SIDE_UNREAD_CAP), ws_threads_for($viewer))
                 : array('channels' => array(), 'threads' => array(), 'tool_notices' => array(), 'sum' => 0);
 
             return ws_action_ok(array(
@@ -2619,10 +2619,10 @@ function ws_handle_action($action, $request)
 
         case 'ws_channels':
             return ws_action_ok(array(
-                'channels' => ws_channels_for($viewer),
+                'channels' => ws_channels_for($viewer, false, WS_SIDE_UNREAD_CAP),
                 'groups'   => ws_groups_for($viewer),
                 'threads'  => ws_threads_for($viewer),
-                'archived' => !empty($request['archived']) ? ws_channels_for($viewer, true) : array(),
+                'archived' => !empty($request['archived']) ? ws_channels_for($viewer, true, WS_SIDE_UNREAD_CAP) : array(),
             ));
 
         // A channel's settings, asked for from the sidebar without opening
@@ -2680,6 +2680,10 @@ function ws_handle_action($action, $request)
 
             ws_polls_autoclose($channel['id']);
             ws_approvals_autoclose($channel['id']);
+
+            // Nothing below changes the channel's row, or a settings text.
+            ws_channel_hold($channel['id']);
+            pg_config_text_ahead(array('ws_voice_url', 'ws_voice_key', 'ws_voice_model', 'ws_voice_error', 'ws_calls', 'ws_calls_turn_secret', 'ws_delete_trace_from', 'ws_link_preview_off'));
 
             $around = (int) ($request['message_id'] ?? 0);
 
@@ -2766,7 +2770,7 @@ function ws_handle_action($action, $request)
                 'flows_here' => !empty($flows_here),
                 'flows'      => $flows_here,
                 'messages'   => ws_message_payloads($viewer, $rows),
-                'has_more'   => !empty($rows) && ((int) db_value("SELECT COUNT(*) FROM ws_messages WHERE channel_id = '" . (int) $channel['id'] . "' AND id < '" . (int) $rows[0]['id'] . "' AND id > '" . ws_channel_floor($channel['id']) . "'") > 0),
+                'has_more'   => !empty($rows) && ws_messages_has_older($channel['id'], (int) $rows[0]['id']),
                 // Messages are left between the last one read and the newest.
                 'has_newer'  => $window['has_newer'],
                 'era'        => null,
@@ -2952,7 +2956,7 @@ function ws_handle_action($action, $request)
             if (empty($request['panel'])) {
                 // With the Workspace off the list holds talks only: no
                 // channel, discussion, group or count of the Workspace.
-                $places = ws_enabled() ? ws_notice_apply($viewer, ws_channels_for($viewer), ws_threads_for($viewer))
+                $places = ws_enabled() ? ws_notice_apply($viewer, ws_channels_for($viewer, false, WS_SIDE_UNREAD_CAP), ws_threads_for($viewer))
                     : array('channels' => array(), 'threads' => array(), 'tool_notices' => array(), 'sum' => 0);
                 $out['channels'] = $places['channels'];
                 $out['groups'] = ws_enabled() ? ws_groups_for($viewer) : array();
@@ -3011,10 +3015,11 @@ function ws_handle_action($action, $request)
             }
 
             $rows = ws_messages_page($channel['id'], (int) ($request['before_id'] ?? 0), 50);
+            ws_channel_hold($channel['id']);
 
             return ws_action_ok(array(
                 'messages' => ws_message_payloads($viewer, $rows),
-                'has_more' => !empty($rows) && ((int) db_value("SELECT COUNT(*) FROM ws_messages WHERE channel_id = '" . (int) $channel['id'] . "' AND id < '" . (int) $rows[0]['id'] . "' AND id > '" . ws_channel_floor($channel['id']) . "'") > 0),
+                'has_more' => !empty($rows) && ws_messages_has_older($channel['id'], (int) $rows[0]['id']),
             ));
 
         // The messages after the last one a screen holds, for a screen opened
@@ -5256,12 +5261,12 @@ function ws_handle_action($action, $request)
         case 'ws_group_move':
             $result = ws_group_move($viewer, (int) ($request['group_id'] ?? 0), (int) ($request['parent_id'] ?? 0), (int) ($request['before_id'] ?? 0));
 
-            return $result['ok'] ? ws_action_ok(array('groups' => ws_groups_for($viewer), 'channels' => ws_channels_for($viewer))) : ws_action_error($result['error']);
+            return $result['ok'] ? ws_action_ok(array('groups' => ws_groups_for($viewer), 'channels' => ws_channels_for($viewer, false, WS_SIDE_UNREAD_CAP))) : ws_action_error($result['error']);
 
         case 'ws_group_remove':
             $result = ws_group_remove($viewer, (int) ($request['group_id'] ?? 0));
 
-            return $result['ok'] ? ws_action_ok(array('groups' => ws_groups_for($viewer), 'channels' => ws_channels_for($viewer))) : ws_action_error($result['error']);
+            return $result['ok'] ? ws_action_ok(array('groups' => ws_groups_for($viewer), 'channels' => ws_channels_for($viewer, false, WS_SIDE_UNREAD_CAP))) : ws_action_error($result['error']);
 
         case 'ws_group_access':
             if (!ws_can_manage_groups($viewer)) {
@@ -5907,7 +5912,7 @@ function ws_handle_action($action, $request)
             // The channels this person could share the record in.
             $refs['post_channels'] = array();
 
-            foreach (ws_channels_for($viewer) as $channel) {
+            foreach (ws_channels_for($viewer, false, WS_SIDE_UNREAD_CAP) as $channel) {
                 if ($channel['joined'] || ($channel['kind'] === 'public')) {
                     $refs['post_channels'][] = array('id' => $channel['id'], 'name' => $channel['name'], 'kind' => $channel['kind']);
                 }

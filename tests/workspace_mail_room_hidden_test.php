@@ -95,6 +95,7 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/channels.php::ws_channel_name_taken'           => array('hidden'),
 		'includes/workspace/channels.php::ws_channel_place'                => array('hidden'),
 		'includes/workspace/channels.php::ws_channels_for'                 => array('hidden'),
+		'includes/workspace/channels.php::ws_channel_ids_for'              => array('hidden'),
 		'includes/workspace/channels.php::ws_contact_channels'             => array('key:contact_id'),
 		'includes/workspace/channels.php::ws_ensure_first_channel'         => array('hidden'),
 		'includes/workspace/channels.php::ws_private_channels_for_audit'   => array('kinds'),
