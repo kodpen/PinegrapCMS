@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
+
 // The function reads and writes the database, so it runs here in a namespace
 // of its own whose database functions keep the rows in an array.
 function recurring_commissions_daily_claim_test_load()
@@ -93,6 +95,10 @@ function test_recurring_commissions_the_other_request_writes_nothing()
 function test_recurring_commissions_a_check_that_stopped_half_way_is_completed()
 {
 	// The run before stopped after its first period.
-	$first = mktime(0, 0, 0, (int) date('n') - 2, 1, (int) date('Y'));
-	pg_assert_same(3, recurring_commissions_daily_claim_test_run(1000, array(array('created_timestamp' => (string) $first))), 'the next check writes the missing periods only');
+	$count = pg_test_in_one(PG_TEST_ONE_DAY, function () {
+		$first = mktime(0, 0, 0, (int) date('n') - 2, 1, (int) date('Y'));
+
+		return recurring_commissions_daily_claim_test_run(1000, array(array('created_timestamp' => (string) $first)));
+	});
+	pg_assert_same(3, $count, 'the next check writes the missing periods only');
 }

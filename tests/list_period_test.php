@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
+
 function list_period_test_range($start, $stop)
 {
 	return array(
@@ -82,8 +84,9 @@ function test_list_period_year_steps_move_from_the_last_shown_year()
 	pg_assert_same(list_period_test_range('2025-01-01', '2025-12-31'), $steps['previous'], 'a whole year back');
 	pg_assert_same(list_period_test_range('2027-01-01', '2027-12-31'), $steps['next'], 'a whole year forward');
 
-	$year = (int) date('Y');
-	$steps = pg_list_period_year_steps(array());
+	list($year, $steps) = pg_test_in_one(PG_TEST_ONE_DAY, function () {
+		return array((int) date('Y'), pg_list_period_year_steps(array()));
+	});
 
 	pg_assert_same(array((string) ($year - 1), (string) ($year + 1)), array($steps['previous']['start_year'], $steps['next']['stop_year']), 'without a range, around this year');
 }
@@ -98,9 +101,11 @@ function test_list_period_order_report_reads_the_year_steps()
 
 function test_list_period_month_steps_without_a_range_step_around_this_month()
 {
-	$steps = pg_list_period_month_steps(array());
-	$previous = mktime(0, 0, 0, (int) date('n') - 1, 1, (int) date('Y'));
-	$next = mktime(0, 0, 0, (int) date('n') + 1, 1, (int) date('Y'));
+	list($now, $steps) = pg_test_in_one(PG_TEST_ONE_DAY, function () {
+		return array(time(), pg_list_period_month_steps(array()));
+	});
+	$previous = mktime(0, 0, 0, (int) date('n', $now) - 1, 1, (int) date('Y', $now));
+	$next = mktime(0, 0, 0, (int) date('n', $now) + 1, 1, (int) date('Y', $now));
 
 	pg_assert_same(date('Y-m-01', $previous), $steps['previous']['start_year'] . '-' . $steps['previous']['start_month'] . '-' . $steps['previous']['start_day'], 'previous starts the month before this one');
 	pg_assert_same(date('Y-m-t', $next), $steps['next']['stop_year'] . '-' . $steps['next']['stop_month'] . '-' . $steps['next']['stop_day'], 'next ends the month after this one');
