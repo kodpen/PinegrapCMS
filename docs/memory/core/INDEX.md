@@ -553,6 +553,7 @@
 - translation-software-wording.md: How a text without a translation on a translated page is told from the software's own wording (lang() in a widget): the store first, then the language files; what each costs
 - translation-source-lang-mark.md: A node drawn untranslated on a page in another language carries lang="<source>" so the browser applies the source language's letter rules
 - translation-translatable-text.md: What pg_tr_translatable() counts as text to translate and what it leaves out as data (tokens, codes, Lorem ipsum, data: URIs, JSON, whole-value code); lone addresses stay
+- translation-widget-fixed-labels.md: The labels a widget writes into its own attributes (the catalog path's aria-label "breadcrumb"): how they are said in the page's language and kept out of the missing texts
 - turkish-letters-hunt.md: Bug hunt of names with ı, İ, ş, ğ, ü, ö, ç typed in the wrong case or without the marks, and put in order (2026-12-22): fixed, clean, left; which fold or order helper to use
 - two-step-sign-in-expiry.md: Second step (mfa.php) and device-limit question that waited past 10 minutes, and Cancel: the reason on the origin sign-in screen or designed login page, account name and send_to kept (PR #3309)
 - two-step-sign-in-hunt.md: Bug hunt of two-step sign-in (2026-12-15): the second step's way back to a designed login page and the account page's recovery code field fixed; what read clean

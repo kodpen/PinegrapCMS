@@ -815,7 +815,7 @@
 - unit-test-filter-speed.md: php tools/test.php <filter> answers in one to six seconds since #20391: it loads files up to the last match and lists the functions only at a match; why the files before a match are still loaded
 - unit-test-module-constants.md: ECOMMERCE, WORKSPACE_ENABLED, ERP_ENABLED in tools/test.php and static caches; a test green in the full run, red with a filter (#16864); what a test brings itself to run alone
 - unit-test-runner.md: tools/test.php: what it loads, which errors fail a test, other PHP versions, code behind a database probe, PHP in its own process (Windows quoting, peak memory), JavaScript under Node
-- unit-test-time-limit.md: Time in unit tests: tools/test.php gives each test the run's time limit back (Windows counts set_time_limit in wall-clock time); a speed assertion measures CPU time, not the wall clock
+- unit-test-time-limit.md: Time in unit tests: each test gets the run's time limit back (Windows counts it in wall-clock time); a speed assertion measures CPU time; a comparison stays free of the clock
 - user-docs-coverage-content.md: pinegrap.com documentation pages for the panel, settings, files, pages and people (/introduction to /chat): what each page covers and the memory folders and clusters it is written from
 - user-docs-coverage-modules.md: pinegrap.com documentation pages for visitors, SEO, design, languages, commerce, ERP, Workspace, API and security: what each page covers and the memory folders and clusters it is written from
 - user-docs-developers.md: Outside developers of the API (owner 2026-11-26): their pages sit in the documentation on pinegrap.com, no developers subdomain, no staging run by us, no central client registry [decision: here]
