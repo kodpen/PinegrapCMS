@@ -21,7 +21,7 @@ description: What a bell line's sentence reads beside the record it names (meeti
 - By kind, 10 to 18 lines: assigned mail 25 → 11, held mail 27 → 9, guest message 78 → 12, call 49 → 11, task assistant 37 → 15, work handed on 22 → 5, stand-in 20 → 4, meeting 18 → 4.
 
 ## What still reads a line at a time?
-- Approvals (requested, decided, reminder, answered), a canvas edit (its document is large), and whether a failed flow run can be tried again.
+- A canvas edit: its document is large.
 
 ## How does a new kind join?
 - Add its read to a `ws_bell_words_*` part, in lists of `WS_BELL_WORDS_PARTS` ids, and let its single reader ask `ws_row_ahead()` first: `false` is "not read ahead", `null` or none is "looked for, not there".
