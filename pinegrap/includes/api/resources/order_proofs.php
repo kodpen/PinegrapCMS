@@ -19,6 +19,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 // What GET /orders/{id} says of a line: its state and whether it waits, null
 // for a line no proof is asked for. $line is a line of
 // pg_order_proofs_of_orders(). Pure.
@@ -156,7 +158,7 @@ function api_order_proof_files($proofs) {
 function api_order_proof_lines_select() {
 
 	return "SELECT order_items.id, order_items.order_id, orders.order_number, order_items.ship_to_id, order_items.product_id,
-			order_items.product_name, order_items.quantity, products.short_description
+			order_items.product_name, order_items.quantity, " . pg_order_line_title_sql() . " AS short_description
 		FROM order_items
 		INNER JOIN orders ON orders.id = order_items.order_id
 		LEFT JOIN products ON products.id = order_items.product_id";

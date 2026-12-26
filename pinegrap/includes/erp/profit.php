@@ -51,6 +51,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_order.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/fiscal_year.php');
 
@@ -1484,7 +1485,7 @@ function erp_profit_order_lines($from, $to, $ids = null)
             $found[(int) $order['id']] = array('order' => $order, 'items' => array());
         }
 
-        foreach (erp_profit_mark_gift_cards(db_items("SELECT order_items.*, products.short_description, products.tax_rate AS product_tax_rate,
+        foreach (erp_profit_mark_gift_cards(db_items("SELECT order_items.*, " . pg_order_line_title_sql() . " AS short_description, products.tax_rate AS product_tax_rate,
                 products.start AS product_start, products.selection_type AS product_selection_type
             FROM order_items
             LEFT JOIN products ON order_items.product_id = products.id

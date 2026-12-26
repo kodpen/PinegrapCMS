@@ -57,6 +57,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 /**
  * Days the seller has to refund, counted from the day after the goods
  * reached the carrier (or the seller, when nobody said when they were sent).
@@ -1391,7 +1393,7 @@ function pg_return_order_lines($order_id, $ship_to_id = 0, $staff = false)
             order_items.quantity,
             order_items.price,
             order_items.shipped_quantity,
-            products.short_description,
+            " . pg_order_line_title_sql() . " AS short_description,
             products.gift_card,
             EXISTS (SELECT 1 FROM gift_cards WHERE gift_cards.order_item_id = order_items.id) AS card_issued,
             products.shippable,
@@ -1631,7 +1633,7 @@ function pg_return_items_of($return_ids)
             " . (pg_return_pieces_ready() ? "order_return_items.pieces" : "NULL AS pieces") . ",
             order_items.product_id,
             order_items.product_name,
-            products.short_description" . (pg_schema_has('order_return_items', 'fit_quantity') ? ",
+            " . pg_order_line_title_sql() . " AS short_description" . (pg_schema_has('order_return_items', 'fit_quantity') ? ",
             order_return_items.fit_quantity,
             order_return_items.fit_location_id" : "") . "
         FROM order_return_items

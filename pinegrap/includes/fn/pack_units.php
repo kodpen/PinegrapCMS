@@ -273,14 +273,16 @@ function pg_pick_refunded_text(array $gone)
  *
  * @param int $ship_to_id
  * @return array over (product id => units), units (their sum),
- *               all_refunded (everything was refunded before it was sent)
+ *               all_refunded (everything was refunded before it was sent),
+ *               names (product id => name of the units over)
  */
 function pg_pack_box_refunded($ship_to_id)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
     $pack = pg_pack_read(array('ship_to_id' => (int) $ship_to_id, 'order_id' => 0, 'wave_id' => 0));
 
-    return array('over' => $pack['over'], 'units' => (int) array_sum($pack['over']), 'all_refunded' => $pack['all_refunded']);
+    return array('over' => $pack['over'], 'units' => (int) array_sum($pack['over']), 'all_refunded' => $pack['all_refunded'],
+        'names' => pg_pack_product_names(array_keys($pack['over']), $pack['lines']));
 }
 
 /**
@@ -294,7 +296,7 @@ function pg_pack_box_refunded_text(array $box)
     if ($box['units'] > 0) {
         return lang(array('string' => '{var:1} refunded before sending: take them out of the box ({var:2}).', 'vars' => array(
             $box['units'],
-            implode(', ', pg_pack_missing_list($box['over'], pg_pack_product_names(array_keys($box['over'])), lang('A removed product'))),
+            implode(', ', pg_pack_missing_list($box['over'], $box['names'] ?? pg_pack_product_names(array_keys($box['over'])), lang('A removed product'))),
         )));
     }
 

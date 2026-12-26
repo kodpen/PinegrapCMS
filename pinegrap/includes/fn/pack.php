@@ -27,6 +27,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_ship.php');
@@ -261,7 +263,7 @@ function pg_pack_items($ship_to_id, array $units = array())
 {
     $items = db_items(
         "SELECT order_items.id AS item_id, order_items.product_id, order_items.quantity, order_items.product_name,
-            products.id AS catalog_id, products.name AS code, products.short_description, products.image_name
+            products.id AS catalog_id, products.name AS code, " . pg_order_line_title_sql() . " AS short_description, products.image_name
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE order_items.ship_to_id = '" . (int) $ship_to_id . "'" . pg_order_item_active_sql() . "
@@ -1125,13 +1127,14 @@ function pg_pack_finish(array $address, $user_id)
 }
 
 /**
- * Names of products to show beside a short pack's missing units: the
- * product's short description, else its code.
+ * Names of products to show beside a short pack's missing units: the name
+ * its pack line shows, else the product's short description, else its code.
  *
- * @param array $ids product ids
+ * @param array $ids   product ids
+ * @param array $lines the pack's lines (pg_pack_read())
  * @return array id => name
  */
-function pg_pack_product_names(array $ids)
+function pg_pack_product_names(array $ids, array $lines = array())
 {
     $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
     $out = array();
@@ -1143,6 +1146,12 @@ function pg_pack_product_names(array $ids)
     foreach (db_items("SELECT id, name, short_description FROM products WHERE id IN (" . implode(',', $ids) . ")") as $row) {
         $name = pg_product_title_text($row['short_description']);
         $out[(int) $row['id']] = ($name !== '') ? $name : (string) $row['name'];
+    }
+
+    foreach (array_reverse($lines) as $line) {
+        if (isset($out[(int) $line['product_id']]) && ((string) $line['name'] !== '')) {
+            $out[(int) $line['product_id']] = (string) $line['name'];
+        }
     }
 
     return $out;
@@ -1193,7 +1202,7 @@ function pg_pack_missing_text(array $pack)
         return lang('Nothing is missing any more: the units not found were refunded.');
     }
 
-    return lang(array('string' => 'Missing: {var:1}', 'vars' => array(implode(', ', pg_pack_missing_list($missing, pg_pack_product_names(array_keys($missing)), lang('A removed product'))))));
+    return lang(array('string' => 'Missing: {var:1}', 'vars' => array(implode(', ', pg_pack_missing_list($missing, pg_pack_product_names(array_keys($missing), $pack['lines']), lang('A removed product'))))));
 }
 
 /**
@@ -1230,7 +1239,7 @@ function pg_pack_slip_missing($ship_to_id)
     $pack = pg_pack_read(array('ship_to_id' => (int) $ship_to_id, 'order_id' => 0, 'wave_id' => 0));
     $missing = pg_pack_missing_now(pg_pack_missing_decode($pack['missing']), $pack['lines']);
 
-    return pg_pack_slip_missing_text($pack['status'], $missing, pg_pack_product_names(array_keys($missing)));
+    return pg_pack_slip_missing_text($pack['status'], $missing, pg_pack_product_names(array_keys($missing), $pack['lines']));
 }
 
 /**

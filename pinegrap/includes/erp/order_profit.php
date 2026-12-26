@@ -35,6 +35,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/money.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/fx.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
@@ -1361,7 +1363,7 @@ function erp_order_profit_charge_tax($order_id)
         return 0;
     }
 
-    $items = erp_order_charged_items($order, (array) db_items("SELECT order_items.*, products.short_description, products.tax_rate AS product_tax_rate,
+    $items = erp_order_charged_items($order, (array) db_items("SELECT order_items.*, " . pg_order_line_title_sql() . " AS short_description, products.tax_rate AS product_tax_rate,
             products.start AS product_start, products.selection_type AS product_selection_type
         FROM order_items
         LEFT JOIN products ON order_items.product_id = products.id

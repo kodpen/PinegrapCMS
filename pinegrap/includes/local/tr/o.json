@@ -3028,6 +3028,7 @@
     "Orders, products and customers are handled in the control panel. The journal, the staff directory and the conversations with customers are kept here.": "Siparişler, ürünler ve müşteriler kontrol panelinde yönetilir. Günce, personel rehberi ve müşterilerle görüşmeler burada durur.",
     "Orders, products, shipping and tax": "Siparişler, ürünler, kargo ve vergi",
     "Orders, returns and shipping": "Siparişler, iadeler ve kargo",
+    "Orders: an order placed from now on keeps the name each product had when it was sold. Earlier orders show the name of today, as before.": "Siparişler: bundan sonra verilen bir sipariş, her ürünün satıldığı andaki adını saklar. Önceki siparişler, eskisi gibi ürünün bugünkü adını gösterir.",
     "Orders: personal fields anonymised": "Siparişler: kişisel alanlar anonimleştirilir",
     "Orders: {var:1}": "Siparişler: {var:1}",
     "Orders: {var:1}, form entries: {var:2}": "Siparişler: {var:1}, form kayıtları: {var:2}",

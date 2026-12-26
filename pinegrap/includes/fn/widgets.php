@@ -18,6 +18,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 /**
  * A month's name in the site's language, for the 'd M Y' long-date format.
  *
@@ -10337,7 +10339,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         "SELECT oi.id AS item_id, oi.product_name,
                 oi.quantity, oi.price, oi.discounted_by_offer, oi.ship_to_id,
                 p.price AS product_price, p.id AS product_id, p.address_name, p.enabled AS product_enabled, p.image_name,
-                p.short_description, p.full_description,
+                " . pg_order_line_title_sql('oi', 'p') . " AS short_description, p.full_description,
                 p.form AS product_has_form, p.form_name, p.form_quantity_type,
                 p.gift_card AS product_is_gift_card,
                 p.inventory, " . pg_stock_web_sql('p', 'public') . " AS inventory_quantity" . pg_preorder_select_sql('p', pg_product_preorder_ready()) . pg_preorder_line_select_sql('oi', $_ov_line_preorder) . $_ov_entity_sql . ",

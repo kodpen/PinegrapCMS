@@ -28,6 +28,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL') && !defined('PG_INIT_LO
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
@@ -1280,7 +1282,7 @@ function erp_api_order_invoice_check($order, $field = null)
         api_fail(409, 'order_invoiced_outside', erp_notice_sentence('order_invoiced_outside'));
     }
 
-    $items = (array) db_items("SELECT order_items.*, products.short_description,
+    $items = (array) db_items("SELECT order_items.*, " . pg_order_line_title_sql() . " AS short_description,
             products.tax_rate AS product_tax_rate, products.start AS product_start, products.selection_type AS product_selection_type
         FROM order_items
         LEFT JOIN products ON order_items.product_id = products.id

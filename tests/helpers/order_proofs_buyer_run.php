@@ -125,7 +125,7 @@ require(PG_FUNCTIONS_DIR . '/includes/fn/encryption_key.php');
 require(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
 
 // What the modules load is here already, or has its stand-in above.
-foreach (array('order_proofs', 'order_proofs_buyer', 'order_proofs_mail', 'order_proofs_reminder') as $module) {
+foreach (array('order_line_title', 'order_proofs', 'order_proofs_buyer', 'order_proofs_mail', 'order_proofs_reminder') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
 	eval('namespace PgOrderProofsBuyer; ' . preg_replace(array('/^<\?php/', '/^\s*require_once\(.*$/m'), '', $source));
 }
@@ -143,7 +143,7 @@ db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
 foreach (array(
 	"CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, order_number INT, reference_code TEXT, user_id INT, contact_id INT DEFAULT 0, type TEXT DEFAULT '', billing_first_name TEXT DEFAULT 'Ada', billing_last_name TEXT DEFAULT 'Berg', billing_country TEXT DEFAULT 'DE', billing_email_address TEXT, legal_acceptance TEXT, last_modified_timestamp INT DEFAULT 0)",
 	"CREATE TABLE products (id INTEGER PRIMARY KEY, short_description TEXT, proof_required INT, order_receipt_bcc_email_address TEXT)",
-	"CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT DEFAULT 0, product_id INT, product_name TEXT, saved_for_later INT DEFAULT 0, proof_required INT DEFAULT 0, quantity INT DEFAULT 1, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0)",
+	"CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT DEFAULT 0, product_id INT, product_name TEXT, product_title TEXT DEFAULT '', saved_for_later INT DEFAULT 0, proof_required INT DEFAULT 0, quantity INT DEFAULT 1, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0)",
 	"CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, order_id INT, ship_date TEXT DEFAULT '0000-00-00')",
 	"CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT)",
 	"CREATE TABLE files (id INTEGER PRIMARY KEY, name TEXT)",

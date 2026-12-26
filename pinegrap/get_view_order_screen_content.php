@@ -19,6 +19,7 @@
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_past.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
@@ -442,7 +443,7 @@ function get_view_order_screen_body($properties)
                         order_items.show_shipped_quantity,
                         order_items.shipped_quantity,
                         order_items.recurrence_number,
-                        products.short_description,
+                        " . pg_order_line_title_sql() . " AS short_description,
                         products.full_description,
                         products.price as product_price,
                         " . pg_order_line_recurring_sql('order_items') . " AS recurring,
@@ -1841,7 +1842,7 @@ function get_view_order_screen_body($properties)
                     order_items.show_shipped_quantity,
                     order_items.shipped_quantity,
                     products.image_name,
-                    products.short_description,
+                    " . pg_order_line_title_sql() . " AS short_description,
                     products.full_description,
                     products.inventory,
                     products.inventory_quantity,

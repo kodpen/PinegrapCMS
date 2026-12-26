@@ -29,6 +29,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 /**
  * The sections of a pack, in the order they are written, with their names.
  *
@@ -1102,9 +1104,10 @@ function pg_privacy_export_collect(array $found)
     if ($order_ids && function_exists('pg_event_tickets_ready') && pg_event_tickets_ready()) {
         $sections['event_tickets'] = _pg_privacy_export_select(
             "SELECT t.id, t.order_id, t.unit, t.calendar_event_id, t.recurrence_number, t.state, t.used_at,
-                o.order_number, COALESCE(NULLIF(TRIM(p.short_description), ''), p.name) AS product_name
+                o.order_number, COALESCE(NULLIF(TRIM(" . pg_order_line_title_sql('oi', 'p') . "), ''), p.name) AS product_name
             FROM event_tickets AS t
             LEFT JOIN orders AS o ON o.id = t.order_id
+            LEFT JOIN order_items AS oi ON oi.id = t.order_item_id
             LEFT JOIN products AS p ON p.id = t.product_id
             WHERE " . _pg_privacy_export_in('t.order_id', $order_ids) . "
             ORDER BY t.order_id, t.id",

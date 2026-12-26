@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 $user = validate_user();
 validate_ecommerce_access($user);
 
@@ -1506,7 +1507,7 @@ if (!$_POST) {
                         products.inventory AS stock_tracked,
                         products.id as product_id,
                         products.image_name as image_name,
-                        products.short_description,
+                        " . pg_order_line_title_sql() . " AS short_description,
                         products.form_quantity_type,
                         products.custom_field_1,
                         products.custom_field_2,
@@ -1844,7 +1845,7 @@ if (!$_POST) {
                     products.inventory AS stock_tracked,
                     products.id as product_id,
                     products.image_name as image_name,
-                    products.short_description,
+                    " . pg_order_line_title_sql() . " AS short_description,
                     products.form_quantity_type,
                     products.custom_field_1,
                     products.custom_field_2,

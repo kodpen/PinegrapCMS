@@ -27,6 +27,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
@@ -487,7 +489,8 @@ function pg_order_export_lines(array $filter, array $ids)
     $lines = db_items(pg_order_export_sql($filter, 'order_items',
         'order_items.id, order_items.order_id, order_items.ship_to_id, order_items.product_id, order_items.product_name, order_items.quantity,
         order_items.price, order_items.recurring_payment_period, order_items.recurring_number_of_payments, order_items.recurring_start_date,
-        order_items.show_shipped_quantity, order_items.shipped_quantity', 'order_items.id', $ids));
+        order_items.show_shipped_quantity, order_items.shipped_quantity'
+        . (pg_order_line_title_ready() ? ', order_items.product_title' : ''), 'order_items.id', $ids));
 
     if (!$lines) {
         return array();
@@ -502,7 +505,14 @@ function pg_order_export_lines(array $filter, array $ids)
     foreach ($lines as $key => $line) {
         $product = $products[$line['product_id']] ?? array();
         unset($product['id']);
+        $title = (string) ($line['product_title'] ?? '');
+        unset($line['product_title']);
         $lines[$key] = $line + $product + $blank;
+
+        if ($title !== '') {
+            $lines[$key]['short_description'] = $title;
+        }
+
         $lines[$key]['line_tax'] = $taxes[(int) $line['id']] ?? 0;
     }
 

@@ -19,6 +19,7 @@
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_past.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 
 function get_order_receipt_in_plain_text($order_id)
@@ -217,7 +218,7 @@ function get_order_receipt_in_plain_text_content($order_id)
                     order_items.recurring_start_date,
                     order_items.calendar_event_id,
                     order_items.recurrence_number,
-                    products.short_description,
+                    " . pg_order_line_title_sql() . " AS short_description,
                     products.price as product_price,
                     " . pg_order_line_recurring_sql('order_items') . " AS recurring,
                     products.recurring_schedule_editable_by_customer,
