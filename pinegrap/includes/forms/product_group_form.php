@@ -414,12 +414,16 @@ function pg_product_group_form_layout($parts)
  * @param array $form  'table_id', 'title', 'card_class', 'image_header',
  *                     'rows', 'total_unselected', 'loaded' (unselected
  *                     rows already in the table), 'product_group_id'
- *                     (0 on create)
+ *                     (0 on create); for a group with more members than are
+ *                     drawn 'members', the script's list of them all
+ *                     (pg_product_group_members_script_list()), and
+ *                     'members_text', how many of them have a row
  * @return string
  */
 function pg_product_group_form_products_card($form)
 {
     $search_id = $form['table_id'] . '_search';
+    $form += array('members' => '', 'members_text' => '');
 
     // What the search line and the chosen tags say; {n}, {q} and {name} are
     // filled in by the script.
@@ -430,6 +434,7 @@ function pg_product_group_form_products_card($form)
         'remove' => lang(array('string' => 'Remove {var:1} from the group', 'vars' => array('{name}'))),
         'more' => lang(array('string' => '{var:1} more', 'vars' => array('{n}'))),
         'searching' => lang('Searching…'),
+        'members' => lang(array('string' => '{var:1} of the {var:2} products of this group are listed.', 'vars' => array('{n}', '{total}'))),
     );
 
     return '
@@ -469,16 +474,24 @@ function pg_product_group_form_products_card($form)
                                     </div>
                                     <p class="pg-text-2 px-5 py-4 mb-0" data-pg-group-pick-empty hidden></p>
                                 </div>
-                                ' . ($form['total_unselected'] > $form['loaded'] ? '
-                                <div class="pg-embedded-table-foot">
+                                ' . ((($form['total_unselected'] > $form['loaded']) || ($form['members'] !== '')) ? '
+                                <div class="pg-embedded-table-foot">' . (($form['members'] !== '') ? '
+                                    <div class="d-flex flex-wrap align-items-center gap-5">
+                                    <span class="pg-text-2" data-pg-group-members-shown>' . h($form['members_text']) . '</span>
+                                    <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-group-members-more>
+                                        <i class="bi bi-arrow-down-circle" aria-hidden="true"></i>' . h(lang('Load More of This Group')) . '
+                                    </button>' : '') . ($form['total_unselected'] > $form['loaded'] ? '
                                     <button id="btn_load_more_products" type="button" class="pg-button pg-button-quiet pg-button-sm">
                                         <i class="bi bi-arrow-down-circle" aria-hidden="true"></i>' . lang('Load More Products') . '
-                                    </button>
+                                    </button>' : '') . (($form['members'] !== '') ? '
+                                    </div>' : '') . '
                                 </div>' : '') . '
                             </div>
                         </div>
                         <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/lib/sortablejs/Sortable.min.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/lib/sortablejs/Sortable.min.js') . '"></script>
-                        <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_order_list.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_order_list.js') . '"></script>
+                        <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_order_list.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_order_list.js') . '"></script>' . (($form['members'] !== '') ? '
+                        <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/product_group_members.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/product_group_members.js') . '"></script>
+                        <script type="application/json" id="' . $form['table_id'] . '_members">' . $form['members'] . '</script>' : '') . '
                         <script>
                         (function() {
                             var loadedOffset = ' . (int) $form['loaded'] . ';
@@ -509,9 +522,48 @@ function pg_product_group_form_products_card($form)
                                 return $(row).find("[data-pg-order-box]")[0];
                             }
 
+                            // A group with more members than have a row: the place and
+                            // tick of every one (product_group_members.js). null when
+                            // every member has its row.
+                            var membersData = document.getElementById("' . $form['table_id'] . '_members");
+                            var members = (membersData && window.pgGroupMembers && window.pgOrderList)
+                                ? window.pgGroupMembers.create(JSON.parse(membersData.textContent), window.pgOrderList.places) : null;
+
+                            // "product_7" or "product_group_9", from the order box.
+                            function rowKey(row) {
+                                return orderBox(row).name.replace("sort_order_", "");
+                            }
+
+                            // Reads what the rows hold now.
+                            function readRows() {
+                                $tbody.children("tr").each(function() {
+                                    var key = rowKey(this);
+                                    var place = orderBox(this).value;
+                                    var chosen = isChosen(this);
+                                    var isGroup = key.indexOf("product_group_") === 0;
+                                    members.add(key, parseInt(this.id, 10), String($(this).attr("data-pg-order-name") || ""), isGroup ? parseInt(place, 10) || 0 : null, place, chosen).drawn = true;
+                                    members.read(key, place, chosen);
+                                });
+                            }
+
+                            // The members without a row that the view and the search
+                            // would show, by name; the rest a search finds on the server.
+                            function waitingMembers() {
+                                var q = fold(query);
+                                return members.waiting(function(entry) {
+                                    return ((view === "all") || entry.chosen) && (!q || (fold(entry.name).indexOf(q) !== -1));
+                                });
+                            }
+
                             // The chosen rows in the order the catalog lists them: by the
                             // order value (empty reads 0), then by name.
                             function rankedRows() {
+                                if (members) {
+                                    readRows();
+                                    var byKey = {};
+                                    $tbody.children("tr").each(function() { byKey[rowKey(this)] = this; });
+                                    return members.ranked().filter(function(entry) { return byKey[entry.key]; }).map(function(entry) { return byKey[entry.key]; });
+                                }
                                 var rows = $tbody.children("tr").filter(function() { return isChosen(this); }).get();
                                 var keyed = rows.map(function(row, index) {
                                     var value = parseInt(orderBox(row) ? orderBox(row).value : "", 10);
@@ -539,14 +591,38 @@ function pg_product_group_form_products_card($form)
                                     $(this).find(".pg-order-move").prop("hidden", !(canMove && chosen));
                                     $(this).find("[data-pg-order-place]").text("");
                                 });
-                                $.each(rankedRows(), function(index, row) {
-                                    $(row).find("[data-pg-order-place]").text(index + 1);
+                                var rows = rankedRows();
+                                var places = {};
+                                if (members) {
+                                    members.ranked().forEach(function(entry, index) { places[entry.key] = index + 1; });
+                                }
+                                $.each(rows, function(index, row) {
+                                    $(row).find("[data-pg-order-place]").text(members ? places[rowKey(row)] : index + 1);
                                 });
                             }
 
                             if (window.pgOrderList) {
                                 window.pgOrderList.attach({
                                     list: $tbody[0],
+                                    // Among all members, not the rows alone.
+                                    renumber: members ? function(row) {
+                                        var rows = $tbody.children("tr.pg-order-row").not(".d-none").get();
+                                        var index = rows.indexOf(row);
+                                        readRows();
+                                        members.move(rowKey(row), rows[index - 1] ? rowKey(rows[index - 1]) : null, rows[index + 1] ? rowKey(rows[index + 1]) : null);
+                                        $tbody.children("tr").each(function() {
+                                            var box = orderBox(this);
+                                            var entry = members.get(rowKey(this));
+                                            if (entry.chosen && (box.value !== entry.place)) {
+                                                box.value = entry.place;
+                                                box.dispatchEvent(new Event("input", { bubbles: true }));
+                                            }
+                                        });
+                                    } : null,
+                                    position: members ? function(row) {
+                                        var ranked = members.ranked();
+                                        return { position: ranked.indexOf(members.get(rowKey(row))) + 1, total: ranked.length };
+                                    } : null,
                                     rows: function() {
                                         return $tbody.children("tr.pg-order-row").not(".d-none").get();
                                     },
@@ -591,18 +667,41 @@ function pg_product_group_form_products_card($form)
                                         shown++;
                                     }
                                 });
-                                $card.find(".pg-embedded-table-foot").toggleClass("d-none", (view !== "all") || (q !== ""));
+                                syncFoot();
                                 var emptyText = q ? words.none.replace("{q}", function() { return query; }) : ((view === "chosen") ? words.none_chosen : "");
                                 $empty.text(emptyText).prop("hidden", (shown > 0) || !emptyText);
                                 $status.text(shown ? words.shown.replace("{n}", shown) : emptyText);
+                            }
+
+                            // Load More only on All with no search; Load More of This
+                            // Group wherever members without a row would be shown.
+                            var productsLeft = $("#btn_load_more_products").length > 0;
+                            function syncFoot() {
+                                var products = productsLeft && (view === "all") && (query === "");
+                                var waiting = 0;
+                                if (members) {
+                                    readRows();
+                                    waiting = waitingMembers().length;
+                                    var total = members.ranked().filter(function(entry) { return entry.key.indexOf("product_group_") !== 0; });
+                                    $card.find("[data-pg-group-members-more]").toggleClass("d-none", waiting === 0);
+                                    $card.find("[data-pg-group-members-shown]").toggleClass("d-none", waiting === 0).text(words.members
+                                        .replace("{n}", total.filter(function(entry) { return entry.drawn; }).length)
+                                        .replace("{total}", total.length));
+                                }
+                                $("#btn_load_more_products").toggleClass("d-none", !products);
+                                $card.find(".pg-embedded-table-foot").toggleClass("d-none", !products && (waiting === 0));
                             }
 
                             // The chosen products as tags under the search, the first
                             // twelve with an "x" each; "n more" opens Chosen.
                             function renderChosen() {
                                 var $ticked = productBoxes().filter(":checked");
+                                if (members) {
+                                    readRows();
+                                }
+                                var unseen = members ? members.waiting(function(entry) { return entry.chosen; }).length : 0;
                                 // Child groups are chosen rows as well; the tags list products only.
-                                $count.text($tbody.children("tr").filter(function() { return isChosen(this); }).length);
+                                $count.text($tbody.children("tr").filter(function() { return isChosen(this); }).length + unseen);
                                 $tags.empty().prop("hidden", $ticked.length === 0);
                                 $ticked.slice(0, tagLimit).each(function() {
                                     var name = $(this).attr("data-name") || "";
@@ -612,9 +711,9 @@ function pg_product_group_form_products_card($form)
                                             .attr({ "title": label, "aria-label": label, "data-pg-group-pick-remove": this.value })
                                     ).appendTo($tags);
                                 });
-                                if ($ticked.length > tagLimit) {
+                                if ($ticked.length + unseen > tagLimit) {
                                     $("<button type=\"button\" class=\"pg-button pg-button-ghost pg-button-sm\" data-pg-group-pick-more></button>")
-                                        .text(words.more.replace("{n}", $ticked.length - tagLimit)).appendTo($tags);
+                                        .text(words.more.replace("{n}", $ticked.length + unseen - tagLimit)).appendTo($tags);
                                 }
                             }
 
@@ -677,14 +776,18 @@ function pg_product_group_form_products_card($form)
                             // already in the table is not added again. The tick box is the
                             // key: a selected child group row uses its group id as the row
                             // id, which can equal a product id.
-                            function appendRows(html) {
+                            function appendRows(html, isMembers) {
                                 var $rows = html ? $(html).filter("tr") : $();
                                 $rows = $rows.filter(function() {
                                     var id = $(this).find("input[name=\"products[]\"]").val();
                                     return !id || !productBoxes().filter("[value=\"" + id + "\"]").length;
                                 });
                                 if ($rows.length) {
-                                    $productsTable.children("tbody").append($rows);
+                                    if (isMembers) {
+                                        addMemberRows($rows);
+                                    } else {
+                                        $productsTable.children("tbody").append($rows);
+                                    }
 
                                     // Immediately resolve lazy images in loaded rows (they are on-demand anyway).
                                     $rows.find("img.lazy").each(function() {
@@ -701,6 +804,55 @@ function pg_product_group_form_products_card($form)
                                 applyFilter();
                                 syncSelectAll();
                                 return $rows;
+                            }
+
+                            // Member rows come as the server draws a product that is
+                            // not in the group: their tick and place are those kept
+                            // here. They stand after the last member drawn; in Chosen
+                            // all stand in their order.
+                            function addMemberRows($rows) {
+                                $rows.each(function() {
+                                    var entry = members.get(rowKey(this));
+                                    $(this).find("input[name=\"products[]\"]").prop("checked", entry.chosen);
+                                    orderBox(this).value = entry.place;
+                                });
+                                var $last = $tbody.children("tr").filter(function() {
+                                    var entry = members.get(rowKey(this));
+                                    return !!entry && (entry.opened !== null);
+                                }).last();
+                                if ($last.length) {
+                                    $last.after($rows);
+                                } else {
+                                    $tbody.prepend($rows);
+                                }
+                                if (view === "chosen") {
+                                    $tbody.prepend(rankedRows());
+                                }
+                            }
+
+                            // Asks the rows of up to 100 members. One the server has no
+                            // row for was deleted or binned since: it is not asked again.
+                            function fetchMembers(entries, done, failed) {
+                                $.ajax({
+                                    url: "api.php",
+                                    type: "POST",
+                                    contentType: "application/json",
+                                    dataType: "json",
+                                    data: JSON.stringify({
+                                        action: "get_unselected_products",
+                                        product_group_id: ' . (int) $form['product_group_id'] . ',
+                                        member_ids: entries.map(function(entry) { return entry.id; })
+                                    }),
+                                    success: function(response) {
+                                        if (!(response && response.status === "success")) {
+                                            failed(response && response.message);
+                                            return;
+                                        }
+                                        entries.forEach(function(entry) { entry.drawn = true; });
+                                        done(appendRows(response.rows, true));
+                                    },
+                                    error: function() { failed(); }
+                                });
                             }
 
                             // Typing filters the rows in the table at once; the picker\'s
@@ -738,11 +890,28 @@ function pg_product_group_form_products_card($form)
                                         }
                                         foundFor = q;
                                         foundIds = {};
+                                        var foundMembers = {};
                                         var ids = $.map((found && found.items) || [], function(item) {
                                             var id = String(item.id);
                                             foundIds[id] = true;
+                                            var entry = members && members.get("product_" + id);
+                                            if (entry && !entry.drawn) {
+                                                foundMembers[id] = true;
+                                                return null;
+                                            }
                                             return productBoxes().filter("[value=\"" + id + "\"]").length ? null : id;
                                         });
+                                        if (members) {
+                                            var found100 = members.waiting(function(entry) { return !!foundMembers[entry.id]; });
+                                            waitingMembers().forEach(function(entry) {
+                                                if ((found100.length < 100) && !foundMembers[entry.id]) {
+                                                    found100.push(entry);
+                                                }
+                                            });
+                                            if (found100.length) {
+                                                fetchMembers(found100, searchDone, searchDone);
+                                            }
+                                        }
                                         if (!ids.length) {
                                             applyFilter();
                                             return;
@@ -792,6 +961,51 @@ function pg_product_group_form_products_card($form)
                             });
 
                             syncSelectAll();
+                            if (members) {
+                                syncFoot();
+                            }
+
+                            // Load More of This Group: the next members by place.
+                            $card.on("click", "[data-pg-group-members-more]", function() {
+                                var $btn = $(this);
+                                var next = waitingMembers().slice(0, 100);
+                                if ($btn.prop("disabled") || !next.length) {
+                                    return;
+                                }
+                                $btn.prop("disabled", true).find("i").removeClass("bi-arrow-down-circle").addClass("bi-hourglass-split");
+                                fetchMembers(next, function($rows) {
+                                    loadMoreRestore($btn);
+                                    var $first = $rows.find("input.check").first();
+                                    ($first.is(":visible") ? $first : $("#select_all")).trigger("focus");
+                                }, function(message) {
+                                    loadMoreRestore($btn);
+                                    if (typeof window.pgToast === "function") {
+                                        window.pgToast({ variant: "danger", message: message || ' . json_encode(lang('Query failed.')) . ' });
+                                    }
+                                });
+                            });
+
+                            // What was changed goes in one field, for the rows and the
+                            // members without one alike; the rows\' own fields stay out
+                            // of the post.
+                            if (members) {
+                                var form = $card.closest("form")[0];
+                                var writeChanges = function() {
+                                    readRows();
+                                    form.elements.member_changes.value = JSON.stringify(members.changes());
+                                };
+                                form.addEventListener("submit", writeChanges);
+                                form.addEventListener("formdata", function(event) {
+                                    writeChanges();
+                                    event.formData.set("member_changes", form.elements.member_changes.value);
+                                    Array.from(event.formData.keys()).forEach(function(name) {
+                                        if ((name === "products[]") || /^sort_order_product_[0-9]+$/.test(name)) {
+                                            event.formData.delete(name);
+                                        }
+                                    });
+                                });
+                            }
+
                             var loadMoreBusy = false;
 
                             // The button is enabled again or hidden on every answer: a batch
@@ -838,7 +1052,8 @@ function pg_product_group_form_products_card($form)
                                         loadedOffset += parseInt(response.loaded, 10) || 0;
                                         loadMoreBusy = false;
                                         if (!response.has_more) {
-                                            $btn.closest(".pg-embedded-table-foot").hide();
+                                            productsLeft = false;
+                                            syncFoot();
                                         } else {
                                             loadMoreRestore($btn);
                                         }
@@ -987,11 +1202,11 @@ function pg_product_group_form_link_ids($posted)
             continue;
         }
         $id = (int) $value;
-        if ($id > 0 && !in_array($id, $ids, true)) {
-            $ids[] = $id;
+        if ($id > 0) {
+            $ids[$id] = $id;
         }
     }
-    return $ids;
+    return array_values($ids);
 }
 
 /**
@@ -1019,9 +1234,10 @@ function pg_product_group_form_member_rows($listed, $stored_ids)
 
     $listed_ids = is_string($listed) ? pg_product_group_form_link_ids(explode(',', $listed)) : array();
 
+    $listed_ids = array_flip($listed_ids);
     $rows = array('delete' => array(), 'keep' => array());
     foreach ($stored as $id) {
-        $rows[in_array($id, $listed_ids, true) ? 'delete' : 'keep'][] = $id;
+        $rows[isset($listed_ids[$id]) ? 'delete' : 'keep'][] = $id;
     }
     return $rows;
 }
@@ -1288,10 +1504,12 @@ function pg_product_group_form_link_products($product_group_id, $post, $kept_pro
         return;
     }
 
+    $kept = array_flip(array_map('intval', $kept_product_ids));
+
     foreach (pg_product_group_form_link_ids($post['products']) as $product_id) {
         // A form opened before the product went to the bin still posts it;
         // its row is the one kept.
-        if (in_array((int) $product_id, $kept_product_ids, true)) {
+        if (isset($kept[$product_id])) {
             continue;
         }
 

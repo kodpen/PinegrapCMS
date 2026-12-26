@@ -98,5 +98,6 @@ function test_products_card_takes_the_embedded_table()
 	pg_assert_contains('<input class="pg-checkbox no-popover"', $src, 'Select All is a look tick box');
 	pg_assert_contains('class="pg-embedded-table-foot"', $src);
 	pg_assert_contains('class="pg-button pg-button-quiet pg-button-sm"', $src, 'Load More is a quiet button');
-	pg_assert_contains('$btn.closest(".pg-embedded-table-foot").hide();', $src, 'the strip hides with its last batch');
+	pg_assert_contains('productsLeft = false;', $src, 'the last batch leaves no button');
+	pg_assert_contains('$card.find(".pg-embedded-table-foot").toggleClass("d-none", !products && (waiting === 0));', $src, 'the strip hides with its last button');
 }
