@@ -204,7 +204,7 @@ pg_page_shell([
                 <div class="pg-report-frame-body table-responsive">' . $output_table . '</div>
             </section>
 
-            <p class="small fg-secondary my-5">' . lang('Completed orders by the day they were placed, after the order discount. A refund stands on the day it was made, also when its order is from an earlier period, so a period you filed does not change. An order cancelled by a refund therefore stays here in its own period; the Order Report leaves it out and takes no refunds off.') . '</p>
+            <p class="small fg-secondary my-5">' . lang('Completed orders by the day they were placed, after the order discount. A refund stands on the day it was made, also when its order is from an earlier period, so a period you filed does not change. An order cancelled by a refund therefore stays here in its own period; the Order Report leaves it out and takes no refunds off. Money put back on a gift card by hand is not kept with a day, so it is not taken off here.') . '</p>
             <p class="small fg-secondary mb-5">' . lang('For an order without named taxes the tax in shipping and charges is counted when the report is read; it is not stored with the order. An amount taxed under two names stands in both rows and once in the total. Check the figures before you file.') . '</p>
         </div>
     </div>

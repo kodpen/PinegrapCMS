@@ -17,11 +17,11 @@ module: tax_report
 
 ## Where does the tax inside shipping and charges stand?
 - In a column of its own, "Tax in shipping and charges", on top of `orders.tax` (those prices hold it), shown only when a charge holds tax. Tax left = Tax + that column - Tax refunded.
-- For an order with named taxes it is the stored parts. For any other order it is counted when the report is read, by the rule of its invoice (`pg_order_charges_taxed()`, `pg_orders_shipping_apart()`, `pg_order_charge_taxes()`). So a change of "Tax on shipping and surcharges" in the settings changes that column of past periods for these orders alone.
+- For an order with named taxes it is the stored parts. For any other order it is counted when the report is read, by the rule of its invoice (`pg_order_charges_taxed()`, `pg_orders_shipping_apart()`, `pg_order_charge_taxes()`). Known limit: a change of "Tax on shipping and surcharges" in the settings changes that column of past periods for these orders alone.
 
 ## In which period does a refund stand?
 - On its own day (`order_refunds.created_at`), also when the order is from an earlier period. A row of amount 0 (store credit points) counts nothing.
-- Three ways back write no `order_refunds` row: a payment voided at the cancellation, "Mark refund as processed", and gift card money given back by hand. The first two set `orders.refunded_at`: what the rows do not hold counts on that day. The third has no day and shows nowhere.
+- Three ways back write no `order_refunds` row: a payment voided at the cancellation, "Mark refund as processed", and gift card money given back by hand. The first two set `orders.refunded_at`: what the rows do not hold counts on that day, or on the order's own day where the mark has no day (older data), so the order nets to 0 there and is still seen. Known limit: the third has no day and shows nowhere; the page says so.
 - A refund that names lines (a return, or the lines chosen on the order's page) takes the tax of those lines, for orders with and without names; any other takes it by money back / paid, never more than is left under a name.
 
 ## How is it read?

@@ -180,6 +180,61 @@ function test_tax_report_order_cancelled_by_its_refund_stays_in_its_period()
 	$case['order_refunds'] = array(tax_report_refund('2026-11-20', 8249));
 	pg_assert_same(array(1498, 749, 749), $figures(tax_report_run($case, 1498)));
 	pg_assert_same(array(0, 749, -749), $figures(tax_report_run($case + $december, 0)));
+
+	// The rows hold all the money: the mark adds nothing.
+	$case['order_refunds'] = array(tax_report_refund('2026-11-20', 16498));
+	pg_assert_same(array(1498, 1498, 0), $figures(tax_report_run($case, 1498)));
+	pg_assert_same(array(0, 0, 0), $figures(tax_report_run($case + $december, 0)));
+
+	// Both in one period: nothing is left, and the order is still seen.
+	unset($case['order_refunds']);
+	$case['orders'][0]['refunded_at'] = tax_report_day('2026-11-25 09:00');
+	$both = tax_report_run($case, 1498);
+	pg_assert_same(array(1498, 1498, 0), $figures($both));
+	pg_assert_same(1, $both['orders']);
+	pg_assert_same(array(10000, 500, 0, 500, 0), $both['short']['CA GST 5.000']);
+}
+
+function test_tax_report_order_marked_refunded()
+{
+	$figures = function ($answer) {
+		return array($answer['total']['tax'], $answer['total']['back'], $answer['total']['rest'], $answer['orders']);
+	};
+	$december = array('from' => '2026-12-01', 'to' => '2026-12-31');
+
+	foreach (array('complete', 'cancelled') as $status) {
+		// "Mark refund as processed": the day of the mark.
+		$case = tax_report_quebec(array('status' => $status, 'refund_status' => 'refunded', 'refunded_at' => tax_report_day('2026-12-03 09:00')));
+		pg_assert_same(array(1498, 0, 1498, 1), $figures(tax_report_run($case, 1498)));
+		pg_assert_same(array(0, 1498, -1498, 0), $figures(tax_report_run($case + $december, 0)));
+
+		// A mark without a day: on the order's own day, so the order is seen.
+		foreach (array(0, null) as $day) {
+			$case['orders'][0]['refunded_at'] = $day;
+			pg_assert_same(array(1498, 1498, 0, 1), $figures(tax_report_run($case, 1498)));
+			pg_assert_same(array(0, 0, 0, 0), $figures(tax_report_run($case + $december, 0)));
+		}
+	}
+}
+
+function test_tax_report_shipping_apart_of_many_orders_is_that_of_each()
+{
+	$case = array('orders' => array(), 'order_items' => array(), 'ship_tos' => array(), 'texts' => array('shipping_apart_since' => '1'), 'apart' => true);
+
+	// Goods sent abroad without tax beside taxed goods at home; the third order has taxed goods alone.
+	foreach (array(1 => array('0.000', '5.000'), 2 => array('5.000', '0.000'), 3 => array('5.000', '5.000')) as $id => $rates) {
+		$case['orders'][] = array('id' => $id, 'order_date' => tax_report_day('2026-11-10 12:00'), 'shipping' => 2000, 'tax' => 0, 'total' => 22000);
+
+		foreach ($rates as $n => $rate) {
+			$case['ship_tos'][] = array('id' => $id * 10 + $n, 'order_id' => $id, 'country' => ((float) $rate > 0) ? 'CA' : 'US', 'shipping_cost' => 1000 + $id);
+			$case['order_items'][] = array('id' => $id * 10 + $n, 'order_id' => $id, 'ship_to_id' => $id * 10 + $n, 'price' => 10000, 'tax_rate' => $rate);
+		}
+	}
+
+	$apart = tax_report_run($case, 0)['apart'];
+	pg_assert_same($apart['alone'], $apart['many']);
+	pg_assert_same(1001, $apart['many'][1][10]['apart'] ?? null, 'the shipping of the goods without tax');
+	pg_assert_false(isset($apart['many'][3][30]['apart']));
 }
 
 function test_tax_report_order_without_names_answers_the_same_figures()

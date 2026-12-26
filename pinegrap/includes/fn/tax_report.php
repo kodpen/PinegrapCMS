@@ -96,7 +96,7 @@ function pg_tax_report_orders_sql()
 {
     $gone = array_merge(
         pg_schema_has('order_refunds', 'refund_type') ? array("EXISTS (SELECT 1 FROM order_refunds WHERE order_refunds.order_id = orders.id AND order_refunds.amount_cents > 0)") : array(),
-        pg_schema_has('orders', 'refunded_at') ? array("(orders.refund_status = 'refunded' AND orders.refunded_at > 0)") : array()
+        pg_schema_has('orders', 'refunded_at') ? array("orders.refund_status = 'refunded'") : array()
     );
 
     return "(orders.status IN ('complete', 'exported')" . ($gone ? " OR (orders.status = 'cancelled' AND (" . implode(' OR ', $gone) . "))" : '') . ")";
@@ -473,6 +473,7 @@ function pg_tax_report_read($from, $to)
     $report = pg_tax_report_empty();
     $base = defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '';
     $refunded = array();
+    $period = "order_date >= '" . (int) strtotime($from . ' 00:00:00') . "' AND order_date <= '" . (int) strtotime($to . ' 23:59:59') . "'";
 
     if (pg_schema_has('order_refunds', 'refund_type')) {
         // created_at is NOW() of a connection kept in the site's time zone.
@@ -484,10 +485,10 @@ function pg_tax_report_read($from, $to)
     if (pg_schema_has('orders', 'refunded_at')) {
         $refunded += array_flip(array_map('intval', (array) db_values(
             "SELECT id FROM orders WHERE refund_status = 'refunded'
-                AND refunded_at >= '" . (int) strtotime($from . ' 00:00:00') . "' AND refunded_at <= '" . (int) strtotime($to . ' 23:59:59') . "'")));
+                AND ((refunded_at >= '" . (int) strtotime($from . ' 00:00:00') . "' AND refunded_at <= '" . (int) strtotime($to . ' 23:59:59') . "')
+                    OR (COALESCE(refunded_at, 0) = 0 AND " . $period . "))")));
     }
 
-    $period = "order_date >= '" . (int) strtotime($from . ' 00:00:00') . "' AND order_date <= '" . (int) strtotime($to . ' 23:59:59') . "'";
     $sold = array_map('intval', (array) db_values("SELECT id FROM orders WHERE " . $period . " AND " . pg_tax_report_orders_sql() . " ORDER BY id"));
 
     foreach (array(array($sold, true), array(array_keys(array_diff_key($refunded, array_flip($sold))), false)) as $side) {
@@ -515,9 +516,10 @@ function pg_tax_report_read($from, $to)
  * An order's refunds up to a day in the base currency, the whole of a refund
  * paid in parts in it as well. An order marked refunded gave back all it was
  * paid with: what its refund rows do not hold (a payment voided at the
- * cancellation, a refund made by hand) went back when it was marked. Pure.
+ * cancellation, a refund made by hand) went back when it was marked, or on the
+ * order's own day where the mark has no day. Pure.
  *
- * @param array  $order  orders row: total, gift_card_redeemed, refund_status, refunded_at, charged_currency, charged_rate
+ * @param array  $order  orders row: total, order_date, gift_card_redeemed, refund_status, refunded_at, charged_currency, charged_rate
  * @param array  $rows   all its refunds, as pg_tax_report_refunds() reads them
  * @param string $to     Y-m-d
  * @param string $base   BASE_CURRENCY_CODE
@@ -525,11 +527,11 @@ function pg_tax_report_read($from, $to)
  */
 function pg_tax_report_refunds_until(array $order, array $rows, $to, $base)
 {
-    if ((($order['refund_status'] ?? '') === 'refunded') && ((int) ($order['refunded_at'] ?? 0) > 0)) {
+    if (($order['refund_status'] ?? '') === 'refunded') {
         $rest = (int) $order['total'] + pg_order_refund_cards_gave($order) - array_sum(array_column($rows, 'amount'));
 
         if ($rest > 0) {
-            $rows[] = array('amount' => $rest, 'created_at' => date('Y-m-d H:i:s', (int) $order['refunded_at']), 'lines' => array());
+            $rows[] = array('amount' => $rest, 'created_at' => date('Y-m-d H:i:s', (int) ($order['refunded_at'] ?? 0) ?: (int) $order['order_date']), 'lines' => array());
             $places = array_keys($rows);
             array_multisort(array_column($rows, 'created_at'), $places, $rows);
         }

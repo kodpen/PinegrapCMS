@@ -44,12 +44,13 @@ $tables = array(
 	'ship_tos' => 'id INTEGER, order_id INTEGER, country, shipping_cost INTEGER DEFAULT 0',
 	'products' => "id INTEGER, start INTEGER DEFAULT 0, selection_type DEFAULT '', taxable INTEGER DEFAULT 1, tax_rate",
 	'config' => 'erp_shipping_tax',
+	'countries' => 'id INTEGER, code, default_selected INTEGER',
 	'applied_gift_cards' => 'order_id INTEGER, code, amount INTEGER, old_balance INTEGER, new_balance INTEGER',
 	'order_refunds' => "id INTEGER PRIMARY KEY, order_id INTEGER, amount_cents INTEGER, refund_type DEFAULT 'refund', notes, created_at",
 	'order_return_items' => 'id INTEGER PRIMARY KEY, return_id INTEGER, order_item_id INTEGER, quantity INTEGER',
 );
 
-$case += array('config' => array(array('erp_shipping_tax' => 'included')));
+$case += array('config' => array(array('erp_shipping_tax' => 'included')), 'countries' => array(array('id' => 1, 'code' => 'CA', 'default_selected' => 1)));
 
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
@@ -123,7 +124,25 @@ if ($case['written'] ?? false) {
 	$written = array_sum(array_column(pg_order_charge_tax_parts(pg_order_charge_taxes($sale['lines'], pg_order_charges_with_tax($sale['order'], $sale['lines']), $sale['step']), $sale['lines'], $sale['step']), 'amount'));
 }
 
+// Each order's shipping kept apart, asked for together and one by one.
+$apart = null;
+
+if ($case['apart'] ?? false) {
+	$lines = array();
+
+	foreach ($case['order_items'] as $line) {
+		$lines[$line['order_id']][$line['id']] = array('rate' => $line['tax_rate']);
+	}
+
+	$apart = array('many' => pg_orders_shipping_apart($lines), 'alone' => array());
+
+	foreach ($lines as $id => $of_order) {
+		$apart['alone'][$id] = pg_order_shipping_apart($id, $of_order);
+	}
+}
+
 echo json_encode(array(
+	'apart' => $apart,
 	'written' => $written,
 	'one' => $one,
 	'queries' => $made,
