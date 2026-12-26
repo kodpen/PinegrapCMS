@@ -414,6 +414,11 @@ function ws_change_bulk_values_said($type, $names = array(), $named = false)
  */
 function ws_change_reader_field($type, $name)
 {
+    // An ERP account's contact and whose prices it uses (ws_change_ea_entry()).
+    if (((string) $type === 'erp_account') && in_array((string) $name, array('contact_id', 'price_account_id'), true)) {
+        return true;
+    }
+
     if (((string) $type === 'product') && ((string) $name === 'contact_group_id')) {
         return true;
     }
