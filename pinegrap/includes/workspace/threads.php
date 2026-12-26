@@ -62,6 +62,12 @@ define('WS_THREAD_TITLE_MAX', 80);
 define('WS_THREAD_PURGE_BATCH', 10);
 
 /**
+ * How many discussions one statement counts the messages of
+ * (ws_threads_counts()): each opens the table twice.
+ */
+define('WS_THREADS_COUNTED', 50);
+
+/**
  * The id of the channel a discussion is about, 0 for any other channel.
  *
  * @param array|null $channel
@@ -298,8 +304,19 @@ function ws_thread_start($viewer, $message, $title = '')
  */
 function ws_thread_can_join($viewer, $channel)
 {
-    $parent = ws_thread_parent_channel($channel);
+    return ws_thread_can_join_from($viewer, $channel, ws_thread_parent_channel($channel));
+}
 
+/**
+ * ws_thread_can_join() with the channel the discussion is about read already.
+ *
+ * @param array      $viewer
+ * @param array      $channel the discussion
+ * @param array|null $parent  ws_thread_parent_channel() of it
+ * @return bool
+ */
+function ws_thread_can_join_from($viewer, $channel, $parent)
+{
     return $parent && !empty($viewer['member']) && ((int) $viewer['role'] < 3)
         && ((int) $channel['archived_at'] === 0) && ((int) $parent['archived_at'] === 0)
         && !ws_channel_membership($channel['id'], $viewer['id'])
@@ -859,15 +876,16 @@ function ws_thread_agents_named($rows, $body)
  *
  * @param array|null $channel the discussion
  * @param string     $agent   a clean key
+ * @param array[]|null $rows  ws_agent_reach_rows() of the discussion when read already
  * @return bool
  */
-function ws_thread_follow_reaches($channel, $agent)
+function ws_thread_follow_reaches($channel, $agent, $rows = null)
 {
     if (!ws_thread_follow_is_registry($agent)) {
         return $agent !== '';
     }
 
-    return function_exists('ws_agent_reach_rows') && (ws_thread_follow_reach_pick(ws_agent_reach_rows($channel), $agent) !== null);
+    return function_exists('ws_agent_reach_rows') && (ws_thread_follow_reach_pick($rows ?? ws_agent_reach_rows($channel), $agent) !== null);
 }
 
 /**
@@ -911,14 +929,15 @@ function ws_thread_follow_set($channel_id, $agent)
  *
  * @param string     $agent   claude | ai | mcp:<server id> | agent:<id> | model:<id>
  * @param array|null $channel the discussion, for a registry agent
+ * @param array[]|null $rows  ws_agent_reach_rows() of the discussion when read already
  * @return string
  */
-function ws_thread_follow_handle($agent, $channel = null)
+function ws_thread_follow_handle($agent, $channel = null, $rows = null)
 {
     $agent = ws_thread_follow_clean($agent);
 
     if (ws_thread_follow_is_registry($agent)) {
-        $row = (is_array($channel) && function_exists('ws_agent_reach_rows')) ? ws_thread_follow_reach_pick(ws_agent_reach_rows($channel), $agent) : null;
+        $row = (is_array($channel) && function_exists('ws_agent_reach_rows')) ? ws_thread_follow_reach_pick($rows ?? ws_agent_reach_rows($channel), $agent) : null;
 
         return ($row && ((string) ($row['handle'] ?? '') !== '')) ? '@' . (string) $row['handle'] : '';
     }
@@ -950,32 +969,152 @@ function ws_thread_follow_handle($agent, $channel = null)
  */
 function ws_thread_follow_last($thread)
 {
-    $mcp = function_exists('ws_mcp_agent_ready') && ws_mcp_agent_ready();
-    $channel = ws_channel((int) $thread['channel_id']);
-    $row = db_item("SELECT agent" . ($mcp ? ", mcp_server_id" : "") . " FROM ws_ai_requests
-        WHERE channel_id = '" . (int) $thread['channel_id'] . "' ORDER BY id DESC LIMIT 1");
+    $id = (int) $thread['channel_id'];
+    $channel = ws_channel($id);
 
-    if (is_array($row)) {
-        $agent = ((string) ($row['agent'] ?? 'claude') === 'mcp') ? 'mcp:' . (int) ($row['mcp_server_id'] ?? 0) : (string) ($row['agent'] ?? 'claude');
+    return ws_threads_follow_last(array($thread), array($id => $channel), array($id => function_exists('ws_agent_reach_rows') ? ws_agent_reach_rows($channel) : array()))[$id];
+}
+
+/**
+ * ws_thread_follow_last() of several discussions: the last request of each,
+ * the messages they are about and what those answer are read in one query
+ * each, however many discussions are asked.
+ *
+ * @param array[] $threads  ws_threads rows
+ * @param array   $channels discussion id => ws_channels row, null when gone
+ * @param array   $reach    discussion id => ws_agent_reach_rows()
+ * @return string[] discussion id => agent key, '' for none
+ */
+function ws_threads_follow_last($threads, $channels, $reach)
+{
+    $out = array();
+    $about = array();
+
+    foreach ((array) $threads as $thread) {
+        $out[(int) $thread['channel_id']] = '';
+    }
+
+    if (!$out) {
+        return $out;
+    }
+
+    $mcp = function_exists('ws_mcp_agent_ready') && ws_mcp_agent_ready();
+
+    foreach ((array) db_items("SELECT r.channel_id, r.agent" . ($mcp ? ", r.mcp_server_id" : "") . " FROM ws_ai_requests r
+        INNER JOIN (SELECT MAX(id) AS id FROM ws_ai_requests WHERE channel_id IN (" . implode(',', array_keys($out)) . ") GROUP BY channel_id) newest ON newest.id = r.id") as $row) {
+        $id = (int) $row['channel_id'];
+        $agent = ((string) $row['agent'] === 'mcp') ? 'mcp:' . (int) ($row['mcp_server_id'] ?? 0) : (string) $row['agent'];
         $agent = ws_thread_follow_clean($agent);
 
         // A registry agent comes back only while it reaches the discussion.
-        if (($agent !== '') && (!ws_thread_follow_is_registry($agent) || ws_thread_follow_reaches($channel, $agent))) {
-            return $agent;
+        if (($agent !== '') && ws_thread_follow_reaches($channels[$id] ?? null, $agent, $reach[$id] ?? array())) {
+            $out[$id] = $agent;
         }
     }
 
-    $message = ws_message((int) $thread['message_id']);
-    // A registry agent counts only while it reaches the discussion.
-    $agent = $message ? ws_thread_message_agent($message, $channel) : '';
-
-    if ($agent !== '') {
-        return $agent;
+    foreach ((array) $threads as $thread) {
+        if (($out[(int) $thread['channel_id']] === '') && ((int) $thread['message_id'] > 0)) {
+            $about[(int) $thread['message_id']] = (int) $thread['message_id'];
+        }
     }
 
-    $noted = array_values(array_filter(explode(',', (string) $thread['assistants'])));
+    $messages = $about ? array_column((array) db_items("SELECT * FROM ws_messages WHERE id IN (" . implode(',', $about) . ")"), null, 'id') : array();
+    $read = ws_thread_messages_read($messages);
 
-    return empty($noted) ? '' : ws_thread_follow_clean((string) end($noted));
+    foreach ((array) $threads as $thread) {
+        $id = (int) $thread['channel_id'];
+        $message = $messages[(int) $thread['message_id']] ?? null;
+
+        if ($out[$id] !== '') {
+            continue;
+        }
+
+        // A registry agent counts only while it reaches the discussion.
+        $out[$id] = $message ? ws_thread_message_agent($message, $channels[$id] ?? null, $reach[$id] ?? array(), $read[(int) $message['id']]) : '';
+
+        if ($out[$id] === '') {
+            $noted = array_values(array_filter(explode(',', (string) $thread['assistants'])));
+            $out[$id] = empty($noted) ? '' : ws_thread_follow_clean((string) end($noted));
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * What ws_thread_message_agent() asks of messages beyond their own rows,
+ * read together: the requests each of them answered, the message each
+ * replies to, and the MCP server whose answer that one was.
+ *
+ * @param array[] $messages ws_messages rows
+ * @return array message id => registry (the agent:<id> or model:<id> it answered for, ''),
+ *               server (the MCP agent's server it answered for, 0),
+ *               parent (ws_messages row or null), parent_server (server id, 0)
+ */
+function ws_thread_messages_read($messages)
+{
+    $parent_ids = array();
+    $out = array();
+
+    foreach ((array) $messages as $message) {
+        $out[(int) $message['id']] = array('registry' => '', 'server' => 0, 'parent' => null, 'parent_server' => 0);
+
+        if ((int) $message['parent_id'] > 0) {
+            $parent_ids[(int) $message['parent_id']] = (int) $message['parent_id'];
+        }
+    }
+
+    if (!$out) {
+        return $out;
+    }
+
+    $parents = $parent_ids ? array_column((array) db_items("SELECT id, sender_kind, sender_id, deleted_at FROM ws_messages
+        WHERE id IN (" . implode(',', $parent_ids) . ")"), null, 'id') : array();
+    $servers = array();
+    $requests = array_column((array) db_items("SELECT id, reply_message_id, agent, status, " . ((function_exists('ws_mcp_ready') && ws_mcp_ready()) ? "mcp_server_id" : "0 AS mcp_server_id") . " FROM ws_ai_requests
+        WHERE reply_message_id IN (" . implode(',', array_keys($out + $parent_ids)) . ")"), null, 'id');
+
+    // Oldest first, so the newest request of a message is the one kept.
+    ksort($requests);
+
+    foreach ($requests as $row) {
+        $id = (int) $row['reply_message_id'];
+        $server_id = (int) $row['mcp_server_id'];
+
+        if (isset($out[$id]) && ((string) $row['status'] === 'answered')) {
+            if (preg_match('/^(agent|model):/', (string) $row['agent'])) {
+                $out[$id]['registry'] = (string) $row['agent'];
+            } elseif ((string) $row['agent'] === 'mcp') {
+                $out[$id]['server'] = $server_id;
+            }
+        }
+
+        if (($server_id > 0) && in_array((string) $row['agent'], array('ai', 'mcp'), true)) {
+            $servers[$id] = $server_id;
+        }
+    }
+
+    foreach ((array) $messages as $message) {
+        $id = (int) $message['id'];
+        $out[$id]['parent'] = $parents[(int) $message['parent_id']] ?? null;
+        $out[$id]['parent_server'] = ((int) $message['parent_id'] > 0) ? ($servers[(int) $message['parent_id']] ?? 0) : 0;
+    }
+
+    return $out;
+}
+
+/**
+ * Is the message a reply was written to an application's own, and still
+ * there, as ws_claude_answers_claude() and ws_ai_answers_ai() ask it. Pure.
+ *
+ * @param array|null $parent the message replied to
+ * @param int        $app_id
+ * @return bool
+ */
+function ws_thread_answers_app($parent, $app_id)
+{
+    return is_array($parent) && ((int) $app_id > 0) && ((string) $parent['sender_kind'] === 'app')
+        && ((int) $parent['sender_id'] === (int) $app_id) && ((int) $parent['deleted_at'] === 0);
 }
 
 /**
@@ -1094,27 +1233,31 @@ function ws_thread_follow_change($viewer, $channel, $follow)
  * @param string     $body       normalised (ws_tokens_normalise())
  * @param int        $message_id
  * @param array|null $channel    the discussion; null leaves registry agents out
+ * @param array[]|null $rows     ws_agent_reach_rows() of the discussion when read already
+ * @param array|null $read       the message's ws_thread_messages_read() entry when read already
  * @return string[] agent keys
  */
-function ws_thread_agents_asked($body, $message_id, $channel = null)
+function ws_thread_agents_asked($body, $message_id, $channel = null, $rows = null, $read = null)
 {
     $out = array();
 
-    if (function_exists('ws_claude_schema_ready') && ws_claude_schema_ready() && (ws_claude_asked($body) || ws_claude_answers_claude($message_id))) {
+    if (function_exists('ws_claude_schema_ready') && ws_claude_schema_ready() && (ws_claude_asked($body)
+        || ($read ? ws_thread_answers_app($read['parent'], ws_claude_config()['app_id']) : ws_claude_answers_claude($message_id)))) {
         $out[] = 'claude';
     }
 
-    $server = function_exists('ws_mcp_ask_server') ? ws_mcp_ask_server($body, $message_id) : null;
+    $server = function_exists('ws_mcp_ask_server') ? ws_mcp_ask_server($body, $message_id, $read ? $read['parent_server'] : null) : null;
 
     if ($server && function_exists('ws_mcp_agent_mode') && ws_mcp_agent_ready() && ws_mcp_agent_mode($server)) {
         $out[] = 'mcp:' . (int) $server['id'];
-    } elseif ($server || (function_exists('ws_ai_schema_ready') && ws_ai_schema_ready() && (ws_ai_asked($body) || ws_ai_answers_ai($message_id)))) {
+    } elseif ($server || (function_exists('ws_ai_schema_ready') && ws_ai_schema_ready() && (ws_ai_asked($body)
+        || ($read ? ws_thread_answers_app($read['parent'], ws_ai_config()['app_id']) : ws_ai_answers_ai($message_id))))) {
         // Pinegrap AI, with a server's tools or without.
         $out[] = 'ai';
     }
 
     if (is_array($channel) && function_exists('ws_agent_reach_rows')) {
-        $out = array_merge($out, ws_thread_agents_named(ws_agent_reach_rows($channel), $body));
+        $out = array_merge($out, ws_thread_agents_named($rows ?? ws_agent_reach_rows($channel), $body));
     }
 
     return $out;
@@ -1172,21 +1315,21 @@ function ws_thread_writer_agent($message, $rows)
  *
  * @param array      $message
  * @param array|null $channel the discussion; null leaves registry agents out
+ * @param array[]|null $rows  ws_agent_reach_rows() of the discussion when read already
+ * @param array|null $read    the message's ws_thread_messages_read() entry when read already
  * @return string agent key, '' for none
  */
-function ws_thread_message_agent($message, $channel = null)
+function ws_thread_message_agent($message, $channel = null, $rows = null, $read = null)
 {
+    $read = $read ?? ws_thread_messages_read(array($message))[(int) $message['id']];
+
     // A registry agent's or model assistant's answer, found by the request
     // it answered; one that does not reach the discussion is nobody's.
     if (is_array($channel) && function_exists('ws_agents_ready') && ws_agents_ready() && function_exists('ws_agent_reach_rows')) {
-        $answered = (string) db_value("SELECT agent FROM ws_ai_requests
-            WHERE reply_message_id = '" . (int) $message['id'] . "' AND status = 'answered'
-                AND (agent LIKE 'agent:%' OR agent LIKE 'model:%') ORDER BY id DESC LIMIT 1");
+        $rows = $rows ?? ws_agent_reach_rows($channel);
 
-        $rows = ws_agent_reach_rows($channel);
-
-        if ($answered !== '') {
-            return ws_thread_answer_agent($answered, $rows);
+        if ($read['registry'] !== '') {
+            return ws_thread_answer_agent($read['registry'], $rows);
         }
 
         // A message an agent's application wrote by itself, not as an answer.
@@ -1212,16 +1355,11 @@ function ws_thread_message_agent($message, $channel = null)
     }
 
     // An MCP agent's answer is posted in the name of the person who asked.
-    if (function_exists('ws_mcp_agent_ready') && ws_mcp_agent_ready()) {
-        $server_id = (int) db_value("SELECT mcp_server_id FROM ws_ai_requests
-            WHERE reply_message_id = '" . (int) $message['id'] . "' AND agent = 'mcp' AND status = 'answered' ORDER BY id DESC LIMIT 1");
-
-        if ($server_id > 0) {
-            return 'mcp:' . $server_id;
-        }
+    if (function_exists('ws_mcp_agent_ready') && ws_mcp_agent_ready() && ($read['server'] > 0)) {
+        return 'mcp:' . $read['server'];
     }
 
-    $asked = ws_thread_agents_asked(ws_tokens_normalise(trim((string) $message['body'])), (int) $message['id'], $channel);
+    $asked = ws_thread_agents_asked(ws_tokens_normalise(trim((string) $message['body'])), (int) $message['id'], $channel, $rows, $read);
 
     return empty($asked) ? '' : (string) end($asked);
 }
@@ -1521,29 +1659,167 @@ function ws_thread_follow_sync_changed($known, $now)
 }
 
 /**
+ * What ws_thread_present() asks of discussions, read together: one query a
+ * kind of row, however many discussions are asked. Nothing here decides what
+ * the person may see: who may join, who is in a discussion and which agent
+ * reaches it is asked of the same functions as for one.
+ *
+ * @param array   $viewer
+ * @param array[] $threads  ws_threads rows
+ * @param array   $channels discussion id => its ws_channels row
+ * @return array discussion id => parent (the channel it is about or null), people (user ids),
+ *               total, last_at, unread, reach (ws_agent_reach_rows()), followed, last
+ */
+function ws_threads_read($viewer, $threads, $channels)
+{
+    $threads = array_column((array) $threads, null, 'channel_id');
+
+    if (!$threads) {
+        return array();
+    }
+
+    $ids = implode(',', array_map('intval', array_keys($threads)));
+    $rooms = ws_channels_by_ids(array_column($threads, 'parent_channel_id'));
+    $people = array();
+    $members = &ws_channel_membership_rows();
+    $generation = (int) ($GLOBALS['ws_membership_generation'] ?? 0) . ':';
+    $me = ':' . ws_person_key($viewer['id']);
+
+    foreach ((array) db_items("SELECT * FROM ws_channel_members WHERE channel_id IN (" . $ids . ")
+        ORDER BY channel_id, role = 'owner' DESC, joined_at, user_id") as $row) {
+        $people[(int) $row['channel_id']][(int) $row['user_id']] = $row;
+    }
+
+    // ws_channel_membership() answers for the person from these rows.
+    foreach ($threads as $id => $thread) {
+        if (!array_key_exists($generation . (int) $id . $me, $members)) {
+            $members[$generation . (int) $id . $me] = $people[$id][(int) $viewer['id']] ?? null;
+        }
+    }
+
+    unset($members);
+
+    $ready = ws_thread_follow_ready();
+    $last_read = array();
+    $registry = array();
+    $parents = array();
+    $again = array();
+    $out = array();
+
+    foreach ($threads as $id => $thread) {
+        $member = ws_channel_membership($id, $viewer['id']);
+        $parent = $rooms[(int) $thread['parent_channel_id']] ?? null;
+        $parent = ($parent && !ws_channel_is_thread($parent)) ? $parent : null;
+        $followed = $ready ? ws_thread_follow_clean($thread['follow_agent'] ?? '') : '';
+        $open = $member && ((int) $thread['closed_at'] === 0) && $parent && ((int) $parent['archived_at'] === 0);
+
+        $last_read[$id] = $member ? (int) $member['last_read_id'] : null;
+        $parents[$id] = $parent ? (int) $parent['id'] : 0;
+        $registry[$id] = ws_thread_follow_is_registry($followed);
+        $again[$id] = $ready && $open;
+        $out[$id] = array('parent' => $parent, 'people' => array_keys($people[$id] ?? array()), 'reach' => array(), 'followed' => $followed, 'last' => '');
+    }
+
+    foreach (array_chunk($last_read, WS_THREADS_COUNTED, true) as $some) {
+        foreach (ws_threads_counts($viewer, $some) as $id => $counts) {
+            $out[$id] += $counts;
+        }
+    }
+
+    // Read only where an agent is followed by its registry key, or Follow
+    // again looks for one to bring back.
+    $asked = array_filter($parents, function ($id) use ($registry, $again, $out) {
+        return $registry[$id] || ($again[$id] && ($out[$id]['followed'] === ''));
+    }, ARRAY_FILTER_USE_KEY);
+
+    foreach (function_exists('ws_agent_reach_rows_map') ? ws_agent_reach_rows_map($asked, $rooms) : array() as $id => $rows) {
+        $out[$id]['reach'] = $rows;
+    }
+
+    $wanted = array();
+
+    foreach ($threads as $id => $thread) {
+        if (!ws_thread_follow_reaches($channels[$id] ?? null, $out[$id]['followed'], $out[$id]['reach'])) {
+            $out[$id]['followed'] = '';
+        }
+
+        if ($again[$id] && ($out[$id]['followed'] === '')) {
+            $wanted[$id] = $thread;
+        }
+    }
+
+    foreach (ws_threads_follow_last($wanted, $channels, array_column(array_map(function ($id) use ($out) {
+        return array('id' => $id, 'reach' => $out[$id]['reach']);
+    }, array_keys($wanted)), 'reach', 'id')) as $id => $agent) {
+        $out[$id]['last'] = $agent;
+    }
+
+    return $out;
+}
+
+/**
+ * How many messages discussions hold, when the last was written and how many
+ * of them a person has not read, in one statement: a count for each
+ * discussion, joined with UNION ALL, so that each walks idx_channel. One
+ * grouped count can leave that index for the whole table when a single
+ * discussion holds very many messages.
+ *
+ * @param array $viewer
+ * @param array $last_read discussion id => the person's last_read_id, null for one they are not in
+ * @return array discussion id => total, last_at, unread
+ */
+function ws_threads_counts($viewer, $last_read)
+{
+    // A group of files counts once, by its head.
+    $where = "deleted_at = 0 AND sender_kind <> 'system'" . ws_file_group_counted_sql();
+    $selects = array();
+    $out = array();
+
+    foreach ((array) $last_read as $id => $read_id) {
+        $id = (int) $id;
+        $out[$id] = array('total' => 0, 'last_at' => 0, 'unread' => 0);
+        $selects[] = "SELECT " . $id . " AS channel_id, 0 AS is_unread, COUNT(*) AS total, MAX(created_at) AS last_at
+            FROM ws_messages WHERE channel_id = '" . $id . "' AND " . $where;
+
+        if ($read_id !== null) {
+            $selects[] = "SELECT " . $id . ", 1, COUNT(*), 0
+                FROM ws_messages WHERE channel_id = '" . $id . "' AND id > '" . (int) $read_id . "' AND " . $where . "
+                AND NOT (sender_kind = 'user' AND sender_id = '" . (int) $viewer['id'] . "')" . ws_unread_hidden_sql($viewer['id']);
+        }
+    }
+
+    foreach ($selects ? (array) db_items(implode("\nUNION ALL\n", $selects)) : array() as $row) {
+        if ((int) $row['is_unread'] === 1) {
+            $out[(int) $row['channel_id']]['unread'] = (int) $row['total'];
+        } else {
+            $out[(int) $row['channel_id']]['total'] = (int) $row['total'];
+            $out[(int) $row['channel_id']]['last_at'] = (int) $row['last_at'];
+        }
+    }
+
+    return $out;
+}
+
+/**
  * A discussion as the screens show it: in the channel under its message,
  * and at the head of its own panel.
  *
  * @param array $viewer
  * @param array $thread  the ws_threads row
  * @param array $channel the discussion's channel row
+ * @param array|null $read the discussion's ws_threads_read() entry; a list reads all of them first
  * @return array
  */
-function ws_thread_present($viewer, $thread, $channel)
+function ws_thread_present($viewer, $thread, $channel, $read = null)
 {
+    $read = $read ?? ws_threads_read($viewer, array($thread), array((int) $channel['id'] => $channel))[(int) $channel['id']];
     $member = ws_channel_membership($channel['id'], $viewer['id']);
-    $people = array_map('intval', (array) db_values("SELECT user_id FROM ws_channel_members
-        WHERE channel_id = '" . (int) $channel['id'] . "' ORDER BY role = 'owner' DESC, joined_at"));
-    $counts = db_item("SELECT COUNT(*) AS total, MAX(id) AS last_id, MAX(created_at) AS last_at FROM ws_messages
-        WHERE channel_id = '" . (int) $channel['id'] . "' AND deleted_at = 0 AND sender_kind <> 'system'" . ws_file_group_counted_sql());
     $closed = ((int) $thread['closed_at'] > 0);
     // Stop and Follow again write a line, which an archived channel's
     // discussion does not take (ws_thread_follow_refusal()).
-    $parent_archived = ((int) (ws_thread_parent_channel($channel)['archived_at'] ?? 1) > 0);
+    $parent_archived = ((int) ($read['parent']['archived_at'] ?? 1) > 0);
     $agents = array_values(array_filter(explode(',', (string) $thread['assistants'])));
-    $followed = ws_thread_follow_ready() ? ws_thread_follow_clean($thread['follow_agent'] ?? '') : '';
-    $followed = ws_thread_follow_reaches($channel, $followed) ? $followed : '';
-    $follow = ws_thread_follow_state($followed, (($followed === '') && $member && !$closed && !$parent_archived && ws_thread_follow_ready()) ? ws_thread_follow_last($thread) : '', (bool) $member, $closed || $parent_archived);
+    $follow = ws_thread_follow_state($read['followed'], $read['last'], (bool) $member, $closed || $parent_archived);
     $names = array();
 
     foreach ($agents as $agent) {
@@ -1555,30 +1831,29 @@ function ws_thread_present($viewer, $thread, $channel)
         'title'      => (string) $channel['name'],
         'channel_id' => (int) $thread['parent_channel_id'],
         'message_id' => (int) $thread['message_id'],
-        'people'     => array_values(ws_people(array_slice($people, 0, 8))),
-        'count'      => (int) ($counts['total'] ?? 0),
-        'last'       => ((int) ($counts['last_at'] ?? 0) > 0) ? ws_time_label((int) $counts['last_at']) : '',
-        'unread'     => $member ? (int) db_value("SELECT COUNT(*) FROM ws_messages
-            WHERE channel_id = '" . (int) $channel['id'] . "' AND id > '" . (int) $member['last_read_id'] . "' AND deleted_at = 0
-            AND sender_kind <> 'system' AND NOT (sender_kind = 'user' AND sender_id = '" . (int) $viewer['id'] . "')" . ws_file_group_counted_sql()
-            . ws_unread_hidden_sql($viewer['id'])) : 0,
+        'people'     => array_values(ws_people(array_slice($read['people'], 0, 8))),
+        'count'      => $read['total'],
+        'last'       => ($read['last_at'] > 0) ? ws_time_label($read['last_at']) : '',
+        'unread'     => $read['unread'],
         'mine'       => (bool) $member,
-        'can_join'   => ws_thread_can_join($viewer, $channel),
+        'can_join'   => ws_thread_can_join_from($viewer, $channel, $read['parent']),
         'closed'     => $closed,
         'closed_text' => $closed ? lang(array('string' => 'Concluded by {var:1} on {var:2}; kept until {var:3}', 'vars' => array(
             ws_person_name($thread['closed_by']), pg_short_time_text((int) $thread['closed_at'], 'date'), pg_short_time_text((int) $thread['purge_at'], 'date')))) : '',
         'assistants' => $names,
         'follow'     => $follow['follow'],
-        'follow_handle' => ws_thread_follow_handle($follow['follow'], $channel),
+        'follow_handle' => ws_thread_follow_handle($follow['follow'], $channel, $read['reach']),
         'follow_again' => $follow['again'],
-        'follow_again_handle' => ws_thread_follow_handle($follow['again'], $channel),
+        'follow_again_handle' => ws_thread_follow_handle($follow['again'], $channel, $read['reach']),
         'can_follow' => $follow['can_change'],
     );
 }
 
 /**
- * The message a discussion is about, as the screen draws it for this reader
- * (who reads the discussion, so its channel too).
+ * The message a discussion is about, as its panel draws it for this reader
+ * (who reads the discussion, so its channel too): who wrote it, when, its
+ * text and the name of its file. Nothing under a message of the channel
+ * (reactions, cards, the discussion itself) is read for it.
  *
  * @param array $viewer
  * @param array $channel the discussion
@@ -1588,9 +1863,15 @@ function ws_thread_about($viewer, $channel)
 {
     $thread = ws_thread((int) $channel['id']);
     $message = $thread ? ws_message((int) $thread['message_id']) : null;
-    $drawn = $message ? ws_message_payloads($viewer, array($message), array('hidden_as_deleted' => true)) : array();
+    $drawn = $message ? ws_message_payloads($viewer, array($message), array('hidden_as_deleted' => true, 'words' => true)) : array();
 
-    return $drawn[0] ?? null;
+    if (!isset($drawn[0])) {
+        return null;
+    }
+
+    return array_intersect_key($drawn[0], array_flip(array('id', 'channel_id', 'deleted', 'sender', 'time', 'html'))) + array(
+        'file' => (!$drawn[0]['deleted'] && ((int) $message['file_id'] > 0)) ? array('name' => (string) $message['file_name']) : null,
+    );
 }
 
 /**
@@ -1608,17 +1889,43 @@ function ws_threads_map($viewer, $message_ids)
         return array();
     }
 
-    $out = array();
-
-    foreach ((array) db_items("SELECT t.*, c.id AS c_id, c.name AS c_name, c.archived_at AS c_archived
+    $rows = (array) db_items("SELECT t.*, c.id AS c_id, c.name AS c_name, c.archived_at AS c_archived
         FROM ws_threads t
         INNER JOIN ws_channels c ON c.id = t.channel_id
-        WHERE t.message_id IN (" . implode(',', $message_ids) . ")") as $row) {
-        $channel = ws_channel((int) $row['channel_id']);
+        WHERE t.message_id IN (" . implode(',', $message_ids) . ")");
 
-        if ($channel) {
-            $out[(int) $row['message_id']] = ws_thread_present($viewer, $row, $channel);
-        }
+    return array_column(ws_threads_present($viewer, $rows, ws_channels_by_ids(array_column($rows, 'channel_id'))), null, 'message_id');
+}
+
+/**
+ * ws_thread_present() of several discussions, what it asks read together
+ * (ws_threads_read()), and the people it names in one query.
+ *
+ * @param array   $viewer
+ * @param array[] $threads  ws_threads rows
+ * @param array   $channels discussion id => ws_channels row; one that is gone is left out
+ * @return array discussion id => ws_thread_present(), in the order of the rows
+ */
+function ws_threads_present($viewer, $threads, $channels)
+{
+    $threads = array_filter((array) $threads, function ($thread) use ($channels) {
+        return !empty($channels[(int) $thread['channel_id']]);
+    });
+    $read = ws_threads_read($viewer, $threads, $channels);
+    $people = array();
+    $out = array();
+
+    foreach ($threads as $thread) {
+        $people[] = array_slice($read[(int) $thread['channel_id']]['people'], 0, 8);
+        $people[] = array((int) $thread['closed_by']);
+    }
+
+    // ws_people() keeps who it read.
+    ws_people($people ? array_merge(...$people) : array());
+
+    foreach ($threads as $thread) {
+        $id = (int) $thread['channel_id'];
+        $out[$id] = ws_thread_present($viewer, $thread, $channels[$id], $read[$id]);
     }
 
     return $out;

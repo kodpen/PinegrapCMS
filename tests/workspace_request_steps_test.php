@@ -612,7 +612,7 @@ function test_workspace_request_steps_caches_follow_the_round()
 		'ws_channels_hold' => 'ws_person_key(', 'ws_channels_can_read_ahead' => 'ws_person_key(', 'ws_user_may_use_assistants' => 'ws_person_key(', 'ws_mail_list_channels' => 'ws_person_key(',
 		'ws_mail_list_box_rows' => 'ws_person_key(', 'ws_mail_blocked_box_ids' => 'ws_person_key(', 'ws_flows_nav_visible' => 'ws_person_key(', 'ws_talk_screens_of' => 'ws_person_key(',
 		'ws_library_granted' => 'ws_person_key(', 'ws_library_open' => 'ws_person_key(', 'ws_memory_general_can' => 'ws_person_key(', 'ws_flow_channel_readable' => 'ws_person_key(',
-		'ws_wtable_link_table_read' => 'ws_person_key(', 'ws_change_person' => 'ws_person_key(', 'ws_note_lock_has' => 'ws_person_asks', 'ws_thread' => 'ws_person_asks',
+		'ws_wtable_link_table_read' => 'ws_person_key(', 'ws_change_person' => 'ws_person_key(', 'ws_note_lock_has' => 'ws_person_asks', 'ws_thread_row_key' => 'ws_person_asks', 'ws_thread' => 'ws_thread_row_key(', 'ws_threads_hold' => 'ws_thread_row_key(', 'ws_threads_read' => 'ws_person_key(',
 		'ws_talk_assistant_on' => 'ws_person_asks', 'ws_channel_has_staff' => 'ws_person_asks', 'ws_flow_share_cache' => 'ws_person_asks', 'ws_flow_share_owner_kind' => 'ws_person_asks', 'ws_wtable_home_channel' => 'ws_person_asks',
 		'ws_wtable_owner_present' => 'ws_person_asks', 'pg_folder_access_tree' => 'ws_person_asks', 'get_access_control_type' => 'ws_person_asks',
 	) as $function => $key) {

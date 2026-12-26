@@ -83,7 +83,7 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/ai.php::ws_ai_latest_requests'                 => array('id'),
 		'includes/workspace/api_resources.php::ws_api_channel_groups_delete' => array('key:group_id'),
 		'includes/workspace/api_resources.php::ws_api_message_threads'     => array('id'),
-		'includes/workspace/api_threads.php::ws_api_threads_list'          => array('kinds', 'id'),
+		'includes/workspace/api_threads.php::ws_api_threads_list'          => array('kinds'),
 		// The channel of a call that may ring, by the call's channel.
 		'includes/workspace/calls.php::ws_call_rings_for'                  => array('id'),
 		'includes/workspace/calendar.php::ws_calendar'                     => array('hidden'),
