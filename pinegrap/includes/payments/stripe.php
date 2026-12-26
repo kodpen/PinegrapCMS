@@ -246,6 +246,11 @@ function pg_payment_stripe_refund($order, $amount, $lines)
     return pg_payment_stripe_refund_with($order, $amount, pg_payment_stripe_settings(), 'pg_payment_stripe_request');
 }
 
+function pg_payment_stripe_refund_result($order, $sent)
+{
+    return pg_payment_stripe_refund_result_with($order, $sent, pg_payment_stripe_settings(), 'pg_payment_stripe_request');
+}
+
 function pg_payment_stripe_cancel($order, $transaction_id)
 {
     return pg_payment_stripe_cancel_with($order, $transaction_id, pg_payment_stripe_settings(), 'pg_payment_stripe_request');
@@ -1950,11 +1955,17 @@ function pg_payment_stripe_refund_with($order, $amount, $settings, $http)
         unset($params['amount']);
     }
 
-    // The same refund asked twice before the first was recorded (a retry
-    // after a timeout, a double click) carries the same key, and Stripe
-    // makes it once; once recorded, refunded_amount moves and a further
-    // refund of the same amount is a new one.
-    $call = pg_payment_stripe_call($http, $settings, 'POST', '/v1/refunds', $params, 'pg-refund-' . sha1(pg_payment_stripe_order_value($order, 'id') . '|' . $transaction_id . '|' . (int) $amount . '|' . pg_payment_stripe_order_value($order, 'refunded_amount')));
+    $key = pg_payment_refund_key($order);
+
+    if ($key !== '') {
+        $params['metadata']['refund_key'] = $key;
+    }
+
+    // The same refund asked twice carries the same key, and Stripe makes it
+    // once. For a refund without a name of its own: once recorded,
+    // refunded_amount moves and a further refund of the same amount is a new
+    // one.
+    $call = pg_payment_stripe_call($http, $settings, 'POST', '/v1/refunds', $params, 'pg-refund-' . (($key !== '') ? $key : sha1(pg_payment_stripe_order_value($order, 'id') . '|' . $transaction_id . '|' . (int) $amount . '|' . pg_payment_stripe_order_value($order, 'refunded_amount'))));
 
     // No answer at all: the request may have reached Stripe and the money
     // may have gone back.
@@ -1993,6 +2004,51 @@ function pg_payment_stripe_refund_with($order, $amount, $settings, $http)
         'amount'           => ($given !== null) ? $given : (int) $amount,
         'refund_reference' => $reference,
     );
+}
+
+/**
+ * What became of a refund whose answer was lost, from Stripe's list of the
+ * payment's refunds. It is found by the refund_key of its metadata.
+ *
+ * @param array    $order    orders row (transaction_id)
+ * @param array    $sent     key, amount, at
+ * @param array    $settings
+ * @param callable $http
+ * @return array an answer (pg_payment_refund_found())
+ */
+function pg_payment_stripe_refund_result_with($order, $sent, $settings, $http)
+{
+    // The order's own currency: its amounts are kept in it (order_currency.php).
+    $settings = pg_payment_stripe_order_settings($settings, $order);
+    $transaction_id = pg_payment_stripe_order_value($order, 'transaction_id');
+
+    if (preg_match('/^(pi|ch)_[A-Za-z0-9]{1,250}$/', $transaction_id, $kind) !== 1) {
+        return pg_payment_refund_unknown('not a Stripe payment: ' . $transaction_id);
+    }
+
+    $call = pg_payment_stripe_call($http, $settings, 'GET', '/v1/refunds', array((($kind[1] === 'ch') ? 'charge' : 'payment_intent') => $transaction_id, 'limit' => 100));
+
+    if (!$call['ok'] || !isset($call['body']['data']) || !is_array($call['body']['data'])) {
+        return pg_payment_refund_unknown(($call['message'] !== '') ? $call['message'] : 'HTTP ' . $call['status']);
+    }
+
+    $states = array('succeeded' => 'refunded', 'pending' => 'pending', 'failed' => 'failed', 'canceled' => 'failed');
+    $refunds = array();
+
+    foreach ($call['body']['data'] as $refund) {
+        $refund = is_array($refund) ? $refund : array();
+        $status = is_string($refund['status'] ?? null) ? $refund['status'] : '';
+        $refunds[] = array(
+            'key'       => is_string($refund['metadata']['refund_key'] ?? null) ? $refund['metadata']['refund_key'] : '',
+            'amount'    => pg_payment_stripe_hundredths($refund['amount'] ?? null, $settings['currency']),
+            'state'     => $states[$status] ?? '',
+            'reference' => is_string($refund['id'] ?? null) ? $refund['id'] : '',
+            'at'        => is_int($refund['created'] ?? null) ? $refund['created'] : null,
+        );
+    }
+
+    return pg_payment_refund_found(
+        array('step' => pg_payment_stripe_whole_units($settings['currency']) ? 100 : 1) + $sent, $refunds, empty($call['body']['has_more']));
 }
 
 /**

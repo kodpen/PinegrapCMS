@@ -127,6 +127,11 @@ function pg_payment_paytr_refund($order, $amount, $lines)
     return pg_payment_paytr_refund_with($order, $amount, pg_payment_paytr_settings() + array('time' => time()), 'pg_payment_paytr_request');
 }
 
+function pg_payment_paytr_refund_result($order, $sent)
+{
+    return pg_payment_paytr_refund_result_with($order, $sent, pg_payment_paytr_settings(), 'pg_payment_paytr_request');
+}
+
 function pg_payment_paytr_notify($headers, $body)
 {
     return pg_payment_paytr_notify_with($body, pg_payment_paytr_settings());
@@ -900,7 +905,7 @@ function pg_payment_paytr_installment_count($post)
  * payment is the order's merchant_oid (its transaction id); the amount goes
  * as decimal text with a dot ("11.97"), as PayTR's API takes it. PayTR has no
  * id of its own for a refund, so every refund carries a reference_no of ours
- * ("PG<order id>R<time>"), which becomes the refund's reference.
+ * (pg_payment_paytr_refund_reference()), which becomes the refund's reference.
  *
  * A refusal is PayTR saying no (status error or failed, with err_msg) or a
  * request that never left the server: the refund may be asked again. No
@@ -933,7 +938,8 @@ function pg_payment_paytr_refund_with($order, $amount, $settings, $http)
     $hundredths = (int) round((float) $amount);
     $order_id = isset($order['id']) ? (int) $order['id'] : 0;
     $currency = (string) pg_payment_paytr_order_settings($settings, $order)['currency'];
-    $reference = 'PG' . $order_id . 'R' . (isset($settings['time']) ? (int) $settings['time'] : time());
+    $key = pg_payment_refund_key($order);
+    $reference = pg_payment_paytr_refund_reference($order_id, ($key !== '') ? $key : (string) (isset($settings['time']) ? (int) $settings['time'] : time()));
 
     $fields = array(
         'merchant_id'   => $settings['merchant_id'],
@@ -993,6 +999,69 @@ function pg_payment_paytr_refund_with($order, $amount, $settings, $http)
     }
 
     return pg_payment_paytr_refund_unclear(is_array($body) ? 'HTTP ' . $status : 'HTTP ' . $status . ', not JSON', array('message' => 'HTTP ' . $status));
+}
+
+/**
+ * The reference_no of a refund, at most 64 letters and digits: the order's id
+ * and the refund's own name, or the time for one without. Pure.
+ *
+ * @param int    $order_id
+ * @param string $name
+ * @return string
+ */
+function pg_payment_paytr_refund_reference($order_id, $name)
+{
+    return 'PG' . (int) $order_id . 'R' . $name;
+}
+
+/**
+ * What became of a refund whose answer was lost, from PayTR's status inquiry,
+ * which lists the refunds made of a payment with the reference_no each was
+ * sent with.
+ *
+ * @param array    $order    the orders row (id, transaction_id)
+ * @param array    $sent     key, amount, at
+ * @param array    $settings pg_payment_paytr_settings()
+ * @param callable $http     as for pg_payment_paytr_refund_with()
+ * @return array an answer (pg_payment_refund_found())
+ */
+function pg_payment_paytr_refund_result_with($order, $sent, $settings, $http)
+{
+    $oid = (is_array($order) && isset($order['transaction_id']) && is_scalar($order['transaction_id'])) ? trim((string) $order['transaction_id']) : '';
+
+    if (($settings['merchant_id'] === '') || ($settings['merchant_key'] === '') || ($settings['merchant_salt'] === '') || !pg_payment_paytr_oid_valid($oid)) {
+        return pg_payment_refund_unknown('no keys, or not a PayTR payment: ' . $oid);
+    }
+
+    $fields = array('merchant_id' => $settings['merchant_id'], 'merchant_oid' => $oid);
+    $fields['paytr_token'] = pg_payment_paytr_status_hash($fields, $settings['merchant_key'], $settings['merchant_salt']);
+    $response = call_user_func($http, $fields, 'status');
+    $body = (is_array($response) && isset($response['body']) && is_array($response['body'])) ? $response['body'] : array();
+
+    if ((($body['status'] ?? '') !== 'success') || !is_array($body['returns'] ?? array())) {
+        $message = is_scalar($body['err_msg'] ?? null) ? (string) $body['err_msg'] : (string) ($response['error'] ?? '');
+
+        return pg_payment_refund_unknown(($message !== '') ? $message : 'HTTP ' . (int) ($response['status'] ?? 0));
+    }
+
+    $key = (string) ($sent['key'] ?? '');
+    $reference = pg_payment_paytr_refund_reference((int) ($order['id'] ?? 0), $key);
+    $refunds = array();
+
+    foreach ($body['returns'] ?? array() as $refund) {
+        $refund = is_array($refund) ? $refund : array();
+        $named = is_scalar($refund['reference_no'] ?? null) ? trim((string) $refund['reference_no']) : '';
+        $refunds[] = array(
+            'key'       => (($key !== '') && ($named === $reference)) ? $key : $named,
+            'amount'    => pg_payment_hundredths($refund['return_amount'] ?? null),
+            // PayTR lists the refunds it made, with no state of their own.
+            'state'     => 'refunded',
+            'reference' => $named,
+            'at'        => null,
+        );
+    }
+
+    return pg_payment_refund_found($sent, $refunds);
 }
 
 /**

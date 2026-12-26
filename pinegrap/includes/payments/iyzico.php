@@ -140,6 +140,11 @@ function pg_payment_iyzico_refund($order, $amount, $lines)
     return pg_payment_iyzico_card_refund_with($order, $amount, pg_payment_iyzico_settings());
 }
 
+function pg_payment_iyzico_refund_result($order, $sent)
+{
+    return pg_payment_iyzico_refund_result_with($order, $sent, pg_payment_iyzico_settings());
+}
+
 function pg_payment_iyzico_cancel($order, $transaction_id)
 {
     return pg_payment_iyzico_cancel_with($order, $transaction_id, pg_payment_iyzico_settings());
@@ -221,6 +226,11 @@ function pg_payment_pay_with_iyzico_earlier_state($ecommerce)
 function pg_payment_pay_with_iyzico_refund($order, $amount, $lines)
 {
     return pg_payment_iyzico_refund_with($order, $amount, pg_payment_iyzico_settings());
+}
+
+function pg_payment_pay_with_iyzico_refund_result($order, $sent)
+{
+    return pg_payment_iyzico_refund_result_with($order, $sent, pg_payment_iyzico_settings());
 }
 
 function pg_payment_pay_with_iyzico_cancel($order, $transaction_id)
@@ -2659,9 +2669,12 @@ function pg_payment_iyzico_refund_with($order, $amount, $settings)
 {
     pg_payment_iyzico_sdk();
 
+    // The refund's own name: iyzico takes no idempotency key, but it lists the
+    // refund under this one (pg_payment_iyzico_refund_result_with()).
+    $key = pg_payment_refund_key($order);
     $request = new \Iyzipay\Request\AmountBaseRefundRequest();
     $request->setLocale(\Iyzipay\Model\Locale::TR);
-    $request->setConversationId((string) pg_payment_iyzico_conversation_id());
+    $request->setConversationId(($key !== '') ? $key : (string) pg_payment_iyzico_conversation_id());
     $request->setPaymentId(pg_payment_iyzico_order_value($order, 'transaction_id'));
     $request->setPrice(pg_payment_decimal($amount));
     $request->setIp(pg_payment_iyzico_request_ip());
@@ -2885,6 +2898,73 @@ function pg_payment_iyzico_refund_answer($amount, $readable, $status, $error_cod
     }
 
     return array('success' => false, 'error' => $error_message, 'raw' => $raw);
+}
+
+/**
+ * What became of a refund whose answer was lost, from iyzico's report of the
+ * payment: its refunds, line by line, and what was given back on the day of
+ * the payment (cancels), each under the conversation id it was sent with.
+ *
+ * @param array $order    orders row (transaction_id)
+ * @param array $sent     key, amount, at
+ * @param array $settings pg_payment_iyzico_settings()
+ * @return array an answer (pg_payment_refund_found())
+ */
+function pg_payment_iyzico_refund_result_with($order, $sent, $settings)
+{
+    $payment_id = trim((string) pg_payment_iyzico_order_value($order, 'transaction_id'));
+
+    if (($payment_id === '') || pg_payment_iyzico_foreign_payment($payment_id)) {
+        return pg_payment_refund_unknown('not an iyzico payment: ' . $payment_id);
+    }
+
+    // The SDK's mapper throws a TypeError on a body that is not JSON.
+    try {
+        pg_payment_iyzico_sdk();
+
+        // The payment id alone: the SDK joins a second value to the address
+        // with another question mark.
+        $request = new \Iyzipay\Request\ReportingPaymentDetailRequest();
+        $request->setPaymentId($payment_id);
+
+        $report = \Iyzipay\Model\ReportingPaymentDetail::create($request, pg_payment_iyzico_options($settings));
+        $payments = json_decode((string) json_encode($report->getPayments()), true);
+    } catch (\Throwable $exception) {
+        return pg_payment_refund_unknown($exception->getMessage());
+    }
+
+    $payment = null;
+
+    foreach (is_array($payments) ? $payments : array() as $row) {
+        if (is_array($row) && ((string) ($row['paymentId'] ?? '') === $payment_id)) {
+            $payment = $row;
+        }
+    }
+
+    if (((string) $report->getStatus() !== 'success') || ($payment === null)) {
+        return pg_payment_refund_unknown((string) $report->getErrorMessage());
+    }
+
+    $refunds = array();
+    $add = function ($rows, $key, $id) use (&$refunds) {
+        foreach (is_array($rows) ? $rows : array() as $row) {
+            $refunds[] = array(
+                'key'       => is_scalar($row[$key] ?? null) ? (string) $row[$key] : '',
+                'amount'    => pg_payment_hundredths($row['refundPrice'] ?? null),
+                // 1 is a refund that was made; no other value is documented.
+                'state'     => ((string) ($row['refundStatus'] ?? '') === '1') ? 'refunded' : '',
+                'reference' => is_scalar($row[$id] ?? null) ? (string) $row[$id] : '',
+                'at'        => null,
+            );
+        }
+    };
+    $add($payment['cancels'] ?? null, 'cancelConversationId', 'refundId');
+
+    foreach (is_array($payment['itemTransactions'] ?? null) ? $payment['itemTransactions'] : array() as $line) {
+        $add($line['refunds'] ?? null, 'refundConversationId', 'refundTxId');
+    }
+
+    return pg_payment_refund_found($sent, $refunds);
 }
 
 /**

@@ -7990,6 +7990,7 @@
     "The payment service could not be reached.": "Ödeme sağlayıcısına ulaşılamadı.",
     "The payment service did not answer about payment {var:1}. Nothing was written: try again later.": "Ödeme hizmeti {var:1} numaralı ödeme için yanıt vermedi. Hiçbir şey kaydedilmedi: daha sonra yeniden deneyin.",
     "The payment service did not forget the card of cancelled subscription {var:1}.": "Ödeme servisi, iptal edilen {var:1} numaralı aboneliğin kartını silmedi.",
+    "The payment service did not say what became of this refund. Look for it on the service's own screen.": "Ödeme hizmeti bu iadenin sonucunu bildirmedi. İadeyi hizmetin kendi ekranında arayın.",
     "The payment service does not say that payment {var:1} was paid. Nothing was written.": "Ödeme hizmeti {var:1} numaralı ödemenin alındığını söylemiyor. Hiçbir şey kaydedilmedi.",
     "The payment service gave an answer that cannot be read. Check the payment on the service's own screen before trying again.": "Ödeme sağlayıcısının cevabı okunamadı. Yeniden denemeden önce ödemeyi sağlayıcının kendi ekranında kontrol edin.",
     "The payment service gave no answer.": "Ödeme sağlayıcısı cevap vermedi.",

@@ -163,6 +163,11 @@ function pg_payment_paypal_refund($order, $amount, $lines)
     return pg_payment_paypal_refund_with($order, $amount, pg_payment_paypal_settings(), 'pg_payment_paypal_request');
 }
 
+function pg_payment_paypal_refund_result($order, $sent)
+{
+    return pg_payment_paypal_refund_result_with($order, $sent, pg_payment_paypal_settings(), 'pg_payment_paypal_request');
+}
+
 function pg_payment_paypal_cancel($order, $transaction_id)
 {
     return pg_payment_paypal_cancel_with($order, $transaction_id, pg_payment_paypal_settings(), 'pg_payment_paypal_request');
@@ -997,11 +1002,14 @@ function pg_payment_paypal_capture_unclear($call)
  * @param string|null $value      the amount as PayPal's text; null refunds
  *                                what is left of the capture
  * @param string      $request_id
+ * @param string      $key        the refund's own name, kept by PayPal as its
+ *                                custom_id; '' for none
  * @return array pg_payment_paypal_read()
  */
-function pg_payment_paypal_refund_call($http, $settings, $token, $capture_id, $value, $request_id)
+function pg_payment_paypal_refund_call($http, $settings, $token, $capture_id, $value, $request_id, $key = '')
 {
-    $body = ($value === null) ? array() : array('amount' => array('currency_code' => $settings['currency'], 'value' => $value));
+    $body = (($value === null) ? array() : array('amount' => array('currency_code' => $settings['currency'], 'value' => $value)))
+        + (($key !== '') ? array('custom_id' => $key) : array());
 
     return pg_payment_paypal_call($http, $settings, $token, 'POST', '/v2/payments/captures/' . $capture_id . '/refund', $body, $request_id);
 }
@@ -1047,10 +1055,11 @@ function pg_payment_paypal_refund_with($order, $amount, $settings, $http)
         return pg_payment_failure(($token['message'] !== '') ? $token['message'] : lang('The payment service could not be reached.'), array('message' => $token['message']));
     }
 
-    // The same refund asked twice before the first was recorded (a double
-    // click) carries the same id, and PayPal makes it once.
+    // The same refund asked twice carries the same id, and PayPal makes it
+    // once.
+    $key = pg_payment_refund_key($order);
     $call = pg_payment_paypal_refund_call($http, $settings, $token['token'], $capture_id, $value,
-        'pg-refund-' . sha1(pg_payment_paypal_order_value($order, 'id') . '|' . $capture_id . '|' . (int) $amount . '|' . pg_payment_paypal_order_value($order, 'refunded_amount')));
+        'pg-refund-' . (($key !== '') ? $key : sha1(pg_payment_paypal_order_value($order, 'id') . '|' . $capture_id . '|' . (int) $amount . '|' . pg_payment_paypal_order_value($order, 'refunded_amount'))), $key);
 
     if ($call['code'] === 'unreached') {
         return pg_payment_unclear(lang('The payment service could not be reached.'), array('message' => $call['message']));
@@ -1080,6 +1089,67 @@ function pg_payment_paypal_refund_with($order, $amount, $settings, $http)
         'amount'           => ($given !== null) ? $given : (int) $amount,
         'refund_reference' => $reference,
     );
+}
+
+/**
+ * What became of a refund whose answer was lost. PayPal lists a capture's
+ * refunds only on the PayPal order it belongs to, which the capture names;
+ * the refund is found there by its custom_id.
+ *
+ * @param array    $order    orders row (transaction_id)
+ * @param array    $sent     key, amount, at
+ * @param array    $settings
+ * @param callable $http
+ * @return array an answer (pg_payment_refund_found())
+ */
+function pg_payment_paypal_refund_result_with($order, $sent, $settings, $http)
+{
+    // The order's own currency: its amounts are kept in it (order_currency.php).
+    $settings = pg_payment_paypal_order_settings($settings, $order);
+    $capture_id = pg_payment_paypal_order_value($order, 'transaction_id');
+
+    if (!pg_payment_paypal_id_valid($capture_id)) {
+        return pg_payment_refund_unknown('not a PayPal capture id: ' . $capture_id);
+    }
+
+    $token = pg_payment_paypal_token($settings, $http);
+
+    if ($token['token'] === '') {
+        return pg_payment_refund_unknown($token['message']);
+    }
+
+    $capture = pg_payment_paypal_call($http, $settings, $token['token'], 'GET', '/v2/payments/captures/' . $capture_id);
+    $paypal_id = $capture['ok'] ? ($capture['body']['supplementary_data']['related_ids']['order_id'] ?? '') : '';
+
+    if (!pg_payment_paypal_id_valid($paypal_id)) {
+        return pg_payment_refund_unknown($capture['ok'] ? 'capture ' . $capture_id . ' names no PayPal order' : $capture['message']);
+    }
+
+    $read = pg_payment_paypal_call($http, $settings, $token['token'], 'GET', '/v2/checkout/orders/' . $paypal_id);
+    $payments = $read['ok'] ? (pg_payment_paypal_unit($read['body'])['payments'] ?? null) : null;
+
+    if (!is_array($payments) || !is_array($payments['refunds'] ?? array())) {
+        return pg_payment_refund_unknown($read['ok'] ? 'PayPal order ' . $paypal_id . ' lists no payments' : $read['message']);
+    }
+
+    $states = array('COMPLETED' => 'refunded', 'PENDING' => 'pending', 'FAILED' => 'failed', 'CANCELLED' => 'failed');
+    $refunds = array();
+
+    foreach ($payments['refunds'] ?? array() as $refund) {
+        $refund = is_array($refund) ? $refund : array();
+        $status = is_string($refund['status'] ?? null) ? $refund['status'] : '';
+        $made = is_string($refund['create_time'] ?? null) ? strtotime($refund['create_time']) : false;
+        $refunds[] = array(
+            'key'       => is_string($refund['custom_id'] ?? null) ? $refund['custom_id'] : '',
+            'amount'    => pg_payment_hundredths($refund['amount']['value'] ?? null),
+            'state'     => $states[$status] ?? '',
+            'reference' => is_string($refund['id'] ?? null) ? $refund['id'] : '',
+            'at'        => ($made !== false) ? $made : null,
+        );
+    }
+
+    // A currency PayPal counts in whole units has no text for a fraction.
+    return pg_payment_refund_found(array('step' => (pg_payment_paypal_value(150, $settings['currency']) === '') ? 100 : 1) + $sent, $refunds);
 }
 
 /**
