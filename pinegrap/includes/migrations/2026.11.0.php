@@ -408,6 +408,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_conversation_parts();     // 11.0.419
 	upgrade_2026_11_0_fediverse_addresses_exact(); // 11.0.420
 	upgrade_2026_11_0_order_tax_number_fill();  // 11.0.421
+	upgrade_2026_11_0_beta_shipping_mail_flow(); // 11.0.422
 
 }
 
@@ -14758,6 +14759,49 @@ function upgrade_2026_11_0_order_tax_number_fill() {
 	if ($keep('done') && ($place() === 'done')) {
 
 		install_ran(lang('Orders: every order placed until now keeps the tax number of its contact card'));
+
+	}
+
+}
+
+// The "Order Shipped" e-mail of a shop installed from a beta of this
+// version becomes a flow, as a new shop's does. Its installer wrote the profile
+// after the step for upgraded sites had set its mark, so the profile
+// stood above the mark and stayed one. No schema: the step marks the
+// conversion due once more and the general job turns the profile
+// (includes/fn/campaign_profile_switch.php). Only the installer's own profile
+// counts, and only while no person made or changed one since. An upgraded
+// site has no new_installation row; with the flow there, or the profile under
+// the mark, a second run marks nothing.
+function upgrade_2026_11_0_beta_shipping_mail_flow() {
+
+	foreach (array('email_campaign_profiles', 'ws_flows', 'config_text') as $table) {
+
+		if (!install_table_exists($table)) {
+
+			install_skipped($table . ' does not exist, skipped');
+
+			return;
+
+		}
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+
+	$mark = pg_profile_flow_switch_mark_beta_site(time());
+
+	if ($mark['error'] !== '') {
+
+		install_note(lang('E-mail campaign profiles: they keep sending as profiles, because the data folder cannot be written; make it writable and run the upgrade steps again to turn them into flows.'));
+
+	} elseif ($mark['marked']) {
+
+		install_note(lang('The shipping e-mail written at the installation becomes an automation flow at the general job\'s next run.'));
+
+	} else {
+
+		install_skipped('no untouched shipping e-mail of a beta\'s installer left as a profile, skipped');
 
 	}
 
