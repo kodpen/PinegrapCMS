@@ -2478,11 +2478,12 @@ function pg_seo_page_toolbar($page_id, $style_id = 0, $user = null, $options = a
 
 // Thin progress bar with the score at its side, drawn in the SEO column of
 // list screens (pg_list_table_seo_cell()). Expects seo_score, seo_flags, seo_analysis_current keys.
-function pg_seo_render_bar($row)
+// $titled false leaves the title out, for a bar inside a link with a label of its own.
+function pg_seo_render_bar($row, $titled = true)
 {
     if (!pg_seo_row_scored($row)) {
         return
-            '<div class="pg-seo-bar" title="' . h(lang('SEO score has not been calculated yet.')) . '">
+            '<div class="pg-seo-bar"' . ($titled ? ' title="' . h(lang('SEO score has not been calculated yet.')) . '"' : '') . '>
                 <div class="progress flex-grow-1" style="height:3px"><div class="progress-bar bg-secondary opacity-25" style="width:100%"></div></div>
                 <small class="fg-secondary fw-semibold">&mdash;</small>
             </div>';
@@ -2509,7 +2510,7 @@ function pg_seo_render_bar($row)
     $text_class = ($color['class'] !== '') ? ' fg-' . $color['class'] : '';
 
     return
-        '<div class="pg-seo-bar" title="' . h($title) . '">
+        '<div class="pg-seo-bar"' . ($titled ? ' title="' . h($title) . '"' : '') . '>
             <div class="progress flex-grow-1" style="height:3px"><div class="progress-bar' . $bar_class . '" style="' . h($bar_style) . '"></div></div>
             <small class="fw-semibold' . $text_class . '"' . $text_style . '>' . $score . '</small>
         </div>';
@@ -3119,9 +3120,28 @@ function pg_seo_render_run_script()
             Array.prototype.forEach.call(document.querySelectorAll("[data-pg-seo-" + kind + "]"), function (target) {
                 if (target.getAttribute("data-pg-seo-" + kind) === key) {
                     target.innerHTML = template.innerHTML;
+                    pg_seo_apply_name(target, template.getAttribute("data-pg-seo-name"));
                 }
             });
         });
+    }
+
+    // The label of the score link in a list row says the fresh score too: its
+    // accessible name and its tooltip, whose text is in
+    // data-bs-original-title once it is bound.
+    function pg_seo_apply_name(target, name) {
+        if (!name) {
+            return;
+        }
+
+        var tip = (window.pgUI && pgUI.tooltip) ? pgUI.tooltip.find(target) : null;
+
+        target.setAttribute("aria-label", name);
+        target.setAttribute(target.hasAttribute("data-bs-original-title") ? "data-bs-original-title" : "title", name);
+
+        if (tip && tip.setContent) {
+            tip.setContent({".tooltip-inner": name});
+        }
     }
 
     // What to say when the panel could not be loaded: an ended session or a
@@ -3137,7 +3157,8 @@ function pg_seo_render_run_script()
 
 // The record's badge and list bar after a refresh, as inert templates beside
 // the checklist. The run buttons' handler copies each into the elements whose
-// data-pg-seo-badge / data-pg-seo-bar names the same "type:id" key.
+// data-pg-seo-badge / data-pg-seo-bar names the same "type:id" key; the bar's
+// also brings the label of the link it stands in.
 function pg_seo_render_fresh_indicators($row, $type, $id)
 {
     if (!in_array($type, array('page', 'product', 'product_group', 'record'), true) || !(int) $id) {
@@ -3148,7 +3169,7 @@ function pg_seo_render_fresh_indicators($row, $type, $id)
 
     return
         '<template data-pg-seo-fresh="badge" data-pg-seo-key="' . h($key) . '">' . pg_seo_render_badge($row) . '</template>'
-        . '<template data-pg-seo-fresh="bar" data-pg-seo-key="' . h($key) . '">' . pg_seo_render_bar($row) . '</template>';
+        . '<template data-pg-seo-fresh="bar" data-pg-seo-key="' . h($key) . '" data-pg-seo-name="' . h(pg_seo_link_name($row)) . '">' . pg_seo_render_bar($row, false) . '</template>';
 }
 
 // One group line in the detail panel: name, thin bar, score and the weight
