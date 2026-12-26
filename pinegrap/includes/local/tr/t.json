@@ -7745,6 +7745,7 @@
     "The order keeps only the last four digits of the card, so please ask the customer for the card.": "Sipariş kartın yalnızca son dört hanesini saklar, bu yüzden lütfen kartı müşteriden isteyin.",
     "The order keeps this number itself. The contact card and the ERP account stay as they are.": "Sipariş bu numarayı kendisi saklar. Kişi kartı ve ERP carisi olduğu gibi kalır.",
     "The order line could not be found.": "Sipariş satırı bulunamadı.",
+    "The order lines sold on pre-order are read through an index of their own. No record is changed.": "Ön siparişle satılan sipariş satırları kendi dizinleriyle okunur. Hiçbir kayıt değişmez.",
     "The order must be at least {var:1}.": "Sipariş en az {var:1} olmalıdır.",
     "The order note (notes) takes up to 1,000 characters. The shop reads it on View Order, on the printed order and the packing slip, in the order e-mail, in the export and over the API.": "Sipariş notu (notes) en çok 1.000 karakter alır. Mağaza bu notu Siparişi Görüntüle ekranında, yazdırılan siparişte ve paketleme fişinde, sipariş e-postasında, dışa aktarımda ve API üzerinden okur.",
     "The order number could not be taken. Try again.": "Sipariş numarası alınamadı. Tekrar deneyin.",
