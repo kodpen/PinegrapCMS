@@ -99,7 +99,7 @@ function pg_subscription_exemption_state($holds, $row, array $notices, $now, $da
 
     $at = pg_subscription_price_effective_at($row, $row, $now);
     $charge_day = ($at > 0) ? date('Y-m-d', $at) : $today;
-    $ask_day = min($charge_day, date('Y-m-d', (int) $now + pg_subscription_vat_window_days() * 86400));
+    $ask_day = min($charge_day, date('Y-m-d', pg_calendar_days_later(pg_subscription_vat_window_days(), (int) $now)));
 
     // The tax is charged already: it stops only for an exemption that holds
     // on the first day the lower amount can be charged.

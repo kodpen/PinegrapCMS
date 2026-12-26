@@ -537,3 +537,143 @@ PHP
 	pg_assert_same('', $run['page'][3] ?? null, 'nothing while one of them can answer');
 	pg_assert_same(array(1700000000, array(2 => 31600, 4 => 0, 5 => 31600)), $run['held'] ?? null, 'one moment, each person once');
 }
+
+// The requests on a task: its notes, the runs before each request, the agents
+// of its channel and the tags each asker sees, read as a list.
+function test_workspace_messages_read_together_api_requests_on_tasks()
+{
+	$run = workspace_messages_read_together_test_run(<<<'PHP'
+function pg_load_user_rows($ids) { $rows = array(); foreach (db_items("SELECT user.*, user_id AS id, user_role AS role, user_username AS username FROM user WHERE user_id IN (" . implode(',', array_map('intval', $ids)) . ")") as $row) { $rows[(int) $row['id']] = $row; } return $rows; }
+function pg_user_has_disabled_at() { return true; }
+function pg_user_id_is_disabled($id) { return (int) db_value("SELECT user_disabled_at FROM user WHERE user_id = " . (int) $id) > 0; }
+function pg_user_is_disabled($row) { return (int) ($row['user_disabled_at'] ?? 0) > 0; }
+function api_time($time) { return (int) $time; }
+function ws_api_reader($viewer) { return $viewer; }
+$GLOBALS['pdo']->exec('ALTER TABLE user ADD COLUMN user_disabled_at INTEGER DEFAULT 0; DROP TABLE ws_ai_requests; DROP TABLE ws_tasks; DROP TABLE ws_channel_agents');
+put('user', array('user_id' => 6, 'user_role' => 0, 'user_username' => 'person6', 'user_disabled_at' => 5));
+table('api_apps', 'id owner_user_id', 'name');
+table('ws_ai_requests', 'id channel_id message_id note_id requested_by reply_message_id created_at sent_at claimed_at answered_at task_id held_until', 'status agent error ai_state note_text note_reply');
+table('ws_channel_agents', 'channel_id agent_id allowed loop_guard');
+table('ws_tasks', 'id channel_id creator_id department_id deleted_at delegated_by created_at', 'title description status priority start_date due_date delegate');
+table('ws_task_assignees', 'task_id user_id assigned_at');
+table('ws_task_notes', 'id task_id sender_id created_at edited_at deleted_at', 'sender_kind body');
+table('ws_task_checks', 'task_id'); table('ws_ai_changes', 'id task_id');
+// The columns the assistants wait for before they are given a task.
+foreach (array('ws_channels' => 'ai_access', 'config' => 'ws_ai_license_state', 'ws_tasks' => 'notes_count') as $table => $column) { $GLOBALS['pdo']->exec('ALTER TABLE ' . $table . ' ADD COLUMN ' . $column . ' INTEGER DEFAULT 0'); $GLOBALS['tables'][$table][] = $column; }
+foreach (array('ws_ai_enabled', 'ws_ai_app_id', 'subscription_key', 'ws_ai_license_checked', 'ws_ai_license_expires', 'ws_ai_model', 'ws_ai_error', 'ws_ai_hold_until') as $column) { $GLOBALS['pdo']->exec('ALTER TABLE config ADD COLUMN ' . $column . ' TEXT'); }
+$GLOBALS['pdo']->exec("UPDATE ws_agents SET status = 'active'");
+put('ws_channels', array('id' => 4, 'kind' => 'public', 'name' => 'channel4', 'created_by' => 5));
+foreach (array(1, 2, 3) as $id) { put('ws_channel_agents', array('channel_id' => $id, 'agent_id' => 1, 'allowed' => 1)); }
+put('ws_channel_agents', array('channel_id' => 4, 'agent_id' => 1, 'allowed' => 0));
+foreach (array('api_claude', 'request_place', 'api_requests_read', 'agent_wait') as $file) { require_once PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php'; }
+$last = 0;
+// Channel 1 is open, 2 has two members, 4 lets no agent be asked; the asker
+// of each task is on it. One in eight is answered, one is in the bin.
+function requests_on_tasks($count) {
+	$ids = array();
+	for ($n = 0; $n < $count; $n++) {
+		$task = ++$GLOBALS['last'];
+		$asker = array(1, 2, 5, 6)[$n % 4];
+		put('ws_tasks', array('id' => $task, 'channel_id' => array(1, 1, 2, 4, 1)[$n % 5], 'creator_id' => $asker, 'title' => 'Task ' . $task, 'description' => 'Of <@user:' . (($n % 5) + 1) . '> in <#channel:2>', 'status' => 'todo', 'priority' => 'normal', 'delegate' => ($n % 2) ? 'agent:1' : '', 'deleted_at' => ($n % 8 === 6) ? 5 : 0));
+		foreach (array(2, 5) as $person) { put('ws_task_assignees', array('task_id' => $task, 'user_id' => $person, 'assigned_at' => $person)); }
+		for ($note = 1; $note <= ($n % 3) * 7; $note++) {
+			put('ws_task_notes', array('id' => ($task * 100) + $note, 'task_id' => $task, 'sender_kind' => 'user', 'sender_id' => ($note % 5) + 1, 'body' => 'Note ' . $note . ' <#channel:2>', 'created_at' => 1000 + intdiv($note, 2), 'deleted_at' => ($note === 5) ? 9 : 0));
+		}
+		for ($before = 1; $before <= $n % 6; $before++) {
+			put('ws_ai_requests', array('id' => ($task * 100) + $before, 'task_id' => $task, 'requested_by' => ($before % 5) + 1, 'agent' => ($before === 2) ? 'app:3' : 'agent:1', 'status' => ($before === 4) ? 'failed' : 'answered', 'error' => ($before === 4) ? 'Broke' : '', 'note_text' => 'Before ' . $before . ' <#channel:2>', 'note_reply' => 'Done **' . $before . '**', 'created_at' => 9));
+		}
+		foreach (array(50, 51) as $at) { put('ws_ai_requests', array('id' => $ids[] = ($task * 100) + $at, 'task_id' => $task, 'requested_by' => $asker, 'status' => ($n % 8 === 7) ? 'answered' : 'queued', 'agent' => 'agent:1', 'note_text' => 'Do it <@user:2>', 'created_at' => 9)); }
+	}
+	return db_items('SELECT * FROM ws_ai_requests WHERE id IN (' . implode(',', $ids) . ') ORDER BY id');
+}
+$viewer = ws_viewer(pg_load_user_row(1));
+$listed = function ($rows) use ($viewer) { return ws_api_requests_present($viewer, $rows, ws_request_places($rows, null, true), true); };
+$listed(requests_on_tasks(8));
+foreach (array(8, 24) as $count) { $rows = requests_on_tasks($count); $asked = array(); $listed($rows); $out['asked'][$count] = $asked; }
+$rows = requests_on_tasks(24);
+$together = $listed($rows);
+$out['store'] = ws_rows_ahead_store();
+foreach ($rows as $n => $row) {
+	$given = $together[$n]['task'];
+	if (json_encode(ws_api_claude_task_present($row)) !== json_encode($given)) { $out['other'][] = array($n, ws_api_claude_task_present($row), $given); }
+	if ($given['id']) {
+		$one = ws_ai_task_words(ws_ai_viewer((int) $row['requested_by']), ws_task($given['id']));
+		if (array($one['description'], $one['notes'], $one['assignees']) !== array($given['description'], $given['notes'], $given['assignees'])) { $out['brief'][] = $n; }
+	}
+	$out['given'][(int) ($n / 2)][] = $given;
+}
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same('', (string) ($run['error'] ?? ''), 'runs');
+	pg_assert_same(count((array) ($run['asked'][8] ?? array('none'))), count((array) ($run['asked'][24] ?? array())), 'as many queries for 48 requests as for 16');
+	pg_assert_same(array(), $run['other'] ?? array(), 'each task as it is alone');
+	pg_assert_same(array(), $run['brief'] ?? array(), 'the words an assistant\'s brief says');
+	pg_assert_same(array(), $run['store'] ?? null, 'nothing read ahead is kept');
+
+	$given = $run['given'] ?? array();
+	$is_given = array_map(function ($pair) { return $pair[0]['id'] > 0; }, $given);
+	pg_assert_same(array(true, true, true, false, true, true, false, false), array_slice($is_given, 0, 8), 'a disabled asker, a binned task and an ended request give nothing');
+	pg_assert_false($is_given[8] ?? true, 'an agent not allowed in the channel is given nothing');
+	pg_assert_same(10, count($given[2][0]['notes'] ?? array()), 'the last ten notes');
+	pg_assert_contains('Note 4 ', $given[2][0]['notes'][0] ?? '', 'the oldest first');
+	pg_assert_contains('Note 14 ', $given[2][0]['notes'][9] ?? '', 'the latest last');
+	pg_assert_same(array('Done 3', '', 'Done 5'), array_column($given[5][0]['earlier'] ?? array(), 'answer'), 'the last three runs, no proposal');
+	pg_assert_contains('channel2', $given[1][0]['description'] ?? '', 'a member reads the private channel\'s name');
+	pg_assert_true((strpos($given[2][0]['description'] ?? 'channel2', 'channel2') === false) && (strpos(json_encode($given[2][0]['notes'] ?? 'channel2'), 'channel2') === false), 'the next asker does not');
+}
+
+// "Deleted tasks": who may bring each back, who deleted it, what is on an
+// invoice.
+function test_workspace_messages_read_together_deleted_tasks()
+{
+	$run = workspace_messages_read_together_test_run(<<<'PHP'
+$GLOBALS['pdo']->exec('DROP TABLE ws_tasks');
+table('ws_tasks', 'id channel_id creator_id department_id deleted_at', 'title');
+table('ws_task_assignees', 'task_id user_id assigned_at');
+table('ws_task_time', 'id task_id user_id minutes invoice_id started_at');
+$line = function ($task, $channel, $person, $at) { message(array('channel_id' => $channel, 'task_id' => $task, 'kind' => 'system', 'body' => '<@user:' . $person . '> deleted it', 'created_at' => $at)); };
+$fill = function ($rounds) use ($line) {
+	$GLOBALS['pdo']->exec('DELETE FROM ws_tasks; DELETE FROM ws_task_time');
+	for ($n = 0; $n < $rounds; $n++) {
+		$id = ($GLOBALS['next'] * 10) + 1000;
+		foreach (array('mine' => array(0, 1), 'personal of another' => array(0, 2), 'open' => array(1, 2), 'private of others' => array(3, 2), 'private, made it' => array(3, 1), 'no line' => array(1, 1)) as $title => $of) {
+			put('ws_tasks', array('id' => ++$id, 'title' => $title, 'channel_id' => $of[0], 'creator_id' => $of[1], 'deleted_at' => 1700500000 + $id));
+			if ($title === 'open') { $line($id, 1, 3, 1700000000); $line($id, 2, 4, 1700600000); $line($id, 1, 5, 1700600000); $line($id, 1, 2, 1700600001); put('ws_task_time', array('task_id' => $id, 'invoice_id' => 7)); }
+			if ($title === 'private, made it') { $line($id, 3, 1, 1700600000); put('ws_task_time', array('task_id' => $id)); }
+		}
+	}
+};
+foreach (array(1 => 'administrator', 2 => 'member') as $id => $who) {
+	$viewer = ws_viewer(pg_load_user_row($id));
+	$fill(1);
+	foreach (ws_task_bin_list($viewer) as $task) { $out[$who][$task['title']] = array($task['channel'], $task['deleted_by'], $task['can_purge']); }
+	$out['count'][$who] = ws_task_bin_count($viewer);
+	$out['in channel'][$who] = array_column(ws_task_bin_list($viewer, 1), 'title');
+	foreach (array(3, 30) as $rounds) { $fill($rounds); $asked = array(); $out['listed'][$who][] = count(ws_task_bin_list($viewer)); $out['asked'][$who][] = $asked; }
+}
+$out['kept'] = array(ws_rows_ahead_store(), ws_channel_rows_held());
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same('', (string) ($run['error'] ?? ''), 'runs');
+	pg_assert_same(array('no line' => array('channel1', '', true), 'private, made it' => array('', 'person1', true), 'open' => array('channel1', 'person5', false), 'mine' => array('', 'person1', true)), $run['administrator'] ?? null, 'an administrator: an open channel\'s and their own');
+	pg_assert_same(array('private of others', 'open', 'personal of another'), array_keys($run['member'] ?? array()), 'a member: their own');
+	pg_assert_same(array('administrator' => 4, 'member' => 3), $run['count'] ?? null, 'the count of the view');
+	pg_assert_same(array('administrator' => array('no line', 'open'), 'member' => array('open')), $run['in channel'] ?? null, 'one channel\'s');
+	pg_assert_same(array('administrator' => array(12, 120), 'member' => array(9, 90)), $run['listed'] ?? null, 'every one');
+
+	foreach (array('administrator', 'member') as $who) {
+		pg_assert_same(count($run['asked'][$who][0] ?? array('none')), count($run['asked'][$who][1] ?? array()), $who . ': as many queries for ten times the tasks');
+	}
+
+	pg_assert_same(array(array(), array()), $run['kept'] ?? null, 'nothing read is kept');
+}

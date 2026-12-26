@@ -24062,6 +24062,15 @@
                     card.appendChild(warning);
                 }
 
+                // What the person sets as they press Apply (change_choices.php).
+                var choices = null;
+
+                if (change.choices_html) {
+                    choices = el('div', 'ws-change-choices');
+                    setHtml(choices, change.choices_html);
+                    card.appendChild(choices);
+                }
+
                 if (change.picture) {
                     card.appendChild(pictureLine(change.picture));
                 }
@@ -24083,6 +24092,24 @@
 
                     apply.addEventListener('click', function () {
                         var question = (change.bulk && change.bulk.work) ? change.bulk.confirm : change.bulk ? t(change.bulk.delete ? 'bulk_delete_warning' : (change.bulk.create ? 'bulk_create_warning' : 'bulk_warning'), change.bulk.total) : change.warning;
+                        var missing = choices ? choices.querySelector('[data-ws-choice][required]:not(:checked)') : null;
+
+                        // The step does not run without this tick.
+                        if (missing) {
+                            missing.reportValidity();
+                            return;
+                        }
+
+                        // The question before a deletion says what was chosen too.
+                        if (question && choices) {
+                            question = [question].concat(Array.prototype.map.call(choices.querySelectorAll('.ws-change-warning'), function (said) {
+                                return said.textContent;
+                            })).join(' ');
+                        }
+
+                        var set = Array.prototype.map.call(choices ? choices.querySelectorAll('[data-ws-choice]:checked') : [], function (box) {
+                            return box.getAttribute('data-ws-choice');
+                        });
                         var go = question ? ask(question, allow, true) : Promise.resolve(true);
 
                         go.then(function (yes) {
@@ -24096,7 +24123,7 @@
                                 dismiss.disabled = true;
                             }
 
-                            api('ws_ai_change_apply', { change_id: change.id }).then(function (answer) {
+                            api('ws_ai_change_apply', { change_id: change.id, choices: set }).then(function (answer) {
                                 // A leave over bookings already made says so.
                                 if (answer && answer.bookings) {
                                     planItemSaved(answer);
@@ -24217,6 +24244,10 @@
                     }
 
                     card.appendChild(done);
+
+                    (change.chosen || []).forEach(function (line) {
+                        card.appendChild(el('div', 'ws-draft-done', line));
+                    });
 
                     // Applied at once within the agent's tier: a member who
                     // may change the record puts it back for 7 days.

@@ -25,6 +25,7 @@ return array(
 		'assets/js/pg_assistant_ask.js',
 		'assets/js/pg_assistant_permission.js',
 		'assets/js/pg_assistant_feedback.js',
+		'assets/js/pg_assistant_pieces.js',
 		'assets/js/pg_assistant_cards.js',
 		'assets/js/designer_ai_check.js',
 		'assets/js/designer_ai.js',

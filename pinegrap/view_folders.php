@@ -12929,12 +12929,17 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         if (items.length === 0) { then(''); return; }
 
+        askMailFlowsOf({ items: items }, then);
+    }
+
+    // The same of what the request names: items, or all of the Recycle Bin.
+    function askMailFlowsOf(what, then) {
         // A second press while the answer is on its way.
         if (mailFlowsAsked) { return; }
 
         mailFlowsAsked = true;
 
-        api({ type: 'explorer_delete_check', items: items }, function (response) {
+        api(Object.assign({ type: 'explorer_delete_check' }, what), function (response) {
             mailFlowsAsked = false;
 
             if (response.status !== 'success') { toast(response.message || L.request_failed, false); return; }
@@ -13156,11 +13161,13 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     function emptyRecycleBin() {
         if (state.recycle.count === 0) { return; }
 
-        if (!window.confirm(fmt(L.bin_confirm_empty, [state.recycle.count]))) { return; }
+        askMailFlowsOf({ all: true }, function (flows) {
+            if (!window.confirm(fmt(L.bin_confirm_empty, [state.recycle.count]) + (flows ? '\n\n' + flows : ''))) { return; }
 
-        api({ type: 'explorer_hard_delete', all: true }, function (response) {
-            binDeleteToast(response);
-            reload();
+            api({ type: 'explorer_hard_delete', all: true }, function (response) {
+                binDeleteToast(response);
+                reload();
+            });
         });
     }
 

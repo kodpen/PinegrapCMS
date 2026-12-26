@@ -145,7 +145,7 @@ function test_flow_site_words_every_template()
 		pg_assert_same($english[$key], flow_site_words_test_put_back($template, $english[$key]), $key . ' keeps the person\'s language elsewhere');
 	}
 
-	pg_assert_same(array('booking_reminder', 'form_triage', 'post_digest'), array_keys($written), 'the templates that write to a customer');
+	pg_assert_same(array('booking_reminder', 'form_triage', 'post_digest', 'win_back', 'return_two_ways', 'application_scored', 'before_event', 'credit_ending', 'after_course'), array_keys($written), 'the templates that write to a customer');
 	pg_assert_contains('Merhaba', flow_site_words_test_boxes($mixed['booking_reminder'])['guest']['config']['body']);
 
 	// The mail to the person's own address stays in their language.

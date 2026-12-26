@@ -24,6 +24,7 @@ if (!defined('PG_INIT_LOADED')) {
 	define('PG_INIT_LOADED', true);
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 
 // A catalogue of the shape ws_change_types() builds (it reads the database
@@ -102,6 +103,28 @@ function test_workspace_changes_tier_and_allows()
 	pg_assert_true(ws_agent_tier_allows(3, 3));
 	pg_assert_true(!ws_agent_tier_allows(9, 2), 'a tier out of range counts as 1');
 	pg_assert_true(!ws_agent_tier_allows(0, 2));
+}
+
+// What a sale is made of, by the real catalogue: a price alone and over many
+// products, a new offer, and the flags that put a product or an offer on sale.
+// The two flags can be taken back, so their tier is 2, and a person is asked
+// about them every time all the same (ws_change_asks_always()).
+function test_workspace_change_tier_of_a_sale()
+{
+	$t = pg_test_ws_change_types();
+
+	pg_assert_same(3, ws_change_tier('product', 'update', array('price'), $t), 'a price');
+	pg_assert_same(3, ws_change_tier('product', 'update', array('compare_at_price'), $t), 'a compare-at price');
+	pg_assert_same(2, ws_change_tier('product', 'update', array('enabled'), $t), 'on sale or off');
+	pg_assert_true(ws_change_asks_always('product', 'update', array('enabled'), $t), 'on sale or off is asked');
+	pg_assert_same(3, ws_change_row_tier(array(
+		'record_type' => 'product',
+		'action'      => 'bulk',
+		'fields'      => json_encode(array('type' => 'product', 'action' => 'update', 'scope' => 'ids', 'ids' => array(1, 2), 'field' => 'price', 'fields' => array(), 'operation' => 'percent', 'value' => -10)),
+	), $t), 'a price changed in bulk by percent');
+	pg_assert_same(3, ws_change_tier('offer', 'create', array('code', 'actions'), $t), 'an offer made');
+	pg_assert_same(2, ws_change_tier('offer', 'update', array('status'), $t), 'an offer turned on or off');
+	pg_assert_true(ws_change_asks_always('offer', 'update', array('status'), $t), 'an offer turned on or off is asked');
 }
 
 // The kinds held irreversible as a whole are kinds of the catalogue.

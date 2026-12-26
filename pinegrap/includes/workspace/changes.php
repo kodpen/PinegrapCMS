@@ -723,6 +723,18 @@ function ws_change_types()
             'create'   => array(
                 'calendar_ids' => array('ids', 'calendar', lang('Calendars'), ''),
             ),
+            // What a person sets as they press Apply (change_choices.php).
+            'choices'  => array(
+                'notify_reserved' => array(
+                    'form'    => 'switch',
+                    'actions' => array('update', 'delete'),
+                    'file'    => 'change_event_reserved.php',
+                    'label'   => lang('Notify the people who reserved'),
+                    'shows'   => 'ws_change_event_reserved_shows',
+                    'starts'  => 'ws_change_event_reserved_starts',
+                    'said'    => 'ws_change_event_reserved_said',
+                ),
+            ),
         ),
         // A task of the workspace (tasks.php): made, or its words, its state
         // (done or cancelled closes it), its dates and the people on it
@@ -5241,6 +5253,19 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                     : lang('This deletes the record for good. What it held stays on this card.'));
         }
 
+        // What the person chooses at the press, and what they chose. A box
+        // whose deciders are named writes for all of them: none of them sets it.
+        $choices = $sees ? ws_change_choices_load($types[$type]) : array();
+        $choices_html = '';
+        $chosen = array();
+
+        if ($choices && $pending) {
+            $offered = $may && !empty($can_post[$place]) && (((int) ($row['assist_job_id'] ?? 0) <= 0) || (ws_assist_decide_context($row) === null));
+            $choices_html = ws_change_choices_html(ws_change_choices_shown($choices, $action, (int) $row['record_id'], $values), (int) $row['id'], $offered);
+        } elseif ($choices && ($row['status'] === 'applied')) {
+            $chosen = ws_change_choices_said($choices, json_decode((string) ($row['snapshot'] ?? ''), true)['choices'] ?? null);
+        }
+
         $record_html = '';
 
         // Applied at once within the tier the channel allows the agent, or
@@ -5302,7 +5327,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             'type_label'   => ($setting !== '') ? $setting : (($upkeep !== '') ? $upkeep : $types[$type]['label']),
             'icon'         => ($setting !== '') ? 'bi-gear' : '',
             'note'         => ($setting !== '') ? lang('Changes the whole site.') : ($sees ? $design['note'] : ''),
-            'alone'        => ($setting !== '') || ws_change_person_only($type, $types) || $asks,
+            'alone'        => ($setting !== '') || ws_change_person_only($type, $types)
+                || in_array('tick', array_column($types[$type]['choices'] ?? array(), 'form'), true) || $asks,
             // Asked every time: the card's two answers (ws_change_asks_words()).
             'asks'         => $asks,
             'words'        => $asks ? ws_change_asks_words() : null,
@@ -5317,6 +5343,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             'hidden'       => !$sees,
             'reason'       => $sees ? ws_plain_text($viewer, (string) $row['reason'], $refs) : '',
             'warning'      => $warning,
+            'choices_html' => $choices_html,
+            'chosen'       => $chosen,
             // Applied, no card offers an Undo (agent_tiers.php).
             'lasting'      => $pending && (ws_change_row_tier($row, $types) === WS_TIER_IRREVERSIBLE),
             'picture'      => ($pending && $sees) ? ws_picture_line_change($type, $action, (int) $row['record_id'], $values) : null,
@@ -5348,13 +5376,15 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
  * run meets the same refusals. What is checked against the record itself is
  * ws_change_apply_record_check().
  *
- * @param array $viewer
- * @param int   $change_id
+ * @param array    $viewer
+ * @param int      $change_id
+ * @param string[] $choices   what the person set as they pressed
+ *                            (change_choices.php)
  * @return array ok, error, stale, change (the row), mcp (a call of an MCP
  *               server's tool), channel (where the decision is written, null
- *               for a change proposed on a task)
+ *               for a change proposed on a task), choices (those it offers)
  */
-function ws_change_apply_check($viewer, $change_id)
+function ws_change_apply_check($viewer, $change_id, $choices = array())
 {
     $fail = function ($error) {
         return array('ok' => false, 'error' => $error, 'stale' => false, 'change' => null, 'mcp' => false, 'channel' => null);
@@ -5478,7 +5508,35 @@ function ws_change_apply_check($viewer, $change_id)
         $change['new_laid'] = true;
     }
 
-    return array('ok' => true, 'error' => '', 'stale' => false, 'change' => $change, 'mcp' => $mcp, 'channel' => $channel);
+    // A tick the change needs is asked for before the proposal is taken, so
+    // the card waits on.
+    $declared = $mcp ? array() : ws_change_choices_load($types[$type]);
+    $shown = $declared ? ws_change_choices_of_change($declared, $change) : array();
+    $missing = $shown ? ws_change_choices_missing($shown, ws_change_choices_set($shown, $choices)) : '';
+
+    if ($missing !== '') {
+        return $fail($missing);
+    }
+
+    return array('ok' => true, 'error' => '', 'stale' => false, 'change' => $change, 'mcp' => $mcp, 'channel' => $channel, 'choices' => $shown);
+}
+
+/**
+ * The choices a kind of record declares, with the functions that read them
+ * loaded; an empty list for a kind that declares none.
+ *
+ * @param array $type its entry of ws_change_types()
+ * @return array
+ */
+function ws_change_choices_load($type)
+{
+    if (empty($type['choices'])) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_choices.php');
+
+    return $type['choices'];
 }
 
 /**
@@ -5612,12 +5670,16 @@ function ws_change_apply_record_check($viewer, $change)
  *                            allows the agent that proposed it
  *                            (agent_tiers.php), 'assist' by an assistant's
  *                            job as its box allows (assist_jobs.php)
+ * @param string[]    $choices the keys of the choices the person set on the
+ *                             card as they pressed (change_choices.php);
+ *                             only a person's own press gives them
  * @return array ok, error, stale, decision_id, warnings (once written: what
  *               the writer has to say beside the change, plain sentences)
  */
-function ws_change_apply($viewer, $change_id, $by_app = false)
+function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array())
 {
     $by_kind = ($by_app === 'assist') ? 'assist' : ($by_app ? 'app' : '');
+    $choices = ($by_kind === '') ? $choices : array();
 
     $fail = function ($error, $stale = false) {
         return array('ok' => false, 'error' => $error, 'stale' => $stale, 'decision_id' => 0);
@@ -5631,7 +5693,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
         return $assist;
     }
 
-    $check = ws_change_apply_check($viewer, $change_id);
+    $check = ws_change_apply_check($viewer, $change_id, $choices);
 
     if (!$check['ok']) {
         return $fail($check['error']);
@@ -5729,7 +5791,10 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
 
     ws_change_open_load();
     $site = ws_change_site_before($type, $action, (int) $change['record_id']);
-    $done = ws_change_write($viewer, $type, $action, $record, $values, false);
+    $shown = $check['choices'];
+    $set = $shown ? ws_change_choices_set($shown, $choices) : array();
+    $begun = $set ? ws_change_choices_start($shown, $set, $viewer, $action, (int) $change['record_id']) : array();
+    $done = ws_change_write($viewer, $type, $action, $record, $values, false, $set);
 
     if (function_exists('ws_assist_up_in_hand')) {
         ws_assist_up_in_hand(array());
@@ -5784,6 +5849,16 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
     $site = ws_change_site_after($type, $action, $record_id, $site);
     ws_change_site_keep((int) $change['id'], $site);
 
+    // What the person set at the press is done now, and kept with the change.
+    $chosen = array();
+
+    if ($shown && ($by_kind === '')) {
+        $kept = ws_change_choices_finish($shown, $set, $begun);
+        ws_change_choices_keep((int) $change['id'], $kept);
+        $chosen = ws_change_choices_said($types[$type]['choices'], $kept);
+        $warnings = array_merge($warnings, $set ? $chosen : array());
+    }
+
     if ($channel === null) {
         db("UPDATE ws_ai_changes SET status = 'applied', error = '', record_id = '" . $record_id . "',
                 decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'
@@ -5803,6 +5878,10 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
     // is told it either way.
     if (($notice !== '') && $named) {
         $body .= "\n" . $notice;
+    }
+
+    if ($chosen && $named) {
+        $body .= "\n" . implode("\n", $chosen);
     }
 
     $off_sale = $named ? ws_off_sale_said(ws_off_sale_facts_after($type, $action, $record, $values, $done)) : '';
@@ -6162,9 +6241,11 @@ function ws_change_audit_target($type, $action, array $done, array $values = arr
  * @param array|null $record  as ws_change_record() read it; null for a create
  * @param array      $values  field => new value
  * @param bool       $as_job  record the lines as the job's
+ * @param string[]   $choices what a person set as they pressed Apply
+ *                            (ws_change_apply()); no other caller has any
  * @return array the writer's answer, unchanged
  */
-function ws_change_write($viewer, $type, $action, $record, $values, $as_job = false)
+function ws_change_write($viewer, $type, $action, $record, $values, $as_job = false, $choices = array())
 {
     $type = (string) $type;
     $action = (string) $action;
@@ -6185,6 +6266,18 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
     }
 
     $id = is_array($record) ? (int) ($record['id'] ?? 0) : 0;
+
+    // A tick no person set: no road past the card writes the change.
+    $declared = ws_change_choices_load(ws_change_types()[$type] ?? array());
+
+    if ($declared && in_array('tick', array_column($declared, 'form'), true)) {
+        $missing = ws_change_choices_missing(ws_change_choices_shown($declared, $action, $id, $values), (array) $choices);
+
+        if ($missing !== '') {
+            return array('ok' => false, 'error' => $missing, 'id' => 0);
+        }
+    }
+
     $audit = function_exists('pg_audit_record') && function_exists('pg_audit_as_job');
 
     // The offer screen's loader, which the API reuses for the same line.
@@ -8619,6 +8712,8 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
         db("DELETE FROM calendar_events_calendars_xref WHERE calendar_event_id = '" . $id . "'");
         db("DELETE FROM calendar_events_calendar_event_locations_xref WHERE calendar_event_id = '" . $id . "'");
         db("DELETE FROM remaining_reservation_spots WHERE calendar_event_id = '" . $id . "'");
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+        pg_event_ticket_kinds_forget_event($id);
         pg_stock_notify_forget_event($id);
 
         // So do the people kept of its cancelled dates and its line in the bell.

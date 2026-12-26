@@ -3469,7 +3469,7 @@ function _eo_render_payment_methods_only($lf, $hosted_card_html = '', $offline_o
     $recurring = pg_payment_order_recurring((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
     $methods = _eo_payment_methods_offered($recurring, pg_erp_open_account_option(), $offline_offered);
     if (empty($methods)) {
-        return _eo_payment_box_html(_eo_no_payment_method_html($recurring || !$offline_offered));
+        return _eo_payment_box_html(_eo_no_payment_method_html($recurring || !$offline_offered), true);
     }
     $sel = $lf ? (string)$lf->get_field_value('payment_method') : '';
     if (!in_array($sel, $methods, true)) $sel = $methods[0];
@@ -3543,14 +3543,17 @@ function _eo_no_payment_method_html($left_out)
  * later asks for a method at a total of 0 too, as submit_order() does.
  *
  * @param string $methods_html
+ * @param bool   $none         no method is offered: the script takes the
+ *                             purchase buttons away while there is something
+ *                             to pay
  * @return string
  */
-function _eo_payment_box_html($methods_html)
+function _eo_payment_box_html($methods_html, $none = false)
 {
     $recurring = pg_payment_order_recurring((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
     $hosted = pg_payment_hosted_card_driver() !== '';
 
-    return '<div data-pg-eo-methods="1"' . ($recurring ? ' data-pg-eo-recurring="1"' : '') . ($hosted ? ' data-pg-eo-hosted="1"' : '') . '>'
+    return '<div data-pg-eo-methods="1"' . ($recurring ? ' data-pg-eo-recurring="1"' : '') . ($hosted ? ' data-pg-eo-hosted="1"' : '') . ($none ? ' data-pg-eo-none="1"' : '') . '>'
          . $methods_html . '</div>'
          . '<div class="alert alert-info mb-0" data-pg-eo-nothing-due="1" style="display:none">' . h(lang('No payment is required for this order.')) . '</div>';
 }
@@ -4301,7 +4304,7 @@ function _eo_render_payment_methods($lf, $cfg, $hosted_card_html = '', $offline_
     $methods = _eo_payment_methods_offered($recurring, pg_erp_open_account_option(), $offline_offered);
 
     if (empty($methods)) {
-        return _eo_payment_box_html(_eo_no_payment_method_html($recurring || !$offline_offered));
+        return _eo_payment_box_html(_eo_no_payment_method_html($recurring || !$offline_offered), true);
     }
 
     // Pre-selection: persisted from previous submit, else the first available.
@@ -5817,6 +5820,14 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         box.style.display = due ? '' : 'none';
         if (note) note.style.display = due ? 'none' : '';
         inputs.forEach(function (el) { el.disabled = !due; });
+        // No method is left to pay with: a purchase could only be answered
+        // that one is required.
+        if (box.hasAttribute('data-pg-eo-none')) {
+            form.querySelectorAll('[name="submit_purchase_now"]').forEach(function (el) {
+                el.disabled = due;
+                el.style.display = due ? 'none' : '';
+            });
+        }
         var picked = form.querySelector('input[name="payment_method"]:checked')
             || form.querySelector('input[type="hidden"][name="payment_method"]');
         // Where the payment service draws the card fields, the site's own
