@@ -5,7 +5,7 @@ module: page_cache, auth
 ---
 
 ## Does looking at a page with a form end the cache for the visit?
-- Not any more. Drawing a form's CAPTCHA writes `software.form_captcha` and `software.liveforms`; `pg_page_cache_session_captcha_drawn()` lets both pass while they hold only the question, the fake answer and an empty answer box, or a form its renderer emptied (comments, sign-up), which the question's own `form` entry names.
+- Not any more. Drawing a form's CAPTCHA writes `software.form_captcha` and `software.liveforms`; `pg_page_cache_session_captcha_drawn()` lets both pass while they hold only the question, the fake answer and an empty answer box, or a form its renderer emptied (comments, sign-up), which the question's own `form` entry names. A question without `liveforms` passes too (`page-cache-form-values.md`).
 - Before, one look at the front page of a news site set `pg_nc` and every later page of the visit was drawn anew.
 - Personal as before: a field typed, an error, a notice, a cart, a sign-in, a currency. Sending any form with a CAPTCHA sets `software.form_sent` (`validate_captcha_answer()`, `pg_form_captcha_check()`), so the visit stays personal after it, also when nothing else is left in the session.
 - The page that prints the question is never kept: `pg_form_captcha_issue()` calls `pg_page_cache_personal('captcha')`, beside the `token` rule.
