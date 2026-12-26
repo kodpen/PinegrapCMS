@@ -833,6 +833,7 @@ function ws_ai_tw_warning() { return ''; }
 function ws_ai_setting_renamed() { return ''; }
 function ws_change_decision_numbered() { return true; }
 function ws_change_cards_told($rows, $out) { return $out; }
+function ws_after_look_told($viewer_id, $rows, $out) { return $out; }
 function ws_api_change_fields_present($row, $action, $entry) { return $entry['fields']; }
 function ws_note_lock_name($viewer, $note) { return $note['title']; }
 function ws_ai_card_handle_parse($handle) { return array('letter' => 'c', 'id' => (int) substr($handle, 1), 'n' => 0); }
