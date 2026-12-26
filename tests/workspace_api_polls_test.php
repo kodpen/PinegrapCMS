@@ -155,3 +155,41 @@ function test_ws_api_polls_create_rehearses_kept_settings()
 	pg_assert_true(strpos($create, 'ws_api_poll_create_rehearsal(') < strpos($create, 'api_dry_run_stop('), 'built before the stop');
 	pg_assert_contains('ws_agent_question_settings(', ws_api_polls_test_source('ws_api_poll_create_rehearsal'), 'the settings applied');
 }
+
+// The texts say what an application's question does: settled by the first
+// answer, taken back and not closed, no closing time and no hidden vote.
+function test_ws_api_polls_texts_tell_the_agent_question()
+{
+	$routes = array();
+
+	foreach (ws_api_routes() as $route) {
+		$routes[$route['id']] = $route;
+	}
+
+	foreach (array('workspace.polls.create', 'workspace.polls.close', 'workspace.polls.again') as $id) {
+		pg_assert_contains('agent question', $routes[$id]['description'], $id);
+		pg_assert_contains('the first answer', $routes[$id]['description'], $id . ' says what settles it');
+		pg_assert_contains('/workspace/polls/{id}/withdraw', $routes[$id]['description'], $id . ' names the way back');
+	}
+
+	$create = $routes['workspace.polls.create'];
+
+	// The description is the MCP tool's text: closes_at is told of in details
+	// and in the parameter, for a person's poll.
+	pg_assert_false(strpos($create['description'], 'closes_at'), 'no closing time promised');
+	pg_assert_false(strpos($create['description'], '/close'), 'no close promised');
+	pg_assert_contains("closes_at closes a person's poll by itself", $create['details']);
+	pg_assert_contains('422', $routes['workspace.polls.close']['description']);
+
+	foreach (array('workspace.polls.create' => array('anonymous', 'closes_at'), 'workspace.polls.again' => array('closes_at')) as $id => $names) {
+		$params = array_column($routes[$id]['params'], 'description', 'name');
+
+		foreach ($names as $name) {
+			pg_assert_contains('Not kept in an agent question', $params[$name], $id . ' ' . $name);
+		}
+	}
+
+	// What the texts say is what is stored and refused.
+	pg_assert_same(array('multiple' => 1, 'anonymous' => 0, 'closes_at' => 0), ws_agent_question_settings(array('multiple' => 1, 'anonymous' => 1, 'closes_at' => 1893456000), true));
+	pg_assert_true(ws_agent_question_close_refusal(array('agent_question' => 1, 'closed_at' => 0)) !== '', 'an open one is not closed by hand');
+}

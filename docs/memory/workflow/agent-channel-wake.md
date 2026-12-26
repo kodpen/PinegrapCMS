@@ -17,7 +17,7 @@ description: How a session waits on the agent channel: on its request queue (too
 - `--mention=<application id>`: only a message tagging that application (`<@app:N>` in `body`), as the @ picker writes it (`workspace/agent-shown.md`).
 - `--changed=<id>[,<id>]`: wakes when one of those messages comes under sync `changed` (a tick, a vote, an edit, a save of the note it is the card of, which makes no request: `workspace/channel-notes-written.md`) and prints it with its `checks` and `poll`. With `--changed` alone new messages do not wake; with a rule as well either does.
 - `tools/ws_post.php --parent=<id>` answers a message; no answer: exit 3, [[agent-channel-post-repeat]].
-- `tools/ws_poll.php ask` / `close <poll id>`: a one-answer poll, locked once read, the architect's way to ask the owner; wait with `--changed=<message id>` (`workspace/agent-questions.md`, #8564).
+- `tools/ws_poll.php ask` / `withdraw <poll id>`: an agent question, settled by the first answer and never closed by hand, the architect's way to ask the owner; wait with `--changed=<message id>` (`workspace/agent-questions.md`, #8564).
 
 ## When does a session report its model, usage and context?
 - At its start and at most once an hour: `php tools/ws_profile.php --model=<model> [--windows=…] --context=auto [--project=<name>] [--branch=<branch>]` from the session's start folder (`workspace/agent-report.md`; or `"model"` and `"context"` on an answer, `agent-report-hourly.md`).
