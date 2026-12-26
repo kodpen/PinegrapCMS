@@ -93,8 +93,8 @@ if (!$_POST) {
                 ' . $liveform->output_notices() . '
                 
                 <form  method="post" class="product_attribute_form"' . pg_record_form_attributes('product_attribute', $id, (bool) $liveform->check_form_errors()) . '>
-                    ' . get_token_field() . pg_form_opened_fields($now) . '
-                    <input type="hidden" name="options_was" value="' . h(encode_json($stored_options)) . '" autocomplete="off">
+                    ' . get_token_field() . pg_form_opened_fields($now, array(), $liveform->get_field_value('opened_values')) . '
+                    <input type="hidden" name="options_was" value="' . h(($liveform->get_field_value('options_was') != '') ? $liveform->get_field_value('options_was') : encode_json($stored_options)) . '" autocomplete="off">
                     ' . $liveform->output_field(array('type' => 'hidden', 'name' => 'id', 'value' => $id)) . '
                     ' . pg_product_attribute_form_layout(
                         pg_product_attribute_form_cards($liveform, $usage, pg_product_attribute_form_option_products($id), $several_on, $several_losing, $id),
@@ -123,6 +123,7 @@ if (!$_POST) {
     // them here: an option added meanwhile is not taken off its products.
     $_REQUEST = pg_form_opened_post($_POST, $now) + $_REQUEST;
     $_REQUEST['options'] = pg_product_attribute_form_options_kept($_POST['options'] ?? '', $_POST['options_was'] ?? null, $stored_options);
+    $_REQUEST['options_was'] = encode_json($stored_options);
     $liveform->add_fields_to_session();
     
     // If the user selected to delete this product attribute, then delete it.

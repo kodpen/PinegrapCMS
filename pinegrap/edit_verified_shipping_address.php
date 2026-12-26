@@ -96,7 +96,7 @@ if (!$_POST) {
                     ' . $liveform->output_errors() . '
                     
                     <form action="edit_verified_shipping_address.php" method="post"' . pg_record_form_attributes('verified_address', $id, (bool) $liveform->check_form_errors()) . '>
-                        ' . get_token_field() . pg_form_opened_fields($now) . '
+                        ' . get_token_field() . pg_form_opened_fields($now, array(), $liveform->get_field_value('opened_values')) . '
                         <input type="hidden" name="id" value="' . $id . '">
                         ' . pg_verified_shipping_address_form_layout(
                             pg_verified_shipping_address_form_card($liveform, $status_rows),

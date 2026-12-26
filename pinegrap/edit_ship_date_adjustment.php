@@ -80,7 +80,7 @@ if (!$_POST) {
 <main id="content" class="container-fluid">
                     ' . $liveform->output_errors() . '
                     <form action="edit_ship_date_adjustment.php" method="post"' . pg_record_form_attributes('ship_date_adjustment', $id, (bool) $liveform->check_form_errors()) . '>
-                        ' . get_token_field() . pg_form_opened_fields($now) . '
+                        ' . get_token_field() . pg_form_opened_fields($now, array(), $liveform->get_field_value('opened_values')) . '
                         <input type="hidden" name="id" value="' . $id . '">
                         ' . pg_ship_date_adjustment_form_layout(
                             pg_ship_date_adjustment_form_card($liveform, pg_ship_date_adjustment_form_status_row(lang('Last Modified'), $last_modified)),

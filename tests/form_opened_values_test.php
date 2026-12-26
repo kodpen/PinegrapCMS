@@ -101,3 +101,40 @@ function test_a_posted_form_takes_what_nobody_changed_from_the_record()
 	unset($post['opened_values']);
 	pg_assert_same($post, pg_form_opened_post($post, $now, $own), 'a form opened before the field existed is taken as posted');
 }
+
+function test_a_field_the_form_was_not_drawn_with_is_not_an_emptied_one()
+{
+	$opened = pg_form_opened_text(array('name' => 'A', 'on' => true), array('name' => 'text', 'on' => 'switch'));
+	$now = array('name' => 'B', 'on' => true, 'calendar_9' => true, 'note' => 'kept');
+	$kept = pg_form_opened_post(array('name' => 'A', 'opened_values' => $opened), $now);
+
+	pg_assert_same(array('B', '1', 'kept'), array($kept['name'], $kept['calendar_9'], $kept['note']), 'made since the form was drawn: as it is stored');
+	pg_assert_same(false, isset($kept['on']), 'one it was drawn with and that is not posted was taken out');
+}
+
+function test_a_second_change_before_the_second_save_is_kept_too()
+{
+	$own = array('rate' => 'amount');
+	$first = array('name' => 'A', 'rate' => '1,00', 'days' => 1);
+	$second = array('name' => 'A', 'rate' => '2,00', 'days' => 2);
+	$third = array('name' => 'A', 'rate' => '3,00', 'days' => 3);
+	$post = array('name' => 'Typed', 'rate' => '1,00', 'days' => '1', 'opened_values' => pg_form_opened_text($first, pg_form_opened_field_kinds($first, $own)));
+
+	// Refused, drawn again with what it holds, and saved once more.
+	$again = pg_form_opened_post($post, $second, $own);
+	pg_assert_same(array('Typed', '2,00', '2'), array($again['name'], $again['rate'], $again['days']));
+	pg_assert_contains('value="' . $again['opened_values'] . '"', pg_form_opened_fields($third, $own, $again['opened_values']), 'the form carries on what the refused save left');
+	$saved = pg_form_opened_post($again, $third, $own);
+	pg_assert_same(array('Typed', '3,00', '3'), array($saved['name'], $saved['rate'], $saved['days']));
+}
+
+function test_the_names_alone_with_groups_and_blank_numbers()
+{
+	$now = array('all_day' => false, 'start' => '10:00', 'end' => '12:00', 'sort_order' => 0);
+	$opened = pg_form_opened_text($now, pg_form_opened_field_kinds($now));
+	$groups = array(array('all_day', 'start', 'end'));
+
+	pg_assert_same(array('all_day', 'start', 'end', 'sort_order'), pg_form_opened_names($opened, array('start' => '10:00', 'end' => '12:00', 'sort_order' => ''), $now, array(), $groups), 'a blank number is 0');
+	pg_assert_same(array('sort_order'), pg_form_opened_names($opened, array('start' => '10:00', 'end' => '13:00', 'sort_order' => ''), $now, array(), $groups), 'one of a group changed: the group is written as posted');
+	pg_assert_same(array(), pg_form_opened_names(null, array(), $now), 'a form without the hidden field');
+}

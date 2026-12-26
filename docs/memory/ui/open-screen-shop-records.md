@@ -13,6 +13,7 @@ module: form_opened_values, assistant_panel
 
 ## How does a save leave alone what nobody typed?
 - `includes/fn/form_opened_values.php`: `$now` is the record as the form shows it (field => value: true or false a switch, a list a picker, an int a number, else text; `amount` for a money box and `rows` for a list whose order counts are named). The form prints `pg_form_opened_fields($now)`; the save reads `pg_form_opened_post($_POST, $now)`, where every untouched field already holds what is stored now, so its checks and its write need no change.
+- A field the form was not drawn with takes the stored value too. The returned `opened_values` belong to the stored record: a form drawn again from the session after a refusal carries them on (third argument), so a second change is kept as well. `pg_form_opened_names()` answers the names alone.
 - A `liveform` screen puts that into `$_REQUEST` before `add_fields_to_session()`.
 - Offers: `state.opened`, a digest a part (`_pg_offer_opened()`); dates are one part, so are all conditions and all results. Attribute options: `options_was`, row by row (`pg_product_attribute_form_options_kept()`). Arrival date cut-offs: the table is one field. Gift card: `expiration_date_was` beside the balance and the notes.
 - An ERP quote refuses the first save over a changed quote and says so, as before.

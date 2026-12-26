@@ -202,16 +202,54 @@ function pg_form_opened_field_kinds(array $now, array $own = array())
  *
  * @param array $now
  * @param array $own
+ * @param mixed $carried the opened_values a refused save left in the session
+ *                       (pg_form_opened_post()'s), for a form drawn again
+ *                       from there; '' for one drawn from $now
  * @return string HTML
  */
-function pg_form_opened_fields(array $now, array $own = array())
+function pg_form_opened_fields(array $now, array $own = array(), $carried = '')
 {
-    return pg_form_opened_field(pg_form_opened_text($now, pg_form_opened_field_kinds($now, $own)));
+    return pg_form_opened_field((is_string($carried) && ($carried !== '')) ? $carried : pg_form_opened_text($now, pg_form_opened_field_kinds($now, $own)));
+}
+
+/**
+ * The fields of a save that take the value stored now: those nobody changed
+ * on the form, and those the form was not drawn with. Pure.
+ *
+ * @param mixed $opened the posted opened_values; without them no field is named
+ * @param array $values field => value the save would write; one left out was
+ *                      not posted
+ * @param array $now
+ * @param array $own
+ * @param array $groups pg_form_opened_untouched()
+ * @return array field names, all of them keys of $now
+ */
+function pg_form_opened_names($opened, array $values, array $now, array $own = array(), array $groups = array())
+{
+    if (!is_string($opened) || ($opened === '')) {
+        return array();
+    }
+
+    $kinds = pg_form_opened_field_kinds($now, $own);
+    $values = array_intersect_key($values, $kinds) + array_map(function ($kind) {
+        return in_array($kind, array('list', 'rows'), true) ? array() : '';
+    }, $kinds);
+    $drawn = array_map(function ($part) {
+        return explode(':', $part)[0];
+    }, explode(',', $opened));
+
+    $untouched = pg_form_opened_untouched($opened, $values, $kinds, $groups);
+
+    return array_values(array_filter(array_keys($now), function ($field) use ($untouched, $drawn) {
+        return in_array($field, $untouched, true) || !in_array($field, $drawn, true);
+    }));
 }
 
 /**
  * The posted form, with every field nobody changed as the form would post it
- * now, so its checks and its save run over the record as it is stored. Pure.
+ * now, so its checks and its save run over the record as it is stored. Its
+ * opened values follow, for a form drawn again after a refusal. Without them
+ * it is returned as posted. Pure.
  *
  * @param array $post   $_POST
  * @param array $now
@@ -221,12 +259,9 @@ function pg_form_opened_fields(array $now, array $own = array())
  */
 function pg_form_opened_post(array $post, array $now, array $own = array(), array $groups = array())
 {
-    $kinds = pg_form_opened_field_kinds($now, $own);
-    $values = array_intersect_key($post, $kinds) + array_map(function ($kind) {
-        return in_array($kind, array('list', 'rows'), true) ? array() : '';
-    }, $kinds);
+    $opened = $post['opened_values'] ?? null;
 
-    foreach (pg_form_opened_untouched($post['opened_values'] ?? null, $values, $kinds, $groups) as $field) {
+    foreach (pg_form_opened_names($opened, $post, $now, $own, $groups) as $field) {
         unset($post[$field]);
 
         if (!is_bool($now[$field])) {
@@ -234,6 +269,10 @@ function pg_form_opened_post(array $post, array $now, array $own = array(), arra
         } elseif ($now[$field]) {
             $post[$field] = '1';
         }
+    }
+
+    if (is_string($opened) && ($opened !== '')) {
+        $post['opened_values'] = pg_form_opened_text($now, pg_form_opened_field_kinds($now, $own));
     }
 
     return $post;
