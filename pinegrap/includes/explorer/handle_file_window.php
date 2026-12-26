@@ -422,6 +422,7 @@ function pg_explorer_handle_file_save($type, $request, $user)
     // as they were.
     if (isset($request['cells']) || isset($request['paragraphs'])) {
 
+        pg_office_load();
         $office_kind = pg_office_kind($file['name']);
         $office_changes = ($office_kind === 'xlsx') ? ($request['cells'] ?? null) : (($office_kind === 'docx') ? ($request['paragraphs'] ?? null) : null);
 

@@ -2139,7 +2139,9 @@ function pg_legal_withdrawal_deadline(array $windows)
  * The withdrawal deadline of an order, read from its deliveries.
  *
  * Only recipients with goods to ship count (an order of downloads or services
- * alone has no delivery to start the period). A cancelled order has none.
+ * alone has no delivery to start the period). A cancelled order has none, nor
+ * has one whose goods carry no right of withdrawal by today's marks
+ * (pg_withdrawal_line_exempt()).
  * Each delivery's window is the returns flow's (pg_return_delivery_state()),
  * so the arrival dates of its parcels count: a known delivery once every
  * parcel has arrived, and the latest arrival in the estimate while some have.
@@ -2170,6 +2172,12 @@ function pg_legal_withdrawal_of_order($order_id, $today = '')
                 WHERE (order_items.order_id = '" . $order_id . "') AND (order_items.ship_to_id = ship_tos.id))");
 
     if (!is_array($ship_tos) || empty($ship_tos)) {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
+
+    if (!pg_withdrawal_sent_goods_have_right($order_id)) {
         return null;
     }
 

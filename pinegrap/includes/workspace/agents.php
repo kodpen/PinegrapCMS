@@ -102,8 +102,9 @@ define('WS_AGENT_NOT_SEEN_AFTER', 600);
 // by the run that knock started (ws_agent_door_double()).
 define('WS_AGENT_DOOR_DOUBLE_AFTER', 600);
 
-/** How many times one agent may be woken in an hour. */
+/** How many times one agent may be woken in an hour until its own number is typed, and the most that may be typed. */
 define('WS_AGENT_HOURLY_MAX', 30);
+define('WS_AGENT_HOURLY_MOST', 999);
 
 /** The longest duty text, in characters (ws_agents.duty is TEXT). */
 define('WS_AGENT_DUTY_MAX', 2000);
@@ -243,6 +244,7 @@ function ws_agent_shape($row)
 
     $out['role'] = ws_agent_role_key($row['role'] ?? '');
     $out['duty'] = ws_agent_duty_clean($row['duty'] ?? '');
+    $out['hourly_max'] = ws_agent_hourly_max($row);
 
     $out['key_set'] = (strpos((string) ($row['key_sealed'] ?? ''), ':') !== false);
     $out['door_secret_set'] = (strpos((string) ($row['door_secret_sealed'] ?? ''), ':') !== false);
@@ -1040,6 +1042,35 @@ function ws_agent_chain_depth($chain)
 }
 
 /**
+ * How many times an agent may be woken in an hour: its own number
+ * (ws_agents.hourly_max), the one place that says so. A row read with * on a
+ * site that has not run the step carries none and has the default. Pure.
+ *
+ * @param array|null $agent the raw ws_agents row or ws_agent_shape()
+ * @return int 1 to WS_AGENT_HOURLY_MOST
+ */
+function ws_agent_hourly_max($agent)
+{
+    $max = is_array($agent) ? (int) ($agent['hourly_max'] ?? 0) : 0;
+
+    return (($max >= 1) && ($max <= WS_AGENT_HOURLY_MOST)) ? $max : WS_AGENT_HOURLY_MAX;
+}
+
+/**
+ * The hourly limit as typed on an agent's form: a whole number from 1 to
+ * WS_AGENT_HOURLY_MOST, 0 for anything else. Pure.
+ *
+ * @param mixed $raw
+ * @return int
+ */
+function ws_agent_hourly_typed($raw)
+{
+    $text = is_scalar($raw) ? trim((string) $raw) : '';
+
+    return ((preg_match('/^[0-9]{1,3}$/', $text) === 1) && ((int) $text <= WS_AGENT_HOURLY_MOST)) ? (int) $text : 0;
+}
+
+/**
  * The brake that stops waking an agent: the chain of agent messages it would
  * answer is too deep, or the agent was woken too often this hour. A prompt
  * is no security layer: these hold whatever the brief says, for every tier.
@@ -1047,15 +1078,17 @@ function ws_agent_chain_depth($chain)
  *
  * @param int $depth     ws_agent_chain_depth() of the chain it would answer
  * @param int $last_hour times the agent was woken in the last hour
+ * @param int $hourly_max ws_agent_hourly_max() of the agent; a caller that
+ *                        does not count the hour leaves it out
  * @return string '' | 'depth' | 'hourly'
  */
-function ws_agent_brake($depth, $last_hour)
+function ws_agent_brake($depth, $last_hour, $hourly_max = WS_AGENT_HOURLY_MAX)
 {
     if ((int) $depth >= WS_AGENT_DEPTH_MAX) {
         return 'depth';
     }
 
-    if ((int) $last_hour >= WS_AGENT_HOURLY_MAX) {
+    if ((int) $last_hour >= (int) $hourly_max) {
         return 'hourly';
     }
 
@@ -1108,7 +1141,8 @@ function ws_agent_apps_taken($rows, $except_id)
  * Secrets are written apart. Pure: what other agents, MCP servers and people
  * hold is read by the caller.
  *
- * @param array      $input      kind, handle, name, role, duty, app_id, provider, model, status, door_kind, door_url, wake_every, wake_note
+ * @param array      $input      kind, handle, name, role, duty, app_id, provider, model, status, door_kind, door_url, wake_every, wake_note,
+ *                               hourly_max (missing or null: the stored one stays)
  * @param array|null $current    ws_agent_shape() of the agent, null for a new one
  * @param string[]   $taken      handles other agents and MCP servers hold
  * @param string[]   $user_names the people's user names
@@ -1134,6 +1168,7 @@ function ws_agent_save_check($input, $current, $taken, $user_names, $app_ids, $a
         'door_url'   => trim((string) ($input['door_url'] ?? '')),
         'wake_every' => (int) ($input['wake_every'] ?? 0),
         'wake_note'  => trim((string) ($input['wake_note'] ?? '')),
+        'hourly_max' => isset($input['hourly_max']) ? ws_agent_hourly_typed($input['hourly_max']) : ws_agent_hourly_max($current),
     );
     $fail = function ($error, $field) use (&$values) {
         return array('ok' => false, 'error' => $error, 'field' => $field, 'values' => $values);
@@ -1230,6 +1265,10 @@ function ws_agent_save_check($input, $current, $taken, $user_names, $app_ids, $a
         return $fail(lang('The wake note is at most 250 characters.'), 'wake_note');
     }
 
+    if ($values['hourly_max'] < 1) {
+        return $fail(lang(array('string' => 'Give "Wakes in an hour at most" as a whole number from 1 to {var:1}.', 'vars' => WS_AGENT_HOURLY_MOST)), 'hourly_max');
+    }
+
     return array('ok' => true, 'error' => '', 'field' => '', 'values' => $values);
 }
 
@@ -1269,6 +1308,12 @@ function ws_agent_save($viewer, $values, $current, $key_sealed = null, $door_sea
         $duty = ws_agent_duty_clean($values['duty'] ?? '');
         $sets[] = "duty = " . (($duty === '') ? 'NULL' : "'" . e($duty) . "'");
     }
+
+    // And for how often it may be woken in an hour.
+    if (pg_schema_has('ws_agents', 'hourly_max')) {
+        $sets[] = "hourly_max = '" . ws_agent_hourly_max($values) . "'";
+    }
+
     $sets[] = "wake_every = '" . (int) $values['wake_every'] . "'";
     $sets[] = "updated_at = '" . $now . "'";
 

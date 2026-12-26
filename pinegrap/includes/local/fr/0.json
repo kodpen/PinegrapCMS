@@ -261,6 +261,7 @@
     "1 to 50, the most a For each box goes through. The count and the totals take every row that meets the conditions.": "De 1 à 50, le maximum que traite un bloc Pour chaque. Le nombre et les totaux prennent toutes les lignes qui remplissent les conditions.",
     "1 to 720 hours. Pinegrap AI is asked again every hour until it answers; with no answer by then the box leaves on failed.": "De 1 à 720 heures. Pinegrap AI est interrogé de nouveau toutes les heures jusqu’à ce qu’il réponde ; sans réponse d’ici là, le bloc sort par l’échec.",
     "1 to 720 hours. With no answer by then the box leaves on failed.": "De 1 à 720 heures. Sans réponse d’ici là, le bloc sort par l’échec.",
+    "1 to {var:1}. A person's message always wakes it and is not counted.": "De 1 à {var:1}. Le message d’une personne le réveille toujours et n’est pas compté.",
     "1 tool here asks first: each call waits under the answer until you approve it, and runs with your own account only.": "1 outil ici demande d’abord : chaque appel attend sous la réponse votre approbation, et ne s’exécute qu’avec votre propre compte.",
     "1 tool of @{var:1} can be used.": "1 outil de @{var:1} peut être utilisé.",
     "1 unit": "1 unité",
