@@ -613,6 +613,11 @@
                     other.classList.remove("is-active");
                 });
                 wrap.classList.toggle("is-active", on);
+                // Under the last line it would stand below the log's edge.
+                var bar = wrap.querySelector(":scope > .pg-assistant-tools");
+                if (on && bar) {
+                    bar.scrollIntoView({block: "nearest"});
+                }
             });
 
             return wrap;
@@ -748,11 +753,27 @@
             done();
         }
 
+        // Where a part that floats over the talk goes: the window the talk
+        // sits in (the Artifact Canvas, a panel dialog), else the body. An
+        // open <dialog> is in the browser's top layer, above everything of
+        // the page at any z-index, and the page behind it is inert. A part
+        // of that window shown full screen lies over the window in turn.
+        function floatHost() {
+            var full = document.fullscreenElement;
+
+            if (full && full.contains(holder)) {
+                return full;
+            }
+
+            return window.pgUI ? pgUI.overlayHost(holder) : document.body;
+        }
+
         // Where the clipboard API is not offered (no secure context).
         function copyByHand(text) {
             var area = el("textarea", "visually-hidden");
+            var back = document.activeElement;
             area.value = text;
-            document.body.appendChild(area);
+            floatHost().appendChild(area);
             area.select();
             try {
                 document.execCommand("copy");
@@ -760,6 +781,9 @@
                 // Nothing more can be done; the words stay on the screen.
             }
             area.remove();
+            if (back && back.isConnected && back.focus) {
+                back.focus({preventScroll: true});
+            }
         }
 
         // Reply: the row over the field names the line; the next line goes
@@ -1031,7 +1055,7 @@
             if (!list.children.length) {
                 return;
             }
-            document.body.appendChild(list);
+            floatHost().appendChild(list);
             menu = list;
 
             // Kept on the screen; measured without the opening scale.
@@ -1099,11 +1123,44 @@
             });
         }, true);
 
-        window.addEventListener("mousedown", function (event) {
-            if (menu && !menu.contains(event.target)) {
-                closeMenu(false);
+        // A part of the column other than the line's menu stands open: a
+        // menu of the look, the picker of assistants, the ring's box.
+        function partOpen() {
+            return !!holder.querySelector(".menu.show, .pg-assistant-pick-list:not([hidden]), .pg-assistant-pop:not([hidden])");
+        }
+
+        // A press beside the menu closes it. On the backdrop of the window
+        // the talk sits in, the click that ends the press would close that
+        // window too: it is held, and the open parts, which close on a click
+        // anywhere beside them, get one on the talk instead. The pointer's
+        // own event, as the canvas's stage lets no mousedown through.
+        var letGo = null;
+        function pressOutside(event) {
+            var under = event.target;
+
+            if (letGo) {
+                letGo();
             }
-        }, true);
+            if (menu && menu.contains(under)) {
+                return;
+            }
+            var some = !!menu || partOpen();
+            closeMenu(false);
+            if (!some || (under.tagName !== "DIALOG") || !under.contains(holder)) {
+                return;
+            }
+            var hold = function (click) {
+                letGo();
+                click.stopImmediatePropagation();
+                talkBox.click();
+            };
+            letGo = function () {
+                under.removeEventListener("click", hold, true);
+                letGo = null;
+            };
+            under.addEventListener("click", hold, true);
+        }
+        window.addEventListener("pointerdown", pressOutside, true);
         window.addEventListener("resize", function () {
             closeMenu(false);
         });
