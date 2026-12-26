@@ -1990,6 +1990,10 @@
     function picDoc(html) {
         html = String(html || '').replace(/<script\b[\s\S]*?<\/script\s*>/gi, '');
 
+        // The parts the site's stylesheet opens for a visitor without scripts
+        // stay closed (data-pg-still, assets/css/themes/base.css).
+        html = html.replace(/<html\b/i, '<html data-pg-still');
+
         var m = /<head(\s[^>]*)?>/i.exec(html);
 
         if (!m) {

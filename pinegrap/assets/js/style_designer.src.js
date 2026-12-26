@@ -7399,6 +7399,7 @@ const StyleDesigner = (function () {
         var now = Date.now();
         if (now - _sdReadOnlyNudgeAt < 2500) return;   // one message per gesture, not per event
         _sdReadOnlyNudgeAt = now;
+        if (_collab.why) { sdToast(esc(_collab.why), 'warning', 3500); return; }
         var who = (_collab.holder && _collab.holder.name) ? _collab.holder.name
                                                          : _sdT('another user');
         sdToast(esc(_sdT('View mode — ')) + esc(who) +
@@ -74080,17 +74081,18 @@ const StyleDesigner = (function () {
     }
 
     // Reads the state of the design's tabs; lay: also lay the editor's
-    // waiting changes on the canvas (only when the editor opens).
-    function _pgContentChangesLoad(lay) {
+    // waiting changes on the canvas (only when the editor opens). `only`: a
+    // page just laid from the stored one, whose waiting change goes over it.
+    function _pgContentChangesLoad(lay, only) {
         var styleId = _collabStyleId();
-        if (!styleId || _sdComponentOnly()) return;
-        _pgApiPost('content_change_state', { style_id: styleId }).then(function (res) {
+        if (!styleId || _sdComponentOnly()) return Promise.resolve();
+        return _pgApiPost('content_change_state', { style_id: styleId }).then(function (res) {
             if (!res || res.status !== 'success') return;
             _pgCc.pages = (res.pages && typeof res.pages === 'object') ? res.pages : {};
             _pgCc.listUrl = res.list_url || '';
-            if (lay && !_pgCc.laid) {
-                _pgCc.laid = true;
-                _pages.forEach(function (p) {
+            if (only || (lay && !_pgCc.laid)) {
+                if (!only) _pgCc.laid = true;
+                (only ? [only] : _pages).forEach(function (p) {
                     var st = _pgCc.pages[p.page_id];
                     if (st && st.waiting > 0 && st.laid && st.laid.tree) _pgContentLay(p, st.laid.tree, st.laid.fields);
                 });
@@ -74115,7 +74117,14 @@ const StyleDesigner = (function () {
         // of that tree: the tab's older base would refuse its next save as
         // a page written by somebody else (pg_page_base_is_stale()). A
         // waiting change brings none, as it is not the stored tree.
-        if (fields && fields.baseHash) p.baseHash = String(fields.baseHash);
+        if (fields && fields.baseHash) {
+            p.baseHash = String(fields.baseHash);
+            if (p.page_id > 0 && fields.page_name) p.savedName = String(fields.page_name);
+            if (fields.formSettings && typeof fields.formSettings === 'object') {
+                p.formSettings = fields.formSettings;
+                _cfMail().bind(p);
+            }
+        }
         p.undoStack = [];
         p.redoStack = [];
         p.nodeIdCounter = count;
@@ -99463,8 +99472,9 @@ const StyleDesigner = (function () {
             var who = (_collab.holder && _collab.holder.name) ? _collab.holder.name
                                                              : _sdT('another user');
             sdToast('<strong>' + esc(_sdT('View mode')) + '</strong><br>' +
+                    (_collab.why ? esc(_collab.why) :
                     esc(_sdT('This page is being edited by ')) + esc(who) +
-                    esc(_sdT('. Your changes to it cannot be saved — leave a note instead.')),
+                    esc(_sdT('. Your changes to it cannot be saved — leave a note instead.'))),
                     'warning', 6000);
             _abandon();
             return;
@@ -99733,6 +99743,7 @@ const StyleDesigner = (function () {
         var _asSaveStart = Date.now();
         var _asSid = _sdAutosaveSid();
         var _asPageKeys = _pages.filter(function (p) { return !_pgSaveHold[p.key]; }).map(function (p) { return p.key; });
+        var _asChangedKeys = _pages.filter(function (p) { return !_pgSaveHold[p.key] && _pgPageDirty(p); }).map(function (p) { return p.key; });
         _sdFormAnswersWord = [];
         _sdFormAnswersKeep = [];
         if (prepareFormData() === false) { _abandon(); return; }
@@ -99747,12 +99758,18 @@ const StyleDesigner = (function () {
         // on its way was not in it and stays unsaved.
         var _take = function (data) {
             var _asStore = _sdAutosaveStore();
-            if (_asStore) _sdAutosaveForget(_asStore, _asSid, _asPageKeys, _asSaveStart);
-            _pgSaveHold = _asHold;
+            // A page the server refused is as unsaved as one held back.
+            var _refused = _pgSaveRefused(data, _asPageKeys);
+            var _refusedPages = _refused.map(_pgPageByKey);
+            if (_asStore) _sdAutosaveForget(_asStore, _asSid, _asPageKeys.filter(function (k) { return _refused.indexOf(k) === -1; }), _asSaveStart);
+            _pgSaveHold = _pgSaveHoldWith(_asHold, _refused);
             var _changedOn = _pgChangedSince(_asSent);
+            _changedOn.pages = _changedOn.pages.filter(function (m) { return !_pgSaveHold[m.page.key]; });
             _pgTabsAfterSave(data);
             _pgKeepUnsaved(_changedOn);
             _pgSaveHold = {};
+            // Its record is written anew, whatever the browser holds of it.
+            if (_refusedPages.indexOf(_pgActivePage()) !== -1) scheduleAutosave();
         };
 
         // What the save did, told on screen and to the caller. `take` is left
@@ -99771,7 +99788,8 @@ const StyleDesigner = (function () {
             _sdLegacyRegionForget();
             // Update last-modified statusbar label without a full page reload
             var _lmLabel = document.getElementById('sd-last-modified-label');
-            if (_lmLabel && data.saved_ts && data.saved_by) {
+            var _notSaved = _pgSaveRefused(data, _asPageKeys);
+            if (_lmLabel && data.saved_ts && data.saved_by && !_notSaved.length) {
                 var _lmStr = window.PGWsDates.text(data.saved_ts);
                 _lmLabel.textContent = _sdT('Saved {var:1} by {var:2}', [_lmStr, data.saved_by]);
             }
@@ -99794,7 +99812,9 @@ const StyleDesigner = (function () {
             var _ok = null;
             if (_redir || !(typeof opts.reportSaved === 'function' && opts.reportSaved(data))) {
                 _ok = { text: _okMsg || _pgSavedMessage(data), view: _pgSavedViewUrl(_pgActivePage(), data), ms: _okDur };
-                if (!_redir) _sdSavedToast(_ok.text, _ok.view, _ok.ms);
+                // Refused with nothing else to save: the warning is the answer.
+                var _noneSaved = _notSaved.length > 0 && _asChangedKeys.every(function (k) { return _notSaved.indexOf(k) !== -1; });
+                if (!_redir && !_noneSaved) _sdSavedToast(_ok.text, _ok.view, _ok.ms);
             }
             // A content editor's save may start, replace or withdraw a
             // waiting change: the tabs' marks are read again.
@@ -99924,6 +99944,24 @@ const StyleDesigner = (function () {
         });
         if (changed.pages.length) _pgSyncDraftBox(_pgActivePage());
         if (changed.style !== null || changed.pages.length) _pgTabsRender();
+    }
+
+    // The keys among `keys` (the pages a save sent) that the server left
+    // unwritten although the save went through: held by somebody else,
+    // written by somebody else since, deleted, binned. Its answer names a
+    // page it wrote, left as stored or kept for approval with the page's
+    // draft state; one it refused has none, or no row at all.
+    function _pgSaveRefused(data, keys) {
+        if (!data || !Array.isArray(data.pages) || !data.pages.length) return [];
+        var taken = {};
+        data.pages.forEach(function (m) { if (m && typeof m.draft !== 'undefined') taken[m.key] = true; });
+        return (keys || []).filter(function (k) { return !taken[k]; });
+    }
+
+    function _pgSaveHoldWith(hold, keys) {
+        var out = Object.assign({}, hold);
+        keys.forEach(function (k) { out[k] = true; });
+        return out;
     }
 
     // Keys of the pages the save in flight leaves out (_saveAjaxImpl()).
@@ -103054,7 +103092,10 @@ const StyleDesigner = (function () {
         warned: false,      // the modal is shown once per page, not once per beat
         notesAt: {},        // page_id => when a note was last written there
         notesSeeded: false, // the first beat records, it does not fetch
-        answered: false     // the first beat has had its answer
+        answered: false,    // the first beat has had its answer
+        since: {},          // page_id => when this tab's lock on it was taken
+        fresh: null,        // the stored page being laid again, a promise
+        why: ''             // why a page nobody else holds stays in view mode
     };
 
     // One key per TAB. sessionStorage is per-tab by definition, which is
@@ -103097,6 +103138,13 @@ const StyleDesigner = (function () {
             page_id: _collabPageId()
         };
         if (takeover === true) body.takeover = 1;
+        // The layout this tab holds and the lock it knows: the answer says
+        // `changed` when the page was written while the lock was away.
+        var act = _pgActivePage();
+        if (body.page_id && act.baseHash && !act.pickedPending) {
+            body.base_hash = String(act.baseHash).split('.')[0];
+            body.since = _collab.since[body.page_id] || 0;
+        }
         return _pgApiPost('presence', body).then(function (res) {
             _collab.answered = true;
             if (!res || res.status !== 'success') return null;
@@ -103106,11 +103154,126 @@ const StyleDesigner = (function () {
             _collab.peers  = Array.isArray(res.peers) ? res.peers : [];
             _collabRenderPresence();
             _pgTabsSyncBusy();
-            _collabSetMode(res.may_edit !== false, res.holder || null);
+            var opened = _collabOpenPage(body.page_id, res);
             _collabSyncNotes(res.notes);
             if (typeof res.proto_comments === 'number' && (res.proto_comments > 0 || _sdPartLoaded('comments')) && _sdPartUrls('comments')) _sdPartCall('comments', 'beat', [res.proto_comments]).catch(function () { /* the next beat asks again */ });
-            return res;
+            return opened;
         }).catch(function () { _collab.answered = true; return null; });
+    }
+
+    // What a beat's answer does to the page on the canvas; a promise of the
+    // answer, `may_edit` false when the page could not be opened. A page
+    // that becomes free, or was written while this tab's lock was away, is
+    // read again and opens as it is stored: the tree this tab holds would be
+    // refused at every Publish (pg_page_base_is_stale()). Until then, and
+    // when it cannot be read, it stays in view mode with the reason
+    // (_collab.why) and every beat tries again.
+    function _collabOpenPage(pageId, res) {
+        var p = _pgActivePage();
+        var open = function (said, kept) {
+            _collab.fresh = null;
+            _collab.why = '';
+            if (pageId > 0 && res.since) _collab.since[pageId] = res.since;
+            // Read later when nobody looks at the window now, or when work
+            // moved to History.
+            _collabSetMode(true, null, said, (kept || document.hidden) ? 0 : 10000);
+            return res;
+        };
+        if (res.may_edit === false) {
+            _collab.fresh = null;
+            _collab.why = '';
+            _collabSetMode(false, res.holder || null);
+            return Promise.resolve(res);
+        }
+        if (_collab.fresh && _collab.fresh.page === pageId) return _collab.fresh.done;
+        var known = !!p && pageId > 0 && p.page_id === pageId && !!p.baseHash && !p.pickedPending;
+        if (!known || (_collab.mayEdit && !res.changed)) return Promise.resolve(open());
+        // A save on its way brings the page's new base; the next beat asks.
+        if (document.querySelector('.sd-saving')) return Promise.resolve(res);
+        if (_collab.mayEdit) {
+            _collab.why = _sdT('The page was changed meanwhile; its saved version is being loaded.');
+            _collabSetMode(false, null);
+        }
+        var run = { page: pageId, done: null };
+        _collab.fresh = run;
+        run.done = _collabLayStored(pageId).catch(function () { return { why: _sdT('Network error.') }; }).then(function (out) {
+            // Held by somebody else meanwhile, or another page on the canvas.
+            if (_collab.fresh !== run) return Object.assign({}, res, { may_edit: _collab.mayEdit });
+            _collab.fresh = null;
+            if (_collabPageId() !== pageId) return Object.assign({}, res, { may_edit: false });
+            if (!out.why) return open(out.said, out.kept);
+            _collab.why = out.full || _sdT('The page is free, but its saved version could not be loaded: {var:1}', out.why);
+            _collabSetMode(false, null);
+            return Object.assign({}, res, { may_edit: false });
+        });
+        return run.done;
+    }
+
+    // Reads the stored page and lays it on the canvas when it is not the one
+    // this tab started from: { said } the line to show ('' when nothing was
+    // written), or { why } it failed. Work this tab had not saved goes to
+    // the History panel first; without room for it nothing is laid.
+    function _collabLayStored(pageId) {
+        return _pgApiPost('page_load', { page_id: pageId }).then(function (r) {
+            if (!r || r.status !== 'success' || !r.page) return { why: (r && r.message) || _sdT('The page could not be loaded.') };
+            var p = _pgActivePage(), sp = r.page, said = '';
+            if (!p || p.page_id !== pageId) return { said: '' };
+            if (canvasDoc && canvasDoc.activeElement && canvasDoc.activeElement.isContentEditable) canvasDoc.activeElement.blur();
+            _sdCodeFlush();
+            var own = _collabOwnWork(p);
+            var written = String(p.baseHash).split('.')[0] !== String(sp.baseHash || '').split('.')[0];
+            // Settings alone: the save merges them (pg_page_base_settings_merge()),
+            // so they are no reason to take unsaved work off the canvas.
+            if (written || (!own && p.baseHash !== sp.baseHash)) {
+                said = _sdT('The page was changed meanwhile and is shown as it was last saved. You can edit it now.');
+                if (own) {
+                    var name = _sdT('Not saved: {var:1}', p.page_name || '');
+                    if (!saveSnapshot(name)) {
+                        return { why: name, full: _sdT('The page was changed meanwhile, but this browser has no room to keep your unsaved changes in History. Delete older snapshots there, then press "Check again".') };
+                    }
+                    said += ' ' + _sdT('Your unsaved changes are in History, as "{var:1}".', name);
+                }
+                delete p.restoredFrom;
+                _pgContentLay(p, sp.tree || createDefaultTree(), sp, true);
+                _pgTabsRender();
+            }
+            return _collabSharedAnew(p).then(function () {
+                // An editor's change that waits for approval lies over the page.
+                return (said && _sdIsContentLevel()) ? _pgContentChangesLoad(false, p) : null;
+            }).then(function () { return { said: said, kept: own }; });
+        });
+    }
+
+    // Whether the page holds something this tab has not saved. A note is
+    // not: it is stored on its own (_collabPersistNote()).
+    function _collabOwnWork(p) {
+        if (!_pgPageDirty(p)) return false;
+        var bare = function (text) {
+            return String(text).replace(/,?"_notes(?:_by|_at)?":(?:"(?:\\.|[^"\\])*"|[^,}\]]*)/g, '').replace(/\{,/g, '{');
+        };
+        return bare(_pgBaselineOf(p)) !== bare(p.baseline);
+    }
+
+    // The shared components the page shows, read again: they may have been
+    // saved with the page. One changed in this tab keeps its change.
+    function _collabSharedAnew(p) {
+        var todo = {}, ids = [];
+        collectSharedIds(_pgTreeOf(p), todo);
+        for (var more = Object.keys(todo); more.length; more = Object.keys(todo).filter(function (k) { return ids.indexOf(k) === -1; })) {
+            ids = ids.concat(more);
+            more.forEach(function (k) { if (_sharedCache[k] && _sharedCache[k].tree) collectSharedIds(_sharedCache[k].tree, todo); });
+        }
+        ids = ids.map(Number).filter(function (id) { return id > 0; });
+        if (!ids.length) return Promise.resolve();
+        return new Promise(function (done) {
+            prefetchShared(ids, function () {
+                if (_pgActivePage() === p) {
+                    if (selectedNode && !_nodeInTree(selectedNode, tree)) { selectedNode = null; selectedNodes = []; }
+                    render();
+                }
+                done();
+            });
+        });
     }
 
     function _collabStart() {
@@ -103236,7 +103399,7 @@ const StyleDesigner = (function () {
      * I not type here", and a warning the operator can close is a warning
      * they will close and then ask about.
      */
-    function _collabSetMode(mayEdit, holder) {
+    function _collabSetMode(mayEdit, holder, said, ms) {
         var changed = (_collab.mayEdit !== mayEdit);
         _collab.mayEdit = mayEdit;
         _collab.holder  = holder;
@@ -103264,7 +103427,7 @@ const StyleDesigner = (function () {
             bar.innerHTML =
                 '<span class="bi bi-eye"></span>' +
                 '<span class="sd-vm-text">' +
-                (mine
+                (_collab.why ? esc(_collab.why) : mine
                     ? esc(_sdT('View mode — this page is open for editing in another tab of yours.')) + ' ' +
                       esc(_sdT('Take it over here, or continue there.'))
                     : esc(_sdT('View mode — this page is open for editing by ')) +
@@ -103295,7 +103458,7 @@ const StyleDesigner = (function () {
             // Say it once, loudly, when the page is first found to be taken.
             // Repeating it every heartbeat would make the editor unusable.
             var pid = _collabPageId();
-            if (!_collab.warned || _collab.lockedPage !== pid) {
+            if (!_collab.why && (!_collab.warned || _collab.lockedPage !== pid)) {
                 _collab.warned     = true;
                 _collab.lockedPage = pid;
                 _collabShowLockedModal(who, mine);
@@ -103303,9 +103466,8 @@ const StyleDesigner = (function () {
         } else {
             if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
             _collab.warned = false;
-            if (changed) {
-                sdToast(_sdT('The page is free — you can edit it now.'), 'success', 4000);
-            }
+            if (said) sdToast(esc(said), 'info', ms);
+            else if (changed) sdToast(_sdT('The page is free — you can edit it now.'), 'success', 4000);
         }
         var saveBtn = document.getElementById('sd-ajax-save');
         if (saveBtn) saveBtn.disabled = !mayEdit;
@@ -104507,7 +104669,7 @@ const StyleDesigner = (function () {
         var layoutFresh = false;
         // What was published is on the site; a later publish of the same
         // tree is a publish, not a restore.
-        _pages.forEach(function (p) { delete p.restoredFrom; });
+        _pages.forEach(function (p) { if (!_pgSaveHold[p.key]) delete p.restoredFrom; });
         if (data && Array.isArray(data.pages)) {
             // Page pickers that named an unsaved tab (`tab:<key>`) now get
             // the id the server handed out — in the widget configs and in

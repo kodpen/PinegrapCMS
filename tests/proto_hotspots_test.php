@@ -2291,10 +2291,11 @@ function test_proto_hotspots_picture_frame_and_head()
 	}
 
 	pg_assert_true(strpos($out['head'], 'animation:none!important;transition:none!important') !== false, 'the stilling rule');
-	pg_assert_same(0, strpos($out['doc'], '<!DOCTYPE html><html><head>' . $out['head'] . "\n<meta charset"), 'the head goes first, before what the page loads');
+	pg_assert_same(0, strpos($out['doc'], '<!DOCTYPE html><html data-pg-still><head>' . $out['head'] . "\n<meta charset"), 'the head goes first, before what the page loads');
 	pg_assert_same(1, substr_count($out['doc'], 'Content-Security-Policy'), 'once, not into <header>');
 	pg_assert_same(0, stripos($out['doc'], '<script') === false ? 0 : 1, 'no script element is left');
 	pg_assert_true(strpos($out['doc'], '<header>x</header></body>') !== false, 'the rest of the page stays');
+	pg_assert_true(strpos($out['doc'], '<html data-pg-still>') !== false, 'folded parts stay closed, though no script runs');
 	pg_assert_same('', $out['none'], 'no head, no picture');
 }
 
