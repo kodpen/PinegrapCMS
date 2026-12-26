@@ -675,7 +675,10 @@ function ws_talk_change_card($change, $icon)
     if (($status === 'applied') && $draft) {
         $line = ws_talk_decided_line('Opened as a flow', $by, $decided);
     } elseif ($status === 'applied') {
-        $line = ws_talk_decided_line('Applied', $by, $decided);
+        // The decision's own line is not drawn in a talk: the card names the
+        // permission nobody was asked under.
+        $stood = (string) ($change['stood_on'] ?? '');
+        $line = ($stood !== '') ? (($decided !== '') ? rtrim($stood, '.') . ' · ' . $decided : $stood) : ws_talk_decided_line('Applied', $by, $decided);
     } elseif ($status === 'dismissed') {
         // Set aside for its corrected proposal, or closed unanswered.
         $line = ((string) ($change['error'] ?? '') !== '') ? (string) $change['error'] : ws_talk_decided_line('Dismissed', $by, $decided);

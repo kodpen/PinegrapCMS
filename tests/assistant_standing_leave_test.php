@@ -83,7 +83,6 @@ function db_value($sql) {
 	throw new Exception($sql);
 }
 function db_item($sql) {
-	if (preg_match("/FROM ws_ai_requests r LEFT JOIN.*r\.id = '(\d+)'/s", $sql, $m)) { return $GLOBALS['requests'][$m[1]] ?? null; }
 	if (preg_match("/FROM ws_assist_jobs WHERE id = '(\d+)'/", $sql, $m)) { return $GLOBALS['jobs'][$m[1]] ?? null; }
 	if (preg_match("/FROM ws_standing_leaves WHERE id = '(\d+)'/", $sql, $m)) { return $GLOBALS['leaves'][$m[1]] ?? null; }
 	if (preg_match("/FROM ws_ai_changes WHERE id = '(\d+)'/", $sql, $m)) { return $GLOBALS['pending'][$m[1]] ?? null; }
@@ -91,6 +90,11 @@ function db_item($sql) {
 }
 function db_items($sql) {
 	if (strpos($sql, 'FROM ws_ai_changes') !== false) { return array_values($GLOBALS['pending']); }
+	if (preg_match('/FROM ws_ai_requests r LEFT JOIN.*r\.id IN \(([\d,]+)\)/s', $sql, $m)) {
+		$out = array();
+		foreach (array_intersect_key($GLOBALS['requests'], array_flip(explode(',', $m[1]))) as $id => $row) { $out[] = array('id' => $id) + $row; }
+		return $out;
+	}
 	if (strpos($sql, 'FROM ws_standing_leaves') === false) { throw new Exception($sql); }
 	preg_match("/assistant = '([^']*)'/", $sql, $a); preg_match("/kind = '([^']*)'/", $sql, $k);
 	$place = preg_match("/user_id = '(\d+)' AND channel_id = '(\d+)'/", $sql, $p) ? array((int) $p[1], (int) $p[2]) : null;
@@ -370,7 +374,11 @@ PHP
 	$apply = pg_test_function_source('ws_change_apply');
 	pg_assert_contains("(\$by_kind !== '') ? ws_change_standing_leave(\$change, \$types) : null", $apply, 'read where the change is written');
 	pg_assert_contains('ws_standing_of_row($row, true, $types)', pg_test_function_source('ws_change_standing_leave'));
-	pg_assert_false(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php'), 'static $') !== false, 'no answer is kept');
+	// What was asked is read once; no permission and no right ever is kept.
+	$kept = pg_test_function_source('ws_standing_requests');
+	pg_assert_contains('static $read', $kept);
+	pg_assert_false(strpos($kept, 'ws_standing_leaves') !== false);
+	pg_assert_same(1, substr_count((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php'), 'static $'), 'no answer is kept');
 }
 
 function test_standing_leave_who_is_offered_the_button()
@@ -490,6 +498,10 @@ function test_standing_leave_the_decision_names_it()
 	$ran = standing_leave_test_run(<<<'PHP'
 $row = array('given_by' => 2, 'given_at' => 100, 'user_id' => 0, 'channel_id' => 0);
 $out = array(ws_standing_said(array('user_id' => 2) + $row, true), ws_standing_said(array('channel_id' => 8) + $row, false), ws_standing_said($row, false));
+$kept = ws_standing_kept('{"choices":{"a":1}}', array('id' => 9, 'user_id' => '2', 'kind' => 'product') + $row);
+$out[] = $kept;
+$out[] = ws_standing_kept_said($kept);
+$out[] = ws_standing_kept_said(null) . ws_standing_kept_said('{"choices":{"a":1}}') . ws_standing_kept_said('{"standing":{"user_id":2}}');
 PHP
 	);
 
@@ -501,7 +513,15 @@ PHP
 		'Applied without asking: Person 2 allowed it for good for their own work on today. It may be undone on its card for 7 days.',
 		'Applied without asking: Person 2 allowed it for good in this channel on today.',
 		'Applied without asking: Person 2 allowed it for good for the whole site on today.',
+		'{"choices":{"a":1},"standing":{"user_id":2,"given_by":2,"given_at":100,"channel_id":0}}',
+		'Applied without asking: Person 2 allowed it for good for their own work on today.',
+		'',
 	), $ran);
+
+	// A talk draws no decision line of its own: the card says it.
+	$card = array('id' => 4, 'type' => 'product', 'action' => 'update', 'status' => 'applied', 'decided' => '15:24', 'decided_by' => 'Ada', 'fields' => array());
+	pg_assert_same('Applied by Ada · 15:24', ws_talk_change_card($card, '')['line']);
+	pg_assert_same('Applied without asking: Ada allowed it · 15:24', ws_talk_change_card(array('stood_on' => 'Applied without asking: Ada allowed it.') + $card, '')['line']);
 }
 
 // The site's switches: who sees them, and a save that moves only what was moved.

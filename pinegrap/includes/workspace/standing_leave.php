@@ -99,6 +99,33 @@ function ws_standing_alone($row, $types = null)
 }
 
 /**
+ * What was asked, by whom and of which assistant, by request id. None of it
+ * changes once asked, so each is read once: a page of cards reads its own
+ * together (ws_changes_map()). The permissions themselves are never kept.
+ *
+ * @param int[] $ids ws_ai_requests
+ * @return array id => row
+ */
+function ws_standing_requests($ids)
+{
+    static $read = array();
+
+    $ids = array_filter(array_map('intval', $ids));
+    $missing = array_diff($ids, array_keys($read));
+
+    if ($missing) {
+        foreach ((array) db_items("SELECT r.id, r.channel_id, r.message_id, r.note_id, r.task_id, r.requested_by, r.agent, r.mcp_server_id, r.assist_job_id,
+                m.sender_kind, m.sender_id, m.via_client_id
+            FROM ws_ai_requests r LEFT JOIN ws_messages m ON m.id = r.message_id
+            WHERE r.id IN (" . implode(',', $missing) . ")") as $row) {
+            $read[(int) $row['id']] = $row;
+        }
+    }
+
+    return array_intersect_key($read, array_flip($ids));
+}
+
+/**
  * Whose work a change is and which assistant made it: the person it runs
  * for, or the channel an application works in by itself. Null where it cannot
  * be told, and there a person is asked: a task, a note, a change whose words
@@ -119,10 +146,7 @@ function ws_standing_place($row)
         return null;
     }
 
-    $request = db_item("SELECT r.channel_id, r.message_id, r.note_id, r.task_id, r.requested_by, r.agent, r.mcp_server_id, r.assist_job_id,
-            m.sender_kind, m.sender_id, m.via_client_id
-        FROM ws_ai_requests r LEFT JOIN ws_messages m ON m.id = r.message_id
-        WHERE r.id = '" . $request_id . "'");
+    $request = ws_standing_requests(array($request_id))[$request_id] ?? null;
 
     if (!is_array($request) || ((int) $request['requested_by'] !== $person)) {
         return null;
@@ -537,16 +561,20 @@ function ws_standing_list($user_id, $channel_id, $assistant = '')
     }
 
     $out = array();
+    // One place's list: a giver and a kind are looked at once for it.
+    $holds = array();
 
     foreach ((array) db_items("SELECT * FROM ws_standing_leaves WHERE user_id = '" . (int) $user_id . "' AND channel_id = '" . (int) $channel_id . "'"
         . (((string) $assistant !== '') ? " AND assistant = '" . e($assistant) . "'" : '') . " ORDER BY assistant, kind DESC") as $leave) {
+        $by = (int) $leave['given_by'] . ' ' . $leave['kind'];
+        $holds[$by] = $holds[$by] ?? array(ws_standing_holds($leave, (string) $leave['kind']), ws_standing_person_name((int) $leave['given_by']));
         $out[] = array(
             'id'        => (int) $leave['id'],
             'assistant' => (string) $leave['assistant'],
             'kind'      => (string) $leave['kind'],
             'text'      => ws_standing_kind_label((string) $leave['kind']),
-            'given'     => lang(array('string' => 'Allowed by {var:1} on {var:2}', 'vars' => array(ws_standing_person_name((int) $leave['given_by']), ws_standing_day((int) $leave['given_at'])))),
-            'holds'     => ws_standing_holds($leave, (string) $leave['kind']),
+            'given'     => lang(array('string' => 'Allowed by {var:1} on {var:2}', 'vars' => array($holds[$by][1], ws_standing_day((int) $leave['given_at'])))),
+            'holds'     => $holds[$by][0],
             'rests'     => lang('Not in force now: whoever allowed it may not make this change any more.'),
         );
     }
@@ -650,6 +678,34 @@ function ws_standing_said($leave, $undoable)
     }
 
     return $said . ($undoable ? ' ' . lang('It may be undone on its card for 7 days.') : '');
+}
+
+/**
+ * What a change applied under a permission keeps of it in its snapshot:
+ * whose, who gave it and when, by id, since the row may be taken back.
+ *
+ * @param mixed $snapshot ws_ai_changes.snapshot
+ * @param array $leave    ws_standing_leaves row
+ * @return string JSON
+ */
+function ws_standing_kept($snapshot, $leave)
+{
+    $kept = json_decode((string) $snapshot, true);
+    $kept = is_array($kept) ? $kept : array();
+    $kept['standing'] = array_map('intval', array_intersect_key($leave, array('user_id' => 0, 'channel_id' => 0, 'given_by' => 0, 'given_at' => 0)));
+
+    return json_encode($kept, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR);
+}
+
+/**
+ * @param mixed $snapshot ws_ai_changes.snapshot
+ * @return string ws_standing_said() of the permission it keeps; '' for none
+ */
+function ws_standing_kept_said($snapshot)
+{
+    $kept = json_decode((string) $snapshot, true)['standing'] ?? null;
+
+    return (is_array($kept) && isset($kept['user_id'], $kept['channel_id'], $kept['given_by'], $kept['given_at'])) ? ws_standing_said($kept, false) : '';
 }
 
 /**

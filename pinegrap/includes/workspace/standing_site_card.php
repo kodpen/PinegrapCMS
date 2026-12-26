@@ -41,6 +41,8 @@ function ws_standing_site_card_values($viewer)
     }
 
     $out = array();
+    // One drawing of the card looks at a giver and a kind once.
+    $holds = array();
 
     foreach (ws_assistants() as $key => $assistant) {
         if (!ws_standing_key_is($key)) {
@@ -51,11 +53,17 @@ function ws_standing_site_card_values($viewer)
 
         foreach ($may as $kind => $allowed) {
             $leave = $rows[$key][$kind] ?? null;
-            $on = is_array($leave) && ws_standing_holds($leave, $kind);
+            $by = is_array($leave) ? (int) $leave['given_by'] . ' ' . $kind : '';
+
+            if (($by !== '') && !isset($holds[$by])) {
+                $holds[$by] = array(ws_standing_holds($leave, $kind), ws_standing_person_name((int) $leave['given_by']));
+            }
+
+            $on = ($by !== '') && $holds[$by][0];
             $line = '';
 
             if ($on) {
-                $line = lang(array('string' => 'Allowed by {var:1} on {var:2}', 'vars' => array(ws_standing_person_name((int) $leave['given_by']), ws_standing_day((int) $leave['given_at']))));
+                $line = lang(array('string' => 'Allowed by {var:1} on {var:2}', 'vars' => array($holds[$by][1], ws_standing_day((int) $leave['given_at']))));
             } elseif (!$allowed) {
                 $line = lang('You may not make this change yourself.');
             }

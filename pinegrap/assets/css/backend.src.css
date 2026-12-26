@@ -16402,6 +16402,7 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
 }
 .ws-cha-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
 }

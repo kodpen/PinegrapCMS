@@ -4907,6 +4907,16 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
     $new_cards = ws_change_new_cards($rows);
     $rows = $new_cards['rows'];
 
+    // The requests of those that wait on a person every time, together.
+    $asked = array_filter($rows, function ($row) {
+        return ((string) $row['status'] === 'pending') && isset(ws_change_standing_kinds()[(string) $row['record_type']]);
+    });
+
+    if ($asked) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php');
+        ws_standing_requests(array_column($asked, 'request_id'));
+    }
+
     // Their records, a kind at a time, for a reader held to some of them.
     if (((int) $viewer['role'] >= 3) && array_intersect(array_column($rows, 'record_type'), ws_change_asked_together())) {
         ws_change_open_load();
@@ -5416,6 +5426,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             'words'        => $asks ? ws_change_asks_words() : null,
             // ... and "Allow for good", where the reader may (standing_leave.php).
             'for_good'     => ($asks && $may && !empty($can_post[$place])) ? ws_change_for_good($viewer, $row, $types) : null,
+            // Applied under a permission: whose it was, for the talk's card.
+            'stood_on'     => ($row['status'] === 'applied') ? ws_change_stood_on($row) : '',
             // ... and whether a yes can be taken back for 7 days.
             'takes_back'   => $asks && ws_agent_undo_asked($row, $types) && (ws_agent_undo_reverse($row, $types) !== null),
             'action'       => $action,
@@ -6052,6 +6064,10 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         }
     }
 
+    if ($standing) {
+        db_q("UPDATE ws_ai_changes SET snapshot = ? WHERE id = ?", array(ws_standing_kept($change['snapshot'] ?? '', $standing), (int) $change['id']));
+    }
+
     db("UPDATE ws_ai_changes SET status = 'applied', error = '', record_id = '" . $record_id . "', decision_message_id = '" . $decision_id . "',
             decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'" . (($by_kind !== '') ? ", applied_by_kind = '" . $by_kind . "'" : '') . "
         WHERE id = '" . (int) $change['id'] . "'");
@@ -6111,6 +6127,24 @@ function ws_change_standing_leave($row, $types = null)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php');
 
     return ws_standing_of_row($row, true, $types);
+}
+
+/**
+ * Whose permission an applied change was applied under, as its row keeps it;
+ * '' for one a person pressed (standing_leave.php).
+ *
+ * @param array $row ws_ai_changes
+ * @return string
+ */
+function ws_change_stood_on($row)
+{
+    if (!isset(ws_change_standing_kinds()[(string) ($row['record_type'] ?? '')]) || (strpos((string) ($row['snapshot'] ?? ''), '"standing"') === false)) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php');
+
+    return ws_standing_kept_said($row['snapshot']);
 }
 
 /**
