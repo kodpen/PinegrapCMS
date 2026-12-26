@@ -203,7 +203,7 @@ add('contacts', array(
 	array(7, 'Ayşe', 'Yılmaz', '', 'home@example.test', '+90 532 111 22 33', '', ''),
 	array(8, 'Can', 'Yılmaz', '', 'home@example.test', '', '', ''),
 	array(9, 'Can', 'Yılmaz', '', 'can@example.test', '', '0532 111 22 33', ''),
-	array(10, 'Deniz', 'Ak', '', '', '', '', '0532 999 88 77'),
+	array(10, 'Deniz', 'Ak', '', '', '', '', '0555 555 55 55'),
 ));
 add('user', array(array(21, 7, 3, 'no', 0), array(22, 8, 3, 'no', 0), array(23, 0, 3, 'no', 0), array(24, 10, 3, 'no', 0), array(25, 10, 3, 'no', 0)));
 $pg_reads_bookings = array();

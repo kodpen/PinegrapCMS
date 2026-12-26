@@ -22,21 +22,21 @@ function test_contact_details_moved_reads_only_a_number_that_was_replaced()
 		return pg_contact_phone_changes($before, $after + $before);
 	};
 
-	pg_assert_same(array(array('0532 111 22 33', '0555 999 88 77')), $is(array('mobile_phone' => ' 0555 999 88 77 ')), 'the new number of the same box');
+	pg_assert_same(array(array('0532 111 22 33', '0555 555 55 55')), $is(array('mobile_phone' => ' 0555 555 55 55 ')), 'the new number of the same box');
 	pg_assert_same(array(), $is(array('mobile_phone' => '+90 532 111 22 33')), 'the same number written another way');
 	pg_assert_same(array(), $is(array('mobile_phone' => '')), 'a number taken out has no successor');
 	pg_assert_same(array(), $is(array('mobile_phone' => 'none')), 'nor has one replaced by no number');
-	pg_assert_same(array(), $is(array('business_phone' => '0555 999 88 77')), 'a number added replaces none');
-	pg_assert_same(array(), $is(array('mobile_phone' => '0555 999 88 77', 'business_phone' => '0532 111 22 33')), 'a number still theirs in another box stays');
+	pg_assert_same(array(), $is(array('business_phone' => '0555 555 55 55')), 'a number added replaces none');
+	pg_assert_same(array(), $is(array('mobile_phone' => '0555 555 55 55', 'business_phone' => '0532 111 22 33')), 'a number still theirs in another box stays');
 	pg_assert_same(array(), pg_contact_phone_changes(array(), $before), 'no contact before');
 	pg_assert_same(array(), pg_contact_phone_changes($before, array()), 'a contact that is gone');
 }
 
 function test_contact_details_moved_gives_the_successor_of_the_same_number()
 {
-	$changes = array(array('0532 111 22 33', '0555 999 88 77'));
+	$changes = array(array('0532 111 22 33', '0555 555 55 55'));
 
-	pg_assert_same('0555 999 88 77', pg_phone_successor('+905321112233', $changes), 'however the booking has it');
+	pg_assert_same('0555 555 55 55', pg_phone_successor('+905321112233', $changes), 'however the booking has it');
 	pg_assert_same('', pg_phone_successor('0533 111 22 33', $changes), 'a booking made with another number keeps it');
 	pg_assert_same('', pg_phone_successor('', $changes), 'a booking without a number gets none');
 }
@@ -62,9 +62,9 @@ function test_contact_details_moved_change_a_cart_that_holds_the_old_ones()
 {
 	$cart = array('billing_first_name' => 'Ayse', 'billing_last_name' => 'Walk', 'billing_email_address' => 'Ayse@firm.example', 'billing_phone_number' => '+905321112233');
 	$before = array('first_name' => 'Ayse', 'last_name' => 'Walk', 'email_address' => 'ayse@firm.example', 'mobile_phone' => '0532 111 22 33');
-	$after = array('first_name' => 'Ayse', 'last_name' => 'Nieuw', 'email_address' => 'ayse@home.example', 'mobile_phone' => '0555 999 88 77');
+	$after = array('first_name' => 'Ayse', 'last_name' => 'Nieuw', 'email_address' => 'ayse@home.example', 'mobile_phone' => '0555 555 55 55');
 
-	pg_assert_same(array('billing_email_address' => 'ayse@home.example', 'billing_phone_number' => '0555 999 88 77', 'billing_first_name' => 'Ayse', 'billing_last_name' => 'Nieuw'),
+	pg_assert_same(array('billing_email_address' => 'ayse@home.example', 'billing_phone_number' => '0555 555 55 55', 'billing_first_name' => 'Ayse', 'billing_last_name' => 'Nieuw'),
 		pg_cart_billing_moved($cart, $before, $after), 'each detail that is the old one');
 	pg_assert_same(array(), pg_cart_billing_moved($cart, $before, $before), 'nothing changed');
 	pg_assert_same(array(), pg_cart_billing_moved(array('billing_first_name' => 'Can', 'billing_last_name' => 'Walk', 'billing_email_address' => 'can@firm.example', 'billing_phone_number' => '0533 111 22 33'), $before, $after), 'details typed for somebody else stay');
@@ -144,8 +144,8 @@ function test_contact_details_moved_write_the_coming_bookings_of_the_account()
 		'the name alone: confirmed, requested and held; not another person\'s, a past, a cancelled, a no-show or another account\'s');
 	pg_assert_same(3, intval($name['writes']), 'a booking that keeps its details is not written');
 
-	$both = _contact_details_moved_run(array('last_name' => 'Nieuw', 'mobile_phone' => '0555 999 88 77'));
-	pg_assert_same(array(1 => 'Ayse Nieuw|0555 999 88 77|link', 2 => 'Ayse Nieuw||link', 3 => 'Ayse Nieuw||link', 4 => 'Can Walk|0555 999 88 77|link') + $old, $both['bookings'],
+	$both = _contact_details_moved_run(array('last_name' => 'Nieuw', 'mobile_phone' => '0555 555 55 55'));
+	pg_assert_same(array(1 => 'Ayse Nieuw|0555 555 55 55|link', 2 => 'Ayse Nieuw||link', 3 => 'Ayse Nieuw||link', 4 => 'Can Walk|0555 555 55 55|link') + $old, $both['bookings'],
 		'the name and the number; a booking for somebody else takes the number alone');
 
 	pg_assert_same($old, _contact_details_moved_run(array('first_name' => '', 'last_name' => ''))['bookings'], 'an emptied name');

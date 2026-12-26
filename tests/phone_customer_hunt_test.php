@@ -47,7 +47,7 @@ function test_phone_customer_hunt_account_picker()
 {
 	$rows = array(
 		array('id' => 1, 'title' => 'Ayşe', 'tax_number' => '', 'email' => '', 'phone' => '0532 111 22 33'),
-		array('id' => 2, 'title' => 'Can', 'tax_number' => '', 'email' => '', 'phone' => '0532 999 22 33'),
+		array('id' => 2, 'title' => 'Can', 'tax_number' => '', 'email' => '', 'phone' => '0532 555 22 33'),
 	);
 
 	pg_assert_same(array(1), array_column(pg_picker_erp_account_matches($rows, '+905321112233'), 'id'));
