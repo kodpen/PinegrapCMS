@@ -185,7 +185,7 @@ function test_erp_slow_reads_a_part_of_the_book_has_the_whole_ones_balances()
 	$movements = array();
 	$sum = 0;
 
-	for ($i = 1; $i <= 50; $i++) {
+	for ($i = 1; $i <= 450; $i++) {
 		$movements[] = array('id' => $i, 'direction' => mt_rand(0, 1) ? 'in' : 'out', 'amount' => mt_rand(1, 90000));
 		$sum += (($movements[$i - 1]['direction'] === 'in') ? 1 : -1) * $movements[$i - 1]['amount'];
 	}
@@ -193,12 +193,12 @@ function test_erp_slow_reads_a_part_of_the_book_has_the_whole_ones_balances()
 	foreach (array(5000, 0, -7000) as $opening) {
 		$whole = erp_till_book_rows($opening, $movements);
 
-		foreach (array(1, 7, 49, 50) as $shown) {
+		foreach (array(1, 200, 449, 450) as $shown) {
 			$latest = array_slice($movements, -$shown);
 			$carried = erp_till_book_carried($opening, (string) $sum, $latest);
 			$part = erp_till_book_rows($carried, $latest);
 
-			pg_assert_same(($shown === 50) ? $opening : $whole['rows'][49 - $shown]['running'], $carried, 'the balance before the first row shown');
+			pg_assert_same(($shown === 450) ? $opening : $whole['rows'][449 - $shown]['running'], $carried, 'the balance before the first row shown');
 			pg_assert_same(array_slice($whole['rows'], -$shown), $part['rows']);
 			pg_assert_same($whole['closing'], $part['closing']);
 		}
@@ -212,6 +212,7 @@ function test_erp_slow_reads_the_way_to_the_older_movements()
 	$html = erp_till_book_tools_html(30000, 200, 'edit_erp_till.php?id=7');
 	pg_assert_contains('href="edit_erp_till.php?id=7&amp;movements=1000#erp_till_older" data-erp-till-more="1000"', $html);
 	pg_assert_contains('data-erp-till-more="all"', $html);
+	pg_assert_contains('The latest 200 of 30,000 movements are shown', str_replace('.', ',', $html), 'says how many are shown');
 	pg_assert_contains('class="erp-paper-off ', $html, 'not on the sheet');
 	pg_assert_same(1, substr_count(erp_till_book_tools_html(900, 200, 'x?id=7'), '<a '), 'the next step would be all of them');
 }

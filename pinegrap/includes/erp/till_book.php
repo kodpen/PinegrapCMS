@@ -57,7 +57,7 @@ function erp_till_book_carried($opening, $sum, $movements)
 }
 
 /**
- * What stands over a book that is not whole: how many movements there are,
+ * What stands over a book that is not whole: how many of its movements are shown,
  * and the way to the older ones. Each is a link to the till itself, so it
  * works without the script too. Not printed.
  *
@@ -80,7 +80,7 @@ function erp_till_book_tools_html($count, $shown, $url)
 
     return '
                 <div class="erp-paper-off d-flex flex-wrap align-items-center gap-5 px-6 pb-5" id="erp_till_older">
-                    <span class="pg-text-meta" role="status" data-failed="' . h(lang('The older movements could not be loaded. Try again.')) . '">' . h(lang(array('string' => '{var:1} movements in all; the older ones are in the balance carried forward.', 'vars' => $written))) . '</span>
+                    <span class="pg-text-meta" role="status" data-failed="' . h(lang('The older movements could not be loaded. Try again.')) . '">' . h(lang(array('string' => 'The latest {var:1} of {var:2} movements are shown; the older ones are in the balance carried forward.', 'vars' => array(pg_format_number((int) $shown, 0), $written)))) . '</span>
                     ' . (($older < (int) $count) ? $link((string) $older, lang('Show older')) : '') . '
                     ' . $link('all', lang(array('string' => 'Show all ({var:1})', 'vars' => $written))) . '
                 </div>
