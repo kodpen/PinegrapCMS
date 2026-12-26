@@ -3834,6 +3834,7 @@
     "Not saved yet: {var}": "Henüz kaydedilmemiş: {var}",
     "Not saved, because the count changed after this screen was opened: {var:1}. Check these products and type the figure again if it is still right.": "Kaydedilmedi, çünkü sayım bu ekran açıldıktan sonra değişti: {var:1}. Bu ürünlere bakın, sayı hâlâ doğruysa yeniden yazın.",
     "Not saved: the changes stay in the editor": "Kaydedilmedi: değişiklikler editörde kalıyor",
+    "Not saved: {var:1}": "Kaydedilmedi: {var:1}",
     "Not scanned": "Taranmadı",
     "Not scanned yet": "Henüz taranmadı",
     "Not scheduled": "Zamanlanmadı",
