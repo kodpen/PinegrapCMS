@@ -2635,10 +2635,23 @@ function ws_scheduled_rule_text($viewer, $rule)
                 : lang('When somebody joins a public channel');
 
         case 'event':
+            // A box on the canvas whose event is still to be picked.
+            if ((string) ($rule['event'] ?? '') === '') {
+                return lang('When something happens: not chosen yet');
+            }
+
             $info = function_exists('ws_events_catalog') ? (ws_events_catalog()[$rule['event'] ?? ''] ?? null) : null;
 
             if ($info === null) {
                 return lang('When something happens that this site no longer tells');
+            }
+
+            // The form or the contact group it waits for is named to an
+            // application by the scope that reads it, as in the choices.
+            $kind = ((int) ($rule['page_id'] ?? 0) > 0) ? 'form_page' : (((string) ($rule['status'] ?? '') !== '') ? ws_change_event_filter_kind($info['filter']) : '');
+
+            if (($kind !== '') && !ws_change_kind_read($kind, $viewer['record_scopes'] ?? null)) {
+                return lang(array('string' => '{var:1}: {var:2}', 'vars' => array((string) $info['when'], lang('A record'))));
             }
 
             if ((int) ($rule['page_id'] ?? 0) > 0) {
@@ -4413,7 +4426,7 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
             // it is no step a scheduled action takes. A Run now on the
             // canvas names the run's start key (ws_flow_run_now()).
             $done = (((int) ($row['flow_id'] ?? 0) > 0) && function_exists('ws_flow_anchor_start'))
-                ? ws_flow_anchor_start($viewer, $row, $fill + array('by_hand' => $by_hand, 'start_key' => (string) ($context['start_key'] ?? '')))
+                ? ws_flow_anchor_start($viewer, $row, $fill + array('by_hand' => $by_hand, 'by_user' => (int) ($context['by_user'] ?? 0), 'start_key' => (string) ($context['start_key'] ?? '')))
                 : ws_scheduled_do($viewer, $row, $row['action'], $fill);
             $flow_run = (int) ($done['run_id'] ?? 0);
             $steps[] = array('step' => 'action', 'ok' => $done['ok'], 'text' => $done['text']);
@@ -4864,7 +4877,7 @@ function ws_scheduled_do($viewer, $row, $action, $context = array())
             }
 
             $body = mb_substr(ws_scheduled_fill((string) $action['body'], $context), 0, WS_MESSAGE_MAX);
-            $sent = ws_message_send($viewer, $channel, $body, array('app_id' => 0));
+            $sent = ws_message_send($viewer, $channel, $body, array('app_id' => 0, 'unattended' => true));
 
             if (!$sent['ok']) {
                 return $fail(lang(array('string' => 'Could not write in #{var:1}: {var:2}', 'vars' => array($channel['name'], $sent['error']))));
@@ -4973,7 +4986,7 @@ function ws_scheduled_do($viewer, $row, $action, $context = array())
                 'rule'      => (string) $action['rule'],
                 // A flow's approval box gives its request a deadline.
                 'closes_at' => (int) ($action['closes_at'] ?? 0),
-            ), 0, false);
+            ), 0, false, true);
 
             if (!$created['ok']) {
                 return $fail(lang(array('string' => 'Could not ask for approval in #{var:1}: {var:2}', 'vars' => array($channel['name'], $created['error']))));
@@ -4990,7 +5003,7 @@ function ws_scheduled_do($viewer, $row, $action, $context = array())
                 return $fail(lang('The channel to write in is gone.'));
             }
 
-            $started = ws_checkin_start($viewer, $channel, (string) $action['question']);
+            $started = ws_checkin_start($viewer, $channel, (string) $action['question'], 0, 0, true);
 
             if (!$started['ok']) {
                 return $fail(lang(array('string' => 'Could not write in #{var:1}: {var:2}', 'vars' => array($channel['name'], $started['error']))));
@@ -5115,6 +5128,12 @@ function ws_scheduled_notice($inbox_id)
 {
     if (!ws_scheduled_chains_ready()) {
         return null;
+    }
+
+    $ahead = ws_row_ahead('notice', $inbox_id);
+
+    if ($ahead !== false) {
+        return $ahead;
     }
 
     $row = db_item("SELECT n.text, a.name, a.channel_id, a.message_id
@@ -5492,8 +5511,13 @@ function ws_scheduled_webhook($viewer, $row, $action, $context)
     );
 
     if (!$answer['ok']) {
-        return array('ok' => false, 'text' => lang(array('string' => 'the webhook {var:1} did not take it: {var:2}', 'vars' => array(
-            $host, ($answer['status'] > 0) ? 'HTTP ' . $answer['status'] : lang((string) $answer['error'])))), 'message_id' => 0, 'data' => $data);
+        // Without a status nothing says that the receiver refused it: it may
+        // have taken the call and answered late.
+        $text = ($answer['status'] > 0)
+            ? lang(array('string' => 'the webhook {var:1} did not take it: {var:2}', 'vars' => array($host, 'HTTP ' . $answer['status'])))
+            : lang(array('string' => 'no answer from the webhook {var:1}: {var:2}', 'vars' => array($host, api_http_failure_text($answer, true))));
+
+        return array('ok' => false, 'text' => $text, 'message_id' => 0, 'data' => $data);
     }
 
     return array('ok' => true, 'text' => lang(array('string' => 'webhook {var:1} called (HTTP {var:2}, {var:3} ms)', 'vars' => array($host, $answer['status'], $answer['duration_ms']))), 'message_id' => 0, 'data' => $data);
@@ -5562,7 +5586,7 @@ function ws_scheduled_web_check($action)
     };
 
     if ($status === 0) {
-        return $fail(lang(array('string' => '{var:1} did not answer: {var:2}', 'vars' => array($url, lang((string) $answer['error'])))));
+        return $fail(lang(array('string' => '{var:1} did not answer: {var:2}', 'vars' => array($url, api_http_failure_text($answer)))));
     }
 
     $good = ($status >= 200) && ($status < 300);
@@ -5699,7 +5723,7 @@ function ws_scheduled_summary($viewer, $row, $action, $context)
             return array('ok' => false, 'text' => lang('The channel to write in is gone.'), 'message_id' => 0);
         }
 
-        $sent = ws_message_send($viewer, $channel, mb_substr($heading . "\n" . implode("\n", $lines), 0, WS_MESSAGE_MAX), array('app_id' => 0));
+        $sent = ws_message_send($viewer, $channel, mb_substr($heading . "\n" . implode("\n", $lines), 0, WS_MESSAGE_MAX), array('app_id' => 0, 'unattended' => true));
 
         if (!$sent['ok']) {
             return array('ok' => false, 'text' => lang(array('string' => 'Could not write in #{var:1}: {var:2}', 'vars' => array($channel['name'], $sent['error']))), 'message_id' => 0);
@@ -5980,7 +6004,7 @@ function ws_scheduled_change($viewer, $row, $action)
 
     if ($channel && ws_can_post_channel($viewer, $channel)) {
         $body = $said['body'] . (($goes_on !== '') ? "\n" . $goes_on : '') . ($ways_in_shown ? "\n" . $ways_in : '');
-        $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $row['message_id']));
+        $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $row['message_id'], 'unattended' => true));
 
         if ($sent['ok']) {
             $decision_id = (int) $sent['message_id'];
@@ -6081,7 +6105,7 @@ function ws_scheduled_lead($viewer, $action, $context)
 
     $channel = ws_channel($made['channel_id']);
     ws_message_system($made['channel_id'], lang(array('string' => 'Opened for the customer who sent the form “{var:1}”.', 'vars' => $form_name)));
-    $applied = ws_template_apply($viewer, $channel, $template, array('new_channel' => true));
+    $applied = ws_template_apply($viewer, $channel, $template, array('new_channel' => true, 'unattended' => true));
     $text = lang(array('string' => '#{var:1} opened for the customer', 'vars' => $channel['name']));
 
     if (!$applied['ok']) {

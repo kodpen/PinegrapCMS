@@ -164,7 +164,7 @@ function workspace_request_place_run($scenario)
 	$sources = '';
 
 	foreach (array(
-		'access.php'         => array('ws_person_key', 'ws_person_ask_again', 'ws_can_read_channel', 'ws_channel', 'ws_channel_rows_held', 'ws_channels_by_ids', 'ws_channels_hold', 'ws_channel_membership', 'ws_channel_membership_rows', 'ws_channel_membership_forget', 'ws_channels_can_read_ahead', 'ws_can_see_task', 'ws_task_assignee_ids', 'ws_channel_is_assistant_talk', 'ws_talk_read_verdict'),
+		'access.php'         => array('ws_person_key', 'ws_person_ask_again', 'ws_can_read_channel', 'ws_channel', 'ws_channel_rows_held', 'ws_rows_ahead_store', 'ws_row_ahead', 'ws_channels_by_ids', 'ws_channels_hold', 'ws_channel_membership', 'ws_channel_membership_rows', 'ws_channel_membership_forget', 'ws_channels_can_read_ahead', 'ws_can_see_task', 'ws_task_assignee_ids', 'ws_channel_is_assistant_talk', 'ws_talk_read_verdict'),
 		'notes.php'          => array('ws_note', 'ws_note_access', 'ws_note_access_of', 'ws_note_for', 'ws_note_shares_map'),
 		'tasks.php'          => array('ws_task', 'ws_task_assignees_map'),
 		'messages.php'       => array('ws_message', 'ws_item_of'),
@@ -174,7 +174,7 @@ function workspace_request_place_run($scenario)
 		'agent_shown.php'    => array('ws_agent_request_parse'),
 		'assistant_talk_told.php' => array('ws_talk_asker_reads'),
 		'ai.php'             => array('ws_ai_finish_fail', 'ws_ai_type_scope'),
-		'delegation.php'     => array('ws_task_delegation_told'),
+		'delegation.php'     => array('ws_task_delegation_told', 'ws_task_run_given', 'ws_delegation_status_open'),
 		'api_claude.php'     => array('ws_api_claude_request_present', 'ws_api_claude_task_present'),
 	) as $file => $names) {
 		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
@@ -265,7 +265,8 @@ function ws_change_viewer_for_id($id) { return ws_viewer_of($id); }
 function pg_user_id_is_disabled($id) { return (int) db_value("SELECT off FROM user WHERE id = " . (int) $id) > 0; }
 function ws_task_delegation_context($asker, $row) { $task = ws_task($row['task_id']); return ($task && ws_can_see_task($asker, $task)) ? array('task' => $task, 'delegated' => true, 'earlier' => array()) : null; }
 function ws_task_run_may_read($is_agent, $problem, $in_channel, $allowed) { return true; }
-function ws_api_claude_task_channel_allowed($row, $task, $channel) { return true; }
+function ws_claude_channel_allowed($channel) { return true; }
+function ws_assistant_is_agent($agent) { return false; }
 function ws_ai_task_present($asker, $task) { return $task + array('number' => '', 'description' => '', 'status' => '', 'priority' => '', 'start_date' => null, 'due_date' => null, 'assignees' => array(), 'notes' => array()); }
 $pdo->exec("CREATE TABLE user (id INT, role INT, member INT, off INT DEFAULT 0);
 INSERT INTO user VALUES (1, 3, 1, 0), (2, 3, 1, 0), (3, 0, 1, 0), (4, 1, 1, 0), (8, 3, 0, 0), (9, 3, 1, 1);

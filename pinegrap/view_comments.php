@@ -102,8 +102,8 @@ $sort_columns = array(
     'name'           => lang('Name'),
     'published'      => lang('Published'),
     'featured'       => lang('Featured'),
-    'scheduled'      => lang('At a Scheduled Time'),
-    'publish_cancel' => lang('Cancel if Added First'),
+    'scheduled'      => lang('Scheduled for'),
+    'publish_cancel' => lang('Cancel on a new comment'),
     'rating'         => lang('Rating'),
     'submitted'      => lang('Submitted'),
 );

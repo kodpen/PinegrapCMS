@@ -32,7 +32,7 @@ function test_order_refunded_amount_takes_whole_minor_units()
 
 function test_order_refunded_amount_screen_adds_and_reads_back()
 {
-	pg_assert_contains('pg_order_refund_send($order_id, array(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php'), 'the screen refunds through the shared function');
+	pg_assert_contains('pg_order_refund_send($order_id, $refund_ask)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php'), 'the screen refunds through the shared function');
 
 	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_refund.php');
 

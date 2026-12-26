@@ -5,7 +5,7 @@ module: product_attribute_several
 ---
 
 ## What is the mark for?
-- A quality of the product (the models a part fits, what it is made of), never a shopper's choice (#19415, PR #19807). The switch is in the Name and label card of Create / Edit Product Attribute; the API and the Workspace's change kind `product_attribute` have it as `several`.
+- A quality of the product (the models a part fits, what it is made of), never a shopper's choice (#19415, PR #19807). The switch is in the Name and label card of Create / Edit Product Attribute, for a quality; the API and the Workspace's change kind `product_attribute` have it as `several`.
 
 ## Who says which attributes are no shopper's choice?
 - `pg_product_attribute_several_ids()` (`includes/fn/product_attribute_several.php`) alone: every attribute whose use is `quality` or `view`, marked or not; `true` reads again. Around it: `pg_product_attribute_without_several()` for a list keyed by attribute id, `pg_product_attribute_several_sql()` for a query. The settings behind it: `product-attribute-kinds-model.md`.
@@ -33,7 +33,7 @@ module: product_attribute_several
 
 ## How do two people saving at once meet?
 - `pg_product_attribute_settings_write()` checks again under `pg_product_attribute_several_lock()` (GET_LOCK); the writers of a variant set and of a group's attributes take the same lock. `pg_variant_whole_write()` holds it from before its transaction to after the commit, or the mark would not see the set. The mark waits 10 seconds, then says so.
-- The form posts what its switch stood at (`several_shown`): a form left open does not put back a mark another person changed.
+- The form posts what it was drawn with (`kinds_shown`): left open, it puts back nothing another person changed.
 
 ## Test?
 - `tests/product_attribute_several_test.php`.

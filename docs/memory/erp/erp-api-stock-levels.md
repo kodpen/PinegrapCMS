@@ -9,7 +9,7 @@ description: GET /erp/stock/levels and POST /erp/stock/minimums: what low means 
 - Architect (2026-12-06): `low` follows the Minimum stock screen (#14008).
 
 ## Where is the rule written?
-- Once, in `erp_stock_level_low($row)` (`includes/erp/stock_levels.php`): `erp_stock_minimum_cells()` and `erp_api_stock_level_present()` both call it, so the screen and the API cannot part again. A row without `enabled` counts as on sale.
+- Once, in `erp_stock_level_low($row)` (`includes/erp/stock_levels.php`), which asks the panel's `pg_product_stock_low()` without the shop's threshold (`commerce/low-stock-one-answer.md`): `erp_stock_minimum_cells()` and `erp_api_stock_level_present()` both call it, so the screen and the API cannot part again. A row without `enabled` counts as on sale.
 - The SQL twin is `erp_stock_low_sql()`: the screen's Low filter, `erp_stock_low_products()`, `erp_stock_low_count()` and the API's `?low=1` read it. Change the two together; `tests/erp_stock_low_rule_test.php` holds them in step.
 
 ## Is a product off sale listed?

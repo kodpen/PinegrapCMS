@@ -1432,7 +1432,7 @@ function ws_agent_brief($agent, $row, $scopes)
     $message = null;
     $by_app = $wake ? null : ws_agent_request_asker_app($row);
     $waited = ws_agent_waited_messages($row, $asker);
-    $task_run = (!$wake && ((int) ($row['task_id'] ?? 0) > 0) && function_exists('ws_task_delegation_context')) ? ws_task_delegation_context($asker, $row) : null;
+    $task_run = (!$wake && ((int) ($row['task_id'] ?? 0) > 0)) ? ws_task_run_given($asker, $row)['context'] : null;
     $lines = ws_ai_briefing_head(array('name' => $wake ? 'your schedule' : ($by_app ? ws_agent_brief_asker_name($by_app) : ws_person_name($row['requested_by']))), 'agent', $name);
     $lines[] = '';
 

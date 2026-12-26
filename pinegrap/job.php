@@ -82,8 +82,9 @@ if (!defined('REQUEST_URL')) {
 // The parts of the job (includes/fn/job_parts.php). Each one is named with
 // pg_job_part() and runs inside a try whose catch hands what it threw to
 // pg_job_part_failed(): the error goes to the site log and the next part
-// runs. What PHP cannot survive (the time limit, the memory limit) ends the
-// process, and the shutdown handler keeps the name of the part it ended in
+// runs. A failed query is thrown too while the parts run; only a lost database
+// connection ends the run. What PHP cannot survive (the time limit, the memory
+// limit) ends the process, and the shutdown handler keeps the name of the part it ended in
 // for System Status. The parts stay at global scope, as the files they load
 // expect, and their lines keep the indentation they had before the guard.
 //

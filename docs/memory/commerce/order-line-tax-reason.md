@@ -34,7 +34,7 @@ module: order_tax_reason
 - The renewal order, taken anew for its day like `tax_country`; an amount kept without tax that nothing explains that day stays empty.
 - Switching Tax off empties it on the open carts (`open-cart-tax-switches.md`).
 - An exchange or a return writes no order line. An order placed again goes through the cart.
-- New code that writes `order_items.tax_rate` writes the reason in the same statement; a check that skips an unchanged line compares the reason too.
+- New code that writes `order_items.tax_rate` writes the reason in the same statement. A line whose tax is unchanged is not written, so the reason stands in that comparison (`pg_order_line_tax_held()`).
 
 ## What does the step cost?
 - `VARCHAR(16)` ASCII with an empty default, added last with `ALGORITHM=INSTANT`: the rows are not touched (MySQL 8.0.12, MariaDB 10.3.2 and later). Older servers copy the table. Not an ENUM: a further reason needs no ALTER.

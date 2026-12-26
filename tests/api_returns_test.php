@@ -285,6 +285,29 @@ function test_api_returns_ship_keeps_the_approvals_carrier_when_none_is_sent()
 	pg_assert_false(array_key_exists('carrier', $checked['options']));
 }
 
+// notify is optional on the actions that mail, and read by no other.
+function test_api_returns_notify_is_the_callers_choice()
+{
+	$context = array('suggested' => array('carrier' => 'yurtici', 'carrier_code' => 'Y-100'), 'codes' => array(),
+		'plan' => array('driver' => 'iyzico', 'remaining' => 5000));
+
+	foreach (array('approve' => 'requested', 'reject' => 'requested', 'without_goods' => 'requested', 'refund' => 'received') as $action => $status) {
+		$call = array('action' => $action) + (($action === 'refund') ? array('amount' => 100, 'method' => 'manual') : array('note' => 'x'));
+
+		$checked = api_return_action_check(api_returns_test_row($status), $call, $context);
+		pg_assert_true($checked['ok'], $action . ' ' . $checked['message']);
+		pg_assert_false(array_key_exists('notify', $checked['options']), $action . ': left out, it mails');
+
+		foreach (array(true, false) as $notify) {
+			$checked = api_return_action_check(api_returns_test_row($status), $call + array('notify' => $notify), $context);
+			pg_assert_same($notify, $checked['options']['notify'], $action);
+		}
+	}
+
+	$checked = api_return_action_check(api_returns_test_row('approved'), array('action' => 'ship', 'notify' => false), array());
+	pg_assert_same(array(false, 'notify'), array($checked['ok'], $checked['field']));
+}
+
 function test_api_returns_refund_checks()
 {
 	$plan = array('driver' => 'iyzico', 'remaining' => 5000);

@@ -625,8 +625,8 @@ function pg_subscription_operator_event_detail($kind, $detail, $date = null)
 
     if ($vat !== null) {
         return ($vat['status'] === 'ended')
-            ? lang(array('string' => 'VIES no longer confirms the VAT id {var:1} (asked on {var:2}).', 'vars' => array($vat['id'], call_user_func($date, $vat['checked_at']))))
-            : lang(array('string' => 'VIES confirmed the VAT id {var:1} on {var:2}.', 'vars' => array($vat['id'], call_user_func($date, $vat['confirmed_at']))))
+            ? lang(array('string' => 'VIES no longer confirms the VAT id {var:1} (asked on {var:2}).', 'vars' => array(pg_vat_id_shown($vat['id']), call_user_func($date, $vat['checked_at']))))
+            : lang(array('string' => 'VIES confirmed the VAT id {var:1} on {var:2}.', 'vars' => array(pg_vat_id_shown($vat['id']), call_user_func($date, $vat['confirmed_at']))))
                 . (($vat['request_id'] !== '') ? ' ' . lang(array('string' => 'VIES consultation number: {var:1}.', 'vars' => array($vat['request_id']))) : '');
     }
 

@@ -19,6 +19,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The largest number the low-stock box takes.
+if (!defined('PG_LOW_STOCK_THRESHOLD_MAX')) {
+    define('PG_LOW_STOCK_THRESHOLD_MAX', 1000000);
+}
+
 /**
  * The rows' keys in reading order: a shop's set-up first, its programmes
  * after. A key is its card's id without pgset-.
@@ -703,6 +708,47 @@ function pg_commerce_settings_reveal($id, $label, $icon, $html)
                         <div class="row gy-5">' . $html . '
                         </div>
                     </div>';
+}
+
+/**
+ * The box of the shop's low-stock threshold on the Store row; where
+ * config.php sets it, the value unchangeable with a line saying so. A
+ * disabled box is not posted, so a save leaves the stored one. Pure but for
+ * lang().
+ *
+ * @param int  $value pg_product_stock_threshold(), 0 draws an empty box
+ * @param bool $fixed pg_product_stock_threshold_fixed()
+ * @return string
+ */
+function pg_low_stock_threshold_field($value, $fixed)
+{
+    $value = (int) $value;
+
+    return '
+                    <div class="pg-f-lg">
+                        <label class="form-label" for="ecommerce_low_stock_threshold">' . lang('Low in stock at') . '</label>
+                        <input type="number" min="0" max="' . PG_LOW_STOCK_THRESHOLD_MAX . '" step="1" class="form-control" id="ecommerce_low_stock_threshold" name="ecommerce_low_stock_threshold" value="' . (($value > 0) ? $value : '') . '" placeholder="' . h(lang('None')) . '" aria-describedby="ecommerce_low_stock_threshold_help"' . ($fixed ? ' disabled' : '') . '/>
+                        <div class="form-text" id="ecommerce_low_stock_threshold_help">' . h(lang('In the panel, a product with its own minimum in the ERP is low at that minimum and any other product at this number, and shoppers are told "Last 3 left" by this number alone.'))
+        . ($fixed ? ' ' . h(lang('Set in config.php (ECOMMERCE_LOW_STOCK_THRESHOLD). Change it there.')) : '') . '</div>
+                    </div>';
+}
+
+/**
+ * Store the threshold typed in the box; empty or 0 is none. Nothing is
+ * written where config.php sets it.
+ *
+ * @param mixed $typed
+ * @return bool false when it could not be written
+ */
+function pg_low_stock_threshold_save($typed)
+{
+    if (pg_product_stock_threshold_fixed()) {
+        return true;
+    }
+
+    $value = pg_parse_whole_number($typed, PG_LOW_STOCK_THRESHOLD_MAX);
+
+    return pg_config_text_save('ecommerce_low_stock_threshold', ($value > 0) ? (string) $value : '');
 }
 
 /**

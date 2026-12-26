@@ -218,9 +218,9 @@ function pg_settings_categories()
             'icon'  => 'bi-globe',
             'description' => lang('The language the pages are written in, the languages they are served in, and the engines that translate them.'),
             'sections' => array(
-                'pgset-languages' => lang('Site Languages'),
-                'pgset-language-redirect' => lang('Automatic Language Redirect'),
-                'pgset-translation-engines' => lang('Translation Engines'),
+                'pgset-languages' => lang('Site languages'),
+                'pgset-language-redirect' => lang('Automatic language redirect'),
+                'pgset-translation-engines' => lang('Translation engines'),
             ),
             'keywords' => array(
                 'pgset-languages' => pg_settings_keywords(lang('language, languages, translation, translate, multilingual, prefix, hreflang, locale, source language') . ', ' . lang('currency sign, currency symbol, price format')),
@@ -295,7 +295,7 @@ function pg_settings_categories()
                 'pgset-captcha'    => pg_settings_keywords(lang('captcha, spam, robot, bot, turnstile, cloudflare, hcaptcha, site key, secret key, stopforumspam, form limits, blocked email')),
                 'pgset-membership' => pg_settings_keywords(lang('membership, registration, sign up, signup, approval, verification, member number')),
                 'pgset-audit'      => pg_settings_keywords(lang('audit, audit trail, changes, history, retention, kvkk, gdpr, who changed')),
-                'pgset-deletion'   => pg_settings_keywords(lang('bulk delete, mass deletion, delete all, clear log')),
+                'pgset-deletion'   => pg_settings_keywords(lang('bulk delete, mass deletion, delete all, clear log') . ', ' . lang('workspace, bulk changes, assistant, delete in bulk, claude, pinegrap ai')),
                 'pgset-encryption' => pg_settings_keywords(lang('encryption, encryption key, config.php, card number, two-step, secret, openssl')),
             ),
         ),
@@ -347,7 +347,7 @@ function pg_settings_categories()
                 'pgset-feeds'     => lang('Product feeds'),
             ),
             'keywords' => array(
-                'pgset-store'     => pg_settings_keywords(lang('store, commerce, ecommerce, order number, tax, vat, barcode, currency, product images, photo reviews, custom product field, label, pack')),
+                'pgset-store'     => pg_settings_keywords(lang('store, commerce, ecommerce, order number, tax, vat, barcode, currency, product images, photo reviews, custom product field, label, pack, low stock, stock threshold')),
                 'pgset-payments'  => pg_settings_keywords(lang('payment, card, credit card, iyzico, iyzipay, paypal, stripe, installment, wire transfer, cash on delivery, 3d secure')),
                 'pgset-shipping'  => pg_settings_keywords(lang('shipping, cargo, delivery, ups, fedex, usps, recipient, address verification, units, kg, kilograms, centimetres, pounds, inches')),
                 'pgset-address-autocomplete' => pg_settings_keywords(lang('address, autocomplete, suggestions, google places, mapbox, photon, openstreetmap')),
@@ -450,8 +450,8 @@ function pg_settings_categories()
             'description' => lang('The application API, its uploads and logs, Google reviews, and the screens that connect the site to other services.'),
             'sections' => array(
                 'pgset-api'         => lang('Application API'),
-                'pgset-api-storage' => lang('Uploads & Logs'),
-                'pgset-google-reviews' => lang('Google Reviews'),
+                'pgset-api-storage' => lang('Uploads and logs'),
+                'pgset-google-reviews' => lang('Google reviews'),
                 'pgset-integration-links' => lang('Related screens'),
             ),
             'keywords' => array(
@@ -589,7 +589,7 @@ function pg_settings_categories()
             'group' => 'workspace',
             'gate'  => 'workspace',
             'icon'  => 'bi-robot',
-            'description' => lang('Claude, the agents, Pinegrap AI, voice transcripts, the MCP servers and bulk changes.'),
+            'description' => lang('Claude, the agents, Pinegrap AI, voice transcripts and the MCP servers.'),
             'sections' => array(
                 'pgset-ws-claude'            => lang('Claude in the channels'),
                 'pgset-ws-agents'            => lang('Workspace agents'),
@@ -598,7 +598,6 @@ function pg_settings_categories()
                 'pgset-ws-digest'            => lang('Daily digest'),
                 'pgset-ws-voice'             => lang('Voice message transcripts'),
                 'pgset-ws-mcp'               => lang('MCP servers'),
-                'pgset-ws-bulk'              => lang('Bulk changes by the assistants'),
                 'pgset-ws-canvas-templates'  => lang('Canvas templates'),
                 'pgset-ws-assist'            => lang('Assistant jobs in flows'),
             ),
@@ -609,7 +608,6 @@ function pg_settings_categories()
                 'pgset-ws-ai'                => pg_settings_keywords(lang('workspace, pinegrap ai, assistant, licence, subscription key, key, connection')),
                 'pgset-ws-digest'            => pg_settings_keywords(lang('workspace, daily digest, daily summary, claude, pinegrap ai, channel, hour')),
                 'pgset-ws-voice'             => pg_settings_keywords(lang('workspace, voice, transcript, speech, spoken answers, key')),
-                'pgset-ws-bulk'              => pg_settings_keywords(lang('workspace, bulk changes, assistant, delete in bulk, claude, pinegrap ai')),
                 'pgset-ws-mcp'               => pg_settings_keywords(lang('workspace, mcp, mcp server, tools')),
                 'pgset-ws-canvas-templates'  => pg_settings_keywords(lang('workspace, canvas, template, design, agent, named layers')),
                 'pgset-ws-assist'            => pg_settings_keywords(lang('workspace, flows, assistant jobs, stop all, do not touch, token share, outside assistants')),
@@ -673,6 +671,11 @@ function pg_settings_categories()
         unset($categories['appearance']['sections']['pgset-private-label'], $categories['appearance']['keywords']['pgset-private-label']);
     } else {
         $categories['appearance']['description'] = lang('The panel theme, the dashboard, the rich-text editor and private label branding.');
+
+        // The set-up card's fields on the Dashboard card are an
+        // administrator's alone: only their search knows the words.
+        $categories['appearance']['keywords']['pgset-dashboard'] = array_merge(
+            $categories['appearance']['keywords']['pgset-dashboard'], pg_settings_keywords(lang('set-up card, site purpose, agency summary')));
     }
 
     // The Sales watch card is drawn only with the shop on; with it off, no
@@ -1366,6 +1369,10 @@ function pg_settings_legacy_anchors()
         'pgset-datetime'   => array('general',    'pgset-datetime'),
         'pgset-theme'      => array('appearance', 'pgset-theme'),
         'pgset-editor'     => array('appearance', 'pgset-editor'),
+        // The set-up card's fields left General's Organization for the
+        // Dashboard card.
+        'launch_purpose'   => array('appearance', 'pgset-dashboard'),
+        'launch_show'      => array('appearance', 'pgset-dashboard'),
         'pgset-features'   => array('features',   'pgset-features'),
         // Courses and Tickets were cards of their own; their switches are
         // rows of the Modules board now.
@@ -1467,6 +1474,8 @@ function pg_settings_legacy_anchors()
         'login_throttle'   => array('security',   'pgset-throttle'),
         'login_throttle_attempts' => array('security', 'pgset-throttle'),
         'mass_deletion'    => array('security',   'pgset-deletion'),
+        // The assistants' bulk deletes left Assistants and agents for it too.
+        'pgset-ws-bulk'    => array('security',   'pgset-deletion'),
         'pgset-waf'        => array('firewall',   'pgset-waf'),
         'pgsub-bots'       => array('firewall',   'pgset-bots'),
         'pgsub-iplists'    => array('firewall',   'pgset-iplists'),
@@ -1482,6 +1491,7 @@ function pg_settings_legacy_anchors()
         // left Payment methods for Store's Labels and Products groups.
         'pack_before_label' => array('commerce',  'pgset-store'),
         'ecommerce_custom_product_field_1_label' => array('commerce', 'pgset-store'),
+        'ecommerce_low_stock_threshold' => array('commerce', 'pgset-store'),
         'pgsub-shipping'   => array('commerce',   'pgset-shipping'),
         'pgsub-giftcards'  => array('commerce',   'pgset-giftcards'),
         // The reward programme left Gift Cards & Rewards for Rewards; an old
@@ -1555,7 +1565,6 @@ function pg_settings_legacy_anchors()
         'ws-calendar'      => array('workspace_team', 'pgset-ws-calendar'),
         // Workspace Settings cards moved into Assistants and agents.
         'ws-claude'        => array('workspace_assistants', 'pgset-ws-claude'),
-        'ws-bulk'          => array('workspace_assistants', 'pgset-ws-bulk'),
         'ws-agents'        => array('workspace_assistants', 'pgset-ws-agents'),
         'ws-ai'            => array('workspace_assistants', 'pgset-ws-ai'),
         'ws-mcp'           => array('workspace_assistants', 'pgset-ws-mcp'),
@@ -1564,6 +1573,7 @@ function pg_settings_legacy_anchors()
         'pgset-ws-voice'   => array('workspace_assistants', 'pgset-ws-voice'),
         'ws-templates'     => array('workspace_channels', 'pgset-ws-templates'),
         'ws-mail'          => array('email', 'pgset-ws-mail'),
+        'ws-bulk'          => array('security', 'pgset-deletion'),
         // SMTP Settings became the E-mail category's Sending tab; its
         // screen's card anchors (smtp_settings.php#mail_domain_card).
         // The Sending service card went into How e-mail leaves' ways sheet.

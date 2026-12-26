@@ -11,6 +11,7 @@ module: site_push, notify_channels
 - `pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20)` stands between the answer and the first write in:
 - `email_campaign_job.php`, both ways of sending, and `send_email_campaign.php` (the campaign's "Send now" window).
 - `pg_site_push_queue_run()` (visitor notifications), after each group of pushes; `pg_push_send_to_subscription()` (staff devices), after each device.
+- `pg_shipment_label_open()`, after the label service's answer (`commerce/shipment-label-asked-row.md`).
 - `api_webhook_deliver()` and `pg_notify_deliver()` (chat targets).
 - `pg_iys_push()`, after each consent: its cursor is saved only after the last row, so a cut run pushed every consent again.
 - `erp_accountant_send()`: the monthly run sends while `sent_at` is 0.

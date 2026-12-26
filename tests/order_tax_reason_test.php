@@ -189,6 +189,37 @@ function test_order_tax_reason_follows_the_cart()
 	pg_assert_same('no_zone', $steps[10]['reasons'][1], 'another reason for the same tax is written too');
 }
 
+// A line whose tax is right already is not written again: a reason that is
+// missing, old or due no more is a difference like a wrong rate.
+function test_order_tax_reason_alone_makes_a_line_written()
+{
+	$lines = array(1 => array(1, 1000, 1, 7), 2 => array(1, 1000, 1, 9), 3 => array(3, 1000, 1, 7));
+	$right = array(1 => '', 2 => 'no_zone', 3 => 'goods_exempt');
+	$steps = array(array('checkout'));
+
+	foreach (array("tax_reason = ''", "tax_reason = 'zone_zero'", 'tax_reason = NULL') as $set) {
+		$steps[] = array('sql', 'UPDATE order_items SET ' . $set);
+		$steps[] = array('checkout');
+	}
+
+	$steps = order_tax_reason_test_run(array('lines' => $lines, 'steps' => $steps));
+
+	foreach (array(0, 2, 4, 6) as $step) {
+		pg_assert_same($right, $steps[$step]['reasons'], 'step ' . $step);
+		pg_assert_same($steps[0]['figures'], $steps[$step]['figures'], 'step ' . $step . ': the tax was right all along');
+	}
+
+	$row = array('held_tax_total' => '0', 'held_tax' => '0', 'held_tax_rate' => '0.000', 'held_tax_country' => '');
+	pg_assert_true(pg_order_line_tax_held($row, 0, 0.0, '', 'no_zone'), 'a database without the column');
+	pg_assert_true(pg_order_line_tax_held($row + array('held_tax_reason' => 'no_zone'), 0, 0.0, '', 'no_zone'));
+
+	foreach (array('', 'zone_zero', null) as $held) {
+		pg_assert_false(pg_order_line_tax_held($row + array('held_tax_reason' => $held), 0, 0.0, '', 'no_zone'), 'holds ' . var_export($held, true));
+	}
+
+	pg_assert_false(pg_order_line_tax_held($row + array('held_tax_reason' => 'no_zone'), 0, 0.0, '', ''), 'a reason due no more');
+}
+
 // Every line of every kind of order with the column and without it: price,
 // tax, rate and member state are the same.
 function test_order_tax_reason_moves_no_figure()
