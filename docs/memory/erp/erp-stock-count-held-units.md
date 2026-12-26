@@ -14,7 +14,7 @@ module: stock_count_held
 - An order still `incomplete` (a card page left open) only has a claim in `stock_holds`; the stock figure does not know it, so its pieces are not added. A line sold while its product tracked no stock records 0 taken and holds nothing.
 
 ## How many pieces of a line?
-- `pg_stock_count_held_units()`: what the sale took less what was sent, never more than is still to send. Sent and to send come from `pg_orders_units_to_send()` (`commerce/units-to-send.md`), the one reader. A half sent address keeps its other half; pieces refunded before sending are free again.
+- `pg_stock_count_held_units()`: what the sale took less what was sent, never more than is still to send. Sent and to send come from `pg_orders_units_to_send()` (`commerce/units-to-send.md`), the one reader. A half sent address keeps its other half; pieces refunded before sending are free again (confirmed 1, 2026-12-26).
 - A bundle holds its components (`order_item_components`), not itself.
 - An order older than `PG_PICK_WAITING_DAYS` with nothing recorded holds nothing: nobody knows whether its goods left.
 
@@ -23,7 +23,7 @@ module: stock_count_held
 - A counter sale (`orders.type` `local`) holds none, also one on "Collect later": that means the money comes later, the goods were handed over at the counter.
 
 ## Who else reads them?
-- Nobody. The short pick keeps `pg_pack_held_rows()` (`commerce/pick-pack-short-count.md`): it counts one location, paid orders with an address, and knows the packer's own box.
+- The short pick, by the same read and rule (`pg_pack_held_rows()`, `commerce/pick-pack-short-count.md`), for one location and only paid orders with an address; it knows the packer's own box.
 
 ## Why?
 - Architect (2026-12-24): the count keeps the pieces of unpaid orders too. Symptom: 10 on the shelf, 3 of them for a bank transfer order, stock 7; counting 10 set the stock to 10 and the 3 were sold a second time.

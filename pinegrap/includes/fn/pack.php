@@ -995,81 +995,51 @@ function pg_pack_close_short(array $address, $user_id)
 }
 
 /**
- * The units of a product that the addresses of orders waiting to be
- * sent hold, one row per address: what each line took from the stock at
- * completion (stock_taken; the line's quantity when not recorded, a line
- * from before the column), a bundle's components included. A line sold
- * while its product tracked no stock records 0 and holds nothing: its
- * units never left the count. Only tracked products are counted here
- * (pg_pack_count_fixes()). Orders as pg_pick_waiting_addresses()
- * reads them; an address with a parcel that left (pg_shipment_left_shop())
- * or a unit shipped holds nothing, as its units are off the shelf.
+ * The units of products that the addresses of orders waiting to be sent hold
+ * on the shelf, one row per address: what each line took from the stock less
+ * what left, by the stock count's rule (pg_stock_count_held_units()). An
+ * address that sent a part holds its rest. Paid orders and those sent unpaid,
+ * as pg_pick_waiting_addresses() reads them.
  *
- * @param int $product_id
- * @return array rows: 'ship_to_id', 'location_id' (pg_pick_location_of()),
- *               'units'
+ * @param int[] $product_ids
+ * @return array product id => rows: 'ship_to_id', 'location_id'
+ *               (pg_pick_location_of()), 'units'; a product nobody holds is
+ *               absent
  */
-function pg_pack_held_rows($product_id)
+function pg_pack_held_rows(array $product_ids)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_count_held.php');
 
-    $product_id = (int) $product_id;
-    $line_taken = pg_schema_has('order_items', 'stock_taken') ? 'COALESCE(order_items.stock_taken, order_items.quantity)' : 'order_items.quantity';
-    $waiting = "orders.status IN ('complete', 'exported')
-            AND " . pg_pick_payment_ready_sql() . "
-            AND " . pg_preorder_line_recent_sql(PG_PICK_WAITING_DAYS, time()) . "
-            AND NOT EXISTS (SELECT 1 FROM shipping_tracking_numbers AS tracking WHERE tracking.ship_to_id = ship_tos.id AND " . pg_shipment_left_shop_sql('tracking') . ")
-            AND NOT EXISTS (SELECT 1 FROM order_items AS sent WHERE sent.ship_to_id = ship_tos.id AND sent.shipped_quantity > 0)" . pg_order_item_active_sql();
-    $sql = "SELECT ship_tos.id AS ship_to_id, orders.stock_location_id, " . $line_taken . " AS units
-        FROM order_items
-        INNER JOIN ship_tos ON ship_tos.id = order_items.ship_to_id
-        INNER JOIN orders ON orders.id = order_items.order_id
-        WHERE order_items.product_id = '" . $product_id . "' AND " . $waiting;
+    $lines = pg_stock_count_held_read($product_ids, array(
+        'columns' => ', order_items.ship_to_id, orders.stock_location_id',
+        'where' => ' AND order_items.ship_to_id > 0 AND ' . pg_pick_payment_ready_sql(),
+    ));
 
-    // A bundle line with component rows is picked and packed as its
-    // components (pg_pick_pack_expand_bundles()), so only they hold units.
-    if (pg_schema_has('order_item_components')) {
-        $sql .= "
-            AND NOT EXISTS (SELECT 1 FROM order_item_components AS part WHERE part.order_item_id = order_items.id)";
-    }
-
-    if (pg_schema_has('order_item_components', 'stock_taken')) {
-        $sql .= "
-        UNION ALL
-        SELECT ship_tos.id AS ship_to_id, orders.stock_location_id,
-            COALESCE(order_item_components.stock_taken, order_item_components.quantity * order_items.quantity) AS units
-        FROM order_item_components
-        INNER JOIN order_items ON order_items.id = order_item_components.order_item_id
-        INNER JOIN ship_tos ON ship_tos.id = order_items.ship_to_id
-        INNER JOIN orders ON orders.id = order_items.order_id
-        WHERE order_item_components.product_id = '" . $product_id . "' AND " . $waiting;
-    }
-
-    $by_address = array();
-
-    foreach (db_items($sql) as $row) {
-        $id = (int) $row['ship_to_id'];
-
-        if (!isset($by_address[$id])) {
-            $by_address[$id] = array('ship_to_id' => $id, 'location_id' => pg_pick_location_of($row['stock_location_id']), 'units' => 0);
-        }
-
-        $by_address[$id]['units'] += max(0, (int) $row['units']);
-    }
-
-    return array_values($by_address);
+    return $lines ? pg_pack_held_of(pg_stock_count_held_rows($lines, pg_orders_units_to_send(array_column($lines, 'order_id')))) : array();
 }
 
 /**
- * The units of a product that orders waiting to be sent hold, over every
- * stock location: what stands on the shelf beyond the product's stock.
+ * The lines that hold units, added up by product and address. Pure.
  *
- * @param int $product_id
- * @return int
+ * @param array $lines pg_stock_count_held_rows() with ship_to_id and
+ *                     stock_location_id
+ * @return array pg_pack_held_rows()
  */
-function pg_pack_held_total($product_id)
+function pg_pack_held_of(array $lines)
 {
-    return (int) array_sum(array_column(pg_pack_held_rows($product_id), 'units'));
+    $out = array();
+
+    foreach ($lines as $line) {
+        $product_id = (int) $line['product_id'];
+        $id = (int) $line['ship_to_id'];
+
+        if ($line['units'] > 0) {
+            $units = $line['units'] + ($out[$product_id][$id]['units'] ?? 0);
+            $out[$product_id][$id] = array('ship_to_id' => $id, 'location_id' => pg_pick_location_of($line['stock_location_id']), 'units' => $units);
+        }
+    }
+
+    return array_map('array_values', $out);
 }
 
 /**
@@ -1099,10 +1069,11 @@ function pg_pack_after_short(array $address, array $pack, array $fixes, $user_id
     }
 
     $counted = array();
+    $rows_held = $fixes ? pg_pack_held_rows(array_keys($fixes)) : array();
 
     foreach ($fixes as $product_id => $shelf) {
         $own_off = (int) ($pack['elsewhere'][$product_id] ?? 0) + (isset($scanned[$product_id]) ? $scanned[$product_id] : 0) + (isset($pack['missing'][$product_id]) ? (int) $pack['missing'][$product_id] : 0);
-        $held = pg_pack_held_units(pg_pack_held_rows((int) $product_id), (int) $address['location_id'], (int) $address['ship_to_id'], $own_off);
+        $held = pg_pack_held_units($rows_held[$product_id] ?? array(), (int) $address['location_id'], (int) $address['ship_to_id'], $own_off);
         $units = pg_pack_count_after((int) $shelf, $held);
         $counted[$product_id] = array('shelf' => (int) $shelf, 'held' => $held, 'count' => $units);
         $set = pg_stock_set((int) $product_id, (int) $address['location_id'], $units, 'count', (string) $address['order_number'],

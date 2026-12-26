@@ -23,7 +23,7 @@ module: pick_pack
 - "A removed product", with its units (`pg_pick_line_names()`, #19827): the component row keeps no name. Pack can then only be closed short.
 
 ## What does the short pick's held count read?
-- `pg_pack_held_rows()` reads the same way: an `order_items` line with component rows holds nothing itself; its components' `stock_taken` hold the units (`pick-pack-short-count.md`).
+- `pg_pack_held_rows()` reads the same way: an `order_items` line with component rows holds nothing itself; its components' `stock_taken` hold the units, less those of the sets that left (`pick-pack-short-count.md`).
 
 ## Why?
 - Before, both read `order_items` only: the Picking list showed the bundle with "No shelf", and on Pack scanning the products inside answered "This product is not on this order"; the pack could only be closed short. Architect (2026-12-12): pick and pack as components, a product sold alone too summed into one line. PR #15230.
