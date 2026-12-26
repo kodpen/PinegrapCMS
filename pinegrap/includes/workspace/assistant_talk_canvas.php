@@ -732,7 +732,8 @@ function ws_talk_canvas_drawing_parts($row)
 
 /**
  * What Claude is told of 3D drawings for a design of its talk
- * (canvas_ai_design3d.php); nothing while 3D is not offered.
+ * (canvas_ai_design3d.php) or, asked in the Studio, for a picture of the page
+ * (picture_drawing_3d.php); nothing while 3D is not offered.
  *
  * @param array $row the request
  * @return string[]
@@ -741,6 +742,12 @@ function ws_talk_canvas_design_parts($row)
 {
     if (!pg_drawing_3d_offered()) {
         return array();
+    }
+
+    if (((int) ($row['page_id'] ?? 0) > 0) && ((int) ($row['note_id'] ?? 0) === 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing_3d.php');
+
+        return pg_picture_drawing_3d_brief((int) $row['id']);
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');

@@ -57,7 +57,6 @@ function functions_manifest_load_test_known()
 		'includes/fn/base_move_sale.php pg_base_move_payment_step() -> base_move_in_flight.php',
 		'includes/fn/campaign_hold.php pg_sms_campaign_hold_counts() -> sms_campaigns.php',
 		'includes/fn/customer_rhythm.php pg_customer_rhythm_counted() -> shop_closed_periods.php',
-		'includes/fn/designer_ai_picture.php pg_design_ai_picture_draw() -> picture_drawing_3d.php',
 		'includes/fn/list_excel.php pg_list_excel_finish() -> export_hold.php',
 		'includes/fn/order_export.php pg_order_export_multiple() -> tax_parts_lines.php',
 		'includes/fn/order_export.php pg_order_export_single() -> tax_parts_lines.php',

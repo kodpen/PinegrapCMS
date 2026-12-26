@@ -33,6 +33,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/guide.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/file_drawings.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/file_drawings_3d.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing_3d.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude_drawing3d_answers.php');
 
 const API_DRAWING_3D_SCENE = '{"size":[1600,900],"stage":"#e6dcff","items":[{"id":"cup","object":"sneaker","at":[0.7,0],"colors":{}}]}';
 
@@ -519,7 +520,7 @@ function test_studio_drawing_3d_tools()
 
 	pg_assert_same('Place the best of them with draw_picture', pg_picture_drawing_3d_said('Place the best of them with change_canvas'));
 	pg_assert_true(!isset(ws_assistant_window_kinds()['studio']['drawing3d']));
-	pg_assert_contains('pg_picture_drawing_3d_said', pg_test_function_source('ws_canvas_ai_drawing_run'));
+	pg_assert_contains('pg_picture_drawing_3d_run(', pg_test_function_source('ws_canvas_ai_drawing_run'));
 }
 
 function test_studio_drawing_3d_placed()

@@ -68,53 +68,71 @@ function pg_design_ai_work_path($id)
  */
 function pg_design_ai_work_read($id)
 {
-    $work = array('lines' => array(), 'transcript' => null, 'continues' => 0, 'before' => null, 'continued_by' => 0, 'attachments' => array(), 'fix' => null);
-    $path = pg_design_ai_work_path($id);
+    $path = ((int) $id > 0) ? pg_design_ai_work_path($id) : '';
 
-    if (((int) $id <= 0) || !is_file($path)) {
-        return $work;
+    if (($path === '') || !is_file($path)) {
+        return pg_design_ai_work_of('');
     }
 
-    $data = json_decode((string) @file_get_contents($path), true);
+    // Under the writer's lock: its file is empty for a moment.
+    $handle = @fopen($path, 'r');
+    $json = '';
+
+    if ($handle) {
+        flock($handle, LOCK_SH);
+        $json = stream_get_contents($handle);
+        flock($handle, LOCK_UN);
+        fclose($handle);
+    }
+
+    return pg_design_ai_work_of($json);
+}
+
+/**
+ * A work file's text read, every part there. Pure.
+ *
+ * @param string|false $json
+ * @return array pg_design_ai_work_read()'s
+ */
+function pg_design_ai_work_of($json)
+{
+    $work = array('lines' => array(), 'transcript' => null, 'continues' => 0, 'before' => null, 'continued_by' => 0, 'attachments' => array(), 'fix' => null);
+    $data = json_decode((string) $json, true);
 
     return is_array($data) ? array_merge($work, $data) : $work;
 }
 
 /**
- * Writes a request's work.
- *
- * @param int   $id
- * @param array $work
- * @return bool
- */
-function pg_design_ai_work_write($id, $work)
-{
-    if ((int) $id <= 0) {
-        return false;
-    }
-
-    $dir = pg_design_ai_work_dir();
-
-    if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
-        return false;
-    }
-
-    $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | (defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0); // phpcs:ignore PHPCompatibility.Constants.NewConstants.json_invalid_utf8_substituteFound -- guarded by defined()
-
-    return @file_put_contents(pg_design_ai_work_path($id), (string) json_encode($work, $flags), LOCK_EX) !== false;
-}
-
-/**
- * Changes a request's work under one read and one write.
+ * Changes a request's work under one lock: an assistant's calls sent at
+ * once, and Stop beside them, each keep what the other wrote.
  *
  * @param int      $id
  * @param callable $change gets the work, returns it changed
- * @return array the work as written
+ * @return array the work as changed, kept where its file can be written
  */
 function pg_design_ai_work_change($id, $change)
 {
-    $work = $change(pg_design_ai_work_read($id));
-    pg_design_ai_work_write($id, $work);
+    $dir = pg_design_ai_work_dir();
+    $handle = (((int) $id > 0) && (is_dir($dir) || @mkdir($dir, 0755, true) || is_dir($dir))) ? @fopen(pg_design_ai_work_path($id), 'c+') : false;
+
+    if (!$handle) {
+        return $change(pg_design_ai_work_read($id));
+    }
+
+    flock($handle, LOCK_EX);
+
+    try {
+        $work = $change(pg_design_ai_work_of(stream_get_contents($handle)));
+        $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | (defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0); // phpcs:ignore PHPCompatibility.Constants.NewConstants.json_invalid_utf8_substituteFound -- guarded by defined()
+        $json = (string) json_encode($work, $flags);
+        ftruncate($handle, 0);
+        rewind($handle);
+        fwrite($handle, $json);
+        fflush($handle);
+    } finally {
+        flock($handle, LOCK_UN);
+        fclose($handle);
+    }
 
     return $work;
 }
@@ -536,7 +554,8 @@ function pg_design_ai_work_line_text($line)
         $text .= ' on "' . $line['where'] . '"';
     }
 
-    return '- ' . $text . (empty($line['ok']) ? ' (refused)' : '');
+    // One that was still at work when its request ended.
+    return '- ' . $text . (!empty($line['run']) ? ' (not finished)' : (empty($line['ok']) ? ' (refused)' : ''));
 }
 
 /**
@@ -585,13 +604,17 @@ function pg_design_ai_work_brief($row)
 }
 
 /**
- * A list as the editor shows it: icon state (done, left, refused, proposed),
- * what, where and the result in the person's language.
+ * A list as the editor shows it: icon state (done, left, refused, stopped,
+ * proposed), what, where and the result in the person's language. A line
+ * still at work (run) is the list's turning last line while the request
+ * runs; once Stop ended the request it is stopped, after any other end not
+ * done.
  *
- * @param array $lines
+ * @param array  $lines
+ * @param string $status the request's
  * @return array[]
  */
-function pg_design_ai_work_present($lines)
+function pg_design_ai_work_present($lines, $status = '')
 {
     $tools = array(
         'page_set'     => lang('Changed an element'),
@@ -617,10 +640,15 @@ function pg_design_ai_work_present($lines)
     $out = array();
 
     foreach ((array) $lines as $line) {
+        if (!empty($line['run']) && in_array((string) $status, array('queued', 'sent', 'running'), true)) {
+            continue;
+        }
+
         $kind = (string) ($line['kind'] ?? '');
         $n = (int) ($line['n'] ?? 0);
         $result = '';
-        $refused = lang('Not done');
+        $stopped = !empty($line['run']) && ((string) $status === 'cancelled');
+        $refused = $stopped ? lang('Stopped') : lang('Not done');
         $left = false;
 
         switch ($kind) {
@@ -702,7 +730,7 @@ function pg_design_ai_work_present($lines)
         $ok = !empty($line['ok']);
 
         $out[] = array(
-            'state'  => $ok ? (($kind === 'proposed') ? 'proposed' : ($left ? 'left' : 'done')) : 'refused',
+            'state'  => $ok ? (($kind === 'proposed') ? 'proposed' : ($left ? 'left' : 'done')) : ($stopped ? 'stopped' : 'refused'),
             'what'   => $what,
             'where'  => (string) ($line['where'] ?? ''),
             'result' => $ok ? $result : $refused,
@@ -731,7 +759,7 @@ function pg_design_ai_work_for_card($row, $viewer_id)
         // A model assistant's own name, kept once it is offered no more.
         'agent_label'  => ((string) $row['agent'] !== 'ai') && pg_design_ai_in_steps($row['agent']) && pg_design_ai_workspace()
             ? ws_talk_assistant_name($row['agent']) : '',
-        'work'         => pg_design_ai_work_present($work['lines']),
+        'work'         => pg_design_ai_work_present($work['lines'], (string) $row['status']),
         'resumable'    => pg_design_ai_work_resumable($row, $viewer_id, $work),
         'continued_by' => (int) $work['continued_by'],
         'continues'    => (int) $work['continues'],

@@ -35,7 +35,7 @@ function api_file_drawings_3d_load() {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing_3d.php');
 
 	// The status and code of each refusal.
-	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude_drawing3d.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude_drawing3d_answers.php');
 
 }
 
