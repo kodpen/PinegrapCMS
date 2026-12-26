@@ -5,26 +5,28 @@ module: assistant_panel
 ---
 
 ## Where is the talk in the Workspace?
-- Owner (2026-12-26, `workflow/decisions-made-product-388.md`): a click on the row opens the panel's Assistant column on that assistant, and the centre keeps what it showed.
-- Owner (2026-12-14, `workflow/decisions-made-product-233.md`): the talk with an assistant is a row of the Workspace's list, the same talk the panel's Assistant shows (`assistant-talk-server.md`, `ui/assistant-panel.md`).
-- `workspace_side.js` draws the assistants in "Chats" under the people (or the door to Chat while direct messages are off), after a hairline (`workspace-menu-chats.md`). One row for each assistant the person may ask (Pinegrap AI, then Claude), talked with or not: the picture (20px, round), the name, the last line's time ("15:06" today, else "Yesterday" or a day), a dot while an answer waits unread. No count, drag, pin or row menu. Unread keeps a dot and the open row.
-- Data: `ws_side_payload()['assistants']` = `ws_talk_side_for()` (`includes/workspace/assistant_talk_side.php`), one query for the person's talks (`kind = 'assistant' AND created_by = me`, the person's own membership row). Null, so no assistant rows, for a person out of the team, with "May use assistants" off, before step 11.0.323, or with no assistant switched on. Not in the list of talks with the Workspace off (no talk opens there).
-- The channel screen's sync does not send the group: the dot is fresh on every page load and goes in place when the talk opens.
+- Owner (2026-12-26, `workflow/decisions-made-product-388.md`): the assistants keep their rows under the direct messages; a click opens that assistant in the panel's Assistant column (`ui/assistant-panel.md`) and the centre keeps what it showed. The Workspace has no talk screen of its own (#21209).
+- `workspace_side.js` draws the assistants in "Chats" under the people (or the door to Chat while direct messages are off), after a hairline (`workspace-menu-chats.md`): one row for each the person may ask (Pinegrap AI, then Claude), talked with or not: picture, name, the last line's time, a dot while an answer waits unread. No count, drag, pin or row menu. Unread keeps a dot and the marked row.
+- Data: `ws_side_payload()['assistants']` = `ws_talk_side_for()` (`includes/workspace/assistant_talk_side.php`), one query; each row's `channel` is its talk's id, 0 before the first line. Null for a person out of the team, with "May use assistants" off, or with no assistant switched on.
+- The row is marked (`.active`, `aria-current="true"`) while the column shows its talk: `pgAssistantPanel.shown()` and the document's event `pg-assistant-shown` (`{assistant, read}`), which also takes the dot. The channel's sync does not send the rows.
+- The list of the main menu on any other panel screen opens the column in place too.
 
-## How is a talk opened?
-- `workspace.php?assistant=<tag>` (`CFG.assistant_talk`, `ws_talk_side_asked()`): an empty or unknown tag takes the first assistant. A row opens it in place (`hooks.openAssistant` → `showAssistant(key)` in `workspace.js`). Nothing is made on opening: the talk is made by its first line (`assistant_talk_send`).
-- Any road to a talk's channel id (`?channel=N`, the palette, a notice) draws the talk too: `ws_channel_detail()['assistant_talk']` is its tag and `drawCenter()` hands it to `showAssistant()`.
+## Which roads open the column?
+- `workspace.php?assistant=<tag>` (`CFG.assistant_talk`, `ws_talk_side_asked()`; an empty or unknown tag takes the first): the screen is drawn as without it (the pinned channel, else Today), the column opens beside it, the address loses the tag.
+- A talk's channel id (`?channel=N`, the palette, a notice): `open()` in `workspace.js` asks `talkWith(id)` before it leaves the open channel; a talk begun since the page was loaded is known by the server's `ws_channel_detail()['assistant_talk']`.
+- A search hit under "Assistants" (`ws_talk_side_search_hit()`), once the drawer has closed.
+- "Ask the assistant" of a record's menu and a record dragged to the field: `record-drag-into-talk.md`.
+- The Flows card over a channel: `workspace-flow-ai-start.md`. The bell's `#assistant`, the top bar's button: as on every screen.
 
-## What does the talk show?
-- Head: the way back on a phone, the picture (30px) and name over a lock and "Only you see this", "…" with New conversation (disabled before its row) and "Read my plans" (`assistant-own-plans.md`). No members, Channel info, call, pin, search or discussion.
-- Body: `pgAssistantTalk.mount(holder, data, {id: 'ws_assistant', place: 'workspace', onPick})`, `onPick` (`ui/assistant-writing-box.md`) with the answer of `assistant_talk_open` (its new `channel_id`), as wide as a channel's message box (52rem). No about line: no screen is behind the question. Lines sent carry the place "Workspace" (`assistant_talk_send` takes `place = workspace`, else the panel).
-- The screen's composer, commands list and mention list are not drawn. A holder taken off the page stops polling (`holder.isConnected` in `read()`).
-- Folded rows, the Context row and the ring come with the panel's steps, through the same module.
+## How wide is it beside the Workspace's own panels?
+- Docked from 1200 px. While a discussion or Channel info is open and the centre would be under 400 px (`CENTER_LEAST`), it lies over the page: `bindColumn()` keeps `body.pg-assistant-over`; Escape then shuts it.
+- Measured (2026-12-26, menu open): the docked centre is 304 px (discussion) or 296 px (Channel info) at 1200, 366 or 422 at 1366, 422 or 478 at 1440. Under 400 px the tabs' last item runs out, under 360 the writing box takes a second row.
+- A task is a drawer over the page and the column; it changes no width.
+
+## What differs from the column elsewhere?
+- Its lines carry the place "Workspace" (`data-pg-assistant-place`), which names no screen: no about line and no "Watch my screen". Lines of the panel and of the Workspace stand unfolded in one column (`rows()`).
 
 ## When is a talk read?
-- `assistant_talk_open` (newest page) and an `assistant_talk_sync` that brings lines mark the talk read to its newest line (`ws_talk_side_read()` → `ws_channel_mark_read()`), in the panel and the Workspace alike.
+- `assistant_talk_open` (newest page) and an `assistant_talk_sync` that brings lines mark it read (`ws_talk_side_read()`).
 
-## What does search give?
-- `ws_message_search()` already finds a talk's lines for its person only (`ws_can_read_channel()`); `ws_talk_side_search_hit()` marks them with `assistant` and `assistant_name`. The search drawer lists them last under "Assistants"; a hit opens the talk.
-
-Tests: `tests/workspace_assistant_talk_screen_test.php`. Related: docs/memory/workspace/direct-messages-screen.md, docs/memory/ui/assistant-panel.md
+Tests: `tests/workspace_assistant_talk_screen_test.php`. Related: docs/memory/workspace/direct-messages-screen.md, docs/memory/ui/assistant-panel-over-window.md

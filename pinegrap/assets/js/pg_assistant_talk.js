@@ -52,7 +52,8 @@
  * .pg-assistant-talk and .pg-assistant-foot (and .pg-assistant-more in its
  * head). opts: id (the field's id prefix), screen (the panel screen's
  * file), view (a list's line), source (its source), place ("workspace"
- * or "canvas" where no panel screen is behind the talk), placeId (the
+ * for the column on the Workspace, "canvas" where no panel screen is
+ * behind the talk), placeId (the
  * record of the place's own kind, or a function answering it: the canvas's
  * file), extra (a function answering more fields for the line, told
  * whether it is "Go on": the canvas's outline; the panel's screen text),
@@ -121,7 +122,8 @@
 
     // The talk's lines as rows, oldest first: a line, or a fold holding a
     // run of lines asked in another place than here. A line with no place
-    // stays with the run before it. Pure.
+    // stays with the run before it. The Workspace is a screen of the panel:
+    // its lines were asked in the same column. Pure.
     function rows(lines, here) {
         var out = [];
         var fold = null;
@@ -133,7 +135,8 @@
                 fold = null;
             }
 
-            var away = !!(here && item.origin && (item.origin !== here));
+            var origin = (item.origin === "workspace") ? "panel" : item.origin;
+            var away = !!(here && origin && (origin !== here));
 
             if (away || (fold && !item.origin)) {
                 if (fold && (!item.origin || (fold.place === item.place))) {
@@ -186,8 +189,8 @@
     var drafts = {};
 
     // "Think deeply" of the writing box, by assistant: off until pressed,
-    // kept for that talk until pressed again, in the panel's column and the
-    // Workspace's talk alike (the browser's storage, where it may be used).
+    // kept for that talk until pressed again, on every screen alike (the
+    // browser's storage, where it may be used).
     var THINK_KEY = "pg_assistant_think_";
     var thinking = {};
 
@@ -1687,10 +1690,10 @@
         }
         var who = cards ? cards.picker(data.assistants || [assistant], assistant, words, picture, picked) : el("span", "pg-assistant-who", assistant.name);
         // "Think deeply" beside the picker, the look's icon toggle: in the
-        // panel's column and the Workspace's talk; disabled, with its tip,
-        // for an assistant that cannot be asked to.
+        // panel's column; disabled, with its tip, for an assistant that
+        // cannot be asked to.
         var think = null;
-        if ((here === "panel") || (opts.place === "workspace")) {
+        if (here === "panel") {
             think = el("button", "pg-icon-button pg-icon-button-sm pg-assistant-think no-popover");
             think.type = "button";
             think.setAttribute("aria-label", words.think);
@@ -1751,7 +1754,7 @@
 
         // "Read my plans" in the head menu and its pill (Pinegrap AI's talk).
         if (window.pgAssistantPlans && data.plans) {
-            pgAssistantPlans.attach({holder: holder, place: opts.place || "", plans: data.plans, send: send});
+            pgAssistantPlans.attach({holder: holder, plans: data.plans, send: send});
         }
 
         // What the server is told of the screen with a command or a
@@ -2210,9 +2213,9 @@
                 request.file_id = file.library;
             }
 
-            // A holder with no screen behind it names its own place (the
-            // Workspace's talk: "workspace"), and the record of its own
-            // kind that place names (the canvas's saved file).
+            // A holder may name its own place (the column on the
+            // Workspace: "workspace"), and the record of its own kind that
+            // place names (the canvas's saved file).
             if (opts.place) {
                 request.place = opts.place;
 
