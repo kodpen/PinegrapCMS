@@ -22,6 +22,13 @@ description: What a bell line's sentence reads beside the record it names (meeti
 
 ## What still reads a line at a time?
 - A canvas edit: its document is large.
+- What a flow's change box asks its owner to approve (`ws_step_change_asked_whole()`): run, flow and record for each such line, about 10 queries. Only these lines read a run whole.
+- The graph of a flow a request waits on: one read a version.
+
+## How are approvals and failed runs read (PR #21459)?
+- `ws_bell_words_approvals()`: every answer (`ws_approval_answer_rows()`), the boxes waiting on the open requests (`ws_approval_waits()`), the channels' floors, and per line who outside the team had answered when it was written.
+- `ws_bell_words_runs()`: run, flow and last failed box of the failed runs. Of a run's context only `channel_id` and `erased` are kept, as contexts are long. `ws_bell_act()` asks `ws_flow_run_mend_refusal()`, the same refusals `ws_flow_step_mend_check()` begins with.
+- Bell, 779 lines, queries: 387 → 286; API inbox 280 → 230; 100 lines 73 → 63. By kind: failed run 37 → 10 (18 lines), decided 23 → 12, answered 14 → 9, asked 134 → 89, reminded 109 → 90; what is left of the last two is the change boxes.
 
 ## How does a new kind join?
 - Add its read to a `ws_bell_words_*` part, in lists of `WS_BELL_WORDS_PARTS` ids, and let its single reader ask `ws_row_ahead()` first: `false` is "not read ahead", `null` or none is "looked for, not there".

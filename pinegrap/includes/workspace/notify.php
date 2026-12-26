@@ -2258,7 +2258,7 @@ function ws_bell_act_kind($kind, $run_status = '')
 /**
  * The in-place action of a bell row, offered only when the reader may run
  * it: the dry-run checks of the actions it calls (ws_approval_decide_check(),
- * ws_flow_step_mend_check(), ws_task_set_status_check()), so the row never
+ * ws_flow_run_mend_refusal(), ws_task_set_status_check()), so the row never
  * shows a button the action would refuse. An approval that asks for an
  * answer is approved where it was asked, not from the bell.
  *
