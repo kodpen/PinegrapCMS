@@ -2567,6 +2567,7 @@
     "Opera": "Opera",
     "Operating System": "İşletim Sistemi",
     "Operation {var:1}": "İşlem {var:1}",
+    "Operation {var:1}: here an operation is an add with on, a text or a picture on a thing of the drawing. What stands free is one of layers.": "İşlem {var:1}: burada işlem, on alanı olan bir add işlemidir; çizimdeki bir nesnenin üstüne metin ya da resim koyar. Serbest duranlar layers içinde verilir.",
     "Operational": "Çalışıyor",
     "Operations": "Operasyon",
     "Operations Alerts": "Operasyon Uyarıları",

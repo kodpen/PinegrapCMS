@@ -54,7 +54,8 @@ function pg_picture_drawing_3d_op($name, $drawn)
  * opened.
  *
  * @param mixed $doc     the document, arrays or objects
- * @param array $ground  pg_picture_drawing_3d_op()'s
+ * @param array $ground  pg_picture_drawing_3d_op()'s; op null where the draft
+ *                       lies there already, with what stands on its things
  * @param int   $folder  where its picture is filed
  * @param int   $user_id whose file it becomes
  * @param array $context pg_drawing_3d_call()'s; keep: keeps the picture's
@@ -64,7 +65,8 @@ function pg_picture_drawing_3d_op($name, $drawn)
  */
 function pg_picture_drawing_3d_ground($doc, $ground, $folder, $user_id, array $context = array())
 {
-    $laid = ws_canvas_design3d_add(json_decode((string) json_encode($doc), true), $ground['op']);
+    $doc = json_decode((string) json_encode($doc), true);
+    $laid = ($ground['op'] === null) ? array('doc' => $doc) : ws_canvas_design3d_add($doc, $ground['op']);
 
     if (!is_array($laid)) {
         return null;
