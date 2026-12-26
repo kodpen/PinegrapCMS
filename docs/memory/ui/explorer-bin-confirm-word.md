@@ -12,7 +12,7 @@ description: File Manager delete window: a files-only move to the Recycle Bin as
 
 ## Which deletes open the window at all?
 - `deleteSelection()` moves a single file or page, or an empty folder, straight to the bin with the "Undo" notice; the window opens for several items, a non-empty folder among them, or a page a live flow sends as an e-mail (`platform/page-delete-names-flows.md`). A lone non-empty folder asks for its own name (`openDeleteFolderModal()`).
-- Emptying the whole bin is the browser's short question (`emptyRecycleBin()`), unchanged.
+- Emptying the whole bin is the browser's short question (`emptyRecycleBin()`), no word; it names the live flows that send a page of the bin.
 
 ## What did not change?
 - The server's checks (`explorer_recycle_delete`, `explorer_hard_delete`) and the bin notice with "Undo".
