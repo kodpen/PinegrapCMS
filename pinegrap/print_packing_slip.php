@@ -231,6 +231,8 @@ if (pg_pick_waves_ready() && $slip_units && !$slip_units['done']) {
 
 $output_slip_missing = ($slip_missing !== '') ? '<div class="slip_missing">' . h($slip_missing) . '</div>' : '';
 
+$answered_pieces = pg_order_view_line_pieces('form_data', array_column($order_items, 'id'));
+
 // Loop through all order items in order to output them.
 foreach ($order_items as $order_item) {
     // The buyer answered a form for each piece ordered.
@@ -305,12 +307,14 @@ foreach ($order_items as $order_item) {
     
     // The product was deleted or its form changed since the order: what the
     // buyer answered is still on the order, for each of its pieces.
-    $number_of_answered = (int) db_value("SELECT MAX(quantity_number) FROM form_data WHERE order_item_id = '" . (int) $order_item['id'] . "'");
+    $number_of_answered = (int) ($answered_pieces[(int) $order_item['id']] ?? 0);
     $number_of_forms = (($order_item['form'] == 1) || ($number_of_answered > 0))
         ? pg_product_form_pieces($order_item['form_quantity_type'], $ordered_quantity, $number_of_answered)
         : 0;
 
     if ($number_of_forms > 0) {
+        $line_form = ($sees_orders && ($order_item['form'] == 1)) ? pg_product_form_line_read($order_item['id']) : null;
+
         // create loop in order to output all forms
         for ($quantity_number = 1; $quantity_number <= $number_of_forms; $quantity_number++) {
             $output_packer_rows = $sees_orders ? '' : pg_pack_slip_form_rows($packer_forms[(int) $order_item['id']]['forms'][$quantity_number] ?? array());
@@ -344,7 +348,7 @@ foreach ($order_items as $order_item) {
                     ' . $output_legend . '
                     <table>
                         ' . (!$sees_orders ? $output_packer_rows : ($order_item['form'] == 1
-                            ? get_submitted_product_form_content_with_form_fields($order_item['id'], $quantity_number)
+                            ? get_submitted_product_form_content_with_form_fields($order_item['id'], $quantity_number, $line_form)
                             : get_submitted_product_form_content_without_form_fields($order_item['id'], $quantity_number, 'print'))) . '
                     </table>
                 </fieldset>';

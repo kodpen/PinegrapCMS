@@ -686,6 +686,9 @@ $output_order_details = '';
 // The item heading row of the layout without shipping, kept apart so it
 // prints as a <thead> that repeats on every printed page.
 $output_order_details_heading = '';
+// The bundles' components, the gift cards and the forms of every line.
+$lines_read = pg_order_view_lines_read($id);
+
 if ($ship_to_exists == true) {
     // get all custom shipping form data for this order
     $query =
@@ -933,7 +936,7 @@ if ($ship_to_exists == true) {
             $shipped_quantity = $order_item['shipped_quantity'];
             $product_id = $order_item['product_id'];
             $short_description = pg_rtl_isolate(h($order_item['short_description']));
-            $output_contents = pg_order_view_contents($order_item_id, $order_item['quantity'], false);
+            $output_contents = pg_order_view_contents_fact($lines_read['components'][(int) $order_item_id] ?? array(), $order_item['quantity'], false);
 
             // What a bundle was sold with.
             if ($output_contents !== '') {
@@ -1047,10 +1050,7 @@ if ($ship_to_exists == true) {
             $output_gift_cards = '';
             
             // get maximum quantity number, so we can determine how many gift cards there are for this order item
-            $query = "SELECT MAX(quantity_number) as number_of_gift_cards FROM order_item_gift_cards WHERE order_item_id = ?";
-            $result = db_q($query, array((string) $order_item_id)) or output_error('Query failed.');
-            $row = mysqli_fetch_assoc($result);
-            $number_of_gift_cards = $row['number_of_gift_cards'];
+            $number_of_gift_cards = $lines_read['gift_cards'][(int) $order_item_id] ?? 0;
             
             // if there is a gift card for this order item, then prepare to output gift card data
             if ($number_of_gift_cards > 0) {
@@ -1133,10 +1133,7 @@ if ($ship_to_exists == true) {
             $output_forms = '';
             
             // get maximum quantity number, so we can determine how many product forms there are for this order item
-            $query = "SELECT MAX(quantity_number) as number_of_forms FROM form_data WHERE order_item_id = ?";
-            $result = db_q($query, array((string) $order_item_id)) or output_error('Query failed.');
-            $row = mysqli_fetch_assoc($result);
-            $number_of_forms = $row['number_of_forms'];
+            $number_of_forms = $lines_read['forms'][(int) $order_item_id] ?? 0;
             
             // if there is a form for this order item, then prepare to output form
             if ($number_of_forms > 0) {
@@ -1323,7 +1320,7 @@ if ($ship_to_exists == true) {
         $recurrence_number = $order_item['recurrence_number'];
         $product_id = $order_item['product_id'];
         $short_description = pg_rtl_isolate(h($order_item['short_description']));
-        $output_contents = pg_order_view_contents($order_item_id, $order_item['quantity'], false);
+        $output_contents = pg_order_view_contents_fact($lines_read['components'][(int) $order_item_id] ?? array(), $order_item['quantity'], false);
 
         // What a bundle was sold with.
         if ($output_contents !== '') {
@@ -1420,10 +1417,7 @@ if ($ship_to_exists == true) {
         $output_gift_cards = '';
         
         // get maximum quantity number, so we can determine how many gift cards there are for this order item
-        $query = "SELECT MAX(quantity_number) as number_of_gift_cards FROM order_item_gift_cards WHERE order_item_id = ?";
-        $result = db_q($query, array((string) $order_item_id)) or output_error('Query failed.');
-        $row = mysqli_fetch_assoc($result);
-        $number_of_gift_cards = $row['number_of_gift_cards'];
+        $number_of_gift_cards = $lines_read['gift_cards'][(int) $order_item_id] ?? 0;
         
         // if there is a gift card for this order item, then prepare to output gift card data
         if ($number_of_gift_cards > 0) {
@@ -1508,10 +1502,7 @@ if ($ship_to_exists == true) {
         $output_forms = '';
         
         // get maximum quantity number, so we can determine how many product forms there are for this order item
-        $query = "SELECT MAX(quantity_number) as number_of_forms FROM form_data WHERE order_item_id = ?";
-        $result = db_q($query, array((string) $order_item_id)) or output_error('Query failed.');
-        $row = mysqli_fetch_assoc($result);
-        $number_of_forms = $row['number_of_forms'];
+        $number_of_forms = $lines_read['forms'][(int) $order_item_id] ?? 0;
         
         // if there is a form for this order item, then prepare to output form
         if ($number_of_forms > 0) {

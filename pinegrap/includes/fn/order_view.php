@@ -248,18 +248,49 @@ function pg_order_view_contents_fact(array $components, $quantity, $stock = true
 }
 
 /**
- * pg_order_view_contents_fact() of a stored order line.
+ * What an order screen asks of every line it draws, read once for the whole
+ * order: the components of its bundles, how many gift cards and how many
+ * product forms each line has.
  *
- * @param int  $order_item_id
- * @param int  $quantity
- * @param bool $stock
- * @return string
+ * @param int $order_id
+ * @return array components (order_items.id => pg_pick_pack_bundle_components()
+ *               rows), gift_cards and forms (order_items.id => the highest
+ *               piece number); a line with none is left out of each
  */
-function pg_order_view_contents($order_item_id, $quantity, $stock = true)
+function pg_order_view_lines_read($order_id)
 {
-    $components = pg_pick_pack_bundle_components(array((int) $order_item_id));
+    $ids = array_map('intval', (array) db_values("SELECT id FROM order_items WHERE order_id = '" . (int) $order_id . "'"));
 
-    return pg_order_view_contents_fact($components[(int) $order_item_id] ?? array(), $quantity, $stock);
+    return array(
+        'components' => pg_pick_pack_bundle_components($ids),
+        'gift_cards' => pg_order_view_line_pieces('order_item_gift_cards', $ids),
+        'forms' => pg_order_view_line_pieces('form_data', $ids),
+    );
+}
+
+/**
+ * The highest piece number stored for each of these order lines.
+ *
+ * @param string $table          order_item_gift_cards or form_data
+ * @param int[]  $order_item_ids
+ * @return array order_items.id => quantity_number; a line with no row is
+ *               left out
+ */
+function pg_order_view_line_pieces($table, array $order_item_ids)
+{
+    $ids = array_filter(array_map('intval', $order_item_ids));
+    $pieces = array();
+
+    if (!$ids || !in_array($table, array('order_item_gift_cards', 'form_data'), true)) {
+        return $pieces;
+    }
+
+    foreach ((array) db_items("SELECT order_item_id, MAX(quantity_number) AS pieces FROM " . $table . "
+        WHERE order_item_id IN (" . implode(',', $ids) . ") GROUP BY order_item_id") as $row) {
+        $pieces[(int) $row['order_item_id']] = $row['pieces'];
+    }
+
+    return $pieces;
 }
 
 /**

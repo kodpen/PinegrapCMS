@@ -75,7 +75,7 @@ function test_gift_for_another_packing_slip_keeps_answers_of_a_gone_product()
 {
 	$source = gift_for_another_source('print_packing_slip.php');
 
-	pg_assert_contains("SELECT MAX(quantity_number) FROM form_data WHERE order_item_id = '\" . (int) \$order_item['id']", $source);
+	pg_assert_contains("pg_order_view_line_pieces('form_data', array_column(\$order_items, 'id'))", $source);
 	pg_assert_contains("get_submitted_product_form_content_without_form_fields(\$order_item['id'], \$quantity_number, 'print')", $source);
 	pg_assert_false(strpos($source, "} elseif (\$order_item['form_quantity_type'] == 'One Form per Product') {") !== false, 'every product form has a number of forms');
 }

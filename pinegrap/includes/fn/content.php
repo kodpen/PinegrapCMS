@@ -2007,8 +2007,14 @@ function pg_product_form_answers_read($order_item_id, $quantity_number)
         ORDER BY id");
 }
 
-// get the table rows of content for a submitted product form and use data from form fields (e.g. label)
-function get_submitted_product_form_content_with_form_fields($order_item_id, $quantity_number)
+/**
+ * The form of an order line's product as it stands now, for
+ * get_submitted_product_form_content_with_form_fields().
+ *
+ * @param int $order_item_id
+ * @return array fields (form_fields rows in their order), label_column_width
+ */
+function pg_product_form_line_read($order_item_id)
 {
     // get product info
     $query = "SELECT
@@ -2033,7 +2039,6 @@ function get_submitted_product_form_content_with_form_fields($order_item_id, $qu
     // 2026.4 variant set form templates as well. An order line whose product is
     // gone has no form left, only what the buyer answered.
     $product_id = max(0, (int) $product_id);
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
     // get all fields for this form
     $query = "SELECT
 
@@ -2063,6 +2068,25 @@ function get_submitted_product_form_content_with_form_fields($order_item_id, $qu
     while ($row = mysqli_fetch_assoc($result)) {
         $form_fields[] = $row;
     }
+
+    return array('fields' => $form_fields, 'label_column_width' => $label_column_width);
+}
+
+/**
+ * The table rows of a submitted product form, with the labels of the form's
+ * fields.
+ *
+ * @param int        $order_item_id
+ * @param int        $quantity_number the piece
+ * @param array|null $form            pg_product_form_line_read(), for a caller
+ *                                    that draws several pieces of the line
+ * @return string
+ */
+function get_submitted_product_form_content_with_form_fields($order_item_id, $quantity_number, $form = null)
+{
+    $form = $form ?? pg_product_form_line_read($order_item_id);
+    $form_fields = $form['fields'];
+    $label_column_width = $form['label_column_width'];
     $matched = pg_product_form_answers_matched($form_fields, pg_product_form_answers_read($order_item_id, $quantity_number));
     $form_fields = $matched['fields'];
     $content = '';
