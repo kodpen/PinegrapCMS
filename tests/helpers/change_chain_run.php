@@ -295,6 +295,8 @@ take('change_choices', array('ws_change_choices_set', 'ws_change_choices_missing
 take('change_moves', array('ws_change_moves', 'ws_change_does_something'));
 take('change_new', array('ws_change_new_name', 'ws_change_new_ref', 'ws_change_new_split', 'ws_change_new_refusal', 'ws_change_new_refs', 'ws_change_new_bound', 'ws_change_new_state', 'ws_change_new_laid', 'ws_change_new_counted', 'ws_change_new_rows', 'ws_change_new_lay', 'ws_change_new_resolve', 'ws_change_new_short', 'ws_change_new_sentence', 'ws_change_new_of_step'));
 take('changes', array('ws_changes_input', 'ws_changes_store', 'ws_change_store_row', 'ws_change_row_of_chain', 'ws_change_apply_check', 'ws_change_apply_record_check', 'ws_change_apply', 'ws_change_dismiss_check'));
+take('agent_tiers', array('ws_change_asks_fields', 'ws_change_asks_always', 'ws_change_row_names', 'ws_change_row_asks_always', 'ws_change_standing_kinds', 'ws_change_standing_permission', 'ws_agent_undo_asked'));
+take('assist_card', array('ws_assist_decide_all_takes'));
 take('change_chain');
 take('change_chain_steps');
 take('change_chain_card');

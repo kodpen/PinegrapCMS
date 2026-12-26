@@ -50,7 +50,7 @@ function ws_assist_second_aside_ids($config) { return array(); }
 function ws_assist_applying($on = null) { return false; }
 function ws_assist_deciding($on = null) { return false; }
 function ws_assist_job_settle($id) { }
-function ws_assist_log($id, $kind, $more = array()) { }
+function ws_assist_log($id, $kind, $more = array()) { $GLOBALS['job_log'][] = $kind; }
 function ws_assist_decide_all_text() { return ''; }
 function ws_ai_viewer($id) { return array('id' => $id, 'role' => 0); }
 take('agent_tiers', array('ws_agent_applies_at_once', 'ws_agent_apply_within_tier'));
@@ -104,6 +104,16 @@ function test_workspace_change_chain_doors_an_assistants_job()
 	workspace_change_chain_doors_test_refused('foreach ($rows as $row) { ws_assist_apply_at_once(ws_assist_job(5), $me, $row, 0); }', 1, 'a job that applies by itself');
 	workspace_change_chain_doors_test_refused('ws_assist_decide_apply(ws_assist_job(5), array(1, 2, 3), "assist", 0);', 1, 'the approvals of a job');
 	workspace_change_chain_doors_test_refused('ws_assist_decide_close(ws_assist_job(5));', 1, 'the end of the time to decide');
+}
+
+// A step was never the job's to apply, so its log has no "not applied" for it.
+function test_workspace_change_chain_doors_a_jobs_log_says_nothing_of_a_step()
+{
+	$ran = workspace_change_chain_doors_test_road('foreach (array($rows[0], $rows[1]) as $row) { ws_assist_apply_at_once(ws_assist_job(5), $me, $row, 0); } return $GLOBALS["job_log"] ?? array();');
+
+	if ($ran !== null) {
+		pg_assert_same(array(), $ran['out']);
+	}
 }
 
 function test_workspace_change_chain_doors_approve_all()
