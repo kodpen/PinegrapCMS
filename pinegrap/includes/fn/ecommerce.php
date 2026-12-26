@@ -12469,6 +12469,7 @@ function check_quantity($liveform)
     }
 
     // A maximum that counts the customer's earlier orders.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
     pg_customer_quantity_hold_cart($liveform);
 }
 /**

@@ -60,7 +60,6 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/reseal.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/qr.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/forms.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/featured_new_items.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attributes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_several.php');

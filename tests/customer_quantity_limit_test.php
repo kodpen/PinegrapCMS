@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
 
 function customer_quantity_limit_test_product($with = array())
 {
@@ -126,4 +127,84 @@ function test_customer_quantity_limit_doors()
 	$create = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/orders_create.php');
 	$check = strpos($create, 'pg_customer_quantity_check(');
 	pg_assert_true(($check !== false) && ($check < strpos($create, 'api_dry_run_stop(')), 'POST /orders asks, a dry run too');
+}
+
+// The file is not part of every request: each function that asks loads it
+// itself, by a plain require_once. A missing file then ends the request, and
+// no order goes through uncounted.
+function customer_quantity_limit_test_loads($source)
+{
+	$tokens = array_values(array_filter(token_get_all($source), function ($token) {
+		return !is_array($token) || !in_array($token[0], array(T_WHITESPACE, T_COMMENT, T_DOC_COMMENT), true);
+	}));
+	$texts = array();
+
+	foreach ($tokens as $token) {
+		$texts[] = is_array($token) ? $token[1] : $token;
+	}
+
+	$load = array('require_once', '(', 'PG_FUNCTIONS_DIR', '.', "'/includes/fn/customer_quantity_limit.php'", ')', ';');
+	$function = '';
+	$loaded = false;
+	$calls = array();
+
+	foreach ($texts as $index => $text) {
+		if ((strtolower($text) === 'function') && isset($texts[$index + 2]) && ($texts[$index + 2] === '(') && preg_match('/^\w+$/', $texts[$index + 1])) {
+			$function = $texts[$index + 1];
+			$loaded = false;
+		}
+
+		// A load that hangs on a condition without braces starts after its ')'.
+		if (($text === 'require_once') && (array_slice($texts, $index, count($load)) === $load) && in_array($texts[$index - 1], array(';', '{', '}'), true)) {
+			$loaded = true;
+		}
+
+		if ((strpos($text, 'pg_customer_quantity_') === 0) && isset($texts[$index + 1]) && ($texts[$index + 1] === '(')) {
+			$calls[$function] = ($calls[$function] ?? true) && $loaded;
+		}
+	}
+
+	return $calls;
+}
+
+function test_customer_quantity_limit_every_door_loads_the_file()
+{
+	$root = str_replace('\\', '/', PG_FUNCTIONS_DIR);
+	$found = array();
+
+	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS)) as $file) {
+		$path = substr(str_replace('\\', '/', $file->getPathname()), strlen($root) + 1);
+
+		if ((substr($path, -4) !== '.php') || (strpos($path, 'data/') === 0) || ($path === 'includes/fn/customer_quantity_limit.php')) {
+			continue;
+		}
+
+		$source = (string) file_get_contents($file->getPathname());
+
+		if (strpos($source, 'pg_customer_quantity_') === false) {
+			continue;
+		}
+
+		pg_assert_false((bool) preg_match('/(function_exists|is_callable)\s*\(\s*[\'"]pg_customer_quantity_/', $source), $path . ' never goes on without the check');
+
+		foreach (customer_quantity_limit_test_loads($source) as $function => $loads) {
+			$found[] = $path . ': ' . $function;
+			$found[] = $path;
+			pg_assert_true($loads, $path . ' (' . $function . ') loads the file before it asks');
+		}
+	}
+
+	foreach (array('submit_order.php', 'includes/fn/ecommerce.php: check_quantity', 'includes/api/resources/orders_create.php: api_orders_create', 'includes/api/resources/orders_create.php: api_local_sale_customer_quantities') as $door) {
+		pg_assert_true(in_array($door, $found, true), $door . ' asks');
+	}
+}
+
+function test_customer_quantity_limit_the_load_check_sees_a_door_without_it()
+{
+	$load = "require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');";
+
+	pg_assert_same(array('a' => false), customer_quantity_limit_test_loads('<?php function a() { pg_customer_quantity_ready(); }'));
+	pg_assert_same(array('a' => true), customer_quantity_limit_test_loads('<?php function a() { ' . $load . ' pg_customer_quantity_ready(); }'));
+	pg_assert_same(array('b' => false), customer_quantity_limit_test_loads('<?php function a() { ' . $load . ' } function b() { pg_customer_quantity_ready(); }'), 'another function\'s load does not count');
+	pg_assert_same(array('a' => false), customer_quantity_limit_test_loads('<?php function a() { if (is_file("x")) ' . $load . ' pg_customer_quantity_ready(); }'), 'nor one that depends on something');
 }

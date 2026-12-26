@@ -6,6 +6,7 @@ module: customer_quantity_limit
 
 ## How many of a product may this customer still take?
 - `pg_customer_quantity_left($product, $taken, $may_tell)` (`includes/fn/customer_quantity_limit.php`, pure) answers it for every door: `limited` (bool), `left` (int, null when not limited), `told` (bool), `sentence` (plain text, '' when not limited). Every screen shows `sentence` and never `left` when `told` is false.
+- `functions.php` does not load the file (`platform/request-memory-limit.md`): each function that asks loads it by a plain `require_once` just before, never behind `function_exists()`, so a missing file stops the order. A test in `tests/customer_quantity_limit_test.php` finds a caller that does not.
 - `products.maximum_quantity_scope`: 0, the default, is the limit of one order line as before (`cart-quantity-limits-offer-gift.md`); 1 counts the customer's earlier orders too. `products.maximum_quantity_days`: 0 all time, else the last N days from the order's date. With a Max. Quantity of 0 neither limits anything.
 - A screen with a product and no order: `pg_customer_quantity_answers()` over one line row, with `pg_offer_current_customer_orders_sql()` when `pg_customer_quantity_may_tell()` is true and '' when it is not.
 

@@ -74,6 +74,8 @@ function api_product_field_defaults() {
 // database does not have yet reads as what the site does without it.
 function api_product_fields_select() {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
+
 	return "products.extra_shipping_cost, products.primary_weight_points, products.secondary_weight_points,
 			products.container_required, products.preparation_time, products.backorder,
 			" . (pg_bundle_backorder_ready() ? "products.bundle_backorder," : "products.backorder AS bundle_backorder,") . "
@@ -588,6 +590,7 @@ function api_product_fields_site($id = 0) {
 	$id = (int)$id;
 
 	require_once(dirname(dirname(dirname(__FILE__))) . '/product_builder.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
 
 	return array(
 		'shipping'         => (defined('ECOMMERCE_SHIPPING') && (ECOMMERCE_SHIPPING == true)),

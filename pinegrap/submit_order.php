@@ -1765,6 +1765,7 @@ function submit_order($type) {
         // A product whose maximum counts the customer's earlier orders: the
         // billing address is known here, so a guest's are counted too. An
         // order of the same customer placed at this moment is waited for.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
         $customer_quantity = pg_customer_quantity_check_order((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
 
         foreach ($customer_quantity['over'] as $index => $over) {

@@ -162,6 +162,8 @@ function pg_products_export_columns()
     $columns[] = array('heading' => 'maximum_quantity', 'column' => 'maximum_quantity', 'kind' => 'raw');
 
     // What the maximum counts, only where the table has the columns.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
+
     if (pg_customer_quantity_ready()) {
         $columns[] = array('heading' => 'maximum_quantity_scope', 'column' => 'maximum_quantity_scope', 'kind' => 'raw');
         $columns[] = array('heading' => 'maximum_quantity_days', 'column' => 'maximum_quantity_days', 'kind' => 'raw');

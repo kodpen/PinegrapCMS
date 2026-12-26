@@ -230,6 +230,8 @@ function api_local_sale_customer_quantities($rows, $customer) {
 
 	}
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
+
 	$buyer = pg_customer_quantity_contact(($customer === null) ? 0 : (int)$customer['contact_id']);
 	$check = pg_customer_quantity_check($lines, $buyer['sql'], $buyer['locks'], 0, true);
 
@@ -250,6 +252,7 @@ function api_local_sale_customer_quantities($rows, $customer) {
 function api_orders_create($params) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/local_order.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
 
 	$app = api_current_app();
 	$user = $app['owner'];
