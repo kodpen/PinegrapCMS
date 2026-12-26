@@ -1696,6 +1696,7 @@ function _eo_apply_field_bindings(&$tree, $lf, $ship_rid = 0, &$renamed = null)
         if ($renamed) _eo_point_labels_at($tree, $renamed);
         _eo_name_unlabelled_controls($tree);
         pg_address_lengths_tree_stamp($tree);
+        pg_address_phone_errors_tree_mark($tree, $lf);
     }
 }
 
@@ -3372,15 +3373,17 @@ function _eo_render_billing_address($lf, $totals, $cfg)
     // A city row ($slot) takes the country's words, İlçe for Turkey
     // (pg_address_labels_html()).
     $country = ($get('billing_country') !== '') ? $get('billing_country') : _eo_default_country();
-    $row = function ($label, $name, $type = 'text', $value = '', $required = false, $extra = '', $slot = '', $star = null) use ($country) {
+    $row = function ($label, $name, $type = 'text', $value = '', $required = false, $extra = '', $slot = '', $star = null) use ($country, $lf) {
         $req = ($star !== null) ? $star : ($required ? ' <span class="text-danger">*</span>' : '');
         $req_attr = $required ? ' required' : '';
         $lab = ($slot !== '') ? pg_address_labels_html($label, $slot, 'billing_country', $country)
                               : array('text' => h($label), 'attrs' => '');
+        $marks = ($type === 'tel') ? pg_address_phone_box_marks($name, $lf) : array('', '', '');
         return '<div class="col-12 col-md-6 mb-3">'
              . '<label class="form-label small fw-semibold" for="' . h($name) . '"' . $lab['attrs'] . '>' . $lab['text'] . $req . '</label>'
-             . '<input type="' . h($type) . '" class="form-control" id="' . h($name) . '" name="' . h($name) . '"'
-             .   ' value="' . h($value) . '"' . $req_attr . ' ' . $extra . '>'
+             . '<input type="' . h($type) . '" class="form-control' . $marks[0] . '" id="' . h($name) . '" name="' . h($name) . '"'
+             .   ' value="' . h($value) . '"' . $req_attr . $marks[1] . ' ' . $extra . '>'
+             . $marks[2]
              . '</div>';
     };
 
@@ -5089,15 +5092,17 @@ function _eo_render_shipping_section($recipients, $lf, $form_id, $widget_id, $in
         // The city row takes the country's words, İlçe for Turkey
         // (pg_address_labels_html()).
         $ship_country = ($get('country') !== '') ? $get('country') : _eo_default_country();
-        $row = function ($label, $field, $type = 'text', $required = false, $col = '6') use ($rid, $get, $ship_country) {
+        $row = function ($label, $field, $type = 'text', $required = false, $col = '6') use ($rid, $get, $ship_country, $lf) {
             $name = 'shipping_' . $rid . '_' . $field;
             $req = $required ? ' <span class="text-danger">*</span>' : '';
             $req_attr = $required ? ' required' : '';
             $lab = ($field === 'city') ? pg_address_labels_html($label, 'city', 'shipping_' . $rid . '_country', $ship_country)
                                        : array('text' => h($label), 'attrs' => '');
+            $marks = ($type === 'tel') ? pg_address_phone_box_marks($name, $lf) : array('', '', '');
             return '<div class="col-12 col-md-' . h($col) . ' mb-3">'
                  . '<label class="form-label small fw-semibold" for="' . h($name) . '"' . $lab['attrs'] . '>' . $lab['text'] . $req . '</label>'
-                 . '<input type="' . h($type) . '" class="form-control" id="' . h($name) . '" name="' . h($name) . '" value="' . h($get($field)) . '"' . $req_attr . '>'
+                 . '<input type="' . h($type) . '" class="form-control' . $marks[0] . '" id="' . h($name) . '" name="' . h($name) . '" value="' . h($get($field)) . '"' . $req_attr . $marks[1] . '>'
+                 . $marks[2]
                  . '</div>';
         };
 

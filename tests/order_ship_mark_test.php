@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 
 // A profile counts when enabled, for every order, and plain text or an HTML
 // page that is still there.
@@ -70,6 +71,72 @@ function test_order_shipped_flow_mails()
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
 	pg_assert_contains("f.status = 'live'", $source, 'a paused or deleted flow is not asked');
+}
+
+// A box counts only while it can send: a text of its own, or a page that is
+// there. One such box is enough, and the shop's own mail is none.
+function test_event_flow_mails_by_what_its_boxes_send()
+{
+	$graph = function ($boxes, $event = 'order.shipped') {
+		$nodes = array(array('id' => 'start', 'kind' => 'event', 'config' => array('event' => $event)));
+
+		foreach ($boxes as $at => $config) {
+			$nodes[] = array('id' => 'mail_' . $at, 'kind' => 'email', 'config' => $config + array('recipient' => 'record_person', 'to' => '', 'page_id' => 0));
+		}
+
+		return array('v' => 1, 'edges' => array(), 'nodes' => $nodes);
+	};
+	$text = array('subject' => 'On its way', 'body' => 'Your order was shipped.');
+	$shop = array('recipient' => 'typed', 'to' => 'depot@example.com');
+
+	pg_assert_false(pg_event_flow_mails_of($graph(array(array('page_id' => 71))), 'order.shipped', array(12)), 'its page was deleted');
+	pg_assert_false(pg_event_flow_mails_of($graph(array(array('page_id' => 71))), 'order.shipped', array()), 'no page is there');
+	pg_assert_true(pg_event_flow_mails_of($graph(array(array('page_id' => 71))), 'order.shipped', array(12, 71)), 'its page is there');
+	pg_assert_true(pg_event_flow_mails_of($graph(array(array('page_id' => '71'))), 'order.shipped', array('71')), 'ids as the database gives them');
+	pg_assert_true(pg_event_flow_mails_of($graph(array($text)), 'order.shipped', array()), 'a text body');
+	pg_assert_true(pg_event_flow_mails_of($graph(array(array('page_id' => 71), $text)), 'order.shipped', array()), 'one of two can send');
+	pg_assert_false(pg_event_flow_mails_of($graph(array(array('page_id' => 71), array('page_id' => 72))), 'order.shipped', array()), 'neither can');
+	pg_assert_false(pg_event_flow_mails_of($graph(array(array('page_id' => 71), $shop + $text)), 'order.shipped', array()), 'only the shop is told');
+	pg_assert_false(pg_event_flow_mails_of($graph(array(array('recipient' => 'typed', 'to' => '{{trigger.email}}', 'page_id' => 71))), 'order.shipped', array()), 'an address of the run, the page deleted');
+
+	pg_assert_same(array(71, 0, 72), pg_event_flow_mail_pages($graph(array(array('page_id' => '71'), $text, $shop + array('page_id' => 5), array('page_id' => 72))), 'order.shipped'), 'the boxes to the person, 0 for a text');
+	pg_assert_same(array(), pg_event_flow_mail_pages($graph(array(array('page_id' => 71)), 'order.delivered'), 'order.shipped'), 'another event');
+	pg_assert_same(array(), pg_event_flow_mail_pages(null, 'order.shipped'));
+}
+
+// The pages of every flow of the event are asked for in one query, and a
+// site whose flows send texts asks for none.
+function test_event_flow_mails_reads_the_pages_once()
+{
+	$run = function ($configs, $there) {
+		$rows = array();
+
+		foreach ($configs as $config) {
+			$rows[] = array('graph' => json_encode(array('nodes' => array(
+				array('id' => 'start', 'kind' => 'event', 'config' => array('event' => 'booking.rescheduled')),
+				array('id' => 'mail_1', 'kind' => 'email', 'config' => $config + array('recipient' => 'record_person'))))));
+		}
+
+		return pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir);
+			$rows = ' . var_export($rows, true) . ';
+			$there = ' . var_export($there, true) . ';
+			$asked = array();
+			function pg_flows_enabled() { return true; }
+			function e($text) { return addslashes($text); }
+			function db_items($sql) { return $GLOBALS["rows"]; }
+			function db_values($sql) {
+				$GLOBALS["asked"][] = $sql;
+				preg_match("/IN \\(([\\d, ]+)\\)/", $sql, $match);
+				return array_values(array_intersect(array_map("trim", explode(",", $match[1])), $GLOBALS["there"]));
+			}
+			require $pg_dir . "/includes/fn/order_ship_mark.php";
+			echo json_encode(array(pg_event_flow_mails("booking.rescheduled"), count($asked)));');
+	};
+
+	pg_assert_same(array(false, 1), $run(array(array('page_id' => 71), array('page_id' => 72), array('page_id' => 71)), array()), 'three flows, no page left');
+	pg_assert_same(array(true, 1), $run(array(array('page_id' => 71), array('page_id' => 72), array('page_id' => 73)), array('73')), 'the last one can send');
+	pg_assert_same(array(true, 0), $run(array(array('page_id' => 71), array('body' => 'Moved.')), array()), 'a text needs no page');
+	pg_assert_same(array(false, 0), $run(array(), array()), 'no flow');
 }
 
 // The line promises the e-mail only when it is sent, warns with "Set it up"

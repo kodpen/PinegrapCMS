@@ -125,17 +125,18 @@ function pg_return_period_from($own, $legal, $country)
 
 /**
  * The country whose law the shop's returns are under: the organization's,
- * else the one told to Google Merchant.
+ * else the one typed for Google Merchant. A country the software does not
+ * know is passed over for the next one.
  *
  * @return string ISO code, '' when neither is set
  */
 function pg_return_shop_country()
 {
     foreach (array('ORGANIZATION_COUNTRY', 'MERCHANT_COUNTRY') as $constant) {
-        $country = defined($constant) ? trim((string) constant($constant)) : '';
+        $country = pg_shop_country_code(defined($constant) ? constant($constant) : '');
 
         if ($country !== '') {
-            return pg_address_country_code($country);
+            return $country;
         }
     }
 

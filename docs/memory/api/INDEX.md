@@ -35,6 +35,7 @@
 - ai-connections-feature-cards.md: The feature cards without a key (CX9b): the Provider select and the chosen provider's connection on the assistants' form and the Voice message transcripts card, own keys, the 11.0.241 voice data step
 - ai-connections-hunt.md: Bug hunt of the AI provider connections (2026-12-19): OpenRouter's Save and try, invisible spaces around a pasted key, the Disconnect warning; what read clean
 - ai-connections.md: One connection per AI provider (CX9a): where its key is kept, the key an assistant calls with, the 11.0.240 data step that moved the keys, its page on Connections and who may change it [decision: here]
+- api-3d-drawings.md: 3D drawings over the external API: the four routes, a draft's id that is one application's alone, its limits and refusals, the draft under a picture's words, why no route is an MCP tool yet
 - api-affiliate-approve.md: POST /affiliates/{id}/approve (customers:write) through pg_affiliate_approve(), its 409 answers, the Affiliate object
 - api-affiliate-events.md: affiliate.applied and affiliate.approved: which moments announce them, which of the two the affiliate sign-up form gives, their fields, who receives them, what is open
 - api-announce-door.md: The one door for announced moments: pg_announce() is the only caller of api_webhook_enqueue(); the listeners option keeps the quiet callers as they were; erp_event() goes through it
@@ -109,7 +110,7 @@
 - api-feedback.md: GET /feedback/responses and GET /feedback/summary (FD7, customers:read, MCP tools): the sent surveys with their answers, the Results screen's figures, staff and contact rules for the user role
 - api-field-errors.md: External API 422 lists every wrong field in error.errors (field, code, message; at most 20); a JSON list as body is 400 invalid_json, [] an empty body (#10156)
 - api-fields-parameter.md: External API ?fields= on reads: which answers are trimmed row by row (paged listings and GET /webhooks, api_route_returns_listing()) and which as one record
-- api-file-drawings.md: POST /files/drawings (files:write, MCP tool): a picture with words into Files from an svg or layers, over a site picture or a colour; its words stay text layers
+- api-file-drawings.md: POST /files/drawings (files:write, MCP tool): a picture with words into Files from an svg or layers, over a site picture, a 3D draft or a colour; its words stay text layers
 - api-file-endpoints.md: External API routes that send or take a file: api_send_file() and binary routes, Range/If-Range, multipart form_file uploads, $_FILES outside MCP, the Idempotency-Key fingerprint, picture copies
 - api-folder-access-widening.md: External API page and folder moves keep or narrow access: access type rank, then the accounts that open a private (reader list) or membership (members and editors) folder; 409 access_widening_refused
 - api-folder-readers-ended-access.md: The API's list of who reads a private folder counts an ended access row as no row and keeps the latest end date on the way up; what the old nearest-row rule let through and refused (PR #17968)

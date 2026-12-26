@@ -410,6 +410,8 @@
 - decisions-made-product-389.md: Decisions made, product part 389 (2026-12-26, owner, to the architect): an assistant asked about something on the screen offers "Watch my screen", also as a picture, and looks before it answers
 - decisions-made-product-39.md: Decisions list, product part 39 (2026-11-09 on): backup warning only after a month; carrier services at checkout; the 2026-10-19 security audit's items 2-8 (owner 2026-10-28)
 - decisions-made-product-390.md: Decisions made, product part 390 (2026-12-26, owner): what an assistant asks a person looks alike everywhere; before a job it asks questions as a stack, answered together by one Send
+- decisions-made-product-391.md: Decisions made, product part 391 (2026-12-26, owner): a new shop in Canada starts with the federal tax in every province; a provincial sales tax is added by the shop where it is registered
+- decisions-made-product-392.md: Decisions made, product part 392 (2026-12-26, owner): the shop ties each option of a gender or age group attribute to the fixed value that leaves the shop
 - decisions-made-product-4.md: Decisions list, product part 4 (2026-10-29 evening on): the carrier return label on the returns screen, the W20b starter library, Speculation Rules prefetch
 - decisions-made-product-40.md: Decisions list, product part 40 (2026-11-09 on): standing feature rules (legacy stays, global audience, no design variables); workflow tables like SQL tables; a product photo's alt text
 - decisions-made-product-41.md: Decisions list, product part 41 (2026-11-09 on): Workspace scheduling in one place (no Scheduled flow window, one flow list); the new dashboard's System Status card: look, lights off, chips in sight
@@ -502,6 +504,8 @@
 - decisions-made-schema-12.md: Decisions list, schema part 12 (2026-11-07 on): note groups, places, shares and PIN locks for Workspace notes (step N0); the agent registry and channel-agent tables (agent channel A3)
 - decisions-made-schema-120.md: Decisions made, schema part 120 (2026-12-25, owner poll 540; architect): table erp_invoice_tax_parts, the last shape of iyzipay_3ds_state.created_at, two comment columns that compare exactly
 - decisions-made-schema-121.md: Decisions made, schema part 121 (2026-12-25 and 26, architect): the last shape of key_codes.notes and config.product_image_code_template, the column ws_agents.hourly_max
+- decisions-made-schema-122.md: Decisions made, schema part 122 (2026-12-26): an order line keeps the reason it carries no tax (owner, order_items.tax_reason); order_refund_attempts.details (architect)
+- decisions-made-schema-123.md: Decisions made, schema part 123 (2026-12-26, owner poll 548): product_attribute_options.meaning_value, the fixed value an option stands for outside the shop
 - decisions-made-schema-13.md: Decisions list, schema part 13 (2026-11-08 on): agent channel switch (AC); channel memory and agent mark (A5); A7 undo; GitHub channel links (G2); carrier service on a shipping method (R2)
 - decisions-made-schema-14.md: Decisions list, schema part 14 (2026-11-09 on): a bundle's own back order choice (bundle_backorder); the workflow table bin and row numbers; the team replies right; agent token counts and limit
 - decisions-made-schema-15.md: Decisions list, schema part 15 (2026-11-10 on): ws_messages.via_client_id, ws_ai_requests.claimed_device_id, the Workspace mail screen's columns and ws_mail_reads, the image editor's largest upload

@@ -326,13 +326,5 @@ function ws_api_claude_drawing_picture_path($request_id, $n, array $context = ar
 {
     $draft = ws_talk_work_file((int) $request_id)['drawings3d']['d' . (int) $n] ?? null;
 
-    if (!is_array($draft)) {
-        return '';
-    }
-
-    if (ws_canvas_ai_drawing_look_url($draft['id'], $context) === '') {
-        ws_canvas_ai_drawing_look($draft['id'], pg_drawing_3d_kept($draft['id'], $context)->answer->result ?? null, array('sees' => true) + $context);
-    }
-
-    return (ws_canvas_ai_drawing_look_url($draft['id'], $context) !== '') ? ws_canvas_ai_drawing_look_path($draft['id'], $context) : '';
+    return is_array($draft) ? ws_canvas_ai_drawing_look_kept($draft['id'], $context) : '';
 }

@@ -5115,17 +5115,19 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
     } elseif ((int) ($row['task_id'] ?? 0) > 0) {
         // A run on a task (delegation.php): the task is the context, with its
         // channel when it has one the assistant may be asked in.
-        $context = function_exists('ws_task_delegation_context') ? ws_task_delegation_context($asker, $row) : null;
+        // Claude's is given it as the request's task block is.
+        $given = $claude ? ws_task_run_given($asker, $row) : array('context' => ws_task_delegation_context($asker, $row), 'error' => '');
+        $context = $given['context'];
 
         if (!$context) {
-            return $fail(lang('The task could not be found, or the person who asked may no longer see it.'));
+            return $fail(($given['error'] !== '') ? $given['error'] : lang('The task could not be found, or the person who asked may no longer see it.'));
         }
 
         $task = $context['task'];
         $channel = ((int) $task['channel_id'] > 0) ? ws_channel($task['channel_id']) : null;
 
-        if ($channel && !$allowed($channel)) {
-            return $fail($claude ? lang('Claude may not be asked in the channel of this task.') : lang('Pinegrap AI may not be asked in the channel of this task.'));
+        if (!$claude && $channel && !$allowed($channel)) {
+            return $fail(lang('Pinegrap AI may not be asked in the channel of this task.'));
         }
 
         $tries = (int) ($row['ai_attempts'] ?? 0);
@@ -5626,6 +5628,13 @@ function ws_ai_tools($row)
         // The page's own figures, under the asker's visitor right
         // (report_ai.php).
         $tools = array_merge($tools, ws_report_ai_tools($tool, ws_report_ai_offered($row, $asker)));
+
+        // A 3D drawing under a picture's words (picture_drawing_3d.php).
+        if (pg_drawing_3d_offered()) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing_3d.php');
+
+            return pg_picture_drawing_3d_tools(array_merge($tools, pg_design_ai_tools($row)), $tool);
+        }
 
         return array_merge($tools, pg_design_ai_tools($row));
     }

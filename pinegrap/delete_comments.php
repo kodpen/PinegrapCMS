@@ -21,14 +21,26 @@ include_once('liveform.class.php');
 $liveform = new liveform('view_comments');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/comment_form.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_list_edit.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_delete.php');
 
-// The list is printed whole, so its selection is always the ids picked
-// (docs/memory/ui/list-table-printed.md), never a condition.
-$selection = pg_list_table_selection_parse(is_string($_POST['selection'] ?? null) ? json_decode($_POST['selection'], true) : null, time());
-$comment_ids = (($selection !== null) && ($selection['mode'] === 'ids')) ? $selection['ids'] : array();
+// The comments picked, or the whole list by its condition less the
+// exceptions: the rows not scrolled to yet are in it, the ones written after
+// the list was counted are not.
+$comment_ids = pg_comment_list_selected_ids($user, $_POST['selection'] ?? '');
+
+if ($comment_ids === false) {
+    output_error(lang('Query failed.'));
+}
+
+if ($comment_ids === null) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+    output_error(h(pg_bulk_result_limit_text()) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+}
+
+// A long selection is deleted to its end.
+pg_time_limit(0);
 
 $number_of_comments = 0;
 $reviews_ready = pg_reviews_ready();

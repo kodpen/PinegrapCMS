@@ -617,6 +617,10 @@ function submit_order($type) {
                 }
             }
 
+            // express_order.php asked this already, but a required check above
+            // takes back the error of a field that holds a value.
+            pg_address_liveform_lengths($liveform, 'billing_', array('tax_office', 'po_number'));
+
             // If a custom billing form is enabled, then submit form.
             if ($form == 1) {
 

@@ -4969,6 +4969,7 @@
     "Counting…": "Comptage…",
     "Countries": "Pays",
     "Countries clients work from": "Pays d’où travaillent les clients",
+    "Countries list": "liste des pays",
     "Countries we have built in": "Pays où nous avons construit",
     "Country": "Pays",
     "Country ({var:1}) was changed through the API by the application {var:2} (key {var:3}).": "Pays ({var:1}) modifié via l’API par l’application {var:2} (clé {var:3}).",

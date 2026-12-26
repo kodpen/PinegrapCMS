@@ -1282,12 +1282,13 @@ if (is_array($hooks) && !empty($hooks)) {
 	// and the reason the subscription went to 'failing'. The last error
 	// carried on the newest row with an attempt on it is what actually tells
 	// the operator what is wrong; a held row has never been tried and carries
-	// none, so it must not stand in for it.
+	// none, so it must not stand in for it; nor must a row on its first
+	// attempt right now, which has counted it and has no error yet.
 	$queue = db_items("SELECT webhook_id,
 			SUM(CASE WHEN next_attempt_at > 0 OR attempts = 0 THEN 1 ELSE 0 END) AS waiting,
 			SUM(CASE WHEN next_attempt_at = 0 AND attempts > 0 THEN 1 ELSE 0 END) AS given_up,
 			SUM(CASE WHEN attempts = 0 AND next_attempt_at = 0 THEN 1 ELSE 0 END) AS held,
-			MAX(CASE WHEN attempts > 0 THEN id END) AS newest
+			MAX(CASE WHEN attempts > 0 AND last_error <> '' THEN id END) AS newest
 		FROM api_webhook_queue
 		GROUP BY webhook_id");
 

@@ -41,6 +41,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The rows of people erased here (pg_import_item_erased()).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_imports.php');
+
 // Days an import can be undone after it finished.
 const PG_IMPORT_UNDO_DAYS = 30;
 
@@ -1058,12 +1061,14 @@ function pg_import_skipped_answer($answer, $item, $import)
 
 /**
  * One item through its writer: skipped when these imports wrote its source
- * key already, else written and, when made, listed in import_items.
+ * key already, else written and, when made, listed in import_items. The row
+ * of a person erased here is skipped before anything of it is read (erased:
+ * the report names it by pg_import_erased_item()).
  *
  * @param array $import
  * @param int[] $related
  * @param array $item
- * @return array{result:string,id:int,reason:string,tax_exempt?:int}
+ * @return array{result:string,id:int,reason:string,tax_exempt?:int,erased?:bool}
  */
 function pg_import_write($import, $related, $item)
 {
@@ -1076,6 +1081,10 @@ function pg_import_write($import, $related, $item)
 
     if (!pg_import_writer_load($kind)) {
         return array('result' => 'failed', 'id' => 0, 'reason' => lang('This site cannot write this kind of item yet.'));
+    }
+
+    if (pg_import_item_erased($related, $item)) {
+        return array('result' => 'skipped', 'id' => 0, 'reason' => pg_import_erased_reason(), 'erased' => true);
     }
 
     $seen = pg_import_seen($import, $related, $item);
@@ -1196,6 +1205,7 @@ function pg_import_run($import_id, $budget)
 
         $state['position']++;
         $result = pg_import_write($import, $related, (array) $item);
+        $item = empty($result['erased']) ? $item : pg_import_erased_item((array) $item);
         $state['counts'] = pg_import_tally($state['counts'], (string) ($item['kind'] ?? ''), $result['result']);
         $state['report'] = pg_import_report_add($state['report'], $result['result'], (array) $item, $result['reason']);
         $state['report'] = pg_import_report_count($state['report'], (string) ($result['counted'] ?? ''));
@@ -1292,9 +1302,11 @@ function pg_import_dry_run($import_id, $budget, $sample = 50)
         }
 
         $item_kind = (string) ($item['kind'] ?? '');
-        $before = pg_import_seen($import, $related, (array) $item);
+        $erased = pg_import_item_erased($related, (array) $item);
+        $item = $erased ? pg_import_erased_item((array) $item) : $item;
+        $before = $erased ? null : pg_import_seen($import, $related, (array) $item);
         $seen = ($before !== null);
-        $refusal = $seen ? '' : pg_import_precheck($item_kind, $item);
+        $refusal = $erased ? pg_import_erased_reason() : ($seen ? '' : pg_import_precheck($item_kind, $item));
 
         // The dry run's tally: made is new, skipped imported already, and
         // failed what the writer will refuse (shown as "Will be skipped").
