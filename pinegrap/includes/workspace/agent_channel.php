@@ -223,6 +223,8 @@ function ws_agent_channel_set($viewer, $channel, $want)
  */
 function ws_agent_channel_parse($text)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     $word = ws_command_fold(trim((string) $text));
 
     if ($word === '') {

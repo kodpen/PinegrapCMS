@@ -625,6 +625,8 @@ function ws_holiday_feed_add($viewer, $data)
  */
 function ws_holiday_feeds()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_ical.php');
+
     // A person's own calendar addresses (includes/workspace/personal_ical.php)
     // are theirs alone.
     $where = ws_personal_ical_ready() ? ' WHERE ' . ws_holiday_feed_owner_where(0) : '';
@@ -640,6 +642,8 @@ function ws_holiday_feeds()
  */
 function ws_holiday_feed_site_wide($feed_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_ical.php');
+
     $where = ws_personal_ical_ready() ? ' AND ' . ws_holiday_feed_owner_where(0) : '';
 
     return (bool) db_value("SELECT id FROM ws_holiday_feeds WHERE id = '" . (int) $feed_id . "'" . $where);
@@ -663,6 +667,8 @@ function ws_holiday_feed_sync($feed_id)
 
     // A person's own calendar is read into their layer, never into ws_events.
     if ((int) ($feed['user_id'] ?? 0) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_ical.php');
+
         return ws_personal_ical_sync($feed);
     }
 

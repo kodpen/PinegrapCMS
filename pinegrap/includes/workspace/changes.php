@@ -5654,8 +5654,10 @@ function ws_change_apply_check($viewer, $change_id, $choices = array(), $chain =
         return $fail(lang('This is one step of several proposed together. They are applied in order, by the person who asked.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
+
     // A trial's proposal is never written, on any path (assist_trial.php).
-    $trial = function_exists('ws_assist_trial_refusal') ? ws_assist_trial_refusal($change) : '';
+    $trial = ws_assist_trial_refusal($change);
 
     if ($trial !== '') {
         return $fail($trial);

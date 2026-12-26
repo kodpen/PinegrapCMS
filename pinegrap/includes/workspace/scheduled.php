@@ -1787,7 +1787,9 @@ function ws_scheduled_address_ok($address)
 
     $at = strrpos($address, '@');
 
-    if (($at === false) || !function_exists('ws_mail_rule_host_ok') || !mb_check_encoding($address, 'UTF-8')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_rules.php');
+
+    if (($at === false) || !mb_check_encoding($address, 'UTF-8')) {
         return false;
     }
 
@@ -3909,9 +3911,11 @@ function ws_scheduled_run($limit = WS_SCHEDULED_BATCH, $flow_budget = 0)
     $result = array('ran' => 0, 'skipped' => 0, 'failed' => 0);
     $workspace = ws_enabled();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_convert.php');
+
     // Scheduled actions not yet converted into flows become flows first
     // (scheduled_convert.php), so they run below as converted anchors.
-    if ($workspace && function_exists('ws_scheduled_convert_due')) {
+    if ($workspace) {
         ws_scheduled_convert_due();
     }
 
@@ -4894,6 +4898,8 @@ function ws_scheduled_compare($current, $operator, $value, $kind)
             return !$empty;
 
         case 'contains':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             return ((string) $value !== '') && ws_text_contains($text, (string) $value);
 
         // A date, today or within so many days from today.
@@ -4931,9 +4937,13 @@ function ws_scheduled_compare($current, $operator, $value, $kind)
             return $a <= $b;
 
         case 'neq':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             return ws_fold($text) !== ws_fold(trim((string) $value));
 
         default:
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             return ws_fold($text) === ws_fold(trim((string) $value));
     }
 }
@@ -5427,7 +5437,9 @@ function ws_scheduled_task_digest($viewer, $row, $action, $context)
     $sent = 0;
     $tried = 0;
     $listed = 0;
-    $missed = !empty($action['missed']) && function_exists('ws_recap_person');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/briefing.php');
+
+    $missed = !empty($action['missed']);
     $ai_until = ($missed && !empty($action['ai']) && pg_cron_is_background_run() && function_exists('ws_ai_ready') && ws_ai_ready())
         ? time() + WS_RECAP_MAIL_AI_BUDGET : 0;
 

@@ -491,6 +491,8 @@ function ws_checklist_message_for_task($viewer, $message_id)
  */
 function ws_checklist_item_task_fields($text, $author_id, $team, $today = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     $parsed = ws_command_typed_assignees(ws_command_parse_task($text, $today), $team);
 
     if (empty($parsed['assignees']) && ((int) $parsed['department_id'] === 0)) {
@@ -654,6 +656,8 @@ function ws_checklist_item_task_check($viewer, $message, $item)
         return $fail(lang('A task was already made of that item.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     // "#name" words put on the labels they name, as in /task.
     $parsed = ws_command_task_labels($viewer, $channel, ws_checklist_item_task_fields($items[$item]['text'], $viewer['id'], ws_team_members()));
 
@@ -723,6 +727,8 @@ function ws_checklist_item_task($viewer, $message, $item)
     if (!$result['ok']) {
         return array('ok' => false, 'error' => $result['error'], 'task_id' => 0);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 
     ws_command_task_labels_write($viewer, (int) $result['task_id'], $check['parsed']);
     ws_message_touch($message['id']);

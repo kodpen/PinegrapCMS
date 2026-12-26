@@ -462,6 +462,8 @@ function ws_mail_reply_copy($box, $folder, $mime)
     }
 
     $settings = ws_mail_box_settings($box);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_settings.php');
+
     $credentials = ws_mail_box_credentials($box);
 
     if (!$credentials['ok']) {

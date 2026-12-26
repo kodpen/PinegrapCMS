@@ -120,9 +120,11 @@ function ws_customer_history($viewer, $channel, $identity, $before, $limit)
         $data = array_merge($data, ws_customer_history_ref_rows($viewer, $channel, $identity, $before, $read));
         $data['visits'] = ws_customer_history_visit_rows($identity, $before, $read);
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_contact.php');
+
         // The roadmaps the reader may see, through the plans' gate; never
         // to an application (the API's reader sets history_plans false).
-        if (function_exists('ws_personal_plans_of_contact') && ($viewer['history_plans'] ?? true)) {
+        if ($viewer['history_plans'] ?? true) {
             $data['plans'] = ws_personal_plans_listed($viewer, ws_personal_plans_of_contact($viewer, $identity['contact_id'] ?? 0, $before, $read));
         }
     }

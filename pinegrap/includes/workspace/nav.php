@@ -41,12 +41,14 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
 function ws_nav_groups($viewer, $flags = null)
 {
     if ($flags === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar_feed.php');
+
         $flags = array(
             'notes'         => function_exists('ws_notes_ready') && ws_notes_ready(),
             // Every member keeps tables of their own (wtables.php); the
             // place that lists them is named Data.
             'wtables'       => function_exists('ws_wtables_ready') && ws_wtables_ready(),
-            'calendar_feed' => function_exists('ws_calendar_feed_ready') && ws_calendar_feed_ready(),
+            'calendar_feed' => ws_calendar_feed_ready(),
             // Staff's scheduled actions, until Flows lists them
             // (ws_flows_scheduled()); their scheduled messages stay here.
             'actions'       => function_exists('ws_can_schedule') && ws_can_schedule($viewer)
@@ -229,6 +231,8 @@ function ws_side_js_keys()
  */
 function ws_side_js_strings()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/palette.php');
+
     $all = array_merge(
         array(
             'dm_title'    => lang('Direct messages'),
@@ -283,7 +287,7 @@ function ws_side_js_strings()
         ws_js_strings(),
         ws_threads_js_strings(),
         ws_groups_js_strings(),
-        function_exists('ws_palette_js_strings') ? ws_palette_js_strings() : array()
+        ws_palette_js_strings()
     );
 
     $out = array();

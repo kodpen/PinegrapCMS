@@ -989,6 +989,8 @@ function ws_mentions_typed($body, $agents, $people, $apps = array())
             $token = (string) ($entry['token'] ?? '');
 
             if (($handle !== '') && preg_match('/^<@app:[0-9]{1,10}>$/', $token)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
                 $handles[ws_command_fold($handle)] = $token;
             }
         }
@@ -1000,6 +1002,8 @@ function ws_mentions_typed($body, $agents, $people, $apps = array())
     $app_handles = $read($apps);
 
     $names = array();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 
     foreach ((array) $people as $person) {
         $name = ws_command_fold((string) ($person['username'] ?? ''));
@@ -2866,6 +2870,8 @@ function ws_ref_search_like_sql($query, $text, $exact = array(), $charset = null
 {
     $parts = array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     foreach ($text as $column) {
         $parts[] = ws_text_like_sql($column, $query, $charset);
     }
@@ -2959,6 +2965,8 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
                 }
             }
         } else {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             foreach (ws_departments() as $department) {
                 if (($query === '') || ws_text_contains($department['name'], $query)) {
                     $out[] = array('token' => '<@dept:' . $department['id'] . '>', 'type' => 'dept', 'id' => $department['id'],

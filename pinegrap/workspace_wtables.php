@@ -225,6 +225,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
 
             if ($column) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_retype_flows.php');
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_choices.php');
+
                 $result = ws_wtable_column_update($viewer, $table, $column, $input + ws_wtable_retype_flows_input($field('flows_seen'))
                     + array('choice_targets' => ws_wtable_choice_targets_input($_POST['choice_targets'] ?? null)));
             } else {
@@ -237,6 +240,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // the reason stands under the column too, with the cells fewer
             // decimals would cut, as a type change lists them.
             if (!$result['ok'] && $table) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_retype_flows.php');
+
                 $_SESSION['software']['ws_wtable_retype'] = ws_wtable_screen_column_refused($table, $column, $result)
                     + array('flows' => ws_wtable_retype_flows_state($result, $_POST));
                 $_SESSION['software']['ws_wtable_typed'] = ws_wtable_screen_typed($_POST, $result, true);
@@ -247,6 +252,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         case 'column_retype':
             $column = ws_wtable_column((int) ($table['id'] ?? 0), (int) ($_POST['wt_column'] ?? 0));
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_retype_flows.php');
+
             $result = ws_wtable_column_retype($viewer, $table, $column, ws_wtable_screen_retype_input($field('to'), $field('decimals'), (array) $column)
                 + ws_wtable_retype_flows_input($field('flows_seen')));
 
@@ -459,6 +466,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $liveform->add_error(h(lang('Choose a file to import.')));
                 $back = $append ? $table_url : $self_url;
             } else {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
+
                 $read = ($message_id > 0)
                     ? ws_wtable_import_message_read($viewer, $message_id, (int) $field('sheet'), ws_wtable_limits()['rows'] + 1, $field('encoding'))
                     : ws_wtable_import_file_table($file['tmp_name'], pg_basename((string) $file['name']), ws_wtable_limits()['rows'] + 1, 0, pg_csv_set_posted()) + array('name' => pg_basename((string) $file['name']), 'channel_id' => 0);
@@ -500,6 +509,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 break;
             }
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
+
             $read = $chosen ? ws_wtable_import_note_read($viewer, (int) $chosen[1], (int) $chosen[2], ws_wtable_limits()['rows'] + 1) : null;
 
             if (!$read) {
@@ -519,6 +530,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             break;
 
         case 'import_write':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
+
             $kept = ws_wtable_import_kept();
             $chosen = function ($name) {
                 return (isset($_POST[$name]) && is_array($_POST[$name])) ? $_POST[$name] : array();
@@ -600,6 +613,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'import_cancel':
             // The file of another tab stays for that tab.
             if (ws_wtable_import_form_is_for($_SESSION['software']['ws_wtable_import'] ?? null, $_POST['wt_kept'] ?? '')) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
+
                 ws_wtable_import_drop();
             }
 
@@ -607,6 +622,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             break;
 
         case 'flow_from_table':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_flow.php');
+
             // The rows compiled once into a new draft flow of the person's,
             // opened on the canvas; what the rows could not give is told here.
             $result = ws_wtable_flow_create($viewer, $table, (isset($_POST['flow_map']) && is_array($_POST['flow_map'])) ? $_POST['flow_map'] : array());
@@ -818,6 +835,8 @@ $grid_script = '';
 $list_script = '';
 $levels = ws_wtable_share_levels();
 $access_labels = array('owner' => lang('Yours'), 'edit' => lang('Can edit'), 'view' => lang('Can view'));
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
 
 // A file brought in: the form that uploads it, the confirmation of what
 // it becomes, and the report of the rows refused.
@@ -1945,6 +1964,8 @@ if (!$table) {
         // A status column keeps its type; a save that takes a choice away
         // stops for its rows and for what names the choice.
         if (empty($choices)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_retype_flows.php');
+
             return $stopped ? ws_wtable_retype_flows_html((array) $retype_state['flows'], $column, $self_url) : '';
         }
 
@@ -1969,6 +1990,8 @@ if (!$table) {
                 . '<ul class="mb-0">' . $items . '</ul>'
                 . (($more > 0) ? '<p class="mb-0 mt-2">' . h(lang(array('string' => 'And {var:1} more.', 'vars' => $more))) . '</p>' : '')
                 . '</div>';
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_retype_flows.php');
+
             $faults .= ws_wtable_retype_flows_html((array) ($retype_state['flows'] ?? array()), $column, $self_url);
         }
 
@@ -2425,6 +2448,8 @@ if (!$table) {
         $grid = ws_wtable_calendar_grid_html($calendar_days, $placed,
             ($row_form !== '') ? $calendar_base . '&row=' : '', ($row_form !== '') ? $calendar_base . '&new=' : '');
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar.php');
+
         $body = $import_card . '
         ' . $owner_note . $canvas_note . '
         <div class="card mb-5" id="ws-wt-calendar" data-ws-wt-cal-field="ws_wt_cell_' . (int) $calendar_id . '">
@@ -2450,6 +2475,8 @@ if (!$table) {
 
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_choices.php');
+
     // The drawers "⋯" opens, on both views: the board's menu reaches the
     // columns and the shares as the table's does.
     $body .= $columns_card . (($can_write && $retype_state && ((int) $retype_state['table'] === $id)) ? ws_wtable_choice_question_html((array) ($retype_state['flows'] ?? array()), $self_url) : '') . $import_rows_card . $details_card . $shares_card . $home_card . $bin_card;
@@ -2460,6 +2487,8 @@ if (!$table) {
     $flow_item = null;
 
     if ($workspace_on && ws_flows_ready() && ws_can_schedule($viewer) && !empty($columns)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_flow.php');
+
         $prefill = ws_wtable_flow_prefill($columns);
         $flow_fields = '';
         $has_text = in_array('text', array_column($columns, 'type'), true);

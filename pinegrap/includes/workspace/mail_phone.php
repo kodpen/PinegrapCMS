@@ -144,6 +144,8 @@ function ws_mail_phone_sms_box_values($provider, $number, $channel_id)
  */
 function ws_mail_phone_channels($viewer)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_settings.php');
+
     return ws_mail_box_channels($viewer);
 }
 

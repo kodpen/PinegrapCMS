@@ -63,6 +63,8 @@ if (!$ws_talks_only) {
     ws_ensure_first_channel($viewer);
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/home.php');
+
 // The heading of the view asked for; the script swaps it as the view changes.
 $headings = ws_channels_screen_headings();
 $heading = ((($_GET['view'] ?? '') === 'home') && empty($_GET['channel'])) ? $headings['home'] : $headings['channel'];
