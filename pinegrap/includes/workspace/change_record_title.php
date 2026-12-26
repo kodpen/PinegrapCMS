@@ -69,9 +69,60 @@ function ws_change_form_id_of($row, $values)
 
     if (($id < 1) && ((int) ($row['record_id'] ?? 0) > 0)) {
         $id = (int) db_value("SELECT page_id FROM forms WHERE id = '" . (int) $row['record_id'] . "'");
+    } elseif ($id < 1) {
+        $made = ws_change_step_makes($row);
+        $id = (int) ($made['form_id'] ?? ($made['form'] ?? 0));
     }
 
     return $id;
+}
+
+/**
+ * What the earlier step of a chain writes that makes the record this step is
+ * made on.
+ *
+ * @param array $row ws_ai_changes
+ * @return array field => new value; empty for a change that is no such step,
+ *               and once its record is there
+ */
+function ws_change_step_makes($row)
+{
+    if (((int) ($row['chain_id'] ?? 0) < 1) || ((int) $row['record_id'] > 0)) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_steps.php');
+    $on = (int) (ws_change_chain_meta($row)['on'] ?? 0);
+    $fields = ($on > 0) ? db_value("SELECT fields FROM ws_ai_changes WHERE chain_id = '" . (int) $row['chain_id'] . "' AND chain_position = '" . $on . "'") : '';
+
+    return array_column((array) json_decode((string) $fields, true), 'to', 'name');
+}
+
+/**
+ * The name of a record an earlier step of the chain makes, for a card of a
+ * reader who may open it: the one that step's own card has.
+ *
+ * @param array $row  ws_ai_changes
+ * @param array $kind its kind (ws_change_types())
+ * @param int   $form_id a submission's form, else 0
+ * @return string '' when there is none
+ */
+function ws_change_step_name($row, $kind, $form_id)
+{
+    $made = ws_change_step_makes($row);
+    $names = array();
+
+    foreach ($made as $name => $value) {
+        $field = ws_change_field($kind, (string) $name);
+
+        if ($field && in_array($field[3], $kind['names'] ?? array(), true)) {
+            $names[$field[3]] = $value;
+        }
+    }
+
+    $title = ($form_id > 0) ? ws_change_form_title($form_id, $made['answers'] ?? array()) : '';
+
+    return ($title !== '') ? $title : ($names ? ws_change_record_name((string) $row['record_type'], $names) : '');
 }
 
 /**

@@ -22,5 +22,9 @@ description: A proposed change's card names a submission by its title and its fo
 
 ## And a step of a chain?
 - It takes its name, place and rows from the entry of its card, so it follows the same rule.
+- A step on a record an earlier step makes is called what that step calls it, and its answers go under the labels of that step's form (`ws_change_step_makes()`). Symptom: such a step's card said "Form" and nothing else.
+
+## What does the card of a deleted submission warn of?
+- "This deletes the record for good." It said "It is set back to incomplete. Nothing is sent." instead for a complete one: only a change of the status has that line.
 
 Related: docs/memory/workspace/workspace-change-names.md, docs/memory/workspace/workspace-change-field-labels.md, docs/memory/workspace/assistant-chain-card.md, docs/memory/commerce/product-attribute-title.md

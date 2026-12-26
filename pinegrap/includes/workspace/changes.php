@@ -5435,6 +5435,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 $title = ws_change_form_title($form_id, $answers);
                 $label = ($title !== '') ? $title : $label;
             }
+        } elseif ($sees) {
+            $label = ws_change_step_name($row, $types[$type], $form_id);
         }
 
         // A name is one of the values the reader may not see.
@@ -5482,7 +5484,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $warning = ws_change_vs_warning((int) $row['record_id'], $values);
         } elseif ($sees && $pending && ($action === 'update') && (($renamed = ws_ai_setting_renamed($type, (int) $row['record_id'], (string) (array_column($fields, 'from', 'name')['name'] ?? ''), $values)) !== '')) {
             $warning = $renamed;
-        } elseif ($sees && $pending && ($type === 'form') && (($action === 'create') || array_key_exists('complete', $values))) {
+        } elseif ($sees && $pending && ($type === 'form') && (($action === 'create') || (($action === 'update') && array_key_exists('complete', $values)))) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
             $warning = ws_change_form_complete_warning($action, ($action === 'create') ? null : ws_change_record('form', (int) $row['record_id']), $values);
         } elseif ($sees && $pending && (ws_ai_tw_warning($type) !== '')) {

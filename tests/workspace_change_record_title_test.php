@@ -23,6 +23,9 @@ if (!defined('PG_API_PANEL')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_steps.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_card.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/php_run.php');
 
@@ -41,7 +44,7 @@ function _workspace_change_record_title_run($script)
 
 	$own = '';
 
-	foreach (array('ws_changes_map', 'ws_change_field', 'ws_change_record_name', 'ws_change_name_text', 'ws_change_bool_words', 'ws_ai_agenda_form_page', 'ws_ai_agenda_form_name', 'ws_form_ref_name', 'ws_ai_new_called', 'pg_product_attribute_title') as $name) {
+	foreach (array('ws_change_chain_meta', 'ws_change_chain_entries', 'ws_change_chain_state', 'ws_change_chain_later_rest', 'ws_change_chain_steps', 'ws_changes_map', 'ws_change_field', 'ws_change_record_name', 'ws_change_name_text', 'ws_change_bool_words', 'ws_ai_agenda_form_page', 'ws_ai_agenda_form_name', 'ws_form_ref_name', 'ws_ai_new_called', 'pg_product_attribute_title') as $name) {
 		$own .= pg_test_function_source($name) . "\n";
 	}
 
@@ -64,7 +67,7 @@ foreach (array(
 	"CREATE TABLE form_fields (id INT, page_id INT, name TEXT, label TEXT, rss_field TEXT, office_use_only INT, sort_order INT)",
 	"CREATE TABLE forms (id INT, page_id INT, reference_code TEXT)",
 	"CREATE TABLE product_attributes (id INT, name TEXT, label TEXT)",
-	"CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY, request_id INT DEFAULT 0, channel_id INT DEFAULT 11, message_id INT DEFAULT 61, requested_by INT DEFAULT 5, record_type TEXT, action TEXT, record_id INT, fields TEXT, reason TEXT DEFAULT '', snapshot TEXT, status TEXT DEFAULT 'pending', error TEXT DEFAULT '', decided_by INT DEFAULT 0, decided_at INT DEFAULT 0, decision_message_id INT DEFAULT 0, created_at INT DEFAULT 0, task_id INT DEFAULT 0, assist_job_id INT DEFAULT 0)",
+	"CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY, request_id INT DEFAULT 0, channel_id INT DEFAULT 11, message_id INT DEFAULT 61, requested_by INT DEFAULT 5, record_type TEXT, action TEXT, record_id INT, fields TEXT, reason TEXT DEFAULT '', snapshot TEXT, status TEXT DEFAULT 'pending', error TEXT DEFAULT '', decided_by INT DEFAULT 0, decided_at INT DEFAULT 0, decision_message_id INT DEFAULT 0, created_at INT DEFAULT 0, task_id INT DEFAULT 0, assist_job_id INT DEFAULT 0, chain_id INT DEFAULT 0, chain_position INT DEFAULT 0)",
 	"INSERT INTO page VALUES (7, 1, 'blog-form'), (8, 1, 'ask-us')",
 	"INSERT INTO custom_form_pages VALUES (7, 'Blog'), (8, '')",
 	"INSERT INTO form_fields VALUES (1, 7, 'body', '<b>Post text</b>:', '', 0, 2), (2, 7, 'title', 'Heading:', 'title', 0, 1), (3, 7, 'cat', '', '', 0, 3), (4, 8, 'secret', 'Score', 'title', 1, 1)",
@@ -95,6 +98,7 @@ function ws_change_show($type, $name, $value) { return is_bool($value) ? ws_chan
 function ws_change_item_show($type, $item) { return ws_change_show($type, $item['name'], $item['to']); }
 foreach (array('ws_change_moves', 'ws_agent_undo_kinds', 'ws_ai_cn_card_rows', 'ws_change_form_sender_rows', 'ws_people', 'ws_refs_resolve', 'ws_tokens') as $name) { eval('function ' . $name . '() { return array(); }'); }
 foreach (array('ws_change_points_to', 'ws_ai_tw_warning', 'ws_ai_setting_renamed', 'ws_plain_text', 'ws_assist_up_change_label', 'ws_change_reader_name') as $name) { eval('function ' . $name . '() { return ""; }'); }
+function ws_change_form_complete_warning($action) { return 'warned ' . $action; }
 function ws_change_cards_told($rows, $out) { return $out; }
 foreach ($called as $name) { if (!function_exists($name) && !preg_match('/^function ' . $name . '\(/m', $own)) { eval('function ' . $name . '() { return null; }'); } }
 eval($own);
@@ -105,7 +109,7 @@ function card($type, $action, $record_id, $fields)
 	$entry = ws_changes_map(array('id' => 5, 'role' => 0), array(61))[61][0];
 	$rows = array();
 	foreach ($entry['fields'] as $row) { $rows[] = array($row['label'], $row['from'], $row['to']); }
-	return array('place' => $entry['type_label'], 'name' => $entry['record_label'], 'rows' => $rows);
+	return array('warning' => $entry['warning'], 'place' => $entry['type_label'], 'name' => $entry['record_label'], 'rows' => $rows);
 }
 function item($name, $from, $to) { return array('name' => $name, 'from' => $from, 'to' => $to); }
 $out = array();
@@ -144,12 +148,45 @@ PHP
 	pg_assert_same(array(array('Status', 'Incomplete', 'Complete'), array('Heading', 'Old', 'New'), array('cat', 'News', '(empty)')), $run['changed']['rows'], 'only what it changes, an emptied one too');
 
 	pg_assert_same('Old', $run['gone']['name']);
+	pg_assert_same(array('warned update', 'This deletes the record for good.'), array($run['changed']['warning'], $run['gone']['warning']), 'a deletion is not told as a status set back');
 	pg_assert_same(array(array('Heading', 'Old', '')), $run['gone']['rows']);
 
 	pg_assert_same('ask-us', $run['no title']['place'], 'a form without a name goes by its page');
 	pg_assert_false(strpos($run['no title']['name'], '9') !== false, 'a staff field is no title');
 
 	pg_assert_same(array('Form', '', array()), array($run['unseen']['place'], (string) $run['unseen']['name'], $run['unseen']['rows']), 'who may not open it reads neither its form nor its title');
+}
+
+// A step of a chain is said as a card of its own: its title, form and rows,
+// also on the record an earlier step makes.
+function test_workspace_change_record_title_steps_of_a_chain()
+{
+	$run = _workspace_change_record_title_run(<<<'PHP'
+$steps = array(
+	array(21, 1, 'create', array(item('form_id', null, 7), item('answers', null, array('title' => 'Winter news'))), array()),
+	array(22, 2, 'update', array(item('answers', null, array('body' => 'Snow')), item('complete', null, true)), array('on' => 1, 'after' => array(1))),
+);
+foreach ($steps as $step) {
+	$pdo->exec("INSERT INTO ws_ai_changes (id, record_type, action, record_id, fields, snapshot, chain_id, chain_position) VALUES (" . $step[0] . ", 'form', '" . $step[2] . "', 0, '" . e(json_encode($step[3])) . "', '" . e(json_encode(array('chain' => $step[4]))) . "', 21, " . $step[1] . ')');
+}
+foreach (array(true, false) as $sees) {
+	foreach (ws_changes_map(array('id' => 5, 'role' => 0), array(61))[61] as $entry) {
+		$out[] = array($entry['type_label'], (string) $entry['record_label'], array_column($entry['fields'], 'label'), $entry['chain']['position'], $entry['can_apply']);
+	}
+}
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		array('Blog', 'Winter news', array('Form', 'Heading'), 1, false),
+		array('Blog', 'Winter news', array('Post text', 'Status'), 2, false),
+		array('Form', '', array(), 1, false),
+		array('Form', '', array(), 2, false),
+	), $run, json_encode($run));
 }
 
 // One naming function for a reader who may open the record, an attribute by
