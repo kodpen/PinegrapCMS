@@ -564,7 +564,7 @@ function pg_return_stock_check(array $lines, array $said, array $locations)
 
         if ($blank($figure) && !$figures && !$kept) {
             if (($location > 0) || ($unfit_location > 0) || ($reason !== '') || $line['said']) {
-                return $refuse(!$tracked && $line['bundle'] ? lang(array('string' => '{var:1}: enter how many units the buyer kept, 0 when everything came back.', 'vars' => array($line['name']))) : lang(array('string' => '{var:1}: enter how many units are fit for sale.', 'vars' => array($line['name']))), 'fit_quantity', $id);
+                return $refuse(!$tracked && $line['bundle'] ? lang(array('string' => '{var:1}: say how many units the buyer kept, 0 when everything came back.', 'vars' => array($line['name']))) : lang(array('string' => '{var:1}: enter how many units are fit for sale.', 'vars' => array($line['name']))), 'fit_quantity', $id);
             }
 
             continue;

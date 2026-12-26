@@ -145,6 +145,12 @@ function test_api_order_returns_present_a_refunded_return()
 {
 	$return = api_order_return_present(api_order_returns_test_row());
 
+	pg_assert_same(array(array(), array()), array_column($return['items'], 'parts'), 'no parts while nobody has said');
+
+	foreach (array_keys($return['items']) as $index) {
+		unset($return['items'][$index]['parts']);
+	}
+
 	pg_assert_same(12, $return['id']);
 	pg_assert_same(9007, $return['order_id']);
 	pg_assert_same(9008, $return['ship_to_id']);
@@ -159,8 +165,8 @@ function test_api_order_returns_present_a_refunded_return()
 	pg_assert_same('123456', $return['carrier_code']);
 	pg_assert_same('YK9876', $return['tracking_number']);
 	pg_assert_same(array(
-		array('order_item_id' => 9009, 'quantity' => 2, 'fit_quantity' => 1, 'fit_location_id' => 4, 'pieces' => null, 'parts' => array()),
-		array('order_item_id' => 9010, 'quantity' => 1, 'fit_quantity' => null, 'fit_location_id' => null, 'pieces' => null, 'parts' => array()),
+		array('order_item_id' => 9009, 'quantity' => 2, 'fit_quantity' => 1, 'fit_location_id' => 4, 'pieces' => null),
+		array('order_item_id' => 9010, 'quantity' => 1, 'fit_quantity' => null, 'fit_location_id' => null, 'pieces' => null),
 	), $return['items'], 'ids and quantities, and where nobody said what is fit for sale, null');
 
 	$cup = array('product_id' => 72, 'quantity' => 4, 'kept_quantity' => 1, 'fit_quantity' => 2);
