@@ -7,10 +7,6 @@ description: Second survey of Site Settings: what was added since 2026-11-21 tha
 - The settings added since development 1c77838b32 (2026-11-21), read against what stays decided (`plans/settings-tidy-census-order.md`); all 21 panes opened on a sandbox at 1440 and 390 px. Paths under `pinegrap/includes/`. The plan that takes a line deletes it.
 - No pane has a second Save. No new setting lacks a place to live: they are `config_text` rows or have their column.
 
-## What is open in Visitors and privacy?
-- Group: Interest score › Advanced › "Keep the journey for" (`settings/privacy.php:298`, `pgset-interest-score`; read by `pg_lead_keep_months()`) is a keep period that "How long we keep data" (`pgset-retention`, `pg_privacy_retention_overview()`) does not show.
-- Look: Interest score's number boxes print the required star inside the field's line, after the unit; "Remember a tracking code for" has it on the label.
-
 ## What is open in Assistants and agents?
 - Look: Daily digest (`workspace/digest.php:597`, `pgset-ws-digest`): "Written by", the hour and the channel are stacked selects 1071 px wide.
 - Look: Use by person › "Largest context a person may set" (`workspace/assistant_use.php:397`, `pgset-ws-use`) is a number box 1071 px wide, though its class asks for `w-auto`.

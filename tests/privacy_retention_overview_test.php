@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_retention_overview.php');
+
 function privacy_retention_overview_test_facts()
 {
 	return array(
@@ -124,4 +126,89 @@ function test_privacy_retention_overview_site_chats_and_fixed_rows()
 
 	pg_assert_same(lang(array('string' => 'Kept {var:1} day{suffix:1}', 'vars' => 60, 'suffix' => array('s'))), $rows['chats']['line'], 'site chats kept their days');
 	pg_assert_same(lang('Site chats'), $rows['chats']['name'], 'named as before');
+}
+
+// The keep periods set on other screens: a row each, only where the part is
+// in use, leading to where the days are set.
+function test_privacy_retention_overview_periods_of_other_parts()
+{
+	$bare = privacy_retention_overview_test_rows(privacy_retention_overview_test_facts() + array('present' => array('volunteers' => false), 'journey_months' => null, 'queue_days' => array(), 'bin_days' => null));
+
+	foreach (array('journey', 'queue', 'volunteers', 'amazon_orders', 'tiktok_shop_orders', 'bin') as $key) {
+		pg_assert_false(isset($bare[$key]), $key . ': no row where the part is not in use');
+	}
+
+	$facts = privacy_retention_overview_test_facts() + array(
+		'present'        => array('volunteers' => true, 'amazon_orders' => true, 'tiktok_shop_orders' => true),
+		'journey_months' => 12,
+		'queue_days'     => array(7 => 30),
+	);
+	$rows = privacy_retention_overview_test_rows($facts);
+
+	pg_assert_same(array('audit', 'consent', 'waf', 'api', 'journey', 'bookings', 'queue', 'chats', 'contacts', 'forms', 'carts', 'orders', 'requests', 'volunteers', 'amazon_orders', 'tiktok_shop_orders'), array_keys($rows), 'every period, in the screen\'s order');
+	pg_assert_same(lang(array('string' => 'Kept {var:1} month{suffix:1}', 'vars' => 12, 'suffix' => array('s'))), $rows['journey']['line'], 'the journey\'s months');
+	pg_assert_same('lead_score_keep', $rows['journey']['goto'], 'to its field in the same pane');
+	pg_assert_contains('id="' . $rows['journey']['goto'] . '"', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/privacy.php'), 'which is there');
+	pg_assert_same('edit_queue_place.php?id=7#pg-fold-keep', $rows['queue']['url'], 'one place: its own row');
+	pg_assert_same(lang(array('string' => 'Kept {var:1} day{suffix:1}', 'vars' => 30, 'suffix' => array('s'))), $rows['queue']['line'], 'its days');
+
+	foreach (array('volunteers', 'amazon_orders', 'tiktok_shop_orders') as $key) {
+		pg_assert_same('privacy_centre.php?view=rules#privacy-rules', $rows[$key]['url'], $key . ': the Privacy centre\'s rules');
+	}
+
+	// A rule on stays in the list though nothing is left for it.
+	$facts['present'] = array();
+	$facts['rules']['volunteers']['on'] = true;
+	pg_assert_true(isset(privacy_retention_overview_test_rows($facts)['volunteers']), 'a rule on is shown');
+}
+
+function test_privacy_retention_overview_queue_places()
+{
+	$facts = privacy_retention_overview_test_facts();
+	$facts['queue_days'] = array(3 => 30, 4 => 30);
+	$row = privacy_retention_overview_test_rows($facts)['queue'];
+	pg_assert_same('view_queue_places.php', $row['url'], 'several places: their list');
+	pg_assert_same(lang(array('string' => 'Kept {var:1} day{suffix:1}', 'vars' => 30, 'suffix' => array('s'))), $row['line'], 'the same days everywhere');
+
+	$facts['queue_days'] = array(3 => 90, 4 => 7);
+	pg_assert_same(lang(array('string' => 'Kept {var:1} to {var:2} days, set at each place', 'vars' => array(7, 90))), privacy_retention_overview_test_rows($facts)['queue']['line'], 'from the shortest to the longest');
+}
+
+// The Recycle Bin's days: 0 is read as 30, as the bins do.
+function test_privacy_retention_overview_bin_days()
+{
+	pg_assert_same(30, pg_recycle_days_applied(0), 'unset');
+	pg_assert_same(30, pg_recycle_days_applied(null), 'no value');
+	pg_assert_same(7, pg_recycle_days_applied('7'), 'stored');
+
+	foreach (array('1' => 1, '365' => 365, ' 45 ' => 45) as $posted => $days) {
+		pg_assert_same($days, pg_recycle_days_input($posted, 30), 'taken: ' . $posted);
+	}
+
+	foreach (array('', '0', '-1', '366', '1.5', 'abc', '30 days', null, array('5')) as $posted) {
+		pg_assert_same(null, pg_recycle_days_input($posted, 30), 'refused: ' . var_export($posted, true));
+	}
+
+	pg_assert_same(500, pg_recycle_days_input('500', 500), 'a longer figure set by hand stays while it is not changed');
+	pg_assert_same(null, pg_recycle_days_input('501', 500), 'and is refused once changed');
+
+	$facts = privacy_retention_overview_test_facts();
+	$facts['bin_days'] = 30;
+	$row = privacy_retention_overview_test_rows($facts)['bin'];
+	pg_assert_same(array('', '', '', ''), array($row['category'], $row['card'], $row['url'], $row['goto']), 'words without a link for who may not change it');
+}
+
+// The save takes the days from an administrator alone, judges them before it
+// writes and deletes nothing itself.
+function test_privacy_retention_overview_bin_save()
+{
+	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/privacy.save.php');
+	$check = strpos($save, "mark_error('recycle_retention_days'");
+
+	pg_assert_true(($check !== false) && ($check < strpos($save, 'pg_visitor_cleanup_reset();')) && ($check < strpos($save, 'db("UPDATE config')), 'judged before anything is written');
+	pg_assert_contains("((int) \$user['role'] === 0) && array_key_exists('recycle_retention_days', \$_POST)", $save, 'an administrator\'s field');
+
+	foreach (array('purge', 'hard_delete', 'DELETE') as $word) {
+		pg_assert_false(strpos($save, $word) !== false, 'the save never deletes: ' . $word);
+	}
 }

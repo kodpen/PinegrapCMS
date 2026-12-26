@@ -110,6 +110,9 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     // The days after which a visit's IP address goes (2026.4.10, 10.8).
     $visitor_ip_available = $visitor_retention_available && isset($row['visitor_ip_days']);
     $visitor_ip_days = $visitor_ip_available ? (int) $row['visitor_ip_days'] : 0;
+    // The Recycle Bin's days (2026.4.4); 0 is read as the default 30.
+    $recycle_days_available = isset($row['recycle_retention_days']);
+    $recycle_days = $recycle_days_available ? (int) $row['recycle_retention_days'] : 0;
     $allowed_bots = isset($row['allowed_bots']) ? $row['allowed_bots'] : '';
     $block_unknown_bots = isset($row['block_unknown_bots']) ? (int)$row['block_unknown_bots'] : 1;
 

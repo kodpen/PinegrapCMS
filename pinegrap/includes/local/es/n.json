@@ -152,6 +152,7 @@
     "Named the site": "Se dio nombre al sitio",
     "Names": "Nombres",
     "Names Note": "Nota de nombres",
+    "Names and phones in the queue": "Nombres y teléfonos en la cola",
     "Names are shown to users who may manage contacts.": "Los nombres se muestran a los usuarios que pueden gestionar contactos.",
     "Names at the root of the site that stand for a page, a product, a file or an address somewhere else.": "Nombres en la raíz del sitio que representan una página, un producto, un archivo o una dirección en otro lugar.",
     "Names starting with og:, fb: or article: are written as property, the others as name, and a tag replaces the Open Graph or Twitter tag of the same name the site writes. viewport, description and robots come from the page settings.": "Los nombres que empiezan por og:, fb: o article: se escriben como property, los demás como name, y una etiqueta reemplaza la etiqueta de Open Graph o Twitter del mismo nombre que escribe el sitio. viewport, description y robots provienen de la configuración de la página.",

@@ -188,7 +188,7 @@ function test_settings_privacy_fold_names_stay()
 {
 	$pane = settings_privacy_fold_test_source('includes/settings/privacy.php');
 
-	foreach (array('visitor_tracking', 'tracking_code_duration', 'pay_per_click_flag', 'visitor_retention_days', 'visitor_ip_days', 'visitor_summary', 'cookie_consent', 'cookie_consent_policy_url', 'ecommerce_legal_documents', 'ecommerce_kvkk_enabled', 'ecommerce_kvkk_consent_text', 'a11y_statement_card') as $name) {
+	foreach (array('visitor_tracking', 'tracking_code_duration', 'pay_per_click_flag', 'visitor_retention_days', 'visitor_ip_days', 'visitor_summary', 'recycle_retention_days', 'cookie_consent', 'cookie_consent_policy_url', 'ecommerce_legal_documents', 'ecommerce_kvkk_enabled', 'ecommerce_kvkk_consent_text', 'a11y_statement_card') as $name) {
 		pg_assert_contains('name="' . $name . '"', $pane, $name . ' posts under its name');
 	}
 
@@ -214,7 +214,7 @@ function test_settings_privacy_fold_registry_and_search()
 	$anchors = pg_settings_legacy_anchors();
 	pg_assert_same(array('privacy', 'pgset-legal'), $anchors['pgset-legal'], 'an old Legal documents link');
 
-	foreach (array('visitor_retention_days', 'visitor_ip_days', 'visitor_summary') as $field) {
+	foreach (array('visitor_retention_days', 'visitor_ip_days', 'visitor_summary', 'recycle_retention_days') as $field) {
 		pg_assert_same(array('privacy', 'pgset-retention'), $anchors[$field], 'an old link to ' . $field . ' opens How long we keep data');
 	}
 
@@ -275,4 +275,19 @@ function test_settings_privacy_fold_kvkk_deleted_page()
 {
 	$pane = settings_privacy_fold_test_source('includes/settings/privacy.php');
 	pg_assert_contains('pg_privacy_fold_kvkk($ecommerce_kvkk_enabled, ($ecommerce_kvkk_page_id > 0) && ((string) get_page_name($ecommerce_kvkk_page_id) !== \'\'), $ecommerce_kvkk_consent_text)', $pane, 'a page that still exists');
+}
+
+// The panel's script adds a required field's star to label[for], else inside
+// the field's own line after its unit: each number box of Interest score
+// has its star printed on the label.
+function test_settings_privacy_fold_interest_stars_on_labels()
+{
+	$pane = settings_privacy_fold_test_source('includes/settings/privacy.php');
+
+	foreach (array('lead_score_threshold', 'lead_score_half_life', 'lead_score_keep_months') as $id) {
+		pg_assert_true((bool) preg_match('/<label for="' . $id . '" class="form-label">[^\n]*\$lead_star \. \'<\/label>/', $pane), $id . ': the star on its label');
+	}
+
+	pg_assert_true((bool) preg_match('/<label class="flex-grow-1" for="lead_score_weight_[^\n]*\$lead_star \. \'<\/label>/', $pane), 'each act\'s name is its box\'s label, with the star');
+	pg_assert_contains('pg-required-marker', $pane, 'the class the script looks for');
 }
