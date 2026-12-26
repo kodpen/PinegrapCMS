@@ -1,12 +1,12 @@
 ---
 name: erp-price-more-than-two-decimals
-description: A price such as 0.085 a word in the ERP: refused by name at the line's unit price, the account price and the hourly rate, how erp_kurus() reads it, and how to price by the 100 or the 1,000
+description: A price such as 0.085 a word in the ERP: refused by name at a line's unit price and the hourly rate, taken as an account's price, how erp_kurus() reads it, and how to price by the 100 or the 1,000
 ---
 
 ## What happens to a unit price of 0.085?
-- It is refused: "Line 1: unit price: 0.085 has more than two decimals. Enter the price of 100 or 1,000 and divide the quantity by it." A price is a whole number of minor units (`erp_invoice_items.unit_price`, `products.price`, `erp_account_prices.price`), so the third decimal has nowhere to go.
+- It is refused: "Line 1: unit price: 0.085 has more than two decimals. Enter the price of 100 or 1,000 and divide the quantity by it." A price is a whole number of minor units (`erp_invoice_items.unit_price`, `products.price`), so the third decimal has nowhere to go.
 - The way today: 8,430 words at 0.085 are 84.3 at 8.50, with "100 words" in the line's description; the quantity keeps four places. The unit list has no hundred or thousand.
-- `erp_price_decimals_refusal()` (`includes/erp/money.php`) is asked by the lines of an invoice, quote and purchase order (`erp_invoice_form_read()`), by an account's own price (`erp_account_price_terms_read()`) and by the hourly rate of a channel's "Time spent" (`ws_task_time_invoice()`).
+- `erp_price_decimals_refusal()` (`includes/erp/money.php`) is asked by the lines of an invoice, quote and purchase order (`erp_invoice_form_read()`) and by the hourly rate of a channel's "Time spent" (`ws_task_time_invoice()`).
 - The editor leaves such a line without a total (`priceTooFine()`).
 
 ## What did it do before?
@@ -21,7 +21,7 @@ description: A price such as 0.085 a word in the ERP: refused by name at the lin
 - 1.085 on a line where the site writes a point: still 1,085.00, while the shop's boxes refuse it (`commerce/typed-price-one-reading.md`). The API takes whole minor units.
 
 ## Will the ERP take 0.085 as a price?
-- The columns and functions for it are there, no box takes it yet: `erp-fine-unit-price-model.md`.
+- An account's own price takes up to four decimals (`erp-fine-account-price.md`); a fifth is refused. The columns and functions: `erp-fine-unit-price-model.md`.
 
 Tests: `tests/erp_unit_price_decimals_test.php`.
 

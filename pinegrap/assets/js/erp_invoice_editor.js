@@ -1121,13 +1121,15 @@
             }
             row.dataset.erpTermsDiscount = '';
         }
-        if (terms && terms.price > 0 && unitPrice) {
+        // An own price finer than a hundredth comes as its exact text too.
+        var own = !!(terms && (terms.price_exact || terms.price > 0));
+        if (own && unitPrice) {
             if (parts.price) {
-                unitPrice.value = inBase ? formatPrice(terms.price) : '';
+                unitPrice.value = !inBase ? '' : (terms.price_exact ? priceInput(terms.price_exact) : formatPrice(terms.price));
             }
             termsText = inBase
                 ? fill(texts.accountPrice, formatMoney(product.price, baseCurrency))
-                : fill(texts.accountPriceBase, formatMoney(terms.price, baseCurrency));
+                : fill(texts.accountPriceBase, terms.price_exact ? priceText(terms.price_exact, baseCurrency) : formatMoney(terms.price, baseCurrency));
         } else if (terms && terms.discount_rate > 0 && discount) {
             if (parts.discount) {
                 discount.value = trimNumber(Number(terms.discount_rate).toFixed(3));
@@ -1137,7 +1139,7 @@
         }
         // In another currency the box was left empty: the hint gives the list
         // price to convert from.
-        if (!isPurchase() && !inBase && unitPrice && !(terms && terms.price > 0) && texts.listPriceBase) {
+        if (!isPurchase() && !inBase && unitPrice && !own && texts.listPriceBase) {
             termsText = fill(texts.listPriceBase, formatMoney(product.price, baseCurrency)) + (termsText ? ' \u00b7 ' + termsText : '');
         }
         row.dataset.erpTerms = termsText;
@@ -1164,23 +1166,31 @@
     }
 
     // What a pick writes on a sales line for the account the product was
-    // read with (applyPricing()): the unit price in kurus, null where the box
+    // read with (applyPricing()): the unit price in kurus (the exact text of
+    // a price finer than that), null where the box
     // is left empty (a document in another currency), the discount the
     // account's terms give and the campaign rate, 0 for none.
     function pickFigures(product, inBase) {
         var terms = product.account_terms || null;
-        var own = !!(terms && terms.price > 0);
+        var own = !!(terms && (terms.price_exact || terms.price > 0));
         return {
-            price: inBase ? (own ? terms.price : product.price) : null,
+            price: inBase ? (own ? (terms.price_exact || terms.price) : product.price) : null,
             discount: (!own && terms && terms.discount_rate > 0) ? Number(terms.discount_rate) : 0,
             offer: (!terms && product.offer) ? Number(product.offer.rate) : 0
         };
     }
 
+    // A unit price box as pickFigures() gives a price: kurus, or the exact
+    // text of a price finer than a hundredth.
+    function comparedPrice(raw) {
+        var exact = typedPrice(raw);
+        return (exact && (exact.split('.')[1] || '').length > 2) ? exact : parseKurus(raw);
+    }
+
     // Which parts of each line a change of account writes again, and the
     // two counts of the note under the lines. A line is {price, discount}
-    // (whether the part still holds what a pick wrote), unitPrice (kurus,
-    // null for an empty box), discountRate, offerRate and figures
+    // (whether the part still holds what a pick wrote), unitPrice (as
+    // pickFigures() gives it, null for an empty box), discountRate, offerRate and figures
     // (pickFigures() for the new account, null for a line without a
     // product). repriced counts the lines whose figures change; differing,
     // among the others, those whose price (not compared in another
@@ -1569,7 +1579,7 @@
                     lines.push({
                         price: row.dataset.erpPickPrice !== undefined && priceText === row.dataset.erpPickPrice,
                         discount: row.dataset.erpPickDiscount !== undefined && discountText === row.dataset.erpPickDiscount,
-                        unitPrice: (priceText === '') ? null : parseKurus(priceText),
+                        unitPrice: (priceText === '') ? null : comparedPrice(priceText),
                         discountRate: parseDecimal(discountText),
                         offerRate: offerRate ? parseDecimal(offerRate.value) : 0,
                         figures: product ? pickFigures(product, inBase) : null

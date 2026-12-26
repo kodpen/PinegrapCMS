@@ -120,7 +120,7 @@ function erp_account_price_terms_pick(array $known, $product_id)
     // A row with neither a price nor a discount (a product just added, its
     // terms not typed yet) sets nothing: the discount on everything else
     // still reaches the product.
-    if (is_array($entry) && (((int) ($entry['price'] ?? 0) > 0) || ((float) ($entry['discount_rate'] ?? 0) > 0))) {
+    if (is_array($entry) && (erp_account_terms_own_price($entry) || ((float) ($entry['discount_rate'] ?? 0) > 0))) {
         return $entry + array('source' => 'product');
     }
 
@@ -140,7 +140,9 @@ function erp_account_price_terms_pick(array $known, $product_id)
  *
  * @param int $account_id
  * @param int $product_id
- * @return array|null ['price' => int kurus (0 for none), 'discount_rate' => float, 'source' => 'product'|'account']
+ * @return array|null ['price' => int kurus (0 for none), 'discount_rate' => float, 'source' => 'product'|'account'],
+ *                    and 'price_fine' beside a price finer than a hundredth: read the two with
+ *                    erp_price_exact(), or erp_storefront_own_price() for the shop
  */
 function erp_account_price_terms($account_id, $product_id)
 {
@@ -156,8 +158,9 @@ function erp_account_price_terms($account_id, $product_id)
 
     if (!isset($accounts[$source_id])) {
         $entries = array();
-        foreach ((array) db_items("SELECT product_id, price, discount_rate FROM erp_account_prices WHERE account_id = '" . $source_id . "'") as $row) {
-            $entries[(int) $row['product_id']] = array('price' => (int) $row['price'], 'discount_rate' => (float) $row['discount_rate']);
+        foreach ((array) db_items("SELECT product_id, price, discount_rate" . erp_account_price_fine_select() . " FROM erp_account_prices WHERE account_id = '" . $source_id . "'") as $row) {
+            $entries[(int) $row['product_id']] = array('price' => (int) $row['price'], 'discount_rate' => (float) $row['discount_rate'])
+                + (!empty($row['price_fine']) ? array('price_fine' => (int) $row['price_fine']) : array());
         }
 
         $accounts[$source_id] = array(
@@ -429,6 +432,18 @@ function erp_account_price_list_refusal(array $account)
 }
 
 /**
+ * The column with the decimals past a hundredth (erp_price_exact()), as the
+ * end of a list of columns: '' on a site not updated yet.
+ *
+ * @param string $prefix the table's alias and a point
+ * @return string
+ */
+function erp_account_price_fine_select($prefix = '')
+{
+    return pg_schema_has('erp_account_prices', 'price_fine') ? ', ' . $prefix . 'price_fine' : '';
+}
+
+/**
  * The start of the query of an account's price rows, for the screen's list
  * and the API's pages: every caller adds the account and its own order. id
  * is the product's.
@@ -437,7 +452,7 @@ function erp_account_price_list_refusal(array $account)
  */
 function erp_account_price_rows_select()
 {
-    return "SELECT e.product_id AS id, e.product_id, e.price, e.discount_rate, e.updated_at,
+    return "SELECT e.product_id AS id, e.product_id, e.price, e.discount_rate, e.updated_at" . erp_account_price_fine_select('e.') . ",
             p.name AS product_sku, p.short_description AS product_name, p.price AS list_price, p.enabled
         FROM erp_account_prices e
         INNER JOIN products p ON p.id = e.product_id";
@@ -466,58 +481,84 @@ function erp_account_price_rows($account_id)
  * the account's discount on everything else is (erp_account_discount_rate_parse()),
  * either one empty for none. Pure but for lang().
  *
- * A panel passes the price kept now, so that a new fraction in a currency
- * without decimals is refused; the API passes none and stores what it is
- * sent. A third decimal no currency keeps is refused for both.
+ * The price has up to ERP_PRICE_DECIMALS decimals; one more is refused, never
+ * rounded. A panel passes the price kept now, so that a new fraction in a
+ * currency without decimals is refused; the API passes none and stores what it
+ * is sent.
  *
  * @param array    $value         ['price' => text, 'discount' => text]
  * @param int|null $stored_price  minor units; null leaves a fraction alone
- * @return array ['price' => int minor units, 'discount_rate' => float, 'error' => string]
+ * @param int      $stored_fine   price_fine beside it
+ * @return array ['price' => int minor units, 'discount_rate' => float, 'error' => string],
+ *               and 'price_fine' for a price finer than a hundredth
  */
-function erp_account_price_terms_read($value, $stored_price = null)
+function erp_account_price_terms_read($value, $stored_price = null, $stored_fine = 0)
 {
     $value = (array) $value;
-    $price = erp_kurus(trim((string) ($value['price'] ?? '')));
+    $typed = trim((string) ($value['price'] ?? ''));
+    $currency = erp_base_currency();
     $rate = erp_account_discount_rate_parse((string) ($value['discount'] ?? ''));
+    $refuse = function ($error) {
+        return array('price' => 0, 'discount_rate' => 0.0, 'error' => $error);
+    };
 
-    if (($price < 0) || ($rate === null)) {
-        return array('price' => 0, 'discount_rate' => 0.0, 'error' => lang('A price cannot be negative, and a discount runs from 0 to 100.'));
+    if ((strpos($typed, '-') !== false) || ($rate === null)) {
+        return $refuse(lang('A price cannot be negative, and a discount runs from 0 to 100.'));
     }
 
-    // The column is a BIGINT; a price is held to what a product's own price
-    // can be (products.price, a signed INT).
-    if ($price > 2147483647) {
-        return array('price' => 0, 'discount_rate' => 0.0, 'error' => lang(array('string' => '{var:1} is too large.', 'vars' => array(lang('Account price')))));
-    }
+    $refusal = erp_price_decimals_refusal(lang('Account price'), $typed, $currency, false, ERP_PRICE_DECIMALS);
+    $price = erp_price_typed($typed);
 
-    $refusal = erp_price_decimals_refusal(lang('Account price'), $value['price'] ?? '', erp_base_currency());
-
-    if (($refusal === '') && ($stored_price !== null)) {
-        $refusal = pg_money_fraction_refusal(lang('Account price'), $price, erp_base_currency(), $stored_price, $value['price'] ?? '');
+    if (($refusal === '') && (($price === null) || pg_amount_typed_unreadable($typed))) {
+        $refusal = lang(array('string' => '{var:1} must be a number.', 'vars' => array(lang('Account price'))));
     }
 
     if ($refusal !== '') {
-        return array('price' => 0, 'discount_rate' => 0.0, 'error' => $refusal);
+        return $refuse($refusal);
     }
 
-    return array('price' => (int) $price, 'discount_rate' => round($rate, 3), 'error' => '');
+    $pair = erp_price_pair($price);
+
+    // The column is a BIGINT; a price is held to what a product's own price
+    // can be (products.price, a signed INT).
+    if (!erp_price_fits($price, 1) || ($pair['price'] > 2147483647)) {
+        return $refuse(lang(array('string' => '{var:1} is too large.', 'vars' => array(lang('Account price')))));
+    }
+
+    if (($stored_price !== null) && ($price !== erp_price_exact(array('price' => $stored_price, 'price_fine' => $stored_fine), 'price'))
+        && (strpos($price, '.') !== false) && (pg_currency_decimals($currency) === 0)) {
+        return $refuse(pg_money_whole_sentence(lang('Account price'), $currency));
+    }
+
+    return array('price' => (int) $pair['price'], 'discount_rate' => round($rate, 3), 'error' => '')
+        + (($pair['fine'] !== 0) ? array('price_fine' => (int) $pair['fine']) : array());
 }
 
 /**
  * Terms held as numbers, as the text erp_account_price_terms_read() reads
  * back exactly: a point before the cents, three places for the rate, and
- * nothing for none. Pure.
+ * nothing for none. A price finer than a hundredth has the site's own decimal
+ * mark, as a point before three digits is read as thousands where a comma is
+ * written. Pure but for the site's marks.
  *
  * @param int          $price minor units
  * @param float|string $rate
+ * @param int          $fine  price_fine beside it
  * @return array ['price' => text, 'discount' => text]
  */
-function erp_account_price_terms_text($price, $rate)
+function erp_account_price_terms_text($price, $rate, $fine = 0)
 {
     $price = (int) $price;
+    $exact = erp_price_exact(array('price' => $price, 'price_fine' => $fine), 'price');
+
+    if (erp_price_is_fine($exact)) {
+        $text = erp_price_input($exact, erp_base_currency());
+    } else {
+        $text = ($price > 0) ? intdiv($price, 100) . '.' . str_pad((string) ($price % 100), 2, '0', STR_PAD_LEFT) : '';
+    }
 
     return array(
-        'price'    => ($price > 0) ? intdiv($price, 100) . '.' . str_pad((string) ($price % 100), 2, '0', STR_PAD_LEFT) : '',
+        'price'    => $text,
         'discount' => ((float) $rate > 0) ? number_format((float) $rate, 3, '.', '') : '',
     );
 }
@@ -544,6 +585,7 @@ function erp_account_prices_save($account_id, $values, $user_id)
     }
 
     $wanted = array();
+    $has_fine = pg_schema_has('erp_account_prices', 'price_fine');
 
     foreach ((array) $values as $product_id => $value) {
         if ((int) $product_id <= 0) {
@@ -554,6 +596,12 @@ function erp_account_prices_save($account_id, $values, $user_id)
 
         if ($terms['error'] !== '') {
             return $failed($terms['error']);
+        }
+
+        $terms += array('price_fine' => 0);
+
+        if (($terms['price_fine'] !== 0) && !$has_fine) {
+            return $failed(lang('A price with more than two decimals comes with the software update; run the update to use it.'));
         }
 
         $wanted[(int) $product_id] = $terms;
@@ -572,7 +620,7 @@ function erp_account_prices_save($account_id, $values, $user_id)
     // In parts, so a long list stays inside the server's packet size.
     foreach (array_chunk($wanted, 500, true) as $part) {
         $stored = array();
-        $result = erp_query("SELECT product_id, price, discount_rate FROM erp_account_prices
+        $result = erp_query("SELECT product_id, price, discount_rate" . erp_account_price_fine_select() . " FROM erp_account_prices
             WHERE account_id = '" . $account_id . "' AND product_id IN (" . implode(',', array_keys($part)) . ") FOR UPDATE");
 
         if ($result === false) {
@@ -592,7 +640,7 @@ function erp_account_prices_save($account_id, $values, $user_id)
         foreach ($part as $product_id => $terms) {
             $has = $stored[$product_id] ?? null;
 
-            if (($terms['price'] === 0) && ($terms['discount_rate'] <= 0)) {
+            if (($terms['price'] === 0) && ($terms['price_fine'] === 0) && ($terms['discount_rate'] <= 0)) {
                 if ($has !== null) {
                     $off[] = $product_id;
                 }
@@ -602,11 +650,11 @@ function erp_account_prices_save($account_id, $values, $user_id)
 
             $rate = number_format($terms['discount_rate'], 3, '.', '');
 
-            if (($has !== null) && ((int) $has['price'] === $terms['price']) && (number_format((float) $has['discount_rate'], 3, '.', '') === $rate)) {
+            if (($has !== null) && ((int) $has['price'] === $terms['price']) && ((int) ($has['price_fine'] ?? 0) === $terms['price_fine']) && (number_format((float) $has['discount_rate'], 3, '.', '') === $rate)) {
                 continue;
             }
 
-            $rows[] = "('" . $account_id . "', '" . $product_id . "', '" . $terms['price'] . "', '" . $rate . "', '" . (int) $user_id . "', UNIX_TIMESTAMP())";
+            $rows[] = "('" . $account_id . "', '" . $product_id . "', '" . $terms['price'] . "', '" . $rate . "', '" . (int) $user_id . "', UNIX_TIMESTAMP()" . ($has_fine ? ", '" . $terms['price_fine'] . "'" : '') . ")";
         }
 
         $done = true;
@@ -616,9 +664,9 @@ function erp_account_prices_save($account_id, $values, $user_id)
         }
 
         if ($done && $rows) {
-            $done = (erp_query("INSERT INTO erp_account_prices (account_id, product_id, price, discount_rate, updated_by, updated_at)
+            $done = (erp_query("INSERT INTO erp_account_prices (account_id, product_id, price, discount_rate, updated_by, updated_at" . ($has_fine ? ', price_fine' : '') . ")
                 VALUES " . implode(', ', $rows) . "
-                ON DUPLICATE KEY UPDATE price = VALUES(price), discount_rate = VALUES(discount_rate), updated_by = VALUES(updated_by), updated_at = VALUES(updated_at)") !== false);
+                ON DUPLICATE KEY UPDATE price = VALUES(price), discount_rate = VALUES(discount_rate), updated_by = VALUES(updated_by), updated_at = VALUES(updated_at)" . ($has_fine ? ', price_fine = VALUES(price_fine)' : '')) !== false);
         }
 
         if (!$done) {
@@ -732,23 +780,19 @@ function erp_account_price_count($account_id)
 }
 
 /**
- * An account price as its input box shows it: the store's decimal mark, no
- * grouping (1250,00 or 1250.00), and nothing for none.
+ * An account price as its input box shows it: every decimal it has, with the
+ * decimal mark the box is read back by and no grouping (erp_price_input()),
+ * and nothing for none.
  *
  * @param int $kurus
+ * @param int $fine  price_fine beside it
  * @return string
  */
-function erp_account_price_input($kurus)
+function erp_account_price_input($kurus, $fine = 0)
 {
-    $amount = ((int) $kurus) / 100;
-    $mark = erp_decimal_comma() ? ',' : '.';
+    $price = erp_price_exact(array('price' => $kurus, 'price_fine' => $fine), 'price');
 
-    // Read back by the site's mark, not the country's (erp_kurus()).
-    if (pg_currency_thousandths(erp_base_currency())) {
-        $mark = erp_number_separators()['decimal'];
-    }
-
-    return ($amount > 0) ? number_format($amount, pg_money_decimals($amount, erp_base_currency()), $mark, '') : '';
+    return ((float) $price > 0) ? erp_price_input($price, erp_base_currency()) : '';
 }
 
 /**
@@ -809,24 +853,32 @@ function erp_account_price_edit_columns()
  * The account price list's cells, drawn the one way the list and the answer
  * to a quick edit both use: the product with its badges, its code, the price
  * and the discount, a dash for none, and the net price: what the account pays
- * (erp_storefront_account_price(), the list price when no terms reach it). 'sort' is what the browser sorts the
- * column by (data-sort). A row whose 'on_list' is empty was taken off the
+ * on a new ERP line (erp_account_price_net_exact()), and under it what the shop
+ * charges where that is another figure (erp_account_price_shop_note()). 'sort' is what the browser sorts the
+ * column by (data-sort), in kurus. A row whose 'on_list' is empty was taken off the
  * list a moment ago; it keeps its place until the page is reloaded and says
  * so, and typing a price or a discount puts it back.
  *
- * @param array $row product_name, product_sku, enabled, price, discount_rate
+ * @param array $row product_name, product_sku, enabled, price, price_fine, discount_rate
  *                   list_price and, from erp_account_price_quick_save(), on_list
  * @param float|string $account_rate the account's discount on everything else
- * @return array 'product', 'code', 'price', 'discount' and 'net' => array('html', 'class'[, 'sort'])
+ * @return array 'product', 'code', 'price', 'discount' and 'net' => array('html', 'class'[, 'sort']);
+ *               'net' has 'exact' too, the price for the file
  */
 function erp_account_price_cells($row, $account_rate = 0)
 {
     $name = (trim((string) $row['product_name']) !== '') ? (string) $row['product_name'] : (string) $row['product_sku'];
     $sku = trim((string) $row['product_sku']);
-    $price = (int) $row['price'];
+    $currency = erp_base_currency();
+    $price = erp_price_exact($row, 'price');
     $rate = (float) $row['discount_rate'];
     $none = '<span class="fg-secondary">—</span>';
-    $net = erp_account_price_net($row, $account_rate, erp_home_unit());
+    $net = erp_account_price_net_exact($row, $account_rate, erp_home_unit());
+    $note = erp_account_price_shop_note($net, erp_account_price_net($row, $account_rate, erp_home_unit()), defined('ERP_STOREFRONT_ACCOUNT_PRICES') && ERP_STOREFRONT_ACCOUNT_PRICES);
+    // A price of whole hundredths sorts as before; 0.085 between 8 and 9.
+    $sort = function ($price) {
+        return erp_price_is_fine($price) ? ((float) $price * 100) : (int) erp_price_pair($price)['price'];
+    };
 
     return array(
         'product' => array(
@@ -840,9 +892,9 @@ function erp_account_price_cells($row, $account_rate = 0)
             'class' => 'font-monospace text-nowrap',
         ),
         'price' => array(
-            'html'  => ($price > 0) ? h(erp_money_out($price)) : $none,
+            'html'  => ((float) $price > 0) ? h(erp_price_out($price, $currency)) : $none,
             'class' => 'text-end text-nowrap',
-            'sort'  => $price,
+            'sort'  => $sort($price),
         ),
         'discount' => array(
             'html'  => ($rate > 0) ? h(erp_account_rate_shown($rate, erp_number_separators()['decimal'])) : $none,
@@ -850,9 +902,10 @@ function erp_account_price_cells($row, $account_rate = 0)
             'sort'  => number_format($rate, 3, '.', ''),
         ),
         'net' => array(
-            'html'  => h(erp_money_out($net)),
+            'html'  => h(erp_price_out($net, $currency)) . (($note !== '') ? '<div class="pg-text-meta">' . h($note) . '</div>' : ''),
             'class' => 'text-end text-nowrap',
-            'sort'  => $net,
+            'sort'  => $sort($net),
+            'exact' => $net,
         ),
     );
 }
@@ -863,9 +916,11 @@ function erp_account_price_cells($row, $account_rate = 0)
  * discount or the account's discount on everything else, else the list price.
  * An own price left above a lowered list price raises nothing: the store and
  * a new line charge the list price then (erp_storefront_price()). A whole unit
- * in a currency without decimals, as the store charges it.
+ * in a currency without decimals, as the store charges it. An own price finer
+ * than a hundredth is the shop's figure here (erp_storefront_own_price()); an
+ * ERP line's is erp_account_price_net_exact().
  *
- * @param array        $row          list_price, price and discount_rate
+ * @param array        $row          list_price, price, price_fine and discount_rate
  * @param float|string $account_rate the account's discount on everything else
  * @param int          $unit         the base currency's smallest unit (erp_home_unit())
  * @return int
@@ -873,12 +928,58 @@ function erp_account_price_cells($row, $account_rate = 0)
 function erp_account_price_net($row, $account_rate, $unit = 1)
 {
     $terms = erp_account_price_terms_pick(array(
-        'entries' => array(0 => array('price' => (int) $row['price'], 'discount_rate' => (float) $row['discount_rate'])),
+        'entries' => array(0 => array('price' => (int) $row['price'], 'price_fine' => (int) ($row['price_fine'] ?? 0), 'discount_rate' => (float) $row['discount_rate'])),
         'discount_rate' => (float) $account_rate,
     ), 0);
     $list_price = (int) ($row['list_price'] ?? 0);
 
     return (int) pg_round_to_step((int) erp_storefront_price($list_price, $terms)['price'], $unit);
+}
+
+/**
+ * What an account pays for a product of its price list on a new ERP line, as
+ * an exact price: its own price to the last decimal where it is lower than
+ * the list price, else erp_account_price_net().
+ *
+ * @param array        $row
+ * @param float|string $account_rate
+ * @param int          $unit
+ * @return string
+ */
+function erp_account_price_net_exact($row, $account_rate, $unit = 1)
+{
+    $own = erp_price_exact($row, 'price');
+
+    if (erp_price_is_fine($own) && (((float) $own * 100) < (int) ($row['list_price'] ?? 0))) {
+        return $own;
+    }
+
+    return erp_price_from_units(erp_account_price_net($row, $account_rate, $unit), 2);
+}
+
+/**
+ * The line under a net price the shop cannot charge as it is, or '' where the
+ * two are one figure. With the shop's account prices off, an order made by
+ * staff still charges them. Plain text.
+ *
+ * @param string $net   erp_account_price_net_exact()
+ * @param int    $shop  erp_account_price_net()
+ * @param bool   $used  config.erp_storefront_account_prices
+ * @return string
+ */
+function erp_account_price_shop_note($net, $shop, $used)
+{
+    $shop = erp_price_from_units($shop, 2);
+
+    if ($shop === $net) {
+        return '';
+    }
+
+    $shown = array(erp_price_out($shop, erp_base_currency()));
+
+    return $used
+        ? lang(array('string' => 'In the shop: {var:1}', 'vars' => $shown))
+        : lang(array('string' => 'At the counter: {var:1}', 'vars' => $shown));
 }
 
 /**
@@ -921,7 +1022,7 @@ function erp_account_price_quick_save($account_id, $product_id, $field, $value, 
 
     $read = function () use ($account_id, $product_id) {
         return db_item("SELECT p.id, p.name AS product_sku, p.short_description AS product_name, p.price AS list_price, p.enabled,
-                (e.product_id IS NOT NULL) AS on_list, COALESCE(e.price, 0) AS price, COALESCE(e.discount_rate, 0) AS discount_rate
+                (e.product_id IS NOT NULL) AS on_list, COALESCE(e.price, 0) AS price, COALESCE(e.discount_rate, 0) AS discount_rate" . erp_account_price_fine_select('e.') . "
             FROM products p
             LEFT JOIN erp_account_prices e ON e.product_id = p.id AND e.account_id = '" . $account_id . "'
             WHERE p.id = '" . $product_id . "'");
@@ -935,22 +1036,23 @@ function erp_account_price_quick_save($account_id, $product_id, $field, $value, 
 
     // The stored terms, with the typed one in its place.
     $stored_price = (int) $before['price'];
-    $terms = erp_account_price_terms_text($stored_price, $before['discount_rate']);
+    $stored_fine = (int) ($before['price_fine'] ?? 0);
+    $terms = erp_account_price_terms_text($stored_price, $before['discount_rate'], $stored_fine);
     $terms[$field] = trim((string) $value);
-    $read_terms = erp_account_price_terms_read($terms, $stored_price);
+    $read_terms = erp_account_price_terms_read($terms, $stored_price, $stored_fine);
 
     if ($read_terms['error'] !== '') {
         return array('ok' => false, 'code' => 'invalid', 'message' => $read_terms['error']);
     }
 
-    $price = $read_terms['price'];
+    $price = erp_price_exact($read_terms, 'price');
     $rate = $read_terms['discount_rate'];
 
     // The same terms again write nothing and log nothing; neither does
     // clearing a product that is already off the list.
     $same = !empty($before['on_list'])
-        ? (($price === $stored_price) && (abs($rate - (float) $before['discount_rate']) < 0.0005))
-        : (($price === 0) && ($rate <= 0));
+        ? (($price === erp_price_exact($before, 'price')) && (abs($rate - (float) $before['discount_rate']) < 0.0005))
+        : (($price === '0') && ($rate <= 0));
 
     if (!$same) {
         $saved = erp_account_prices_save($account_id, array($product_id => $terms), $user_id);
@@ -974,7 +1076,7 @@ function erp_account_price_quick_save($account_id, $product_id, $field, $value, 
                     return '—';
                 }
 
-                $text = ($field === 'price') ? erp_account_price_input($row['price']) : erp_account_rate_input($row['discount_rate']);
+                $text = ($field === 'price') ? erp_account_price_input($row['price'], (int) ($row['price_fine'] ?? 0)) : erp_account_rate_input($row['discount_rate']);
 
                 return ($text !== '') ? $text : '—';
             };
@@ -988,7 +1090,7 @@ function erp_account_price_quick_save($account_id, $product_id, $field, $value, 
 
     $cells = erp_account_price_cells($after, $account['discount_rate'] ?? 0);
 
-    return array('ok' => true, 'value' => ($field === 'price') ? erp_account_price_input($after['price']) : erp_account_rate_input($after['discount_rate']))
+    return array('ok' => true, 'value' => ($field === 'price') ? erp_account_price_input($after['price'], (int) ($after['price_fine'] ?? 0)) : erp_account_rate_input($after['discount_rate']))
         + $cells[$field]
         + array('cells' => array('product' => $cells['product'], 'net' => $cells['net']));
 }
