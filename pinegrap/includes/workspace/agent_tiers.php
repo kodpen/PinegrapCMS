@@ -342,14 +342,21 @@ function ws_change_standing_kinds()
 
 /**
  * Is there a standing permission for this change of this person with this
- * assistant? None is kept, so the answer is no.
+ * assistant (standing_leave.php)? Whatever cannot be read is none, and the
+ * change is asked.
  *
  * @param array $row ws_ai_changes
  * @return bool
  */
 function ws_change_standing_permission($row)
 {
-    return false;
+    if (!isset(ws_change_standing_kinds()[(string) ($row['record_type'] ?? '')])) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php');
+
+    return ws_standing_of_row($row, ws_request_carried()) !== null;
 }
 
 /**

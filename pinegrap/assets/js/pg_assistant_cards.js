@@ -541,14 +541,14 @@
         var ways = [];
         var deciding = function () {
             return buttons.filter(function (one) {
-                return one.rank !== "other";
+                return one.rank !== "other" || one.decides;
             }).map(function (one) {
                 return one.node;
             });
         };
 
         if (data.can_apply) {
-            buttons.push({rank: "yes", text: data.yes || words.apply, run: function () {
+            var applying = function (word) {
                 var missing = choices ? choices.querySelector("[data-ws-choice][required]:not(:checked)") : null;
                 if (missing) {
                     missing.reportValidity();
@@ -557,7 +557,7 @@
                 var set = Array.prototype.map.call(choices ? choices.querySelectorAll("[data-ws-choice]:checked") : [], function (box) {
                     return box.getAttribute("data-ws-choice");
                 });
-                var apply = "apply" + (set.length ? ":" + set.join(",") : "");
+                var apply = word + (set.length ? ":" + set.join(",") : "");
                 // A bulk change asks first, naming how many records.
                 if (!data.confirm) {
                     act(apply, deciding());
@@ -568,7 +568,18 @@
                         act(apply, deciding());
                     }
                 });
+            };
+            buttons.push({rank: "yes", text: data.yes || words.apply, run: function () {
+                applying("apply");
             }});
+            // Applied, and not asked again; the line above the buttons says
+            // what that means.
+            if (data.for_good) {
+                notes.push(el("p", "pg-text-meta", data.for_good.help));
+                buttons.push({rank: "other", decides: true, text: data.for_good.text, run: function () {
+                    applying("for_good");
+                }});
+            }
         }
         // A flow draft is opened as a new flow and a proposed task as a task:
         // neither is applied.

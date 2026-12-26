@@ -126,6 +126,30 @@
 .pg-assistant-shortened {
   margin: 6px 0 0;
 }
+.pg-assistant-leaves {
+  margin-top: 8px;
+  padding-top: 8px;
+  box-shadow: inset 0 1px 0 var(--pg-border-color);
+  font-size: var(--pg-text-meta);
+}
+.pg-assistant-leaves-title {
+  margin: 0 0 4px;
+  color: var(--pg-fg-2);
+}
+.pg-assistant-leave {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0;
+}
+.pg-assistant-leave-text {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.pg-assistant-leave .pg-button {
+  flex: none;
+}
 .pg-assistant-context-actions {
   display: flex;
   flex-wrap: wrap;

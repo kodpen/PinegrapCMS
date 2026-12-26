@@ -1771,6 +1771,11 @@ function pg_privacy_export_collect(array $found, $operator_id = 0)
         $workspace[] = _pg_privacy_export_select("SELECT 'hourly_rate' AS record, id, rate, currency, erp_account_id, channel_id, updated_at FROM ws_time_rates WHERE user_id > 0 AND " . _pg_privacy_export_in('user_id', $user_ids) . " ORDER BY id", $user_ids);
     }
 
+    // What the person allowed an assistant for good, and where.
+    if (pg_schema_has('ws_standing_leaves')) {
+        $workspace[] = _pg_privacy_export_select("SELECT 'standing_permission' AS record, id, channel_id, assistant, kind, given_at FROM ws_standing_leaves WHERE given_by > 0 AND " . _pg_privacy_export_in('given_by', $user_ids) . " ORDER BY id", $user_ids);
+    }
+
     // The notes that go with the person's account.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_notes.php');
     $workspace[] = pg_privacy_own_notes_export($user_ids, $limit);

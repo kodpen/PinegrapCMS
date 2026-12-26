@@ -5414,6 +5414,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             // Asked every time: the card's two answers (ws_change_asks_words()).
             'asks'         => $asks,
             'words'        => $asks ? ws_change_asks_words() : null,
+            // ... and "Allow for good", where the reader may (standing_leave.php).
+            'for_good'     => ($asks && $may && !empty($can_post[$place])) ? ws_change_for_good($viewer, $row, $types) : null,
             // ... and whether a yes can be taken back for 7 days.
             'takes_back'   => $asks && ws_agent_undo_asked($row, $types) && (ws_agent_undo_reverse($row, $types) !== null),
             'action'       => $action,
@@ -5800,8 +5802,11 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     $type = (string) $change['record_type'];
     $action = (string) ($change['action'] ?? 'update');
 
-    // A field asked every time is applied by a person's press alone.
-    if (($by_kind !== '') && ws_change_row_asks_always($change, $types)) {
+    // A field asked every time is applied by a person's press, or under the
+    // permission somebody gave for good, which its decision names.
+    $standing = ($by_kind !== '') ? ws_change_standing_leave($change, $types) : null;
+
+    if (($by_kind !== '') && !$standing && ws_change_row_asks_always($change, $types)) {
         return $fail(lang('Only a person applies this change, with the button on its card.'));
     }
 
@@ -6015,7 +6020,9 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     // the file is binned in Files instead).
     $undoable = ($by_kind !== '') && (ws_agent_undo_reverse(array_merge($change, array('record_id' => $record_id)), $types) !== null);
 
-    if ($by_kind === 'app') {
+    if ($standing) {
+        $body .= ' ' . ws_standing_said($standing, $undoable);
+    } elseif ($by_kind === 'app') {
         $body .= ' ' . ($undoable
             ? lang(array('string' => 'Applied at once within the tier this channel allows {var:1}; a member may undo it for 7 days.', 'vars' => ws_change_proposer($change)))
             : lang(array('string' => 'Applied at once within the tier this channel allows {var:1}.', 'vars' => ws_change_proposer($change))));
@@ -6065,6 +6072,45 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
 function ws_change_asks_words()
 {
     return array('apply' => lang('Allow'), 'dismiss' => lang('No'));
+}
+
+/**
+ * "Allow for good" of an asked change's card, null where the reader is not
+ * offered it (standing_leave.php).
+ *
+ * @param array      $viewer
+ * @param array      $row    ws_ai_changes, pending
+ * @param array|null $types
+ * @return array|null text, help
+ */
+function ws_change_for_good($viewer, $row, $types = null)
+{
+    if (!isset(ws_change_standing_kinds()[(string) ($row['record_type'] ?? '')])) {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php');
+
+    return ws_standing_offer($viewer, $row, $types);
+}
+
+/**
+ * The permission a change is applied under with nobody pressing, read as it
+ * is used; null for a change that rests on none (standing_leave.php).
+ *
+ * @param array      $row   ws_ai_changes
+ * @param array|null $types
+ * @return array|null
+ */
+function ws_change_standing_leave($row, $types = null)
+{
+    if (!isset(ws_change_standing_kinds()[(string) ($row['record_type'] ?? '')])) {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php');
+
+    return ws_standing_of_row($row, true, $types);
 }
 
 /**
