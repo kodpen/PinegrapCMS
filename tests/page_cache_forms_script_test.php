@@ -19,7 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // Runs $scenario, which fills r, beside the script; null without Node.
-function page_cache_forms_script_run($scenario)
+function page_cache_forms_script_run($scenario, $before = '')
 {
 	$out = array();
 	$code = 1;
@@ -53,7 +53,10 @@ function page_cache_forms_script_run($scenario)
 		function CustomEvent(type, options) { this.type = type; this.detail = options.detail; }
 		function HTMLFormElement() {}
 		HTMLFormElement.prototype.submit = function () { sent.push([this.id, 'bare', this.token.value]); };
-		var winOn = {}, docOn = {};
+		HTMLFormElement.prototype.checkValidity = function () { return this.valid !== false; };
+		var winOn = {}, docOn = {}, navigation = 'navigate';
+		var history = { state: null, replaceState: function (s) { this.state = s; } };
+		var performance = { getEntriesByType: function () { return [{ type: navigation }]; } };
 		var window = {
 			addEventListener: function (t, f) { winOn[t] = f; },
 			dispatchEvent: function (e) { says.push(e.detail.on); },
@@ -70,12 +73,16 @@ function page_cache_forms_script_run($scenario)
 			var f = new HTMLFormElement();
 			f.id = id; f.nodeName = 'FORM'; f.token = { value: '' };
 			f.getAttribute = function (k) { return { 'data-pg-values': kind, action: action }[k] || null; };
-			f.querySelector = function (s) { return s.indexOf('token') > 0 ? f.token : (kept === false ? null : {}); };
+			if (String(kind).indexOf('form:') === 0) { f.issued = { value: '' }; f.drawing = { value: '' }; }
+			f.querySelector = function (s) {
+				var name = s.match(/name=.(\w+)/)[1];
+				return { token: f.token, pg_kept: kept === false ? null : {}, pg_form_issued: f.issued, pg_form_drawing: f.drawing }[name] || null;
+			};
 			f.closest = function (s) { return s === 'form' ? f : null; };
 			f.requestSubmit = function (b) { press(f, b || null); };
 			return f;
 		}
-		function part(f, type) { return { type: type || 'submit', form: f, closest: function (s) { return s === 'form' ? null : this; }, click: function () { press(f, this); } }; }
+		function part(f, type) { return { type: type || 'submit', form: f, closest: function (s) { return s === 'form' ? null : this; }, hasAttribute: function (k) { return k === 'formnovalidate' && !!this.free; }, click: function () { press(f, this); } }; }
 		// A press the script lets through is what the server gets.
 		function press(f, b, nameless) {
 			var gone = true;
@@ -88,9 +95,12 @@ function page_cache_forms_script_run($scenario)
 			visibilityState: 'visible',
 			currentScript: { getAttribute: function (k) { return k === 'data-url' ? '/pinegrap/form_values.php' : null; } },
 			addEventListener: function (t, f) { docOn[t] = f; },
-			querySelectorAll: function () { return all; }
+			querySelectorAll: function () { return all; },
+			getElementsByName: function () { return all.filter(function (f) { return f.drawing; }).map(function (f) { return f.drawing; }); }
 		};
 		function last() { return calls[calls.length - 1]; }
+		function given(t, n) { return { token: t, forms: { 'form:12': { pg_form_issued: 'i' + n, pg_form_drawing: 'd' + n }, 'form:7': { pg_form_issued: 'I' + n, pg_form_drawing: 'D' + n } } }; }
+		" . $before . "
 		" . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_form_values.js') . "
 		" . $scenario . "
 		console.log(JSON.stringify(r));");
@@ -191,24 +201,88 @@ function test_page_cache_forms_script_values_grow_old()
 		'firstShow' => array('cart', 'submit', 'B'), 'back' => 3, 'backSent' => array('cart', 'submit', 'C'), 'hidden' => 3, 'tab' => 4), $r);
 }
 
-// A site form waits three seconds from its values, a cart form does not.
+// A site form waits three seconds from its drawn time, a cart form does not.
 function test_page_cache_forms_script_a_site_form_is_not_too_fast()
 {
 	$r = page_cache_forms_script_run("
 		var site = form('site', 'form:12', '/pinegrap/custom_form.php'); all.push(site);
-		press(site, part(site)); r.asked = last().options.body; last().answer(200, { token: 'T' });
+		press(site, part(site)); r.asked = last().options.body; last().answer(200, given('T', 1));
 		pass(2999); r.early = sent.length; pass(1); r.sent = sent[0];
 		press(site, part(site)); r.later = sent.length;
-		winOn.pageshow({ persisted: true }); touch(site); last().answer(200, { token: 'U' }); pass(1000);
-		press(site, part(site)); r.fast = sent.length; pass(2000); r.waited = sent[2];
-		winOn.pageshow({ persisted: true }); press(site, part(site)); last().answer(429, null); pass(0); r.failed = sent[3];");
+		winOn.pageshow({ persisted: true }); press(site, part(site)); last().answer(429, null); pass(0); r.failed = sent[2];
+		press(cart, part(cart)); last().answer(200, given('U', 2)); pass(0); r.cart = sent[3];
+		// A site without an encryption key signs no time.
+		var bare = form('bare', 'form:7', '/pinegrap/custom_form.php'); bare.issued = null; all.push(bare);
+		winOn.pageshow({ persisted: true }); press(bare, part(bare)); last().answer(200, given('V', 3)); pass(0); r.bare = sent[4];");
 
 	if ($r === null) {
 		return;
 	}
 
 	pg_assert_same(array('asked' => 'forms=' . rawurlencode('cart,form:12'), 'early' => 0, 'sent' => array('site', 'submit', 'T'), 'later' => 2,
-		'fast' => 2, 'waited' => array('site', 'submit', 'U'), 'failed' => array('site', 'submit', '')), $r);
+		'failed' => array('site', 'submit', ''), 'cart' => array('cart', 'submit', 'U'), 'bare' => array('bare', 'submit', 'V')), $r);
+}
+
+// The drawing a form was typed into stays that drawing: new values bring it
+// the token alone, until the server would call its drawn time too old.
+function test_page_cache_forms_script_a_site_form_keeps_its_drawing()
+{
+	$r = page_cache_forms_script_run("
+		var site = form('site', 'form:12', '/pinegrap/custom_form.php'), two = form('two', 'form:7', '/pinegrap/custom_form.php'); all.push(site, two);
+		function values() { return [site.token.value, site.issued.value, site.drawing.value]; }
+		touch(site); last().answer(200, given('A', 1)); r.first = values(); r.two = [two.issued.value, two.drawing.value];
+		r.history = history.state;
+		pass(600000); press(site, part(site)); last().answer(200, given('B', 2)); pass(0); r.tenMinutes = [values(), sent.length];
+		winOn.pageshow({ persisted: true }); press(site, part(site)); last().answer(200, given('B', 3)); pass(0); r.back = [values(), sent.length];
+		document.visibilityState = 'visible'; docOn.visibilitychange(); touch(site); last().answer(200, given('B', 4)); r.tab = values();
+		pass(86400000); press(site, part(site)); last().answer(200, given('C', 5)); pass(2999); r.overnight = [values(), sent.length]; pass(1); r.waited = sent.length;
+		r.same = history.state.pgFormDrawing;");
+
+	if ($r === null) {
+		return;
+	}
+
+	$keys = array('1' => 'd1', '2' => 'D1');
+	pg_assert_same(array('first' => array('A', 'i1', 'd1'), 'two' => array('I1', 'D1'), 'history' => array('pgFormDrawing' => $keys),
+		'tenMinutes' => array(array('B', 'i1', 'd1'), 1), 'back' => array(array('B', 'i1', 'd1'), 2), 'tab' => array('B', 'i1', 'd1'),
+		'overnight' => array(array('C', 'i5', 'd1'), 2), 'waited' => 3, 'same' => $keys), $r);
+}
+
+// Back loads the copy anew: its forms are the drawings the history names. A
+// reload is a new drawing, and what else the entry holds stays.
+function test_page_cache_forms_script_back_brings_the_drawing()
+{
+	foreach (array('back_forward' => 'old', 'reload' => 'd1') as $type => $drawing) {
+		$r = page_cache_forms_script_run("
+			r.loaded = site.drawing.value; touch(site); last().answer(200, given('A', 1));
+			r.drawing = site.drawing.value; r.issued = site.issued.value; r.state = history.state;", "
+			var site = form('site', 'form:12', '/pinegrap/custom_form.php'); all.push(site);
+			navigation = '" . $type . "'; history.state = { x: 1, pgFormDrawing: { 1: 'old', 2: 'gone' } };");
+
+		if ($r === null) {
+			return;
+		}
+
+		pg_assert_same(array('loaded' => ($type === 'reload') ? '' : 'old', 'drawing' => $drawing, 'issued' => 'i1',
+			'state' => array('x' => 1, 'pgFormDrawing' => array('1' => $drawing, '2' => 'gone'))), $r, $type);
+	}
+}
+
+// A form that will not go says at once what is missing; a button that skips
+// the check waits as any other.
+function test_page_cache_forms_script_a_refused_site_form_is_not_held()
+{
+	$r = page_cache_forms_script_run("
+		var site = form('site', 'form:12', '/pinegrap/custom_form.php'), free = part(site); all.push(site);
+		site.valid = false; press(site, part(site)); r.checked = [sent.length, calls.length];
+		free.free = true; press(site, free); r.free = [sent.length, calls.length];
+		cart.valid = false; press(cart, part(cart)); r.cart = sent.length;");
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('checked' => array(1, 0), 'free' => array(1, 1), 'cart' => 1), $r);
 }
 
 // The token goes to no form but a kept page's own that posts to this site.

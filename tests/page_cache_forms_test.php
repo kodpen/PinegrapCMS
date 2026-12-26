@@ -133,7 +133,10 @@ function test_page_cache_forms_off_changes_nothing()
 
 function test_page_cache_forms_kinds()
 {
-	pg_assert_same(array('cart' => array('catalog_detail.php')), pg_form_values_kinds());
+	pg_assert_same(array(
+		'cart' => array('catalog_detail.php'),
+		'form' => array('custom_form.php'),
+	), pg_form_values_kinds());
 
 	foreach (pg_form_values_kinds() as $scripts) {
 		foreach ($scripts as $script) {
@@ -162,7 +165,9 @@ function test_page_cache_forms_renderers_that_mark()
 	}
 
 	sort($found);
-	pg_assert_same(array(), $found);
+	pg_assert_same(array(
+		'includes/fn/widgets.php',
+	), $found);
 }
 
 // ── The gate ───────────────────────────────────────────────────────────────
@@ -233,8 +238,9 @@ function test_page_cache_forms_kinds_asked()
 {
 	pg_assert_same(array('cart'), pg_form_values_asked('cart'));
 	pg_assert_same(array('cart'), pg_form_values_asked('cart,cart'), 'each once');
+	pg_assert_same(array('cart', 'form:12', 'form:7'), pg_form_values_asked('cart,form:12,form:7,form:12'), 'site forms');
 
-	foreach (array('', null, array('cart'), 'login', 'cart,login', 'cart,', ' cart', "cart\n", 'form:12', implode(',', array_fill(0, 11, 'cart'))) as $raw) {
+	foreach (array('', null, array('cart'), 'login', 'cart,login', 'cart,', ' cart', "cart\n", 'form', 'form:', 'form:0', 'form:012', 'form:x', 'form:12:3', 'form:12345678901', 'cart:12', implode(',', array_fill(0, 11, 'cart'))) as $raw) {
 		pg_assert_same(null, pg_form_values_asked($raw), json_encode($raw));
 	}
 }
@@ -369,4 +375,138 @@ function test_page_cache_forms_every_other_post_goes_on()
 		pg_assert_same(null, $answer['forms'], $label . ': nothing in the session');
 		pg_assert_same($in['post'], $answer['post'], $label . ': the post as it came');
 	}
+}
+
+// ── The site form ──────────────────────────────────────────────────────────
+
+// A site form as _render_system_widget_custom_form() prints its first fields.
+function page_cache_forms_site_form($page_id = 12, $change = array())
+{
+	return page_cache_forms_form(($change['mark'] ?? ' data-pg-values="form:' . $page_id . '"') . ' method="post" novalidate action="/pinegrap/custom_form.php"',
+		page_cache_forms_field() . '<input type="hidden" name="page_id" value="' . $page_id . '">'
+		. ($change['issued'] ?? pg_cf_issued_field()) . '<fieldset data-pg-step><input type="file" name="9"></fieldset>');
+}
+
+function test_page_cache_forms_site_form_loses_its_drawing()
+{
+	$issued = '<input type="hidden" name="pg_form_issued" value="1764400000.' . str_repeat('ab', 16) . '">';
+	$taken = page_cache_forms_take(page_cache_forms_page(
+		page_cache_forms_site_form(12, array('issued' => $issued . pg_cf_drawing_field()))
+		. page_cache_forms_site_form(7, array('issued' => pg_cf_drawing_field()))));
+
+	pg_assert_same(false, strpos($taken, page_cache_forms_token()), 'no token');
+	pg_assert_same(false, strpos($taken, '1764400000'), 'no drawn time');
+	pg_assert_same(0, preg_match('/[0-9a-f]{32}/', $taken), 'no key of a drawing');
+	pg_assert_same(1, substr_count($taken, '<input type="hidden" name="pg_form_issued" value="" autocomplete="off">'), 'a form without a signed time gets none');
+	pg_assert_same(2, substr_count($taken, '<input type="hidden" name="pg_form_drawing" value="" autocomplete="off">'));
+	pg_assert_same(false, strpos($taken, 'replaceState'), 'an empty key does not go into the history');
+	pg_assert_same(2, substr_count($taken, 'name="pg_kept"'));
+	pg_assert_same(2, substr_count($taken, '<fieldset data-pg-step><input type="file" name="9"></fieldset>'), 'steps and a file box stay');
+}
+
+// Whatever is not printed as expected keeps its token, and the page is out.
+function test_page_cache_forms_site_form_that_stays_as_drawn()
+{
+	$field = '<input type="hidden" name="pg_form_issued" value="1.a">';
+
+	foreach (array(
+		'a form with a payment, unmarked' => array('mark' => ''),
+		'a mark without a page' => array('mark' => ' data-pg-values="form"'),
+		'the mark of a cart' => array('mark' => ' data-pg-values="cart"'),
+		'no key of the drawing' => array('issued' => $field),
+		'two drawn times' => array('issued' => $field . $field . pg_cf_drawing_field()),
+		'two keys' => array('issued' => pg_cf_drawing_field() . pg_cf_drawing_field()),
+		'a key without its script' => array('issued' => '<input type="hidden" name="pg_form_drawing" value="a">'),
+	) as $label => $change) {
+		$page = page_cache_forms_page(page_cache_forms_site_form(12, $change));
+		pg_assert_same($page, page_cache_forms_take($page), $label);
+	}
+
+	$pages = array_map('page_cache_forms_site_form', range(1, PG_FORM_VALUES_MAX + 1));
+	pg_assert_same(false, strpos(page_cache_forms_take(page_cache_forms_page(implode('', array_slice($pages, 1)))), page_cache_forms_token()), 'as many as a call asks for');
+	pg_assert_true(strpos(page_cache_forms_take(page_cache_forms_page(implode('', $pages))), page_cache_forms_token()) !== false, 'one more');
+}
+
+// The renderer marks the form of a visitor, not one with a payment nor the
+// staff view, and a signed-in person's page carries no mark at all.
+function test_page_cache_forms_site_form_mark()
+{
+	$render = pg_test_function_source('_render_system_widget_custom_form');
+
+	pg_assert_contains("(\$cf_payment['kind'] === '' && !\$cf_staff) ? pg_form_values_mark('form:' . \$form_page_id) : ''", $render);
+	pg_assert_contains('$cf_enctype . $cf_values . \'>\'', $render, 'nothing is added where there is no mark');
+	pg_assert_contains("(!\$signed_in && pg_page_cache_forms_on())", pg_test_function_source('pg_form_values_mark'));
+}
+
+// The time that counts is the moment the values are given, however old the
+// copy is: neither too fast three seconds later nor too old.
+function test_page_cache_forms_site_form_values()
+{
+	pg_assert_same(array(), pg_form_values_given('cart', 1000));
+
+	$one = pg_form_values_given('form:12', 1764400000);
+	$two = pg_form_values_given('form:12', 1764400000);
+	pg_assert_same(array('pg_form_issued', 'pg_form_drawing'), array_keys($one));
+	pg_assert_same(pg_cf_issued_token(1764400000, pg_cf_issued_key()), $one['pg_form_issued']);
+	pg_assert_same(1, preg_match('/^[0-9a-f]{32}\z/', $one['pg_form_drawing']));
+	pg_assert_true($one['pg_form_drawing'] !== $two['pg_form_drawing'], 'each its own drawing');
+
+	$answer = json_decode(page_cache_forms_run(page_cache_forms_request(array(), array('post' => array('forms' => 'cart,form:12,form:7'))))['body'], true);
+	pg_assert_same(array('cart', 'form:12', 'form:7'), array_keys($answer['forms']));
+	$at = (int) $answer['forms']['form:12']['pg_form_issued'];
+	pg_assert_same('fast', pg_cf_issued_verdict($answer['forms']['form:12']['pg_form_issued'], $at + 2, 'k'));
+	pg_assert_same('ok', pg_cf_issued_verdict($answer['forms']['form:12']['pg_form_issued'], $at + 3, 'k'));
+	pg_assert_true($answer['forms']['form:12']['pg_form_drawing'] !== $answer['forms']['form:7']['pg_form_drawing'], 'two forms, two drawings');
+}
+
+// Back draws the page the copy stood for: the same answers are the same form.
+function test_page_cache_forms_site_form_sent_again_is_one_record()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_sent_once.php');
+
+	$post = array('page_id' => '12', 'pg_form_drawing' => str_repeat('ab', 16), '9' => 'x');
+	$kept = array('token' => 'a', 'pg_kept' => '1', 'pg_form_issued' => '1.a') + $post;
+
+	pg_assert_true(pg_form_sent_once_key($post, array()) !== '');
+	pg_assert_same(pg_form_sent_once_key($post, array()), pg_form_sent_once_key($kept, array()));
+}
+
+function test_page_cache_forms_site_form_without_scripts()
+{
+	$post = array('page_id' => '12', 'send_to' => '/en/contact', 'pg_form_issued' => '', 'pg_form_drawing' => '');
+	$answer = page_cache_forms_run(page_cache_forms_kept_post($post, array('door' => 'site')));
+
+	pg_assert_same('https://www.example.com/en/contact', $answer['location']);
+	pg_assert_same('a@example.com', $answer['forms']['12'][0]['email']['value']);
+	pg_assert_same(array('One more step: press the button again.'), $answer['forms']['12'][0]['notices']);
+
+	$file = page_cache_forms_run(page_cache_forms_kept_post($post, array('door' => 'site', 'files' => array('9' => array('name' => ''), '10' => array('name' => 'cv.pdf')))));
+	pg_assert_same(array('One more step: choose your file again, then press the button again.'), $file['forms']['12'][0]['notices']);
+	$none = page_cache_forms_run(page_cache_forms_kept_post($post, array('door' => 'site', 'files' => array('9' => array('name' => ''), '10' => array('name' => array('x'))))));
+	pg_assert_same(array('One more step: press the button again.'), $none['forms']['12'][0]['notices']);
+
+	$bare = page_cache_forms_run(page_cache_forms_kept_post($post, array('door' => 'site', 'cookies' => array())));
+	pg_assert_same('https://www.example.com/en/contact?pg_again=1', $bare['location'], 'without cookies');
+
+	$away = page_cache_forms_run(page_cache_forms_kept_post(array('send_to' => '//evil.test/x') + $post, array('door' => 'site')));
+	pg_assert_same('https://www.example.com/', $away['location'], 'never to another site');
+
+	$cross = page_cache_forms_kept_post($post, array('door' => 'site'));
+	$cross['server']['HTTP_SEC_FETCH_SITE'] = 'cross-site';
+
+	foreach (array('another site' => $cross, 'no page' => page_cache_forms_kept_post(array('page_id' => '') + $post, array('door' => 'site')),
+		'a page that is a list' => page_cache_forms_kept_post(array('page_id' => array('12')) + $post, array('door' => 'site')),
+		'a name for a page' => page_cache_forms_kept_post(array('page_id' => 'login') + $post, array('door' => 'site'))) as $label => $in) {
+		$answer = page_cache_forms_run($in);
+		pg_assert_same(array('', null), array($answer['location'], $answer['forms']), $label);
+	}
+}
+
+// Asked before the token is, and before anything is done with the post.
+function test_page_cache_forms_site_form_order()
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/custom_form.php');
+	$again = strpos($source, 'pg_form_values_again_site($_POST, $_FILES)');
+
+	pg_assert_true(($again !== false) && ($again < strpos($source, "\nvalidate_token_field();")));
 }

@@ -53,25 +53,71 @@ function pg_page_cache_forms_save($on)
 
 /**
  * The kinds of form that may be marked, each with the scripts it may post to.
- * A form of the kind cart needs the token and nothing else.
+ * A form of the kind cart needs the token and nothing else. A site form is
+ * named with its page's id (form:12) and needs its drawn time and its
+ * drawing's key as well (pg_form_values_given()).
  *
  * @return array kind => file names in the software folder
  */
 function pg_form_values_kinds()
 {
-    return array('cart' => array('catalog_detail.php'));
+    return array(
+        'cart' => array('catalog_detail.php'),
+        'form' => array('custom_form.php'),
+    );
+}
+
+/**
+ * The kind of a mark, without the page's id of a site form; '' for a mark
+ * nobody may ask for. Pure.
+ *
+ * @param mixed $mark
+ * @return string pg_form_values_kinds()
+ */
+function pg_form_values_kind($mark)
+{
+    if (!is_string($mark) || !preg_match('/^([a-z]+)(:[1-9]\d{0,9})?\z/', $mark, $part)
+        || (($part[1] === 'form') !== isset($part[2])) || !array_key_exists($part[1], pg_form_values_kinds())) {
+        return '';
+    }
+
+    return $part[1];
+}
+
+/**
+ * What a form needs besides the token, by field name: a site form the time it
+ * counts as drawn at, which is now, and the key of this drawing, as
+ * pg_cf_issued_field() prints them.
+ *
+ * @param string $mark
+ * @param int    $now
+ * @return array
+ */
+function pg_form_values_given($mark, $now)
+{
+    if (pg_form_values_kind($mark) !== 'form') {
+        return array();
+    }
+
+    return array(
+        'pg_form_issued' => pg_cf_issued_token($now, pg_cf_issued_key()),
+        'pg_form_drawing' => bin2hex(random_bytes(16)),
+    );
 }
 
 /**
  * The mark a renderer prints into the tag of a form whose values may be
- * fetched, a space before it; '' while the setting is off.
+ * fetched, a space before it; '' while the setting is off and for a person
+ * who is signed in, whose pages are never kept.
  *
- * @param string $kind pg_form_values_kinds()
+ * @param string $kind pg_form_values_kinds(), a site form with its page's id
  * @return string
  */
 function pg_form_values_mark($kind)
 {
-    return pg_page_cache_forms_on() ? ' data-pg-values="' . h($kind) . '"' : '';
+    $signed_in = defined('USER_LOGGED_IN') && USER_LOGGED_IN;
+
+    return (!$signed_in && pg_page_cache_forms_on()) ? ' data-pg-values="' . h($kind) . '"' : '';
 }
 
 /**
@@ -99,8 +145,10 @@ function pg_page_cache_forms_taken($html, $token)
  * Empties the token field of every marked form, adds the field pg_kept that
  * tells the form came from such a page, and puts the script before </body>.
  * A form is touched only when it posts to a script of its kind in the
- * software folder and holds exactly one token field; any other token stays,
- * and the caller, who counts them, keeps the page out. Pure.
+ * software folder and holds its values as they are printed, the token field
+ * exactly once; any other token stays, and the caller, who counts them, keeps
+ * the page out. So does a page with more kinds of form than one call may ask
+ * for. Pure.
  *
  * @param string $html
  * @param string $token  the session's; '' changes nothing
@@ -117,57 +165,93 @@ function pg_page_cache_forms_take($html, $token, $folder, $script)
     }
 
     $field = '<input type="hidden" name="token" value="' . $token . '">';
-    $forms = 0;
+    $marks = array();
 
     $taken = preg_replace_callback(
         '~(<form\b(?:[^>"\']++|"[^"]*+"|\'[^\']*+\')*+>)([^<]*+(?:<(?!/form\b)[^<]*+)*+)~i',
-        function ($match) use ($field, $folder, &$forms) {
-            if ((substr_count($match[2], $field) !== 1) || !pg_form_values_marked($match[1], $folder)) {
+        function ($match) use ($field, $folder, &$marks) {
+            $mark = pg_form_values_marked($match[1], $folder);
+            $inside = ($mark === '') ? null : pg_form_values_emptied($match[2], $mark);
+
+            if (($inside === null) || (substr_count($inside, $field) !== 1)) {
                 return $match[0];
             }
 
-            $forms++;
+            $marks[$mark] = true;
 
             // No autocomplete: a browser that goes back would fill in the
             // token the script had put there.
             return $match[1] . str_replace($field, '<input type="hidden" name="token" value="" autocomplete="off">'
-                . '<input type="hidden" name="pg_kept" value="1">', $match[2]);
+                . '<input type="hidden" name="pg_kept" value="1">', $inside);
         },
         substr($html, 0, $end));
 
-    return (($taken === null) || ($forms === 0)) ? $html : $taken . $script . substr($html, $end);
+    return (($taken === null) || !$marks || (count($marks) > PG_FORM_VALUES_MAX)) ? $html : $taken . $script . substr($html, $end);
 }
 
 /**
- * Whether a form's tag carries the mark of a known kind and posts to one of
- * the kind's scripts. Pure.
+ * What a marked form holds, without the values pg_form_values_given() gives:
+ * a site form's drawn time (none on a site without an encryption key) and its
+ * drawing's key, with the script that keeps the key in the browser's history,
+ * which the page's script does once it has one. Pure.
+ *
+ * @param string $html
+ * @param string $mark
+ * @return string|null null when they are not there as pg_cf_issued_field()
+ *                     prints them
+ */
+function pg_form_values_emptied($html, $mark)
+{
+    if (pg_form_values_kind($mark) !== 'form') {
+        return $html;
+    }
+
+    foreach (array(
+        'pg_form_issued' => array(0, '~<input type="hidden" name="pg_form_issued" value="[^"]*">~'),
+        'pg_form_drawing' => array(1, '~<input type="hidden" name="pg_form_drawing" value="[^"]*"><script>[^<]*</script>~'),
+    ) as $name => $printed) {
+        $there = substr_count($html, ' name="' . $name . '"');
+        $html = preg_replace($printed[1], '<input type="hidden" name="' . $name . '" value="" autocomplete="off">', $html, -1, $emptied);
+
+        if (($there < $printed[0]) || ($there > 1) || ($emptied !== $there)) {
+            return null;
+        }
+    }
+
+    return $html;
+}
+
+/**
+ * The mark of a form's tag, when it is one of a known kind and the form posts
+ * to one of the kind's scripts; '' for any other. Pure.
  *
  * @param string $tag
  * @param string $folder the software folder's address, a slash at both ends
- * @return bool
+ * @return string
  */
 function pg_form_values_marked($tag, $folder)
 {
-    if (!preg_match('~\sdata-pg-values="([a-z]+)"~', $tag, $kind)
+    if (!preg_match('~\sdata-pg-values="([a-z0-9:]+)"~', $tag, $mark)
         || !preg_match('~\saction="([^"]*)"~i', $tag, $action)
         || !preg_match('~\smethod="post"~i', $tag)) {
-        return false;
+        return '';
     }
 
     $kinds = pg_form_values_kinds();
     $action = html_entity_decode($action[1], ENT_QUOTES, 'UTF-8');
 
-    foreach ($kinds[$kind[1]] ?? array() as $script) {
+    foreach ($kinds[pg_form_values_kind($mark[1])] ?? array() as $script) {
         if ($action === $folder . $script) {
-            return true;
+            return $mark[1];
         }
     }
 
-    return false;
+    return '';
 }
 
 /**
- * The kinds of form a call for values asks for, comma separated. Pure.
+ * The kinds of form a call for values asks for, comma separated, a site form
+ * with its page's id. Pure.
  *
  * @param mixed $raw
  * @return string[]|null each kind once; null when it asks for none, for one
@@ -177,7 +261,7 @@ function pg_form_values_asked($raw)
 {
     $kinds = is_string($raw) ? explode(',', $raw, PG_FORM_VALUES_MAX + 1) : array();
 
-    if (!$kinds || (count($kinds) > PG_FORM_VALUES_MAX) || array_diff($kinds, array_keys(pg_form_values_kinds()))) {
+    if (!$kinds || (count($kinds) > PG_FORM_VALUES_MAX) || in_array('', array_map('pg_form_values_kind', $kinds), true)) {
         return null;
     }
 
@@ -242,4 +326,28 @@ function pg_form_values_again($form, $back, $message = '')
     }
 
     return URL_SCHEME . HOSTNAME . $back;
+}
+
+/**
+ * pg_form_values_again() for a site form (custom_form.php): back to the page
+ * it was drawn on. A chosen file cannot be kept, and the line says so.
+ *
+ * @param array $post  $_POST
+ * @param array $files $_FILES
+ * @return string an address for Location, or ''
+ */
+function pg_form_values_again_site(array $post, array $files)
+{
+    $page_id = $post['page_id'] ?? '';
+
+    if (!is_string($page_id) || !preg_match('/^[1-9]\d{0,9}\z/', $page_id)) {
+        return '';
+    }
+
+    $chosen = array_filter(array_column($files, 'name'), function ($name) {
+        return is_string($name) && ($name !== '');
+    });
+
+    return pg_form_values_again($page_id, $post['send_to'] ?? '',
+        $chosen ? lang('One more step: choose your file again, then press the button again.') : '');
 }

@@ -16,7 +16,7 @@ if (PHP_SAPI !== 'cli') {
 	exit;
 }
 
-$run = json_decode($argv[1], true) + array('door' => 'address', 'setting' => '1', 'ttl' => 120, 'server' => array(), 'post' => array(), 'get' => array(), 'cookies' => array('x' => '1'), 'session' => array());
+$run = json_decode($argv[1], true) + array('door' => 'address', 'setting' => '1', 'ttl' => 120, 'server' => array(), 'post' => array(), 'get' => array(), 'files' => array(), 'cookies' => array('x' => '1'), 'session' => array());
 
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
 define('PG_TEST_FORM_VALUES_SETTING', $run['setting']);
@@ -24,6 +24,7 @@ define('PAGE_CACHE_TTL', $run['ttl']);
 define('URL_SCHEME', 'https://');
 define('HOSTNAME', 'www.example.com');
 define('PATH', '/');
+define('ENCRYPTION_KEY', 'k');
 define('SOFTWARE_DIRECTORY', 'pinegrap');
 
 $_SERVER = $run['server'] + $_SERVER;
@@ -64,7 +65,8 @@ if ($run['door'] === 'address') {
 	file_put_contents($folder . '/init.php', '<?php
 		$GLOBALS["form_values_run"]["init"] = true;
 		if (!defined("PG_NO_SESSION")) { $_SESSION = $GLOBALS["form_values_run"]["session"] + array("software" => array("token" => "' . str_repeat('ab', 32) . '")); }
-		require_once(PG_FUNCTIONS_DIR . "/includes/fn/page_cache.php");');
+		require_once(PG_FUNCTIONS_DIR . "/includes/fn/page_cache.php");
+		require_once(PG_FUNCTIONS_DIR . "/includes/fn/custom_form.php");');
 	register_shutdown_function(function () use ($folder) {
 		unlink($folder . '/init.php');
 		rmdir($folder);
@@ -82,4 +84,6 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_mode.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
 
 $GLOBALS['form_values_run']['out']['kept_post'] = pg_form_values_kept_post($_POST, $_GET, $_SERVER);
-$GLOBALS['form_values_run']['out']['location'] = pg_form_values_again('1097', '/contact?r=AB');
+$GLOBALS['form_values_run']['out']['location'] = ($run['door'] === 'site')
+	? pg_form_values_again_site($_POST, $run['files'])
+	: pg_form_values_again('1097', '/contact?r=AB');
