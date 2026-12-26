@@ -40,10 +40,19 @@ function get_file_no_folder_load()
 		class db { public static $con = null; public static $rows = array(); }
 		function mysqli_query($con, $query) { return (object) array("row" => array_shift(db::$rows)); }
 		function mysqli_fetch_row($result) { return $result->row; }
-		function mysqli_fetch_assoc($result) { return $result->row; }
+		function mysqli_fetch_assoc($result) { $row = $result->row; $result->row = null; return $row; }
 		function escape($text) { return addslashes((string) $text); }
 		' . get_file_no_folder_function('get_file.php', 'db_value') . '
 		' . get_file_no_folder_function('get_file.php', 'db_item') . '
+		' . get_file_no_folder_function('get_file.php', 'db_items') . '
+		const PG_FOLDER_RIGHTS_SECONDS = 2;
+		const PG_FOLDER_RIGHTS_USERS = 100;
+		' . get_file_no_folder_function('includes/authentication.php', '&pg_folder_rights_kept') . '
+		' . get_file_no_folder_function('includes/authentication.php', 'pg_folder_rights_drop') . '
+		' . get_file_no_folder_function('includes/authentication.php', 'pg_folder_rights_id') . '
+		' . get_file_no_folder_function('includes/authentication.php', 'pg_folder_rights_of') . '
+		' . get_file_no_folder_function('includes/authentication.php', 'pg_folder_rights_parent') . '
+		' . get_file_no_folder_function('includes/authentication.php', 'pg_folder_rights_way_up') . '
 		' . get_file_no_folder_function('includes/authentication.php', 'pg_folder_edit_access') . '
 		' . get_file_no_folder_function('includes/authentication.php', 'check_edit_access'));
 }
@@ -76,11 +85,14 @@ function test_get_file_no_folder_who_may_edit_is_unchanged()
 		pg_assert_same(true, \PgGetFileNoFolder\pg_folder_edit_access('0', 1, $role), 'staff');
 	}
 
-	// A folder there is: asked up to the root, or a right on the way.
-	\PgGetFileNoFolder\db::$rows = array(null, array('0'));
+	// A folder there is: asked up to the root, or a right on the way. The rows:
+	// the member's rights, then the folders one by one, as after a write.
+	\PgGetFileNoFolder\pg_folder_rights_drop('UPDATE folder');
+	\PgGetFileNoFolder\db::$rows = array(array('aclfolder_folder' => '9', 'rights' => '2', 'expiration_date' => '0000-00-00'), array('0'));
 	pg_assert_same(false, \PgGetFileNoFolder\pg_folder_edit_access('5', 12, 3), 'no right up to the root');
 
-	\PgGetFileNoFolder\db::$rows = array(null, array('4'), array('rights' => '2', 'parent_folder_id' => '0'));
+	\PgGetFileNoFolder\pg_folder_rights_drop('UPDATE folder');
+	\PgGetFileNoFolder\db::$rows = array(array('aclfolder_folder' => '4', 'rights' => '2', 'expiration_date' => '0000-00-00'), array('4'));
 	pg_assert_same(true, \PgGetFileNoFolder\pg_folder_edit_access('5', 12, 3), 'the parent folder\'s right');
 }
 
@@ -92,7 +104,7 @@ function test_get_file_no_folder_comment_without_its_record()
 
 	pg_assert_contains("if (!is_array(\$form_item_view) || (\$form_item_view['submitter_security'] != 1))", $source);
 
-	$read = strpos($source, "WHERE forms.id = '\" . \$comment['item_id'] . \"'\");");
+	$read = strpos($source, "WHERE forms.id = '\" . (int) \$comment['item_id'] . \"'\");");
 	$guard = strpos($source, 'if (!is_array($submitted_form) ||', (int) $read);
 	$use = strpos($source, "pg_file_open_can_edit(\$ask, \$submitted_form['custom_form_folder_id'])", (int) $read);
 

@@ -738,7 +738,7 @@ $messages = function ($class = '') {
 // visitor. $w: the words (title, empty, heading, label, sign_in, submit,
 // watch_box, follow, unfollow, close, reopen), reply (each comment can be
 // answered and shared), watch (the boxes to follow the thread).
-$comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, $bind, $show_when, $loop, $widget_root, $messages) {
+$comment_thread = function ($w) use ($el, $heading, $para, $link, $image, $span, $attr, $bind, $show_when, $loop, $widget_root, $messages) {
     $actions = array();
     if ($w['reply']) {
         $actions[] = $link(lang('Reply'), '#', 'link-primary', array(), array('_bindings' => array('action' => 'comment_reply')));
@@ -770,6 +770,10 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
                 $el('p', 'mb-0 pg-hide-if-empty', lang('Quoted text'), array(), array('text' => lang('Quoted text'), '_bindings' => array('text' => '__comment_quote'))),
             ), $show_when('comment_has_quote')),
             $el('div', 'mt-2', lang('Message'), array(), array('text' => lang('Comment text'), '_bindings' => array('text' => '__comment_message_html'))),
+            $el('div', 'mt-3', lang('Photo'), array(
+                $image('', lang('Photo'), 'img-thumbnail', array('loading' => 'lazy', 'maxWidth' => '160px', 'maxHeight' => '160px',
+                    '_bindings' => array('src' => '__comment_file_url'))),
+            ), $show_when('comment_has_image')),
             $el('p', 'small mt-3 mb-0', lang('Attachment'), array(
                 $link('file.pdf', '#', 'me-2', array(), array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__comment_file_url', 'text' => '__comment_file_name'))),
                 $span('12 KB', 'text-body-secondary', lang('Value'), $bind('__comment_file_size')),
@@ -2358,6 +2362,23 @@ $mail_greeting = function () use ($el, $span, $bind, $mail_style) {
         $span(lang('Jane'), '', lang('First Name'), $bind('first_name')),
     ), $mail_style('margin:0 0 16px'));
 };
+// A line of an e-mail for an answer a mailbox must not hold: $word says that
+// the question was answered. The line leaves with an empty field.
+$mail_answered = function ($label, $field, $word) use ($mail_line, $span) {
+    return $mail_line($label, array($span($word, '', lang('Value'), array(
+        '_bindings'   => array('show_if' => $field),
+        '_bindParams' => array('show_if' => array('op' => 'not_empty')),
+    ))));
+};
+// The answers of an appointment request that stay on its page.
+$mail_care = function ($word) use ($mail_answered) {
+    return array(
+        $mail_answered(lang('Date of Birth'), 'date_of_birth', $word),
+        $mail_answered(lang('Insurance'), 'insurance', $word),
+        $mail_answered(lang('Insurance company and policy number'), 'policy', $word),
+        $mail_answered(lang('Reason for the visit'), 'reason', $word),
+    );
+};
 // The lines of an appointment request, for both e-mails.
 $mail_appointment = function () use ($mail_box, $mail_line, $span, $bind) {
     return $mail_box(array(
@@ -2793,6 +2814,26 @@ $widgets = array(
                                             $span(lang('Jane'), '', lang('First Name'), $bind('first_name')),
                                             $span(' ', '', lang('Text')),
                                             $span(lang('Cooper'), '', lang('Last Name'), $bind('last_name')),
+                                        )),
+                                        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+                                            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => lang('Date of Birth'))),
+                                            $el('dd', 'col-sm-8 pg-field-value', lang('Date of Birth'), array(), array_merge(array('text' => '1985-04-12'), $bind('date_of_birth'))),
+                                        )),
+                                        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+                                            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => lang('Insurance'))),
+                                            $el('dd', 'col-sm-8 pg-field-value', lang('Insurance'), array(), array_merge(array('text' => lang('Private insurance')), $bind('insurance'))),
+                                        )),
+                                        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+                                            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => lang('Insurance company and policy number'))),
+                                            $el('dd', 'col-sm-8 pg-field-value', lang('Insurance company and policy number'), array(), array_merge(array('text' => 'Harbour Health, 100-200-300'), $bind('policy'))),
+                                        )),
+                                        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+                                            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => lang('Email'))),
+                                            $el('dd', 'col-sm-8 pg-field-value text-break', lang('Email'), array(), array_merge(array('text' => 'jane.cooper@example.com'), $bind('email'))),
+                                        )),
+                                        $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+                                            $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => lang('Phone'))),
+                                            $el('dd', 'col-sm-8 pg-field-value', lang('Phone'), array(), array_merge(array('text' => '+90 555 000 00 00'), $bind('phone'))),
                                         )),
                                         $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => lang('Reference Code'))),
                                         $el('dd', 'col-sm-8 mb-0 font-monospace', lang('Reference Code'), array(), array_merge(array('text' => 'ABC123'), $bind('reference_code'))),
@@ -3360,6 +3401,10 @@ $widgets = array(
                                     $span(lang('Jane'), '', lang('First Name'), $bind('first_name')),
                                     $span(lang('Cooper'), '', lang('Last Name'), $bind('last_name')),
                                 )),
+                                $el('div', 'small mb-3', lang('Contact Details'), array(
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Email'), array($span(lang('Email') . ': ', 'text-body-secondary', lang('Label')), $span('jane.cooper@example.com', 'pg-field-value text-break', lang('Email'), $bind('email')))),
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Phone'), array($span(lang('Phone') . ': ', 'text-body-secondary', lang('Label')), $span('+90 555 000 00 00', 'pg-field-value', lang('Phone'), $bind('phone')))),
+                                )),
                                 $el('div', 'lh-lg', lang('Message'), array(), array_merge(
                                     array('text' => lang('Hello, I need a repeat prescription for my blood pressure tablets.')), $bind('message'))),
                             )),
@@ -3507,6 +3552,11 @@ $widgets = array(
             $mail_account_greeting(),
             $mail_para(lang('Your account is ready.')),
             $mail_button(lang('Go to my account'), '#', array('_bindings' => array('href' => '__my_account_url'))),
+            $el('div', '', lang('Confirm my address'), array(
+                $mail_button(lang('Confirm my address'), '#', array('_bindings' => array('href' => '__confirm_address_url'))),
+                $mail_para(lang('Opened in the browser where you signed up, the link confirms your address and nothing else changes.'), 'small text-body-secondary mb-3', 'font-size:13px;color:#5b6b69;margin:0 0 16px'),
+                $mail_para(lang('Opened anywhere else, it asks you for a new password, signs out every device and removes the passkeys, two-step sign-in and connected sign-in providers of the account.'), 'small text-body-secondary mb-3', 'font-size:13px;color:#5b6b69;margin:0 0 16px'),
+            ), $show_when('can_confirm_address')),
             $mail_para(lang('If you have any questions, we are here to help.'), 'small text-body-secondary mb-0', 'font-size:13px;color:#5b6b69;margin:0'),
         )),
     ),
@@ -3641,7 +3691,7 @@ $widgets = array(
             $mail_heading(lang('A new appointment request')),
             $mail_para(lang('It came from the appointment form. Confirm the time with the patient, then set the status on the appointment\'s page; what you write under it reaches the patient by e-mail.')),
             $mail_appointment(),
-            $mail_box(array(
+            $mail_box(array_merge(array(
                 $mail_line(lang('Patient'), array(
                     $span(lang('Jane'), '', lang('First Name'), $bind('first_name')),
                     $span(' ', '', lang('Text')),
@@ -3649,10 +3699,7 @@ $widgets = array(
                 )),
                 $mail_line(lang('Email'), array($span('jane.cooper@example.com', '', lang('Email'), $bind('email')))),
                 $mail_line(lang('Phone'), array($span('+90 555 000 00 00', '', lang('Phone'), $bind('phone')))),
-                $mail_line(lang('Date of Birth'), array($span('1985-04-12', '', lang('Date'), $bind('date_of_birth')))),
-                $mail_line(lang('Insurance'), array($span(lang('Private insurance'), '', lang('Insurance'), $bind('insurance')))),
-                $mail_line(lang('Reason for the visit'), array($span(lang('A cough for two weeks that will not go away.'), '', lang('Reason'), $bind('reason')))),
-            ), lang('Patient')),
+            ), $mail_care(lang('Answered, see the record'))), lang('Patient')),
             $mail_button(lang('Open the appointment'), '{{page:appointment_view}}?r=^^reference_code^^'),
             $el('p', 'small text-body-secondary mt-4 mb-0', lang('Reference'), array(
                 $span(lang('Reference Code') . ': ', '', lang('Label')),
@@ -3674,6 +3721,7 @@ $widgets = array(
             $mail_greeting(),
             $mail_para(lang('Thank you for choosing us. A receptionist checks the calendar and confirms your time by e-mail, usually within two working hours.')),
             $mail_appointment(),
+            $mail_box($mail_care(lang('Your answer has reached us')), lang('Patient')),
             $mail_para(lang('Please bring your ID card, your insurance card and a list of the medicines you take. Need to change something? Write to us on the appointment\'s page.')),
             $mail_button(lang('Open my appointment'), '{{page:appointment_view}}?r=^^reference_code^^'),
             // The account the form opened for a visitor who had none: the
@@ -3863,7 +3911,7 @@ $booking_price = function (array $prices) use ($base_currency) {
 
 return array(
     'name'        => lang('Clinic'),
-    'version'     => '1.5.10',
+    'version'     => '1.5.12',
     // Switched on at the first Publish where they are off: the forms the
     // appointment, contact and staff pages are, and the map of the
     // contact page.

@@ -20,7 +20,7 @@ description: privacy_erase.php (PR #1706): erasing one person after a dry run; w
 ## What stays, what goes?
 - Kept, personal fields replaced: bookings (`commerce/booking-retention.md`), orders (notes, legal_acceptance NULL), ship_tos (district too), order_documents (IP, agent), order_returns, gift_cards (names, message), ERP accounts, their invoices (issued too), quotes, waybills, comments, consent_log (id-only: token first), ws_approval_guests, cart_quotes, audit_log. Reasons: `workflow/decisions-made-product.md`.
 - A submission others answered on a public page stays, its texts replaced: `erased-member-topic-stays.md`.
-- An automatic e-mail's text is emptied (`_pg_privacy_erase_apply_email_recipients()`).
+- An automatic e-mail's text is emptied.
 - Deleted: a typed Fediverse address's comments (`api/api-fediverse.md`), uploads (row, disk), form_data, form_signatures, form_old_address, forms, `record_revisions`, watchers, wishlist, stock_notify, campaign recipients, mail and SMS queue, `mail_bounces`, site chats, address_book, push, passkeys, identities, two-step, auth_tokens (API devices too), opt_in, group memberships, contacts, user (as `pg_user_delete()`), pictures.
 - Import files: `record-import-erasure.md`.
 - Flow runs: cancelled, emptied (`contact-holders-flow-runs.md`).
@@ -31,10 +31,12 @@ description: privacy_erase.php (PR #1706): erasing one person after a dry run; w
 - An open privacy request holds it (status `request`): `privacy-request-holds-erasure.md`.
 
 ## What does the audit trail keep?
-- One line: `pg_audit('erase', 'person', 0, [], after, '')`, `after` = token (more: `others`), ids, counts; no address or name. Read by `refusal-outlives-contact.md`.
+- One line: `pg_audit('erase', 'person', 0, [], after, '')`, `after` = token (more: `others`), ids, counts; no address or name.
+- Refusals kept: `staff-answer-consent-rows.md`.
 - Earlier lines about the person (user, order, return by id; export by address; contact: `core/audit-trail-contacts.md`): `pg_privacy_erase_audit_row()` replaces the field list's columns in before/after and clears a user's or export's label. Actor, time and action stay.
 
 ## Not reached?
-- Paraşüt's copies, customer channels, the site log, `visitors`; an erased staff member's workflow tables.
+- Paraşüt's copies, customer channels, `visitors`; an erased staff member's workflow tables.
+- Copied texts, what is listed: `privacy-copied-texts.md`.
 
 Related: [[personal-data-export]], [[consent-log-and-audit-trail]], [[audit-trail-writers]]

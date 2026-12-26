@@ -22,7 +22,7 @@
  * pg_settings_apply(), after the token check and after post_value() is
  * defined. The checks and the writes are the ones Workspace Settings uses
  * (ws_claude_settings_save(), ws_claude_settings_post(),
- * ws_bulk_settings_save(), ws_agents_settings_check() and _write(),
+ * ws_agents_settings_check() and _write(),
  * ws_agents_settings_act(), ws_agent_activity_post(), ws_ai_settings_check()
  * and _write(), ws_ai_settings_post(), ws_voice_settings_check() and
  * _write(), ws_mcp_settings_post()), so a form still open
@@ -89,18 +89,6 @@ if ($ws_admin && ws_claude_schema_ready() && (post_value('ws_digest_card') !== n
     // switched it on (digest_ai.php).
     $ws_digest['digest']['by'] = ws_digest_by($ws_digest['digest'], $ws_digest_stored, (int) $ws_viewer['id']);
     $ws_digest = ws_digest_changed($ws_digest['digest'], $ws_digest_stored) ? $ws_digest['digest'] : null;
-}
-
-// The bulk delete switch: the hidden ws_bulk_card says the card was posted,
-// as an unticked box is not.
-$ws_bulk = null;
-
-if ($ws_admin && ws_bulk_ready() && (post_value('ws_bulk_card') !== null)) {
-    $ws_bulk = !empty($_POST['ws_bulk_delete']);
-
-    if ($ws_bulk === ws_bulk_delete_allowed()) {
-        $ws_bulk = null;
-    }
 }
 
 // The largest context a person may set (Use by person): the hidden
@@ -188,10 +176,6 @@ if ($ws_claude !== null) {
     }
 
     log_activity(lang('the Claude connection of the workspace was changed'), (string) ($_SESSION['sessionusername'] ?? ''));
-}
-
-if ($ws_bulk !== null) {
-    ws_bulk_settings_save($ws_bulk);
 }
 
 if (($ws_cap !== null) && !ws_assistant_use_cap_save($ws_cap)) {

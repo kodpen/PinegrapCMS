@@ -13,7 +13,7 @@ module: store_zones
 - Routes in `api_schema()` (`store.zones.*`, `store.tax_zones.*`): GET one, create (201), update (POST, PATCH also accepted), DELETE and its `POST …/delete` twin; handlers in `includes/api/resources/store.php`.
 - Reads stay under `orders:read`; writes need `store:write` (group `store`, read side empty like `inventory`), in the commerce ceiling of `api_owner_scopes()` beside `orders:write`.
 - Countries come as ISO `country_codes`, states as `{country_code, code}` objects, the same shape GET answers; an unknown one is 422 naming the field. An update changes only the fields sent; a sent list replaces the stored one, `[]` empties it.
-- A name is at most 50 characters (varchar(50)); rates are minor units (`money`); a tax rate 0–100 with three decimals (decimal(6,3)), required on create.
+- A name is at most 50 characters (varchar(50)); rates are minor units (`money`); a tax rate 0–100 with three decimals (decimal(6,3)), required on create unless `taxes` is sent (`commerce/tax-named-parts-zone.md`).
 - `api_dry_run_stop()` sits in each handler after every check: the handler checks, stops, then commits (`api_store_zone_write_prepare()` / `_commit()`), because `check_api_schema.php` looks for the stop in the handler itself.
 
 ## Which events?

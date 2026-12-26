@@ -102,9 +102,10 @@ $filter_counts = pg_erp_account_list_counts();
 $show_edoc = (($filter_counts['edoc'] > 0) || ($filter === 'edoc'));
 $show_over_limit = (($filter_counts['over_limit'] > 0) || ($filter === 'over_limit'));
 $show_address = (($filter_counts['address'] > 0) || ($filter === 'address'));
+$show_postal = (($filter_counts['postal'] > 0) || ($filter === 'postal'));
 $output_filter = '';
 
-if ($show_edoc || $show_over_limit || $show_address) {
+if ($show_edoc || $show_over_limit || $show_address || $show_postal) {
     $account_filter_options = array('' => lang('All'));
     if ($show_edoc) {
         $account_filter_options['edoc'] = lang('Not ready for e-documents') . ' (' . $filter_counts['edoc'] . ')';
@@ -114,6 +115,9 @@ if ($show_edoc || $show_over_limit || $show_address) {
     }
     if ($show_address) {
         $account_filter_options['address'] = lang('E-mail address is not the contact\'s') . ' (' . $filter_counts['address'] . ')';
+    }
+    if ($show_postal) {
+        $account_filter_options['postal'] = lang('Postal address is not the contact\'s') . ' (' . $filter_counts['postal'] . ')';
     }
     $output_filter = pg_filter_select('filter', $account_filter_options, $filter,
         array('label' => lang('Show'), 'icon' => 'funnel', 'action' => 'erp_accounts.php'));
@@ -126,6 +130,7 @@ pg_assistant_panel_view(lang('Accounts'), array(
         'edoc' => lang('Not ready for e-documents'),
         'over_limit' => lang('Over their credit limit'),
         'address' => lang('E-mail address is not the contact\'s'),
+        'postal' => lang('Postal address is not the contact\'s'),
     )[$filter] ?? '',
 ));
 

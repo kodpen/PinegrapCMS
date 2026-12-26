@@ -895,6 +895,11 @@ function pg_ad_conversion_order_row($order_id)
  * order's status 0 purchase rows with each service's ids for a consenting
  * buyer, and takes the ids off them without consent. Nothing is sent.
  *
+ * While staff act as the customer the browser and its cookie answer are
+ * theirs and count for nobody: the row is written without the person, here,
+ * as a payment that completes by the service's message has no session left to
+ * tell. A row the customer's own visit left before stays as it is.
+ *
  * @param int $order_id
  * @return void
  */
@@ -924,8 +929,15 @@ function pg_ad_conversion_payment_step($order_id)
     $ip = function_exists('waf_client_ip') ? waf_client_ip() : (string) ($_SERVER['REMOTE_ADDR'] ?? '');
     $user_agent = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
     $now = time();
+    $staff = pg_consent_staff_session($_SESSION['software'] ?? null);
 
     foreach ($plan as $service => $action) {
+        if ($staff) {
+            db_q(pg_ad_conversion_insert_sql(), array($service, 'purchase', $order_id, $event_id, null, null, 0, 0, 0, $now));
+
+            continue;
+        }
+
         if ($action === 'withdraw') {
             $withdrawn = pg_ad_conversion_withdrawn_values();
 
@@ -1090,14 +1102,16 @@ function pg_ad_conversion_session_events_add($held, array $event_ids)
  * completed, and gives up a due row that may not go without the person
  * (pg_ad_conversion_withdraw_plan()). The visitor's Lead and sign-up rows,
  * which have no order, are found by the event ids the session holds and
- * given up the same way.
+ * given up the same way. Staff who act as the customer refuse for their own
+ * browser: the customer's rows stay.
  *
  * @param array[]|null $changes pg_consent_answer_changes()
  * @return void
  */
 function pg_ad_conversion_consent_changed($changes)
 {
-    if (!pg_ad_conversion_marketing_refused($changes) || !pg_ad_conversions_ready()) {
+    if (!pg_ad_conversion_marketing_refused($changes) || !pg_ad_conversions_ready()
+        || pg_consent_staff_session($_SESSION['software'] ?? null)) {
         return;
     }
 
@@ -1241,11 +1255,22 @@ function pg_ad_conversion_dispatch($budget)
             continue;
         }
 
-        // The claim: a row another pass took is left to it.
-        db_q("UPDATE ad_conversion_events SET next_attempt_at = ? WHERE id = ? AND status = 1 AND next_attempt_at = ?",
-            array($now + 300, (int) $row['id'], (int) $row['next_attempt_at']));
+        // The claims alone have used up the attempts: the outcome of the last
+        // one was never written. Given up without a call.
+        if ((int) $row['attempts'] >= api_webhook_max_attempts()) {
+            db_q("UPDATE ad_conversion_events SET status = 3, ids = NULL, last_error = ? WHERE id = ? AND status = 1 AND next_attempt_at = ?",
+                array(((string) $row['last_error'] !== '') ? (string) $row['last_error'] : lang('The outcome of the last attempt was not recorded.'),
+                    (int) $row['id'], (int) $row['next_attempt_at']));
+            continue;
+        }
 
-        if (mysqli_affected_rows(db::$con) < 1) {
+        // The claim: a row another pass took is left to it. The attempt is
+        // counted here, before the call, so the limit holds when the outcome
+        // cannot be written; the outcome below writes the same number.
+        $claimed = db_q("UPDATE ad_conversion_events SET next_attempt_at = ?, attempts = attempts + 1 WHERE id = ? AND status = 1 AND next_attempt_at = ? AND attempts = ?",
+            array($now + 300, (int) $row['id'], (int) $row['next_attempt_at'], (int) $row['attempts']));
+
+        if (!$claimed || (mysqli_affected_rows(db::$con) < 1)) {
             continue;
         }
 
@@ -1451,7 +1476,8 @@ function pg_ad_conversion_receipt_marker($reference_code)
 
 /**
  * The services a visitor's event goes to in this request, read from the
- * settings and the visitor's consent; empty at once when none takes it.
+ * settings and the visitor's consent; empty at once when none takes it, and
+ * while staff act as the customer, whose consent is not in this browser.
  *
  * @param string $event
  * @param int    $form_page_id
@@ -1459,7 +1485,7 @@ function pg_ad_conversion_receipt_marker($reference_code)
  */
 function pg_ad_conversion_visitor_services($event, $form_page_id = 0)
 {
-    if (!pg_ad_conversions_ready()) {
+    if (!pg_ad_conversions_ready() || pg_consent_staff_session($_SESSION['software'] ?? null)) {
         return array();
     }
 

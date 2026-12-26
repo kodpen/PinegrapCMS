@@ -37,6 +37,9 @@ class state
 
 function ask($sql)
 {
+	// SQLite reads BINARY as a number type.
+	$sql = str_replace('AS BINARY)', 'AS BLOB)', $sql);
+
 	state::$reads[] = $sql;
 
 	if ((state::$fail === 'read') && (strpos($sql, 'FROM contacts') !== false)) {
@@ -97,7 +100,7 @@ require_once($root . '/includes/fn/ad_conversions.php');
 \pg_sms_site_country('DE');
 
 $wanted = array(
-	'privacy.php' => array('pg_privacy_normalize_email', 'pg_privacy_person_token', 'pg_privacy_is_person_token', 'pg_privacy_erase_where', 'pg_privacy_erase_order_ids'),
+	'privacy.php' => array('pg_privacy_normalize_email', 'pg_privacy_person_token', 'pg_privacy_is_person_token', 'pg_privacy_erase_where', 'pg_privacy_erase_named_orders_where', 'pg_privacy_erase_order_ids'),
 	'privacy_export.php' => array('pg_privacy_export_seed', 'pg_privacy_export_merge', 'pg_privacy_export_is_empty', 'pg_privacy_export_find', '_pg_privacy_export_users', 'pg_privacy_export_phones',
 		'_pg_privacy_export_in', '_pg_privacy_export_any', '_pg_privacy_export_ids', '_pg_privacy_export_column'),
 	'privacy_people.php' => null,
@@ -130,13 +133,13 @@ foreach ($wanted as $file => $names) {
 /** A fresh shop. $contacts: id => name, address, mobile. */
 function shop(array $contacts, array $records = array())
 {
-	state::$pdo = new \PDO('sqlite::memory:');
-	state::$pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
-	state::$pdo->sqliteCreateFunction('CONCAT_WS', function () {
+	require_once(__DIR__ . '/sqlite.php');
+	state::$pdo = pg_test_sqlite();
+	pg_test_sqlite_function(state::$pdo, 'CONCAT_WS', function () {
 		$parts = func_get_args();
 		return implode((string) array_shift($parts), $parts);
 	});
-	state::$pdo->sqliteCreateFunction('PLAIN', function ($phone) {
+	pg_test_sqlite_function(state::$pdo, 'PLAIN', function ($phone) {
 		return str_replace(\pg_sms_number_separators(), '', (string) $phone);
 	});
 

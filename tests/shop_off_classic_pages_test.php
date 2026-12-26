@@ -126,8 +126,8 @@ function test_shop_off_event_page_has_no_reserve_button()
 	pg_assert_false(strpos($calendar, 'pg_calendar_availability_icon(true, $user)') !== false, 'no dot is open whatever the shop is');
 }
 
-// My Account lists no order while the shop is off; the View Order page still
-// shows an order already placed, without Reorder and Retrieve.
+// While the shop is off My Account and the View Order page still show an order
+// already placed, without Reorder and Retrieve, and no cart to open again.
 function test_shop_off_view_order_has_no_reorder_or_retrieve()
 {
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_view_order_screen_content.php');
@@ -139,19 +139,27 @@ function test_shop_off_view_order_has_no_reorder_or_retrieve()
 	pg_assert_same(1, preg_match('/!pg_shop_off\(\)\):\?>\s*<a href="[^\n]*order_history_retrieve_order\.php/', $template), 'Retrieve of the layout');
 
 	$account = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_my_account.php');
-	$shop = strpos($account, "\n    if (ECOMMERCE) {");
-	pg_assert_true(($shop !== false) && ($shop < strpos($account, "\$complete_orders = db_items(")), 'My Account reads the orders only while the shop is on');
+	$orders = strpos($account, "\n    if (pg_shop_part_open('orders')) {");
+	pg_assert_true(($orders !== false) && ($orders < strpos($account, "\$complete_orders = db_items(")), 'My Account asks for the orders\' part');
+	pg_assert_contains("\$incomplete_orders = pg_shop_off() ? array() : db_items(", $account, 'no cart');
+
+	foreach (array('my_account', 'my_account_system') as $name) {
+		$template = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/templates/' . $name . '.php');
+		pg_assert_same(1, preg_match('/<\?php if \(!pg_shop_off\(\)\): \?>\s*<a href="<\?=h\(\$order\[\'reorder_url\'\]\)\?>"/', $template), 'Reorder of ' . $name);
+	}
 }
 
-// The designer's receipt while the shop is off: the order this session has
-// just completed and no other, without the parts whose endpoints refuse.
+// The designer's order view while the shop is off: the order this session has
+// just completed, any other as long as the shop holds placed orders, and no
+// cancel form, whose endpoint refuses.
 function test_shop_off_designed_receipt_draws_the_order_just_placed()
 {
 	pg_assert_true(pg_shop_off_order_drawn(812, 812, false), 'the order just placed');
 	pg_assert_true(pg_shop_off_order_drawn('812', '812', false), 'the ids as text');
-	pg_assert_false(pg_shop_off_order_drawn(813, 812, false), 'another order');
-	pg_assert_false(pg_shop_off_order_drawn(812, 0, false), 'a session that completed none');
-	pg_assert_false(pg_shop_off_order_drawn(0, 0, false), 'no order asked for');
+	pg_assert_false(pg_shop_off_order_drawn(813, 812, false, false), 'another order');
+	pg_assert_false(pg_shop_off_order_drawn(812, 0, false, false), 'a session that completed none');
+	pg_assert_true(pg_shop_off_order_drawn(813, 812, false, true), 'a shop that holds orders: the widget\'s own access rule decides');
+	pg_assert_false(pg_shop_off_order_drawn(0, 0, false, true), 'no order asked for');
 	pg_assert_true(pg_shop_off_order_drawn(813, 0, true), 'the shop on: the widget\'s own access rule decides');
 
 	$view = pg_test_function_source('_render_system_widget_order_view');
@@ -161,7 +169,7 @@ function test_shop_off_designed_receipt_draws_the_order_just_placed()
 	pg_assert_true($check < strpos($view, 'FROM orders'), 'before the order is read');
 	pg_assert_false(strpos($view, 'ECOMMERCE !== true') !== false, 'no earlier way out');
 	pg_assert_contains('if (!$is_owner && !$just_completed && !$is_receipt_mail) {', $view, 'the access rule');
-	pg_assert_contains('$can_print_invoice = (!$shop_off && ', $view, 'no invoice button');
+	pg_assert_contains('$can_print_invoice = ($shop_orders && ', $view, 'the printed order as its endpoint');
 	pg_assert_contains('$_ov_cancel_allowed = !$shop_off && ', $view, 'no cancel form');
-	pg_assert_contains('$_ov_returns      = (!$shop_off && ', $view, 'no return form');
+	pg_assert_contains('$_ov_returns      = ($shop_orders && ', $view, 'the return form as its endpoint');
 }

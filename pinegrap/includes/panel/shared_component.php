@@ -204,8 +204,10 @@ function pg_panel_shared_component($request, $action)
             // A form widget: the questions with answers this takes off the
             // pages it stands on go only when the request names them.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
-            $sc_refusal = pg_form_answers_refusal(pg_form_answers_widget_losses($sc_id, $sc_tree, $sc_src_cfg),
-                isset($request['form_answers']) ? $request['form_answers'] : null);
+            $sc_losses = pg_form_answers_widget_losses($sc_id, $sc_tree, $sc_src_cfg);
+            $sc_keep = isset($request['form_answers_keep']) ? $request['form_answers_keep'] : null;
+            $sc_refusal = pg_form_answers_refusal($sc_losses, isset($request['form_answers']) ? $request['form_answers'] : null,
+                $sc_keep, pg_schema_has('form_fields', 'rules'));
             if ($sc_refusal !== null) {
                 respond($sc_refusal);
             }
@@ -219,6 +221,7 @@ function pg_panel_shared_component($request, $action)
             db("UPDATE shared_components
                     SET tree_json = '" . e($sc_tree) . "'" . $sc_cfg_clause . ", updated_at = " . time() . "
                     WHERE id = '$sc_id' LIMIT 1");
+            pg_form_answers_keep_losses($sc_losses, $sc_keep);
             pg_audit_record('update', 'shared_components', $sc_id, $sc_before);
             if (function_exists('pg_tr_owner_saved')) {
                 pg_tr_owner_saved('shared', $sc_id);
@@ -855,7 +858,9 @@ function pg_panel_shared_component($request, $action)
         // Returns every page row (page_id, page_name, page_title) sorted by
         // title then name. Used by the my_account widget's login-page picker so
         // the designer can select any page as the login redirect target.
-        // Response shape: { status:'success', pages:[{page_id,page_name,page_title,page_type,binned,widgets},...] }
+        // Response shape: { status:'success', pages:[{page_id,page_name,page_title,page_type,binned,widgets,offline_always?},...], offline_first }
+        // offline_always stands on the pages with a designed checkout's settings row: whether the page
+        // offers offline payment on every order; offline_first is what a page without a row starts with.
         case 'list_all_pages':
             // Each page also carries its page_type and the system widgets
             // its tree holds, so a picker that asks for a sign-in page
@@ -880,8 +885,13 @@ function pg_panel_shared_component($request, $action)
                      LEFT JOIN style ON style.style_id = page.page_style
                      ORDER BY page.page_title ASC, page.page_name ASC"
             ));
+            $sc_ap_offline = array();
+            foreach ((array) db_items("SELECT page_id, offline_payment_always_allowed FROM express_order_pages") as $sc_ap_eo) {
+                $sc_ap_offline[(int) $sc_ap_eo['page_id']] = ((int) $sc_ap_eo['offline_payment_always_allowed'] === 1);
+            }
             foreach ($sc_ap_rows as &$sc_ap_row) {
                 $sc_ap_found = array();
+                if (isset($sc_ap_offline[(int) $sc_ap_row['page_id']])) $sc_ap_row['offline_always'] = $sc_ap_offline[(int) $sc_ap_row['page_id']];
                 if ($sc_ap_types && $sc_ap_row['page_tree_json'] !== '') {
                     preg_match_all('/"sharedId"\s*:\s*"?(\d+)/', (string) $sc_ap_row['page_tree_json'], $sc_ap_m);
                     foreach (array_unique($sc_ap_m[1]) as $sc_ap_sid) {
@@ -892,7 +902,7 @@ function pg_panel_shared_component($request, $action)
                 unset($sc_ap_row['page_tree_json']);
             }
             unset($sc_ap_row);
-            respond(array('status' => 'success', 'pages' => $sc_ap_rows));
+            respond(array('status' => 'success', 'pages' => $sc_ap_rows, 'offline_first' => (pg_offline_payment_first_flag() === 1)));
             break;
 
         // ── LIST FORM FIELDS ────────────────────────────────────────────
@@ -1029,6 +1039,8 @@ function _sc_flag_binned_pages($rows)
 // (`may_edit_content`). Both 0 before the schema step.
 function _sc_content_flags($rows, $user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+
     if (!is_array($rows) || empty($rows)) return is_array($rows) ? $rows : array();
 
     $ids = array();

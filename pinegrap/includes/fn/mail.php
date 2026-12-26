@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once PG_FUNCTIONS_DIR . '/includes/phpmailer/src/Exception.php';
 require_once PG_FUNCTIONS_DIR . '/includes/phpmailer/src/PHPMailer.php';
 require_once PG_FUNCTIONS_DIR . '/includes/phpmailer/src/SMTP.php';
+// PgMailMessage: PHPMailer's message with its added headers folded, not encoded.
+require_once PG_FUNCTIONS_DIR . '/includes/mail/message.php';
 // pg_smtp_tls_prepare(), pg_smtp_tls_repair(): the SMTP connection's TLS.
 require_once PG_FUNCTIONS_DIR . '/includes/fn/smtp_tls.php';
 require_once PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_schedule.php';
@@ -1651,6 +1653,7 @@ function pg_auto_campaign_unless_named($body, $format, array $fields, array $nam
 // order_id: Used by the order_abandoned, order_review_request and access_ending actions.
 // due_profile_id: The one profile the campaign is made of, now: the caller has
 // already counted its schedule (pg_access_ending_mails_run()).
+// purpose: 'commercial' or 'transactional' for the profiles of that purpose alone.
 // contact_id: The ID of the contact that generated the action.
 // email_address: You can pass an email address for recipient, instead of the contact above.
 // If you pass both, then the contact email address will be used.
@@ -1663,6 +1666,8 @@ function pg_auto_campaign_unless_named($body, $format, array $fields, array $nam
 // subject: A closure that is given a profile's subject and returns the one to fill in, for a
 // built-in subject that says more in this one mail (pg_booking_mail_subject()).
 // body: The same for a profile's plain-text body (pg_booking_mail_body()).
+// words: A closure that is given the whole profile first and returns it, for built-in words that
+// follow the reader's language (pg_booking_mail_words_read()).
 // fields and data may each be a closure that returns the array: it runs in the language the
 // campaign is written in (pg_auto_campaign_lang()), so what it words speaks the reader's language.
 function create_auto_email_campaigns($properties)
@@ -1687,9 +1692,11 @@ function pg_auto_campaigns_write($properties)
         'campaign_item_id'                 => null,
         'subject'                          => null,
         'body'                             => null,
+        'words'                            => null,
         'calendar_event_recurrence_number' => '',
         'order_id'                         => '',
         'due_profile_id'                   => 0,
+        'purpose'                          => '',
         'contact_id'                       => '',
         'email_address'                    => '',
         'fields'                           => array(),
@@ -1702,7 +1709,8 @@ function pg_auto_campaigns_write($properties)
     $order_id = $properties['order_id'];
     $due_profile_id = (int) $properties['due_profile_id'];
     $contact_id = $properties['contact_id'];
-    $email_address = $properties['email_address'];
+    // An erased person has no address to write to.
+    $email_address = pg_privacy_shown_address($properties['email_address']);
     $fields = $properties['fields'];
     $data = $properties['data'];
     // If a contact id was not passed and there is no email address, then abort.
@@ -1793,11 +1801,17 @@ function pg_auto_campaigns_write($properties)
 
             " . (($due_profile_id > 0) ? "AND (email_campaign_profiles.id = '" . $due_profile_id . "')" : '') . "
 
+            " . (($properties['purpose'] !== '') ? "AND (email_campaign_profiles.purpose = '" . e($properties['purpose']) . "')" : '') . "
+
         ORDER BY email_campaign_profiles.name ASC");
+    if ($action === 'calendar_event_reserved') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+    }
     // Loop through the profiles in order to create auto email campaigns.
     foreach ($email_campaign_profiles as $email_campaign_profile) {
         // The profile's words in the order's language, before a field is filled in.
         $email_campaign_profile = pg_auto_campaign_words_translated($email_campaign_profile, $order_id);
+        $email_campaign_profile = $properties['words'] ? $properties['words']($email_campaign_profile) : $email_campaign_profile;
         // If the purpose is commercial and there is a contact email and the contact is opted-out,
         // then we don't want to send email to recipient, so skip to the next profile.
         if ($email_campaign_profile['purpose'] == 'commercial' and !empty($contact['email_address']) and $contact['opt_in'] != 1) {
@@ -1805,6 +1819,10 @@ function pg_auto_campaigns_write($properties)
         }
         // The same for a commercial "joined" mail of a group the contact opted out of.
         if ($email_campaign_profile['purpose'] == 'commercial' and $group_opted_out) {
+            continue;
+        }
+        // A second place on the same date brings no second message about that date.
+        if (($action === 'calendar_event_reserved') && pg_calendar_event_message_waits($email_campaign_profile, $action_item_id, $calendar_event_recurrence_number, $contact['id'] ?? 0, $email_address)) {
             continue;
         }
         $subject = $properties['subject'] ? $properties['subject']($email_campaign_profile['subject']) : $email_campaign_profile['subject'];
@@ -1880,7 +1898,7 @@ function pg_auto_campaigns_write($properties)
             // The start or the end of the reserved date of the event.
             case 'calendar_event_start_time':
             case 'calendar_event_end_time':
-                $base_timestamp = pg_calendar_event_base_time(get_calendar_event($action_item_id, $calendar_event_recurrence_number), $email_campaign_profile['schedule_base']);
+                $base_timestamp = pg_calendar_event_base_time(pg_calendar_event_reserved($action_item_id, $calendar_event_recurrence_number), $email_campaign_profile['schedule_base']);
                 break;
         }
         // Set start timestamp differently based on the period.
@@ -2659,6 +2677,48 @@ function pg_mail_thread_headers($headers)
 }
 
 /**
+ * A header as the lines it is sent in, without the last line end: folded at
+ * its white space so that a line stays within 78 characters where it can, a
+ * word (an address, a message id) never broken. Pure.
+ *
+ * @param string $name
+ * @param string $value plain ASCII
+ * @param string $eol   the message's line end
+ * @return string '' for a value that is empty, holds a line break or another
+ *                control character, or has a word no line of 998 characters
+ *                (RFC 5322, section 2.1.1) takes: such a header is not sent
+ */
+function pg_mail_header_fold($name, $value, $eol)
+{
+    if (preg_match('/[^\x20-\x7E]/', $name . $value) === 1) {
+        return '';
+    }
+
+    $words = preg_split('/ +/', $value, -1, PREG_SPLIT_NO_EMPTY);
+
+    if (!$words) {
+        return '';
+    }
+
+    $lines = array();
+    $line = $name . ': ' . array_shift($words);
+
+    foreach ($words as $word) {
+        if (strlen($line) + 1 + strlen($word) <= 78) {
+            $line .= ' ' . $word;
+            continue;
+        }
+
+        $lines[] = $line;
+        $line = ' ' . $word;
+    }
+
+    $lines[] = $line;
+
+    return (max(array_map('strlen', $lines)) <= 998) ? implode($eol, $lines) : '';
+}
+
+/**
  * What stands in the BCC copy of a campaign mail where the customer's own
  * preferences or unsubscribe link was written out.
  *
@@ -2905,7 +2965,7 @@ function email($properties)
     $unanswered = false;
     $smtp_route = '';
 
-    $mail = new PHPMailer(true);
+    $mail = new PgMailMessage(true);
 
     // Why a message did not go is read by staff (the log, the mail queue, the
     // bell), also when a visitor's request sends it: every reason below is
@@ -3401,6 +3461,12 @@ function get_submitter_email_address($submitted_form_id)
             AND (form_fields.contact_field = 'email_address')
 
         LIMIT 1");
+    // Staff typed the form in for a customer: the customer's address, before
+    // that of the account that typed it.
+    if (!$submitter_email_address) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/submission_customer.php');
+        $submitter_email_address = pg_submission_customer_address($submitted_form_id);
+    }
     // If a submitter email address was not found from a
     // contact-to-contact email field, then check if there was a user that
     // submitted form.
@@ -3519,34 +3585,56 @@ function pg_send_custom_form_notifications($custom_form_page_id, $form_id, $cont
 
         // The link fields go into the template before the submitted values, so a
         // value holding "[[" or "]]" cannot open or close a block around other text.
-        $subject = get_variable_submitted_form_data_for_content($custom_form['page_id'], $form_id, pg_cf_fill_mail_links($custom_form['submitter_email_subject'], $mail_link_values, 'plain_text'), $prepare_for_html = false);
+        $build = function () use ($custom_form, $form_id, $mail_link_values, $contact_id) {
 
-        // If the format of the e-mail should be plain text,
-        // then prepare that.
-        if ($custom_form['submitter_email_format'] == 'plain_text') {
+            // A known customer reads it in their language, not in the panel's.
+            if ((int) $contact_id > 0) {
+                $custom_form['submitter_email_subject'] = (string) pg_tr_text((string) $custom_form['submitter_email_subject']);
+                $custom_form['submitter_email_body'] = (string) pg_tr_text((string) $custom_form['submitter_email_body']);
+            }
 
-            // Check the body for variable data and replace
-            // any variables with content from the submitted form;
-            // an empty body becomes the list of the form's fields.
-            $body = get_variable_submitted_form_data_for_content($custom_form['page_id'], $form_id, pg_cf_fill_mail_links(pg_cf_email_body_or_default($custom_form['page_id'], $custom_form['submitter_email_body'], true), $mail_link_values, 'plain_text'), $prepare_for_html = false);
+            $subject = get_variable_submitted_form_data_for_content($custom_form['page_id'], $form_id, pg_cf_fill_mail_links($custom_form['submitter_email_subject'], $mail_link_values, 'plain_text'), $prepare_for_html = false);
 
-        // Otherwise the format of the e-mail should be HTML, so prepare that.
+            // If the format of the e-mail should be plain text,
+            // then prepare that.
+            if ($custom_form['submitter_email_format'] == 'plain_text') {
+
+                // Check the body for variable data and replace
+                // any variables with content from the submitted form;
+                // an empty body becomes the list of the form's fields.
+                $body = get_variable_submitted_form_data_for_content($custom_form['page_id'], $form_id, pg_cf_fill_mail_links(pg_cf_email_body_or_default($custom_form['page_id'], $custom_form['submitter_email_body'], true), $mail_link_values, 'plain_text'), $prepare_for_html = false);
+
+            // Otherwise the format of the e-mail should be HTML, so prepare that.
+            } else {
+
+                require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
+
+                $body = get_page_content($custom_form['submitter_email_page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('form_id' => $form_id));
+
+                if ((int) $contact_id > 0) {
+                    $body = pg_tr_email($body);
+                }
+
+                // Bare link fields only: the body already holds the submitted values.
+                $body = pg_cf_fill_mail_link_tokens($body, $mail_link_values, 'html');
+
+            }
+
+            return array($subject, $body, pg_tr_text((string) $custom_form['form_name']));
+        };
+
+        if ((int) $contact_id > 0) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/outside_mail_language.php');
+            list($subject, $body, $named) = pg_outside_mail_lang(array('contact_id' => (int) $contact_id, 'email' => $submitter_email_address), $build);
         } else {
-
-            require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
-
-            $body = get_page_content($custom_form['submitter_email_page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('form_id' => $form_id));
-
-            // Bare link fields only: the body already holds the submitted values.
-            $body = pg_cf_fill_mail_link_tokens($body, $mail_link_values, 'html');
-
+            list($subject, $body, $named) = $build();
         }
 
         email(array(
             'to' => $submitter_email_address,
             'from_name' => ORGANIZATION_NAME,
             'from_email_address' => $from_email_address,
-            'subject' => pg_cf_form_mail_subject($subject, pg_tr_text((string) $custom_form['form_name'])),
+            'subject' => pg_cf_form_mail_subject($subject, $named),
             'format' => $custom_form['submitter_email_format'],
             'body' => $body,
             // A signed link stays out of the failure log and the delivery-failed notice.

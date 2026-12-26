@@ -75,7 +75,7 @@ function api_app_new_window_test_step($start, $made = array())
 		'api'         => 'https://shop.example.de/pinegrap/integration.php',
 		'mcp'         => 'https://shop.example.de/pinegrap/mcp.php',
 		'mcp_compact' => 'https://shop.example.de/pinegrap/mcp_compact.php',
-		'start_text'  => 'You are an agent.'
+		'start_texts' => array('computer' => 'You are an agent.', 'cloud' => 'You are an agent.')
 	)), $cards);
 }
 

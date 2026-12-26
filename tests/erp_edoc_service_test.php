@@ -264,7 +264,7 @@ function test_erp_edoc_invoice_screen_says_why_it_is_not_cancelled()
 {
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_erp_invoice.php');
 
-	pg_assert_true(strpos($screen, "\$cancel_note = (\$cancel_locked !== '') ? \$cancel_locked : (string) \$provider_cancellable['reason'];") !== false, 'the provider\'s reason is the note');
+	pg_assert_true(strpos($screen, "'provider_reason'  => empty(\$provider_cancellable['ok']) ? (string) \$provider_cancellable['reason'] : '',") !== false, 'the provider\'s reason is the note');
 	pg_assert_true(strpos($screen, "((!\$can_cancel && (\$cancel_note !== ''))\n                            ? '<button type=\"button\" class=\"btn my-1 btn-outline theme-danger\" disabled aria-describedby=\"erp_cancel_note\">") !== false, 'a disabled button beside it');
 	pg_assert_true(strpos($screen, "((\$can_return || \$can_cancel || (\$cancel_note !== ''))") !== false, 'the button row is drawn for it');
 }

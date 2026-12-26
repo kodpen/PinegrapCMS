@@ -90,6 +90,8 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     $organization_state = $row['organization_state'];
     $organization_zip_code = $row['organization_zip_code'];
     $organization_country = $row['organization_country'];
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+    $organization_phone = pg_organization_phone();
     $opt_in_label = $row['opt_in_label'];
     $plain_text_email_campaign_footer = $row['plain_text_email_campaign_footer'];
 
@@ -259,6 +261,10 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     $member_id_label = $row['member_id_label'];
     $membership_contact_group_id = $row['membership_contact_group_id'];
     $membership_email_address = $row['membership_email_address'];
+    // Off and not drawn while config_text is missing (before the upgrade).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_existence.php');
+    $account_existence_offered = pg_account_existence_offered();
+    $account_existence_hidden = $account_existence_offered && pg_account_existence_hidden();
     $membership_expiration_warning_email = $row['membership_expiration_warning_email'];
     $membership_expiration_warning_email_subject = $row['membership_expiration_warning_email_subject'];
     $membership_expiration_warning_email_page_id = $row['membership_expiration_warning_email_page_id'];
@@ -665,7 +671,6 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     $merchant_transit_days_min = (int) ($row['merchant_transit_days_min'] ?? 1);
     $merchant_transit_days_max = (int) ($row['merchant_transit_days_max'] ?? 3);
     $merchant_return_days = (int) ($row['merchant_return_days'] ?? -1);
-    $merchant_return_fees = (int) ($row['merchant_return_fees'] ?? 0);
     $site_custom_jsonld = $row['custom_jsonld'] ?? '';
 
     // ── SEO card: share-image pickers ────────────────────────────────────────
@@ -834,7 +839,8 @@ if (!defined('PG_SETTINGS_ENTRY')) {
                                             <div class="row gy-5">
                                                 <div class="col-12 md:col-6"><div>
                                                     <label for="merchant_country" class="form-label">' . lang('Merchant Country (2-letter code)') . '</label>
-                                                    <input type="text" name="merchant_country" id="merchant_country" maxlength="2" class="form-control text-uppercase" value="' . h($merchant_country) . '" placeholder="TR"/>
+                                                    <input type="text" name="merchant_country" id="merchant_country" maxlength="2" class="form-control text-uppercase" value="' . h($merchant_country) . '" placeholder="' . h(pg_shop_country_code($organization_country)) . '" aria-describedby="merchant_country_help"/>
+                                                    <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="merchant_country_help">' . pg_merchant_country_help($organization_country) . '</p>
                                                 </div></div>
                                                 <div class="col-12 md:col-6"><div>
                                                     <label for="merchant_shipping_rate" class="form-label">' . lang('Standard Shipping Rate') . '</label>
@@ -849,18 +855,12 @@ if (!defined('PG_SETTINGS_ENTRY')) {
                                                     <label for="merchant_transit_days_max" class="form-label">' . lang('Transit Time Max (days)') . '</label>
                                                     <input type="number" name="merchant_transit_days_max" id="merchant_transit_days_max" min="0" max="60" class="form-control" value="' . (int) $merchant_transit_days_max . '"/>
                                                 </div></div>
-                                                <div class="col-12 md:col-6"><div>
-                                                    <label for="merchant_return_days" class="form-label">' . lang('Return Window (days)') . '</label>
-                                                    <input type="text" inputmode="numeric" maxlength="4" name="merchant_return_days" id="merchant_return_days" class="form-control" value="' . (($merchant_return_days >= 0) ? (int) $merchant_return_days : '') . '" aria-describedby="merchant_return_days_help"/>
-                                                    <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="merchant_return_days_help">' . lang('Leave blank to leave the return policy out of the markup. Enter 0 if returns are not accepted.') . '</p>
-                                                </div></div>
-                                                <div class="col-12 md:col-6"><div>
-                                                    <label for="merchant_return_fees" class="form-label">' . lang('Return Shipping') . '</label>
-                                                    <select name="merchant_return_fees" id="merchant_return_fees" class="form-control">
-                                                        <option value="0"' . (($merchant_return_fees == 0) ? ' selected="selected"' : '') . '>' . lang('Free for the customer') . '</option>
-                                                        <option value="1"' . (($merchant_return_fees == 1) ? ' selected="selected"' : '') . '>' . lang('Customer pays') . '</option>
-                                                    </select>
-                                                </div></div>
+                                                <div class="col-12">
+                                                    <p class="pg-field-help pg-text-meta fg-secondary mb-0">' . lang('Google is told this rate and time; the checkout charges by the shipping methods. Keep the two alike.') . ' <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_shipping_methods.php') . '">' . lang('All Shipping Methods') . '</a></p>
+                                                </div>
+                                                <div class="col-12">
+                                                    <p class="pg-field-help pg-text-meta fg-secondary mb-0">' . lang('The return period and who pays the return shipping are set beside the return switches.') . ' <a href="' . h(pg_settings_link('commerce', 'pgset-store')) . '">' . lang('Returns and cancellation') . '</a></p>
+                                                </div>
                                             </div>
                                         </div>';
     }

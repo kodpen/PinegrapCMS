@@ -25,8 +25,9 @@ module: return_pieces, customer_order_switches
 ## Whose are the texts?
 - The customer's: they stay in `form_data` alone and show only to who sees the order's product form. Erasing them leaves "Piece 2".
 
-## What does it not change?
-- The refund of an event ticket line still voids the highest unit (`event-tickets-returns.md`); the webhooks name lines and quantities.
+## What reads the pieces?
+- The refund of an event ticket line voids the tickets named (`event-tickets-returns.md`); the `order.return.*` events carry `pieces` beside `quantity`, null while not said (`order-returns-events.md`).
+- Staff may name the tickets of a line that has no product form (`order-returns-without-delivery.md`); a customer is still asked only about pieces with a form.
 
 ## What does the external API do with it?
 - `POST /orders/{id}/returns` takes `pieces` in an item (the `unit` of the line's answers) and OrderReturn gives it back, null while not said. The texts are not repeated: they are the line's answers in `GET /orders/{id}`.

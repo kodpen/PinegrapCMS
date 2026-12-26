@@ -326,13 +326,11 @@ function ws_task_files_list($file_ids, $resolved, $alive, $sent_names)
  */
 function ws_task_files_read($viewer, $refs)
 {
-    $tokens = array();
     $product_ids = array();
     $file_ids = array();
 
     foreach ((array) $refs as $task_refs) {
         foreach ($task_refs['file'] as $file_id) {
-            $tokens[] = array('sigil' => '#', 'type' => 'file', 'id' => $file_id);
             $file_ids[$file_id] = $file_id;
         }
 
@@ -341,7 +339,7 @@ function ws_task_files_read($viewer, $refs)
         }
     }
 
-    $resolved = empty($tokens) ? array() : ws_refs_resolve($viewer, $tokens);
+    $resolved = ws_task_files_resolve($viewer, $file_ids);
     $alive = ws_task_files_alive(ws_task_files_rows($file_ids), ws_task_files_bin_folders());
     $sent_names = array();
     $pictures = array();
@@ -353,7 +351,9 @@ function ws_task_files_read($viewer, $refs)
 
     // A product's main picture, as its own screen shows it.
     if (!empty($product_ids) && defined('ECOMMERCE') && (ECOMMERCE === true)) {
-        foreach ((array) db_items("SELECT id, image_name FROM products WHERE id IN (" . implode(',', $product_ids) . ") AND image_name <> ''") as $row) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+
+        foreach (pg_product_rows_pictures_shown((array) db_items("SELECT id, image_name FROM products WHERE id IN (" . implode(',', $product_ids) . ") AND image_name <> ''")) as $row) {
             if (ws_task_file_is_picture($row['image_name'])) {
                 $pictures[(int) $row['id']] = ws_file_thumb_url(pg_file_page_address($row['image_name']));
             }
@@ -431,6 +431,46 @@ function ws_task_files_thumbs($files)
 
         return $file;
     }, (array) $files);
+}
+
+/**
+ * The files of tasks as a reader's tags: resolved as every tag is, and one
+ * the tag's rule closes (it asks edit access to the folder) but the reader
+ * opens by its address all the same, a member's file of a channel they
+ * read, by its name and address too.
+ *
+ * @param array $viewer
+ * @param int[] $file_ids
+ * @return array ws_refs_resolve()
+ */
+function ws_task_files_resolve($viewer, $file_ids)
+{
+    $file_ids = array_values(array_unique(array_filter(array_map('intval', (array) $file_ids))));
+
+    if (empty($file_ids)) {
+        return array();
+    }
+
+    $resolved = ws_refs_resolve($viewer, array_map(function ($id) {
+        return array('sigil' => '#', 'type' => 'file', 'id' => $id);
+    }, $file_ids));
+    $closed = array_values(array_filter($file_ids, function ($id) use ($resolved) {
+        return isset($resolved['file:' . $id]) && empty($resolved['file:' . $id]['known']);
+    }));
+
+    if (empty($closed)) {
+        return $resolved;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_open.php');
+    $opened = array_diff($closed, pg_files_refused_ids($closed, $viewer));
+
+    foreach ($opened ? (array) db_items("SELECT id, name FROM files WHERE id IN (" . implode(',', $opened) . ")") : array() as $row) {
+        $resolved['file:' . (int) $row['id']] = array('label' => pg_row_own_name($row['name'], $row['id']), 'url' => PATH . encode_url_path($row['name']), 'known' => true) + $resolved['file:' . (int) $row['id']];
+    }
+
+    // An application is told a file's name with the scope that reads files.
+    return isset($viewer['record_scopes']) ? ws_change_scoped_refs($resolved, $viewer['record_scopes']) : $resolved;
 }
 
 /**
@@ -856,10 +896,12 @@ function ws_task_file_source($viewer, $file_id)
  *
  * @param array $viewer
  * @param array $task
- * @param array $file    name, bytes and field (an upload), or file_id (a
- *                       file of the site the person may open)
+ * @param array $file    name, bytes and field (an upload), file_id (a file of
+ *                       the site the person may open), or name and kept (the
+ *                       id of a file its caller checked and stored)
  * @param bool  $cover   choose it as the cover too
- * @param array $options app_id, via_client_id, as for ws_message_send()
+ * @param array $options app_id, via_client_id, as for ws_message_send();
+ *                       words, said beside the task's tag
  * @return array ok, error, field, forbidden, channel, name, binary
  */
 function ws_task_file_add_check($viewer, $task, $file, $cover, $options = array())
@@ -883,6 +925,8 @@ function ws_task_file_add_check($viewer, $task, $file, $cover, $options = array(
         return $fail(lang('You cannot post in that channel.'), '', true);
     }
 
+    $kept = (int) ($file['kept'] ?? 0);
+
     if (isset($file['file_id'])) {
         $field = 'file_id';
         $source = ws_task_file_source($viewer, $file['file_id']);
@@ -899,13 +943,13 @@ function ws_task_file_add_check($viewer, $task, $file, $cover, $options = array(
         $binary = $file['bytes'] ?? false;
     }
 
-    $upload = ws_upload_check($viewer, $channel, $name, $binary);
+    $upload = ($kept > 0) ? array('ok' => true) : ws_upload_check($viewer, $channel, $name, $binary);
 
     if (!$upload['ok']) {
         return $fail($upload['error'], $field);
     }
 
-    $message = ws_message_send_check($viewer, $channel, '<#task:' . (int) $task['id'] . '>', array_merge((array) $options, array('file_id' => PHP_INT_MAX)));
+    $message = ws_message_send_check($viewer, $channel, ws_task_file_words($task, $options), array_merge((array) $options, array('file_id' => PHP_INT_MAX)));
 
     if (!$message['ok']) {
         return $fail($message['error'], $field);
@@ -921,6 +965,45 @@ function ws_task_file_add_check($viewer, $task, $file, $cover, $options = array(
     }
 
     return array('ok' => true, 'error' => '', 'field' => '', 'forbidden' => false, 'channel' => $channel, 'name' => $name, 'binary' => $binary);
+}
+
+/**
+ * What the channel's message with a task's file says: the task's tag, then
+ * the words given beside it. Pure.
+ *
+ * @param array $task
+ * @param array $options words
+ * @return string
+ */
+function ws_task_file_words($task, $options)
+{
+    return trim('<#task:' . (int) $task['id'] . '> ' . trim((string) ($options['words'] ?? '')));
+}
+
+/**
+ * Tags a file at the end of a task's description, as it is stored now. Two
+ * files that arrive together wait for each other, so neither tag is lost.
+ *
+ * @param array $viewer
+ * @param int   $task_id
+ * @param int   $file_id
+ * @param int   $app_id
+ * @return array ws_task_update()
+ */
+function ws_task_file_tag($viewer, $task_id, $file_id, $app_id = 0)
+{
+    $lock = 'pg_ws_task_file_' . (int) $task_id;
+
+    db_value("SELECT GET_LOCK('" . e($lock) . "', 10)");
+
+    try {
+        $now = ws_task($task_id);
+
+        return $now ? ws_task_update($viewer, $now, array('description' => ws_task_file_tagged($now['description'], $file_id)), (int) $app_id)
+            : array('ok' => false, 'error' => lang('That task could not be found.'));
+    } finally {
+        db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
+    }
 }
 
 /**
@@ -943,15 +1026,18 @@ function ws_task_file_add($viewer, $task, $file, $cover, $options = array())
         return array('ok' => false, 'error' => $check['error'], 'field' => $check['field'], 'forbidden' => $check['forbidden'], 'file_id' => 0, 'message_id' => 0);
     }
 
-    $sent = ws_message_send_file_bytes($viewer, $check['channel'], '<#task:' . (int) $task['id'] . '>', $check['name'], $check['binary'], (array) $options);
+    $words = ws_task_file_words($task, $options);
+    $kept = (int) ($file['kept'] ?? 0);
+    $sent = ($kept > 0)
+        ? array('file_id' => $kept) + ws_message_send($viewer, $check['channel'], $words, array('file_id' => $kept, 'file_name' => $check['name']) + (array) $options)
+        : ws_message_send_file_bytes($viewer, $check['channel'], $words, $check['name'], $check['binary'], (array) $options);
 
     if (!$sent['ok']) {
         return array('ok' => false, 'error' => (string) $sent['error'], 'field' => (string) ($file['field'] ?? (isset($file['file_id']) ? 'file_id' : 'file')), 'forbidden' => false, 'file_id' => 0, 'message_id' => 0);
     }
 
     $file_id = (int) $sent['file_id'];
-    $now = ws_task($task['id']);
-    $saved = ws_task_update($viewer, $now, array('description' => ws_task_file_tagged($now['description'], $file_id)), (int) ($options['app_id'] ?? 0));
+    $saved = ws_task_file_tag($viewer, (int) $task['id'], $file_id, (int) ($options['app_id'] ?? 0));
 
     // The file stays posted in the channel when the task could not take it.
     if (!$saved['ok']) {

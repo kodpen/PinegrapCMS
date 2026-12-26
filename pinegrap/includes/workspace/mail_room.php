@@ -618,15 +618,17 @@ function ws_mail_room_fields_html($prefix, $box, $options, $ready, $people, $dep
         foreach ((array) $list[1] as $id => $label) {
             $rows .= '
                         <div class="d-flex align-items-center gap-3">
-                            <input class="pg-checkbox" type="checkbox" name="' . $name . '[]" value="' . (int) $id . '" id="' . $prefix . $name . '_' . (int) $id . '"' . (in_array((int) $id, $chosen, true) ? ' checked' : '') . '>
+                            <input class="pg-checkbox" type="checkbox" data-pg-feedback-in="' . $prefix . $name . '_said" name="' . $name . '[]" value="' . (int) $id . '" id="' . $prefix . $name . '_' . (int) $id . '"' . (in_array((int) $id, $chosen, true) ? ' checked' : '') . '>
                             <label for="' . $prefix . $name . '_' . (int) $id . '">' . h($label) . '</label>
                         </div>';
         }
 
+        // A refusal stands under the name, not in the first row.
         $html .= '
                 <div class="md:col-6' . ($room ? '' : ' d-none') . '" data-ws-mail-when="kept_in=mailbox">
                     <fieldset>
                         <legend class="pg-field-label">' . h($list[0]) . '</legend>
+                        <div id="' . $prefix . $name . '_said"></div>
                         <div class="ws-dept-people">' . (($rows !== '') ? $rows : '<div class="pg-field-help">' . h(lang('None yet')) . '</div>') . '</div>
                     </fieldset>
                 </div>';

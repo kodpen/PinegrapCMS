@@ -45,19 +45,19 @@ function pg_order_shipped_mail_profile_sends($profile)
 }
 
 /**
- * Whether a flow mails the person an event is about: it starts on that
- * event and has a Send an e-mail box to the record's person, or to an
- * address read from the run. A box to an address typed out writes to the
- * shop's own people. Pure.
+ * What the Send an e-mail boxes of a flow send the person an event is about:
+ * the boxes to the record's person, or to an address read from the run, of a
+ * flow that starts on that event. A box to an address typed out writes to
+ * the shop's own people. Pure.
  *
  * @param  array|null $graph a flow's published graph
  * @param  string     $event e.g. order.shipped
- * @return bool
+ * @return int[] a page id for each box, 0 for one that sends a text
  */
-function pg_event_flow_mails_of($graph, $event)
+function pg_event_flow_mail_pages($graph, $event)
 {
     $starts = false;
-    $mails = false;
+    $pages = array();
 
     foreach ((array) ($graph['nodes'] ?? array()) as $node) {
         $kind = (string) ($node['kind'] ?? '');
@@ -68,17 +68,33 @@ function pg_event_flow_mails_of($graph, $event)
         }
 
         if (($kind === 'email') && (((string) ($config['recipient'] ?? '') === 'record_person') || (strpos((string) ($config['to'] ?? ''), '{{') !== false))) {
-            $mails = true;
+            $pages[] = max(0, (int) ($config['page_id'] ?? 0));
         }
     }
 
-    return $starts && $mails;
+    return $starts ? $pages : array();
+}
+
+/**
+ * Whether a flow mails the person an event is about: one of its boxes to
+ * them (pg_event_flow_mail_pages()) can send, a text or a page that is
+ * there. A box whose page was deleted fails at every run. Pure.
+ *
+ * @param  array|null $graph a flow's published graph
+ * @param  string     $event e.g. order.shipped
+ * @param  array      $there ids of the boxes' pages that are there
+ * @return bool
+ */
+function pg_event_flow_mails_of($graph, $event, $there = array())
+{
+    return (bool) array_intersect(pg_event_flow_mail_pages($graph, $event), array_merge(array(0), array_map('intval', $there)));
 }
 
 /**
  * Whether a live flow of this site mails the person an event is about
  * (pg_event_flow_mails_of()). A paused or deleted flow mails nobody, the one
- * a campaign profile became included.
+ * a campaign profile became included. The pages of all the flows are asked
+ * for in one query, and only when no box sends a text.
  *
  * @param  string $event
  * @return bool
@@ -92,13 +108,19 @@ function pg_event_flow_mails($event)
     $rows = db_items("SELECT v.graph FROM ws_flows f INNER JOIN ws_flow_versions v ON v.id = f.version_id
         WHERE f.status = 'live' AND v.graph LIKE '%\"" . e($event) . "\"%'");
 
+    $pages = array();
+
     foreach (is_array($rows) ? $rows : array() as $row) {
-        if (pg_event_flow_mails_of(json_decode((string) $row['graph'], true), $event)) {
+        $graph = json_decode((string) $row['graph'], true);
+
+        if (pg_event_flow_mails_of($graph, $event)) {
             return true;
         }
+
+        $pages = array_merge($pages, pg_event_flow_mail_pages($graph, $event));
     }
 
-    return false;
+    return $pages && db_values("SELECT page_id FROM page WHERE page_id IN (" . implode(', ', array_unique($pages)) . ")");
 }
 
 /**
@@ -173,7 +195,7 @@ function pg_order_ship_mail_address($order)
     $contact_id = (int) ($order['contact_id'] ?? 0);
     $address = ($contact_id > 0) ? (string) db_value("SELECT email_address FROM contacts WHERE id = '" . $contact_id . "'") : '';
 
-    return ($address !== '') ? $address : (string) ($order['billing_email_address'] ?? '');
+    return ($address !== '') ? $address : pg_privacy_shown_address($order['billing_email_address'] ?? '');
 }
 
 /**
@@ -264,7 +286,8 @@ function pg_order_ship_mark_told($rows)
 }
 
 /**
- * pg_order_ship_mark_told() over an order's parcels, or over one address's.
+ * pg_order_ship_mark_told() over an order's parcels, or over one address's;
+ * also when every one of them came back.
  *
  * @param  int $order_id
  * @param  int $ship_to_id 0 for every address of the order
@@ -272,14 +295,16 @@ function pg_order_ship_mark_told($rows)
  */
 function pg_order_ship_mark_has_told($order_id, $ship_to_id = 0)
 {
-    $source = pg_shipment_rows_ready() ? 'source' : "'' AS source";
+    $source = pg_shipment_rows_ready() ? 'source, status' : "'' AS source";
 
     $rows = db_items(
         "SELECT number, " . $source . " FROM shipping_tracking_numbers
         WHERE order_id = '" . (int) $order_id . "'"
         . (((int) $ship_to_id > 0) ? " AND ship_to_id = '" . (int) $ship_to_id . "'" : ''));
 
-    return pg_order_ship_mark_told(is_array($rows) ? $rows : array());
+    // Parcels that all came back leave nothing to mark: the number they had
+    // is not told as one on its way.
+    return pg_order_ship_mark_told(is_array($rows) ? $rows : array()) || pg_shipment_parcels_returned(is_array($rows) ? $rows : array());
 }
 
 /**
@@ -408,18 +433,28 @@ function pg_order_sent_already_html($sent)
 
 /**
  * The update_order() recipient a mark sends: today's ship date and every
- * line shipped in full, as the bulk action sends, plus the typed numbers.
- * Pure.
+ * line shipped in full, as the bulk action sends, plus the typed numbers. A
+ * line whose shipped quantity was changed on the screen is sent as typed: the
+ * rest of it is not in the box. Pure.
  *
  * @param  array    $recipient ship_tos row: id, delivery_date
  * @param  array    $items     its order_items rows: id, quantity
  * @param  string   $today     Y-m-d
  * @param  array    $numbers   tracking_numbers of pg_order_opened_tracking_request()
+ * @param  array    $typed     items of pg_order_opened_shipped_request()
  * @return array
  */
-function pg_order_ship_mark_request($recipient, $items, $today, $numbers)
+function pg_order_ship_mark_request($recipient, $items, $today, $numbers, $typed = array())
 {
     $request = pg_shipping_bulk_mark_recipient($recipient, $items, $today);
+    // An emptied box names no quantity.
+    $typed = array_filter(array_column($typed, 'shipped_quantity', 'id'), 'strlen');
+
+    foreach ($request['items'] as $index => $item) {
+        if (isset($typed[$item['id']])) {
+            $request['items'][$index]['shipped_quantity'] = (int) $typed[$item['id']];
+        }
+    }
 
     if ($numbers) {
         $request['tracking_numbers'] = array_values($numbers);
@@ -437,7 +472,8 @@ function pg_order_ship_mark_request($recipient, $items, $today, $numbers)
  *
  * @param  int $order_id
  * @param  int $ship_to_id
- * @return array|null recipient, items, offered, ask ('' for nothing to ask)
+ * @return array|null recipient (with its pack), items, offered, rest
+ *                    (pg_shipping_mark_rest()), ask ('' for nothing to ask)
  */
 function pg_order_ship_mark_read($order_id, $ship_to_id)
 {
@@ -452,10 +488,10 @@ function pg_order_ship_mark_read($order_id, $ship_to_id)
     }
 
     $items = db_items(
-        "SELECT id, quantity, shipped_quantity FROM order_items
+        "SELECT id, quantity, shipped_quantity, show_shipped_quantity FROM order_items
         WHERE ship_to_id = '" . $ship_to_id . "' AND order_id = '" . $order_id . "'");
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
-    $items = pg_pack_items_refunded(is_array($items) ? $items : array(), $ship_to_id);
+    $recipient['pack'] = pg_shipping_sent_pack($ship_to_id);
+    $items = pg_shipping_mark_lines(is_array($items) ? $items : array(), $ship_to_id, $recipient['pack']);
     $addresses = (int) db_value("SELECT COUNT(*) FROM ship_tos WHERE order_id = '" . $order_id . "'");
 
     $offered = pg_order_ship_mark_offered((string) $status, $addresses, pg_order_ship_mark_has_told($order_id, $ship_to_id), $items);
@@ -464,8 +500,30 @@ function pg_order_ship_mark_read($order_id, $ship_to_id)
         'recipient' => $recipient,
         'items'     => $items,
         'offered'   => $offered,
+        'rest'      => $offered && pg_shipping_mark_rest($items, $recipient['pack']),
         'ask'       => $offered ? pg_pack_box_refunded_text(pg_pack_box_refunded($ship_to_id)) : '',
     );
+}
+
+/**
+ * Whether the order screen a mark was pressed on showed the shipped
+ * quantities as they are stored now. Pure.
+ *
+ * @param  array $items  the address's order_items rows: id, shipped_quantity
+ * @param  array $posted the screen's form
+ * @return bool false also when the form does not carry them
+ */
+function pg_order_ship_mark_seen($items, $posted)
+{
+    foreach ((array) $items as $item) {
+        $was = $posted['order_item_id_' . (int) $item['id'] . '_shipped_quantity_was'] ?? null;
+
+        if (!is_string($was) || ((int) $was !== (int) $item['shipped_quantity'])) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 /**

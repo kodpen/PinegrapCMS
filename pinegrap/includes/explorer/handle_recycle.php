@@ -571,6 +571,14 @@ function pg_explorer_bin_unread($items, $user, $map)
         }
     }
 
+    // A folder a deleted note or conversation left behind, emptied since,
+    // still speaks for its files that were thrown away one by one.
+    $chosen = $folders ? array_unique(array_merge(...array_values($folders))) : array();
+
+    foreach (pg_folders_right_refused_ids($chosen, $user) as $folder_id) {
+        $unread['folder'] += array($folder_id => 'left');
+    }
+
     return $unread;
 }
 

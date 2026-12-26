@@ -137,14 +137,14 @@ function pg_check_in_list_sql(array $pick, array $ask = array(), $series = false
     // A series ticket came when it was entered on this date; its own row
     // stays valid.
     if ($series && ($show !== 'all')) {
-        $join = "
-        LEFT JOIN event_ticket_checkins AS c ON (c.ticket_id = t.id) AND (c.recurrence_number = ?)";
-        array_unshift($params, (int) $pick['recurrence_number']);
+        $came = pg_check_in_series_read($pick, true);
+        $join = $came['join'];
+        $params = array_merge($came['params'], $params);
     }
 
     if ($show !== 'all') {
         if ($series) {
-            $and[] = "(t.state <> 'void') AND (c.id IS " . (($show === 'in') ? 'NOT NULL' : 'NULL') . ')';
+            $and[] = "(t.state <> 'void') AND " . (($show === 'in') ? $came['used'] : '(NOT ' . $came['used'] . ')');
         } else {
             $and[] = "(t.state = '" . (($show === 'in') ? 'used' : 'valid') . "')";
         }
@@ -164,7 +164,7 @@ function pg_check_in_list_sql(array $pick, array $ask = array(), $series = false
     }
 
     return array(
-        'sql'    => "SELECT " . PG_CHECK_IN_TICKET_COLUMNS . "
+        'sql'    => "SELECT " . PG_CHECK_IN_TICKET_COLUMNS . ", " . pg_check_in_payment_columns_sql() . "
         FROM event_tickets AS t
         LEFT JOIN orders ON orders.id = t.order_id
         LEFT JOIN user ON user.user_id = t.used_by" . $join . "
@@ -227,41 +227,32 @@ function pg_check_in_list(array $pick, array $ask = array())
  * The statement of how many places order lines hold and how many of them
  * came: void tickets hold none. Pure.
  *
- * @param int[]    $line_ids
- * @param int|null $date the pick's date for series tickets, else null
+ * @param int[] $line_ids
+ * @param array $pick
+ * @param bool  $series pg_check_in_pick_is_series()
  * @return array sql, params
  */
-function pg_check_in_came_sql(array $line_ids, $date = null)
+function pg_check_in_came_sql(array $line_ids, array $pick, $series)
 {
-    $lines = 't.order_item_id IN (' . implode(',', array_fill(0, count($line_ids), '?')) . ')';
-
-    if ($date === null) {
-        return array(
-            'sql'    => "SELECT t.order_item_id, COUNT(*) AS places, SUM(t.state = 'used') AS came
-            FROM event_tickets AS t
-            WHERE (" . $lines . ") AND (t.state <> 'void')
-            GROUP BY t.order_item_id",
-            'params' => array_values($line_ids),
-        );
-    }
+    $came = pg_check_in_series_read($pick, $series);
 
     return array(
-        'sql'    => "SELECT t.order_item_id, COUNT(*) AS places, COUNT(c.id) AS came
-            FROM event_tickets AS t
-            LEFT JOIN event_ticket_checkins AS c ON (c.ticket_id = t.id) AND (c.recurrence_number = ?)
-            WHERE (" . $lines . ") AND (t.state <> 'void')
+        'sql'    => "SELECT t.order_item_id, COUNT(*) AS places, SUM(" . $came['used'] . ") AS came
+            FROM event_tickets AS t" . $came['join'] . "
+            WHERE (t.order_item_id IN (" . implode(',', array_fill(0, count($line_ids), '?')) . ")) AND (t.state <> 'void')
             GROUP BY t.order_item_id",
-        'params' => array_merge(array((int) $date), array_values($line_ids)),
+        'params' => array_merge($came['params'], array_values($line_ids)),
     );
 }
 
 /**
  * Adds to each ticket how many places its reservation holds and how many of
- * them came: one query for the lines.
+ * them came: one query for the lines. On a day each is told its entry.
  *
  * @param array $tickets
  * @param array $pick
- * @return array the tickets with places and came
+ * @return array the tickets with places, came and, on a day, entry (its
+ *               hour)
  */
 function pg_check_in_with_came(array $tickets, array $pick)
 {
@@ -269,7 +260,7 @@ function pg_check_in_with_came(array $tickets, array $pick)
     $came = array();
 
     if ($lines) {
-        $statement = pg_check_in_came_sql($lines, pg_check_in_pick_is_series($pick) ? (int) $pick['recurrence_number'] : null);
+        $statement = pg_check_in_came_sql($lines, $pick, pg_check_in_pick_is_series($pick));
 
         foreach (pg_check_in_rows($statement['sql'], $statement['params']) as $row) {
             $came[(int) $row['order_item_id']] = $row;
@@ -280,6 +271,8 @@ function pg_check_in_with_came(array $tickets, array $pick)
         $line = $came[(int) $ticket['order_item_id']] ?? array();
         $tickets[$i]['places'] = (int) ($line['places'] ?? 0);
         $tickets[$i]['came'] = (int) ($line['came'] ?? 0);
+        $entry = pg_check_in_day_entry($pick, (int) $ticket['calendar_event_id']);
+        $tickets[$i]['entry'] = ($entry === null) ? '' : pg_check_in_day_entry_label($entry);
     }
 
     return $tickets;
@@ -334,12 +327,63 @@ function pg_check_in_void_text($ticket)
 }
 
 /**
+ * The columns of the joined orders row that pg_check_in_awaiting_payment()
+ * reads, for the statement that reads the tickets: a page of tickets needs
+ * no further query. Pure but for asking the schema.
+ *
+ * @param bool|null $short_ready pg_order_gift_card_short_ready(), read when
+ *                               null
+ * @return string
+ */
+function pg_check_in_payment_columns_sql($short_ready = null)
+{
+    return 'orders.payment_method, orders.transaction_id, orders.paid_at, orders.order_date, orders.type, orders.total, '
+        . pg_order_gift_card_short_select_sql('orders', ($short_ready === null) ? pg_order_gift_card_short_ready() : (bool) $short_ready);
+}
+
+/**
+ * Whether a ticket's order still awaits its payment, by the reader of the
+ * order's own screens (pg_order_awaiting_payment()). It says nothing about
+ * who may come in: a ticket goes out before the payment. Pure but for the
+ * settings its reader asks.
+ *
+ * @param array $ticket the ticket with pg_check_in_payment_columns_sql() and
+ *                      its order's status, as order_status or status
+ * @return bool|null null when it is not told: a void ticket, which lets
+ *                   nobody in, and an order that is gone or was not read.
+ *                   false says that nothing is awaited, which is not "paid":
+ *                   an order with nothing to pay is false too
+ */
+function pg_check_in_awaiting_payment(array $ticket)
+{
+    if (((string) ($ticket['state'] ?? '') === 'void') || !isset($ticket['paid_at'])) {
+        return null;
+    }
+
+    return pg_order_awaiting_payment(array('status' => (string) ($ticket['order_status'] ?? ($ticket['status'] ?? ''))) + $ticket);
+}
+
+/**
+ * The words of that mark, as the orders list's pill has them: neither the
+ * amount nor the way of payment.
+ *
+ * @param array|null $ticket
+ * @return string '' for a ticket without the mark
+ */
+function pg_check_in_awaiting_text($ticket)
+{
+    return (is_array($ticket) && (pg_check_in_awaiting_payment($ticket) === true)) ? lang('Awaiting Payment') : '';
+}
+
+/**
  * A ticket as a row of the list.
  *
  * @param array $ticket a ticket of pg_check_in_list()
  * @return array id, line (tickets of one line change their "came" together),
  *               name, of (booked by, ticket 1 of 2, the order), came ('' for
- *               a reservation of one place), state, pill, tone, note
+ *               a reservation of one place), entry (its hour, '' but on
+ *               a day), state, pill, tone, note,
+ *               awaiting (pg_check_in_awaiting_text())
  */
 function pg_check_in_row_out(array $ticket)
 {
@@ -360,10 +404,12 @@ function pg_check_in_row_out(array $ticket)
         'came'  => ($places > 1)
             ? lang(array('string' => '{var:1} of {var:2} checked in', 'vars' => array((int) ($ticket['came'] ?? 0), $places)))
             : '',
+        'entry' => (string) ($ticket['entry'] ?? ''),
         'state' => $state,
         'pill'  => ($state === 'used') ? lang('Checked in') : (($state === 'void') ? lang('Voided') : ''),
         'tone'  => ($state === 'used') ? 'teal' : (($state === 'void') ? 'rose' : 'gray'),
         'note'  => ($state === 'used') ? pg_check_in_used_text($ticket) : (($state === 'void') ? pg_check_in_void_text($ticket) : ''),
+        'awaiting' => pg_check_in_awaiting_text($ticket),
     );
 }
 
@@ -407,11 +453,31 @@ function pg_check_in_list_empty_text($show, $q)
 }
 
 /**
+ * The condition of a pick's dates on a table that keeps an event and its
+ * date number. Pure.
+ *
+ * @param array  $pick
+ * @param bool   $series
+ * @param string $table
+ * @return string
+ */
+function pg_check_in_reserved_where(array $pick, $series, $table)
+{
+    $sql = array();
+
+    foreach (pg_check_in_pick_lines($pick, $series) as $line) {
+        $sql[] = '((' . $table . '.calendar_event_id = ' . $line['event_id'] . ') AND (' . $table . '.recurrence_number = ' . $line['number'] . '))';
+    }
+
+    return '(' . implode(' OR ', $sql) . ')';
+}
+
+/**
  * The statement of the places reserved on a pick that have no ticket:
  * orders placed while tickets were off, or the places of a line past the
  * tickets a line gives. Places given back by a refunded return are nobody's.
  *
- * @param array $pick   an event's date
+ * @param array $pick   an event's date, or a day with entries
  * @param bool  $series the pick is a date of a series
  * @return string
  */
@@ -421,8 +487,7 @@ function pg_check_in_without_ticket_sql(array $pick, $series)
             - (SELECT COUNT(*) FROM event_tickets AS t WHERE (t.order_item_id = order_items.id) AND (t.state <> 'void')), 0))
         FROM order_items
         JOIN orders ON orders.id = order_items.order_id
-        WHERE (order_items.calendar_event_id = '" . (int) $pick['event_id'] . "')
-            AND (order_items.recurrence_number = '" . ($series ? 0 : (int) $pick['recurrence_number']) . "')
+        WHERE " . pg_check_in_reserved_where($pick, $series, 'order_items') . "
             AND (orders.status NOT IN ('incomplete', 'cancelled'))" . pg_order_item_active_sql();
 }
 
@@ -436,7 +501,7 @@ function pg_check_in_without_ticket_sql(array $pick, $series)
  */
 function pg_check_in_list_notes(array $pick)
 {
-    if ($pick['kind'] !== 'event') {
+    if (!pg_check_in_pick_lines($pick)) {
         return array();
     }
 
@@ -451,8 +516,7 @@ function pg_check_in_list_notes(array $pick)
     }
 
     $waiting = pg_stock_notify_event_ready()
-        ? (int) db_value("SELECT COUNT(*) FROM stock_notify WHERE (calendar_event_id = '" . (int) $pick['event_id'] . "')
-            AND (recurrence_number = '" . ($series ? 0 : (int) $pick['recurrence_number']) . "') AND (sent_at = 0)")
+        ? (int) db_value("SELECT COUNT(*) FROM stock_notify WHERE " . pg_check_in_reserved_where($pick, $series, 'stock_notify') . " AND (sent_at = 0)")
         : 0;
 
     if ($waiting > 0) {
@@ -468,14 +532,15 @@ function pg_check_in_list_notes(array $pick)
  * A ticket's line in the list's file. Pure but for the language.
  *
  * @param array $ticket a ticket of pg_check_in_list()
+ * @param bool  $day    whether the file is a whole day's: its entry comes first
  * @return array cells in the order of pg_check_in_export_headings()
  */
-function pg_check_in_export_row(array $ticket)
+function pg_check_in_export_row(array $ticket, $day = false)
 {
     $state = (string) $ticket['state'];
     $used = ($state === 'used');
 
-    return array(
+    $cells = array(
         (string) ($ticket['guest_name'] ?? ''),
         pg_check_in_guest_name(array(), $ticket),
         (string) ($ticket['order_number'] ?? ''),
@@ -484,15 +549,21 @@ function pg_check_in_export_row(array $ticket)
         $used ? lang('Checked in') : (($state === 'void') ? lang('Voided') : lang('Not checked in')),
         ($used && ((int) $ticket['used_at'] > 0)) ? pg_csv_export_time((int) $ticket['used_at']) : '',
         $used ? (string) ($ticket['used_by_name'] ?? '') : '',
+        pg_check_in_awaiting_text($ticket),
     );
+
+    return $day ? array_merge(array((string) ($ticket['entry'] ?? '')), $cells) : $cells;
 }
 
 /**
+ * @param bool $day whether the file is a whole day's
  * @return string[]
  */
-function pg_check_in_export_headings()
+function pg_check_in_export_headings($day = false)
 {
-    return array(lang('Guest'), lang('Booked by'), lang('Order'), lang('Ticket'), lang('Tickets'), lang('Status'), lang('Checked in at'), lang('Checked in by'));
+    $headings = array(lang('Guest'), lang('Booked by'), lang('Order'), lang('Ticket'), lang('Tickets'), lang('Status'), lang('Checked in at'), lang('Checked in by'), lang('Payment'));
+
+    return $day ? array_merge(array(lang('Entry time')), $headings) : $headings;
 }
 
 /**
@@ -512,13 +583,14 @@ function pg_check_in_export_print(array $pick, array $ask, $read = null)
     $ask = array('limit' => PG_CHECK_IN_EXPORT_SLICE, 'after' => null) + $ask;
     $printed = 0;
 
-    $line(pg_check_in_export_headings());
+    $day = ($pick['kind'] === 'day');
+    $line(pg_check_in_export_headings($day));
 
     do {
         $page = call_user_func($read, $pick, $ask);
 
         foreach ($page['tickets'] as $ticket) {
-            $line(pg_check_in_export_row($ticket));
+            $line(pg_check_in_export_row($ticket, $day));
             $ask['after'] = pg_check_in_list_place($ticket);
             $printed++;
         }
@@ -567,11 +639,15 @@ function pg_check_in_pick_asked($pick, $event_id, array $picks)
  * ended more than a day ago, so that who did not come can be read later, one
  * without a ticket yet, or one taken off the calendar.
  *
- * @param array $pick an event's date
+ * @param array $pick an event's date, or an earlier day while its entries still run
  * @return array|null value, label, detail; null when the event is gone
  */
 function pg_check_in_pick_outside(array $pick)
 {
+    if (($pick['kind'] === 'day') && $pick['entries']) {
+        return array('value' => pg_check_in_pick_value($pick), 'label' => lang('An earlier day, all entries'), 'detail' => pg_check_in_day_text($pick['day']));
+    }
+
     $event = ($pick['kind'] === 'event') ? get_calendar_event((int) $pick['event_id'], (int) $pick['recurrence_number']) : null;
 
     if (!is_array($event)) {

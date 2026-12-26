@@ -5,7 +5,7 @@ module: application_programs
 ---
 
 ## What does a form's page show outside its programme's period?
-- The programme's "Text outside the period" in place of the form, on a designed and a classic form page alike (#19749): the refusal the person got only after filling the form in and sending it (#19320). An empty text gives "This form does not take entries at the moment." in the site's language. Staff see the text on the site too, as their sending is refused too.
+- The programme's "Text outside the period" in place of the form, on a designed and a classic form page alike (#19749): the refusal the person got only after filling the form in and sending it (#19320). An empty text gives "This form does not take applications at the moment." in the site's language. Staff see the text on the site too, as their sending is refused too.
 - `pg_application_form_outside_text()` asks `pg_application_submit_refusal()`, so the page and the submit path cannot disagree. It comes after the switched-off form's answer and before the answered-once rule.
 - In the designer and its Preview the form stays (`pg_cf_form_outside_text()`).
 

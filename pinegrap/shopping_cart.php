@@ -120,8 +120,10 @@ if (!empty($_POST['quick_add'])) {
             WHERE id = ?";
         $result = db_q($query, array((string) ($_POST['quick_add_product_id'] ?? ''))) or output_error('Query failed.');
         
-        // if quick add product was found, continue
-        if (mysqli_num_rows($result) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+
+        // if quick add product was found and the visitor may open it, continue
+        if ((mysqli_num_rows($result) > 0) && !pg_catalog_product_closed($_POST['quick_add_product_id'])) {
             $row = mysqli_fetch_assoc($result);
             
             $name = $row['name'];
@@ -293,6 +295,9 @@ foreach (array('quantity', 'donations') as $pg_post_field) {
 // The product form fields of all lines, read once.
 $pg_form_fields = pg_cart_form_fields(pg_cart_form_item_ids($order_items, 'product_id'));
 
+// The recipients whose shipping changes with a quantity.
+$pg_shipping_due = array();
+
 // loop through all order items in order
 foreach ($order_items as $order_item) {
     // assume that the new quantity is equal to the old quantity until we find out otherwise
@@ -392,10 +397,9 @@ foreach ($order_items as $order_item) {
             $ship_to_id = $row['ship_to_id'];
             $complete = $row['complete'];
                 
-            // if there is a ship to and ship to is complete, then update shipping cost for ship to
+            // if there is a ship to and ship to is complete, then its shipping cost is updated after the last line
             if ($ship_to_id && ($complete == 1)) {
-                require_once(dirname(__FILE__) . '/shipping.php');
-                update_shipping_cost_for_ship_to($ship_to_id);
+                $pg_shipping_due[] = $ship_to_id;
             }
         }
     }
@@ -771,6 +775,11 @@ foreach ($order_items as $order_item) {
     }
 }
 
+if ($pg_shipping_due) {
+    require_once(dirname(__FILE__) . '/shipping.php');
+    pg_shipping_costs_update($pg_shipping_due);
+}
+
 // if a special offer code field existed
 if (isset($_POST['special_offer_code'])) {
 
@@ -1015,23 +1024,18 @@ foreach ($order_items as $order_item) {
         // if required product is not in cart, add product to cart and add notice, so user knows that required product was added to cart
         if (mysqli_num_rows($result) == 0) {
             // get information about required product
-            // products.name is the item code; the shopper knows the product by
-            // its short description, which is what the cart lists as well.
             $query = "SELECT name, short_description FROM products WHERE id = ?";
             $result = db_q($query, array((string) $order_item['required_product'])) or output_error('Query failed.');
-            $row = mysqli_fetch_assoc($result);
-            $required_product_name = ($row['short_description'] != '') ? $row['short_description'] : $row['name'];
+            $required_product = (array) mysqli_fetch_assoc($result);
 
             // add required product to cart, unless it cannot be bought now
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php');
-            if (!pg_required_product_add($order_item['required_product'])) {
+            if (!pg_required_product_add($order_item['required_product'], $order_item['id'])) {
                 $liveform->mark_error('required_product', pg_required_product_error(($order_item['short_description'] != '') ? $order_item['short_description'] : $order_item['name']));
                 continue;
             }
 
-            $liveform->add_notice(lang(array(
-                'string' => '{var:1} requires {var:2}, so {var:2} has been added to your order.',
-                'vars'   => array(h(($order_item['short_description'] != '') ? $order_item['short_description'] : $order_item['name']), h($required_product_name)))));
+            $liveform->add_notice(pg_required_product_notice($order_item, $required_product));
         }
     }
 }
@@ -1040,40 +1044,14 @@ foreach ($order_items as $order_item) {
 
 // products.short_description is the name the shopper sees; order_items.product_name
 // carries the item code, which means nothing to them in a warning.
-$query = "SELECT
-            order_items.ship_to_id,
-            order_items.product_name,
-            products.short_description
-         FROM order_items
-         LEFT JOIN products ON order_items.product_id = products.id
-         WHERE
-            (order_items.order_id = ?)
-            AND (order_items.ship_to_id > 0)
-            AND (order_items.price <= 0)" . pg_order_item_active_sql('order_items');
-$result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error('Query failed.');
-
-$free_order_items = array();
-
-while ($row = mysqli_fetch_assoc($result)) {
-    $free_order_items[] = $row;
-}
-
-// loop through all free order items to see if they are alone in ship to
-foreach ($free_order_items as $key => $value) {
-    // try to get a non-free order item in the same ship to as the free order item
-    $query = "SELECT id
-             FROM order_items
-             WHERE
-                (order_id = ?)
-                AND (ship_to_id = ?)
-                AND (price > 0)" . pg_order_item_active_sql('order_items');
-    $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''), (string) $free_order_items[$key]['ship_to_id'])) or output_error('Query failed.');
-    
-    // if a non-free order item could not be found, add error
-    if (mysqli_num_rows($result) == 0) {
-        $liveform->mark_error('free_order_item_error', lang(array('string' => '{var:1} is a free item that you have requested to ship with no non-free items. Free items must be shipped with at least one non-free item. You may update your order so that the item is shipped with at least one non-free item or you may remove the item.', 'vars' => array(h($free_order_items[$key]['short_description'] != '' ? $free_order_items[$key]['short_description'] : $free_order_items[$key]['product_name'])))));
-        break;
+foreach (pg_cart_free_lines_alone($_SESSION['ecommerce']['order_id'] ?? '') as $free_line) {
+    // goods that can be collected may be alone; the submit asks again with the
+    // chosen method
+    if (pg_stock_pickup_free_lines_alone($free_line['ship_to_id'], false)) {
+        continue;
     }
+    $liveform->mark_error('free_order_item_error', lang(array('string' => '{var:1} is a free item that you have requested to ship with no non-free items. Free items must be shipped with at least one non-free item. You may update your order so that the item is shipped with at least one non-free item or you may remove the item.', 'vars' => array(h($free_line['short_description'] != '' ? $free_line['short_description'] : $free_line['product_name'])))));
+    break;
 }
 
 /* end: check that there are no free order items alone in a ship to */

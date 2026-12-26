@@ -347,6 +347,40 @@ function pg_stock_notify_status_message($status, $by_sms = false)
 }
 
 /**
+ * The page a request is sent back to, on the variant it was made for: the
+ * page of a variant set was drawn at the address of the set or of another
+ * variant, and its form's send_to names that one. Pure.
+ *
+ * @param string $send_to the address the form was drawn at
+ * @param string $drawn   the product's or the set's part of it, decoded; ''
+ *                        leaves the address as it is
+ * @param string $address products.address_name of the product asked for
+ * @return string
+ */
+function pg_stock_notify_return_to($send_to, $drawn, $address)
+{
+    $send_to = (string) $send_to;
+
+    if (((string) $drawn === '') || ((string) $address === '')) {
+        return $send_to;
+    }
+
+    $path = substr($send_to, 0, strcspn($send_to, '?#'));
+    $parts = explode('/', $path);
+
+    // The first part is the empty one before the leading slash.
+    for ($at = count($parts) - 1; $at > 0; $at--) {
+        if (urldecode($parts[$at]) === (string) $drawn) {
+            $parts[$at] = encode_url_path((string) $address);
+
+            return implode('/', $parts) . substr($send_to, strlen($path));
+        }
+    }
+
+    return $send_to;
+}
+
+/**
  * Keeps a request to be told when a product is back.
  *
  * @param int    $product_id
@@ -384,6 +418,12 @@ function pg_stock_notify_request($product_id, $email, $user_id, $phone = '', $pu
 
     if (($email !== '') && ($product_id > 0)) {
         $product = db_item("SELECT enabled, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder FROM products WHERE id = '" . $product_id . "' LIMIT 1");
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+
+        // What only pages closed to the visitor list is not there.
+        if ($product && pg_catalog_product_closed($product_id)) {
+            $product = null;
+        }
 
         // The address typed, or the account's own requests whatever address
         // it typed then.

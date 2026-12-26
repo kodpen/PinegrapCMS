@@ -5,7 +5,7 @@ description: Change kinds return (moved, refunded) and gift_card (issued, delete
 
 ## What do they add?
 - Two kinds of `ws_change_types()`, added by `ws_ai_store_kinds()` in `includes/workspace/ai_store_kinds.php` (loaded at the end of `ai.php`), only where the shop runs and the tables exist.
-- `return` (update): `status` approved, rejected, shipped, received, closed or refunded, with the fields each move reads (`ws_ai_store_return_refusal()`), as the return's screen moves it. Written by `pg_return_staff_move()` (status_was: the status read) or `pg_return_refund()` (method driver or manual, amount in minor units).
+- `return` (update): `status` approved, rejected, shipped, received, closed, given_back, refunded or not_sent (no status: `pg_return_not_sent()`, the return stays closed) or without_goods (`pg_return_waive_goods()`), with the fields each move reads (`ws_ai_store_return_refusal()`), as the return's screen moves it. Written by `pg_return_staff_move()` (status_was: the status read) or `pg_return_refund()` (method driver or manual, amount in minor units).
 - An approval that names a carrier, by key or name, sends that carrier's latest return code with it (`commerce/order-returns-carrier-names.md`); an empty carrier on a parcel sent back keeps the approval's (`ws_ai_store_return_options()`). A refund the payment service left unclear answers not ok with the return screen's words, though the return stays refunded.
 - `gift_card` (create, delete): amount, expiration_date, notes; a new code from `generate_gift_card_code()`. Delete only one not spent from and no store credit, as `DELETE /gift-cards/{id}` refuses.
 - Each kind's model text is its `guide` key, which `ws_ai_changes_guide()` appends to its line.

@@ -55,7 +55,7 @@ function db_q_ecommerce_cart_test_calls($path)
 			continue;
 		}
 
-		if ($token[0] !== T_STRING || !in_array($token[1], array('mysqli_query', 'db_q'), true)) {
+		if ($token[0] !== T_STRING || !in_array($token[1], array('mysqli_query', 'db_q', 'db_q_rows'), true)) {
 			continue;
 		}
 
@@ -105,9 +105,9 @@ function db_q_ecommerce_cart_test_calls($path)
 
 		$calls[] = array(
 			'line' => $token[2],
-			'call' => $token[1],
+			'call' => ($token[1] === 'db_q_rows') ? 'db_q' : $token[1],
 			'text' => $sql,
-			'sql' => ($token[1] === 'db_q' && $arguments[0] === '$query') ? $query : $arguments[0],
+			'sql' => ($token[1] !== 'mysqli_query' && $arguments[0] === '$query') ? $query : $arguments[0],
 			'values' => isset($arguments[1]) ? $arguments[1] : '',
 		);
 	}
@@ -123,7 +123,7 @@ function db_q_ecommerce_cart_test_built($text)
 
 function test_db_q_ecommerce_cart_value_queries_use_db_q()
 {
-	$expected = array('includes/fn/ecommerce.php' => 90, 'shopping_cart.php' => 23);
+	$expected = array('includes/fn/ecommerce.php' => 90, 'shopping_cart.php' => 21);
 
 	foreach ($expected as $path => $minimum) {
 		$db_q = 0;

@@ -180,3 +180,30 @@ function test_feedback_token()
 	pg_assert_same(64, strlen(pg_feedback_token_hash($token)), 'the stored hash fits CHAR(64)');
 	pg_assert_true(pg_feedback_token_hash($token) !== pg_feedback_token_hash(pg_feedback_token_make('stop', 41, $now, $key)), 'each purpose has its own token');
 }
+
+function test_feedback_answers_read()
+{
+	pg_assert_same(array(array('question' => 'Who helped you?', 'answer' => 'Ada'), array('question' => 'Come again?', 'answer' => 'No')),
+		pg_feedback_answers_read('[{"question":"Who helped you?","answer":" Ada "},{"question":"Come again?","answer":"No"}]'), 'in the order asked, in the words stored');
+	pg_assert_same(array(array('question' => 'Which?', 'answer' => 'Tea, Cake, 0')), pg_feedback_answers_read('[{"question":"Which?","answer":["Tea","","Cake","0",["x"]]}]'), 'several choices');
+	pg_assert_same(array(array('question' => 'How many?', 'answer' => '0')), pg_feedback_answers_read('[{"question":"How many?","answer":0}]'), 'a zero is an answer');
+	pg_assert_same(array(array('question' => '', 'answer' => 'Alone')), pg_feedback_answers_read('[{"answer":"Alone"}]'), 'an answer whose question was not kept');
+
+	$long = str_repeat('ş', 5000);
+	pg_assert_same($long, pg_feedback_answers_read(json_encode(array(array('question' => 'Q', 'answer' => $long))))[0]['answer'], 'a long text whole');
+
+	foreach (array(null, '', '[]', '{}', 'null', '5', '"x"', '[1,"x",null]', '{"broken', '[{"question":"Q"}]', '[{"question":"Q","answer":""}]', '[{"question":"Q","answer":null}]', array('x'), 7) as $broken) {
+		pg_assert_same(array(), pg_feedback_answers_read($broken), 'nothing from ' . json_encode($broken));
+	}
+}
+
+function test_feedback_answers_html_escapes()
+{
+	pg_assert_same('', pg_feedback_answers_html(array()));
+
+	$html = pg_feedback_answers_html(pg_feedback_answers_read(json_encode(array(array('question' => '<i>Q</i>', 'answer' => "<script>x</script>\n\"y\"")))));
+	pg_assert_contains('<b>&lt;i&gt;Q&lt;/i&gt;</b>', $html);
+	pg_assert_contains('&lt;script&gt;x&lt;/script&gt;<br', $html);
+	pg_assert_false(strpos($html, '<script>') !== false, 'no markup of the person');
+	pg_assert_false(strpos(pg_feedback_answers_html(array(array('question' => '', 'answer' => 'A'))), '<b>') !== false, 'no empty question');
+}

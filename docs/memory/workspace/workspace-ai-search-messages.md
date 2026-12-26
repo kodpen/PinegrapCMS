@@ -4,7 +4,7 @@ description: Pinegrap AI's search_messages across the channels and search_record
 ---
 
 ## Where are they? (PR AR5)
-- `includes/workspace/search_ai.php` (prefix `ws_search_ai_`), loaded by `ai.php`. `search_messages` is in `ws_ai_tool_names()`, offered by `ws_ai_tools()` and run by `ws_ai_tool_run()`; model assistants take the same list.
+- `includes/workspace/search_ai.php` (prefix `ws_search_ai_`), loaded through `ai_tool_files.php`. `search_messages` is in `ws_ai_tool_names()`, offered by `ws_ai_tools()` and run by `ws_ai_tool_run()`; model assistants take the same list.
 - Offered while Pinegrap AI's key holds `workspace:read`, the scope of `workspace.search` (`ws_search_ai_offered()`). Never in a flow's assistant job or to an MCP server's alias.
 
 ## Which messages does search_messages give?

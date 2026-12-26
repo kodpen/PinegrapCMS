@@ -67,8 +67,8 @@ if (!$_POST) {
 		// twelve hundred and fifty), as the Catalog Manager's bulk price change
 		// reads it; it is a number above zero, the method says which way it goes.
 		$price_value = pg_products_mass_price_value($edit_change_price_method, $_POST['edit_price_value'] ?? '');
-		// A fraction of a currency without decimals is refused like no figure.
-		$price_refusal = pg_products_mass_price_refusal($edit_change_price_method, $price_value);
+		// A fraction the currency cannot keep is refused like no figure.
+		$price_refusal = pg_products_mass_price_refusal($edit_change_price_method, $price_value, $_POST['edit_price_value'] ?? '');
 		if($price_refusal !== ''){
 			$price_value = 0;
 			$price_value_refused = true;
@@ -207,6 +207,15 @@ if (!$_POST) {
                     // is done: where they go on being sold.
                     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
                     $on_sale_before = ($_POST['edit_enabled'] == '0') ? pg_products_on_sale_among($product_ids) : array();
+
+                    // And those whose price it changes: how many
+                    // subscriptions follow the new one.
+                    $price_renewed = array();
+
+                    if ($edit_change_price_method !== '') {
+                        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_price_subscriptions.php');
+                        $price_renewed = pg_product_price_renewed($product_ids);
+                    }
 
                     // Loop through selected products in order to edit them.
                     foreach ($product_ids as $product_id) {
@@ -636,6 +645,12 @@ if (!$_POST) {
 
                         if ($off_sale_warning !== '') {
                             $liveform->add_warning($off_sale_warning);
+                        }
+
+                        $price_told = $price_renewed ? pg_product_price_told($price_renewed, $user)['html'] : '';
+
+                        if ($price_told !== '') {
+                            $liveform->add_warning($price_told);
                         }
 
                         $stock_forgotten = pg_stock_closed_forgotten_text();

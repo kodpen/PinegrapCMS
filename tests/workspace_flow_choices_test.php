@@ -52,7 +52,7 @@ function test_workspace_flow_choice_kinds_follow_the_palette()
 
 	pg_assert_false(in_array('start_action', $staff, true), 'no new scheduled action box');
 
-	foreach (array('mcp', 'row', 'row_get', 'rows_get', 'row_add', 'row_set', 'ai', 'sms', 'whatsapp', 'agent', 'assist', 'no_order', 'record_get', 'contact_group', 'list_records') as $kind) {
+	foreach (array('mcp', 'row', 'row_get', 'rows_get', 'row_add', 'row_set', 'ai', 'sms', 'whatsapp', 'agent', 'assist', 'no_order', 'record_get', 'records_find', 'contact_group', 'list_records') as $kind) {
 		pg_assert_false(in_array($kind, $staff, true), $kind . ' waits for its choices');
 	}
 
@@ -167,7 +167,7 @@ function test_workspace_flow_choices_route()
 	$function = new ReflectionFunction('ws_api_flow_choices_get');
 	$source = implode('', array_slice(file($function->getFileName()), $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 	pg_assert_contains("ws_flow_js_config(\$viewer, 'flows')", $source);
-	pg_assert_contains('ws_flow_choices($config, array_keys(ws_flow_kinds()))', $source);
+	pg_assert_contains('ws_flow_choices($config, array_keys(ws_flow_kinds()), ws_change_reader_scopes())', $source);
 }
 
 // A part, an event or a record type narrows the answer; none sent leaves it

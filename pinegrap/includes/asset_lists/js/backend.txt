@@ -2,10 +2,12 @@
 # The panel's own script, on every panel screen. Loaded without
 # defer: the inline scripts of the screens call it as they run. The renewal
 # of a stale form token comes first: backend.src.js sends through it. The
+# reader of typed amounts comes before it too: a pasted price asks it. The
 # search window comes before the panel's search box, which is drawn with it.
 
 assets/js/pg_token_retry.js
 assets/js/workspace_dates.js
+assets/js/pg_typed_amount.js
 assets/js/backend.src.js
 assets/js/pg_search_window.js
 assets/js/pg_panel_search.js

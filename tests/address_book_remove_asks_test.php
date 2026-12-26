@@ -81,7 +81,7 @@ function test_remove_recipient_deletes_on_post_only()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/remove_recipient.php');
 	$post = strpos($source, "if (!\$pg_posted) {");
-	$delete = strpos($source, 'DELETE FROM address_book');
+	$delete = strpos($source, 'pg_address_book_delete(');
 
 	pg_assert_contains("\$pg_posted = (\$_SERVER['REQUEST_METHOD'] ?? '') === 'POST';", $source);
 	pg_assert_true($post !== false && $delete !== false && $post < $delete, 'the question comes before the delete');

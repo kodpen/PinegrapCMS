@@ -22,7 +22,7 @@ description: Plan canvas-3d-drawings: what an assistant reads, calls and is told
 ## Who sets the format?
 - The board, not the model, which chose it by the request's words in the trial. `draw_3d` has `as`: `ground`, the whole board (the software writes `size`, the board's shape with a long side of 1600, whatever the recipe says), or `thing`, a cut-out (see-through ground, 1200 x 1200 unless the recipe has a size).
 
-## What is an assistant told? (`ws_talk_canvas_ops_text()`)
+## What is an assistant told? (`draw_3d`'s own description, so only while 3D is offered)
 - 3D for things, scenes and covers; the flat tools for charts, diagrams, layouts and icons of one colour.
 - Look at a draft before placing it, and mend it at most twice.
 - Words, prices and numbers are text layers, never asked of the drawing. The face they go on is `blank`; the free side is the side where the board's words stand.

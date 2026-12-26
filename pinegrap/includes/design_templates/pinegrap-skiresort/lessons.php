@@ -199,11 +199,12 @@ $mail_new_account = function () use ($el, $span, $link, $bind, $show_when, $mail
     ), array_merge($mail_style('border-top:1px solid #e5e7eb;padding-top:16px'), $show_when('has_new_account')));
 };
 // The sender's lines of a staff e-mail.
-$mail_sender = function ($notes_sample) use ($mail_box, $mail_line, $span, $bind, $visitor_name) {
+$mail_sender = function ($notes_sample) use ($mail_box, $mail_line, $span, $bind, $visitor_name, $contact_choices) {
     return $mail_box(array(
         $mail_line(lang('Name'), $visitor_name()),
         $mail_line(lang('Email'), array($span('jane.cooper@example.com', '', lang('Email'), $bind('email')))),
         $mail_line(lang('Phone'), array($span('+90 555 000 00 00', '', lang('Phone'), $bind('phone')))),
+        $mail_line(lang('Reply by'), array($span($contact_choices[0][1], '', lang('Reply by'), $bind('reply_by')))),
         $mail_line(lang('Notes'), array($span($notes_sample, '', lang('Notes'), $bind('notes')))),
     ), lang('Sender'));
 };
@@ -634,6 +635,7 @@ $lesson_widgets = array(
                 $detail(lang('Days'), '', lang('Days'), $bound($sample_days, 'days')),
                 $detail(lang('Skiers'), '', lang('Skiers'), $bound($sample_skiers, 'skiers')),
                 $detail(lang('Name'), '', lang('Name'), $visitor_name(), true),
+                $detail(lang('Reply by'), '', lang('Reply by'), $bound($contact_choices[0][1], 'reply_by')),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),
             $sample_lesson_notes,

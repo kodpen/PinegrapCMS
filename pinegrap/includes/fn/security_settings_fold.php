@@ -227,18 +227,25 @@ function pg_security_fold_forms($captcha, $stopforumspam, $blocked)
 }
 
 /**
- * The Registration and membership row's line: the expiration warning.
+ * The Registration and membership row's line: the expiration warning, and
+ * that the site does not say who has an account.
  *
  * @param bool $warning Send an expiration warning to members
  * @param int  $days    days before expiration
+ * @param bool $hidden  Do not say whether an address has an account
  * @return array line, pill, attention
  */
-function pg_security_fold_membership($warning, $days)
+function pg_security_fold_membership($warning, $days, $hidden = false)
 {
     $days = (int) $days;
     $line = $warning
         ? lang(array('string' => 'Expiration warning sent {var:1} day{suffix:1} before', 'vars' => $days, 'suffix' => array(($days === 1) ? '' : 's')))
         : lang('No expiration warning');
+
+    if ($hidden) {
+        // First, so a phone's cut line still names it.
+        $line = lang('Accounts not disclosed') . ' · ' . $line;
+    }
 
     return array('line' => $line, 'pill' => null, 'attention' => false);
 }
@@ -263,18 +270,118 @@ function pg_security_fold_audit($years)
 }
 
 /**
- * The Deleting many at once row's line.
+ * The Deleting many at once row's line. With both switches drawn it says each
+ * one's state and carries no pill, as one On or Off would stand for two.
  *
- * @param bool $on mass deletion
+ * @param bool      $on         mass deletion
+ * @param bool|null $assistants the assistants may propose bulk deletes; null
+ *                              where that switch is not drawn
  * @return array line, pill, attention
  */
-function pg_security_fold_deletion($on)
+function pg_security_fold_deletion($on, $assistants = null)
 {
+    $line = $on ? lang('Everything a filter matches can be deleted') : lang('Only selected items in lists');
+
+    if ($assistants !== null) {
+        $line .= ' · ' . ($assistants ? lang('assistants may propose bulk deletes') : lang('no bulk deletes by assistants'));
+    }
+
     return array(
-        'line'      => $on ? lang('Everything a filter matches can be deleted') : lang('One at a time'),
-        'pill'      => pg_security_fold_switch_pill($on),
+        'line'      => $line,
+        'pill'      => ($assistants === null) ? pg_security_fold_switch_pill($on) : null,
         'attention' => false,
     );
+}
+
+/**
+ * The rows only an administrator changes, each with the fields it posts; the
+ * other rows (Forms and spam, Registration and membership) are changed by
+ * everybody who may open the category. The screen draws these rows locked for
+ * the others and security.save.php leaves their fields out. Pure.
+ *
+ * @return array row key => field names
+ */
+function pg_security_admin_fields()
+{
+    return array(
+        'session'    => array('strong_password', 'password_hint', 'remember_me', 'forgot_password_link'),
+        'throttle'   => array('login_throttle', 'login_throttle_attempts', 'login_throttle_minutes', 'login_throttle_lockout', 'login_throttle_captcha_after'),
+        'mfa'        => array('mfa_required_role', 'passkey_signin'),
+        'device'     => array('remember_me_device_limit_enabled', 'remember_me_device_limit', 'remember_me_device_limit_strict'),
+        'signin'     => array('oauth_google_enabled', 'signin_microsoft', 'signin_apple'),
+        'audit'      => array('audit_log_retention_years'),
+        'deletion'   => array('mass_deletion_card', 'mass_deletion', 'ws_bulk_card', 'ws_bulk_delete'),
+        'encryption' => array('ecommerce_reset_encryption_key', 'ecommerce_reset_encryption_key_confirm'),
+    );
+}
+
+/**
+ * Whether a person changes an administrator's rows. Pure.
+ *
+ * @param array $user the row validate_user() returned
+ * @return bool
+ */
+function pg_security_admin_may($user)
+{
+    return isset($user['role']) && is_numeric($user['role']) && ((int) $user['role'] === 0);
+}
+
+/**
+ * Which of an administrator's rows a post holds a field of. Their fields are
+ * drawn disabled for anybody else and are not posted then, so from such a
+ * person any row here was posted by hand. Pure.
+ *
+ * @param array $post the posted fields
+ * @return array row keys
+ */
+function pg_security_admin_rows_posted($post)
+{
+    $rows = array();
+
+    foreach (pg_security_admin_fields() as $row => $fields) {
+        if (array_intersect_key(array_flip($fields), $post)) {
+            $rows[] = $row;
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * What a save asks of one switch of Deleting many at once: null leaves the
+ * stored value alone (somebody who may not change it, or a form the switch
+ * was not drawn in to be changed), else the switch's new state. Pure.
+ *
+ * @param array  $user   the row validate_user() returned
+ * @param array  $post   the posted fields
+ * @param string $marker the hidden field drawn beside the switch
+ * @param string $field  the switch
+ * @return bool|null
+ */
+function pg_security_deletion_posted($user, $post, $marker, $field)
+{
+    if (!pg_security_admin_may($user) || !isset($post[$marker])) {
+        return null;
+    }
+
+    return isset($post[$field]) && is_scalar($post[$field]) && ((string) $post[$field] === '1');
+}
+
+/**
+ * Whether the assistants' switch has a place here: the Workspace is on,
+ * installed and has what a bulk change needs. Loads the Workspace then.
+ *
+ * @return bool
+ */
+function pg_security_deletion_assistants_ready()
+{
+    if (!defined('WORKSPACE_ENABLED') || !WORKSPACE_ENABLED || !is_file(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php')) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+    return ws_enabled() && ws_bulk_ready();
 }
 
 /**

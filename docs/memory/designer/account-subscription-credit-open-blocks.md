@@ -17,6 +17,7 @@ module: widgets_account, subscriptions_account, store_credit_account
 
 ## How does a page get the trees?
 - "Convert to design elements" on either section's panel; the my account starter places store credit open. Subscriptions are still in no starter. A saved page keeps its sections.
+- The Online Store template (1.6.9) places the section under the orders. Any other My Account that names the store credit nowhere shows it there while it is drawn (`pg_acct_place_store_credit()`, #20996), saved shops included; the saved tree is not written.
 - Opened, inline boxes (the balance, a card's kind and badge, a use's number, date and amount) are separate elements: one space falls between them where the section's spans touched, as CB6e1's order row.
 
 ## What does the canvas draw?

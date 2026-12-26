@@ -1040,13 +1040,13 @@ function pg_ap_record_fields($row, $record_page)
     $text = pg_sw_submitted_form_rss_text($form_id);
 
     $description = '';
-    $value = db_item(
-        "SELECT form_data.data, form_data.type
+    $values = pg_form_list_view_rss_fields((array) db_items(
+        "SELECT form_data.data, form_data.type, form_fields.rss_field, form_fields.office_use_only
          FROM form_data
          INNER JOIN form_fields ON form_data.form_field_id = form_fields.id
          WHERE form_data.form_id = '" . $form_id . "' AND form_fields.rss_field = 'description' AND form_data.data != ''
-         ORDER BY form_fields.sort_order ASC, form_data.id ASC
-         LIMIT 1");
+         ORDER BY form_fields.sort_order ASC, form_data.id ASC"), 'description');
+    $value = $values[0] ?? null;
 
     if (is_array($value)) {
         $description = ($value['type'] === 'html') ? (string) $value['data'] : nl2br(htmlspecialchars((string) $value['data'], ENT_QUOTES, 'UTF-8'));
@@ -1067,13 +1067,13 @@ function pg_ap_record_fields($row, $record_page)
     $own = pg_ap_record_own_date($row['submitted_timestamp'], $live, $filters);
 
     $images = array();
-    $media = db_item(
-        "SELECT form_data.data, form_data.file_id
+    $media_values = pg_form_list_view_rss_fields((array) db_items(
+        "SELECT form_data.data, form_data.file_id, form_fields.rss_field, form_fields.office_use_only
          FROM form_data
          INNER JOIN form_fields ON form_data.form_field_id = form_fields.id
          WHERE form_data.form_id = '" . $form_id . "' AND form_fields.rss_field = 'media'
-         ORDER BY form_fields.sort_order ASC
-         LIMIT 1");
+         ORDER BY form_fields.sort_order ASC"), 'media');
+    $media = $media_values[0] ?? null;
 
     if (is_array($media) && !empty($media['file_id']) && pg_file_open_to_everyone($media['file_id'])) {
         $file = db_item("SELECT name FROM files WHERE id = '" . (int) $media['file_id'] . "' LIMIT 1");
@@ -1392,11 +1392,25 @@ function pg_ap_outbox_run($limit = 25, $now = null)
             continue;
         }
 
-        // Claimed by moving its time on, so a run that overlaps this one
-        // does not post it twice.
-        db("UPDATE ap_outbox SET next_at = '" . ($now + 600) . "' WHERE id = '$id' AND state = 'queued' AND next_at = '" . (int) $row['next_at'] . "'");
+        // The claims alone have used up the attempts: the outcome of the last
+        // one was never written. Given up without a post.
+        if ((int) $row['attempts'] >= PG_AP_MAX_ATTEMPTS) {
+            $given_up = db("UPDATE ap_outbox SET state = 'failed', next_at = 0 WHERE id = '$id' AND state = 'queued' AND next_at = '" . (int) $row['next_at'] . "'");
 
-        if (mysqli_affected_rows(db::$con) !== 1) {
+            if ($given_up && (mysqli_affected_rows(db::$con) === 1)) {
+                $out['failed']++;
+            }
+
+            continue;
+        }
+
+        // Claimed by moving its time on, so a run that overlaps this one
+        // does not post it twice. The attempt is counted here, before the
+        // post, so the limit holds when the outcome cannot be written; the
+        // outcome below writes the same number.
+        $claimed = db("UPDATE ap_outbox SET next_at = '" . ($now + 600) . "', attempts = attempts + 1 WHERE id = '$id' AND state = 'queued' AND next_at = '" . (int) $row['next_at'] . "' AND attempts = '" . (int) $row['attempts'] . "'");
+
+        if (!$claimed || (mysqli_affected_rows(db::$con) !== 1)) {
             continue;
         }
 

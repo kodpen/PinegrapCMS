@@ -33,9 +33,9 @@ function submitted_form_import_test_map_source()
 
 function test_submitted_form_import_reference_names_only_existing_records()
 {
-	$codes = array('AB12' => true, 'CD34' => true);
+	$codes = array('AB12' => 'AB12', 'CD34' => 'CD34');
 	$exists = function ($code) use ($codes) {
-		return isset($codes[$code]);
+		return $codes[$code] ?? null;
 	};
 	$reference = array('type' => 'text box', 'multiple' => 0, 'kind' => 'reference');
 
@@ -54,12 +54,31 @@ function test_submitted_form_import_reference_names_only_existing_records()
 	pg_assert_same(array('values' => array(), 'problem' => 'date'), pg_submitted_form_import_values('not a date', array('type' => 'date'), null), 'a date that cannot be read');
 }
 
+// The lists and the screens compare a stored code exactly.
+function test_submitted_form_import_stores_a_code_as_its_record_has_it()
+{
+	$codes = array('ab12' => 'AB12', 'AB12' => 'AB12', 'cd34' => 'CD34', '007' => '7');
+	$code_of = function ($code) use ($codes) {
+		return $codes[$code] ?? null;
+	};
+	$read = function ($cell, $type, $kind) use ($code_of) {
+		return pg_submitted_form_import_values($cell, array('type' => $type, 'multiple' => 0, 'kind' => $kind), $code_of);
+	};
+
+	pg_assert_same(array('values' => array('AB12'), 'problem' => ''), $read('ab12', 'pick list', 'reference'), 'another letter case');
+	pg_assert_same(array('values' => array('AB12, CD34'), 'problem' => ''), $read('ab12, cd34', 'text box', 'reference'), 'several in a text box');
+	pg_assert_same(array('values' => array('AB12', 'CD34'), 'problem' => ''), $read('AB12, cd34', 'check box', 'reference'), 'a check box group');
+	pg_assert_same(array('values' => array('7'), 'problem' => ''), $read('007', 'pick list', 'product'), 'zeros before an id');
+	pg_assert_same(array('values' => array(), 'problem' => 'choice'), $read('ab12,zz', 'text box', 'reference'), 'one that names nothing');
+	pg_assert_same(array('values' => array('007'), 'problem' => ''), $read('007', 'text box', ''), 'a field that names nothing keeps its zeros');
+}
+
 function test_submitted_form_import_screen_checks_collection_choices()
 {
 	$source = submitted_form_import_test_source();
 
 	pg_assert_true(strpos($source, 'pg_submitted_form_import_values(') !== false, 'the screen reads cells through pg_submitted_form_import_values()');
-	pg_assert_true(strpos($source, 'pg_submitted_form_import_choice_exists(') !== false, 'a reference, product or page is looked up');
+	pg_assert_true(strpos($source, 'pg_submitted_form_import_choice_code(') !== false, 'a reference, product or page is looked up');
 }
 
 function test_submitted_form_import_refuses_a_binned_form()
@@ -126,7 +145,7 @@ function test_submitted_form_import_screen_reads_rows_without_a_length_cap()
 	$source = submitted_form_import_test_source();
 
 	pg_assert_true(strpos($source, 'fgetcsv(') === false, 'the screen reads no row through a capped fgetcsv()');
-	pg_assert_true(substr_count($source, 'pg_submitted_form_import_row($handle, $separator') === 2, 'the header and the records are read with pg_submitted_form_import_row()');
+	pg_assert_true((strpos($source, 'pg_submitted_form_import_row($handle, $separator') !== false) && (strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_records.php'), 'pg_submitted_form_import_row($handle, $separator, count($columns))') !== false), 'the header and the records are read with pg_submitted_form_import_row()');
 }
 
 function test_submitted_form_import_heading_never_fills_an_information_block()

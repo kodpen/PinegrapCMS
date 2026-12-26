@@ -8,9 +8,16 @@ description: What a channel is told of a change, field by field (value, label al
 - Decided 2026-12-25: a submitted form's answers are named by their field, a setting that holds a person's address or number reads "changed", and a change box's request leaves out what the decision would. Requests and decisions already posted stay as they are.
 
 ## Which function decides?
-- `ws_change_decision_says($type, $name, $action, $named, $own)` in `change_names.php`: `value`, `label` or `''`. Asked by `ws_change_decision_text()`, `ws_scheduled_change_said()`, `ws_quick_edit_save()`, `ws_quick_create_save()`, `ws_bulk_summary()` (`ws_change_bulk_values_said()`) and `ws_change_asked_said()`. A new text a channel reads of a change asks it too.
+- `ws_change_decision_says($type, $name, $action, $named, $own)` in `change_names.php`: `value`, `label` or `''`. Asked by `ws_change_decision_text()`, `ws_scheduled_change_said()`, `ws_quick_edit_save()`, `ws_quick_create_save()`, `ws_bulk_summary()` (`ws_change_bulk_values_said()`) and `ws_change_asked_said()`. A new such text asks it too.
 - In the person's own talk with an assistant (`ws_ai_pk_own_talk()`) the values stay.
 - Search, exports, notices, the Decision Timeline and webhooks read the message, so they say the same.
+
+## Where is a record named and its values given?
+- Where every reader of the channel could open it: `channel-readers-open-record.md`, with the list each kind stands in. A kind in none is told by its kind, no value and no name.
+
+## What is said elsewhere?
+- The kind, its number and, for a change, which fields changed; no value. An e-mail answer (`mail_reply`): that one was drafted or sent (`ws_change_decision_answer()`).
+- An e-mail conversation has no number in any text (`ws_change_decision_numbered()`); the lists of decisions and `/workspace/changes` give its id by the same rule. A refusal on a card (`error`) is read by who reads the card's values; the others read "It could not be applied."
 
 ## Which settings read "changed"?
 - `ws_change_decision_unsaid()`: a user's E-mail; a product's two BCC addresses; a new form's E-mail to notify; a shipping method's Carrier tax number; every field of a verified shipping address; a submitted form's answers. The recipient an order is marked shipped for is not told at all (`ws_change_decision_left_out()`).
@@ -29,4 +36,4 @@ description: What a channel is told of a change, field by field (value, label al
 ## Where is it tested?
 - `tests/workspace_change_names_test.php`, `tests/workspace_scheduled_change_said_test.php`, `tests/workspace_flow_steps_test.php`.
 
-Related: workspace-change-names.md, workspace-flows-member-change.md, workspace-quick-edit-drawer.md
+Related: channel-readers-open-record.md, workspace-change-names.md, workspace-flows-member-change.md, workspace-quick-edit-drawer.md

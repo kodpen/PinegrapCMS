@@ -11041,6 +11041,9 @@
         var focusOn = '';
         var list = null;
 
+        // What the sheet drawn is read in, for the window around it.
+        container.setAttribute('data-csv-read', used.encoding || '');
+
         function send() {
             var asked = wanted;
 
@@ -11183,10 +11186,12 @@
             ]));
 
             var other = office.csv_other || {};
+            // A file whose byte order mark says its set comes with no other
+            // set: a pick would change nothing.
+            var marked = !(office.csv_sets || []).length;
             var encodings = group(strings.csv_encoding || '', 'encoding', [
-                ['utf-8', strings.csv_utf8 || ''],
-                [other.encoding || '', other.label || '']
-            ]);
+                ['utf-8', strings.csv_utf8 || '']
+            ].concat(marked ? [] : [[other.encoding || '', other.label || '']]));
             var sets = (office.csv_sets || []).filter(function (set) {
                 return set.encoding !== other.encoding;
             });

@@ -105,6 +105,6 @@ function test_field_caption_edit_booking_form_fields()
 	pg_assert_same(4, substr_count($source, "'aria-describedby' => 'booking_reach_help'"), 'e-mail and phone name the reach hint on both screens');
 	pg_assert_same(2, substr_count($source, '<div class="form-text mb-5" id="booking_reach_help">'), 'the reach hint is a form-text with its id');
 	pg_assert_contains("<div class=\"form-text\" id=\"' . h(\$name) . '_help\">", $source, 'a field help text is a form-text with the id the field names');
-	pg_assert_contains("\$cancel_help = lang('Kept in the notes when the status becomes Cancelled.')", $source, 'the cancel reason has its help text');
-	pg_assert_contains("array('rows' => '2'), \$cancel_help)", $source, 'the cancel reason passes its help text to the field');
+	pg_assert_contains("\$cancel_help = lang('Kept in the notes when the status becomes Cancelled.');", $source, 'the cancel reason has its help text');
+	pg_assert_contains("array('rows' => '2'), \$cancel_help, \$cancel_link)", $source, 'the cancel reason passes its help text to the field');
 }

@@ -1229,6 +1229,16 @@ function pg_payment_call($key, $operation, $args = array())
         $args[0] = $priced + $returned;
     }
 
+    // Money is taken only for the payment the order holds now, whoever calls
+    // (a checkout, a form's fee, a deposit).
+    if (($operation === 'complete') && isset($returned['transaction_id'])) {
+        $reference = pg_payment_return_reference($key, $args[3], $args[2]);
+
+        if (($reference !== '') && !pg_payment_is_current($returned, $reference)) {
+            return pg_payment_answer($operation, pg_payment_not_current_answer($key, $returned, (int) ($returned['id'] ?? 0), $reference));
+        }
+    }
+
     // Before the driver is asked: a request that ends in the middle has started
     // the payment all the same.
     if ($operation === 'authorize') {
@@ -1378,4 +1388,52 @@ function pg_payment_keep_record($key, $operation, $answer)
             . $key . ' ' . $operation . ', ' . (!empty($answer['success']) ? (string) ($answer['status'] ?? '') : 'unclear')
             . ', transaction ' . (string) ($answer['transaction_id'] ?? ''));
     }
+}
+
+/**
+ * An amount shared over the order lines charged today, for a payment service
+ * that is shown a basket: over the lines above zero by what they come to,
+ * largest remainder first, so the shares add up to it. A subscription that
+ * starts later and a line whose share comes to nothing are left out. Pure
+ * but for today's date.
+ *
+ * @param array  $lines  order lines as submit_order.php reads them
+ * @param int    $amount minor units
+ * @param string $today  Y-m-d, today's date when ''
+ * @return array list of [line, quantity, share in minor units]
+ */
+function pg_payment_basket_shares($lines, $amount, $today = '')
+{
+    $kept = array();
+    $totals = array();
+    $today = ($today !== '') ? (string) $today : date('Y-m-d');
+
+    foreach ((is_array($lines) ? $lines : array()) as $line) {
+        $price = (isset($line['price']) && is_numeric($line['price'])) ? (int) $line['price'] : 0;
+        $quantity = isset($line['quantity']) ? (int) $line['quantity'] : 1;
+
+        // The same rule as submit_order.php's charged-today lines.
+        if (!empty($line['recurring']) && isset($line['recurring_start_date']) && ((string) $line['recurring_start_date'] > $today)) {
+            continue;
+        }
+
+        if (($price > 0) && ($quantity > 0)) {
+            $kept[] = array($line, $quantity);
+            $totals[] = $price * $quantity;
+        }
+    }
+
+    if (((int) $amount <= 0) || empty($totals)) {
+        return array();
+    }
+
+    $shares = array();
+
+    foreach (pg_tax_spread((int) $amount, $totals) as $index => $share) {
+        if ($share > 0) {
+            $shares[] = array($kept[$index][0], $kept[$index][1], $share);
+        }
+    }
+
+    return $shares;
 }

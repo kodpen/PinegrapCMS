@@ -108,7 +108,7 @@ $catalog = array(
     // The Details tab of every product's page: one text for the plans, the
     // renewed plan and the gift cards, so each line says which it is about.
     'details' => array(
-        lang('A plan starts as soon as the order is paid; sign in with the address you bought it with to open the members\' pages.'),
+        lang('A plan starts as soon as the order is paid. Bought while signed in, it opens the members\' pages in your account; bought without an account, they open with the member number we send you by e-mail.'),
         lang('A plan runs for a month: buy it again before it ends to keep training without a gap. Unlimited, Renewed Monthly carries on by itself until you cancel it.'),
         lang('A gift card starts no membership: whoever gets it enters its code at the checkout, for any plan.'),
     ),
@@ -602,8 +602,9 @@ $member_widgets = array(
                 $el('div', '', lang('Address'), array(), array_merge(array('text' => lang('Jane Cooper, Sample Street 1, Istanbul')), $bind('__billing_address_html'))),
             ), $mail_style('margin:0 0 16px')),
             $mail_box(array(
-                $el('p', 'fw-semibold mb-1', lang('Title'), array(), array_merge(array('text' => lang('Your membership is ready')), $mail_style('font-weight:600;margin:0 0 4px'))),
-                $mail_para(lang('Once the payment is confirmed, your membership starts and the members\' pages open. Sign in with the address you bought it with, and show your name at the front desk on your first visit.'), 'mb-0', 'margin:0'),
+                $el('p', 'fw-semibold mb-1', lang('Title'), array(), array_merge(array('text' => lang('What happens next')), $mail_style('font-weight:600;margin:0 0 4px'))),
+                $mail_para(lang('A membership you bought starts once the payment is confirmed: the members\' pages open in the account you bought it with, or with the member number we send you by e-mail. Say your name at the front desk on your first visit.'), 'mb-2', 'margin:0 0 8px'),
+                $mail_para(lang('A gift card goes to its recipient in its own e-mail.'), 'mb-0', 'margin:0'),
             ), lang('Next Step')),
             $mail_button(lang('Go to the Members\' Area'), '{{page:members}}'),
             $mail_para(lang('Your order and its receipt are also on the order page:'), 'small mb-1', 'margin:0 0 4px;font-size:13px'),

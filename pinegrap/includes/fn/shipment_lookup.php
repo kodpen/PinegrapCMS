@@ -388,7 +388,7 @@ function pg_shipment_lookup($number, $email)
     $rows = array();
 
     foreach (array_keys($methods) as $ship_to_id) {
-        $rows[$ship_to_id] = pg_shipment_rows($ship_to_id);
+        $rows[$ship_to_id] = pg_shipment_rows_told($ship_to_id);
     }
 
     return pg_shipment_lookup_parcels($methods, $rows, pg_shipping_default_carrier());

@@ -47,6 +47,11 @@ function db_items($sql)
 	}));
 }
 
+function pg_config_text($name)
+{
+	return (($name === 'ecommerce_tax_exempt_needs_certificate') && !empty($GLOBALS['input']['needs'])) ? '1' : '';
+}
+
 function pg_tax_exempt_box($posted, $tax_on, $exempt_on)
 {
 	return ($tax_on && $exempt_on && !empty($posted)) ? 1 : 0;

@@ -5,8 +5,9 @@ description: The ERP unit price and stock cost finer than a hundredth (0.085, 0.
 
 ## How is a price such as 0.085 kept?
 - In two columns. The old one (`unit_price`, `price`, `avg_cost`, `last_cost`, `unit_cost`) holds the price rounded to hundredths, half away from zero (9). The one named after it with `_fine` holds the whole price in millionths (85000), or 0 when the price has no more than two decimals.
-- Step `upgrade_2026_11_0_erp_fine_prices()`; no row is filled, an older row reads as before.
+- Step 11.0.397 (`release/columns-ahead-schema-batch.md`); no row is filled, an older row reads as before.
 - "Finer than a hundredth" means hundredths of the main unit in every currency, as every ERP amount is stored: 1.255 dinars and 0.085 yen are finer, 0.50 yen is not.
+- The one reader so far is the rate column of the list of hours (`erp-hours-list.md`).
 
 ## What does the code pass around?
 - The exact price is a decimal text: "0.085", "1250", "-0.005", "0"; a point, no grouping, no zeros at the end. Not millionths: a line may cost up to ERP_MAX_LINE_AMOUNT, which is past an integer in millionths, and a text needs no float and no 64-bit integer.

@@ -211,16 +211,68 @@ function pg_support_request_own_sources()
 }
 
 /**
- * Whether an account's e-mail address is proven (pg_proven_email_address()).
+ * The addresses an account speaks for in all its support requests: those it
+ * has proven. An earlier one it had proven counts for the requests that were
+ * kept under it (pg_support_request_account_earlier()). The list, the links and the sentence of My Account and the line at
+ * the Workspace's reply box all ask here.
  *
  * @param int $user_id
- * @return bool|null null when the account is gone
+ * @return string[]|null null when the account is gone
  */
-function pg_support_request_account_proven($user_id)
+function pg_support_request_account_addresses($user_id)
 {
     $user = db_item("SELECT user_email FROM user WHERE user_id = '" . (int) $user_id . "'");
 
-    return is_array($user) ? (pg_proven_email_address((int) $user_id, (string) $user['user_email']) !== '') : null;
+    return is_array($user) ? array_values(array_filter(array(pg_proven_email_address((int) $user_id, (string) $user['user_email'])), 'strlen')) : null;
+}
+
+/**
+ * Whether a request was made with one of an account's proven addresses
+ * (pure).
+ *
+ * @param array         $request   customer_email
+ * @param string[]|null $addresses pg_support_request_account_addresses()
+ * @return bool
+ */
+function pg_support_request_address_proven(array $request, $addresses)
+{
+    foreach ((array) $addresses as $address) {
+        if (pg_email_address_matches((string) ($request['customer_email'] ?? ''), $address)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether a request was sent from the site by an account that has not proven
+ * the request's address: what staff read at the reply box.
+ *
+ * @param array $conversation ws_mail_conversations row
+ * @return bool
+ */
+function pg_support_request_sender_unproven(array $conversation)
+{
+    if (((int) ($conversation['user_id'] ?? 0) <= 0) || !in_array((string) ($conversation['source'] ?? ''), pg_support_request_own_sources(), true)) {
+        return false;
+    }
+
+    $addresses = pg_support_request_account_addresses((int) $conversation['user_id']);
+
+    if ($addresses === null) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_request_address.php');
+
+    foreach (pg_support_request_address_history($conversation) as $line) {
+        if ($line['proven']) {
+            $addresses[] = $line['address'];
+        }
+    }
+
+    return !pg_support_request_address_proven($conversation, $addresses);
 }
 
 /**
@@ -263,11 +315,30 @@ function pg_support_request_find($conversation_id, $token)
  * waiting to be sent or one that failed, a mail of somebody else and an
  * answer that went only to somebody else stay with the team.
  *
- * @param array  $item           ws_mail_items row
+ * @param array           $item      ws_mail_items row
+ * @param string|string[] $addresses the customer's address, or each one they
+ *                                   had (pg_support_request_addresses())
+ * @return bool
+ */
+function pg_support_request_item_visible($item, $addresses)
+{
+    foreach ((array) $addresses as $address) {
+        if (pg_support_request_item_of($item, $address)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * pg_support_request_item_visible() for one address (pure).
+ *
+ * @param array  $item
  * @param string $customer_email
  * @return bool
  */
-function pg_support_request_item_visible($item, $customer_email)
+function pg_support_request_item_of($item, $customer_email)
 {
     $customer = mb_strtolower(trim((string) $customer_email));
 
@@ -296,18 +367,25 @@ function pg_support_request_item_visible($item, $customer_email)
  * mails or mails of others cannot push the customer's own off the page.
  * pg_support_request_item_visible() still decides each row.
  *
- * @param array $conversation   id, customer_email
- * @param bool  $has_send_state whether ws_mail_items has send_state
+ * @param array         $conversation   id, customer_email
+ * @param bool          $has_send_state whether ws_mail_items has send_state
+ * @param string[]|null $addresses      pg_support_request_addresses(); null for
+ *                                      customer_email alone
  * @return string
  */
-function pg_support_request_items_where($conversation, $has_send_state)
+function pg_support_request_items_where($conversation, $has_send_state, $addresses = null)
 {
-    $email = e(mb_strtolower(trim((string) ($conversation['customer_email'] ?? ''))));
+    $shown = array();
+
+    foreach (($addresses === null) ? array((string) ($conversation['customer_email'] ?? '')) : (array) $addresses as $address) {
+        $email = e(mb_strtolower(trim((string) $address)));
+        $shown[] = "(direction = 'in' AND LOWER(from_email) = '" . $email . "')
+            OR (direction = 'out'" . ($has_send_state ? " AND send_state IN ('', 'queued', 'sent', 'external')" : '')
+            . " AND LOCATE('" . $email . "', LOWER(CONCAT(IFNULL(to_list, ''), ',', IFNULL(cc_list, '')))) > 0)";
+    }
 
     return "conversation_id = '" . (int) ($conversation['id'] ?? 0) . "'
-        AND ((direction = 'in' AND LOWER(from_email) = '" . $email . "')
-            OR (direction = 'out'" . ($has_send_state ? " AND send_state IN ('', 'queued', 'sent', 'external')" : '')
-        . " AND LOCATE('" . $email . "', LOWER(CONCAT(IFNULL(to_list, ''), ',', IFNULL(cc_list, '')))) > 0))";
+        AND (" . ($shown ? implode("\n            OR ", $shown) : '1 = 0') . ")";
 }
 
 /**
@@ -318,18 +396,20 @@ function pg_support_request_items_where($conversation, $has_send_state)
  */
 function pg_support_request_items($conversation)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_request_address.php');
+
+    $addresses = pg_support_request_addresses($conversation);
     $has_send_state = pg_schema_has('ws_mail_items', 'send_state');
     $columns = 'id, direction, from_email, from_name, to_list, cc_list, body_text, sent_at, created_at'
         . ($has_send_state ? ', send_state' : '')
         . (pg_schema_has('ws_mail_items', 'body_html') ? ', body_html' : '');
     $rows = (array) db_items("SELECT " . $columns . " FROM ws_mail_items
-        WHERE " . pg_support_request_items_where($conversation, $has_send_state) . "
+        WHERE " . pg_support_request_items_where($conversation, $has_send_state, $addresses) . "
         ORDER BY id DESC
         LIMIT " . PG_SUPPORT_REQUEST_PAGE_ITEMS);
-    $email = (string) $conversation['customer_email'];
 
-    return array_values(array_filter(array_reverse($rows), function ($item) use ($email) {
-        return pg_support_request_item_visible($item, $email);
+    return array_values(array_filter(array_reverse($rows), function ($item) use ($addresses) {
+        return pg_support_request_item_visible($item, $addresses);
     }));
 }
 
@@ -368,17 +448,25 @@ function pg_support_request_number($conversation_id)
  * boxes answered by e-mail, so WhatsApp and SMS talks and the mails of plain
  * boxes, which a member may hold many of, are not among the rows read and
  * cannot push requests out of them. pg_support_request_box_shown() still
- * decides each row. While the account's address is not proven, only the
- * requests it sent itself (pg_support_request_own_sources()).
+ * decides each row. Of them, those made with an address the account has
+ * proven, those kept under an earlier one it had proven, and those it sent
+ * itself (pg_support_request_own_sources()).
  *
- * @param int   $user_id
- * @param int[] $plain_box_ids ws_mail_plain_box_ids()
- * @param bool  $proven        the account's address is proven
+ * @param int      $user_id
+ * @param int[]    $plain_box_ids ws_mail_plain_box_ids()
+ * @param string[] $addresses     pg_support_request_account_addresses()
+ * @param bool     $has_source    whether ws_mail_conversations has source
+ * @param array    $earlier       pg_support_request_account_earlier()
  * @return string
  */
-function pg_support_request_account_where($user_id, array $plain_box_ids = array(), $proven = true)
+function pg_support_request_account_where($user_id, array $plain_box_ids, array $addresses, $has_source = true, array $earlier = array())
 {
     $plain = array();
+    $kept = '';
+
+    foreach ($earlier as $id => $earlier_addresses) {
+        $kept .= " OR (c.id = '" . (int) $id . "' AND " . pg_email_addresses_sql('c.customer_email', $earlier_addresses) . ')';
+    }
 
     foreach ($plain_box_ids as $box_id) {
         if ((int) $box_id > 0) {
@@ -388,15 +476,17 @@ function pg_support_request_account_where($user_id, array $plain_box_ids = array
 
     return "c.user_id = '" . (int) $user_id . "' AND b.transport NOT IN ('whatsapp', 'sms')"
         . ($plain ? ' AND c.box_id NOT IN (' . implode(', ', $plain) . ')' : '')
-        . ($proven ? '' : " AND c.source IN ('" . implode("', '", pg_support_request_own_sources()) . "')");
+        . ' AND (' . pg_email_addresses_sql('c.customer_email', $addresses) . $kept
+        . ($has_source ? " OR c.source IN ('" . implode("', '", pg_support_request_own_sources()) . "')" : '') . ')';
 }
 
 /**
  * The signed-in member's requests, last written first: conversations tied
- * to the user of support boxes answered by e-mail.
+ * to the user of support boxes answered by e-mail. Each says in 'proven'
+ * whether the account has proven the address it was made with.
  *
  * @param int $user_id
- * @return array ws_mail_conversations rows
+ * @return array ws_mail_conversations rows, with proven
  */
 function pg_support_request_account_rows($user_id)
 {
@@ -409,37 +499,39 @@ function pg_support_request_account_rows($user_id)
         return array();
     }
 
-    $proven = (pg_support_request_account_proven($user_id) === true);
-
-    // The column that says which door a conversation came in by is older than
-    // the one an address is proven in; without it no door can be told.
-    if (!$proven && !pg_schema_has('ws_mail_conversations', 'source')) {
-        return array();
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_request_address.php');
+    $addresses = pg_support_request_account_addresses($user_id);
+    $earlier = ($addresses !== null) ? pg_support_request_account_earlier($user_id) : array();
+    $addresses = (array) $addresses;
 
     $rows = (array) db_items("SELECT c.id, c.box_id, c.subject, c.customer_email, c.status, c.created_at, c.last_in_at, c.last_out_at, b.transport, b.settings
         FROM ws_mail_conversations AS c
         JOIN ws_mail_boxes AS b ON b.id = c.box_id
-        WHERE " . pg_support_request_account_where($user_id, ws_mail_plain_box_ids(), $proven) . "
+        WHERE " . pg_support_request_account_where($user_id, ws_mail_plain_box_ids(), $addresses, pg_schema_has('ws_mail_conversations', 'source'), $earlier) . "
         ORDER BY GREATEST(c.last_in_at, c.last_out_at, c.created_at) DESC, c.id DESC
         LIMIT " . (PG_SUPPORT_REQUEST_ACCOUNT_LIMIT * 2));
 
-    return array_slice(array_values(array_filter($rows, 'pg_support_request_box_shown')), 0, PG_SUPPORT_REQUEST_ACCOUNT_LIMIT);
+    $rows = array_slice(array_values(array_filter($rows, 'pg_support_request_box_shown')), 0, PG_SUPPORT_REQUEST_ACCOUNT_LIMIT);
+
+    foreach ($rows as $key => $row) {
+        $rows[$key]['proven'] = pg_support_request_address_proven($row, array_merge($addresses, $earlier[(int) $row['id']] ?? array()));
+    }
+
+    return $rows;
 }
 
 /**
  * The My Account view of those requests (pure): number, subject, state,
- * the last answer's date and the signed link, which is '' while the
- * account's address is not proven.
+ * the last answer's date and the signed link, which is '' for a request
+ * made with an address the account has not proven.
  *
  * @param array  $rows        pg_support_request_account_rows()
  * @param string $key
  * @param string $base        the page's address, '…/support_request.php'
  * @param string $date_format
- * @param bool   $proven      the account's address is proven
  * @return array rows of id, number, subject, state, label, tone, last_answer, url
  */
-function pg_support_request_account_view(array $rows, $key, $base, $date_format, $proven = true)
+function pg_support_request_account_view(array $rows, $key, $base, $date_format)
 {
     $view = array();
 
@@ -461,7 +553,7 @@ function pg_support_request_account_view(array $rows, $key, $base, $date_format,
             'label'       => $state['label'],
             'tone'        => $state['site_tone'],
             'last_answer' => ((int) $row['last_out_at'] > 0) ? date($date_format, (int) $row['last_out_at']) : '',
-            'url'         => $proven ? $base . '?c=' . (int) $row['id'] . '&t=' . $token : '',
+            'url'         => !empty($row['proven']) ? $base . '?c=' . (int) $row['id'] . '&t=' . $token : '',
         );
     }
 
