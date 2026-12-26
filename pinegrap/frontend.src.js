@@ -4348,7 +4348,7 @@ var software = {
         }
 
         // Store purchase now button label in custom data attribute,
-        // so that we can retrieve it in case the label gets changed for PayPal.
+        // so that we can retrieve it in case the label gets changed for PayPal or iyzico.
 
         var purchase_now_button = software_$('.purchase_button');
 
@@ -4447,11 +4447,11 @@ var software = {
                 }
             }
 
-            if (payment_method == 'PayPal Express Checkout') {
-                var label = purchase_now_button.attr('data-paypal-label')
-            } else {
-                var label = purchase_now_button.attr('data-label');
-            }
+            // The button names the service the visitor goes on at, where the page has the words
+            // for it, and says its own text for every other method.
+            var label = (payment_method == 'PayPal Express Checkout' && purchase_now_button.attr('data-paypal-label'))
+                || (payment_method == 'Pay With Iyzico' && purchase_now_button.attr('data-iyzico-label'))
+                || purchase_now_button.attr('data-label');
 
             // If the purchase button is an input button, then set label by setting value.
             if (purchase_now_button.is('input')) {

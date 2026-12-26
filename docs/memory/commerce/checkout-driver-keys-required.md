@@ -23,7 +23,7 @@ module: payments
 
 ## What does Site Settings › Ecommerce say?
 - The closed row: "Connect PayPal Express Checkout in Connections", amber (`ui/settings-ecommerce-row-lines.md`).
-- Under the switch of each of the two: its connection, and while it is on without keys that the checkout does not offer it and why (`pg_payment_method_connection_line()`).
+- Under the switch of each of the two: its connection, and while it is on without keys, that the checkout does not offer it and why (`pg_payment_method_connection_line()`).
 
 ## What still reads the switch alone?
 - `pg_payment_driver_methods(true)`: Launch journey's facts of the redirect drivers. Lists of stored values (order filter, report, legal documents) use `pg_payment_driver_methods()` with every driver.
