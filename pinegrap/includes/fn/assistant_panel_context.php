@@ -195,6 +195,9 @@ function pg_assistant_panel_previous($viewer, $talk)
 function pg_assistant_panel_context_words()
 {
     return array(
+        'standing'     => lang('What it may do without asking'),
+        'standing_back' => lang('Take back'),
+        'standing_failed' => lang('An error occurred.'),
         'context'      => lang('Context'),
         'context_hint' => lang('What the assistant holds of this conversation'),
         'conversation' => lang('Conversation'),
@@ -221,9 +224,6 @@ function pg_assistant_panel_context_words()
         'unknown'      => lang('No such command.'),
         'previous'     => lang('Previous conversation'),
         'earlier'      => lang('Show earlier'),
-        'standing'     => lang('What it may do without asking'),
-        'standing_back' => lang('Take back'),
-        'standing_failed' => lang('An error occurred.'),
     );
 }
 
