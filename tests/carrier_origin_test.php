@@ -84,7 +84,7 @@ function pg_staff_lang($build) { return $build(); }
 function e($text) { return $text; }
 function h($text) { return $text; }
 function log_activity($text) { $GLOBALS['log'][] = $text; }
-function prepare_amount($amount) { return (string) $amount; }
+function pg_order_log_money($cents) { return (string) $cents; }
 function get_shipping_service_name($service) { return $service; }
 function pg_shipping_rates_purge($now) { }
 function db($sql) { return true; }
