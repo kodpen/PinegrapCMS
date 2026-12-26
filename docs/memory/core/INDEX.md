@@ -102,7 +102,8 @@
 - campaign-profile-switch-writer.md: The code that switches e-mail campaign profiles to their flows (MA9e2): the update step marks due, the general job converts, the window on events, the report notice and bell, a second run [decision: here]
 - campaign-waiting-present-text.md: An automatic campaign e-mail still waiting to go out takes its profile's present text, sender and page; what keeps the old text (changed by hand, profile off or deleted) and why a waiting flow differs
 - checkout-billing-email-opt-out.md: Checkout writes the billing e-mail to the buyer's contact: an address that had unsubscribed stays unsubscribed when the e-mail box was not drawn, and waiting campaign e-mails follow (#18244)
-- checkout-marketing-boxes.md: What the e-mail and SMS boxes of a checkout start with over a refusal, and what the e-mail box's answer writes for a proven, an unproven and a guest buyer [decision: here]
+- checkout-consent-always-kept.md: A signed-in buyer's marketing answers at a checkout that does not update the contact ("Update my contact info" off or missing): when a yes and a no are written, for whose address and number [decision: here]
+- checkout-marketing-boxes.md: What the e-mail and SMS boxes of a checkout start with, what an answer writes for a proven, an unproven and a guest buyer [decision: here]
 - choir-orchestra-hunt.md: Bug hunt of a choir and orchestra's season (2026-12-25, #20571): scores by voice, a concert moved after the sale, passport data deleted; one fault fixed, what read clean, what was left
 - code-comment-rules.md: Mandatory prohibitions for in-code comments: English only, no AI/session/process traces, classic what-and-why style, retroactive conversion.
 - code-editor-completion.md: Code editor completion (pg_code_editor.js): css/js sources inside an HTML editor, addCompletionRanker, colour swatches, the slot sources and the lezer lookup-cache reset
