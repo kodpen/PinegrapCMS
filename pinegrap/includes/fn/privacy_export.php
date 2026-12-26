@@ -403,6 +403,8 @@ function pg_privacy_export_document(array $person, array $collected, array $meta
     $own_notes = pg_privacy_own_notes_line(isset($sections['workspace']['rows']) ? $sections['workspace']['rows'] : array());
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_export_mail.php');
     $closed = pg_privacy_export_conversations_line($sections);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_memory.php');
+    $own_memory = pg_privacy_own_memory_line($sections['workspace']['rows'] ?? array());
 
     return array(
         'format'       => 'pinegrap-personal-data',
@@ -419,6 +421,7 @@ function pg_privacy_export_document(array $person, array $collected, array $meta
         'sections'     => $sections,
     ) + ($unsure ? array('unsure_forms' => $unsure) : array())
         + (($own_notes !== '') ? array('own_notes' => $own_notes) : array())
+        + (($own_memory !== '') ? array('own_memory' => $own_memory) : array())
         + (($closed !== '') ? array('closed_conversations' => $closed) : array());
 }
 
@@ -633,7 +636,7 @@ function pg_privacy_export_summary_html(array $document)
         $html .= '<p>' . h((string) $unsure['note']) . '</p>';
     }
 
-    foreach (array('own_notes', 'closed_conversations') as $line) {
+    foreach (array('own_notes', 'own_memory', 'closed_conversations') as $line) {
         if (!empty($document[$line])) {
             $html .= '<p class="muted">' . h((string) $document[$line]) . '</p>';
         }
@@ -922,10 +925,12 @@ function _pg_privacy_export_order_items_sql($where, $access)
 /**
  * Read every section of a person's pack.
  *
- * @param array $found  see pg_privacy_export_find()
+ * @param array  $found        see pg_privacy_export_find()
+ * @param int    $operator_id  who runs the export, 0 for none
+ * @param string $sent_to      see pg_privacy_export_build()
  * @return array  section key => rows, truncated
  */
-function pg_privacy_export_collect(array $found, $operator_id = 0)
+function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = '')
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
 
@@ -1776,6 +1781,10 @@ function pg_privacy_export_collect(array $found, $operator_id = 0)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_notes.php');
     $workspace[] = pg_privacy_own_notes_export($user_ids, $limit);
 
+    // Their own assistant memory, whole in the file they take themselves.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_memory.php');
+    $workspace[] = pg_privacy_own_memory_export($user_ids, pg_privacy_own_memory_readers($users, $sent_to));
+
     $sections['workspace'] = pg_privacy_export_join($workspace);
 
     // The person's own privacy requests, found as the erasure finds them.
@@ -2191,7 +2200,9 @@ function pg_privacy_export_check_users(array $found)
  *
  * @param array $input     any of email, user_id, contact_id
  * @param array $operator  role, id
- * @param array $meta      site, prepared_by (time is now)
+ * @param array $meta      site, prepared_by (time is now), sent_to (the
+ *                         address the person gets the file at, for one no
+ *                         staff reads)
  * @return array  status (empty | refused | choose | not_found | ok), found,
  *                document, left (records left out as they name nobody);
  *                choose: several people share the address and nobody is
@@ -2214,7 +2225,7 @@ function pg_privacy_export_build(array $input, array $operator, array $meta)
     }
 
     $meta['time'] = time();
-    $document = pg_privacy_export_document($found['person'], pg_privacy_export_collect($found, (int) ($operator['id'] ?? 0)), $meta);
+    $document = pg_privacy_export_document($found['person'], pg_privacy_export_collect($found, (int) ($operator['id'] ?? 0), (string) ($meta['sent_to'] ?? '')), $meta);
 
     return array(
         'status'   => array_sum(pg_privacy_export_counts($document)) ? 'ok' : 'not_found',

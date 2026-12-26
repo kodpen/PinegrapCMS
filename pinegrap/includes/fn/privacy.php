@@ -1509,6 +1509,9 @@ function pg_privacy_erase_tables()
         'ws_profiles'                  => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         // What an hour of theirs is billed at.
         'ws_time_rates'                => array('find' => $user, 'action' => 'delete', 'fields' => array()),
+        // Their own assistant memory: a channel's and the general one have
+        // no user_id.
+        'ws_channel_memory'            => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         // The notes nobody else reads (includes/fn/privacy_own_notes.php).
         'ws_notes'                     => array('files' => 'pg_privacy_own_notes_erase', 'find' => $user, 'action' => 'delete', 'fields' => array()),
         // The Data tables nobody else opens (includes/fn/privacy_own_tables.php),
@@ -1860,6 +1863,7 @@ function pg_privacy_erase_labels()
         'ws_wtable_site_people'        => lang('Named on a data table\'s site access'),
         'ws_profiles'                  => lang('Workspace profile'),
         'ws_time_rates'                => lang('Hourly rates'),
+        'ws_channel_memory'            => lang('Own assistant memory'),
         'ws_notes'                     => lang('Own Workspace notes'),
         'ws_wtables'                   => lang('Own data tables'),
         'membership_activations'       => lang('Requests to activate a membership'),
